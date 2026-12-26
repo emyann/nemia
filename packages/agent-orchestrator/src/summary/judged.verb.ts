@@ -7,7 +7,7 @@
 import type { Settings } from '../config/config.store.ts';
 import { holdOf, unheldOf } from '../wait-point/wait-point.ts';
 import { Clock, Effect } from 'effect';
-import type { Actor, QueuedFor, QueuedTask, RunAssignee, RunJoining } from 'objects';
+import type { Actor, Blocker, QueuedFor, QueuedTask, RunAssignee, RunJoining } from 'objects';
 
 export type { RunAssignee };
 import { type Engine, nameFor } from '../runtime-client.ts';
@@ -18,7 +18,8 @@ import { askedOf, branchesAsked } from '../branches/index.ts';
 import { type BranchStanding, sendBackTo, type Spend, type SpendOf, spendKnown, spentWord } from '../status/status.ts';
 import { closeoutOf, deniedOf, unreadOf, type Parents } from '../views/views.verb.ts';
 import { wordOfView } from '../views/views-words.ts';
-import { holdAdvice, holdNeedsYou, holdWord, type ParentRun, type Wait, waitAdvice, waitWord } from '../wait/wait.ts';
+import { holdMessage, holdNeedsYou, holdWord, type ParentRun, type Wait, waitMessage, waitWord } from '../wait/wait.ts';
+import { waitedBlocker } from '../wait/waited-ways.ts';
 import type { GateAsking } from '../step-asks/step-asks.ts';
 import { type ToDecide, toDecideWords } from '../ending/ending.ts';
 import type { Retry, RetryAsk } from '../retry/index.ts';
@@ -123,15 +124,16 @@ export const spentOf = (spend: Spend) =>
  *
  * `runs` are the package's `waitsOf`: each run in `after` that has not succeeded or been released, and, for one that never
  * will without a person, why — the store has no such run (`missing`), it was cancelled, or it failed (`failed`). `word` is
- * what `nemia get runs` prints on each root (`waitWord`), and `advice` the line `nemia decide` prints under it (`waitAdvice`).
+ * what `nemia get runs` prints on each root (`waitWord`), `message` what it waits for while nobody is asked (`waitMessage`), and
+ * `blockers` one for each run that never will, with its ways out (`waitedBlocker`).
  * `waitingOnYou` is whether a person has to act — some run of `runs` never succeeds on its own — which is when `nemia get runs` prints `→
- * waiting on you:` before the
- * advice.
+ * waiting on you:` before why.
  */
 export type RunWaiting = {
   runs: Array<{ run: string; missing: boolean; cancelledAt: string | null; failed: boolean }>;
   word: string;
-  advice: string;
+  message: string | null;
+  blockers: Blocker[];
   waitingOnYou: boolean;
 };
 
@@ -143,11 +145,11 @@ export type RunWaiting = {
  * and, for one that never will without a person, why — as `RunWaiting.runs` has them — or, in the moment every one has released it and the
  * next tick has not yet lifted the hold, each of them `released`. `word` is what `nemia get runs` prints under the run (`holdWord`), with
  * the person's
- * why and name when the hold has them, and `advice` the line
- * `nemia decide` prints under it (`holdAdvice`). `waitingOnYou` is whether the hold waits on a person: exactly when a run it names never
+ * why and name when the hold has them, `message` what it waits for while nobody is asked (`holdMessage`), and `blockers` one for each
+ * run that never succeeds, with its ways out. `waitingOnYou` is whether the hold waits on a person: exactly when a run it names never
  * succeeds on its own, and false for a hold that names no run, which is the person's word already given (`holdNeedsYou`, the rule `nemia
  * ls`
- * prints the advice by). `runs` is empty for such a hold. A hold asks nothing of anyone while it stands:
+ * says it waits on you by). `runs` is empty for such a hold. A hold asks nothing of anyone while it stands:
  * every verb a step's word would take is refused while it stands (`heldRefusal`), so no step of a held run waits on you (`waitingOnYou`)
  * and nothing is offered.
  */
@@ -155,7 +157,8 @@ export type RunHolding = {
   at: string;
   runs: Array<{ run: string; missing: boolean; cancelledAt: string | null; failed: boolean; released: boolean }>;
   word: string;
-  advice: string;
+  message: string | null;
+  blockers: Blocker[];
   waitingOnYou: boolean;
   /** What the person who put the hold said of why (`nemia hold --why`), where they said it. */
   why?: string;
@@ -209,8 +212,7 @@ export type StepNeeds = {
 };
 
 /**
- * A run waited on that never lands without a person: what `nemia get runs` prints `→ waiting on you:` for, and `waitAdvice` says is yours
- * to resolve.
+ * A run waited on that never lands without a person: what `nemia get runs` prints `→ waiting on you:` for.
  *
  * The package decides it (`neverSucceeds` in wait/wait.ts) and does not export it. Read here off `Wait`'s own contract — its id and, when
  * it may never succeed without a person, why — so any reason it carries counts, not only `missing`, `cancelledAt` and `failed`.
@@ -227,7 +229,8 @@ function runWaitingOf(run: Run, waits: readonly Wait[]) {
   return {
     runs: waits.map((w) => ({ run: w.run, missing: Boolean(w.missing), cancelledAt: w.cancelledAt ?? null, failed: Boolean(w.failed) })),
     word: waitWord(waits),
-    advice: waitAdvice(run, waits),
+    message: waitMessage(run, waits),
+    blockers: waits.flatMap((w) => waitedBlocker(w, { id: run.id, factory: run.factory, held: false })),
     waitingOnYou: waits.some(neverSucceeds),
   };
 }
@@ -255,7 +258,8 @@ function holdingOf(run: Run, holds: readonly Wait[]) {
     ...(held.cards?.length ? { cards: [...held.cards] } : {}),
     ...(held.gate ? { gate: { step: held.gate.step, try: held.gate.try } } : {}),
     word: holdWord(holds, held),
-    advice: holdAdvice(run, holds),
+    message: holdMessage(run, holds),
+    blockers: holds.flatMap((w) => waitedBlocker(w, { id: run.id, factory: run.factory, held: true })),
     waitingOnYou: holdNeedsYou(holds),
     ...(held.why ? { why: held.why } : {}),
     ...(held.by ? { by: held.by } : {}),

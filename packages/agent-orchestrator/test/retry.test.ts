@@ -44,7 +44,7 @@ import { scratch } from 'test-kit/scratch';
 import { teamCopy } from './team.ts';
 import { placeOver, unreadBy } from './place-over.ts';
 import { staged, story } from './story.ts';
-import { decidedOn } from './screens.ts';
+import { decidedOn, decisionOn, offeredOn } from './screens.ts';
 import { askedQuestions, closeoutRefusals, questionLines } from '../src/question/index.ts';
 import { names, refusedFor } from './assessed.ts';
 import { answerText, approvedAnswerText, type Question } from '../src/question/question.ts';
@@ -310,7 +310,7 @@ describe('a planner blocked on two questions is answered at the terminal', () =>
       ]);
       assert.ok(!screen.some((l) => l.includes('title: How is the card cut?')), 'the field is not dumped as well');
       assert.ok(
-        screen.includes(`    to answer it:  nemia retry ${id} plan --answer 1=<letter> --answer 2=<letter> [--message "<note>"]`),
+        screen.includes(`    nemia retry ${id} plan --answer 1=<letter> --answer 2=<letter> [--message "<note>"]`),
         screen.join('\n'),
       );
     },
@@ -413,10 +413,7 @@ describe('what the decision and `nemia get runs` say of a step asking no questio
     const refused = closeoutRefusals(step, c, decided.steps);
     assert.equal(refused.length, 1, refused.join('\n'));
     names(refused[0], '`open`', 'question 1');
-    assert.ok(
-      decided.commands.some((x) => x.command.includes(`nemia retry ${half} plan`)),
-      JSON.stringify(decided.commands),
-    );
+    assert.ok((await offeredOn(stage, half)).includes(`nemia retry ${half} plan`));
   });
 });
 
@@ -522,7 +519,8 @@ const questionsSaid = async (id: string) => {
       c,
     ),
   );
-  return [...asked, decided.answering.plan ?? ''].map((l) => `    ${l}`);
+  const answer = decided.commands.find((x) => x.label === 'answer')?.command ?? '';
+  return [...asked, answer].map((l) => `    ${l}`);
 };
 
 /** A declared closeout field set beside the four, as a step's `output:` schema says. */
@@ -864,11 +862,9 @@ describe('a check that ended stopped spends no retry, and `nemia retry --recheck
   });
   s.test('it waits on you, and `nemia decide` says its check did not finish and offers --recheck', async () => {
     assert.deepEqual((await stage.runWith(b.e, list(b.e, runRecord(ROOT, run.id)))).waitingOnYou, ['implement']);
-    const { decision: d, offers } = await stage.runWith(b.e, decideRun(run.id));
+    const { decision: d } = await stage.runWith(b.e, decideRun(run.id));
     assert.deepEqual(d.kind === 'awaiting' && [d.failedCheck, d.unfinishedCheck], [[], ['implement']]);
-    assert.deepEqual(offers, [
-      `implement: its check did not finish, so no retry was spent on it. Run the check again, and nothing else:  nemia retry ${run.id} implement --recheck`,
-    ]);
+    assert.equal((await offeredOn(stage, run.id))[0], `nemia retry ${run.id} implement --recheck`);
   });
   s.test('`--recheck` files a check, and no step', async () => {
     await stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'recheck' }));
@@ -929,9 +925,12 @@ describe('a session cut off at its budget before its check ran: `nemia retry --r
   s.test('implement is budget exhausted, its check never run; `nemia decide` offers the recheck beside the raise', async () => {
     run = await cutOff();
     assert.deepEqual(b.filings, [session()], 'no check was filed for a session cut off');
-    const { decision: d, offers } = await stage.runWith(b.e, decideRun(run.id));
+    const { decision: d } = await stage.runWith(b.e, decideRun(run.id));
     assert.deepEqual(d.kind === 'awaiting' && [d.budgetExhausted, d.failedCheck], [['implement'], []]);
-    names(offers.join('\n'), `nemia retry ${run.id} implement --budget <amount>`, '--recheck');
+    assert.deepEqual((await offeredOn(stage, run.id)).slice(0, 2), [
+      `nemia retry ${run.id} implement --recheck`,
+      `nemia retry ${run.id} implement --budget '<amount>'`,
+    ]);
   });
   s.test('`--recheck` files its check alone, on the same task, and no session', async () => {
     await stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'recheck' }));
@@ -1382,19 +1381,18 @@ describe('a step blocked after its check failed, nothing committed since: `nemia
     await tick(run.id);
     assert.equal(runRecord(ROOT, run.id).steps.implement?.handedOff, try2(), 'handed off');
   });
-  s.test('nemia decide offers --recheck first, and says no refusal beside the answer', async () => {
+  s.test('nemia decide says no refusal beside the answer: the recheck its needs names is taken', async () => {
     await standingPass();
     const decided = await stage.runWith(b.e, decideRun(run.id));
-    assert.ok(decided.offers[0]?.includes(`nemia retry ${run.id} implement --recheck`), decided.offers[0]);
-    names(decided.answering.implement, `nemia retry ${run.id} implement --message`);
-    assert.doesNotMatch(decided.answering.implement ?? '', /refused/);
+    const answer = decided.commands.find((c) => c.label === 'answer');
+    names(answer?.command, `nemia retry ${run.id} implement --message`);
+    assert.equal(answer?.said, null);
   });
   s.test('its branch moves: the answer carries the refusal of the recheck its needs names, and nemia retry refuses it', async () => {
     const moved = stage.place().world.branch(run.repo, run.branch, { 'moved.txt': 'by hand' });
     await standingPass();
     const decided = await stage.runWith(b.e, decideRun(run.id));
-    names(decided.answering.implement, 'refused', moved, `nemia retry ${run.id} implement --message`);
-    assert.ok(!decided.offers.join('\n').includes('--recheck'), decided.offers.join('\n'));
+    names(decided.commands.find((c) => c.label === 'answer')?.said, 'refused', moved);
     await assert.rejects(
       stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'recheck' })),
       refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
@@ -1599,16 +1597,11 @@ describe('a step that says `denials: fail`, denied a call, is stopped until a fr
     );
   });
   s.test('the decision names the rule for `allowedTools:` and offers `--fresh`', async () => {
-    const reading = await decidedOn(stage, run.id);
-    assert.ok(reading.decision.kind === 'awaiting', JSON.stringify(reading.decision));
-    assert.deepEqual(reading.decision.denied, ['implement']);
-    const decided = reading.offers.join('\n');
-    assert.match(
-      decided,
-      new RegExp(
-        `add Edit\\(//tmp/w/notes\\.md\\) to the folder's allowedTools:, .* told to do without it: {2}nemia retry ${run.id} implement --fresh {2}\\(`,
-      ),
-    );
+    const { decided, decision } = await decisionOn(stage, run.id);
+    assert.deepEqual(decided?.decision.kind === 'awaiting' && decided.decision.denied, ['implement']);
+    const fixes = 'blockers' in decision ? (decision.blockers ?? []).flatMap((x) => x.blocker.remedies) : [];
+    names(fixes.map((x) => ('hint' in x ? x.hint : '')).join('\n'), 'Edit(//tmp/w/notes.md)');
+    assert.ok((await offeredOn(stage, run.id)).includes(`nemia retry ${run.id} implement --fresh`));
   });
   s.test('the fresh try is a new task, told what was denied', async (sub) => {
     await printedBy(sub, ['retry', run.id, 'implement', '--fresh']);
@@ -1876,14 +1869,9 @@ describe("a claude step over its `budget:`, its cap raised by a person's `--budg
   s.test('`nemia get runs` says over budget with the amounts, waiting on you; `nemia decide` offers `--budget`', async () => {
     const l = await stage.runWith(b.e, list(b.e, runRecord(ROOT, run.id)));
     assert.deepEqual([l.steps[0].message, l.waitingOnYou], ['over budget $4.25 of $3', ['implement']]);
-    const { offers, decision: d } = await stage.runWith(b.e, decideRun(run.id));
+    const { decision: d } = await stage.runWith(b.e, decideRun(run.id));
     assert.deepEqual(d.kind === 'awaiting' && [d.outcome, d.overBudget, d.failedCheck], ['failed', ['implement'], ['implement']]);
-    assert.match(
-      offers[0],
-      new RegExp(
-        `^implement: over budget \\(check refused\\), \\$4\\.25 of \\$3\\. Raise its cap above \\$4\\.25 and continue its session:  nemia retry ${run.id} implement --budget <amount>`,
-      ),
-    );
+    assert.ok((await offeredOn(stage, run.id)).includes(`nemia retry ${run.id} implement --budget '<amount>'`));
   });
   s.test('REFUSED: `nemia retry` without `--budget`, or with one not above what it spent; no ask written', async () => {
     await assert.rejects(
@@ -2005,11 +1993,10 @@ describe("a claude job's cap, shared by its tries and raised by a person", () =>
     assert.deepEqual([l.steps[0].message, l.waitingOnYou], ['budget exhausted $3.02 of $3', ['implement']]);
   });
   s.test('`nemia decide` offers `--budget`, and the retry is refused without one above what it spent', async () => {
-    const { offers, decision: d } = await stage.runWith(b.e, decideRun(id));
+    const { decision: d } = await stage.runWith(b.e, decideRun(id));
     assert.deepEqual(d.kind === 'awaiting' && [d.outcome, d.budgetExhausted, d.failed], ['waiting', ['implement'], []]);
-    assert.deepEqual(offers, [
-      `implement: budget exhausted, $3.02 of $3. Raise its cap above $3.02 and continue its session:  nemia retry ${id} implement --budget <amount>  (--fresh, or --model <m>, for a new session; retries: 2, 0 spent; --recheck runs its check, never run, on the work as it stands, and needs no --budget)`,
-    ]);
+    const offered = await offeredOn(stage, id);
+    assert.equal(offered[1], `nemia retry ${id} implement --budget '<amount>'`, 'beside the check, never run, on the work as it stands');
     await assert.rejects(
       stage.runWith(b.e, retryRun(id, 'implement', { mode: 'fresh' })),
       refusedFor('Conflict', 'NotWaiting', { field: 'steps[implement]' }),
@@ -2205,10 +2192,7 @@ describe('a check the machine killed under its own limit is run again by `retrie
     const pass = await tick(run.id);
     assert.deepEqual(pass.tried, []);
     assert.deepEqual((await stage.runWith(b.e, list(b.e, runRecord(ROOT, run.id)))).waitingOnYou, ['implement']);
-    const { offers } = await stage.runWith(b.e, decideRun(run.id));
-    assert.ok(offers[0]?.includes(`nemia retry ${run.id} implement --recheck`), offers[0]);
-    assert.ok(offers[0]?.includes('machine'), offers[0]);
-    assert.ok(!offers.join('\n').includes('WF_MEMORY_LIMIT'));
+    assert.equal((await offeredOn(stage, run.id))[0], `nemia retry ${run.id} implement --recheck`);
   });
 });
 

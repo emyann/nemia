@@ -1,11 +1,11 @@
 /**
- * The commands `nemia decide` offers (`choicesOf`): each offer's bare command beside its sentence, a gate's approval and send-backs, and
+ * The commands `nemia decide` offers (`choicesOf`): each merge of the base a loop would take, a gate's approval and send-backs, and
  * merge it and drop it, read it or forget it by the run's place — none on a run that awaits nobody. And who gave a person's word, said
  * after its line (`saidBy`).
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { choicesOf, type Decision, type Offer } from './decide.ts';
+import { choicesOf, type DecideCommand, type Decision } from './decide.ts';
 import { saidBy } from './decide.verb.ts';
 import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -49,24 +49,19 @@ const awaiting = (more: Partial<Extract<Decision, { kind: 'awaiting' }>> = {}) =
     ...more,
   }) satisfies Decision;
 
-const offer = (command: string) => ({ step: 'implement', command, said: `implement: it says so:  ${command}  (--fresh)` }) satisfies Offer;
+/** What a person reads of each choice. */
+const read = (choices: readonly DecideCommand[]) => choices.map(({ label, command, said, step }) => ({ label, command, said, step }));
 
 describe('choicesOf', () => {
-  test('each offer is its own bare command, labelled by its verb, with the sentence it ends on', () => {
-    const offers = [
-      'nemia retry r-1 implement',
-      'nemia retry r-1 implement --recheck',
-      'nemia retry r-1 implement --budget <amount>',
-      'nemia retry r-1 implement --round --budget <amount>',
-      'nemia approve r-1 implement --message "<why>"',
-      'nemia refresh r-1 implement --base',
-      'nemia retry r-1 implement --message "<objection>"',
-    ].map(offer);
-    const labels = ['once more', 'once more', 'once more', 'once more', 'approve', 'refresh', 'send back'];
+  test('the answers come first, then each merge of the base, each served as an act; what git does is yours to type', () => {
+    const answer: DecideCommand = { label: 'answer', command: 'nemia retry r-1 plan', act: null, said: null, step: 'plan' };
+    const base = { command: 'refresh', args: { runId: { value: 'r-1' }, step: { value: 'implement' }, base: { value: true } } } as const;
+    const choices = choicesOf(STEPS, RUN, awaiting(), [answer], [{ step: 'implement', act: base, said: 'conflicts with main' }]);
     assert.deepEqual(
-      choicesOf(STEPS, RUN, awaiting(), offers).map((c) => [c.label, c.command, c.said, c.step]),
+      choices.map((c) => [c.label, c.command, c.act?.command ?? null, c.step]),
       [
-        ...offers.map((o, i) => [labels[i], o.command, o.said, o.step]),
+        ['answer', answer.command, null, 'plan'],
+        ['refresh', 'nemia refresh r-1 implement --base', 'refresh', 'implement'],
         ['merge it', 'git -C /code/app merge --no-ff wf/r-1/implement', null, null],
         ['drop it', 'git -C /code/app branch -D wf/r-1/implement', null, null],
       ],
@@ -74,25 +69,27 @@ describe('choicesOf', () => {
   });
   test('a step waiting at its gate is offered its approval and a send-back, in the order of the steps; an unrun one sends back to what it waits on', () => {
     const unrun = { ...RUN, steps: { ...RUN.steps, implement: { taskId: null } } } as unknown as Run;
-    assert.deepEqual(choicesOf(STEPS, unrun, awaiting({ awaitingApproval: ['implement', 'plan'] }), []).slice(0, 4), [
+    const choices = choicesOf(STEPS, unrun, awaiting({ awaitingApproval: ['implement', 'plan'] }), [], []).slice(0, 4);
+    assert.ok(choices.every((c) => c.act?.line === c.command));
+    assert.deepEqual(read(choices), [
       {
         label: 'approve',
         command: 'nemia approve r-1 plan',
         said: 'plan waits at its gate — with words: nemia approve r-1 plan --message "<words>"',
         step: 'plan',
       },
-      { label: 'send back', command: 'nemia retry r-1 plan --message "<objection>"', said: null, step: 'plan' },
+      { label: 'send back', command: "nemia retry r-1 plan --message '<objection>'", said: null, step: 'plan' },
       {
         label: 'approve',
         command: 'nemia approve r-1 implement',
         said: 'implement waits at its gate — with words: nemia approve r-1 implement --message "<words>"',
         step: 'implement',
       },
-      { label: 'send back', command: 'nemia retry r-1 plan --message "<objection>"', said: null, step: 'plan' },
+      { label: 'send back', command: "nemia retry r-1 plan --message '<objection>'", said: null, step: 'plan' },
     ]);
   });
   test('a direct run is offered to read it', () => {
-    assert.deepEqual(choicesOf(STEPS, RUN, awaiting({ direct: true }), []), [
+    assert.deepEqual(read(choicesOf(STEPS, RUN, awaiting({ direct: true }), [], [])), [
       {
         label: 'read it',
         command: 'git -C /code/app diff abc...main',
@@ -103,7 +100,7 @@ describe('choicesOf', () => {
   });
   test('a folder run is offered to forget it', () => {
     const folder = { ...RUN, place: { kind: 'folder' }, repo: undefined, baseRef: undefined, branch: undefined } as unknown as Run;
-    assert.deepEqual(choicesOf(STEPS, folder, awaiting(), []), [
+    assert.deepEqual(read(choicesOf(STEPS, folder, awaiting(), [], [])), [
       { label: 'forget it', command: 'nemia delete runs/r-1', said: 'forgets the run with its folders and files', step: null },
     ]);
   });
@@ -112,7 +109,7 @@ describe('choicesOf', () => {
     ['a landed run is offered nothing', { kind: 'merged', branches: ['wf/r-1/implement'] }],
   ] as Array<[string, Decision]>) {
     test(row, () => {
-      assert.deepEqual(choicesOf(STEPS, RUN, decided, [offer('nemia retry r-1 implement')]), []);
+      assert.deepEqual(choicesOf(STEPS, RUN, decided, [{ label: 'answer', command: 'c', act: null, said: null, step: 'plan' }], []), []);
     });
   }
 });

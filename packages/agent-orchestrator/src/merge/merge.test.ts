@@ -80,7 +80,7 @@ describe('a merge asked once a step past the loop is filed', () => {
     const [, , , land] = PAST;
     const of = (own: StepStatus, asks: Parameters<typeof sendBackOf>[4] = []) =>
       sendBackOf(PAST, filed(), land, reads({ ...done, land: own }), asks);
-    assert.equal(of('failed (check)')?.step, 'review');
+    assert.equal(of('failed (check)'), 'review');
     assert.equal(of('checking'), null);
     const ask = { step: 'review', round: 1, at: AT, merge: { target: 'implement', try: 2, onto: 'main', sha: 'abc' } };
     assert.equal(of('failed (check)', [ask]), null);

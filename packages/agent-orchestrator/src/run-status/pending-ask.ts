@@ -64,6 +64,13 @@ const standsOf = (of: AskOf, step: RunStepStatus, filed: AsksRead['filed']) => {
   } satisfies AskStands;
 };
 
+/** Whether what stops `step` offers the work of `loop` sent back (`nemia refresh`). */
+const sentBackTo = (step: RunStepStatus, loop: string) =>
+  [step.blocker, step.check?.blocker, ...(step.checks ?? []).map((c) => c.blocker)]
+    .flatMap((b) => b?.remedies ?? [])
+    .flatMap((r) => ('acts' in r ? r.acts : []))
+    .some(({ command, args: { step: to } }) => command === 'refresh' && to !== undefined && 'value' in to && to.value === loop);
+
 /**
  * Whether an ask of the step `of` is laid on `step`: the step itself, and for work sent back every step not done that offers the same loop:
  * the loop's own step, the failed one that sends back to it, and the gate whose files it carries.
@@ -72,7 +79,7 @@ const reaches = (act: PendingAskAct, of: string, ask: AskRead, step: RunStepStat
   if (act !== 'round' && act !== 'merge') return step.name === of;
   if (stepDone(step)) return false;
   const loop = ask.loop ?? of;
-  return step.name === of || step.name === loop || step.name === ask.gate || step.sendBack?.step === loop;
+  return step.name === of || step.name === loop || step.name === ask.gate || sentBackTo(step, loop);
 };
 
 /**

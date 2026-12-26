@@ -14,7 +14,7 @@ import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, namesInOrder, type Run } from '../record/record.ts';
 import { branchWord } from '../status/status.ts';
-import { stepsReading, type StepsReading } from '../object/read.verb.ts';
+import { stepsReading, type StepsReading, stepStop } from '../object/read.verb.ts';
 import { branchesToRead, countsLine, NO_RADIUS, lessonOf, resultBranchesOf } from '../branches/index.ts';
 import { branchStandings, type BranchReader } from '../branches/branches.store.ts';
 import { changesOf, type BranchChanges } from '../branches/changes.store.ts';
@@ -137,11 +137,19 @@ export const decisionRead = Effect.fn('decisionRead')(function* (id: string, how
   return answered(yield* decisionOf(at, how));
 });
 
-/** What stops each step waiting on you, a blocker for each of its checks that did not pass; nothing where none is stopped. */
-const blockersOf = (waitingOnYou: readonly string[], checks: StepsReading['checks']) => {
-  const blockers = waitingOnYou.flatMap((step) =>
-    (checks.get(step) ?? []).flatMap(({ name, blocker }) => (blocker === undefined ? [] : [{ step, check: name, blocker }])),
-  );
+/**
+ * What stops the run's steps: a blocker for each check that did not pass of each step waiting on you, and one for each step that stops for
+ * itself; nothing where none is stopped.
+ */
+const blockersOf = (at: StepsReading) => {
+  const { steps, checks } = at;
+  const blockers = steps.flatMap(({ name: step }) => {
+    const own = stepStop(at, step);
+    return [
+      ...(checks.get(step) ?? []).flatMap(({ name, blocker }) => (blocker?.pressable ? [{ step, check: name, blocker }] : [])),
+      ...(own === undefined ? [] : [{ step, blocker: own }]),
+    ];
+  });
   return blockers.length ? { blockers } : {};
 };
 
@@ -190,7 +198,7 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
     cost: decided.runCostSaid,
     overBudget: decided.overBudgetLine ?? null,
     ...loaded,
-    ...blockersOf(judged.waitingOnYou, at.checks),
+    ...blockersOf(at),
     commands: decided.commands,
     awaiting: d.kind === 'awaiting' ? { branches: d.branches, direct: d.direct } : null,
     collisions,

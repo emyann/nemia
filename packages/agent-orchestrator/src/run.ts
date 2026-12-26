@@ -22,7 +22,7 @@ export { answerRefusal, answerText, approvedAnswerText, askedQuestions, question
 export type { Answer, Asked, Question } from './question/index.ts';
 /** Re-exported for apps/api, which reads them from the `agent-orchestrator/run` subpath. */
 export { answerOf, messageRefusal, type EarlierTry } from './retry/index.ts';
-export { answerLines, deniedOffer, overBudgetLine, retriesDue, retryable, retryLines, retryRefusal, tryNote } from './retry/index.ts';
+export { overBudgetLine, retriesDue, retryable, retryRefusal, tryNote } from './retry/index.ts';
 export {
   BY_CAP,
   checkTaskId,
@@ -83,14 +83,14 @@ export {
   afterRefusal,
   gated,
   hasStarted,
-  holdAdvice,
+  holdMessage,
   holdRefusal,
   holdsOf,
   holdWord,
   runReady,
-  waitAdvice,
   waitedOn,
   waitingOn,
+  waitMessage,
   waitsOf,
   waitWord,
 } from './wait/wait.ts';
@@ -110,14 +110,14 @@ export { saidLines, saidWord } from './say/say.ts';
 export type { Said } from './say/say.ts';
 export { assess } from './tick/assess.ts';
 export type { Assessment } from './tick/assess.ts';
-export { acceptAsk, roundAsk, roundBudgetRefusal, roundDueNote, roundFiled, roundLines, roundsDue, spentRoundAsks } from './round/round.ts';
+export { acceptAsk, roundAsk, roundBudgetRefusal, roundDueNote, roundFiled, roundsDue, spentRoundAsks } from './round/round.ts';
 export { cancelPlan } from './cancel/cancel.ts';
 export { branchFates, checkLogsOf, forgetRefusal, heldWorktree, idRefusal, runWorktrees } from './forget/forget.ts';
 export type { AskName, ForgetHow, Forgot } from './forget/forget.ts';
 export { fromNote, inputRefusal, inputsLine, inputsNote } from './start/index.ts';
 export type { InputFile } from './start/index.ts';
 export { choicesOf, costLine, decision, runCostLines } from './decide/decide.ts';
-export type { DecideCommand, Decision, Offer, Merged } from './decide/decide.ts';
+export type { DecideCommand, Decision, Merged } from './decide/decide.ts';
 export { answerIn, deniedWords, harnessWaitLine, listing, onYouWords, shownNote, shownStatus, waitingWords } from './list/list.ts';
 export type { ListedPhase, Listing } from './list/list.ts';
 export { feedPhase, feedWords } from './feed/index.ts';

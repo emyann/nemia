@@ -25,9 +25,7 @@ import { closeoutHashOf } from '../closeout/index.ts';
 import type { Closeout } from '../closeout/closeout.ts';
 import type { EarlierTry } from '../retry/retry-ask.ts';
 import type { OutputSchema, StepSpec } from '../workflow.ts';
-import { aRead, names, namesFor, phases, run, step, STEPS } from '../../test/assessed.ts';
-import { decision } from '../decide/decide.ts';
-import { roundOffers } from './round.ts';
+import { names, namesFor, phases, run, step, STEPS } from '../../test/assessed.ts';
 
 const asked = () => true;
 const signedDone = () => ({ outcome: 'done' as const, summary: 's', artifacts: [], needs: undefined });
@@ -404,19 +402,6 @@ describe('roundFiled: a round moves every step of the loop behind it', () => {
     );
     assert.equal(budgetOf(BUDGETED_LOOP[0], { ...inRound(1), steps: filed }), 10);
   });
-});
-
-test('roundOffers: a loop out of rounds is offered its round, and never on a run called off, held or whose files are gone', () => {
-  const r = inRound(3);
-  const said = saidIn(3, true);
-  const d = decision(aRead(LOOP, r, { phaseOf: ALL_SUCCEEDED, signedOff: said, asked }), () => false);
-  assert.equal(d.kind, 'awaiting');
-  assert.ok(roundOffers(LOOP, r, d).length > 0, 'the unmarked run is offered its round');
-  for (const marks of [
-    { pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [], artifacts: { at: '2026-09-17T01:00:00.000Z', bytes: 1 } } },
-    { hold: { at: '2026-09-17T01:00:00.000Z', until: ['r-0'] } },
-  ] as Array<Partial<RepositoryRun>>)
-    assert.deepEqual(roundOffers(LOOP, inRound(3, marks), d), [], JSON.stringify(marks));
 });
 
 describe('roundAsk and acceptAsk: each refusal carries its cause and the step it is about, beside its words', () => {

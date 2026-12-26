@@ -23,21 +23,11 @@ import { askLine, type GateAsking } from '../step-asks/step-asks.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { AssessRead } from '../tick/assess.ts';
 import { hasStarted, type Wait } from '../wait/wait.ts';
-import { roundOffers } from '../round/round.ts';
 import { deniedWords, harnessWaitLine } from '../list/list.ts';
-import { choicesOf, costLine, runCostLines, runCostWords, type DecideCommand, type Decision } from './decide.ts';
+import { answerChoices, choicesOf, costLine, runCostLines, runCostWords, type DecideCommand, type Decision } from './decide.ts';
 import { acceptedLines, gateLines } from '../brief/index.ts';
 import { parseCloseout, type Closeout } from '../closeout/index.ts';
-import {
-  answerLines,
-  answerOf,
-  overBudgetLine,
-  retriesNamed,
-  retryOffers,
-  retryRefusal,
-  type Retry,
-  type RetryAsk,
-} from '../retry/index.ts';
+import { answerOf, overBudgetLine, retriesNamed, retryRefusal, type Retry, type RetryAsk } from '../retry/index.ts';
 import { timeline, type Timeline } from '../timeline/index.ts';
 import {
   checkReportsRead,
@@ -90,13 +80,8 @@ export type Decided = {
   /** The rounds the next tick files: asked for with `again: true`, or with `nemia retry --round`. */
   rounding: Round[];
   /**
-   * For each loop out of rounds, the `nemia retry --round` that goes once more (`roundLines`); for each step a person may try again, the
-   * `nemia retry` (`retryLines`).
-   */
-  offers: string[];
-  /**
-   * The commands a person may type on a run awaiting them (`choicesOf`), each a bare `nemia` or `git -C` line with its label: what the
-   * board offers and `nemia decide` prints. None on a run that awaits nobody.
+   * The commands a person may type on a run awaiting them (`choicesOf`), each a bare `nemia` or `git -C` line with its label and
+   * its act: what `nemia decide` prints beside what stops each step. None on a run that awaits nobody.
    */
   commands: DecideCommand[];
   /** The OVER BUDGET line, saying why each step over its budget is held (`overBudgetLine`); undefined with none. */
@@ -117,8 +102,6 @@ export type Decided = {
    * ask file, the `needs` off the engine's record of the try before, as the run's record keeps neither.
    */
   answers: Record<string, Answered>;
-  /** For each step that signed off blocked and may be tried again, the `nemia retry --message` that answers it (`answerLines`). */
-  answering: Record<string, string>;
   /**
    * For each gated step with something to say, what its gate says (`gateLines`): approved, when and with what words, or awaiting approval
    * and the commands.
@@ -291,7 +274,7 @@ function deniedLinesOf(run: Run, views: ReadonlyMap<string, TaskView>) {
 
 /**
  * The refusal of the first `nemia retry` a step's `needs` names that the store would refuse (`retriesNamed`, judged by `retryRefusal` on
- * the reading `nemia decide` holds), said beside its answer (`answerLines`), or undefined.
+ * the reading `nemia decide` holds), said beside its answer (`answerChoices`), or undefined.
  * @param steps The workflow's steps.
  * @param run The run's record.
  * @param read The reading `nemia decide` holds of the run, which the store's refusals are judged on; the answer takes the step's name.
@@ -326,8 +309,8 @@ export const needsRefusedOf = (steps: readonly StepSpec[], run: Run, read: Asses
  * so it says nothing of the run another reader of the same reading does not. Where the branches stand is the reading's (`at.git`, the
  * tick's last reading): the standings, the collisions and the cap's parents are read through it, and git is asked nothing.
  *
- * A cancelled, pruned or held run has no try or round due. Each line that would offer a verb (`retryLines`, `roundLines`, `answerLines`,
- * `overBudgetLine`, `gateLines`) says itself that it offers none, so the api's decision, which calls the same functions, says the same. The
+ * A cancelled, pruned or held run has no try or round due. Each line that would offer a verb (`answerChoices`, `overBudgetLine`,
+ * `gateLines`) says itself that it offers none, so the api's decision, which calls the same functions, says the same. The
  * cap on runs in flight, whose `WF_MAX_RUNS` before any pass is the program's `StoreConfig`'s, is read for whether a run nothing of which
  * is filed is held (`slotsOf`). Fails with a refusal a read threw.
  */
@@ -335,7 +318,7 @@ export const decidedOf = Effect.fn('decidedOf')(function* (at: StepsReading) {
   const { run, views, judged, git } = at;
   const config = yield* StoreConfig;
   const e = viewedOnce(seenBy(at.e, views));
-  const { phaseOf, signedOff: reader, asked, verdictOf, checkKillOf, roundAsks: rounds } = judged.read;
+  const { phaseOf, signedOff: reader, asked, verdictOf, roundAsks: rounds } = judged.read;
   const steps = [...at.steps];
   const { decision: d, assessed, spendOf } = judged;
   const closeouts = Object.fromEntries(Object.keys(run.steps).map((name) => [name, closeoutOf(views, run, name)]));
@@ -351,11 +334,8 @@ export const decidedOf = Effect.fn('decidedOf')(function* (at: StepsReading) {
   const runs = !hasStarted(run) && !run.cancelledAt ? yield* storeRuns() : [];
   const held = runs.length ? (yield* slotsOf(e, runs, config, passParents())).held.get(run.id) : undefined;
   const judgedItems = yield* proposalsJudged(run, steps, reader);
-  const offers = [
-    ...roundOffers(steps, run, d, spendOf),
-    ...mergeOffers(place, steps, run, d, rounds, phaseOf, reader, asked, spendOf, verdictOf),
-    ...retryOffers(steps, run, d, phaseOf, reader, asked, spendOf, verdictOf, checkKillOf, judged.read.tipOf),
-  ];
+  const merges = mergeOffers(place, steps, run, d, rounds, phaseOf, reader, asked, spendOf, verdictOf);
+  const answered = answerChoices(judged.read, assessed.stepWords, needsRefusedOf(steps, run, judged.read));
   const answer: Decided = {
     run,
     steps,
@@ -364,15 +344,13 @@ export const decidedOf = Effect.fn('decidedOf')(function* (at: StepsReading) {
     checks,
     retrying: assessed.retry,
     rounding: assessed.round,
-    offers: offers.map((o) => o.said),
-    commands: choicesOf(steps, run, d, offers),
+    commands: choicesOf(steps, run, d, answered, merges),
     overBudgetLine: overBudgetLine(steps, run, d, spendOf),
     used,
     costs: costsOf(steps, run, used, spendOf),
     runCost: runCostLines(run, spendOf),
     runCostSaid: runCostWords(run, spendOf),
     answers,
-    answering: answerLines(steps, run, d, phaseOf, reader, asked, spendOf, needsRefusedOf(steps, run, judged.read)),
     gates: withAsks(
       saidBy(gateLines(steps, run, phaseOf, reader, asked, verdictOf, spendOf, judgedItems), (name) => approvalOf(run, name)?.actor),
       judged.asking,

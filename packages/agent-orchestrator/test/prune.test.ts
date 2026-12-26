@@ -23,6 +23,7 @@ import type { EnginePhase } from '../src/views/views-words.ts';
 import type { Place } from '../src/place/place.store.ts';
 import type { PlaceRequests, PlaceVerb } from '../src/place/place.ts';
 import type { Turned } from '../src/runner.ts';
+import type { Decided } from '../src/decide/decide.verb.ts';
 import { scratch } from 'test-kit/scratch';
 import { decisionOn } from './screens.ts';
 import { prunedWords } from '../src/record/record.ts';
@@ -701,6 +702,9 @@ describe('`nemia prune` refused, then let through: what holds it is named with t
   );
 });
 
+/** The command a decision offers to answer `implement`, undefined where it offers none. */
+const answerIn = (d: Decided) => d.commands.find((c) => c.label === 'answer' && c.step === 'implement')?.command;
+
 describe('after a prune: what waits on a person is still offered, and nobody is asked; with its files gone too, a retry, a round, an approval and an acceptance are refused; a pass files nothing on an ask written by hand', () => {
   let b!: ReturnType<typeof board>;
   beforeAll(() => {
@@ -714,11 +718,11 @@ describe('after a prune: what waits on a person is still offered, and nobody is 
     async () => {
       const { run } = await aFinished(b);
       b.settle(`${run.id}-implement`, 'succeeded', { ...SIGNED, outcome: 'blocked', needs: 'a word' });
-      assert.ok((await runWith(b.e, decideRun(run.id))).answering.implement !== undefined, 'an answer is offered before the run is pruned');
+      assert.ok(answerIn(await runWith(b.e, decideRun(run.id))) !== undefined, 'an answer is offered before the run is pruned');
       assert.deepEqual((await listedOf(b.e, run.id)).listing.waitingOnYou, ['implement'], 'and `nemia get runs` says it waits on you');
       assert.equal((await runWith(b.e, prune(run.id, { yes: true, unmerged: true }))).kind, 'pruned');
       const torn = await runWith(b.e, decideRun(run.id));
-      names(torn.answering.implement, `nemia retry ${run.id} implement`);
+      names(answerIn(torn), `nemia retry ${run.id} implement`);
       assert.equal(waitsOnYou((await listedOf(b.e, run.id)).listing), false, 'its worktree gone, an answer is offered and nobody is asked');
       aShot(run.id);
       assert.equal((await runWith(b.e, prune(run.id, { artifacts: true, yes: true, unmerged: true }))).kind, 'pruned');
@@ -728,7 +732,7 @@ describe('after a prune: what waits on a person is still offered, and nobody is 
       await assert.rejects(runWith(b.e, approveRun(run.id, 'implement')), refusedNaming());
       await assert.rejects(runWith(b.e, acceptRun(run.id, 'implement', 'as it stands')), refusedNaming());
       const d = await runWith(b.e, decideRun(run.id));
-      assert.deepEqual([d.retrying, d.rounding, d.offers, d.answering], [[], [], [], {}], 'and nothing is offered');
+      assert.deepEqual([d.retrying, d.rounding, answerIn(d)], [[], [], undefined], 'and nothing is offered');
       assert.equal(waitsOnYou((await listedOf(b.e, run.id)).listing), false, 'and `nemia get runs` waits on nobody');
 
       plantAsk(ROOT, run.id, 'retry-implement-2', JSON.stringify({ mode: 'continue' }));
@@ -747,12 +751,7 @@ describe('after a prune: what waits on a person is still offered, and nobody is 
       const { run, repo } = await aFinished(b, { budget: 3, costUsd: 3.4, closeout: { ...SIGNED, outcome: 'blocked', needs: 'a word' } });
       const before = await runWith(b.e, decideRun(run.id));
       names(before.overBudgetLine, 'OVER BUDGET, waiting on you: implement ($3.40 of $3)');
-      assert.match(
-        before.offers.join('\n'),
-        new RegExp(`:  nemia retry ${run.id} implement --budget <amount>`),
-        'its raise is offered before',
-      );
-      names(before.answering.implement, '$3.40', `nemia retry ${run.id} implement --budget <amount> --message "<answer>"`);
+      assert.equal(answerIn(before), `nemia retry ${run.id} implement --message '<answer>' --budget '<amount>'`);
       assert.deepEqual((await listedOf(b.e, run.id)).listing.waitingOnYou, ['implement']);
       assert.equal(
         (await runWith(b.e, prune(run.id, { yes: true, unmerged: true }))).kind,
@@ -765,8 +764,7 @@ describe('after a prune: what waits on a person is still offered, and nobody is 
       assert.equal(d.decision.kind, 'awaiting', 'still a run to decide: its branch holds its work');
       names(d.overBudgetLine, 'OVER BUDGET: implement ($3.40 of $3)');
       assert.ok(!d.overBudgetLine!.includes('waiting on you'), d.overBudgetLine);
-      names(d.offers.join('\n'), `nemia retry ${run.id} implement --budget <amount>`);
-      names(d.answering.implement, `nemia retry ${run.id} implement --budget <amount> --message "<answer>"`);
+      assert.equal(answerIn(d), answerIn(before));
       const said = await decisionOn(stage, run.id);
       const screen = JSON.stringify(said.decision);
       assert.equal(
@@ -823,7 +821,7 @@ describe('after a prune: what waits on a person is still offered, and nobody is 
       assert.deepEqual(
         w.commands.map((x) => [x.label, x.command]),
         [
-          ['once more', `nemia retry ${run.id} implement --budget <amount>`],
+          ['answer', `nemia retry ${run.id} implement --message '<answer>' --budget '<amount>'`],
           ['merge it', `git -C ${repo} merge --no-ff wf/${run.id}/run`],
           ['drop it', `git -C ${repo} branch -D wf/${run.id}/run`],
         ],

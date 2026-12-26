@@ -29,7 +29,7 @@ const stepOf = (extra: Partial<StepSpec>) => ({ name: 'implement', check: 'npm t
 const FIRST: TryRead = {
   try: 1,
   conditions: undefined,
-  offered: { runId: 'r-1', namespace: 'shop', current: true, waitsOnPerson: true, pastCap: false },
+  offered: { runId: 'r-1', namespace: 'shop', current: true, waitsOnPerson: true, pastCap: false, loop: null },
 };
 
 /** The served check of a step whose one check ran as `view`. */

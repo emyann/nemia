@@ -1,8 +1,8 @@
 /**
  * What a run waits on before its steps are filed, as tables of the pure functions that judge it: readiness under `after` (`runReady`,
- * `waitingOn`, `hasStarted`, `gated`), why a parent may never succeed and its words (`waitsOf`, `waitWord`, `waitAdvice`), the waits a
+ * `waitingOn`, `hasStarted`, `gated`), why a parent may never succeed and its words (`waitsOf`, `waitWord`, `waitMessage`), the waits a
  * listing says, what `nemia start --after` refuses
- * (`afterRefusal`), where a wait stands (`waitStanding`), and a person's hold in words (`holdsOf`, `holdWord`, `holdAdvice`,
+ * (`afterRefusal`), where a wait stands (`waitStanding`), and a person's hold in words (`holdsOf`, `holdWord`, `holdMessage`,
  * `heldLater`). Pure: no disk, no engine.
  *
  * The same waits told over a store, the test place and the engine's stand-in — a diamond plan, a parent that will not land, context
@@ -14,13 +14,13 @@ import {
   afterRefusal,
   gated,
   hasStarted,
-  holdAdvice,
+  holdMessage,
   holdsOf,
   holdWord,
   runEdges,
   runReady,
-  waitAdvice,
   waitingOn,
+  waitMessage,
   waitsOf,
   waitStanding,
   waitWord,
@@ -31,7 +31,7 @@ import { listing } from '../list/list.ts';
 import { assess } from '../tick/assess.ts';
 import { heldLater } from '../round/round.ts';
 import type { RepositoryRun, Run, TaskPhase } from '../record/record.ts';
-import { aRead, listingInput, phases, run, step, STEPS } from '../../test/assessed.ts';
+import { aRead, listingInput, names, phases, run, step, STEPS } from '../../test/assessed.ts';
 
 /** A `released` that answers yes for these runs, and keeps every run it was asked about. */
 const releasedOnly = (...ids: string[]) => {
@@ -100,7 +100,7 @@ test('a run at its join waits on each part, so a wait of a part on it goes round
   assert.deepEqual(waitsOn(run({}, { id: 'p-1', steps: { gather: { taskId: null, join: { ...join, passedAt: join.since } } } })), []);
 });
 
-describe('`waitsOf` says why a parent may never succeed — no such run, cancelled, failed — and `waitWord` and `waitAdvice` say it', () => {
+describe('`waitsOf` says why a parent may never succeed — no such run, cancelled, failed — and `waitWord` says it', () => {
   const child = run({ implement: null, review: null }, { id: 'c-1', after: ['a-1', 'b-2', 'x-9', 'f-3', 'ok-4'] });
   let waits!: Wait[];
   beforeAll(() => {
@@ -119,19 +119,10 @@ describe('`waitsOf` says why a parent may never succeed — no such run, cancell
   test('`waitWord` names each, and why it may never succeed', () => {
     assert.equal(waitWord(waits), 'waiting on a-1, b-2 (cancelled), x-9 (no such run), f-3 (failed)');
   });
-  test('`waitAdvice` says why each never succeeds, and the ways out: retry or release it, cancel this run, or start without it', () => {
-    assert.equal(
-      waitAdvice(child, waits),
-      `b-2 was cancelled at ${at}, and a cancelled run never succeeds; the store has no run x-9; f-3 failed, and a failed run does not succeed on its own` +
-        ' — yours to resolve: nemia release b-2, or nemia retry f-3, or nemia release f-3, or nemia cancel c-1, or start the work again without --after b-2 --after x-9 --after f-3',
-    );
-  });
-  test('`waitAdvice` of parents that may still succeed: nothing to decide yet, one or two named', () => {
-    assert.equal(waitAdvice(child, [{ run: 'a-1' }]), 'nothing of c-1 is filed until a-1 has succeeded; nothing to decide yet');
-    assert.equal(
-      waitAdvice(child, [{ run: 'a-1' }, { run: 'b-2' }]),
-      'nothing of c-1 is filed until a-1 and b-2 have succeeded; nothing to decide yet',
-    );
+  test('`waitMessage`: none where one never will without a person, else what is filed once they have', () => {
+    assert.equal(waitMessage(child, waits), null);
+    names(waitMessage(child, [{ run: 'a-1' }]), 'c-1', 'a-1');
+    names(waitMessage(child, [{ run: 'a-1' }, { run: 'b-2' }]), 'c-1', 'a-1 and b-2');
   });
 });
 
@@ -145,7 +136,7 @@ describe('`waitsOf` of a parent that asks its own person: the child waits on the
   };
   const parentOf = (id: string) => parents[id] ?? ({ standing: { kind: 'yours', why: 'missing' } } satisfies ParentRun);
   const waitsAfter = (parent: string) => waitsOf(run({ implement: null }, { id: 'c-1', after: [parent] }), parentOf);
-  const onYou = (parent: string) => waitAdvice(run({ implement: null }, { id: 'c-1' }), waitsAfter(parent)).includes('yours to resolve');
+  const onYou = (parent: string) => waitMessage(run({ implement: null }, { id: 'c-1' }), waitsAfter(parent)) === null;
   const cases: Array<[string, string, Wait[], boolean]> = [
     ['a parent at its gate', 'g-1', [{ run: 'g-1' }], false],
     ['a parent that failed and asks its person (a check that refused, a step at its gate)', 'f-2', [{ run: 'f-2' }], false],
@@ -311,8 +302,8 @@ describe('REFUSED by name at `nemia start --after` (`afterRefusal`), read from t
   });
 });
 
-describe('a hold in words: `holdsOf` says what holds a run, `holdWord` and `holdAdvice` say it and what is left to a person', () => {
-  const r = { id: 'r-1', branch: 'main' } as Parameters<typeof holdAdvice>[0];
+describe('a hold in words: `holdsOf` says what holds a run, `holdWord` says it, and `holdMessage` what is left', () => {
+  const r = { id: 'r-1', branch: 'main' } as Parameters<typeof holdMessage>[0];
   const said = { why: 'merge conflicts', by: 'operator' };
   const words: Array<[string, Wait[], Parameters<typeof holdWord>[1] | undefined, string]> = [
     ['one run', [{ run: 'a-1' }], undefined, 'held until a-1 succeeds'],
@@ -340,29 +331,14 @@ describe('a hold in words: `holdsOf` says what holds a run, `holdWord` and `hold
   for (const [what, waits, given, line] of words) {
     test(`holdWord: ${what}`, () => assert.equal(holdWord(waits, given), line));
   }
-  const advice: Array<[string, Wait[], string]> = [
-    [
-      'a run that may still succeed',
-      [{ run: 'a-1' }],
-      'nothing of r-1 is filed, and nothing is asked of you, until a-1 has succeeded; to go on before then: nemia hold r-1 --off',
-    ],
-    [
-      'no such run',
-      [{ run: 'a-1', missing: true }],
-      'the store has no run a-1 — yours to resolve: nemia hold r-1 --off, or nemia cancel r-1',
-    ],
-    [
-      'a hold that names no run',
-      [],
-      'nothing of r-1 is filed, and nothing is asked of you, until a person lifts the hold; to go on: nemia hold r-1 --off',
-    ],
-  ];
-  for (const [what, waits, line] of advice) {
-    test(`holdAdvice: ${what}`, () => assert.equal(holdAdvice(r, waits), line));
-  }
+  test('`holdMessage`: what is not filed and until when; none where a run it names never succeeds without a person', () => {
+    names(holdMessage(r, [{ run: 'a-1' }]), 'r-1', 'a-1');
+    names(holdMessage(r, []), 'r-1');
+    assert.equal(holdMessage(r, [{ run: 'a-1', missing: true }]), null);
+  });
   test('never that the run waits on you', () => {
     for (const w of [[{ run: 'a-1' }], [{ run: 'a-1', missing: true as const }], [{ run: 'a-1', released: true as const }], []])
-      assert.doesNotMatch(`${holdWord(w)} ${holdAdvice(r, w)}`, /waiting on you/);
+      assert.doesNotMatch(`${holdWord(w)} ${holdMessage(r, w)}`, /waiting on you/);
   });
   test('`holdsOf`: one run not released is the whole of what holds it; all released, each named as released', () => {
     const held = { ...r, hold: { at: 't', until: ['a-1', 'b-2'] } } as Parameters<typeof holdsOf>[0];

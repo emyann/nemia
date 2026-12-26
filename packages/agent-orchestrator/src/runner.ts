@@ -95,7 +95,7 @@ export type { HarnessQuota, HeardQuota, QuotaLimit } from './runtime-client.ts';
 export { unreadableJournal } from './runtime-client.ts';
 export { filesPrunedWords, pruneLines, prunedBytes, prunedKept, prunedWords, pruneRefusal, pruningBytes, sizeOf } from './run.ts';
 export type { FeedWords, Hold, PlaceKind, Pruned, Pruning, RepositoryRun } from './run.ts';
-export { BY_CAP, heldRefusal, holdAdvice, holdRefusal, holdsOf, holdWord, oneLine, WHY_CAP } from './run.ts';
+export { BY_CAP, heldRefusal, holdMessage, holdRefusal, holdsOf, holdWord, oneLine, WHY_CAP } from './run.ts';
 export {
   acceptAsk,
   acceptanceOf,
@@ -130,7 +130,7 @@ export {
   stepSpend,
   taskSpend,
   tryNote,
-  waitAdvice,
+  waitMessage,
   waitWord,
 } from './run.ts';
 export { envelopeRefusals, outputLines } from './closeout/index.ts';

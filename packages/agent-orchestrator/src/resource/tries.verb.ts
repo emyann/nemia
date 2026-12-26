@@ -479,7 +479,7 @@ export function triesOf(
   const step = steps.find((s) => s.name === name) ?? bare(name);
   const record = run.steps[name];
   const earlier = record?.tries ?? [];
-  const offered = { runId: run.id, namespace: runNamespace(run.factory), current: false, waitsOnPerson: false, pastCap: false };
+  const offered = { runId: run.id, namespace: runNamespace(run.factory), current: false, waitsOnPerson: false, pastCap: false, loop: null };
   const checksAt = (t: EarlierTry, n: number) => {
     const checks = checksIn(step, t.check, views, stderr, { try: n, conditions: record?.earlierConditions?.[n], offered });
     return { check: decidingCheck(checks), ...severalChecks(checks) };

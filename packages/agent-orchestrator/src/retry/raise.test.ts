@@ -6,11 +6,12 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Closeout } from '../closeout/closeout.ts';
-import { decision } from '../decide/decide.ts';
+import { answerChoices, decision } from '../decide/decide.ts';
 import type { Run, TaskPhase } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { SpendOf } from '../status/status.ts';
-import { answerLines, overBudgetLine, retryOffers, stepRaise, type RaiseReads } from './retry.ts';
+import { assess } from '../tick/assess.ts';
+import { overBudgetLine, stepRaise, type RaiseReads } from './retry.ts';
 import { aRead, phases, run, step } from '../../test/assessed.ts';
 
 const asked = () => true;
@@ -27,7 +28,7 @@ const reads = (phaseOf: (id: string) => TaskPhase, closeoutOf: (name: string) =>
   }) satisfies RaiseReads;
 
 describe('decide names the raise the run page shows: one judgement, read by both', () => {
-  test('a try over its budget, signed off blocked: the answer line asks for a budget above the raise', () => {
+  test('a try over its budget, signed off blocked: the answer asks for a budget above the raise', () => {
     const steps: StepSpec[] = [{ ...step('implement'), budget: 3 }, step('review', ['implement'])];
     const r = run({ implement: 't1', review: null });
     const spent = spends({ t1: 4 });
@@ -38,12 +39,10 @@ describe('decide names the raise the run page shows: one judgement, read by both
         | undefined;
     const raise = stepRaise(steps[0], r, steps, reads(settled, stuck), spent);
     assert.deepEqual(raise, { by: 'retry', above: 4, said: '$4.00', modes: ['continue', 'fresh'], own: 'blocked' });
-    const d = decision(
-      aRead(steps, r, { phaseOf: settled, signedOff: stuck, asked, sessionBlocked: () => false, spendOf: spent }),
-      nothingShipped,
-    );
-    const line = answerLines(steps, r, d, settled, stuck, asked, spent).implement ?? '';
-    assert.ok(line.includes(`its cap raised above ${raise?.said}:`), line);
+    const read = aRead(steps, r, { phaseOf: settled, signedOff: stuck, asked, sessionBlocked: () => false, spendOf: spent });
+    const [answer] = answerChoices(read, assess(read).stepWords);
+    assert.ok(answer?.said?.includes(`above ${raise?.said}`), JSON.stringify(answer));
+    assert.deepEqual(answer?.act?.args.budget, { open: 'amount' });
   });
   test('a loop whose round waits on a step over its budget: raised by round, above what that step cost', () => {
     const steps: StepSpec[] = [
@@ -91,17 +90,15 @@ describe('decide names the raise the run page shows: one judgement, read by both
       { pruned: { at: '2026-09-17T01:00:00.000Z', worktrees: [], artifacts: { at: '2026-09-17T01:00:00.000Z', bytes: 1 } } },
       { hold: { at: '2026-01-01T01:00:00Z', until: ['r-0'] } },
     ];
-    const d = decision(
-      aRead(steps, run({ implement: 't1' }), { phaseOf: settled, signedOff: stuck, asked, sessionBlocked: () => false, spendOf: spent }),
-      nothingShipped,
-    );
-    assert.equal(d.kind, 'awaiting', 'the run unmarked waits on the person');
+    const answersOn = (r: Run) => {
+      const read = aRead(steps, r, { phaseOf: settled, signedOff: stuck, asked, sessionBlocked: () => false, spendOf: spent });
+      return answerChoices(read, assess(read).stepWords);
+    };
     for (const off of offs) {
       const r = run({ implement: 't1' }, off as object);
       assert.equal(stepRaise(steps[0], r, steps, reads(settled, stuck), spent), null);
-      assert.deepEqual(answerLines(steps, r, d, settled, stuck, asked, spent), {}, 'no answer line: the ask would not be honoured');
-      assert.deepEqual(retryOffers(steps, r, d, settled, stuck, asked, spent), [], 'no try offered: the ask would not be honoured');
+      assert.deepEqual(answersOn(r), [], 'no answer offered: the ask would not be honoured');
     }
-    assert.notDeepEqual(answerLines(steps, run({ implement: 't1' }), d, settled, stuck, asked, spent), {}, 'unmarked, it is answered');
+    assert.equal(answersOn(run({ implement: 't1' })).length, 1, 'unmarked, it is answered');
   });
 });

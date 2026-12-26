@@ -30,7 +30,8 @@ import type { EngineService } from '../src/runtime-client.ts';
 import type { PlaceService } from '../src/place/place.store.ts';
 import type { EnginePhase } from '../src/views/views-words.ts';
 import { scratch } from 'test-kit/scratch';
-import { decidedOn, decisionOf, decisionOn } from './screens.ts';
+import { decidedOn, decisionOf, decisionOn, offeredBy } from './screens.ts';
+import { names } from './assessed.ts';
 import { placeOver, unreadBy } from './place-over.ts';
 import { staged, story } from './story.ts';
 import {
@@ -616,16 +617,10 @@ describe('a step retried, answered, over its budget and nudged: what `nemia deci
     const asking = await decidedOn(stage, id);
     const closeout = asking.closeouts.implement;
     assert.equal(closeout && !('error' in closeout) ? closeout.needs : closeout, 'Rename --flag, or keep it?');
-    assert.equal(
-      asking.answering.implement,
-      `to answer it:  nemia retry ${id} implement --message "<answer>"`,
+    assert.deepEqual(
+      asking.commands.filter((c) => c.label === 'answer').map((c) => c.command),
+      [`nemia retry ${id} implement --message '<answer>'`],
       'the question, and the command that answers it',
-    );
-    assert.ok(
-      asking.offers.includes(
-        `implement: blocked. Continue its session, told what happened:  nemia retry ${id} implement  (--fresh, or --model <m>, for a new session)`,
-      ),
-      asking.offers.join('\n'),
     );
     assert.deepEqual(asking.answers, {}, 'nothing answered yet');
   });
@@ -699,16 +694,13 @@ describe('a step retried, answered, over its budget and nudged: what `nemia deci
         const run = await started({ brief: `add sub, ${own}`, repo: aRepo(), workflowDir: budgeted(), isolate: false });
         await tick(run.id);
         settle(`${run.id}-implement`, phase, { usage: { costUsd: 3.4 } });
-        const { d, decided } = await decidable(run.id);
+        const { d, decided, read } = await decidable(run.id);
         assert.deepEqual(banner(awaitingOf(decided)), ['implement'], `${own}, with no closeout: why it stopped`);
         assert.match(d.overBudget ?? '', /^OVER BUDGET, waiting on you: implement \(\$3\.40 of \$3\)/, 'and why nothing more is filed');
-        const offer = decided.offers.find((l) => l.startsWith(`implement: over budget (${own}), $3.40 of $3.`));
-        assert.ok(offer?.includes(`nemia retry ${run.id} implement --budget <amount>`), decided.offers.join('\n'));
+        const [stop] = d.blockers ?? [];
+        names(stop?.blocker.message, '$3.40', '$3');
+        assert.ok(offeredBy(read).includes(`nemia retry ${run.id} implement --budget '<amount>'`), offeredBy(read).join('\n'));
         assert.equal(decided.costs.implement, 'cost  $3.40 · budget $3');
-        assert.ok(
-          !JSON.stringify([d.overBudget, decided.offers]).includes('its tries have cost its budget: or more'),
-          'the shared reason is gone',
-        );
       }
     },
   );

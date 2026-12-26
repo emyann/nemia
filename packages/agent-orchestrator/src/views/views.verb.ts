@@ -34,12 +34,12 @@ import { holdsTheRun } from '../phase/phase.ts';
 import { taskSpend, type SpendOf } from '../status/status.ts';
 import { type Consumed } from '../usage/usage.ts';
 import { waitedOn, waitStanding, type ParentRun } from '../wait/wait.ts';
-import { assess, type Assessment } from '../tick/assess.ts';
+import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import { parseCloseout, type Closeout } from '../closeout/index.ts';
 import { taskUsage } from '../timeline/index.ts';
 import { stepsOrWhy } from '../steps/steps.verb.ts';
 import { parentRecord } from '../steps/steps.verb.ts';
-import { continuesFrom } from '../retry/index.ts';
+import { continuesFrom, retryRefusal } from '../retry/index.ts';
 import { verbOf } from '../engine-verbs/engine-verbs.verb.ts';
 import { blockedWord, currentTurn, killedMemoryOf, phaseOfView, unsignedEnd, wordOfView, type EnginePhase } from './views-words.ts';
 import { outOfMemory } from '../out-of-memory/index.ts';
@@ -740,10 +740,26 @@ const parentReadAtRest = Effect.fn('parentOf')(function* (id: string) {
     return phase === 'pending' || phase === 'running';
   });
   return {
-    parent: { ...known, standing, ...(asking ? { asks: true } : {}) } satisfies ParentRun,
+    parent: {
+      ...known,
+      standing,
+      ...(asking ? { asks: true } : {}),
+      ...(assessed.status === 'failed' ? triedOn(read) : {}),
+    } satisfies ParentRun,
     atRest: keptAtRest({ known: true, unread: false, ending: runEndingOf(assessed.status), inFlight, due: somethingDue(assessed) }),
   };
 });
+
+/** The first step of a failed run that `nemia retry` takes another try of with nothing said (`retryRefusal`): none where none does. */
+const triedOn = (read: AssessRead) => {
+  const { steps, run, phaseOf, signedOff, asked, verdictOf, asks, spendOf, checkKillOf, tipOf } = read;
+  const how = { mode: 'continue' } as const;
+  const step = steps.find(
+    ({ name }) =>
+      retryRefusal(steps, run, name, how, phaseOf, signedOff, asked, verdictOf, asks, () => false, spendOf, checkKillOf, tipOf) === null,
+  );
+  return step === undefined ? {} : { tried: step.name };
+};
 
 /**
  * Whether an assessment has something the pass would file or hold for the pause: a step ready, a node to send, a check, a try or a round
@@ -807,7 +823,9 @@ export const keptParent = Effect.fn('keptParent')(function* (id: string, parents
   }
   const { parent, atRest } = yield* parentReadAtRest(id);
   if (kept !== undefined && stamp !== undefined && kept.stamp === stamp) {
-    const same = JSON.stringify([kept.value.standing, kept.value.asks]) === JSON.stringify([parent.standing, parent.asks]);
+    const same =
+      JSON.stringify([kept.value.standing, kept.value.asks, kept.value.tried]) ===
+      JSON.stringify([parent.standing, parent.asks, parent.tried]);
     if (!same)
       throw new Error(
         `The pass kept ${id} as a run read at rest, and read afresh it stands differently (WF_VERIFY_REST): a task of it moved with no write to its row, or \`keptAtRest\` trusts what it should not.`,

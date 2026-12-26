@@ -139,7 +139,7 @@ const readOthers = Effect.fnUntraced(function* (e: Engine, run: Run, reads: RunR
  *   or the next pass would commit a person's edits as the step's.
  * - lifts a person's hold on the pass that reads every run and card it names succeeded or released (`holdLifts`), and goes on on that
  *   pass. A lift sticks, as a start after `--after` does; only the hold this pass read is lifted, so one put again since stays; and one
- *   that names no run is never lifted here (`holdAdvice`).
+ *   that names no run is never lifted here (`holdMessage`).
  * - closes each step's task held open that waits for a word nobody is to give (`holdsOpen`): an ungated step that signed off, a gate a
  *   person approved, a run called off. What waits on it is filed on this same pass, since the run reads it settled once it signed
  *   (`phaseOfView`); a close the engine refuses is a note, and asked again by the next pass.

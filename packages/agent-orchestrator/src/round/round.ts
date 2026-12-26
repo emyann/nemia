@@ -1,7 +1,6 @@
 /**
  * A loop's rounds: those due now (`roundsDue`) and the steps once one is filed (`roundFiled`), what `nemia retry --round` and `nemia
- * approve` ask and refuse (`roundAsk`, `acceptAsk`), and what `nemia get runs` and `nemia decide` say of a loop (`roundDueNote`,
- * `roundLines`). Pure.
+ * approve` ask and refuse (`roundAsk`, `acceptAsk`), and what `nemia get runs` says of a loop (`roundDueNote`). Pure.
  */
 import { filedOn } from '../pinned/pinned.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
@@ -43,7 +42,6 @@ import { loopSpan } from '../workflow/index.ts';
 import type { EarlierTry, TryCause } from '../retry/index.ts';
 import { filesGoneRefusal, filesGoneWords, heldRefusal } from '../forget/prune/prune.ts';
 import { heldOn, holdWord } from '../wait/wait.ts';
-import type { Decision } from '../decide/decide.ts';
 import { followersOf, mergeDue, mergeDueNote, mergeNote, mergeSpent, mergeWaits, stepWorking } from '../merge/merge.ts';
 import type { Verdict } from '../check/index.ts';
 
@@ -713,55 +711,3 @@ export const heldLater = (hold: Hold, what: string) => `${holdWord(heldOn(hold),
 /** The steps of a loop over their budget, in words: `implement has cost $4.20 of its $3 budget`. */
 const overWords = (over: ReadonlyArray<{ name: string; spent: Spend; cap: number }>) =>
   over.map((o) => `${o.name} has cost ${spentWord(o.spent)} of its ${budgetWord(o.cap)} budget`).join(', and ');
-
-/**
- * What `nemia decide` offers for each loop out of rounds, and each whose round waits on a step's budget: the `nemia retry --round` that
- * takes it once more, with `--budget` where a step of it is over its budget, and what that files. Pure. `spendOf` as `stepStatus` takes it.
- *
- * None on a run whose files are gone (`filesGoneRefusal`), nor on a held one (`heldRefusal`). A loop over budget and not held for it, its
- * own try stopped, is `retryLines`' to offer. `nemia approve` is offered only out of rounds: below the cap the run goes round itself, and
- * on a round held for a budget raising it is the way on (`acceptAsk`). Each offer is its sentence and the bare command it ends on
- * (`Offer`), the sentence written around the command.
- * @param steps The workflow the run is judged by: its loops, their steps, and what waits on each.
- * @param run The run the offers are for.
- * @param d What the run waits on (`Decision`): only an awaiting one names loops out of rounds or held on a budget.
- * @param spendOf What each task's sessions cost (`taskSpend`): what holds a loop whose step is over its budget. Left out, nothing has cost.
- */
-export function roundOffers(steps: readonly StepSpec[], run: Run, d: Decision, spendOf: SpendOf = () => undefined) {
-  if (d.kind !== 'awaiting' || !takesAsks(askedOf(run))) return [];
-  return steps
-    .filter((s) => s.loop && (d.exhausted.includes(s.name) || d.overBudget.includes(s.name)))
-    .flatMap((looping) => {
-      const name = looping.name;
-      const over = loopOver(steps, looping, run, spendOf);
-      const exhausted = d.exhausted.includes(name);
-      if (!exhausted && !over.length) return [];
-      const raise = over.length ? `, and ${overWords(over)}` : '';
-      const once = over.length ? `, its cap raised above ${dollars(Math.max(...over.map((o) => o.spent.usd)))}` : '';
-      const why = exhausted ? `\`rounds: ${capOf(looping)}\` are spent${raise}` : overWords(over);
-      const round = `nemia retry ${run.id} ${name} --round${over.length ? ' --budget <amount>' : ''}`;
-      const offer = (command: string, before: string) => ({ step: name, command, said: `${name}: ${before}:  ${command}` });
-      const again = offer(
-        round,
-        `it asked for round ${roundOf(run, name) + 1}, and ${why}. Its findings are below. Once more${once} — ${looping.loop} continued, then a new ${name}`,
-      );
-      if (!exhausted) return [again];
-      const after = steps.filter((s) => s.after.includes(name)).map((s) => s.name);
-      const then = after.length
-        ? `${andList(after)} ${after.length > 1 ? 'are' : 'is'} filed and handed them with your words`
-        : 'the run ends with them on the record';
-      return [
-        again,
-        offer(
-          `nemia approve ${run.id} ${name} --message "<why>"`,
-          `enough — go on with what is there; its findings stay on the record, and ${then}`,
-        ),
-      ];
-    });
-}
-
-/**
- * What `nemia decide` offers for each loop out of rounds, as its lines: each offer's sentence (`roundOffers`). Pure.
- * @param args What `roundOffers` takes: the workflow, the run, what it waits on and what each task cost.
- */
-export const roundLines = (...args: Parameters<typeof roundOffers>) => roundOffers(...args).map((o) => o.said);

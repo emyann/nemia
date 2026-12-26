@@ -259,12 +259,12 @@ export default {
       await page.goto(new URL(`/runs/${OUTCOME.id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
 
-      const again = (await openedPart(page, 'quiet')).locator('[data-part-asks] [data-offer="try-again"][data-step="quiet"]');
+      const stopped = (await openedPart(page, 'quiet')).locator('[data-part-asks] [data-fixes="quiet"]');
       await expectVisible(
-        again.filter({ hasText: 'quiet gave no closeout the run accepts' }),
-        'the row that offers a try of an unsigned step says no closeout was accepted',
+        stopped.locator('[data-blocked-message]', { hasText: 'closeout' }),
+        'the fixes of an unsigned step say its session gave no closeout',
       );
-      await photograph(again, path.join(OUT, `outcome-unsigned-offer-${await themeOf(page)}.png`));
+      await photograph(stopped, path.join(OUT, `outcome-unsigned-offer-${await themeOf(page)}.png`));
 
       const review = await outputOf(page, 'review');
       await expectVisible(

@@ -99,7 +99,7 @@ import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { type Gate, type GatedRun, acceptedAt, acceptedHere, awaitingFiles, blendedWith, filesSaid, gatesBefore } from './accepted.ts';
 import { type Checkout, landWrite, localWrite, turnWrite } from './land-write.ts';
-import { Unmerged, lacksBase, refresh } from './refresh.ts';
+import { FailedOnConflict, Unmerged, lacksBase, refresh } from './refresh.ts';
 import { type At, type Mend, MENDS, type Remedies, mended, sendBack } from './remedies.ts';
 import { SENT_BACK, forwarded, sentBack } from './send-back.ts';
 import type { StateOf, Written } from './land-states.ts';
@@ -499,7 +499,8 @@ function broughtUp<S extends 'True' | 'Unknown'>(
   } catch (err) {
     if (!(err instanceof Refusal) || err instanceof Unread) throw err;
     if (err instanceof Unmerged) return sentBackOnGithub(r, err.files, { message: err.message, reason: 'RefreshRefused' });
-    return personal(err.message, 'RefreshRefused', mended(r, err.mend ?? MENDS.git(process.cwd())));
+    const fixes = mended(r, err.mend ?? MENDS.git(process.cwd()));
+    return personal(err.message, 'RefreshRefused', err instanceof FailedOnConflict ? [sendBack(r, true)[0], ...fixes] : fixes);
   }
 }
 

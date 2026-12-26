@@ -421,6 +421,19 @@ started keep the landing scripts they began with. The landing programs move at o
 A rule of `pullRequestLabels` that no run can match is now refused, such as one on `kind`, a label key Nemia keeps for itself. Rename that
 key first.
 
+## Upgrading to 21.0.1
+
+In version 21.0.1, a landing that conflicts with the base goes back to implement even where your `landingRefresh` or `landingInstall`
+command fails on the conflict. Before, it waited for you. A command that fails with no conflict still does.
+
+github-landing moves to 3.0.1 and needs it. Upgrade both together:
+
+```bash
+nemia factory upgrade myapp --to 21.0.1 --add-on github-landing --dry-run
+```
+
+Then run the command the preview prints.
+
 ## Moving onto it from another template
 
 A factory applied from a different template, such as one you made by hand, can switch to sdlc through an upgrade. Because the two

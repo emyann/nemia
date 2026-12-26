@@ -47,7 +47,7 @@ const SAID = {
   pushDeclined: MENDS.pushDeclined(BRANCH),
   nested: MENDS.nested(BRANCH),
   unclean: MENDS.unclean('/a/folder'),
-  commandFailed: MENDS.commandFailed('landingRefresh', '/a/folder', BRANCH, true),
+  commandFailed: MENDS.commandFailed('landingRefresh', { at: '/a/folder', onto: BRANCH }, true),
   unstaged: MENDS.unstaged(),
   outside: MENDS.outside(),
   git: MENDS.git('/a/folder'),

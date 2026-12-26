@@ -270,12 +270,16 @@ export const MENDS = {
     hint: `In ${folder}, commit the changes or put them aside. End a merge left in progress with \`git merge --abort\`.`,
     once: 'it is clean',
   }),
-  /** A command of the factory's, its setting `setting`, that failed on `onto` merged in the checkout `at`, nothing installed if `bare`. */
-  commandFailed: (setting: string, at: string, onto: string, bare = false) => ({
+  /**
+   * A command of the factory's, its setting `setting`, that failed on the base merged in, nothing installed if `bare`: where to `see` it
+   * fail, the base `onto` merged in the checkout `at`, or undefined where that merge conflicts, which nobody is sent to make by hand.
+   */
+  commandFailed: (setting: string, see: { at: string; onto: string } | undefined, bare = false) => ({
     name: 'Fix what the command names',
     hint:
-      `Fix the factory's setting \`${setting}\`, or what it reads on the branch and the base. To see it fail, run it in ${at} after ` +
-      `\`git merge --no-ff --no-commit origin/${onto}\`.${bare ? ' Where it needs a dependency the base added, set `landingInstall`.' : ''}`,
+      `Fix the factory's setting \`${setting}\`, or what it reads on the branch and the base.` +
+      (see ? ` To see it fail, run it in ${see.at} after \`git merge --no-ff --no-commit origin/${see.onto}\`.` : '') +
+      (bare ? ' Where it needs a dependency the base added, set `landingInstall`.' : ''),
     once: 'it passes',
   }),
   /** An install or a refresh that left files out of the index. */

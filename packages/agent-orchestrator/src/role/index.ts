@@ -6,5 +6,4 @@ export type { AccessDocument } from './applied.ts';
 export { GATES_NAME, adminAlone, builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
 export { escalationOf } from './escalation.ts';
 export type { GrantedRules } from './escalation.ts';
-export { callVerdictOf } from './verdict.ts';
 export type { CallMode, CallModes, CallVerdict } from './verdict.ts';

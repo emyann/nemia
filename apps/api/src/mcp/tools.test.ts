@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { Context, Option, Schema } from 'effect';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { CLI_VERBS, TABLE, toolsOf } from 'agent-orchestrator';
-import { Api, type ApiEndpointName, portInstructions, toolDescriptionOf, toolWordsOf } from 'objects';
+import { Api, type ApiEndpointName, portInstructions, READS_BY_POST, toolDescriptionOf, toolWordsOf } from 'objects';
 import { classWordOf, toolHints } from './hints.ts';
 import { PORT_INSTRUCTIONS } from './instructions.ts';
 import { portTools } from './tools.ts';
@@ -35,7 +35,7 @@ const streams = (schema: unknown) => {
  * 82 once, for `upload_link`, a one-use link that uploads a file past what a call can carry: no general verb serves it, since asking for a
  * link neither reads nor writes an object of a kind. And from 82 to 93 once, for the CLI's last store verbs, each of which no general tool
  * serves: the six installs (`skills_add`, `skills_update`, `catalogs_add`, `catalogs_update`, `plugins_add`, `plugins_update`) fetch a
- * repository, where `apply` writes the object it is sent; `auth_whoami` and `audit` read what is no kind of the general tools;
+ * repository, where `apply` writes the object it is sent; `auth_can-i` and `audit` read what is no kind of the general tools;
  * `inbox_files` answers a file's bytes as a link, where `get` answers an object; and `factory_export` and `factory_import` are the two
  * halves of a move, a link asked for and a factory filed from a File.
  */
@@ -141,13 +141,15 @@ test('wait takes the query of GET /api/feed/wait', () => {
 test('the hints: record is read-only, cancel is destructive, each tool its class and method as toolHints says', () => {
   assert.equal(tool('record').annotations.readOnlyHint, true);
   assert.equal(tool('record').annotations.destructiveHint, false);
+  assert.equal(tool('auth_can-i').annotations.readOnlyHint, true, 'a POST that only reads');
   assert.equal(tool('cancel').annotations.destructiveHint, true);
   assert.equal(tool('cancel').annotations.readOnlyHint, false);
   const entries = new Map([...TABLE, ...CLI_VERBS].map((e) => [e.name, e] as const));
   for (const t of TOOLS) {
     const entry = entries.get(t.entry);
     assert.ok(entry, t.name);
-    assert.deepEqual(t.annotations, toolHints(classWordOf(entry.class), t.method), t.name);
+    const reads = t.kind === 'link' && READS_BY_POST.includes(t.endpoint);
+    assert.deepEqual(t.annotations, toolHints(classWordOf(entry.class), reads ? 'GET' : t.method), t.name);
   }
 });
 

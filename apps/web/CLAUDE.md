@@ -201,20 +201,15 @@ here.
   (`test/e2e/stories/pinned.ts`, which `npm run stories` runs), as CI's `e2e-stories` job (`runs-on: ubuntu-24.04`) and the steps' server both
   are; anywhere else it says so and compares nothing, but under CI, where it refuses. What a run does with the pictures, and
   why it is refused, exit 2, is `storiesRunOf`'s (`e2e/stories/storiesRun.ts`, proved by `contracts/stories-run.contract.ts`). A story that differs fails, its reference, actual and diff left under `.vitest/attachments/approved/`
-  (uploaded by `e2e-stories` on a failure). Two commands draw a look that moves on purpose, both in the pinned place only.
-  **A run of the nemia factory uses `--candidates` today, never `--update`**, until the factory has crossed to the add-on whose gate accepts a
-  redrawn picture. Before that no check refuses an approved picture written over in a run and no gate shows it: this sentence and the
-  factory's instructions hold a run to it, its review calling any change under `test/approved/` a finding. Until then `--update` is a person's.
+  (uploaded by `e2e-stories` on a failure). A look that moves on purpose is redrawn in place, in the pinned place only:
   `npm run stories -- --update <file>.stories.tsx…` redraws the approved pictures of the story files named where they stand
   (`UPDATE_SNAPSHOT=all`, given to no other run): one that differs is written over, a missing one added, light canaries included, and one that
   matches keeps its bytes. It is refused under CI, off the pinned place, with no story file named, and while the tree holds a candidate.
-  `npm run stories -- --candidates [<file>.stories.tsx…]`, in the pinned place only, draws each story that differs, or has no picture yet, as a
-  candidate, `test/candidates/<picture>.png` beside the approved one (the `candidate` browser command, `.storybook/candidates.ts`; no Storybook
-  build, the time of a run of the file), to commit with the change. A run compares a story against its candidate where the branch holds one,
-  so CI passes on it. A review approves candidates by name and `node test/e2e/stories/approve.ts <candidate path>…` moves them over the
-  approved pictures, all or nothing (`approvalOf`, proved by `contracts/approve-candidates.contract.ts`): a candidate no review named never
-  reaches an approved picture, and a name already in place (no candidate left, its approved picture the bytes git last held as its
-  candidate) passes, so an approval run again moves nothing and exits 0. `test/approved.test.ts` refuses a story with no picture, and a picture or a candidate of no story. A whole `npm run e2e` runs it after the look's
+  **A run of the nemia factory redraws in place too**: it commits what the command writes under `test/approved/` and says in its closeout each
+  picture changed, added or removed, and why, and a person accepts each one modified or removed after review, before the landing. A file added
+  under `test/candidates/` is a finding: the older way, `--candidates`, still draws a picture there beside the approved one, which a run compares
+  against and `test/e2e/stories/approve.ts` moves over it (`contracts/approve-candidates.contract.ts`), and no run uses it.
+  `test/approved.test.ts` refuses a story with no picture, and a picture or a candidate of no story. A whole `npm run e2e` runs it after the look's
   tests (`LOOK_RUNS`, `e2e/look.ts`), `--look` never; CI runs it in its `e2e-stories` job, beside `e2e-look`; `npm test` never does. One file:
   `npm run stories -- <file>.stories.tsx`. It runs one story file at a time on a machine whose memory is
   shared, two at most where `STORIES_WORKERS=<n>` asks more; one a core under CI (`CI` set), or as many as is asked; an ask no whole

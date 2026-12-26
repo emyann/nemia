@@ -3359,6 +3359,7 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
     "<words>"` is a no to every file listed. One no approves nothing: the work goes back by the ask `wf refresh --base --message` writes, to the
     step the loop before the gate goes back to, or to the gated step where no loop stands before it. No round is spent. Until a pass files it, `wf approve <run>
     <step> --off` takes it back, the yeses given with it too. A no is taken while the gate waits: of an approved one, take the approval back first.
+    One written after the run moved on, what follows the gate filed say, is refused as raced, and nothing goes back.
   - *Which branch.* The gated step's own, or, for a `command` node, the branch of the step whose workspace it runs in. A pass that cannot
     read where the branches stand asks for the files again.
   - *What is kept.* A yes is of a path and its content, a removal being one, and is kept on the gated step's record (`filesAccepted`) once

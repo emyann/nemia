@@ -739,8 +739,18 @@ export type AskKey = { of: AskOf; step: string; n: number };
  */
 export type TakesMark = { readonly unprune?: true };
 
-/** A person's request beside a run, of its verb and which, as its verb writes it, and whether it takes the run's pruned mark back. */
+/**
+ * The run's stamp the ask was judged at (`runs.stamp`, read before the run was), where the ask is good only while the run stands as it was
+ * read: the ask is then not written once the run has moved from it. Absent where the ask is judged by its own number alone.
+ */
+export type JudgedAt = { readonly stamp?: string | undefined };
+
+/**
+ * A person's request beside a run, of its verb and which, as its verb writes it, whether it takes the run's pruned mark back, and the stamp
+ * it was judged at.
+ */
 export type PersonRequest = TakesMark &
+  JudgedAt &
   (
     | { kind: 'retry'; of: 'try'; ask: RetryAsk }
     | { kind: 'retry'; of: 'round'; ask: RoundAsk }
@@ -753,11 +763,12 @@ export type PersonRequest = TakesMark &
  * What writing a person's ask did, and `where` a person finds its file: written; or not, since a file already stood at its name — `stray`
  * says why that file is not an ask of its kind, read as the tick reads it, and is null when it reads as one or is gone since — or not,
  * since the hold it was to put could not be (`unheld`): the run is held already, or was called off — or not, since the run was pruned
- * after the verb read it (`pruned`), and the ask takes no mark back.
+ * after the verb read it (`pruned`), and the ask takes no mark back — or not, since the run moved from the stamp the ask was judged at
+ * (`moved`).
  */
 export type AskWritten =
   | { written: true; where: string }
-  | { written: false; where: string; stray: string | null; unheld?: true; pruned?: true };
+  | { written: false; where: string; stray: string | null; unheld?: true; pruned?: true; moved?: true };
 
 /**
  * A try's row in `tries`: its place in the run (`step`, `try`), whether it ended, and the figures its session and checks gave, each null
@@ -994,6 +1005,7 @@ export type RunStore = {
      * answered as `written: false`, with why that file is no ask of its kind (`AskWritten`). An approval's `hold` is put in the same
      * transaction: both are written, or, where the run takes no hold, neither. With `unprune`, the run's pruned mark is taken
      * back in it too, only where the ask is written; without it, an ask of a run that carries the mark by then is not written.
+     * With a `stamp`, only while the run's row is at it, read in the same transaction.
      */
     readonly write: (id: string, ask: PersonRequest) => AskWritten;
     /** Where a person finds the ask `key` of the run: the key a message names for them to read. */

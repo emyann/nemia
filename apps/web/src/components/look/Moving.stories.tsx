@@ -258,7 +258,7 @@ export const Along: StoryObj<{ view: string }> = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('radio', { name: 'changes' }));
+    await userEvent.click(await canvas.findByRole('radio', { name: 'changes' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-view-name]')).toHaveTextContent('The view of changes'));
     await expect(canvasElement.querySelectorAll('[data-view-name]'), 'the one before goes at once').toHaveLength(1);
     atRest();

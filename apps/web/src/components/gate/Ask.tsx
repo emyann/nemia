@@ -32,6 +32,9 @@ export const MODES: Record<RetryMode, string> = {
  * agent-orchestrator). Its `answers` are a person's to the questions the step's closeout asks, which the api checks and writes as
  * the try's message, the `message` beside them their note.
  *
+ * Its press stays out until the run is read again (`runsMoved`), which then says the ask is sent (`pendingAsk`): nothing can be pressed
+ * twice between the two.
+ *
  * Sent in the run's namespace: `namespace` where the caller holds it, as a card does, else the run's own (`useRunNamespace`).
  *
  * @param runId the run the try is asked of
@@ -54,10 +57,10 @@ export function useAsk(runId: string, step: string, onAsked: () => void, namespa
       answers?: readonly QuestionAnswer[];
       step?: string;
     }) => namespaceNow().then((ns) => askTry(ns, runId, to ?? step, how)),
-    onSuccess: () => {
+    onSuccess: async () => {
+      await runsMoved(queryClient, runId);
       onAsked();
       answered?.();
-      void runsMoved(queryClient, runId);
     },
   });
 }
@@ -83,9 +86,7 @@ export function useRound(runId: string) {
  */
 export const roundAsk = (queryClient: QueryClient, runId: string, namespaceNow: () => Promise<string>) => ({
   mutationFn: ({ step, ...how }: { step: string; budget?: number }) => namespaceNow().then((ns) => askRound(ns, runId, step, how)),
-  onSuccess: () => {
-    void runsMoved(queryClient, runId);
-  },
+  onSuccess: () => runsMoved(queryClient, runId),
 });
 
 /**
@@ -100,9 +101,9 @@ export function useSendBack(runId: string, loop: string) {
   const answered = useContext(Answered);
   return useMutation({
     mutationFn: (message: string) => namespaceNow().then((ns) => askSendBack(ns, runId, loop, message)),
-    onSuccess: () => {
+    onSuccess: async () => {
+      await runsMoved(queryClient, runId);
       answered?.();
-      void runsMoved(queryClient, runId);
     },
   });
 }

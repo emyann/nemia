@@ -205,7 +205,7 @@ export function onSent(s: Sent, asked: Asked, at: At) {
     kept(asked.cursorFile, at.cursor);
   } else if (e.event === 'unreadable') {
     console.error(`nemia watch: ${e.data.error}`);
-  } else if (e.event !== 'readable') {
+  } else if (e.event !== 'readable' && e.event !== 'asked') {
     at.cursor = e.id;
     kept(asked.cursorFile, at.cursor);
     console.log(watchedLine(e.data, at.cursor, asked.how));

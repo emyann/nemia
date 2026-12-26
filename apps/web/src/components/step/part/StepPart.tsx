@@ -15,6 +15,8 @@ import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
 import { CutFrame, type FrameHue } from '../../look';
 import { Approved } from '../../gate/Gate';
+import { SentAsk } from '../../gate/SentAsk';
+import { sentAt } from '@/lib/sent';
 import { PartAsks } from './PartAsks';
 import { PartDetail } from './PartDetail';
 import { PartGave } from './PartGave';
@@ -39,6 +41,13 @@ function PartApproved({ run, step, approval }: { run: RunDetail; step: StepView;
   return <Approved run={run.id} step={step.name} approval={approval} asks={step.stepAsks} budgets={budgets} changes={changes} />;
 }
 
+/** What the step asks of a person, or their answer where it is sent and not picked up, which the graph's node says by its word. */
+function AsksSlot({ run, step, asks, size }: { run: RunDetail; step: StepView; asks: StepPartModel['asks']; size: PartSize }) {
+  const sent = size === 'S' ? null : sentAt(run, step.name);
+  if (sent) return <SentAsk sent={sent} />;
+  return asks === 'none' ? null : <PartAsks run={run} step={step} asks={asks} size={size} />;
+}
+
 /** One slot of the part but its head, drawn where the step holds something for it. */
 function Slot({
   slot,
@@ -53,7 +62,7 @@ function Slot({
   step: StepView;
   size: PartSize;
 }) {
-  if (slot === 'asks') return part.asks === 'none' ? null : <PartAsks run={run} step={step} asks={part.asks} size={size} />;
+  if (slot === 'asks') return <AsksSlot run={run} step={step} asks={part.asks} size={size} />;
   if (slot === 'approved') return <PartApproved run={run} step={step} approval={part.approved} />;
   if (slot === 'got') return part.got === 'none' ? null : <PartGot run={run} got={part.got} />;
   if (slot === 'said') return part.said === 'none' ? null : <PartSaid step={step} said={part.said} />;

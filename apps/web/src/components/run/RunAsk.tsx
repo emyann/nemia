@@ -2,18 +2,22 @@
  * What the run asks of a person, framed once at the top of its page: the first ask (`runAsksOf`) in a frame in the yours container: a
  * step's gate (`Gate`), which says itself what it asks; else headed `Waits on you` with its line, over the form that answers it — the
  * asking step's part at M, with its answer or its Continue, the one filled action — or, for a decision with no step, what there is to
- * decide. Any further ask follows as a line that shows its step in the frame's bar. Nothing for a run that asks nothing.
+ * decide. Any further ask follows as a line that shows its step in the frame's bar, one that is sent among them. Where every ask is sent
+ * and the run has not picked them up, each one's button greyed (`SentAsk`), in a frame that waits on nobody. Nothing for a run that asks
+ * nothing.
  */
 import { useQuery } from '@tanstack/react-query';
 import { agentsQuery } from '@/lib/api/agents';
 import { askingStepsOf, runAsksOf, waitKeyOf, waitKeysOf } from '@/lib/runAsks';
 import { useStepsRead, type RunDetail } from '@/lib/runView';
+import { sentOf } from '@/lib/sent';
 import { useBar } from '@/lib/useBar';
 import { Body, Label, Pressable } from '@/components/ui/ds';
 import { CutFrame, useArrivals } from '../look';
 import { Decide } from '../gate/Decide';
 import { StepPart } from '../step/part/StepPart';
 import { Gate } from '../gate/Gate';
+import { SentAsk } from '../gate/SentAsk';
 import { gateOfStep } from '@/lib/gate';
 
 /** The step `step` of the run `view`, whose steps the frame has read, as its part at M in the ask's frame. */
@@ -51,6 +55,21 @@ function Said({ view, ask, elsewhere }: { view: RunDetail; ask: ReturnType<typeo
   );
 }
 
+/** A run whose every ask is sent: each in its place, greyed, in a frame that waits on nobody. */
+function Sents({ run }: { run: RunDetail }) {
+  return (
+    <section aria-label="Sent" data-run-ask="sent" className="space-y-2">
+      <CutFrame hue="none" size={24} className="w-full">
+        <div className="space-y-3 p-4">
+          {sentOf(run).map((sent) => (
+            <SentAsk key={sent.step} sent={sent} />
+          ))}
+        </div>
+      </CutFrame>
+    </section>
+  );
+}
+
 /** What tells one line of the run's asks from another. */
 const keyOf = (ask: ReturnType<typeof runAsksOf>[number]) => `${ask.kind}:${ask.step ?? ''}`;
 
@@ -62,6 +81,7 @@ export function RunAsk({ run }: { run: RunDetail }) {
   const arrives = useArrivals(read.view ? waitKeysOf(asks) : null, run.id);
   const [first, ...more] = asks;
   if (!first || !read.view) return null;
+  if (first.kind === 'sent') return <Sents run={read.view} />;
   const own = read.view.steps.find((s) => s.name === first.step);
   const gated = own && gateOfStep(read.view, own) ? own : null;
   const elsewhere = open?.kind === 'step' && open.run === run.id && open.step === first.step;

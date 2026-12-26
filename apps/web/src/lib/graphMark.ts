@@ -29,7 +29,10 @@ export const UNGRAPHED = "Listed without its steps' graph by an api older than t
  * @param run The run: its steps, when it was called off, and its hold where it has one.
  */
 export const flowSteps = (run: {
-  steps: ReadonlyArray<Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'note' | 'roundDue'>>;
+  steps: ReadonlyArray<
+    Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'note' | 'roundDue'> &
+      Partial<Pick<RunView['steps'][number], 'pendingAsk'>>
+  >;
   cancelledAt: string | null;
   holding?: RunView['holding'];
 }) =>

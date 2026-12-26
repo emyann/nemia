@@ -18,6 +18,7 @@ import {
   useEmptied,
 } from '@/components/look';
 import { Body, Label, Title } from '@/components/ui/ds';
+import { SentWord } from '../gate/SentAsk';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { openRunsQuery } from '@/lib/api/runs';
 import { storeQuery } from '@/lib/api/store';
@@ -37,7 +38,8 @@ const EDGE_END = 'last:[--wait-edge-end:27px]';
 
 /**
  * One run waiting on you: its factory's mark, its title as a link to its run at its gate, its factory and what it waits for, its yellow
- * edge at its left, drawn down where it newly `arrives`.
+ * edge at its left, drawn down where it newly `arrives`. Once its answer is sent it says `sent` with the look's wait before it, and has no
+ * yellow, until the run picks it up.
  */
 function WaitingRow({ row, names, arrives }: { row: BellRow; names: readonly string[]; arrives: boolean }) {
   return (
@@ -45,7 +47,7 @@ function WaitingRow({ row, names, arrives }: { row: BellRow; names: readonly str
       as="li"
       moved="row"
       data-home-waiting={row.run}
-      data-wait-edge
+      data-wait-edge={row.sent ? undefined : ''}
       data-arrives={arrives ? '' : undefined}
       className={cn(ROW, EDGE_END)}
     >
@@ -58,6 +60,11 @@ function WaitingRow({ row, names, arrives }: { row: BellRow; names: readonly str
       <Body size="medium" component="span" colorRole="on-surface-variant" className="font-mono">
         {row.factory}
       </Body>
+      {row.sent && (
+        <Body size="medium" component="span" colorRole="on-surface-variant">
+          <SentWord />
+        </Body>
+      )}
       {row.waitsFor.map((word, at) => (
         <MeaningTag key={word} hue="yours" data-wait-ring={at === 0 ? '' : undefined}>
           {word}

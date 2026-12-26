@@ -258,8 +258,8 @@ export default {
           `the answers are the next try's message, in the package's words — the run's ask retry-spec-2 holds ${JSON.stringify(ask)}`,
         );
       await expectVisible(
-        (await openedPart(page, 'spec')).locator(`[data-part-asks] [data-asked][data-step="spec"]`),
-        "spec's part says its try was asked for",
+        (await openedPart(page, 'spec')).locator('[data-sent-ask="spec"] button:disabled'),
+        "spec's part says its answers are sent",
       );
     } finally {
       await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });

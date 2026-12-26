@@ -303,6 +303,7 @@ const PINNED: Record<string, string[]> = {
     'artifactFiles',
     'artifactLines',
     'artifactsDir',
+    'asksMovedSince',
     'atWork',
     'attemptVerdict',
     'bare',

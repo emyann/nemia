@@ -331,6 +331,19 @@ describe('followFeed: how the stream is kept, opened again, and stopped', () => 
     assert.equal(f.timersSet(), 0, 'no grace left running');
     f.stop();
   });
+  test("a person's ask of a run reads that run and the lists again before any line of it, and moves no cursor", () => {
+    const f = followed();
+    f.stream().opens();
+    f.stream().send('step', line('r-1', 'plan'), '10');
+    f.stream().send('asked', { run: 'r-2' }, '');
+    f.frame();
+    const keys = f.invalidated.flat().map((key) => JSON.stringify(key));
+    assert.ok(keys.includes('["runs","r-2"]') && keys.includes('["runs-open"]'));
+    f.stream().refused();
+    f.pass(REOPEN_MS);
+    assert.deepEqual(f.streams.at(-1)?.start, { after: '10' });
+    f.stop();
+  });
   test('a cut feed whose response never ends is closed after the grace, and opened again from the end', () => {
     const f = followed();
     f.stream().opens();

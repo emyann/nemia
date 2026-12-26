@@ -18,6 +18,7 @@ const STANDS: Record<StepState, NowStands> = {
   failed: 'failed',
   'failed-check': 'toCome',
   unreadable: 'failed',
+  'answer-sent': 'atRest',
   held: 'held',
   waiting: 'toCome',
   'waiting-for-slot': 'waitsForASlot',

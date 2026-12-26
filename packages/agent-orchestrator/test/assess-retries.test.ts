@@ -2104,6 +2104,15 @@ describe("a blocked step's failed check run again (`blockedRecheck`): only on th
     ).retry;
     assert.deepEqual(due, [{ step: 'implement', try: 4, mode: 'continue', by: 'retries' }]);
   });
+  test('nemia decide offers --recheck on the unchanged branch, before the answer, and never on one that moved', () => {
+    const read = (tip: string) =>
+      aRead(CHECKED, blockedAfter(), { phaseOf: phases(settled), signedOff: blocked, asked: () => true, tipOf: at(tip) });
+    const stop = stopOf(read('c0ffee1'), 'implement');
+    assert.deepEqual([stop?.reason, stop?.lines], ['CheckFailed', ['nemia retry r-1 implement --recheck']]);
+    const answer = answerChoices(read('c0ffee1'), assess(read('c0ffee1')).stepWords).map((c) => c.command);
+    assert.deepEqual(answer, ["nemia retry r-1 implement --message '<answer>'"], 'the answer stands beside it');
+    assert.equal(stopOf(read('beefcafe'), 'implement'), null);
+  });
   test('the answer says the refusal of the nemia retry a needs names, and none where it is taken', () => {
     const needs = () => ({ ...said('blocked'), needs: 'Re-run the check: nemia retry r-1 implement --recheck' });
     const answerAt = (tip: string) => {

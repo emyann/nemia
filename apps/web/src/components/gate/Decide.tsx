@@ -183,13 +183,24 @@ export function Offers({ runId, offers }: { runId: string; offers: readonly Answ
 }
 
 /**
- * One row of the Answer section, for the offer `offer`: the api's fixes of what stops the step, to press (`StepFixes`); an answer past the
- * step's budget, with its amount (`RaiseRow`); a step whose closeout asks questions as data answered by choosing (`QuestionsForm`); any
- * other answered in words (`OfferRow`). Drawn wherever a step's answer is: the Decide section, and a step a message links to
+ * One step's part of the Answer section, for the offer `offer`: the api's fixes of what stops the step, to press (`StepFixes`), then,
+ * where the step asks, its answer (`AskRow`): past the step's budget, with its amount (`RaiseRow`); questions as data answered by choosing
+ * (`QuestionsForm`); any other in words (`OfferRow`). Drawn wherever a step's answer is: the Decide section, and a step a message links to
  * (`components/nemia/chat/ChatBrought.tsx`). A `<li>`, so its parent is a list.
  */
 export function AnswerRow({ runId, offer }: { runId: string; offer: Answer }) {
-  if (offer.case === 'fix') return <StepFixes runId={runId} step={offer.step} blocking={offer.blocking} />;
+  const fixes = offer.blocking && <StepFixes runId={runId} step={offer.step} blocking={offer.blocking} />;
+  if (offer.case === 'fix') return fixes;
+  return (
+    <>
+      {fixes}
+      <AskRow runId={runId} offer={offer} />
+    </>
+  );
+}
+
+/** The answer to a step that asks: with its amount past its budget, by choosing where it asks questions as data, else in words. */
+function AskRow({ runId, offer }: { runId: string; offer: Exclude<Answer, { case: 'fix' }> }) {
   if (offer.case === 'raise') return <RaiseRow runId={runId} offer={offer} />;
   if (offer.questions.length > 0) return <QuestionsForm runId={runId} offer={offer} />;
   return <OfferRow runId={runId} offer={offer} />;

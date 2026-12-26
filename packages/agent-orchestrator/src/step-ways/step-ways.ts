@@ -46,16 +46,24 @@ const BLOCKS: Readonly<Partial<Record<StepStatus, StepBlock>>> = {
   exhausted: 'AwaitingRound',
 };
 
-/** What stands under a step's budget is no stop of its own: a gate, a question, or a check, which says its own ways out. */
+/** What stands under a step's budget is no stop of its own: a gate, or a check, which says its own ways out. */
 const elsewhere = (own: StepStatus) => {
-  const { atGate, asks, checkFailed } = stepMeaningOf(own);
-  return atGate || asks || checkFailed;
+  const { atGate, checkFailed } = stepMeaningOf(own);
+  return atGate || checkFailed;
 };
 
 /** What the harness refused the step's current try. */
 const refusedOf = ({ run, spendOf }: AssessRead, step: StepSpec) => {
   const taskId = run.steps[step.name]?.taskId;
   return refusedCallsOf(taskId ? spendOf(taskId) : undefined);
+};
+
+/** What the run says of a try of `step` as it stands: whether it takes the one asked `how`, by its handler's own refusal. */
+const takes = (step: StepSpec, read: AssessRead) => (how: RetryHow) => {
+  const { steps, run, phaseOf, signedOff, asked, verdictOf, asks, spendOf, checkKillOf, tipOf } = read;
+  return (
+    retryRefusal(steps, run, step.name, how, phaseOf, signedOff, asked, verdictOf, asks, () => false, spendOf, checkKillOf, tipOf) === null
+  );
 };
 
 /**
@@ -68,10 +76,9 @@ const refusedOf = ({ run, spendOf }: AssessRead, step: StepSpec) => {
  * @param loop The loop the step's work can be sent back to, or null.
  */
 function waysTaken(step: StepSpec, read: AssessRead, own: StepStatus, raise: StepRaise | null, loop: string | null) {
-  const { steps, run, phaseOf, signedOff, asked, verdictOf, asks, spendOf, checkKillOf, tipOf, roundAsks } = read;
+  const { steps, run, phaseOf, signedOff, asked, verdictOf, spendOf, roundAsks } = read;
   const amount = raise === null ? undefined : raise.above + 1;
-  const taken = (how: RetryHow) =>
-    retryRefusal(steps, run, step.name, how, phaseOf, signedOff, asked, verdictOf, asks, () => false, spendOf, checkKillOf, tipOf) === null;
+  const taken = takes(step, read);
   const tried = (mode: 'continue' | 'fresh') => taken({ mode, ...(amount === undefined ? {} : { budget: amount }) });
   const loops = step.loop !== undefined;
   return {
@@ -170,8 +177,27 @@ function stopMessage(step: StepSpec, { status, own }: { status: StepStatus; own:
 }
 
 /**
+ * What stops a step that signed off on a question, beside the question: the failed check of the try before it, where the run takes it
+ * again on the work as it stands, which costs no session. Undefined where it does not: the step is answered, and nothing else.
+ */
+const askBlocker = (step: StepSpec, read: AssessRead, namespace: string) =>
+  takes(step, read)({ mode: 'recheck' })
+    ? ({
+        reason: 'CheckFailed',
+        message: 'The check of the try before it did not pass, and its branch has not moved since.',
+        remedies: remediesServed(
+          ACT_WORDS,
+          [{ name: NAMES.recheck[0], acts: [actOf('recheck', read.run.id, step.name, false)] }],
+          namespace,
+        ),
+        pressable: true,
+      } satisfies Blocker as Blocker)
+    : undefined;
+
+/**
  * What a step that stops on a person for itself answers as a blocker, or undefined where nothing of its own stops it, or the run takes no
- * command of it now: a step at its gate or on its question is answered, and one on a check has the check's own.
+ * command of it now: a step at its gate is answered, one on its question too, beside what its failed check still offers (`askBlocker`),
+ * and one on a check has the check's own.
  * @param step The step.
  * @param stood Its word, and how it ended on its own work, its budget aside.
  * @param read The one read of the run, which each command's refusal is asked on.
@@ -183,6 +209,7 @@ export function stepBlocker(
   read: AssessRead,
   at: { readonly namespace: string; readonly loop: string | null },
 ) {
+  if (stepMeaningOf(stood.own).asks) return askBlocker(step, read, at.namespace);
   const { steps, run, phaseOf, signedOff, asked, verdictOf, spendOf } = read;
   const reason = BLOCKS[stood.status];
   if (reason === undefined || elsewhere(stood.own)) return undefined;

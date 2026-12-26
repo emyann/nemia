@@ -166,7 +166,9 @@ export const askedIn = (closeout: Frozen<Pick<StepCloseout, 'questions'>> | null
  *
  *   fix       something stops it: the api's fixes of each blocker (`blocking`), its checks' and its own, to press
  *   answer    it signed off blocked: an answer to its `needs`, carried into a continue, or a fresh session — and where its closeout asks
- *             questions as data (`StepCloseout.questions`), those, every field's in the schema's order, answered by choosing
+ *             questions as data (`StepCloseout.questions`), those, every field's in the schema's order, answered by choosing.
+ *             `blocking`, on it and on a raise, is what the api offers beside the answer: the failed check from before the question, to
+ *             run again; left out where it offers nothing
  *   raise     it signed off blocked past its budget: the same answer, whose try has to carry a raise of its cap past `above` (`StepRaise`).
  *             `message` is its word, with the amounts
  *   continue  the harness blocked its session, with nothing signed: a continue, with something to say if you like, which the package takes
@@ -175,13 +177,14 @@ export const askedIn = (closeout: Frozen<Pick<StepCloseout, 'questions'>> | null
  */
 export type Offer =
   | { step: string; case: 'fix'; blocking: readonly Blocking[] }
-  | { step: string; case: 'answer'; needs: string | null; questions: readonly Frozen<Question>[] }
+  | { step: string; case: 'answer'; needs: string | null; questions: readonly Frozen<Question>[]; blocking?: readonly Blocking[] }
   | {
       step: string;
       case: 'raise';
       message: string;
       needs: string | null;
       questions: readonly Frozen<Question>[];
+      blocking?: readonly Blocking[];
       above: number;
       said: string;
     }
@@ -220,8 +223,9 @@ const askedFacts = (run: Offerable, step: string, state: StepState) => ({
  * The offers of a run's page, in the run's order: one per step waiting on you that asks something, one per step something stops, and one
  * per session the harness blocked. A session the harness blocked is not waiting on you in the package's words — it asked nothing — and is
  * offered Continue all the same. A step that signed off blocked is offered its answer, with a raise of its cap where its next try is
- * refused without one (`raise`). Any other is offered the fixes the api serves of it (`blockingOf`), which are there only while the run
- * takes them. None for a join, whose stopped part's own run is what is tried again or released. None for a step a person's ask
+ * refused without one (`raise`), and beside it the fixes the api serves of it. Any other is offered the fixes the api serves of it
+ * (`blockingOf`), which are there only while the run takes them. None for a join, whose stopped part's own
+ * run is what is tried again or released. None for a step a person's ask
  * is sent of and not picked up: that is drawn sent (`sentAt`, lib/sent.ts). Nothing on a run called off, and nothing on a run a person
  * holds (the CLI's
  * `hold`): the package refuses every one of these verbs on it (`heldRefusal`), so an offer would be a button that fails. A run without
@@ -241,7 +245,8 @@ export function offersOf(run: Offerable) {
     const asks = step.raise ? answersAsk(step.raise.own) : STEP_FACTS[state].answers === 'answer';
     if (!asks) return blocking.length > 0 ? [{ step: step.name, case: 'fix', blocking }] : [];
     if (!askTaken({ calledOff, held, ...askedFacts(run, step.name, state) })) return [];
-    const asked = { step: step.name, needs: step.needs, questions: askedIn(step.closeout) };
+    const beside = blocking.length > 0 ? { blocking } : {};
+    const asked = { step: step.name, needs: step.needs, questions: askedIn(step.closeout), ...beside };
     return step.raise
       ? [{ ...asked, case: 'raise', message: step.message, above: step.raise.above, said: step.raise.said }]
       : [{ ...asked, case: 'answer' }];

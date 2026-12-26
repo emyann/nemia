@@ -447,13 +447,21 @@ describe('the blockers an offer carries', () => {
 
   const blockingIn = (checks: NonNullable<Step['checks']>, over: Partial<Step> = {}) =>
     offersOf(run([step('implement', 'failed ✗ check (exit 1)', { check: checks[0], checks, ...over })], ['implement'])).map((offer) =>
-      'blocking' in offer ? offer.blocking.map((one) => one.check) : [],
+      offer.case === 'fix' ? offer.blocking.map((one) => one.check) : [],
     );
 
   test('every check that can be acted on, then the step itself, and none that passed or is a record', () => {
     const { blocker } = stops('turn', RECHECKS);
     assert.deepEqual(blockingIn([check('turn', blocker), check('lint'), check('old', { ...blocker, pressable: false })]), [['turn']]);
     assert.deepEqual(blockingIn([check('turn', blocker)], { blocker: STOPPED }), [['turn', null]]);
+  });
+
+  test('a step that asks is offered its answer, and beside it what the api offers of its failed check; none where it offers nothing', () => {
+    const asks = (over: Partial<Step>) =>
+      offersOf(run([step('implement', 'succeeded · BLOCKED', { needs: 'Which?', ...over })], ['implement']));
+    const answer = { step: 'implement', case: 'answer', needs: 'Which?', questions: [] };
+    assert.deepEqual(asks({ blocker: STOPPED }), [{ ...answer, blocking: OWN }]);
+    assert.deepEqual(asks({}), [answer]);
   });
 
   test('a stop with a hint alone is offered, to read', () => {

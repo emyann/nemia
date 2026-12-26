@@ -170,7 +170,8 @@ export type ServedRemedy = typeof ServedRemedy.Type;
 
 /**
  * Why a step stops on a person for itself, by the reason it stands in (`STEP_REASONS`): a call it was refused, no closeout, a session that
- * failed or was stopped, its budget, or its rounds. A failed check blocks by `CHECK_BLOCKS`; an approval and an answer block nothing.
+ * failed or was stopped, its budget, or its rounds. A failed check blocks by `CHECK_BLOCKS`,
+ * one from before a step's question too; an approval and an answer block nothing.
  */
 export const STEP_BLOCKS = ['Denied', 'Unsigned', 'Failed', 'Stopped', 'OverBudget', 'BudgetExhausted', 'AwaitingRound'] as const;
 

@@ -46,7 +46,7 @@ import { placeOver, unreadBy } from './place-over.ts';
 import { staged, story } from './story.ts';
 import { decidedOn, decisionOn, offeredOn } from './screens.ts';
 import { askedQuestions, closeoutRefusals, questionLines } from '../src/question/index.ts';
-import { names, refusedFor } from './assessed.ts';
+import { argvOf, linesOf, names, refusedFor } from './assessed.ts';
 import { answerText, approvedAnswerText, type Question } from '../src/question/question.ts';
 import {
   advanceRun,
@@ -714,6 +714,25 @@ describe("a checked step, from its check's filing to `retries:` spent and the ru
       stderr: 'npm error Test failed.',
     });
   });
+});
+
+test('a step blocked on the commit its check refused: the decision runs that check again as it is served, on no new session', async () => {
+  const { id } = await throughCheck(['check: npm test', 'retries: 1'], 'failed', { exitCode: 1 });
+  await tick(id);
+  ended(`${id}-implement-try2`, 'succeeded', { closeout: { ...SIGNED, outcome: 'blocked', needs: 'Which database?' } });
+  await tick(id);
+  await standingPass();
+  const { decision } = await decisionOn(stage, id);
+  const [stop] = ('commands' in decision && decision.blockers) || [];
+  assert.deepEqual([stop?.step, linesOf(stop.blocker)], ['implement', [`nemia retry ${id} implement --recheck`]]);
+  const answers = ('commands' in decision ? decision.commands : []).filter((c) => c.label === 'answer');
+  assert.deepEqual(answers.length, 1, 'and its question is still to answer');
+  const sessions = () => stage.board().filings.filter((task) => task.startsWith(`${id}-implement`) && !task.includes('-check')).length;
+  const before = sessions();
+  await stage.main(argvOf(stop?.blocker, `nemia retry ${id} implement --recheck`));
+  await tick(id);
+  assert.ok(stage.board().filings.includes(`${id}-implement-try3-check`), stage.board().filings.join(', '));
+  assert.equal(sessions(), before, 'no session filed');
 });
 
 describe('a check that refuses once, at length, is tried with no ask, its brief carrying all of it, and a pass hands on', () => {

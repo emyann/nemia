@@ -1,6 +1,6 @@
 ---
 name: tsverify
-description: "Prove TypeScript functions with tsverify: write a spec's laws before the code, run the verifier while you write, and read its verdicts. Load it before you write or change a spec (`spec`, `contract`, `Implementation<S>`, `assume`), and before you change a function a spec proves."
+description: "Prove TypeScript functions with tsverify: write a spec's laws before the code, run the verifier while you write, and read its verdicts. Load it before you write or change a spec (`spec`, `contract`, `Implementation<S>`, `assume`), and before you change a function a spec proves. Load it before you add or change a write to state another actor also writes, or a sequence of writes a crash could cut: it says how to search the orders of steps, and the kills, on the real code."
 ---
 
 # tsverify
@@ -8,8 +8,8 @@ description: "Prove TypeScript functions with tsverify: write a spec's laws befo
 tsverify proves that a TypeScript function keeps the laws of its spec for every input its spec allows, or gives the input
 that breaks one. It reads the spec and the code as they are, and asks the Z3 solver law by law. The pages behind this skill
 are installed with the package, in `node_modules/@emyann/tsverify/docs/`: `specs.md` (writing a spec), `verdicts.md`
-(reading a report), `reads.md` (what it reads, refuses and trusts), `effect.md` and `proofs.md` (loops). Read the one you
-need before you guess.
+(reading a report), `reads.md` (what it reads, refuses and trusts), `effect.md` and `proofs.md` (loops), and `lifecycle.md`,
+`lifecycle-effect.md` and `kills.md` (two actors, or a crash). Read the one you need before you guess.
 
 ## The loop: the laws first
 
@@ -69,7 +69,8 @@ export const shipping: Shipping = (total) => (total >= 50 ? 0 : 5)
   of the code that has its own spec: it then says that the two agree, and leans on that spec's proof. A law that calls code
   with no spec leans on code nothing states.
 - **A law speaks of one run.** "Calling it twice gives the same answer", "this field changes nothing" are about two runs: a
-  test holds them, not a law.
+  test holds them, not a law. Where the runs are of two actors at once, or a crash cuts one, see
+  [Two actors, or a kill](#two-actors-or-a-kill).
 - **`vacuous` means the law says nothing**: no result could break it, usually because its premise never holds under
   `requires`. Rewrite it; never keep one.
 
@@ -86,6 +87,30 @@ export const shipping: Shipping = (total) => (total >= 50 ? 0 : 5)
 - **Every report lists what it leaned on**: the declarations it trusted, the specs it took, and what it assumed of
   JavaScript (arguments have their types, code throws only where it says so, a purity check trusts that a getter changes
   nothing). Read that list before you call a law proved.
+
+## Two actors, or a kill
+
+A law reads one call. Some bugs are in no one call: another actor steps in between two of its steps, or the process dies
+between two of its writes. A **world** checks that: a test that runs the real code in many orders, or killed before each
+write, and asks each time whether an invariant holds.
+
+**Your change owes a world** when it adds or alters:
+
+- a write to state another actor also writes: another request, worker, fiber or process, or a second call of the same function;
+- a sequence of writes a kill could cut, whether or not anything repairs what it leaves.
+
+| What could break it | Search |
+| --- | --- |
+| The order of steps | `exploreOrders`, from `@emyann/tsverify/lifecycle` |
+| The order of steps, in Effect code | `exploreEffects`, from `@emyann/tsverify/lifecycle/effect` |
+| A kill between two writes | `exploreKills`, from `@emyann/tsverify/lifecycle` |
+
+**Read [worlds.md](worlds.md) before you write one**: it goes from one sentence about what must hold to the world, and says
+how to check that the world can find anything.
+
+- A world runs in the project's own tests. `npx tsverify` does not run it.
+- A clean search is `explored`, never `proved`. Report what was tried, and what was not.
+- The searches are experimental: their functions and types may change in any release.
 
 ## Reading a verdict
 

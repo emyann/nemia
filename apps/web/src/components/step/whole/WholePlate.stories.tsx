@@ -1,11 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
-import { settled, standing } from '../../../../.storybook/play';
+import { expect, fn } from 'storybook/test';
+import { settled } from '../../../../.storybook/play';
 import { fits, stepAt, WholePage } from '../../../../.storybook/stepWhole';
 import { WholePlate, type PlateChip } from './WholePlate';
 
 /** What a story draws: the chips of each side, by name, the one shown, and the width of the plate. */
-type Args = { ins: readonly string[]; outs: readonly string[]; shown: string | null; width: number };
+type Args = {
+  ins: readonly string[];
+  outs: readonly string[];
+  shown: string | null;
+  width: number;
+  onShow: (chip: string) => void;
+};
 
 /** The chips called `names`, every other one with a count. */
 const chips = (names: readonly string[]) =>
@@ -14,10 +20,10 @@ const chips = (names: readonly string[]) =>
 /** The plate of a step's page: what it takes and what it hands out, one shown at a time. */
 const meta: Meta<Args> = {
   title: 'Run/StepPlate',
-  args: { ins: ['brief'], outs: ['report', 'findings', 'sources'], shown: 'report', width: 784 },
-  render: ({ ins, outs, shown, width }) => (
+  args: { ins: ['brief'], outs: ['report', 'findings', 'sources'], shown: 'report', width: 784, onShow: fn() },
+  render: ({ ins, outs, shown, width, onShow }) => (
     <div className="@container/page" style={{ width, maxWidth: '100%' }}>
-      <WholePlate ins={chips(ins)} outs={chips(outs)} shown={shown} />
+      <WholePlate ins={chips(ins)} outs={chips(outs)} shown={shown} onShow={onShow} />
     </div>
   ),
 };
@@ -25,11 +31,11 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** A press on a chip of the other side puts it in the address. */
+/** A press on a chip of the other side asks for it. */
 export const Pressed: Story = {
-  play: async ({ canvas, canvasElement, userEvent }) => {
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole('radio', { name: 'brief' }));
-    await waitFor(() => expect(standing(canvasElement.querySelector('[data-step-plate]')!)).toBe('/?chip=brief'));
+    await expect(args.onShow).toHaveBeenCalledWith('brief');
     await settled(canvasElement);
   },
 };

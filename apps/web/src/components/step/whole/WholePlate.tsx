@@ -1,13 +1,11 @@
 /**
  * The plate of a step's page: what it takes (In) and what it hands out (Out), a chip a thing. One is shown at a time, across both, and a
- * press puts it in the address in place of the one before, the page where it was scrolled. In stands over Out where the page is narrow.
+ * press asks its caller for it. In stands over Out where there is little room.
  */
-import { useNavigate } from '@tanstack/react-router';
 import { ArrowRight } from 'lucide-react';
 import { Dash } from '@/components/catalog';
 import { Choice, ChoiceGroup, CutFrame } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
-import { setChip } from '@/lib/chipAddress';
 import { cn } from '@/lib/utils';
 
 /** A chip of the plate: its key, its name, how many it counts, null for none, and who made it where another chip has its name. */
@@ -69,21 +67,24 @@ const Word = ({ name, dim = false }: { name: string; dim?: boolean }) => (
  * The plate.
  * @param props.ins What the step takes.
  * @param props.outs What it hands out.
- * @param props.shown The key of the chip shown; null for none, or for a view of the page's own.
+ * @param props.shown The key of the chip shown; null for none, or for a view no chip opens.
+ * @param props.onShow What a press on a chip does, handed its key.
  */
-export function WholePlate({ ins, outs, shown }: { ins: readonly PlateChip[]; outs: readonly PlateChip[]; shown: string | null }) {
-  const navigate = useNavigate();
-  const show = (chip: string) =>
-    void navigate({
-      to: '.',
-      search: (prev: { chip?: string }) => setChip(prev, chip),
-      replace: true,
-      resetScroll: false,
-    });
+export function WholePlate({
+  ins,
+  outs,
+  shown,
+  onShow,
+}: {
+  ins: readonly PlateChip[];
+  outs: readonly PlateChip[];
+  shown: string | null;
+  onShow: (chip: string) => void;
+}) {
   return (
     <CutFrame lines className="min-w-0">
       <div data-step-plate className="grid min-w-0 grid-cols-1 @3xl/page:grid-cols-[minmax(0,2fr)_auto_minmax(0,3fr)]">
-        <Side name="In" chips={ins} shown={shown} onShow={show} className="min-w-0 space-y-3 px-5 pt-4 pb-5" />
+        <Side name="In" chips={ins} shown={shown} onShow={onShow} className="min-w-0 space-y-3 px-5 pt-4 pb-5" />
         <div aria-hidden="true" className="hidden items-center border-x border-outline-variant px-3 text-on-surface-variant @3xl/page:flex">
           <ArrowRight className="size-5" />
         </div>
@@ -91,7 +92,7 @@ export function WholePlate({ ins, outs, shown }: { ins: readonly PlateChip[]; ou
           name="Out"
           chips={outs}
           shown={shown}
-          onShow={show}
+          onShow={onShow}
           className="min-w-0 space-y-3 border-t border-outline-variant px-5 pt-4 pb-5 @3xl/page:border-t-0"
         />
       </div>

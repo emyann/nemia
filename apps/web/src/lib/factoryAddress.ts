@@ -89,6 +89,27 @@ export const stepLink = (factory: string | null | undefined, runId: string, step
       })
     : linkOptions({ to: '/runs/$runId/steps/$step', params: { runId, step }, search: trySearchOf(tries, chip) });
 
+/** Where a field of a closeout is drawn: the chip that holds it, with what else it holds, and the thing the step makes, null for none. */
+export type FieldAt = {
+  readonly chip: { readonly key: string; readonly holds: readonly string[] } | undefined;
+  readonly field: string;
+  readonly thing: string | null;
+};
+
+/**
+ * A link to a step's page on the chip that holds a field, and at that field (`#field:<name>`) where the chip holds others.
+ *
+ * @param factory the factory the run is in, none for the default one
+ * @param runId the run's id
+ * @param step the step's name
+ * @param tries the try each step shows, as the address names it, kept in the link; none where it names none
+ * @param at the field, and the chip that holds it; none, and the page opens on its first
+ */
+export function stepFieldLink(factory: string | null | undefined, runId: string, step: string, tries: string | undefined, at: FieldAt) {
+  const others = at.chip?.holds.some((one) => one !== at.field && one !== at.thing) ?? false;
+  return { ...stepLink(factory, runId, step, tries, at.chip?.key), ...(others && { hash: `field:${at.field}` }) };
+}
+
 /**
  * A link to the page of a step's session: under its factory's path, or at the store's level for the default factory.
  *

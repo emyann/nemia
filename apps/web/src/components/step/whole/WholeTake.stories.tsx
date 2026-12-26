@@ -14,7 +14,7 @@ const meta: Meta<Args> = {
   args: { place: 'closeout', width: 784 },
   parameters: { at: stepAt('design') },
   render: (args) => (
-    <Region {...args} draw={({ run, step, part }) => <WholeTake run={run} got={part.got} take={inChipsOf(run, step)[0]} />} />
+    <Region {...args} draw={({ run, step, part }) => <WholeTake run={run} got={part.got} take={inChipsOf(run, step)[0]} opens={null} />} />
   ),
 };
 export default meta;

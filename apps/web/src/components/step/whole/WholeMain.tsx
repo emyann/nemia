@@ -15,6 +15,7 @@ import { GateAsked } from '../../gate/GateAsked';
 import { PartGot } from '../part/PartGot';
 import { PartSaid } from '../part/PartSaid';
 import { StepBody, Told } from '../Told';
+import { readAllOf, type OpensField } from './opensField';
 import { ViewLine } from './ViewLine';
 import { WholeChip } from './WholeChip';
 import { WholeState } from './WholeState';
@@ -58,21 +59,22 @@ type MainProps = {
   ins: readonly InChip[];
   outs: readonly OutChip[];
   shown: string | null;
+  opens: OpensField;
 };
 
 /** What the chip shown draws. */
-function View({ run, step, part, title, ins, outs, shown }: MainProps) {
+function View({ run, step, part, title, ins, outs, shown, opens }: MainProps) {
   const out = outs.find((chip) => chip.key === shown);
   if (out !== undefined)
     return (
       <>
         <ViewLine name={out.name}>{out === outs[0] && takersOf(part.gave)}</ViewLine>
-        <WholeChip run={run} step={step} chip={out} />
+        <WholeChip run={run} step={step} chip={out} readAll={readAllOf(opens, step.name, out, part)} />
         {out === outs[0] && <LeftOut gave={part.gave} />}
       </>
     );
   const take = ins.find((chip) => chip.key === shown);
-  if (take !== undefined) return <WholeTake run={run} got={part.got} take={take} />;
+  if (take !== undefined) return <WholeTake run={run} got={part.got} take={take} opens={opens} />;
   if (shown === PAGE_VIEWS.gate)
     return (
       <>
@@ -103,8 +105,8 @@ function View({ run, step, part, title, ins, outs, shown }: MainProps) {
 
 /**
  * The main view.
- * @param props The run, the step and its part; the page's title, null where it is the step's name; what it takes and what it hands out;
- *   and the key of the chip shown, null for none.
+ * @param props The run, the step and its part; its title, null where it is the step's name; what it takes and what it hands out;
+ *   the key of the chip shown, null for none; and what opens a step's page on a field a chip cut, null where this is that page.
  */
 export function WholeMain(props: MainProps) {
   const at = props.shown ?? 'state';

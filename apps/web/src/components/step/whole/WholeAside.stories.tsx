@@ -3,6 +3,7 @@ import { expect } from 'storybook/test';
 import { NOW } from '../../../../.storybook/fixtures/steps';
 import type { PAGES } from '../../../../.storybook/fixtures/stepWhole';
 import { Region, stepAt } from '../../../../.storybook/stepWhole';
+import { linksOf } from './ToChip';
 import { WholeAside } from './WholeAside';
 
 /** What a story draws: the place the step stands in, and the width of the region. */
@@ -13,7 +14,9 @@ const meta: Meta<Args> = {
   title: 'Run/StepAside',
   args: { place: 'approved', width: 280 },
   parameters: { at: stepAt('design') },
-  render: (args) => <Region {...args} draw={(at) => <WholeAside {...at} asked={false} at={() => undefined} now={NOW} />} />,
+  render: (args) => (
+    <Region {...args} draw={(at) => <WholeAside {...at} asked={false} chipOf={() => undefined} way={linksOf(at.step.name)} now={NOW} />} />
+  ),
 };
 export default meta;
 

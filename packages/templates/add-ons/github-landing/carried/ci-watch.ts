@@ -107,8 +107,8 @@ import { dispatchStuck, runsAt, stuckIn } from './dispatch.ts';
 import { gh, hinted, jobsOf, parsed, read } from './github.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { judgePushed } from './pushed.ts';
-import { Unmerged, lacksBase, refresh } from './refresh.ts';
-import { MENDS, mended } from './remedies.ts';
+import { FailedOnConflict, Unmerged, lacksBase, refresh } from './refresh.ts';
+import { MENDS, type Remedies, askAgain, mended, sendBack } from './remedies.ts';
 import { attemptOfRun, jobIdOf, judgedRed, redJobsOf, rerunOnce, runIdOf, toldSaid } from './rerun.ts';
 import type { Condition, Written } from './states.ts';
 
@@ -467,6 +467,18 @@ const conflictSaid = (pr: Pr, check: string) =>
   `head, so no \`${check}\` would come.`;
 
 /**
+ * The fixes of a refresh of `a` refused by `err` for a person: what mends it in `cwd`, and first, where a command failed on a conflict, the
+ * merge asked of the work's own session.
+ */
+function refusedFixes(a: Asked, err: Refusal, cwd: string) {
+  const at = { id: a.id, step: a.step.name };
+  const fixes = mended(at, err.mend ?? MENDS.git(cwd));
+  if (!(err instanceof FailedOnConflict)) return fixes;
+  const [back] = waitNode(a.step) ? sendBack(at, true) : askAgain(at);
+  return [back, ...fixes] satisfies Remedies;
+}
+
+/**
  * A conflicting pull request of the step's own refreshed, in the step's workspace: \`Unknown\` naming the head pushed, for CI to judge;
  * \`Unknown\` where GitHub's word is stale (the head holds the base) or the merge changed nothing; \`False\` with the refusal's words where
  * the refresh refuses, but a path left unmerged: on the land step sent back to the implementer (\`sentBack\`), as \`land.ts\` sends it, and
@@ -515,7 +527,7 @@ function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
         return sentBack(a.id, a.step.name, { cause: 'conflict', conflicts: err.files }, { message, reason: 'RefreshRefused' });
       }
       if (err instanceof Unmerged) return retriedBack(a.id, a.step.name, served.name, { message, reason: 'RefreshRefused' }, RETRY);
-      const remedies = mended({ id: a.id, step: a.step.name }, err.mend ?? MENDS.git(cwd));
+      const remedies = refusedFixes(a, err, cwd);
       return { status: 'False' as const, reason: 'RefreshRefused' as const, message, unblock: 'person' as const, remedies };
     }
   } finally {

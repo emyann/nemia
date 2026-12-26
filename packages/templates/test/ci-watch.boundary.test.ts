@@ -602,6 +602,35 @@ test('a land step served the checkout waits on a person at its third unmerged re
   assert.equal(remoteTip(w), run.tip);
 });
 
+test('a refresh that fails on a conflict: outside the derived paths it is sent back; in them alone a person is offered the merge for the step’s session', () => {
+  const failing = ['--wait-on-ci', 'true', ...REFRESH, '--refresh', 'exit 1'];
+  const met = (moved: 'other' | 'derived', runs: (repo: string, run: string) => string) => {
+    const w = world(moved);
+    const run = w.runs['r-1'];
+    const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
+    const r = pass(runs(w.repo, run.run), conflicting, {}, failing);
+    assert.equal(remoteTip(w), run.tip, 'nothing is pushed');
+    const [said] = r.written;
+    assert.ok(said, r.err);
+    return [said.status, said.unblock, said.reason, commandsOf(said)];
+  };
+  const working = (_: string, run: string) => runOf(implement(run));
+  assert.deepEqual(met('other', servedLanding).slice(0, 3), ['Unknown', null, 'SentBack']);
+  assert.deepEqual(met('other', working).slice(0, 3), ['False', 'retry', 'RefreshRefused']);
+  assert.deepEqual(met('derived', servedLanding), [
+    'False',
+    'person',
+    'RefreshRefused',
+    ["nemia refresh r-1 --base --message '<what to fix>'", 'nemia retry r-1 land --recheck'],
+  ]);
+  assert.deepEqual(met('derived', working), [
+    'False',
+    'person',
+    'RefreshRefused',
+    ["nemia retry r-1 implement --message '<the conflict>'", 'nemia retry r-1 implement --recheck'],
+  ]);
+});
+
 test('an implement step counts the merges asked of it with the landing’s: a second is retried, a third waits on a person', () => {
   const w = world('other');
   const run = w.runs['r-1'];

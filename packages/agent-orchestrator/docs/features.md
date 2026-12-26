@@ -1260,10 +1260,11 @@ What was built:
   - a directory, or a file that is not there.
 
   Nor is a copy ever written through a link a step made in its files directory, whether on the way to it or in its place.
-- The listing of declared files the run does not have now says why (removed since: `filesLacked` reads them as the step signs off). A file named from the workspace is read from the directory first. Where
-  it is not there, the workspace names a link that leads out of it and a directory, and names `not collected` for a file whose
-  copy something the step made in its files directory refused (`copyBlocked`), even when the file is on the branch. Any other
-  file is the branch's to answer, as before collection, so a run from before it reads as it did. Each reason has its own line on `wf decide`'s screen: not in the
+- The listing of declared files the run does not have now says why (removed since: `filesLacked` reads them as the step signs
+  off). A file named from the workspace is read from the directory first. Where it is not there, the workspace names a link
+  that leads out of it and a directory, and names `not collected` for a file whose copy something the step made in its files
+  directory refused (`copyBlocked`), even when the file is on the branch. Any other file is the branch's to answer, as before
+  collection, so a run from before it reads as it did. Each reason has its own line on `wf decide`'s screen: not in the
   workspace, a directory, not collected, not in the directory, outside the workspace, outside the directory.
 - `artifactsContract`, on every brief, says both ways. Put a file in the directory and name it by absolute path, or leave it in
   the workspace and name it by its path from the root. (Amended since, in *Shipped: the supervisor*: a step in the repository's own checkout (retired) is told

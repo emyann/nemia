@@ -1,6 +1,7 @@
 /**
  * What a step drawn whole reads: its part, the chips it takes and hands out, the view shown of those it offers, its title, and whether its
- * gate waits on a person. The step's page and the panel beside a run each call it, and each keeps which view was asked for in its own place.
+ * gate waits on a person. The step's page and the panel beside a run each call it, and each keeps which view was asked for in a place of
+ * its own.
  */
 import { useQuery } from '@tanstack/react-query';
 import { agentsQuery } from '@/lib/api/agents';

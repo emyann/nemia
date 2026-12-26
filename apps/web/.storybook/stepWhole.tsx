@@ -1,7 +1,11 @@
-/** What the stories of a step's page and of its regions share: the page in a column of its width, who looks, what a play reads. */
+/**
+ * What the stories of a step's page, of its panel and of their regions share: the page in a column of its width, the panel in a sheet, who
+ * looks, what a play reads.
+ */
 import { useState, type ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { expect } from 'storybook/test';
+import { StepPanel } from '@/components/step/StepBar';
 import { StepWhole } from '@/components/step/StepPage';
 import { whoamiQuery } from '@/lib/api/tokens';
 import type { RunDetail, StepView } from '@/lib/runView';
@@ -16,19 +20,24 @@ import { standing } from './play';
 /** What a story draws: the place the step stands in, the width of the page's column, and who looks at it. */
 export type PageArgs = { place: keyof typeof PAGES; width: number; viewer: string };
 
-/** A column of the page, `width` pixels wide, over a client that has `run`'s steps read. */
-function PageColumn({ run, width, viewer, children }: { run: RunDetail; width: number; viewer: string; children: ReactNode }) {
+/** `children` over a client that has `run`'s steps read, `viewer` looking. */
+function Seen({ run, viewer, children }: { run: RunDetail; viewer: string; children: ReactNode }) {
   const [client] = useState(() => {
     const made = clientFor(run);
     made.setQueryData(whoamiQuery.queryKey, signedIn(viewer));
     return made;
   });
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+/** A column of the page, `width` pixels wide, over a client that has `run`'s steps read. */
+function PageColumn({ run, width, viewer, children }: { run: RunDetail; width: number; viewer: string; children: ReactNode }) {
   return (
-    <QueryClientProvider client={client}>
+    <Seen run={run} viewer={viewer}>
       <div data-column className="@container/page bg-background" style={{ width }}>
         {children}
       </div>
-    </QueryClientProvider>
+    </Seen>
   );
 }
 
@@ -48,6 +57,33 @@ export function WholePage({ place, width, viewer }: PageArgs) {
     </PageColumn>
   );
 }
+
+/** What a story of the panel beside a run draws: the place its step stands in, the sheet's own width and height, and who looks at it. */
+export type PanelArgs = PageArgs & { height: number };
+
+/**
+ * The panel beside the run on the step `step` of the place, else its own, in a sheet as the frame holds it. The frame's sheet stands outside
+ * the page's column, so no `@<size>/page:` layout is on in it; the stories' ground is such a column, and this one, as narrow, hides it.
+ */
+export function Panel({ place, width, height, viewer, step }: PanelArgs & { step?: string }) {
+  const { run, step: own } = PAGES[place];
+  return (
+    <Seen run={run} viewer={viewer}>
+      <div data-column className="@container/page flex flex-col bg-background p-4" style={{ width, height }}>
+        <StepPanel id={run.id} name={step ?? own} run={run} error={undefined} now={NOW} />
+      </div>
+    </Seen>
+  );
+}
+
+/** Refuses a panel whose body is wider than its room. */
+export const panelFits = async (canvas: HTMLElement) => {
+  const body = canvas.querySelector('[data-bar-body]')!;
+  await expect(body.scrollWidth, 'nothing is wider than the panel').toBeLessThanOrEqual(body.clientWidth);
+};
+
+/** The address of the stories' run with the panel open on its step `step`. */
+export const panelAt = (step: string, more = '') => `/factories/${FACTORY}/runs/r-1?bar=step:r-1/${step}${more}`;
 
 /** One region of the page, drawn alone by `draw` from the step of the place, its run and its part. */
 export function Region({

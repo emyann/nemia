@@ -5,7 +5,7 @@
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { ASKS_OF, stepsAsked } from './pending-ask.store.ts';
+import { askedRowsSince, stepsAsked } from '../runs/asks-beside.store.ts';
 import { recordIn } from './run-status.store.ts';
 
 /**
@@ -16,11 +16,7 @@ export const asksMovedSince = Effect.fn('asksMovedSince')(function* (after: numb
   const keyspace = yield* keyspaceAt(keyspaceFile(yield* StoreRoot)).pipe(Effect.orDie);
   const head = yield* keyspace.head;
   if (head <= after) return { runs: [], head };
-  const rows = yield* keyspace.rows.all<{ readonly name: string; readonly status: string; readonly asks: string | null }>(
-    `SELECT runs.name, runs.status, ${ASKS_OF} FROM runs WHERE runs.open = 1 AND runs.revision > ? AND runs.status IS NOT NULL
-      AND EXISTS (SELECT 1 FROM run_asks WHERE run = runs.name AND spent = 0)`,
-    [after],
-  );
+  const rows = yield* askedRowsSince(keyspace, after);
   const runs = rows.flatMap((row) => {
     const record = recordIn(row.status);
     if (record === null || 'unjudged' in record) return [];

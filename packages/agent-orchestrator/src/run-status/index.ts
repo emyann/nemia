@@ -4,3 +4,4 @@
  */
 export { clockNow, servedStatus } from './run-status.ts';
 export { runRowColumns, runWriteMoves, statusColumns, type RunPart } from './run-row.ts';
+export { asksLaid } from './pending-ask.ts';

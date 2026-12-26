@@ -1,9 +1,11 @@
 /**
- * A run's asks read beside its row (`ASKS_OF`), laid on the steps of its observed status (`stepsAsked`, pending-ask.ts).
+ * A run's asks read beside its row, as one text (`ASKS_OF`), laid on the steps of its observed status
+ * (`stepsAsked`), and the rows whose asks moved (`askedRowsSince`).
  */
 import { Option, Schema } from 'effect';
-import type { Run as RunObject } from 'objects';
-import { asksLaid } from './pending-ask.ts';
+import type { RunStepStatus } from 'objects';
+import { asksLaid } from '../run-status/index.ts';
+import type { RowReads } from './rows.store.ts';
 
 /** One ask as the JSON an `AskRead` decodes from: of its text only what says where it is laid. */
 const ASK_JSON = `json_object('name', a.name, 'spent', a.spent, 'at', json_extract(a.doc, '$.at'),
@@ -22,6 +24,19 @@ const ASKS = `FROM run_asks AS a WHERE a.run = runs.name AND json_valid(a.doc)`;
 export const ASKS_OF = `(CASE WHEN runs.open = 1 AND runs.cancelled IS NULL AND json_valid(runs.doc) AND EXISTS (SELECT 1 ${ASKS})
   THEN json_object('asks', json((SELECT json_group_array(${ASK_JSON}) ${ASKS})), 'filed', json(COALESCE(${FILED_JSON}, '{}'))) END) AS asks`;
 
+/**
+ * The rows of the runs going that hold an ask not spent and moved after a revision, each with its status and its asks.
+ * @param tx The transaction, or the keyspace.
+ * @param after The revision read to before, or 0 for every one.
+ */
+export const askedRowsSince = (tx: RowReads, after: number) =>
+  tx.rows.all<{ readonly name: string; readonly status: string; readonly asks: string | null }>(
+    `SELECT runs.name, runs.status, ${ASKS_OF} FROM runs WHERE runs.open = 1 AND runs.revision > ? AND runs.status IS NOT NULL
+      AND EXISTS (SELECT 1 FROM run_asks WHERE run = runs.name AND spent = 0)`,
+    [after],
+  );
+
+/** The asks as the text beside a run's row reads. */
 const asksIn = Schema.decodeUnknownOption(
   Schema.fromJsonString(
     Schema.Struct({
@@ -44,7 +59,7 @@ const asksIn = Schema.decodeUnknownOption(
  * @param steps The steps as the run's observed status says them.
  * @param text What `ASKS_OF` answered beside the run's row.
  */
-export const stepsAsked = (steps: RunObject['status']['steps'], text: string | null) => {
+export const stepsAsked = (steps: readonly RunStepStatus[], text: string | null) => {
   const read = text === null ? Option.none() : asksIn(text);
   return Option.isNone(read) ? steps : asksLaid(steps, read.value);
 };

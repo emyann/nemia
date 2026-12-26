@@ -15,7 +15,7 @@ import { labelsWritten } from '../keyspace/labels.store.ts';
 import { recordDue } from '../observed/observed.ts';
 import { runEndingOf } from '../run-ending/run-ending.ts';
 import { runPutIfThere } from '../runs/rows.store.ts';
-import { ASKS_OF, stepsAsked } from './pending-ask.store.ts';
+import { ASKS_OF, stepsAsked } from '../runs/asks-beside.store.ts';
 import { statusColumns } from './run-row.ts';
 import { comparedText, fingerprintOf, stateOfDoc, servedStatus, type StatusDoc, type StatusRecord } from './run-status.ts';
 

@@ -32,7 +32,7 @@ import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { parseSelectors } from '../watch/selector.ts';
 import { listOf, selectorsRefused } from '../object/listed.verb.ts';
 import { badLimit, continuedAfter, continueToken, pageSizeOf } from '../object/page.ts';
-import { ASKS_OF, stepsAsked } from '../run-status/pending-ask.store.ts';
+import { ASKS_OF, stepsAsked } from '../runs/asks-beside.store.ts';
 import { recordIn } from '../run-status/run-status.store.ts';
 import { servedStatus } from '../run-status/index.ts';
 import {
@@ -146,7 +146,7 @@ const answeredOf = (row: PageRow, asOf: number | undefined, told: DutyTold) => {
       spec: record.spec,
       status: {
         ...servedStatus(record, asOf),
-        steps: [...stepsAsked(record.status.steps, row.asks)],
+        ...(row.asks === null ? {} : { steps: [...stepsAsked(record.status.steps, row.asks)] }),
         teardown: teardownOf(
           {
             ended: row.ended === 1,

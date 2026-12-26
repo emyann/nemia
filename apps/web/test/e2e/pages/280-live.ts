@@ -14,10 +14,10 @@ const OLD_POLL_WINDOW_MS = 6_000;
 export default {
   /**
    * The board follows the workflow feed, and reads what moves on it at once: one stream for the page, kept across a navigation inside the
-   * board. An approval written behind the page's back — through the api, as `wf approve` from a terminal would be — is not read while
-   * nothing says so, for longer than a poll every 5 s would take; once the feed says plan moved, as the tick would, the page shows the
-   * approval within `LIVE_MS`. Taken back the same way, so every page after this one, and this one in the other theme, reads the store as
-   * seeded.
+   * board. While nothing moves the run is not read, for longer than a poll every 5 s would take. An approval written behind the page's back
+   * — through the api, as `wf approve` from a terminal would be — shows within `LIVE_MS`, since the stream says it was asked before the
+   * tick writes a line; and a line of the feed, as the tick would write it, has the run read again. Taken back the same way, so every
+   * page after this one, and this one in the other theme, reads the store as seeded.
    */
   name: 'live',
   route: `/runs/${GATED.id}`,
@@ -60,22 +60,25 @@ export default {
     const approvePath = `${await runPath(page, id)}/steps/${gated}/approve`;
     try {
       reads = 0;
+      await page.waitForTimeout(OLD_POLL_WINDOW_MS);
+      if (reads !== 0)
+        throw new Refused(
+          `with nothing said, the run is not polled every 5 s while the feed is followed — it was read ${reads} times in ${OLD_POLL_WINDOW_MS} ms`,
+        );
+
       const answered = await page.request.post(new URL(approvePath, page.url()).href, {
         data: { message: GATED.words },
       });
       if (answered.status() !== 202)
         throw new Refused(`the api takes the approval — it answered ${answered.status()}: ${await answered.text()}`);
-      await page.waitForTimeout(OLD_POLL_WINDOW_MS);
-      if (reads !== 0)
-        throw new Refused(
-          `an approval written behind the page's back, with nothing said on the feed, is not read: the run is not polled every 5 s while the feed is followed — it was read ${reads} times in ${OLD_POLL_WINDOW_MS} ms`,
-        );
-      await expectCount(approval, 0, 'and the approval is not shown yet: nothing has said so');
-
-      fed(id, gated, 'approved, try 1');
-      await expectVisible(approval, `the approval shows under ${gated} within ${LIVE_MS} ms of the feed saying so`, LIVE_MS);
+      await expectVisible(approval, `the approval shows under ${gated} within ${LIVE_MS} ms, before any line of the feed says so`, LIVE_MS);
       await expectCount(gate, 0, 'and the gate is gone', LIVE_MS);
-      if (reads < 1) throw new Refused('the run was read again on the feed’s event');
+      if (reads < 1) throw new Refused('the run was read again as the stream said it was asked');
+      await idle(page);
+
+      const again = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/runs/${id}`, { timeout: LIVE_MS });
+      fed(id, gated, 'approved, try 1');
+      await again;
       await idle(page);
       await settled(page);
       await photograph(page, path.join(OUT, `live-approved-${await themeOf(page)}.png`), { fullPage: true });

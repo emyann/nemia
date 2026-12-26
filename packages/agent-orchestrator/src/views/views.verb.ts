@@ -29,7 +29,17 @@ import { checkLine, stepChecks, type StepSpec } from '../step/step.ts';
 import { deniedApart, type RefusedCalls } from '../keys/index.ts';
 import type { UncheckedReason } from 'objects';
 import { attemptIn, scriptCloseouts } from '../script/script.store.ts';
-import { checkTasksOf, honoursAsks, runTasks, stepTasks, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
+import {
+  checkTasksOf,
+  honoursAsks,
+  runTasks,
+  stepTasks,
+  type Run,
+  type StepRecord,
+  type StepStatus,
+  type TaskPhase,
+} from '../record/record.ts';
+import { breaksRun } from '../step-meaning/step-meaning.ts';
 import { holdsTheRun } from '../phase/phase.ts';
 import { taskSpend, type SpendOf } from '../status/status.ts';
 import { type Consumed } from '../usage/usage.ts';
@@ -744,18 +754,26 @@ const parentReadAtRest = Effect.fn('parentOf')(function* (id: string) {
       ...known,
       standing,
       ...(asking ? { asks: true } : {}),
-      ...(standing.kind === 'yours' && standing.why === 'failed' ? triedOn(read) : {}),
+      ...(standing.kind === 'yours' && standing.why === 'failed' ? triedOn(read, assessed.stepWords) : {}),
     } satisfies ParentRun,
     atRest: keptAtRest({ known: true, unread: false, ending: runEndingOf(assessed.status), inFlight, due: somethingDue(assessed) }),
   };
 });
 
-/** The first step of a failed run that `nemia retry` takes another try of with nothing said (`retryRefusal`): none where none does. */
-const triedOn = (read: AssessRead) => {
+/** Whether a step's word, or how it ended on its own work under it, breaks its run (`breaksRun`). */
+const broke = (word: { readonly status: StepStatus; readonly own: StepStatus } | undefined) =>
+  word !== undefined && (breaksRun(word.status) || breaksRun(word.own));
+
+/**
+ * The first step that broke a failed run (`breaksRun`) and that `nemia retry` takes another try of with nothing said (`retryRefusal`):
+ * none where none does. A step beside it that asks a question takes one too, and trying it again would mend nothing.
+ */
+const triedOn = (read: AssessRead, stepWords: Assessment['stepWords']) => {
   const { steps, run, phaseOf, signedOff, asked, verdictOf, asks, spendOf, checkKillOf, tipOf } = read;
   const how = { mode: 'continue' } as const;
   const step = steps.find(
     ({ name }) =>
+      broke(stepWords.get(name)) &&
       retryRefusal(steps, run, name, how, phaseOf, signedOff, asked, verdictOf, asks, () => false, spendOf, checkKillOf, tipOf) === null,
   );
   return step === undefined ? {} : { tried: step.name };

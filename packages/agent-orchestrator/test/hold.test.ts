@@ -32,7 +32,7 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { decidedOn, decisionOn, offeredBy, offeredOn } from './screens.ts';
 import { staged, story, type Board } from './story.ts';
-import { codesOf, linesOf, names, refusedFor } from './assessed.ts';
+import { argvOf, codesOf, linesOf, names, refusedFor } from './assessed.ts';
 import { storeGiven } from './config-given.ts';
 import {
   acceptRun,
@@ -550,6 +550,48 @@ describe('a run held until another succeeds: said by every screen with why and w
       assert.ok(!(holdText(run.id) !== undefined), 'the hold file is gone');
       assert.ok(b.filings.includes(`${run.id}-implement`), 'and the run went on on the same pass');
       assert.equal(runRecord(ROOT, run.id).hold, undefined);
+    },
+  );
+  s.test('a hold until a failed run tries again the step that broke it, never one before it that asks a question', async () => {
+    const steps = { 'ask.md': '---\nkind: step\nplace: git\n---\nask it\n', 'implement.md': '---\nkind: step\nplace: git\n---\ndo it\n' };
+    const other = await aStarted(repo, 'asks, and fails', folderOf('asks-', steps));
+    await tick(b, other.id);
+    b.settle(`${other.id}-ask`, 'succeeded', { ...SIGNED, outcome: 'blocked', needs: 'Which one?' });
+    b.settle(`${other.id}-implement`, 'failed');
+    await tick(b, other.id);
+    const heldOn = await aStarted(repo, 'waits for both');
+    await stage.runWith(b.e, hold(heldOn.id, [other.id]));
+    const d = await decision(heldOn.id);
+    const stop = 'holding' in d ? d.holding?.blockers?.[0] : undefined;
+    assert.equal(stop?.reason, 'RunFailed');
+    assert.equal(linesOf(stop)[0], `nemia retry ${other.id} implement`);
+  });
+  s.test(
+    'each fix of a hold until a cancelled run, sent as it is served, moves the held run: let go, lifted, or called off',
+    async (sub) => {
+      const stopped = async () => {
+        const other = await aRunning(b, repo);
+        const heldOn = await aStarted(repo, 'waits for the other');
+        await stage.runWith(b.e, hold(heldOn.id, [other.id]));
+        await said(sub, 'cancel', other.id);
+        const d = await decision(heldOn.id);
+        const stop = 'holding' in d ? d.holding?.blockers?.[0] : undefined;
+        return { other: other.id, held: heldOn.id, press: (line: string) => stage.main(argvOf(stop, line)) };
+      };
+      const goesOn = async (id: string) => {
+        await tick(b, id);
+        assert.equal(holdText(id), undefined, `${id} is held no more`);
+        assert.ok(b.filings.includes(`${id}-implement`), `${id} goes on`);
+      };
+      const freed = await stopped();
+      await freed.press(`nemia release ${freed.other}`);
+      await goesOn(freed.held);
+      const lifted = await stopped();
+      await lifted.press(`nemia hold ${lifted.held} --off`);
+      await goesOn(lifted.held);
+      const off = await stopped();
+      await off.press(`nemia cancel ${off.held}`);
+      assert.ok(runRecord(ROOT, off.held).cancelledAt, 'the held run is called off');
     },
   );
   s.test(

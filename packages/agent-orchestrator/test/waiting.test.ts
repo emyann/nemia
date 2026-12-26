@@ -25,7 +25,7 @@ import type { RepositoryRun, Run } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story, type Board } from './story.ts';
 import { decisionOn } from './screens.ts';
-import { linesOf, namesFor, refusedFor } from './assessed.ts';
+import { argvOf, linesOf, namesFor, refusedFor } from './assessed.ts';
 import {
   advanceRun,
   cancelRun,
@@ -504,6 +504,34 @@ describe('a parent that will not succeed — cancelled, failed, its frozen steps
       assert.deepEqual((await tick(child.id)).filed, [], 'a hand merge releases nothing: git is not read');
       await releasing(p.run.id);
       assert.deepEqual((await tick(child.id)).filed, ['implement'], 'once a person releases it');
+    },
+  );
+  s.test(
+    'each fix of a wait on a failed run, sent as it is served, moves the runs: its step tried again, its waiter let go, or called off',
+    async () => {
+      const stopped = async () => {
+        const p = await aParent(repo);
+        board().settle(`${p.run.id}-implement`, 'failed');
+        await tick(p.run.id);
+        const child = await started({ brief: 'the child of a failure', repo, workflowDir: twoSteps(), after: [p.run.id] });
+        const { decision } = await decisionOn(stage, child.id);
+        const stop = 'waiting' in decision ? decision.waiting.blockers?.[0] : undefined;
+        return { parent: p.run.id, child: child.id, press: (line: string) => stage.main(argvOf(stop, line)) };
+      };
+      const again = await stopped();
+      await again.press(`nemia retry ${again.parent} implement`);
+      await tick(again.parent);
+      assert.ok(board().filings.includes(`${again.parent}-implement-try2`), 'the failed step is on a new try');
+      board().settle(`${again.parent}-implement-try2`, 'succeeded', SIGNED);
+      assert.deepEqual((await tick(again.child)).filed, ['implement'], 'and once it succeeds the wait is met');
+
+      const freed = await stopped();
+      await freed.press(`nemia release ${freed.parent}`);
+      assert.deepEqual((await tick(freed.child)).filed, ['implement'], 'released, its waiter goes on');
+
+      const off = await stopped();
+      await off.press(`nemia cancel ${off.child}`);
+      assert.ok(runRecord(ROOT, off.child).cancelledAt, 'the waiter is called off');
     },
   );
   s.test('a parent whose step signs off with nothing to commit has succeeded, and its child files, merged or not', async () => {

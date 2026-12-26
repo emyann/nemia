@@ -10,7 +10,7 @@ import type { ListingInput } from '../src/list/list.ts';
 import type { Closeout } from '../src/closeout/closeout.ts';
 import { stepBlocker } from '../src/step-ways/step-ways.ts';
 import { assess, type AssessRead } from '../src/tick/assess.ts';
-import type { Blocker } from 'objects';
+import { ACT_WORDS, actArgv, type Blocker } from 'objects';
 
 /** A step of a workflow, waiting on `after`. */
 export const step = (name: string, after: string[] = []) =>
@@ -240,6 +240,17 @@ export const stopOf = (read: AssessRead, name: string) => {
   const step = read.steps.find((x) => x.name === name);
   const blocker = step && stood && stepBlocker(step, stood, read, { namespace: 'default', loop: null });
   return blocker ? { reason: blocker.reason, lines: linesOf(blocker), blocker } : null;
+};
+
+/**
+ * The words the fix of `blocker` whose command is typed `line` sends: its served act's own command and arguments (`actArgv`), never the
+ * line read back. Fails the test where no fix sends that line, or it leaves something to give.
+ */
+export const argvOf = (blocker: Blocker | undefined, line: string) => {
+  const act = blocker?.remedies.flatMap((r) => ('acts' in r ? r.acts : [])).find((a) => a.line === line);
+  const argv = act && actArgv(ACT_WORDS, act);
+  assert.ok(argv, `no fix sends ${line} whole: ${blocker && linesOf(blocker).join(', ')}`);
+  return [...argv] satisfies string[];
 };
 
 /** Each command the fixes of `blocker` press, as typed, in the order offered. */

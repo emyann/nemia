@@ -17,6 +17,7 @@ import { keepSteps, plantDuties, plantRun, plantRunStatus, RunId, runDoorAt, run
 import { appOf, liveOf } from '../app.ts';
 import { Engine } from '../store.ts';
 import { passed } from '../../test/passed.ts';
+import { linesOf } from '../../test/run-reads.ts';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 
 const stand = eachTest(testPlace);
@@ -44,8 +45,8 @@ function journalled(taskId: string, from: string, end?: { to: string; closeout: 
     });
 }
 
-/** A folder run of one step, created at `created`, of `factory` where one is named. */
-function aRun(id: string, created: string, factory?: string) {
+/** A folder run of one step, created at `created`, of `factory` where one is named, its workflow the store's folder `workflow`. */
+function aRun(id: string, created: string, factory?: string, workflow = 'no-such-workflow') {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
   plantRun(
     root,
@@ -56,7 +57,7 @@ function aRun(id: string, created: string, factory?: string) {
       workspace: path.join(root, 'runs', id, 'work'),
       brief: `List ${id}.`,
       createdAt: created,
-      workflowDir: path.join(root, 'no-such-workflow'),
+      workflowDir: path.join(root, workflow),
       stepsFiles: keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'codex', workspace: 'folder' }]),
       steps: { write: { taskId: `${id}-write` } },
       ...(factory ? { factory } : {}),
@@ -65,13 +66,13 @@ function aRun(id: string, created: string, factory?: string) {
 }
 
 /** A run whose step signed off done at minute `to`: finished. */
-const finished = (id: string, created: number, to: number, factory?: string) => {
+const finished = (id: string, created: number, to: number, factory?: string, workflow?: string) => {
   journalled(`${id}-write`, at(created), { to: at(to), closeout: DONE });
-  aRun(id, at(created), factory);
+  aRun(id, at(created), factory, workflow);
 };
 
 beforeEachTest(() => {
-  finished('l-first', 0, 50, 'acme');
+  finished('l-first', 0, 50, 'acme', 'workflows/notes');
   finished('l-second', 5, 20);
   finished('l-third', 10, 30, 'acme');
   finished('l-fourth', 15, 40);
@@ -111,6 +112,25 @@ test('the runs not finished by name, and the finished newest first, each with th
     plain.items.every((item) => !('state' in item.status)),
     'nor any frame key',
   );
+});
+
+test("each finished run of a list asked by a field says where its workflow's page is, as its lines do; an open run and a plain list say none", async () => {
+  const done = await read<RunList>('/api/runs?fieldSelector=status.state%3Dfinished');
+  const pages = done.items.map((item) => [item.metadata.name, item.status.workflowPage]);
+  assert.deepEqual(pages, [
+    ['l-first', { from: 'user', workflow: 'notes', factory: 'acme', repo: null }],
+    ['l-fifth', null],
+    ['l-fourth', null],
+    ['l-third', null],
+    ['l-second', null],
+  ]);
+  const lines = await Promise.all(namesOf(done).map(async (name) => [name, (await linesOf(app(), name)).workflowPage]));
+  assert.deepEqual(pages, lines);
+  for (const address of ['/api/runs?fieldSelector=status.state!%3Dfinished', '/api/runs'])
+    assert.ok(
+      (await read<RunList>(address)).items.every((item) => !('workflowPage' in item.status)),
+      address,
+    );
 });
 
 test('the finished runs of one outcome, newest first, with the frame and the counts of the whole namespace', async () => {

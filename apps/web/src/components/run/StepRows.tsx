@@ -27,7 +27,8 @@ const HELD_MS = 2000;
 
 /**
  * Scrolls the row the address names (`#step-<name>`) to the middle and keeps it there while the page above it changes height — the asks
- * and the figures are read after the rows are drawn — until a person scrolls, presses a key or `HELD_MS` pass.
+ * and the figures are read after the rows are drawn — until a person scrolls, presses a key or `HELD_MS` pass. It watches the boxes that
+ * hold the row, which grow with what is drawn above it: the frame's own children keep the window's height.
  * @param hash The address's hash.
  */
 function keepInView(hash: string) {
@@ -37,7 +38,7 @@ function keepInView(hash: string) {
   align();
   const watch = new ResizeObserver(align);
   const page = row.closest('[data-frame-page]');
-  for (const child of page?.children ?? []) watch.observe(child);
+  for (let box = row.parentElement; box && box !== page; box = box.parentElement) watch.observe(box);
   const stop = () => watch.disconnect();
   const timer = setTimeout(stop, HELD_MS);
   const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;

@@ -17,6 +17,9 @@ const STOPPED = {
   fix: 'Push the branch again',
 };
 
+/** The read of STOPPED's step, whose ask is drawn above the rows: held until its row is drawn, so the row is always pushed down once. */
+const LATE = `**/api/runs/${STOPPED.id}/steps/${STOPPED.step}*`;
+
 /** The task of STOPPED's check. */
 const CHECK = `${STOPPED.id}-${STOPPED.step}-check`;
 
@@ -67,11 +70,19 @@ async function homeSaysWhy(page: Page) {
     await expectVisible(row.locator('[data-fix]', { hasText: STOPPED.fix }), "with the recommended fix's name");
     await settled(page);
     await photograph(row, path.join(OUT, `waits-why-${await themeOf(page)}.png`));
-    await row.getByRole('link').click();
     const anchor = stepAnchor(STOPPED.step);
+    const landed = page.locator(`article[id="${anchor}"]`).first();
+    await page.route(LATE, async (route) => {
+      await landed.waitFor({ timeout: WAIT_MS });
+      await route.continue();
+    });
+    await row.getByRole('link').click();
     await page.waitForURL((url) => url.pathname === `/runs/${STOPPED.id}` && url.hash === `#${anchor}`, { timeout: WAIT_MS });
-    await expectOnScreen(page.locator(`article[id="${anchor}"]`).first(), "its link lands on the step's row of the run's page");
+    await expectVisible(page.locator('[data-run-ask]'), 'the ask is drawn above the rows, after them');
+    await settled(page);
+    await expectOnScreen(landed, "its link lands on the step's row of the run's page");
   } finally {
+    await page.unroute(LATE);
     await page.goto(back, { waitUntil: 'load' });
     dropStoredRun(STOPPED.id);
     taskJournalDropped(store!, CHECK);

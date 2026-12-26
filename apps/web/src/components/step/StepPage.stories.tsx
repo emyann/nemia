@@ -1,24 +1,68 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { unread } from '@/lib/following';
-import { SessionBody } from './StepPage';
-import { CODES, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
-import { saysReading } from '../../../.storybook/unread';
+import { expect } from 'storybook/test';
+import type { RunDetail } from '@/lib/runView';
+import { CODES, PLAN, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
+import { Scaled } from '../../../.storybook/scales';
+import { Unread } from '../../../.storybook/unread';
+import { StepWhole } from './StepPage';
 
-/** A step at work, its session started. */
-const AT_WORK = runOf(stepOf(CODES.work, [tryOf(1, CODES.work, false, null)]));
+/** A step signed off by its session. */
+const DONE = runOf(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]));
 
-/** A step's session page, its talk: here while the conversation is first read, the shape of its turns. */
-const meta: Meta<typeof SessionBody> = {
+/** The same step as a command, which runs no session. */
+const COMMAND = { ...DONE, graph: { ...DONE.graph, nodes: [{ name: 'design', kind: 'command' }] } } satisfies RunDetail;
+
+/** The page's column, `width` pixels wide. */
+const column = (width: number) =>
+  function Column({ run }: { run: RunDetail }) {
+    return (
+      <Unread>
+        <Scaled>
+          <div data-column className="@container/page bg-background" style={{ width }}>
+            <StepWhole run={run} step={run.steps[0]} />
+          </div>
+        </Scaled>
+      </Unread>
+    );
+  };
+
+/** Refuses a page wider than its column. */
+const fits = async (canvas: HTMLElement) => {
+  const page = canvas.querySelector('[data-column]')!;
+  await expect(page.scrollWidth, 'nothing is wider than the page').toBeLessThanOrEqual(page.clientWidth);
+};
+
+/** A step's own page: its header and its part, with the way to its session where it runs one. */
+const meta: Meta<{ run: RunDetail }> = {
   title: 'Run/StepPage',
-  component: SessionBody,
-  args: { step: AT_WORK.steps[0], following: unread(true), turns: [] },
-  render: (args) => (
-    <div style={{ width: 720, height: 480, display: 'flex', flexDirection: 'column' }}>
-      <SessionBody {...args} />
-    </div>
-  ),
+  parameters: { at: '/runs/r-1/steps/design?try=design:1' },
+  render: column(1152),
 };
 export default meta;
 
-/** The conversation still read. */
-export const ReadingTheConversation: StoryObj<typeof meta> = { play: saysReading('Reading the conversation…') };
+type Story = StoryObj<typeof meta>;
+
+/** A step with a session: `Open the session` leads to it, the try the address shows kept, and no talk is drawn here. */
+export const WithASession: Story = {
+  args: { run: DONE },
+  play: async ({ canvasElement, canvas }) => {
+    await expect(canvas.getByRole('link', { name: 'Open the session' })).toHaveAttribute(
+      'href',
+      '/runs/r-1/steps/design/session?try=design%3A1',
+    );
+    await expect(canvasElement.querySelector('[data-session-talk]')).toBeNull();
+    await fits(canvasElement);
+  },
+};
+
+/** The same on a phone. */
+export const WithASessionNarrow: Story = { ...WithASession, args: { run: DONE }, render: column(360) };
+
+/** A step that runs no session: no way to one is offered. */
+export const NoSession: Story = {
+  args: { run: COMMAND },
+  play: async ({ canvasElement, canvas }) => {
+    await expect(canvas.queryByRole('link', { name: 'Open the session' })).toBeNull();
+    await fits(canvasElement);
+  },
+};

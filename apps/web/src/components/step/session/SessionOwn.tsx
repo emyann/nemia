@@ -84,29 +84,27 @@ function Told({ told, marks }: { told: Extract<Own, { what: 'told' }>; marks: st
   );
 }
 
-/**
- * The part's Said slot of the step `step`, in what holds both the part and the talk (`data-step-scope`), scrolled to its top: that scroll
- * alone is moved, as `scrollIntoView` would move the window too and carry the page's header out of view.
- */
-function toSaid(from: Element, step: string) {
-  const scope = from.closest<HTMLElement>(`[data-step-scope]`);
-  const said = (scope ?? document).querySelector(`[data-part-said="${CSS.escape(step)}"]`);
-  if (!said) return;
-  if (!scope) return said.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const top = said.getBoundingClientRect().top - scope.getBoundingClientRect().top + scope.scrollTop;
-  scope.scrollTo({ top: Math.max(0, top - SAID_MARGIN), behavior: 'smooth' });
+/** The closeout's button to what the step said, by the way there is (`SaidAway`): a press or a link; none where there is none. */
+function ToSaid({ marks }: { marks: string }) {
+  const away = use(SaidAway);
+  if (away === null) return null;
+  const look = { variant: 'outlined', size: 'xsmall', ...mark(marks, 'to-said') } as const;
+  return 'href' in away ? (
+    <Button {...look} href={away.href}>
+      Read it
+    </Button>
+  ) : (
+    <Button {...look} onPress={away.onPress}>
+      Read it
+    </Button>
+  );
 }
 
-/** The room left above the Said slot once it is scrolled to: the slot's own `scroll-mt-4`. */
-const SAID_MARGIN = 16;
-
 /**
- * The step's closeout, in one line: that it signed off and how, linking to what it said, drawn once, in its part (`Said`) — above the talk,
- * or, where the talk stands in the part's place (`SaidAway`), shown again in its place; in any other shape, the statement as given; a
- * harness that refused it says so beneath.
+ * The step's closeout, in one line: that it signed off and how, linking to what it said, drawn once, in its part (`Said`,
+ * `ToSaid`); in any other shape, the statement as given; a harness that refused it says so beneath.
  */
-function Closeout({ call, step, marks }: { call: ToolCall; step: string; marks: string }) {
-  const away = use(SaidAway);
+function Closeout({ call, marks }: { call: ToolCall; marks: string }) {
   const closeout = closeoutOf(call);
   const refused = call.result?.isError === true ? call.result.text : null;
   return (
@@ -122,16 +120,7 @@ function Closeout({ call, step, marks }: { call: ToolCall; step: string; marks: 
             {closeout.outcome}
           </span>
         )}
-        {closeout && (
-          <Button
-            variant="outlined"
-            size="xsmall"
-            {...mark(marks, 'to-said')}
-            onPress={(event) => (away ? away() : toSaid(event.target, step))}
-          >
-            {away ? 'Read it' : 'Read it, above'}
-          </Button>
-        )}
+        {closeout && <ToSaid marks={marks} />}
       </p>
       {!closeout && <CodeBlock code={JSON.stringify(call.input ?? null, null, 2)} language="json" />}
       {refused !== null && <p className="whitespace-pre-wrap text-body-small text-failure">The harness refused it: {refused}</p>}
@@ -140,8 +129,8 @@ function Closeout({ call, step, marks }: { call: ToolCall; step: string; marks: 
 }
 
 /** One of the step session's own items, by what it is. */
-export function SessionOwn({ own, step, marks }: { own: Own; step: string; marks: string }) {
+export function SessionOwn({ own, marks }: { own: Own; marks: string }) {
   if (own.what === 'brief') return <Brief text={own.text} marks={marks} />;
   if (own.what === 'told') return <Told told={own} marks={marks} />;
-  return <Closeout call={own.call} step={step} marks={marks} />;
+  return <Closeout call={own.call} marks={marks} />;
 }

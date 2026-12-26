@@ -171,7 +171,7 @@ const lastRead = <T>(client: QueryClient, key: QueryKey) =>
  * The try each step shows, as the address names it (`?try=`, validated at the root): the same on every surface of the page. None where no
  * route matches, as in a part rendered on its own, which then shows each step's current try.
  */
-function useChosenTries() {
+export function useChosenTries() {
   return useSearch({ strict: false, shouldThrow: false, select: (search: { try?: string }) => search.try });
 }
 

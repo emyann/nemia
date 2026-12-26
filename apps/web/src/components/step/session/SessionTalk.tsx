@@ -55,7 +55,7 @@ export function SessionTalk({ who, turns, live, writing = null, density = 'page'
       unread={0}
       readable={null}
       onRead={() => {}}
-      drawOwn={(own) => <SessionOwn own={own} step={who} marks={MARKS} />}
+      drawOwn={(own) => <SessionOwn own={own} marks={MARKS} />}
       density={density}
       writing={writing}
     />

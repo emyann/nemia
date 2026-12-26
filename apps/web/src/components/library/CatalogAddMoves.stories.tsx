@@ -17,6 +17,28 @@ const WRITER = { name: 'workflow/writer@nemia-packages' };
 /** The plan of the add with the factory's other add-ons moved. */
 const PLAN = addPlan({ addOns: [{ ...WRITER, to: '1.0.0' }, ...PLANNED_MOVES] });
 
+/** What took the focus since the story began, oldest first. */
+const focused: EventTarget[] = [];
+
+/** Keeps what takes the focus in `focused`, until the story is over. */
+const watchFocus = () => {
+  focused.length = 0;
+  const keep = ({ target }: FocusEvent) => {
+    if (target) focused.push(target);
+  };
+  document.addEventListener('focusin', keep);
+  return () => document.removeEventListener('focusin', keep);
+};
+
+/**
+ * Loads the ways out before the story draws: a refusal draws them lazily (`LazyBlocked`), and their module, fetched and transformed cold,
+ * can take longer than a read's wait.
+ */
+const waysOutLoaded = async () => {
+  await import('../remedy/Blocked');
+  return {};
+};
+
 /**
  * The sheet that adds a catalog's item where the factory's other add-ons must move too: the dry run is refused until they are asked. The
  * refusal opens and the plan rises once; under reduced motion each is drawn at once.
@@ -27,9 +49,11 @@ const meta: Meta<typeof CatalogAddSheet> = {
   component: CatalogAddSheet,
   parameters: { layout: 'fullscreen', msw: { handlers: [upgradeHandler(PLAN, undefined, BEHIND)] } },
   args: { shape: 'packages', catalog: 'nemia-packages', item: { kind: 'workflow', name: 'writer' }, onClose: fn() },
+  loaders: [waysOutLoaded],
   beforeEach: () => {
     filed.body = null;
     filed.previewed = null;
+    return watchFocus();
   },
   render: (args) => (
     <div className="min-h-svh p-6">
@@ -51,23 +75,27 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/**
- * Picks the factory `name` in the sheet `open`, and leaves the focus on the field, where a person's is. The list that closes gives it back
- * (held by the select's own story), but on a slow machine the sheet may take it first, so it is put there once either has it.
- */
+/** Picks the factory `name` in the sheet `open`, and waits until the list that closes has given the focus back. */
 const pick = async (open: HTMLElement, name: string) => {
   const factory = within(open).getByRole('button', { name: /Factory/ });
   await userEvent.click(factory);
   await userEvent.click(await within(document.body).findByRole('option', { name }));
-  await waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull());
-  await waitFor(() => expect(open).toContainElement(document.activeElement as HTMLElement));
-  factory.focus();
   await waitFor(() => expect(document.activeElement).toBe(factory));
+};
+
+/**
+ * The sheet, once it has taken the focus for good. React Aria's dialog takes it as it opens, and again half a second later where the page's
+ * body has it; a list that closes at that moment has let it go and not yet given it back, so the sheet would keep it from the field.
+ */
+const settledOpen = async () => {
+  const open = await within(document.body).findByRole('dialog', { name: 'Add writer' });
+  await waitFor(() => expect(focused.filter((one) => one === open).length).toBeGreaterThanOrEqual(2));
+  return open;
 };
 
 /** The open sheet, once forge is picked and what is marked `mark` is drawn. */
 const picked = async (mark: string) => {
-  const open = await within(document.body).findByRole('dialog', { name: 'Add writer' });
+  const open = await settledOpen();
   await pick(open, 'forge');
   await waitFor(() => expect(open.querySelector(`[${mark}]`)).not.toBeNull());
   return open;

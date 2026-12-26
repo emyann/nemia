@@ -1,6 +1,8 @@
 /** The wiring of a view's context (`viewContextOf`): which facts of a run and a step it is told by, beside the laws of `viewStandOf`. */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { CHOICE, CHOICE_GRAPH, choiceAt } from '../.storybook/fixtures/nodes.ts';
+import { conditionCheck } from '../.storybook/fixtures/steps.ts';
 import { atGate, closeoutSaying, threeTries } from './markup.fixture.ts';
 import type { RunDetail, StepView } from '../src/lib/runView.ts';
 import { viewContextOf } from '../src/lib/viewContext.ts';
@@ -47,4 +49,25 @@ test("an older try is told nothing of the standing try's gate: no budgets, no ch
   assert.equal(older.state, 'superseded');
   const { budgets, changes, asks, given } = older.data;
   assert.deepEqual([budgets, changes, asks, given], [null, null, null, null]);
+});
+
+test("a condition's route is told on the try that stands, and not on an earlier one, whose route is not served", () => {
+  const took = choiceAt({ kind: 'took', route: 'small', by: 'table' });
+  const told = (over: Partial<StepView>) => contextOf({ ...took, ...over }, { graph: CHOICE_GRAPH }).data.route;
+  assert.equal(told({})?.said, took.route);
+  assert.equal(took.name, CHOICE);
+  assert.equal(told({ tries: threeTries, shown: 1 }), null);
+});
+
+test("an earlier try's conditions are that try's own, and offer nothing to write by hand", () => {
+  const byHand = { reason: 'Down', program: 'watch', message: 'it is down', command: 'nemia condition r-1 land publish ci' } as const;
+  const checks = [conditionCheck('ci', 'Unknown', { reason: 'Running', message: 'at work', byHand })];
+  const failed = [conditionCheck('ci', 'False', { reason: 'Failed', message: 'it failed', byHand })];
+  const tries = threeTries.map((one) => ({ ...one, checks: one.current ? checks : failed }));
+  const spec = { waitsFor: ['ci'] } as unknown as StepView['spec'];
+  const told = (over: Partial<StepView>) =>
+    contextOf({ spec, checks, tries, ...over }).data.conditions?.map((one) => [one.line.message, one.byHand === null]);
+  const standing = tries.find((one) => one.current)?.try;
+  assert.deepEqual(told({ shown: standing }), [['at work', false]]);
+  assert.deepEqual(told({ shown: 1 }), [['it failed', true]]);
 });

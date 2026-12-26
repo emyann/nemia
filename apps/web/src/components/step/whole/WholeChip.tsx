@@ -1,10 +1,11 @@
 /**
- * What one chip of a closeout draws: its nodes of the closeout's view, or what the closeout hands on beside its fields, its replies, its
- * files and its values. It is the container the view's parts lay out in (`@container/view`), and says nothing of where it is drawn: the
- * step's own page, or the page of a step that takes the thing.
+ * What one Out chip draws: a node's route or its conditions; or, of a closeout, its nodes of the closeout's view, or what the closeout
+ * hands on beside its fields, its replies, its files and its values. It is the container the view's parts lay out in (`@container/view`),
+ * and says nothing of where it is drawn: the step's own page, or the page of a step that takes the thing.
  */
+import { Conditions, RouteTaken } from '@/components/catalog';
 import { Artifacts, FileChips, Values } from '@/components/run/Artifacts';
-import { outChip } from '@/lib/chipAddress';
+import { outChip, type NodeChip } from '@/lib/chipAddress';
 import { HeadingUnder } from '@/lib/headingUnder';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { closeoutViewOf, type OutChip } from '@/lib/stepChips';
@@ -24,6 +25,12 @@ function FilesOf({ run, step }: { run: RunDetail; step: StepView }) {
   );
 }
 
+/** What the node decided, or what it waits on. */
+function NodeOf({ run, step, of }: { run: RunDetail; step: StepView; of: NodeChip }) {
+  const context = useViewContext(run, step, null);
+  return of === 'route' ? <RouteTaken context={context} /> : <Conditions context={context} />;
+}
+
 /** The nodes of the view the chip draws: one alone under the chip's own name, several each under its title. */
 function NodesOf({ run, step, chip }: { run: RunDetail; step: StepView; chip: OutChip }) {
   const context = useViewContext(run, step, null);
@@ -38,14 +45,16 @@ function NodesOf({ run, step, chip }: { run: RunDetail; step: StepView; chip: Ou
 /**
  * What the chip draws.
  * @param props.run The run.
- * @param props.step The step whose closeout it is of.
+ * @param props.step The step it is of.
  * @param props.chip The chip.
  */
 export function WholeChip({ run, step, chip }: { run: RunDetail; step: StepView; chip: OutChip }) {
   return (
     <HeadingUnder value="h3">
       <div data-chip-view={chip.key} className="@container/view min-w-0">
-        {chip.of === 'replies' ? (
+        {chip.of === 'route' || chip.of === 'conditions' ? (
+          <NodeOf run={run} step={step} of={chip.of} />
+        ) : chip.of === 'replies' ? (
           <div className="max-w-3xl">
             <Replies replies={step.closeout?.replies ?? []} />
           </div>

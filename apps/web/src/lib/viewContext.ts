@@ -6,6 +6,7 @@ import type { MayAnswer } from '../../contracts/gate-owed.contract.ts';
 import type { StepArtifact, Question } from './api/tries.ts';
 import type { Frozen } from './frozen.ts';
 import { gateOfStep } from './gate.ts';
+import { conditionsShownOf, routeShownOf, type ConditionShown, type RouteShown } from './nodeFacts.ts';
 import type { Draft } from './question-draft/questionDraft.ts';
 import type { RunDetail, StepView } from './runView.ts';
 import { stepFilesOf } from './stepPart.ts';
@@ -15,8 +16,8 @@ import { viewStandOf, type ViewState } from './viewStand.ts';
 /** A person's approval of the try that stands, as the api serves it: its words, and its answers where it kept them. */
 export type ViewApproval = NonNullable<NonNullable<StepView['gate']>['approval']>;
 
-/** What the context reads of a run: its id, whether it was called off, and which of its steps wait on a person. */
-export type ViewRun = Pick<RunDetail, 'id' | 'cancelledAt' | 'waitingOnYou'>;
+/** What the context reads of a run: its id, whether it was called off, which of its steps wait on a person, and its graph. */
+export type ViewRun = Pick<RunDetail, 'id' | 'cancelledAt' | 'waitingOnYou' | 'graph'>;
 
 /** The context a part of a view is drawn from. */
 export type ViewContext = {
@@ -41,6 +42,10 @@ export type ViewContext = {
     readonly asks: ViewAsks | null;
     /** The files the closeout named. */
     readonly files: readonly StepArtifact[];
+    /** The route a condition answered, with what its routes may start: of the try that stands, null on another and on any other node. */
+    readonly route: RouteShown | null;
+    /** The conditions the try shown of a wait stands on, null on a node that waits on none. */
+    readonly conditions: readonly ConditionShown[] | null;
   };
   readonly does: {
     /** Writes the viewer's answers; null where they may not answer. */
@@ -88,6 +93,8 @@ export function viewContextOf(of: {
       changes: gate?.changes ?? null,
       asks: state === 'superseded' ? null : (step.stepAsks ?? null),
       files: stepFilesOf(step).named,
+      route: routeShownOf(run, step),
+      conditions: conditionsShownOf(step),
     },
     does: { answer: answer ? of.onDraft : null, readAll: of.readAll },
   } satisfies ViewContext as ViewContext;
@@ -105,6 +112,19 @@ export const formContextOf = (run: string, step: string, draft: Draft, onDraft: 
   ({
     state: 'open',
     may: { answer: true },
-    data: { run, step, output: {}, questions: () => null, draft, given: null, budgets: null, changes: null, asks: null, files: [] },
+    data: {
+      run,
+      step,
+      output: {},
+      questions: () => null,
+      draft,
+      given: null,
+      budgets: null,
+      changes: null,
+      asks: null,
+      files: [],
+      route: null,
+      conditions: null,
+    },
     does: { answer: onDraft, readAll: null },
   }) satisfies ViewContext;

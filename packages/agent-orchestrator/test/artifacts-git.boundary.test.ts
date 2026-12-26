@@ -21,7 +21,7 @@ import { promised } from './promised.ts';
 import { Effect } from 'effect';
 import { runGiven, runOver } from './placed.ts';
 import { advanceRun, artifactFiles, artifactsDir, startRun, runWith as runEngine, gitPlaceLayer, builtinGitPlace } from '../src/runner.ts';
-import { decidedOf } from './screens.ts';
+import { decidedOf, decisionOf, offeredBy } from './screens.ts';
 import { lacksTold } from '../src/tick/told.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
 
@@ -335,10 +335,8 @@ test('REFUSED, never silently: a path that climbs out of the workspace is never 
     '- `shots`: it is a directory, and a closeout names each file.',
     '- `leak.txt`: it leads out of the workspace, so it was not read.',
   ]);
-  assert.ok(
-    decided.commands.some((c) => c.command === `nemia retry ${run.id} implement`),
-    JSON.stringify(decided.commands),
-  );
+  const offered = offeredBy(await decisionOf(b.e, run.id, { place: builtinGitPlace, env: ENV }));
+  assert.ok(offered.includes(`nemia retry ${run.id} implement`), JSON.stringify(offered));
   assert.deepEqual(looked(), [], 'nor by the decision');
 });
 

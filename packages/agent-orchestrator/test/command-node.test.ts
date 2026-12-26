@@ -15,8 +15,8 @@ import { scratch } from 'test-kit/scratch';
 import { runsNow } from '../testing.ts';
 import { teamCopy } from './team.ts';
 import { staged, story } from './story.ts';
-import { decidedOn } from './screens.ts';
-import { names } from './assessed.ts';
+import { decidedOn, decisionOn } from './screens.ts';
+import { linesOf, names } from './assessed.ts';
 import { stepsNow } from './steps-now.ts';
 import { Effect } from 'effect';
 import { advanceRun, runObject, runWith, startRun, stepTry } from '../src/runner.ts';
@@ -122,14 +122,13 @@ describe('a command node that exits non-zero is a failed command, offered its co
     const { tried, status } = await pageOf(id);
     assert.deepEqual([tried.closeout, status?.lastLine], [null, 'exit 1: notes: nothing to file']);
   });
-  s.test('what a person is offered for it runs the command again, naming its exit and where its lines are', async () => {
-    const offers = (await decidedOn(stage, id)).commands.filter((c) => c.step === 'file-notes');
-    assert.deepEqual(
-      offers.map((c) => c.command),
-      [`nemia retry ${id} file-notes`],
-    );
-    names(offers[0]?.said ?? '', 'exit 1', `ae logs ${id}-file-notes`);
-    assert.equal(/session/.test(offers[0]?.said ?? ''), false, 'a command node has no session to continue');
+  s.test('what a person is offered for it runs the command again, naming its exit', async () => {
+    const { decision } = await decisionOn(stage, id);
+    const [stop, ...more] = 'blockers' in decision ? (decision.blockers ?? []) : [];
+    assert.deepEqual([stop?.step, stop?.blocker.reason, more], ['file-notes', 'Failed', []]);
+    assert.deepEqual(stop && linesOf(stop.blocker), [`nemia retry ${id} file-notes`]);
+    names(stop?.blocker.message, 'exited 1');
+    assert.equal(/session/.test(JSON.stringify(stop?.blocker)), false, 'a command node has no session to continue');
   });
 });
 

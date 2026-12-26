@@ -55,6 +55,7 @@ import {
   Api,
   Invalid as Refused,
   NotFound,
+  type PendingAsk,
   RECORD_PARTS,
   Run,
   type RunList,
@@ -193,6 +194,10 @@ const page = (namespace: string | undefined, query: ListQuery) =>
     return { ...listed, items: yield* answered((s) => workflowsPaged(s, items)) } satisfies RunList;
   });
 
+/** `step` with the ask of a person's it has not picked up, where one waits. */
+const askedOn = (step: Run['status']['steps'][number], pendingAsk: PendingAsk | undefined) =>
+  pendingAsk === undefined ? step : { ...step, pendingAsk };
+
 /**
  * The run `name`, judged into its object, where it is in `namespace` (none for every namespace): `NotFound`, else, or `Unjudged`. One
  * removed as it was read, whose steps or tasks went before it was judged, is `NotFound` too.
@@ -212,7 +217,7 @@ const one = (name: string, namespace?: string) =>
         : {
             ...live,
             metadata: { ...live.metadata, resourceVersion: String(row.revision) },
-            status: { ...live.status, ...row.timed },
+            status: { ...live.status, ...row.timed, steps: live.status.steps.map((step) => askedOn(step, row.pending.get(step.name))) },
           };
     });
     if (object === null) return yield* Effect.fail(new NotFound({ message: noSuchRun(name), details: { kind: 'Run', name } }));
@@ -424,6 +429,7 @@ const written = (at: At & { readonly step: string; readonly condition: string },
         subject: done.subject ?? null,
         link: done.link ?? null,
         unblock: done.unblock ?? null,
+        ...given('remedies', done.remedies),
         ...given('by', done.actor),
       },
     };

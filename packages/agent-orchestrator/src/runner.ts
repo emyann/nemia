@@ -103,7 +103,6 @@ export {
   approvalOf,
   approvalRefusal,
   approvalWordsRefusal,
-  artifactLines,
   branchWord,
   endingSteps,
   firstLine,
@@ -320,7 +319,7 @@ export { followStep, followTask } from './following/following.verb.ts';
 export type { StepMoment } from './following/following.ts';
 export type { Followed } from './feed/feed.verb.ts';
 export { lockfileParts } from './workspace/worktree.store.ts';
-export { artifactFiles, missingArtifacts } from './artifacts/artifacts.store.ts';
+export { artifactFiles } from './artifacts/artifacts.store.ts';
 export { lackLines } from './artifacts/artifacts.ts';
 export { type BranchReader } from './branches/branches.store.ts';
 export { passStanding, standingLive, standingReader, standingSnapshot } from './standing/standing.verb.ts';
@@ -644,6 +643,7 @@ export {
 } from './rest/informer.verb.ts';
 export type { InformerMemo } from './rest/informer.verb.ts';
 export { runRowOf } from './run-status/run-status.store.ts';
+export { asksMovedSince } from './run-status/asks-moved.store.ts';
 export { frozenConverted } from './frozen/converted.verb.ts';
 export { runStatusesPassed } from './run-status/run-status.verb.ts';
 export { proposalLinesLayer } from './approval/lines.verb.ts';

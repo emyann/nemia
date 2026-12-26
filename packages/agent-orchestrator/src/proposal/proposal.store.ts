@@ -103,7 +103,7 @@ const REFUSED_FIX: Readonly<Record<ProposalEvent, string>> = {
 const proposalNameRefusal = (name: string) =>
   /^[a-z0-9][a-z0-9-]*$/.test(name)
     ? undefined
-    : `${JSON.stringify(name)} is no proposal's name: a proposal is named <proposer>-<five letters or digits>, as nemia get proposals -n <factory> lists them.`;
+    : `${JSON.stringify(name)} is no proposal's name: it is lowercase letters, digits and dashes: nemia get proposals -n <factory> lists the names.`;
 
 /**
  * The factory's and proposal's names, refused (`Invalid`) where either is no name; what the door checks before it touches a record.

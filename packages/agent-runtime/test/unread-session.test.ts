@@ -97,7 +97,9 @@ describe('a Codex run whose stream does not decode is unread alone while it work
     'REFUSED: ended over a stream that does not decode, it reads failed on every look, its exit code and statement kept, nothing of its output, and why warned each time',
     async () => {
       assert.equal(codexRun(dir, 'ae/bad/1', 'done', BAD), log);
-      fs.writeFileSync(log.replace(/\.log$/, '.closeout.json'), JSON.stringify({ verdict: 'ok' }));
+      const own = log.replace(/\.log$/, '.own');
+      fs.mkdirSync(own);
+      fs.writeFileSync(path.join(own, 'closeout.json'), JSON.stringify({ verdict: 'ok' }));
       const failed: Sighting = {
         sessionId: 'ae/bad/1',
         state: 'failed',

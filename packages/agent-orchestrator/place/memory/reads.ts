@@ -119,7 +119,7 @@ export function read(held: Held, { repo: dir, at, paths, most }: PlaceRequests['
 
 /** `report`: what each branch the repository has changed since the commit it shares with the base. */
 export function report(held: Held, request: PlaceRequests['report']) {
-  const { repo: dir, baseRef, onto, branches, diffOf, present, atBase } = request;
+  const { repo: dir, baseRef, onto, branches, diffOf, atBase } = request;
   if (!isDirectory(dir))
     return refused(`${dir} is not a directory, so nothing a branch in it changed can be read`) satisfies Reply<'report'>;
   const repo = repositoryAt(held, dir);
@@ -134,7 +134,6 @@ export function report(held: Held, request: PlaceRequests['report']) {
     at: { baseRef, onto: commitAt(repo, onto)?.id ?? null, tips: by(({ tip }) => tip.id) },
     files: by(({ changes }) => changes.map(({ path, status, added, removed }) => ({ added, removed, path, status }))),
     diffs: by(({ changes }) => Object.fromEntries(changes.filter((c) => diffOf.includes(c.path)).map((c) => [c.path, c.diff]))),
-    present: by(({ tip }) => Object.fromEntries(present.map((p) => [p, kindIn(tip.tree, p)]))),
     atBase: Object.fromEntries(atBase.map((p) => [p, base.tree[p] ?? null])),
   } satisfies Reply<'report'>;
 }

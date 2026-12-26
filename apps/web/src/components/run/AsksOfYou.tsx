@@ -54,7 +54,7 @@ function AsksUnread({ error }: { error: unknown }) {
  */
 export function AsksOfYou({ run, onStep }: { run: RunDetail; onStep: (step: string) => void }) {
   const read = useStepsRead(run.id, run, askingStepsOf(run));
-  const asks = read.view ? runAsksOf(read.view) : [];
+  const asks = read.view ? runAsksOf(read.view).filter((ask) => ask.kind !== 'sent') : [];
   if (read.view && !asks.length && !run.waiting && !run.holding && !run.assignee) return null;
   return (
     <div data-asks={asks.length} className="space-y-2">

@@ -29,20 +29,11 @@ import { signoffsSpent } from '../src/runner.ts';
 import { names, refusedFor } from './assessed.ts';
 import { answerText, type Question } from '../src/question/question.ts';
 import type { EnginePhase } from '../src/views/views-words.ts';
-import {
-  advanceRun,
-  artifactFiles,
-  closeoutAsked,
-  decideRun,
-  list,
-  missingArtifacts,
-  phaseOfView,
-  retryRun,
-  startRun,
-  runWith,
-} from '../src/runner.ts';
+import { advanceRun, artifactFiles, closeoutAsked, decideRun, list, phaseOfView, retryRun, startRun, runWith } from '../src/runner.ts';
+import { filesLacked } from '../src/artifacts/artifacts.store.ts';
+import type { Closeout } from '../src/closeout/index.ts';
 import { artifactsDir, inputsDir } from '../src/record/record.store.ts';
-import { parseCloseout, SIGNOFF } from '../src/run.ts';
+import { SIGNOFF } from '../src/run.ts';
 import { lackedOf } from '../src/record/record.ts';
 import { RUN_LABELS, SESSION_SECRET, SESSION_TOKEN, STEP_FILES } from '../src/filed/filed.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -155,6 +146,9 @@ const printedBy = async (t: TestContext, argv: string[], e?: Engine) => {
   return printed.join('\n');
 };
 
+/** A closeout as the run reads one, naming `files`. */
+const naming = (files: string[]) =>
+  ({ outcome: 'done', summary: 'did it', artifacts: files.map((file) => ({ path: file })) }) satisfies Closeout;
 /** A flat closeout, as a harness writes one, naming `artifacts`. */
 const signed = (...artifacts: string[]) => ({ outcome: 'done', summary: 'did the work', artifacts, needs: null });
 /** A flat v1 closeout: `outcome`, `summary`, `needs` and `artifacts` as given. */
@@ -654,9 +648,6 @@ describe("what a run accepts of a closeout's files, and what it refuses", () => 
     names(p.notes[2], 'implement:', 'try 2', 'sign off');
     assert.equal(fs.readFileSync(path.join(files, 'notes', 'x.md'), 'utf8'), '# notes/x.md\n', 'a file anywhere else is handed over');
     assert.ok(!fs.existsSync(path.join(files, '.claude')), 'nothing under the configuration folder reaches the files directory');
-    assert.deepEqual(missingArtifacts(ROOT, stage.place().place, runRecord(ROOT, id), 'implement', parseCloseout(closeout)), [
-      { path: '.claude/skills/x/SKILL.md', why: 'configuration' },
-    ]);
   });
   test("a declared file in the step's files directory counts when it is there, is reported when not, and is listed with its size", async () => {
     const { id, files } = await filed();
@@ -666,9 +657,8 @@ describe("what a run accepts of a closeout's files, and what it refuses", () => 
     const declared = ['factory-light.png', path.join('shots', 'run-dark.png'), 'never-written.png', 'shots'].map((f) =>
       path.join(files, f),
     );
-    const closeout = { outcome: 'done' as const, summary: 'did it', artifacts: declared };
     assert.deepEqual(
-      missingArtifacts(ROOT, stage.place().place, runRecord(ROOT, id), 'implement', parseCloseout(closeout)),
+      filesLacked(ROOT, runRecord(ROOT, id), 'implement', naming(declared)),
       [
         { path: path.join(files, 'never-written.png'), why: 'missing' },
         { path: path.join(files, 'shots'), why: 'missing' },
@@ -697,12 +687,11 @@ describe("what a run accepts of a closeout's files, and what it refuses", () => 
       path.join(`${files}-old`, 'shot.png'),
       files,
     ];
-    const naming = (artifacts: string[]) => ({ outcome: 'done' as const, summary: 'did it', artifacts });
     const spies = ['existsSync', 'statSync', 'lstatSync', 'realpathSync', 'readFileSync', 'openSync', 'accessSync', 'readdirSync'].map(
       (method) => vi.spyOn(fs, method as 'statSync'),
     );
     assert.deepEqual(
-      missingArtifacts(ROOT, stage.place().place, runRecord(ROOT, id), 'implement', parseCloseout(naming(outside))),
+      filesLacked(ROOT, runRecord(ROOT, id), 'implement', naming(outside)),
       outside.map((p) => ({ path: p, why: 'outside' })),
       'each exists: looking would have found it',
     );
@@ -713,7 +702,7 @@ describe("what a run accepts of a closeout's files, and what it refuses", () => 
     for (const spy of spies) spy.mockRestore();
     fs.symlinkSync(secret, path.join(files, 'link.txt'));
     assert.deepEqual(
-      missingArtifacts(ROOT, stage.place().place, runRecord(ROOT, id), 'implement', parseCloseout(naming([path.join(files, 'link.txt')]))),
+      filesLacked(ROOT, runRecord(ROOT, id), 'implement', naming([path.join(files, 'link.txt')])),
       [{ path: path.join(files, 'link.txt'), why: 'missing' }],
       'a link that leads out is as outside as where it leads',
     );

@@ -87,15 +87,12 @@ export default {
     if (response.status() !== 202)
       throw new Refused(`the api takes the answer, through the board's proxy — it answered ${response.status()}: ${await response.text()}`);
 
-    const note = 'try 2 asked (--continue, with your answer) — the next tick files it';
-    await expectVisible(
-      part.locator('[data-part-asks] [data-note]', { hasText: note }),
-      `the step's part says what wf get runs says once the run is read again (${note})`,
-    );
+    const sent = `[data-sent-ask="${FAKE.blocked}"] button:disabled`;
+    await expectVisible(part.locator(sent), "the step's part says the answer is sent, its button greyed, once the run is read again");
     await backToRun(page);
     await expectVisible(
-      page.locator('section[aria-label="Waits on you"]', { hasText: note }),
-      `the asks at the top of the page say it too`,
+      page.locator(`section[aria-label="Waits on you"] [data-ask="sent"] [data-ask-link="${FAKE.blocked}"]`),
+      'the top of the page, on the next ask, says it on a line of its own',
     );
     await expectCount(
       page.locator(`[data-run-ask="needs"][data-step="${FAKE.blocked}"]`),

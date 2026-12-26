@@ -1,19 +1,21 @@
 /**
  * What a run asks of a person, a line each, as the top of its page lists them (`AsksOfYou`) and a step's node says one (`PartAsks` at
  * S): what there is to decide about its result, then each step whose part asks (`asksOf`), in the run's order, by what it asks — its
- * gate, its harness's wait, its questions, its need, the try a person asked for, the calls denied it, what it waits for, else the answer
- * its state waits for. The forms that answer each are in the step's own part; these lines only name and point. Pure.
+ * gate, its harness's wait, its questions, its need, the calls denied it, what it waits for, else the answer
+ * its state waits for; last, each ask that is sent and not picked up. The forms that answer each are in the step's own part; these
+ * lines only name and point. Pure.
  */
-import { askedOf, needNodeText, needOf } from './asks.ts';
+import { needNodeText, needOf } from './asks.ts';
 import { toDecideOf } from './factory.ts';
 import { gateNodeLine, gateOfStep } from './gate.ts';
 import type { RunDetail, StepView } from './runView.ts';
+import { sentOf } from './sent.ts';
 import { asksOf, waitsOnYou } from './stepPart.ts';
 import { stepState } from './status.ts';
 import { PERSON } from './words.ts';
 
 /** What a line asks: the run's result to decide, else what its step asks, in the order `askOf` reads them. */
-const RUN_ASK_KINDS = ['decide', 'gate', 'harness', 'questions', 'needs', 'asked', 'denied', 'waiting', 'offer'] as const;
+const RUN_ASK_KINDS = ['decide', 'gate', 'harness', 'questions', 'needs', 'denied', 'waiting', 'offer', 'sent'] as const;
 
 /** What a line of the run's asks asks. */
 type RunAskKind = (typeof RUN_ASK_KINDS)[number];
@@ -29,7 +31,7 @@ const questionsSaid = (n: number) => `asks ${n} question${n === 1 ? '' : 's'}`;
 
 /**
  * What the step `step` of `run` asks (`asks`), in one line and its kind: its gate's, its harness's wait, the questions its closeout asks,
- * its need, the note of a try a person asked for, the calls denied it, what it waits for; else what its state means to a person.
+ * its need, the calls denied it, what it waits for; else what its state means to a person.
  * @param run The run's detail.
  * @param step The step asked about, one of the run's.
  * @param asks What the step's part asks (`asksOf`), never none.
@@ -48,9 +50,6 @@ export function askOf(run: RunDetail, step: StepView, asks: Asks) {
       kind: Exclude<RunAskKind, 'decide'>;
       line: string;
     };
-  const asked = askedOf(run, step.name);
-  if (asked)
-    return { kind: 'asked', line: asked.note ?? `try ${asked.try} asked` } satisfies { kind: Exclude<RunAskKind, 'decide'>; line: string };
   if (asks.denied) return { kind: 'denied', line: asks.denied.words } satisfies { kind: Exclude<RunAskKind, 'decide'>; line: string };
   if (asks.waitingFor)
     return { kind: 'waiting', line: asks.waitingFor.words } satisfies { kind: Exclude<RunAskKind, 'decide'>; line: string };
@@ -77,31 +76,33 @@ export const askingStepsOf = (run: RunDetail) =>
 export const waitKeyOf = (ask: RunAsk) => ask.step ?? '';
 
 /**
- * What of the run's asks waits on the person now (`waitKeyOf`): each but a try they have asked for themselves, which waits on the tick.
+ * What of the run's asks waits on the person now (`waitKeyOf`): each but an ask that is sent, which waits on the run.
  * @param asks The run's asks (`runAsksOf`).
  */
-export const waitKeysOf = (asks: readonly RunAsk[]) => asks.filter((ask) => ask.kind !== 'asked').map(waitKeyOf);
+export const waitKeysOf = (asks: readonly RunAsk[]) => asks.filter((ask) => ask.kind !== 'sent').map(waitKeyOf);
 
 /**
  * Every line the run asks, top to bottom: what there is to decide about its result (`toDecide`), linked to its step where it is a
- * step's approval; then each step whose part asks, in the run's order, but the step the first line names already, and each step whose
- * next try a person asked for, its note, until the tick files it. None on a run called off: nobody waits for an answer any more.
+ * step's approval; then each step whose part asks, in the run's order, but the step the first line names already; then each ask that
+ * is sent (`sentOf`), until the run picks it up. None on a run called off: nobody waits for an answer any more.
  * @param run The run's detail, the steps `askingStepsOf` names opened (`useStepsRead`).
  */
 export function runAsksOf(run: RunDetail) {
   if (run.cancelledAt !== null) return [] satisfies RunAsk[];
-  const decide = toDecideOf(run);
+  const sent = sentOf(run);
+  const isSent = (step: string | null) => sent.some((one) => one.step === step);
+  const read = toDecideOf(run);
+  const decide = read?.kind === 'approve' && isSent(read.step) ? null : read;
   const decided = decide?.kind === 'approve' ? decide.step : null;
   const top: RunAsk[] = decide ? [{ kind: 'decide', step: decided, line: decide.said }] : [];
   const held = run.holding != null;
   return [
     ...top,
     ...run.steps.flatMap((step) => {
-      if (step.name === decided || step.join) return [] satisfies RunAsk[];
+      if (step.name === decided || step.join || isSent(step.name)) return [] satisfies RunAsk[];
       const asks = asksOf(step, stepState(step, false, held), run.waitingOnYou.includes(step.name));
-      if (asks !== 'none') return [{ step: step.name, ...askOf(run, step, asks) }] satisfies RunAsk[];
-      const asked = askedOf(run, step.name);
-      return (asked ? [{ kind: 'asked', step: step.name, line: asked.note ?? `try ${asked.try} asked` }] : []) satisfies RunAsk[];
+      return (asks === 'none' ? [] : [{ step: step.name, ...askOf(run, step, asks) }]) satisfies RunAsk[];
     }),
+    ...sent.map(({ step, said }) => ({ kind: 'sent' as const, step, line: said })),
   ] satisfies RunAsk[];
 }

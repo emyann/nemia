@@ -1,19 +1,20 @@
 /**
  * A step of a run her message links to (`/runs/<run>?step=<step>`), drawn under her words as the run's page's own part for it: its gate
- * (`Gate`), the Decide section's row for its answer (`AnswerRow`), the banner's Continue for a session the harness blocked, the note
- * of a try asked already (`AskedRow`), or its state alone — the one `broughtPart` names off the run as it is read now. The answer goes to
+ * (`Gate`), the Decide section's row for its answer (`AnswerRow`), the banner's Continue for a session the harness blocked, the ask
+ * already sent (`SentAsk`), or its state alone — the one `broughtPart` names off the run as it is read now. The answer goes to
  * the step through the run's page's own routes, and a step answered anywhere else reads as answered the next time the feed moves the run.
  * Her words above it are hers; nothing here is a copy of what the step asks.
  */
 import type { ReactNode } from 'react';
 import { readGone } from '@/lib/api/gone';
-import { offersOf, askedOf, type Answer } from '@/lib/asks';
+import { offersOf, type Answer } from '@/lib/asks';
 import { broughtFacts, broughtPart, type BroughtPart } from '@/lib/brought';
 import { titleOf } from '@/lib/factory';
 import { useStepView, type RunDetail, type StepView } from '@/lib/runView';
 import { AnswerRow, Continue } from '@/components/gate/Decide';
 import { Approved, Gate } from '@/components/gate/Gate';
-import { AskedRow } from '@/components/gate/Questions';
+import { SentAsk } from '@/components/gate/SentAsk';
+import { sentAt } from '@/lib/sent';
 import { CutFrame } from '@/components/look';
 import { RunGone } from '@/components/run/RunGone';
 import { StatusChip, StepNote } from '@/components/step/StatusChip';
@@ -77,14 +78,15 @@ function Part({ part, run, step }: { part: BroughtPart; run: RunDetail; step: St
     }
   }
   if (part === 'asked') {
-    const asked = askedOf(run, step.name);
-    if (asked) {
+    const sent = sentAt(run, step.name);
+    if (sent)
       return (
-        <ul>
-          <AskedRow step={step.name} said={asked.note ?? `try ${asked.try} asked`} />
-        </ul>
+        <CutFrame hue="none" size={24} className="w-full">
+          <div className="p-4">
+            <SentAsk sent={sent} />
+          </div>
+        </CutFrame>
       );
-    }
   }
   return <Settled run={run} step={step} />;
 }

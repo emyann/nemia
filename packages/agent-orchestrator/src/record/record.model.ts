@@ -9,6 +9,7 @@ import {
   CARD_ACTS,
   CHECK_UNBLOCKS,
   ConditionReason,
+  Remedies,
   GATE_FILE_CHANGES,
   PROPOSAL_ACTS,
   RUN_PHASES,
@@ -122,6 +123,7 @@ const ConditionWritten = Schema.Struct({
   reason: Schema.optionalKey(Schema.toType(ConditionReason)),
   subject: Schema.optionalKey(Schema.String),
   link: Schema.optionalKey(Schema.String),
+  remedies: Schema.optionalKey(Schema.toType(Remedies)),
 });
 
 /** Where a wait on a part's run stood when its join last read it (`WaitStanding`). */
@@ -151,6 +153,7 @@ const JoinRecord = Schema.Struct({
 export const Step = Schema.Struct({
   taskId: Schema.NullOr(TaskId.OnRead),
   conditions: Schema.optional(Schema.Record(Schema.String, ConditionWritten)),
+  earlierConditions: Schema.optional(Schema.Record(Schema.String, Schema.Record(Schema.String, ConditionWritten))),
   route: Schema.optional(RouteRecord),
   sent: Schema.optional(
     Schema.Union([

@@ -9,7 +9,8 @@ import { closeoutAsked, closeoutReader, exitVerdicts } from '../views/views.verb
 import { phaseOfView } from '../views/views-words.ts';
 import { type Engine, EngineService } from '../runtime-client.ts';
 import { realReleasesDir } from '../release/release.store.ts';
-import type { RaiseReads } from '../retry/index.ts';
+import { type RaiseReads, stepRaise } from '../retry/index.ts';
+import { runNamespace } from '../run-list/index.ts';
 import { bare, type FolderRead, type Views, workflowsOf } from '../summary/reads.verb.ts';
 import { stepSaid } from '../summary/judged.verb.ts';
 import { type JudgedOrWhy, type Judgement, judgementsOf, sameJudgement } from '../summary/judgement.verb.ts';
@@ -25,7 +26,7 @@ import { commandPrinted, type CommandPrintedRead } from '../command-node/command
 import { attemptsIn, closeoutIn, type StepTry, triesOf, unreadableIn } from '../resource/tries.verb.ts';
 
 /**
- * What the package judges of `run` (`Judgement`), its steps `folder` as it loads now: read through this process's informer where it keeps
+ * What the package judges of `run` (`Judgement`): read through this process's informer, this run's stamp alone, where it keeps
  * one (`Informer`), served from what the tick's pass or an earlier request judged while every input it was judged on holds
  * (`informedJudgements`), and kept on a miss; judged on demand where it keeps none (`judgementsOf`), as an in-process read is. Where its
  * branches stand is read off `standing.json` (`standingSnapshot`), and the reader it was read through is given beside the judgement
@@ -34,7 +35,7 @@ import { attemptsIn, closeoutIn, type StepTry, triesOf, unreadableIn } from '../
 const judgedOn = Effect.fnUntraced(function* (e: Engine, home: string, run: Run) {
   const git = standingReader(yield* standingSnapshot());
   const informer = yield* Informer;
-  const read = informer ? yield* informerRead(e, informer, yield* setting('verifyRest'), git, sameJudgement) : undefined;
+  const read = informer ? yield* informerRead(e, informer, yield* setting('verifyRest'), git, sameJudgement, [run.id]) : undefined;
   const judged = read ? yield* informedJudgements(e, home, [run], read, git) : yield* judgementsOf(e, home, [run], git);
   const one = judged.runs.get(run.id);
   return { one: one ?? (yield* Effect.die(new Error(`Run ${run.id} was handed to its judgement and not judged.`))), git };
@@ -61,6 +62,12 @@ export type StepsReading = Judgement & {
   readonly git: BranchReader;
 };
 
+/** What `stepReading` read once of a run for one of its steps: the run judged, and the steps a page shows the workflow of. */
+type StepReading = Judgement & Pick<StepsReading, 'e' | 'home' | 'source'>;
+
+/** What a step's tries are read off (`triesIn`): the run judged, and the streams of that step's checks and command, or of every step's. */
+type TriesReading = StepReading & Pick<StepsReading, 'checks' | 'stderr' | 'printed' | 'releases'>;
+
 /** What `runReading` read once of a run: its steps (`StepsReading`), and its timeline off their views. */
 export type RunReading = StepsReading & { readonly clock: Timeline };
 
@@ -68,8 +75,7 @@ export type RunReading = StepsReading & { readonly clock: Timeline };
  * The run's steps read once (`StepsReading`): its judgement (`judgedOn`), the informer's where it serves one, else judged off the views of
  * its tasks over one look at the harnesses; or, when its steps do not read or a task it reads does not, why it is not judged,
  * in the words the list says it with (`{ unjudged }`). The folder, whose words a page shows, is read now, and a refused check's streams
- * through the engine's `output`, which observes nothing, on each read. No feed is read: a step's tries, closeout and told layers are
- * answered from this alone.
+ * through the engine's `output`, which observes nothing, on each read. No feed is read. One step alone is read by `stepReading`.
  */
 export const stepsReading = Effect.fnUntraced(function* (run: Run) {
   const e = yield* EngineService;
@@ -80,6 +86,18 @@ export const stepsReading = Effect.fnUntraced(function* (run: Run) {
     'unjudged' in one ? undefined : yield* Effect.promise(() => commandPrinted(e, run, one.judgement.steps, one.judgement.views));
   return yield* stepsReadingOf(e, home, run, one, folder, git, printed);
 });
+
+/**
+ * What the remedies of each step's current try are offered for: the run and its namespace, whether the step waits on a person by the run's
+ * one reading, and, for one that does alone, whether another try of it must raise its cap (`stepRaise`).
+ */
+const offeredFor =
+  (run: Run, { steps, views, judged }: Judgement) =>
+  (step: StepSpec) => {
+    const waitsOnPerson = judged.waitingOnYou.includes(step.name);
+    const raise = waitsOnPerson ? stepRaise(step, run, steps, raiseReads(run, views, steps), judged.spendOf) : null;
+    return { runId: run.id, namespace: runNamespace(run.factory), current: true, waitsOnPerson, pastCap: raise?.by === 'retry' };
+  };
 
 /**
  * The run's steps read once (`StepsReading`) off its judgement in hand (`one`, or why it is not judged) and its `folder` as it loads now,
@@ -96,11 +114,58 @@ export const stepsReadingOf = Effect.fnUntraced(function* (
 ) {
   if ('unjudged' in one) return { unjudged: one.unjudged, saidBy: one.saidBy, steps: one.steps };
   const { judgement } = one;
-  const stderr = yield* Effect.promise(() => refusedStderr(e, run, judgement.views));
-  const checks = yield* Effect.promise(() => checksOf(e, run, judgement.steps, judgement.views, stderr, judgement.judged.awaited));
+  const { stderr, checks } = yield* checksRead(e, run, judgement);
   const source = run.stepsFiles !== undefined || folder.steps !== null ? judgement.steps : null;
   const at: StepsReading = { ...judgement, run, e, home, folder, source, checks, stderr, printed, releases: realReleasesDir(home), git };
   return at;
+});
+
+/**
+ * The checks of the judged run's steps, each that did not pass with its ways out (`offeredFor`), and what each refused one printed,
+ * through the engine's `output`.
+ * @param e The engine the streams are read through.
+ * @param run The run's record.
+ * @param judgement The run judged, whose steps and views the checks are read by.
+ * @param name The one step whose checks are read, every step's where none is given.
+ */
+const checksRead = Effect.fnUntraced(function* (e: Engine, run: Run, judgement: Judgement, name?: string) {
+  const { steps, views, judged } = judgement;
+  const own = name === undefined ? steps : steps.filter((s) => s.name === name);
+  const stderr = yield* Effect.promise(() => refusedStderr(e, run, views, name === undefined ? undefined : [name]));
+  const checks = yield* Effect.promise(() => checksOf(e, run, own, views, stderr, judged.awaited, offeredFor(run, judgement)));
+  return { stderr, checks };
+});
+
+/**
+ * The run read once for one of its steps (`StepReading`): its judgement (`judgedOn`), the informer's where it serves one; or why it is
+ * not judged (`{ unjudged }`). The workflow folder is read only for a run that froze no steps, whose steps are the folder's; no stream is
+ * read (`triesReading` reads the step's), so once the run's judgement is held, one step's read does not grow with the store, the
+ * factory's library or the run's other steps.
+ * @param run The run's record.
+ */
+export const stepReading = Effect.fnUntraced(function* (run: Run) {
+  const e = yield* EngineService;
+  const home = yield* StoreRoot;
+  const { one } = yield* judgedOn(e, home, run);
+  if ('unjudged' in one) return { unjudged: one.unjudged };
+  const { judgement } = one;
+  const shown = run.stepsFiles !== undefined || (yield* workflowsOf(run, home)).steps !== null;
+  const at: StepReading = { ...judgement, run, e, home, source: shown ? judgement.steps : null };
+  return at;
+});
+
+/**
+ * What the tries of the step `name` are read off (`TriesReading`): the run as `stepReading` read it, with the streams of that step's own
+ * checks and command, and no other step's.
+ * @param at The run read once for one of its steps.
+ * @param name The step's name.
+ */
+export const triesReading = Effect.fnUntraced(function* (at: StepReading, name: string) {
+  const { e, run, steps, views, home } = at;
+  const own = steps.filter((s) => s.name === name);
+  const printed = yield* Effect.promise(() => commandPrinted(e, run, own, views));
+  const read: TriesReading = { ...at, ...(yield* checksRead(e, run, at, name)), printed, releases: realReleasesDir(home) };
+  return read;
 });
 
 /**
@@ -151,7 +216,7 @@ export const raiseReads = (run: Run, views: Views, steps: readonly StepSpec[]) =
  * @param home The store's root.
  * @param name The step's name.
  */
-export const currentOf = (home: string, { run, source, steps, views, judged, checks, printed, releases }: StepsReading, name: string) => {
+export const currentOf = (home: string, { run, source, steps, views, judged, checks, printed, releases }: TriesReading, name: string) => {
   const taskId = run.steps[name]?.taskId ?? null;
   const step = source?.find((s) => s.name === name);
   return {
@@ -167,11 +232,11 @@ export const currentOf = (home: string, { run, source, steps, views, judged, che
 /**
  * The step `name`'s tries, earliest first, the current one last (`triesOf`), with its current try as judged (`currentOf`).
  * @param home The store's root.
- * @param at The run's steps read once, judged.
+ * @param at The run read once and judged, with that step's streams at least.
  * @param name The step's name.
  * @param current The step's current try as judged, `currentOf`'s where none is given.
  */
-export const triesIn = (home: string, at: StepsReading, name: string, current = currentOf(home, at, name)) =>
+export const triesIn = (home: string, at: TriesReading, name: string, current = currentOf(home, at, name)) =>
   triesOf(
     home,
     at.run,

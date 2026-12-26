@@ -3,8 +3,8 @@
  * field it did not give), of the fields a step declares (`output:`) and reads (`consumes:`), of where a step's files go, and of the files a
  * run was given (`nemia start --input`); and what a new try, a send-back and a round keep of what was read of a closeout's files. Pure:
  * each row hands them the engine's view of each task and reads what they decide. The closeout's envelope is in
- * `src/closeout/envelope.test.ts`, the artifact path rules and `nemia decide`'s lines of a step's files in
- * `src/artifacts/artifacts.store.test.ts`, and the stories of a run's closeouts in `test/closeouts.test.ts`.
+ * `src/closeout/envelope.test.ts`, the artifact path rules in `src/artifacts/artifacts.store.test.ts`, and the
+ * stories of a run's closeouts in `test/closeouts.test.ts`.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

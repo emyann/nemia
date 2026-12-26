@@ -580,6 +580,13 @@ const newestOf = (listing: readonly Listed[], finished: boolean) =>
     .at(0)?.id ?? null;
 
 /**
+ * The first step a run's record names, or null where it names none.
+ * @param read What `GET /api/runs/:id/record` answered.
+ */
+export const firstStepOf = (read: unknown) =>
+  Object.keys((read as { record?: { steps?: Readonly<Record<string, unknown>> } }).record?.steps ?? {}).at(0) ?? null;
+
+/**
  * The step read and the run's lines of the run `id`, as the board asks them beside the run object: the first step of the run, off its
  * record, and its lines. Null measures where there is no run, or its record names no step.
  * @param fresh Builds an app over the copy.
@@ -595,15 +602,12 @@ async function stepReads(
 ) {
   if (id === null) return { stepRead: null, recordLines: null };
   const opened = await fresh();
-  const named = (await get(opened.app, `/api/runs/${encodeURIComponent(id)}/record`)) as {
-    record?: { workflow?: readonly { name?: string }[] };
-  };
+  const step = firstStepOf(await get(opened.app, `/api/runs/${encodeURIComponent(id)}/record`));
   await opened.runtime.dispose();
-  const step = named.record?.workflow?.[0]?.name;
   const at = `/api/runs/${encodeURIComponent(id)}`;
   return {
     stepRead:
-      step === undefined ? null : await overApps(fresh, (app) => get(app, `${at}/steps/${encodeURIComponent(step)}?include=tries`), repeat),
+      step === null ? null : await overApps(fresh, (app) => get(app, `${at}/steps/${encodeURIComponent(step)}?include=tries`), repeat),
     recordLines: await overApps(fresh, (app) => get(app, `${at}/record?include=lines`), repeat),
   };
 }

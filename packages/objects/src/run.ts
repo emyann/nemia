@@ -7,9 +7,10 @@
  * (`packages/agent-orchestrator/src/object/run.model.ts`); the words each field is one of are `words.ts`'s.
  *
  * Plain JSON throughout — structs, closed literal unions, arrays, strings, numbers, nulls, no brand and no check but one: a condition's
- * reason (`StepCondition.reason`, `ConditionReason`, in `run-step.ts`), a pattern-checked string with a brand, since its words are the
- * writer's and the closed-state rule refuses a plain string; the brand leaves the document as it is — so effect's OpenAPI writes each
- * into a document that imports back into a Schema decoding the same object.
+ * reason (`StepCondition.reason`, `ConditionReason`, in `condition-form.ts`), a pattern-checked string with a brand, since its words are
+ * the writer's and the closed-state rule refuses a plain string; the brand leaves the document as it is — so effect's OpenAPI writes each
+ * into a document that imports back into a Schema decoding the same object. A step's blocker checks more of what its writer gave
+ * (`remedy.ts`).
  */
 import { Schema } from 'effect';
 import { Actor } from './token.ts';
@@ -39,6 +40,7 @@ import { RunClock, RunListMeta, StepCost } from './run-frame.ts';
 import { WorkflowPageAddress } from './run-reads.ts';
 import { describedNumber } from './meta.ts';
 import { ObjectGraph } from './graph.ts';
+import { PendingAsk } from './pending-ask.ts';
 import {
   ANSWER_VIA,
   FIELD_SHAPES,
@@ -468,6 +470,7 @@ export const RunStepStatus = Schema.Struct({
     description:
       'A try asked of the step (nemia retry) and not yet filed: its number, its mode, the model and message it was asked with, and whether its session is stopped first; null where none is asked.',
   }),
+  pendingAsk: Schema.optionalKey(PendingAsk),
   check: Schema.NullOr(StepCheck).annotate({
     description: 'The check its current try is judged by, the first that refused else the first not passed; null for a step with no check.',
   }),

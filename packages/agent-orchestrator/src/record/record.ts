@@ -23,6 +23,7 @@ import type {
   DutyPhase,
   PlaceKind,
   ProposalAct,
+  Remedy,
   RunPhase,
   StepStatusWord,
   TryCause,
@@ -426,6 +427,8 @@ export type ConditionWritten = {
   readonly subject?: string;
   /** The web address that opens the subject (`--link`); absent where the writer gave none. */
   readonly link?: string;
+  /** The ways out the writer gave with a False (`--remedies`), the recommended one first; absent where it gave none. */
+  readonly remedies?: Remedy[];
 };
 
 /**
@@ -452,6 +455,11 @@ export type StepRecord = {
    * written into it (`withConditions`). Absent where nothing was written for this try.
    */
   conditions?: Readonly<Record<string, ConditionWritten>>;
+  /**
+   * The conditions written for the step's earlier tries, by the try's number and then by name, composed as `conditions` is and never
+   * written: the record of what was said of each. Absent where nothing was written for one.
+   */
+  earlierConditions?: Readonly<Record<string, Readonly<Record<string, ConditionWritten>>>>;
   /** The route a condition answered on the try it is on, written once per try by the tick. Absent on any other step. */
   route?: RouteRecord;
   /**
@@ -531,9 +539,9 @@ export type StepRecord = {
 };
 
 /**
- * A file a closeout named that the run did not have when the step signed off, and why, in a word of a declared file that is missing
- * (`MissingArtifact`, artifacts.ts) — one of those the step can answer, by writing the file where its brief says or taking the name
- * off (`REFUSING`). The record is decoded by its shape, so `why` is text here, and worded by `lackWords`.
+ * A file a closeout named that the run did not have when the step signed off, and why, in a word of `filesLacked` (artifacts.store.ts),
+ * which the step can answer by writing the file where its brief says or taking the name off. The record is decoded by its shape, so `why`
+ * is text here, and worded by `lackWords`.
  */
 export type LackedFile = { path: string; why: string };
 

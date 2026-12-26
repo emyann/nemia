@@ -1703,7 +1703,7 @@ describe(
       );
     s.test('a re-spawn of the same attempt does not find the last answer waiting for it, in its closeout file or its output', async () => {
       const run = path.join(dir, 'runs', 'quiet', 'ae_t10_1');
-      const leftovers = [`${run}.own/closeout.json`, `${run}.closeout.json`, `${run}.hold`, `${run}.bridge`];
+      const leftovers = ['closeout.json', 'hold', 'bridge'].map((file) => `${run}.own/${file}`);
       fs.mkdirSync(`${run}.own`, { recursive: true });
       for (const leftover of leftovers) fs.writeFileSync(leftover, '{"outcome":"done"}');
       const leftLog = path.join(dir, 'runs', 'quietp', 'ae_t25_1.log');
@@ -2035,42 +2035,28 @@ describe(
   },
 );
 
-/** A store with the run file of the job `ae/f1/1`, ended or at work. */
-const jobIn = (state: 'working' | 'done') => {
+/** A store with the run file of the job `ae/f1/1`, ended. */
+const jobIn = () => {
   const dir = root();
   const run = path.join(dir, 'runs', 'claude', 'ae_f1_1');
   fs.mkdirSync(path.dirname(run), { recursive: true });
   const at = new Date().toISOString();
-  const ended = state === 'done' ? { exitCode: 0 } : {};
   fs.writeFileSync(
     `${run}.json`,
-    JSON.stringify({ name: 'ae/f1/1', state, pid: 999_999, logFile: '/dev/null', heartbeatAt: at, startedAt: at, ...ended }),
+    JSON.stringify({ name: 'ae/f1/1', state: 'done', pid: 999_999, logFile: '/dev/null', heartbeatAt: at, startedAt: at, exitCode: 0 }),
   );
   const ops = claudeCodeOps({ root: dir });
   const seen = async () => (await Effect.runPromise(ops.observeFor!([{ name: 'ae/f1/1' }]))).seen.get('ae/f1/1');
   return { run, ops, seen };
 };
 describe("a run's own folder, which its session writes", () => {
-  const bridge = { url: 'https://claude.ai/s/cse_former' };
-
-  test('a run started before it had one is read to its end, its hold, its bridge and its closeout beside its run file', async () => {
-    const working = jobIn('working');
-    fs.writeFileSync(`${working.run}.hold`, JSON.stringify({ calling: { tool: 'Bash', since: '2026-11-03T10:00:00.000Z' } }));
-    fs.writeFileSync(`${working.run}.bridge`, JSON.stringify(bridge));
-    const atWork = await working.seen();
-    assert.deepEqual([atWork?.calling?.tool, atWork?.bridge?.url], ['Bash', bridge.url]);
-    const done = jobIn('done');
-    fs.writeFileSync(`${done.run}.closeout.json`, '{"outcome":"done"}');
-    assert.deepEqual((await done.seen())?.closeout?.payload, { outcome: 'done' });
-  });
-
   test('REFUSED: a link its session left there is not followed, the folder itself or a file in it', async () => {
     const elsewhere = root();
     fs.writeFileSync(path.join(elsewhere, 'closeout.json'), '{"outcome":"not its own"}');
-    const linked = jobIn('done');
+    const linked = jobIn();
     fs.symlinkSync(elsewhere, `${linked.run}.own`);
     assert.equal((await linked.seen())?.closeout, undefined);
-    const inside = jobIn('done');
+    const inside = jobIn();
     fs.mkdirSync(`${inside.run}.own`);
     fs.symlinkSync(path.join(elsewhere, 'closeout.json'), `${inside.run}.own/closeout.json`);
     assert.equal((await inside.seen())?.closeout, undefined);
@@ -2083,18 +2069,18 @@ describe("a run's own folder, which its session writes", () => {
         fs.writeFileSync(`${run}.own/deep/deeper/file`, 'its own');
         for (const dir of ['/deep/deeper', '/deep', '']) fs.chmodSync(`${run}.own${dir}`, mode);
       };
-      const { run, ops } = jobIn('done');
+      const { run, ops } = jobIn();
       closed(run);
       assert.ok(diskBytesOf(`${run}.own`) !== undefined, 'measured by what of it reads');
       await Effect.runPromise(ops.forget({ name: 'ae/f1/1' }, { dry: false }));
       assert.deepEqual(fs.readdirSync(path.dirname(run)), [], mode.toString(8));
       closed(run);
-      assert.deepEqual(fs.readdirSync(ownFolderMade(run, 'closeout.json')), [], mode.toString(8));
+      assert.deepEqual(fs.readdirSync(ownFolderMade(run)), [], mode.toString(8));
     }
   });
 
   test('a forget takes it with all in it, a link removed and what it leads to kept', async () => {
-    const { run, ops } = jobIn('done');
+    const { run, ops } = jobIn();
     const kept = path.join(root(), 'kept');
     fs.mkdirSync(kept);
     fs.writeFileSync(path.join(kept, 'file'), 'kept');

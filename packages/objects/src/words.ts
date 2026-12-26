@@ -188,6 +188,16 @@ export const CHECK_UNBLOCKS = ['recheck', 'retry', 'person'] as const;
 /** One of `CHECK_UNBLOCKS`. */
 export type CheckUnblock = (typeof CHECK_UNBLOCKS)[number];
 
+/**
+ * Why a check blocks its step, as Nemia says it where the check's writer gave no reason of its own: `CheckFailed`, it refused the work;
+ * `CheckUnfinished`, it did not finish, so it judged nothing; `MachineOutOfMemory`, the machine's memory ran out under it;
+ * `CheckOutOfMemory`, its own limit did.
+ */
+export const CHECK_BLOCKS = ['CheckFailed', 'CheckUnfinished', 'MachineOutOfMemory', 'CheckOutOfMemory'] as const;
+
+/** One of `CHECK_BLOCKS`. */
+export type CheckBlock = (typeof CHECK_BLOCKS)[number];
+
 /** Whose memory ran out where the kernel's OOM killer ended a process of a check: the `machine`'s, or the check's own `limit`. */
 export const OOM_KILLED_BY = ['machine', 'limit'] as const;
 
@@ -1416,7 +1426,8 @@ export type StatsInsightAction = (typeof STATS_INSIGHT_ACTIONS)[number];
 
 /**
  * The events of the feed's stream: `opened`, the first, sent the moment it opens so a proxy hands its head on, which every reader skips; a
- * line's, by what it is about (`store`, `daemon`, `factory`, `step`, `removed`, `run`); where it has read to (`bookmark`); a label query's
+ * line's, by what it is about (`store`, `daemon`, `factory`, `step`, `removed`, `run`); a person's ask the run has not picked up (`asked`),
+ * which is no line; where it has read to (`bookmark`); a label query's
  * hint (`hint`); a read that failed and the read after it (`unreadable`, `readable`); and a cursor that expired, the stream
  * starting again from the feed's end (`expired`).
  */
@@ -1428,6 +1439,7 @@ export const FEED_STREAM_EVENTS = [
   'step',
   'removed',
   'run',
+  'asked',
   'bookmark',
   'hint',
   'unreadable',

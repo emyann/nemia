@@ -43,7 +43,7 @@ type SpawnAt = {
  */
 export const spawnFiles = (spec: HarnessSpec, r: SpawnRequest, at: SpawnAt) => {
   for (const f of [at.log, at.kept, at.stop, at.launched, at.request, ...Object.values(at.streams)]) fs.rmSync(f, { force: true });
-  const own = ownFolderMade(at.run, at.answer);
+  const own = ownFolderMade(at.run);
   let io: HarnessIO = {};
   if (r.closeoutSchema) {
     fs.writeFileSync(at.schema, JSON.stringify(r.closeoutSchema));

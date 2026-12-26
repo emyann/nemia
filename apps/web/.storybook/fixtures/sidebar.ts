@@ -7,6 +7,13 @@ import { openRuns } from './proposals';
 export const waits = (id: string, factory: string | null) =>
   waitingRun(summary([['plan', 'awaiting approval']], { id, factory, moving: false, waitingOnYou: ['plan'] }));
 
+/** A run of `factory` that waited on the person at its gate, their approval sent and not picked up. */
+export const sent = (id: string, factory: string | null) => {
+  const run = waits(id, factory);
+  const pendingAsk = { act: 'approve' as const, at: '2026-11-11T09:00:00.000Z' };
+  return { ...run, steps: run.steps.map((step) => ({ ...step, pendingAsk })) };
+};
+
 /** A run of `factory` a session of which is at work. */
 export const works = (id: string, factory: string | null) => listed(summary([['build', 'running (working)']], { id, factory }));
 

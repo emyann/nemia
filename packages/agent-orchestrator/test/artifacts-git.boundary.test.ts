@@ -1,7 +1,7 @@
 /**
  * A step's declared files as git holds them: a file under an ignored path collected into the step's files directory, a link in a
- * workspace or in the files directory never followed, a file read on its branch as git types it, and a report that is not heard with
- * git off the `PATH`. The test place models no ignore rule and no link, and starts no process to lose, so these keep the git place; the
+ * workspace or in the files directory never followed, and a run from before collection left as it is. The test place models no ignore
+ * rule and no link, so these keep the git place; the
  * rest of a step's files is walked in store.test.ts.
  *
  * The test's store is its own, at `ROOT`, given to every program as `ENV`.
@@ -16,21 +16,11 @@ import { execFileSync } from 'node:child_process';
 import { type TaskSpec, ForgetRefused } from 'agent-runtime';
 import type { Run, TaskPhase } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
-import { isRepositoryRun, parseCloseout } from '../src/run.ts';
+import { isRepositoryRun } from '../src/run.ts';
 import { promised } from './promised.ts';
 import { Effect } from 'effect';
 import { runGiven, runOver } from './placed.ts';
-import {
-  advanceRun,
-  artifactFiles,
-  artifactsDir,
-  missingArtifacts,
-  startRun,
-  runWith as runEngine,
-  gitPlaceLayer,
-  builtinGitPlace,
-  artifactLines,
-} from '../src/runner.ts';
+import { advanceRun, artifactFiles, artifactsDir, startRun, runWith as runEngine, gitPlaceLayer, builtinGitPlace } from '../src/runner.ts';
 import { decidedOf } from './screens.ts';
 import { lacksTold } from '../src/tick/told.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -260,7 +250,6 @@ test("a file `artifacts` names from the workspace root is collected into the ste
   );
   assert.equal(fs.readFileSync(path.join(files, 'RESPONSE.md'), 'utf8'), '# response, amended\n');
   assert.equal(fs.readFileSync(path.join(files, 'trace.zip'), 'utf8'), 'zip', 'an absolute path in the directory, where it is');
-  assert.deepEqual(missingArtifacts(ROOT, builtinGitPlace, runRecord(ROOT, run.id), 'implement', parseCloseout(declaring(named))), []);
   assert.deepEqual(
     artifactFiles(ROOT, run, 'implement')
       .map((f) => path.relative(files, f.path))
@@ -291,7 +280,7 @@ test('a picture the step changed is handed on with its own path at the base as i
   ]);
 });
 
-test('REFUSED as findings on the screen, never silently: a path that climbs out of the workspace is never read, a link that leads out is not followed, and a directory and a file not there are not collected — the closeout that names them is not accepted, and the decision names each', async () => {
+test('REFUSED, never silently: a path that climbs out of the workspace is never read, a link that leads out is not followed, and a directory and a file not there are not collected — the closeout that names them is not accepted, and the next brief is told each', async () => {
   const run = await started(folder());
   const b = board();
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
@@ -353,7 +342,7 @@ test('REFUSED as findings on the screen, never silently: a path that climbs out 
   assert.deepEqual(looked(), [], 'nor by the decision');
 });
 
-test('REFUSED at shipped defaults: a copy is never written through a link a step made in its files directory — on the way to it, or in its place — what the link leads to is left as it was, and the decision names the file not collected, though it is on the branch', async () => {
+test('REFUSED at shipped defaults: a copy is never written through a link a step made in its files directory — on the way to it, or in its place — what the link leads to is left as it was, and the files are on the branch', async () => {
   const run = await started(folder('check: npm test'));
   const b = board();
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
@@ -384,17 +373,9 @@ test('REFUSED at shipped defaults: a copy is never written through a link a step
     'blob',
     'handed off, the files are on the branch',
   );
-  assert.deepEqual(
-    missingArtifacts(ROOT, builtinGitPlace, runRecord(ROOT, run.id), 'implement', parseCloseout(declaring(named))),
-    [
-      { path: 'shots/shot.png', why: 'not collected' },
-      { path: 'report.md', why: 'not collected' },
-    ],
-    'read from the files directory: what is not collected',
-  );
 });
 
-test('REFUSED before, now read as it was: a run from before collection — its step past hand-off, its worktree still there, its files on the branch and none in its files directory — has nothing missing, and no pass collects it; a file on no branch still reads not collected', async () => {
+test('a run from before collection — its step past hand-off, its worktree still there, its files on the branch and none in its files directory — is collected by no pass', async () => {
   const run = await started(folder('check: npm test'));
   const b = board();
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
@@ -418,56 +399,6 @@ test('REFUSED before, now read as it was: a run from before collection — its s
     'as a run from before collection left it: its files on the branch, its check filed, and nothing in its files directory',
   );
   assert.ok(fs.existsSync(path.join(run.repo, 'docs', 'RESPONSE.md')), 'the worktree is still there');
-  assert.deepEqual(
-    missingArtifacts(
-      ROOT,
-      builtinGitPlace,
-      runRecord(ROOT, run.id),
-      'implement',
-      parseCloseout(declaring(['docs/RESPONSE.md', '.e2e/shot.png'])),
-    ),
-    [{ path: '.e2e/shot.png', why: 'not collected' }],
-    'RESPONSE.md is on the branch; an ignored file is on none',
-  );
   assert.deepEqual((await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).notes, [], 'past hand-off, so no pass collects it');
-  assert.deepEqual(artifactFiles(ROOT, run, 'implement'), [], 'the branch is where the run reads it');
-});
-
-test("the decision of a run whose declared file is only on its branch says nothing is missing — the place says the branch has it — and, where the place's report is not heard, that whether it has it is not known, never that it is not there", async () => {
-  const run = await started(folder());
-  const b = board();
-  await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
-  fs.mkdirSync(path.join(run.repo, 'docs'));
-  fs.writeFileSync(path.join(run.repo, 'docs', 'RESPONSE.md'), '# response\n');
-  gitIn(run.repo, 'add', '-A');
-  gitIn(run.repo, 'commit', '-q', '-m', 'the step, handed off');
-  b.settle(`${run.id}-implement`, 'succeeded', declaring(['docs/RESPONSE.md']));
-  await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
-  fs.rmSync(path.join(run.repo, 'docs'), { recursive: true });
-  fs.rmSync(artifactsDir(ROOT, run, 'implement'), { recursive: true, force: true });
-  b.settle(`${run.id}-review`, 'succeeded', { outcome: 'blocked', summary: 'stopped', artifacts: [], needs: 'a person' });
-  const flagged = async () => {
-    const { run: read, closeouts } = await decidedOf(b.e, run.id, { place: builtinGitPlace, env: ENV });
-    const missing = missingArtifacts(ROOT, builtinGitPlace, read, 'implement', closeouts.implement);
-    return artifactLines(artifactsDir(ROOT, read, 'implement'), missing, artifactFiles(ROOT, read, 'implement'), read.pruned)
-      .filter((l) => l.startsWith('!! '))
-      .map((l) => `    ${l}`);
-  };
-
-  assert.ok(!fs.existsSync(path.join(run.repo, 'docs', 'RESPONSE.md')), 'nowhere but on the branch');
-  assert.deepEqual(await flagged(), [], 'the place says the branch has it: it is there');
-
-  const before = process.env.PATH;
-  process.env.PATH = scratch('wf-artifacts-no-git-');
-  let unheard: string[];
-  try {
-    unheard = await flagged();
-  } finally {
-    process.env.PATH = before;
-  }
-  assert.equal(unheard.length, 1, unheard.join('\n'));
-  assert.match(
-    unheard[0],
-    /^ {4}!! declared and not collected, and whether its branch has it is not known: docs\/RESPONSE\.md {2}— the place's report was not heard: /,
-  );
+  assert.deepEqual(artifactFiles(ROOT, run, 'implement'), []);
 });

@@ -287,6 +287,49 @@ test('--unblock is refused with any status but False', async () => {
   await assert.rejects(write(w, 'True', 1, 'green', 'person'), (err) => err instanceof Invalid);
 });
 
+test('remedies go with a False alone, each act one its command takes, and nothing refused is written', async () => {
+  const w = await signedOff();
+  const v = (value: string) => ({ value });
+  const act = (command: string, args: Record<string, unknown>) => [{ name: 'Mend it', acts: [{ command, args }] }];
+  const label = act('label', { resource: v(`runs/${w.id}`), labels: { choice: ['release=minor', 'release=patch'] } });
+  const writes = (status: string, remedies: unknown) =>
+    runWith(
+      w.e,
+      CONDITION.handler({
+        runId: w.id,
+        step: 'implement',
+        condition: 'ci-green',
+        status,
+        try: 1,
+        message: 'no label',
+        caller: OWNER,
+        remedies,
+      } as never),
+    );
+  for (const [status, remedies, reason, field] of [
+    ['True', label, 'FieldValueInvalid', 'payload.remedies'],
+    ['Unknown', label, 'FieldValueInvalid', 'payload.remedies'],
+    ['False', act('no-such-command', {}), 'FieldValueNotSupported', 'payload.remedies[0].acts[0].command'],
+    [
+      'False',
+      act('label', { ...label[0]?.acts[0]?.args, colour: v('red') }),
+      'FieldValueNotSupported',
+      'payload.remedies[0].acts[0].args.colour',
+    ],
+    ['False', act('label', { labels: v('a=b') }), 'FieldValueRequired', 'payload.remedies[0].acts[0].args.resource'],
+    ['False', act('retry', { runId: v(w.id) }), 'FieldValueInvalid', 'payload.remedies[0].acts[0].args'],
+  ] as const)
+    await assert.rejects(writes(status, remedies), (err) => {
+      assert.ok(err instanceof Invalid);
+      const { details } = err as { details?: { causes?: readonly { reason: string; field?: string }[] } };
+      assert.deepEqual(details?.causes, [{ reason, field }]);
+      return true;
+    });
+  assert.equal((await checkOf(w))?.condition?.status, null, 'nothing refused is written');
+  await writes('False', label);
+  assert.deepEqual((await checkOf(w))?.condition?.remedies, label);
+});
+
 test("a write is refused naming the run and the step, by why: a condition the step waits on nothing of, another try, the step's own session", async () => {
   const w = await signedOff();
   const writes = (over: Record<string, unknown>) =>

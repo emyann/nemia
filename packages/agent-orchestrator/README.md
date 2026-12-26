@@ -2037,18 +2037,19 @@ retries: 1
   2026-09-23, and `maxAttempts:` is refused.
 - **A closeout that names a file the run does not have is refused, and is no check.** On the pass that first reads a step's
   task signed, after it collected what the closeout named and before it judges the run, the tick reads each file of
-  `artifacts` off the disk (`filesLacked`), once a task, and keeps on the step's record that it read them and each the run
-  does not have (`filesRead`). A step whose current task has one reads `unsigned` (`ownStatus`, off the record, never the disk): no check
-  is filed, so a suite is never spent on it, and nothing after it starts. Six reasons refuse, each the step's to answer by
-  writing the file where its brief says or taking the name off: `not there`, `missing`, `directory`, `escapes`, `outside`,
-  `configuration`. Two never do, being the run's own: `not collected` (a file in the workspace whose copy the run did not
-  make) and `not known` (the place did not say); `wf decide` says them as before. The run continues such a step under the same
-  one sign-off ask a round as a session that gave no closeout (`cause: 'signoff'`): its session continued, told in `## Try <n>` each
-  file, why, a near name its files directory holds (the same last name in another case or folder), and the two fixes. A
-  nudged try that names a missing file again leaves the step `unsigned`, on you: `wf decide` names each file and why under
-  `UNSIGNED`, and `wf retry` tries it again. A task is read once (`filesDue`, by the record's `filesRead`), so a file
-  its check, its gate's wait or a later step removes after its closeout was accepted unsigns nothing, and a recheck, the
-  same task, reads none again; nor is a task read that signed before this rule (its settle counted in `settlesCounted`, a
+  `artifacts` off the disk (`filesLacked`), once a task, and keeps on the step's record that it read them and each the run does
+  not have (`filesRead`). A step whose current task has one reads `unsigned` (`ownStatus`, off the record, never the disk): no
+  check is filed, so a suite is never spent on it, and nothing after it starts. Each reason is the step's to answer by writing
+  the file where its brief says or taking the name off: `not there`, `missing`, `directory`, `escapes`, `outside`,
+  `configuration`, `reserved`. A file still in the workspace whose copy the run did not make refuses nothing. The run continues
+  such a step under the same one sign-off ask a round as a session that gave no closeout (`cause: 'signoff'`): its session
+  continued, told in `## Try <n>` each file, why, a near name its files directory holds (the same last name in another case or
+  folder), and the two fixes. A nudged try that names a missing file again leaves the step `unsigned`, on you: the
+  tick's note names each file, `nemia decide` lists every file the step named and not which are missing, and `wf retry` tries it
+  again, its brief naming each missing file and why (`lacksTold`). A task is read once (`filesDue`, by the record's
+  `filesRead`), so a file its check, its gate's wait or a later step removes after its closeout was accepted unsigns nothing,
+  and a recheck, the same task, reads none again; nor is a task read that signed before this rule (its settle counted in
+  `settlesCounted`, a
   record that counts none, or its check filed already). A step on a remote agent is asked nothing. And the step after is told, for each folder handed to it,
   which of the files its step named are there as it is filed, by absolute path, and how many are not, which it does not name.
 - **A check that did not finish did not refuse.** A check refuses when it runs to its end and exits non-zero:
@@ -2636,6 +2637,30 @@ checks:
   `recheck` runs the check again, and nothing else, while `retries:` has tries left, as a machine's memory kill does. `retry`, or none,
   is a refusal as before. The same word is served on the check (`unblock`, `checkUnblock`, proved by
   `contracts/check-unblock.contract.ts`), where the board offers Recheck, Try again or Fix it by it.
+- **A `False` can carry its ways out**: `--remedies '<json>'` (allowed with `False` only), the recommended one first. Each is a short name
+  with the commands to run in order, or a `hint` in words, with an http or https `link` where there is more to read:
+
+  ```json
+  [
+    {
+      "name": "Label it and check again",
+      "acts": [
+        { "command": "label", "args": { "resource": { "value": "runs/<run>" }, "labels": { "choice": ["release=minor", "release=patch"] } } },
+        { "command": "retry", "args": { "runId": { "value": "<run>" }, "step": { "value": "<step>" }, "mode": { "value": "recheck" } } }
+      ]
+    },
+    { "name": "Ask who ships", "hint": "The release label is the shipper's to choose." }
+  ]
+  ```
+
+  An argument is a `value`, a `choice` the person picks from, or `open`, a word they fill. An act that names no command, gives an argument
+  it does not take or leaves out one it needs is refused at the write (`actRefusal`, objects, proved by
+  `contracts/act-refusal.contract.ts`). A command about the machine (`nemia service restart`) is none a remedy may run: write it as a hint.
+- **Every check that did not pass serves what blocks** (`blocker`): a reason, what went wrong, and the ways out, each command as its line and
+  its MCP tool's call. The writer's are served where it gave them; where it gave none, and for a check that runs a
+  command, Nemia gives its own: check again, or try the step again (`checkRemedies`, proved by `contracts/check-remedies.contract.ts`).
+  `nemia decide` prints them. They are the try's: an earlier try serves its own as a record, `pressable` false, and only the try the step
+  is on, while it waits on you, can be acted on.
 - **A condition can carry a reason**: `--reason <Code>`, a short CamelCase code of the writer's own (`Queued`), allowed with any
   status. Nemia checks its form (`ConditionReason`), and its words only against the ones the program that writes it declares (`states:`,
   below). It is served on the check's `condition.reason` (null where none was written), and each write replaces the whole condition, so a
@@ -2924,18 +2949,16 @@ it files the step.
   its directory.
 - **The step's check is given it** as `WF_ARTIFACTS`.
 - **A declared artifact is looked for where its path says** (`artifactPlace`). A path from the workspace
-  root is read from `<dir>`, where it was collected, or else from the branch, as before collection — so a run
-  from before it reads as it did, worktree or not. A file whose copy something the step made in `<dir>` refused
-  is named, even when it is on the branch. An absolute path is looked for in the step's own directory, on disk, with
-  links followed. Any other absolute path — another step's directory, a `..` that climbs out, a link inside
-  that leads out, `/etc/passwd` — is reported and never opened, stat-ed or resolved: a closeout is an
-  agent's text. So is a path from the workspace root that climbs out of it, as written or through a link.
-  A path from the workspace root, or one inside `<dir>`, that passes through a folder a harness reads as its
-  own configuration (the runtime names them: `configFolderIn`, from `agent-runtime/vocabulary`) is refused
-  and never collected: every later step mounts `<dir>`, and its harness would take such a file as its own,
-  a skill among them.
-- **A closeout that names a file the run does not have is refused**, and `nemia decide` names each such file (*It makes a lost artifact
-  visible*, above).
+  root is read from `<dir>`, where it was collected, or else from the workspace (`filesLacked`). An absolute
+  path is looked for in the step's own directory, on disk, with links followed. Any other absolute path —
+  another step's directory, a `..` that climbs out, a link inside that leads out, `/etc/passwd` — is reported
+  and never opened, stat-ed or resolved: a closeout is an agent's text. So is a path from the workspace root
+  that climbs out of it, as written or through a link. A path from the workspace root, or one inside `<dir>`,
+  that passes through a folder a harness reads as its own configuration (the runtime names them:
+  `configFolderIn`, from `agent-runtime/vocabulary`) is refused and never collected: every later step mounts
+  `<dir>`, and its harness would take such a file as its own, a skill among them.
+- **A closeout that names a file the run does not have is refused** (*It makes a lost artifact visible*, above): the tick's note names each
+  such file, and the step's next brief each with why (`lacksTold`). `nemia decide` does not say which are missing.
 - **`nemia decide` lists the files a step that waits on you named**, and `nemia step` those of each try: each path with its sentence and
   its before under it (*Why a file is handed on, and its before*).
 - **A file named by its path from the workspace is served as one in the directory is**, at `…/steps/:step/files/:file`, its path from the
@@ -3079,8 +3102,7 @@ kept nowhere:
   nothing there. Writing down what a run learned is the factory's rule, and this line holds a person to it.
 - **not known**: where the place refused the report or was not heard — git not there, a repository gone, a branch it has not — each
   line says `what this run changed is not known: <what the place said>`, and the lesson that it could not be read, never that the
-  branch changed nothing. A declared file the workspace no longer has is looked for on the step's branch the same way, and said to
-  be not known, never not there, when the place cannot say.
+  branch changed nothing.
 - **used** and **cost** are the engine's `usage` for the step's current try, summed over its attempts.
   A count nobody measured says `not measured`, never `0`, and so does a cost. Beside the counts, the time the
   harness counted waiting on the model and running tools, once either was measured (`api 8m06s · tools 2s`).
@@ -5472,7 +5494,7 @@ holding a concurrency slot forever.
 | `src/engine-verbs/engine-verbs.verb.ts` | every verb of the runtime's engine once (`ENGINE_VERBS`): the meter's phase it is counted in and what it changes of a task |
 | `src/step-machine/step-machine.ts` | a step's lifecycle as a machine — pure: **`stepMove`**, whether two words read on two passes are a move it draws (`STEP_EDGES`), and its drawing (`stepMachineGraph`, `stepDiagram`); it decides nothing, held to `stepStatus` by its replay |
 | `src/wait/wait.ts` | what a run waits on before its steps are filed — pure: **`runReady`**, whether a run's roots may be filed yet (`--after`, `waitsOf`), where a wait on one run stands (`waitStanding`: succeeded, released by a person, or yours), the holds a person put on it (`holdsOf`), their words and advice, and what they refuse (`holdRefusal`, `afterRefusal`) |
-| `src/artifacts/artifacts.ts` | the files a step leaves — pure: what its brief says of them (`artifactsContract`), where one it names is found (`artifactPlace`), and the lines that list them (`artifactLines`); `artifacts/artifacts.store.ts` copies them |
+| `src/artifacts/artifacts.ts` | the files a step leaves — pure: what its brief says of them (`artifactsContract`), where one it names is found (`artifactPlace`), and what one the run does not have is said as (`lackLines`); `artifacts/artifacts.store.ts` copies them |
 | `src/forget/prune/prune.ts` | a finished run pruned — pure: what a prune kept (`prunedKept`), whether it may run again (`pruneAgain`), what it refuses (`pruneRefusal`), what a run whose files went or a held run refuses (`filesGoneRefusal`, `heldRefusal`), and what it frees (`pruneLines`); and the teardown sweep's backstop: the run a process is of by its environment (`runOfEnvironment`), what the sweep does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), and its words (`leftLineNote`, `heldWords`) |
 | `src/ending/ending.ts` | a run's end, for a person — pure: what is left to decide (`toDecide`, `gateRefusal`) and the steps whose gate ends the run (`endingSteps`) |
 | `src/gate/gate.ts` | a gate from a person's side — pure: **`approvalRefusal`**, whether `wf approve` may approve a step at its gate, the words refused with an approval (`approvalWordsRefusal`), and whether a task held open waits for a person's word (`holdsOpen`) |
@@ -5513,12 +5535,12 @@ holding a concurrency slot forever.
 | `src/standing/standing.verb.ts` | where a pass's repositories stand, read once a pass (`passStanding`): one `standing` of the run's place for each repository, place and base branch, of the result branches of every run waited on there, within 15 s (`STANDING_DEADLINE_MS`); the reader the pass's `parentOf`, `runReady` and holds ask through (`standingReader`), and the heads its memo of runs at rest, its tips and a filed run's base are read from (`headsFor`), read afresh for a run that handed off on the pass. An unread `standing` reads as not merged, which `nemia decide` says; a wait reads none of it |
 | `src/standing/standing.store.ts` | `standing.json`, what the last pass read of where the branches stand, written whole by the tick alone (`writeStanding`), and decoded by its schema, a file that does not decode refused (`Invalid`) naming it (`readStanding`) |
 | `src/branches/merges.verb.ts` | whether each branch ahead of a run's base still merges onto it, by the place's trial merges (`mergesOf`): what a run's decision says under each branch ahead |
-| `src/branches/changes.store.ts` | what a repository run's branches changed, as its place's `report` says on each read (`changesOf`), and what is at a path on a branch (`presentOn`): nothing kept between reads, and an answer the place does not give said as not known |
+| `src/branches/changes.store.ts` | what a repository run's branches changed, as its place's `report` says on each read (`changesOf`): nothing kept between reads, and an answer the place does not give said as not known |
 | `src/gate-files/gate-file.verb.ts` | one file a gate asks a yes for, as it is at one of the two commits the gate compared, asked of the run's place (`GATE_FILE`), each reason it is not served refused in its own words: the api calls it by its name, and no command says it |
 | `src/base-file/base-file.verb.ts` | one file of a run's repository as it was at the run's recorded base, asked of its place (`BASE_FILE`, the place's `read`), each reason it is not served refused in its own words: the api calls it by its name, and no command says it |
 | `src/file-before/file-before.store.ts` | the files of a step's closeouts with their pairs laid on them (`filesPaired`), the facts read off the step's folder and asked of the run's place |
 | `src/file-before/file-before.verb.ts` | a step's tries with the pairs of the files their closeouts named (`pairedTries`): what the api's read of a step serves where its files are asked |
-| `src/artifacts/artifacts.store.ts` | the files a step hands over, copied out of its workspace (`collectArtifacts`), each it named that the run does not have (`missingArtifacts`; off the disk alone as the step signs off, `filesLacked`; those there for the step after, `filesHanded`), what its files directory holds (`artifactFiles`) and one file of that directory or of a step's folder, read by its name and never by a path (`artifactFile`, `fileIn`) |
+| `src/artifacts/artifacts.store.ts` | the files a step hands over, copied out of its workspace (`collectArtifacts`), each it named that the run does not have, off the disk alone as the step signs off (`filesLacked`), those there for the step after (`filesHanded`), what its files directory holds (`artifactFiles`) and one file of that directory or of a step's folder, read by its name and never by a path (`artifactFile`, `fileIn`) |
 | `src/folder/write.store.ts` | what the board's builder writes: a workflow folder from its steps (`writeWorkflowAt`, which `writeWorkflow` in `workflows.store.ts` calls), refused where it is no place the board lists (`workflowPlaceRefusal`) |
 | `src/skills/skills.store.ts` | what the board's skill picker and skill page write: a skill copied from another folder of skills (`copySkill`), and a skill made or changed (`writeSkill`), refused as `NotFound`, `Conflict` or `Invalid` |
 | `src/skills/read.store.ts` | the skills read: where a workflow's agents and skills are looked for (`lookupRoots`), each skill an agent may give (`skillsFor`, with the package's builtin skills, `BUILTIN_SKILLS`, found last), a skill's rules (`readSkillRules`), its version (`skillVersion`), an agent card's entries (`cardSkills`) and whether a skill is told whole (`preloads`); at the bottom of the store's tree |

@@ -1,12 +1,11 @@
 /**
  * Files a step leaves for the steps after it and for the person who decides: what its brief says of them (`artifactsContract`), where a
- * file it names is found (`artifactPlace`), the folders a later step reads them in (`handedMounts`), the lines that list them
- * (`artifactLines`), which steps have the files their closeout named read (`filesDue`), and what a missing one is said as
- * (`lackLines`). Pure: `artifacts.store.ts` copies them.
+ * file it names is found (`artifactPlace`), the folders a later step reads them in (`handedMounts`), which steps have the
+ * files their closeout named read (`filesDue`), and what a missing one is said as (`lackLines`). Pure: `artifacts.store.ts` copies them.
  */
 import path from 'node:path';
 import { CONFIG_FOLDERS, configFolderIn } from 'agent-runtime/vocabulary';
-import { filesPrunedWords, type Pruned, type Run, type TaskPhase } from '../record/record.ts';
+import type { Run, TaskPhase } from '../record/record.ts';
 import { sandboxed, upstreamOf } from '../workflow/index.ts';
 import type { StepSpec } from '../step/step.ts';
 import { DEFAULT_HARNESS, isRemoteHarness } from '../harness/harness.ts';
@@ -117,95 +116,8 @@ export function artifactPlace(file: string, dir: string) {
 export type ArtifactFile = { path: string; bytes: number };
 
 /**
- * A declared artifact the run does not have, and why (`missingArtifacts` in artifacts.store.ts):
- *
- *   not there      a path from the workspace root with nothing at it, nor on the branch
- *   not known      a path from the workspace root the run has not collected, and whose branch's tip the place did not say: `said` is
- *                  what it said instead
- *   directory      a path from the workspace root that is a directory: not collected, since a step names each file
- *   not collected  a file in the workspace that is not in the step's files directory, and whose copy something in that directory refused
- *                  — or that is on no branch either: git ignores it, and its step has not handed off
- *   missing        an absolute path in the step's files directory that is not a file there
- *   escapes        a path that climbs out of the workspace, as written or through a link in it: refused, and not read
- *   outside        an absolute path outside the step's files directory: refused, and not read
- *   configuration  a path through a folder a harness reads as its own configuration: refused, and not handed over
- *   reserved       the run's own name for the closeout it writes (`HANDED_CLOSEOUT`): refused, and not handed over
- */
-export type MissingArtifact = {
-  path: string;
-  why: 'not there' | 'not known' | 'directory' | 'not collected' | 'missing' | 'escapes' | 'outside' | 'configuration' | 'reserved';
-  said?: string;
-};
-
-/**
- * What `nemia decide` prints about a step's files, after its closeout: each declared file the run does not have, told apart by why —
- * a refusal is named as one, never passed over — and then every file in the step's directory, collected or written there, with its size.
- *
- * With its files removed by `nemia prune --artifacts`, a file the directory does not have, and one named from a workspace also gone, is
- * said `not kept`: a step's files are collected at its hand-off, and the marker cannot tell one the step never wrote from one it did.
- * @param dir The step's files directory.
- * @param missing Each declared file the run does not have, with why.
- * @param files Every file in the step's directory, with its size.
- * @param pruned What `nemia prune` removed of the run, and when; undefined for a run never pruned.
- */
-export function artifactLines(dir: string, missing: readonly MissingArtifact[], files: readonly ArtifactFile[], pruned?: Pruned) {
-  const line = (why: MissingArtifact['why'], say: (names: string) => string) => {
-    const names = missing.filter((m) => m.why === why).map((m) => m.path);
-    return names.length ? [say(names.join(', '))] : [];
-  };
-  const filesGone = pruned?.artifacts;
-  const gone = filesGone ? missing.filter((m) => m.why === 'missing' || m.why === 'not there').map((m) => m.path) : [];
-  return [
-    ...(filesGone && gone.length ? [`!! not kept: ${gone.join(', ')}  — ${filesPrunedWords(filesGone)}`] : []),
-    ...(filesGone
-      ? []
-      : line('not there', (names) =>
-          pruned
-            ? `!! declared and not collected: ${names}  — on no branch, and its worktree was removed by nemia prune at ${pruned.at}`
-            : `!! declared but not in the workspace: ${names}  — nothing to collect`,
-        )),
-    ...line(
-      'not known',
-      (names) =>
-        `!! declared and not collected, and whether its branch has it is not known: ${names}  — ${missing.find((m) => m.said)?.said ?? ''}`,
-    ),
-    ...line('directory', (names) => `!! declared a directory, not collected: ${names}  — a step names each file`),
-    ...line('not collected', (names) => `!! declared and not collected: ${names}  — in the workspace, and not in ${dir}`),
-    ...(filesGone ? [] : line('missing', (names) => `!! declared but not in ${dir}: ${names}`)),
-    ...line(
-      'escapes',
-      (names) => `!! declared outside the workspace, and not read: ${names}  — name a file from the workspace root, or put it in ${dir}`,
-    ),
-    ...line('outside', (names) => `!! declared outside ${dir}, and not read: ${names}  — a step's files go in its own directory`),
-    ...line(
-      'configuration',
-      (names) =>
-        `!! declared through a folder a harness reads as its own configuration, and not handed over: ${names}` +
-        `  — the steps after it would read it as theirs; name it outside ${CONFIG_FOLDERS.map((f) => `\`${f}\``).join(' or ')}`,
-    ),
-    ...line('reserved', (names) => `!! declared the run's own name, and not handed over: ${names}  — ${HANDED_CLOSEOUT} is the run's`),
-    ...(files.length ? ['files:', ...files.map((f) => `  ${f.path}  ${sizeOf(f.bytes)}`)] : []),
-  ];
-}
-
-/**
- * The reasons a declared file is missing that refuse the closeout that named it (`filesLacked` in artifacts.store.ts): the step chose the
- * name, and can write the file where its brief says or take the name off. Not `not collected`, a copy the run did not make, nor
- * `not known`, where the run's place did not say: those are the run's own, and no refusal of the work.
- */
-export const REFUSING: ReadonlySet<MissingArtifact['why']> = new Set([
-  'not there',
-  'missing',
-  'directory',
-  'escapes',
-  'outside',
-  'configuration',
-  'reserved',
-]);
-
-/**
- * Why the run does not have a file a closeout named, said of that one file to the step that named it: `why` as `REFUSING` holds it.
- * @param why Why the run does not have the file.
+ * Why the run does not have a file a closeout named, said of that one file to the step that named it.
+ * @param why Why the run does not have the file, as `filesLacked` says it.
  * @param dir The step's files directory.
  */
 function lackWords(why: string, dir: string) {

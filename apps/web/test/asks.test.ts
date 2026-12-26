@@ -198,7 +198,7 @@ describe('needOf: what a step needs from a person — its question, its blocked 
       asked: { try: 2, mode: 'continue', model: null, message: 'Store it first.', stopFirst: false },
     });
     assert.deepEqual(answersOf(run([sent], [])), [], 'sent back, its try is asked: nothing left to offer');
-    assert.equal(sentAt(run([sent], []), 'plan')?.face, 'Send back', 'its button says it was sent back');
+    assert.equal(sentAt(run([sent], []), 'plan')?.step, 'plan', 'it says it is sent');
     assert.equal(stepAnchor('plan'), 'step-plan');
   });
 });
@@ -259,7 +259,7 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
       ],
       'a stop the api serves no fix of is offered nothing, nor plan, its try asked; and tokens, done, waits on nobody',
     );
-    assert.equal(sentAt(run(steps, waiting), 'plan')?.face, 'Answer', "plan's answer is sent: its button says so, and offers nothing");
+    assert.equal(sentAt(run(steps, waiting), 'plan')?.step, 'plan', "plan's answer is sent: it says so, and offers nothing");
     assert.equal(sentAt(run(steps, waiting), 'implement'), null, 'none for a step nobody answered');
     assert.equal(sentAt(run(steps, waiting, '2026-09-14T07:00:00.000Z'), 'plan'), null, 'nor on a run called off');
     assert.deepEqual(
@@ -326,7 +326,7 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
       asked: { try: 2, mode: 'continue', model: null, message: null, stopFirst: true },
     });
     assert.deepEqual(offersOf(run([asked], [])), [], 'once asked, nothing is left to offer');
-    assert.equal(sentAt(run([asked], []), 'held')?.face, 'Continue', 'its button says it was continued');
+    assert.equal(sentAt(run([asked], []), 'held')?.step, 'held', 'it says it is sent');
     assert.deepEqual(
       needsOf(run([asked], [])),
       [{ step: 'held', kind: 'harness', waitingFor: null, lastLine: LOGIN }],
@@ -473,7 +473,7 @@ describe('the blockers an offer carries', () => {
   test('a fix sent says Fix it, whatever it sent and though its fixes are gone by then', () => {
     for (const act of ['retry', 'round', 'merge'] as const) {
       const sent = step('implement', 'failed ✗ check (exit 1)', { pendingAsk: { act, at: '2026-12-25T10:00:00.000Z' } });
-      assert.equal(sentAt(run([sent], []), 'implement')?.face, 'Fix it', act);
+      assert.equal(sentAt(run([sent], []), 'implement')?.step, 'implement', act);
     }
   });
 });

@@ -70,6 +70,7 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Raise }) {
           onChange={setMessage}
           supportingText={hint}
         />
+        <ModeChoice step={offer.step} name={`${field}-mode`} mode={mode} onMode={setMode} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <AmountField
             aria-label={`The cap to raise ${offer.step} to, in dollars`}
@@ -88,7 +89,6 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Raise }) {
               {ask.isPending ? 'Asking…' : OFFERS.raise.button}
             </PendingButton>
           </span>
-          <ModeChoice step={offer.step} name={`${field}-mode`} mode={mode} onMode={setMode} />
         </div>
       </form>
       {ask.isError && <Refusal error={ask.error} />}

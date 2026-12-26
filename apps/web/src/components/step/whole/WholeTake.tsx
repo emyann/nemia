@@ -35,7 +35,7 @@ function Made({ run, step, thing, opens }: { run: RunDetail; step: StepView; thi
             {step.name}
           </TextLink>
         </Body>
-        <WholeState run={run} step={step} part={part} title={null} />
+        <WholeState run={run} step={step} part={part} title={null} headed={false} />
       </>
     );
   return (

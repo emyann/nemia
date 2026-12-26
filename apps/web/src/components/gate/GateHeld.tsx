@@ -312,6 +312,6 @@ export const takenOf = (
   taken: { approved: number } | { asked: { try: number; stopFirst: boolean }; step: string } | { try: number; step: string },
   step: string,
 ) => {
-  if ('approved' in taken) return { named: step, said: `approved try ${taken.approved}` };
+  if ('approved' in taken) return { named: step, said: `is approved, try ${taken.approved}. The run picks it up next.` };
   return { named: taken.step, said: askedSaid('asked' in taken ? taken.asked : { try: taken.try, stopFirst: false }) };
 };

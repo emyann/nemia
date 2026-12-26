@@ -449,7 +449,7 @@ test('the approval under a step: the try, when, and the words as they were writt
 test('the word a gate took names the step it was about, and what the api answered', () => {
   assert.deepEqual(Held.takenOf({ approved: 2 }, 'plan'), {
     named: 'plan',
-    said: 'approved try 2',
+    said: 'is approved, try 2. The run picks it up next.',
   });
   assert.deepEqual(Held.takenOf({ asked: { try: 3, stopFirst: false }, step: 'plan' }, 'plan'), {
     named: 'plan',

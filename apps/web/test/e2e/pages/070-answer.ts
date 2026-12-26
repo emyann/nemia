@@ -87,8 +87,8 @@ export default {
     if (response.status() !== 202)
       throw new Refused(`the api takes the answer, through the board's proxy — it answered ${response.status()}: ${await response.text()}`);
 
-    const sent = `[data-sent-ask="${FAKE.blocked}"] button:disabled`;
-    await expectVisible(part.locator(sent), "the step's part says the answer is sent, its button greyed, once the run is read again");
+    const sent = `[data-sent-ask="${FAKE.blocked}"]`;
+    await expectVisible(part.locator(sent), "the step's part says the answer is sent, once the run is read again");
     await backToRun(page);
     await expectVisible(
       page.locator(`section[aria-label="Waits on you"] [data-ask="sent"] [data-ask-link="${FAKE.blocked}"]`),

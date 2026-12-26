@@ -106,7 +106,7 @@ export default {
     await expectVisible(objection, 'which opens the box that sends it back, in place');
     if (await sendBack.isEnabled()) throw new Refused('Send it back is disabled while there is no objection — it was enabled with none');
     await expectVisible(
-      gateOf(page).getByRole('radio', { name: /^a new session/ }),
+      gateOf(page).getByRole('radio', { name: /^A new session/ }),
       'a new session as an option to continuing its session',
     );
     await openBack();
@@ -248,8 +248,8 @@ export default {
       throw new Refused(`the send-back is written as wf retry --message writes it — the run's ask ${ask} holds ${JSON.stringify(asked)}`);
     }
     await expectVisible(
-      section.locator(`[data-sent-ask="${gated}"] button:disabled`),
-      `${gated}'s section says the send-back is sent, its button greyed`,
+      section.locator(`[data-sent-ask="${gated}"]`),
+      `${gated}'s section says the send-back is sent`,
     );
     await expectCount(gateOf(page), 0, 'and offers the gate no more: it is sent back');
     await settled(page);

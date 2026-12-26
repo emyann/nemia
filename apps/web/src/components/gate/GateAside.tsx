@@ -93,10 +93,7 @@ export function GateTaken({ step, taken }: { step: string; taken: { named: strin
   return (
     <Body size="medium" component="div" className="contents">
       <section aria-label={`The gate of ${step}`} data-gate="taken" className="py-2">
-        <strong>{taken.named}</strong>{' '}
-        <Body size="small" component="span" data-note className="font-mono">
-          {taken.said}
-        </Body>
+        <strong>{taken.named}</strong> <span data-note>{taken.said}</span>
       </section>
     </Body>
   );

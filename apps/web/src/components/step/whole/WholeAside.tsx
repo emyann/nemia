@@ -18,6 +18,7 @@ import { nodeClockIn, routeShownOf } from '@/lib/nodeFacts';
 import { whenWords } from '@/lib/runWords';
 import { atCurrentTry, shownTryOf, useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import { sessionStandIn } from '@/lib/sessionStand';
+import { sentenceOf } from '@/lib/stepNews';
 import { stepPartOf, type StepPartModel } from '@/lib/stepPart';
 import { ranOf } from '@/lib/stepSide';
 import { cn } from '@/lib/utils';
@@ -43,17 +44,37 @@ function Block({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-/** One figure: its name, its value, a few words of it, and its bar where it has a limit. */
-function Tile({ name, value, note, bar, bad = false }: { name: string; value: string; note?: string; bar?: ReactNode; bad?: boolean }) {
+/** One figure: its name, its value, words in place of one drawn small, a few words of it, and its bar where it has a limit. */
+function Tile({
+  name,
+  value,
+  words = false,
+  note,
+  bar,
+  bad = false,
+}: {
+  name: string;
+  value: string;
+  words?: boolean;
+  note?: string;
+  bar?: ReactNode;
+  bad?: boolean;
+}) {
   return (
     <CutFrame size={12} ground="bg-surface-container" className="min-w-0">
       <div data-tile={name.toLowerCase()} className="flex h-full min-w-0 flex-col gap-0.5 p-3">
         <Label size="small" component="span" colorRole="on-surface-variant" className="uppercase">
           {name}
         </Label>
-        <Body size="large" component="span" className={cn('font-mono break-words', bad && ink.failure)}>
-          {value}
-        </Body>
+        {words ? (
+          <Body size="small" component="span" className="break-words">
+            {sentenceOf(value)}
+          </Body>
+        ) : (
+          <Body size="large" component="span" className={cn('font-mono break-words', bad && ink.failure)}>
+            {value}
+          </Body>
+        )}
         {note && (
           <Body size="small" component="span" colorRole="on-surface-variant" className="break-words">
             {note}
@@ -67,7 +88,15 @@ function Tile({ name, value, note, bar, bad = false }: { name: string; value: st
 
 /** What the step spent, on its bar against its cap where both are measured. */
 function SpentTile({ step, spend }: { step: StepView; spend: Exclude<StepPartModel['head']['spend'], 'none'> }) {
-  if (spend.kind === 'words') return <Tile name={spend.label} value={spend.said} note={spend.note} />;
+  if (spend.kind === 'words')
+    return (
+      <Tile
+        name={spend.label}
+        value={spend.said}
+        words={spend.said !== step.spent?.said && spend.said !== step.budget?.said}
+        note={spend.note}
+      />
+    );
   return (
     <Tile
       name={spend.label}
@@ -212,7 +241,7 @@ function Facts({
       {effort && <Row name="Effort">{effort.on ? <RankWord {...effort.on} word={effort.value} /> : effort.value}</Row>}
       <RanRow step={step} node={node} now={now} />
       <TryRows step={step} />
-      {node !== null && <Row name="Spent">nothing</Row>}
+      {node !== null && <Row name="Spent">Nothing</Row>}
       {on && <Row name="On">{on}</Row>}
     </dl>
   );
@@ -224,18 +253,19 @@ function TimeTile({ step, head, node, now }: { step: StepView; head: StepPartMod
   const took = node === null ? ran && durationWords(ran.ms, 'minute') : nodeTook(node.kind, node.span, now);
   if (took !== null) return <Tile name="Time" value={took} />;
   if (node !== null || head.time === 'none') return null;
-  return <Tile name={head.time.label} value={head.time.value} note={head.time.note} />;
+  return <Tile name={head.time.label} value={head.time.value} words={head.kind === 'come'} note={head.time.note} />;
 }
 
-/** The figures and the facts of the try shown, under what it is, a session or a node, and the way to its session where it runs one. */
+/** The figures and the facts of the try shown, under what it is, a session or a node, and the way to its session once one is filed. */
 function Figures({ run, step, head, now }: { run: RunDetail; step: StepView; head: StepPartModel['head']; now: Date }) {
   const tries = useChosenTries();
-  const session = sessionStandIn(run, step) !== 'none';
+  const stand = sessionStandIn(run, step);
+  const session = stand !== 'none';
   const kind = run.graph.nodes.find((one) => one.name === step.name)?.kind ?? 'step';
   const node = session ? null : nodeOf(run, step, kind);
   return (
     <Block name={session ? 'Session' : 'Node'}>
-      <div className="grid min-w-0 grid-cols-2 gap-2 @2xl/page:grid-cols-4 @4xl/page:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-2 gap-2 @2xl/page:grid-cols-4 @max-2xl/page:[&>:last-child:nth-child(odd)]:col-span-2 @4xl/page:grid-cols-2 @4xl/page:[&>:last-child:nth-child(odd)]:col-span-2">
         {head.who !== 'none' && <Tile name="Agent" value={head.who.name} />}
         {!session && <Tile name="Kind" value={KINDS[kind]} />}
         <TimeTile step={step} head={head} node={node} now={now} />
@@ -243,7 +273,7 @@ function Figures({ run, step, head, now }: { run: RunDetail; step: StepView; hea
         {!earlier(step) && <MemoryTile step={step} />}
       </div>
       <Facts step={step} head={head} session={session} node={node} now={now} />
-      {session && (
+      {session && stand !== 'unfiled' && (
         <CutButton quiet beside className="mt-1 self-start" {...sessionLink(run.factory, run.id, step.name, tries)}>
           Open the session
         </CutButton>

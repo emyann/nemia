@@ -28,6 +28,7 @@ export const Sent: Story = {
   args: { place: 'sent' },
   play: async ({ canvas, canvasElement }) => {
     await expect(canvasElement.querySelector('[data-asks-band]')).not.toBeEmptyDOMElement();
+    await expect(canvas.queryByRole('button'), 'nothing is left to press').toBeNull();
     await expect(canvas.queryByRole('region', { name: 'What design asks of you' })).toBeNull();
   },
 };

@@ -7,9 +7,10 @@ import { useQuery } from '@tanstack/react-query';
 import { agentsQuery } from '@/lib/api/agents';
 import { broughtFacts, broughtPart } from '@/lib/brought';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
-import { atCurrentTry, shownMessageOf, type RunDetail, type StepView } from '@/lib/runView';
+import { atCurrentTry, type RunDetail, type StepView } from '@/lib/runView';
 import { sessionStandIn } from '@/lib/sessionStand';
 import { chipHolding, chipShown, chipSought, inChipsOf, nodeChipsOf, outChipsOf, stepTitleOf, type InChip } from '@/lib/stepChips';
+import { newsOf } from '@/lib/stepNews';
 import { stepPartOf, type StepPartModel } from '@/lib/stepPart';
 import { useNow } from '@/lib/useNow';
 import { useUnchecked } from '@/lib/useUnchecked';
@@ -59,7 +60,7 @@ export function useWhole(run: RunDetail, step: StepView, asking: string | null, 
   ];
   const title = stepTitleOf({
     summary: step.closeout?.summary ?? null,
-    message: shownMessageOf(step),
+    message: newsOf(step, part.head),
     session: sessionStandIn(run, step) !== 'none',
   });
   const current = outChipsOf(atCurrentTry(step), 'none');

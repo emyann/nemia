@@ -19,6 +19,12 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+/** Whether every figure of the side section fits its tile. */
+const tilesWithin = (canvas: HTMLElement) =>
+  [...canvas.querySelectorAll('[data-tile], [data-tile] *')].every(
+    (one) => one.scrollWidth <= Math.max(one.clientWidth, 1) || one.clientWidth === 0,
+  );
+
 /** A step signed off: its first chip shown, a press writing its chip in the address and drawing its view alone. */
 export const WithACloseout: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
@@ -65,13 +71,18 @@ export const WithRounds: Story = {
 /** The same in a phone's column. */
 export const WithRoundsNarrow: Story = { ...WithRounds, args: { place: 'rounds', width: 360 } };
 
-/** A step at work: nothing handed out yet, its state in a line, and the way to its session. */
+/** A step at work: nothing handed out yet, its state said once, in its tag, the way to its session once, and no band where nothing is said. */
 export const Running: Story = {
   args: { place: 'running' },
   parameters: { at: stepAt('implement') },
   play: async ({ canvas, canvasElement }) => {
     await expect(viewDrawn(canvasElement)).toBe('state');
-    await expect(canvasElement.querySelector('[data-to-session]')).toHaveAttribute('href', `${stepAt('implement')}/session`);
+    await expect(canvas.getAllByRole('link', { name: 'Open the session' }).map((link) => link.getAttribute('href'))).toEqual([
+      `${stepAt('implement')}/session`,
+    ]);
+    await expect(canvas.getAllByText(/^running\b/i)).toHaveLength(1);
+    await expect(canvasElement.querySelector('[data-step-main]')).not.toBeVisible();
+    await expect(tilesWithin(canvasElement)).toBe(true);
     await expect(canvas.queryAllByRole('radio', { checked: true })).toHaveLength(0);
     await fits(canvasElement);
   },
@@ -86,15 +97,23 @@ export const AtItsGate: Story = {
   parameters: { at: '/runs/r-1/steps/design?chip=out%3Afield%3Aopen' },
 };
 
-/** The same in a phone's column: the gate under the head, the question under the plate. */
-export const AtItsGateNarrow: Story = { ...AtItsGate, args: { place: 'gate', width: 360 } };
+/** The same in a phone's column: the question under the plate, then the gate with the press that answers it. */
+export const AtItsGateNarrow: Story = {
+  ...AtItsGate,
+  args: { place: 'gate', width: 360 },
+  play: async ({ canvasElement }) => {
+    const [asks, press] = ['[data-questions]', '[data-gate-press]'].map((at) => canvasElement.querySelector(at)!.getBoundingClientRect());
+    await expect(press!.top, 'the press comes after what it answers').toBeGreaterThan(asks!.bottom);
+    await fits(canvasElement);
+  },
+};
 
 /** A command that failed: the message it is served with is its title, and no session is offered. */
 export const CommandFailed: Story = {
   args: { place: 'command' },
   parameters: { at: stepAt('land') },
   play: async ({ canvas, canvasElement }) => {
-    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('exit 1: the branch does not hold its base');
+    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Exit 1: the branch does not hold its base');
     await expect(canvas.queryByRole('link', { name: 'Open the session' })).toBeNull();
     await fits(canvasElement);
   },

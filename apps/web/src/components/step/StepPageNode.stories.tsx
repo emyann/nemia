@@ -28,7 +28,7 @@ const opensOn =
 export const RouteTaken: Story = {
   args: { place: 'routed' },
   parameters: { at: stepAt('choose') },
-  play: opensOn('route', '[data-route-row]', 4, 'answered by its table'),
+  play: opensOn('route', '[data-route-row]', 4, 'Answered by its table'),
 };
 
 /** The same in a phone's column. */
@@ -38,21 +38,21 @@ export const RouteTakenNarrow: Story = { ...RouteTaken, args: { place: 'routed',
 export const RouteByHand: Story = {
   args: { place: 'routedByHand' },
   parameters: { at: stepAt('choose') },
-  play: opensOn('route', '[data-route-row][data-result="taken"]', 2, 'answered by a person'),
+  play: opensOn('route', '[data-route-row][data-result="taken"]', 2, 'Answered by a person'),
 };
 
 /** A route its judge proposes, at the gate. */
 export const RouteProposed: Story = {
   args: { place: 'proposed' },
   parameters: { at: stepAt('choose') },
-  play: opensOn('route', '[data-route-row][data-result="proposed"]', 2, 'proposed by its judge'),
+  play: opensOn('route', '[data-route-row][data-result="proposed"]', 2, 'Proposed by its judge'),
 };
 
 /** A condition passed by as everything before it was: it will take no route, so nothing it may start is open. */
 export const RoutePassedBy: Story = {
   args: { place: 'passedBy' },
   parameters: { at: stepAt('choose') },
-  play: opensOn('route', '[data-route-row][data-result="skipped"]', 4, 'passed by'),
+  play: opensOn('route', '[data-route-row][data-result="skipped"]', 4, 'Passed by'),
 };
 
 /** A wait whose conditions are all met. */

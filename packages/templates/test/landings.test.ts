@@ -109,6 +109,15 @@ test('REFUSED: local-landing beside github-landing, both inserting land, and swa
   assert.ok(await preview('local', '--detach', 'local-landing', '--add-on', 'github-landing'), 'and the other way');
 });
 
+test('REFUSED: a landing of now on sdlc 20, whose False had its fix in its words, and each says the Nemia it needs, which takes fixes as data', async () => {
+  const older = copyOf(SDLC, { 'nemia.yaml': (text) => text.replace(/^( +version:) \d+\.\d+\.\d+$/m, '$1 20.12.0') });
+  await assert.rejects(rendered([{ name: 'older', template: older }]));
+  for (const name of ['github-landing', 'local-landing']) {
+    const manifest = yaml.load(fs.readFileSync(path.join(ADD_ONS, name, 'nemia.yaml'), 'utf8')) as { spec: { needs: { nemia: string } } };
+    assert.equal(manifest.spec.needs.nemia, '>=1.108', name);
+  }
+});
+
 test('accept-files goes after the review and before either landing it is listed after, and is refused where it is listed first or none comes before it', async () => {
   for (const name of ['github-first', 'local-first'])
     for (const workflow of ['build', 'quick']) {

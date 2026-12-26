@@ -28,6 +28,13 @@ const gateOf = ({ name, gate, keys, file }: WrittenStep) => {
   return block === null ? (gate ?? keys?.gate) : (frontmatterValues(block) as { readonly gate?: unknown } | null)?.gate;
 };
 
+/** The Roles the tree of `factory` carries, none for a factory that has no tree. */
+const treeRoles = Effect.fnUntraced(function* (factory: string) {
+  const tree = (yield* factoryOrNone(factory))?.tree;
+  const access = tree === undefined ? undefined : yield* tried(() => accessIn(tree));
+  return (access?.documents ?? []).flatMap(({ kind, spec }) => (kind === 'Role' ? [spec as RoleSpec] : []));
+});
+
 /**
  * Refuse (`Invalid`) the write of the workflow `workflow` into `factory` where a step's gate names a role that no Role of the factory (its
  * store's, or its tree's, which the next pass writes), no ClusterRole and none of `beside` names in a rule that answers gates. A rule that
@@ -36,12 +43,15 @@ const gateOf = ({ name, gate, keys, file }: WrittenStep) => {
  * @param workflow The workflow's name.
  * @param steps The workflow's steps as the write gives them.
  * @param beside The Roles the same proposal writes.
+ * @param composed The Roles of the tree an upgrade composes, read in place of the factory's tree where the write resolves its conflicts:
+ *   an add-on's node and the role its gate names come in one upgrade.
  */
 export const gateRolesJudged = Effect.fnUntraced(function* (
   factory: string,
   workflow: string,
   steps: readonly WrittenStep[],
   beside: readonly RoleSpec[] = [],
+  composed?: readonly RoleSpec[],
 ) {
   const named = yield* tried(() =>
     steps.flatMap((step) => {
@@ -53,9 +63,7 @@ export const gateRolesJudged = Effect.fnUntraced(function* (
   );
   if (named.length === 0) return;
   const door = yield* RoleDoor;
-  const tree = (yield* factoryOrNone(factory))?.tree;
-  const access = tree === undefined ? undefined : yield* tried(() => accessIn(tree));
-  const carried = (access?.documents ?? []).flatMap(({ kind, spec }) => (kind === 'Role' ? [spec as RoleSpec] : []));
+  const carried = composed ?? (yield* treeRoles(factory));
   const written = [...(yield* door.roles.list(factory)), ...(yield* door.clusterRoles.list(null))].map(({ spec }) => spec);
   const known = new Set([...written, ...carried, ...beside].flatMap(({ rules }) => gateReachOf(rules).roles));
   const lost = named.find(({ role }) => !known.has(role));

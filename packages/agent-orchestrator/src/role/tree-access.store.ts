@@ -32,9 +32,9 @@ const ACCESS_FILES = [
 /** What reading one access document gives: why it does not read, or its spec. */
 type SpecRead = { why: string; spec?: undefined } | { why?: undefined; spec: unknown };
 
-/** The spec of the document `file` of `tree` as `kind`'s Schema decodes it, or why it does not read. */
-function accessSpecIn(tree: string, file: string, kind: AccessKind) {
-  const text = yamlDataOf(fs.readFileSync(path.join(tree, file), 'utf8'));
+/** The spec of the document `written` as `kind`'s Schema decodes it, or why it does not read. */
+function accessSpecOf(written: string, kind: AccessKind) {
+  const text = yamlDataOf(written);
   if (text.why !== undefined) return { why: text.why } satisfies SpecRead as SpecRead;
   const doc = text.data as { spec?: unknown } | null;
   const decoded = Schema.decodeUnknownResult(ACCESS_SPECS[kind])(doc?.spec);
@@ -56,13 +56,25 @@ export function accessIn(tree: string) {
     const names = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
     for (const name of names.filter((n) => fs.existsSync(path.join(dir, n, leaf)))) {
       const file = `${holder}/${name}/${leaf}`;
-      const read = accessSpecIn(tree, file, kind);
+      const read = accessSpecOf(fs.readFileSync(path.join(tree, file), 'utf8'), kind);
       if (read.why !== undefined) return { unread: file, why: read.why };
       documents.push({ kind, name, spec: read.spec });
     }
   }
   return { documents };
 }
+
+/**
+ * The Roles among the files `entries` of a factory's tree that no folder holds yet, as an upgrade composes it, each spec decoded as
+ * `accessIn` decodes it. A file that does not read gives none.
+ * @param entries The tree's files, each by its path in it, with its bytes.
+ */
+export const rolesAmong = (entries: readonly { readonly path: string; readonly bytes: Uint8Array }[]) =>
+  entries.flatMap(({ path: file, bytes }) => {
+    if (!/^roles\/[^/]+\/role\.yaml$/.test(file)) return [];
+    const read = accessSpecOf(Buffer.from(bytes).toString('utf8'), 'Role');
+    return read.why === undefined ? [read.spec as RoleSpec] : [];
+  });
 
 /** The Schema of the spec each kind of access document holds: objects' own, which the Role door decodes a write by. */
 export const ACCESS_SPECS = { Role: RoleSpec, RoleBinding: RoleBindingSpec, ClusterRoleBinding: ClusterRoleBindingSpec } as const;

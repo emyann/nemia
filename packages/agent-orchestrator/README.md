@@ -3310,7 +3310,8 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   does not. `nemia bind signer <user> --factory <factory>` hands it on, and with `--off` takes it back, writing the RoleBinding named
   `signer`. The bindings are read as the answer comes, so either holds for a run that already waits. A
   `nemia route` starts and skips nothing past such a gate, and a run that has started keeps its role through `nemia refresh`. A workflow written into a factory
-  is refused where its gate names a role no role answers for. A gate added by `--gate` or by a card names none.
+  is refused where its gate names a role no role answers for; one that resolves an upgrade's conflicts is judged by the roles of the tree
+  the upgrade composes, so an add-on's node and its role come together. A gate added by `--gate` or by a card names none.
 - **Where a gate is set.** On a step, `gate: true`, for every run of its workflow, or `gate: { role: <name> }`, which only a holder of
   that role answers (below); `gate: false` and any other word are refused, with the fix. At start, `wf start --gate <step>`, once per step, for this run. On an inbox card, `gate: <step>`, one step, for
   the run the card starts, beside any `--gate` its start gives. The last two freeze into `gates` on the run's record, as the

@@ -209,6 +209,7 @@ test('a RunList asked by state carries each run state, frame part, its counts an
       waitingSince: null,
       finishedAt: '2026-11-05T10:01:00.000Z',
       outcome: 'succeeded',
+      workflowPage: { from: 'repo', workflow: 'quick', factory: 'acme', repo: '/code/app' },
     },
   };
   const page = {

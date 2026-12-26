@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { atRest } from '../../../.storybook/play';
+import { atRest, waitingStepSeen } from '../../../.storybook/play';
 import type { WaitingRun } from '@/lib/api/runs';
 import { WaitingCard } from './WaitingCard';
 import {
@@ -65,8 +65,8 @@ const saidOnce = (canvas: HTMLElement) => {
 };
 
 /**
- * The card where the page is narrow: its graph, 188 pixels wide as on every surface, and its cost on one line, and its two buttons
- * under them, at the card's right.
+ * The card where the page is narrow: its graph, wider than the card, scrolled to the step that waits on the person, and its cost, and its
+ * two buttons under them, at the card's right.
  */
 export const Narrow: StoryObj = {
   play: async ({ canvasElement }) => {
@@ -81,6 +81,7 @@ export const Narrow: StoryObj = {
     await expect(canvasElement.querySelector('[title="Approve land"] [data-approve]'), 'and on hover').not.toBeNull();
     await expect(canvasElement.querySelectorAll('[data-step]').length, 'its four steps, laid out by their edges').toBe(4);
     await expect(canvasElement.querySelectorAll('[data-run-steps] [data-step]').length, 'every step drawn, none folded').toBe(4);
+    await waitingStepSeen(canvasElement, 'land');
     await expect(saidOnce(canvasElement), 'Approve says the wait alone, and both buttons are one height').toEqual({
       words: false,
       sameHeight: true,
@@ -131,7 +132,8 @@ export const Wide: StoryObj = {
 
 /**
  * The card at the gate of a step whose name runs long, where the page is narrow: its button says Approve alone, names the step to a
- * screen reader and on hover, and stands inside the card, as wide as at a step of four letters.
+ * screen reader and on hover, and stands inside the card, as wide as at a step of four letters. The graph starts scrolled to that step,
+ * its long name whole.
  */
 export const LongStepName: Given = {
   args: { run: LONG_APPROVAL },
@@ -143,6 +145,7 @@ export const LongStepName: Given = {
     await expect(button.closest(`[title="Approve ${LONG_STEP}"]`), 'it names its step on hover').not.toBeNull();
     const card = canvasElement.querySelector('article[data-run]')!.getBoundingClientRect();
     await expect(button.getBoundingClientRect().right <= card.right, 'the button stands inside the card').toBe(true);
+    await waitingStepSeen(canvasElement, LONG_STEP);
     await expect(saidOnce(canvasElement), 'Approve says the wait alone, and both buttons are one height').toEqual({
       words: false,
       sameHeight: true,

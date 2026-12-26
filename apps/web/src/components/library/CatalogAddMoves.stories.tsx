@@ -51,10 +51,12 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Picks the factory `name` in the sheet `open`. */
+/** Picks the factory `name` in the sheet `open`, and waits until the list that closes has given the focus back. */
 const pick = async (open: HTMLElement, name: string) => {
-  await userEvent.click(within(open).getByRole('button', { name: /Factory/ }));
+  const factory = within(open).getByRole('button', { name: /Factory/ });
+  await userEvent.click(factory);
   await userEvent.click(await within(document.body).findByRole('option', { name }));
+  await waitFor(() => expect(document.activeElement).toBe(factory));
 };
 
 /** The open sheet, once forge is picked and what is marked `mark` is drawn. */

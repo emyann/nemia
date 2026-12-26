@@ -1,0 +1,47 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
+import { settled } from '../../../../.storybook/play';
+import type { PAGES } from '../../../../.storybook/fixtures/stepWhole';
+import { fits, lineOver, Region, stepAt, viewDrawn, WholePage } from '../../../../.storybook/stepWhole';
+import { WholeState } from './WholeState';
+
+/** What a story draws: the place the step stands in, and the width of the region. */
+type Args = { place: keyof typeof PAGES; width: number };
+
+/** Where a step stands, in place of a closeout it has not given. */
+const meta: Meta<Args> = {
+  title: 'Run/StepState',
+  args: { place: 'waiting', width: 784 },
+  parameters: { at: stepAt('land') },
+  render: (args) => <Region {...args} draw={(at) => <WholeState {...at} title={null} />} />,
+};
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** A step not started: what it will take can be read, and it hands out nothing yet. */
+export const NoCloseout: Story = {
+  args: { place: 'toCome', width: 1152 },
+  render: (args) => <WholePage {...args} viewer="owner" />,
+  parameters: { at: stepAt('implement') },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(viewDrawn(canvasElement)).toBe('state');
+    await expect(canvasElement.querySelector('[data-plate-side="out"] [data-chip]')).toBeNull();
+    await userEvent.click(canvas.getByRole('radio', { name: /spec/ }));
+    await waitFor(() => expect(lineOver(canvasElement)).toContain('from design'));
+    await expect(canvasElement.querySelector('[data-chip-view="out:root"]')).not.toBeNull();
+    await settled(canvasElement);
+    await fits(canvasElement);
+  },
+};
+
+/** The same in a phone's column. */
+export const NoCloseoutNarrow: Story = { ...NoCloseout, args: { place: 'toCome', width: 360 } };
+
+/** A wait node: each condition it waits on, with where that stands. */
+export const WaitsOnConditions: Story = {
+  play: async ({ canvasElement }) => expect(canvasElement.querySelectorAll('[data-waits-on]')).toHaveLength(4),
+};
+
+/** A closeout that did not read: why, and the statement as it came. */
+export const Unreadable: Story = { args: { place: 'unreadable' } };

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { actorWords, type Actor } from 'objects';
-import { fed, photograph, readCloseout, themeOf, stepBar, isRunAction, openedPart } from '../board.ts';
+import { fed, photograph, readOn, themeOf, stepBar, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { ASKED } from '../seed.ts';
@@ -151,7 +151,7 @@ const chosenOn = (form: ReturnType<Page['locator']>, title: string) =>
 
 export default {
   /**
-   * A run whose steps ask questions as data. A done step's are drawn read-only in what its part gave, each option it recommends marked. A
+   * A run whose steps ask questions as data. A done step's are drawn read-only on its chip, each option it recommends marked. A
    * blocked step's are a form in what its part asks of you: a tile for each answer, radio tiles where it takes one and check tiles where
    * several, Something else and None of these after them, no box for words, nothing chosen, and `Answer and continue` held until each
    * question has an answer. `Use recommended` chooses the one recommended and leaves the question without one as it was;
@@ -170,8 +170,8 @@ export default {
       const theme = await themeOf(page);
 
       await page.locator(`section[aria-label="The run's steps as a graph"] button[data-tile="design"]`).dispatchEvent('click');
-      const inspector = stepBar(page, id, 'design');
-      await readCloseout(inspector.locator('[data-part-gave]'), 'open', async (read) => {
+      await expectVisible(stepBar(page, id, 'design'), "design's bar opens from its tile");
+      await readOn(await openedPart(page, 'design'), 'open', async (read) => {
         const asked = read.locator('section[data-questions="open"]');
         await expectVisible(asked.locator(`div[data-question="${done.title}"]`), "design's question is drawn under its field, read-only");
         for (const label of done.recommended)
@@ -183,9 +183,7 @@ export default {
         await expectCount(asked.locator('input, textarea, button'), 0, 'with nothing to answer it with: design is done');
       });
       await settled(page);
-      await photograph(inspector, path.join(OUT, `questions-asked-${theme}.png`));
-      await inspector.getByRole('button', { name: 'Close', exact: true }).click();
-      await expectCount(inspector, 0, "the inspector's Close closes it, and the page widens again");
+      await photograph(page, path.join(OUT, `questions-asked-${theme}.png`));
 
       const row = (await openedPart(page, 'spec')).locator(`[data-part-asks] li[data-offer="answer"][data-questions][data-step="spec"]`);
       const form = row.getByRole('form', { name: 'Answer spec' });

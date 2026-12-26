@@ -16,13 +16,12 @@ const ORDER: ReadonlyArray<readonly [string, string]> = [
   ['receipts', 'section[aria-label="Receipts"]'],
 ];
 
-/** The slots a part at its gate draws, in their one order (`PART_SLOTS`), each by what marks it in a part drawn whole. */
-const SLOTS: ReadonlyArray<readonly [string, string]> = [
-  ['head', '[data-step-head="L"]'],
-  ['asks', '[data-part-asks]'],
-  ['got', '[data-part-got]'],
-  ['said', '[data-part-said]'],
-  ['gave', '[data-part-gave="L"]'],
+/** The regions of a step's page, in the order a person reads them, each by what marks it. */
+const REGIONS: ReadonlyArray<readonly [string, string]> = [
+  ['head', 'header[aria-label="The step"]'],
+  ['beside', '[data-step-aside]'],
+  ['plate', '[data-step-plate]'],
+  ['view', '[data-step-main]'],
   ['detail', '[data-part-detail]'],
 ];
 
@@ -42,8 +41,8 @@ async function drawnIn(scope: Page | Locator, marks: ReadonlyArray<readonly [str
 export default {
   /**
    * The run page in its reading order: GATED, waiting at plan's gate, reads its header, its one ask, its graph, the rows of the steps that
-   * did work, the panel at rest and its receipts, each once and in that order. Every step is a closed row; pressed, its part draws its
-   * slots in the one order — head, asks, got, said, gave, detail — leaving out the ones it has nothing for, never reordering them. The
+   * did work, the panel at rest and its receipts, each once and in that order. Every step is a closed row; opened, its page draws its
+   * regions in the one order — head, side section, plate, view, detail. The
    * receipts are links, and none is open at first.
    */
   name: 'run-ledger',
@@ -60,15 +59,11 @@ export default {
       .evaluateAll((els) => els.map((el) => el.getAttribute('data-step-row') ?? ''));
     if (rows.length === 0) throw new Refused('the page lists a row for each step that did work');
     await expectCount(page.locator(LEDGER).locator('article[data-step-part]'), 0, 'and no step body, which is read once a row is opened');
-    const order = SLOTS.map(([name]) => name);
+    const order = REGIONS.map(([name]) => name);
     for (const step of rows) {
-      const slots = await drawnIn(await openedPart(page, step), SLOTS);
-      const kept = order.filter((name) => slots.includes(name));
-      if (slots.join() !== kept.join() || slots[0] !== 'head')
-        throw new Refused(`${step}'s part draws its slots in the one order, its head first — it draws ${slots.join(', ')}`);
+      const drawn = await drawnIn(await openedPart(page, step), REGIONS);
+      if (drawn.join() !== order.join()) throw new Refused(`${step}'s page draws ${order.join(', ')} — it draws ${drawn.join(', ')}`);
     }
-    const gated = await drawnIn(await openedPart(page, GATED.gated), SLOTS);
-    if (gated.join() !== order.join()) throw new Refused(`${GATED.gated}, at its gate, draws all six slots — it draws ${gated.join(', ')}`);
 
     await backToRun(page);
     const receipts = page.locator('section[aria-label="Receipts"]');

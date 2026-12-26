@@ -1,19 +1,24 @@
 /**
  * What a gate ends with: what the steps after it wait for, then the person's word and the one press with Send back beside it, and what it
- * says once the api has taken either.
+ * says once the api has taken either; and the gate as the step's page draws it beside its main view (`GateAside`): who answers it, a row
+ * for each thing it asks, leading to where that is answered, then the word and the press, which sends them all.
  */
+import type { LinkProps } from '@tanstack/react-router';
 import type { ViewState } from '../../lib/viewStand';
 import type { AskView } from '../../lib/askStands';
 import type { Frozen } from '../../lib/frozen';
+import { partTitle } from '../../lib/closeoutDigest.ts';
 import { pressOf, standingOf } from '../../lib/gatePress.ts';
 import { unanswered } from '../../lib/question-draft/questionDraft.ts';
 import { WaitRow } from './AskRows';
 import { budgetsGiven } from './GateBudgets';
 import { acceptedOf, declinedOf, keyOf, unansweredOf, widens, type GateChanges, type Unchecked } from './GateChanges';
-import { approvalBody, backOf, type AnswersSoFar, type FileAnswers, type Sending } from './GateHeld';
+import { approvalBody, backOf, gateCounts, useHeldGate, type AnswersSoFar, type FileAnswers, type Sending } from './GateHeld';
+import { GateRole } from './GateRole';
 import { GateSection } from './GateSection';
 import { GateWord } from './GateWord';
 import { Body } from '@/components/ui/ds';
+import { RollingCount, TextLink } from '@/components/look';
 
 /**
  * Why Approve waits, a line each: the files left or not read, the questions not answered, the caps with no amount, and the changes that
@@ -92,6 +97,62 @@ export function GateTaken({ step, taken }: { step: string; taken: { named: strin
         <Body size="small" component="span" data-note className="font-mono">
           {taken.said}
         </Body>
+      </section>
+    </Body>
+  );
+}
+
+/** Where one thing a gate asks is answered: a field of the closeout, or, null, what the gate asks beside its questions. */
+type AnsweredAt = (field: string | null) => Pick<LinkProps, 'to' | 'params' | 'search' | 'replace' | 'resetScroll'>;
+
+/** One thing the gate asks: its name, how many, and the way to it. */
+function AskedRow({ name, count, to, onFollow }: { name: string; count: number; to: ReturnType<AnsweredAt>; onFollow: () => void }) {
+  return (
+    <Body size="medium" component="li" data-gate-row={name} className="border-b border-outline-variant last:border-b-0">
+      <TextLink {...to} onPress={onFollow} className="flex min-h-10 items-center justify-between gap-3">
+        {name}
+        <span className="font-mono text-on-surface-variant">
+          <RollingCount value={count} />
+        </span>
+      </TextLink>
+    </Body>
+  );
+}
+
+/**
+ * The gate held around this (`GateHeld`), beside the page's main view.
+ * @param props.at Where each thing it asks is answered.
+ * @param props.onFollow What a press on one of them does besides, once its view is asked for.
+ */
+export function GateAside({ at, onFollow }: { at: AnsweredAt; onFollow: () => void }) {
+  const { run, step, so, owed, hears, sending } = useHeldGate();
+  if (sending.taken) return <GateTaken step={step.name} taken={sending.taken} />;
+  const asked = (step.closeout?.questions ?? []).filter((one) => one.questions.length > 0);
+  const counts = gateCounts(step);
+  const rows = [
+    ...asked.map((one) => ({
+      name: asked.length > 1 ? partTitle(one.field) : 'Questions',
+      count: one.questions.length,
+      to: at(one.field),
+    })),
+    ...(counts.files > 0 || counts.unread ? [{ name: 'Files left', count: owed.left, to: at(null) }] : []),
+    ...(counts.toDo > 0 ? [{ name: 'To do', count: counts.toDo, to: at(null) }] : []),
+    ...(counts.changes > 0 ? [{ name: 'Changes', count: counts.changes, to: at(null) }] : []),
+    ...(counts.budgets > 0 ? [{ name: 'Budgets', count: counts.budgets, to: at(null) }] : []),
+  ];
+  return (
+    <Body size="medium" component="div" className="contents">
+      <section aria-label={`The gate of ${step.name}`} data-gate="awaiting" data-gate-place="aside" className="@container/gate min-w-0">
+        {step.gate?.role && <GateRole run={run} role={step.gate.role} className="pb-4" />}
+        {rows.length > 0 && (
+          <ul aria-label="What it asks" className="pb-4">
+            {rows.map((row) => (
+              <AskedRow key={row.name} {...row} onFollow={onFollow} />
+            ))}
+          </ul>
+        )}
+        <GateWaits waits={so.waits} />
+        {hears && <GateSays step={step.name} so={so} owed={owed} sending={sending} />}
       </section>
     </Body>
   );

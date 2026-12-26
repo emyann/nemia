@@ -20,14 +20,14 @@ type Said = Exclude<StepPartModel['said'], 'none'>;
  * What the step `step` said of its shown try (`said`); its account folded, its statement as it came where it could not be read.
  * @param props.step The step.
  * @param props.said What it said, as its part's model has it.
- * @param props.id Its anchor, on the step's page alone, since a bar may draw the same step beside it.
+ * @param props.open Whether its account starts open, as in its full report.
  */
-export function PartSaid({ step, said, id }: { step: StepView; said: Said; id?: string | undefined }) {
+export function PartSaid({ step, said, open = false }: { step: StepView; said: Said; open?: boolean }) {
   const shown = step.tries.find((t) => t.try === step.shown);
   const outcome = shown ? outcomeOf(shown, 'No closeout on the record of this try.') : null;
   return (
     <Body size="medium" component="div" className="contents">
-      <section id={id} data-part-said={step.name} aria-label="What it said" className="min-w-0 scroll-mt-4 space-y-2">
+      <section data-part-said={step.name} aria-label="What it said" className="min-w-0 space-y-2">
         <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
           Said
         </Label>
@@ -47,7 +47,7 @@ export function PartSaid({ step, said, id }: { step: StepView; said: Said; id?: 
               </Body>
             ))}
             {said.account && (
-              <Fold name="account" title="Its account">
+              <Fold name="account" title="Its account" open={open}>
                 <Markdown data-body>{said.account}</Markdown>
               </Fold>
             )}

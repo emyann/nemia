@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { NAMED_VIEW, gateRun, viewedCloseout } from '../../../.storybook/fixtures/gate';
 import { NOW } from '../../../.storybook/fixtures/steps';
+import { settled, standing } from '../../../.storybook/play';
 import type { StepCloseout } from '@/lib/api/tries';
 import { stepPartOf } from '@/lib/stepPart';
 import { GateHandsOn } from './GateHandsOn';
@@ -38,7 +39,7 @@ export const NothingNamed: Story = {
   args: { named: false, width: 640 },
   play: async ({ canvasElement, canvas }) => {
     await expect(canvasElement.querySelector('[data-gate-next]')).toHaveTextContent('build · check');
-    await expect(canvas.getByRole('button', { name: 'Read it all' })).toBeEnabled();
+    await expect(canvas.getByRole('link', { name: 'Read it all' })).toBeVisible();
   },
 };
 
@@ -62,28 +63,26 @@ async function viewed(canvasElement: HTMLElement, counts: readonly string[], who
   return view;
 }
 
-/** Presses the button `name`, reads the part the sheet opens at, and closes the sheet. */
-async function opensAt(name: string, part: string) {
-  await userEvent.click(screen.getByRole('button', { name }));
-  const sheet = await screen.findByRole('dialog');
-  await expect(sheet.querySelector('[data-reader-part]')).toHaveAttribute('data-reader-part', part);
-  await userEvent.click(within(sheet).getByRole('button', { name: /close/i }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+/** Presses the way `name` and reads where it leads: the step's page, on the chip and at the field `to` names. */
+async function leadsTo(canvasElement: HTMLElement, name: string, to: string) {
+  await userEvent.click(within(canvasElement).getByRole('button', { name }));
+  await waitFor(() => expect(standing(canvasElement.querySelector('[data-gate-view]')!)).toBe(`/runs/r-1/steps/design${to}`));
 }
 
 /**
  * What the step's author wrote for its gate: the approach cut at four lines, two counts, the first three of nine risks, each cut at three
- * lines, and the way to all nine under them. That press opens the closeout at the risks, though their title is bound to another field
- * before the list is, and the section's own at its start.
+ * lines, and the way to all nine under them. That press leads to the step's page, on the chip that holds the risks and at them, though
+ * their title is bound to another field before the list is; the section's own leads to its first chip.
  */
 export const GateView: Story = {
   args: { width: 640, closeout: viewedCloseout() },
   play: async ({ canvasElement }) => {
     const view = await viewed(canvasElement, ['25 files', '7 checks']);
     await expect(view.querySelectorAll('[data-first] li').length).toBe(3);
-    await opensAt('All of it, Approach', 'approach');
-    await opensAt('All 9, Risks', 'risks');
-    await opensAt('Read the spec', 'approach');
+    await leadsTo(canvasElement, 'All of it, Approach', '?chip=out%3Aroot#field:approach');
+    await leadsTo(canvasElement, 'All 9, Risks', '?chip=out%3Aroot#field:risks');
+    await expect(within(canvasElement).getByRole('link', { name: 'Read the spec' })).toHaveAttribute('href', '/runs/r-1/steps/design');
+    await settled(canvasElement);
   },
 };
 

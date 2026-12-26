@@ -1,0 +1,192 @@
+/**
+ * The runs the step's page is drawn from (`components/step/StepPage`): a step in each place it stands, beside the steps it takes from and
+ * hands on to.
+ */
+import type { StepCloseout } from '../../src/lib/api/tries';
+import type { RunDetail, StepView } from '../../src/lib/runView';
+import { FACTORY } from './proposals';
+import { asking, budgets, gateRun, KEEP } from './gate';
+import { INTENT } from './closeout';
+import { specOf } from './side';
+import { CODES, measured, NOW, PLAN, runOf, stepOf, tryOf, waitingTry, waitNode } from './steps';
+import { PAGE_PICTURE, PHONE_PICTURE } from '../../src/components/look/stories.fixture';
+
+/** A closeout of `output`, each field of the schema `schema`. */
+const closeoutOf = (summary: string, output: Record<string, unknown>, schema: Record<string, unknown>, more: Partial<StepCloseout> = {}) =>
+  ({ ...PLAN, summary, body: null, artifacts: [], output, schema, ...more }) satisfies StepCloseout;
+
+/** A list of objects with the fields `fields`, each a string. */
+const listOf = (...fields: string[]) => ({
+  type: 'array',
+  items: { type: 'object', properties: Object.fromEntries(fields.map((field) => [field, { type: 'string' }])) },
+});
+
+/** What the design step signed off with: its prose on the first chip, two lists of objects on their own, one empty and one not given. */
+const DESIGNED = closeoutOf(
+  'A finished run keeps its closeouts for good, and its transcripts for a week.',
+  {
+    spec: 'A finished run keeps what a person reads months later: each closeout, its pictures and what it cost. Its transcripts go a week after it ends.\n\n- One pass a night reads the store as it is.\n- A run a person pinned keeps everything.\n- The page of a run says what went, and when.',
+    constraints: ['Nothing a person pinned goes.', 'The pass survives a restart.'],
+    changes: [
+      { path: 'src/store/prune.ts', change: 'Removes what is past its time, a hundred runs a pass.' },
+      { path: 'src/page/kept.tsx', change: 'Says what went and when.' },
+      { path: 'docs/runs.md', change: 'One paragraph on what a run keeps.' },
+    ],
+    decisions: [
+      { decision: 'A week, for every run alike.', why: 'One number is one thing to remember.' },
+      { decision: 'The pictures stay.', why: 'They are 2% of the store and the first thing read again.' },
+    ],
+    risks: [],
+  },
+  {
+    spec: { type: 'string' },
+    constraints: { type: 'array', items: { type: 'string' } },
+    changes: listOf('path', 'change'),
+    decisions: listOf('decision', 'why'),
+    risks: { type: 'array', items: { type: 'string' } },
+    open: { type: 'array', items: { type: 'string' } },
+  },
+  { body: 'The store was read first: 80% of it is transcripts nobody opened after the third day.' },
+);
+
+/** What the implement step's round `round` signed off with: what it built, the replies to the round before, two pictures and a link. */
+const builtIn = (round: number) =>
+  closeoutOf(
+    round === 1 ? 'The nightly pass removes what is past its week.' : 'A pinned run keeps everything, and the page says what went.',
+    { built: 'The pass, its page and its docs.', checks: ['A pinned run', 'A restart', 'A week and a day'] },
+    { built: { type: 'string' }, checks: { type: 'array', items: { type: 'string' } } },
+    {
+      replies:
+        round === 1
+          ? null
+          : [
+              { finding: 'src/store/prune.ts:41: a pinned run is removed with the rest.', answer: 'fixed', why: 'The pin is read before the date.' },
+              { finding: 'src/page/kept.tsx:12: the date has no year.', answer: "won't fix", why: 'Every date of the board leaves it out within the year.' },
+            ],
+      values: [{ name: 'branch', value: 'keep-closeouts', kind: 'text' }] as unknown as StepCloseout['values'],
+      artifacts: [
+        { path: '/w/page.png', relativePath: 'page.png', name: 'page.png', url: PAGE_PICTURE, kind: 'image', size: 48_213 },
+        { path: '/w/phone.png', relativePath: 'phone.png', name: 'phone.png', url: PHONE_PICTURE, kind: 'image', size: 31_004 },
+      ],
+      body: 'Each finding is answered below; the pass was run twice on a copy of the store.',
+    },
+  );
+
+/** The session of `step`, its memory measured: a peak against its limit. */
+const remembered = <S extends StepView>(step: S) =>
+  ({
+    ...step,
+    filed: step.filed && {
+      ...step.filed,
+      memory: { limit: '4Gi', askedBytes: 2 ** 31, inUsePeakBytes: 1.4 * 2 ** 30, peakLimitBytes: 2 ** 32 },
+    },
+  }) as unknown as S;
+
+const intake = {
+  ...measured(stepOf(CODES.done, [tryOf(1, CODES.done, true, closeoutOf('Say what a finished run keeps.', INTENT.output, INTENT.schema, { shapes: { handsOver: 'words', open: 'questions' } as unknown as NonNullable<StepCloseout['shapes']>, questions: INTENT.questions }))])),
+  name: 'intake',
+  spec: specOf('listener', [], 'intent', null, null),
+} satisfies StepView;
+
+const design = {
+  ...remembered(measured(stepOf(CODES.done, [tryOf(1, CODES.done, true, DESIGNED)]))),
+  spec: specOf('planner', ['intent'], 'spec', 'opus', 'high'),
+} satisfies StepView;
+
+/** The implement step on its try `at` of three rounds, each of one try. */
+const implementAt = (at: number) => {
+  const tries = [1, 2, 3].map((round) => ({ ...tryOf(round, CODES.done, true, builtIn(round), round === 3), round, cause: round < 3 ? ('round' as const) : null }));
+  return {
+    ...remembered(measured(stepOf(CODES.done, tries))),
+    name: 'implement',
+    spec: specOf('builder', ['spec'], 'change', 'opus', 'high'),
+    closeout: tries[at - 1]?.closeout ?? null,
+    shown: at,
+  } satisfies StepView;
+};
+
+/** The implement step at work: its session under way, no closeout yet. */
+const working = {
+  ...measured(stepOf(CODES.work, [tryOf(1, CODES.work, false, null)])),
+  name: 'implement',
+  spec: specOf('builder', ['spec'], 'change', 'opus', 'high'),
+  lastLine: 'Writing the test of a pinned run.',
+} satisfies StepView;
+
+/** A step not started: `name`, which takes `takes` and makes `makes`. */
+const toCome = (name: string, agent: string, takes: string[], makes: string | null) =>
+  ({ ...stepOf(CODES.come, []), name, spec: specOf(agent, takes, makes, null, null) }) satisfies StepView;
+
+/** A run of the steps `steps` in a line, each handing its thing to those that take it, every step a session but those `kinds` names. */
+const lineOf = (steps: readonly StepView[], kinds: Record<string, string> = {}) =>
+  ({
+    ...runOf(steps[0]),
+    brief: 'Say what a finished run keeps',
+    factory: FACTORY,
+    steps,
+    graph: {
+      roots: [steps[0].name],
+      edges: steps.slice(1).map((step, i) => ({ from: steps[i].name, to: step.name, kind: 'after' })),
+      handoffs: steps.flatMap((from) =>
+        steps.filter((to) => from.spec?.produces != null && to.spec?.consumes?.includes(from.spec.produces)).map((to) => ({ from: from.name, to: to.name, thing: from.spec!.produces! })),
+      ),
+      nodes: steps.map((step) => ({ name: step.name, kind: kinds[step.name] ?? 'step' })),
+    },
+  }) as unknown as RunDetail;
+
+/** The command node that lands the change, which failed. */
+const landing = {
+  ...stepOf(CODES.failed, [{ ...tryOf(1, CODES.failed, true, null), message: 'exit 1: the branch does not hold its base' }]),
+  name: 'land',
+  message: 'exit 1: the branch does not hold its base',
+  filed: null,
+  lastLine: 'exit 1: the branch does not hold its base',
+} satisfies StepView;
+
+/** A closeout that did not read, as it came. */
+const garbled = {
+  ...stepOf(CODES.failed, [{ ...tryOf(1, CODES.failed, true, null), unreadable: { error: 'outcome is not one of done, blocked', raw: '{ "outcome": "finished" }' } }]),
+  unreadable: { error: 'outcome is not one of done, blocked', raw: '{ "outcome": "finished" }' },
+  spec: specOf('planner', ['intent'], 'spec', 'opus', 'high'),
+} as StepView;
+
+/** The implement step at work, holding nearly all the memory it may. */
+const heavy = {
+  ...remembered(working),
+  inUse: { at: NOW.toISOString(), memoryBytes: 3.8 * 2 ** 30, cpuSeconds: null },
+} as unknown as StepView;
+
+/** The design step, its gate passed with a note. */
+const approved = {
+  ...design,
+  gate: {
+    awaiting: false,
+    approval: { try: 1, at: '2026-10-12T17:09:00.000Z', message: 'Go.', actor: { kind: 'user', user: 'operator' } },
+  },
+} as StepView;
+
+/** The step's page in each place a step stands: the run, and the step whose page it is. */
+export const PAGES = {
+  closeout: { run: lineOf([intake, design, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
+  rounds: { run: lineOf([design, implementAt(3), toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
+  older: { run: lineOf([design, implementAt(2), toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
+  running: { run: lineOf([design, working, toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
+  toCome: { run: lineOf([design, toCome('implement', 'builder', ['spec'], 'change'), toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
+  command: { run: lineOf([design, landing], { land: 'command' }), step: 'land' },
+  waiting: {
+    run: lineOf([design, waitNode(stepOf(CODES.checking, [waitingTry()]), { turn: 'True', ci: 'False', merged: 'Unknown' })], { land: 'condition' }),
+    step: 'land',
+  },
+  unreadable: { run: lineOf([intake, garbled]), step: 'design' },
+  heavy: { run: lineOf([design, heavy, toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
+  approved: { run: lineOf([intake, approved, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
+  gate: { run: gateRun({ closeout: asking([KEEP]), questions: [KEEP], budgets: budgets(true) }), step: 'design' },
+  held: {
+    run: gateRun({
+      closeout: asking([KEEP]),
+      questions: [KEEP],
+      role: { name: 'signer', holders: [{ kind: 'User', name: 'owner' }] },
+    }),
+    step: 'design',
+  },
+} as const;

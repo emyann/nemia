@@ -1,72 +1,100 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
-import type { RunDetail } from '@/lib/runView';
-import { FACTORY } from '../../../.storybook/fixtures/proposals';
-import { CODES, PLAN, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
-import { Scaled } from '../../../.storybook/scales';
-import { Unread } from '../../../.storybook/unread';
-import { StepWhole } from './StepPage';
+import { expect, waitFor } from 'storybook/test';
+import { page } from 'vitest/browser';
+import { settled } from '../../../.storybook/play';
+import { chipNamed, fits, stepAt, viewDrawn, WholePage, type PageArgs } from '../../../.storybook/stepWhole';
 
-/** A step signed off by its session. */
-const DONE = runOf(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]));
-
-/** The same step, its run in a factory with a name. */
-const IN_A_FACTORY = { ...DONE, factory: FACTORY } satisfies RunDetail;
-
-/** The address of that run's step, under its factory. */
-const STEP = `/factories/${FACTORY}/runs/r-1/steps/design`;
-
-/** The same step as a command, which runs no session. */
-const COMMAND = { ...DONE, graph: { ...DONE.graph, nodes: [{ name: 'design', kind: 'command' }] } } satisfies RunDetail;
-
-/** The page's column, `width` pixels wide. */
-const column = (width: number) =>
-  function Column({ run }: { run: RunDetail }) {
-    return (
-      <Unread>
-        <Scaled>
-          <div data-column className="@container/page bg-background" style={{ width }}>
-            <StepWhole run={run} step={run.steps[0]} />
-          </div>
-        </Scaled>
-      </Unread>
-    );
-  };
-
-/** Refuses a page wider than its column. */
-const fits = async (canvas: HTMLElement) => {
-  const page = canvas.querySelector('[data-column]')!;
-  await expect(page.scrollWidth, 'nothing is wider than the page').toBeLessThanOrEqual(page.clientWidth);
-};
-
-/** A step's own page: its header and its part, with the way to its session where it runs one. */
-const meta: Meta<{ run: RunDetail }> = {
+/**
+ * A step's own page in each place a step stands: its head, its plate of what it takes and hands out, one of them shown under it, and its
+ * figures, its gate and what comes next beside it, or under the head where the page is narrow.
+ */
+const meta: Meta<PageArgs> = {
   title: 'Run/StepPage',
-  parameters: { at: '/runs/r-1/steps/design?try=design:1' },
-  render: column(1152),
+  parameters: { at: stepAt('design') },
+  args: { place: 'closeout', width: 1152, viewer: 'owner' },
+  render: (args) => <WholePage {...args} />,
+  play: async ({ canvasElement }) => fits(canvasElement),
 };
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** A step with a session, in a factory: `Open the session` leads to it there, the try the address shows kept, and no talk is drawn here. */
-export const WithASession: Story = {
-  args: { run: IN_A_FACTORY },
-  parameters: { at: `${STEP}?try=design:1` },
-  play: async ({ canvasElement, canvas }) => {
-    await expect(canvas.getByRole('link', { name: 'Open the session' })).toHaveAttribute('href', `${STEP}/session?try=design%3A1`);
-    await expect(canvasElement.querySelector('[data-session-talk]')).toBeNull();
+/** A step signed off: its first chip shown, a press writing its chip in the address and drawing its view alone. */
+export const WithACloseout: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(viewDrawn(canvasElement)).toBe('out:root');
+    await expect(canvasElement.querySelector('[data-left-out], [data-missing]'), 'what no chip draws is named').not.toBeNull();
+    await userEvent.click(canvas.getByRole('radio', { name: /changes/ }));
+    await waitFor(() => expect(chipNamed(canvasElement)).toBe('out:field:changes'));
+    await expect(viewDrawn(canvasElement)).toBe('out:field:changes');
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-chip-view]')).toHaveLength(1));
+    await expect(canvas.getAllByRole('radio', { checked: true })).toHaveLength(1);
+    await userEvent.click(canvas.getByRole('radio', { name: 'spec' }));
+    await waitFor(() => expect(viewDrawn(canvasElement)).toBe('out:root'));
+    await expect(canvas.getByRole('link', { name: 'Open the session' })).toHaveAttribute('href', `${stepAt('design')}/session`);
+    await settled(canvasElement);
     await fits(canvasElement);
   },
 };
 
-/** The same on a phone. */
-export const WithASessionNarrow: Story = { ...WithASession, args: { run: IN_A_FACTORY }, render: column(360) };
+/** The same in a phone's column: the side under the head, In over Out. */
+export const WithACloseoutNarrow: Story = { args: { width: 360 } };
 
-/** A step that runs no session: no way to one is offered. */
-export const NoSession: Story = {
-  args: { run: COMMAND },
-  play: async ({ canvasElement, canvas }) => {
+/** The same in a very wide window: the page keeps its most, in the middle. */
+export const WithACloseoutVeryWide: Story = {
+  args: { width: 1920 },
+  beforeEach: async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(1968, innerHeight);
+    return () => page.viewport(innerWidth, innerHeight);
+  },
+};
+
+/** A step that went three rounds, its last shown: the rounds beside its title, and what it replied on a chip of its own. */
+export const WithRounds: Story = {
+  args: { place: 'rounds' },
+  parameters: { at: stepAt('implement') },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole('radio', { name: 'Round 3' })).toBeChecked();
+    await expect(canvas.getByRole('link', { name: "This round's full report" })).toBeVisible();
+    await expect(canvas.getByRole('radio', { name: /replies 2/ })).not.toBeChecked();
+    await fits(canvasElement);
+  },
+};
+
+/** The same in a phone's column. */
+export const WithRoundsNarrow: Story = { ...WithRounds, args: { place: 'rounds', width: 360 } };
+
+/** A step at work: nothing handed out yet, its state in a line, and the way to its session. */
+export const Running: Story = {
+  args: { place: 'running' },
+  parameters: { at: stepAt('implement') },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(viewDrawn(canvasElement)).toBe('state');
+    await expect(canvasElement.querySelector('[data-to-session]')).toHaveAttribute('href', `${stepAt('implement')}/session`);
+    await expect(canvas.queryAllByRole('radio', { checked: true })).toHaveLength(0);
+    await fits(canvasElement);
+  },
+};
+
+/** The same in a phone's column. */
+export const RunningNarrow: Story = { ...Running, args: { place: 'running', width: 360 } };
+
+/** A step that waits at its gate: the question it asks open in the main view, its one press beside it. */
+export const AtItsGate: Story = {
+  args: { place: 'gate' },
+  parameters: { at: '/runs/r-1/steps/design?chip=out%3Afield%3Aopen' },
+};
+
+/** The same in a phone's column: the gate under the head, the question under the plate. */
+export const AtItsGateNarrow: Story = { ...AtItsGate, args: { place: 'gate', width: 360 } };
+
+/** A command that failed: the message it is served with is its title, and no session is offered. */
+export const CommandFailed: Story = {
+  args: { place: 'command' },
+  parameters: { at: stepAt('land') },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('exit 1: the branch does not hold its base');
     await expect(canvas.queryByRole('link', { name: 'Open the session' })).toBeNull();
     await fits(canvasElement);
   },

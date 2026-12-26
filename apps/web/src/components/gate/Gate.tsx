@@ -93,8 +93,12 @@ export function Gate({ run, step, ...drawn }: GateProps) {
   );
 }
 
-/** The steps that wait on the gate, filed or routed to once it is approved. */
-const nextOf = (run: RunDetail, step: string) =>
+/**
+ * The steps after `step`, filed or routed to once it is done, and once its gate is approved where it has one.
+ * @param run The run, for its graph.
+ * @param step The step's name.
+ */
+export const nextOf = (run: RunDetail, step: string) =>
   run.graph.edges.filter((e) => (e.kind === 'after' || e.kind === 'route') && e.from === step).map((e) => e.to);
 
 /** What the questions' section says beside its heading. */

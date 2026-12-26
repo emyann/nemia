@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { fed, photograph, themeOf, openedPart } from '../board.ts';
+import { fed, photograph, readOn, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { SHAPED, writeShaped } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -33,11 +33,11 @@ async function comparedIn(holder: Locator, where: string) {
 
 export default {
   /**
-   * A step's files are looked at in one frame, in its panel, wide and at its gate: SHAPED's `build`, waiting at a gate, named two changes,
-   * a picture and a note. Its Gave compares the first change; Open wide sets `?view=build/<name>`, the after's path from the step's folder,
-   * and the sheet compares it at the window's width. The right arrow, with no press first, shows the next file and the address follows;
-   * one Back closes the sheet and leaves the page, no file in its address. And on the run's page the gate shows the same frame before
-   * its questions. SHAPED is written for the visit and taken back.
+   * A step's files are looked at in one frame, in its panel, wide and at its gate: SHAPED's `build`, waiting at a gate, named two
+   * changes, a picture and a note. Its files chip compares the first change; Open wide sets `?view=build/<name>`, the after's path from
+   * the step's folder, and the sheet compares it at the window's width. The right arrow, with no press first, shows the next file and the
+   * address follows; one Back closes the sheet and leaves the page, no file in its address. And on the run's page the gate shows the same
+   * frame before its questions. SHAPED is written for the visit and taken back.
    */
   name: 'viewer-sheet',
   route: '/runs',
@@ -52,8 +52,10 @@ export default {
       await settled(page);
       await photograph(page, path.join(OUT, `viewer-sheet-gate-${await themeOf(page)}.png`));
 
-      const gave = (await openedPart(page, step)).locator('[data-part-gave="L"]');
-      await comparedIn(gave, `${step}'s Gave`);
+      const part = await openedPart(page, step);
+      await readOn(part, 'files', async () => {});
+      const gave = part.locator('[data-step-main]');
+      await comparedIn(gave, `${step}'s files chip`);
       await expectVisible(gave.getByText('2 changes · 5 pictures · 1 text'), 'and counts what it named');
       const before = page.url();
       await settled(page);

@@ -60,23 +60,25 @@ export function toldBefore(agent: string, layers: Pick<Frozen<StepLayers>, 'cust
 
 /**
  * The fold: `told`, the brief whole, drawn only where `layers` is null; `parts`, the task in its parts, where the api split it; `filed`
- * says whether it was told or would be told now. Nothing where there is neither.
+ * says whether it was told or would be told now; `open` whether it starts open. Nothing where there is neither.
  */
 export function Told({
   told,
   layers,
   parts = null,
   filed,
+  open = false,
 }: {
   told: string | null;
   layers: Frozen<StepLayers> | null;
   parts?: Frozen<TaskPart[]> | null;
   filed: boolean;
+  open?: boolean;
 }) {
   if (!told && !layers) return null;
   return (
     <Body size="medium" component="div" className="contents">
-      <details data-told>
+      <details data-told open={open}>
         <summary className="cursor-pointer text-on-surface-variant hover:text-on-surface">{filed ? 'Told' : 'Would be told'}</summary>
         {layers ? <Layers layers={layers} parts={parts} /> : <Words level={4} text={told ?? ''} />}
       </details>

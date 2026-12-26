@@ -1,4 +1,4 @@
-import { backToRun, openFold, readCloseout, stepBar, openedPart, closeReceipt, openReceipt } from '../board.ts';
+import { backToRun, openFold, readOn, stepBar, openedPart, closeReceipt, openReceipt } from '../board.ts';
 import { expectCount, expectVisible, settled } from '../checks.ts';
 import { LOOPING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -81,16 +81,12 @@ export default {
     await picker.locator('[data-try="2"]').click();
     await target.page().waitForURL((url) => url.searchParams.get('try') === `${LOOPING.target}:2`);
     await expectVisible(picker.locator('[data-try="2"][data-selected]'), 'try 2 picked, the address keeping it (?try=)');
-    const said = target.locator('[data-part-said]');
     await expectVisible(
-      said.getByText(LOOPING.earlier[1].implement, { exact: true }),
-      `its Said is round 2's summary (${LOOPING.earlier[1].implement})`,
+      target.locator('[data-step-title]').getByText(LOOPING.earlier[1].implement, { exact: true }),
+      `its title is round 2's summary (${LOOPING.earlier[1].implement})`,
     );
-    await readCloseout(target.locator('[data-part-gave]'), 'replies', (read) =>
-      expectVisible(
-        read.locator('li[data-answer]', { hasText: LOOPING.replied }),
-        `and its Gave round 2's reply, as finding → answer · why`,
-      ),
+    await readOn(target, 'replies', (read) =>
+      expectVisible(read.locator('li[data-answer]', { hasText: LOOPING.replied }), `and its replies round 2's, as finding → answer · why`),
     );
     const detail = await openFold(target, 'detail');
     const shown = detail.locator('[data-shown-try="2"]');

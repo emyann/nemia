@@ -238,6 +238,15 @@
       "type": "StepPartModel"
     },
     {
+      "term": "Chip",
+      "meaning": "one thing a step takes or hands out, on the plate of the step's page, where one is shown at a time and named by the address (`?chip=`, `apps/web/src/lib/chipAddress.ts`): In chips are the things the steps before it made, or the run was handed; Out chips are the parts of its closeout's view, by its own markup (`apps/web/src/lib/stepChips.ts`, proved by `apps/web/contracts/step-chips.contract.ts`)."
+    },
+    {
+      "term": "Own chip",
+      "meaning": "an Out chip Nemia adds after the view's own, for what a closeout hands on beside its fields: its `replies`, its `files` and its `values`, each only where there is some (`ownChipsOf`, `apps/web/src/lib/stepChips.ts`).",
+      "type": "OwnChip"
+    },
+    {
       "term": "Packet",
       "meaning": "what a step hands the step whose `consumes` names it: labelled by the giver's name, with the fields and files the giver's shown try gave; the giver's Gave and the taker's Got say the same label (`packetsOf`, `apps/web/src/lib/canvas.ts`). On the run's small graph (`GraphMark`) it is a chip on a picked node's handoff, a page with a folded corner and the thing's name (`handoffsOf`, `apps/web/src/lib/handoffs.ts`).",
       "type": "Packet"
@@ -366,7 +375,7 @@
     },
     {
       "term": "Gate draft",
-      "meaning": "the answers a person is giving to the questions of one gate, one draft for each run, step and try, kept in the page alone (`apps/web/src/lib/useGateDraft.ts`): a question drawn at the gate or in the closeout's reader writes it, the gate's one press sends it, and it is dropped once the api has taken it."
+      "meaning": "the answers a person is giving to the questions of one gate, one draft for each run, step and try, kept in the page alone (`apps/web/src/lib/useGateDraft.ts`): a question drawn at the gate or on its chip of the step's page writes it, the gate's one press sends it, and it is dropped once the api has taken it."
     },
     {
       "term": "Factory mark",

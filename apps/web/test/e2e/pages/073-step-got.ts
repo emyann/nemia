@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator } from 'playwright';
-import { fed, openFold, photograph, themeOf, openedPart } from '../board.ts';
+import { fed, readOn, openFold, photograph, themeOf, openedPart } from '../board.ts';
 import { expectVisible, idle, Refused, settled } from '../checks.ts';
 import { SHAPED, writeShaped } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -32,8 +32,10 @@ export default {
       await page.locator(`#step-${step} [data-step-open]`).click();
       const edge = page.locator(`section[aria-label="The run's steps as a graph"] [data-packet="${giver}"]`).first();
       await expectVisible(edge, `the graph draws the packet ${giver} hands ${step}, beside the step opened`);
-      const got = (await openedPart(page, step)).locator('[data-part-got]');
-      await expectVisible(got, `${step}'s part draws what it got`);
+      const part = await openedPart(page, step);
+      await readOn(part, 'told', async () => {});
+      const got = part.locator('[data-part-got]');
+      await expectVisible(got, `${step}'s instructions open with what it got`);
       const drawn = await got.locator('li[data-got]').evaluateAll((all) => all.map((li) => li.getAttribute('data-got')));
       const seen = drawn.filter((source) => source !== null && SOURCES.includes(source));
       if (seen.join() !== SOURCES.join())

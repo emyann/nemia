@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
+import { askedAt, fed, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { CHANGING, changingRecord, writeChanging } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -37,12 +37,12 @@ export default {
       const theme = await themeOf(page);
       await openedPart(page, gated);
       const gate = page.locator(`section[aria-label="The gate of ${gated}"]`);
-      const proposed = gate.locator('[data-gate-changes="proposed"]');
+      const proposed = (await askedAt(page, 'Changes')).locator('[data-gate-changes="proposed"]');
       await expectVisible(proposed, `${gated}'s gate draws the changes behind it`);
       await expectCount(proposed.locator('[data-change]'), cards.length, 'a row for each change');
       await expectCount(proposed.getByRole('checkbox', { checked: true }), cards.length, 'each starts as a yes');
       await settled(page);
-      await photograph(gate, path.join(OUT, `gate-changes-proposed-${theme}.png`));
+      await photograph(page, path.join(OUT, `gate-changes-proposed-${theme}.png`));
 
       await proposed.locator(`[data-change="${keyOf(declined)}"] label`).click();
       await expectCount(proposed.getByRole('checkbox', { checked: false }), 1, 'one row, unchecked, is a no');

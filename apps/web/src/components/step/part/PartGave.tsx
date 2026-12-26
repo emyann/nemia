@@ -1,18 +1,14 @@
 /**
- * What a step gave, of the try its part shows: at M and L the digest of its closeout (`CloseoutDigest`, which opens the reader of every
- * field, reply and value), then the files it named in the look's frame, and one fold counting the files it left
+ * What a step gave, of the try its part shows: in the modal the digest of its closeout (`CloseoutDigest`, whose link leads to the
+ * step's page), then the files it named in the look's frame, and one fold counting the files it left
  * unnamed, each a chip that opens the viewer's sheet. On the graph's node, the first of them on one line.
  */
-import type { StepView } from '@/lib/runView';
-import type { ViewRun } from '@/lib/viewContext';
-import { fileKey, stepFilesOf, type PartSize, type StepPartModel } from '@/lib/stepPart';
+import type { RunDetail, StepView } from '@/lib/runView';
+import { fileKey, stepFilesOf, type PartGave as Gave, type PartSize } from '@/lib/stepPart';
 import { Artifacts, FileChips } from '../../run/Artifacts';
 import { CloseoutDigest } from '../../closeout/CloseoutDigest';
 import { Fold } from './Fold';
 import { Body, Label } from '@/components/ui/ds';
-
-/** What the step gave, as its part's model has it. */
-type Gave = Exclude<StepPartModel['gave'], 'none'>;
 
 /** A value on one line: a string as it is, anything else as its JSON. */
 const lineOf = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
@@ -40,8 +36,8 @@ function First({ gave }: { gave: Gave }) {
 }
 
 /**
- * What the step `step` gave of its shown try (`gave`), at `size`: at M and L the digest of its closeout, then its files.
- * @param props.run The run's facts, as the reader takes them.
+ * What the step `step` gave of its shown try (`gave`), at `size`: in the modal the digest of its closeout, then its files.
+ * @param props.run The run.
  * @param props.step The step.
  * @param props.gave What it gave, as its part's model has it.
  * @param props.size The size it is drawn at.
@@ -54,7 +50,7 @@ export function PartGave({
   size,
   title = 'Gave',
 }: {
-  run: ViewRun;
+  run: Pick<RunDetail, 'id' | 'factory'>;
   step: StepView;
   gave: Gave;
   size: PartSize;

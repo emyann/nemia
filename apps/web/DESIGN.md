@@ -596,7 +596,7 @@ chip for each file that cannot be shown.
 The same frame stands in the step's panel, at its gate right after the head, and
 in the viewer's sheet, opened wide by the icon button at the end of the line
 under it. It stands too wherever a closeout's view or a gate's places the files,
-under the title the view gives, as wide as the reader's sheet or the gate. A
+under the title the view gives, as wide as the page's main view or the gate. A
 gate whose author wrote it a view shows what the view places: no frame where it
 places no files.
 
@@ -664,7 +664,7 @@ A choice of one among a few takes one of two parts, by what it does.
 
 **When neither fits.** More than five peers take a menu, or chips where
 several may be picked. A step's tries stay a group at any count, since a try
-is a number. A list of things to pick from, each with its own line, stays
+is a number, and so do the chips of its page, since each is a door to one view. A list of things to pick from, each with its own line, stays
 tiles, stacked, at any length.
 
 **The tile's look.** The chosen tile alone is framed, so a page of twenty
@@ -820,6 +820,7 @@ press: a step that newly waits on the person, and a count that changed.
 | It goes, and its gap closes | fades, then the others travel | 110, then 180 | standard accelerate, then decelerate |
 | A page changes | up 8 pixels, or 12 along its tabs, the way the person went | 200 | standard decelerate |
 | A tab inside a page | the line glides and the panel slides | 250 | the kit's |
+| A chip of a step's page is pressed | its view slides 12 pixels in, the way the person went along the chips | 200 | standard decelerate |
 | A level of a tree opens or closes | its rows come or fade, and the rows below travel | 300, and 200 to fade | emphasized decelerate |
 | A chip comes, goes or grows | the chips beside it make room | 350, and 200 to fade | a small bounce |
 | A press | dips to 97 % while it is held | 100 | standard |

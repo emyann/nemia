@@ -28,6 +28,22 @@ import type { GateChanges, Unchecked } from './GateChanges';
  */
 export const asksOf = (asks: readonly AskView[] | undefined, kind: AskView['kind']) => (asks ?? []).filter((ask) => ask.kind === kind);
 
+/**
+ * What the gate asks beside its questions, counted: the files it asks a yes for, the things to do still open, the changes and the caps it
+ * proposes. The step's page draws them in one view (`GateAsked`), which it offers where one is above zero.
+ * @param step The gated step, at its current try.
+ */
+export function gateCounts(step: StepView) {
+  const { gate } = step;
+  return {
+    files: gate?.files?.items.length ?? 0,
+    unread: gate?.files != null && gate.files.message !== null,
+    toDo: asksOf(step.stepAsks, 'do').length,
+    changes: gate?.changes?.length ?? 0,
+    budgets: gate?.budgets?.from === 'proposed' ? gate.budgets.steps.length : 0,
+  };
+}
+
 /** What the person has answered of the gate's files. */
 export type FileAnswers = ReturnType<typeof useFileAnswers>;
 

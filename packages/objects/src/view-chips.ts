@@ -70,7 +70,6 @@ const titleOf = (node: Node, output: Output) => {
  * @param view The view, as the closeout serves it.
  * @param output The closeout's output, by field.
  * @param thing What the step produces, which names the first chip; null where it declares nothing, and the chip is `report`.
- * @public The step's page and its panel draw the chips from this.
  */
 export function viewChipsOf(view: ServedView, output: Output, thing: string | null) {
   const held = view.elements[view.root]?.children ?? [];

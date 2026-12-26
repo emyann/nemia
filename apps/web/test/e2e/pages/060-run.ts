@@ -170,7 +170,7 @@ export default {
     await closeReceipt(page);
     await page.locator(`#step-${FAKE.unverified} [data-step-open]`).click();
     const inspected = stepBar(page, FAKE.id, FAKE.unverified);
-    await expectVisible(inspected.locator(`[data-part-gave="L"]`), `${FAKE.unverified}'s inspector draws what it gave: it has signed off`);
+    await expectVisible(inspected.locator('[data-part-gave]'), `${FAKE.unverified}'s inspector draws what it gave: it has signed off`);
     await expectVisible(inspected.locator('[data-step-side]'), `the inspector draws ${FAKE.unverified}'s side panel`);
     await inspected.getByRole('button', { name: 'Close', exact: true }).click();
     await expectCount(inspected, 0, "the inspector's Close closes it, and the canvas widens again");
@@ -211,7 +211,7 @@ export default {
 
     await page.locator(`#step-${FAKE.unverified} [data-step-open]`).click();
     const output = stepBar(page, FAKE.id, FAKE.unverified);
-    const gave = output.locator('[data-part-gave="L"]');
+    const gave = output.locator('[data-part-gave]');
     const palette = gave.locator(`[data-ticked-frame] img[alt="${FAKE.artifacts.image}"]`);
     await expectDrawn(palette, `${FAKE.unverified}'s part in the bar draws the image it named in the frame (${FAKE.artifacts.image})`);
     const wide = gave.getByRole('link', { name: 'Open wide', exact: true });

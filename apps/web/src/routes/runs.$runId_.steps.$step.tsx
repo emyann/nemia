@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { StepLoadFailed } from '../components/step/StepRead';
 import { StepPage } from '../components/step/StepPage';
+import { chipSearch } from '../lib/chipAddress';
 import { loadStepPage } from '../lib/routeLoads';
 
 /**
@@ -8,6 +9,7 @@ import { loadStepPage } from '../lib/routeLoads';
  * it. A run of a named factory is loaded again at the address it belongs at (`loadStepPage`).
  */
 export const Route = createFileRoute('/runs/$runId_/steps/$step')({
+  validateSearch: chipSearch,
   loader: ({ context, params, location }) => loadStepPage(context.queryClient, params, location.searchStr, 'step'),
   staticData: { frame: 'bleed' },
   component: Page,

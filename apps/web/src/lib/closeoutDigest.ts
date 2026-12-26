@@ -1,13 +1,11 @@
 /**
- * What a step's closeout is said as, read from its declared fields alone and never from the step's name: its digest (`digestOf`) and the
- * reader's outline (`outlineOf`), both proved by apps/web/contracts/closeout-digest.contract.ts, and the two readings of a field and of
+ * What a step's closeout is said as, read from its declared fields alone and never from the step's name: its digest (`digestOf`),
+ * proved by apps/web/contracts/closeout-digest.contract.ts, and the two readings of a field and of
  * a name the verifier does not read (`digestFieldOf`, `partTitle`), which the rows of test/closeout-digest.test.ts hold.
  */
-import type { DigestField, DigestOf, OutlineOf } from '../../contracts/closeout-digest.contract.ts';
+import type { DigestField, DigestOf } from '../../contracts/closeout-digest.contract.ts';
 import { holdsNothing, type FieldWidget } from 'objects';
 import { reasonWords } from './waitLine.ts';
-
-export type { ReaderOutline, ReaderPart } from '../../contracts/closeout-digest.contract.ts';
 
 /** Whether a field holds something: given, and not empty. */
 const holds = (f: DigestField) => f.given && !f.empty;
@@ -30,22 +28,7 @@ export const digestOf: DigestOf = (fields, values) => {
 };
 
 /**
- * The reader's outline: a part for each field that holds something, then the replies and the values where there are any, and the names
- * of the fields given empty and of those not given.
- * @param fields The closeout's declared fields in the schema's order, each as `digestFieldOf` reads it.
- * @param replies How many replies to findings the closeout holds.
- * @param values How many values it handed on.
- */
-export const outlineOf: OutlineOf = (fields, replies, values) => ({
-  fields: fields.filter(holds).map((f) => ({ field: f.name, count: f.count })),
-  replies: replies > 0 ? replies : null,
-  values: values > 0 ? values : null,
-  empty: fields.filter((f) => f.given && f.empty).map((f) => f.name),
-  missing: fields.filter((f) => !f.given).map((f) => f.name),
-});
-
-/**
- * A declared field as the digest and the outline read it.
+ * A declared field as the digest reads it.
  * @param field The field: its name, its widget, whether it was given and its value.
  */
 export const digestFieldOf = (field: { name: string; widget: FieldWidget; given: boolean; value: unknown }) =>

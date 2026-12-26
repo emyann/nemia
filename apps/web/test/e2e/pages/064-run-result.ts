@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openedPart, photograph, readCloseout, themeOf } from '../board.ts';
+import { fed, openedPart, photograph, readOn, stepPageOf, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, settled } from '../checks.ts';
-import { heldRead } from '../held.ts';
 import { DIAMOND, SHAPED, writeShaped } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { dropStoredRun, OUT, store, taskJournalDropped } from '../world.ts';
@@ -11,17 +10,13 @@ import { dropStoredRun, OUT, store, taskJournalDropped } from '../world.ts';
 /** The step of DIAMOND's running run at work. */
 const AT_WORK = 'implement';
 
-/** Presses Read the thing of what the step `made` made, its read held: the press says it waits; once read, one reader opens, and closes. */
+/** Presses the way to what the step `made` made: its page opens on it, and Back returns to the run. */
 async function opensWhatWasMade(page: Page, made: string) {
-  const letGo = await heldRead(page, `/api/runs/${SHAPED.id}/steps/${made}`);
-  const press = page.locator(`[data-read-made="${made}"]`);
-  await press.click();
-  await expectVisible(press.locator('[data-pending]'), 'while its step is read the press says so');
-  letGo();
-  const reader = page.locator(`[data-closeout-reader="${made}"]`);
-  await expectVisible(reader, `Read the thing opens what ${made} made once its step is read`);
-  await page.keyboard.press('Escape');
-  await expectCount(reader, 0, 'and Escape closes it');
+  await page.locator(`[data-read-made="${made}"]`).click();
+  await expectVisible(stepPageOf(page, made).locator('[data-step-main]'), `what ${made} made is read on its page`);
+  await page.goBack();
+  await expectVisible(page.locator('[data-run-line]'), 'and Back shows the run');
+  await idle(page);
 }
 
 export default {
@@ -60,24 +55,23 @@ export default {
       const result = page.locator('[data-run-line]');
       await opensWhatWasMade(page, SHAPED.giver);
       const part = await openedPart(page, step);
-      const gave = part.locator('[data-part-gave="L"]');
-      await expectVisible(gave, `the step's part draws what ${step} gave`);
+      await expectVisible(part.locator('[data-plate-side="out"] [data-chip]').first(), `the step's page has a chip for what ${step} gave`);
       await expectCount(page.locator('[data-run-line][data-result-stands]'), 0, 'and says nothing of where the run stands: it has given');
       await expectVisible(part.getByText(SHAPED.summary).first(), 'what it said, in a line');
-      await readCloseout(gave, 'pr', (read) =>
+      await readOn(part, 'pr', (read) =>
         expectVisible(read.locator(`[data-field="pr"][data-widget="link"] a[href="${SHAPED.pr}"]`), 'its link, a link'),
       );
-      await readCloseout(gave, 'head', (read) =>
+      await readOn(part, 'head', (read) =>
         expectVisible(read.locator('[data-field="head"][data-widget="commit"]').getByText(SHAPED.head), 'its commit'),
       );
-      await readCloseout(gave, 'findings', (read) =>
+      await readOn(part, 'findings', (read) =>
         expectCount(
           read.locator('[data-field="findings"][data-widget="items"] [data-item]'),
           SHAPED.findings.length,
           'its findings, a row each',
         ),
       );
-      await readCloseout(gave, 'touched', (read) =>
+      await readOn(part, 'touched', (read) =>
         expectCount(read.locator('[data-field="touched"][data-widget="list"] li'), SHAPED.touched.length, 'its list'),
       );
       await settled(page);

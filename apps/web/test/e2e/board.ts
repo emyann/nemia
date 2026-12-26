@@ -24,7 +24,6 @@ import { FINISHED_SELECTOR, FINISHED_SIZE, finishedOf, OPEN_SELECTOR, openOf, ro
 import { judged } from '../../src/lib/api/judged.ts';
 import { factoryViewOf } from '../../src/lib/api/factories.ts';
 import { instantWhole, instantWords } from '../../src/lib/instant.ts';
-import { partTitle } from '../../src/lib/closeoutDigest.ts';
 import { attachedFiles, attachedRun, DIAMOND } from './seed.ts';
 import { measure } from './contrast.ts';
 import { bearer, seated } from './served.ts';
@@ -649,9 +648,8 @@ export async function reloadForQuota(page: Page, state: string) {
 /** The run page's step list: one row for each step that did work, in run order. */
 export const LEDGER = 'section[aria-label="Steps"]';
 
-/** A step's part at L in `scope`: its row of the run page's ledger, the step bar's part or the step page's. */
-export const partOf = (scope: Page | Locator, step: string) =>
-  scope.locator(`article[data-step-part="L"][data-step-name="${step}"]`) satisfies Locator;
+/** The page of the step `step`. */
+export const stepPageOf = (page: Page, step: string) => page.locator(`[data-step-page][data-step-name="${step}"]`);
 
 /**
  * The run's page again, after `openedPart` left it for a step's page: the page a step's own page, or its session's, belongs to, loaded
@@ -667,10 +665,10 @@ export async function backToRun(page: Page) {
 }
 
 /**
- * A step's part at L on the step's own page, reached by pressing the step's closed row in the run page's ledger where its bar is not
- * open for that step (the run page reads a step only when it is opened), then the bar's Open the step. The page is then the step's: a
- * caller that goes on reading the run page returns to it first (`backToRun`). Opened from another step's page, or
- * from a session's, the run page comes first. On the step's own page, that part. Reached from the run's page, it is handed over at rest:
+ * A step's own page, reached by pressing the step's closed row in the run page's ledger where its bar is not open for that step (the run
+ * page reads a step only when it is opened), then the bar's Open the step. The page is then the step's: a caller that goes on reading
+ * the run page returns to it first (`backToRun`). Opened from another step's page, or
+ * from a session's, the run page comes first. On the step's own page, that page. Reached from the run's page, it is handed over at rest:
  * the sheet that held the bar gone.
  * @param page The run's page, or one under it.
  * @param step The step's name.
@@ -678,47 +676,53 @@ export async function backToRun(page: Page) {
 export async function openedPart(page: Page, step: string) {
   const at = new URL(page.url());
   const onStep = /^(?:\/factories\/[^/]+)?\/runs\/[^/]+\/steps\/([^/]+)(\/session)?/.exec(at.pathname);
-  const part = partOf(page, step);
+  const part = stepPageOf(page, step);
   if (onStep?.[1] === encodeURIComponent(step) && !onStep[2]) return part;
   if (onStep) await backToRun(page);
   const bar = page.locator(`aside[data-bar$="/${step}"]`);
   if ((await bar.count()) === 0) await press(page.locator(`#step-${step} [data-step-open]`), `the row of ${step}`);
   await expectVisible(bar, `the bar of ${step} opens from its row`);
   await press(bar.getByRole('link', { name: 'Open the step', exact: true }), 'Open the step');
-  await expectVisible(part, `Open the step shows ${step}'s part whole on its page`);
-  await atRest(part, `${step}'s part comes to rest on its page`);
+  await expectVisible(part, `Open the step shows ${step}'s page`);
+  await atRest(part, `${step}'s page comes to rest`);
   return part;
 }
 
 /**
- * What `part`'s closeout reader holds, read: presses the part's "Read" button, picks the part of the reader that draws `field` (a field's
- * name, or `replies`; none for the sheet whole) by its tab, or by the select where the sheet is narrow, hands `read` the sheet or that
- * one part, and closes the sheet, which holds the page.
- * @param part The locator whose closeout digest has the button: a step's part, the bar's, or the page's.
- * @param field The field's name, `replies`, or null for the sheet whole.
- * @param read What to check in it.
+ * What a step's page shows on one of its chips, read: opens the full report, the instructions, or the Out chip that draws the field
+ * `what` or holds what was handed on beside the fields (`replies`, `files`, `values`), and hands `read` the main view.
+ * @param on The step's page (`openedPart`).
+ * @param what `report`, `told`, a field's name, or what was handed on beside the fields.
+ * @param read What to check in the view.
  */
-export async function readCloseout(part: Locator, field: string | null, read: (sheet: Locator) => Promise<void>) {
-  const page = part.page();
-  await press(part.locator('[data-closeout-read]').first(), "the closeout's Read");
-  const sheet = page.locator('[data-closeout-reader]');
-  await expectVisible(sheet, 'Read opens the closeout in its sheet');
-  await atRest(sheet, "the closeout's sheet comes to rest");
-  if (field !== null) {
-    const title = partTitle(field);
-    const tab = sheet.getByRole('tab', { name: new RegExp(`^${title}\\b`) });
-    if (await tab.isVisible()) await press(tab, `the tab ${title}`);
-    else {
-      await press(sheet.getByRole('button', { name: /^Part/ }), "the sheet's Part");
-      await press(page.getByRole('option', { name: new RegExp(`^${title}\\b`) }), `the option ${title}`);
-    }
+export async function readOn(on: Locator, what: string, read: (view: Locator) => Promise<void>) {
+  const main = on.locator('[data-step-main]');
+  if (what === 'report' || what === 'told') {
+    const link = what === 'report' ? on.locator('[data-full-report]') : on.getByRole('link', { name: 'Instructions', exact: true });
+    await press(link, `the way to its ${what}`);
+    await expectVisible(on.locator(`[data-step-main="${what}"]`), `which opens in the main view`);
+    return read(main);
   }
-  try {
-    await read(field === null ? sheet : sheet.locator(`[data-reader-part="${field}"]`));
-  } finally {
-    await press(page.getByRole('dialog').getByRole('button', { name: 'Close' }), "the sheet's Close");
-    await page.locator('[data-closeout-reader]').waitFor({ state: 'detached' });
+  const chips = on.locator('[data-plate-side="out"] [data-chip]');
+  const keys = await chips.evaluateAll((all) => all.map((chip) => chip.getAttribute('data-chip')!));
+  for (const key of keys) {
+    await press(on.locator(`[data-chip="${key}"]`), `the chip ${key}`);
+    await expectVisible(on.locator(`[data-step-main="${key}"]`), 'whose view it opens');
+    if (key === `out:+${what}` || (await main.locator(`[data-view-field="${what}"]`).count()) > 0) return read(main);
   }
+  throw new Refused(`a chip of the step draws ${what} — it has ${keys.join(', ') || 'none'}`);
+}
+
+/**
+ * The main view of a gated step's page on what its gate asks, opened from the gate's own row.
+ * @param page The page, on the gated step's.
+ * @param row The row: `Questions`, `Files left`, `To do`, `Changes` or `Budgets`.
+ */
+export async function askedAt(page: Page, row: string) {
+  await press(page.locator(`[data-step-aside] [data-gate-row="${row}"] a`), `the gate's row ${row}`);
+  const main = page.locator('[data-step-main]');
+  await expectVisible(main.locator(row === 'Questions' ? '[data-questions]' : '[data-gate-asked]').first(), 'which opens in the main view');
+  return main;
 }
 
 /**

@@ -311,7 +311,7 @@ Refusal tests: a retry past `retries` files nothing; an ask file is honoured onc
 (`CLAUDE.md`, `.claude/`, `.codex/`, `package.json`) and a *check-affecting* line only when true;
 the full diff of `--sensitive` files (default `package.json, **/package.json, **/*.test.*,
 tsconfig*.json`); `cost: not measured` until a runner fills it, never `0`; the lesson line —
-`missingArtifacts` applied to `CLAUDE.md`: `lesson: CLAUDE.md +2 −0` or `lesson: nothing written
+the missing-artifacts report applied to `CLAUDE.md`: `lesson: CLAUDE.md +2 −0` or `lesson: nothing written
 where the next agent reads`; the four commands, none run. Owns `src/cli/`, `check.ts`, tests.
 
 ### R — Rounds: implement ⇄ review until the reviewer says done, at most N · after U1

@@ -41,7 +41,7 @@ and no process between. What each takes and answers:
   It is signed where the person's configuration says so, and runs no hook. A repository inside the workspace is recorded at its commit, and
   what it holds uncommitted stays there.
 - `report` — what each result branch changed against a run's base, from git's object store: `{ "repo", "baseRef", "onto", "branches",
-  "diffOf", "present", "atBase" }` answers `{ "at", "files", "diffs", "present", "atBase" }`.
+  "diffOf", "atBase" }` answers `{ "at", "files", "diffs", "atBase" }`.
 - `changed` — the files a branch changed since the commit it shares with its base, from git's object store: `{ "repo", "onto", "branch" }`
   answers `{ "base", "tip", "files" }`, each file's `{ "path", "change", "content" }`: `modified`, `removed` or `added`, and its mode and
   object id, null for one removed. A rename is a removal and an addition, a link and a mode are contents like any other. The shared commit

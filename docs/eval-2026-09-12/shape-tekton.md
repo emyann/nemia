@@ -120,7 +120,7 @@ stepStatus(name) =
 2. Per run: `readRun` composes json + `.cancelled` + `<step>.approved`.
 3. Cancel enforcement, every pass (`runner.ts:300-306`) — unchanged.
 4. **Hand-off**: commit what every `succeeded` task left (`runner.ts:317-320`) — unchanged, and still before anything merges.
-5. **Shortfall**: for a succeeded try with a closeout and no `shortfall` recorded, `missingArtifacts` (`runner.ts:458-464`) is computed once and written.
+5. **Shortfall**: for a succeeded try with a closeout and no `shortfall` recorded, the missing-artifacts report (`runner.ts:458-464`) is computed once and written.
 6. **Check**: `dueChecks(run, phaseOf)` (pure) names tries that are `succeeded`, have a `check:`, and have no verdict. For each, `runCheck` spawns `sh -c <command>` with `cwd` = the try's workspace, env as in §2, a 10-minute cap and 4 KB tails per stream (hkb's numbers, `hkb:src/check.ts:56-59`, and its reasons), then writes the verdict. The command string comes from `run.workflow`, never from disk under the step. Async spawn, awaited — the event loop is free (`wf cancel` is another process) but this run's filing waits; see §9.
 7. `assess(steps, run, stepStatus)` — pure — returns `ready`, `retry`, `ask`, `blocked`, `status`.
 8. For each `retry`: file `<run>-<step>.<k>` with `cwd` = the same workspace, `resumeFrom` = the previous try's last `nativeId` (the engine honours it for attempt 1 regardless of policy, `domain.ts:313-316`), and brief = `withCheckFailure(...)` — the command, the exit, both tails framed as data, and the instruction not to weaken it (`hkb:src/brief.ts:173-230`). If there is no session to resume (lost), the full brief plus the failure.

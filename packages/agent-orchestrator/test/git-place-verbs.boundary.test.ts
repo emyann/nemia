@@ -160,7 +160,7 @@ const UNREAD: readonly { name: string; verb: PlaceVerb; request: object; field: 
   {
     name: 'report whose diffOf is no list',
     verb: 'report',
-    request: { repo: '/', baseRef: 'main', onto: 'main', branches: [], diffOf: 'src/a.ts', present: [], atBase: [] },
+    request: { repo: '/', baseRef: 'main', onto: 'main', branches: [], diffOf: 'src/a.ts', atBase: [] },
     field: 'diffOf',
   },
   {

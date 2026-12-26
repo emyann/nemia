@@ -103,7 +103,6 @@ export {
   approvalOf,
   approvalRefusal,
   approvalWordsRefusal,
-  artifactLines,
   branchWord,
   endingSteps,
   firstLine,
@@ -320,7 +319,7 @@ export { followStep, followTask } from './following/following.verb.ts';
 export type { StepMoment } from './following/following.ts';
 export type { Followed } from './feed/feed.verb.ts';
 export { lockfileParts } from './workspace/worktree.store.ts';
-export { artifactFiles, missingArtifacts } from './artifacts/artifacts.store.ts';
+export { artifactFiles } from './artifacts/artifacts.store.ts';
 export { lackLines } from './artifacts/artifacts.ts';
 export { type BranchReader } from './branches/branches.store.ts';
 export { passStanding, standingLive, standingReader, standingSnapshot } from './standing/standing.verb.ts';

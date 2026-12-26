@@ -381,7 +381,7 @@ the previous try missed and what would have caught it earlier, in this repositor
 guide (`CLAUDE.md`, or the file this repository uses); the decider is shown whether that file
 changed"* — and the decider prints `lesson: CLAUDE.md +2 −0` or `lesson: nothing written where the
 next agent reads`. The ask is prose (layer 6, defeasible); the *report* is a post-mortem presence
-check on a named file, the same instrument as `missingArtifacts` (`runner.ts:449-464`): a mismatch
+check on a named file, the same instrument as the missing-artifacts report (`runner.ts:449-464`): a mismatch
 somebody can see, not a guard that refuses. A person who ships a round with `lesson: nothing written`
 does so knowingly.
 
@@ -531,7 +531,7 @@ empty ladder; no gate), which is why the 72 existing tests stay green at each on
   you read" leans on radius alone. The shape does not depend on cost; it is honest about it.
 - **The lesson line is always `nothing written`.** Then a prose ask did what prose does (hkb's
   "measured guaranteeing nothing twice"), and the durable-lesson half of point 4 needs a stronger
-  instrument: a `lesson:` artifact the round's closeout must name, checked like `missingArtifacts`.
+  instrument: a `lesson:` artifact the round's closeout must name, checked like the missing-artifacts report.
   That is one more presence check, not a new kind.
 - **The frozen copy makes mid-run workflow edits impossible.** That is the feature; if people need
   it, they cancel and start again, which is countable.

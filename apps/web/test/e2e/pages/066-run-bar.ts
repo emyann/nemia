@@ -160,9 +160,8 @@ async function expectNoConversation(page: Page, assertion: string) {
 }
 
 /**
- * The bar's Open opens the step's session. The step has no
- * session that started, so neither its conversation under its part nor its session page asks for its conversation, and each says it has
- * none.
+ * The bar's Open opens the step's page, and its Open the session the session's. The step has no session that started, so neither the
+ * bar's conversation nor the session's page asks for its conversation, and each says it has none.
  */
 async function opens(page: Page) {
   const asked: string[] = [];
@@ -180,7 +179,7 @@ async function opens(page: Page) {
 
 /** The opens of `opens`, while it watches for a read of a conversation. */
 async function opened(page: Page) {
-  const session = `${RUN}/steps/${OTHER}`;
+  const step = `${RUN}/steps/${OTHER}`;
   await nodeOf(page, OTHER).click();
   const bar = await expectShows(page, OTHER, `a click on ${OTHER} shows it`);
   const talk = await openConversation(bar);
@@ -192,8 +191,10 @@ async function opened(page: Page) {
   await expectVisible(bar.locator(`[data-step-side="${OTHER}"]`), `Back shows ${OTHER}'s part again`);
   await idle(page);
   await openFromBar(bar);
-  await expectAt(page, session, `the bar's Open opens ${OTHER}'s session`);
-  await expectNoConversation(page, `${OTHER}'s session page, opened from the bar, says it has no conversation to show`);
+  await expectAt(page, step, `the bar's Open opens ${OTHER}'s page`);
+  await page.getByRole('link', { name: 'Open the session', exact: true }).click();
+  await expectAt(page, `${step}/session`, `its Open the session opens ${OTHER}'s session`);
+  await expectNoConversation(page, `${OTHER}'s session page says it has no conversation to show`);
   await visit(page, RUN);
   await visit(page, RUN);
 }

@@ -205,7 +205,7 @@ export default {
     );
     await expectVisible(talk.locator('[data-session-closeout]'), `${SESSION.step}'s conversation ends with its closeout's line`);
     await expectVisible(
-      talk.locator(`a[href="/runs/${FAKE.id}/steps/${SESSION.step}"]`, { hasText: 'Open the session' }),
+      talk.locator(`a[href="/runs/${FAKE.id}/steps/${SESSION.step}/session"]`, { hasText: 'Open the session' }),
       `${SESSION.step}'s conversation links to its session's page`,
     );
     await settled(page);

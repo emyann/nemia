@@ -257,16 +257,16 @@ describe("an ask a verb would not write is refused in that verb's words, reason 
       { question: 'Which?', chose: ['a'], own: 'And b.' },
       { question: 'Why?', chose: [], none: true },
     ];
-    const answered = { at: AT, message: 'The answers, in words.', answers, note: 'go' };
+    const answered = { at: AT, message: 'Chose: a', answers, note: 'go' };
     assert.deepEqual(approvalIn(ask('a11', answered), 'plan', 1), { step: 'plan', try: 1, ...answered });
-    const inWords = { at: AT, message: "The person's answers to plan's questions:\n\n1. Which?\n   Chose: a — A.\n\nNote: go" };
+    const inWords = { at: AT, message: 'Which? Chose: a' };
     assert.deepEqual(approvalIn(ask('a12', inWords), 'plan', 1), { step: 'plan', try: 1, ...inWords });
     for (const [key, held] of [
       ['answers', 'a'],
       ['answers', [{ question: 'Which?' }]],
       ['note', ' '],
     ] as const) {
-      const why = approvalIn(ask(`a13-${key}`, { at: AT, [key]: held }), 'plan', 1);
+      const why = approvalIn(ask('a13', { at: AT, [key]: held }), 'plan', 1);
       assert.ok(typeof why === 'string' && why.includes(key), JSON.stringify(why));
     }
     assert.deepEqual(approvalIn(ask('a8', { at: AT, message: 'go', by: 'a newer wf' }), 'plan', 2), {

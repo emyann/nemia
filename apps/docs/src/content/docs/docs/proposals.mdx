@@ -14,8 +14,8 @@ that write a factory's definitions) are out of its reach, so it proposes instead
 template, or an agent's custom instructions. A proposal that includes one is rejected, with the command to change it yourself.
 
 **Its entry points** are `nemia propose` and `nemia proposals`, and the API's routes under `/api/namespaces/<factory>/proposals`. Each
-proposal is a file in your store, `~/.agent-workflows/factories/<factory>/proposals/<name>.json` (`WF_ROOT`), named after whoever
-proposed it. On the board, each factory has a Proposals page, at `/factories/<factory>/proposals`. Each proposal opens its own page,
+proposal is a file in your store, `~/.agent-workflows/factories/<factory>/proposals/<name>.json` (`WF_ROOT`), named from its
+title, as a card is: its first words and four random letters or digits. On the board, each factory has a Proposals page, at `/factories/<factory>/proposals`. Each proposal opens its own page,
 where you approve or decline it, or, once it has applied, propose its undo.
 
 ## What a proposal can change
@@ -67,9 +67,9 @@ approve only where its roles grant it the approval and every change, and never i
 nemia propose -f change.yaml -n pipao --title "Hire a reviewer"               # propose the objects of a file in the factory pipao
 nemia propose -f change.yaml -n pipao --title "Hire a reviewer" --at run-end  # applied only once the proposing run has succeeded
 nemia get proposals -n pipao                        # what waits, what applied
-nemia get proposal ada-k3x9q -n pipao -o yaml       # one proposal whole: its objects, its changes, who proposed it
-nemia proposals approve ada-k3x9q -n pipao
-nemia proposals decline ada-k3x9q -n pipao
+nemia get proposal hire-a-reviewer-k3x9 -n pipao -o yaml  # one proposal whole: its objects, its changes, who proposed it
+nemia proposals approve hire-a-reviewer-k3x9 -n pipao
+nemia proposals decline hire-a-reviewer-k3x9 -n pipao
 ```
 
 `nemia propose` takes the objects from a file (`-f -` for standard input), or inline with `--objects`, as JSON or YAML, for a session
@@ -108,7 +108,7 @@ titled `Undo <name>` unless you give `--title`, and it is a proposal like any ot
 applied is not undone: Nemia refuses, and says what to type instead.
 
 ```bash
-nemia propose --undo ada-k3x9q -n pipao
+nemia propose --undo hire-a-reviewer-k3x9 -n pipao
 ```
 
 ## Roles are approved by you alone

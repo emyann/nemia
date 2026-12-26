@@ -198,9 +198,9 @@ describe('the proposal story: an agent proposes, the person approves, it is appl
       ),
     );
   });
-  test('proposed: waiting, named by its proposer, proposed by the caller, its change an update of workflows/dev', () => {
+  test('proposed: waiting, named from its title, proposed by the caller, its change an update of workflows/dev', () => {
     assert.equal(proposed.status.phase, 'waiting');
-    assert.match(proposed.metadata.name, /^implementer-[a-z0-9]{5}$/);
+    assert.match(proposed.metadata.name, /^a-change-[a-z0-9]{4}$/);
     assert.deepEqual(proposed.status.proposedBy, { agent: 'implementer' });
     assert.deepEqual(
       proposed.status.changes.map(({ resource, name, verb }) => [resource, name, verb]),
@@ -1217,6 +1217,17 @@ test("every factory's role bindings list Nemia's own, which a write over it or a
   const removed = await refusalOf(roleBindingRemove(OWNER, 'statsbound', named));
   assert.equal(removed._tag, 'Invalid');
   assert.deepEqual(removed.details?.causes, [{ reason: 'FieldValueInvalid', field: 'metadata.name' }]);
+});
+
+test('a proposal is named from its title as a card is, two of one title apart, and a title with no letter or digit still names one', async () => {
+  factory('titled');
+  const objects = [await devChanged('titled', 'Plan it twice.\n')];
+  const nameOf = async (title: string) =>
+    (await run(proposeProgram(agentOf('implementer', 'titled'), 'titled', { title, objects }, PLACE))).metadata.name;
+  const [first, second] = [await nameOf('team: Steps redraw pictures in place'), await nameOf('team: Steps redraw pictures in place')];
+  for (const name of [first, second]) assert.match(name, /^team-steps-redraw-pictures-i-[a-z0-9]{4}$/);
+  assert.notEqual(first, second);
+  assert.match(await nameOf('…'), /^run-[a-z0-9]{4}$/);
 });
 
 test('REFUSED: a proposal of no objects is Invalid, required at spec.objects', async () => {

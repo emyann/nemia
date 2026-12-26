@@ -2,8 +2,8 @@
  * The files of a step, one table per function, and the artifact path rules as one table: where a named file is from
  * (`artifactPlace`), one file a step left read by its path under its folder and never through a link (`fileUnder`, `artifactFile`),
  * and each reason a named file is not one the run has, off the disk alone (`filesLacked`). Then those that are there for the step
- * after (`filesHanded`), the tasks whose files a pass reads (`filesDue`), a near name (`nearName`), what a step is told of its files
- * (`artifactsContract`) and what `nemia decide` says of them (`artifactLines`). A closeout naming files in a run is told in
+ * after (`filesHanded`), the tasks whose files a pass reads (`filesDue`), a near name (`nearName`), and what a step is told of its
+ * files (`artifactsContract`). A closeout naming files in a run is told in
  * `test/closeouts.test.ts`.
  */
 import { describe, test } from 'vitest';
@@ -12,14 +12,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { artifactFile, fileUnder, filesHanded, filesLacked } from './artifacts.store.ts';
-import { REFUSING, artifactLines, artifactPlace, artifactsContract, filesDue, nearName } from './artifacts.ts';
+import { artifactPlace, artifactsContract, filesDue, nearName } from './artifacts.ts';
 
 const ROOT = scratch('wf-artifacts-root-');
 import type { Run } from '../record/record.ts';
 import type { Closeout } from '../closeout/index.ts';
 import type { StepRecord } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
-import { names } from '../../test/assessed.ts';
 
 /** A run whose step `build` works in `workspace`, with its files directory made: the run, and that directory. */
 function aRun(workspace: string | undefined) {
@@ -117,7 +116,7 @@ describe('the artifact path rules: artifactPlace, fileUnder and filesLacked', ()
     for (const [what, rel] of Object.entries(refused)) assert.equal(fileUnder(dir, rel), null, what);
     assert.equal(fileUnder(dir, 'inner/notes.md')?.toString(), 'notes', 'and the file in a folder of its own is read');
   });
-  test('REFUSED: filesLacked reads each reason a named file is not one the run has off the disk, and every one of them refuses', () => {
+  test('REFUSED: filesLacked reads each reason a named file is not one the run has off the disk', () => {
     const workspace = scratch('wf-lacked-ws-');
     const beside = scratch('wf-lacked-beside-');
     const { run, dir } = aRun(workspace);
@@ -151,8 +150,6 @@ describe('the artifact path rules: artifactPlace, fileUnder and filesLacked', ()
       { path: 'closeout.json', why: 'reserved' },
       { path: path.join(dir, 'closeout.json'), why: 'reserved' },
     ]);
-    for (const { why } of lacked) assert.ok(REFUSING.has(why as never), `${why} refuses`);
-    assert.deepEqual([...REFUSING].sort(), [...new Set(lacked.map((l) => l.why))].sort(), 'and no other reason does');
   });
   test('filesLacked: a named file the run has is not lacked — in the files directory, collected there, or still in the workspace', () => {
     const workspace = scratch('wf-lacked-ws-');
@@ -254,45 +251,4 @@ describe('artifactsContract: what a step is told of its files', () => {
       /A file whose path passes through `\.claude`, a folder a harness reads as its own configuration, is\nrefused/,
     );
   });
-});
-
-describe('artifactLines: what `nemia decide` says of a step’s files', () => {
-  test('REFUSED: a file under a configuration folder is named, and how to name it instead', () => {
-    const lines = artifactLines(FILES, [{ path: '.claude/skills/x/SKILL.md', why: 'configuration' }], []);
-    assert.equal(lines.length, 1);
-    assert.ok(lines[0].startsWith('!! '), lines[0]);
-    names(lines[0], 'not handed over: .claude/skills/x/SKILL.md', 'name it outside `.claude`');
-  });
-  test('each reason a declared file is missing is told apart, never passed over, then the files with their sizes', () => {
-    const lines = artifactLines(
-      FILES,
-      [
-        { path: 'NOTES.md', why: 'not there' },
-        { path: `${FILES}/gone.png`, why: 'missing' },
-        { path: '/etc/passwd', why: 'outside' },
-        { path: 'shots', why: 'directory' },
-        { path: '../secret.txt', why: 'escapes' },
-        { path: 'leak.txt', why: 'escapes' },
-        { path: '.e2e/shot.png', why: 'not collected' },
-      ],
-      [
-        { path: `${FILES}/factory-light.png`, bytes: 512 },
-        { path: `${FILES}/shots/run-dark.png`, bytes: 48_230 },
-        { path: `${FILES}/trace.zip`, bytes: 3 * 1024 * 1024 },
-      ],
-    );
-    assert.deepEqual(lines, [
-      '!! declared but not in the workspace: NOTES.md  — nothing to collect',
-      '!! declared a directory, not collected: shots  — a step names each file',
-      `!! declared and not collected: .e2e/shot.png  — in the workspace, and not in ${FILES}`,
-      `!! declared but not in ${FILES}: ${FILES}/gone.png`,
-      `!! declared outside the workspace, and not read: ../secret.txt, leak.txt  — name a file from the workspace root, or put it in ${FILES}`,
-      `!! declared outside ${FILES}, and not read: /etc/passwd  — a step's files go in its own directory`,
-      'files:',
-      `  ${FILES}/factory-light.png  512 B`,
-      `  ${FILES}/shots/run-dark.png  47.1 KB`,
-      `  ${FILES}/trace.zip  3.0 MB`,
-    ]);
-  });
-  test('nothing missing and no files: nothing to say', () => assert.deepEqual(artifactLines(FILES, [], []), []));
 });

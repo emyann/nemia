@@ -1,8 +1,8 @@
 /**
- * The git place's `report` (`place/git/verbs/report.ts`), asked of `gitPlace` against scratch repositories: the files each branch
- * changed — added, modified, renamed, binary, a name git would quote — the diff of each path asked of, whether a path is on a branch, the
- * text of a path at the base, a branch git does not have left out of every answer, and its refusals, never an empty list. Git runs with no
- * user or system configuration and a fixed identity.
+ * The git place's `report` (`place/git/verbs/report.ts`), asked of `gitPlace` against scratch repositories: the files each branch changed
+ * — added, modified, renamed, binary, a name git would quote — the diff of each path asked of, the text of a path at the base, a branch
+ * git does not have left out of every answer, and its refusals, never an empty list. Git runs with no user or system configuration and a
+ * fixed identity.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -65,13 +65,12 @@ function repository() {
 }
 
 /** A report request on `dir`, against `main`, with `asked` over it. */
-const request = (dir: string, asked: Partial<Record<'branches' | 'diffOf' | 'present' | 'atBase', string[]>> = {}) => ({
+const request = (dir: string, asked: Partial<Record<'branches' | 'diffOf' | 'atBase', string[]>> = {}) => ({
   repo: dir,
   baseRef: 'main',
   onto: 'main',
   branches: ['wf/x/a'],
   diffOf: [],
-  present: [],
   atBase: [],
   ...asked,
 });

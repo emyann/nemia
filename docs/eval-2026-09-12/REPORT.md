@@ -34,7 +34,7 @@ layer runs a command over the tree in between (`domain.ts:269`; `run.ts:97`; `ru
 - **Exists.** `succeeded` is reached three ways, none evidence: harness `state: done` or 90 s quiet
   (`agent-engine/src/runner.ts:139-142`, `:247-250`; pinned by `test/completion.test.ts:52-64`), or any non-busy StructuredOutput
   (`engine.ts:88-92`). Only `blocked` alters a phase (`run.ts:84`); followers file on `succeeded` alone (`run.ts:96-97`) after
-  `handOff` committed the leftovers (`runner.ts:317-320`). `missingArtifacts` (`runner.ts:458-464`) has one caller, `wf decide`
+  `handOff` committed the leftovers (`runner.ts:317-320`). The missing-artifacts report (`runner.ts:458-464`) has one caller, `wf decide`
   (`cli.ts:153-154`), after the follower ran. `Run.steps[name]` is `{taskId, workspace?, branch?}` (`run.ts:44`) — no verdict
   field. Verification is prose: `workflows/implement.md:6`, `wf-examples/fanout/integrate.md:5`, `run.ts:265-266`. The only real
   exit code is the detached harness *process*'s (`bin/ae-worker.ts:69`) — 0 whenever the agent finishes talking.
@@ -256,7 +256,7 @@ and `check-affecting: package.json ← npm test resolves through it`; the full d
   was asked for` (`features.md:20-27`). `drop it` is no longer the only no.
 - **Durable lesson** goes into the repository — CLAUDE.md, a skill, a test — by an agent, merged by a person. Every retry and
   round brief asks the step to record the missed rule in the guide; the decider prints `lesson: CLAUDE.md +2 −0` or `lesson:
-  nothing written where the next agent reads` — `missingArtifacts` (`runner.ts:458-464`) applied to the guide. With the
+  nothing written where the next agent reads` — the missing-artifacts report (`runner.ts:458-464`) applied to the guide. With the
   agent-facing-files line, an unmerged guide edit is visible before it steers a successor (G8).
 - **A repeat miss** is three ✗ lines in one place: tries on the record, rounds chained by `follows` in `wf get runs`. No aggregate verb.
 

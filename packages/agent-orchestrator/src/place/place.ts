@@ -158,15 +158,13 @@ export type TrialMerge =
 
 /**
  * What `report` answers: the base, the commit `onto` names now (null where the place has none) and each branch's tip it read; the files
- * each branch changed; for each branch, the whole diff of each path asked of that it changed; whether each path asked of is a file, a
- * directory or absent on each branch; and each path's text at the base (null if absent). A branch the place does not have is in none of
- * them: not known, never a branch that changed nothing.
+ * each branch changed; for each branch, the whole diff of each path asked of that it changed; and each path's text at the base (null if
+ * absent). A branch the place does not have is in none of them: not known, never a branch that changed nothing.
  */
 export type Changes = {
   readonly at: { readonly baseRef: string; readonly onto: string | null; readonly tips: Readonly<Record<string, string>> };
   readonly files: Readonly<Record<string, readonly ChangedFile[]>>;
   readonly diffs: Readonly<Record<string, Readonly<Record<string, string>>>>;
-  readonly present: Readonly<Record<string, Readonly<Record<string, 'file' | 'directory' | 'absent'>>>>;
   readonly atBase: Readonly<Record<string, string | null>>;
 };
 
@@ -324,7 +322,6 @@ export type PlaceRequests = {
     readonly onto: string;
     readonly branches: readonly string[];
     readonly diffOf: readonly string[];
-    readonly present: readonly string[];
     readonly atBase: readonly string[];
   };
   readonly standing: {

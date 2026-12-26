@@ -269,7 +269,7 @@ guard that turned out inert — go to `docs/open-issues.md`, which is already th
   (`README.md:247-249`). No LLM in the tick.
 - **A run journal or status.** The record plus `.cancelled` (`src/run.ts:4-12`). Shipped is still asked of
   git (`src/runner.ts:472-477`).
-- **Declared outputs as a key.** `check: test -s REVIEW.md`; `missingArtifacts` stays as the softer report
+- **Declared outputs as a key.** `check: test -s REVIEW.md`; the missing-artifacts report stays as the softer report
   (`src/runner.ts:458-464`).
 - **Check inheritance, defaults, opt-outs, retry counts.** Per step, explicit, one retry.
 - **A run that grows steps** (`docs/features.md:95-111`), **`wf rm`** (`:42-93`): orthogonal to the four points.

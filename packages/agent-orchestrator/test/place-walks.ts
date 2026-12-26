@@ -560,7 +560,7 @@ const HANDOFF: readonly Walk[] = [
       fs.rmSync(path.join(at, 'gone.txt'));
       const request = { workspace: at, step: 'one', why: ', before its run was forgotten' };
       const first = side.place.askNow('handoff', request);
-      const report = { repo: root, baseRef: base, onto: 'main', branches: [name], diffOf: [], present: [], atBase: [] };
+      const report = { repo: root, baseRef: base, onto: 'main', branches: [name], diffOf: [], atBase: [] };
       return {
         base,
         first,
@@ -694,7 +694,7 @@ const READ: readonly Walk[] = [
 
 const REPORT: readonly Walk[] = [
   {
-    name: "a branch's files changed, added and removed, with their counts, the diff's lines, what is present and the base's text",
+    name: "a branch's files changed, added and removed, with their counts, the diff's lines and the base's text",
     walk: (side, area) => {
       const { root, base } = repoIn(side, area, { 'a.txt': 'one\ntwo\nthree\n', 'gone.txt': 'bye\n', 'dir/in.txt': 'x\n' });
       side.world.branch(root, 'work', { 'a.txt': 'one\n2\nthree\nfour\n', 'new.txt': 'n1\nn2\n', 'gone.txt': null });
@@ -705,7 +705,6 @@ const REPORT: readonly Walk[] = [
           onto: 'main',
           branches: ['work', 'nope'],
           diffOf: ['a.txt', 'new.txt', 'gone.txt', 'dir/in.txt'],
-          present: ['a.txt', 'dir', 'gone.txt', 'nope'],
           atBase: ['a.txt', 'new.txt'],
         }),
       );
@@ -723,14 +722,13 @@ const REPORT: readonly Walk[] = [
           { added: 2, path: 'new.txt', removed: 0, status: 'added' },
         ],
       },
-      present: { work: { 'a.txt': 'file', dir: 'directory', 'gone.txt': 'absent', nope: 'absent' } },
     },
   },
   {
     name: 'a branch is read against the commit it shares with the base, so what the base gained since is none of its changes',
     walk: (side, area) => {
       const { root } = forked(side, area);
-      const request = { repo: root, baseRef: 'main', onto: 'nope', branches: ['work', 'main'], diffOf: [], present: [], atBase: ['b.txt'] };
+      const request = { repo: root, baseRef: 'main', onto: 'nope', branches: ['work', 'main'], diffOf: [], atBase: ['b.txt'] };
       return side.place.askNow('report', request);
     },
     says: {
@@ -739,7 +737,6 @@ const REPORT: readonly Walk[] = [
         atBase: { 'b.txt': null },
         diffs: { main: {}, work: {} },
         files: { main: [], work: [{ added: 1, path: 'b.txt', removed: 0, status: 'added' }] },
-        present: { main: {}, work: {} },
       },
     },
   },
@@ -748,7 +745,7 @@ const REPORT: readonly Walk[] = [
     walk: (side, area) => {
       const { root } = repoIn(side, area);
       const ask = (repo: string, baseRef: string) =>
-        side.place.askNow('report', { repo, baseRef, onto: 'main', branches: [], diffOf: [], present: [], atBase: [] });
+        side.place.askNow('report', { repo, baseRef, onto: 'main', branches: [], diffOf: [], atBase: [] });
       return [ask(root, 'nope'), ask(path.join(area, 'none'), 'main')];
     },
     says: [{ refused: true }, { refused: true }],

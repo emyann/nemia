@@ -531,9 +531,9 @@ export type StepRecord = {
 };
 
 /**
- * A file a closeout named that the run did not have when the step signed off, and why, in a word of a declared file that is missing
- * (`MissingArtifact`, artifacts.ts) — one of those the step can answer, by writing the file where its brief says or taking the name
- * off (`REFUSING`). The record is decoded by its shape, so `why` is text here, and worded by `lackWords`.
+ * A file a closeout named that the run did not have when the step signed off, and why, in a word of `filesLacked` (artifacts.store.ts),
+ * which the step can answer by writing the file where its brief says or taking the name off. The record is decoded by its shape, so `why`
+ * is text here, and worded by `lackWords`.
  */
 export type LackedFile = { path: string; why: string };
 

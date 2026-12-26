@@ -28,7 +28,7 @@ const tagged = (canvas: HTMLElement) =>
 
 /** Every condition met. */
 const met: Play = async ({ canvasElement }) => {
-  await expect(tagged(canvasElement)).toEqual(['Free good', 'Passed good', 'Shipped good']);
+  await expect(tagged(canvasElement)).toEqual(['Free good', 'Passed good', 'Released good']);
   await fits(canvasElement);
 };
 
@@ -76,10 +76,10 @@ export const HOLDS = { met, notWritten, failed, linksOut, byHand, long };
 
 /** The conditions each state is drawn on. */
 export const NAMES = {
-  met: ['turn', 'tests', 'shipped'],
+  met: ['turn', 'tests', 'released'],
   notWritten: ['turn', 'announced', 'tests'],
   failed: ['turn', 'signed'],
-  linksOut: ['shipped'],
+  linksOut: ['released'],
   byHand: ['turn', 'deployed'],
   long: ['turn', 'the-pages-of-every-storefront'],
 } as const satisfies Record<keyof typeof HOLDS, readonly ConditionName[]>;

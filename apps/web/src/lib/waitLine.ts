@@ -54,7 +54,7 @@ type Awaiting = Pick<RunView['steps'][number], 'reason'> & Partial<Frozen<Pick<R
  * The checks a step or a try of it is judged by, in their order: each of several, its one, or none.
  * @param step The step or the try: its check and its checks.
  */
-export const checksOf = ({ check, checks }: Omit<Awaiting, 'reason'>) => checks ?? (check ? [check] : []);
+export const checksOf = (step: Omit<Awaiting, 'reason'>) => step.checks ?? (step.check ? [step.check] : []);
 
 /** The conditions the checks of `step` wait on, in their order. */
 const conditionsOf = (step: Omit<Awaiting, 'reason'>) =>

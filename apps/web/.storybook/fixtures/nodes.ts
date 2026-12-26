@@ -46,7 +46,7 @@ const BUILD = { subject: 'build 142', link: 'https://builds.example.com/acme/sho
 const CONDITIONS = {
   turn: ['True', { reason: 'Free', message: 'Nothing else is in the way.' }],
   tests: ['True', { reason: 'Passed', message: 'Every test of build 142 passed.', ...BUILD }],
-  shipped: ['True', { reason: 'Shipped', message: `Build 142 is live: ${BUILD.link}`, ...BUILD }],
+  released: ['True', { reason: 'Released', message: `Build 142 is live: ${BUILD.link}`, ...BUILD }],
   announced: [null, undefined],
   signed: ['False', { reason: 'Refused', message: 'The signature of build 142 does not match its key.', blocker: SEVERAL }],
   deployed: [

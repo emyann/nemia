@@ -16,6 +16,7 @@ export type { RouteResult } from '../../contracts/node-facts.contract.ts';
  * How what some of a condition's routes lead to stands.
  * @param routes The routes that lead to it.
  * @param said What the condition says of its routing; null while it has answered none.
+ * @public tsverify proves it through this export.
  */
 export const routeResult: RouteResultOf = (routes, said) => {
   if (said === null) return 'open';
@@ -27,8 +28,10 @@ export const routeResult: RouteResultOf = (routes, said) => {
 /**
  * When a node decided or waited, from what is known of it.
  * @param times What is known.
+ * @public tsverify proves it through this export.
  */
-export const nodeClock: NodeClockOf = ({ kind, over, ready, began, changed }) => {
+export const nodeClock: NodeClockOf = (times) => {
+  const { kind, over, ready, began, changed } = times;
   const start = began ? ready : null;
   if (kind === 'route') return over ? { start, end: start } : { start: null, end: null };
   if (!over || changed === null) return { start, end: null };
@@ -49,7 +52,8 @@ const kindIn = (graph: RunDetail['graph'], name: string) => graph.nodes.find((no
  * @param run The run, for its graph.
  * @param step The step, as the run's view has it.
  */
-export function routeShownOf({ graph }: Pick<RunDetail, 'graph'>, step: StepView) {
+export function routeShownOf(run: Pick<RunDetail, 'graph'>, step: StepView) {
+  const { graph } = run;
   if (kindIn(graph, step.name) !== 'condition' || atCurrentTry(step) !== step) return null;
   const said = step.route ?? null;
   const rows = routeStartsOf(graph, step.name).map((start) => ({ ...start, result: routeResult(start.routes, said) }));
@@ -86,6 +90,19 @@ export function conditionsShownOf(step: StepView) {
 /** What the clock of a node is read from. */
 type ClockRun = Pick<RunDetail, 'graph' | 'steps' | 'startedAt'>;
 
+/**
+ * What the phase a node is served in says of its time: whether it has begun and was let go on, so has a time to say, whether that is
+ * over, and whether what stands after it may go on.
+ */
+const TIMED: Record<StepView['phase'], { readonly begun: boolean; readonly over: boolean; readonly done: boolean }> = {
+  pending: { begun: false, over: false, done: false },
+  running: { begun: true, over: false, done: false },
+  waiting: { begun: true, over: false, done: false },
+  succeeded: { begun: true, over: true, done: true },
+  failed: { begun: true, over: true, done: false },
+  stopped: { begun: false, over: true, done: false },
+};
+
 /** The latest of `instants`, in milliseconds; null where none is known. */
 const latestOf = (instants: ReadonlyArray<string | null | undefined>) => {
   const known = instants.flatMap((at) => (at == null || Number.isNaN(Date.parse(at)) ? [] : [Date.parse(at)]));
@@ -98,7 +115,7 @@ const sentAtOf = ({ sent }: StepView) => (sent === undefined ? [] : 'runs' in se
 /** When `step` was done, by the latest instant served of it, else, for a node with a clock of its own, by that; null where it is not. */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it calls itself through what stands before it
 function doneAt(run: ClockRun, step: StepView): number | null {
-  if (step.phase !== 'succeeded') return null;
+  if (!TIMED[step.phase].done) return null;
   const checks = checksOf(step);
   const served = latestOf([
     step.attempts.latest?.endedAt,
@@ -132,12 +149,12 @@ function readyAt(run: ClockRun, name: string) {
 export function nodeClockIn(run: ClockRun, step: StepView) {
   const kind = kindIn(run.graph, step.name);
   const { phase, ...read } = readAt(step);
-  if ((kind !== 'condition' && kind !== 'wait') || phase === 'pending' || phase === 'stopped') return null;
+  if ((kind !== 'condition' && kind !== 'wait') || !TIMED[phase].begun) return null;
   const said = routeShownOf(run, step)?.said ?? null;
   const taken = said?.kind === 'took' || said?.kind === 'proposes' ? said : null;
   return nodeClock({
     kind: kind === 'wait' ? 'wait' : 'route',
-    over: kind === 'wait' ? phase === 'succeeded' || phase === 'failed' : taken !== null,
+    over: kind === 'wait' ? TIMED[phase].over : taken !== null,
     ready: readyAt(run, step.name),
     began: (step.shown ?? 1) === 1 && taken?.by !== 'person',
     changed: kind === 'wait' ? latestOf(checksOf(read).map((check) => check.condition?.lastTransitionTime)) : null,

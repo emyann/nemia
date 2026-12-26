@@ -4,7 +4,9 @@
  * with the budgets it proposes, the words said to it and its cap. Cut from `run.ts`, whose `RunStepStatus` and `RunStatus` hold them.
  */
 import { Schema } from 'effect';
+import { ConditionReason } from './condition-form.ts';
 import { Actor } from './token.ts';
+import { Blocker, remediesSaid } from './remedy.ts';
 import { RoleSubject } from './role.ts';
 import { ChatSpeaker } from './nemia.ts';
 import {
@@ -230,45 +232,6 @@ export const StepLog = Schema.Struct({
 });
 export type StepLog = typeof StepLog.Type;
 
-/**
- * The form of a condition's reason, one statement of it: CamelCase from a capital, letters and digits, 1 to 1024 characters. It has no
- * `u` flag on purpose: Effect writes a pattern into the document only for one that has it, and a client importing the document back
- * refuses a pattern.
- */
-export const CONDITION_REASON_FORM = /^[A-Z][A-Za-z0-9]{0,1023}$/;
-
-/**
- * A condition's reason: a short CamelCase code, the writer's own, as a Kubernetes condition's is. Nemia checks its form and never its
- * vocabulary. A brand, and no closed union, since the words are the writer's: the closed-state rule asks that no door say a kind as a
- * string, and a brand leaves the document as plain as a string.
- */
-export const ConditionReason = Schema.String.annotate({
-  description: "A short CamelCase code the condition's writer gives beside its message, such as Queued; its words are the writer's own.",
-}).pipe(
-  Schema.check(
-    Schema.isPattern(CONDITION_REASON_FORM, {
-      message: 'A reason is a CamelCase code that starts with a capital, letters and digits only, up to 1024 characters: --reason Queued.',
-    }),
-  ),
-  Schema.brand('ConditionReason'),
-);
-export type ConditionReason = typeof ConditionReason.Type;
-
-/** Whether a value is a `ConditionReason`: a string of its form. @param value What is asked. */
-export const isConditionReason = Schema.is(ConditionReason);
-
-/** The form of a condition's subject, one statement of it: one line of 1 to 64 characters, no space at either end, so it is drawn whole. */
-export const CONDITION_SUBJECT_FORM = /^\S(?:.{0,62}\S)?$/;
-
-/** The form of a condition's link, one statement of it: a web address, http or https, of at most 2048 characters and no white space. */
-export const CONDITION_LINK_FORM = /^(?=.{1,2048}$)https?:\/\/\S+$/;
-
-/** Whether a text is a condition's subject (`CONDITION_SUBJECT_FORM`). @param text What is asked. */
-export const isConditionSubject = (text: string) => CONDITION_SUBJECT_FORM.test(text);
-
-/** Whether a text is a condition's link (`CONDITION_LINK_FORM`), so none that runs is one. @param text What is asked. */
-export const isConditionLink = (text: string) => CONDITION_LINK_FORM.test(text);
-
 /** The command that writes a condition by hand, offered where nothing else will write it (`conditionByHand`, condition.ts). */
 export const ConditionByHand = Schema.Struct({
   reason: Schema.Literals(BY_HAND_REASONS).annotate({
@@ -326,6 +289,11 @@ export const StepCondition = Schema.Struct({
     description:
       "What the writer said unblocks a False: recheck (run the check again), retry (try the step again) or person (a person's own fix first); null where it said none, or wrote none.",
   }),
+  remedies: Schema.optionalKey(
+    remediesSaid(
+      'The ways out its writer gave with a False, the recommended one first, in the form it wrote them; absent where it gave none. The check it is on says them with their lines, in blocker.',
+    ),
+  ),
   byHand: Schema.optionalKey(ConditionByHand),
   by: Schema.optionalKey(Actor),
 }).annotate({
@@ -368,6 +336,7 @@ export const StepCheck = Schema.Struct({
       "Whose memory ran out where the kernel's OOM killer ended a process of the check: the machine's, or the check's own limit; null where it killed none.",
   }),
   condition: Schema.optionalKey(StepCondition),
+  blocker: Schema.optionalKey(Blocker),
 }).annotate({ identifier: 'StepCheck' });
 export type StepCheck = typeof StepCheck.Type;
 

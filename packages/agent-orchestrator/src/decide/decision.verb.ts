@@ -122,7 +122,8 @@ const answered = (read: DecisionRead | DecisionUnjudged) => read;
  * decide (`Decidable`), with the branches read: the ones the run awaits, or the result steps' while
  * a run still running has a step waiting on you, and every branch a step worked on when no terminal step has one (`branchesToRead`), never
  * the base branch of a run that cut worktrees, each read from the run's place on this read (`changesOf`). What the place could not say is
- * an `error` on its entry, never a failed read. A folder run has no repository to ask, and a run that worked on its base branch itself no
+ * an `error` on its entry, never a failed read. What stops each step waiting on you is a blocker for each check that did not pass, off the
+ * same reading (`blockers`). A folder run has no repository to ask, and a run that worked on its base branch itself no
  * standings. Beside them, the files each step waiting on you named (`filesWaiting`) and the questions it asks now (`questionsWaiting`).
  *
  * Fails with `NotFound` for a run the store does not have.
@@ -135,6 +136,14 @@ export const decisionRead = Effect.fn('decisionRead')(function* (id: string, how
     return answered({ run, decision: { nothing: `cancelled at ${run.cancelledAt} — nothing to decide` }, touched: [], results: [] });
   return answered(yield* decisionOf(at, how));
 });
+
+/** What stops each step waiting on you, a blocker for each of its checks that did not pass; nothing where none is stopped. */
+const blockersOf = (waitingOnYou: readonly string[], checks: StepsReading['checks']) => {
+  const blockers = waitingOnYou.flatMap((step) =>
+    (checks.get(step) ?? []).flatMap(({ name, blocker }) => (blocker === undefined ? [] : [{ step, check: name, blocker }])),
+  );
+  return blockers.length ? { blockers } : {};
+};
 
 /** A run's decision off its one reading (`decisionRead`, which reads it). */
 const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionHow) {
@@ -181,6 +190,7 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
     cost: decided.runCostSaid,
     overBudget: decided.overBudgetLine ?? null,
     ...loaded,
+    ...blockersOf(judged.waitingOnYou, at.checks),
     commands: decided.commands,
     awaiting: d.kind === 'awaiting' ? { branches: d.branches, direct: d.direct } : null,
     collisions,

@@ -6,17 +6,25 @@
  * no check of (`Invalid`), a try the step is not on (`Conflict`), a session of the step itself (`Forbidden`, `OwnStep`) and a program
  * of the factory whose `writes:` does not name the condition (`Forbidden`, `unwritten`). Then what the write says is judged
  * (`saidAllowed`): a program that declares its states for the condition gives one of them, and a subject and a link have their forms
- * (`Invalid`). A name that is one of the step's own asks
+ * (`Invalid`); and the ways out it gives go with a False alone, each a command it could run (`remediesAllowed`). A name that is one of the
+ * step's own asks
  * (`x-shape: asks`) is a person's word on a thing to do, kept with who gave it (`askWriteAllowed`).
  */
 import {
+  type Act,
+  ACT_WORDS,
   type Actor,
+  type ActRefused,
+  actJudged,
+  actLine,
   CHECK_UNBLOCKS,
   CONDITION_WORDS,
   type CauseCode,
   ConditionReason,
   isConditionLink,
   isConditionSubject,
+  Remedies,
+  type Remedy,
   WRITTEN_CONDITION_STATUSES,
 } from 'objects';
 import { Effect, Schema } from 'effect';
@@ -139,10 +147,10 @@ const askNamed = Effect.fnUntraced(function* (run: Run, spec: StepSpec, conditio
 
 /**
  * Refuses a word on an ask (`askWriteRefused`), each naming the fix: one no person writes (`Forbidden`), one on a wait, which the work it
- * names meets (`Invalid`), one on another try (`Conflict`), and one with `--unblock`, which a check alone takes.
+ * names meets (`Invalid`), one on another try (`Conflict`), and one with `--unblock` or `--remedies`, which a check alone takes.
  */
 const askWriteAllowed = (
-  { runId, step, condition, status, try: n, unblock, caller }: Omit<ConditionInput, 'message' | keyof Said>,
+  { runId, step, condition, status, try: n, unblock, remedies, caller }: Omit<ConditionInput, 'message' | keyof Said>,
   ask: StepAskSaid,
   currentTry: number,
 ) => {
@@ -171,12 +179,13 @@ const askWriteAllowed = (
         message: `${step} is on try ${currentTry}, and this speaks of try ${n}: a thing to do is ticked for the try the step is on. Write it again: ${line} --try ${currentTry}.`,
       }),
     );
-  return unblock === undefined
+  const [key] = [...(unblock === undefined ? [] : ['unblock']), ...(remedies === undefined ? [] : ['remedies'])];
+  return key === undefined
     ? Effect.void
     : Effect.fail(
         new Invalid({
-          details: at('FieldValueInvalid', 'payload.unblock'),
-          message: `--unblock says who unblocks a check, and ${condition} is a thing to do. Leave it out: ${line}.`,
+          details: at('FieldValueInvalid', `payload.${key}`),
+          message: `--${key} says how a check is unblocked, and ${condition} is a thing to do. Leave it out: ${line}.`,
         }),
       );
 };
@@ -196,15 +205,98 @@ export const ConditionInput = Schema.Struct({
   reason: Schema.optionalKey(ConditionReason),
   subject: Schema.optionalKey(Schema.String),
   link: Schema.optionalKey(Schema.String),
+  remedies: Schema.optionalKey(Remedies),
   caller: CallerGiven,
 });
 export type ConditionInput = typeof ConditionInput.Type;
+
+/** The cause code of each refusal of an act. */
+const CAUSES = {
+  CommandUnknown: 'FieldValueNotSupported',
+  ArgumentUnknown: 'FieldValueNotSupported',
+  ArgumentRequired: 'FieldValueRequired',
+  ArgumentInvalid: 'FieldValueInvalid',
+  ArgumentsDisagree: 'FieldValueInvalid',
+  CheckRefused: 'FieldValueInvalid',
+} as const satisfies Record<ActRefused['reason'], CauseCode>;
+
+/** What is wrong with an act and what mends it, by why it is refused. */
+const SAID: Readonly<Record<ActRefused['reason'], (act: Act, argument: string | null) => string>> = {
+  CommandUnknown: ({ command }) =>
+    `${command} is no command a remedy may run. Name one of runs, cards, factories or definitions, or say it in words: {"name": …, "hint": "…"}.`,
+  ArgumentUnknown: ({ command }, argument) => `nemia ${command} takes no argument ${argument}. Leave it out (nemia ${command} --help).`,
+  ArgumentRequired: ({ command }, argument) =>
+    `nemia ${command} needs ${argument}. Give it a value, a choice, or an open word the person fills: {"open": "${argument}"}.`,
+  ArgumentInvalid: ({ command }, argument) =>
+    `What ${argument} is given is not of the kind nemia ${command} takes there. Give each value as its help says (nemia ${command} --help).`,
+  ArgumentsDisagree: (act) =>
+    `Its arguments say different things, and its line would be read otherwise: ${actLine(ACT_WORDS, act)}. Keep one of them.`,
+  CheckRefused: (act) =>
+    `nemia ${act.command} refuses these arguments as they are: ${actLine(ACT_WORDS, act)}. Type it to read why, and mend them.`,
+};
+
+/** Where in the write an act is wrong: its command, its arguments, or one of them. */
+const fieldOf = ({ reason, argument }: ActRefused) =>
+  reason === 'CommandUnknown' ? 'command' : argument === null ? 'args' : `args.${argument}`;
+
+/** The first act of `remedies` that may not be kept, with why and its place in the write, undefined where each may. */
+const firstRefused = (remedies: readonly Remedy[]) =>
+  remedies
+    .flatMap((remedy, at) =>
+      ('acts' in remedy ? remedy.acts : []).map((act, nth) => ({
+        act,
+        refused: actJudged(ACT_WORDS, act),
+        place: `payload.remedies[${at}].acts[${nth}]`,
+        name: remedy.name,
+      })),
+    )
+    .flatMap((one) => (one.refused === null ? [] : [{ ...one, refused: one.refused }]))[0];
+
+/**
+ * Refuses remedies beside a status that is not False, and an act its command does not take, naming the remedy and its place in the write.
+ * @param written The run, the line that writes the condition, its status, and the remedies the write gives, undefined for none.
+ */
+const remediesAllowed = ({
+  runId,
+  line,
+  status,
+  remedies,
+}: {
+  readonly runId: string;
+  readonly line: string;
+  readonly status: string;
+  readonly remedies: Remedy[] | undefined;
+}) => {
+  const invalid = (reason: CauseCode, field: string, message: string) =>
+    Effect.fail(new Invalid({ details: { kind: 'Run', name: runId, causes: [{ reason, field }] }, message }));
+  if (remedies === undefined) return Effect.void;
+  if (status !== 'False')
+    return invalid(
+      'FieldValueInvalid',
+      'payload.remedies',
+      `Remedies are the ways out of a False, and here the status is ${status}. Write --status False, or leave them out: ${line}.`,
+    );
+  const found = firstRefused(remedies);
+  if (found === undefined) return Effect.void;
+  const { act, refused, place, name } = found;
+  return invalid(
+    CAUSES[refused.reason],
+    `${place}.${fieldOf(refused)}`,
+    `The remedy "${name}": ${SAID[refused.reason](act, refused.argument)}`,
+  );
+};
 
 /** What a write says of its condition as the fields it is kept in, each absent where the writer gave none. */
 const saidKept = ({ reason, subject, link }: Said) => ({
   ...(reason === undefined ? {} : { reason }),
   ...(subject === undefined ? {} : { subject }),
   ...(link === undefined ? {} : { link }),
+});
+
+/** What a False's writer gave of its way out as the fields it is kept in, each absent where the writer gave none. */
+const wayOutKept = ({ unblock, remedies }: Pick<ConditionInput, 'unblock' | 'remedies'>) => ({
+  ...(unblock === undefined ? {} : { unblock }),
+  ...(remedies === undefined ? {} : { remedies }),
 });
 
 /** Who writes a condition, as its refusals read them: an agent by its run and step and what its program writes, a person by none. */
@@ -245,13 +337,14 @@ export const CONDITION: Served<
     reason?: ConditionReason;
     subject?: string;
     link?: string;
+    remedies?: Remedy[];
   },
   ConditionInput
 > = {
   ...CONDITION_WORDS,
   input: ConditionInput,
   handler: Effect.fnUntraced(function* (given: ConditionInput) {
-    const { runId, step, condition, status, try: n, message, unblock, caller } = given;
+    const { runId, step, condition, status, try: n, message, unblock, remedies, caller } = given;
     const door = yield* RunDoor;
     if (!(yield* door.runs.exists(RunId.read(runId))))
       return yield* Effect.fail(
@@ -305,7 +398,9 @@ export const CONDITION: Served<
           message: `${step} is on try ${currentTry}, and this speaks of try ${n}: a status is written for the try the step is on. Write it again for try ${currentTry}: nemia condition ${runId} ${step} ${condition} --status ${status} --try ${currentTry}.`,
         }),
       );
-    yield* saidAllowed({ runId, condition, line: `nemia condition ${runId} ${step} ${condition} --status ${status}` }, declared, given);
+    const line = `nemia condition ${runId} ${step} ${condition} --status ${status}`;
+    yield* saidAllowed({ runId, condition, line }, declared, given);
+    yield* remediesAllowed({ runId, line, status, remedies });
     return yield* door.asks.condition(RunId.read(runId), {
       step,
       name: condition,
@@ -314,7 +409,7 @@ export const CONDITION: Served<
       message,
       at: new Date().toISOString(),
       by: caller.kind === 'agent' ? caller.agent : null,
-      ...(unblock === undefined ? {} : { unblock }),
+      ...wayOutKept(given),
       ...saidKept(given),
     });
   }),

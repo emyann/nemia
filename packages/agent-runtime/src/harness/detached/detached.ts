@@ -387,7 +387,7 @@ const ANSWER_FILE = 'closeout.json';
 
 /**
  * The ends of the JSON files beside a run's that are not run files: its schema, its MCP config, its spawn request, and the closing
- * statement of a run started before it had a folder of its own.
+ * statement a kept run of a former runtime left there, which nothing reads and a forget of the run removes.
  */
 const NO_RUN_FILES = [`.${ANSWER_FILE}`, '.schema.json', '.mcp.json', '.request.json'];
 
@@ -401,7 +401,7 @@ export const runPathOf = (spec: Pick<HarnessSpec, 'name'>, root: string, name: s
 
 /**
  * Where the session of the run of `spec` under `name` wrote `file` (`writtenFile`), for its runner to read as what a session wrote.
- * Undefined where what stands at its folder's path is none of the runner's making.
+ * Undefined where no folder stands at its folder's path.
  * @param spec The harness, by its name.
  * @param root The runtime's store, whose `runs` folder keeps each harness's runs.
  * @param name The run's name.

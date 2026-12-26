@@ -25,7 +25,7 @@ export default {
    * of the call no role granted — so each page after it reads the store as seeded.
    */
   name: 'say-peer',
-  route: `/runs/${SAYING.run}/steps/${SAYING.step}`,
+  route: `/runs/${SAYING.run}/steps/${SAYING.step}/session`,
   follows: true,
   expect: async (page) => {
     const taskId = `${SAYING.run}-${SAYING.step}`;

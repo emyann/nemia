@@ -247,10 +247,7 @@ export default {
     if (asked?.step !== gated || asked?.try !== 2 || asked?.mode !== 'continue' || asked?.message !== GATED.objection) {
       throw new Refused(`the send-back is written as wf retry --message writes it — the run's ask ${ask} holds ${JSON.stringify(asked)}`);
     }
-    await expectVisible(
-      section.locator(`[data-sent-ask="${gated}"]`),
-      `${gated}'s section says the send-back is sent`,
-    );
+    await expectVisible(section.locator(`[data-sent-ask="${gated}"]`), `${gated}'s section says the send-back is sent`);
     await expectCount(gateOf(page), 0, 'and offers the gate no more: it is sent back');
     await settled(page);
     await photograph(page, path.join(OUT, `gate-sent-back-${await themeOf(page)}.png`), { fullPage: true });

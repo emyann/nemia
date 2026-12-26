@@ -22,7 +22,7 @@ function Row({ condition, row }: { condition: string; row: RouteRow }) {
         {RESULTS[row.result]}
       </Body>
       <Body size="medium" component="span" colorRole="on-surface-variant" className="min-w-0 basis-full wrap-anywhere">
-        <span className={HEAD_WORDS}>when {condition} is </span>
+        <span className={HEAD_WORDS}>When {condition} is </span>
         {row.routes.join(' or ')}
       </Body>
     </li>

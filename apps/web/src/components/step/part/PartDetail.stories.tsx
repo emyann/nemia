@@ -67,6 +67,15 @@ const meta = { title: 'Run/PartDetail', component: Refused } satisfies Meta<type
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Whether each fold's chevron is turned, by the fold's title, where a detail is open. */
+const chevrons = (canvas: HTMLElement) =>
+  Object.fromEntries(
+    [...canvas.querySelectorAll('[data-slot="disclosure-trigger"]')].map((trigger) => [
+      trigger.textContent.trim(),
+      getComputedStyle(trigger.querySelector('[data-slot="disclosure-indicator"]')!).rotate !== 'none',
+    ]),
+  );
+
 const JUDGED = ['Bash(npm run build -- --mode production)', 'WebFetch'];
 const UNJUDGED: Denied['unchecked'] = [
   { call: 'Bash(npm test -- packages/checkout/test/totals.test.ts)', reason: 'NoVerdict' },
@@ -140,12 +149,17 @@ export const Told: StoryObj<typeof Detail> = {
   play: async ({ canvasElement }) => {
     const user = userEvent.setup();
     await user.click(within(canvasElement).getByRole('button', { name: 'Detail' }));
-    await user.click(await within(canvasElement).findByText('Told'));
+    await user.click(await within(canvasElement).findByRole('button', { name: 'Told' }));
+    await expect(chevrons(canvasElement), 'a closed fold is drawn closed inside an open one').toEqual({
+      Detail: true,
+      'Its spec': false,
+      Told: true,
+      'Its time': false,
+      Debug: false,
+    });
     const fold = canvasElement.querySelector('[data-told]')!;
     await expect(fold.querySelector('[data-layer="policy"] h4')?.textContent, 'each layer an h4').toBe('5. Policy');
-    await expect(fold.querySelector('[data-layer="policy"] [data-markdown] h5')?.textContent, 'its `###` one under').toBe(
-      'true — on GitHub',
-    );
+    await expect(fold.querySelector('[data-layer="policy"] [data-markdown] h5')?.textContent, 'its `###` one under').toBe('On GitHub');
     await expect(skippedHeadings(canvasElement), 'no level skipped').toEqual([]);
   },
 };

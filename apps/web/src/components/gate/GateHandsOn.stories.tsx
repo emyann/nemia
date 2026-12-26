@@ -89,6 +89,29 @@ export const GateView: Story = {
   },
 };
 
+/** The way to the whole of what the step made, reached by the keyboard: ringed all round, and nothing around it clips the ring. */
+export const ReadFocused: Story = {
+  args: { width: 640, closeout: viewedCloseout() },
+  play: async ({ canvas, canvasElement }) => {
+    const read = canvas.getByRole('link', { name: 'Read the spec' });
+    for (let left = 20; document.activeElement !== read && left > 0; left -= 1) await userEvent.tab();
+    await expect(read).toHaveFocus();
+    const ring = read.querySelector('[data-cut-ring]');
+    await expect(ring, 'its ring is drawn').toBeVisible();
+    const at = ring!.getBoundingClientRect();
+    for (let box = read.parentElement; box !== null && box !== canvasElement; box = box.parentElement) {
+      const { overflowX, overflowY, clipPath } = getComputedStyle(box);
+      if (overflowX === 'visible' && overflowY === 'visible' && clipPath === 'none') continue;
+      const edge = box.getBoundingClientRect();
+      await expect(
+        at.left >= edge.left && at.right <= edge.right && at.top >= edge.top && at.bottom <= edge.bottom,
+        'none of it is cut',
+      ).toBe(true);
+    }
+    await settled(canvasElement);
+  },
+};
+
 /** The same with room: the text and the three risks are whole, and the way to all nine still stands. */
 export const GateViewWide: Story = {
   args: { width: 900, closeout: viewedCloseout() },

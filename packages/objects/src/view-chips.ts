@@ -69,7 +69,8 @@ const titleOf = (node: Node, output: Output) => {
  * that holds something is without a chip, and what holds nothing has none.
  * @param view The view, as the closeout serves it.
  * @param output The closeout's output, by field.
- * @param thing What the step produces, which names the first chip; null where it declares nothing, and the chip is `report`.
+ * @param thing What the step produces, which names the first chip; null where it declares nothing. The first chip is `report` then, and
+ *   where another chip has the thing's name already, so no two chips are called the same.
  */
 export function viewChipsOf(view: ServedView, output: Output, thing: string | null) {
   const held = view.elements[view.root]?.children ?? [];
@@ -93,9 +94,7 @@ export function viewChipsOf(view: ServedView, output: Output, thing: string | nu
         nodes: [key],
       } satisfies ViewChip;
     });
-  const chips: ViewChip[] = [
-    ...(first.length === 0 ? [] : [{ key: view.root, name: thing ?? 'report', count: null, nodes: first }]),
-    ...own,
-  ];
+  const named = thing === null || own.some((chip) => chip.name === thing) ? 'report' : thing;
+  const chips: ViewChip[] = [...(first.length === 0 ? [] : [{ key: view.root, name: named, count: null, nodes: first }]), ...own];
   return chips;
 }

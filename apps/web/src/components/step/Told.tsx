@@ -12,6 +12,7 @@ import { Body, Label, Tag } from '@/components/ui/ds';
 import type { StepLayers, TaskPart } from '../../lib/api/layers.ts';
 import { RouteLink } from '../agent/AgentParts';
 import { Markdown } from '../markdown/Markdown';
+import { Fold } from './part/Fold';
 import type { Frozen } from '../../lib/frozen';
 
 /**
@@ -78,10 +79,11 @@ export function Told({
   if (!told && !layers) return null;
   return (
     <Body size="medium" component="div" className="contents">
-      <details data-told open={open}>
-        <summary className="cursor-pointer text-on-surface-variant hover:text-on-surface">{filed ? 'Told' : 'Would be told'}</summary>
-        {layers ? <Layers layers={layers} parts={parts} /> : <Words level={4} text={told ?? ''} />}
-      </details>
+      <div data-told>
+        <Fold name="told" title={filed ? 'Told' : 'Would be told'} open={open}>
+          {layers ? <Layers layers={layers} parts={parts} /> : <Words level={4} text={told ?? ''} />}
+        </Fold>
+      </div>
     </Body>
   );
 }
@@ -92,7 +94,7 @@ export function Told({
  */
 function Layers({ layers, parts }: { layers: Frozen<StepLayers>; parts: Frozen<TaskPart[]> | null }) {
   return (
-    <div className="mt-2 flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       {layers.agent === null ? (
         <Body size="small" colorRole="on-surface-variant">
           {noAgent}

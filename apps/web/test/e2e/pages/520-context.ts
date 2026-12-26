@@ -193,8 +193,7 @@ async function onTheCard(page: Page, what: string) {
  */
 async function onTheRunPage(page: Page, what: string) {
   const section = await openFold((await openedPart(page, 'implement')).locator('[data-part-detail]'), 'detail');
-  const fold = section.locator('details[data-told]');
-  if (!(await fold.evaluate((el) => (el as HTMLDetailsElement).open))) await fold.locator('summary').click();
+  const fold = await openFold(section, 'told');
   const blocks = fold.locator('[data-layer="task"] section[data-from-run]');
   await expectCount(blocks, 3, 'a block for each run it was handed');
   const hows = await blocks.evaluateAll((all) => all.map((el) => el.getAttribute('data-how')));

@@ -12,6 +12,7 @@
 import { AnimatePresence, LayoutGroup, LazyMotion, m, useIsPresent, useReducedMotion } from 'motion/react';
 import { useEffect, useState, type ComponentPropsWithoutRef, type ComponentType, type ElementType, type ReactNode } from 'react';
 import { RecipesProvider } from '@/components/ui/ds';
+import { extendDisclosureRecipe } from '@/components/ui/ds/components/Disclosure';
 import { extendGridListRecipe } from '@/components/ui/ds/components/GridList';
 import { extendTableRecipe } from '@/components/ui/ds/components/Table';
 import { MOTION, motionOf, pageWayOf, type PageWay } from '@/lib/motion';
@@ -26,10 +27,22 @@ const loadFeatures = () => import('@/lib/motionFeatures').then((file) => file.de
 const STILL_ROWS = { slots: { base: 'motion-safe:data-glides:[--glide-time:initial]' } };
 
 /**
+ * A fold's chevron turned by its own fold alone: the kit turns it under any open one around it, so a closed fold inside an open one read as
+ * open, with nothing under it.
+ */
+const OWN_CHEVRON = {
+  slots: {
+    indicator:
+      'group-data-expanded/disclosure:rotate-none group-data-expanded/disclosure:group-aria-expanded/disclosure-trigger:rotate-180',
+  },
+};
+
+/**
  * The board's recipes over the kit's: a table's and a grid list's rows never travel, since a sort is a new page of results, and a FAB and
- * the surface a FAB or a button grows into wear the look's cut, as does a switch that is on.
+ * the surface a FAB or a button grows into wear the look's cut, as does a switch that is on; and a fold's chevron says its own fold alone.
  */
 const RECIPES = {
+  disclosure: extendDisclosureRecipe(OWN_CHEVRON),
   table: extendTableRecipe(STILL_ROWS),
   gridList: extendGridListRecipe(STILL_ROWS),
   button: growButtonRecipe,

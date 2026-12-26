@@ -1,5 +1,6 @@
 /**
- * What a wait stands on: each condition with its result, what its writer said with what it is about, and when it was last written; the
+ * What a wait stands on: each condition with its result and when it was last written, and under them what its writer said and the link to
+ * what it is about, in the view's whole width; the
  * names of the fixes of one that failed, which are pressed where the page asks for them; and, where nothing else will write one, why and
  * the command that does. Read from the context alone. Nothing moves as a condition is written.
  */
@@ -13,16 +14,26 @@ import { Instant } from '../time/Instant';
 import { Columns, COLUMNS_ROW, HEAD_WORDS } from './Columns';
 import { Dash } from './Values';
 
-/** What the writer said, whole, then the link to what it is about; a dash where nothing is written. */
+/** What the writer said, whole, and on a line of its own the link to what it is about; nothing where nothing is written. */
 function Said({ line }: Pick<ConditionShown, 'line'>) {
-  if (line.message === null && line.subject === null && line.link === null) return <Dash />;
+  if (line.message === null && line.subject === null && line.link === null) return null;
   return (
-    <Body size="medium" component="p" colorRole="on-surface-variant" className="m-0 whitespace-pre-line wrap-anywhere">
-      {line.message !== null && <span data-condition-message={line.name}>{unlinked(line.message, line.link)}</span>}{' '}
-      <span className="inline-flex max-w-full align-baseline">
+    <>
+      {line.message !== null && (
+        <Body
+          size="medium"
+          component="p"
+          colorRole="on-surface-variant"
+          data-condition-message={line.name}
+          className="m-0 whitespace-pre-line wrap-anywhere"
+        >
+          {unlinked(line.message, line.link)}
+        </Body>
+      )}
+      <span className="flex max-w-full min-w-0 empty:hidden">
         <ConditionSubject line={line} />
       </span>
-    </Body>
+    </>
   );
 }
 
@@ -34,7 +45,7 @@ function Row({ line, byHand, writtenAt, fixes }: ConditionShown) {
         {line.name}
       </Body>
       <span className="flex min-w-0">{line.tag === null ? <Dash /> : <ConditionTag line={line} />}</span>
-      <div className="order-last flex min-w-0 basis-full flex-col gap-1.5 @3xl/view:order-none">
+      <div className="order-last flex min-w-0 basis-full flex-col gap-1.5 empty:hidden @3xl/view:col-span-full">
         <Said line={line} />
         {fixes.length > 0 && (
           <Body size="small" component="p" data-condition-fixes className="m-0 wrap-anywhere">
@@ -74,8 +85,8 @@ export function Conditions({ context }: { context: ViewContext }) {
   return (
     <Columns
       name={`What ${step} waits on`}
-      heads={['Waits on', 'Result', 'Said', 'At']}
-      columns="@3xl/view:grid-cols-[fit-content(12rem)_fit-content(12rem)_minmax(0,1fr)_auto]"
+      heads={['Waits on', 'Result', 'At']}
+      columns="@3xl/view:grid-cols-[fit-content(18rem)_minmax(0,1fr)_auto]"
       lastAtEnd
     >
       {conditions.map((condition) => (

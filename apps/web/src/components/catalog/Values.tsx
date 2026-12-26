@@ -40,7 +40,7 @@ export function List({ items, all }: { items: readonly unknown[]; all?: OpensAll
   if (items.length === 0) return <Dash />;
   return (
     <Cut all={all} of={items}>
-      <ul className="list-disc space-y-1 pl-4 marker:text-on-surface-variant">
+      <ul className="list-disc space-y-1 pl-5 marker:text-on-surface-variant">
         {items.map((item, i) => (
           <li key={i}>
             <div data-cut-box className={all && CUT_AT.item}>

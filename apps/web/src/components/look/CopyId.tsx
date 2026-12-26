@@ -34,14 +34,14 @@ const ID = 'font-mono whitespace-nowrap text-on-surface-variant';
 /** How a whole id is drawn where it may wrap: it breaks anywhere inside its line, and the control stays beside its last line. */
 const WRAPPED_ID = 'min-w-0 font-mono whitespace-normal text-on-surface-variant [overflow-wrap:anywhere]';
 
-/** `text` with each of a command's flags kept on one line: it may break before `--add-on`, never after its hyphens. */
-const flagsWhole = (text: string) =>
-  text.split(/((?<=\s)--?[a-z][a-z-]*)/).map((part, at) =>
-    at % 2 === 0 ? (
+/** `text` with each of its words kept on one line that has the room for it: a command breaks between them, never at a hyphen inside one. */
+const wordsWhole = (text: string) =>
+  text.split(/(\s+)/).map((part, at) =>
+    at % 2 === 1 ? (
       part
     ) : (
       // oxlint-disable-next-line react/no-array-index-key -- a part is its place in the text
-      <span key={at} className="whitespace-nowrap">
+      <span key={at} className="inline-block max-w-full">
         {part}
       </span>
     ),
@@ -55,7 +55,7 @@ const flagsWhole = (text: string) =>
  * the hue of a session at work for that moment, and the whole id in the kit's tooltip, on hover and on focus; what is copied is always
  * the whole id. `room` is how many characters wide the id is drawn at least, so that ids of different lengths given the same room hold
  * their controls, and what follows, at one edge. `wrap` lets the whole id break across lines inside the room it is given, the control
- * staying inside beside it, for a card whose name may be longer than the card is wide; a command's flag stays whole.
+ * staying inside beside it, for a card whose name may be longer than the card is wide; a command breaks between its words.
  *
  * @param props.id - the run's id or the card's name, which is what is copied.
  * @param props.short - show the id's last four characters alone.
@@ -107,7 +107,7 @@ export function CopyId({
           style={room ? { minWidth: `${room}ch` } : undefined}
           className={wrap ? WRAPPED_ID : ID}
         >
-          {wrap ? flagsWhole(id) : id}
+          {wrap ? wordsWhole(id) : id}
         </Body>
       )}
       <IconButton

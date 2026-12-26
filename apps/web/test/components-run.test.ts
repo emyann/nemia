@@ -545,15 +545,9 @@ test("runAsksOf: a line per ask, each of its kind and step — the result to dec
   const asked = needing('failed ✗ check (exit 1)', {}, { waitingOnYou: [] });
   const tried = {
     ...asked,
-    steps: [
-      { ...asked.steps[0], pendingAsk: { act: 'retry' as const, at: null } },
-    ],
+    steps: [{ ...asked.steps[0], pendingAsk: { act: 'retry' as const, at: null } }],
   };
-  assert.deepEqual(
-    kinds(tried),
-    [['sent', 'review']],
-    'an answer sent asks nothing more, and is said until the run picks it up',
-  );
+  assert.deepEqual(kinds(tried), [['sent', 'review']], 'an answer sent asks nothing more, and is said until the run picks it up');
   assert.deepEqual(kinds(endingRun()), [['decide', 'ship']], "the ending's approval is the result to decide, and is not asked for twice");
   assert.deepEqual(kinds(needing('running (working)', {}, { waitingOnYou: [] })), [], 'a step at work asks nothing');
   assert.deepEqual(kinds({ ...atGate(), cancelledAt: at }), [], 'a run called off asks nothing');

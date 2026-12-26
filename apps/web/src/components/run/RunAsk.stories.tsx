@@ -62,9 +62,21 @@ const ASKED_FOR = {
     ...FAILED.steps[0],
     name,
     asked: { ...FAILED.steps[0].asked, try: 2 },
+    pendingAsk: { act: 'retry', at: '2026-11-11T09:00:00.000Z' },
     note: 'Try once more.',
   })),
 } as RunDetail;
+
+/** The run at its gate, approved, the run not having picked the approval up yet. */
+const APPROVED = {
+  ...WAITS_ON_YOU,
+  steps: WAITS_ON_YOU.steps.map((step) =>
+    WAITS_ON_YOU.waitingOnYou.includes(step.name)
+      ? { ...step, pendingAsk: { act: 'approve' as const, at: '2026-11-11T09:00:00.000Z' } }
+      : step,
+  ),
+} satisfies RunDetail;
+
 const ONE_AFTER_ANOTHER = [WAITS_ON_YOU, ASKED_FOR, WAITS_ON_YOU].map((run) => ({ run, client: clientFor(run) }));
 
 /** The run's ask as it is read again, one state after another, at each press. */
@@ -87,4 +99,26 @@ function ReadAgain({ width }: { width: number }) {
 export const AskedForAgain: Story = {
   args: { run: WAITS_ON_YOU, width: 640 },
   render: ({ width }) => <ReadAgain width={width} />,
+};
+
+/** The gate's place once its approval is sent: the step, its one word, and Approve greyed with the look's wait, which takes no press. */
+export const Sent: Story = {
+  args: { run: APPROVED, width: 640 },
+  play: async ({ canvas, canvasElement }) => {
+    const button = canvas.getByRole('button', { name: /^Approve .*, sent$/ });
+    await expect(button).toBeDisabled();
+    await expect(button.querySelector('[data-pending]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-gate-place]'), 'no gate left to press').toBeNull();
+    await expect(canvas.getAllByRole('button')).toHaveLength(1);
+  },
+};
+
+/** The same in a narrow column: its button under its words. */
+export const SentNarrow: Story = {
+  args: { run: APPROVED, width: 328 },
+  play: async ({ canvas, canvasElement }) => {
+    const button = canvas.getByRole('button', { name: /^Approve .*, sent$/ });
+    await expect(button).toBeDisabled();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
 };

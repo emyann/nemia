@@ -16,8 +16,8 @@ export function SentPress({ sent }: { sent: Sent }) {
   return (
     <span title={sent.said} className="inline-flex shrink-0">
       <CutPress isDisabled data-sent={sent.step} aria-label={`${sent.face} ${sent.step}, ${PERSON['answer-sent'].rail}`}>
-        <span className="inline-flex items-center gap-2">
-          <Pending size={18} />
+        <span className="flex items-center gap-1">
+          <Pending size={16} />
           {sent.face}
         </span>
       </CutPress>

@@ -4,7 +4,7 @@
  * draws it gives where it is pressed (`press`), and none for a record. Laid out by the room it has.
  */
 import { useId, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import { ACT_WORDS, actAsked, type Blocker } from 'objects';
 import { CopyId, CutFrame, CutPress, CutSelect, CutTextField, Moving, MovingGroup } from '@/components/look';
@@ -12,26 +12,12 @@ import { Body, Button, ModalDialog, Tag, Title } from '@/components/ui/ds';
 import { mayKey, mayQuery, type CallMay } from '@/lib/api/roles';
 import { CUT_MODAL } from '@/lib/classes';
 import { fixStandOf } from '@/lib/fixStand';
-import { pressFrom } from '@/lib/pressFrom';
 import { FIXES } from '@/lib/words';
-import { askOf, filledOf, givenAt, givenKey, runPress, type Commands, type Filled, type Given } from './fix';
+import { givenKey, type Commands, type Filled, type Given } from './fix';
+import { usePress, type BlockedPress } from './usePress';
 
 /** A fix of what blocks. */
 type Fix = Blocker['remedies'][number];
-
-/** Where a blocker is pressed: what the page that draws it knows, and the part does not. */
-export type BlockedPress = {
-  /** The namespace of what is blocked, which its commands act in. */
-  readonly namespace: string;
-  /** Whether its first press is the page's one filled action. */
-  readonly lead: boolean;
-  /** Whether `fix` is still offered, by a read made now: a press of one that is not sends nothing. */
-  readonly stands: (fix: Fix) => Promise<boolean>;
-  /** Reads again what a press moved. */
-  readonly moved: () => Promise<unknown>;
-  /** Called once every command of a press went. */
-  readonly done: () => void;
-};
 
 /** Narrow, everything of a fix takes its whole width; from 28rem its fields and its press stand beside one another. */
 const FIX = 'flex min-w-0 flex-col items-stretch gap-3 @md:items-start';
@@ -43,12 +29,16 @@ const labelOf = (key: string) => {
 };
 
 /** What the caller may do of each command, before and after the roles are read, and the roles that would let them do what they may not. */
-function maySaid(acts: Commands['acts'], press: BlockedPress, read: { data?: Readonly<Record<string, CallMay>> | undefined; isError: boolean }) {
+function maySaid(
+  acts: Commands['acts'],
+  press: BlockedPress,
+  read: { data?: Readonly<Record<string, CallMay>> | undefined; isError: boolean },
+) {
   const each = acts.map((act) => {
     const asked = actAsked(ACT_WORDS, act, press.namespace);
-    if (asked === null || read.isError) return { may: 'unread', roles: [] } satisfies CallMay as CallMay;
-    if (read.data === undefined) return { may: 'reading', roles: [] } satisfies CallMay as CallMay;
-    return read.data[mayKey(asked)] ?? ({ may: 'unread', roles: [] } satisfies CallMay as CallMay);
+    if (asked === null || read.isError) return { may: 'unread', roles: [] } satisfies CallMay;
+    if (read.data === undefined) return { may: 'reading', roles: [] } satisfies CallMay;
+    return read.data[mayKey(asked)] ?? ({ may: 'unread', roles: [] } satisfies CallMay);
   });
   const roles = [...new Set(each.flatMap((one) => (one.may === 'no' ? one.roles : [])))];
   return { may: each.map((one) => one.may), needs: roles.length > 0 ? FIXES.needs(roles) : FIXES.noRole };
@@ -88,7 +78,15 @@ function Blanks({ filled, given, onGiven }: { filled: readonly Filled[]; given: 
 }
 
 /** The commands of a fix, whole, each to copy: those an earlier press sent ticked, and the one refused with the api's words under it. */
-function Lines({ lines, sent = 0, refused = null }: { lines: readonly string[]; sent?: number; refused?: { at: number; words: string } | null }) {
+function Lines({
+  lines,
+  sent = 0,
+  refused = null,
+}: {
+  lines: readonly string[];
+  sent?: number;
+  refused?: { at: number; words: string } | null;
+}) {
   return (
     <ol data-fix-commands className="flex min-w-0 flex-col gap-1.5 self-stretch">
       {lines.map((line, at) => (
@@ -143,7 +141,19 @@ function Said({ fix, note }: { fix: Fix; note?: string }) {
 }
 
 /** Asks before a command that cannot be undone is sent: the commands left to run, and the fix's name as the yes. */
-function Confirm({ name, lines, isOpen, onNo, onYes }: { name: string; lines: readonly string[]; isOpen: boolean; onNo: () => void; onYes: () => void }) {
+function Confirm({
+  name,
+  lines,
+  isOpen,
+  onNo,
+  onYes,
+}: {
+  name: string;
+  lines: readonly string[];
+  isOpen: boolean;
+  onNo: () => void;
+  onYes: () => void;
+}) {
   return (
     <ModalDialog role="alertdialog" isOpen={isOpen} onClose={onNo} title={name} className={CUT_MODAL}>
       {isOpen && (
@@ -181,43 +191,20 @@ type PressedProps = {
 /** A fix that is commands to run, pressed here: what it needs, its commands, and the press. */
 function Runs({ fix, press, filledPress, roles, out, onOut }: PressedProps) {
   const why = useId();
-  const [given, setGiven] = useState<Given>(() => givenAt(fix.acts));
-  const [taken, setTaken] = useState<readonly string[]>([]);
   const [asking, setAsking] = useState(false);
-  const commands = filledOf(fix.acts, given, press.namespace);
-  const run = useMutation({
-    onMutate: () => onOut(true),
-    mutationFn: async () => {
-      const pressed = await runPress(commands, taken, () => press.stands(fix), setTaken);
-      if (pressed.end === 'refused') void press.moved();
-      if (pressed.end !== 'done') return pressed;
-      await press.moved();
-      setTaken([]);
-      press.done();
-      return pressed;
-    },
-    onSettled: () => onOut(false),
-  });
+  const { given, setGiven, commands, sent, refused, send, pending, failed } = usePress(fix, press, onOut);
   const { may, needs } = maySaid(fix.acts, press, roles);
   const stand = fixStandOf({
     hint: false,
     pressable: true,
     typed: fix.acts.some((act) => act.call === null),
     may,
-    out: out || run.isPending,
+    out: out || pending,
     filled: commands.every((one) => one.request !== null),
   });
   if (stand === 'typed') return <Said fix={fix} note={FIXES.terminal} />;
-  const asks = commands.map(askOf);
-  const sent = pressFrom(asks, taken);
-  const refusal = run.data?.end === 'refused' && asks[sent] === run.data.ask ? { at: sent, words: run.data.error.message } : null;
-  const send = () => {
-    setAsking(false);
-    run.mutate();
-  };
   return (
     <form
-      aria-label={fix.name}
       className={FIX}
       onSubmit={(event) => {
         event.preventDefault();
@@ -227,14 +214,14 @@ function Runs({ fix, press, filledPress, roles, out, onOut }: PressedProps) {
       }}
     >
       {stand !== 'greyed' && <Blanks filled={commands} given={given} onGiven={setGiven} />}
-      <Lines lines={commands.map((one) => one.line)} sent={sent} refused={refusal} />
+      <Lines lines={commands.map((one) => one.line)} sent={sent} refused={refused} />
       <CutPress
         type="submit"
         data-fix-press
         wraps
         quiet={!filledPress}
         beside
-        pending={run.isPending}
+        pending={pending}
         isDisabled={stand !== 'ready'}
         aria-describedby={stand === 'greyed' ? why : undefined}
         className="max-w-full *:data-cut-shape:w-full *:data-cut-shape:justify-center"
@@ -246,12 +233,21 @@ function Runs({ fix, press, filledPress, roles, out, onOut }: PressedProps) {
           {needs}
         </Body>
       )}
-      {run.isError && (
+      {failed && (
         <Body size="small" role="alert" className="break-words text-failure">
-          {run.error.message}
+          {failed.message}
         </Body>
       )}
-      <Confirm name={fix.name} lines={commands.slice(sent).map((one) => one.line)} isOpen={asking} onNo={() => setAsking(false)} onYes={send} />
+      <Confirm
+        name={fix.name}
+        lines={commands.slice(sent).map((one) => one.line)}
+        isOpen={asking}
+        onNo={() => setAsking(false)}
+        onYes={() => {
+          setAsking(false);
+          send();
+        }}
+      />
     </form>
   );
 }
@@ -276,7 +272,8 @@ export function Blocked({ blocker, press }: { blocker: Blocker; press?: BlockedP
   const roles = useQuery(mayQuery(asked));
   const lead = pressed?.lead ? blocker.remedies.findIndex(sends) : -1;
   return (
-    <section
+    <div
+      role="group"
       data-blocked={pressed ? 'pressed' : 'record'}
       aria-label={pressed ? blocker.message : FIXES.offered}
       className="@container min-w-0 space-y-3"
@@ -308,6 +305,6 @@ export function Blocked({ blocker, press }: { blocker: Blocker; press?: BlockedP
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }

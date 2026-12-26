@@ -19,8 +19,8 @@ import {
   UserList,
 } from 'objects';
 import type { MaySay } from '../../../contracts/fix-stand.contract.ts';
-import { call, clusterRoleBindings, clusterRoles, everyPage, listed, read, roleBindings, roles, ungrantedCalls } from './objects.ts';
-import { ReadRefusal } from './read.ts';
+import { call, clusterRoleBindings, clusterRoles, listed, read, roleBindings, roles, ungrantedCalls } from './objects.ts';
+import { everyPage, ReadRefusal } from './read.ts';
 import type { GrantOffer, HeldRole, RoleAt, UngrantedCall } from '../roles.ts';
 
 /** The key every read of a role or a binding is under, which a write invalidates. */
@@ -184,10 +184,7 @@ export const mayKey = (asked: ResourceAttributes) => JSON.stringify(asked);
 
 /** What one review answers of `asked`, at most `REVIEWED_MOST` calls, each by its key. */
 const reviewed = async (asked: readonly ResourceAttributes[]) => {
-  const { status } = await call(
-    (c) => c.auth.canI({ payload: { spec: { resourceAttributes: asked } } }),
-    read(SelfSubjectAccessReview),
-  );
+  const { status } = await call((c) => c.auth.canI({ payload: { spec: { resourceAttributes: asked } } }), read(SelfSubjectAccessReview));
   return asked.flatMap((one, at) => {
     const decision = status.decisions[at];
     return decision === undefined ? [] : [[mayKey(one), mayOf(decision)] as const];

@@ -90,7 +90,7 @@ export const FIXES = {
   dollars: 'In dollars',
   choose: 'Choose',
   sent: 'Sent',
-  cancel: 'Cancel',
+  cancel: 'Back',
   link: 'Open the page',
 } as const;
 

@@ -5,7 +5,8 @@
 import { queryOptions } from '@tanstack/react-query';
 import { Effect } from 'effect';
 import { AddOn, AddOnList } from 'objects';
-import { call, everyPage, listed, read } from './objects.ts';
+import { call, listed, read } from './objects.ts';
+import { everyPage } from './read.ts';
 
 /** The add-ons Nemia builds in, in the order the api lists them (`GET /api/addons`, every page). */
 export const addOnsQuery = queryOptions({

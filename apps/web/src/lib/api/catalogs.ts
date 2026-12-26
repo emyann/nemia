@@ -8,7 +8,8 @@
 import { queryOptions } from '@tanstack/react-query';
 import { Effect } from 'effect';
 import { Catalog, type CatalogAdd, CatalogList, type CatalogTrust, type CatalogWrite } from 'objects';
-import { call, everyPage, listed, read, write } from './objects.ts';
+import { call, listed, read, write } from './objects.ts';
+import { everyPage } from './read.ts';
 
 /** How a write of a catalog is read and refused: what it may have done, and what to look at before writing again. */
 const catalogWritten = write(Catalog, 'The catalog may be changed: read the catalogs again before writing one again.');

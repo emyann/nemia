@@ -1,3 +1,4 @@
+import type { Blocker } from 'objects';
 import type { WaitingRun } from '@/lib/api/runs';
 
 /** The instant the stories' answer was read at. */
@@ -203,6 +204,10 @@ const FAILED_CODES = {
   verdict: { result: 'failed', exit: 1 },
 } as const;
 
+/** What a failed check answers: why, and a fix to press. */
+const stoppedBy = (message: string) =>
+  ({ reason: 'CheckFailed', message, remedies: [{ name: 'Check again', acts: [] }], pressable: true }) satisfies Blocker;
+
 /** A check as the store serves it, the fields a failed one differs by given. */
 const checkOf = (name: string, over: Partial<NonNullable<WaitingRun['steps'][number]['check']>>) => ({
   name,
@@ -217,7 +222,7 @@ const checkOf = (name: string, over: Partial<NonNullable<WaitingRun['steps'][num
   ...over,
 });
 
-/** `RUN` with its `implement` step's check failed: `check` is what the store serves of it, and `unblock` the move it says. */
+/** `RUN` with its `implement` step's check failed: `check` is what the store serves of it. */
 const failedCheck = (check: NonNullable<WaitingRun['steps'][number]['check']>) =>
   ({
     ...RUN,
@@ -234,22 +239,22 @@ const failedCheck = (check: NonNullable<WaitingRun['steps'][number]['check']>) =
     waitingOnYouWords: ['retry implement'],
   }) satisfies WaitingRun;
 
-/** A check that ran a command, the machine's OOM killer ended a process of: the store says to run it again. */
+/** A check that ran a command, the machine's OOM killer ended a process of. */
 export const LOCAL_OOM = failedCheck(
   checkOf('local', {
     taskId: 't-1-local',
     verdict: { result: 'failed', exit: 137 },
-    unblock: 'recheck',
+    blocker: stoppedBy('The machine ran out of memory while the check local ran, so it judged nothing.'),
     oomKilled: 'machine',
     refused: { exit: 'exit 137', stdout: null, stderr: { lines: ['Killed'], truncated: false }, unreadable: null },
   }),
 );
 
-/** A check that waits on a condition its writer wrote False: the store says the change failed it, so the step is tried again. */
+/** A check that waits on a condition its writer wrote False. */
 export const CI_RED = failedCheck(
   checkOf('ci', {
     command: 'condition: ci',
-    unblock: 'retry',
+    blocker: stoppedBy('e2e shard 4 failed. Read the Actions run for its lines.'),
     condition: {
       name: 'ci',
       try: 1,
@@ -265,11 +270,11 @@ export const CI_RED = failedCheck(
   }),
 );
 
-/** A condition whose writer said only a person can mend it: the store says so, and the card says Fix it. */
+/** A condition whose writer's sentence runs past the card's line. */
 export const TURN_UNFINISHED = failedCheck(
   checkOf('turn', {
     command: 'condition: turn',
-    unblock: 'person',
+    blocker: stoppedBy('A merge is left unfinished in the worktree.'),
     condition: {
       name: 'turn',
       try: 1,
@@ -280,7 +285,7 @@ export const TURN_UNFINISHED = failedCheck(
       reason: null,
       subject: null,
       link: null,
-      unblock: 'person',
+      unblock: null,
     },
   }),
 );

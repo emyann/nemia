@@ -4,8 +4,9 @@
  * and the step's page (L) — eight slots in an order that never changes (`PART_SLOTS`), a size leaving slots out and never reordering
  * them (`slotsOf`). The head says who, what and where the step stands (the words the step's card said, written here once:
  * `headOf`, which the glance draws too); then what it asks of a person, the approval a person gave it, what it got, by
- * source, what it said, what an earlier try of it was offered, what it gave — the thing it makes and its takers, its declared fields, its files, its values and how many files
- * it left unnamed, which the digest says in a few lines and the reader opens whole — and the detail of the try shown.
+ * source, what it said, what an earlier try of it was offered, what it gave — the thing it makes and its takers, its declared fields, its
+ * files, its values and how many files it left unnamed, which the digest says in a few lines and the reader opens whole — and the detail
+ * of the try shown.
  * A slot that does not apply to the step says `none`. Pure, so each state is proven without a browser.
  */
 import type { Blocker, HandedHow, StepPhase, TaskSource } from 'objects';
@@ -752,7 +753,16 @@ export function stepPartOf(
   const head = headOf({ run: view, step, detail: view, agents, unchecked, now });
   const own = view.steps.find((s) => s.name === step);
   if (!own)
-    return { head, asks: 'none', approved: 'none', got: 'none', said: 'none', offered: 'none', gave: 'none', detail: 'none' } satisfies StepPartModel;
+    return {
+      head,
+      asks: 'none',
+      approved: 'none',
+      got: 'none',
+      said: 'none',
+      offered: 'none',
+      gave: 'none',
+      detail: 'none',
+    } satisfies StepPartModel;
   const packets = packetsOfView(view);
   const got = gotOf(own, packets);
   const asks = asksOf(own, head.state, view.waitingOnYou.includes(step));

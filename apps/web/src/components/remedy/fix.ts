@@ -40,7 +40,9 @@ const blanksOf = (acts: Commands['acts']) => acts.map((act) => actBlanks(ACT_WOR
 export const givenAt = (acts: Commands['acts']) =>
   Object.fromEntries(
     blanksOf(acts).flatMap((blanks, at) =>
-      blanks.flatMap((one) => ('choice' in one && one.choice.length === 1 ? [[givenKey(at, one.key), String(one.choice[0])] as const] : [])),
+      blanks.flatMap((one) =>
+        'choice' in one && one.choice.length === 1 ? [[givenKey(at, one.key), String(one.choice[0])] as const] : [],
+      ),
     ),
   ) satisfies Given;
 
@@ -88,7 +90,10 @@ export const filledOf = (acts: Commands['acts'], given: Given, namespace: string
 export const askOf = ({ request }: Filled) => JSON.stringify(request);
 
 /** How a press ended: every command went, one was refused, or what it was pressed for has moved on and none was sent. */
-export type Pressed = { readonly end: 'done' } | { readonly end: 'moved' } | { readonly end: 'refused'; readonly ask: string; readonly error: Error };
+type Pressed =
+  | { readonly end: 'done' }
+  | { readonly end: 'moved' }
+  | { readonly end: 'refused'; readonly ask: string; readonly error: Error };
 
 /** `thrown` as an error. */
 const errorOf = (thrown: unknown) => (thrown instanceof Error ? thrown : new Error(String(thrown)));

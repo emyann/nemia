@@ -1,7 +1,8 @@
 # apps/web — the board
 
 The board owns what a person sees and clicks. It reaches the api over HTTP alone: it imports no package, names no store path, and builds
-no command of its own — a command or a store folder it shows is text the api answered.
+no command of its own — a command or a store folder it shows is text the api answered, or what `objects` derives from an act the api answered
+(`actLine`, `actRequest`).
 
 The board is Vite, React, TanStack Router and Query, React Flow, Recharts 3 (pinned exactly, with the `react-is` of React 19, which the root's `overrides` pins for it), and shadcn's components on React Aria (`aria-nova`). Its node tests
 (`test/*.test.ts`) load `src/` as Node does; its e2e (`test/e2e/`) drives the built app in Chromium.
@@ -493,6 +494,11 @@ here.
   cookie; the sheet is `components/frame/FrameSheet.tsx`, a bar's panel in it
   `components/frame/BarPanel.tsx`, her face `components/nemia/NemiaRailFace.tsx`, her sheet's state and panel
   `components/frame/HerSheet.tsx`, and her presence for both `useNemiaPresence`.
+- What blocks a thing and the fixes of it (objects' Blocker and Remedy) are drawn by one part, `components/remedy/Blocked.tsx`, given the
+  blocker and where it is pressed (`BlockedPress`), none for a record; it knows no run, so whatever is refused with a blocker takes it. It is
+  taken through `LazyBlocked.tsx`, never directly: deriving a request reads objects' whole table of commands, which Home must not load
+  (`test/e2e/pages/008-home-files.ts`). How a fix stands is `fixStandOf`'s and where a second press starts `pressFrom`'s, both proved; a
+  stopped step mounts it in its answer row (`components/gate/StepFixes.tsx`).
 - A step waiting at its gate is answered through one component, `components/gate/Gate.tsx`, in each `place` that draws it: `sheet` (the
   Approve modal, whole), `page` (the run's page, whose head has the run's title), `chat` (Nemia's chat, whole) and `part` (the step's
   part, which says the head, what is handed on and the earlier answer itself). `SECTIONS` there says what each draws, so no page

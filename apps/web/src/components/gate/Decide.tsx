@@ -206,12 +206,12 @@ export function Offers({
 }
 
 /**
- * One row of the Answer section, for the offer `offer`, whose command's line is `line` (`step.commands[offer.kind]`): where checks stop the
- * step, the api's fixes of each to press, with the row of the page's own controls folded under them (`StepFixes`); else that row: a raise with its
- * amount (`RaiseRow`), a failed step's work sent back (`SendBackRow`), a step whose closeout asks questions as data answered by choosing
- * (`QuestionsForm`), a loop out of rounds
- * approved as it stands (`EnoughRow`), every other a try (`OfferRow`). Drawn wherever a step's answer is: the Decide section, and a
- * step a message links to (`components/nemia/chat/ChatBrought.tsx`). A `<li>`, so its parent is a list.
+ * One row of the Answer section, for the offer `offer`, whose command's line is `line` (`step.commands[offer.kind]`): where checks stop
+ * the step, the api's fixes of each to press, with the row of the page's own controls folded under them (`StepFixes`); else that row: a
+ * raise with its amount (`RaiseRow`), a failed step's work sent back (`SendBackRow`), a step whose closeout asks questions as data
+ * answered by choosing (`QuestionsForm`), a loop out of rounds approved as it stands (`EnoughRow`), every other a try (`OfferRow`). Drawn
+ * wherever a step's answer is: the Decide section, and a step a message links to (`components/nemia/chat/ChatBrought.tsx`). A `<li>`, so
+ * its parent is a list.
  */
 export function AnswerRow({ runId, offer, line }: { runId: string; offer: Answer; line: string }) {
   const row = <OwnRow runId={runId} offer={offer} line={line} />;

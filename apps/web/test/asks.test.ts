@@ -9,9 +9,9 @@ import {
   answersOf,
   askedOf,
   askedSaid,
-  checkNamed,
   gateOffered,
   modeAt,
+  modesOf,
   needLine,
   needNodeText,
   needOf,
@@ -22,7 +22,9 @@ import {
   stepAnchor,
   type Need,
 } from '../src/lib/asks.ts';
+import type { Blocker } from 'objects';
 import type { RetryMode } from '../src/lib/api/asks.ts';
+import type { Blocking } from '../src/lib/blocking.ts';
 import type { RunToDecide } from '../src/lib/api/judged.ts';
 import type { RunDetail } from '../src/lib/runView.ts';
 import { coded, EXIT_1, UNFINISHED, type Word } from './run.fixture.ts';
@@ -33,6 +35,24 @@ const LOGIN =
 const WAIT = { words: 'waiting for a permission prompt', advice: 'answer it in Claude Code: claude agents, session ae/t-held/1' };
 
 type Step = RunDetail['steps'][number];
+
+/** A fix that runs the check again, and one that is only said. */
+const RECHECKS: Blocker['remedies'][number] = {
+  name: 'Check again',
+  acts: [
+    {
+      command: 'retry',
+      args: { runId: { value: 'r-1' }, step: { value: 'implement' }, mode: { value: 'recheck' } },
+      line: 'nemia retry r-1 implement --recheck',
+      call: null,
+    },
+  ],
+};
+const HINT: Blocker['remedies'][number] = { name: 'Free the disk', hint: 'Remove what the build left.' };
+
+/** The check `check` stopping its step, with one way out. */
+const stops = (check: string, fix: Blocker['remedies'][number]) =>
+  ({ check, try: 1, blocker: { reason: 'CheckFailed', message: 'It stopped.', remedies: [fix], pressable: true } }) satisfies Blocking;
 
 /** A step as a run's detail gives it, saying `word` with its codes, cut to what these read. */
 const step = (name: string, word: Word, over: Partial<Step> = {}) =>
@@ -171,7 +191,7 @@ describe('needOf: what a step needs from a person — its question, its blocked 
     );
     assert.deepEqual(
       offersOf(run(steps, ['plan', 'theme'])),
-      [{ step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, failed: null }],
+      [{ step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, blocking: [] }],
       "a gate's step is answered where its closeout is, not among the answers",
     );
     const note = 'try 2 asked (--continue, with your answer) — the next tick files it';
@@ -235,9 +255,9 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
       [
         { step: 'implement', case: 'answer', kind: 'retry', needs: 'Which database?', questions: [] },
         { step: 'quiet', case: 'answer', kind: 'retry', needs: null, questions: [] },
-        { step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, failed: null },
-        { step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, failed: null },
-        { step: 'docs', case: 'try-again', kind: 'retry', recheck: false, unfinished: false, failed: null },
+        { step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, blocking: [] },
+        { step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, blocking: [] },
+        { step: 'docs', case: 'try-again', kind: 'retry', recheck: false, unfinished: false, blocking: [] },
         { step: 'notes', case: 'denied', kind: 'retry', calls: 'denied: Write(/tmp/w/notes.md)', judged: true },
         { step: 'unjudged', case: 'denied', kind: 'retry', calls: 'not checked: Bash(make)', judged: false },
         { step: 'review', case: 'enough', kind: 'approve' },
@@ -452,10 +472,21 @@ describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate o
     ];
     const worded = steps.map((each) => each.message);
     const raised = [
-      { step: 'tokens', case: 'raise', kind: 'retry', message: worded[0], needs: null, unfinished: false, questions: [], ...byTry },
+      {
+        step: 'tokens',
+        case: 'raise',
+        blocking: [],
+        kind: 'retry',
+        message: worded[0],
+        needs: null,
+        unfinished: false,
+        questions: [],
+        ...byTry,
+      },
       {
         step: 'review',
         case: 'raise',
+        blocking: [],
         kind: 'retry',
         message: worded[1],
         needs: null,
@@ -463,10 +494,21 @@ describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate o
         questions: [],
         ...byRound,
       },
-      { step: 'lint', case: 'raise', kind: 'retry', message: worded[2], needs: null, unfinished: false, questions: [], ...ended },
+      {
+        step: 'lint',
+        case: 'raise',
+        blocking: [],
+        kind: 'retry',
+        message: worded[2],
+        needs: null,
+        unfinished: false,
+        questions: [],
+        ...ended,
+      },
       {
         step: 'palette',
         case: 'raise',
+        blocking: [],
         kind: 'retry',
         message: worded[3],
         needs: 'Warm colours, or cool ones?',
@@ -477,6 +519,7 @@ describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate o
       {
         step: 'types',
         case: 'raise',
+        blocking: [],
         kind: 'retry',
         message: worded[4],
         needs: null,
@@ -543,7 +586,7 @@ describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate o
     });
     assert.deepEqual(
       offersOf(run([lint], ['lint'])),
-      [{ step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, failed: null }],
+      [{ step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, blocking: [] }],
       'a check that did not finish within its budget: the api carries no raise, and the board offers a try again, its recheck first',
     );
   });
@@ -570,34 +613,65 @@ describe('answersAsk: whether the try of a raise answers the question a step ask
   });
 });
 
-describe('modeAt, checkNamed: how an answer’s box starts, and which check a person’s recheck names', () => {
-  const failed = (move: 'recheck' | 'retry' | 'person') => ({
+describe('modesOf, modeAt: the ways an answer’s box offers under the fixes, and the one it starts on', () => {
+  const again = (over: { recheck?: boolean; unfinished?: boolean; blocking?: readonly Blocking[] } = {}) => ({
     step: 'implement',
     case: 'try-again' as const,
     kind: 'retry' as const,
     recheck: true,
     unfinished: false,
-    failed: { check: 'turn', cause: 'a merge is left unfinished', whole: 'a merge is left unfinished', word: 'person' as const, move },
+    blocking: [],
+    ...over,
   });
-  test('a check the machine failed or only a person can mend starts on its recheck, a change’s on the session continued', () => {
-    assert.equal(modeAt(failed('recheck')), 'recheck');
-    assert.equal(modeAt(failed('person')), 'recheck');
-    assert.equal(modeAt(failed('retry')), 'continue');
-    assert.equal(modeAt({ ...failed('retry'), failed: null }), 'continue');
-    assert.equal(modeAt({ ...failed('retry'), failed: null, unfinished: true }), 'recheck');
-    assert.equal(modeAt({ step: 'implement', case: 'denied', kind: 'retry', calls: null, judged: false }), 'fresh');
+  const denied = { step: 'implement', case: 'denied', kind: 'retry', calls: null, judged: false } as const;
+  test('the check runs again from the box only where no fix runs it, and a denied step starts on a new session', () => {
+    assert.deepEqual(modesOf(again()), ['continue', 'fresh', 'recheck']);
+    assert.deepEqual(modesOf(again({ recheck: false })), ['continue', 'fresh']);
+    assert.deepEqual(modesOf(again({ blocking: [stops('turn', RECHECKS)] })), ['continue', 'fresh']);
+    assert.deepEqual(modesOf(again({ blocking: [stops('turn', HINT)] })), ['continue', 'fresh', 'recheck']);
+    assert.deepEqual(modesOf(denied), ['fresh', 'continue']);
   });
-  test('a person’s recheck names the check they fixed, and no other ask does', () => {
-    assert.deepEqual(checkNamed(failed('person'), true), { check: 'turn' });
-    assert.deepEqual(checkNamed(failed('person'), false), {});
-    assert.deepEqual(checkNamed(failed('recheck'), true), {});
-    assert.deepEqual(checkNamed(failed('retry'), true), {});
+  test('it starts on the check run again only where the check did not finish and the box offers it', () => {
+    assert.equal(modeAt(again()), 'continue');
+    assert.equal(modeAt(again({ unfinished: true })), 'recheck');
+    assert.equal(modeAt(again({ unfinished: true, blocking: [stops('turn', RECHECKS)] })), 'continue');
+    assert.equal(modeAt(denied), 'fresh');
   });
+});
+
+describe('the blockers an offer carries', () => {
+  const check = (name: string, blocker?: Blocker) => ({
+    name,
+    command: 'npm test',
+    started: null,
+    ended: null,
+    taskId: null,
+    verdict: EXIT_1,
+    unblock: 'person' as const,
+    oomKilled: null,
+    refused: null,
+    ...(blocker && { blocker }),
+  });
+  const blockingIn = (checks: ReturnType<typeof check>[]) =>
+    offersOf(run([step('implement', 'failed ✗ check (exit 1)', { check: checks[0], checks })], ['implement'])).map((offer) =>
+      'blocking' in offer ? offer.blocking.map((one) => one.check) : null,
+    );
+  test('every check that can be acted on, and none that passed or is a record', () => {
+    const { blocker } = stops('turn', RECHECKS);
+    assert.deepEqual(
+      blockingIn([check('turn', blocker), check('ci'), check('lint', blocker), check('old', { ...blocker, pressable: false })]),
+      [['turn', 'lint']],
+    );
+  });
+  test('REFUSED: the word on a check offers nothing by itself', () => assert.deepEqual(blockingIn([check('turn')]), [[]]));
+});
+
+describe('a failed step that a loop can take back', () => {
   test('a failed step whose work can go back to a loop is offered the send-back, with why it failed, and no session of its own', () => {
     const sendBack = { step: 'review', command: 'nemia refresh r-1 review --base --message "<what to fix>"' };
     const failed = step('publish', 'failed ✗ check (exit 1)', { note: 'condition tests is False: unit failed.', sendBack });
     assert.deepEqual(offersOf(run([failed], ['publish'])), [
-      { step: 'publish', case: 'send-back', kind: 'retry', loop: 'review', said: 'condition tests is False: unit failed.' },
+      { step: 'publish', case: 'send-back', blocking: [], kind: 'retry', loop: 'review', said: 'condition tests is False: unit failed.' },
     ]);
     assert.deepEqual(
       offersOf(run([{ ...failed, sendBack: undefined }], ['publish'])).map((o) => o.case),

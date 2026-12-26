@@ -16,7 +16,7 @@ const ORDER: ReadonlyArray<readonly [string, string]> = [
   ['receipts', 'section[aria-label="Receipts"]'],
 ];
 
-/** A part's six slots, in their one order (`PART_SLOTS`), each by what marks it in a part drawn whole. */
+/** The slots a part at its gate draws, in their one order (`PART_SLOTS`), each by what marks it in a part drawn whole. */
 const SLOTS: ReadonlyArray<readonly [string, string]> = [
   ['head', '[data-step-head="L"]'],
   ['asks', '[data-part-asks]'],

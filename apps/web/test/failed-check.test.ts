@@ -71,7 +71,7 @@ describe('failedInputOf: a check as the card reads it', () => {
       name: 'ci',
       result: 'failed',
       exit: null,
-      unblock: 'retry',
+      blocks: false,
       oomKilled: null,
       message: 'red. see logs',
       lead: 'red',
@@ -85,6 +85,10 @@ describe('failedInputOf: a check as the card reads it', () => {
     const said = 'A merge is left unfinished in the worktree. Run git merge --abort there, then recheck.';
     const read = failedInputOf({ ...check, condition: { ...check.condition, message: `\n  ${said}\n` } });
     assert.deepEqual([read?.message, read?.lead], [said, 'A merge is left unfinished in the worktree']);
+  });
+  test('a check blocks where the api says what gets out of it, whatever its word', () => {
+    const blocker = { reason: 'CheckFailed' as const, message: 'red', remedies: [], pressable: false };
+    assert.equal(failedInputOf({ ...check, unblock: null, blocker })?.blocks, true);
   });
   test('no check, no reading', () => assert.equal(failedInputOf(null), null));
 });

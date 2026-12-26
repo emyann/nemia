@@ -127,7 +127,6 @@ import {
   WorkflowStepPage,
   KeyForm,
   type DefinitionOrigin,
-  LIST_PAGE,
   READ_BOUND_MS,
   type actRequest,
   BODY_PAGE,
@@ -140,7 +139,7 @@ import {
   STATUS_REASONS,
   wholeOf,
 } from 'objects';
-import { askToken, BUILT_APART, decoded, ReadRefusal, tokenAskOf, UnreadAnswer, WriteRefusal } from './read.ts';
+import { everyPage, askToken, BUILT_APART, decoded, ReadRefusal, tokenAskOf, UnreadAnswer, WriteRefusal } from './read.ts';
 
 /**
  * The origin a request is made under where there is no page to resolve its path against — the node tests: effect makes every request's
@@ -266,12 +265,14 @@ export const sendWorked = (sent: ActSent, may: string) =>
   call(
     () =>
       Effect.flatMap(HttpClient.HttpClient, (http) =>
-        http.pipe(HttpClient.filterStatusOk, HttpClient.timeout(READ_BOUND_MS)).execute(
-          HttpClientRequest.make(sent.method)(typeof location === 'undefined' ? `${NO_PAGE}${sent.path}` : sent.path).pipe(
-            HttpClientRequest.appendUrlParams(sent.query),
-            sent.body === null ? (request) => request : HttpClientRequest.bodyJsonUnsafe(sent.body),
+        http
+          .pipe(HttpClient.filterStatusOk, HttpClient.timeout(READ_BOUND_MS))
+          .execute(
+            HttpClientRequest.make(sent.method)(typeof location === 'undefined' ? `${NO_PAGE}${sent.path}` : sent.path).pipe(
+              HttpClientRequest.appendUrlParams(sent.query),
+              sent.body === null ? (request) => request : HttpClientRequest.bodyJsonUnsafe(sent.body),
+            ),
           ),
-        ),
       ).pipe(Effect.asVoid, Effect.provide(FetchHttpClient.layer)),
     write(Schema.Void, may),
   );
@@ -352,40 +353,6 @@ const whole =
     Schema.is(schema)(answer)
       ? Effect.succeed(answer)
       : Effect.die(new UnreadAnswer('a write the board made', `The api answered the object without its files' content. ${BUILT_APART}`));
-
-/** The page of a list asked: the most a page holds, and past the first page the `continue` the page before answered, sent as it is. */
-type PageAsked = { limit: string; continue?: string };
-
-/** A page of a list: its items, where it stands, and, for the runs, each it could not judge. */
-type Paged = { metadata: { continue?: string }; items: readonly unknown[]; unjudged?: readonly unknown[] };
-
-/**
- * Every page of a list read as one: `page` asked for a page of `LIST_PAGE.most`, and again with each `continue` its answer gives, until
- * one gives none; the first page's shape, every page's items (and runs not judged) in order, the last page's metadata. A page that gives
- * back the `continue` it was asked with is an api that would be asked forever, refused naming the restart.
- * @param page Reads one page of the list, given its limit and the `continue` of the page before.
- */
-export async function everyPage<L extends Paged>(page: (asked: PageAsked) => Promise<L>) {
-  const limit = String(LIST_PAGE.most);
-  const first = await page({ limit });
-  const pages = [first];
-  let next = first.metadata.continue;
-  while (next !== undefined && next !== '') {
-    const answer = await page({ limit, continue: next });
-    pages.push(answer);
-    if (answer.metadata.continue === next)
-      throw new UnreadAnswer('a list the board read', `The api answered a page the same \`continue\` it was asked with. ${BUILT_APART}`);
-    next = answer.metadata.continue;
-  }
-  const { metadata } = pages.at(-1) ?? first;
-  const unjudged = pages.flatMap((p) => p.unjudged ?? []);
-  return Object.assign(
-    {},
-    first,
-    { metadata, items: pages.flatMap((p) => p.items) },
-    first.unjudged === undefined && unjudged.length === 0 ? {} : { unjudged },
-  );
-}
 
 /** What a list of runs is asked by: its labels, its state (`status.state=<state>`, `==`, `!=`), and a page of it. */
 export type RunListQuery = { labelSelector?: string; fieldSelector?: string; limit?: number; continue?: string };

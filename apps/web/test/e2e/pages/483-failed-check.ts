@@ -5,7 +5,6 @@ import { expectVisible, idle, settled } from '../checks.ts';
 import { FAKE } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
-import {} from '../../../src/lib/words.ts';
 
 /** What FAKE's other waiting step reads as once done, so that its refused check is the one step that waits on you. */
 const DONE_WORDS = {
@@ -38,8 +37,8 @@ export default {
   /**
    * A step whose check failed, on its run's page, with the run's other waiting step read as done: the api's read of FAKE's run held with
    * `route`. The step waits on you, as the package says, so its chip is the yellow of a wait and its card names the check and the last
-   * line it printed, the run's result says the run waits and links the step, and Try again is offered for it. The page writes nothing to
-   * the store.
+   * line it printed, the run's result says the run waits and links the step, and its part offers the fixes the api gives, as the card's
+   * Fix it does. The page writes nothing to the store.
    */
   name: 'failed-check',
   route: '/factories/default',
@@ -67,8 +66,8 @@ export default {
         `the run's result says it waits on you, at ${FAKE.refused}`,
       );
       await expectVisible(
-        (await openedPart(page, FAKE.refused)).locator('[data-offer="try-again"]'),
-        `Try again is offered for ${FAKE.refused}`,
+        (await openedPart(page, FAKE.refused)).locator(`[data-fixes="${FAKE.refused}"] [data-fix-press]`).first(),
+        `a fix is offered for ${FAKE.refused}`,
       );
       await settled(page);
       await photograph(result, path.join(OUT, `failed-check-run-${FAKE.refused}-${theme}.png`));
@@ -79,6 +78,7 @@ export default {
         card.getByText('check: npm error code 1', { exact: true }),
         'the waiting card says which check failed and the last line it printed',
       );
+      await expectVisible(card.locator(`[data-fix="${FAKE.refused}"]`), 'and its button opens the fixes');
       await settled(page);
       await photograph(card, path.join(OUT, `failed-check-card-${FAKE.refused}-${theme}.png`));
     } finally {

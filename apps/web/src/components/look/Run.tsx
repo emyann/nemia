@@ -1,7 +1,7 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Clock as ClockGlyph } from 'lucide-react';
-import { Body, Cell, Label, Row, Tag, Title as TitleType, TooltipTrigger } from '@/components/ui/ds';
+import { Body, Cell, Label, Row, Title as TitleType, TooltipTrigger } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import type { RunView } from '@/lib/api/judged';
 import type { RunClock as Clock } from '@/lib/api/runs';

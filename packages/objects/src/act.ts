@@ -2,9 +2,10 @@
  * What an act says, worked out from it alone (`Act`, remedy.ts: a command of the commands table with its arguments): whether it may be
  * kept (`actJudged`), its command line (`actLine`), the tool of the MCP port that does it (`actCall`) and the request of the api that call
  * makes (`actRequest`); and, for whoever offers it to a person, what is left to give (`actBlanks`, `actWith`), what to ask of whether
- * they may do it (`actAsked`) and whether they confirm it first (`actConfirmed`). Nobody writes one of them beside an act. The command's own words are all that is read: its positionals and flags,
- * its `check`, its links and what each word is on the port, so a command added to the table is an act with nothing said here. An act names
- * no namespace where its command takes none: whoever asks for its call gives the one of the object it is offered for. Pure.
+ * they may do it (`actAsked`) and whether they confirm it first (`actConfirmed`). Nobody writes one of them beside an act. The
+ * command's own words are all that is read: its positionals and flags, its `check`, its links and what each word is on the port, so a
+ * command added to the table is an act with nothing said here. An act names no namespace where its command takes none: whoever asks for
+ * its call gives the one of the object it is offered for. Pure.
  */
 import type { ActArgumentFacts, ActFacts, ActRefusal, ActRefusalOf } from '../contracts/act-refusal.contract.ts';
 import type { FlagSaidOf } from '../contracts/act-flag.contract.ts';
@@ -563,10 +564,13 @@ export type ActBlank =
  */
 export function actBlanks(table: ActTable, act: Act) {
   const spec = table.find((w) => w.name === act.command)?.spec;
-  return Object.entries(act.args).flatMap(([key, argument]): ActBlank[] => {
-    if ('choice' in argument) return [{ key, choice: argument.choice }];
-    if (!('open' in argument)) return [];
-    return [{ key, open: argument.open, amount: isAmount(spec === undefined ? undefined : placeOf(spec, key)) }];
+  return Object.entries(act.args).flatMap(([key, argument]) => {
+    if ('value' in argument) return [];
+    const blank: ActBlank =
+      'choice' in argument
+        ? { key, choice: argument.choice }
+        : { key, open: argument.open, amount: isAmount(spec === undefined ? undefined : placeOf(spec, key)) };
+    return [blank];
   });
 }
 

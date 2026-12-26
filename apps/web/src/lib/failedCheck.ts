@@ -7,8 +7,6 @@ import type { StepCheck } from 'objects';
 import type { FailedCheckInput, FailedCheckOf } from '../../contracts/failed-check.contract.ts';
 import { CAUSE_MAX, CAUSE_WORDS } from './words.ts';
 
-export type { FailedCheck } from '../../contracts/failed-check.contract.ts';
-
 /** The whole cause a check says: its memory kill, its not finishing, its writer's whole words, its last refused line, else its exit. */
 const wholeOf = (c: FailedCheckInput) => {
   if (c.oomKilled !== null) return CAUSE_WORDS.memory;

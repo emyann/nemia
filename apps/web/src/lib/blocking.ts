@@ -28,9 +28,9 @@ const checksOf = ({ check, checks }: Checked) => checks ?? (check ? [check] : []
  * @param step The step: its current try, and its checks.
  */
 export const blockingOf = (step: Checked) =>
-  checksOf(step).flatMap((check): Blocking[] => {
+  checksOf(step).flatMap((check) => {
     const blocker = blockerOf(check);
-    return blocker?.pressable ? [{ check: check.name, try: step.current?.try ?? null, blocker }] : [];
+    return blocker?.pressable ? [{ check: check.name, try: step.current?.try ?? null, blocker } satisfies Blocking] : [];
   });
 
 /**

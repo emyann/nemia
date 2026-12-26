@@ -237,7 +237,7 @@ export type RowAnswer = Extract<Answer, { case: 'answer' | 'try-again' | 'denied
 export const modesOf = (offer: RowAnswer) => {
   if (offer.case === 'denied') return ['fresh', 'continue'] satisfies RetryMode[] as RetryMode[];
   const rechecks = offer.case === 'try-again' && offer.recheck && !rechecksIn(offer.blocking);
-  return ['continue', 'fresh', ...(rechecks ? ['recheck' as const] : [])] satisfies RetryMode[] as RetryMode[];
+  return ['continue', 'fresh', ...(rechecks ? ['recheck' as const] : [])] satisfies RetryMode[];
 };
 
 /**
@@ -250,7 +250,7 @@ export const modeAt = (offer: RowAnswer) =>
     ? 'fresh'
     : offer.case === 'try-again' && offer.unfinished && modesOf(offer).includes('recheck')
       ? 'recheck'
-      : 'continue') satisfies RetryMode as RetryMode;
+      : 'continue') satisfies RetryMode;
 
 /**
  * Whether a step may be offered an answer: one the api names as waiting on a person, and, on a torn-down run that kept its files, whose

@@ -9,7 +9,8 @@
 import { queryOptions } from '@tanstack/react-query';
 import { Effect } from 'effect';
 import { AgentList, Template, WorkflowList } from 'objects';
-import { call, everyPage, factoryTemplate, listed, read, templates } from './objects.ts';
+import { call, factoryTemplate, listed, read, templates } from './objects.ts';
+import { everyPage } from './read.ts';
 
 /** The templates Nemia builds in, in the order the api lists them. Not polled: they change with Nemia's version. */
 export const templatesQuery = queryOptions({

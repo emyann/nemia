@@ -41,6 +41,9 @@ function PartApproved({ run, step, approval }: { run: RunDetail; step: StepView;
   return <Approved run={run.id} step={step.name} approval={approval} asks={step.stepAsks} budgets={budgets} changes={changes} />;
 }
 
+/** What an earlier try was offered to get out of its stop, a record with no press; nothing where it was offered none. */
+const PartOffered = ({ offered }: { offered: StepPartModel['offered'] }) => (offered === 'none' ? null : <LazyBlocked blocker={offered} />);
+
 /** One slot of the part but its head, drawn where the step holds something for it. */
 function Slot({
   slot,
@@ -59,7 +62,7 @@ function Slot({
   if (slot === 'approved') return <PartApproved run={run} step={step} approval={part.approved} />;
   if (slot === 'got') return part.got === 'none' ? null : <PartGot run={run} got={part.got} />;
   if (slot === 'said') return part.said === 'none' ? null : <PartSaid step={step} said={part.said} />;
-  if (slot === 'offered') return part.offered === 'none' ? null : <LazyBlocked blocker={part.offered} />;
+  if (slot === 'offered') return <PartOffered offered={part.offered} />;
   if (slot === 'gave') return part.gave === 'none' ? null : <PartGave run={run.id} step={step} gave={part.gave} size={size} />;
   return part.detail === 'none' ? null : <PartDetail run={run} step={step} detail={part.detail} />;
 }

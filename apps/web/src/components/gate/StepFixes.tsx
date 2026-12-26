@@ -39,7 +39,10 @@ export function StepFixes({
   const stands = async ({ check, try: of }: Blocking, fix: unknown) => {
     const read = await client.fetchQuery({ ...runObjectQuery(runId), staleTime: 0 });
     const now = runViewOf(read).steps.find((one) => one.name === step);
-    return now !== undefined && blockingOf(now).some((one) => one.check === check && one.try === of && one.blocker.remedies.some((r) => same(r, fix)));
+    return (
+      now !== undefined &&
+      blockingOf(now).some((one) => one.check === check && one.try === of && one.blocker.remedies.some((r) => same(r, fix)))
+    );
   };
   return (
     <li data-fixes={step} className="min-w-0 space-y-4 border border-yours bg-surface-container-low p-3">
@@ -59,7 +62,7 @@ export function StepFixes({
         />
       ))}
       <Fold name="other-way" title={FIXES.otherWay}>
-        <ul>{children}</ul>
+        <ul className="*:border-0 *:p-0">{children}</ul>
       </Fold>
     </li>
   );

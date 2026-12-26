@@ -325,7 +325,10 @@ test('a read of one step reads its own check, no workflow folder and no other ru
 
   const outputs: string[] = [];
   const everyStamp: string[] = [];
-  const counted = { ...e(), output: (...asked: Parameters<ReturnType<typeof e>['output']>) => (outputs.push(asked[0]), e().output(...asked)) };
+  const counted = {
+    ...e(),
+    output: (...asked: Parameters<ReturnType<typeof e>['output']>) => (outputs.push(asked[0]), e().output(...asked)),
+  };
   const memo = informerMemo();
   passStarted(memo);
   const read = <A, E, R>(program: Effect.Effect<A, E, R>) =>

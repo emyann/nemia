@@ -62,7 +62,7 @@ export type StepsReading = Judgement & {
 };
 
 /** What `stepReading` read once of a run for one of its steps: the run judged, and the steps a page shows the workflow of. */
-export type StepReading = Judgement & Pick<StepsReading, 'e' | 'home' | 'source'>;
+type StepReading = Judgement & Pick<StepsReading, 'e' | 'home' | 'source'>;
 
 /** What a step's tries are read off (`triesIn`): the run judged, and the streams of that step's own checks and command, or of every step's. */
 type TriesReading = StepReading & Pick<StepsReading, 'checks' | 'stderr' | 'printed' | 'releases'>;

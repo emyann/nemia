@@ -266,7 +266,8 @@ test('a False with a fix is one line of the feed, whole with the fix’s name: a
   assert.equal(line?.waits, 'person');
   assert.deepEqual(line?.blockers, [{ reason: 'NoLabel', message, remedy: 'Label it' }]);
   assert.deepEqual([line?.questions, line?.toDo], [1, 0], 'counted off the closeout, its check not ended yet');
-  assert.equal((await checkOf(w))?.blocker?.message.split('\n').length, 5, 'the run’s object, which the printed line names, has it whole');
+  const served = (await checkOf(w))?.blocker?.remedies.map(({ name }) => name);
+  assert.deepEqual(served, ['Label it'], 'the run’s object, which the printed line names, says what blocks already');
   await refuse('Say its release');
   const again = await saidAfter(2);
   assert.deepEqual(

@@ -4,7 +4,8 @@
  * press on one of the page's chips loses no amount, no answer and no word, and one press sends them all. What an approval and a send-back
  * send is said here once (`approvalBody`, `sendBackBody`).
  *
- * The state is of one try: `GateHeld` starts it again with the next, and it is always the step's current one, whichever the address shows.
+ * The state is of one try, always the step's current one, whichever the address shows. It starts again with the next, and once the run is
+ * read past the gate, so one that waits again asks again; what is drawn under `GateHeld` stays as it is, its folds and its focus.
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { type Question } from '../../lib/api/tries.ts';
@@ -56,9 +57,9 @@ export type Hears = {
 
 /**
  * What a person answers with, each its own request, and what the api has taken of them, null while it has taken none; `forget` drops their
- * draft once it has. What was taken is said only until the run is read past its gate: a gate that waits again asks again.
+ * draft once it has.
  */
-function useSending(run: string, step: string, waits: boolean, forget: () => void) {
+function useSending(run: string, step: string, forget: () => void) {
   const answered = useContext(Answered);
   const onApproved = () => {
     forget();
@@ -73,14 +74,6 @@ function useSending(run: string, step: string, waits: boolean, forget: () => voi
     : sendBack.data
       ? takenOf({ asked: sendBack.data, step }, step)
       : null;
-  const past = taken !== null && !waits;
-  const [approved, declined, asked] = [approval.reset, declining.reset, sendBack.reset];
-  useEffect(() => {
-    if (!past) return;
-    approved();
-    declined();
-    asked();
-  }, [past, approved, declined, asked]);
   return { approval, declining, sendBack, taken };
 }
 
@@ -111,14 +104,29 @@ export type HeldGate = {
   sending: Sending;
 };
 
-/** The state of the gate of `step`, at its current try. */
+/** The state of the gate of `step`, at its current try: started again with the next, and once the run is read past the gate. */
 function useGate(run: RunDetail, step: StepView) {
   const { draft, touched, forget } = useGateDraft(run.id, step);
   const [unchecked, setUnchecked] = useState<Unchecked>(new Set());
   const [accepted, setAccepted] = useState<Unchecked>(new Set());
   const [amounts, setAmounts] = useState<Amounts>({});
-  const sending = useSending(run.id, step.name, gateOfStep(run, step) !== null, forget);
+  const sending = useSending(run.id, step.name, forget);
   const owed = useFileAnswers(step);
+  const turn = `${step.current?.try ?? 0}/${gateOfStep(run, step) === null ? 'past' : 'waits'}`;
+  const { setAnswers } = owed;
+  const [approved, declined, asked] = [sending.approval.reset, sending.declining.reset, sending.sendBack.reset];
+  useEffect(
+    () => () => {
+      setUnchecked(new Set());
+      setAccepted(new Set());
+      setAmounts({});
+      setAnswers({ drafts: [], writing: [] });
+      approved();
+      declined();
+      asked();
+    },
+    [turn, setAnswers, approved, declined, asked],
+  );
   return {
     run,
     step,
@@ -158,13 +166,13 @@ export function useHeldGate() {
   return held;
 }
 
-/** The state of one try, given to what is under it. */
-function HeldTry({ run, step, children }: { run: RunDetail; step: StepView; children: ReactNode }) {
+/** The state of one step's gate, given to what is under it. */
+function HeldStep({ run, step, children }: { run: RunDetail; step: StepView; children: ReactNode }) {
   return <Held.Provider value={useGate(run, step)}>{children}</Held.Provider>;
 }
 
 /**
- * Holds the gate of `step` for what is drawn under it, started again for each of its tries.
+ * Holds the gate of `step` for what is drawn under it.
  * @param props.run The run's view.
  * @param props.step The gated step, whichever try it shows: the gate is always of its current one.
  * @param props.children What draws the gate, wherever under this.
@@ -173,9 +181,9 @@ export function GateHeld({ run, step, children }: { run: RunDetail; step: StepVi
   const own = atCurrentTry(step);
   const at = own === step ? run : { ...run, steps: run.steps.map((one) => (one.name === own.name ? own : one)) };
   return (
-    <HeldTry key={`${own.name}/${own.current?.try ?? 0}`} run={at} step={own}>
+    <HeldStep key={own.name} run={at} step={own}>
       {children}
-    </HeldTry>
+    </HeldStep>
   );
 }
 

@@ -77,7 +77,7 @@ function View({ run, step, part, title, ins, outs, shown }: MainProps) {
     return (
       <>
         <ViewLine name="Gate" />
-        <GateAsked />
+        <GateAsked key={step.current?.try ?? 0} />
       </>
     );
   if (shown === PAGE_VIEWS.report && part.said !== 'none')

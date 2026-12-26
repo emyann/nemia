@@ -88,7 +88,7 @@ type GateProps = {
 export function Gate({ run, step, ...drawn }: GateProps) {
   return (
     <GateHeld run={run} step={step}>
-      <GateOfTry {...drawn} />
+      <GateOfTry key={step.current?.try ?? 0} {...drawn} />
     </GateHeld>
   );
 }

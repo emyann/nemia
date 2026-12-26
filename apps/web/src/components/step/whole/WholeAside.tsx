@@ -205,6 +205,7 @@ function GateBlock({
     return (
       <Block name="Gate">
         <GateAside
+          key={step.current?.try ?? 0}
           at={(field) => ({ ...stepLink(run.factory, run.id, step.name, current, at(field)), replace: true, resetScroll: false })}
           onFollow={toViewLine}
         />

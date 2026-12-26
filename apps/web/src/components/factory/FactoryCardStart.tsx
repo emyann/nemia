@@ -11,6 +11,7 @@ import { factoryWorkflowsQuery, type Place, type Started, type WorkflowRow } fro
 import { storeQuery } from '../../lib/api/store.ts';
 import { cardBodyQuery, type InboxEntry } from '../../lib/api/inbox.ts';
 import { startRepo } from '../../lib/factories';
+import type { Refusal } from '../../lib/refusal';
 import { cardPlace, factoriesOffered, startPlace, type CardPlace } from '../../lib/inbox';
 import { StartRun } from '../run/StartRun';
 import { WorkflowsUnread } from '../workflow/WorkflowOptions';
@@ -21,7 +22,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 const code = (text: string) => <code className="font-mono">{text}</code>;
 
 /** What a card's start is told: a start the api took, and a refusal to show, null when the start is asked again. */
-type Told = { onStarted: (started: Started) => void; onRefused: (message: string | null) => void };
+type Told = { onStarted: (started: Started) => void; onRefused: (refusal: Refusal | null) => void };
 
 /**
  * The start of a card that names its factory, in its place among the factories (`cardPlace`, `Placed`): why it cannot start, for a

@@ -195,7 +195,7 @@ export function InboxCard({
         {!compact && <LabelsMissingTag entry={entry} />}
         <Facts entry={entry} compact={compact} />
         {!compact && triedShown(entry) && <TriedHere entry={entry} />}
-        {refusal && <Refused refusal={{ ...refusal, entry }} />}
+        <Refused refusal={refusal && { ...refusal, entry }} onDone={() => setRefusal(null)} />
         <div className="mt-auto flex items-center justify-end gap-2 pt-1">
           <CardActions entry={entry} chain={chain} stuck={stuck} onRefused={setRefusal} />
         </div>
@@ -263,7 +263,7 @@ function InboxRow({ entry }: { entry: InboxEntry }) {
           <LabelValues labels={entry.labels} />
           <LabelsMissingTag entry={entry} />
           <Facts entry={entry} compact={false} />
-          {refusal && <Refused refusal={{ ...refusal, entry }} />}
+          <Refused refusal={refusal && { ...refusal, entry }} onDone={() => setRefusal(null)} />
         </span>
       </Cell>
       <Cell data-card-tag>

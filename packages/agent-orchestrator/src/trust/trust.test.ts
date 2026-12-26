@@ -41,18 +41,17 @@ describe("a place's trust in words: the lines of each place asked, and a refusal
       'not trusted: /code/one was not asked of — the place did not answer. Ask again: nemia factory trust nemia',
     ]);
   });
-  test('a trust withheld is the second thing to check, naming the harness, the folder, what is withheld, and the factory verb that gives it', () => {
+  test('a trust withheld is the second thing to check, naming the harness, the folder, and what is withheld', () => {
     const note = untrustedNote(read(false), 'ours');
     assert.equal(
       note,
       'Check too that A harness trusts /code/one: it does not, and until it does it withholds its allow rules, so the rules counted ' +
-        'above may not reach the session at all. nemia factory trust ours gives it.',
+        'above may not reach the session at all.',
     );
   });
   test('a run in no factory is repaired by a person at the harness instead, since no factory verb can ask the trust for it', () => {
     const note = untrustedNote(read(false));
-    assert.match(note ?? '', /Run A harness in \/code\/one once and accept its prompt gives it\.$/);
-    assert.ok(!note?.includes('nemia factory trust'), 'a run in no factory is told no factory verb');
+    assert.match(note ?? '', /Run A harness in \/code\/one once and accept its prompt/);
     assert.notEqual(note, untrustedNote(read(false), 'ours'), 'the two repairs are not one sentence');
   });
   test('nothing is said of a trust that is given, nor of a harness that keeps none: a refusal says the trust only where it is true', () => {

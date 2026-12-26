@@ -12,7 +12,6 @@ import {
   ambiguousFactoryRefusal,
   DEFAULT_NAMESPACE,
   defaultFactoryRefusal,
-  defaultStartRefusal,
   factoriesHolding,
   factoryNameRefusal,
   factoryRepo,
@@ -26,6 +25,7 @@ import {
   outsideRefusal,
   unattachedHireRefusal,
   unattachedRefusal,
+  unfilledListed,
   unfilledRefusal,
   workflowNameRefusal,
 } from './factory.ts';
@@ -104,21 +104,21 @@ describe('hireRefusalOf: refused for the default factory first, then a workflow 
   test('taken: a step of a workflow it offers, naming no agent', () => assert.equal(hireRefusalOf(pipao, 'build', null), null));
 });
 
-describe('what a refused start names: the factory, the workflow, the steps, the folder, and the fix in the words of the start', () => {
+describe('what a refused start names: the factory, the workflow, the steps and the folder', () => {
   test('unattachedRefusal: taken for a workflow it offers', () =>
     assert.equal(unattachedRefusal({ name: 'pipao', workflows: ['intake', 'build'] }, 'build'), undefined));
-  test('unattachedRefusal: REFUSED where it offers none, naming the attach, never the default factory', () => {
+  test('unattachedRefusal: REFUSED where it offers none, never the default factory', () => {
     const why = unattachedRefusal({ name: 'pipao', workflows: [] }, 'build');
-    names(why, 'build', 'pipao', 'none', 'nemia edit factories/pipao');
+    names(why, 'build', 'pipao', 'none');
     assert.doesNotMatch(why!, /default factory/);
   });
   test('unattachedRefusal: REFUSED naming what it offers, sorted', () => {
     const why = unattachedRefusal({ name: 'pipao', workflows: ['intake', 'dev'] }, 'build');
-    names(why, 'build', 'pipao', 'dev, intake', 'nemia edit factories/pipao');
+    names(why, 'build', 'pipao', 'dev, intake');
     assert.doesNotMatch(why!, /default factory/);
     names(unattachedRefusal({ name: 'pipao', workflows: ['builder'] }, 'build'), 'builder');
   });
-  test('unfilledRefusal: REFUSED naming every step no agent fills, in order, a hire line each; a named or remote step is filled', () => {
+  test('unfilledRefusal: REFUSED naming every step no agent fills, in order; a named or remote step is filled', () => {
     const steps = [
       { name: 'implement', harness: undefined, agent: undefined },
       { name: 'review', harness: undefined, agent: { name: 'reviewer', keys: [], body: '', given: {} } },
@@ -126,10 +126,10 @@ describe('what a refused start names: the factory, the workflow, the steps, the 
       { name: 'ship', harness: 'claude', agent: undefined },
     ];
     const why = unfilledRefusal(steps, 'pipao', 'build');
-    names(why, 'build', 'pipao', '2', 'implement, ship', 'nemia apply -f hire.yaml -n pipao (a Hire named build.implement)');
-    names(why, 'nemia apply -f hire.yaml -n pipao (a Hire named build.ship)');
+    names(unfilledListed(steps, 'acme', 'sew'), 'sew.implement', 'sew.ship', '-n acme');
+    assert.equal(unfilledListed(steps.slice(1, 3), 'acme', 'sew'), undefined);
+    names(why, 'build', 'pipao', '2', 'implement, ship');
     assert.doesNotMatch(why!, /build\/review|build\/ask|default factory|plain session/);
-    assert.ok(why!.indexOf('build.implement') < why!.indexOf('build.ship'), why);
     assert.equal(unfilledRefusal(steps.slice(1, 3), 'pipao', 'build'), undefined);
     names(unfilledRefusal(steps.slice(0, 1), 'pipao', 'build'), 'pipao', 'implement');
     const routed = [
@@ -162,47 +162,18 @@ describe('what a refused start names: the factory, the workflow, the steps, the 
     names(why, '/r/c', '/r/a, /r/b', '--repo /r/a', 'nemia apply -f volume.yaml -n pipao');
     assert.doesNotMatch(why!, /default factory/);
   });
-  test('noFactoryRefusal: REFUSED naming the folder, the factories, the fix, the add, the attach and the files that do not read', () =>
+  test('noFactoryRefusal: REFUSED naming the folder and the files that do not read', () =>
+    names(noFactoryRefusal('/s/loose', ['broken']), '/s/loose', 'broken'));
+  test('ambiguousFactoryRefusal: REFUSED naming each holder with its repository, by name', () =>
     names(
-      noFactoryRefusal('/s/loose', ['pipao', 'abc'], '--factory <name>', ['broken']),
-      '/s/loose',
-      '--factory <name>, one of abc, pipao',
-      'nemia factory add <name> --volume <root>:rw',
-      'nemia edit factories/<name>',
-      'broken',
-      'nemia get factories',
-    ));
-  test("noFactoryRefusal: with none filed, the api's fix once one is", () =>
-    names(noFactoryRefusal('/s/loose', [], '?factory=<name>'), '?factory=<name>', 'nemia factory add <name> --volume <root>:rw'));
-  test('ambiguousFactoryRefusal: REFUSED naming each holder with its repository, by name, and the fix for each', () =>
-    names(
-      ambiguousFactoryRefusal(
-        '/s/repo/x',
-        [
-          { factory: on('b', '/s/repo'), repo: '/s/repo' },
-          { factory: on('a', '/s/repo'), repo: '/s/repo' },
-        ],
-        '--factory <name>',
-      ),
+      ambiguousFactoryRefusal('/s/repo/x', [
+        { factory: on('b', '/s/repo'), repo: '/s/repo' },
+        { factory: on('a', '/s/repo'), repo: '/s/repo' },
+      ]),
       '/s/repo/x',
       '2',
       'a on /s/repo, b on /s/repo',
-      '--factory a, or --factory b',
     ));
-  test("ambiguousFactoryRefusal: in the api's words", () =>
-    names(
-      ambiguousFactoryRefusal(
-        '/s/repo',
-        [
-          { factory: on('a', '/s/repo'), repo: '/s/repo' },
-          { factory: on('b', '/s/repo'), repo: '/s/repo' },
-        ],
-        '?factory=<name>',
-      ),
-      '?factory=a, or ?factory=b',
-    ));
-  test('defaultStartRefusal: REFUSED naming the default, the fix and the factories', () =>
-    names(defaultStartRefusal('--factory <name>', ['pipao']), '`default`', '--factory <name>, one of pipao'));
 });
 
 describe('noFactoryLine: no factory of that name, naming those there are, or the add when there is none but the default', () => {

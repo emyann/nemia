@@ -116,6 +116,10 @@ of its kind, never from an older file that looks alike:
 
 ## Refusals
 
+- **A refusal of a start, or of filing a card, says its ways out as data**: `details.remedies`, built in `src/fixes/fixes.ts` (a row of
+  `fixes.test.ts` each) and never in the message, which says only what went wrong. A caller that holds the refused call hands it in, and a
+  way out then ends with that call made again. What a message of `src` still says as a `nemia` command is counted by file
+  (`tools/guards/test/refusal-commands.test.ts`), and the count only shrinks.
 - **A new refusal chooses its kind, never a status**: the api reads the kind off `agent-orchestrator` and answers it by one
   map (`refusedAs` and `statusOf` in `apps/api/src/objects/refused.ts`), its status the one its `objects` error class declares; a
   plain `Error` there is a 500. The classes are `NotFound`, `AlreadyExists`, `Conflict`, `Invalid` and `Forbidden`

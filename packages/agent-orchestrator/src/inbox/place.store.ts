@@ -11,6 +11,7 @@ import { workflowFolder } from '../folder/folder.store.ts';
 import { unattachedRefusal, wiredRepo, type Factory } from '../factory/factory.ts';
 import { inboxDir } from '../record/files.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
+import { type RefusedCall, unofferedFixes } from '../fixes/fixes.ts';
 import { FileDoor, filesDir } from '../start/files.store.ts';
 import { WorkflowError } from '../step/step.ts';
 import type { InboxCard } from './inbox.ts';
@@ -32,18 +33,26 @@ const workflowDetails = (card: string | undefined) =>
  * the factory does not offer (`unattachedRefusal`) or wires no repository for; and a folder that does not load, as a `WorkflowError`, in
  * the words of `card`'s own `workflow:` line where it is one.
  * @param place Where it is looked up: the factory (`filed`, undefined for the default), the workflow's `name`, the `callerRepo` of the
- * default factory, and the `card` whose `workflow:` line names it, where one does.
+ * default factory, the `card` whose `workflow:` line names it, where one does, and the `call` that asked, undefined for a
+ * workflow's own node.
  */
 export const workflowPlace = Effect.fn('workflowPlace')(function* (place: {
   filed: Factory | undefined;
   name: string;
   callerRepo: string;
   card?: InboxCard | undefined;
+  call?: RefusedCall;
 }) {
   const home = yield* StoreRoot;
   const { filed, name } = place;
   const unattached = filed === undefined ? undefined : unattachedRefusal(filed, name);
-  if (unattached !== undefined) return yield* Effect.fail(new Invalid({ details: workflowDetails(place.card?.name), message: unattached }));
+  if (filed !== undefined && unattached !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        details: { ...workflowDetails(place.card?.name), remedies: unofferedFixes(filed, place.call) },
+        message: `${unattached} Nothing was started.`,
+      }),
+    );
   const wired = filed === undefined ? { repo: place.callerRepo } : wiredRepo(filed, name);
   if (!('repo' in wired) && wired.refused !== 'none')
     return yield* Effect.fail(new Invalid({ details: workflowDetails(place.card?.name), message: wired.message }));

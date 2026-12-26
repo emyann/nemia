@@ -167,12 +167,11 @@ const refusedAs =
   (tag: 'NotFound' | 'Conflict', details: object) => (err: Error & { exitCode?: number; _tag?: string; details?: object }) => {
     assert.equal(err._tag, tag, err.message);
     assert.equal(err.exitCode, 2, err.message);
-    assert.deepEqual(err.details, details);
-    return true;
+    return detailed(details)(err);
   };
-/** Refused with exactly these `details`: the served object it is about and what made it. */
+/** Refused with exactly these `details` beside its ways out: the served object it is about and what made it. */
 const detailed = (details: object) => (err: Error & { details?: object }) => {
-  assert.deepEqual(err.details, details);
+  assert.deepEqual({ ...err.details, remedies: undefined }, { ...details, remedies: undefined });
   return true;
 };
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');

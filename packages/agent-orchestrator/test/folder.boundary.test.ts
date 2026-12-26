@@ -55,6 +55,7 @@ import {
   gitPlaceLayer,
 } from '../src/runner.ts';
 import * as verbs from '../src/runner.ts';
+import { noRunFixes, START_CALL } from '../src/fixes/fixes.ts';
 import { passCards } from '../src/inbox/inbox.verb.ts';
 import { cardReadsMemo } from '../src/inbox/index.ts';
 import { stepTaskId, type StepRecord } from '../src/run.ts';
@@ -265,6 +266,7 @@ test('a folder team refuses --repo, --no-worktree and --after a run that is not 
     kind: 'Run',
     name: 'some-run-a1b2',
     causes: [{ reason: 'FieldValueNotFound', field: 'payload.after' }],
+    remedies: noRunFixes(START_CALL, 'after', 'some-run-a1b2'),
   });
 
   assert.deepEqual([...runFolderNames(ROOT), ...runIds(ROOT)].sort(), before, 'nothing was written');

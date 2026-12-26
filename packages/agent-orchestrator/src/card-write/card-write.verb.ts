@@ -13,6 +13,7 @@ import type { CardWriteRefusal } from '../../contracts/card-write.contract.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { RunDoor, runRefs } from '../runs/runs.store.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { cardRepoFixes, cardRunFixes, noCardFixes, queueWriteFixes, startedFixes } from '../fixes/fixes.ts';
 import { tried } from '../runtime-client.ts';
 import { contextRefusal } from '../start/index.ts';
 import { cardWriteRefusal } from './card-write.ts';
@@ -36,11 +37,14 @@ import {
  */
 export type CardReplaced = { card: InboxCard; file: string; written: boolean; text: string };
 
-/** The words of each refusal of a card's whole write, naming the fix. */
-const refusalOf = (refusal: CardWriteRefusal, card: InboxCard, file: string, started: readonly string[]) => {
+/** Each refusal of a card's whole write, with its ways out where they are commands. */
+const refusalOf = (refusal: CardWriteRefusal, card: InboxCard, started: readonly string[]) => {
   switch (refusal) {
     case 'started':
-      return new Conflict({ details: { kind: 'Card', name: card.name, users: started }, message: startedRefusal(card, file, started) });
+      return new Conflict({
+        details: { kind: 'Card', name: card.name, users: started, remedies: startedFixes(card.name, card.factory) },
+        message: startedRefusal(card, started),
+      });
     case 'stale':
       return new Conflict({
         details: { kind: 'Card', name: card.name },
@@ -48,13 +52,23 @@ const refusalOf = (refusal: CardWriteRefusal, card: InboxCard, file: string, sta
       });
     case 'queued':
       return new Invalid({
-        details: { kind: 'Card', name: card.name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.queued' }] },
-        message: `spec.queued of the card ${card.name} is not what the card has (${card.queued ?? 'unset'}): send it back as read, and queue or unqueue the card with nemia inbox queue ${card.name} [--off]`,
+        details: {
+          kind: 'Card',
+          name: card.name,
+          causes: [{ reason: 'FieldValueInvalid', field: 'spec.queued' }],
+          remedies: queueWriteFixes(card.name, card.queued !== undefined, card.factory),
+        },
+        message: `spec.queued of the card ${card.name} is not what the card has (${card.queued ?? 'unset'}), and a write sends it back as read`,
       });
     case 'repo':
       return new Invalid({
-        details: { kind: 'Card', name: card.name, causes: [{ reason: 'FieldValueNotSupported', field: 'spec.repo' }] },
-        message: `spec.repo of the card ${card.name} is retired: a card names its factory and its workflow, and the factory places its run. Send the card's repo back as read (${card.repo ?? 'unset'}) or leave it out, and name the workflow's repository with nemia edit factories/<factory>`,
+        details: {
+          kind: 'Card',
+          name: card.name,
+          causes: [{ reason: 'FieldValueNotSupported', field: 'spec.repo' }],
+          remedies: cardRepoFixes(card.factory),
+        },
+        message: `spec.repo of the card ${card.name} is retired: a card names its factory and its workflow, and the factory places its run. Send the card's repo back as read (${card.repo ?? 'unset'}) or leave it out`,
       });
     case 'empty':
       return new Invalid({
@@ -112,8 +126,8 @@ const cardToWrite = Effect.fn('cardToWrite')(function* (name: string, namespace:
   if (text === null || card === null || (card.factory ?? DEFAULT_NAMESPACE) !== namespace)
     return yield* Effect.fail(
       new NotFound({
-        details: { kind: 'Card', name },
-        message: `no card ${name} in the namespace ${namespace}: list the cards with nemia get cards, a card's namespace being its factory, default for one that names none; file a new one with nemia inbox add "<idea>"`,
+        details: { kind: 'Card', name, remedies: noCardFixes() },
+        message: `no card ${name} in the namespace ${namespace}, a card's namespace being its factory, default for one that names none`,
       }),
     );
   const claims = yield* (yield* RunDoor).runs.claims();
@@ -176,7 +190,7 @@ export const replaceCard = Effect.fn('replaceCard')(function* (name: string, nam
     ...(spec.repo !== undefined ? { repoSent: spec.repo } : {}),
     ...(spec.body !== undefined ? { body: spec.body } : {}),
   });
-  if (refusal !== null) return yield* Effect.fail(refusalOf(refusal, card, file, started));
+  if (refusal !== null) return yield* Effect.fail(refusalOf(refusal, card, started));
   const refusedWorkflow = workflowWriteRefusal(spec.workflow, card.workflow);
   if (refusedWorkflow !== undefined)
     return yield* Effect.fail(
@@ -186,7 +200,7 @@ export const replaceCard = Effect.fn('replaceCard')(function* (name: string, nam
       }),
     );
   const ids = new Set(yield* runDoor.runs.ids());
-  const refusedRuns = contextRefusal(spec.from ?? [], [], (id) => ids.has(id), undefined, 'spec.from', 'spec.from');
+  const refusedRuns = contextRefusal(spec.from ?? [], [], (id) => ids.has(id), cardRunFixes, undefined, 'spec.from', 'spec.from');
   if (refusedRuns) return yield* Effect.fail(refusedRuns);
   const files = yield* cardFilesJudged(card.name, yield* filesKept(namespace, spec.files ?? []), card.files ?? [], started.length > 0);
   const labels = yield* labelsJudged(namespace, card, metadata.labels);

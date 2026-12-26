@@ -3,10 +3,10 @@
  * against its spec by `objects`' `parseArgv`, a usage refusal (`CommandRefused`) said as a `Refused`, exit 2; its help (`usage` and
  * `help`, `helpOf`; its long help, `manual`, where it has one and `--help` is typed) printed on `--help` or where it is given too little
  * to act on; refused by its own `check` of what was parsed; else handed to its runner, which reads the person's
- * files here and asks the api for the rest.
+ * files here and asks the api for the rest; what the api refuses is said with the command as it was typed (`refusedAsTyped`).
  */
 import { type Args, COMMAND_WORDS, CommandRefused, helpOf, type MovedCommand, parseArgv } from 'objects';
-import { Refused } from '../refused.ts';
+import { Refused, refusedAsTyped } from '../refused.ts';
 import { DEFINITION_RUNNERS } from './definitions/runners.ts';
 import { LIBRARY_RUNNERS } from './library/runners.ts';
 import { FACTORY_RUNNERS } from './factories/runners.ts';
@@ -60,5 +60,5 @@ export async function commanded(name: MovedCommand, rest: readonly string[]) {
   }
   const wrong = words.check?.(args);
   if (wrong) throw new Refused(wrong);
-  return RUNNERS[name](args);
+  return refusedAsTyped({ command: name, args }, async () => RUNNERS[name](args));
 }

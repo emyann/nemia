@@ -4,6 +4,7 @@
  */
 import {
   ACT_WORDS,
+  type Act,
   type ActBlank,
   actBlanks,
   actConfirmed,
@@ -11,14 +12,16 @@ import {
   actLine,
   actRequest,
   actWith,
+  againPicked,
   dollarsOf,
-  type ServedRemedy,
+  type RefusalRemedy,
 } from 'objects';
 import { sendAct } from '@/lib/api/acts';
 import { pressFrom } from '@/lib/pressFrom';
+import type { Picked } from '@/lib/refusal';
 
-/** A fix that is commands to run. */
-export type Commands = Extract<ServedRemedy, { acts: unknown }>;
+/** A fix that is commands to run, the refused call made again after them where a refusal asks it. */
+export type Commands = Extract<RefusalRemedy, { acts: unknown }>;
 
 /** What a person gave a fix, as typed or picked, by the place of its command and the argument's key (`givenKey`). */
 export type Given = Readonly<Record<string, string>>;
@@ -31,15 +34,15 @@ export type Given = Readonly<Record<string, string>>;
 export const givenKey = (at: number, key: string) => `${at}.${key}`;
 
 /** What a person is asked for, by each command of the fix, in order. */
-const blanksOf = (acts: Commands['acts']) => acts.map((act) => actBlanks(ACT_WORDS, act));
+const blanksOf = (acts: readonly Act[]) => acts.map((act) => actBlanks(ACT_WORDS, act));
 
 /**
  * What a fix starts with: the one value of each choice that lists no other.
- * @param acts The commands of the fix.
+ * @param fix The fix: its commands, and the refused call made again.
  */
-export const givenAt = (acts: Commands['acts']) =>
+export const givenAt = (fix: Commands) =>
   Object.fromEntries(
-    blanksOf(acts).flatMap((blanks, at) =>
+    blanksOf([...fix.acts, ...(fix.again === undefined ? [] : [fix.again])]).flatMap((blanks, at) =>
       blanks.flatMap((one) =>
         'choice' in one && one.choice.length === 1 ? [[givenKey(at, one.key), String(one.choice[0])] as const] : [],
       ),
@@ -82,6 +85,29 @@ export const filledOf = (acts: Commands['acts'], given: Given, namespace: string
       request: actJudged(ACT_WORDS, act) === null ? actRequest(ACT_WORDS, act, namespace) : null,
     } satisfies Filled;
   });
+
+/** The refused call made again as it would be made now: its blanks, its line, and what was picked, null until each is given. */
+type AgainFilled = { readonly blanks: readonly ActBlank[]; readonly line: string; readonly picked: readonly Picked[] | null };
+
+/**
+ * The refused call of a fix with what was given of it, after its commands; undefined where the fix makes none again.
+ * @param fix The fix: its commands, whose places come before the call's, and the call.
+ * @param given What was given.
+ */
+export const againOf = (fix: Commands, given: Given) => {
+  const { acts, again } = fix;
+  if (again === undefined) return undefined;
+  const blanks = actBlanks(ACT_WORDS, again);
+  const picked = blanks.flatMap((one) => {
+    const value = valueOf(one, given[givenKey(acts.length, one.key)]);
+    return value === undefined ? [] : [{ key: one.key, value, was: again.was?.[one.key] ?? null } satisfies Picked];
+  });
+  return {
+    blanks,
+    line: againPicked(ACT_WORDS, again, Object.fromEntries(picked.map(({ key, value }) => [key, value]))),
+    picked: picked.length === blanks.length ? picked : null,
+  } satisfies AgainFilled;
+};
 
 /**
  * The request of a command, whole, as one text: two commands that make the same one are the same press (`pressFrom`).

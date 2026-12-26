@@ -566,30 +566,20 @@ test('`inboxNameOf`: every path under the inbox names a card — `<inbox>/<name>
   }
 });
 
-test('a card with no workflow is refused naming the workflows the repository has, and how to name one — or that it has none; a card a record names as started, naming the run and how to file the idea again; `nemia decide` names the card a run came from', () => {
+test('a card with no workflow is refused naming the workflows there are, or that there are none; a card a record names as started, naming the run; `nemia decide` names the card a run came from', () => {
   const card = { name: 'cache-the-views-k2q9', file: 'cache-the-views-k2q9.md' };
-  const where = '/home/me/.agent-workflows/inbox/cache-the-views-k2q9.md';
   names(
-    noWorkflowRefusal(card, where, { by: 'the factory shop', workflows: ['dev', 'ui'] }),
+    noWorkflowRefusal(card, { by: 'the factory shop', workflows: ['dev', 'ui'] }),
     'cache-the-views-k2q9.md',
     'the factory shop',
     'dev, ui',
-    `nemia start ${where} --workflows dev`,
-    '`workflow: dev`',
   );
   names(
-    noWorkflowRefusal(card, where, { by: '/home/me/code/app/workflows', workflows: [] }, '../workflows/dev'),
+    noWorkflowRefusal(card, { by: '/home/me/code/app/workflows', workflows: [] }, '../workflows/dev'),
     '`workflow: ../workflows/dev`',
     '/home/me/code/app/workflows',
-    `nemia start ${where} --workflows <name>`,
   );
-  const once = startedRefusal(card, where, ['cache-the-views-ab12']);
-  assert.ok(once.includes('cache-the-views-ab12'), once);
-  assert.ok(once.includes(`nemia inbox add ${where}`), once);
-  assert.match(
-    startedRefusal(card, where, ['a-1', 'b-2']),
-    /^cache-the-views-k2q9\.md: this card was started as a-1, b-2 — their records say so — /,
-  );
+  names(startedRefusal(card, ['a-1', 'b-2']), 'cache-the-views-k2q9.md', 'a-1, b-2');
   assert.equal(fromNote({ from: { inbox: 'cache-the-views-k2q9' } }), 'from inbox card cache-the-views-k2q9');
   assert.equal(fromNote({}), undefined);
 });
@@ -991,14 +981,8 @@ test('a queued card whose old `repo:` names no directory any more still reads an
   assert.equal(nextQueued(refused, '/home/me/code/app')?.name, 'behind-c3d4', 'once refused as it stands, passed over');
 });
 
-test("REFUSED: a card that names no factory, naming its file, the line to write with the factories, the start's fix only when it has one, and how a new card names one", () => {
-  assert.equal(
-    unfactoredCardRefusal('/s/inbox/a.md', ['shop', 'abc'], '--factory <name>'),
-    '/s/inbox/a.md: this card names no factory, and a card is started only in the factory named for it, never one taken from its folder, which can be two factories\'. Write `factory: <name>` in its frontmatter — one of abc, shop, or name it at start: --factory <name>; a new card names it as it is filed: nemia inbox add "<idea>" --factory <name>. Nothing was started.',
-  );
-  const queued = unfactoredCardRefusal('/s/inbox/a.md', []);
-  assert.match(queued, /— once one is filed: nemia factory add <name> --volume <root>:rw; a new card/);
-  assert.equal(queued.includes('at start'), false, 'the queue has no start words of its own');
+test('REFUSED: a card that names no factory, naming its file', () => {
+  names(unfactoredCardRefusal('/s/inbox/a.md'), '/s/inbox/a.md', 'names no factory');
 });
 
 test("`from:` names the runs a card's run is handed as context, in the order written, listed and written back", () => {
@@ -1321,66 +1305,33 @@ describe('REFUSED by name at shipped defaults: `inboxNameRefusal` refuses a name
 });
 
 describe('REFUSED by name at shipped defaults: `queueRefusal` refuses a card with no workflow and none given, one already queued, and one a run was started from', () => {
-  const where = '/home/me/.agent-workflows/inbox/cache-the-views-k2q9.md';
   const card = read('---\nrepo: /home/me/code/app\n---\nCache the views.\n');
   const queued = read('---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n');
-  const rows: Record<string, [said: () => string | undefined, facts: string[] | undefined]> = {
-    'a card with no workflow, given one, queues': [() => queueRefusal(card, where, [], null, 'dev'), undefined],
-    'a card with its workflow queues': [() => queueRefusal(read('---\nworkflow: dev\n---\nx\n'), where, [], null), undefined],
-    'no workflow and none given': [
-      () => queueRefusal(card, where, [], null),
-      ['cache-the-views-k2q9.md: no workflow', 'nemia inbox queue cache-the-views-k2q9 --workflow <w>'],
-    ],
-    'already queued, at its place': [
-      () => queueRefusal(queued, where, [], 2),
-      [
-        'cache-the-views-k2q9.md: already queued',
-        '2026-09-16T10:00:00.000Z',
-        '2 in the queue',
-        'nemia inbox queue cache-the-views-k2q9 --off.',
-      ],
-    ],
-    'started already': [
-      () => queueRefusal(card, where, ['cache-the-views-ab12'], null, 'dev'),
-      ['cache-the-views-k2q9.md: this card was started as cache-the-views-ab12', `nemia inbox add ${where}`],
-    ],
+  const rows: Record<string, [said: () => ReturnType<typeof queueRefusal>, by: string | undefined]> = {
+    'a card with no workflow, given one, queues': [() => queueRefusal(card, [], null, 'dev'), undefined],
+    'a card with its workflow queues': [() => queueRefusal(read('---\nworkflow: dev\n---\nx\n'), [], null), undefined],
+    'no workflow and none given': [() => queueRefusal(card, [], null), 'workflow'],
+    'already queued, at its place': [() => queueRefusal(queued, [], 2), 'queued'],
+    'started already': [() => queueRefusal(card, ['cache-the-views-ab12'], null, 'dev'), 'started'],
   };
-  for (const [row, [said, facts]] of Object.entries(rows))
-    test(row, () => (facts === undefined ? assert.equal(said(), undefined) : names(said(), ...facts)));
+  for (const [row, [said, by]] of Object.entries(rows)) test(row, () => assert.equal(said()?.by, by));
 });
 
-describe('REFUSED: `queueFactoryRefusal` refuses a card that names no factory, naming those on file or how one is filed, and one that names default whatever is allowed — a card of a factory passes, and one of none where unfactored starts are allowed', () => {
-  beforeAll(() => {
-    for (const allowed of [false, true]) {
-      rows[`default, unfactored starts ${allowed ? '' : 'not '}allowed`] = [
-        () => queueFactoryRefusal({ name: 'a', factory: 'default' }, file, ['shop'], allowed),
-        ['`default` is the default factory', `\`factory: <name>\` in ${file}`, 'one of shop.', 'Nothing was queued.'],
-      ];
-      rows[`a card of a factory, unfactored starts ${allowed ? '' : 'not '}allowed`] = [
-        () => queueFactoryRefusal({ name: 'a', factory: 'shop' }, file, ['shop'], allowed),
-        null,
-      ];
-    }
-  });
+describe('REFUSED: `queueFactoryRefusal` refuses a card that names no factory, and one that names default whatever is allowed — a card of a factory passes, and one of none where unfactored starts are allowed', () => {
   const file = '/s/inbox/a.md';
-  const loose = { name: 'a', factory: undefined };
-  const rows: Record<string, [said: () => string | null, facts: string[] | null]> = {
-    'no factory, with factories on file': [
-      () => queueFactoryRefusal(loose, file, ['shop', 'abc'], false),
-      [file, 'names no factory', '`factory: <name>`', 'one of abc, shop', 'nemia inbox queue a.', 'Nothing was queued.'],
-    ],
-    'no factory, and none on file': [
-      () => queueFactoryRefusal(loose, file, [], false),
-      ['nemia factory add <name> --volume <root>:rw', 'nemia inbox queue a.', 'Nothing was queued.'],
-    ],
-    'no factory, where unfactored starts are allowed': [() => queueFactoryRefusal(loose, file, ['shop'], true), null],
+  const rows: Record<string, [factory: string | undefined, allowed: boolean, refused: boolean]> = {
+    'default, unfactored starts not allowed': ['default', false, true],
+    'default, unfactored starts allowed': ['default', true, true],
+    'a card of a factory, unfactored starts not allowed': ['shop', false, false],
+    'a card of a factory, unfactored starts allowed': ['shop', true, false],
+    'no factory': [undefined, false, true],
+    'no factory, where unfactored starts are allowed': [undefined, true, false],
   };
-  for (const [row, [said, facts]] of Object.entries(rows))
+  for (const [row, [factory, allowed, refused]] of Object.entries(rows))
     test(row, () => {
-      const got = said();
-      if (facts === null) return assert.equal(got, null);
-      names(got, ...facts);
-      assert.equal(got!.includes('Nothing was started'), false, 'a queue says nothing of a start');
+      const got = queueFactoryRefusal(factory === undefined ? {} : { factory }, file, allowed);
+      if (!refused) return assert.equal(got, null);
+      names(got, file, 'Nothing was queued.');
     });
 });
 

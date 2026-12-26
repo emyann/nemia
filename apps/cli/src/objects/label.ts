@@ -6,7 +6,7 @@
  */
 import { LABEL_WORDS, type Labelled } from 'objects';
 import { asked } from '../objects.ts';
-import { Refused } from '../refused.ts';
+import { Refused, refusedAsTyped } from '../refused.ts';
 import { switchArg } from '../commands/requests.ts';
 import { namespaceOf, oneNamed } from './one.ts';
 import { typedOf } from './typed.ts';
@@ -49,7 +49,7 @@ export async function label(args: readonly string[]) {
   const call = calls.label?.in(namespace, name, { labels: edits, ...(overwrite ? { overwrite } : {}) });
   if (call === undefined)
     throw new Refused(`nemia label: ${resource.name} take no labels from label: see \`nemia explain ${resource.name}\``);
-  const labelled = await asked('label', call);
+  const labelled = await refusedAsTyped({ command: LABEL_WORDS.name, args: typed }, () => asked('label', call));
   for (const line of labelledLines(labelled, edits)) process.stdout.write(`${line}\n`);
   warned(missingLines(labelled.name, labelled.labelsMissing));
   return 0;

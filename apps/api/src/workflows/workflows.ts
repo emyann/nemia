@@ -25,7 +25,7 @@ import {
   foldersLoaded,
   isMarkdown,
   textIn,
-  unfilledRefusal,
+  unfilledListed,
   workflowDescription,
   workflowPageRefused,
   workflowSettings,
@@ -104,8 +104,8 @@ export type WorkflowListing = {
   version: string;
   error: string | null;
   /**
-   * Why a run of it cannot start in the factory it is listed in, in the package's words (`unfilledRefusal`): the steps its hires leave with
-   * no agent, and the hire that fills each. Null where every step has one, in the default factory, and for a folder that does not load.
+   * Why a run of it cannot start in the factory it is listed in, in the package's words (`unfilledListed`): the steps its hires leave with
+   * no agent. Null where every step has one, in the default factory, and for a folder that does not load.
    */
   unfilled: string | null;
 };
@@ -338,7 +338,7 @@ export function listed(name: string, from: WorkflowSource, dir: string, loaded: 
     folderTeam: isFolderTeam(steps),
     version,
     error: workflowPageRefused(dir) ?? null,
-    unfilled: (factory && unfilledRefusal(steps, factory.name, name)) ?? null,
+    unfilled: (factory && unfilledListed(steps, factory.name, name)) ?? null,
   };
 }
 

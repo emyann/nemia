@@ -8,8 +8,8 @@
  * taken off the queue, and its labels edited — is the Card's, served from `objects`' `Api` (src/objects/cards.ts). No route of the inbox's
  * own is left: `GET /api/inbox/:name` and `PUT` and `DELETE /api/inbox/:name/from` answer 404, as the others before them.
  */
-import { Effect } from 'effect';
-import { factoryOrNone, NotFound } from 'agent-orchestrator';
+import { factoryOrNone, FILE_CALL } from 'agent-orchestrator';
+import { namedFor } from '../factory/named.ts';
 import type { Served } from '../layer.ts';
 import type { CardFile } from 'objects';
 
@@ -19,27 +19,15 @@ import type { CardFile } from 'objects';
  * names its factory and its workflow, and nothing about repositories: the factory places its run (`nemia edit factories/<factory>
  * <workflow> --repo <name>`), so no repository is read here and an api with none of its own files a card all the same.
  *
- * Refused: a `factory` the store `home` does not have, a 404 naming those it has, or a name that is no slug, a 422 (`factoryOrNone`),
- * before the package is asked. The package refuses, `Invalid`, before anything is written (`addToInbox`): a `repo`, retired, naming the
- * attach; a workflow that is no name; and in a factory, a workflow it does not attach, naming the attach. `from` is retired, read and
- * ignored.
+ * Refused: a `factory` the store `home` does not have, a 404 naming those it has and giving them to pick (`namedFor`), or a name that
+ * is no slug, a 422 (`factoryOrNone`), before the package is asked. The package refuses, `Invalid`, before anything is written
+ * (`addToInbox`): a `repo`, retired, naming the attach; a workflow that is no name; and in a factory, a workflow it does not attach,
+ * naming the attach. `from` is retired, read and ignored.
  * @param body The card's body, as the endpoint decodes it.
  * @param s The request's services, through which the factory it names is read.
  */
 export async function filingOf(body: CardFile, s: Pick<Served, 'inRequest'>) {
-  if (body.factory !== undefined)
-    await s.inRequest(
-      factoryOrNone(body.factory).pipe(
-        Effect.catchTag('NotFound', (miss) =>
-          Effect.fail(
-            new NotFound({
-              ...(miss.details !== undefined ? { details: miss.details } : {}),
-              message: miss.message.replace(/Nothing was read\.$/, 'Nothing was filed.'),
-            }),
-          ),
-        ),
-      ),
-    );
+  if (body.factory !== undefined) await namedFor(s, FILE_CALL, 'Nothing was filed.', () => s.inRequest(factoryOrNone(body.factory)));
   return {
     text: body.body,
     ...(body.workflow !== undefined ? { workflow: body.workflow } : {}),

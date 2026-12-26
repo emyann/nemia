@@ -358,27 +358,27 @@ export type Started = { id: string };
  * its id (`files.uploaded`).
  *
  * Sent as `application/json`, which the api requires of a start: the one body a page on another site cannot send it unasked.
- * @param start What the run is: its workflow by name and where it is from, its brief, the runs it waits on, the runs it reads as context,
- *   the files it is handed.
+ * @param start What the run is: its workflow by name and where it is from (none to have the api find it by its name), its brief,
+ *   the runs it waits on, the runs it reads as context, the files it is handed.
  * @param place The factory and the repository it starts in; undefined, null or the default factory for the default namespace.
  */
 export const startRun = (
   start: {
     workflow: string;
-    from: WorkflowListing['from'];
+    from?: WorkflowListing['from'];
     brief: string;
     after?: readonly string[];
     context?: readonly string[];
     files?: StartFiles;
   },
-  place?: Place | null,
+  place?: (Pick<Place, 'factory'> & Partial<Pick<Place, 'repo'>>) | null,
 ) => {
-  const { files: given, ...run } = start;
+  const { files: given, from, ...run } = start;
   const namespace = namespaceOf(place?.factory);
   return (given === undefined || given.listed.length === 0 ? Promise.resolve([]) : files.uploaded(namespace, given)).then((inputs) =>
     runs.create(
       namespace,
-      { ...run, from: sourceOf(run.from), ...(inputs.length === 0 ? {} : { inputs }) },
+      { ...run, ...(from === undefined ? {} : { from: sourceOf(from) }), ...(inputs.length === 0 ? {} : { inputs }) },
       'The run may have started: look on the Runs page before starting it again.',
       !place || place.factory === DEFAULT_NAMESPACE ? undefined : place.repo,
     ),

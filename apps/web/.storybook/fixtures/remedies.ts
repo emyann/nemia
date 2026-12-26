@@ -3,7 +3,7 @@
  * (`actServed`), so a command renamed fails here first; and the handler that says what the caller may do of them.
  */
 import { http, HttpResponse } from 'msw';
-import { ACT_WORDS, actServed, type Act, type Blocker, type SelfSubjectAccessReviewSpec } from 'objects';
+import { ACT_WORDS, actServed, refusalRemedies, type RefusalFix, type Act, type Blocker, type SelfSubjectAccessReviewSpec } from 'objects';
 
 /** The namespace every fix here acts in. */
 export const NAMESPACE = 'acme';
@@ -17,6 +17,19 @@ const served = (act: Act) => {
   if (one === null) throw new Error(`no command serves ${act.command}`);
   return one;
 };
+
+/**
+ * The ways out of a refusal as the api serves them, for the stories that draw one.
+ * @param fixes The ways out, their commands and the refused call not yet served.
+ */
+export const waysOut = (fixes: readonly RefusalFix[]) => [...(refusalRemedies(ACT_WORDS, fixes, NAMESPACE) ?? [])];
+
+/**
+ * The way out that picks another workflow for a refused start.
+ * @param choice The workflows to pick from.
+ */
+export const pickWorkflow = (choice: readonly string[]) =>
+  ({ name: 'Pick a workflow', again: { command: 'start', args: { workflows: { choice: [...choice] } } } }) satisfies RefusalFix;
 
 const at = { runId: { value: STOPPED.run } };
 const step = { step: { value: STOPPED.step } };

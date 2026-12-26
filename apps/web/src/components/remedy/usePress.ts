@@ -3,9 +3,10 @@
  */
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import type { Blocker } from 'objects';
+import type { RefusalRemedy } from 'objects';
 import { pressFrom } from '@/lib/pressFrom';
-import { askOf, filledOf, givenAt, runPress, type Commands, type Given } from './fix';
+import type { Remake } from '@/lib/refusal';
+import { againOf, askOf, filledOf, givenAt, runPress, type Commands, type Given } from './fix';
 
 /** Where a blocker is pressed: what the page that draws it knows, and the part does not. */
 export type BlockedPress = {
@@ -14,11 +15,13 @@ export type BlockedPress = {
   /** Whether its first press is the page's one filled action. */
   readonly lead: boolean;
   /** Whether `fix` is still offered, by a read made now: a press of one that is not sends nothing. */
-  readonly stands: (fix: Blocker['remedies'][number]) => Promise<boolean>;
+  readonly stands: (fix: RefusalRemedy) => Promise<boolean>;
   /** Reads again what a press moved. */
   readonly moved: () => Promise<unknown>;
   /** Called once every command of a press went. */
   readonly done: () => void;
+  /** How the page makes the refused call again, called once the commands of a fix that asks it went; none where it cannot. */
+  readonly again?: Remake | undefined;
 };
 
 /**
@@ -29,9 +32,10 @@ export type BlockedPress = {
  * @param onOut Told while a press is out.
  */
 export function usePress(fix: Commands, press: BlockedPress, onOut: (out: boolean) => void) {
-  const [given, setGiven] = useState<Given>(() => givenAt(fix.acts));
+  const [given, setGiven] = useState<Given>(() => givenAt(fix));
   const [taken, setTaken] = useState<readonly string[]>([]);
   const commands = filledOf(fix.acts, given, press.namespace);
+  const again = againOf(fix, given);
   const run = useMutation({
     onMutate: () => onOut(true),
     mutationFn: async () => {
@@ -41,6 +45,7 @@ export function usePress(fix: Commands, press: BlockedPress, onOut: (out: boolea
       await press.moved();
       setTaken([]);
       press.done();
+      if (again?.picked) press.again?.make(again.picked);
       return pressed;
     },
     onSettled: () => onOut(false),
@@ -51,6 +56,7 @@ export function usePress(fix: Commands, press: BlockedPress, onOut: (out: boolea
     given,
     setGiven,
     commands,
+    again,
     sent,
     refused: run.data?.end === 'refused' && asks[sent] === run.data.ask ? { at: sent, words: run.data.error.message } : null,
     send: () => run.mutate(),

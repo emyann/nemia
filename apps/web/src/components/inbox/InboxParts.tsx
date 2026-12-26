@@ -10,6 +10,8 @@ import { container } from '../../lib/meaning';
 import { CARD_WORDS } from '../../lib/words';
 import { useNow } from '../../lib/useNow';
 import { Body } from '@/components/ui/ds';
+import { namespaceOf } from '@/lib/factories';
+import { RefusalBox } from '../remedy/RefusalBox';
 
 /**
  * A card's state as a chip: its word (`CARD_WORDS`), drawn in its hue's tonal form, and its sentence on hover. `data-card-state` is the
@@ -74,16 +76,17 @@ const NOT_DONE: Record<CardRefusal['action'], string> = {
   resend: 'Not sent on',
 };
 
-/** What a start, a drop, a queue or its taking back, a `from:` set, or a card sent on, was refused with, in the api's words. */
-export function Refused({ refusal }: { refusal: CardRefusal }) {
-  return (
-    <div data-refused={refusal.action} className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-      <Body size="medium" className="font-medium text-on-failure-container">
-        {NOT_DONE[refusal.action]}. The api refused it:
-      </Body>
-      <Body size="small" className="font-mono whitespace-pre-wrap break-words text-on-failure-container">
-        {refusal.message}
-      </Body>
-    </div>
-  );
-}
+/**
+ * What a start, a drop, a queue or its taking back, a `from:` set, or a card sent on, was refused with, its ways out to press.
+ * @param props.refusal The refusal and the card it is about; null for none.
+ * @param props.onDone Called once a way out went.
+ */
+export const Refused = ({ refusal, onDone }: { refusal: CardRefusal | null; onDone: () => void }) => (
+  <RefusalBox
+    refusal={refusal}
+    not={refusal === null ? '' : NOT_DONE[refusal.action]}
+    of={refusal?.action ?? ''}
+    namespace={namespaceOf(refusal?.entry.factory)}
+    onDone={onDone}
+  />
+);

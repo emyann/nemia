@@ -113,7 +113,7 @@ export function CardPage({ name, tab, file }: { name: string; tab?: 'files' | un
       <CardTrail name={card.name} />
       <CardHeader card={card} onRefused={setRefusal} />
 
-      {refusal !== null && <Refused refusal={{ ...refusal, entry: card }} />}
+      <Refused refusal={refusal && { ...refusal, entry: card }} onDone={() => setRefusal(null)} />
       {triedShown(card) && <TriedHere entry={card} />}
       {card.error !== null && (
         <div className="space-y-1 border border-failure bg-failure-container px-3 py-2">

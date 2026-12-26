@@ -9,10 +9,12 @@ import { factoriesQuery } from '@/lib/api/factories';
 import { cardBodyQuery, dropCard, queueCard, setCardAfter, setCardFrom, startCard, type InboxEntry } from '@/lib/api/inbox';
 import { type Started } from '@/lib/api/workflows';
 import { chainOffered, queueable, startedCard, unassigned, type CardRefusal } from '@/lib/inbox';
+import { type Picked, pickOf, refusalOf } from '@/lib/refusal';
 import { sayWritten } from '@/lib/written';
 import { copyAndSay, type CopySaid } from '@/lib/useCopy';
 import { FactoryCardStart, UnassignedStart } from '../factory/FactoryCardStart';
 import { ContextPicker } from '../agent/ContextPicker';
+import { Refused as RefusedBox } from './InboxParts';
 import { ResendCard } from './ResendCard';
 import { useCardsFound } from './useCardsFound';
 
@@ -53,22 +55,28 @@ function useStart(entry: InboxEntry, onSheet: (sheet: Sheet) => void, onRefused:
     mutationFn: () => queueCard(entry),
     onMutate: () => onRefused(null),
     onSuccess: () => sayWritten('started', entry.name, () => void navigate({ to: '/inbox/$name', params: { name: entry.name } })),
-    onError: (error) => onRefused({ action: 'queue', message: error.message }),
+    onError: (error) =>
+      onRefused({ action: 'queue', ...refusalOf(error, { command: 'inbox queue', keys: [], make: () => queue.mutate() }) }),
     onSettled: read,
   });
   const queryClient = useQueryClient();
   const begin = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (picked: readonly Picked[]) => {
       const brief = await queryClient.fetchQuery(cardBodyQuery(entry.name));
-      if (brief.trim() === '' || entry.workflow === null) return null;
-      return startCard(entry, { workflow: entry.workflow, brief }, entry.factory);
+      const workflow = pickOf(picked, 'workflows') ?? entry.workflow;
+      if (brief.trim() === '' || workflow === null) return null;
+      return startCard(entry, { workflow, brief }, pickOf(picked, 'factory') ?? entry.factory);
     },
     onMutate: () => onRefused(null),
     onSuccess: (started) => {
       if (started === null) return onSheet('start');
       sayWritten('started', entry.name, () => void navigate({ to: '/runs/$runId', params: { runId: started.id } }));
     },
-    onError: (error) => onRefused({ action: 'start', message: error.message }),
+    onError: (error) =>
+      onRefused({
+        action: 'start',
+        ...refusalOf(error, { command: 'start', keys: ['workflows', 'factory'], make: (picked) => begin.mutate(picked) }),
+      }),
     onSettled: read,
   });
   return { queue, begin };
@@ -130,7 +138,7 @@ function CardPrimary({
   const press = () => {
     if (!queueable(entry)) return onSheet('start');
     if (entry.waits !== undefined) return queue.mutate();
-    begin.mutate();
+    begin.mutate([]);
   };
   const out = queue.isPending || begin.isPending;
   if (onPage)
@@ -180,13 +188,13 @@ function CardMenu({
   const remove = useMutation({
     mutationFn: () => dropCard(entry),
     onMutate: () => onRefused(null),
-    onError: (error) => onRefused({ action: 'remove', message: error.message }),
+    onError: (error) => onRefused({ action: 'remove', ...refusalOf(error) }),
     onSettled: read,
   });
   const unqueue = useMutation({
     mutationFn: () => queueCard(entry, { off: true }),
     onMutate: () => onRefused(null),
-    onError: (error) => onRefused({ action: 'unqueue', message: error.message }),
+    onError: (error) => onRefused({ action: 'unqueue', ...refusalOf(error) }),
     onSettled: read,
   });
   const navigate = useNavigate();
@@ -256,13 +264,13 @@ function CardSheet({
           <UnassignedStart
             entry={entry}
             onStarted={onStarted}
-            onRefused={(message) => onRefused(message === null ? null : { action: 'start', message })}
+            onRefused={(refusal) => onRefused(refusal === null ? null : { action: 'start', ...refusal })}
           />
         ) : (
           <FactoryCardStart
             entry={entry}
             onStarted={onStarted}
-            onRefused={(message) => onRefused(message === null ? null : { action: 'start', message })}
+            onRefused={(refusal) => onRefused(refusal === null ? null : { action: 'start', ...refusal })}
           />
         ))}
       {sheet === 'after' && <AfterSheet entry={entry} onRefused={onRefused} />}
@@ -283,7 +291,7 @@ function AfterSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refuse
   const write = useMutation({
     mutationFn: (names: string[]) => setCardAfter(entry, names),
     onMutate: () => onRefused(null),
-    onError: (error) => onRefused({ action: 'from', message: error.message }),
+    onError: (error) => onRefused({ action: 'from', ...refusalOf(error) }),
     onSettled: read,
   });
   const names = write.isPending ? write.variables : (entry.after ?? []);
@@ -336,7 +344,7 @@ function ReadsSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refuse
   const write = useMutation({
     mutationFn: (runs: string[]) => setCardFrom(entry, runs),
     onMutate: () => onRefused(null),
-    onError: (error) => onRefused({ action: 'from', message: error.message }),
+    onError: (error) => onRefused({ action: 'from', ...refusalOf(error) }),
     onSettled: read,
   });
   const shown = write.isPending ? write.variables : entry.from;
@@ -360,7 +368,7 @@ function SendSheet({ entry, onRefused }: { entry: InboxEntry; onRefused: Refused
     <ResendCard
       entry={entry}
       workflows={offered}
-      onRefused={(message) => onRefused(message === null ? null : { action: 'resend', message })}
+      onRefused={(refusal) => onRefused(refusal === null ? null : { action: 'resend', ...refusal })}
     />
   );
 }
@@ -400,7 +408,7 @@ function ChainSheet({
     },
     onMutate: () => onRefused(null),
     onSuccess: onClose,
-    onError: (error) => onRefused({ action: 'queue', message: error.message }),
+    onError: (error) => onRefused({ action: 'queue', ...refusalOf(error) }),
     onSettled: read,
   });
   return (
@@ -473,7 +481,7 @@ export function CardLink({ entry, className }: { entry: InboxEntry; className?: 
  */
 export function StartChain({ chain }: { chain: readonly InboxEntry[] }) {
   const [open, setOpen] = useState(false);
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<Omit<CardRefusal, 'entry'> | null>(null);
   const last = chain.at(-1);
   if (last === undefined || chainOffered(chain).length === 0) return null;
   return (
@@ -484,17 +492,8 @@ export function StartChain({ chain }: { chain: readonly InboxEntry[] }) {
       <SideSheet variant="modal" title={SHEETS.chain(last.name)} isOpen={open} onClose={() => setOpen(false)}>
         {open && (
           <>
-            <ChainSheet
-              entry={last}
-              chain={chain}
-              onClose={() => setOpen(false)}
-              onRefused={(r) => setRefusal(r === null ? null : r.message)}
-            />
-            {refusal !== null && (
-              <Body size="small" role="alert" className="mt-3 text-error">
-                {refusal}
-              </Body>
-            )}
+            <ChainSheet entry={last} chain={chain} onClose={() => setOpen(false)} onRefused={setRefusal} />
+            <RefusedBox refusal={refusal === null ? null : { ...refusal, entry: last }} onDone={() => setRefusal(null)} />
           </>
         )}
       </SideSheet>

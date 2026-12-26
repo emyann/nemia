@@ -14,7 +14,8 @@ import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, namesInOrder, type Run } from '../record/record.ts';
 import { branchWord } from '../status/status.ts';
-import { stepsReading, type StepsReading, stepStop } from '../object/read.verb.ts';
+import { stepsReading, type StepsReading } from '../object/read.verb.ts';
+import { stepStop } from '../step-stop/step-stop.verb.ts';
 import { branchesToRead, countsLine, NO_RADIUS, lessonOf, resultBranchesOf } from '../branches/index.ts';
 import { branchStandings, type BranchReader } from '../branches/branches.store.ts';
 import { changesOf, type BranchChanges } from '../branches/changes.store.ts';
@@ -144,7 +145,7 @@ export const decisionRead = Effect.fn('decisionRead')(function* (id: string, how
 const blockersOf = (at: StepsReading) => {
   const { steps, checks } = at;
   const blockers = steps.flatMap(({ name: step }) => {
-    const own = stepStop(at, step);
+    const own = stepStop(at.judged, step);
     return [
       ...(checks.get(step) ?? []).flatMap(({ name, blocker }) => (blocker?.pressable ? [{ step, check: name, blocker }] : [])),
       ...(own === undefined ? [] : [{ step, blocker: own }]),

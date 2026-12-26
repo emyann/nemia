@@ -585,6 +585,29 @@ export const listedStep = (name: string, word: Word, i: number, extra: Partial<R
     ...extra,
   }) satisfies RunStep;
 
+/**
+ * `step` stopped by a check that did not pass.
+ * @param step The step.
+ * @param message What the check says went wrong.
+ * @param fix Its recommended fix's name, null for none.
+ * @param pressable Whether it can still be acted on.
+ */
+export const blocked = (step: RunStep, message: string, fix: string | null, pressable = true) => {
+  const check = {
+    name: 'check',
+    command: 'npm test',
+    started: null,
+    ended: null,
+    taskId: null,
+    verdict: null,
+    refused: null,
+    unblock: null,
+    oomKilled: null,
+    blocker: { reason: 'CheckFailed', message, remedies: fix === null ? [] : [{ name: fix, hint: 'Do it.' }], pressable },
+  } satisfies RunStep['check'];
+  return { ...step, check };
+};
+
 /** A step as the run froze it, given the agent `agent`: what `agentOf` reads. */
 export const givenAgent = (agent: string) => ({ ...step().spec!, agent }) satisfies NonNullable<RunStep['spec']>;
 

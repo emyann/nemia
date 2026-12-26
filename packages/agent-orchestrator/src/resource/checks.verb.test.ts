@@ -1,12 +1,14 @@
 /**
  * What each check of a step serves as its move (`unblock`) and whose memory ended it (`oomKilled`), read off its task's view
  * (`checksIn`): a kill of the machine's, a policy's `FailStep`, a plain exit, a pass, and a condition written False under a policy; and
- * what blocks with its ways out (`blocker`): Nemia's own, the writer's in their place, and none of a check that blocks nothing.
+ * what blocks with its ways out (`blocker`): Nemia's own, the writer's in their place, and none of a check that blocks nothing. And what
+ * a step's line of the feed says of it (`blockersSaid`).
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { checksIn, type TryRead } from './checks.verb.ts';
+import { blockersSaid, checksIn, type TryRead } from './checks.verb.ts';
 import type { Views } from '../summary/reads.verb.ts';
+import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 
 const GI = 1024 ** 3;
@@ -157,5 +159,61 @@ describe('a check that did not pass serves what blocks and the ways out of it', 
     const [ci, pushed] = checksIn(waits, undefined, new Map(), new Map(), { ...written([label]), offered });
     assert.deepEqual([ci?.condition?.message, ci?.blocker?.pressable], ['No release label.', false]);
     assert.equal(pushed && 'condition' in pushed, false);
+  });
+});
+
+describe('a waiting step’s line of the feed says what blocks it, each reason whole with the name of the first way out', () => {
+  const START = '2026-01-01T00:00:00Z';
+  const SAID = 'The build runs.\n\nIt is queued behind another.';
+  const condition = (status: 'False' | 'Unknown', extra: object = {}) => ({
+    step: 'implement',
+    name: 'ci',
+    try: 1,
+    status,
+    message: SAID,
+    at: START,
+    transitionedAt: START,
+    by: null,
+    ...extra,
+  });
+  const runOf = (step: object) => ({ id: 'r-1', steps: { implement: step } }) as unknown as Run;
+  const waitsOnCi = (extra: Partial<StepSpec> = {}) =>
+    stepOf({ check: undefined, checks: [{ name: 'ci', condition: 'ci', after: [] }], ...extra });
+
+  test('two failed checks are two, in the step’s order', () => {
+    const tasks = { lint: 'r-1-lint', unit: 'r-1-unit' };
+    const step = stepOf({
+      check: undefined,
+      checks: [
+        { name: 'lint', run: 'npm run lint', after: [] },
+        { name: 'unit', run: 'npm test', after: [] },
+      ],
+    });
+    const views = new Map(Object.values(tasks).map((id) => [id, viewOf('failed', 1)]));
+    const said = blockersSaid(runOf({ check: { taskId: 'r-1-lint', tasks } }), step, views, undefined);
+    assert.deepEqual(
+      said.map(({ reason, remedy }) => [reason, remedy]),
+      [
+        ['CheckFailed', 'Try the step again'],
+        ['CheckFailed', 'Try the step again'],
+      ],
+    );
+    assert.match(said[0]?.message ?? '', /lint/);
+    assert.match(said[1]?.message ?? '', /unit/);
+  });
+  test('a condition Unknown past its hour is its whole message, with no fix; within it, nothing', () => {
+    const run = runOf({ conditions: { ci: condition('Unknown', { reason: 'Queued' }) } });
+    const start = Date.parse(START);
+    assert.deepEqual(blockersSaid(run, waitsOnCi(), new Map(), start + 3_600_000), [{ reason: 'Queued', message: SAID }]);
+    assert.deepEqual(blockersSaid(run, waitsOnCi(), new Map(), start + 60_000), []);
+    const [silent] = blockersSaid(runOf({ conditions: { ci: condition('Unknown', { message: '' }) } }), waitsOnCi(), new Map(), start * 2);
+    assert.match(silent?.message ?? '', /\bci\b/);
+  });
+  test('a condition written False names the same fix before its check’s task ends and after, under a policy on its exit', () => {
+    const step = waitsOnCi({ checkFailurePolicy: FAIL_ONE });
+    const run = runOf({ check: { taskId: 'r-1-ci', tasks: { ci: 'r-1-ci' } }, conditions: { ci: condition('False') } });
+    const said = blockersSaid(run, step, new Map(), undefined);
+    assert.deepEqual(said, blockersSaid(run, step, new Map([['r-1-ci', viewOf('failed', 1)]]), undefined));
+    assert.deepEqual(said, [{ reason: 'CheckFailed', message: SAID, remedy: 'Check again once it is mended' }]);
   });
 });

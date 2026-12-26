@@ -57,6 +57,8 @@ import {
 import { denialOnce, onceInvolved, onceKey, takenBack, type FeedDenial } from './denied-once.ts';
 import { currentOf } from '../former-reason/former-reason.ts';
 import type { Actor, EventRequest, EventWaits, Readiness } from 'objects';
+import { askedIn, askedOf, blockersLine, type Asked, type Waiting } from './asked.ts';
+import { owed } from './line-owed.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import type { ConflictsDue } from '../../contracts/conflicts-said.contract.ts';
 import type { AddsMissingDue } from '../../contracts/adds-missing-said.contract.ts';
@@ -91,7 +93,7 @@ export type FeedLabels = ClosedFeedLabels & Readonly<Record<string, string>>;
  * answer is asked), how serious it is (`type`), whether it waits on a person (`waits`), who wrote it (`source`) and the
  * `message` a person reads. And, on a `ToolDenied` or a `ToolUnchecked` one-shot alone, the `call` the harness refused, as `denialText`
  * spells it, and `try`, the step's try it belongs to, from 1 — the two fields a selector matches a denial by, and the two the tick counts
- * the denials already written by.
+ * the denials already written by. And, on a step's line that waits on a person alone, what the wait is of (`Asked`).
  *
  * Every one is optional on the type, because a line read off a feed written by an older `nemia` has none: `upgraded` is the one door
  * that fills them in, and every reader downstream of it sees them all.
@@ -110,7 +112,7 @@ type Line = {
   call?: string;
   try?: number;
   request?: EventRequest;
-};
+} & Asked;
 
 /**
  * A run's line of the feed: when, which run, which step of it (none for the run's own line), the word the tick judged, and the note beside
@@ -514,20 +516,18 @@ const standingAs = (fold: FeedFold, key: string, stands: boolean) => {
   else fold.standing.delete(key);
 };
 
-/** The word and the note `line` says, as the fold keeps them. */
-const saidOf = (line: FeedLine) => ({ word: line.word, ...(line.note !== undefined ? { note: line.note } : {}) });
+/** The word, the note and what blocks that `line` says, as the fold keeps them. */
+const saidOf = (line: FeedLine) => ({
+  word: line.word,
+  ...(line.note !== undefined ? { note: line.note } : {}),
+  ...(line.blockers !== undefined ? { blockers: line.blockers } : {}),
+});
 
-/**
- * Whether the feed owes no line for `b`, having said `a` of it last: the same word and the same note — or, of a run at rest, the same word,
- * whatever the note, since a note moving on a run nothing moves is a change of wording.
- */
-const same = (a: FeedSaid | undefined, b: FeedSaid, atRest: boolean) =>
-  a !== undefined && a.word === b.word && (atRest || a.note === b.note);
-
-/** The word and the note of a said, as a line carries them. */
+/** The word and the note of a said, and what it says of a wait on a person, as a line carries them. */
 const saidKeys = (said: FeedSaid) => ({
   word: said.word,
   ...(said.note !== undefined ? { note: said.note } : {}),
+  ...askedIn(said),
 });
 
 /**
@@ -1125,15 +1125,15 @@ function ungrantedLines(fold: FeedFold, at: string, records: readonly UngrantedR
 }
 
 /**
- * The lines a pass owes the feed: one for each run and each step whose word or note is not what the feed said of it last — a run the feed
+ * The lines a pass owes the feed: one for each run and each step whose word, note or blockers owe one (`lineOwed`) — a run the feed
  * has never named says each of its words once — one line for each one-shot the feed does not hold yet (`onceLines`), one `removed`
  * for each run the feed still names that the store no longer has, the store's pause put or lifted (`storeLines`) where the pass read
  * it (`pause`; nothing of the store where it is not given), and each factory's conflicts that turned (`conflictLines`) where it read
  * them (`conflicts`), and the store's readiness where it moved (`readinessLines`) where it was handed the daemon's read (`readiness`).
  * Pure.
  *
- * A run the pass found at rest (`FeedWords.atRest`) owes a line only where a word moved: a note that moved alone, as a new wording of
- * the listing moves every finished run's, is not news of the run, and the feed keeps the note it said last.
+ * A run the pass found at rest (`FeedWords.atRest`) owes a line only where a word or what blocks moved: a note that moved alone, as a new
+ * wording of the listing moves every finished run's, is not news of the run, and the feed keeps the note it said last.
  *
  * `now` is the runs reconciled since the last emit, as they were read: a run absent from it says nothing, since the working set holds only
  * the runs not finished. A run is removed only where `gone` names it: the store no longer has it. A removed run's steps get no line of
@@ -1183,10 +1183,9 @@ export function feedChanges(
   for (const [id, words] of now) {
     const atRest = words.atRest === true;
     const runLabels = words.labels ?? { run: id };
-    if (!same(fold.said.get(`Run/${id}`), words.run, atRest)) out.push(line(id, undefined, words.run, runLabels));
+    if (owed(fold.said.get(`Run/${id}`), words.run, atRest)) out.push(line(id, undefined, words.run, runLabels));
     for (const s of words.steps)
-      if (!same(fold.said.get(`Step/${id}/${s.name}`), s, atRest))
-        out.push(line(id, s.name, s, s.labels ?? { ...runLabels, step: s.name }));
+      if (owed(fold.said.get(`Step/${id}/${s.name}`), s, atRest)) out.push(line(id, s.name, s, s.labels ?? { ...runLabels, step: s.name }));
     out.push(...onceLines(fold, at, id, words));
   }
   for (const id of gone) if (fold.said.has(`Run/${id}`)) out.push(line(id, undefined, { word: REMOVED }, { run: id }));
@@ -1231,7 +1230,8 @@ const storeChanges = (
 /**
  * What one line of the feed says, without its time: `r-1  plan  awaiting approval  · approve it: …`, a daemon's `pid 4242  daemon
  * started  · …`, the store's `store  —  store paused by ann  · merging by hand  · since …`, or a factory's `acme  —  conflicts pending
- * · …`; the message `emitFeed` logs.
+ * · …`; the message `emitFeed` logs. A step's line that says what blocks it ends with the fix's name and where the reason is whole
+ * (`blockersLine`), so it stays one line.
  * @param l The feed's line to say.
  */
 export const feedSaidWords = (l: FeedLine) => {
@@ -1244,7 +1244,8 @@ export const feedSaidWords = (l: FeedLine) => {
       : isFactoryLine(l)
         ? `${l.factory}  —`
         : `pid ${l.daemon}`;
-  return `${head}  ${l.word}${who}${notes.map((n) => `  · ${n}`).join('')}`;
+  const blocks = isRunLine(l) ? blockersLine(l.blockers, l.run) : '';
+  return `${head}  ${l.word}${who}${notes.map((n) => `  · ${n}`).join('')}${blocks}`;
 };
 
 /**
@@ -1256,10 +1257,10 @@ export const feedLineWords = (l: FeedLine) => `${l.at.slice(11, 19)}  ${feedSaid
 /**
  * A word the feed keeps, and the note beside it, when there is one: what one line of it says of a run or of a step. And, where the pass
  * judged it (`feedWords`), the `reason` its line names, with its `on` or `via`: the code the listing set beside the word (`Listing`'s
- * `reason`, `runCodes`), never read back off it. A word folded off the feed carries none: two words are the same by their word and
- * note (`same`).
+ * `reason`, `runCodes`), never read back off it. A word folded off the feed carries none. And on a step that waits on a person, what the
+ * wait is of (`Asked`). Whether a said owes a line, having said another, is `owed`'s.
  */
-export type FeedSaid = { word: string; note?: string; reason?: Reason; on?: WaitOn; via?: AnswerVia };
+export type FeedSaid = { word: string; note?: string; reason?: Reason; on?: WaitOn; via?: AnswerVia } & Asked;
 
 /**
  * What a pass judged of one run, in the words the feed keeps (`feedWords`): the run's, and each step's in the order they run; and
@@ -1364,7 +1365,8 @@ const holdingOn = (run: Waited, status: Assessment['status']) => {
  *   word.
  * @param labelled The labels of the run and of each of its steps, from the one source a filing's labels come from (`stepLabels`), and the
  *   one-shots the pass read of the run beside them — the calls its steps were denied, a person's acts, the runtime's faults, the closeouts
- *   its steps gave, and the two moments a hold is paired by (`FeedWords`). The labels have one writer, the pass that files the steps:
+ *   its steps gave, and the two moments a hold is paired by (`FeedWords`); and what stops a step and how much it asks (`waitOf`), read only
+ *   of a step whose reason waits on a person, on a run nobody called off. The labels have one writer, the pass that files the steps:
  *   nothing here decides what a label is.
  */
 export function feedWords(
@@ -1375,6 +1377,7 @@ export function feedWords(
   labelled: {
     run?: FeedLabels;
     step?: (step: string) => FeedLabels;
+    waitOf?: (step: string, reason: Reason) => Waiting;
     denials?: readonly FeedDenial[];
     acts?: readonly Once[];
     faults?: readonly Once[];
@@ -1408,13 +1411,15 @@ export function feedWords(
     },
     steps: l.steps.map((s) => {
       const labels = labelled.step?.(s.name);
-      const calledOff = status === 'cancelled' && waitsOf(s.reason);
+      const waits = waitsOf(s.reason);
+      const calledOff = status === 'cancelled' && waits;
       const note = [calledOff ? '' : needsNote(closeoutOf(s.name)), s.note, calledOff ? '' : s.awaited?.words].filter(Boolean).join(' · ');
       return {
         name: s.name,
         word: calledOff ? CALLED_OFF.word : s.on === 'limit' ? SLOT_WAIT : shownStatus(s),
         ...(note ? { note } : {}),
         ...(calledOff ? said(CALLED_OFF) : said(s)),
+        ...(waits && !calledOff ? askedOf(s, labelled.waitOf?.(s.name, s.reason)) : {}),
         ...(labels ? { labels } : {}),
       };
     }),

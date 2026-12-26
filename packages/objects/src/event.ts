@@ -17,11 +17,15 @@
  * - The fields the feed qualifies a reason with stay beside it: `waits`, `on` (what a `Waiting` line waits on), `via` (where an
  *   `AwaitingAnswer` line's answer is asked), and on a `ToolDenied` or a `ToolUnchecked` line the `call` refused and the step's `try`;
  *   and on an `Ungranted` line the `request`: the call no role granted.
+ * - An Event is a pointer to the run, whose decision is the truth. Of a step that waits on a person it carries what a reader needs to
+ *   choose what to read next: what stops it (`blockers`: why, whole, and the recommended fix by its name alone), and how many questions
+ *   and how many other things it asks of them. It holds no question, and no command of a fix.
  *
  * Plain Schemas of JSON, as every object of this package is.
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, listOf, describedNumber } from './meta.ts';
+import { Blocker } from './remedy.ts';
 import { Actor } from './token.ts';
 import { ANSWER_VIA, EVENT_REASONS, EVENT_SOURCES, EVENT_TYPES, EVENT_WAITS, INVOLVED_KINDS, RESOURCE_VERBS, WAIT_ON } from './words.ts';
 
@@ -52,6 +56,42 @@ export const EventRequest = Schema.Struct({
   }),
 }).annotate({ description: 'The call no role granted, on an Ungranted line.' });
 export type EventRequest = typeof EventRequest.Type;
+
+/**
+ * What blocks a waiting step, as an Event says it: the reason and message of its `Blocker`, and the name of the recommended way out. Never
+ * the commands, nor whether they can be pressed: those are read off the run.
+ */
+export const EventBlocker = Schema.Struct({
+  reason: Schema.optionalKey(
+    Blocker.fields.reason.annotate({ description: 'Why it blocks, as a stable code; absent where no code was given.' }),
+  ),
+  message: Schema.String.annotate({ description: 'What went wrong, in words, whole: it may be several lines.' }),
+  remedy: Schema.optionalKey(
+    Schema.String.annotate({
+      description: "The recommended fix, by its name alone; absent where none is known. The run's decision says how it is done.",
+    }),
+  ),
+}).annotate({
+  identifier: 'EventBlocker',
+  description: 'What blocks a waiting step, as an Event says it: why, and the recommended fix by its name.',
+});
+export type EventBlocker = typeof EventBlocker.Type;
+
+/** What blocks a waiting step, as a line of the feed and an Event carry it. */
+export const eventBlockers = Schema.Array(EventBlocker).annotate({
+  description:
+    'What blocks a step that waits on a person, in the order of its checks, then what stops the step for itself; absent where nothing does, and on a line written before lines said it.',
+});
+
+/** How many questions a waiting step asks, as a line of the feed and an Event count them. */
+export const eventQuestions = describedNumber(
+  'How many questions a step that waits on a person asks, 0 for none; absent on any other line, and on one written before lines counted them.',
+);
+
+/** How many things to do a waiting step asks, as a line of the feed and an Event count them. */
+export const eventToDo = describedNumber(
+  'How many things only a person can do outside Nemia a step that waits on them still asks, 0 for none; absent on any other line, and on one written before lines counted them.',
+);
 
 /** A line of the feed, as an object. */
 export const Event = Schema.Struct({
@@ -92,6 +132,9 @@ export const Event = Schema.Struct({
   try: Schema.optionalKey(
     describedNumber("The step's try the call was refused in, on a ToolDenied or a ToolUnchecked line; absent on any other."),
   ),
+  blockers: Schema.optionalKey(eventBlockers),
+  questions: Schema.optionalKey(eventQuestions),
+  toDo: Schema.optionalKey(eventToDo),
   actor: Schema.optionalKey(Actor),
   request: Schema.optionalKey(EventRequest),
 });

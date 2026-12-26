@@ -8,7 +8,7 @@ import { storeQuery } from '@/lib/api/store';
 import { yourStore } from '../../../.storybook/fixtures/agents';
 import { factoryView, openRuns, seeded } from '../../../.storybook/fixtures/proposals';
 import { oneWaits } from '../../../.storybook/fixtures/runs';
-import { DRAWN_RUNS, sent, waits, works } from '../../../.storybook/fixtures/sidebar';
+import { DRAWN_RUNS, sent, stopped, waits, works } from '../../../.storybook/fixtures/sidebar';
 import { HomePage } from './HomePage';
 
 /** What a story of Home draws: the factories the api lists, the runs not finished, and the default factory's own light answer. */
@@ -199,5 +199,23 @@ export const Narrow: Story = {
         await expect(at.right).toBeLessThanOrEqual(box.right + 1);
       }
     }
+  },
+};
+
+/** What stops the run of `Stopped`, longer than its two lines in a phone's column. */
+const STOPPED = 'Two jobs failed on the commit that was pushed.\n\ntest: a total of no lines is 0\ntypes: total.ts, 14:3';
+
+/**
+ * A run stopped by a check says why on a line of its own, with the fix's name under it in a phone's column, and its title
+ * opens the run at that step.
+ */
+export const Stopped: Story = {
+  args: { width: 328, open: { ...DRAWN_RUNS, waiting: [stopped('s-1', 'nemia', STOPPED, 'Check again'), ...DRAWN_RUNS.waiting.slice(1)] } },
+  play: async ({ canvasElement }) => {
+    const row = canvasElement.querySelector<HTMLElement>('li[data-home-waiting="s-1"]')!;
+    await expect(within(row).getByRole('link')).toHaveAttribute('href', '/runs/s-1#step-review');
+    await expect(row.querySelector('[data-fix]')).toHaveTextContent('Fix: Check again');
+    await expect(within(row).getByRole('button', { name: 'Read more' })).toBeVisible();
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
   },
 };

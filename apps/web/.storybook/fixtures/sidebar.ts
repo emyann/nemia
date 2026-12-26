@@ -1,11 +1,17 @@
 /** The runs the sidebar's stories draw: which wait on the person, and in which factory a session is at work. */
 import type { OpenRuns } from '@/lib/api/runs';
-import { listed, summary, waitingRun } from '../../test/run.fixture';
+import { blocked, listed, summary, waitingRun } from '../../test/run.fixture';
 import { openRuns } from './proposals';
 
 /** A run of `factory` that waits on the person at its gate. */
 export const waits = (id: string, factory: string | null) =>
   waitingRun(summary([['plan', 'awaiting approval']], { id, factory, moving: false, waitingOnYou: ['plan'] }));
+
+/** A run of `factory` whose step `review` is stopped by a check that says `message`, its recommended fix named `fix`. */
+export const stopped = (id: string, factory: string | null, message: string, fix: string | null) => {
+  const run = summary([['review', 'failed ✗ check (exit 1)']], { id, factory, moving: false, waitingOnYou: ['review'] });
+  return waitingRun({ ...run, steps: run.steps.map((step) => blocked(step, message, fix)) });
+};
 
 /** A run of `factory` that waited on the person at its gate, their approval sent and not picked up. */
 export const sent = (id: string, factory: string | null) => {

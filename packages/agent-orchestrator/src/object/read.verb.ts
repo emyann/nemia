@@ -11,11 +11,8 @@ import { type Engine, EngineService } from '../runtime-client.ts';
 import { realReleasesDir } from '../release/release.store.ts';
 import { type RaiseReads, stepRaise } from '../retry/index.ts';
 import { runNamespace } from '../run-list/index.ts';
-import { mergeReads } from '../merge/merge.verb.ts';
-import { sendBackOf } from '../merge/merge.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
-import { stepBlocker } from '../step-ways/step-ways.ts';
-import type { AssessRead } from '../tick/assess.ts';
+import { loopSentBack } from '../step-stop/step-stop.verb.ts';
 import { bare, type FolderRead, type Views, workflowsOf } from '../summary/reads.verb.ts';
 import { stepSaid } from '../summary/judged.verb.ts';
 import { type JudgedOrWhy, type Judgement, judgementsOf, sameJudgement } from '../summary/judgement.verb.ts';
@@ -118,24 +115,6 @@ const offeredFor =
  */
 const tornDownOnCheck = (run: Run, stood: { readonly own: StepStatus } | undefined) =>
   !run.cancelledAt && run.pruned !== undefined && !run.pruned.artifacts && stood !== undefined && stepMeaningOf(stood.own).checkFailed;
-
-/** The loop a failed step's work can be sent back to (`sendBackOf`), or null. */
-const loopSentBack = ({ steps, run, phaseOf, signedOff, asked, spendOf, verdictOf, roundAsks }: AssessRead, step: StepSpec) =>
-  sendBackOf(steps, run, step, mergeReads(steps, run, phaseOf, signedOff, asked, spendOf, verdictOf), roundAsks);
-
-/**
- * What stops the step `name` for itself, with its ways out (`stepBlocker`), or undefined where nothing of its own does.
- * @param at The run judged.
- * @param name The step's name.
- */
-export const stepStop = (at: Judgement, name: string) => {
-  const { run, steps, judged } = at;
-  const step = steps.find((s) => s.name === name);
-  const stood = judged.assessed.stepWords.get(name);
-  if (step === undefined || stood === undefined) return undefined;
-  const loop = stepMeaningOf(stood.own).sessionFailed ? loopSentBack(judged.read, step) : null;
-  return stepBlocker(step, stood, judged.read, { namespace: runNamespace(run.factory), loop });
-};
 
 /**
  * The run's steps read once (`StepsReading`) off its judgement in hand (`one`, or why it is not judged) and its `folder` as it loads now,

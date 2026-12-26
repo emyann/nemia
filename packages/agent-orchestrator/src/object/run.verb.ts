@@ -61,7 +61,8 @@ import { setupOf } from '../setup/index.ts';
 import { teardownOf } from '../teardown/index.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
 import { commandWordsIn } from '../resource/tries.verb.ts';
-import { currentOf, raiseReads, runReading, type RunReading, stepReading, stepStop, triesIn, triesReading } from './read.verb.ts';
+import { stepStop } from '../step-stop/step-stop.verb.ts';
+import { currentOf, raiseReads, runReading, type RunReading, stepReading, triesIn, triesReading } from './read.verb.ts';
 import { saidOf } from '../say/say.ts';
 
 /**
@@ -256,7 +257,7 @@ const stepWord = ({ run, steps, views, judged }: StepAt, name: string) => {
 
 /** What stops the step for itself, as the step serves it (`stepStop`): nothing where nothing of its own does. */
 const stopIn = (at: StepAt, name: string) => {
-  const blocker = stepStop(at, name);
+  const blocker = stepStop(at.judged, name);
   return blocker === undefined ? {} : { blocker };
 };
 

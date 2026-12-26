@@ -5,7 +5,7 @@
  * and its sign-off line under it where its current try has one, and under them what it asks of a person: what to decide, the steps that
  * wait on you, a run waited on that never succeeds, a hold and what lifts it, and where its work ended up. Pure.
  */
-import { byHandWords, headline, type Run, type RunStepStatus, type TableAsked, waitingBesides } from 'objects';
+import { type Blocker, byHandWords, headline, type Run, type RunStepStatus, type TableAsked, waitingBesides } from 'objects';
 
 /** How much of a brief's first line the head line shows. */
 const BRIEF_WIDTH = 56;
@@ -67,6 +67,10 @@ const labelsOf = (labels: Readonly<Record<string, string>>, asked: TableAsked) =
   return `${asked.showLabels ? `  labels: ${all}` : ''}${asked.columns.map((key) => `  ${key}: ${labels[key] ?? '<none>'}`).join('')}`;
 };
 
+/** Why what a run waits on never comes without a person, in one line. */
+const whyOf = ({ word, blockers }: { readonly word: string; readonly blockers: readonly Blocker[] }) =>
+  blockers.map(({ message }) => message).join(' ') || word;
+
 /** What the run asks of a person, a line each: what to decide, the steps that wait on you, a wait or a hold, and its result. */
 const asksLines = ({ metadata: { name }, status }: Run) => {
   const { toDecide, waiting, holding, result = [] } = status;
@@ -75,11 +79,13 @@ const asksLines = ({ metadata: { name }, status }: Run) => {
   const held =
     holding === null
       ? []
-      : [`   → ${holding.word}${holding.waitingOnYou ? `: ${holding.advice}` : lifting ? '' : `  —  nemia hold ${name} --off lifts it`}`];
+      : [
+          `   → ${holding.word}${holding.waitingOnYou ? `: ${whyOf(holding)}  —  nemia decide ${name}` : lifting ? '' : `  —  nemia hold ${name} --off lifts it`}`,
+        ];
   return [
     ...(toDecide ? [`   → to decide: ${toDecide.said}`] : []),
     ...(words.length ? [`   → waiting on you: ${words.join(', ')}  —  nemia decide ${name}`] : []),
-    ...(waiting?.waitingOnYou ? [`   → waiting on you: ${waiting.advice}`] : []),
+    ...(waiting?.waitingOnYou ? [`   → waiting on you: ${whyOf(waiting)}  —  nemia decide ${name}`] : []),
     ...held,
     ...(result.length ? [`   → result: ${result.join(', ')}  —  nemia decide ${name}`] : []),
   ];

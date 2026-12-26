@@ -28,7 +28,7 @@ import { Effect, Exit, Layer, Logger, ManagedRuntime, References, Stream } from 
 import { a2aServer, type Answer } from './a2a-server.ts';
 import { scratch } from 'test-kit/scratch';
 import { story, staged } from './story.ts';
-import { decidedOf } from './screens.ts';
+import { decidedOf, decisionOf, offeredBy } from './screens.ts';
 import { bell, until, WAITED, type Waiter } from 'agent-runtime/testing';
 import { OWNER, EngineService, engine, feedHubLayer, followStep, retryRun, tickRun, runWith, withProposalsPass } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -290,20 +290,20 @@ describe(
     s.test(
       'a secret not given sends nothing, the step fails naming the variable to set, and it is tried again as a new Task, never with --model or --budget',
       async (c) => {
-        const { server, id, e, decided } = await remoteRun(c, 'critic', { text: 'never sent' }, undefined);
+        const { server, id, e } = await remoteRun(c, 'critic', { text: 'never sent' }, undefined);
         assert.equal(server.sent.length, 0, 'no message went out without its secret');
         const view = await Effect.runPromise(e.view(`${id}-ask`));
         assert.equal(view.phase, 'failed');
-        const offered = [...decided.offers, ...decided.commands.map((x) => x.command)];
+        const offered = offeredBy(await decisionOf(e, id, { place: builtinGitPlace, env: ENV }));
         const words = JSON.stringify(view.state.attempts) + offered.join('\n');
         assert.ok(words.includes('set WF_A2A_CRITIC_TOKEN to the secret'), words);
         assert.ok(words.includes("the scheme `token` critic's card declares"), words);
         assert.ok(words.includes('`nemia retry`'), words);
         assert.ok(
-          offered.includes(`ask: failed. Send it again, as a new Task told what happened:  nemia retry ${id} ask`),
+          offered.includes(`nemia retry ${id} ask`),
           `offered a new Task, not a session continued nor a model, which nemia retry refuses on a remote step:\n${offered.join('\n')}`,
         );
-        assert.doesNotMatch(offered.join('\n'), /--model|Continue its session/);
+        assert.doesNotMatch(offered.join('\n'), /--model|--message|--fresh/);
 
         for (const [flag, asked] of [
           ['--model haiku', { mode: 'fresh', model: 'haiku' }],

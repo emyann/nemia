@@ -16,7 +16,6 @@ import assert from 'node:assert/strict';
 import './tsx.ts';
 import {
   at,
-  commandsOf,
   cut,
   offersMarkup,
   proposalIn,
@@ -36,14 +35,12 @@ import {
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { Chips, DecideSection, DiffFileView, GroupBar, LessonChip, TouchedBranch } = await import('../src/components/gate/Decide.tsx');
-const { OFFERS } = await import('../src/lib/words.ts');
 const { instantWhole } = await import('../src/lib/instant.ts');
 type Decidable = import('../src/lib/api/decision.ts').Decidable;
 const { FieldWidgetView } = await import('../src/components/field/widgets/FieldWidgetView.tsx');
 const facts = await import('../src/components/step/Facts.tsx');
 const { RecommendButton } = await import('../src/components/gate/Questions.tsx');
 type Question = import('../src/lib/api/tries.ts').Question;
-type Blocking = import('../src/lib/blocking.ts').Blocking;
 const Answering = await import('../src/components/gate/Decide.tsx');
 const { container, ringed } = await import('../src/lib/meaning.ts');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -204,13 +201,14 @@ test('a diff is folded under its file, coloured by line, and a capped one says h
 test('the Decide section copies its commands and runs none: a button per command, and each only copies', () => {
   const commands = [
     {
-      label: 'once more',
+      label: 'answer',
       command: 'wf retry r-1 implement',
       said: 'implement: succeeded · BLOCKED. Continue its session, told what happened:  wf retry r-1 implement  (--fresh, or --model <m>, for a new session)',
       step: 'implement',
+      act: null,
     },
-    { label: 'merge it', command: 'git -C /code/app merge --no-ff wf/r-1/implement', said: null, step: null },
-    { label: 'drop it', command: 'git -C /code/app branch -D wf/r-1/implement', said: null, step: null },
+    { label: 'merge it', command: 'git -C /code/app merge --no-ff wf/r-1/implement', said: null, step: null, act: null },
+    { label: 'drop it', command: 'git -C /code/app branch -D wf/r-1/implement', said: null, step: null, act: null },
   ] as const;
   const decision: Decidable = {
     standings: [],
@@ -245,7 +243,7 @@ test('the Decide section copies its commands and runs none: a button per command
   assert.match(
     html,
     />implement: succeeded · BLOCKED\. Continue its session, told what happened {2}\(--fresh, or --model &lt;m&gt;, for a new session\)</,
-    "the once-more line's words, without the command that follows it on the line below",
+    "the answer line's words, without the command that follows it on the line below",
   );
   assert.match(html, /<dt[^>]*>used<\/dt><dd[^>]*>responses not measured · 34 tool calls/, "the run's total, in `wf decide`'s words");
   assert.match(html, /<dt[^>]*>cost<\/dt><dd[^>]*>not measured<\/dd>/, 'never a 0 for what nobody measured');
@@ -256,14 +254,11 @@ test('the Decide section copies its commands and runs none: a button per command
   );
 });
 
-test('a step a check stopped: its fixes first, and the row of its own controls folded under them; with nothing to press, the row alone', () => {
-  const row = (blocking: readonly Blocking[]) =>
-    offersMarkup([{ step: 'turn', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, blocking }]);
+test('a step something stops is drawn as its fixes, and no form of the page beside them', () => {
   const blocker = { reason: 'CheckFailed' as const, message: 'No label matches.', remedies: [], pressable: true };
-  const stopped = row([{ check: 'turn', try: 1, blocker }]);
-  assert.match(stopped, /<li data-fixes="turn"[\s\S]*data-fold="other-way"/);
-  assert.doesNotMatch(row([]), /data-fixes|other-way/);
-  assert.match(row([]), /data-offer="try-again"/);
+  const html = offersMarkup([{ step: 'turn', case: 'fix', blocking: [{ check: 'turn', try: 1, blocker }] }]);
+  assert.match(html, /<li data-fixes="turn"/);
+  assert.doesNotMatch(html, /<form|data-offer=/);
 });
 
 /** Whether the class list `cls` carries every class of the drawn form `form`. */
@@ -275,34 +270,23 @@ const touches = (cls: string, form: string) => form.split(' ').some((c) => cls.s
 /** Whether `cls` is drawn as a wait on a person: the yours container whole, and nothing of a failure's. */
 const drawnYours = (cls: string) => holds(cls, container.yours) && !touches(cls, container.failure);
 
-test('the answers: a box for a step that asks, Try again for a refused check with a recheck, its box closed while a recheck is chosen', () => {
-  const html = offersMarkup([
-    { step: 'implement', case: 'answer', kind: 'retry', needs: 'Which database?', questions: [] },
-    { step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, blocking: [] },
-    { step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, blocking: [] },
-    { step: 'docs', case: 'try-again', kind: 'retry', recheck: false, unfinished: false, blocking: [] },
-  ]);
+test('the answer: a box for a step that asks, and a button that waits for it', () => {
+  const html = offersMarkup([{ step: 'implement', case: 'answer', needs: 'Which database?', questions: [] }]);
   assert.match(html, /^<section aria-label="Answer"/);
   const rows = new Map(
-    [...html.matchAll(/<li [^>]*?data-offer="([^"]+)" data-kind="([^"]+)" data-step="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => [
-      m[3],
-      { offer: [m[1], m[2]], html: m[4] },
+    [...html.matchAll(/<li [^>]*?data-offer="([^"]+)" data-step="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => [
+      m[2],
+      { offer: m[1], html: m[3] },
     ]),
   );
   assert.deepEqual(
     [...rows].map(([name, { offer }]) => [name, offer]),
-    [
-      ['implement', ['answer', 'retry']],
-      ['theme', ['try-again', 'retry']],
-      ['lint', ['try-again', 'retry']],
-      ['docs', ['try-again', 'retry']],
-    ],
+    [['implement', 'answer']],
   );
   const said = (name: string) => textsOf(/<(p|div) data-said="true"[^>]*>([\s\S]*?)<\/\1>/.exec(rows.get(name)!.html)![2]).join(' ');
   const buttons = (name: string) => kitButtons(rows.get(name)!.html);
   const radios = (name: string) => kitRadios(rows.get(name)!.html);
   const boxes = (name: string) => [...rows.get(name)!.html.matchAll(/<textarea /g)].length;
-  const closed = (name: string) => /<textarea [^>]*\bdisabled=""/.test(rows.get(name)!.html);
 
   assert.equal(said('implement'), 'implement asks: Which database?', 'an answer: what it asks, a question as its markdown under `asks:`');
   assert.equal(boxes('implement'), 1, 'a box');
@@ -317,80 +301,19 @@ test('the answers: a box for a step that asks, Try again for a refused check wit
   );
   assert.deepEqual(kitBoxes(rows.get('implement')!.html), [['Your answer to implement', false]], 'the box named for what it holds');
 
-  assert.equal(said('theme'), `theme ${OFFERS['try-again'].said.refused}`, 'any need but a question is a sentence: a refused check');
-  assert.equal(boxes('theme'), 1, 'a refused check: something to tell it if you like');
-  assert.deepEqual(buttons('theme'), [['submit', false, 'Try again']]);
-  assert.deepEqual(
-    radios('theme'),
-    [
-      ['continue', true],
-      ['fresh', false],
-      ['recheck', false],
-    ],
-    'and its check again',
-  );
-  assert.deepEqual(
-    radios('lint'),
-    [
-      ['continue', false],
-      ['fresh', false],
-      ['recheck', true],
-    ],
-    'the check first where it did not finish',
-  );
-  assert.equal(
-    closed('lint'),
-    true,
-    `a recheck files no session, so a message on it is refused (\`messageRefusal\`): its box is closed while it is chosen\n${rows.get('lint')!.html}`,
-  );
-  assert.ok(rows.get('lint')!.html.includes(`placeholder="${OFFERS['try-again'].recheck.placeholder}"`), rows.get('lint')!.html);
-  assert.deepEqual([closed('implement'), closed('theme'), closed('docs')], [false, false, false]);
-  assert.equal(unescaped(said('docs')), `docs ${OFFERS['try-again'].said.unsigned}`, 'an unsigned step: no closeout the run accepts');
-  assert.equal(said('lint'), `lint ${OFFERS['try-again'].said.unfinished}`, 'a check that did not finish');
-  assert.deepEqual(radios('docs'), [
-    ['continue', true],
-    ['fresh', false],
-  ]);
-
   assert.doesNotMatch(html, /data-refused/);
-});
-
-test('a step `denials: fail` stopped is offered Try again with a new session first, as `wf decide` offers it, and its row names the calls it was denied', () => {
-  const html = offersMarkup([
-    { step: 'notes', case: 'denied', kind: 'retry', calls: 'denied: Write(/tmp/w/notes.md)', judged: true },
-    { step: 'bare', case: 'denied', kind: 'retry', calls: null, judged: false },
-  ]);
-  const rows = new Map(
-    [...html.matchAll(/<li [^>]*?data-offer="denied" data-kind="retry" data-step="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => [
-      m[1],
-      m[2],
-    ]),
-  );
-  const said = (name: string) => unescaped(textsOf(/<p [^>]*data-said="true"[^>]*>([\s\S]*?)<\/p>/.exec(rows.get(name)!)![1]).join(' '));
-  assert.equal(said('notes'), `notes ${OFFERS.denied.said('denied: Write(/tmp/w/notes.md)')}`, 'the calls the api named');
-  assert.equal(said('bare'), `bare ${OFFERS.denied.unjudged(null)}`, 'and none where it named none, nor an allow where none was judged');
-  assert.notEqual(OFFERS.denied.said('x'), OFFERS.denied.said(null), 'the calls are in the sentence');
-  assert.deepEqual(
-    kitRadios(rows.get('notes')!),
-    [
-      ['fresh', true],
-      ['continue', false],
-    ],
-    'a new session first, and no recheck: no check of it ran',
-  );
-  assert.match(rows.get('notes')!, /<form aria-label="Try notes again"/);
-  assert.deepEqual(kitButtons(rows.get('notes')!), [['submit', false, 'Try again']]);
 });
 
 test('a step asking questions as data is answered by choosing: radios where it takes one, checkboxes where several, the recommended marked, nothing chosen, and a button that waits for every answer', () => {
   const html = offersMarkup([
-    { step: 'design', case: 'answer', kind: 'retry', needs: 'Two questions.', questions: [cut, where] },
-    { step: 'spec', case: 'answer', kind: 'retry', needs: 'One question.', questions: [where] },
+    { step: 'design', case: 'answer', needs: 'Two questions.', questions: [cut, where] },
+    { step: 'spec', case: 'answer', needs: 'One question.', questions: [where] },
   ]);
   const rows = new Map(
-    [
-      ...html.matchAll(/<li [^>]*?data-offer="answer" data-kind="retry" data-questions="true" data-step="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g),
-    ].map((m) => [m[1], m[2]]),
+    [...html.matchAll(/<li [^>]*?data-offer="answer" data-questions="true" data-step="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => [
+      m[1],
+      m[2],
+    ]),
   );
   const design = rows.get('design')!;
   assert.ok(design, html);
@@ -462,7 +385,7 @@ test('the Decide section puts the answers first, before what there is to decide,
     skills: [],
     unloaded: null,
     collisions: null,
-    commands: [{ label: 'merge it', command: 'git -C /code/app merge --no-ff wf/r-1/implement', said: null, step: null }],
+    commands: [{ label: 'merge it', command: 'git -C /code/app merge --no-ff wf/r-1/implement', said: null, step: null, act: null }],
     awaiting: null,
   };
   const offers = createElement(
@@ -470,8 +393,7 @@ test('the Decide section puts the answers first, before what there is to decide,
     { client: new QueryClient() },
     createElement(Answering.Offers, {
       runId: 'r-1',
-      offers: [{ step: 'implement', case: 'answer', kind: 'retry', needs: 'Which database?', questions: [] }],
-      steps: [commandsOf('implement')],
+      offers: [{ step: 'implement', case: 'answer', needs: 'Which database?', questions: [] }],
     }),
   );
   const html = renderToStaticMarkup(createElement(DecideSection, { runId: 'r-1', decision, offers }));
@@ -482,65 +404,6 @@ test('the Decide section puts the answers first, before what there is to decide,
     [true],
   );
   assert.match(html, />implement<\/strong> asks:<\/p> <div data-markdown="true"[^>]*><p[^>]*>Which database\?<\/p><\/div>/);
-});
-
-test('a loop out of rounds is approved as it stands from the Answer section, with a reason, by its own approve line; every Commands row only copies', () => {
-  const decision: Decidable = {
-    standings: [],
-    touched: [],
-    lesson: { said: 'nothing written where the next agent reads', state: 'nothing' },
-    sensitive: [],
-    used: {},
-    total: UNMEASURED,
-    cost: null,
-    overBudget: null,
-    skills: [],
-    unloaded: null,
-    collisions: null,
-    awaiting: null,
-    commands: [
-      { label: 'once more', command: 'nemia retry r-1 review --round', said: null, step: 'review' },
-      {
-        label: 'approve',
-        command: 'nemia approve r-1 review --message "<why>"',
-        said: 'review: enough — go on with what is there:  nemia approve r-1 review --message "<why>"',
-        step: 'review',
-      },
-    ],
-  };
-  const offers = createElement(
-    QueryClientProvider,
-    { client: new QueryClient() },
-    createElement(Answering.Offers, {
-      runId: 'r-1',
-      offers: [{ step: 'review', case: 'enough', kind: 'approve' }],
-      steps: [commandsOf('review')],
-    }),
-  );
-  const html = renderToStaticMarkup(
-    createElement(QueryClientProvider, { client: new QueryClient() }, createElement(DecideSection, { runId: 'r-1', decision, offers })),
-  );
-  const answer = /<section aria-label="Answer"[\s\S]*?<\/section>/.exec(html)![0];
-  const row = /<li [^>]*?data-offer="enough" data-kind="approve" data-step="review"[\s\S]*?<\/li>/.exec(answer)![0];
-  assert.match(
-    row,
-    /<code>nemia approve r-1 review --message &quot;&lt;why&gt;&quot;<\/code>/,
-    "the step's approve line, with the reason a loop's requires",
-  );
-  assert.ok(row.includes(`<form aria-label="${OFFERS.enough.form('review')}"`), row);
-  assert.match(row, new RegExp(`<textarea[^>]*aria-label="${OFFERS.enough.field('review').replace("'", '&#x27;')}"`), 'the box named');
-  assert.match(
-    row,
-    new RegExp(`<button[^>]*type="submit"[^>]*disabled=""[^>]*>(?:(?!</button>)[\\s\\S])*>${OFFERS.enough.button}<`),
-    'blank, the button waits for a reason, as `nemia approve` of a loop waits for `--message`',
-  );
-  const commands = /<section aria-label="Commands"[\s\S]*?<\/section>/.exec(html)![0];
-  assert.deepEqual(
-    [...commands.matchAll(/<button [^>]*>/g)].map((m) => /data-copy="true"/.test(m[0])),
-    [true, true],
-    'every Commands row only copies',
-  );
-  assert.doesNotMatch(commands, /<form|<textarea/);
 });
 
 test("Continue asks the tick for another try of a session the harness blocked: a box for anything to tell it, optional, and the step's retry line", () => {
@@ -771,16 +634,10 @@ test('a raise of a step that signed off blocked asking questions as data draws t
     {
       step: 'palette',
       case: 'raise',
-      kind: 'retry',
       message: 'over budget $1.50 of $1',
-      by: 'retry',
       above: 1.5,
       said: '$1.50',
-      modes: ['continue', 'fresh'],
-      own: 'blocked',
-      blocking: [],
       needs: 'Two questions.',
-      unfinished: false,
       questions: [cut, where],
     },
   ]);

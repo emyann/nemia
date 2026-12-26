@@ -378,20 +378,10 @@ export function needing(
   } satisfies RunDetail;
 }
 
-/** Each step's three commands, as the api answers them on a run `r-1`. */
-export const commandsOf = (step: string) => ({
-  name: step,
-  commands: { approve: `nemia approve r-1 ${step}`, retry: `nemia retry r-1 ${step}`, say: `nemia say r-1 ${step}` },
-});
-
 /** The Decide section's answers for `offers`, rendered inside the query client their asks are made with. */
 export const offersMarkup = (offers: Answer[]) =>
   renderToStaticMarkup(
-    createElement(
-      QueryClientProvider,
-      { client: new QueryClient() },
-      createElement(Answering.Offers, { runId: 'r-1', offers, steps: offers.map((o) => commandsOf(o.step)) }),
-    ),
+    createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Answering.Offers, { runId: 'r-1', offers })),
   );
 
 /** The run of one step, `review`, waiting at its gate on you — as the api gives it: its word, the need, and its gate. */

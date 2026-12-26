@@ -80,7 +80,7 @@ export type EventBlocker = typeof EventBlocker.Type;
 /** What blocks a waiting step, as a line of the feed and an Event carry it. */
 export const eventBlockers = Schema.Array(EventBlocker).annotate({
   description:
-    'What blocks a step that waits on a person, in the order of its checks; absent where nothing does, and on a line written before lines said it.',
+    'What blocks a step that waits on a person, in the order of its checks, then what stops the step for itself; absent where nothing does, and on a line written before lines said it.',
 });
 
 /** How many questions a waiting step asks, as a line of the feed and an Event count them. */

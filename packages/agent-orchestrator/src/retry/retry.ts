@@ -1,6 +1,6 @@
 /**
  * A person's try of a step, from the run's side: what may be asked (`retryable`), the tries due now (`retriesDue`), and what `nemia get
- * runs` and `nemia decide` say of them (`tryNote`, `retryLines`, `answerLines`, `deniedOffer`, `overBudgetLine`). Pure; the ask itself,
+ * runs` and `nemia decide` say of them (`tryNote`, `deniedSaid`, `allowHint`, `overBudgetLine`). Pure; the ask itself,
  * and the record of a try, are `retry-ask.ts`'s, and what `nemia retry` refuses (`retryRefusal`) is `retry-refusal.ts`'s.
  */
 import { filesGoneWords } from '../forget/prune/prune.ts';
@@ -25,7 +25,6 @@ import { satisfiesAfter, stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { closeoutRefusals } from '../question/index.ts';
 import {
-  aboveWord,
   capOf,
   hasGate,
   loopOf,
@@ -46,13 +45,11 @@ import { budgetWord, dollars } from '../money/money.ts';
 import type { Verdict } from '../check/index.ts';
 import { checkFailureAction, checksPhase } from '../check/index.ts';
 import { retriesSpent, signoffDue, type EarlierTry, type Retry, type RetryAsk, type RetryMode } from './retry-ask.ts';
-import { isRemoteHarness } from '../harness/harness.ts';
-import type { Decision, Offer } from '../decide/decide.ts';
-import { allowRuleOf, disallowedBy, refusedCallsOf, type DeniedAt, type RefusedCalls } from '../keys/index.ts';
+import type { Decision } from '../decide/decide.ts';
+import { allowRuleOf, disallowedBy, type DeniedAt, type RefusedCalls } from '../keys/index.ts';
 import { heldLater } from '../round/round.ts';
-import { answersOr } from '../question/index.ts';
 import type { MostSpent, RaiseVerdictOf } from '../../contracts/raise.contract.ts';
-import type { CheckUnblock, RaiseBy } from 'objects';
+import type { RaiseBy } from 'objects';
 import type { OutOfMemoryKill } from '../../contracts/out-of-memory.contract.ts';
 import { blockedRecheck, blockedRecheckRead, type TipOf } from './blocked-recheck.ts';
 import { waitFiled } from '../wait-node/index.ts';
@@ -434,7 +431,7 @@ const stopped = (unsettled: boolean, via: ReturnType<typeof retryable>['via']) =
  * of the machine's is no verdict on the work. Otherwise a check that REFUSED (`refusedCheck`), while `retries:` has tries left:
  * the step re-filed, its session continued. Past them, or for a check that did not finish, nothing is due — the step waits on the person.
  * Nor for a refusal whose exit code the step's `checkFailurePolicy:` says is a person's (`FailStep`, `personsRefusal`): no try is spent
- * on it, and the step waits on the person, offered `--recheck` (`retryOffers`).
+ * on it, and the step waits on the person, offered `--recheck`.
  *
  * And a session that ended `unsigned` — quiet, or `done` by its harness, without the closing statement it was asked for — that said
  * nothing at all — a session that said anything reads `failed`, not `unsigned` (`ownStatus`) — its session continued once (`signoff`),
@@ -537,6 +534,15 @@ export function retriesDue(
     }
   }
   return due;
+}
+
+/**
+ * The exit code of a step's refused check where its `checkFailurePolicy:` says the refusal is a person's to answer (`FailStep`,
+ * `checkFailureAction`), or undefined: no policy, a code the policy counts, a check that did not finish or has no verdict. Pure.
+ */
+function personsRefusal(step: Pick<StepSpec, 'checkFailurePolicy'>, verdict: Verdict | undefined) {
+  if (verdict === undefined || verdict === 'unfinished') return undefined;
+  return checkFailureAction(step.checkFailurePolicy, verdict) === 'FailStep' ? verdict : undefined;
 }
 
 /**
@@ -645,295 +651,55 @@ function howOf(step: StepSpec, last: EarlierTry) {
   return 'continued on your word';
 }
 
-/** What a new session of a step over its budget needs, beside an offer that files one: a `--budget` above what its tries have cost. */
-const sessionNeeds = (raise: Raise | undefined) =>
-  raise
-    ? `  (a new session needs --budget above ${aboveWord(raise)}: its tries have cost ${spentWord(raise.spent)} of ${budgetWord(raise.cap)})`
+/**
+ * What a step's try was denied, as why it stops: the calls its harness refused, and those nobody judged. Pure.
+ * @param refused The calls the harness refused the try, the judged apart from those nobody judged.
+ */
+export function deniedSaid(refused: RefusedCalls) {
+  const unjudged = [...new Set(refused.unchecked.map((u) => u.call))];
+  const calls = [...new Set(refused.denied)];
+  const judged = calls.length ? `its harness denied its try ${shownList(calls)}` : '';
+  const notChecked = unjudged.length
+    ? `${shownList(unjudged)} ${unjudged.length === 1 ? 'was' : 'were'} refused unchecked, the safety check giving no verdict`
     : '';
-
-/**
- * The words of the offer to raise a step's cap past what it spent (`retryOffers`): its bare command, from `command`, what comes before it
- * in the sentence, from the step's state (`word`) and what after, ending on `more`.
- */
-const raiseWords = (command: string, word: string, raise: Raise, more: string) =>
-  [
-    `${command} --budget <amount>`,
-    `${word}, ${spentWord(raise.spent)} of ${budgetWord(raise.cap)}. Raise its cap above ${aboveWord(raise)} and continue its session`,
-    `  (--fresh, or --model <m>, for a new session${more})`,
-  ] satisfies [string, string, string];
-
-/** What `--recheck` does, said beside a raise where it is offered (`retryOffers`): runs a check never run, or one that did not finish. */
-const recheckWords = (status: StepStatus, modes: readonly RetryMode[]) =>
-  !modes.includes('recheck')
-    ? ''
-    : stepMeaningOf(status).budget === 'cut'
-      ? '; --recheck runs its check, never run, on the work as it stands, and needs no --budget'
-      : '; --recheck runs its check again, and needs no --budget';
-
-/**
- * What `nemia decide` offers for each step a person may try again: the command, and what it does. Pure.
- *
- * A check that did not finish is said so, with `--recheck` first: the run spent no retry on it, and the work
- * may pass as it stands. For anything else, `nemia retry` continues the step's session, told what happened.
- *
- * Each offer is its sentence and, beside it, the bare command it ends on (`Offer`), which the board offers (`choicesOf`): the sentence is
- * written around the command, `<step>: …:  nemia retry <run> <step>  (--fresh…`, so the two cannot say different things. The answer to a
- * blocked step is `answerLines`', beside its question.
- *
- * None on a run whose files are gone (`filesGoneRefusal`), nor on a held one (`heldRefusal`), whose decision is `running` and says so. A
- * step at its gate is offered its approval and its send-back (`gateLines`), never a try with nothing to change. A check that did not finish
- * is offered `--recheck` first, past a budget or not, and so is a check whose refusal its step's `checkFailurePolicy:` names a person's
- * (`personsRefusal`), its session continued beside it; a step over budget, the raise, with why it stopped beside the cap, since a person
- * pays for a broken session differently; and a remote agent's try, a new Task, never its session continued, with no `--model`
- * (`remoteRetryRefusal`).
- *
- * @param steps The run's steps.
- * @param run The run's record.
- * @param d The run's decision: offers are made only while it is awaiting a person.
- * @param phaseOf The phase of a task by its id.
- * @param closeoutOf The closeout of a step by its name: left out, none has one.
- * @param askedCloseout What the engine says of the closeout a task was asked for: left out, none was asked.
- * @param spendOf What each task's sessions cost (`taskSpend`): a step over its budget, or ended at it, is offered its try with `--budget`.
- * @param verdictOf What each step's current check exited with (`stepStatus`): a check that refused past a budget is offered `--budget`,
- *   one that did not finish the recheck.
- * @param checkKillOf What the kernel's OOM killer did to each step's current check (`checkKills`): a check the machine killed is offered
- *   `--recheck` first, since it is no verdict on the work.
- * @param tipOf Where each branch of the run is now (`blockedRecheck`): left out, unread.
- */
-export function retryOffers(
-  steps: readonly StepSpec[],
-  run: Run,
-  d: Decision,
-  phaseOf: (taskId: string) => TaskPhase,
-  closeoutOf: (step: string) => Closeout | undefined = () => undefined,
-  askedCloseout: (taskId: string) => CloseoutAsked = () => false,
-  spendOf: SpendOf = () => undefined,
-  verdictOf: (step: string) => Verdict | undefined = () => undefined,
-  checkKillOf: CheckKillOf = () => undefined,
-  tipOf: TipOf = () => undefined,
-) {
-  if (d.kind !== 'awaiting' || !takesAsks(askedOf(run))) return [];
-  const lines: Offer[] = [];
-  for (const step of steps) {
-    const offer = (bare: string, before: string, after = '') =>
-      lines.push({ step: step.name, command: bare, said: `${step.name}: ${before}:  ${bare}${after}` });
-    const tried = retryable(step, run, phaseOf, closeoutOf, askedCloseout, steps, () => false, spendOf, verdictOf, tipOf);
-    const { status, modes, sendsBack } = tried;
-    const reads = { phaseOf, closeoutOf, askedCloseout, verdictOf };
-    const { raise: judged, retry: raise } = raiseGrounds(step, run, steps, reads, spendOf, tried);
-    const command = `nemia retry ${run.id} ${step.name}`;
-    if (!modes.length || sendsBack) continue;
-    const spent = step.retries ? `; retries: ${step.retries}, ${retriesSpent(run.steps[step.name])} spent` : '';
-    const record = run.steps[step.name];
-    const machine = machineOffered(step.name, status, modes, checkKillOf);
-    const written = stepMeaningOf(status).checkFailed && modes.includes('recheck') ? writtenUnblock(step, record) : undefined;
-    const recheck = recheckFirst(
-      command,
-      d.unfinishedCheck.includes(step.name),
-      raise,
-      spent,
-      machine,
-      blockedOffered(status, modes),
-      () => personsOffered(step, status, modes, verdictOf),
-      written,
-    );
-    if (recheck) {
-      offer(...recheck);
-    } else if (raise) {
-      const recheck = recheckWords(status, modes);
-      const own = judged?.own;
-      const word =
-        stepMeaningOf(status).budget === 'over' ? `over budget (${own && stepMeaningOf(own).checkFailed ? 'check refused' : own})` : status;
-      offer(...raiseWords(command, word, raise, `${spent}${recheck}`));
-    } else if (stepMeaningOf(status).deniedACall) {
-      const before = deniedWhy(deniedOn(record, spendOf), step, { cwd: record?.workspace, runId: run.id });
-      offer(`${command} --fresh`, before, `  (or continue its session: ${command})`);
-    } else {
-      offer(...plainOffer(step, command, { status, modes, spent }, verdictOf(step.name), record?.taskId));
-    }
-  }
-  return lines;
+  return [judged || (notChecked ? '' : 'its harness denied its try a call'), notChecked].filter(Boolean).join('; ');
 }
 
 /**
- * The offer of a try that is no recheck, raise or denial (`retryOffers`), as its command, the words before it and those after it: a command
- * node's line run again (`commandOffered`), a remote agent's new Task, or a session continued. Pure.
- * @param step The step offered.
- * @param command Its bare `nemia retry` line.
- * @param at How it stands, the ways it may be tried, and its retries spent, said as words.
- * @param exit What its current task or check exited with, or undefined where it gave no exit.
- * @param taskId Its current task, or null or undefined where none is filed.
- */
-const plainOffer = (
-  step: StepSpec,
-  command: string,
-  at: { status: StepStatus; modes: readonly RetryMode[]; spent: string },
-  exit: Verdict | undefined,
-  taskId: string | null | undefined,
-) => {
-  const { status, modes, spent } = at;
-  const counted = spent ? `  (${spent.slice(2)})` : '';
-  if (step.run !== undefined) return [command, commandOffered(status, exit, taskId), counted] satisfies [string, string, string];
-  if (isRemoteHarness(step.harness))
-    return [command, `${status}. Send it again, as a new Task told what happened`, counted] satisfies [string, string, string];
-  return [
-    command,
-    `${status}. Continue its session, told what happened`,
-    `  (--fresh, or --model <m>, for a new session${spent}${recheckWords(status, modes)})`,
-  ] satisfies [string, string, string];
-};
-
-/**
- * What `nemia decide` says of a command node it offers a try of: how it ended, with its exit where it gave one, that a try runs its line
- * again, as a new command (it has no session to continue), and where what it printed is read. Pure.
- * @param status How the node stands.
- * @param exit What its task exited with (`exitVerdicts`), or undefined where it gave no exit.
- * @param taskId Its current task, whose lines `ae logs` prints, or null or undefined where none is filed.
- */
-const commandOffered = (status: StepStatus, exit: Verdict | undefined, taskId: string | null | undefined) =>
-  [
-    `${status}${typeof exit === 'number' ? ` with exit ${exit}` : ''}. Run its command again`,
-    ...(taskId ? [`what it printed: ae logs ${taskId}`] : []),
-  ].join('; ');
-
-/**
- * The exit code of a step's refused check where its `checkFailurePolicy:` says the refusal is a person's to answer (`FailStep`,
- * `checkFailureAction`), or undefined: no policy, a code the policy counts, a check that did not finish or has no verdict. Pure.
- */
-function personsRefusal(step: Pick<StepSpec, 'checkFailurePolicy'>, verdict: Verdict | undefined) {
-  if (verdict === undefined || verdict === 'unfinished') return undefined;
-  return checkFailureAction(step.checkFailurePolicy, verdict) === 'FailStep' ? verdict : undefined;
-}
-
-/** Whether a `failed (check)` step's check the machine killed is offered `--recheck` first, where `--recheck` is a way to try it. Pure. */
-const machineOffered = (step: string, status: StepStatus, modes: readonly RetryMode[], checkKillOf: CheckKillOf) =>
-  stepMeaningOf(status).checkFailed && modes.includes('recheck') && machineKilled(checkKillOf, step);
-
-/** Whether a blocked step is offered `--recheck` first: its failed check may run again (`retryable`, `blockedRecheck`). */
-const blockedOffered = (status: StepStatus, modes: readonly RetryMode[]) => stepMeaningOf(status).asks && modes.includes('recheck');
-
-/** A `failed (check)` step's refusal its policy names a person's, where `--recheck` is a way to try it (`personsRefusal`). Pure. */
-const personsOffered = (
-  step: Pick<StepSpec, 'name' | 'checkFailurePolicy'>,
-  status: StepStatus,
-  modes: readonly RetryMode[],
-  verdictOf: (step: string) => Verdict | undefined,
-) => (stepMeaningOf(status).checkFailed && modes.includes('recheck') ? personsRefusal(step, verdictOf(step.name)) : undefined);
-
-/**
- * What `nemia decide` says of a blocked step whose failed check may run again (`blockedRecheck`): the branch is where that check judged it,
- * so its session changed nothing since.
- */
-const BLOCKED_RECHECK =
-  'its session signed off blocked after its check failed, and changed nothing since: run the check again, and nothing else, if what failed was not the work';
-
-/**
- * The offer that leads with `--recheck` (`retryOffers`), or undefined: a check the machine's OOM killer ended a process of (`machine`),
- * past a budget or not, its session continued beside it; a blocked step whose failed check may run again (`blocked`, `blockedRecheck`),
- * its session answered beside it; a check that did not finish, past a budget or not; or a refusal
- * its step's policy names a person's (`persons`, read only within the budget), its session continued beside it.
- */
-function recheckFirst(
-  command: string,
-  unfinished: boolean,
-  raise: Raise | undefined,
-  spent: string,
-  machine: boolean,
-  blocked: boolean,
-  persons: () => number | undefined,
-  written?: CheckUnblock,
-) {
-  if (blocked)
-    return [`${command} --recheck`, BLOCKED_RECHECK, `  (or answer its session: ${command} --message "<answer>"${spent})`] satisfies
-      | [string, string, string]
-      | undefined;
-  if (machine)
-    return [
-      `${command} --recheck`,
-      'the machine ran out of memory and killed a process of its check, under its own limit: no verdict on the work. Run the check again, and nothing else, once the machine has room',
-      `  (or continue its session, told what happened: ${command}${spent})`,
-    ] satisfies [string, string, string] | undefined;
-  if (written === 'recheck')
-    return [
-      `${command} --recheck`,
-      'the writer of its condition says the machine failed it, which is no verdict on the work. Run the check again, and nothing else, once the machine is well',
-      `  (or continue its session, told what happened: ${command}${spent})`,
-    ] satisfies [string, string, string] | undefined;
-  if (written === 'person' && !raise)
-    return [
-      `${command} --recheck`,
-      'the writer of its condition says only a person can mend it, so no retry was spent on it. Do what its message says, then run the check again, and nothing else',
-      `  (or continue its session, told what happened: ${command}${spent})`,
-    ] satisfies [string, string, string] | undefined;
-  if (unfinished)
-    return [
-      `${command} --recheck`,
-      'its check did not finish, so no retry was spent on it. Run the check again, and nothing else',
-      sessionNeeds(raise),
-    ] satisfies [string, string, string] | undefined;
-  const exit = raise ? undefined : persons();
-  if (exit === undefined) return undefined;
-  return [
-    `${command} --recheck`,
-    `its check exited ${exit}, which its \`checkFailurePolicy:\` names a person's to answer, so no retry was spent on it. Answer what its check said, then run the check again, and nothing else`,
-    `  (or continue its session, told what happened: ${command}${spent})`,
-  ] satisfies [string, string, string] | undefined;
-}
-
-/**
- * What `nemia decide` offers for each step a person may try again, as its lines: each offer's sentence (`retryOffers`). Pure.
- * @param args The arguments `retryOffers` takes, in its order.
- */
-export const retryLines = (...args: Parameters<typeof retryOffers>) => retryOffers(...args).map((o) => o.said);
-
-/** What the current task of a step's record was refused (`TaskSpend`): none for a record with no task, or a task refused nothing. */
-const deniedOn = (record: StepRecord | undefined, spendOf: SpendOf) => refusedCallsOf(record?.taskId ? spendOf(record.taskId) : undefined);
-
-/**
- * The longest one rule `deniedOffer` prints: a rule clipped with `…` is not one a person can copy into `allowedTools:`, so a path goes
+ * The longest one rule `allowHint` prints: a rule clipped with `…` is not one a person can copy into `allowedTools:`, so a path goes
  * whole but for a pathological one.
  */
 const RULE_CAP = 240;
 
 /**
- * Why a step that says `denials: fail` waits on you, and the way on that is not a try: the rules the folder's `allowedTools:` needs for a
+ * The way on from a refused call that is no try: the rules the folder's `allowedTools:` needs for a
  * new run (`allowRuleOf`), since this run's is frozen at `nemia start` and nothing widens it — `Bash(pytest)` denied is `Bash(pytest:*)`, a
  * file written, by any tool, `Edit(…)`, and a path in the step's own directory written from it (`at`), since the next run's is another. A
- * call the step's own `disallowedTools:` may have denied (`disallowedBy`) is offered no rule: a deny beats every allow, so the rule would
- * allow nothing, and the offer says which of its rules is at work instead. Each rule one line (`oneLine`), since the harness's words are
- * free text; at most `DENIED_SHOWN`, then how many more, as `deniedWords` names the calls themselves. A call nobody judged is offered no
- * rule either: none would have let it run, and a new try may. Pure.
- * @param refused The calls the harness refused the step's try, the judged apart from those nobody judged.
+ * call the step's own `disallowedTools:` may have denied (`disallowedBy`) is given no rule: a deny beats every allow, so the rule would
+ * allow nothing, and the hint says which of its rules is at work instead. Each rule one line (`oneLine`), since the harness's words are
+ * free text; at most `DENIED_SHOWN`, then how many more, as `deniedWords` names the calls themselves. A call nobody judged is given no
+ * rule either: none would have let it run. Pure.
+ * @param refused The calls the harness refused the step's try, one judged at least.
  * @param step The step's deny rules, none where absent.
  * @param at The step's working folder and the run's id, which a path written from it is read against: none where absent.
  */
-export function deniedOffer(refused: RefusedCalls, step: Pick<StepSpec, 'disallowedTools'> = {}, at: DeniedAt = {}) {
-  const lead = (n: number) => `denied — its harness denied its try ${n === 1 ? 'a call' : 'calls'}, and denials: fail passes none on.`;
-  const unjudged = [...new Set(refused.unchecked.map((u) => u.call))];
-  const notChecked = unjudged.length
-    ? ` ${shownList(unjudged)} ${unjudged.length === 1 ? 'was' : 'were'} not checked: the safety check gave no verdict, so no rule helps, and a new try may pass.`
-    : '';
+export function allowHint(refused: Pick<RefusedCalls, 'denied'>, step: Pick<StepSpec, 'disallowedTools'> = {}, at: DeniedAt = {}) {
   const calls = [...new Set(refused.denied)];
-  if (!calls.length) return `${lead(unjudged.length)}${notChecked}`;
   const fenced = calls.flatMap((call) => {
     const rule = disallowedBy(call, step.disallowedTools ?? [], at);
     return rule ? [{ call, rule }] : [];
   });
   const rules = [...new Set(calls.filter((call) => !fenced.some((f) => f.call === call)).map((call) => allowRuleOf(call, at)))];
   const add = rules.length
-    ? ` For a new run, add ${shownList(rules)} to the folder's allowedTools:, which allows ${rules.length === 1 ? 'it' : 'them'}.`
+    ? `For a new run, add ${shownList(rules)} to the folder's allowedTools:, which allows ${rules.length === 1 ? 'it' : 'them'}. `
     : '';
   const own = fenced.length
-    ? ` ${shownList(fenced.map((f) => f.call))} may be its own disallowedTools: at work (${shownList([...new Set(fenced.map((f) => f.rule))])}), which beats any allowedTools:, so no rule is offered for ${fenced.length === 1 ? 'it' : 'them'}.`
+    ? `${shownList(fenced.map((f) => f.call))} may be its own disallowedTools: at work (${shownList([...new Set(fenced.map((f) => f.rule))])}), which beats any allowedTools:, so no rule is offered for ${fenced.length === 1 ? 'it' : 'them'}. `
     : '';
-  return `${lead(calls.length + unjudged.length)}${add}${own} This run's allowedTools: is frozen at nemia start, so a try of it is denied ${unjudged.length ? shownList(calls) : 'the same'} again.${notChecked}`;
+  return `${add}${own}This run's allowedTools: is frozen at nemia start, so a try of it is denied the same again.`;
 }
 
-/** What is said before a denied step's new session (`deniedOffer`): told to do without the calls judged, where there are any. */
-const deniedWhy = (...[refused, step, at]: Parameters<typeof deniedOffer>) =>
-  `${deniedOffer(refused, step, at)} A new session${refused.denied.length ? ', told to do without it' : ''}`;
-
-/** Rules or calls as `deniedOffer` names them: each one line, the first `DENIED_SHOWN`, then how many more. Pure. */
+/** Rules or calls as `allowHint` and `deniedSaid` name them: each one line, the first `DENIED_SHOWN`, then how many more. Pure. */
 function shownList(words: readonly string[]) {
   const named = words.slice(0, DENIED_SHOWN).map((word) => oneLine(word, RULE_CAP));
   const more = words.length - named.length;
@@ -968,52 +734,4 @@ export function overBudgetLine(steps: readonly StepSpec[], run: Run, d: Decision
   const held = holdOf(run);
   if (held) return `OVER BUDGET: ${why.join(', ')}  — ${heldLater(held, 'the raise')}; nothing after ${them} ran`;
   return `OVER BUDGET${run.pruned ? '' : ', waiting on you'}: ${why.join(', ')}  — the run files nothing more for ${them} on its own; nothing after ${them} ran`;
-}
-
-/**
- * For each step that signed off blocked and may be tried again, the `nemia retry` that answers its `needs`, as `nemia decide` prints it
- * under the question. Pure. Not among `retryLines`' offers, whose shape the board reads. None for a blocked step whose session has not
- * settled, which a try would run beside, and none on a run that is not waiting on a person. None on a run whose files are gone
- * (`filesGoneRefusal`), whose question stays with nothing to answer it, nor on a held one (`heldRefusal`), whose question is asked again
- * once the hold lifts.
- *
- * A closeout that asks questions is answered with an `--answer` for each (`answersOr`), one that asks none with `--message`.
- *
- * @param steps The run's steps.
- * @param run The run's record.
- * @param d The run's decision: answers are given only while it is awaiting a person.
- * @param phaseOf The phase of a task by its id.
- * @param closeoutOf The closeout of a step by its name: left out, none has one.
- * @param askedCloseout What the engine says of the closeout a task was asked for: left out, none was asked.
- * @param spendOf What each task's sessions cost (`taskSpend`): a blocked step over its budget is answered with `--budget` too.
- * @param needsRefused The refusal of a `nemia retry` a blocked step's `needs` names (`retriesNamed`, judged by `retryRefusal`), said
- *   beside its answer, so a command the store refuses is not left standing as the way on.
- */
-export function answerLines(
-  steps: readonly StepSpec[],
-  run: Run,
-  d: Decision,
-  phaseOf: (taskId: string) => TaskPhase,
-  closeoutOf: (step: string) => Closeout | undefined = () => undefined,
-  askedCloseout: (taskId: string) => CloseoutAsked = () => false,
-  spendOf: SpendOf = () => undefined,
-  needsRefused: (step: string) => string | undefined = () => undefined,
-) {
-  if (d.kind !== 'awaiting' || !takesAsks(askedOf(run))) return {};
-  const lines: Record<string, string> = {};
-  for (const step of steps) {
-    const tried = retryable(step, run, phaseOf, closeoutOf, askedCloseout, steps, () => false, spendOf);
-    const reads = { phaseOf, closeoutOf, askedCloseout, verdictOf: () => undefined };
-    const { retry: raise } = raiseGrounds(step, run, steps, reads, spendOf, tried);
-    const answer = answersOr(step, closeoutOf(step.name), '--message "<answer>"');
-    const refused = stepMeaningOf(tried.status).asks ? needsRefused(step.name) : undefined;
-    const said = refused ? `  (${refused})` : '';
-    if (stepMeaningOf(tried.status).asks && tried.modes.length)
-      lines[step.name] = `to answer it:  nemia retry ${run.id} ${step.name} ${answer}${said}`;
-    else if (raise && closeoutOf(step.name)?.outcome === 'blocked') {
-      lines[step.name] =
-        `to answer it, its cap raised above ${aboveWord(raise)}:  nemia retry ${run.id} ${step.name} --budget <amount> ${answer}`;
-    }
-  }
-  return lines;
 }

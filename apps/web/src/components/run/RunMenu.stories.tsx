@@ -14,7 +14,7 @@ const TRY_AT_WORK = { ...runOf(stepOf(CODES.work, [tryOf(1, CODES.work, false, n
 const HELD_OVER = {
   ...runOf(stepOf(CODES.done, [tryOf(1, CODES.done, true, null)])),
   try: { agent: 'scribe' },
-  holding: { at: '2026-11-16T09:00:00.000Z', runs: [], word: 'held', advice: '', waitingOnYou: true },
+  holding: { at: '2026-11-16T09:00:00.000Z', runs: [], word: 'held', blockers: [], message: '', waitingOnYou: true },
 };
 
 /** The run's actions behind one button in its header, the kit's menu: Remove for a try, Hold or Lift, and Prune, each its own question. */

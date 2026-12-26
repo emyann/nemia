@@ -238,6 +238,8 @@ async function cardSays(page: Page, run: WaitingRun) {
   if ((await card.getAttribute('data-tone')) !== 'yours')
     throw new Refused(`the card of ${run.id} is drawn in yellow, the tone of a run that waits on you`);
   const actions = await card.locator('[data-approve], [data-answer]').count();
+  const presses = actions + (await card.locator('[data-fix]').count());
+  if (presses > 1) throw new Refused(`the card of ${run.id} holds one of Approve, Answer and Fix it at most — it holds ${presses}`);
   if (actions > 0)
     await expectCount(card.locator('[data-now-words]'), 0, `the card of ${run.id} leaves what is asked to its Approve or Answer`);
   else
@@ -255,8 +257,8 @@ async function cardSays(page: Page, run: WaitingRun) {
   await expectTexts(card.locator(`a[data-cut-button]${open}`), [OPENS], "one quiet button, which opens the run's page");
   await expectCount(
     card.locator('[data-cut-button]'),
-    1 + actions,
-    'and no other but Approve or Answer, where the run waits at an approval or on an answer',
+    1 + presses,
+    'and no other but Approve, Answer or Fix it, by what the run waits on you for',
   );
   await expectCount(
     card.locator('button[data-step-bar]'),
@@ -267,8 +269,8 @@ async function cardSays(page: Page, run: WaitingRun) {
   if (clocks > 1) throw new Refused(`the card of ${run.id} draws its clock once — it draws ${clocks}`);
   await expectCount(
     card.locator('button:not([data-step-bar])'),
-    1 + actions + (run.cost && run.tokens ? 1 : 0) + clocks,
-    'and no control more than the copy of its id, Approve or Answer, and the previews of its clock and its cost: nothing is decided from the list',
+    1 + presses + (run.cost && run.tokens ? 1 : 0) + clocks,
+    'and no control more than the copy of its id, its one press, and the previews of its clock and its cost: nothing is decided from the list',
   );
 }
 

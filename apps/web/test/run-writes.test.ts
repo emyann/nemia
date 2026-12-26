@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { MutationObserver, QueryClient, QueryObserver, type QueryKey } from '@tanstack/react-query';
+import { QueryClient, QueryObserver, type QueryKey } from '@tanstack/react-query';
 import { finishedRunsQuery, openRunsQuery } from '../src/lib/api/runs.ts';
 import { runsMoved } from '../src/lib/runWrites.ts';
 import { bell, until, WAITED } from './waits.ts';
@@ -214,38 +214,4 @@ describe("the writes that change a run, in src: none refreshes a run's record by
     assert.equal(recordByHand('void runsMoved(queryClient, runId);'), 0, 'the one call is not a hand-written refresh');
     assert.equal(recordByHand("queryClient.invalidateQueries({ queryKey: ['runs'] });"), 0, "the whole list's key is byHand's to find");
   });
-});
-
-test("useRound: a round asked for reads the run's record and the run list again, since the api changes what the list shows at once", async (t) => {
-  await import('./tsx.ts');
-  const { roundAsk } = await import('../src/components/gate/Ask.tsx');
-  const sent: string[] = [];
-  apiAnswers(async (input) => {
-    sent.push(String(input));
-    return new Response(JSON.stringify({ step: 'review', round: 3, file: '/store/runs/r-1.asks/round-review-3' }), {
-      status: 202,
-      headers: { 'content-type': 'application/json' },
-    });
-  });
-  const client = new QueryClient();
-  t.onTestFinished(() => {
-    client.clear();
-  });
-  const moved: QueryKey[] = [['runs'], ['runs-open', 'harbour'], ['runs-finished', 'harbour', 'f.a'], ['runs', 'r-1']];
-  const kept: QueryKey[] = [
-    ['runs', 'r-1', 'decision', 's'],
-    ['runs', 'r-2'],
-  ];
-  for (const key of [...moved, ...kept]) client.setQueryData(key, {});
-  const ask = new MutationObserver(
-    client,
-    roundAsk(client, 'r-1', () => Promise.resolve('harbour')),
-  );
-  await ask.mutate({ step: 'review', budget: 3 });
-  assert.equal(sent.length, 1, 'the round was asked of the api');
-  assert.deepEqual(
-    [...moved, ...kept].filter((key) => client.getQueryState(key)?.isInvalidated),
-    moved,
-    "the list, the frame's answer, the finished pages and the run's record; never its decision or another run",
-  );
 });

@@ -6,10 +6,11 @@ import { ACT_WORDS, type Act, type Blocker, type CheckBlock, type ConditionReaso
 import type { CheckWayOut } from '../../contracts/check-remedies.contract.ts';
 import type { CheckFailure } from '../../contracts/check-unblock.contract.ts';
 import { checkRemedies, remedyPressable } from '../check/index.ts';
+import { sendBackRemedy } from '../step-ways/step-ways.ts';
 
 /**
  * What a try's blockers are offered for: the run and its namespace, whether the try is the one its step is on, whether the step waits on a
- * person now, and whether another try of it must raise its cap.
+ * person now, whether another try of it must raise its cap, and the loop its work can be sent back to, null where there is none.
  */
 export type Offered = {
   readonly runId: string;
@@ -17,6 +18,7 @@ export type Offered = {
   readonly current: boolean;
   readonly waitsOnPerson: boolean;
   readonly pastCap: boolean;
+  readonly loop: string | null;
 };
 
 /** The check a blocker is of: its name, whether its step has others, and its step with whether that has a session to try again. */
@@ -63,8 +65,10 @@ const WRONG: Readonly<Record<CheckBlock, (name: string, exit: string | null) => 
 };
 
 /**
- * What a check answers as a blocker, or undefined where nothing blocks: its writer's reason, message and remedies where it gave them, each
- * else Nemia's own. A remedy whose command is no more is left out, and Nemia's take over where none is left.
+ * What a check answers as a blocker, or undefined where nothing blocks: its writer's reason, message and remedies where it gave them,
+ * each else Nemia's own. A remedy whose command is no more is left out, and Nemia's take over where none is left. The work of the loop
+ * before the
+ * step sent back comes after them, where the run takes it.
  * @param failure How the check went, as `checkUnblock` reads it.
  * @param check The check, and its step.
  * @param offered What its remedies are offered for.
@@ -75,12 +79,16 @@ export function checkBlocker(failure: CheckFailure, check: BlockedCheck, offered
   const ways = checkRemedies(failure, check.session);
   if (ways.length === 0) return undefined;
   const own = ways.map((way) => ({ name: NAMES[way], acts: [actOf(way, check, offered)] }));
-  const given = remediesServed(ACT_WORDS, said.remedies ?? [], offered.namespace);
+  const served = (remedies: readonly Remedy[]) => remediesServed(ACT_WORDS, remedies, offered.namespace);
+  const given = served(said.remedies ?? []);
   const block = blockOf(failure);
   return {
     reason: said.reason ?? block,
     message: said.message?.trim() ? said.message : WRONG[block](calledOf(check.name), exit),
-    remedies: given.length > 0 ? given : remediesServed(ACT_WORDS, own, offered.namespace),
+    remedies: [
+      ...(given.length > 0 ? given : served(own)),
+      ...(offered.loop === null ? [] : served([sendBackRemedy(offered.runId, offered.loop)])),
+    ],
     pressable: remedyPressable(offered),
   } satisfies Blocker as Blocker;
 }

@@ -8,6 +8,7 @@ export {
   nextTry,
   sessionModel,
   signoffsSpent,
+  signoffWhy,
   spentAsks,
   RETRY_MODES,
   TRY_CAUSES,
@@ -18,19 +19,7 @@ export {
   upgradeTries,
 } from './retry-ask.ts';
 export type { EarlierTry, Retry, RetryAsk, RetryHow, RetryMode, TryCause } from './retry-ask.ts';
-export {
-  answerLines,
-  deniedOffer,
-  heard,
-  overBudgetLine,
-  pauseAsksVoid,
-  retriesDue,
-  retryable,
-  retryLines,
-  retryOffers,
-  stepRaise,
-  tryNote,
-} from './retry.ts';
+export { allowHint, deniedSaid, heard, overBudgetLine, pauseAsksVoid, retriesDue, retryable, stepRaise, tryNote } from './retry.ts';
 export type { CheckKillOf, RaiseReads, StepRaise } from './retry.ts';
 export { retryRefusal, type RetryRefused } from './retry-refusal.ts';
 export type { TipOf } from './blocked-recheck.ts';

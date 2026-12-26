@@ -149,7 +149,7 @@ describe("decidableRun, decisionStamp: when a run's decision is asked for and re
     }
   });
   test('a decision is read again when a hold is written, lifted, or its runs land — the hold is what the api answers for a held run', () => {
-    const holding = (word: string) => ({ at: '2026-09-23T07:00:00.000Z', runs: [], word, advice: '', waitingOnYou: false });
+    const holding = (word: string) => ({ at: '2026-09-23T07:00:00.000Z', runs: [], word, blockers: [], message: '', waitingOnYou: false });
     const unheld = decisionStamp(fanOut('running (working)'));
     const held = decisionStamp({ ...fanOut('running (working)'), holding: holding('held until a-1 succeeds') });
     assert.notEqual(held, unheld, 'a hold written');

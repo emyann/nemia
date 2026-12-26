@@ -79,7 +79,13 @@ const row = (id: string, on: string[] = [], until: Array<[string, boolean]> = []
     waiting:
       on.length === 0
         ? null
-        : { runs: on.map((run) => ({ run, missing, cancelledAt: null, failed: false })), word: '', advice: '', waitingOnYou: false },
+        : {
+            runs: on.map((run) => ({ run, missing, cancelledAt: null, failed: false })),
+            word: '',
+            blockers: [],
+            message: '',
+            waitingOnYou: false,
+          },
     holding:
       until.length === 0
         ? null
@@ -87,7 +93,8 @@ const row = (id: string, on: string[] = [], until: Array<[string, boolean]> = []
             at: '2026-11-15T00:00:00.000Z',
             runs: until.map(([run, landed]) => ({ run, missing: false, cancelledAt: null, failed: false, released: landed })),
             word: '',
-            advice: '',
+            blockers: [],
+            message: '',
             waitingOnYou: false,
           },
   });

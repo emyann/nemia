@@ -69,7 +69,8 @@ describe('atWork and atWorkWords: the sessions at work', () => {
       at: '2026-09-30T05:00:00.000Z',
       runs: [],
       word: 'held until a person lifts it',
-      advice: 'wf hold r-1 --off',
+      blockers: [],
+      message: 'wf hold r-1 --off',
       waitingOnYou: true,
     };
     assert.deepEqual(atWork(light([run(['running (working)', 'waiting'], { moving: false, holding })], [])), { runs: 0, sessions: 1 });

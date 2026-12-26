@@ -98,8 +98,9 @@ this machine's daemon, reached through its api. It sits beside the board, above 
   stretch its own process did not run, no answer since a time, the `DaemonStarted` lines and those that wait on a person among what
   was written meanwhile), never a cause it cannot see.
 - **`nemia decide` is a verb of the client's own** (`src/objects/decide.ts`, the untangle intent's Q14): it prints the screen of the
-  api's one decide read model and, at a terminal, runs the `nemia` command a person picks as this client runs it; a `git` command it
-  prints and never runs. The client judges nothing: `nemia apply -f`
+  api's one decide read model, the fixes of what stops the run and its commands one numbered list, and, at a terminal, runs the pick's acts
+  in order as this client runs each, what they leave open asked first (`actBlanks`, `actWith`) and a yes where one is confirmed, never a
+  line read back into words; a `git` line it prints and never runs. The client judges nothing: `nemia apply -f`
   (`src/objects/apply.ts`, resource-objects' decision 5), which writes each object a file holds as its kind
   takes it, by the rule the MCP port shares (`objects`' `applyPlanOf`, `packages/objects/src/apply.ts`, proved by its contract) and
   sent through the typed client (`src/objects/writes.ts`), and `nemia propose` (`src/objects/propose.ts`) and `nemia proposals approve|decline`

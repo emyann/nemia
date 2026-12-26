@@ -989,7 +989,7 @@ const ONE_RUN: Readonly<Record<string, readonly string[]>> = {
   'r-after': [
     'r-after  The run r-after',
     '   build          waiting on r-missing (no such run) ',
-    '   → waiting on you: the store has no run r-missing — yours to resolve: nemia cancel r-after, or start the work again without --after r-missing',
+    '   → waiting on you: The store has no run r-missing.  —  nemia decide r-after',
   ],
   'r-cancelled': ['r-cancelled  The run r-cancelled  (cancelled)', '   build          pending              '],
   'r-pruned': ['r-pruned  The run r-pruned  (pruned)', '   build          pending              '],

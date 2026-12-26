@@ -1141,7 +1141,7 @@
     },
     {
       "term": "Blocker",
-      "meaning": "what a thing that blocks answers: a stable reason, a message that says only what went wrong, and its ways out, each a remedy, the recommended one first, with whether they can be acted on now (`pressable`: the try is the one the step is on, and the step waits on a person). Served on a check that did not pass (`StepCheck.blocker`) and for each step waiting on a person (`Decidable.blockers`); an Event names it by its reason, its message and its first way out's name (`EventBlocker`). The shape is `packages/objects/src/remedy.ts`; a check's reason, message and remedies are put together in `packages/agent-orchestrator/src/resource/blocker.ts`, and which ways out it has and `pressable` are decided in `packages/agent-orchestrator/src/check/check-remedies.ts`.",
+      "meaning": "what a thing that blocks answers: a stable reason, a message that says only what went wrong, and its ways out, each a remedy, the recommended one first, with whether they can be acted on now (`pressable`: the try is the one the step is on, and the step waits on a person). Served on a check that did not pass (`StepCheck.blocker`), on a step that stops for itself (`RunStepStatus.blocker`), on a run that waits on one that never succeeds without a person (`blockers` of its `waiting` and `holding`), and together on the run's decision (`Decidable.blockers`); an Event names it by its reason, its message and its first way out's name (`EventBlocker`). The shape is `packages/objects/src/remedy.ts`; a check's reason, message and remedies are put together in `packages/agent-orchestrator/src/resource/blocker.ts`, and which ways out it has and `pressable` are decided in `packages/agent-orchestrator/src/check/check-remedies.ts`.",
       "type": "Blocker"
     },
     {
@@ -1158,6 +1158,24 @@
       "term": "Act",
       "meaning": "one command of a remedy, a blocked step's or a refusal's: its name in the commands table and its arguments, each a value, a choice from listed values or an open one the person fills. It is judged where it is written (`actJudged`, proved by `packages/objects/contracts/act-refusal.contract.ts`), and its command line, its MCP tool call and its api request are worked out from it (`packages/objects/src/act.ts`), never written beside it, as are what a person still gives it, what to ask of whether they may do it, and whether they confirm it first.",
       "type": "Act"
+    },
+    {
+      "term": "Step block reason",
+      "meaning": "why a step stops on a person for itself, no check of it stopping it: `Denied` (its session was refused a call), `Unsigned` (it ended without its closeout), `Failed`, `Stopped`, `OverBudget`, `BudgetExhausted` (its session was ended at its budget) or `AwaitingRound` (its loop is out of rounds). Its words are `STEP_BLOCKS`, `packages/objects/src/remedy.ts`.",
+      "type": "StepBlock",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "worked out from the step's status at each read, never stored"
+      }
+    },
+    {
+      "term": "Wait block reason",
+      "meaning": "why a run waits on another that never succeeds without a person: `RunFailed`, `RunCancelled` or `RunMissing` (the store has no such run or card). Its words are `WAIT_BLOCKS`, `packages/objects/src/remedy.ts`.",
+      "type": "WaitBlock",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "worked out from the runs waited on at each read, never stored"
+      }
     },
     {
       "term": "Check block reason",

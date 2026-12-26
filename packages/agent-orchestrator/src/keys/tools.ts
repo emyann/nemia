@@ -249,7 +249,7 @@ function pathRuleOf(path: string, { cwd, runId }: DeniedAt) {
 
 /**
  * The first of a step's `disallowedTools:` rules that may be what denied a call, or undefined. Pure. A deny beats every allow, so a call
- * one of them denied is denied again in a new run whatever its allow rules say, and is offered no allow rule (`deniedOffer`). *May*:
+ * one of them denied is denied again in a new run whatever its allow rules say, and is offered no allow rule (`allowHint`). *May*:
  * the runtime keeps a command's first word alone, so `Bash(npm)` denied may be `disallowedTools: Bash(npm run build)` at work, or
  * `npm test` that nothing allowed. A rule on the same tool — any file-editing tool for an `Edit` rule — matches a call when it names
  * nothing, or names that command's first word, or a path pattern the call's path is under (from the root for `//`, from the session's

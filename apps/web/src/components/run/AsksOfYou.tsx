@@ -11,6 +11,7 @@ import { Body, Label, Pressable } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { Reading, ReadingLines } from '../look';
 import { RunWait } from './RunWait';
+import { WaitFixes } from '../gate/StepFixes';
 import { AssigneeLine } from '@/components/look';
 
 /** A line of what the run asks: the step's name and what it asks, a button that shows the step; a result with no step, its words. */
@@ -73,8 +74,16 @@ export function AsksOfYou({ run, onStep }: { run: RunDetail; onStep: (step: stri
           </section>
         </Body>
       )}
-      {run.waiting && <RunWait label="Waiting on runs" wait={run.waiting} />}
-      {run.holding && <RunWait label="Held" wait={run.holding} actor={run.holding.actor} />}
+      {run.waiting && (
+        <RunWait label="Waiting on runs" wait={run.waiting}>
+          <WaitFixes runId={run.id} of="waiting" wait={run.waiting} />
+        </RunWait>
+      )}
+      {run.holding && (
+        <RunWait label="Held" wait={run.holding} actor={run.holding.actor}>
+          <WaitFixes runId={run.id} of="holding" wait={run.holding} />
+        </RunWait>
+      )}
       {run.assignee && <AssigneeLine assignee={run.assignee} />}
     </div>
   );

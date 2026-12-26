@@ -9,7 +9,6 @@ import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { TaskView } from 'agent-runtime';
 import {
-  answerLines,
   approvalRefusal,
   assess,
   cancelPlan,
@@ -19,7 +18,6 @@ import {
   ownStatus,
   retriesDue,
   retryable,
-  retryLines,
   retryRefusal as retryRefused,
   retrySection,
   shownNote,
@@ -52,10 +50,10 @@ import type { RefusedCalls } from '../src/keys/index.ts';
 import { endWords, phaseOfView } from '../src/views/views-words.ts';
 import type { Verdict } from '../src/check/check.ts';
 import type { StepSpec } from '../src/workflow.ts';
-import { retryOffers } from '../src/retry/retry.ts';
+import { answerChoices } from '../src/decide-commands/decide-commands.ts';
 import { retriesNamed } from '../src/retry/index.ts';
 import { needsRefusedOf } from '../src/decide/decide.verb.ts';
-import { aRead, listing, names, phases, run, signedOffOnce, step, STEPS } from './assessed.ts';
+import { aRead, listing, names, phases, run, signedOffOnce, step, STEPS, stopOf } from './assessed.ts';
 
 /** What `retryRefusal` refuses with, as its words: null where it refuses nothing. */
 const retryRefusal = (...args: Parameters<typeof retryRefused>) => retryRefused(...args)?.message ?? null;
@@ -644,8 +642,6 @@ describe('`retries:`: the tries the run files on its own when a check refuses', 
     assert.deepEqual([a.retry, a.unreachable, a.status], [[], ['review'], 'failed'], 'no try is filed, though retries: 2 has both left');
     const d = decision(read(78), nothingShipped);
     assert.deepEqual(d.kind === 'awaiting' && d.failedCheck, ['implement'], 'it waits on you');
-    const offers = retryOffers(policed, onTry(), d, checkFailed, signedDone, asked, undefined, () => 78);
-    assert.equal(offers[0]?.command, 'nemia retry r-1 implement --recheck', 'the recheck first: a person answers outside the branch');
     for (const code of [1, 2])
       assert.deepEqual(
         assess(read(code)).retry,
@@ -677,18 +673,15 @@ describe('`retries:`: the tries the run files on its own when a check refuses', 
     ['failed', 'unfinished', 'failed with no exit code: stopped at its deadline, or lost'],
   ];
   for (const [phase, verdict, why] of unfinished)
-    test(`a check that did not finish is no refusal, spends no retry, and is offered --recheck: ${why}`, () => {
+    test(`a check that did not finish is no refusal, and spends no retry: ${why}`, () => {
       const p = phases({ t1: 'succeeded', c1: phase });
       const a = assess(aRead(RETRIED, onTry(), { phaseOf: p, signedOff: signedDone, asked, verdictOf: () => verdict }));
       assert.deepEqual([a.retry, a.unreachable, a.status], [[], ['review'], 'failed']);
       assert.deepEqual(lsOf(onTry(), phase, verdict).waitingOnYou, ['implement']);
       const d = decision(aRead(RETRIED, onTry(), { phaseOf: p, signedOff: signedDone, asked, verdictOf: () => verdict }), nothingShipped);
       assert.deepEqual(d.kind === 'awaiting' && [d.failedCheck, d.unfinishedCheck, d.outcome], [[], ['implement'], 'failed']);
-      const lines = retryLines(RETRIED, onTry(), d, p, signedDone, asked);
-      assert.equal(lines.length, 1);
-      names(lines[0], 'implement:', 'no retry was spent', 'nemia retry r-1 implement --recheck');
     });
-  test('a check that did not finish on a step over its budget: --recheck offered, and a new session needs --budget', () => {
+  test('a check that did not finish on a step over its budget: --recheck taken, and a new session needs --budget', () => {
     const capped: StepSpec[] = [{ ...RETRIED[0], budget: 3 }, RETRIED[1]];
     const over: SpendOf = (id) => (id === 't1' ? { usd: 4, measured: 1, unmeasured: 0, budgetEnded: false } : undefined);
     const p = phases({ t1: 'succeeded', c1: 'stopped' });
@@ -706,7 +699,6 @@ describe('`retries:`: the tries the run files on its own when a check refuses', 
       nothingShipped,
     );
     assert.deepEqual(d.kind === 'awaiting' && d.unfinishedCheck, ['implement']);
-    names(retryLines(capped, onTry(), d, p, signedDone, asked, over)[0], 'nemia retry r-1 implement --recheck', '--budget above $4.00');
     const refusal = (how: RetryHow) =>
       retryRefusal(
         capped,
@@ -740,16 +732,12 @@ describe('`retries:`: the tries the run files on its own when a check refuses', 
     const told = decision(aRead(RETRIED, onTry(), { phaseOf: checkFailed, signedOff: signedDone, asked }), nothingShipped);
     assert.deepEqual(told.kind === 'awaiting' && [told.failedCheck, told.unfinishedCheck], [[], ['implement']]);
   });
-  test('a refusal with no tries left is offered the other way', () => {
+  test('a refusal with no tries left waits on you', () => {
     const d = decision(
       aRead(RETRIED, onTry(SPENT), { phaseOf: checkFailed, signedOff: signedDone, asked, verdictOf: () => 1 }),
       nothingShipped,
     );
     assert.deepEqual(d.kind === 'awaiting' && [d.failedCheck, d.unfinishedCheck], [['implement'], []]);
-    assert.match(
-      retryLines(RETRIED, onTry(SPENT), d, checkFailed, signedDone, asked)[0],
-      /^implement: failed \(check\)\. Continue its session.*nemia retry r-1 implement .*retries: 2, 2 spent/,
-    );
   });
   test("the current try decides the step: try 2 verified files what waits on it, and the step's line says which try", () => {
     const r = onTry([{ taskId: 't0', check: { taskId: 'c0' }, cause: 'retries' }], 'c1');
@@ -1454,29 +1442,28 @@ describe("a person's answer (`--message`): on the ask, in the brief, and on `nem
     const opus = Boolean(answerOf(onOpus, 'implement', [{ ...askFor(2, 'fresh', 'opus'), message: 'm' }]));
     assert.equal(tryNote(RETRIED[0], onOpus.steps.implement, RETRIED, opus), 'try 2, fresh on opus, on your word, answered');
   });
-  test('answerLines: `nemia decide` gives a settled blocked step the `--message` that answers it, the offers as they were', () => {
+  const answersTo = (r: Run, phaseOf: (id: string) => TaskPhase, signedOff: () => Closeout | undefined) => {
+    const read = aRead(STEPS, r, { phaseOf, signedOff, asked });
+    return answerChoices(read, assess(read).stepWords).map((c) => [c.step, c.command, c.act?.line ?? null]);
+  };
+  test('a settled blocked step is given the answer to press, and no stop of its own beside it', () => {
     const blocked = () => said('blocked');
     const r = run({ implement: 't1', review: null });
     const settled = phases({ t1: 'succeeded' });
-    const d = decision(aRead(STEPS, r, { phaseOf: settled, signedOff: blocked, asked }), nothingShipped);
-    assert.deepEqual(answerLines(STEPS, r, d, settled, blocked, asked), {
-      implement: 'to answer it:  nemia retry r-1 implement --message "<answer>"',
-    });
-    assert.deepEqual(retryLines(STEPS, r, d, settled, blocked, asked), [
-      'implement: blocked. Continue its session, told what happened:  nemia retry r-1 implement  (--fresh, or --model <m>, for a new session)',
-    ]);
+    const line = "nemia retry r-1 implement --message '<answer>'";
+    assert.deepEqual(answersTo(r, settled, blocked), [['implement', line, line]]);
+    assert.equal(stopOf(aRead(STEPS, r, { phaseOf: settled, signedOff: blocked, asked }), 'implement'), null);
   });
-  test('REFUSED where it would not be honoured: none for a session not settled, a stopped step, a run still going', () => {
-    const blocked = () => said('blocked');
+  test('REFUSED where it would not be honoured: none for a session not settled, nor for a stopped step', () => {
     const r = run({ implement: 't1', review: null });
-    const live = phases({ t1: 'running' });
     assert.deepEqual(
-      answerLines(STEPS, r, decision(aRead(STEPS, r, { phaseOf: live, signedOff: blocked, asked }), nothingShipped), live, blocked, asked),
-      {},
+      answersTo(r, phases({ t1: 'running' }), () => said('blocked')),
+      [],
     );
-    const stopped = phases({ t1: 'stopped' });
-    assert.deepEqual(answerLines(STEPS, r, decision(aRead(STEPS, r, { phaseOf: stopped }), nothingShipped), stopped), {});
-    assert.deepEqual(answerLines(STEPS, r, { kind: 'running', waiting: ['implement'] }, phases({ t1: 'succeeded' }), blocked, asked), {});
+    assert.deepEqual(
+      answersTo(r, phases({ t1: 'stopped' }), () => undefined),
+      [],
+    );
   });
 });
 
@@ -1865,23 +1852,10 @@ describe('`denials: fail`: a step that signed off denied a call reads denied', (
       [stepStatus(BUDGETED[0], r, p, signedDone, asked, BUDGETED, over), ownStatus(BUDGETED[0], r, p, signedDone, asked, BUDGETED, over)],
       ['over budget', 'denied'],
     );
-    const od = decision(
-      aRead(BUDGETED, r, {
-        phaseOf: p,
-        signedOff: signedDone,
-        asked,
-        verdictOf: () => undefined,
-        asks: [],
-        roundAsks: [],
-        sessionBlocked: () => false,
-        spendOf: over,
-      }),
-      nothingShipped,
-    );
-    assert.match(
-      retryLines(BUDGETED, r, od, p, signedDone, asked, over)[0],
-      /^implement: over budget \(denied\), \$4\.00 of \$3\. Raise its cap above \$4\.00/,
-    );
+    const stop = stopOf(aRead(BUDGETED, r, { phaseOf: p, signedOff: signedDone, asked, spendOf: over }), 'implement');
+    assert.equal(stop?.reason, 'OverBudget');
+    names(stop?.blocker.message, '$4.00', '$3');
+    assert.ok(stop?.lines.length && stop.lines.every((l) => l.includes('--budget ')), stop?.lines.join('\n'));
   });
   test('a new try is read on its own task: denied nothing, it goes on to its check', () => {
     const again = run({ implement: 't2', review: null });
@@ -1889,74 +1863,34 @@ describe('`denials: fail`: a step that signed off denied a call reads denied', (
   });
 });
 
-describe("retryLines of a denied step: a new session with the bare `--fresh`, and the rule a new run's `allowedTools:` needs", () => {
-  let r!: ReturnType<typeof run>;
-  let p!: (id: string) => TaskPhase;
-  beforeAll(() => {
-    r = run({ implement: 't1', review: null });
-    p = phases({ t1: 'succeeded' });
-  });
+describe("a denied step: go on, or a new session, and the rule a new run's `allowedTools:` needs", () => {
+  const p = phases({ t1: 'succeeded' });
   const DENYING: StepSpec[] = [{ ...step('implement'), denials: 'fail' }, step('review', ['implement'])];
-  const offer = (steps: StepSpec[], x: Run, denied: SpendOf) => {
-    const d = decision(
-      aRead(steps, x, {
-        phaseOf: p,
-        signedOff: signedDone,
-        asked,
-        verdictOf: () => undefined,
-        asks: [],
-        roundAsks: [],
-        sessionBlocked: () => false,
-        spendOf: denied,
-      }),
-      nothingShipped,
-    );
-    return { d, lines: retryLines(steps, x, d, p, signedDone, asked, denied) };
-  };
-  test('a write as `Edit(//…)`, a command as `Bash(word:*)`, and the bare offer first; nothing on a run whose files are gone', () => {
+  const stopped = (x: Run, denied: SpendOf) =>
+    stopOf(aRead(DENYING, x, { phaseOf: p, signedOff: signedDone, asked, spendOf: denied }), 'implement');
+  const hintOf = (stop: ReturnType<typeof stopped>) => stop?.blocker.remedies.flatMap((x) => ('hint' in x ? [x.hint] : [])).join('\n');
+  test('a write as `Edit(//…)`, a command as `Bash(word:*)`; nothing on a run whose files are gone', () => {
     const denied = deniedSpend({ t1: ['Write(/tmp/w/notes.md)', 'MultiEdit(/tmp/w/notes.md)', 'Bash(pytest)'] });
-    const { d, lines } = offer(DENYING, r, denied);
-    assert.deepEqual(lines, [
-      "implement: denied — its harness denied its try calls, and denials: fail passes none on. For a new run, add Edit(//tmp/w/notes.md), Bash(pytest:*) to the folder's allowedTools:, which allows them. This run's allowedTools: is frozen at nemia start, so a try of it is denied the same again. A new session, told to do without it:  nemia retry r-1 implement --fresh  (or continue its session: nemia retry r-1 implement)",
-    ]);
-    assert.equal(
-      /:  (nemia [^(]*?)\s*(?:\(|$)/.exec(lines[0])![1],
+    const r = run({ implement: 't1', review: null });
+    const stop = stopped(r, denied);
+    assert.equal(stop?.reason, 'Denied');
+    assert.deepEqual(stop?.lines, [
+      'nemia retry r-1 implement',
+      "nemia retry r-1 implement --message '<note>'",
       'nemia retry r-1 implement --fresh',
-      'the first command is the bare offer',
-    );
-    assert.deepEqual(
-      retryLines(
-        DENYING,
-        { ...r, pruned: { at: '2026-09-23T00:00:00Z', artifacts: { at: '2026-09-23T00:00:00Z' } } } as Run,
-        d,
-        p,
-        signedDone,
-        asked,
-        denied,
-      ),
-      [],
-      'pruned',
-    );
+    ]);
+    names(stop?.blocker.message, 'Write(/tmp/w/notes.md)', 'Bash(pytest)');
+    names(hintOf(stop), 'Edit(//tmp/w/notes.md), Bash(pytest:*)');
+    const gone = { at: '2026-09-23T00:00:00Z', worktrees: [], artifacts: { at: '2026-09-23T00:00:00Z', bytes: 1 } };
+    assert.equal(stopped({ ...r, pruned: gone }, denied), null);
   });
   test("a path in its worktree is named from the worktree, never by this run's id", () => {
     const wt = '/home/me/.agent-workflows/worktrees/r-1/implement';
-    const placed: Run = { ...r, steps: { ...r.steps, implement: { ...r.steps.implement, workspace: wt } } };
+    const placed = run({}, { steps: { implement: { taskId: 't1', workspace: wt }, review: { taskId: null } } });
     const denied = deniedSpend({ t1: [`Write(${wt}/notes.md)`, 'Write(/home/me/.agent-workflows/runs/r-1/artifacts/implement/shot.png)'] });
-    const [line] = offer(DENYING, placed, denied).lines;
-    assert.match(
-      line,
-      /add Edit\(notes\.md\), Edit\(\/\/home\/me\/\.agent-workflows\/runs\/\*\/artifacts\/implement\/shot\.png\) to the folder's allowedTools:/,
-    );
-    assert.doesNotMatch(line, /r-1\/implement\/notes|runs\/r-1\//, 'no rule names this run');
-  });
-  test('no allow rule for a call its own disallowedTools: may have denied, since a deny beats every allow', () => {
-    const own: StepSpec[] = [
-      { ...step('implement'), denials: 'fail', disallowedTools: ['Bash(npm run build)', 'SendMessage'] },
-      step('review', ['implement']),
-    ];
-    assert.deepEqual(offer(own, r, deniedSpend({ t1: ['Bash(npm)', 'SendMessage', 'Bash(pytest)'] })).lines, [
-      "implement: denied — its harness denied its try calls, and denials: fail passes none on. For a new run, add Bash(pytest:*) to the folder's allowedTools:, which allows it. Bash(npm), SendMessage may be its own disallowedTools: at work (Bash(npm run build), SendMessage), which beats any allowedTools:, so no rule is offered for them. This run's allowedTools: is frozen at nemia start, so a try of it is denied the same again. A new session, told to do without it:  nemia retry r-1 implement --fresh  (or continue its session: nemia retry r-1 implement)",
-    ]);
+    const hint = hintOf(stopped(placed, denied));
+    names(hint, 'Edit(notes.md), Edit(//home/me/.agent-workflows/runs/*/artifacts/implement/shot.png)');
+    assert.doesNotMatch(hint ?? '', /r-1\/implement\/notes|runs\/r-1\//, 'no rule names this run');
   });
 });
 
@@ -2170,47 +2104,23 @@ describe("a blocked step's failed check run again (`blockedRecheck`): only on th
     ).retry;
     assert.deepEqual(due, [{ step: 'implement', try: 4, mode: 'continue', by: 'retries' }]);
   });
-  test('nemia decide offers --recheck first on the unchanged branch, and says the refusal of the nemia retry a needs names', () => {
-    const read = (tip: string, signedOff = blocked) =>
-      aRead(CHECKED, blockedAfter(), { phaseOf: phases(settled), signedOff, asked: () => true, tipOf: at(tip) });
-    const d = decision(read('c0ffee1'), nothingShipped);
-    const [offer] = retryOffers(
-      CHECKED,
-      blockedAfter(),
-      d,
-      phases(settled),
-      blocked,
-      () => true,
-      undefined,
-      undefined,
-      undefined,
-      at('c0ffee1'),
-    );
-    assert.equal(offer?.command, 'nemia retry r-1 implement --recheck');
+  test('nemia decide offers --recheck on the unchanged branch, before the answer, and never on one that moved', () => {
+    const read = (tip: string) =>
+      aRead(CHECKED, blockedAfter(), { phaseOf: phases(settled), signedOff: blocked, asked: () => true, tipOf: at(tip) });
+    const stop = stopOf(read('c0ffee1'), 'implement');
+    assert.deepEqual([stop?.reason, stop?.lines], ['CheckFailed', ['nemia retry r-1 implement --recheck']]);
+    const answer = answerChoices(read('c0ffee1'), assess(read('c0ffee1')).stepWords).map((c) => c.command);
+    assert.deepEqual(answer, ["nemia retry r-1 implement --message '<answer>'"], 'the answer stands beside it');
+    assert.equal(stopOf(read('beefcafe'), 'implement'), null);
+  });
+  test('the answer says the refusal of the nemia retry a needs names, and none where it is taken', () => {
     const needs = () => ({ ...said('blocked'), needs: 'Re-run the check: nemia retry r-1 implement --recheck' });
-    const refusedOn = (tip: string) => needsRefusedOf(CHECKED, blockedAfter(), read(tip, needs));
-    const moved = answerLines(
-      CHECKED,
-      blockedAfter(),
-      decision(read('beefcafe', needs), nothingShipped),
-      phases(settled),
-      needs,
-      () => true,
-      undefined,
-      refusedOn('beefcafe'),
-    );
-    names(moved.implement, 'nemia retry r-1 implement --message', 'beefcafe');
-    const still = answerLines(
-      CHECKED,
-      blockedAfter(),
-      decision(read('c0ffee1', needs), nothingShipped),
-      phases(settled),
-      needs,
-      () => true,
-      undefined,
-      refusedOn('c0ffee1'),
-    );
-    names(still.implement, 'nemia retry r-1 implement --message');
-    assert.doesNotMatch(still.implement ?? '', /refused/, 'the recheck its needs names is taken: no refusal is said');
+    const answerAt = (tip: string) => {
+      const read = aRead(CHECKED, blockedAfter(), { phaseOf: phases(settled), signedOff: needs, asked: () => true, tipOf: at(tip) });
+      const refused = needsRefusedOf(CHECKED, blockedAfter(), read);
+      return answerChoices(read, assess(read).stepWords, refused)[0];
+    };
+    names(answerAt('beefcafe')?.said, 'beefcafe');
+    assert.equal(answerAt('c0ffee1')?.said, null, 'the recheck its needs names is taken');
   });
 });

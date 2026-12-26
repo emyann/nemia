@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import {
   type Act,
   ACT_WORDS,
+  actArgv,
   actAsked,
   actBlanks,
   actCall,
@@ -192,6 +193,7 @@ describe('an act', () => {
       if (Object.values(args).includes(undefined)) continue;
       const read = parseArgv(specOf(act.command), shellWords(line, act.command));
       assert.deepEqual({ ...read, ...args }, read, name);
+      assert.deepEqual(actArgv(ACT_WORDS, act), [...act.command.split(' '), ...shellWords(line, act.command)], name);
     }
   });
 });
@@ -221,6 +223,7 @@ describe('an act offered to a person', () => {
       ['message'],
     );
     assert.equal(actRequest(ACT_WORDS, half, 'shop'), null, 'nothing is sent while one is left');
+    assert.equal(actArgv(ACT_WORDS, half), null, 'nor run');
     const raised = actWith(ACT_WORDS, half, { message: 'the lint' });
     assert.deepEqual(actRequest(ACT_WORDS, raised, 'shop')?.body, { budget: 12.5, message: 'the lint' });
     assert.deepEqual(actJudged(ACT_WORDS, actWith(ACT_WORDS, raise, { budget: 0 })), { reason: 'ArgumentInvalid', argument: 'budget' });

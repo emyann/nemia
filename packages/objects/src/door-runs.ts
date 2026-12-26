@@ -37,6 +37,10 @@ export {
   Remedy,
   type ServedAct,
   type ServedRemedy,
+  STEP_BLOCKS,
+  type StepBlock,
+  WAIT_BLOCKS,
+  type WaitBlock,
 } from './remedy.ts';
 export { CheckOutput, GateFiles, LoadedSkill, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';
 export { askingWords, byHandWords, ConditionByHand, StepAsk, StepAsking } from './run-step.ts';

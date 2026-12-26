@@ -14,7 +14,7 @@ import { tableRoute } from '../route/index.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import { passParents, spendReader, taskPhasesRead, type Parents } from '../views/views.verb.ts';
 import { holdOf, releasedOf } from '../wait-point/wait-point.ts';
-import { waysOut } from '../wait/wait.ts';
+import { waitedAct } from '../waited-ways/waited-ways.ts';
 import { downstreamOf } from '../workspace/index.ts';
 import { waitsStood, type WaitStood } from './asks-read.verb.ts';
 import { askStateOf, heldFirst, stepAsksOf, type DoAsk, type GateAsking, type StepAskSaid } from './step-asks.ts';
@@ -117,7 +117,9 @@ const waitCommand = ({ ask, met, parent }: WaitStood, run: string) => {
   const { standing } = parent;
   if (met || (standing.kind === 'yours' && standing.why === 'missing')) return null;
   if (run === '') return ask.on.kind === 'Card' ? `nemia start ${ask.on.name}` : null;
-  return waysOut({ run, ...(standing.kind === 'yours' && standing.why === 'failed' ? { failed: true } : {}) })[0] ?? null;
+  const { tried } = parent;
+  const failed = standing.kind === 'yours' && standing.why === 'failed' && tried !== undefined;
+  return failed ? (waitedAct({ run, failed: true, tried }, { id: run, held: false })?.line ?? null) : `nemia release ${run}`;
 };
 
 /** Where a wait stands, in words. */

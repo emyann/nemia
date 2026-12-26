@@ -11,6 +11,7 @@ import { placedIn, type Engine } from '../src/cli/flags.ts';
 import { countsLine } from '../src/branches/branches.ts';
 import type { TaskSpan } from '../src/timeline/timeline.ts';
 import type { Stage } from './story.ts';
+import { linesOf } from './assessed.ts';
 
 /**
  * What a read is made over: the place, which a test names (a stand-in's, or the git place in a boundary test), the store `env` names,
@@ -59,6 +60,13 @@ export async function decidedOn(stage: Pick<Stage, 'runWith' | 'board'>, id: str
   return decided;
 }
 
+/** Every command a decision offers, as typed: what the fixes of each stop press, then the commands of the run. */
+export const offeredBy = ({ decision: d }: DecisionRead) =>
+  'commands' in d ? [...(d.blockers ?? []).flatMap((b) => linesOf(b.blocker)), ...d.commands.map((c) => c.command)] : [];
+
+/** `offeredBy` of run `id`'s decision on a story's stage. */
+export const offeredOn = async (stage: Pick<Stage, 'runWith' | 'board'>, id: string) => offeredBy(await decisionOn(stage, id));
+
 /** A task on the clock as a pin reads it: where it stands, when it was filed, spawned and ended, and its queue and run times in words. */
 const spanOf = (s: TaskSpan | null) => s && [s.at, s.filedAt, s.spawnedAt, s.endedAt, s.queued, s.ran];
 
@@ -73,7 +81,7 @@ function verdictsOf(decided: Decided) {
 /**
  * What the reading says of the step `name`: its closeout (outcome, summary, needs, output) or why it does not read, its check (command,
  * verdict, whether it passed), what its session used and its cost line, each try on the clock (session and check), and, only where it has
- * one, what its harness waits for, what it was denied, what a person said to it, their answer, the retry that answers it and its gate.
+ * one, what its harness waits for, what it was denied, what a person said to it, their answer and its gate.
  */
 function stepOf(decided: Decided, used: Record<string, { used: string }>, name: string) {
   const c = decided.closeouts[name];
@@ -83,7 +91,6 @@ function stepOf(decided: Decided, used: Record<string, { used: string }>, name: 
     denied: decided.denied[name],
     said: decided.said[name]?.length ? decided.said[name] : undefined,
     answer: decided.answers[name],
-    answering: decided.answering[name],
     gate: decided.gates[name],
     accepted: decided.accepted[name],
   };
@@ -120,7 +127,7 @@ export function decisionFacts(read: DecisionRead) {
   const steps = decided.steps.map((x) => x.name).filter((n) => decided.closeouts[n] || decided.checks[n] || decided.run.steps[n]?.taskId);
   return {
     verdicts: verdictsOf(decided),
-    offers: decided.offers,
+    blockers: (d.blockers ?? []).map((b) => [b.step, b.check ?? null, b.blocker.reason, linesOf(b.blocker)]),
     overBudget: d.overBudget,
     touched: d.touched.map((t) => [
       t.branch,

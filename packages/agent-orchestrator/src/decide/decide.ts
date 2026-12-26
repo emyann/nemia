@@ -1,21 +1,10 @@
 /**
- * What is left for a person to do about a run (`decision`), the commands `nemia decide` offers for it (`choicesOf`), and the cost lines it
- * prints (`costLine`, `runCostLines`). Pure.
+ * What is left for a person to do about a run (`decision`), and the cost lines `nemia decide` prints (`costLine`, `runCostLines`). Pure.
  */
 import type { StepSpec } from '../step/step.ts';
-import { isRepositoryRun, refusedCheck, tryOf, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
+import { refusedCheck, tryOf, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
 import type { Verdict } from '../check/index.ts';
-import {
-  budgetOf,
-  roundSpans,
-  runSpend,
-  sessionTasks,
-  spendKnown,
-  spentWord,
-  stepSpend,
-  type SpendOf,
-  sendBackTo,
-} from '../status/status.ts';
+import { budgetOf, roundSpans, runSpend, sessionTasks, spendKnown, spentWord, stepSpend, type SpendOf } from '../status/status.ts';
 import { budgetWord, dollars } from '../money/money.ts';
 import { readWords, type Consumed } from '../usage/usage.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
@@ -23,7 +12,7 @@ import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { StepMeaning } from '../../contracts/step-meaning.contract.ts';
 import { resultBranchesOf } from '../branches/index.ts';
 import { runWords } from '../route/routed/index.ts';
-import type { DecideLabel, RunStatusWord } from 'objects';
+import type { RunStatusWord } from 'objects';
 import { checksPhase } from '../check/index.ts';
 
 /**
@@ -290,39 +279,6 @@ export function runCostWords(run: Run, spendOf: SpendOf) {
 }
 
 /**
- * A verb `nemia decide` offers a person for one step (`retryOffers`, `roundOffers`, `mergeOffer`): the sentence it prints, and the bare
- * command that sentence ends on — `nemia retry <run> <step>`, with `--recheck`, `--fresh`, `--budget <amount>` or `--message
- * "<objection>"`; `nemia retry <run> <step> --round`, with `--budget <amount>` past a cap; `nemia approve <run> <step> --message "<why>"`
- * of a loop out of rounds; or `nemia refresh <run> <step> --base`, with `--message` where a step past the loop failed.
- */
-export type Offer = { step: string; command: string; said: string };
-
-/**
- * A command `nemia decide` offers, and runs none of: merge it, drop it, read it for a run worked on its base branch, forget it for a folder
- * run, each once-more (`nemia retry`, `nemia retry --round`), approve (`nemia approve` of a loop) and refresh (`nemia refresh --base`)
- * with the line it prints it in, and for a step waiting at its gate on you, the approval (`nemia approve`) and a send-back (`nemia retry
- * --message`) for each step it names. `said` is null where the label is all it says; `step`, the step it acts on, null for a command on
- * the whole run.
- */
-export type DecideCommand = {
-  label: DecideLabel;
-  command: string;
-  said: string | null;
-  step: string | null;
-};
-
-/**
- * The label of an offer's command, its verb's: an approval (`nemia approve` of a loop out of rounds: a gate's approval is no offer), a
- * refresh of the base (`nemia refresh --base`), a send-back with its objection or with what to fix (`--base --message`), or once more.
- */
-const labelOf = (command: string) => {
-  if (command.startsWith('nemia approve ')) return 'approve';
-  if (command.startsWith('nemia refresh ') && command.includes(' --base --message ')) return 'send back';
-  if (command.startsWith('nemia refresh ') && command.endsWith(' --base')) return 'refresh';
-  return command.endsWith('--message "<objection>"') ? 'send back' : 'once more';
-};
-
-/**
  * The steps waiting at their gate, by name: where they stand (`statusOf`), and a step never filed where the run's words read it there
  * (`runWords`) — a gated table condition whose table answered.
  */
@@ -339,70 +295,4 @@ function waitingAtGates(
     .filter((s) => waits(s.name))
     .map((s) => s.name)
     .sort();
-}
-
-/** For each step waiting at its gate on you (`awaitingApproval`), its approval and a send-back for each step it names (`sendBackTo`). */
-function gateChoices(steps: readonly StepSpec[], run: Run, waiting: readonly string[]) {
-  return steps
-    .filter((s) => waiting.includes(s.name))
-    .flatMap((step) => {
-      const approve = `nemia approve ${run.id} ${step.name}`;
-      return [
-        {
-          label: 'approve',
-          command: approve,
-          said: `${step.name} waits at its gate — with words: ${approve} --message "<words>"`,
-          step: step.name,
-        },
-        ...sendBackTo(step, run).map(
-          (name) =>
-            ({
-              label: 'send back',
-              command: `nemia retry ${run.id} ${name} --message "<objection>"`,
-              said: null,
-              step: name,
-            }) satisfies DecideCommand,
-        ),
-      ] satisfies DecideCommand[];
-    }) satisfies DecideCommand[];
-}
-
-/**
- * The commands `nemia decide` offers on a run awaiting a person (`Decision`), none on any other: once more, approve or a send-back for each
- * offer (`offers`, round's then retry's), the approval and its send-backs for each step waiting at its gate on you, then merge it and drop
- * it for the branches, or read it for a run worked on its base branch, which has nothing to merge nor a branch to delete. A folder run has
- * none of those: forgetting it (`nemia delete runs`) is its one command, and nothing about git. A run worked on its base branch itself
- * (`merges`) is offered no merge it nor drop it: it has no branch of its own.
- *
- * Every command is a bare `nemia` or `git -C` line, never a sentence: an offer's is the one it was made with.
- * @param steps The workflow's steps.
- * @param run The run's record.
- * @param d The run's decision.
- * @param offers The once-more, approve and send-back offers for its steps, round's then retry's.
- */
-export function choicesOf(steps: readonly StepSpec[], run: Run, d: Decision, offers: readonly Offer[]) {
-  if (d.kind !== 'awaiting') return [] satisfies DecideCommand[];
-  const once = [
-    ...offers.map(({ step, command, said }) => ({ label: labelOf(command), command, said, step }) satisfies DecideCommand),
-    ...gateChoices(steps, run, d.awaitingApproval),
-  ];
-  if (!isRepositoryRun(run))
-    return [
-      ...once,
-      { label: 'forget it', command: `nemia delete runs/${run.id}`, said: 'forgets the run with its folders and files', step: null },
-    ] satisfies DecideCommand[];
-  if (d.direct) {
-    const said = `worked directly on ${run.branch}; nothing to merge; the base was ${run.baseRef}`;
-    return [
-      ...once,
-      { label: 'read it', command: `git -C ${run.repo} diff ${run.baseRef}...${run.branch}`, said, step: null },
-    ] satisfies DecideCommand[];
-  }
-  const first = d.branches[0];
-  if (!first) return once satisfies DecideCommand[];
-  return [
-    ...once,
-    { label: 'merge it', command: `git -C ${run.repo} merge --no-ff ${first}`, said: null, step: null },
-    { label: 'drop it', command: `git -C ${run.repo} branch -D ${d.branches.join(' ')}`, said: null, step: null },
-  ] satisfies DecideCommand[];
 }

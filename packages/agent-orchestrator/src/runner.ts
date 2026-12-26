@@ -95,7 +95,7 @@ export type { HarnessQuota, HeardQuota, QuotaLimit } from './runtime-client.ts';
 export { unreadableJournal } from './runtime-client.ts';
 export { filesPrunedWords, pruneLines, prunedBytes, prunedKept, prunedWords, pruneRefusal, pruningBytes, sizeOf } from './run.ts';
 export type { FeedWords, Hold, PlaceKind, Pruned, Pruning, RepositoryRun } from './run.ts';
-export { BY_CAP, heldRefusal, holdAdvice, holdRefusal, holdsOf, holdWord, oneLine, WHY_CAP } from './run.ts';
+export { BY_CAP, heldRefusal, holdMessage, holdRefusal, holdsOf, holdWord, oneLine, WHY_CAP } from './run.ts';
 export {
   acceptAsk,
   acceptanceOf,
@@ -130,7 +130,7 @@ export {
   stepSpend,
   taskSpend,
   tryNote,
-  waitAdvice,
+  waitMessage,
   waitWord,
 } from './run.ts';
 export { envelopeRefusals, outputLines } from './closeout/index.ts';
@@ -633,7 +633,7 @@ export { sessionRanSince } from './stats/ran-since.verb.ts';
 export { seriesMemo, type Health, type SeriesMemo, type SeriesRead } from './series/series.ts';
 export { statsQueryOf, type QueryKey, type Stats, type StatsQuery } from './stats/index.ts';
 export { list, listReading, pausedRead, unjudgedOf, type ListReading } from './list/list.verb.ts';
-export type { DecideCommand } from './decide/decide.ts';
+export type { DecideCommand } from './decide-commands/decide-commands.ts';
 export type { ListedStanding, RunsListed, Unjudged } from './list/list.ts';
 export { standingLine } from './list/list.ts';
 export { listedStanding } from './standing/standing.store.ts';

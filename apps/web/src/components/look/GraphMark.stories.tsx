@@ -129,7 +129,9 @@ function runOf(name: string, marks: Record<string, Mark>, extra: { cancelled?: b
     graph,
     gates: GATES[name] ?? [],
     cancelledAt: extra.cancelled ? '2026-12-01T10:00:00.000Z' : null,
-    holding: extra.held ? { at: '2026-11-15T17:30:00.000Z', runs: [], word: 'held by you', advice: '', waitingOnYou: false } : null,
+    holding: extra.held
+      ? { at: '2026-11-15T17:30:00.000Z', runs: [], word: 'held by you', blockers: [], message: '', waitingOnYou: false }
+      : null,
   } as unknown as GraphRun;
 }
 

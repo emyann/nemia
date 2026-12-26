@@ -1,10 +1,10 @@
 /**
  * A person's ask of a step's next try, as the board's rows make it: the CLI `retry`'s ways, the button and box every ask is made with, the
- * ask itself through the api (`useAsk`), and the api's refusal of it, verbatim (`Refusal`); and the ask of a loop's round (`useRound`).
+ * ask itself through the api (`useAsk`), and the api's refusal of it, verbatim (`Refusal`).
  */
 import { createContext, useContext } from 'react';
-import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { askRound, askSendBack, askTry, type QuestionAnswer, type RetryMode } from '../../lib/api/asks.ts';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { askTry, type QuestionAnswer, type RetryMode } from '../../lib/api/asks.ts';
 import { runsMoved } from '@/lib/runWrites';
 import { useRunNamespace } from '@/lib/runNamespace';
 import { Body } from '@/components/ui/ds';
@@ -15,11 +15,16 @@ import { Body } from '@/components/ui/ds';
  */
 export const Answered = createContext<(() => void) | null>(null);
 
-/** Each of the CLI `retry`'s ways, as an answer offers it. */
-export const MODES: Record<RetryMode, string> = {
+/** The CLI `retry`'s ways that file a session, which an answer goes to. */
+export type AnswerMode = Exclude<RetryMode, 'recheck'>;
+
+/** Each way an answer goes, in its radios' order: the session continued first. */
+export const ANSWER_MODES: readonly AnswerMode[] = ['continue', 'fresh'];
+
+/** Each of them, as an answer offers it. */
+export const MODES: Record<AnswerMode, string> = {
   continue: 'continue its session',
   fresh: 'a new session',
-  recheck: 'its check again, and no session',
 };
 
 /**
@@ -60,49 +65,6 @@ export function useAsk(runId: string, step: string, onAsked: () => void, namespa
     onSuccess: async () => {
       await runsMoved(queryClient, runId);
       onAsked();
-      answered?.();
-    },
-  });
-}
-
-/**
- * An ask for another round of a run's loop through the api (`askRound`), and the run read again once the api has it, as for a try
- * (`runsMoved`): its own record, and the list the frame reads, since the api drops the step from those waiting on you and marks the round
- * due at once.
- *
- * @param runId the run whose loop another round is asked of
- */
-export function useRound(runId: string) {
-  const queryClient = useQueryClient();
-  return useMutation(roundAsk(queryClient, runId, useRunNamespace(runId)));
-}
-
-/**
- * What `useRound` hands `useMutation`: the ask in the run's namespace, as `namespaceNow` answers it, and the reads it makes again.
- *
- * @param queryClient the client whose reads are made again once the ask is taken
- * @param runId the run whose loop another round is asked of
- * @param namespaceNow reads the namespace the ask is sent in
- */
-export const roundAsk = (queryClient: QueryClient, runId: string, namespaceNow: () => Promise<string>) => ({
-  mutationFn: ({ step, ...how }: { step: string; budget?: number }) => namespaceNow().then((ns) => askRound(ns, runId, step, how)),
-  onSuccess: () => runsMoved(queryClient, runId),
-});
-
-/**
- * The work of a run sent back to a loop through the api (`askSendBack`), and the run read again once the api has it.
- *
- * @param runId the run whose work is sent back
- * @param loop the step that closes the loop it goes back to
- */
-export function useSendBack(runId: string, loop: string) {
-  const queryClient = useQueryClient();
-  const namespaceNow = useRunNamespace(runId);
-  const answered = useContext(Answered);
-  return useMutation({
-    mutationFn: (message: string) => namespaceNow().then((ns) => askSendBack(ns, runId, loop, message)),
-    onSuccess: async () => {
-      await runsMoved(queryClient, runId);
       answered?.();
     },
   });

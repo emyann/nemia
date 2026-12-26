@@ -158,7 +158,7 @@ const REFUSED: [string, string, string][] = [
 /** Text that writes no radius as code: an identifier, prose, a comment, a square corner, a word that only contains the name. */
 const SPARED = [
   'rounded.isSuccess',
-  'useRound(runId)',
+  'useRounds(runId)',
   "'its percentage, rounded, and when'",
   '/** a rounded tile */',
   '// rounded',

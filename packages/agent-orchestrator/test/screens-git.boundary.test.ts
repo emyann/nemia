@@ -446,6 +446,8 @@ const plainStep = (closeout: unknown, more: Record<string, unknown> = {}) => ({
   tries: [[1, UNSPAWNED, null]],
   ...more,
 });
+/** The tries a stopped session step offers: go on, go on with a note, or a new session. */
+const tried = (run: RepositoryRun) => ['', " --message '<note>'", ' --fresh'].map((more) => `nemia retry ${run.id} implement${more}`);
 const DID_IT = ['done', 'did it', null, {}];
 /** What a run that worked on its base branch itself offers: the diff of its work, to read it; nothing to merge. */
 const readIt = (run: RepositoryRun) => [['read it', `git -C ${run.repo} diff ${run.baseRef}...master`]];
@@ -503,7 +505,7 @@ describe('the whole decisions of a run in the checkout, on master, by how its st
       b.settle(`${run.id}-review`, 'succeeded', SIGNED);
       assert.deepEqual(await whole(b.e, run), {
         verdicts: { outcome: 'succeeded', unverified: ['implement', 'review'] },
-        offers: [],
+        blockers: [],
         ...onMaster,
         steps: {
           implement: plainStep(DID_IT, {
@@ -528,15 +530,13 @@ describe('the whole decisions of a run in the checkout, on master, by how its st
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     assert.deepEqual(await whole(b.e, run), {
       verdicts: { outcome: 'waiting', budgetExhausted: ['implement'] },
-      offers: [
-        `implement: budget exhausted. Continue its session, told what happened:  nemia retry ${run.id} implement  (--fresh, or --model <m>, for a new session)`,
-      ],
+      blockers: [['implement', null, 'BudgetExhausted', tried(run)]],
       ...onMaster,
       steps: { implement: plainStep(undefined) },
       results: [],
       standings: [],
       collisions: null,
-      commands: [['once more', `nemia retry ${run.id} implement`]],
+      commands: [],
     });
   });
   s.test('the whole decision of a step that says `denials: fail`, denied a call', async () => {
@@ -548,15 +548,13 @@ describe('the whole decisions of a run in the checkout, on master, by how its st
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     assert.deepEqual(await whole(b.e, run), {
       verdicts: { outcome: 'waiting', denied: ['implement'] },
-      offers: [
-        `implement: denied — its harness denied its try a call, and denials: fail passes none on. For a new run, add Edit(//tmp/w/notes.md) to the folder's allowedTools:, which allows it. This run's allowedTools: is frozen at nemia start, so a try of it is denied the same again. A new session, told to do without it:  nemia retry ${run.id} implement --fresh  (or continue its session: nemia retry ${run.id} implement)`,
-      ],
+      blockers: [['implement', null, 'Denied', tried(run)]],
       ...onMaster,
       steps: { implement: plainStep(DID_IT, { denied: 'denied: Write(/tmp/w/notes.md)' }) },
       results: [],
       standings: [],
       collisions: null,
-      commands: [['once more', `nemia retry ${run.id} implement --fresh`]],
+      commands: [],
     });
   });
   s.test('the whole decision of a step whose closeout does not read, never nudged', async () => {
@@ -568,15 +566,13 @@ describe('the whole decisions of a run in the checkout, on master, by how its st
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     assert.deepEqual(await whole(b.e, run), {
       verdicts: { outcome: 'waiting', unsigned: ['implement'] },
-      offers: [
-        `implement: unsigned. Continue its session, told what happened:  nemia retry ${run.id} implement  (--fresh, or --model <m>, for a new session)`,
-      ],
+      blockers: [['implement', null, 'Unsigned', tried(run)]],
       ...onMaster,
       steps: { implement: plainStep({ error: 'unparseable: Unexpected end of JSON input' }) },
       results: [],
       standings: [],
       collisions: null,
-      commands: [['once more', `nemia retry ${run.id} implement`]],
+      commands: [],
     });
   });
   s.test('the whole decision of a run whose every step passed its check', async () => {
@@ -593,7 +589,7 @@ describe('the whole decisions of a run in the checkout, on master, by how its st
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     assert.deepEqual(await whole(b.e, run), {
       verdicts: { outcome: 'succeeded' },
-      offers: [],
+      blockers: [],
       ...onMaster,
       steps: { implement: plainStep(DID_IT, { check: ['true', 0, true], tries: [[1, UNSPAWNED, UNSPAWNED]] }) },
       results: [['master', null, []]],
@@ -619,7 +615,7 @@ const ADD_TEST_DIFF = [
 /** The whole decision of the run waiting on you on `branch`, the files `inFull` read whole. */
 const waiting = (run: RepositoryRun, branch: string, inFull: unknown[]) => ({
   verdicts: { outcome: 'succeeded', unverified: ['review'] },
-  offers: [],
+  blockers: [],
   overBudget: null,
   touched: [
     [
@@ -803,9 +799,7 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
 /** A run on main blocked on `implement`, read on a timed board: what it touched, read and offers, its step as `implement` says it. */
 const blockedOnMain = (run: RepositoryRun, implement: Record<string, unknown>, total: string[]) => ({
   verdicts: { outcome: 'waiting', awaitingAnswer: ['implement'] },
-  offers: [
-    `implement: blocked. Continue its session, told what happened:  nemia retry ${run.id} implement  (--fresh, or --model <m>, for a new session)`,
-  ],
+  blockers: [],
   overBudget: null,
   touched: [['main', [[], [], []]]],
   lesson: 'nothing written where the next agent reads',
@@ -815,7 +809,7 @@ const blockedOnMain = (run: RepositoryRun, implement: Record<string, unknown>, t
   results: [],
   standings: [],
   collisions: null,
-  commands: [['once more', `nemia retry ${run.id} implement`]],
+  commands: [['answer', `nemia retry ${run.id} implement --message '<answer>'`]],
 });
 
 describe('the whole decisions of a run through its tries and on two branches', () => {
@@ -838,7 +832,6 @@ describe('the whole decisions of a run through its tries and on two branches', (
       assert.deepEqual(await whole(e, run), running([]));
       settle(`${run.id}-implement`, 'succeeded', { outcome: 'blocked', summary: 'two readings', artifacts: [], needs: 'Rename --flag?' });
       await runWith(e, advanceRun(runRecord(ROOT, run.id)));
-      const answering = `to answer it:  nemia retry ${run.id} implement --message "<answer>"`;
       assert.deepEqual(
         await whole(e, run),
         blockedOnMain(
@@ -849,7 +842,6 @@ describe('the whole decisions of a run through its tries and on two branches', (
             used: 'not measured',
             cost: 'cost  not measured',
             tries: [[1, ranAt(0), null]],
-            answering,
           },
           ['12s', '4m48s', '5m00s'],
         ),
@@ -878,7 +870,6 @@ describe('the whole decisions of a run through its tries and on two branches', (
               [2, ranAt(1), null],
             ],
             answer: { try: 2, message: 'Keep it.\nThe flag is public.', needs: 'Rename --flag?' },
-            answering,
           },
           ['24s', '9m36s', '15m00s'],
         ),
@@ -919,7 +910,7 @@ describe('the whole decisions of a run through its tries and on two branches', (
       const read = await decisionOf(e, run.id, { place: builtinGitPlace, env: ENV });
       assert.deepEqual(decisionFacts(read), {
         verdicts: { outcome: 'succeeded', unverified: ['docs', 'implement'] },
-        offers: [],
+        blockers: [],
         overBudget: null,
         touched: [
           [runBranch, [[['(root)', 1, 123, 0, 0]], [], []]],

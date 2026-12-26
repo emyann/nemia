@@ -1,4 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
+import { waitTitle } from '@/lib/blocking';
 import { useNavigate } from '@tanstack/react-router';
 import { Clock as ClockGlyph } from 'lucide-react';
 import { Body, Cell, Label, Row, Title as TitleType, TooltipTrigger } from '@/components/ui/ds';
@@ -10,7 +11,7 @@ import { titleOf } from '@/lib/factory';
 import { workflowNameOf } from '@/lib/api/workflows';
 import { ink } from '@/lib/meaning';
 import { waitersOf } from '@/lib/nowChip';
-import { asksBesides, assigneeName, nowOf, pieceWords, presentWait, type Now } from '@/lib/runWords';
+import { asksBesides, assigneeName, buttonSays, nowOf, pieceWords, presentWait, type Now } from '@/lib/runWords';
 import { says, type RunLayout, type RunSays, type RunSize } from '@/lib/runSays';
 import { stepAnchor } from '@/lib/asks';
 import type { Awaited } from '@/lib/waitLine';
@@ -124,8 +125,9 @@ const saying = (...things: RunSays[]) => ({ 'data-run-says': things.join(' ') })
  *
  * `asOf` is the instant its clock is said at. `pick` makes each node of the panel's graph a button that shows its step (`data-tile`,
  * pressed while it is the step shown); `ringed` draws a band in the cut's shape around a card, the focus colour or yellow. `titleEnd`
- * stands after the title (the card's chevron), `action` before Open the run at lg (the waiting card's Approve or Answer), which then
- * says the wait's words in the line's stead, but where the step asks more (`asksBesides`) or its answer is sent, and stands Open the run
+ * stands after the title (the card's chevron), `action` before Open the run at lg (the waiting card's Approve, Answer or Fix it): Approve
+ * and Answer say the wait's words in the line's stead (`buttonSays`), but where the step asks more (`asksBesides`) or its answer is sent;
+ * beside Fix it the line keeps them, since the button says no reason. It stands Open the run
  * at its own height (`CutButton`'s `beside`), `children` under what the part says (the card's lines), and `still` is the class of every
  * control the part draws (`nodrag` on a canvas). A finished run is drawn at rest, by its last step and how it ended.
  * @param props The run, the size to draw it at, and what the surface gives it (`RunProps`).
@@ -210,7 +212,7 @@ function CostSaid({ run, size }: { run: PartRun; size?: 'small' | 'medium' }) {
 
 /**
  * The few words of the run's wait, on its line, cut to it on a card, with on hover the api's words for its wait or hold, else the words
- * whole, and the advice.
+ * whole, and what it waits for.
  */
 function WordsSaid({ run, look, among, cut }: { run: PartRun; look: Look; among: readonly PartRun[]; cut?: boolean }) {
   const words = look.now.words;
@@ -223,7 +225,7 @@ function WordsSaid({ run, look, among, cut }: { run: PartRun; look: Look; among:
         words={words}
         tone={look.now.tone}
         among={among.filter((other) => other.id !== run.id)}
-        title={cut ? [said || whole, run.waiting?.advice || run.holding?.advice].filter(Boolean).join('\n') : undefined}
+        title={cut ? [said || whole, waitTitle(run.waiting) ?? waitTitle(run.holding)].filter(Boolean).join('\n') : undefined}
         size={cut ? 'small' : 'medium'}
       />
     </span>
@@ -543,7 +545,7 @@ function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
   const { s, now } = look;
   const xl = size === 'xl';
   const waiters = waitersOf(among, run.id).length;
-  const worded = xl || action === undefined || now.tone === 'rest' || now.cause !== null || asksBesides(run) !== '';
+  const worded = xl || action === undefined || now.tone === 'rest' || !buttonSays(run) || asksBesides(run) !== '';
   return (
     <Framed run={run} look={look} size={xl ? 'xl' : 'lg'} ringed={ringed} className={className}>
       <Typed type={look.type.head} {...saying('id', 'where', 'labels')} className={cn(s.head(), 'flex')}>

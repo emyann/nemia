@@ -44,7 +44,8 @@ const waitingOn = (onYou: boolean) =>
   ({
     runs: [{ run: 'p', missing: false, cancelledAt: onYou ? cancelledAt : null, failed: false }],
     word: onYou ? 'waiting on p (cancelled)' : 'waiting on p',
-    advice: onYou
+    blockers: [],
+    message: onYou
       ? `p was cancelled at ${cancelledAt}, and a cancelled run never lands — yours to resolve: wf cancel r-1, or start the work again without --after p`
       : 'nothing of r-1 is filed until wf decide says p has landed onto main; nothing to decide yet',
     waitingOnYou: onYou,
@@ -146,7 +147,8 @@ describe("runClock and clockCounts: a card's and a row's clock, and what its hov
     const waiting = {
       runs: [],
       word: 'waiting on 7a87',
-      advice: 'nothing of 7fev is filed until wf decide says 7a87 has landed onto main',
+      blockers: [],
+      message: 'nothing of 7fev is filed until wf decide says 7a87 has landed onto main',
       waitingOnYou: false,
     };
     const onRuns = runClock({ createdAt, startedAt: null, cancelledAt: null, waiting }, now, false);
@@ -182,7 +184,8 @@ const holdingOn = (onYou: boolean) =>
     at: '2026-09-13T00:30:00.000Z',
     runs: [{ run: 'p', missing: false, cancelledAt: onYou ? cancelledAt : null, failed: false, released: false }],
     word: 'held until p succeeds',
-    advice: onYou
+    blockers: [],
+    message: onYou
       ? 'p was cancelled — yours to resolve: wf hold r-1 --off, or wf cancel r-1'
       : 'nothing of r-1 is filed, and nothing is asked of you, until wf decide says p has landed; to go on before then: wf hold r-1 --off',
     waitingOnYou: onYou,

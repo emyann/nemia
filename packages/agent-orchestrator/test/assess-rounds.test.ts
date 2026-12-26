@@ -13,7 +13,6 @@ import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   acceptedLines,
-  answerLines,
   assess,
   budgetOf,
   cancelPlan,
@@ -25,11 +24,9 @@ import {
   ownStatus,
   retriesDue,
   retryable,
-  retryLines,
   retryRefusal as retryRefused,
   retrySection,
   roundFiled,
-  roundLines,
   roundSpans,
   runCostLines,
   stepStatus,
@@ -55,7 +52,8 @@ import {
 } from '../src/retry/retry-ask.ts';
 import { tryOf } from '../src/record/record.ts';
 import type { OutputSchema, StepSpec } from '../src/workflow.ts';
-import { aRead, listing, names, namesFor, phases, run, step, STEPS } from './assessed.ts';
+import { answerChoices } from '../src/decide-commands/decide-commands.ts';
+import { aRead, listing, names, namesFor, phases, run, step, STEPS, stopOf } from './assessed.ts';
 import { PRECEDENCE, REPLIES_OWED } from '../src/brief/index.ts';
 import type { Verdict } from '../src/check/check.ts';
 
@@ -369,15 +367,14 @@ describe('REFUSED at the cap: `again: true` on round 3 of 3 files nothing and re
     );
     assert.deepEqual(l.waitingOnYou, ['review']);
   });
-  test('decision: awaiting, exhausted; `nemia decide` offers another round, then the work as it stands', () => {
+  test('decision: awaiting, exhausted; offered another round, then the work as it stands, and no try: its work is signed', () => {
     const d = decision(aRead(LOOP, r, { phaseOf: ALL_SUCCEEDED, signedOff: said, asked }), nothingShipped);
     assert.ok(d.kind === 'awaiting', d.kind);
     assert.deepEqual([d.outcome, d.exhausted, d.failed, d.awaitingAnswer, d.unsigned], ['waiting', ['review'], [], [], []]);
-    assert.deepEqual(roundLines(LOOP, r, d), [
-      'review: it asked for round 4, and `rounds: 3` are spent. Its findings are below. Once more — implement continued, then a new review:  nemia retry r-1 review --round',
-      'review: enough — go on with what is there; its findings stay on the record, and ship is filed and handed them with your words:  nemia approve r-1 review --message "<why>"',
-    ]);
-    assert.deepEqual(retryLines(LOOP, r, d, ALL_SUCCEEDED, said, asked), [], 'not a try: its work is signed');
+    const stop = stopOf(aRead(LOOP, r, { phaseOf: ALL_SUCCEEDED, signedOff: said, asked }), 'review');
+    assert.equal(stop?.reason, 'AwaitingRound');
+    names(stop?.blocker.message, 'round 4', '3 rounds');
+    assert.deepEqual(stop?.lines, ['nemia retry r-1 review --round', "nemia approve r-1 review --message '<reason>'"]);
   });
   test('REFUSED: a try of an exhausted loop, naming the round and the acceptance', () => {
     const tried = retryRefusal(LOOP, r, 'review', { mode: 'fresh' }, ALL_SUCCEEDED, said, asked);
@@ -472,7 +469,7 @@ describe("a person's `nemia approve` ends a loop out of rounds on their word, as
   test('decision: running, and `nemia decide` offers the round no more', () => {
     const d = decision(aRead(LOOP, r, { phaseOf: ALL_SUCCEEDED, signedOff: said, asked }), nothingShipped);
     assert.equal(d.kind, 'running');
-    assert.deepEqual(roundLines(LOOP, r, d), []);
+    assert.equal(stopOf(aRead(LOOP, r, { phaseOf: ALL_SUCCEEDED, signedOff: said, asked }), 'review'), null);
   });
   test('a gated ending goes to its gate; a gate on the looping step holds once accepted, not while asking', () => {
     const GATED: StepSpec[] = [IMPLEMENT, LOOPING_REVIEW, { ...LOOP[2], gate: true }];
@@ -854,16 +851,13 @@ describe('REFUSED past its budget, at shipped defaults: a step whose ended tries
       ['over budget $4.25 of $3', 'try 2, by retries: 2', ['implement']],
     );
   });
-  test('decision: failed, its check refused and over budget both said, offered `--budget`', () => {
+  test('decision: failed, its check refused and over budget both said', () => {
     const d = decided(BUDGETED, r, p, signedDone, OVER);
     assert.deepEqual(d.kind === 'awaiting' && [d.outcome, d.overBudget, d.failedCheck, d.failed], [
       'failed',
       ['implement'],
       ['implement'],
       [],
-    ]);
-    assert.deepEqual(retryLines(BUDGETED, r, d, p, signedDone, asked, OVER.spent, OVER.verdict), [
-      'implement: over budget (check refused), $4.25 of $3. Raise its cap above $4.25 and continue its session:  nemia retry r-1 implement --budget <amount>  (--fresh, or --model <m>, for a new session; retries: 2, 1 spent; --recheck runs its check again, and needs no --budget)',
     ]);
   });
   test('at its cap, $3.00 of $3: held as past it, no try', () => {
@@ -1118,8 +1112,13 @@ describe('a step its harness ended at its budget reads budget exhausted, with th
     assert.deepEqual([l.steps[0].message, l.waitingOnYou], ['budget exhausted $3.02 of $3', ['implement']]);
     const d = decided(CAPPED, r, p, nothingSaid, { spent: ended });
     assert.deepEqual(d.kind === 'awaiting' && [d.outcome, d.budgetExhausted, d.failed], ['waiting', ['implement'], []]);
-    assert.deepEqual(retryLines(CAPPED, r, d, p, nothingSaid, asked, ended), [
-      'implement: budget exhausted, $3.02 of $3. Raise its cap above $3.02 and continue its session:  nemia retry r-1 implement --budget <amount>  (--fresh, or --model <m>, for a new session; retries: 2, 0 spent; --recheck runs its check, never run, on the work as it stands, and needs no --budget)',
+    const stop = stopOf(aRead(CAPPED, r, { phaseOf: p, signedOff: nothingSaid, asked, spendOf: ended }), 'implement');
+    assert.equal(stop?.reason, 'BudgetExhausted');
+    assert.deepEqual(stop?.lines, [
+      'nemia retry r-1 implement --recheck',
+      "nemia retry r-1 implement --budget '<amount>'",
+      "nemia retry r-1 implement --message '<note>' --budget '<amount>'",
+      "nemia retry r-1 implement --fresh --budget '<amount>'",
     ]);
   });
   test('retryable: the raise it needs; none with no `budget:`', () => {
@@ -1202,13 +1201,12 @@ describe('a step that signed off blocked past its budget: blocked while it runs,
     assert.equal(stepStatus(B[0], r, settled, stuck, asked, B, spent), 'over budget');
   });
   test('its question answered with `--budget` beside `--message`; read with nothing spent, as before', () => {
-    const d = decided(B, r, settled, stuck, { spent });
-    assert.deepEqual(answerLines(B, r, d, settled, stuck, asked, spent), {
-      implement: 'to answer it, its cap raised above $4.00:  nemia retry r-1 implement --budget <amount> --message "<answer>"',
-    });
-    assert.deepEqual(answerLines(B, r, d, settled, stuck, asked), {
-      implement: 'to answer it:  nemia retry r-1 implement --message "<answer>"',
-    });
+    const answerFor = (spendOf?: SpendOf) => {
+      const read = aRead(B, r, { phaseOf: settled, signedOff: stuck, asked, ...(spendOf ? { spendOf } : {}) });
+      return answerChoices(read, assess(read).stepWords).map((c) => c.command);
+    };
+    assert.deepEqual(answerFor(spent), ["nemia retry r-1 implement --message '<answer>' --budget '<amount>'"]);
+    assert.deepEqual(answerFor(), ["nemia retry r-1 implement --message '<answer>'"]);
   });
 });
 
@@ -1403,15 +1401,12 @@ describe('REFUSED as a verdict past a budget: a check that did not finish reads 
   for (const [why, m, verdict] of cases) {
     const p = phases(m);
     const v = () => verdict;
-    test(`${why}: failed (check), the recheck offered first`, () => {
+    test(`${why}: failed (check)`, () => {
       assert.equal(stepStatus(BUDGETED[0], r, p, signedDone, asked, BUDGETED, spent, v), 'failed (check)');
       const a = assessed(BUDGETED, r, p, signedDone, { verdict: v, spent });
       assert.deepEqual([a.retry, a.unreachable, a.status], [[], ['review'], 'failed']);
       const d = decided(BUDGETED, r, p, signedDone, { verdict: v, spent });
       assert.deepEqual(d.kind === 'awaiting' && [d.unfinishedCheck, d.failedCheck, d.overBudget], [['implement'], [], []]);
-      const lines = retryLines(BUDGETED, r, d, p, signedDone, asked, spent, v);
-      assert.equal(lines.length, 1);
-      names(lines[0], 'implement:', 'no retry was spent', 'nemia retry r-1 implement --recheck', '--budget above $4.25', '$4.25 of $3');
       const l = listed(BUDGETED, r, shown(m), signedOff({ implement: said('done') }), { verdict: v, spent });
       assert.deepEqual([l.steps[0].message, l.steps[0].cost, l.waitingOnYou], ['failed ✗ check (unfinished)', '$4.25', ['implement']]);
     });
@@ -1513,9 +1508,9 @@ describe('REFUSED to hide why a step stopped past its budget: failed, stopped or
       );
       const d = decided(B, r, p, nothingSaid, { spent });
       assert.deepEqual(d.kind === 'awaiting' && [d.outcome, d[list], d.overBudget], [outcome, ['implement'], ['implement']]);
-      assert.deepEqual(retryLines(B, r, d, p, nothingSaid, asked, spent), [
-        `implement: over budget (${own}), $3.40 of $3. Raise its cap above $3.40 and continue its session:  nemia retry r-1 implement --budget <amount>  (--fresh, or --model <m>, for a new session)`,
-      ]);
+      const stop = stopOf(aRead(B, r, { phaseOf: p, signedOff: nothingSaid, asked, spendOf: spent }), 'implement');
+      names(stop?.blocker.message, '$3.40', '$3');
+      assert.ok(stop?.lines.length && stop.lines.every((l) => l.includes('--budget ')), 'no try is offered below the floor');
       assert.equal(
         overBudgetLine(B, r, d, spent),
         'OVER BUDGET, waiting on you: implement ($3.40 of $3)  — the run files nothing more for it on its own; nothing after it ran',
@@ -1550,12 +1545,7 @@ describe('REFUSED once its files are gone: a loop out of rounds, or held on a bu
     );
     const d = decidedInLoop(LOOP, r, said, cold);
     assert.ok(d.kind === 'awaiting', d.kind);
-    const offers = [
-      roundLines(LOOP, r, d),
-      retryLines(LOOP, r, d, ALL_SUCCEEDED, said, asked),
-      answerLines(LOOP, r, d, ALL_SUCCEEDED, said, asked),
-    ];
-    assert.deepEqual(offers, [[], [], {}]);
+    assert.equal(stopOf(aRead(LOOP, r, { phaseOf: ALL_SUCCEEDED, signedOff: said, asked }), 'review'), null);
     names(retryRefusal(LOOP, r, 'review', { mode: 'fresh' }, ALL_SUCCEEDED, said, asked), 'was pruned at');
   });
   test('held on a budget: the OVER BUDGET line says pruned, nothing offered raised or not', () => {
@@ -1571,10 +1561,12 @@ describe('REFUSED once its files are gone: a loop out of rounds, or held on a bu
       overBudgetLine(BUDGETED_LOOP, held, hd, spent),
       `OVER BUDGET: implement ($4.25 of $3), review (held: its round would file implement again, which has cost $4.25 of its $3 budget)  — ${since}`,
     );
-    assert.deepEqual(
-      [roundLines(BUDGETED_LOOP, held, hd, spent), retryLines(BUDGETED_LOOP, held, hd, ALL_SUCCEEDED, said, asked, spent)],
-      [[], []],
-    );
+    for (const name of ['implement', 'review'])
+      assert.equal(
+        stopOf(aRead(BUDGETED_LOOP, held, { phaseOf: ALL_SUCCEEDED, signedOff: said, asked, spendOf: spent }), name),
+        null,
+        name,
+      );
   });
 });
 
@@ -1619,10 +1611,14 @@ describe('REFUSED past a budget in a loop: `again: true` files no round while a 
       overBudgetLine(BUDGETED_LOOP, r, d, spent),
       'OVER BUDGET, waiting on you: implement ($4.25 of $3), review (held: its round would file implement again, which has cost $4.25 of its $3 budget)  — the run files nothing more for them on its own; nothing after them ran',
     );
-    assert.deepEqual(roundLines(BUDGETED_LOOP, r, d, spent), [
-      'review: it asked for round 2, and implement has cost $4.25 of its $3 budget. Its findings are below. Once more, its cap raised above $4.25 — implement continued, then a new review:  nemia retry r-1 review --round --budget <amount>',
-    ]);
-    assert.deepEqual(retryLines(BUDGETED_LOOP, r, d, ALL_SUCCEEDED, said, asked, spent), []);
+    const stop = stopOf(aRead(BUDGETED_LOOP, r, { phaseOf: ALL_SUCCEEDED, signedOff: said, asked, spendOf: spent }), 'review');
+    names(stop?.blocker.message, 'round 2', '$4.25', '$3');
+    assert.deepEqual(stop?.lines, ["nemia retry r-1 review --round --budget '<amount>'"]);
+    assert.equal(
+      stopOf(aRead(BUDGETED_LOOP, r, { phaseOf: ALL_SUCCEEDED, signedOff: said, asked, spendOf: spent }), 'implement'),
+      null,
+      'its loop files it',
+    );
   });
   test('REFUSED: a try of the step its loop would file again, naming the round', () => {
     const tried = retryRefusal(
@@ -1693,7 +1689,7 @@ describe('a round asked past a budget holds no step of its loop on the pass befo
       ['round 2 asked (nemia retry --round --budget 10) — the next tick files implement', ['$4.25', '$0.50', undefined]],
     );
     assert.deepEqual(raised.d, { kind: 'running', waiting: ['review'] });
-    assert.deepEqual([overBudgetLine(BUDGETED_LOOP, r, raised.d, spent), roundLines(BUDGETED_LOOP, r, raised.d, spent)], [undefined, []]);
+    assert.equal(overBudgetLine(BUDGETED_LOOP, r, raised.d, spent), undefined);
   });
   test('beside a step that failed, the loop whose round is due is not called over budget, nor offered again', () => {
     const BESIDE = [...BUDGETED_LOOP, step('lint')];
@@ -1701,7 +1697,7 @@ describe('a round asked past a budget holds no step of its loop on the pass befo
     const lintFailed = (id: string) => (id === 'l1' ? ('failed' as const) : ('succeeded' as const)) satisfies TaskPhase;
     const d = decidedInLoop(BESIDE, beside, said, { rounds: [{ ...roundAskFor(2), budget: 10 }], spent }, lintFailed);
     assert.deepEqual(d.kind === 'awaiting' && [d.outcome, d.failed, d.overBudget], ['failed', ['lint'], []]);
-    assert.deepEqual([overBudgetLine(BESIDE, beside, d, spent), roundLines(BESIDE, beside, d, spent)], [undefined, []]);
+    assert.equal(overBudgetLine(BESIDE, beside, d, spent), undefined);
   });
   for (const [why, rounds] of [
     ['no round asked', []],
@@ -1739,20 +1735,19 @@ describe('at the cap and past a budget: rounds exhausted, its once more asking f
     );
     const d = decidedInLoop(BUDGETED_LOOP, r, said, { spent });
     assert.deepEqual(d.kind === 'awaiting' && [d.exhausted, d.overBudget], [['review'], []]);
-    assert.deepEqual(roundLines(BUDGETED_LOOP, r, d, spent), [
-      'review: it asked for round 4, and `rounds: 3` are spent, and implement has cost $3.50 of its $3 budget. Its findings are below. Once more, its cap raised above $3.50 — implement continued, then a new review:  nemia retry r-1 review --round --budget <amount>',
-      'review: enough — go on with what is there; its findings stay on the record, and ship is filed and handed them with your words:  nemia approve r-1 review --message "<why>"',
-    ]);
+    const stop = stopOf(aRead(BUDGETED_LOOP, r, { phaseOf: ALL_SUCCEEDED, signedOff: said, asked, spendOf: spent }), 'review');
+    names(stop?.blocker.message, 'round 4', '$3.50', '$3');
+    assert.deepEqual(stop?.lines, ["nemia retry r-1 review --round --budget '<amount>'", "nemia approve r-1 review --message '<reason>'"]);
     assert.equal(
       listedInLoop(BUDGETED_LOOP, r, said, { spent }).steps[1].note,
       'round 3 of 3, and it asked again — once more: nemia retry r-1 review --round --budget <amount>',
     );
   });
   test('a loop with no step over its budget offers the round without one', () => {
-    assert.deepEqual(roundLines(LOOP, r, decidedInLoop(LOOP, r, said, { spent }), spent), [
-      'review: it asked for round 4, and `rounds: 3` are spent. Its findings are below. Once more — implement continued, then a new review:  nemia retry r-1 review --round',
-      'review: enough — go on with what is there; its findings stay on the record, and ship is filed and handed them with your words:  nemia approve r-1 review --message "<why>"',
-    ]);
+    assert.deepEqual(
+      stopOf(aRead(LOOP, r, { phaseOf: ALL_SUCCEEDED, signedOff: said, asked, spendOf: spent }), 'review')?.lines[0],
+      'nemia retry r-1 review --round',
+    );
     assert.equal(
       listedInLoop(LOOP, r, said, { spent }).steps[1].note,
       'round 3 of 3, and it asked again — once more: nemia retry r-1 review --round',

@@ -9,11 +9,8 @@ import { CutPress, RollingCount, PendingButton } from '@/components/look';
 import type { RetryMode } from '../../lib/api/asks.ts';
 import type { FilesPress } from '../../lib/gateOwed.ts';
 import { pressWords, type GatePress } from '../../lib/gatePress.ts';
-import { MODES, Refusal } from './Ask';
+import { ANSWER_MODES, MODES, Refusal } from './Ask';
 import { GateSection } from './GateSection';
-
-/** The modes a send-back offers, in its radios' order. */
-const GATE_MODES: readonly RetryMode[] = ['continue', 'fresh'];
 
 /** An answer as the api takes it: whether it is on its way, and its refusal. */
 type Sending = { isPending: boolean; error: Error | null };
@@ -92,7 +89,7 @@ function SendBack({
           onChange={(next) => onMode(next as RetryMode)}
           className="gap-x-3 gap-y-1"
         >
-          {GATE_MODES.map((m) => (
+          {ANSWER_MODES.map((m) => (
             <Radio key={m} value={m}>
               {MODES[m]}
             </Radio>

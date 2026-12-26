@@ -53,7 +53,7 @@ const graphRun = (steps: ReadonlyArray<(typeof STEPS)[number]>, held = false) =>
   },
   gates: [{ step: 'design' }],
   cancelledAt: null,
-  holding: held ? { at: '2026-11-15T17:30:00.000Z', runs: [], word: 'held by you', advice: '', waitingOnYou: false } : null,
+  holding: held ? { at: '2026-11-15T17:30:00.000Z', runs: [], word: 'held by you', blockers: [], message: '', waitingOnYou: false } : null,
 });
 
 /** The canvas's barcode of each plate: an inked bar and a gap in turn, in pixels. */

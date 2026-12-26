@@ -147,7 +147,18 @@ const ENV: Env = { ...process.env, WF_ROOT: ROOT };
 const decisionAt = (e: Engine, id: string) => decisionOf(e, id, { place: builtinGitPlace, env: ENV });
 /** The one command a folder run's decision offers: `nemia delete runs`, which forgets it with its folders. */
 const forgetOffered = (id: string) => [
-  { label: 'forget it', command: `nemia delete runs/${id}`, said: 'forgets the run with its folders and files', step: null },
+  {
+    label: 'forget it',
+    command: `nemia delete runs/${id}`,
+    act: {
+      command: 'delete',
+      args: { resource: { value: `runs/${id}` } },
+      line: `nemia delete runs/${id}`,
+      call: { tool: 'delete', arguments: { namespace: 'default', resource: 'runs', name: id }, fill: [] },
+    },
+    said: 'forgets the run with its folders and files',
+    step: null,
+  },
 ];
 /** The queue's next card started, over the entries a pass reads once. */
 const startedOnce = () => Effect.flatMap(passCards(cardReadsMemo(), false), (files) => startQueued(files, NOT_A_REPO));

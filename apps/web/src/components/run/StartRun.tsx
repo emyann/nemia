@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { waitTitle } from '@/lib/blocking';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { startRun, type Place, type Started, type WorkflowRow } from '../../lib/api/workflows.ts';
@@ -319,7 +320,7 @@ function AfterPicker({ selected, onChange }: { selected: readonly string[]; onCh
                     colorRole="on-surface-variant"
                     data-standing
                     className="shrink-0"
-                    title={run.waiting?.advice}
+                    title={waitTitle(run.waiting)}
                   >
                     {standingOf(run)}
                   </Body>

@@ -6,8 +6,9 @@ import type { EventBlocker } from 'objects';
 import type { Listing } from '../list/list.ts';
 
 /**
- * What blocks the step, in the order of its checks, absent where nothing does; and how many questions, and how many things only a person
- * can do outside Nemia, it asks now. Each is absent on a line that waits on no person, and on one written before lines said it.
+ * What blocks the step, in the order of its checks and then the step for itself, absent where nothing does; and how many questions, and
+ * how many things only a person can do outside Nemia, it asks now. Each is absent on a line that waits on no person,
+ * and on one written before lines said it.
  */
 export type Asked = { blockers?: readonly EventBlocker[]; questions?: number; toDo?: number };
 

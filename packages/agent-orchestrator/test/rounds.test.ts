@@ -23,7 +23,7 @@ import { Effect } from 'effect';
 import { PlaceService } from '../src/place/place.store.ts';
 import { placeOver, unreadBy } from './place-over.ts';
 import { staged, story } from './story.ts';
-import { decisionFacts, decisionOn } from './screens.ts';
+import { decisionFacts, decisionOn, offeredOn } from './screens.ts';
 import { names, namesFor, refusedFor } from './assessed.ts';
 import {
   acceptRun,
@@ -281,11 +281,12 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     const l = await over(list(stage.board().e, runRecord(ROOT, id)));
     assert.deepEqual([l.steps[1].message, l.waitingOnYou], ['rounds exhausted', ['review']]);
     namesFor('the note', l.steps[1].note, 'round 3 of 3', `nemia retry ${id} review --round`);
-    const { decision: d, offers, closeouts } = await over(decideRun(id));
+    const { decision: d, closeouts } = await over(decideRun(id));
     assert.deepEqual(d.kind === 'awaiting' && [d.outcome, d.exhausted, d.failed], ['waiting', ['review'], []]);
-    assert.equal(offers.length, 2);
-    namesFor('once more', offers[0], 'round 4', '`rounds: 3`', `nemia retry ${id} review --round`);
-    namesFor('enough', offers[1], `nemia approve ${id} review --message "<why>"`);
+    assert.deepEqual((await offeredOn(stage, id)).slice(0, 2), [
+      `nemia retry ${id} review --round`,
+      `nemia approve ${id} review --message '<reason>'`,
+    ]);
     assert.deepEqual((closeouts.review as { output?: object }).output, { findings: FOUND, again: true }, 'the last findings');
   });
   s.test('a round ask file the run cannot read is not honoured, and not touched: the pass says so, and files nothing', async () => {
@@ -409,9 +410,9 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     await tick(id);
     const held = await over(list(stage.board().e, runRecord(ROOT, id)));
     assert.deepEqual([held.steps[2].message, held.waitingOnYou], ['awaiting approval', ['ship']]);
-    const { decision: d, offers, accepted } = await over(decideRun(id));
+    const { decision: d, accepted } = await over(decideRun(id));
     assert.deepEqual(d.kind === 'awaiting' && [d.outcome, d.exhausted, d.awaitingApproval], ['waiting', [], ['ship']]);
-    assert.deepEqual(offers, [], 'the loop is over');
+    assert.ok(!(await offeredOn(stage, id)).some((l) => l.includes('--round')), 'the loop is over');
     namesFor('accepted', accepted.review, `${at.slice(11, 16)}Z`, ENOUGH);
     await typedOn(['approve', id, 'ship', '--message', 'the findings are filed as follow-up']);
     assert.ok(askText(ROOT, id, 'approve-ship-1') !== undefined, 'the same verb, at a gate: the approval');

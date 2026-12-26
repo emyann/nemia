@@ -1,7 +1,7 @@
 /**
  * A merge of the base branch into a loop's work (`nemia refresh --base`), asked by whoever its role allows: the merge due now (`mergeDue`),
  * what the verb asks or refuses (`mergeAsk`), what it waits on (`mergeWaits`), and its words (`mergeNote`, `mergeDueNote`,
- * `mergeAskedLine`, the offers `mergeOffer` and `sendBackOffer`) — in the briefs too, the target's (`mergeSection`) and the looping step's
+ * `mergeAskedLine`, the offer `mergeOffer`) — in the briefs too, the target's (`mergeSection`) and the looping step's
  * (`mergeReviewSection`). Pure.
  *
  * A merge is asked for a conflict, or with words (`--message`): the loop's work is then sent back for what they say, on a base that
@@ -13,7 +13,7 @@
  * the merge off, until it ends.
  */
 import { outputFields, type StepSpec } from '../step/step.ts';
-import type { Actor } from 'objects';
+import type { Act, Actor } from 'objects';
 import { dataBlock, fenced, firstSentence, isRepositoryRun, tryOf, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
 import { satisfiesAfter, stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
 import { declaredOutput, type Closeout } from '../closeout/index.ts';
@@ -191,35 +191,24 @@ export function mergeDue(
 }
 
 /**
- * What `nemia decide` offers for a merge the verb would take now (`mergeAsk`): the sentence, written around the bare `nemia refresh --base`
- * it ends on (`Offer`).
+ * What `nemia decide` offers for a merge the verb would take now (`mergeAsk`): the act, and what it does.
  * @param run The run, whose id the command names.
  * @param ask The merge the verb would take now.
  */
 export function mergeOffer(run: Run, ask: MergeAsk) {
-  const command = `nemia refresh ${run.id} ${ask.step} --base`;
   const { target, onto } = ask.merge;
-  const conflict = `${target}'s work conflicts with ${onto}. Merge ${onto} into it`;
+  const act: Act = { command: 'refresh', args: { runId: { value: run.id }, step: { value: ask.step }, base: { value: true } } };
   return {
     step: ask.step,
-    command,
-    said: `${ask.step}: ${conflict} — ${target} continued, then a new ${ask.step}, on round ${ask.round}, which the merge does not spend:  ${command}`,
+    act,
+    said: `${target}'s work conflicts with ${onto}: merge ${onto} into it — ${target} continued, then a new ${ask.step}, on round ${ask.round}, which the merge does not spend`,
   };
 }
 
-/** What a person writes in place of the words a send-back takes, in the command offered. */
-const WHAT_TO_FIX = '"<what to fix>"';
-
 /**
- * The command that sends a loop's work back with words, the words left for the person to write.
- * @param run The run, whose id the command names.
- * @param loop The looping step whose loop's work goes back.
- */
-const sendBackCommand = (run: Run, loop: string) => `nemia refresh ${run.id} ${loop} --base --message ${WHAT_TO_FIX}`;
-
-/**
- * The loop a failed step's work can be sent back to, and the command that does: a step past a loop whose check refused or whose session
- * failed, where the verb would take the ask now but for the trial merge, which is not made here (`mergeOpen`). Null for any other step.
+ * The loop a failed step's work can be sent back to with what to fix, by its looping step's name: a step past a loop whose check refused or
+ * whose session failed, where `nemia refresh --base --message` would take the ask now but for the trial merge, which is not made here
+ * (`mergeOpen`). Null for any other step.
  * @param steps The workflow's steps.
  * @param run The run's record.
  * @param step The step read.
@@ -232,23 +221,7 @@ export function sendBackOf(steps: readonly StepSpec[], run: Run, step: StepSpec,
   const looping = [...steps]
     .reverse()
     .find((s) => followersOf(steps, run, s, reads.workingOf).some((f) => s.loop && f.step.name === step.name));
-  if (looping === undefined || 'refusal' in mergeOpen(steps, run, looping.name, reads, asks)) return null;
-  return { step: looping.name, command: sendBackCommand(run, looping.name) };
-}
-
-/**
- * What `nemia decide` offers of a step past a loop that failed: the loop's work sent back with what to fix (`Offer`).
- * @param run The run, whose id the command names.
- * @param looping The looping step whose loop's work goes back.
- * @param failed The step past it that failed.
- */
-export function sendBackOffer(run: Run, looping: StepSpec, failed: string) {
-  const command = sendBackCommand(run, looping.name);
-  return {
-    step: looping.name,
-    command,
-    said: `${failed} failed: send ${looping.loop}'s work back to fix it — ${looping.loop} continued, then a new ${looping.name}, then ${failed}, on round ${roundOf(run, looping.name)}, which it does not spend:  ${command}`,
-  };
+  return looping === undefined || 'refusal' in mergeOpen(steps, run, looping.name, reads, asks) ? null : looping.name;
 }
 
 /**
@@ -342,7 +315,7 @@ export function mergeAsk(
     return no(`git cannot read ${run.branch} in ${run.repo}. Check the repository, then: nemia refresh ${run.id} --base.`);
   if (taken === 'nothing')
     return no(
-      `${branch} merges cleanly onto ${run.branch}: nothing to merge — see where the run stands: nemia decide ${run.id}. To send its work back all the same, say what for: ${sendBackCommand(run, looping.name)}.`,
+      `${branch} merges cleanly onto ${run.branch}: nothing to merge — see where the run stands: nemia decide ${run.id}. To send its work back all the same, say what for: nemia refresh ${run.id} ${looping.name} --base --message "<what to fix>".`,
     );
   const merge = {
     target: into,

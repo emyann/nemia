@@ -25,7 +25,7 @@ import type { RepositoryRun, Run } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story, type Board } from './story.ts';
 import { decisionOn } from './screens.ts';
-import { namesFor, refusedFor } from './assessed.ts';
+import { argvOf, linesOf, namesFor, refusedFor } from './assessed.ts';
 import {
   advanceRun,
   cancelRun,
@@ -51,7 +51,6 @@ import { engineOf } from '../src/runtime-client.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { listedRow, stepRow, told } from './typed.ts';
 import { shownNote, shownStatus, type Listing, type RunsListed } from '../src/list/list.ts';
-import { waitAdvice } from '../src/wait/wait.ts';
 
 const ROOT = scratch('wf-waiting-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
@@ -321,7 +320,7 @@ describe('a diamond plan: a, then b and c after it, then d after both — each f
       await aPass();
       assert.deepEqual(await statuses(ids.b), [`waiting on ${ids.a}`]);
       const d = await stage.runWith(board().e, decideRun(ids.b));
-      assert.deepEqual([d.waiting, d.offers, d.retrying, d.rounding], [[{ run: ids.a }], [], [], []]);
+      assert.deepEqual([d.waiting, d.commands, d.retrying, d.rounding], [[{ run: ids.a }], [], [], []]);
     },
   );
   s.test(
@@ -456,24 +455,13 @@ describe('a parent that will not succeed — cancelled, failed, its frozen steps
       assert.deepEqual(wordsOf(ls.listing, 'implement'), [`waiting on ${p.run.id} (cancelled)`, undefined, null, undefined]);
       assert.deepEqual(wordsOf(ls.listing, 'review'), ['pending', undefined, null, undefined]);
       assert.deepEqual(ls.listing.waiting, [{ run: p.run.id, cancelledAt: at }], 'what waits on you: the parent cancelled');
-      namesFor(
-        '`nemia get runs` says how to resolve it',
-        waitAdvice(ls.run, ls.listing.waiting),
-        `${p.run.id} was cancelled at ${at}`,
-        `nemia cancel ${child.id}`,
-        `nemia release ${p.run.id}`,
-        `--after ${p.run.id}`,
-      );
       const { decision } = await decisionOn(stage, child.id);
       assert.ok('waiting' in decision && !('holding' in decision), JSON.stringify(decision));
       assert.deepEqual([decision.waiting.word, decision.waiting.waitingOnYou], [`waiting on ${p.run.id} (cancelled)`, true]);
-      namesFor(
-        'and so does the decision',
-        decision.waiting.advice,
-        `${p.run.id} was cancelled at ${at}`,
-        `nemia cancel ${child.id}`,
-        `--after ${p.run.id}`,
-      );
+      const [stop] = decision.waiting.blockers ?? [];
+      assert.equal(stop?.reason, 'RunCancelled');
+      namesFor('why', stop?.message, `${p.run.id} was cancelled at ${at}`);
+      assert.deepEqual(linesOf(stop), [`nemia release ${p.run.id}`, `nemia cancel ${child.id}`]);
 
       assert.equal((await stage.runWith(board().e, cancelRun(child.id))).plan.kind, 'cancel');
       assert.deepEqual(await statuses(child.id), ['pending', 'pending'], 'a person resolves it: the child called off waits on nothing');
@@ -503,17 +491,47 @@ describe('a parent that will not succeed — cancelled, failed, its frozen steps
       const child = await started({ brief: 'the child of a failure', repo, workflowDir: twoSteps(), after: [p.run.id] });
       for (let pass = 1; pass <= 3; pass++) {
         const r = await tick(child.id);
-        assert.deepEqual([r.filed, r.waiting], [[], [{ run: p.run.id, failed: true }]], `pass ${pass}`);
+        assert.deepEqual([r.filed, r.waiting], [[], [{ run: p.run.id, failed: true, tried: 'implement' }]], `pass ${pass}`);
       }
       await aPass();
       const { decision } = await decisionOn(stage, child.id);
       assert.ok('waiting' in decision, JSON.stringify(decision));
       assert.equal(decision.waiting.waitingOnYou, true);
-      namesFor('the advice names the ways out', decision.waiting.advice, `nemia retry ${p.run.id}`, `nemia release ${p.run.id}`);
+      const [stop] = decision.waiting.blockers ?? [];
+      assert.equal(stop?.reason, 'RunFailed');
+      assert.deepEqual(linesOf(stop), [`nemia retry ${p.run.id} implement`, `nemia release ${p.run.id}`, `nemia cancel ${child.id}`]);
       mergedByHand(repo, p.branch, 'Merge the failed parent by hand');
       assert.deepEqual((await tick(child.id)).filed, [], 'a hand merge releases nothing: git is not read');
       await releasing(p.run.id);
       assert.deepEqual((await tick(child.id)).filed, ['implement'], 'once a person releases it');
+    },
+  );
+  s.test(
+    'each fix of a wait on a failed run, sent as it is served, moves the runs: its step tried again, its waiter let go, or called off',
+    async () => {
+      const stopped = async () => {
+        const p = await aParent(repo);
+        board().settle(`${p.run.id}-implement`, 'failed');
+        await tick(p.run.id);
+        const child = await started({ brief: 'the child of a failure', repo, workflowDir: twoSteps(), after: [p.run.id] });
+        const { decision } = await decisionOn(stage, child.id);
+        const stop = 'waiting' in decision ? decision.waiting.blockers?.[0] : undefined;
+        return { parent: p.run.id, child: child.id, press: (line: string) => stage.main(argvOf(stop, line)) };
+      };
+      const again = await stopped();
+      await again.press(`nemia retry ${again.parent} implement`);
+      await tick(again.parent);
+      assert.ok(board().filings.includes(`${again.parent}-implement-try2`), 'the failed step is on a new try');
+      board().settle(`${again.parent}-implement-try2`, 'succeeded', SIGNED);
+      assert.deepEqual((await tick(again.child)).filed, ['implement'], 'and once it succeeds the wait is met');
+
+      const freed = await stopped();
+      await freed.press(`nemia release ${freed.parent}`);
+      assert.deepEqual((await tick(freed.child)).filed, ['implement'], 'released, its waiter goes on');
+
+      const off = await stopped();
+      await off.press(`nemia cancel ${off.child}`);
+      assert.ok(runRecord(ROOT, off.child).cancelledAt, 'the waiter is called off');
     },
   );
   s.test('a parent whose step signs off with nothing to commit has succeeded, and its child files, merged or not', async () => {

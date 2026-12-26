@@ -31,6 +31,8 @@ import { artifactsDir } from '../src/record/record.store.ts';
 import { phaseOfView } from '../src/views/views-words.ts';
 import { lackedOf } from '../src/record/record.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { decisionRead, type DecisionRead } from '../src/decide/decision.verb.ts';
+import { offeredBy } from './screens.ts';
 import { ASKED_PRIORITY } from '../src/status/status.ts';
 
 const ROOT = scratch('wf-held-');
@@ -343,7 +345,8 @@ const triedAgain = async (h: Awaited<ReturnType<typeof answeredTurn>>, from: str
     ['failed', ['plan']],
     `${end}: the run failed, as any failed step fails it`,
   );
-  assert.match(decided.offers.join('\n'), /nemia retry \S+ plan/, `${end}: and \`nemia decide\` offers the retry`);
+  const offered = offeredBy((await runWith(e, decisionRead(run.id, {}))) as DecisionRead);
+  assert.ok(offered.includes(`nemia retry ${run.id} plan`), `${end}: and \`nemia decide\` offers the retry`);
 
   await runWith(e, retryRun(run.id, 'plan', { mode: 'continue', message: 'the --dry-run flag, again' }));
   assert.deepEqual((await pass(run.id)).tried, ['plan'], `${end}: the nudge`);

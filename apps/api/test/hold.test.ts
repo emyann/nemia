@@ -26,7 +26,7 @@ import {
   decideRun,
   engine,
   hold,
-  holdAdvice,
+  holdMessage,
   holdWord,
   list,
   passStanding,
@@ -284,7 +284,7 @@ const asWaits = (holding: RunHolding | null | undefined) =>
     run: w.run,
     ...(w.missing ? { missing: true as const } : {}),
     ...(w.cancelledAt ? { cancelledAt: w.cancelledAt } : {}),
-    ...(w.failed ? { failed: true as const } : {}),
+    ...(w.failed ? { failed: true as const, ...(w.run === 'p-failed' ? { tried: 'implement' } : {}) } : {}),
     ...(w.released ? { released: true as const } : {}),
   }));
 
@@ -310,7 +310,7 @@ const asked = (id: string) => {
 describe('a person holds a run until another succeeds: the list, the page and the decision say the hold as `nemia get runs` and `nemia decide` do, nothing waits on you, every verb is refused, and it moves while the hold may lift on its own', () => {
   const s = story(test);
   s.test(
-    "the list carries each held run's `holdUntil` and `holding` in `nemia get runs`'s words — the runs it waits on as `list` reads them, `word` its `holdWord`, `advice` its `holdAdvice` — and the detail the same",
+    "the list carries each held run's `holdUntil` and `holding` in `nemia get runs`'s words — the runs it waits on as `list` reads them, `word` its `holdWord`, `message` its `holdMessage` — and the detail the same",
     async () => {
       const runs = await listed();
       const e = engine(ENV);
@@ -323,7 +323,7 @@ describe('a person holds a run until another succeeds: the list, the page and th
         assert.equal(api.holding.at, HELD_AT, id);
         assert.deepEqual(asWaits(api.holding), cli.holding, id);
         assert.equal(api.holding.word, holdWord(cli.holding!), id);
-        assert.equal(api.holding.advice, holdAdvice(run, cli.holding!), id);
+        assert.equal(api.holding.message, holdMessage(run, cli.holding!), id);
         assert.deepEqual(asWaits(api.holding), (await runWith(e, decideRun(id))).holding, `${id}: nemia decide's reading, which is list's`);
         assert.deepEqual(
           api.steps.map((s) => [s.name, s.message, s.note]),
@@ -341,7 +341,8 @@ describe('a person holds a run until another succeeds: the list, the page and th
         at: HELD_AT,
         runs: [{ run: 'p-live', missing: false, cancelledAt: null, failed: false, released: false }],
         word: 'held until p-live succeeds',
-        advice: `nothing of ${GATE} is filed, and nothing is asked of you, until p-live has succeeded; to go on before then: nemia hold ${GATE} --off`,
+        message: `nothing of ${GATE} is filed, and nothing is asked of you, until p-live has succeeded`,
+        blockers: [],
         waitingOnYou: false,
       });
       assert.deepEqual(
@@ -400,15 +401,13 @@ describe('a person holds a run until another succeeds: the list, the page and th
         const body = await decisionOf(id);
         assert.deepEqual(body, { holding: runs.get(id)!.holding }, id);
         const said = await runWith(e, decideRun(id));
-        assert.deepEqual(said.offers, [], id);
-        assert.deepEqual(said.answering, {}, id);
         assert.doesNotMatch(JSON.stringify(said.gates), VERBS, id);
       }
       const offered: Record<string, RegExp> = {
         [GATE]: /^nemia approve h-gate plan$/,
         [LOOP]: /^nemia (retry h-loop review --round|approve h-loop review )/,
-        [BUDGET]: /^nemia retry h-budget palette --budget/,
-        [BLOCKS]: /^nemia retry h-blocked implement$/,
+        [BUDGET]: /^nemia retry h-budget palette .*--budget/,
+        [BLOCKS]: /^nemia retry h-blocked implement( |$)/,
       };
       for (const [id, command] of Object.entries(offered)) {
         const hold = holdText(id) ?? '';
@@ -416,10 +415,15 @@ describe('a person holds a run until another succeeds: the list, the page and th
         try {
           const decided = await decisionOf(id);
           assert.ok('commands' in decided, `${id}: ${JSON.stringify(decided)}`);
-          const { commands } = decided;
+          const lines = [
+            ...decided.commands.map((c) => c.command),
+            ...(decided.blockers ?? []).flatMap(({ blocker }) =>
+              blocker.remedies.flatMap((one) => ('acts' in one ? one.acts.map(({ line }) => line) : [])),
+            ),
+          ];
           assert.ok(
-            commands.some((c) => command.test(c.command)),
-            `${id}, lifted, is offered the verb the hold refused: the decision reads the hold, not the run's steps: ${JSON.stringify(commands)}`,
+            lines.some((line) => command.test(line)),
+            `${id}, lifted, is offered the verb the hold refused: the decision reads the hold, not the run's steps: ${JSON.stringify(lines)}`,
           );
         } finally {
           plantMarker(root, id, 'hold', hold);
@@ -469,8 +473,8 @@ describe('a person holds a run until another succeeds: the list, the page and th
         const holding = runs.get(`h-on-${kind}`)!.holding!;
         assert.equal(
           holding.waitingOnYou,
-          holding.advice.includes('yours to'),
-          `${kind}: held to nemia decide's own words rather than a copy of its rule: its advice names the way out exactly when a person has to act`,
+          holding.blockers.length > 0,
+          `${kind}: a blocker names the ways out exactly when a person has to act`,
         );
       }
       assert.deepEqual(runs.get('h-on-done')!.holding!.runs, [

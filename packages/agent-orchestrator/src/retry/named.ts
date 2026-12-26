@@ -1,6 +1,7 @@
 /**
  * The `nemia retry` commands a text names for one run (`retriesNamed`): what `nemia decide` judges a blocked step's `needs` by, so a
- * command the store would refuse is said refused where a person reads it (`answerLines`). Pure. Free text read as it is written: a command
+ * command the store would refuse is said refused where a person reads it (`answerChoices`). Pure. Free text read as it is written: a
+ * command
  * split across lines, or built from a variable, is not found.
  */
 import type { RetryHow } from './retry-ask.ts';

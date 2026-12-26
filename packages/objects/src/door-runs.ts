@@ -9,7 +9,6 @@ export {
   RunSpecStep,
   RunStatus,
   RunStepStatus,
-  StepCost,
   StepRaise,
   TryShort,
   RunUnjudged,
@@ -42,7 +41,7 @@ export {
 export { StepTold } from './run-told.ts';
 export { RunTimeline, StepTimeline } from './run-timeline.ts';
 export { CardLabelMissing, LabelEdit, Labelled, Labels } from './labels.ts';
-export { RunClock, RunListMeta } from './run-frame.ts';
+export { RunClock, RunListMeta, StepCost } from './run-frame.ts';
 export {
   BranchWhy,
   CardStarted,

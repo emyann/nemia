@@ -3,12 +3,21 @@
  * general verb, their words read once in `objects` for both of Nemia's seats (`toolWordsOf`: the name, the input, the endpoint's method
  * and path, which keys fill the path and the query, whether it answers a `Table`, the defaults its link sends, what the endpoint and each
  * key say) and described as `toolDescriptionOf` joins them, which Nemia's verbs skill says to her shell seat too. What is the port's own
- * is added here: the hints of its verb's class and its endpoint's method (`toolHints`), the `answerPart` key of a read of text or a dry run
- * (`withParts`), and a card's files and a start's inputs given inline (`inlineInput`, files.ts). What `toolWordsOf` throws is thrown as the
- * tools are built.
+ * is added here: the hints of its verb's class and its endpoint's method (`toolHints`; a POST that only reads is a read,
+ * `READS_BY_POST`), the `answerPart` key of a read of text or a dry run (`withParts`), and a card's files and a start's inputs given
+ * inline (`inlineInput`, files.ts). What `toolWordsOf` throws is thrown as the tools are built.
  */
 import { type CommandSpec, type GrantReach } from 'agent-orchestrator';
-import { type DescribedApi, type GeneralWords, type LinkWords, READS, REQUEST_ATTRIBUTES, toolDescriptionOf, toolWordsOf } from 'objects';
+import {
+  type DescribedApi,
+  type GeneralWords,
+  type LinkWords,
+  READS,
+  READS_BY_POST,
+  REQUEST_ATTRIBUTES,
+  toolDescriptionOf,
+  toolWordsOf,
+} from 'objects';
 import type { ToolHints } from '../../contracts/tool-hints.contract.ts';
 import { fileKeysOf, inlineInput } from './files.ts';
 import { ANSWER_PART_KEY } from './bound.ts';
@@ -84,7 +93,9 @@ const readsText = (
 export function portTools(table: readonly PortVerb[], verbs: readonly PortVerb[], api: DescribedApi) {
   return toolWordsOf(table, verbs, api).map(({ verb, words }) => {
     const { said: _said, keys: _keys, ...tool } = words;
-    const described = { description: toolDescriptionOf(verb, words), annotations: toolHints(classWordOf(verb.class), words.method) };
+    const reads = words.kind === 'link' && READS_BY_POST.includes(words.endpoint);
+    const annotations = toolHints(classWordOf(verb.class), reads ? 'GET' : words.method);
+    const described = { description: toolDescriptionOf(verb, words), annotations };
     const parted = readsText(tool) ? withParts(tool.name, tool.inputSchema) : undefined;
     const input = parted?.inputSchema ?? tool.inputSchema;
     if (tool.kind === 'general') return { ...tool, inputSchema: inlineInput(input), ...described } satisfies PortGeneralTool;

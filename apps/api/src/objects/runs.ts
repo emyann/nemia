@@ -134,11 +134,45 @@ const fittedList = (list: RunList) => {
 };
 
 /**
+ * The tree folder of the factory `name`, whose workflows/ are its own (`workflowPageOf`): none for no factory, the default, one made
+ * from no template, and one the store no longer reads, whose run's workflow the board then pages nowhere.
+ * @param s The request's services, through which the factory is read.
+ * @param name The run's factory, or none.
+ */
+const treeOf = (s: Served, name: string | null | undefined) =>
+  s.inRequest(
+    factoryOrNone(name ?? undefined).pipe(
+      Effect.map((factory) => factory?.tree),
+      Effect.catchTag(['NotFound', 'Invalid'], () => Effect.succeed(undefined)),
+    ),
+  );
+
+/**
+ * Each finished run of `items`, as a list asked by a field says it (`status.state`), with the address of its workflow's page
+ * (`workflowPageOf`), its factory's tree read once however many of them are in it; any other run as it is.
+ * @param s The request's services, whose repository and store the addresses are read on.
+ * @param items The runs of the page.
+ */
+const workflowsPaged = async (s: Served, items: RunList['items']) => {
+  const finished = items.filter((run) => run.status.state === 'finished');
+  const factories = [...new Set(finished.map((run) => run.metadata.namespace))];
+  const trees = new Map(await Promise.all(factories.map(async (factory) => [factory, await treeOf(s, factory)] as const)));
+  return items.map((run) => {
+    if (run.status.state !== 'finished') return run;
+    const { workflowDir, repo } = run.spec;
+    const factory = run.metadata.namespace;
+    const workflowPage = workflowPageOf({ workflowDir, repo, factory }, s.repo, s.home, trees.get(factory));
+    return { ...run, status: { ...run.status, workflowPage } };
+  });
+};
+
+/**
  * A page of the runs of `namespace` (every run for none) the query asks for, `?selector=` read as `?labelSelector=`: a limit, a token or a
  * selector the package refuses is its `Invalid`, a 422. `?fieldSelector=status.state…` or `status.outcome…` asks the board's list by a
  * field (`runList`). Each run is served fitted to the `Run` (`fittedList`). Asked for a `Table` (`wantsTable`), the page's table
  * (`runTable`), the orchestrator's columns and cells; never on a watch, whose events carry the runs themselves. Else each run says what
- * its sessions at work hold of the machine now (`runInUse`), which neither a table nor a watch carries.
+ * its sessions at work hold of the machine now (`runInUse`), and a finished run of a list asked by a field where its workflow's page is
+ * (`workflowsPaged`), which neither a table nor a watch carries.
  */
 const page = (namespace: string | undefined, query: ListQuery) =>
   Effect.gen(function* () {
@@ -157,7 +191,7 @@ const page = (namespace: string | undefined, query: ListQuery) =>
     if (query.watch === 'true') return listed;
     if (yield* wantsTable) return runTable(listed);
     const items = yield* answered((s) => s.inRequest(Effect.forEach(listed.items, (run) => runInUse(run))));
-    return { ...listed, items } satisfies RunList;
+    return { ...listed, items: yield* answered((s) => workflowsPaged(s, items)) } satisfies RunList;
   });
 
 /** `step` with the ask of a person's it has not picked up, where one waits. */
@@ -201,20 +235,6 @@ const oneRead = (name: string, keys: string | undefined, namespace?: string) =>
     const run = yield* one(name, namespace);
     return asked === undefined ? run : partialOf(run, asked, RUN_ROWS);
   });
-
-/**
- * The tree folder of the factory `name`, whose workflows/ are its own (`workflowPageOf`): none for no factory, the default, one made
- * from no template, and one the store no longer reads, whose run's workflow the board then pages nowhere.
- * @param s The request's services, through which the factory is read.
- * @param name The run's factory, or none.
- */
-const treeOf = (s: Served, name: string | null | undefined) =>
-  s.inRequest(
-    factoryOrNone(name ?? undefined).pipe(
-      Effect.map((factory) => factory?.tree),
-      Effect.catchTag(['NotFound', 'Invalid'], () => Effect.succeed(undefined)),
-    ),
-  );
 
 /** The run `name` the store at `home` has, or `NotFound` in the store's words. */
 const found = async (home: string, name: string) => {

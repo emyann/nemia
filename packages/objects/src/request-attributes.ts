@@ -24,10 +24,11 @@ const at = (verb: ResourceVerb, resource: string, subresource: string | null, co
   ({ verb, resource, subresource, command }) satisfies RequestAttributes;
 
 /**
- * The endpoints the `Api` serves by POST that only read, a body being too much for a query: a draft of a file's spec. Each is `create`
- * in `REQUEST_ATTRIBUTES`, which is what the verb is to access, and writes nothing, so the record of writes leaves it out.
+ * The endpoints the `Api` serves by POST that only read, what they are asked being too much for a query: a draft of a file's spec, a
+ * review of the calls a caller may do. Each is `create` in `REQUEST_ATTRIBUTES`, which is what the verb is to access, and writes nothing,
+ * so the record of writes leaves it out.
  */
-export const READS_BY_POST: readonly ApiEndpointName[] = ['agents.read', 'skills.read', 'workflows.read'];
+export const READS_BY_POST: readonly ApiEndpointName[] = ['agents.read', 'skills.read', 'workflows.read', 'auth.canI'];
 
 /** The attributes of each endpoint of the `Api`, by its `<group>.<endpoint>` name. */
 export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttributes } = {
@@ -278,6 +279,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'tokens.mint': at('create', 'tokens', null, 'token add'),
   'tokens.retire': at('delete', 'tokens', null, 'token rm'),
   'auth.whoami': at('get', 'selfsubjectreview', null, 'auth whoami'),
+  'auth.canI': at('create', 'selfsubjectaccessreviews', null, 'auth can-i'),
   'audit.list': at('list', 'auditevents', null, 'audit'),
   'session.signIn': at('create', 'session', null, null),
   'session.signOut': at('delete', 'session', null, null),

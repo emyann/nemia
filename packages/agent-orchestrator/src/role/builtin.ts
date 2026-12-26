@@ -74,12 +74,13 @@ const rulesOf = (role: BuiltinRoleName) =>
 export const DISCOVERY_NAME = 'system:discovery';
 
 /**
- * What `system:discovery` grants: reading the api's discovery and its health, and who the caller is (`selfsubjectreview`, which Kubernetes
- * grants every user through `system:basic-user`), which every caller may.
+ * What `system:discovery` grants: reading the api's discovery and its health, who the caller is (`selfsubjectreview`) and whether it may do
+ * a call (`selfsubjectaccessreviews`), both of which Kubernetes grants every user through `system:basic-user`: every caller may.
  */
 const DISCOVERY_RULES = [
   { resources: ['discovery', 'health'], resourceNames: [], verbs: ['get'] },
   { resources: ['selfsubjectreview'], resourceNames: [], verbs: ['get'] },
+  { resources: ['selfsubjectaccessreviews'], resourceNames: [], verbs: ['create'] },
 ] as const satisfies readonly RoleRule[];
 
 /** The name of the built-in RoleBinding that lets the instructions reviewer (the Agent `themis`) read a factory

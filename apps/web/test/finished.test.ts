@@ -1,12 +1,14 @@
 /**
  * The finished runs a page at a time (src/lib/finished.ts, `finishedRunsQuery` in src/lib/api/runs.ts): the RunList asked by state read
- * as a page, the trail of tokens kept in the address beside the factory, what Newer and Older lead to, and a token past the last said.
+ * as a page, the trail of tokens kept in the address beside the factory, what Newer and Older lead to, and a token past the last said; and
+ * what opening the Runs page asks (`loadRuns`, src/lib/routeLoads.ts), the same whatever the page of finished runs holds.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
 import { UnreadAnswer } from '../src/lib/api/read.ts';
-import { FINISHED_SIZE, finishedRunsQuery, type FinishedPage } from '../src/lib/api/runs.ts';
+import { FINISHED_SELECTOR, FINISHED_SIZE, finishedRunsQuery, type FinishedPage } from '../src/lib/api/runs.ts';
+import { loadRuns } from '../src/lib/routeLoads.ts';
 import { finishedSearch, newerOf, olderTrailOf, pageSaid, pastLast, rowsSaid, trailOf, trailSearch } from '../src/lib/finished.ts';
 import { detail, runList, runObject } from './run.fixture.ts';
 import { apiAnswers } from './network.ts';
@@ -140,4 +142,35 @@ describe('finishedRunsQuery: the RunList asked by state read as a page, nine at 
     assert.deepEqual(finishedRunsQuery('harbour', ['f.a', 'f.b']).queryKey, ['runs-finished', 'harbour', 'f.b']);
     assert.deepEqual(finishedRunsQuery(undefined, []).queryKey, ['runs-finished', null, null]);
   });
+});
+
+/** Every request opening the Runs page makes, its path and query, over a store whose first page holds `count` finished runs. */
+async function askedOnOpening(count: number) {
+  const asked: string[] = [];
+  const finished = Array.from({ length: count }, (_, i) => finishedRun(`r-${i}`));
+  apiAnswers((input) => {
+    const url = new URL(input, 'http://board');
+    asked.push(decodeURIComponent(input));
+    if (url.pathname !== '/api/runs') return new Response(null, { status: 404 });
+    const counts = { waiting: 0, inFlight: 0, onParts: 0, finished: count };
+    const list = url.searchParams.get('fieldSelector') === FINISHED_SELECTOR ? finished : [];
+    return Response.json(runList(list, { asOf: '2026-09-13T01:00:00.000Z', counts }));
+  });
+  const client = new QueryClient();
+  try {
+    await loadRuns(client, {}, () => assert.fail('the first page is never redirected'));
+  } finally {
+    client.clear();
+  }
+  return asked.sort();
+}
+
+test("opening Runs on nine finished runs asks for no run's record: its two lists alone, as on a page of none", async () => {
+  const asked = await askedOnOpening(FINISHED_SIZE);
+  assert.deepEqual(
+    asked.filter((at) => !at.startsWith('/api/runs?')),
+    [],
+  );
+  assert.equal(asked.length, 2);
+  assert.deepEqual(asked, await askedOnOpening(0));
 });

@@ -2,11 +2,24 @@
  * What a request of the `Api` is judged as: the command entry its endpoint serves, read off the table's `served` links (the package's
  * `TABLE` and `CLI_VERBS`), the strictest for an agent where several link one endpoint, and, where none does, a read for a GET and out
  * of reach otherwise (`entryOf`), a write that reads under its dry-run flag a read where the request's query says a dry run
- * (`requestClassOf`, the package's one judgement of a class, which the roles' held mark and outside mark read alike). The wrapper every
- * group is built with (`readsBounded`, objects/answer-bound.ts) reads it for every endpoint.
+ * (`requestClassOf`, the package's one judgement of a class). And whether the person keeps such a request (`callKept`), which the wrapper
+ * every group is built with (`readsBounded`, objects/answer-bound.ts) reads for every endpoint, and a caller that asks whether it may do a
+ * call (`reviewedCallOf`, reviewed.ts) for the one it names.
  */
-import { CLI_VERBS, requestClassOf, TABLE, type AdmissionEntry } from 'agent-orchestrator';
-import { Api, endpointsOfVerbs, fieldsNamed, type GeneralVerb, kindRoutesOf, RESOURCE_PLURALS } from 'objects';
+import { adminAlone, CLI_VERBS, heldBy, requestClassOf, TABLE, type AdmissionEntry } from 'agent-orchestrator';
+import {
+  ACCESS_RESOURCES,
+  Api,
+  endpointsOfVerbs,
+  fieldsNamed,
+  type GeneralVerb,
+  kindRoutesOf,
+  MACHINE_RESOURCES,
+  REQUEST_ATTRIBUTES,
+  type RequestAttributes,
+  RESOURCE_PLURALS,
+  ruleResourceOf,
+} from 'objects';
 
 /** A class of a command once a setter's is resolved for a request. */
 type Resolved = 'read' | 'act' | 'ask' | 'answer' | 'none';
@@ -132,3 +145,15 @@ export function entryOf(endpoint: string, request: { readonly method: string; re
   );
   return strictest;
 }
+
+/**
+ * Whether the person keeps a request of `endpoint`, refused then to a caller no role grants it, at every access mode: its command is asked
+ * of the person or out of an agent's reach (`heldBy` of its class), or `admin` alone holds it (`adminAlone`).
+ * @param endpoint The endpoint, its group and name joined by a dot.
+ * @param request The request, as `entryOf` reads it: its HTTP method, its query and its body.
+ */
+export const callKept = (endpoint: string, request: { readonly method: string; readonly query?: unknown; readonly payload?: unknown }) => {
+  if (heldBy(requestClassOf(entryOf(endpoint, request), request))) return true;
+  const row = (REQUEST_ATTRIBUTES as Readonly<Record<string, RequestAttributes | undefined>>)[endpoint];
+  return row !== undefined && adminAlone(ruleResourceOf(row), row.verb, ACCESS_RESOURCES, MACHINE_RESOURCES);
+};

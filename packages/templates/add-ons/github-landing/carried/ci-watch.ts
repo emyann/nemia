@@ -107,8 +107,8 @@ import { dispatchStuck, runsAt, stuckIn } from './dispatch.ts';
 import { gh, hinted, jobsOf, parsed, read } from './github.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { judgePushed } from './pushed.ts';
-import { Unmerged, lacksBase, refresh } from './refresh.ts';
-import { MENDS, mended } from './remedies.ts';
+import { FailedOnConflict, Unmerged, lacksBase, refresh } from './refresh.ts';
+import { MENDS, type Remedies, askAgain, mended, sendBack } from './remedies.ts';
 import { attemptOfRun, jobIdOf, judgedRed, redJobsOf, rerunOnce, runIdOf, toldSaid } from './rerun.ts';
 import type { Condition, Written } from './states.ts';
 
@@ -515,7 +515,10 @@ function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
         return sentBack(a.id, a.step.name, { cause: 'conflict', conflicts: err.files }, { message, reason: 'RefreshRefused' });
       }
       if (err instanceof Unmerged) return retriedBack(a.id, a.step.name, served.name, { message, reason: 'RefreshRefused' }, RETRY);
-      const remedies = mended({ id: a.id, step: a.step.name }, err.mend ?? MENDS.git(cwd));
+      const at = { id: a.id, step: a.step.name };
+      const fixes = mended(at, err.mend ?? MENDS.git(cwd));
+      const [back] = waitNode(a.step) ? sendBack(at, true) : askAgain(at);
+      const remedies: Remedies = err instanceof FailedOnConflict ? [back, ...fixes] : fixes;
       return { status: 'False' as const, reason: 'RefreshRefused' as const, message, unblock: 'person' as const, remedies };
     }
   } finally {

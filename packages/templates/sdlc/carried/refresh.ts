@@ -18,7 +18,9 @@
  * head and the base (`git merge-tree --write-tree`), differing from it only in the paths `--derives` names. An install or a command that
  * exits non-zero (its stderr quoted), a path left unmerged, a change it left out of the index, and a difference from the plain merge
  * outside those paths each take the merge back (`git merge --abort`, then `git reset --hard` of what an install or a command wrote out of
- * the index, the worktree having been clean before the merge) and refuse, nothing pushed. Otherwise the merge is committed and pushed to
+ * the index, the worktree having been clean before the merge) and refuse, nothing pushed. A path the merge leaves unmerged outside those
+ * the factory derives is refused as `Unmerged` before either command runs: no command may resolve it, and one run on such a tree fails for
+ * the conflict and not for itself, which would leave to a person what the work's own session resolves. Otherwise the merge is committed and pushed to
  * the branch with no force and no git hook run (`pushTo`, `exec.ts`), even where the command changed nothing: CI must judge the tree
  * that lands, and a head that lacks the base is not that tree.
  */
@@ -50,11 +52,21 @@ export class Unmerged extends Refusal {
   files: readonly string[] = [];
 }
 
-/** The refusal for `files` left unmerged, saying `message`. */
-function unmergedAt(files: readonly string[], message: string) {
-  const refusal = new Unmerged(message);
-  refusal.files = files;
-  return refusal;
+/**
+ * The refusal of a factory's command that failed while paths it derives were still unmerged: a person's, whose fixes offer the merge to
+ * the work's own session beside the command, since either may be at fault.
+ */
+export class FailedOnConflict extends Refusal {}
+
+/** Refuses the paths `unmerged`, where there are any, as `a`'s conflict; `when` says when they were read. */
+function refuseUnmerged(unmerged: readonly string[], a: Asked, when: string) {
+  if (unmerged.length === 0) return;
+  const refusal = new Unmerged(
+    `merging \`${a.onto}\` into \`${a.branch}\` leaves ${unmerged.join(', ')} unmerged ${when} the factory's refresh, which ` +
+      `resolves only the paths it derives (${a.derives || 'none'}). Nothing is pushed.`,
+  );
+  refusal.files = unmerged;
+  throw refusal;
 }
 
 /** How long the factory's install, and its command, may each run, in seconds. */
@@ -125,6 +137,23 @@ const excluded = (derives: string) =>
     .filter(Boolean)
     .map((it) => `:(exclude,glob)${it}`);
 
+/** The paths the merge in progress in `at` leaves unmerged, those `derives` names left out. */
+const unmergedIn = (at: string, derives = '') =>
+  gitAt(at, 'the paths left unmerged', 'diff', '--name-only', '--diff-filter=U', ENTERS_NONE, '--', '.', ...excluded(derives))
+    .split('\n')
+    .filter(Boolean);
+
+/**
+ * The refusal of the factory's command in `setting`, which failed in `at`, saying `message`: `FailedOnConflict` where a path is unmerged
+ * there, whose fix sends nobody to merge by hand; else a person is told to see it fail in `where`.
+ */
+function commandRefused(setting: string, at: string, where: string, a: Asked, message: string) {
+  const bare = setting === 'landingRefresh' && a.install === '';
+  return unmergedIn(at).length > 0
+    ? new FailedOnConflict(message, MENDS.commandFailed(setting, undefined, bare))
+    : new Refusal(message, MENDS.commandFailed(setting, { at: where, onto: a.onto }, bare));
+}
+
 /** What a command that ran said of its end: that it did not finish, or its exit. */
 const ended = (status: number | null) => (status === null ? 'did not finish' : `exited ${status}`);
 
@@ -136,10 +165,13 @@ function install(at: string, where: string, a: Asked) {
   if (!a.install) return;
   const ran = walled(a.run, at, a.install, COMMAND_SECONDS);
   if (ran.status !== 0)
-    throw new Refusal(
+    throw commandRefused(
+      'landingInstall',
+      at,
+      where,
+      a,
       `the factory's install (\`${a.install}\`) ${ended(ran.status)} on the base merged into \`${a.branch}\`, so the refresh was not ` +
         `run, the landing took the merge back and pushed nothing. It said:\n${ran.err}`,
-      MENDS.commandFailed('landingInstall', where, a.onto),
     );
 }
 
@@ -152,18 +184,15 @@ function install(at: string, where: string, a: Asked) {
 function tried(at: string, where: string, a: Asked) {
   const ran = a.command ? walled(a.run, at, a.command, COMMAND_SECONDS) : undefined;
   if (ran && ran.status !== 0)
-    throw new Refusal(
+    throw commandRefused(
+      'landingRefresh',
+      at,
+      where,
+      a,
       `the factory's refresh (\`${a.command}\`) ${ended(ran.status)} on the base merged ` +
         `into \`${a.branch}\`, so the refresh took the merge back and pushed nothing. It said:\n${ran.err}`,
-      MENDS.commandFailed('landingRefresh', where, a.onto, a.install === ''),
     );
-  const unmerged = gitAt(at, 'the paths left unmerged', 'diff', '--name-only', '--diff-filter=U', ENTERS_NONE);
-  if (unmerged)
-    throw unmergedAt(
-      unmerged.split('\n'),
-      `merging \`${a.onto}\` into \`${a.branch}\` leaves ${unmerged.split('\n').join(', ')} unmerged after the factory's refresh, which ` +
-        `resolves only the paths it derives (${a.derives || 'none'}). Nothing is pushed.`,
-    );
+  refuseUnmerged(unmergedIn(at), a, 'after');
   const unstaged = gitAt(at, 'what the refresh left out of the index', 'diff', '--name-only', ENTERS_NONE);
   if (unstaged)
     throw new Refusal(
@@ -211,7 +240,7 @@ function pushed(at: string, a: Asked) {
 
 /**
  * The base merged into `a`'s branch, which lacks it, in the worktree that has the branch checked out (a scratch one where none has):
- * the factory's install and command run where it names them, the result bounded by `tried`, then committed and pushed, whether or not
+ * a path left unmerged outside the derived ones refused, then the factory's install and command run where it names them, the result bounded by `tried`, then committed and pushed, whether or not
  * the command changed anything, so CI judges the tree that lands: the head pushed. Takes the merge back where `tried` refused, and
  * removes a scratch worktree. Refuses as `tried` does, and a worktree a person is working in.
  * @param a The pull request, its branch and tip, the base, and the factory's install, command and derived paths.
@@ -226,6 +255,7 @@ export function refresh(a: Asked) {
     const merged = run('git', ['-C', at, 'merge', '-q', '--no-ff', '--no-commit', `origin/${a.onto}`]);
     if (!merging(at)) throw new Refusal(`\`git merge origin/${a.onto}\` did not start in ${where}: ${merged.err}`, MENDS.git(where));
     try {
+      refuseUnmerged(unmergedIn(at, a.derives), a, 'before');
       install(at, where, a);
       tried(at, where, a);
       return pushed(at, a);

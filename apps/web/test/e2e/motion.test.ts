@@ -1062,3 +1062,25 @@ test("a switch's cut opens once a press and closes once, in 300 ms; under reduce
     });
   }
 });
+
+test("a refused command's words unfold under it from the press, and under reduced motion are drawn at once", WAITED, async () => {
+  const again = async (page: Page) => {
+    await page.getByRole('button', { name: /Labels/ }).first().click();
+    await page.getByRole('option', { name: 'work=docs' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-fix-refused]').length === 1);
+    return pressed(page, '[data-fix-press]', '[data-fix-commands]:has(li[data-sent]) [data-fix-refused]', '[data-fix-commands]', 90);
+  };
+  const drawn = (frame: Frame) => frame.opacity.every((one) => one === 1) && frame.leaving === 0;
+  await opened('run-blocked--second-refused', false, async (page) => {
+    const frames = await again(page);
+    assert.ok(
+      frames.some((frame) => !drawn(frame)),
+      'the words come by degrees',
+    );
+  });
+  await opened('run-blocked--second-refused', true, async (page) => {
+    const frames = await again(page);
+    assert.ok(frames.at(-1)!.count > 0, 'refused again, the words are there');
+    assert.ok(frames.every(drawn), 'and never half drawn');
+  });
+});

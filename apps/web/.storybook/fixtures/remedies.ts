@@ -61,7 +61,7 @@ export const HINT = blockedBy('The machine ran out of disk.', [
 ]);
 
 /** A fix that cannot be undone. */
-export const FOR_GOOD = blockedBy('This run repeats one that has landed.', [{ name: 'Cancel the run', acts: [CANCEL] }]);
+export const FOR_GOOD = blockedBy('This run repeats one that is done.', [{ name: 'Cancel the run', acts: [CANCEL] }]);
 
 /** What was asked of what the caller may do, each ask's calls in order. */
 export const reviewed: SelfSubjectAccessReviewSpec[] = [];

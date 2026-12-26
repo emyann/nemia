@@ -87,7 +87,7 @@ export const filledOf = (acts: Commands['acts'], given: Given, namespace: string
  * The request of a command, whole, as one text: two commands that make the same one are the same press (`pressFrom`).
  * @param filled The command as it would be sent now.
  */
-export const askOf = ({ request }: Filled) => JSON.stringify(request);
+export const askOf = (filled: Filled) => JSON.stringify(filled.request);
 
 /** How a press ended: every command went, one was refused, or what it was pressed for has moved on and none was sent. */
 type Pressed =

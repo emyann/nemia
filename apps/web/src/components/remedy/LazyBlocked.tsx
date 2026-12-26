@@ -4,8 +4,12 @@ import { Reading, ReadingLines } from '@/components/look';
 /** `Blocked`, loaded once a blocker is drawn: a fix's request is worked out of the whole table of commands, which no first page carries. */
 const Loaded = lazy(() => import('./Blocked').then((m) => ({ default: m.Blocked })));
 
-/** `Blocked` as a page draws it: its lines held while it loads. */
-export const LazyBlocked = (props: ComponentProps<typeof Loaded>) => (
+/**
+ * `Blocked` as a page draws it: its lines held while it loads.
+ * @param props.blocker What blocks, as the api serves it.
+ * @param props.press Where it is pressed; none for a record.
+ */
+export const LazyBlocked = ({ blocker, press }: ComponentProps<typeof Loaded>) => (
   <Suspense
     fallback={
       <Reading label="Reading fixes…">
@@ -13,6 +17,6 @@ export const LazyBlocked = (props: ComponentProps<typeof Loaded>) => (
       </Reading>
     }
   >
-    <Loaded {...props} />
+    <Loaded blocker={blocker} press={press} />
   </Suspense>
 );

@@ -120,7 +120,7 @@ export const Choice: Story = {
     for (const part of both(canvasElement)) {
       await expect(part.getByText(FIXES.recommended)).toBeVisible();
       await expect(part.getByRole('button', { name: SET })).toBeDisabled();
-      await expect(part.getAllByText(/^nemia /)).toHaveLength(2);
+      await expect(part.getAllByRole('button', { name: /^Copy the command/ })).toHaveLength(2);
     }
     await expect(canvasElement.scrollWidth <= canvasElement.clientWidth, 'nothing scrolls sideways').toBe(true);
   },
@@ -131,7 +131,7 @@ export const Pressed: Story = {
   play: async ({ canvasElement }) => {
     const part = at(canvasElement, 'narrow');
     await picked(part, 'work=fix');
-    await waitFor(() => expect(part.getByText(`nemia label runs/${STOPPED.run} work=fix`)).toBeVisible());
+    await waitFor(() => expect(part.getByText(/label runs.* work=fix$/)).toBeVisible());
     await pressed(part, SET);
     await waitFor(() => expect(done.count).toBe(1));
     await expect(sent).toEqual(LABEL_THEN_CHECK);

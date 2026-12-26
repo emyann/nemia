@@ -678,10 +678,10 @@ const RUNS: Record<string, Walk[]> = {
           made(door, id);
           act(door.holds.put(idOf(id), ['x'], {}));
           act(door.runs.cancel(idOf(id)));
+          act(door.asks.write(idOf(id), { kind: 'approve', of: 'gate', ask: { step: 'implement', try: 1, at } }));
           act(door.runs.prune(idOf(id), { at, worktrees: [] }));
           act(door.refresh.put(idOf(id)));
           act(door.labels.put(idOf(id), { team: 'core' }));
-          act(door.asks.write(idOf(id), { kind: 'approve', of: 'gate', ask: { step: 'implement', try: 1, at } }));
           act(door.said.put(idOf(id), 'implement', 'Widen the scope.'));
         }
         const removed = act(door.runs.forget(idOf('w-forget')));

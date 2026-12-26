@@ -10,7 +10,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { gitIn, tip } from './origin.ts';
+import { commandsOf, fixesOf, gitIn, tip } from './origin.ts';
 import {
   BASE_RULE,
   commit,
@@ -128,7 +128,7 @@ test('a queued run waits with its place, and an entry GitHub removed is False wi
   assert.deepEqual(summary(ejected), [['r-1', 'landed', 'False', 'Ejected']], ejected.err);
   assert.equal(ejected.written[0].unblock, 'person');
   assert.ok(ejected.written[0].message.includes(why), ejected.written[0].message);
-  assert.ok(ejected.written[0].message.includes('nemia retry r-1 land --recheck'), ejected.written[0].message);
+  assert.deepEqual(commandsOf(ejected.written[0]), ['nemia retry r-1 land --recheck']);
   assert.equal(enqueues(ejected.calls).length, 0, 'an ejected entry is not queued again');
 
   const retried = pass([run(w, 'r-1', '00', TURNED)], removed);
@@ -243,7 +243,7 @@ test('a queue that squashes is refused with its setting named, and nothing is qu
   const rules = [BASE_RULE, GREEN, { when: 'pr list', out: pulls(w, ['r-1']) }, queueRead(7, { method: 'SQUASH' }), enqueued(7)];
   const r = pass([run(w, 'r-1', '00', TURNED)], rules);
   assert.deepEqual(summary(r), [['r-1', 'landed', 'False', 'QueueMergeMethod']], r.err);
-  assert.ok(r.written[0].message.includes('merge method'), r.written[0].message);
+  assert.deepEqual(fixesOf(r.written[0]).map(([name]) => name)[0], 'Set the merge queue to merge commits');
   assert.equal(enqueues(r.calls).length, 0);
 });
 

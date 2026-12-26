@@ -95,7 +95,6 @@ export function toldSaid(jobs: readonly Check[], told: readonly Told[], due: Sec
   const each = jobs.map((job, i) => `${nameOf(job)} ${verdict(job).toLowerCase()} (${WHOSE[told[i] ?? 'untold']})`);
   const named = each.length ? each.join('; ') : 'no red job of an Actions run could be read';
   return due === 'report'
-    ? "  not re-run, since a red job's log names a line that failed it, which a second run of the same commit would fail again: " +
-        `${named}. A failing line this change did not touch (a flaky test) is said so in the sign-off.`
+    ? "  not re-run, since a red job's log names a line that failed it, which a second run of the same commit would fail again: " + named
     : `  a second run is due, since no red job's log names a line that failed it: ${named}`;
 }

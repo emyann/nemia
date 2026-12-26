@@ -3,15 +3,22 @@
  * call of `git` or `gh`, a line of the branch's own code run behind the wall, the push of a run's branch, a sleep, and the two reads of
  * `gh` they make the same way. Every git they start, and every git `gh` starts, runs no hook and is told which folder the repository is
  * in, since a session may have written what git would run. Each script keeps beside its own code what it does differently on purpose (its
- * `gh`, how it parses a read, its `origin`, its pull requests). It imports Node's built-ins alone: the run freezes the carried folder
- * whole (`$WF_CARRIED_FILES`), so it is beside them wherever they run.
+ * `gh`, how it parses a read, its `origin`, its pull requests). It imports Node's built-ins and `remedies.ts`, beside it, for what mends
+ * a refusal: the run freezes the carried folder whole (`$WF_CARRIED_FILES`), so both are beside them wherever they run.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { type Mend, type Why, MENDS } from './remedies.ts';
 
-/** A reason the verb is refused: said on stderr, exit 1, under the script's own tag. */
-export class Refusal extends Error {}
+/** A reason the verb is refused: said on stderr, exit 1, under the script's own tag; with what mends it, where who refuses knows. */
+export class Refusal extends Error {
+  readonly mend: Mend | undefined;
+  constructor(message: string, mend?: Mend) {
+    super(message);
+    this.mend = mend;
+  }
+}
 
 /** The refusal where the world could not be read, or a line not be run: said on stderr for the run, and the next pass asks again. */
 export class Unread extends Refusal {}
@@ -169,19 +176,22 @@ export function sleep(secs: number) {
   Atomics.wait(held, 0, 0, secs * 1000);
 }
 
-/** The refusal where there is no `gh`, `act` the script's act that GitHub's CLI does: what a person types to have it. */
-export const noGh = (act: string) =>
-  `no \`gh\` on the PATH, and ${act} is GitHub's CLI's. Install it (https://cli.github.com) and run \`gh auth login\``;
+/**
+ * Why nothing is asked of GitHub where there is no `gh`, and what mends it.
+ * @param act The script's act that GitHub's CLI does, which the words name.
+ */
+export const noGh = (act: string) => ({ why: `no \`gh\` on the PATH, and ${act} is GitHub's CLI's`, mend: MENDS.noGh() }) satisfies Why;
 
 /**
- * Whether `gh` can act here: undefined where it is on the PATH and `gh auth status` passes, else the words that say what a person types.
+ * Whether `gh` can act here: undefined where it is on the PATH and `gh auth status` passes, else why it cannot and what mends it.
  * @param act What `gh` is needed for, which the words name where there is none.
  * @param cwd The folder it is asked in.
  */
 export function unauthed(act: string, cwd: string) {
   const status = run('gh', ['auth', 'status'], cwd);
   if (status.missing) return noGh(act);
-  return status.status === 0 ? undefined : `\`gh\` is not authenticated here: run \`gh auth login\`. It said: ${status.err}`;
+  if (status.status === 0) return undefined;
+  return { why: `\`gh\` is not signed in here. It said: ${status.err}`, mend: MENDS.signedOut() } satisfies Why;
 }
 
 /**

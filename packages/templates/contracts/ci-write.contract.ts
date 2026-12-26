@@ -9,8 +9,10 @@
  * (`Red`), a dispatch from the runs GitHub holds at the head (`stuck`), and a condition already decided for the try from what the api
  * serves of it (`decided`), so a watcher started again does what the one before it would have done, and never a second re-run.
  *
- * The words of what is written — the head or the merge commit judged, the jobs, the Actions address, the `nemia retry` line — are the
- * watcher's, never these laws': only which act is due.
+ * Beside them, `writeDue`: whether what a program of the landing says of a condition is written at all, over what is served of it.
+ *
+ * The words of what is written — the head or the merge commit judged, the jobs, the Actions address — and the fixes a False is written
+ * with are the program's, never these laws': only which act is due.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -390,3 +392,51 @@ const waitStateSpec = spec<(ci: Ci, started: readonly boolean[]) => CiWait>({
   },
 });
 export type WaitState = Implementation<typeof waitStateSpec>;
+
+/** One condition of a step's try as a program compares it: what the api serves of it, or what the program is about to write. */
+export type Said = {
+  /** The status; null where the api serves none. */
+  readonly status: 'True' | 'False' | 'Unknown' | null;
+  /** The code beside the status; absent or null where none is given. */
+  readonly reason?: string | null;
+  /** Why, in words; absent, null and empty are one: nothing is said. */
+  readonly message?: string | null;
+  /** What the condition is about, as a pull request's number; absent, null and empty are one. */
+  readonly subject?: string | null;
+  /** The subject's page; absent, null and empty are one. */
+  readonly link?: string | null;
+};
+
+/** The two say the same words of one thing, an absent word, a null one and an empty one being one. */
+const sameWord = (a: string | null | undefined, b: string | null | undefined) => (a ?? '') === (b ?? '');
+
+/** The two say the same of the condition, its fixes left out. */
+const sameSaid = (was: Said, said: Said) =>
+  was.status === said.status &&
+  sameWord(was.reason, said.reason) &&
+  sameWord(was.message, said.message) &&
+  sameWord(was.subject, said.subject) &&
+  sameWord(was.link, said.link);
+
+const writeDueSpec = spec<(was: Said | undefined, said: Said, sameRemedies: boolean) => boolean>({
+  ensures: {
+    writesWhatNothingServes: {
+      description: 'What is said of a condition the api serves nothing of is written',
+      condition: ({ input: [was], output }) => was !== undefined || output,
+    },
+    writesFixesThatChanged: {
+      description:
+        'A condition whose fixes are not the ones served is written, though every word of it is the same: a person is never left with a fix that no longer holds',
+      condition: ({ input: [, , sameRemedies], output }) => sameRemedies || output,
+    },
+    writesWordsThatChanged: {
+      description: 'A condition whose status, code, message, subject or page is not the one served is written',
+      condition: ({ input: [was, said], output }) => was === undefined || sameSaid(was, said) || output,
+    },
+    leavesWhatIsServedAlready: {
+      description: 'A condition served with the same words and the same fixes is left alone: a pass that finds nothing new writes nothing',
+      condition: ({ input: [was, said, sameRemedies], output }) => !(was !== undefined && sameSaid(was, said) && sameRemedies) || !output,
+    },
+  },
+});
+export type WriteDue = Implementation<typeof writeDueSpec>;

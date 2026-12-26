@@ -9,7 +9,8 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "agent-orchestrator": "*"
+    "agent-orchestrator": "*",
+    "objects": "*"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",

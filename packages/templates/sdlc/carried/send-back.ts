@@ -11,11 +11,12 @@
  * head judged, the failing jobs and their address, and nothing else. One count holds both, a person's own send-back left out of it. The
  * programs
  * write the condition this returns, `Unknown` with the reason `SentBack` for a merge asked, and ask nothing more for that try: the tick
- * moves the try behind, and the new try is judged afresh. Imports `exec.ts` and `land-write.ts`, beside it: the run freezes the carried
- * folder whole.
+ * moves the try behind, and the new try is judged afresh. A `False` left to a person says only why, and carries its fixes. Imports
+ * `exec.ts`, `land-write.ts` and `remedies.ts`, beside it: the run freezes the carried folder whole.
  */
 import { ENTERS_NONE, Refusal, run } from './exec.ts';
 import { SEND_BACKS, sendBackWrite } from './land-write.ts';
+import { type Barred, askAgain, recheck, sendBack } from './remedies.ts';
 
 /** What the programs write of a condition they sent back: `Unknown` and this code, which they leave alone until the try is moved behind. */
 export const SENT_BACK = 'SentBack';
@@ -49,7 +50,7 @@ export type Met = { cause: 'conflict'; conflicts: readonly string[]; said?: stri
 /** What a conflict or a red at the landing comes to: the work sent back to the implementer, or a person's refusal with the words it had. */
 export type Sent<R extends string> =
   | { status: 'Unknown'; message: string; reason: typeof SENT_BACK }
-  | { status: 'False'; message: string; unblock: 'person'; reason: R };
+  | (Barred & { message: string; reason: R });
 
 /** A try of a step as `nemia step <run> <step> --json` says it, as far as the programs read one. */
 type Tried = {
@@ -140,25 +141,24 @@ function askedSoFar(id: string, step: string, check: string) {
  * @param met What the landing met: a conflict, with the files the program read, none where GitHub only says it conflicts; or a red, with
  * the
  *   words the implementer is handed.
- * @param refused The refusal as the program would write it for a person: its words, with the line that retries, and its code.
+ * @param refused The refusal as the program would write it for a person: why, and its code.
  *
  * A merge already asked for the run, as where the pass that asked it died before writing its condition, is refused by the verb as `Raced`:
  * it reads as sent, so a restart never calls a person for a send-back that is under way.
  */
 export function sentBack<R extends string>(id: string, step: string, met: Met, refused: { message: string; reason: R }) {
   const sent = sentSoFar(id, step);
-  const person = (message: string) =>
-    ({ status: 'False' as const, message, unblock: 'person' as const, reason: refused.reason }) satisfies Sent<R>;
+  const person = (message: string, remedies: Barred['remedies']) =>
+    ({ status: 'False' as const, message, unblock: 'person' as const, reason: refused.reason, remedies }) satisfies Sent<R>;
   const words = met.said === undefined ? [] : ['--message', met.said];
   if (sendBackWrite({ cause: met.cause, sent: sent.length }) === 'refuse')
     return person(
-      `${refused.message}\nThe landing sent this run back ${sent.length} times already, the most: ${triedSaid(sent)}.\n` +
-        `Send it back once more: nemia refresh ${id} --base${words.length ? ' --message "<what to fix>"' : ''}\n` +
-        `Or check again, once it is mended: nemia retry ${id} ${step} --recheck`,
+      `${refused.message}\nThe landing sent this run back ${sent.length} times already, the most: ${triedSaid(sent)}.`,
+      sendBack({ id, step }, words.length > 0),
     );
   const ran = run('nemia', ['refresh', id, '--base', ...words]);
   if (ran.status !== 0 && !/^\s*Raced\b/m.test(ran.err))
-    return person(`${refused.message}\nSending the work back was refused (\`nemia refresh ${id} --base\`): ${ran.err}`);
+    return person(`${refused.message}\nSending the work back was refused: ${ran.err}`, [recheck({ id, step })]);
   return {
     status: 'Unknown' as const,
     reason: SENT_BACK,
@@ -173,7 +173,7 @@ const metSaid = (met: Met) =>
     : `the work conflicts with the base${met.conflicts.length ? ` in ${met.conflicts.join(', ')}` : ''}`;
 
 /** What a conflict on a step with a session of its own comes to: its next try asked to merge the base, or a person's refusal. */
-export type Retried<R extends string> = { status: 'False'; message: string; unblock: 'retry' | 'person'; reason: R };
+export type Retried<R extends string> = { message: string; reason: R } & ({ status: 'False'; unblock: 'retry' } | Barred);
 
 /**
  * A conflict with the base met on the try of `step`, a step with a session of its own (implement), sent back to that session or left to
@@ -183,21 +183,29 @@ export type Retried<R extends string> = { status: 'False'; message: string; unbl
  * @param id The run.
  * @param step The step, whose tries are counted.
  * @param check The check of the step that waits on the condition written.
- * @param refused The refusal as the program would write it: its words, with the merge to type, and its code.
+ * @param refused The refusal as the program would write it: why, and its code.
+ * @param how The merge the session is asked to make, in the words its next try reads.
  */
-export function retriedBack<R extends string>(id: string, step: string, check: string, refused: { message: string; reason: R }) {
+export function retriedBack<R extends string>(
+  id: string,
+  step: string,
+  check: string,
+  refused: { message: string; reason: R },
+  how: string,
+) {
   const sent = askedSoFar(id, step, check);
   if (sendBackWrite({ cause: 'conflict', sent }) === 'refuse')
     return {
       status: 'False' as const,
       unblock: 'person' as const,
       reason: refused.reason,
-      message: `${refused.message}\n${sent} merges of the base were asked of the implementer for this run already, the most: a person merges it, or asks one more, \`nemia retry ${id} ${step} --message "<the conflict>"\`.`,
+      message: `${refused.message}\n${sent} merges of the base were asked of the implementer for this run already, the most.`,
+      remedies: askAgain({ id, step }),
     } satisfies Retried<R>;
   return {
     status: 'False' as const,
     unblock: 'retry' as const,
     reason: refused.reason,
-    message: `${refused.message}\n${ASKED} on its next try (merge ${sent + 1} of ${SEND_BACKS}).`,
+    message: `${refused.message}\n${how}\n${ASKED} on its next try (merge ${sent + 1} of ${SEND_BACKS}).`,
   } satisfies Retried<R>;
 }

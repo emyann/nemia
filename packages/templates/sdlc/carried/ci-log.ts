@@ -315,8 +315,12 @@ export const listing = (listed: readonly Check[]) => [
  */
 export type Landing = { number: number; url: string; oid: string; onto: string; check: string };
 
-/** Where a person reads a commit of the repository the landing's pull request is of. */
-const commitUrl = (l: Landing, sha: string) => `${l.url.replace(/\/pull\/\d+$/, '')}/commit/${sha}`;
+/**
+ * Where a person reads a commit of the repository the landing's pull request is of.
+ * @param l The landing.
+ * @param sha The commit.
+ */
+export const commitUrl = (l: Landing, sha: string) => `${l.url.replace(/\/pull\/\d+$/, '')}/commit/${sha}`;
 
 /** What every refusal of a red merge says: the merge stands, and nothing was taken back. */
 const stands = (l: Landing) => `  The merge stands and nothing was taken back: #${l.number} is on \`${l.onto}\`.`;
@@ -328,10 +332,14 @@ export const noVerdict = (ours: readonly Check[]) =>
     : "the merge's own was not reported there";
 
 /**
- * The refusal of a red context at `sha` on the base, its retry line left to the caller: where — the merge, which turned the base red,
- * or the base's tip, which holds the merge that had `none` of its own — the jobs that did not pass with their URLs, and what a person
- * does. `rerun`, the lines that say what the receipt re-ran and how it ended, or why it re-ran nothing, follow the first line; where
- * `twice`, a job re-ran red again, so the base is broken, not flaky, and the refusal says so and points at the commit's checks.
+ * Why a red context at `sha` on the base is refused: where — the merge, which turned the base red, or the base's tip, which holds the
+ * merge that had `none` of its own — and the jobs that did not pass with their URLs.
+ * @param l The landing.
+ * @param sha The commit that is red.
+ * @param entries The commit's checks.
+ * @param none Why the merge has no verdict of its own, where the red is the tip's.
+ * @param rerun The lines that say why nothing was re-run, after the first line.
+ * @param twice Whether the jobs were re-run once and are red again.
  */
 export function reddened(l: Landing, sha: string, entries: readonly Check[], none?: string, rerun: string[] = [], twice = false) {
   const [at, merge] = [sha.slice(0, 12), `the merge of #${l.number}`];
@@ -344,11 +352,7 @@ export function reddened(l: Landing, sha: string, entries: readonly Check[], non
     stands(l),
     `  The jobs that did not pass (${commitUrl(l, sha)}):`,
     ...listing(entries.filter((entry) => !pending(entry) && !NOT_FAILED.has(verdict(entry)))),
-    twice
-      ? `  Red twice, the second time after a re-run: this is a real break of \`${l.onto}\`, not a flake. Read its checks at ` +
-        `${commitUrl(l, sha)}/checks, land a fix, then retry the step, which reads the merge and the base again.`
-      : '  Where CI failed on its own account, a person re-runs the failed jobs; where the change broke it, a fix is landed. Then the ' +
-        'step is retried, which reads the merge and the base again.',
+    ...(twice ? [`  Red twice, the second time after a re-run: this is a real break of \`${l.onto}\`, not a flake.`] : []),
   ];
 }
 

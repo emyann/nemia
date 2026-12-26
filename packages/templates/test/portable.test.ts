@@ -150,6 +150,8 @@ const HOLDS: Array<[RegExp, (file: string) => string]> = [
   [/^carried\/pace\.ts$/, () => 'export const nextPass'],
   [/^carried\/send-back\.ts$/, () => 'export function sentBack'],
   [/^carried\/accepted\.ts$/, () => 'export function gatesBefore'],
+  [/^carried\/condition\.ts$/, () => 'export function write'],
+  [/^carried\/remedies\.ts$/, () => 'export const MENDS'],
   [/^(?:carried|workflows\/[\w-]+)\/[\w-]+\.ts$/, (file) => `node ${path.basename(file)}`],
   [/^workflows\/[\w-]+\/[\w-]+\.md$/, (file) => STEP_HOLDS[path.basename(file, '.md')] ?? 'a step the guard knows'],
 ];

@@ -835,12 +835,12 @@ function useScrolls(content: number) {
 
 /**
  * The style of the box a mark scrolls in: its top room grown so the first row stands `rowAt` pixels from the top where that is given, and
- * for a workflow's mark its edges fading where more lies beyond them.
+ * its edges fading where more lies beyond them.
  */
-const boxStyle = (workflow: boolean, more: { before: boolean; after: boolean }, rowAt: number | undefined, rootY: number) =>
+const boxStyle = (more: { before: boolean; after: boolean }, rowAt: number | undefined, rootY: number) =>
   ({
     ...(rowAt === undefined ? {} : { paddingTop: 12 + Math.max(0, rowAt - rootY) }),
-    ...(workflow ? fadeOf(more) : {}),
+    ...fadeOf(more),
   }) satisfies CSSProperties;
 
 /** Where the first node of a workflow's mark stands, or the middle of its left edge where it is none. */
@@ -849,7 +849,7 @@ const rootOf = (workflow: GraphWorkflow | undefined, layout: Facts['layout']) =>
   return { x: root?.x ?? 0, y: root?.y ?? layout.height / 2, half: root ? HALF_WIDTH[root.kind] : 0 };
 };
 
-/** The width an edge fades over where a workflow's mark scrolls, in pixels. */
+/** The width an edge fades over where a mark scrolls, in pixels. */
 const FADE = 28;
 
 /** A mask that fades the edge of a box where more of it lies beyond that edge: the sign it scrolls. */
@@ -937,7 +937,7 @@ function GraphMarkAt({ props }: { props: GraphMarkProps }) {
         tabIndex={scrolls ? 0 : undefined}
         data-scrolls={scrolls ? '' : undefined}
         className={cn('-my-3 max-w-full overflow-x-auto py-3', startsDrawn && 'flex', scrolls && focusRing())}
-        style={boxStyle(props.workflow !== undefined, more, props.rowAt, root.y)}
+        style={boxStyle(more, props.rowAt, root.y)}
       >
         {props.starts && props.starts.length > 0 && size !== 'xs' && (
           <Starts starts={props.starts} y={root.y} reach={root.x - root.half * g.k} size={size} />

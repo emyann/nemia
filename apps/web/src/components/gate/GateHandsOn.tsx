@@ -71,9 +71,9 @@ export function GateHandsOn({ run, step, gave, next }: { run: ViewRun; step: Ste
       {view === undefined ? (
         <PlainForm gave={gave} />
       ) : (
-        <div data-gate-view className="@container/view">
+        <Body size="medium" component="div" data-gate-view className="@container/view">
           <ViewNode view={view} at={view.root} context={context} />
-        </div>
+        </Body>
       )}
       <Button variant="outlined" size="small" data-closeout-read onPress={() => read(null)}>
         {gave.thing === null ? 'Read it all' : `Read the ${gave.thing}`}

@@ -102,13 +102,13 @@ const GROUP = {
   root: 'root',
   elements: {
     root: { type: 'Stack', props: {}, children: ['group'] },
-    group: { type: 'Group', props: { title: 'Findings' }, children: ['field:one', 'field:two'] },
-    'field:one': {
+    group: { type: 'Group', props: { title: 'Findings' }, children: ['field:summary', 'field:verdict'] },
+    'field:summary': {
       type: 'Prose',
       props: { text: 'The first thing, said in a sentence long enough to wrap in a narrow column.' },
       children: [],
     },
-    'field:two': { type: 'Tag', props: { word: 'two rules disagree' }, children: [] },
+    'field:verdict': { type: 'Tag', props: { word: 'two rules disagree' }, children: [] },
   },
 } as unknown as View;
 

@@ -138,7 +138,6 @@ export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<
           multiline
           value={note}
           onChange={setNote}
-          placeholder={OFFERS.answer.note}
           supportingText={OFFERS.answer.note}
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

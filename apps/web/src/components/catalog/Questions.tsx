@@ -22,7 +22,6 @@ import { Body, Button, Checkbox, Radio, TextField, Title } from '@/components/ui
 import { CheckTile, CheckTileGroup, RadioTile, RadioTileGroup, StillTile } from '@/components/look';
 import { Markdown } from '../markdown/Markdown';
 import { Instant } from '../time/Instant';
-import { Dash } from './Values';
 
 /** The value a way out's tile holds in its question's group; an option's is `option:<its place>`, so no label an agent wrote meets it. */
 const WAY_VALUE: Record<WayOut, string> = { else: 'way:else', none: 'way:none' };
@@ -130,7 +129,6 @@ function OwnWords({ q, said, draft, onDraft }: { q: Frozen<Question>; said: Said
         multiline
         value={own}
         onChange={(words) => onDraft(wordsDraft(draft, q, words))}
-        placeholder={hint}
         supportingText={hint}
       />
     </div>
@@ -204,7 +202,7 @@ function GivenLine({ given }: { given: ViewApproval }) {
 }
 
 /**
- * A series of questions, in the order asked, numbered where there are several; a dash while none was given.
+ * A series of questions, in the order asked, numbered where there are several.
  * @param props.questions The questions, as the closeout parsed them.
  * @param props.field The field they are of; none where they are of several.
  * @param props.context How they stand, whether the viewer may answer, the answers in progress and those given.
@@ -212,7 +210,6 @@ function GivenLine({ given }: { given: ViewApproval }) {
 export function Questions({ questions, field, context }: { questions: readonly Frozen<Question>[]; field?: string; context: ViewContext }) {
   const base = useId();
   const { state, may, data, does } = context;
-  if (state === 'pending') return <Dash />;
   const given = state === 'settled' ? data.given : null;
   return (
     <section data-questions={field ?? ''} data-questions-state={state} className="min-w-0 space-y-6">

@@ -49,6 +49,3 @@ export const NoneOfThese: Story = { args: { given: GIVEN.none } };
 
 /** An approval from before answers were kept. */
 export const WordsAlone: Story = { args: { given: GIVEN.words } };
-
-/** On a try another has replaced. */
-export const Superseded: Story = { args: { state: 'superseded' } };

@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Label } from '@/components/ui/ds';
+import { partTitle } from '@/lib/closeoutDigest';
 import { contextOf } from '../../../../.storybook/fixtures/viewContext';
 import { FieldWidgetView } from './FieldWidgetView';
 
@@ -8,15 +10,21 @@ type Drawn = Parameters<typeof FieldWidgetView>[0];
 const fieldOf = (name: string, widget: 'parts' | 'changes', value: unknown) =>
   ({ field: { name, widget, given: value !== null, value }, context: contextOf({ data: { output: { [name]: value } } }) }) satisfies Drawn;
 
+/** A field at a width, under its title as the closeout's reader heads it. */
+const headed = (width: number, args: Drawn) => (
+  <div className="space-y-3" style={{ width }}>
+    <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
+      {partTitle(args.field.name)}
+    </Label>
+    <FieldWidgetView {...args} />
+  </div>
+);
+
 /** A declared field of a step's output, drawn by its widget: here the parts a step cut its work into. */
 const meta: Meta<typeof FieldWidgetView> = {
   title: 'Run/FieldWidgetView',
   component: FieldWidgetView,
-  render: (args) => (
-    <div style={{ width: 460 }}>
-      <FieldWidgetView {...args} />
-    </div>
-  ),
+  render: (args) => headed(460, args),
 };
 export default meta;
 
@@ -53,11 +61,7 @@ export const Cards: StoryObj<typeof meta> = {
 /** The same changes in a narrow column (360 px): names and titles cut short with the whole text on hover, the labels wrapping. */
 export const CardsNarrow: StoryObj<typeof meta> = {
   args: fieldOf('changes', 'changes', CARDS),
-  render: (args) => (
-    <div style={{ width: 360 }}>
-      <FieldWidgetView {...args} />
-    </div>
-  ),
+  render: (args) => headed(360, args),
 };
 
 /** A list the step has not given yet. */

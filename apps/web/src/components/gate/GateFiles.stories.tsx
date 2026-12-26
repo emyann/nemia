@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { fits, gateIn, Placed, QUESTIONS_ASKS, type GateArgs } from '../../../.storybook/gate';
 import { compared, holds } from '../../../.storybook/filesFrame';
-import { FILES_VIEW, gateHandlers, handing, viewedCloseout } from '../../../.storybook/fixtures/gate';
+import { FILES_VIEW, gateHandlers, handing, RISKS_VIEW, viewedCloseout } from '../../../.storybook/fixtures/gate';
 import { CHANGES, HANDED_BY } from '../../../.storybook/fixtures/handed';
 import { barValue } from '@/lib/bar';
 
@@ -55,7 +55,7 @@ export const InTheChat: Story = {
 
 /** A step whose author wrote a view for its gate that places no file: the view shows what it places, and none is shown beside it. */
 export const PlacedByAView: Story = {
-  args: { closeout: viewedCloseout([], undefined, CHANGES) },
+  args: { closeout: viewedCloseout([], RISKS_VIEW, CHANGES) },
   play: async ({ canvasElement }) => {
     await expect(sectionsOf(canvasElement)).toEqual(['decide', 'hands-on', 'budgets', 'word']);
   },

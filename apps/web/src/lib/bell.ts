@@ -4,6 +4,7 @@
  */
 import { judged, type RunRow, type RunView } from './api/judged.ts';
 import { stepAnchor } from './asks.ts';
+import { blockingOf } from './blocking.ts';
 import { namespaceOf } from './factories.ts';
 import { byAge, titleOf } from './factory.ts';
 import { joinSaid } from './joinSays.ts';
@@ -27,14 +28,12 @@ export type BellRow = {
   sent: boolean;
 };
 
-/** What blocks `run`'s steps now, off their checks: only what can still be acted on (`pressable`), and no step whose answer is `sent`. */
+/** What blocks `run`'s steps now, as its page reads it (`blockingOf`), and no step whose answer is `sent`. */
 const blocksOf = (run: RunView, sent: readonly Sent[]) =>
   run.steps
     .filter(({ name }) => !sent.some(({ step }) => step === name))
-    .flatMap(({ name, check, checks }) =>
-      (checks ?? [check]).flatMap((one) =>
-        one?.blocker?.pressable ? [{ step: name, message: one.blocker.message, fix: one.blocker.remedies.at(0)?.name ?? null }] : [],
-      ),
+    .flatMap((step) =>
+      blockingOf(step).map(({ blocker }) => ({ step: step.name, message: blocker.message, fix: blocker.remedies.at(0)?.name ?? null })),
     ) satisfies WaitBlock[];
 
 /**

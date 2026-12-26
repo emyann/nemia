@@ -292,7 +292,10 @@ const NextRow = ({ children }: { children: ReactNode }) => (
   </CutFrame>
 );
 
-/** What comes next: the steps it is handed on to, each with its state and leading to its page; that its route ended the run; or neither. */
+/**
+ * What comes next: the steps it is handed on to, each with its state and leading to its page; that its route ended the run; or that it is
+ * the last. Nothing for a step that runs a session and hands on to none.
+ */
 function Next({ run, step, gave, now }: { run: RunDetail; step: StepView; gave: StepPartModel['gave']; now: Date }) {
   const tries = useChosenTries();
   const consumers = gave === 'none' ? [] : gave.consumers;
@@ -300,7 +303,9 @@ function Next({ run, step, gave, now }: { run: RunDetail; step: StepView; gave: 
     run.steps.some((s) => s.name === name),
   );
   const ends = routeShownOf(run, step)?.rows.some((row) => row.step === null && row.result === 'taken') ?? false;
-  const last = ends ? 'Ends the run' : next.length === 0 ? 'Last step' : null;
+  const alone = next.length === 0;
+  const last = ends ? 'Ends the run' : alone ? 'Last step' : null;
+  if (alone && sessionStandIn(run, step) !== 'none') return null;
   return (
     <Block name="Next">
       <ul className="flex flex-col gap-2">

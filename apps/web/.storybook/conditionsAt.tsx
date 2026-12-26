@@ -67,7 +67,9 @@ const byHand: Play = async ({ canvasElement }) => {
 
 /** A long message, whole. */
 const long: Play = async ({ canvasElement }) => {
-  await expect(canvasElement.querySelector('[data-condition-message]')).toHaveTextContent(/says nothing of how long it needs\.$/);
+  await expect(canvasElement.querySelector('[data-condition-message="the-pages-of-every-storefront"]')).toHaveTextContent(
+    /says nothing of how long it needs\.$/,
+  );
   await fits(canvasElement);
 };
 

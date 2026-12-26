@@ -324,13 +324,21 @@ const stepApproved = Effect.fnUntraced(function* (input: ApproveInput, gated: st
   if (typeof changes === 'string')
     return yield* Effect.fail(commandRefused(runId, { cause: 'FieldValueInvalid', field: 'payload.declined', message: changes }));
   const typed = input.answer ?? [];
-  const message =
+  const said =
     input.answers !== undefined
       ? yield* givenAnswers(runId, gated, input.answers, { note: words, approval: true, home, actor })
       : typed.length
         ? yield* typedAnswers(runId, gated, typed, { note: words, approval: true, actor })
-        : words;
-  const { approval, file, caps, above, hold } = yield* approveRun(runId, gated, message, given, caller, changes, yeses);
+        : undefined;
+  const { approval, file, caps, above, hold } = yield* approveRun(
+    runId,
+    gated,
+    said === undefined ? words : said.message,
+    given,
+    caller,
+    { ...changes, ...(said === undefined ? {} : { said }) },
+    yeses,
+  );
   const after = yield* (yield* RunDoor).runs.read(RunId.read(runId));
   const ceilings = yield* stepsOf(after);
   const next: Next = !after.steps[gated]?.taskId

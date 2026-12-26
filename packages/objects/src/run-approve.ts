@@ -33,6 +33,23 @@ export const Answers = Schema.Array(
     'options fits, with chose empty and own, if given, saying why.',
 });
 
+/** The answers an approval holds, as its gate serves them (`StepGate.approval.answers`): `Answers` once given, one a question asked. */
+export const GateAnswers = Schema.Array(
+  Schema.Struct({
+    question: Schema.String.annotate({ description: "The question's title, as the step asked it." }),
+    chose: Strings.annotate({ description: 'The labels of the options the person chose; empty where they chose none.' }),
+    own: Schema.optionalKey(Schema.String.annotate({ description: "The person's own words; absent where they gave none." })),
+    none: Schema.optionalKey(
+      Schema.Boolean.annotate({ description: "True where the person said that none of the question's options fits; absent otherwise." }),
+    ),
+  }),
+).annotate({
+  identifier: 'GateAnswers',
+  description:
+    "The person's answers to the questions the step asked at its gate, in the order asked; absent where the approval answered none, and on one given before answers were kept.",
+});
+export type GateAnswers = typeof GateAnswers.Type;
+
 /** When and by whom a person took an ask back (`--off`): it is set aside under the run's asks' done/, never deleted. */
 export const TakenBack = Schema.Struct({
   at: Schema.String.annotate({ description: 'When the ask was taken back.' }),

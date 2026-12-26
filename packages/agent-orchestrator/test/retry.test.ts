@@ -364,17 +364,14 @@ describe("a gated planner's questions are answered with its approval", () => {
       step: string;
       try: number;
     };
-    const expected = approvedAnswerText(
-      'plan',
-      [cut, where],
-      [
-        { question: cut.title, chose: ['one card'] },
-        { question: where.title, chose: ['gate'] },
-      ],
-      'go',
-      'owner, at the terminal',
-    );
-    assert.equal(askRead(id, 'approve-plan-1').message, expected);
+    const answers = [
+      { question: cut.title, chose: ['one card'] },
+      { question: where.title, chose: ['gate'] },
+    ];
+    const expected = approvedAnswerText('plan', [cut, where], answers, 'go', 'owner, at the terminal');
+    const written = askRead(id, 'approve-plan-1');
+    assert.equal(written.message, expected);
+    assert.deepEqual([written.answers, written.note], [answers, 'go'], 'and as data, the note apart');
     assert.deepEqual([approved.step, approved.try], ['plan', 1]);
   });
   s.test('approved, it waits on no one: `nemia get runs` says nothing of its questions', async () => {

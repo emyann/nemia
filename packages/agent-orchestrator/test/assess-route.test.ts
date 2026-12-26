@@ -333,6 +333,42 @@ test("a gated condition's row says the route it proposes beside its gate", () =>
   assert.deepEqual(rows.get('triage'), { besides: 'proposes web' });
 });
 
+describe('a listing says each step of a routed run its route as data, beside the sentence it always said', () => {
+  const routedOf = (change: Partial<StepSpec>, filed: Record<string, TaskPhase>, route?: string) => {
+    const steps = TRIAGE.map((s) => (s.name === 'triage' ? { ...s, ...change } : s));
+    const held = passOf({ filed, steps });
+    const outputs: Record<string, object> = { plan: { surface: 'web' }, ...(route === undefined ? {} : { triage: { route } }) };
+    const closeoutOf = (name: string) =>
+      (filed[name] === 'succeeded'
+        ? { outcome: 'done', summary: `did ${name}`, artifacts: [], ...(outputs[name] ? { output: { ...outputs[name] } } : {}) }
+        : undefined) satisfies Closeout | undefined;
+    const phaseOf = phases(Object.fromEntries(Object.entries(filed).map(([n, p]) => [`t-${n}`, p])));
+    const l = listed(listingInput({ steps, run: held.run, phaseOf, closeoutOf, askedCloseout: () => true }));
+    return (name: string) => {
+      const row = l.steps.find((s) => s.name === name);
+      return [row?.message, row?.route];
+    };
+  };
+  test('a table took it, the node off the route was skipped for it, and a node on it says none', () => {
+    const said = routedOf({}, { plan: 'succeeded' });
+    assert.deepEqual(said('triage'), ['routed: web', { kind: 'took', route: 'web', by: 'table' }]);
+    assert.deepEqual(said('build-backend'), ['skipped (triage: web)', { kind: 'skipped', condition: 'triage', route: 'web' }]);
+    assert.equal(said('build-web')[1], undefined);
+    assert.equal(said('plan')[1], undefined);
+  });
+  test('at its gate, the table proposes it', () =>
+    assert.deepEqual(routedOf({ gate: true }, { plan: 'succeeded' })('triage'), [
+      'awaiting approval · proposes web',
+      { kind: 'proposes', route: 'web', by: 'table' },
+    ]));
+  test('a judge took it, though its own sentence says how its session ended', () => {
+    const said = routedOf({ route: { kind: 'judge' } }, { plan: 'succeeded', triage: 'succeeded' }, 'backend');
+    assert.deepEqual(said('triage')[1], { kind: 'took', route: 'backend', by: 'judge' });
+    assert.ok(!String(said('triage')[0]).includes('backend'), String(said('triage')[0]));
+    assert.deepEqual(said('build-web'), ['skipped (triage: backend)', { kind: 'skipped', condition: 'triage', route: 'backend' }]);
+  });
+});
+
 test('nemia get runs and nemia decide read a gated condition whose table answered as at its gate, waiting on you', () => {
   const gated = TRIAGE.map((s) => (s.name === 'triage' ? { ...s, gate: true as const } : s));
   const held = passOf({ filed: { plan: 'succeeded' }, steps: gated });

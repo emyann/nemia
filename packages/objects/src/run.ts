@@ -34,6 +34,7 @@ import { RunStepDenied } from './run-denied.ts';
 import { SetupDuty } from './run-setup.ts';
 import { RunTeardown } from './run-teardown.ts';
 import { JoiningHeld, RunStepJoin } from './run-join.ts';
+import { StepRoute } from './run-route.ts';
 export { CheckOutput, SessionReleaseSchema, StepLog, StepUsed } from './run-step.ts';
 import { API_VERSION, listOf } from './meta.ts';
 import { RunClock, RunListMeta, StepCost } from './run-frame.ts';
@@ -377,6 +378,7 @@ export const RunStepStatus = Schema.Struct({
         "What a workflow node started (a run, or a run for each part of its list) or a card node did (sent the run's own card back, or acted on each card of its list), and when; absent on any other step.",
     }),
   ),
+  route: Schema.optionalKey(StepRoute),
   join: Schema.optionalKey(
     RunStepJoin.annotate({
       description: 'What a join last read of the runs its split started; absent on any other step, and on a join not yet reached.',

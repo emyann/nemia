@@ -166,20 +166,35 @@ export const ServedRemedy = Schema.Union(
 });
 export type ServedRemedy = typeof ServedRemedy.Type;
 
+/**
+ * Why a step stops on a person for itself, by the reason it stands in (`STEP_REASONS`): a call it was refused, no closeout, a session that
+ * failed or was stopped, its budget, or its rounds. A failed check blocks by `CHECK_BLOCKS`; an approval and an answer block nothing.
+ */
+export const STEP_BLOCKS = ['Denied', 'Unsigned', 'Failed', 'Stopped', 'OverBudget', 'BudgetExhausted', 'AwaitingRound'] as const;
+
+/** One of `STEP_BLOCKS`. */
+export type StepBlock = (typeof STEP_BLOCKS)[number];
+
+/** Why a run waits on another that never succeeds without a person: it failed, it was called off, or the store has no such run or card. */
+export const WAIT_BLOCKS = ['RunFailed', 'RunCancelled', 'RunMissing'] as const;
+
+/** One of `WAIT_BLOCKS`. */
+export type WaitBlock = (typeof WAIT_BLOCKS)[number];
+
 /** What a thing that blocks answers. */
 export const Blocker = Schema.Struct({
-  reason: Schema.Union([Schema.Literals(CHECK_BLOCKS), ConditionReason]).annotate({
+  reason: Schema.Union([Schema.Literals([...CHECK_BLOCKS, ...STEP_BLOCKS, ...WAIT_BLOCKS]), ConditionReason]).annotate({
     description:
-      "Why it blocks, as a stable code: the writer's own where it gave one, else CheckFailed, CheckUnfinished (it did not finish, so it judged nothing), MachineOutOfMemory or CheckOutOfMemory (its own limit).",
+      "Why it blocks, as a stable code. Of a check, the writer's own where it gave one, else CheckFailed, CheckUnfinished (it did not finish, so it judged nothing), MachineOutOfMemory or CheckOutOfMemory (its own limit). Of a step's own stop, the reason the step stands in, such as Denied or OverBudget. Of a wait on another run, RunFailed, RunCancelled or RunMissing.",
   }),
   message: Schema.String.annotate({ description: 'What went wrong, in words; never what to do, which the remedies say.' }),
   remedies: List(ServedRemedy).annotate({ description: 'The ways out, the recommended one first; empty where none is known.' }),
   pressable: Schema.Boolean.annotate({
     description:
-      'Whether the remedies can be acted on now: the try is the one the step is on, and the step waits on a person. False says they are the record of what was offered.',
+      'Whether the remedies can be acted on now: a wait can, and a step whose current try waits on a person. False says they are the record of what was offered.',
   }),
 }).annotate({
   identifier: 'Blocker',
-  description: 'What blocks a step: a stable reason, what went wrong, and the ways out of it; absent where nothing blocks.',
+  description: 'What blocks a step or a run: a stable reason, what went wrong, and the ways out of it; absent where nothing blocks.',
 });
 export type Blocker = typeof Blocker.Type;

@@ -552,6 +552,19 @@ export function actConfirmed(table: ActTable, act: Act) {
   return held !== 'read' && held !== 'act' && held !== 'answer';
 }
 
+/**
+ * The words of an act for a process, as its command line is split: the command's own words, then its arguments', none quoted; null where
+ * the table has no such command, or a choice or an open argument is still to be given (`actBlanks`).
+ * @param table The commands an act may name.
+ * @param act The act, one that may be kept (`actJudged`).
+ */
+export function actArgv(table: ActTable, act: Act) {
+  const spec = table.find((w) => w.name === act.command)?.spec;
+  const filled = Object.entries(act.args).flatMap(([key, argument]) => ('value' in argument ? [[key, argument.value] as const] : []));
+  if (spec === undefined || filled.length < Object.keys(act.args).length) return null;
+  return [...act.command.split(' '), ...argvOf(spec, saidIn(Object.fromEntries(filled)))];
+}
+
 /** What is left to give of an argument of an act: the values it is chosen from, or the word that names it and whether it is an amount. */
 export type ActBlank =
   | { readonly key: string; readonly choice: readonly (string | number)[] }

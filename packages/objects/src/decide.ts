@@ -5,7 +5,7 @@
  */
 import { Schema } from 'effect';
 import { RunHolding, RunWaiting, StepUsed } from './run.ts';
-import { Blocker } from './remedy.ts';
+import { Blocker, ServedAct } from './remedy.ts';
 import { GateChanges, GateFiles, LoadedSkill, relativePath, saidOfFile, StepAsk } from './run-step.ts';
 import { DECIDE_LABELS, LESSON_STATES } from './words.ts';
 
@@ -107,13 +107,16 @@ export const Lesson = Schema.Struct({
 });
 export type Lesson = typeof Lesson.Type;
 
-/** A command `nemia decide` offers, which the board only copies: its label, the bare line, the sentence it ends, and its step. */
+/** A command `nemia decide` offers: its label, the bare line, the act it is where it is one of Nemia's, its sentence, and its step. */
 export const DecideCommand = Schema.Struct({
   label: Schema.Literals(DECIDE_LABELS).annotate({
     description:
-      'What the command does, as nemia decide labels it: merge it, drop it, read it, once more, refresh, approve, send back, forget it.',
+      'What the command does, as nemia decide labels it: merge it, drop it, read it, refresh, approve, send back, answer, forget it.',
   }),
   command: Schema.String.annotate({ description: 'The bare line to type.' }),
+  act: Schema.NullOr(ServedAct).annotate({
+    description: 'The command as an act, with its tool call; null for a line a person types themselves, such as a git one.',
+  }),
   said: Schema.NullOr(Schema.String).annotate({ description: 'The sentence the line ends, where it has one; null otherwise.' }),
   step: Schema.NullOr(Schema.String).annotate({ description: 'The step the command acts on; null for one about the whole run.' }),
 }).annotate({ identifier: 'DecideCommand' });
@@ -314,7 +317,9 @@ export type StepGateFiles = typeof StepGateFiles.Type;
 /** What blocks a step waiting on a person: the check it is stopped by, and the ways out of it. */
 export const StepBlocker = Schema.Struct({
   step: Schema.String.annotate({ description: 'The step waiting on a person.' }),
-  check: Schema.String.annotate({ description: 'The name of the check it is stopped by.' }),
+  check: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The name of the check it is stopped by; absent where the step stops for itself.' }),
+  ),
   blocker: Blocker,
 }).annotate({ identifier: 'StepBlocker' });
 export type StepBlocker = typeof StepBlocker.Type;
@@ -358,7 +363,7 @@ export const Decidable = Schema.Struct({
   blockers: Schema.optionalKey(
     List(StepBlocker).annotate({
       description:
-        'What stops each step waiting on a person, a row for each check that did not pass, with its ways out; absent where no check stops one.',
+        'What stops each step waiting on a person, a row for each check that did not pass and one for a stop of its own, with its ways out; absent where nothing stops one but a gate or a question.',
     }),
   ),
   commands: List(DecideCommand).annotate({ description: 'The commands nemia decide offers for the run.' }),

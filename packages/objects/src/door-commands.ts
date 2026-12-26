@@ -113,6 +113,7 @@ export {
   type ActBlank,
   type ActRefused,
   type ActTable,
+  actArgv,
   actAsked,
   actBlanks,
   actCall,

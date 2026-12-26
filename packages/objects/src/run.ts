@@ -31,6 +31,7 @@ import {
   StepAsking,
 } from './run-step.ts';
 import { RunStepDenied } from './run-denied.ts';
+import { Blocker } from './remedy.ts';
 import { SetupDuty } from './run-setup.ts';
 import { RunTeardown } from './run-teardown.ts';
 import { JoiningHeld, RunStepJoin } from './run-join.ts';
@@ -442,15 +443,7 @@ export const RunStepStatus = Schema.Struct({
   gate: Schema.NullOr(StepGate).annotate({
     description: 'Its gate, awaiting approval or approved, with the budgets it proposes; null for a step that is no gate.',
   }),
-  sendBack: Schema.optionalKey(
-    Schema.Struct({
-      step: Schema.String.annotate({ description: 'The looping step whose loop does the work again, as nemia refresh takes it.' }),
-      command: Schema.String.annotate({ description: 'The command that sends the work back, its words left to write.' }),
-    }).annotate({
-      description:
-        "The loop a failed step's work can be sent back to, and the command that does (nemia refresh --base --message); absent where it cannot.",
-    }),
-  ),
+  blocker: Schema.optionalKey(Blocker),
   now: Schema.optionalKey(
     Schema.String.annotate({
       description:
@@ -529,6 +522,11 @@ const waitedRun = {
   failed: Schema.Boolean.annotate({ description: 'Whether the run failed, which it does not succeed from on its own.' }),
 };
 
+/** What keeps a run waiting that a person has to act on, each run it waits on that never succeeds on its own. */
+const waitBlockers = List(Blocker).annotate({
+  description: 'A blocker for each run waited on that never succeeds without a person, with its ways out; empty where none is.',
+});
+
 /** The runs a run's roots wait on that have not succeeded (`RunWaiting`, judged.verb.ts), in the package's words. */
 export const RunWaiting = Schema.Struct({
   runs: List(Schema.Struct(waitedRun)).annotate({
@@ -536,7 +534,8 @@ export const RunWaiting = Schema.Struct({
       'Each run waited on that has not succeeded or been released, and why it never will on its own where it will not: missing, called off, or failed.',
   }),
   word: Schema.String.annotate({ description: 'What nemia get runs prints under the run for its wait.' }),
-  advice: Schema.String.annotate({ description: 'The line nemia decide prints under it: what to do about the wait.' }),
+  message: NullString.annotate({ description: 'What it waits for, where nothing is asked of anyone; null where a blocker says it.' }),
+  blockers: waitBlockers,
   waitingOnYou: Schema.Boolean.annotate({ description: 'Whether a run it waits on never succeeds without a person.' }),
 }).annotate({
   identifier: 'RunWaiting',
@@ -568,7 +567,8 @@ export const RunHolding = Schema.Struct({
   word: Schema.String.annotate({
     description: "What nemia get runs prints under the run for its hold, with the person's why and name where the hold has them.",
   }),
-  advice: Schema.String.annotate({ description: 'The line nemia decide prints under it.' }),
+  message: NullString.annotate({ description: 'What it waits for, where nothing is asked of anyone; null where a blocker says it.' }),
+  blockers: waitBlockers,
   waitingOnYou: Schema.Boolean.annotate({
     description: 'Whether the hold waits on a person: exactly when a run it names never succeeds on its own.',
   }),

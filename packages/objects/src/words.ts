@@ -1351,10 +1351,10 @@ export const TRANSCRIPT_ORIGINS = [
 export type TranscriptOrigin = (typeof TRANSCRIPT_ORIGINS)[number];
 
 /**
- * The label of a command `nemia decide` offers on a run awaiting a person (`DecideCommand`, decide.ts): merge it, drop it, read it, once
- * more, refresh, approve, send back, forget it.
+ * The label of a command `nemia decide` offers on a run awaiting a person (`DecideCommand`, decide.ts): merge it, drop it, read it,
+ * refresh, approve, send back, answer, forget it.
  */
-export const DECIDE_LABELS = ['merge it', 'drop it', 'read it', 'once more', 'refresh', 'approve', 'send back', 'forget it'] as const;
+export const DECIDE_LABELS = ['merge it', 'drop it', 'read it', 'refresh', 'approve', 'send back', 'answer', 'forget it'] as const;
 export type DecideLabel = (typeof DECIDE_LABELS)[number];
 
 /** Which of its three the lesson line of a decision is (`Lesson`, decide.ts): written where the next agent reads, nothing, or not known. */

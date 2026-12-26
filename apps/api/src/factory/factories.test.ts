@@ -276,7 +276,7 @@ describe('a person works in a factory with hires: the listing names what is unfi
       assert.deepEqual(
         (await linesOf(app, id)).workflowPage,
         address,
-        "the lines read beside its object (`…/lines`) give the address of the run's workflow page, in its factory, which the run object and the RunList leave out",
+        "the lines read beside its object (`…/lines`) give the address of the run's workflow page, in its factory, which the run object and a plain RunList leave out",
       );
 
       const page = await get<WorkflowStepPage>('/api/namespaces/hired/workflows/alpha/steps/implement');

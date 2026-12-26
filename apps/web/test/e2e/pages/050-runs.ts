@@ -101,13 +101,19 @@ const TWO_READS = [
   `/api/runs?limit=${FINISHED_SIZE}&fieldSelector=${FINISHED_SELECTOR}`,
 ];
 
-/** The page asks its two reads of the RunList by state, and never the whole list. */
+/** A read of one run's record (`/api/runs/<id>/record`). */
+const RECORD_READ = /^\/api\/runs\/[^/?]+\/record/;
+
+/** The page asks its two reads of the RunList by state, never the whole list, and no run's record, however many finished rows it draws. */
 async function twoReads(page: Page) {
   const asked = await asksOf(page);
   for (const read of TWO_READS)
     if (!asked.includes(read)) throw new Refused(`the Runs page asks GET ${read} — it asked ${[...new Set(asked)].join(', ')}`);
   if (asked.includes(`/api/runs?limit=${LIST_PAGE.most}`))
     throw new Refused('the Runs page never asks GET /api/runs, the whole list — it did');
+  const records = asked.filter((read) => RECORD_READ.test(read));
+  if (records.length)
+    throw new Refused(`the Runs page asks for no run's record — of ${asked.length} requests, it asked ${records.join(', ')}`);
 }
 
 /** The three sections, by their names. */
@@ -859,7 +865,7 @@ async function rowsSay(page: Page, open: OpenRuns, finished: FinishedPage, given
 }
 
 /**
- * Where a finished run's workflow link leads: its workflow's page in the run's place where its lines page one (`workflowPage`), else the
+ * Where a finished run's workflow link leads: its workflow's page in the run's place where the list says one (`workflowPage`), else the
  * Workflows page.
  */
 const workflowAddress = (workflowPage: WorkflowPageAddress | null) =>
@@ -897,15 +903,8 @@ async function workflowsSay(page: Page, finished: FinishedPage) {
     title: folders[i] ?? '',
     href,
   }));
-  const pages = await Promise.all(
-    finished.runs.map(
-      async (run) =>
-        (await answered<{ lines: { workflowPage: WorkflowPageAddress | null } }>(page, `/api/runs/${run.id}/record?include=lines`)).lines
-          .workflowPage,
-    ),
-  );
   const wrong = finished.runs.flatMap((run, i) => {
-    const want = workflowAddress(pages[i] ?? null);
+    const want = workflowAddress(run.workflowPage);
     const got = addressParts(said[i]?.href ?? '');
     return said[i]?.title === run.workflowDir && JSON.stringify(got) === JSON.stringify(want)
       ? []
@@ -921,7 +920,7 @@ async function workflowsSay(page: Page, finished: FinishedPage) {
     throw new Refused(`and each run's title cut to its room is whole on hover — ${titled.join(', ')}`);
   const [first] = finished.runs;
   if (!first) throw new Refused('the seed holds a finished run, to press its workflow');
-  const want = workflowAddress(pages[0] ?? null);
+  const want = workflowAddress(first.workflowPage);
   await links.first().click();
   await page.waitForURL((url) => url.pathname === want.path, { timeout: WAIT_MS });
   const at = addressParts(page.url());

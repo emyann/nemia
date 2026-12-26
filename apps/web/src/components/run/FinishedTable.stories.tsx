@@ -1,9 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { http, HttpResponse } from 'msw';
 import { expect, waitFor } from 'storybook/test';
 import { finishedOf } from '@/lib/api/runs';
 import { titleOf } from '@/lib/factory';
-import { finishedList, linesOf, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
+import { finishedList, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { rowOpens, standing, tipInRow } from '../../../.storybook/play';
 import { FinishedTable } from './FinishedTable';
 
@@ -15,8 +14,6 @@ const meta: Meta<typeof FinishedTable> = {
   title: 'Run/FinishedTable',
   component: FinishedTable,
   args: { page: PAGE, trail: [] },
-  tags: ['network'],
-  parameters: { msw: [http.get('/api/runs/:name/record', ({ params }) => HttpResponse.json({ lines: linesOf(String(params.name)) }))] },
   render: (args) => (
     <div style={{ width: 1100 }}>
       <FinishedTable {...args} />

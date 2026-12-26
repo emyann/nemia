@@ -349,6 +349,7 @@ const finished = (name: string, brief: string, workflow: keyof typeof STEPS_OF, 
       state: 'finished',
       finishedAt: before(ago),
       outcome: 'succeeded',
+      workflowPage: { from: 'user', workflow, factory: null, repo: null },
     },
   });
 

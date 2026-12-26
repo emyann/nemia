@@ -363,6 +363,7 @@ export const finished: FinishedPage = {
         finishedAt: at,
         outcome: 'succeeded' as const,
         clock: null,
+        workflowPage: null,
       };
     })(),
   ],

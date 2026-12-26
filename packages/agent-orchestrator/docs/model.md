@@ -177,6 +177,7 @@ erDiagram
   Step {
     TaskId taskId FK
     object conditions "optional"
+    object earlierConditions "optional"
     object route "optional"
     unknown sent "optional"
     object join "optional"

@@ -2114,9 +2114,8 @@ and `drainSessions(null)` lifts it; anything else is refused `DrainRefused`. It 
 daemon's restart, which puts and lifts that one, never holds or releases a job. Every job's own process reads it on each poll
 (`bin/ae-claude-job.ts`): a call in flight finishes, and the next call of the main thread waits at its `PreToolUse` hook, as an
 attached session's does under a let-go; a sub-agent's call is never held. The drain has a folder of its own, made before a job starts and
-given to a walled job to read, so a pause put or lifted while it runs is seen behind the wall. It is put and lifted at its former path too,
-`runs/attached/sessions-drain.json`, for the jobs at work that were told that one. The job writes what it does in its run's own folder (`<name>.own/hold`:
-`calling`, `draining`, `heldBack`), which each look reads into its sighting (`heldBack` on the view).
+given to a walled job to read, so a pause put or lifted while it runs is seen behind the wall. The job writes what it does in its
+run's own folder (`<name>.own/hold`: `calling`, `draining`, `heldBack`), which each look reads into its sighting (`heldBack` on the view).
 
 Past the drain's grace with a call still in flight, or held past `JOB_HOLD_MS` (23 h, under Claude Code's 24 h hook timeout,
 `HOOK_HOLD_S`), the job **parks**: `parked` on its hold file with the call it cut, then the SDK's `interrupt()` and the end of its
@@ -2420,7 +2419,7 @@ of pure code sits beside it.
 | `src/harness/detached/output.ts` | what a detached session's output says: a Claude Code job's result and stream, decoded by `stream.ts` or refused, read for closeout, usage (every model's, `modelUsage`, else the main thread's), cost, a spent budget and denials, and the stream for the skills loaded and the files touched |
 | `src/harness/detached/harness-io.ts` | what a detached harness's command is told of the files its runner named for it (`HarnessIO`): the closeout's schema and answer, the MCP config, the spawn request, a Claude Code job's bridge file, and its hold file, the sessions' drain and the hold's bounds |
 | `src/harness/detached/spawn-files.ts` | the files a spawn clears and writes beside a run before the worker is launched, and what they say to the harness (`spawnFiles`, `HarnessIO`): the closeout's schema, the MCP config, what the spec prepares, and the spawn request a spec that reads one is given (`needsRequest`); and the stdin the worker writes (`spawnInput`) |
-| `src/harness/detached/own-folder.ts` | a run's own folder, `<run>.own/`, the one place under `runs/` its walled session writes: its name, its making anew at a spawn (`ownFolderMade`), and where a file of it is read (`writtenFile`), at its former place beside the run file for a run started before there was such a folder |
+| `src/harness/detached/own-folder.ts` | a run's own folder, `<run>.own/`, the one place under `runs/` its walled session writes: its name, its making anew at a spawn (`ownFolderMade`), and where a file of it is read (`writtenFile`) |
 | `src/harness/detached/run-file.ts` | a detached run's file as the worker and the spawn write it: its schema (`RunFileSchema`), its read (`runFileIn`), the first one a spawn writes, and its state as a sighting says it, its heartbeat's lease (`STALE_MS`, `leaseWord`, proved by `contracts/lease.contract.ts`) included |
 | `src/harness/detached/launched.ts` | who a detached run's worker is: the process the spawn launched, by its pid, start and boot (`writeLaunched`, `.launched`), and whether a look finds it running, gone or cannot tell (`workerSeen`) |
 | `src/harness/detached/left.ts` | what an ended detached run left in its harness's process group (`groupLeft`), the first time a stop was asked of it (`firstAsked`, `.stop`), and the signal it is sent (`leftSignal`, proved by `contracts/left.contract.ts`) |
@@ -2510,7 +2509,7 @@ of pure code sits beside it.
 | `test/telemetry.test.ts` | what a session is handed to export: the collector, the labels with the task's id and the filing's trace through the engine, Claude Code's variables in a job's environment, no child inheriting the engine's own, and each refusal — the real worker, a scratch collector and a stub `claude` on `PATH` |
 | `src/core/engine/counted.test.ts` | a long-lived attempt's counts journalled once a reading, none for a job, and how `fold` and the view read them |
 | `src/core/engine/journal.test.ts` | the store and the feed's cursor, and a journal written before the harness's arguments were one `config`, read in today's shape |
-| `src/core/engine/drain.test.ts` | the sessions' drain put and lifted at its path and its former one, and alone in its own folder |
+| `src/core/engine/drain.test.ts` | the sessions' drain put and lifted, alone in its own folder |
 | `src/core/engine/drain.ts` | the store's drain record: its files' places, the sessions' drain in a folder of its own, written by `replaceFile` and decoded by schema; a harness's sessions are held by it where the harness declares `drain` |
 | `src/core/own-bytes.ts` | the read of a file a session can write (`ownBytesOf`): no link followed, no FIFO waited on, and none but a regular file read |
 | `src/core/replace.ts` | `replaceFile`, the one write-to-a-temporary-then-rename of the runtime's files, with fsync where asked |

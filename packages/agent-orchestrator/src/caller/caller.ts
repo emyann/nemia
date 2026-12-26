@@ -43,12 +43,6 @@ export const grantCallerOf = (caller: ProposalCaller) =>
       }) satisfies GrantCaller;
 
 /**
- * The name a caller's proposals are minted under: its user's name, or its agent's.
- * @param caller Who calls: a user by its name, or an agent by its name.
- */
-export const proposerOf = (caller: ProposalCaller) => (caller.kind === 'agent' ? caller.agent : caller.name);
-
-/**
  * The actor a write by `caller` records: a user, under the name of the token presented where one was; an agent under its name, with its
  * session's run and step where it has them. A key with no value is left out.
  * @param caller Who calls: a user or an agent, with the token it presented and its session's run and step where it has them.

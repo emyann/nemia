@@ -3,15 +3,15 @@
  * (`GET /api/runs/:runId/decision`, `objects`' `RunDecision`, the one read model the board reads too) and its screen printed — what it
  * waits on, or what it produced: the over-budget line, what each branch touched, the lesson, the check-affecting diffs in full, what each
  * step consumed, where each branch stands, the collisions, the files each step waiting on you handed on, the questions it asks, numbered as
- * `--answer` names them, and the commands it leaves a person, numbered. At a terminal it then asks which
- * to run: a `nemia` command is run as this client runs that verb, the words a placeholder holds (`"<objection>"`) asked first; a `git`
- * command is printed and never run. Off a terminal it prints and runs nothing.
+ * `--answer` names them, what stops each step with the ways out of it, and the commands it leaves a person, numbered. At a terminal it
+ * then asks which to run: a `nemia` command is run as this client runs that verb, the words a placeholder holds (`"<objection>"`)
+ * asked first; a `git` command is printed and never run. Off a terminal it prints and runs nothing.
  *
  * `--local` is refused by the route, as for every command; `--sensitive <globs>` is sent as the read's `?sensitive=`. It prints the diffs
  * the decision shows in full, so it asks for them whole (`?diffs=*`): the api answers none whole unless asked.
  */
 import readline from 'node:readline';
-import { DECIDE_WORDS, type DecideCommand, type Decidable, type DecisionQuestion, type RunDecision } from 'objects';
+import { type Blocker, DECIDE_WORDS, type DecideCommand, type Decidable, type DecisionQuestion, type RunDecision } from 'objects';
 import { Refused } from '../refused.ts';
 import { asked } from '../objects.ts';
 import { textArg } from '../commands/requests.ts';
@@ -140,6 +140,22 @@ const gateFileLines = (d: Decidable, runId: string) =>
         ],
   );
 
+/** A remedy under its name: its commands in order, or what to do in words and where it is read. */
+const remedyLines = (remedy: Blocker['remedies'][number], at: number) => [
+  `  ${remedy.name}${at === 0 ? '  (recommended)' : ''}`,
+  ...('acts' in remedy
+    ? remedy.acts.map(({ line }) => `    ${line}`)
+    : [`    ${remedy.hint}`, ...(remedy.link === undefined ? [] : [`    ${remedy.link}`])]),
+];
+
+/** What stops each step waiting on you, by its check: what went wrong, then the ways out of it, the recommended first. */
+const blockerLines = (d: Decidable) =>
+  (d.blockers ?? []).flatMap(({ step, check, blocker }) => [
+    `${step} is stopped by ${check} (${blocker.reason})`,
+    ...blocker.message.split('\n').map((line) => `  ${line}`),
+    ...blocker.remedies.flatMap(remedyLines),
+  ]);
+
 /** A command as offered: its number, its label, the line, and the sentence it ends with. */
 const offered = (c: DecideCommand, at: number) => `${at + 1}. ${c.label}: ${c.command}${c.said !== null ? `  — ${c.said}` : ''}`;
 
@@ -177,6 +193,7 @@ export function decisionLines(runId: string, decision: RunDecision) {
     questionLines(d),
     changeLines(d, runId),
     gateFileLines(d, runId),
+    blockerLines(d),
     d.commands.map(offered),
   ].filter((lines) => lines.length);
   return body(sections.flatMap((lines, at) => (at === 0 ? lines : ['', ...lines])));

@@ -502,6 +502,7 @@ describe.skipIf(cannot !== undefined && !process.env.CI)("the store's pause, beh
       const drainFile = sessionDrainFile(dirs.root);
       const attached = path.join(dirs.root, 'runs', 'attached');
       putSessionDrain(dirs.root, { graceMs: LONG_GRACE_MS });
+      fs.mkdirSync(attached, { recursive: true });
       fs.writeFileSync(path.join(attached, 'planted.json'), 'their words');
       const before = fs.readFileSync(drainFile, 'utf8');
       const folder = path.dirname(drainFile);

@@ -7,9 +7,8 @@
  * workflows, rules, instruction and the settings its workflows and template declare, judged by `settingsAsked`), never what of a Factory is
  * the person's nor an agent's custom instructions; each at the version it was
  * read at, still the one served — then its changes, what each does to access (`accessOf`, `accessChange`) and whether the whole
- * widens it, written as a proposal that waits, named by the machinery and proposed by the caller, never by the body.
+ * widens it, written as a proposal that waits, named from its title and proposed by the caller, never by the body.
  */
-import { randomBytes } from 'node:crypto';
 import { Effect, Result, Schema } from 'effect';
 import {
   AgentSpec,
@@ -43,9 +42,10 @@ import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folde
 import { currentOf, readFresh, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
 import { PROPOSAL_INITIAL } from '../proposal/index.ts';
-import { proposerOf, type ProposalCaller } from '../caller/index.ts';
+import type { ProposalCaller } from '../caller/index.ts';
 import { skillFilesRefusal } from '../skills/index.ts';
 import { readResolutions } from '../factory/applied/applied.store.ts';
+import { runId } from '../record/record.store.ts';
 
 /**
  * What a proposal of the Factory may change: its attached workflows, its rules, its instruction and its settings, by name: each one named
@@ -238,17 +238,6 @@ const objectsChecked = (objects: readonly ProposedObject[], factory: string) => 
 };
 
 /**
- * A proposal's name: its proposer and five lowercase letters or digits.
- * @param proposer Who proposes, as the name's first part.
- */
-const proposalNameOf = (proposer: string) => {
-  const letters = randomBytes(5)
-    .reduce((word, byte) => word + (byte % 36).toString(36), '')
-    .slice(0, 5);
-  return `${proposer}-${letters}`;
-};
-
-/**
  * The access a Factory `object`'s settings change, each step and file apart, judged as they are asked (`settingsAsked`); none for no
  * settings.
  */
@@ -389,8 +378,8 @@ export const proposedByOf = (caller: ProposalCaller) =>
  * @param place Where the definitions are read and judged.
  * @param saved Whether the proposal is a save (`saveProgram`): its Workflow is always checked when filed, as it is applied against the tree
  * as it is.
- * @param named The name the proposal is made under, where one is fixed (a gate's `<run>-<node>-<item>`); a name of the proposer's own
- * where none.
+ * @param named The name the proposal is made under, where one is fixed (a gate's `<run>-<node>-<item>`); where none, one made from
+ * its title as a card's is (`runId`), which is `run-` and its random letters for a title with no letter or digit.
  */
 export const proposalMade = Effect.fn('proposalMade')(function* (
   caller: ProposalCaller,
@@ -420,12 +409,11 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
   const judged =
     saved || (!spec.objects.some((object) => JUDGED_AGAINST.has(object.kind)) && readResolutions(place.home, factory) === undefined);
   for (const object of spec.objects) changes.push(yield* changeOf(place, factory, object, judged));
-  const proposer = proposerOf(caller);
   const proposal: ProposalMade = {
     apiVersion: API_VERSION,
     kind: 'Proposal',
     metadata: {
-      name: named ?? proposalNameOf(proposer),
+      name: named ?? runId(spec.title),
       namespace: factory,
       creationTimestamp: new Date().toISOString(),
       resourceVersion: '',

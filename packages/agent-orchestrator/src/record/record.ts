@@ -23,6 +23,7 @@ import type {
   DutyPhase,
   PlaceKind,
   ProposalAct,
+  Remedy,
   RunPhase,
   StepStatusWord,
   TryCause,
@@ -426,6 +427,8 @@ export type ConditionWritten = {
   readonly subject?: string;
   /** The web address that opens the subject (`--link`); absent where the writer gave none. */
   readonly link?: string;
+  /** The ways out the writer gave with a False (`--remedies`), the recommended one first; absent where it gave none. */
+  readonly remedies?: Remedy[];
 };
 
 /**
@@ -452,6 +455,11 @@ export type StepRecord = {
    * written into it (`withConditions`). Absent where nothing was written for this try.
    */
   conditions?: Readonly<Record<string, ConditionWritten>>;
+  /**
+   * The conditions written for the step's earlier tries, by the try's number and then by name, composed as `conditions` is and never
+   * written: the record of what was said of each. Absent where nothing was written for one.
+   */
+  earlierConditions?: Readonly<Record<string, Readonly<Record<string, ConditionWritten>>>>;
   /** The route a condition answered on the try it is on, written once per try by the tick. Absent on any other step. */
   route?: RouteRecord;
   /**

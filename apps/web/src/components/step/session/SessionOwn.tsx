@@ -88,13 +88,8 @@ function Told({ told, marks }: { told: Extract<Own, { what: 'told' }>; marks: st
 function ToSaid({ marks }: { marks: string }) {
   const away = use(SaidAway);
   if (away === null) return null;
-  const look = { variant: 'outlined', size: 'xsmall', ...mark(marks, 'to-said') } as const;
-  return 'href' in away ? (
-    <Button {...look} href={away.href}>
-      Read it
-    </Button>
-  ) : (
-    <Button {...look} onPress={away.onPress}>
+  return (
+    <Button {...away} {...mark(marks, 'to-said')} variant="outlined" size="xsmall">
       Read it
     </Button>
   );

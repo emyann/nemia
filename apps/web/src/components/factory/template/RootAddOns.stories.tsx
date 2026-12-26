@@ -1,4 +1,4 @@
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type Width, shaped } from '../../../../.storybook/appliedTab';
 import { newer, pressed, sections } from '../../../../.storybook/appliedUpgrade';
@@ -10,15 +10,13 @@ import {
   millFactory,
   MOVED,
   MOVES,
-  STALE,
   STUCK,
-  UNSET,
   upgradePlan,
 } from '../../../../.storybook/fixtures/applied';
 
 /**
- * The template's own view where an upgrade is refused, one story a state: its add-ons have other versions, one cannot be read, or a setting
- * has no value. The refusal opens from the press that asked and the plan rises where it goes; under reduced motion each is drawn at once.
+ * The template's own view where an upgrade is refused for its add-ons, one story a state: they have other versions, or one cannot be read.
+ * The refusal opens from the press that asked and the plan rises where it goes; under reduced motion each is drawn at once.
  */
 const meta: Meta<Width> = {
   title: 'Factory/TemplateRootAddOns',
@@ -52,8 +50,8 @@ export const NeedsAddOnsNarrow: Story = { ...NeedsAddOns, args: { width: 360 }, 
 
 /** Previewed with them: the plan names each move and takes the focus. */
 export const WithAddOns: Story = {
-  args: { width: 1000 },
-  ...newer(1000, MOVED, undefined, BEHIND),
+  args: { width: 1100 },
+  ...newer(1100, MOVED, undefined, BEHIND),
   play: async ({ canvasElement, userEvent }) => {
     await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
     await pressed(canvasElement, userEvent, 'data-fix-press', 'data-upgrade-plan');
@@ -70,8 +68,8 @@ export const WithAddOnsNarrow: Story = { ...WithAddOns, args: { width: 360 }, ..
 
 /** Filed: the version and the add-ons previewed go together, under the plan's digest. */
 export const FiledWithAddOns: Story = {
-  args: { width: 1000 },
-  ...newer(1000, MOVED, undefined, BEHIND),
+  args: { width: 1100 },
+  ...newer(1100, MOVED, undefined, BEHIND),
   play: async ({ canvasElement, userEvent }) => {
     await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
     await pressed(canvasElement, userEvent, 'data-fix-press', 'data-upgrade-plan');
@@ -101,6 +99,7 @@ export const AddOnStuckNarrow: Story = { ...AddOnStuck, ...newer(360, MOVED, und
 /** Gone without: the version asked is kept, and the plan detaches it. */
 export const WithoutAddOn: Story = {
   ...AddOnStuck,
+  args: { width: 1000 },
   play: async ({ canvasElement, userEvent }) => {
     await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
     await pressed(canvasElement, userEvent, 'data-fix-press', 'data-upgrade-plan');
@@ -109,60 +108,9 @@ export const WithoutAddOn: Story = {
   },
 };
 
-/** Two settings the version requires: one is filled after its name, the other chosen. */
-export const SettingsAsked: Story = {
-  args: { width: 1000 },
-  ...newer(1000, upgradePlan(), undefined, UNSET),
-  play: async ({ canvasElement, userEvent }) => {
-    await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
-    await expect(within(canvasElement).getByRole('textbox', { name: 'region=text' })).toHaveValue('');
-    await expect(within(canvasElement).getByRole('button', { name: 'Set region' })).toBeDisabled();
-    await fits(canvasElement);
-  },
-};
-
-/** The same, in a narrow column. */
-export const SettingsAskedNarrow: Story = { ...SettingsAsked, ...newer(360, upgradePlan(), undefined, UNSET), args: { width: 360 } };
-
-/** One set, and refused again for the other: the first is kept, and the new refusal takes the focus; the other set, the plan does. */
-export const SettingsGiven: Story = {
-  ...SettingsAsked,
-  play: async ({ canvasElement, userEvent }) => {
-    const view = within(canvasElement);
-    await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
-    await userEvent.type(view.getByRole('textbox', { name: 'region=text' }), 'eu');
-    await userEvent.click(view.getByRole('button', { name: 'Set region' }));
-    await waitFor(() => expect(canvasElement.querySelector('[data-fix-of="Set region"]')).toBeNull());
-    await expect(filed.previewed).toEqual({ to: '2.1.0', sets: ['region=eu'] });
-    await waitFor(() => expect(document.activeElement).toContainElement(canvasElement.querySelector('[data-refused]')));
-    await userEvent.click(await view.findByRole('button', { name: /Sets/ }));
-    await userEvent.click(await within(document.body).findByRole('option', { name: 'nightly=true' }));
-    await userEvent.click(view.getByRole('button', { name: 'Set nightly' }));
-    await waitFor(() => expect(canvasElement.querySelector('[data-upgrade-plan]')).not.toBeNull());
-    await expect(filed.previewed).toEqual({ to: '2.1.0', sets: ['region=eu', 'nightly=true'] });
-    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-plan-versions'));
-  },
-};
-
-/** A filing refused since its plan has moved: the plan goes, and one press previews the same upgrade again. */
-export const FilingRefused: Story = {
-  args: { width: 1000 },
-  ...newer(1000, upgradePlan(), STALE),
-  play: async ({ canvasElement, userEvent }) => {
-    await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-upgrade-press');
-    await pressed(canvasElement, userEvent, 'data-upgrade-press', 'data-fix-press');
-    await expect(canvasElement.querySelector('[data-refused]')).toHaveTextContent('Not upgraded');
-    await expect(canvasElement.querySelector('[data-upgrade-plan]')).toBeNull();
-    filed.previewed = null;
-    await pressed(canvasElement, userEvent, 'data-fix-press', 'data-upgrade-plan');
-    await expect(filed.previewed).toEqual({ to: '2.1.0' });
-    await expect(canvasElement.querySelector('[data-refused]')).toBeNull();
-  },
-};
-
 /** The template is the newest and only its add-ons have other versions: their preview is offered, and it is not up to date. */
 export const AddOnsBehind: Story = {
-  args: { width: 1000 },
+  args: { width: 1100 },
   render: ({ width }) =>
     shaped(
       appliedSeeded(

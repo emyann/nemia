@@ -69,6 +69,10 @@ export const Lead: Story = {
     const field = within(canvasElement).getByRole('textbox', { name: 'region=text' });
     await userEvent.type(field, 'eu');
     await expect(field).toHaveValue('eu');
+    const lead = canvasElement.querySelector('[data-field-lead]')!.getBoundingClientRect();
+    const typed = field.getBoundingClientRect();
+    await expect(typed.left, 'what is typed follows on the same line').toBeGreaterThanOrEqual(lead.right);
+    await expect(typed.top).toBeLessThan(lead.bottom);
   },
 };
 

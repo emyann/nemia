@@ -46,14 +46,14 @@ async function answer(page: Page, asked: Locator) {
   await settled(page);
 }
 
-/** That the closeout, read once approved, frames each option the person chose and says who answered, with nothing to press. */
-async function answeredIn(read: Locator) {
+/** That the closeout, read once approved, frames each option the person chose and says `actor` answered, with nothing to press. */
+async function answeredIn(read: Locator, actor: Actor) {
   const { cut, where } = ASKING;
   await expectVisible(read.locator('[data-questions-state="settled"]'), 'the approved closeout shows its questions answered');
   const chosen = await read.locator('li[data-chosen]').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-option')));
   if (chosen.join() !== [cut.recommended, where.options[1].label].join())
     throw new Refused(`the closeout marks what the person chose, and that alone — it marks ${JSON.stringify(chosen)}`);
-  await expectVisible(read.locator('[data-given]', { hasText: `Answered by operator` }), 'and says who answered');
+  await expectVisible(read.locator('[data-given]', { hasText: `Answered by ${actorWords(actor)}` }), 'and says who answered');
   await expectVisible(read.locator('[data-given]', { hasText: ASKING.note }), 'with their note');
   await expectCount(read.locator('[data-questions] :is(input, textarea, button)'), 0, 'with nothing left to answer');
 }
@@ -115,7 +115,8 @@ export default {
       const approval = askIn(`approve-${gated}-1`);
       const answeredBy = (actor: Actor | undefined) => `Answered by: ${actor ? actorWords(actor) : 'nobody'}`;
       const words = [`The person's answers to ${gated}'s questions:`, ...blocks, `Note: ${ASKING.note}`, answeredBy(approval.actor)];
-      if (!approval.actor || approval.message !== words.join('\n\n'))
+      const { actor } = approval;
+      if (!actor || approval.message !== words.join('\n\n'))
         throw new Refused(`the approval's words are the answers, in the package's words — it holds ${JSON.stringify(approval)}`);
       await expectVisible(
         (await openedPart(page, gated)).locator(`section[aria-label="The approval of ${gated}"] [data-words]`, {
@@ -124,7 +125,7 @@ export default {
         `the approval shows in ${gated}'s part, its words the answers`,
       );
 
-      await readCloseout((await openedPart(page, gated)).locator('[data-part-gave]'), 'open', answeredIn);
+      await readCloseout((await openedPart(page, gated)).locator('[data-part-gave]'), 'open', (read) => answeredIn(read, actor));
 
       dropStoredAsks(id);
       fed(id, gated, 'awaiting approval');

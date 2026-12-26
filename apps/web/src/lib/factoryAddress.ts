@@ -25,8 +25,11 @@ const OLD_PAGES: readonly { at: RegExp; rest: (match: RegExpExecArray) => string
   { at: /^\/agents\/skills\/(factory|repo)\/([^/]+)$/, rest: (match) => `/skills/${match[2]}`, adds: fromSearch },
 ];
 
-/** The pages of one object, a run, its step or a card, whose `?factory=` is dropped, the object's own loader deciding where it belongs. */
-const OBJECT_PAGES: readonly RegExp[] = [/^\/runs\/[^/]+$/, /^\/runs\/[^/]+\/steps\/[^/]+$/, /^\/inbox\/[^/]+$/];
+/**
+ * The pages of one object, a run, its step, that step's session or a card, whose `?factory=` is dropped, the object's own loader deciding
+ * where it belongs.
+ */
+const OBJECT_PAGES: readonly RegExp[] = [/^\/runs\/[^/]+$/, /^\/runs\/[^/]+\/steps\/[^/]+(?:\/session)?$/, /^\/inbox\/[^/]+$/];
 
 /**
  * Where an address of before the factory's paths goes, its `?factory=` naming a factory: the page's path under that factory, every other
@@ -61,6 +64,39 @@ export function objectHome(rest: string, namespace: string | undefined, at: stri
   if (home === at) return undefined satisfies string | undefined as string | undefined;
   return (home === undefined ? rest : factoryPath(home, rest)) satisfies string | undefined as string | undefined;
 }
+
+/** The search a link to a step or its session keeps: the try each step shows, as the address names it (`?try=`). */
+const trySearchOf = (tries: string | undefined) => (tries === undefined ? {} : { try: tries });
+
+/**
+ * A link to the page of a run's step: under its factory's path, or at the store's level for the default factory.
+ *
+ * @param factory the factory the run is in, none for the default one
+ * @param runId the run's id
+ * @param step the step's name
+ * @param tries the try each step shows, as the address names it, kept in the link; none where it names none
+ */
+export const stepLink = (factory: string | null | undefined, runId: string, step: string, tries: string | undefined) =>
+  factory
+    ? linkOptions({ to: '/factories/$factory/runs/$runId/steps/$step', params: { factory, runId, step }, search: trySearchOf(tries) })
+    : linkOptions({ to: '/runs/$runId/steps/$step', params: { runId, step }, search: trySearchOf(tries) });
+
+/**
+ * A link to the page of a step's session: under its factory's path, or at the store's level for the default factory.
+ *
+ * @param factory the factory the run is in, none for the default one
+ * @param runId the run's id
+ * @param step the step's name
+ * @param tries the try each step shows, as the address names it, kept in the link; none where it names none
+ */
+export const sessionLink = (factory: string | null | undefined, runId: string, step: string, tries: string | undefined) =>
+  factory
+    ? linkOptions({
+        to: '/factories/$factory/runs/$runId/steps/$step/session',
+        params: { factory, runId, step },
+        search: trySearchOf(tries),
+      })
+    : linkOptions({ to: '/runs/$runId/steps/$step/session', params: { runId, step }, search: trySearchOf(tries) });
 
 /** The search a factory's page keeps beside its path: the repository it reads, where it names one. */
 const repoSearch = (place: PagePlace) => (place.repo ? { repo: place.repo } : {});

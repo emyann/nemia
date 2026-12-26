@@ -57,6 +57,7 @@ async function madeFactory(page: Page) {
 }
 
 /**
+<<<<<<< HEAD
  * The api's answer to the upgrade that `act` makes the sheet ask, a dry run or the filing. The wait is armed before `act` and held with
  * it, so an `act` that fails is the page's failure, and the wait it leaves behind, refused as the page closes, is nobody's uncaught one.
  * @param page The page the sheet is open on.
@@ -86,6 +87,19 @@ async function upgradeAsked(page: Page, kind: 'dry run' | 'filing', act: () => P
 async function previewed(page: Page, act: () => Promise<void>) {
   await upgradeAsked(page, 'dry run', act);
   await expectCount(page.locator('[data-add-on-reading]'), 0, 'the dry run is drawn');
+=======
+ * Makes a change that asks the sheet's dry run, and waits for its answer and for the sheet to have drawn it: the line that says it is
+ * reading goes with the answer, and moves what stands under it. A change that fails is what is said, not the answer that never came.
+ */
+async function dryRun(page: Page, change: () => Promise<unknown>) {
+  await Promise.all([
+    page.waitForResponse(
+      (r) => r.request().method() === 'POST' && r.url().includes('dryRun') && new URL(r.url()).pathname.endsWith('/upgrade'),
+    ),
+    change(),
+  ]);
+  await expectCount(page.locator('[data-add-on-reading]'), 0, 'the sheet has read what the change brings');
+>>>>>>> main-worktree/HEAD
 }
 
 export default {
@@ -118,20 +132,36 @@ export default {
       await row.getByRole('button', { name: `Add ${BLOCK}`, exact: true }).click();
       const sheet = there.locator('[data-catalog-add-sheet]');
       await expectVisible(sheet, 'the sheet opens');
+<<<<<<< HEAD
       await sheet.getByRole('button', { name: /Factory/ }).click();
       const option = there.getByRole('option', { name: FACTORY, exact: true });
       await previewed(there, () => option.click());
+=======
+      const option = there.getByRole('option', { name: FACTORY, exact: true });
+      await sheet.getByRole('button', { name: /Factory/ }).click();
+      await dryRun(there, () => option.click());
+>>>>>>> main-worktree/HEAD
       await expectVisible(sheet.locator('[data-add-section="brings"]'), "the real dry run's brings");
       await expectVisible(sheet.locator('[data-add-section="starts"]'), 'the start the workflow suggests');
       await photographBothWidths(there, OUT, 'catalog-add', 'sheet');
       const name = sheet.getByRole('textbox', { name: 'Name' });
       await name.fill(RENAMED);
+<<<<<<< HEAD
       await previewed(there, () => name.blur());
       const start = sheet.locator('label', { has: there.getByRole('checkbox') });
       await atRest(start, "the renamed workflow's start comes to rest before it is ticked");
       await previewed(there, () => start.click());
       const press = sheet.locator('[data-upgrade-press]');
       const answer = await upgradeAsked(there, 'filing', () => press.click());
+=======
+      await dryRun(there, () => name.blur());
+      await dryRun(there, () => sheet.getByRole('checkbox').check({ force: true }));
+      const filed = there.waitForResponse(
+        (r) => r.request().method() === 'POST' && !r.url().includes('dryRun') && new URL(r.url()).pathname.endsWith('/upgrade'),
+      );
+      await sheet.locator('[data-upgrade-press]').click();
+      const answer = await filed;
+>>>>>>> main-worktree/HEAD
       if (answer.status() !== 200)
         throw new Refused(`Add files the plan's digest — the api answered ${answer.status()} ${await answer.text()}`);
       const body = JSON.parse(answer.request().postData() ?? '{}') as { renames?: { name: string }[]; accept?: string[]; plan?: string };

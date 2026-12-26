@@ -464,7 +464,9 @@ here.
   mark under the prefix its caller names (`mark`), never a `data-chat-` of its own and never a prefix quoted at the call — hers names
   `chat`, a step's session `session`, and `test/conversation.test.ts` reads both forms off every `.tsx` of the folder — and what is one
   conversation's alone stays in that conversation's folder: hers is `components/nemia/chat/` (her kept message, her asks), a step's session's
-  is `components/step/session/` (its brief, its told turns, its closeout, its bands, its composer). A `Composer` whose `onSend` returns
+  is `components/step/session/` (its page, its brief, its told turns, its closeout, its bands, its composer). The session's page
+  (`SessionPage.tsx`) and the step's (`StepPage.tsx`) both stand on `components/step/StepRead.tsx`, which reads the run and the step
+  and says a run gone or a load failed; the step's page draws no talk. A `Composer` whose `onSend` returns
   a promise holds the words, read-only, until it settles, and keeps them where it is refused; hers returns none, so Enter sends on, and
   the words on their way are drawn in the talk (`lib/chatSending.ts`), and those that did not go are kept, each on its own
   (`lib/chatOutbox.ts`).

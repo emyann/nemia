@@ -134,8 +134,8 @@ export default {
     const f = files();
     try {
       written(f);
-      await page.goto(new URL(`/runs/${STREAMING.id}/steps/${STREAMING.step}`, page.url()).href, { waitUntil: 'load' });
-      const top = page.locator('header[aria-label="The step"]');
+      await page.goto(new URL(`/runs/${STREAMING.id}/steps/${STREAMING.step}/session`, page.url()).href, { waitUntil: 'load' });
+      const top = page.locator('header[aria-label="The session"]');
       await expectVisible(top.locator('[data-following][data-streamed]'), 'the session is followed live, and said streamed');
       const talk = page.getByRole('log', { name: "The step's conversation" });
       const partial = talk.locator('[data-session-partial]');

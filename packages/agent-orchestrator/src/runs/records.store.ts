@@ -30,7 +30,18 @@ import { spentAcceptances, type RoundAsk } from '../status/status.ts';
 import { spentApprovals } from '../wait-point/wait-point.ts';
 import { approvalsKept } from '../gate-files/gate-files.ts';
 import { paused } from '../record/files.store.ts';
-import { approvalHoldOffIn, holdPutIn, markerMethods, ownKey, prunedPutIn, raced, racedOn, type Held, type Opened } from './marks.store.ts';
+import {
+  approvalHoldOffIn,
+  holdPutIn,
+  markerMethods,
+  ownKey,
+  prunedPutIn,
+  pruneStandsIn,
+  raced,
+  racedOn,
+  type Held,
+  type Opened,
+} from './marks.store.ts';
 import {
   acceptanceIn,
   answersIn,
@@ -689,7 +700,8 @@ const id = (run: Run) => run.id;
 
 /**
  * A person's ask written at its name in `open`, the run's pruned mark taken back with it where it says so; an ask already there answered
- * with why it is no ask of its kind, if it is not.
+ * with why it is no ask of its kind, if it is not. One that takes no mark back is not written where the run carries one now, read in the
+ * same transaction: the mark was put after the verb read the run, and no pass honours an ask under it.
  */
 function askWrittenBy(open: Opened) {
   const method: Shape['asks']['write'] = (id, person) =>
@@ -708,6 +720,8 @@ function askWrittenBy(open: Opened) {
               'SELECT doc FROM run_asks WHERE run = ? AND spent = 0 AND name = ?',
               [id, name],
             );
+            if (there === undefined && !person.unprune && (yield* pruneStandsIn(tx, id)))
+              return { written: false, where: key, stray: null, pruned: true } satisfies AskWritten;
             const hold = person.of === 'gate' && there === undefined ? person.hold : undefined;
             if (hold !== undefined && (yield* holdPutIn(tx, id, hold, person.unprune)) === null)
               return { written: false, where: key, stray: null, unheld: true } satisfies AskWritten;

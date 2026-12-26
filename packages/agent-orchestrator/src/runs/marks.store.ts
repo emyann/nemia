@@ -177,6 +177,13 @@ export const holdPutIn = (tx: KeyTxn, id: string, put: Omit<Hold, 'at'>, unprune
   });
 
 /**
+ * Whether the run carries a pruned mark, in `tx`: what the write of an ask that takes none back is refused on.
+ * @param tx The transaction the ask is written in.
+ * @param id The run's id.
+ */
+export const pruneStandsIn = (tx: KeyTxn, id: string) => Effect.map(markerIn(tx, id, 'pruned'), (there) => there !== undefined);
+
+/**
  * The run's pruned mark put, or taken back where `marker` is undefined, in `tx`, as the machine allows: nothing where it does not. Once
  * its worktrees are gone what its setup made is too, so putting the mark has its setup duties asked again before it goes on.
  * @param tx The transaction the mark is one write of.

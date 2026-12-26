@@ -21,7 +21,7 @@ import { stepsOf } from '../steps/steps.verb.ts';
 import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRead } from '../views/views.verb.ts';
 import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
 import { aboveTheWorkflow, approvedCaps, ceilingsOf, laterSteps, proposedBudgets, type StepBudget } from '../budget/budget.ts';
-import { broughtBack } from '../setup/brought-back.store.ts';
+import { broughtBack, unlessPruned } from '../setup/brought-back.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { gateWait } from '../wait-point/wait-point.ts';
@@ -303,7 +303,7 @@ export const approveRun = Effect.fn('approve')(function* (
   const approval: Approval = { step: wait.step, try: wait.try, ...granted };
   const hold = yield* holdFor(run, steps, approval, closeoutReader(views, run, steps)(stepName));
   const mark = yield* broughtBack(run);
-  const written = yield* (yield* WaitPoint).approve(wait, granted, hold ?? undefined, mark);
+  const written = yield* unlessPruned(id, (yield* WaitPoint).approve(wait, granted, hold ?? undefined, mark));
   const file = written.where;
   if (!written.written) {
     const { stray } = written;

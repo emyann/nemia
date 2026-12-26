@@ -29,6 +29,7 @@ const SAID = {
   labelRule: MENDS.labelRule(),
   missingLabels: MENDS.missingLabels(['one', 'two'], 'https://github.com/o/r'),
   several: MENDS.several(PR, BRANCH),
+  severalMerged: MENDS.severalMerged(PR, BRANCH, BRANCH),
   draft: MENDS.draft(PR),
   otherBase: MENDS.otherBase(PR, BRANCH),
   noBranch: MENDS.noBranch(PR, BRANCH),
@@ -52,11 +53,12 @@ const SAID = {
   git: MENDS.git('/a/folder'),
 } satisfies Record<keyof typeof MENDS, Mend>;
 
-test('each step outside Nemia is a hint Nemia takes, then the recheck of the step', () => {
+test('each step outside Nemia is a hint Nemia takes, then the recheck of the step, or the end of a run no recheck could pass', () => {
   for (const [name, mend] of Object.entries(SAID)) {
     const remedies = mended(AT, mend);
     assert.ok(taken(remedies), name);
-    assert.deepEqual(commandsOf({ remedies }), [`nemia retry ${AT.id} land --recheck`], name);
+    const ends = ['squashed', 'severalMerged'].includes(name);
+    assert.deepEqual(commandsOf({ remedies }), [ends ? `nemia cancel ${AT.id}` : `nemia retry ${AT.id} land --recheck`], name);
     assert.equal('link' in remedies[0], 'link' in mend, name);
   }
 });

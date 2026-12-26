@@ -16,6 +16,7 @@ import type { Run } from 'objects';
 import { credentialKeptNow } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { asked } from './ci-watch.ts';
+import { ruleOf, settable } from '../add-ons/github-landing/carried/label-rules.ts';
 import { type Rule, bareOrigin, ghIn, gitIn, listed, tip } from './origin.ts';
 import { GITHUB_CARRIED, storeEnv, TEMPLATES } from './template.ts';
 
@@ -205,4 +206,38 @@ test('a run no label rule matches stops with the whole reason and one fix, and i
   assert.equal(tip(BARE, branch), head);
   assert.equal(asked(gh.calls(), 'pr create').length, 1);
   assert.equal(readRun(id).status.steps[0]?.check?.condition?.status, 'True');
+});
+
+test('a rule is taken where `nemia label` takes its label, and refused, or left out of the choices, where it does not', () => {
+  const id = /^(\S+)\s/.exec(nemia('start', 'Label it.', '--workflows', 'builds', '--factory', 'acme'))?.[1] ?? '';
+  const kept = ['run', 'step', 'agent', 'kind', 'reason', 'on', 'via', 'type', 'waits', 'source', 'message', 'factory', 'workflow'];
+  const labels = [
+    ...kept.map((key) => `${key}=x`),
+    '-a=x',
+    'a-=x',
+    'a/b/c=x',
+    'A.b/c=x',
+    '/a=x',
+    `${'a'.repeat(64)}=x`,
+    'a=-x',
+    'a=x/y',
+    `a=${'x'.repeat(64)}`,
+    'a=x',
+    'team.example/kind=x',
+    'A_b.c=X-1',
+    `${'a'.repeat(63)}=${'x'.repeat(63)}`,
+  ];
+  const verb = labels.map((label) => {
+    const child = spawnSync(path.join(gh.bin, 'nemia'), ['label', `runs/${id}`, label, '--overwrite'], {
+      env,
+      cwd: REPO,
+      encoding: 'utf8',
+    });
+    return [label, child.status === 0];
+  });
+  const read = labels.map((label) => {
+    const { rule } = ruleOf(`${label}:bug`);
+    return [label, rule !== undefined && settable(rule)];
+  });
+  assert.deepEqual(read, verb);
 });

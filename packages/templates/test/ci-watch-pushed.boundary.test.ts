@@ -307,6 +307,16 @@ describe('REFUSED for a person: what no try answers, nothing pushed', () => {
     },
     { what: 'a malformed rule', fix: 'Fix the label rules', rules: github('[]'), labels: 'work=fix:fix work' },
     { what: 'a rule whose key starts with a dash', fix: 'Fix the label rules', rules: github('[]'), labels: 'work=fix:fix -work=fix:fix' },
+    { what: 'a rule on a key Nemia keeps', fix: 'Fix the label rules', rules: github('[]'), labels: 'kind=bug:bug work=fix:fix' },
+    { what: 'a rule whose value is no label’s', fix: 'Fix the label rules', rules: github('[]'), labels: 'work=fix:fix work=a/b:fix' },
+    { what: 'only rules on a label Nemia sets', fix: 'Fix the label rules', rules: github('[]'), labels: 'workflow=quick:fix' },
+    {
+      what: 'a run no rule matches, one of them on a label Nemia sets',
+      fix: 'Label the run and check again',
+      rules: github('[]'),
+      labels: 'workflow=quick:fix work=cleanup:internal',
+      commands: ['nemia label runs/r-1 work=cleanup --overwrite', again],
+    },
     { what: 'a label the repository lacks', fix: 'Create the label on GitHub', rules: github('[]'), labels: 'work=fix:fix work=docs:docs' },
     {
       what: 'a run no rule matches',

@@ -260,6 +260,13 @@ test('with no worktree holding the branch, the install runs in the scratch one, 
   assert.deepEqual(stateOf(r), ['True', 'Refreshed']);
   assert.deepEqual(parents(w.repo, tipIn(w.bare, RESULT)!), [w.runs[RUN].tip, w.moved]);
   assert.equal(gitIn(w.repo, 'worktree', 'list', '--porcelain').match(/^worktree /gm)?.length, 1, 'the scratch worktree is gone');
+
+  const fails = world('derived');
+  const refused = JSON.stringify(written(turn(fails, given(commands(fails).cut, installs(fails).fails), true)).remedies);
+  assert.ok(
+    refused.includes(`a checkout of \`${RESULT}\``) && !refused.includes('nemia-refresh-'),
+    `sent to a folder that is gone: ${refused}`,
+  );
 });
 
 test('a branch that holds the base runs no install, and the turn is given', () => {

@@ -145,7 +145,7 @@ export function pullOf(id: string, onto: string) {
       pull: 'other' as const,
       reason: 'SeveralPullRequests' as const,
       why: `the run has ${merged.length} merged and ${open.length} open pull requests, and a run lands one`,
-      mend: MENDS.several(open[0] ?? merged[0], `wf/${id}/`),
+      mend: merged.length > 1 ? MENDS.severalMerged(merged[0], `wf/${id}/`, onto) : MENDS.several(open[0], `wf/${id}/`),
     };
   if (merged.length === 1) {
     const oid = merged[0].mergeCommit?.oid;

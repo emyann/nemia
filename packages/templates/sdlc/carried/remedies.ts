@@ -21,9 +21,9 @@ export type At = { id: string; step: string };
 
 /**
  * What is mended outside Nemia: its name and what to do, the page it is done on, and what is then true, which ends the name of the recheck
- * after it, "Check again once …", in 43 characters at most.
+ * after it, "Check again once …", in 43 characters at most; none where no recheck could pass, and the run is ended instead.
  */
-export type Mend = { name: string; hint: string; once: string; link?: string };
+export type Mend = { name: string; hint: string; once: string | undefined; link?: string };
 
 /** Why something is refused, and what mends it. */
 export type Why = { why: string; mend: Mend };
@@ -60,13 +60,17 @@ export function relabel(at: At, labels: readonly string[]) {
 }
 
 /**
- * A step outside Nemia, then the recheck that reads it done.
+ * A step outside Nemia, then the recheck that reads it done, or the end of a run no recheck could pass.
  * @param at The step.
  * @param mend What is done, and where.
  */
 export function mended(at: At, { name, hint, once, link }: Mend) {
   const done = link !== undefined && LINK.test(link) ? { name, hint, link } : { name, hint };
-  return [done, recheck(at, `Check again once ${once}`)] satisfies Remedies;
+  const next =
+    once === undefined
+      ? { name: 'End the run', acts: [{ command: 'cancel', args: { runId: given(at.id) } }] }
+      : recheck(at, `Check again once ${once}`);
+  return [done, next] satisfies Remedies;
 }
 
 /**
@@ -95,6 +99,9 @@ const repositoryOf = (url: string) => url.replace(/\/pull\/\d+$/, '');
 /** The page that lists the pull requests of `head`, in the repository of the one at `url`. */
 const pullsPage = (url: string, head: string) => `${repositoryOf(url)}/pulls?q=${encodeURIComponent(`is:pr head:${head}`)}`;
 
+/** What ending the run leaves, said where that is the way out. */
+const ENDED = 'Then end the run: a card or a run that waits on it stays held until `nemia release <run>` lets it go.';
+
 /** What a person mends outside Nemia, for each refusal of the landing's programs: its facts in, its `Mend` out. */
 export const MENDS = {
   /** No `gh` on the machine. */
@@ -121,8 +128,8 @@ export const MENDS = {
   labelRule: () => ({
     name: 'Fix the label rules',
     hint:
-      "Write each rule of the factory's setting `pullRequestLabels` as `<key>=<value>:<label>`, its key not starting with a dash: " +
-      '`kind=bug:bug` labels `bug` the pull request of a run labelled kind=bug.',
+      "Write each rule of the factory's setting `pullRequestLabels` as `<key>=<value>:<label>`, its `<key>=<value>` a label `nemia label` takes: " +
+      '`work=fix:bug` labels `bug` the pull request of a run labelled work=fix.',
     once: 'the rules are fixed',
   }),
   /** The repository, at `page` where its address is known, lacks `labels`. */
@@ -132,11 +139,18 @@ export const MENDS = {
     once: 'the repository has it',
     ...(page ? { link: `${page}/labels` } : {}),
   }),
-  /** Several pull requests of the run, whose head is `head` or under it, `one` among them. */
+  /** Several pull requests of the run, one merged at most, whose head is `head` or under it, `one` among them. */
   several: (one: Pull, head: string) => ({
     name: 'Leave the run one pull request',
-    hint: 'Close each open pull request of the run but the one to land. Where more than one is merged, read which holds the work.',
+    hint: 'Close each open pull request of the run but the one to land. Where one is merged already, close every open one.',
     once: 'one is left',
+    link: pullsPage(one.url, head),
+  }),
+  /** Several pull requests of the run merged, whose head is under `head`, `one` among them: a landing reads one merge, so none passes. */
+  severalMerged: (one: Pull, head: string, onto: string) => ({
+    name: 'See that the work is on the base',
+    hint: `A landing reads one merge, so this run cannot land. See that \`${onto}\` holds all its work, and merge by hand what it lacks. ${ENDED}`,
+    once: undefined,
     link: pullsPage(one.url, head),
   }),
   /** A draft. */
@@ -176,9 +190,11 @@ export const MENDS = {
   }),
   /** A pull request squashed or rebased onto `onto`. */
   squashed: (pr: Pull, onto: string) => ({
-    name: 'Land the work as a merge commit',
-    hint: `Merge the run's branch into \`${onto}\` with a merge commit in a pull request of its own, and turn off squash and rebase merging, so the next one lands whole.`,
-    once: 'it is merged',
+    name: 'See that the work is on the base',
+    hint:
+      `A landing reads a merge commit, and #${pr.number} left none, so this run cannot land. See that \`${onto}\` holds all its work. ${ENDED} ` +
+      'Turn off squash and rebase merging, so the next run lands whole.',
+    once: undefined,
     link: pr.url,
   }),
   /** No open pull request of the run. */
@@ -254,11 +270,11 @@ export const MENDS = {
     hint: `In ${folder}, commit the changes or put them aside. End a merge left in progress with \`git merge --abort\`.`,
     once: 'it is clean',
   }),
-  /** A command of the factory's, its setting `setting`, that failed on the base `onto` merged in `folder`, nothing installed if `bare`. */
-  commandFailed: (setting: string, folder: string, onto: string, bare = false) => ({
+  /** A command of the factory's, its setting `setting`, that failed on `onto` merged in the checkout `at`, nothing installed if `bare`. */
+  commandFailed: (setting: string, at: string, onto: string, bare = false) => ({
     name: 'Fix what the command names',
     hint:
-      `Fix the factory's setting \`${setting}\`, or what it reads on the branch and the base. To see it fail, run it in ${folder} after ` +
+      `Fix the factory's setting \`${setting}\`, or what it reads on the branch and the base. To see it fail, run it in ${at} after ` +
       `\`git merge --no-ff --no-commit origin/${onto}\`.${bare ? ' Where it needs a dependency the base added, set `landingInstall`.' : ''}`,
     once: 'it passes',
   }),
@@ -274,10 +290,10 @@ export const MENDS = {
     hint: 'Have `landingRefresh` change only the paths `landingDerives` names, or name those files there.',
     once: 'it is fixed',
   }),
-  /** Anything git refused in `folder`. */
-  git: (folder: string) => ({
+  /** Anything git refused in the checkout `at`, a folder or the words for one. */
+  git: (at: string) => ({
     name: 'Mend what git says',
-    hint: `Go to ${folder}, and mend what git names.`,
+    hint: `Mend what git names in ${at}.`,
     once: 'it is mended',
   }),
 } satisfies Record<string, (...facts: never[]) => Mend>;

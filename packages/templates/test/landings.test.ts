@@ -26,6 +26,22 @@ const TREES = await rendered([
   { name: 'local-first', template: COPY, upgrades: [['--add-on', 'security-review', '--add-on', 'accept-files']] },
 ]);
 
+/** sdlc as it was before 21, starting with no landing, and each landing as its 2.x was: the range it needs, and no Nemia named. */
+const SDLC_20 = copyOf(SDLC, {
+  'nemia.yaml': (text) => text.replace(/^( {2}version:) \S+$/m, '$1 20.12.0').replace(/^ {2}addOns:\n(?: {4}- .*\n)+/m, ''),
+});
+const landing2 = (name: string) =>
+  copyOf(path.join(ADD_ONS, name), {
+    'nemia.yaml': (text) =>
+      text
+        .replace(/^( {2}version:) \S+$/m, '$1 2.9.0')
+        .replace(/^ {2}needs: .*$/m, '  needs: { template: { name: sdlc, version: ">=20.12 <21" } }'),
+  });
+const OLDER = await rendered([
+  { name: 'github', template: SDLC_20, upgrades: [['--add-on', landing2('github-landing')]] },
+  { name: 'local', template: SDLC_20, upgrades: [['--add-on', landing2('local-landing')]] },
+]);
+
 /** The steps of `workflow` in the factory `name`, loaded as a start loads them. */
 function loaded(name: string, workflow: string) {
   const { tree, store } = TREES[name] ?? assert.fail(name);
@@ -109,11 +125,17 @@ test('REFUSED: local-landing beside github-landing, both inserting land, and swa
   assert.ok(await preview('local', '--detach', 'local-landing', '--add-on', 'github-landing'), 'and the other way');
 });
 
-test('REFUSED: a landing of now on sdlc 20, whose False had its fix in its words, and each says the Nemia it needs, which takes fixes as data', async () => {
-  const older = copyOf(SDLC, { 'nemia.yaml': (text) => text.replace(/^( +version:) \d+\.\d+\.\d+$/m, '$1 20.12.0') });
-  await assert.rejects(rendered([{ name: 'older', template: older }]));
+test('REFUSED: at the preview, a landing of now on sdlc 20 and one of the 2.x kept with sdlc now; the two moved together are a plan', async () => {
+  const now = /^ {2}version: (\S+)$/m.exec(fs.readFileSync(path.join(SDLC, 'nemia.yaml'), 'utf8'))?.[1] ?? '';
   for (const name of ['github-landing', 'local-landing']) {
-    const manifest = yaml.load(fs.readFileSync(path.join(ADD_ONS, name, 'nemia.yaml'), 'utf8')) as { spec: { needs: { nemia: string } } };
+    const landing = path.join(ADD_ONS, name);
+    const { store } = OLDER[name.split('-')[0] ?? ''] ?? assert.fail(name);
+    const upgrade = (...words: string[]) =>
+      handled(storeEnv(path.dirname(store)), FACTORY_UPGRADE, [name.split('-')[0] ?? '', ...words, '--dry-run']);
+    await invalid(upgrade('--add-on', landing));
+    await invalid(upgrade('--to', now, '--template', COPY));
+    assert.ok(await upgrade('--to', now, '--template', COPY, '--add-on', landing), name);
+    const manifest = yaml.load(fs.readFileSync(path.join(landing, 'nemia.yaml'), 'utf8')) as { spec: { needs: { nemia: string } } };
     assert.equal(manifest.spec.needs.nemia, '>=1.108', name);
   }
 });

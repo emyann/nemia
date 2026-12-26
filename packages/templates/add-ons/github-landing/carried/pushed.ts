@@ -29,11 +29,12 @@
  * A `False` for a person says only why, and carries its fixes (`remedies.ts`): for a run no rule matches, one that sets a label the rules
  * take and checks again.
  *
- * It imports `ci-write.ts`, `exec.ts`, `github.ts` and `remedies.ts`, beside it: the run freezes the carried folder whole.
+ * It imports `ci-write.ts`, `exec.ts`, `github.ts`, `label-rules.ts` and `remedies.ts`, beside it, as the run freezes them.
  */
 import { type Opened, type PushedRead, pushedWrite } from './ci-write.ts';
 import { Refusal, Unread, base, pushTo, run, seconds, sleep, type Ran, unauthed } from './exec.ts';
 import { gh, hinted, parsed } from './github.ts';
+import { type LabelRule, ruleOf, settable } from './label-rules.ts';
 import { type Mend, type Remedies, MENDS, mended, relabel } from './remedies.ts';
 
 /** How long, in seconds, a pass reads the pull request's head again for after a push; `WF_PR_HEAD_SECONDS` sets it. */
@@ -116,12 +117,6 @@ const short = (sha: string) => sha.slice(0, 12);
 /** The refusal `why`, mended outside Nemia, then checked again. */
 const refusal = (j: Judged, why: string, mend: Mend) => ({ why, remedies: mended(j, mend) }) satisfies Refused;
 
-/**
- * A rule as written: a key with no `=`, a value with no `:`, and the label, each non-empty and with no whitespace. A key that starts with
- * a dash is none: `nemia label` would read the label as a flag, so no run could be given it.
- */
-const RULE = /^([^=\s-][^=\s]*)=([^:\s]+):(\S+)$/;
-
 /** Why the machine or the repository gives no way to GitHub, and its fixes; undefined where `gh` is signed in and there is an `origin`. */
 function unreachable(j: Judged) {
   const signedOut = unauthed('opening the pull request', j.cwd);
@@ -132,19 +127,17 @@ function unreachable(j: Judged) {
 
 /**
  * Why a run whose labels match none of `rules` is refused: each key the rules read, the run's value of it and the values the rules take;
- * and the one fix, a label they take set over the run's own. A pull request no rule labels fails a check that reads its labels, found out
- * at the merge.
+ * and the one fix, a label they take set over the run's own, or, where they read only the labels Nemia sets, the rules mended. A pull
+ * request no rule labels fails a check that reads its labels, found out at the merge.
  */
-function unmatched(rules: readonly { key: string; value: string }[], j: Judged) {
+function unmatched(rules: readonly LabelRule[], j: Judged) {
   const has = (key: string) => (Object.hasOwn(j.labels, key) ? `${key}=${j.labels[key]}` : `no ${key}`);
   const takes = (key: string) => `${key}=${rules.flatMap((rule) => (rule.key === key ? [rule.value] : [])).join('|')}`;
   const keys = [...new Set(rules.map((rule) => rule.key))].map((key) => `\n  the run has ${has(key)}; the rules take ${takes(key)}`);
+  const labels = rules.filter(settable).map((rule) => `${rule.key}=${rule.value}`);
   return {
     why: `this run's labels match none of the factory's label rules, so its pull request would carry no label:${keys.join('')}`,
-    remedies: relabel(
-      j,
-      rules.map((rule) => `${rule.key}=${rule.value}`),
-    ),
+    remedies: labels.length ? relabel(j, labels) : mended(j, MENDS.labelRule()),
   } satisfies Refused;
 }
 
@@ -153,23 +146,11 @@ function unmatched(rules: readonly { key: string; value: string }[], j: Judged) 
  * is none, a run no rule matches, a label the repository lacks. The repository's labels are read only where there is a rule.
  */
 function planned(j: Judged, given: string) {
-  const words = given.split(/\s+/).filter(Boolean);
-  const rules = words.flatMap((word) => {
-    const [, key, value, label] = RULE.exec(word) ?? [];
-    return key && value && label ? [{ key, value, label }] : [];
-  });
+  const read = given.split(/\s+/).filter(Boolean).map(ruleOf);
+  const rules = read.flatMap((one) => (one.rule ? [one.rule] : []));
   const none: Plan = { want: new Set(), givable: new Set() };
-  if (rules.length < words.length) {
-    const wrong = words.find((word) => !RULE.test(word));
-    return {
-      plan: none,
-      refused: refusal(
-        j,
-        `\`${wrong}\` is no rule of the factory's \`pullRequestLabels\`, which are each \`<key>=<value>:<label>\``,
-        MENDS.labelRule(),
-      ),
-    };
-  }
+  const wrong = read.find((one) => one.why !== undefined)?.why;
+  if (wrong !== undefined) return { plan: none, refused: refusal(j, wrong, MENDS.labelRule()) };
   if (!rules.length) return { plan: none };
   const matching = rules.filter((rule) => Object.hasOwn(j.labels, rule.key) && j.labels[rule.key] === rule.value);
   if (!matching.length) return { plan: none, refused: unmatched(rules, j) };

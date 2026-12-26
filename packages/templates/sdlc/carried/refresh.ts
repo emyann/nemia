@@ -130,16 +130,16 @@ const ended = (status: number | null) => (status === null ? 'did not finish' : `
 
 /**
  * The factory's install of `a` run in the worktree `at`, a merge of the base in progress there, so the refresh reads the dependencies
- * the merged tree names. Refuses, its stderr quoted, where it failed.
+ * the merged tree names. Refuses, its stderr quoted, where it failed. A person is sent to `where`, since a scratch `at` is removed.
  */
-function install(at: string, a: Asked) {
+function install(at: string, where: string, a: Asked) {
   if (!a.install) return;
   const ran = walled(a.run, at, a.install, COMMAND_SECONDS);
   if (ran.status !== 0)
     throw new Refusal(
       `the factory's install (\`${a.install}\`) ${ended(ran.status)} on the base merged into \`${a.branch}\`, so the refresh was not ` +
         `run, the landing took the merge back and pushed nothing. It said:\n${ran.err}`,
-      MENDS.commandFailed('landingInstall', at, a.onto),
+      MENDS.commandFailed('landingInstall', where, a.onto),
     );
 }
 
@@ -147,15 +147,15 @@ function install(at: string, a: Asked) {
  * The trial in the worktree `at`, a merge of the base in progress there and the factory's install run: the factory's command run, and the
  * index it left read against git's plain merge. Refuses where the command failed, left a path unmerged or a change out of the index, or
  * changed anything outside the derived paths. With no command named, none is run, and a path left unmerged or a difference from git's
- * plain merge still refuses.
+ * plain merge still refuses. A person is sent to `where`, as `install` sends them.
  */
-function tried(at: string, a: Asked) {
+function tried(at: string, where: string, a: Asked) {
   const ran = a.command ? walled(a.run, at, a.command, COMMAND_SECONDS) : undefined;
   if (ran && ran.status !== 0)
     throw new Refusal(
       `the factory's refresh (\`${a.command}\`) ${ended(ran.status)} on the base merged ` +
         `into \`${a.branch}\`, so the refresh took the merge back and pushed nothing. It said:\n${ran.err}`,
-      MENDS.commandFailed('landingRefresh', at, a.onto, a.install === ''),
+      MENDS.commandFailed('landingRefresh', where, a.onto, a.install === ''),
     );
   const unmerged = gitAt(at, 'the paths left unmerged', 'diff', '--name-only', '--diff-filter=U', ENTERS_NONE);
   if (unmerged)
@@ -174,7 +174,7 @@ function tried(at: string, a: Asked) {
   const index = gitAt(at, 'the tree the refresh made', 'write-tree');
   const plain = run('git', ['-C', at, 'merge-tree', '--write-tree', a.tip, `origin/${a.onto}`]);
   if (plain.status !== 0 && plain.status !== 1)
-    throw new Refusal(`\`git merge-tree --write-tree\` failed, so the refresh cannot be bounded: ${plain.err}`, MENDS.git(at));
+    throw new Refusal(`\`git merge-tree --write-tree\` failed, so the refresh cannot be bounded: ${plain.err}`, MENDS.git(where));
   const tree = plain.out.split('\n')[0].trim();
   const outside = gitAt(at, 'what the refresh changed', 'diff', '--name-only', tree, index, '--', '.', ...excluded(a.derives));
   if (outside)
@@ -220,13 +220,14 @@ export function refresh(a: Asked) {
   const held = checkedOut(a.branch);
   if (held) quiet(held, a.branch);
   const at = held ?? path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nemia-refresh-')), 'tree');
+  const where = held ?? `a checkout of \`${a.branch}\``;
   if (!held) git('a scratch worktree of the branch', 'worktree', 'add', '-q', at, a.branch);
   try {
     const merged = run('git', ['-C', at, 'merge', '-q', '--no-ff', '--no-commit', `origin/${a.onto}`]);
-    if (!merging(at)) throw new Refusal(`\`git merge origin/${a.onto}\` did not start in \`${at}\`: ${merged.err}`, MENDS.git(at));
+    if (!merging(at)) throw new Refusal(`\`git merge origin/${a.onto}\` did not start in ${where}: ${merged.err}`, MENDS.git(where));
     try {
-      install(at, a);
-      tried(at, a);
+      install(at, where, a);
+      tried(at, where, a);
       return pushed(at, a);
     } catch (err) {
       if (merging(at)) run('git', ['-C', at, 'merge', '--abort']);

@@ -701,15 +701,23 @@ test('a pull request that is not one open merge to come is written with a state 
       landed: ['False', 'SeveralPullRequests'],
       about: [null, null],
     },
-    { pulls: [merged({ oid: tip })], turn: ['False', 'Squashed'], landed: ['False', 'Squashed'], about: PULL },
+    {
+      pulls: [merged({ oid: tip }), merged({ oid: tip })],
+      turn: ['False', 'SeveralPullRequests'],
+      landed: ['False', 'SeveralPullRequests'],
+      about: [null, null],
+      fix: 'nemia cancel r-1',
+    },
+    { pulls: [merged({ oid: tip })], turn: ['False', 'Squashed'], landed: ['False', 'Squashed'], about: PULL, fix: 'nemia cancel r-1' },
     { pulls: [merged(null)], turn: ['False', 'Missing'], landed: ['False', 'Missing'], about: PULL },
   ];
-  for (const { pulls, turn, landed, about } of rows) {
+  for (const { pulls, turn, landed, about, fix = 'nemia retry r-1 land --recheck' } of rows) {
     const rules = [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify(pulls) }];
     const first = only(pass([run(w, 'r-1', '00')], rules));
     assert.deepEqual([stateOf(first), aboutOf(first)], [['turn', ...turn], about], first.message);
     const second = only(pass([run(w, 'r-1', '00', TURNED)], rules));
     assert.deepEqual([stateOf(second), aboutOf(second)], [['landed', ...landed], about], second.message);
+    assert.deepEqual(commandsOf(second), [fix]);
   }
 });
 

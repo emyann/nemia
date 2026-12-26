@@ -418,7 +418,8 @@ nemia factory upgrade myapp --to 21.0.0 --add-on github-landing --dry-run
 Then run the command the preview prints. Name accept-files and security-review in the same command if your factory has them. Runs already
 started keep the landing scripts they began with. The landing programs move at once.
 
-A rule of `pullRequestLabels` whose key starts with a dash is now refused: rename that key first.
+A rule of `pullRequestLabels` that no run can match is now refused, such as one on `kind`, a label key Nemia keeps for itself. Rename that
+key first.
 
 ## Moving onto it from another template
 

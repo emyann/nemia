@@ -1,13 +1,15 @@
 /**
  * The frame's side sheet for the runs waiting on you, which the Runs page opens under what waits on you: each run, across every
  * factory, that waits on a person as the api answers it (`bellRows`), oldest first, with its factory and what it waits for, a link to its
- * run's page at its gate. They are the whole machine's, not a page's, so the bar has no Open (`barOpens`).
+ * run's page at its gate, and under it why it is blocked (`WaitReason`). They are the whole machine's, not a page's, so the
+ * bar has no Open (`barOpens`).
  */
 import { useQuery } from '@tanstack/react-query';
 import { openRunsQuery } from '@/lib/api/runs';
 import { bellHash, bellRows, type BellRow } from '@/lib/bell';
 import { RouteLink } from '../agent/AgentParts';
 import { SentWord } from '../gate/SentAsk';
+import { WaitReason } from './WaitReason';
 import { FactoryTag } from '../factory/FactoryTag';
 import { BarPanel } from '../frame/BarPanel';
 import { Moving, MovingGroup, Reading, RollingCount, useArrivals, useEmptied } from '@/components/look';
@@ -17,36 +19,43 @@ import { cn } from '@/lib/utils';
 import { focusRing } from '@/components/ui/ds/utils';
 
 /**
- * One run waiting on you: its title, its factory and what it waits for, a link to its run's page at its gate, or at its top for none, its
- * yellow edge at its left, drawn down where it newly `arrives`. Once its answer is sent it says `sent`
- * with the look's wait before it, and has no yellow, until the run picks it up.
+ * One run waiting on you: its title, its factory and what it waits for, a link to its run's page at its gate, or at its top for none, and
+ * under the link what blocks it, whose fold is no part of it; its yellow edge at its left, drawn down where it newly `arrives`. Once its
+ * answer is sent it says `sent` with the look's wait before it, and has no yellow, until the run picks it up.
  */
 function WaitingRow({ row, arrives }: { row: BellRow; arrives: boolean }) {
   return (
     <Moving as="li" moved="row" data-wait-edge={row.sent ? undefined : ''} data-arrives={arrives ? '' : undefined}>
-      <RouteLink
-        to="/runs/$runId"
-        params={{ runId: row.run }}
-        search={{}}
-        hash={bellHash(row)}
-        data-waiting-run={row.run}
-        className={cn('block space-y-1.5 border p-3 hover:bg-surface-container-highest', focusRing())}
-      >
-        <span className="block truncate text-body-medium font-medium" title={row.title}>
-          {row.title}
-        </span>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-small text-on-surface-variant">
-          <FactoryTag name={row.factory} />{' '}
-          {row.sent ? (
-            <SentWord />
-          ) : (
-            <span data-waits-for data-wait-ring className="text-yours">
-              {row.waitsFor.join(' · ')}
-            </span>
-          )}{' '}
-          <span className="font-mono">{row.run}</span>
-        </span>
-      </RouteLink>
+      <div className="border">
+        <RouteLink
+          to="/runs/$runId"
+          params={{ runId: row.run }}
+          search={{}}
+          hash={bellHash(row)}
+          data-waiting-run={row.run}
+          className={cn('block space-y-1.5 p-3 hover:bg-surface-container-highest', focusRing())}
+        >
+          <span className="block truncate text-body-medium font-medium" title={row.title}>
+            {row.title}
+          </span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-small text-on-surface-variant">
+            <FactoryTag name={row.factory} />{' '}
+            {row.sent ? (
+              <SentWord />
+            ) : (
+              <span data-waits-for data-wait-ring className="text-yours">
+                {row.waitsFor.join(' · ')}
+              </span>
+            )}{' '}
+            <span className="font-mono">{row.run}</span>
+          </span>
+        </RouteLink>
+        {row.blocks.length > 0 && (
+          <div className="px-3 pt-1 pb-3">
+            <WaitReason blocks={row.blocks} />
+          </div>
+        )}
+      </div>
     </Moving>
   );
 }

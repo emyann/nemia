@@ -19,6 +19,7 @@ import {
 } from '@/components/look';
 import { Body, Label, Title } from '@/components/ui/ds';
 import { SentWord } from '../gate/SentAsk';
+import { WaitReason } from '../run/WaitReason';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { openRunsQuery } from '@/lib/api/runs';
 import { storeQuery } from '@/lib/api/store';
@@ -33,13 +34,16 @@ import { ACCESS_WORDS } from '@/lib/words';
 /** The hairline between a frame's rows. */
 const ROW = 'flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-outline-variant px-4 py-3 last:border-b-0';
 
+/** Where a waiting row's reason starts: under its title, past the mark, clear of the frame's cut corner. */
+const REASON = 'basis-full pl-10';
+
 /** How far above its foot the last row's yellow edge ends: where the frame's corner, cut 28 pixels, begins. */
 const EDGE_END = 'last:[--wait-edge-end:27px]';
 
 /**
- * One run waiting on you: its factory's mark, its title as a link to its run at its gate, its factory and what it waits for, its yellow
- * edge at its left, drawn down where it newly `arrives`. Once its answer is sent it says `sent` with the look's wait before it, and has no
- * yellow, until the run picks it up.
+ * One run waiting on you: its factory's mark, its title as a link to its run at its gate, its factory and what it waits for, on a line
+ * of its own what blocks it, its yellow edge at its left, drawn down where it newly `arrives`. Once its answer is sent it
+ * says `sent` with the look's wait before it, and has no yellow, until the run picks it up.
  */
 function WaitingRow({ row, names, arrives }: { row: BellRow; names: readonly string[]; arrives: boolean }) {
   return (
@@ -70,6 +74,11 @@ function WaitingRow({ row, names, arrives }: { row: BellRow; names: readonly str
           {word}
         </MeaningTag>
       ))}
+      {row.blocks.length > 0 && (
+        <div className={REASON}>
+          <WaitReason blocks={row.blocks} />
+        </div>
+      )}
     </Moving>
   );
 }

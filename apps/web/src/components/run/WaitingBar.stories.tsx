@@ -3,7 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { expect, within } from 'storybook/test';
 import { openRunsQuery } from '@/lib/api/runs';
 import { WaitingBar } from './WaitingBar';
-import { DRAWN_RUNS } from '../../../.storybook/fixtures/sidebar';
+import { DRAWN_RUNS, stopped } from '../../../.storybook/fixtures/sidebar';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { tabTo } from '../../../.storybook/play';
 import { saysReading, Unread } from '../../../.storybook/unread';
@@ -80,5 +80,34 @@ export const Sent: StoryObj<typeof meta> = {
     await expect(sent).toHaveLength(1);
     await expect(sent[0].closest('[data-wait-edge]'), 'no yellow edge').toBeNull();
     await expect(canvasElement.querySelectorAll('[data-waits-for]')).toHaveLength(ONE_SENT.waiting.length - 1);
+  },
+};
+
+/** What stops the run of `Blocked`, longer than its two lines. */
+const STOPPED = ['Two jobs failed on the commit that was pushed.', '', 'test: a total of no lines is 0', 'types: total.ts, 14:3'].join(
+  '\n',
+);
+
+/** A run stopped by a check says why under its link, with the fix's name: the link opens at that step, and the fold is no part of it. */
+export const Blocked: StoryObj<typeof meta> = {
+  render: () => (
+    <QueryClientProvider
+      client={seeded([
+        [openRunsQuery().queryKey, { ...DRAWN_RUNS, waiting: [stopped('s-1', 'nemia', STOPPED, 'Check again'), ...DRAWN_RUNS.waiting] }],
+      ])}
+    >
+      <div style={{ width: 328 }}>
+        <WaitingBar />
+      </div>
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const link = (await within(canvasElement).findAllByRole('link')).find((one) => one.dataset.waitingRun === 's-1')!;
+    await expect(link).toHaveAttribute('href', '/runs/s-1#step-review');
+    const press = await within(canvasElement).findByRole('button', { name: 'Read more' });
+    await expect(link.contains(press)).toBe(false);
+    await userEvent.click(press);
+    await expect(await within(canvasElement).findByRole('button', { name: 'Show less' })).toBeVisible();
+    await expect(canvasElement.querySelector('[data-fix]')).toHaveTextContent('Fix: Check again');
   },
 };

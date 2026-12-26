@@ -1,6 +1,6 @@
 /**
  * The waiting bar's rows, without React: the runs that wait on a person across every factory, as the api answers them, each with its
- * factory, what it waits for and the step at whose gate it waits. Pure.
+ * factory, what it waits for, what blocks it and the step it opens at. Pure.
  */
 import { judged, type RunRow, type RunView } from './api/judged.ts';
 import { stepAnchor } from './asks.ts';
@@ -9,12 +9,33 @@ import { byAge, titleOf } from './factory.ts';
 import { joinSaid } from './joinSays.ts';
 import { sentOf, type Sent } from './sent.ts';
 
+/** What blocks a waiting step, as a row says it: the step, the whole of what went wrong, and the recommended fix's name, null for none. */
+export type WaitBlock = { step: string; message: string; fix: string | null };
+
 /**
  * A run the waiting bar lists: its id, its title (`titleOf`), the factory it is in (`namespaceOf`), what it waits for in the package's
- * words, the step waiting at its gate, null for a run that waits on a person for anything else, and whether all it waited for is
- * answered and sent, the run not having picked it up yet.
+ * words, what blocks its waiting steps, the step it opens at (the one waiting at its gate, else the first something blocks, null for a run
+ * that waits on a person for anything else), and whether all it waited for is answered and sent, the run not having picked it up yet.
  */
-export type BellRow = { run: string; title: string; factory: string; waitsFor: string[]; gate: string | null; sent: boolean };
+export type BellRow = {
+  run: string;
+  title: string;
+  factory: string;
+  waitsFor: string[];
+  blocks: WaitBlock[];
+  gate: string | null;
+  sent: boolean;
+};
+
+/** What blocks `run`'s steps now, off their checks: only what can still be acted on (`pressable`), and no step whose answer is `sent`. */
+const blocksOf = (run: RunView, sent: readonly Sent[]) =>
+  run.steps
+    .filter(({ name }) => !sent.some(({ step }) => step === name))
+    .flatMap(({ name, check, checks }) =>
+      (checks ?? [check]).flatMap((one) =>
+        one?.blocker?.pressable ? [{ step: name, message: one.blocker.message, fix: one.blocker.remedies.at(0)?.name ?? null }] : [],
+      ),
+    ) satisfies WaitBlock[];
 
 /**
  * What `run` waits for, in the package's words: each step as the api asks it (`waitingOnYouWords`), a join by its count and its
@@ -42,23 +63,26 @@ export const bellRows = (waiting: readonly RunRow[]) =>
     ...waiting
       .filter((run) => !judged(run))
       .sort((a, b) => a.id.localeCompare(b.id))
-      .map((run) => ({ run: run.id, title: run.id, factory: namespaceOf(run.factory), waitsFor: [], gate: null, sent: false })),
+      .map((run) => ({ run: run.id, title: run.id, factory: namespaceOf(run.factory), waitsFor: [], blocks: [], gate: null, sent: false })),
     ...byAge(waiting.filter(judged)).map((run) => {
       const sent = sentOf(run);
       const waitsFor = waitsForOf(run, sent);
+      const blocks = blocksOf(run, sent);
       return {
         run: run.id,
         title: titleOf(run),
         factory: namespaceOf(run.factory),
         waitsFor,
-        gate: run.steps.find((step) => step.approve)?.name ?? null,
+        blocks,
+        gate: run.steps.find((step) => step.approve)?.name ?? blocks.at(0)?.step ?? null,
         sent: sent.length > 0 && waitsFor.length === 0,
       };
     }),
   ] satisfies BellRow[] as BellRow[];
 
 /**
- * Where a row of the waiting bar opens its run's page: at its gate's step section (`stepAnchor`), or at its top for a run at no gate.
- * @param row The row, its gate's step read, null for a run at no gate.
+ * Where a row of the waiting bar opens its run's page: at the section of the step it opens at (`stepAnchor`), or at its top
+ * for a run with none.
+ * @param row The row, the step it opens at read, null for none.
  */
 export const bellHash = (row: Pick<BellRow, 'gate'>) => (row.gate === null ? undefined : stepAnchor(row.gate));

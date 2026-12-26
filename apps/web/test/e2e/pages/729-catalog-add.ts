@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { photographBothWidths } from '../board.ts';
-import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
+import { atRest, expectCount, expectVisible, idle, Refused, WAIT_MS } from '../checks.ts';
 import { worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, dropStoredFactory, store, storeFactory, storeReconciled } from '../world.ts';
@@ -109,12 +109,16 @@ export default {
       const name = sheet.getByRole('textbox', { name: 'Name' });
       await name.fill(RENAMED);
       await dryRun(there, () => name.blur());
-      await dryRun(there, () => sheet.getByRole('checkbox').check({ force: true }));
-      const filed = there.waitForResponse(
-        (r) => r.request().method() === 'POST' && !r.url().includes('dryRun') && new URL(r.url()).pathname.endsWith('/upgrade'),
-      );
-      await sheet.locator('[data-upgrade-press]').click();
-      const answer = await filed;
+      const start = sheet.locator('label', { has: there.getByRole('checkbox') });
+      await atRest(start, "the renamed workflow's start comes to rest before it is ticked");
+      await dryRun(there, () => start.click());
+      const [answer] = await Promise.all([
+        there.waitForResponse(
+          (r) => r.request().method() === 'POST' && !r.url().includes('dryRun') && new URL(r.url()).pathname.endsWith('/upgrade'),
+          { timeout: WAIT_MS },
+        ),
+        sheet.locator('[data-upgrade-press]').click(),
+      ]);
       if (answer.status() !== 200)
         throw new Refused(`Add files the plan's digest — the api answered ${answer.status()} ${await answer.text()}`);
       const body = JSON.parse(answer.request().postData() ?? '{}') as { renames?: { name: string }[]; accept?: string[]; plan?: string };

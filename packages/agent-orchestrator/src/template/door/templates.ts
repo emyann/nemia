@@ -4,7 +4,6 @@
  * (`templates.model.ts`) take them.
  */
 import path from 'node:path';
-import type { TemplateGiven } from 'objects';
 import { SKILL_NAME } from '../../keys/index.ts';
 
 /**
@@ -73,16 +72,6 @@ export const catalogNamed = (given: string) => {
     block?: BlockKind;
   };
 };
-
-/**
- * A recorded source as a request gives it: a builtin's name, or a catalog's package or block, by its name, anything else by its path on
- * the machine that recorded it.
- * @param source The source as recorded.
- */
-export const givenOf = (source: string) =>
-  (templateNameRefusal(source) === null || catalogNamed(source) !== undefined
-    ? { name: source }
-    : { path: source }) satisfies TemplateGiven as TemplateGiven;
 
 /**
  * The name a recorded source fixes with no read of it: a builtin template's is the name it is recorded by; a folder's or an archive's is

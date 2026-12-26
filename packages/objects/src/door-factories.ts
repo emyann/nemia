@@ -21,7 +21,6 @@ export {
   FactoryUpgrade,
   FactoryVolume,
   HarnessSettings,
-  AddOnToMove,
   TemplateGiven,
   FactoryCreate,
   FactoryCreated,

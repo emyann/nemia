@@ -109,6 +109,28 @@ const ACTS: readonly {
     request: null,
   },
   {
+    name: 'a setting whose name is written ahead of the value to fill in',
+    act: { command: 'factory upgrade', args: { factory: v('mill'), sets: { open: 'text', before: 'region=' } } },
+    line: "nemia factory upgrade mill --set 'region=<text>'",
+    call: {
+      tool: 'factory_upgrade',
+      arguments: { factory: 'mill' },
+      fill: [{ key: 'sets', open: 'text', before: 'region=', item: true }],
+    },
+    request: null,
+  },
+  {
+    name: 'a setting whose name is written ahead of the values to choose from',
+    act: { command: 'factory upgrade', args: { factory: v('mill'), sets: { choice: ['true', 'false'], before: 'gated=' } } },
+    line: "nemia factory upgrade mill --set 'gated=<true|false>'",
+    call: {
+      tool: 'factory_upgrade',
+      arguments: { factory: 'mill' },
+      fill: [{ key: 'sets', choice: ['true', 'false'], before: 'gated=', item: true }],
+    },
+    request: null,
+  },
+  {
     name: 'a try with words a shell would read',
     act: { command: 'retry', args: { ...RETRY, mode: v('continue'), message: v(NOTE), budget: v(12.5) } },
     line: `nemia retry r-1 implement --message 'it'\\''s a "b" $HOME\n\`c\`' --budget 12.5`,
@@ -211,6 +233,13 @@ describe('an act offered to a person', () => {
       { key: 'budget', open: 'amount', amount: true },
       { key: 'message', open: 'what to fix', amount: false },
     ]);
+  });
+
+  test('says what is written ahead of an argument to give', () => {
+    const set: Act = { command: 'factory upgrade', args: { factory: v('mill'), sets: { open: 'text', before: 'region=' } } };
+    assert.deepEqual(actBlanks(ACT_WORDS, set), [{ key: 'sets', open: 'text', before: 'region=', amount: false }]);
+    const choose: Act = { command: 'factory upgrade', args: { factory: v('mill'), sets: { choice: ['on'], before: 'gated=' } } };
+    assert.deepEqual(actBlanks(ACT_WORDS, choose), [{ key: 'sets', choice: ['on'], before: 'gated=' }]);
   });
 
   test('takes what is given: an item of a list, an amount and a text, each in its line and its request', () => {

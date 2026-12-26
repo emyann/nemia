@@ -56,7 +56,10 @@ function useStart(entry: InboxEntry, onSheet: (sheet: Sheet) => void, onRefused:
     onMutate: () => onRefused(null),
     onSuccess: () => sayWritten('started', entry.name, () => void navigate({ to: '/inbox/$name', params: { name: entry.name } })),
     onError: (error) =>
-      onRefused({ action: 'queue', ...refusalOf(error, { command: 'inbox queue', keys: [], make: () => queue.mutate() }) }),
+      onRefused({
+        action: 'queue',
+        ...refusalOf(error, { command: 'inbox queue', keys: [], holds: ['name'], make: () => queue.mutate() }),
+      }),
     onSettled: read,
   });
   const queryClient = useQueryClient();
@@ -75,7 +78,7 @@ function useStart(entry: InboxEntry, onSheet: (sheet: Sheet) => void, onRefused:
     onError: (error) =>
       onRefused({
         action: 'start',
-        ...refusalOf(error, { command: 'start', keys: ['workflows', 'factory'], make: (picked) => begin.mutate(picked) }),
+        ...refusalOf(error, { command: 'start', keys: ['workflows', 'factory'], holds: ['brief'], make: (picked) => begin.mutate(picked) }),
       }),
     onSettled: read,
   });

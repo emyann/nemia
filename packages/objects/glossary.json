@@ -1156,7 +1156,7 @@
     },
     {
       "term": "Act",
-      "meaning": "one command of a remedy, a blocked step's or a refusal's: its name in the commands table and its arguments, each a value, a choice from listed values or an open one the person fills. It is judged where it is written (`actJudged`, proved by `packages/objects/contracts/act-refusal.contract.ts`), and its command line, its MCP tool call and its api request are worked out from it (`packages/objects/src/act.ts`), never written beside it, as are what a person still gives it, what to ask of whether they may do it, and whether they confirm it first.",
+      "meaning": "one command of a remedy, a blocked step's or a refusal's: its name in the commands table and its arguments, each a value, a choice from listed values or an open one the person fills, either after words written already (`before`, as `region=`). It is judged where it is written (`actJudged`, proved by `packages/objects/contracts/act-refusal.contract.ts`), and its command line, its MCP tool call and its api request are worked out from it (`packages/objects/src/act.ts`), never written beside it, as are what a person still gives it, what to ask of whether they may do it, and whether they confirm it first.",
       "type": "Act"
     },
     {
@@ -1243,7 +1243,7 @@
     },
     {
       "term": "Status",
-      "meaning": "what every refusal of the api answers, as Kubernetes' `Status` of its `meta` group: `kind`, `apiVersion`, `status: Failure`, the HTTP `code`, a closed `reason`, a `message` that names what to do next, and `details` with the object it is about and a cause for each thing at fault (`Status`, `packages/objects/src/api-errors.ts`). `metadata` is left out, and `details` also carries Nemia's `users`, `exposed`, `pruned` and `addOns` (the add-ons an upgrade must also move, `AddOnToMove`).",
+      "meaning": "what every refusal of the api answers, as Kubernetes' `Status` of its `meta` group: `kind`, `apiVersion`, `status: Failure`, the HTTP `code`, a closed `reason`, a `message` that names what to do next, and `details` with the object it is about and a cause for each thing at fault (`Status`, `packages/objects/src/api-errors.ts`). `metadata` is left out, and `details` also carries Nemia's `users`, `exposed`, `pruned` and `remedies`, its ways out.",
       "type": "Status",
       "retired": [
         {
@@ -1344,7 +1344,7 @@
     },
     {
       "term": "AddOnMoved",
-      "meaning": "an upgrade refused for an add-on whose place holds another version than the factory has: the upgrade must move it too, as `details.addOns` says where that is all that is left.",
+      "meaning": "an upgrade refused for an add-on whose place holds another version than the factory has: the upgrade must move it too, which a fix of `details.remedies` does where that is all that is left.",
       "type": "CauseCode"
     },
     {

@@ -2,11 +2,21 @@ import { expect, waitFor } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type Width, shaped } from '../../../../.storybook/appliedTab';
 import { newer, pressed, sections } from '../../../../.storybook/appliedUpgrade';
-import { appliedSeeded, BEHIND, DRIFT, filed, millFactory, MOVED, MOVES, STUCK } from '../../../../.storybook/fixtures/applied';
+import {
+  appliedSeeded,
+  BEHIND,
+  DRIFT,
+  filed,
+  millFactory,
+  MOVED,
+  MOVES,
+  STUCK,
+  upgradePlan,
+} from '../../../../.storybook/fixtures/applied';
 
 /**
- * The template's own view where the factory's add-ons have other versions than it has, one story a state. The add-ons to move, and the
- * plan with them, each rise in once from the press that asked; under reduced motion each is drawn at once.
+ * The template's own view where an upgrade is refused for its add-ons, one story a state: they have other versions, or one cannot be read.
+ * The refusal opens from the press that asked and the plan rises where it goes; under reduced motion each is drawn at once.
  */
 const meta: Meta<Width> = {
   title: 'Factory/TemplateRootAddOns',
@@ -16,17 +26,22 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The version needs add-ons moved too: each with its versions, on the plain ground, and the one press that previews it with them. */
+/** Nothing runs past the column. */
+const fits = async (root: HTMLElement) => {
+  const box = root.querySelector<HTMLElement>('[data-refused]')!;
+  await expect(box.scrollWidth, 'nothing scrolls sideways').toBeLessThanOrEqual(box.clientWidth);
+};
+
+/** The version needs add-ons moved too: the api's words, and the one press that previews it with them. */
 export const NeedsAddOns: Story = {
-  args: { width: 1100 },
-  ...newer(1100, MOVED, undefined, BEHIND),
+  args: { width: 1000 },
+  ...newer(1000, MOVED, undefined, BEHIND),
   play: async ({ canvasElement, userEvent }) => {
-    await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-upgrade-moves');
-    const moves = [...canvasElement.querySelectorAll('[data-upgrade-move]')].map((li) => li.textContent);
-    await expect(moves).toEqual(['night-shift 1.0.0 → 2.2.0', 'weigh-twice 2.0.0 → 2.2.0']);
-    await expect(canvasElement.querySelector('[data-upgrade-moves-press]')).not.toBeNull();
-    await expect(canvasElement.querySelector('[data-refused]')).toBeNull();
+    await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
+    await expect(canvasElement.querySelector('[data-blocked-message]')).toHaveTextContent('weigh-twice 2.0.0 → 2.2.0');
+    await expect(canvasElement.querySelectorAll('[data-fix-press]')).toHaveLength(1);
     await expect(canvasElement.querySelector('[data-upgrade-plan]')).toBeNull();
+    await fits(canvasElement);
   },
 };
 
@@ -38,12 +53,12 @@ export const WithAddOns: Story = {
   args: { width: 1100 },
   ...newer(1100, MOVED, undefined, BEHIND),
   play: async ({ canvasElement, userEvent }) => {
-    await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-upgrade-moves');
-    await pressed(canvasElement, userEvent, 'data-upgrade-moves-press', 'data-upgrade-plan');
-    await expect(filed.previewed).toEqual({ to: '2.1.0', addOns: MOVES.map((one) => one.given) });
+    await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
+    await pressed(canvasElement, userEvent, 'data-fix-press', 'data-upgrade-plan');
+    await expect(filed.previewed).toEqual({ to: '2.1.0', addOns: MOVES });
     await expect(sections(canvasElement)).toEqual(['addons', 'merged']);
     await expect(canvasElement.querySelector('[data-plan-section="addons"]')?.textContent).toContain('Move weigh-twice 2.0.0 → 2.2.0');
-    await expect(canvasElement.querySelector('[data-upgrade-moves]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-refused]')).toBeNull();
     await expect(document.activeElement?.hasAttribute('data-plan-versions')).toBe(true);
   },
 };
@@ -56,27 +71,42 @@ export const FiledWithAddOns: Story = {
   args: { width: 1100 },
   ...newer(1100, MOVED, undefined, BEHIND),
   play: async ({ canvasElement, userEvent }) => {
-    await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-upgrade-moves');
-    await pressed(canvasElement, userEvent, 'data-upgrade-moves-press', 'data-upgrade-plan');
+    await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
+    await pressed(canvasElement, userEvent, 'data-fix-press', 'data-upgrade-plan');
     await userEvent.click(canvasElement.querySelector('[data-upgrade-press]') as Element);
-    await waitFor(() => expect(filed.body).toEqual({ to: '2.1.0', addOns: MOVES.map((one) => one.given), plan: 'sha256-fixture' }));
+    await waitFor(() => expect(filed.body).toEqual({ to: '2.1.0', addOns: MOVES, plan: 'sha256-fixture' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-upgrade-plan]')).toBeNull());
   },
 };
 
-/** An add-on no move settles: the api's words name it and what to do, and no press offers to move it. */
+/** An add-on no move settles: what brings it back is read, and one press goes without it. */
 export const AddOnStuck: Story = {
-  args: { width: 1100 },
-  ...newer(1100, MOVED, undefined, STUCK),
+  args: { width: 1000 },
+  ...newer(1000, upgradePlan({ addOns: [{ name: 'night-shift', from: '1.0.0' }] }), undefined, STUCK),
   play: async ({ canvasElement, userEvent }) => {
-    await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-refused');
-    await expect(canvasElement.querySelector('[data-refused]')?.textContent).toContain('night-shift');
-    await expect(canvasElement.querySelector('[data-upgrade-moves-press]')).toBeNull();
+    await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
+    await expect([...canvasElement.querySelectorAll('[data-fix-of]')].map((one) => one.getAttribute('data-fix-of'))).toEqual([
+      'Put night-shift back',
+      'Go without night-shift',
+    ]);
+    await fits(canvasElement);
   },
 };
 
 /** The same, in a narrow column. */
-export const AddOnStuckNarrow: Story = { ...AddOnStuck, args: { width: 360 }, ...newer(360, MOVED, undefined, STUCK) };
+export const AddOnStuckNarrow: Story = { ...AddOnStuck, ...newer(360, MOVED, undefined, STUCK), args: { width: 360 } };
+
+/** Gone without: the version asked is kept, and the plan detaches it. */
+export const WithoutAddOn: Story = {
+  ...AddOnStuck,
+  args: { width: 1000 },
+  play: async ({ canvasElement, userEvent }) => {
+    await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
+    await pressed(canvasElement, userEvent, 'data-fix-press', 'data-upgrade-plan');
+    await expect(filed.previewed).toEqual({ to: '2.1.0', detach: ['night-shift'] });
+    await expect(canvasElement.querySelector('[data-refused]')).toBeNull();
+  },
+};
 
 /** The template is the newest and only its add-ons have other versions: their preview is offered, and it is not up to date. */
 export const AddOnsBehind: Story = {

@@ -63,7 +63,7 @@ async function templateOf(page: Page, name: string, base: string) {
 export default {
   /**
    * A factory whose builtin template has a newer version shows its upgrade on the Template tab: a Preview press asks the api's dry run,
-   * which names the add-ons that must move too, and the press under them previews the upgrade with them: the page
+   * which refuses it for the add-ons that must move too, and its way out, pressed, previews the upgrade with them: the page
    * draws what it merges, what it installs and what it would break, with one press that files the upgrade with the plan's digest,
    * offered only where nothing breaks. Where it is held, the page says why and offers no press. It runs in a page of its own, whose watch
    * sees that one refusal and nothing else.
@@ -85,13 +85,15 @@ export default {
       if ((await available.locator('[data-upgrade-plan]').count()) !== 0)
         throw new Refused('the plan is not asked before Preview is pressed');
       await available.locator('[data-upgrade-preview-press]').click();
-      const moves = available.locator('[data-upgrade-moves]');
-      for (const name of ADD_ONS)
-        await expectVisible(moves.locator(`[data-upgrade-move="${name}"]`), `Preview names ${name}, which must move too`);
+      const refusal = available.locator('[data-refused="upgrade"]');
+      const move = refusal.locator('[data-fix-press]');
+      await expectVisible(move, 'Preview is refused with a way out to press');
+      const why = await refusal.locator('[data-blocked-message]').innerText();
+      for (const name of ADD_ONS) if (!why.includes(name)) throw new Refused(`the refusal names ${name}, which must move too: ${why}`);
       const plan = available.locator('[data-upgrade-plan]');
       if ((await plan.count()) !== 0) throw new Refused('no plan is drawn before the add-ons to move were seen');
-      await moves.locator('[data-upgrade-moves-press]').click();
-      await expectVisible(plan, "Preview with them draws the api's plan");
+      await move.click();
+      await expectVisible(plan, "the way out draws the api's plan");
       const named = await plan.locator('[data-plan-section="addons"]').innerText();
       for (const name of ADD_ONS) if (!named.includes(name)) throw new Refused(`the plan names the move of ${name}`);
       await expectVisible(plan.locator('[data-plan-section="merged"]'), 'with the files that merge cleanly');

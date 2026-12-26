@@ -421,7 +421,7 @@ const proof = (at = path.join(scratch('nemia-api-templated-add-on-'), 'proof'), 
   return at;
 };
 
-test('an upgrade whose add-on is behind is a 422 that names the move as data; sent back, it is planned and filed with the version', async () => {
+test('an upgrade whose add-on is behind is a 422 whose fix is the move; asked again with it, it is planned and filed with the version', async () => {
   const mine = template(scratch('nemia-api-templated-mine-'), 'mill');
   const at = proof();
   const url = '/api/factories/lagging/upgrade';
@@ -440,9 +440,11 @@ test('an upgrade whose add-on is behind is a 422 that names the move as data; se
     status.details?.causes?.map(({ reason, field }) => [reason, field]),
     [['AddOnMoved', 'addOns[proof]']],
   );
-  assert.deepEqual(status.details?.addOns, [{ name: 'proof', from: '1.0.0', to: '1.1.0', given: { path: at } }]);
+  const [fix] = status.details?.remedies ?? [];
+  const again = fix !== undefined && 'again' in fix ? fix.again : undefined;
+  assert.deepEqual(again?.args.addOns, { value: [at] });
   assert.equal(fileOf('lagging'), before);
-  const ask = { to: '0.2.0', addOns: status.details?.addOns?.map((one) => one.given) };
+  const ask = { to: '0.2.0', addOns: [{ path: at }] };
   const plan = await answered<FactoryUpgradePlan>(send('POST', `${url}?dryRun=All`, ask));
   assert.deepEqual(plan.addOns, [{ name: 'proof', from: '1.0.0', to: '1.1.0' }]);
   await answered<FactoryUpgraded>(send('POST', url, { ...ask, plan: plan.next.digest }));

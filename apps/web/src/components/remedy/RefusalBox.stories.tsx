@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import type { RefusalFix } from 'objects';
+import type { Act, RefusalFix } from 'objects';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '@/components/ui/ds';
 import { FIXES } from '@/lib/words';
@@ -145,6 +145,113 @@ export const FromItsPress: Story = {
     await userEvent.click(within(box).getByRole('button', { name: 'Start' }));
     await expect(await within(box).findByRole('button', { name: 'Pick a workflow' })).toBeDisabled();
     await expect(getComputedStyle(box.querySelector('[data-refused]')!).opacity).toBe('1');
+  },
+};
+
+/** A page that makes its own call again and keeps the refusal drawn until it is answered: `answer` answers it. */
+function Holding({ width, fixes }: Args & { width: number }) {
+  const [out, setOut] = useState(false);
+  const [client] = useState(() => seeded([]));
+  const remake = {
+    command: 'factory upgrade',
+    keys: ['sets', 'detach'],
+    holds: ['factory'],
+    make: (picked: readonly Picked[]) => {
+      made.push(picked);
+      setOut(true);
+    },
+    out,
+  };
+  return (
+    <QueryClientProvider client={client}>
+      <div data-width={width} style={{ width }} className="space-y-4">
+        <Read />
+        <RefusalBox
+          refusal={{ message: 'the upgrade needs a value for region', remedies: waysOut(fixes), remake }}
+          not="Not previewed"
+          namespace="night-shift"
+          onDone={() => undefined}
+        />
+        <Button variant="outlined" size="xsmall" onPress={() => setOut(false)}>
+          Answer
+        </Button>
+      </div>
+    </QueryClientProvider>
+  );
+}
+
+/** How many times something else of the page was read. */
+let reads = 0;
+
+/** Something else of the page, read from the api: a press that moved it reads it again. */
+function Read() {
+  const read = useQuery({ queryKey: ['something'], queryFn: () => ++reads });
+  return <span hidden>{read.data}</span>;
+}
+
+/** The refused call made again with `args`, of the factory `night-shift`. */
+const upgraded = (name: string, args: Act['args']) =>
+  ({ name, again: { command: 'factory upgrade', args: { factory: { value: 'night-shift' }, ...args } } }) satisfies RefusalFix;
+
+/** Two ways out the page makes itself: a value after its key, and one the fix says whole. */
+const HELD = {
+  fixes: [
+    upgraded('Set region', { sets: { open: 'text', before: 'region=' } }),
+    upgraded('Go without audit', { detach: { value: ['audit'] } }),
+  ],
+};
+
+/** A field with what is written ahead of it, which is sent with what is typed, narrow and wide. */
+export const LeadText: Story = {
+  args: HELD,
+  render: (args) => (
+    <div className="space-y-10">
+      <Holding width={360} {...args} />
+      <Holding width={1000} {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    for (const width of [360, 1000]) {
+      const box = at(canvasElement, width);
+      const field = await within(box).findByRole('textbox', { name: 'region=text' });
+      await expect(box.querySelector('[data-field-lead]')).toHaveTextContent('region=');
+      await userEvent.type(field, 'eu');
+      await expect(within(box).getByText(/--set region=eu/)).toBeVisible();
+      await expect(box.scrollWidth <= box.clientWidth, 'nothing scrolls sideways').toBe(true);
+    }
+    await userEvent.click(within(at(canvasElement, 360)).getByRole('button', { name: 'Set region' }));
+    await waitFor(() =>
+      expect(made).toEqual([
+        [
+          { key: 'factory', value: 'night-shift', was: null },
+          { key: 'sets', value: 'region=eu', was: null },
+        ],
+      ]),
+    );
+  },
+};
+
+/**
+ * A press with no command hands the page what the fix says and reads nothing again; while the page's call is out it waits, and so do the
+ * others, and each is ready once it is answered.
+ */
+export const PageOut: Story = {
+  args: HELD,
+  render: (args) => <Holding width={360} {...args} />,
+  play: async ({ canvasElement }) => {
+    const box = within(canvasElement);
+    await userEvent.type(await box.findByRole('textbox', { name: 'region=text' }), 'eu');
+    const [without, set] = [box.getByRole('button', { name: 'Go without audit' }), box.getByRole('button', { name: 'Set region' })];
+    const before = reads;
+    await userEvent.click(without);
+    await waitFor(() => expect(made.at(-1)).toContainEqual({ key: 'detach', value: 'audit', was: null }));
+    await waitFor(() => expect(without.querySelector('[data-pending]')).not.toBeNull());
+    await expect(set.querySelector('[data-pending]')).toBeNull();
+    await expect(set).toBeDisabled();
+    await expect(reads).toBe(before);
+    await userEvent.click(box.getByRole('button', { name: 'Answer' }));
+    await waitFor(() => expect(without.querySelector('[data-pending]')).toBeNull());
+    await expect(set).toBeEnabled();
   },
 };
 

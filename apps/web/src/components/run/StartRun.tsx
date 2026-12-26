@@ -140,7 +140,7 @@ function useStart({ workflow, card, place, onStarted, onRefused }: Asks) {
   });
 
   const refused = (error: Error, asked: Asked) =>
-    refusalOf(error, { command: 'start', keys: START_KEYS, make: (picked) => start.mutate(askedAgain(asked, picked)) });
+    refusalOf(error, { command: 'start', keys: START_KEYS, holds: ['brief'], make: (picked) => start.mutate(askedAgain(asked, picked)) });
 
   const refusal = start.isError ? refused(start.error, start.variables) : null;
   return { start, refusal, handed, brief, setBrief, after, setAfter, context, setContext };

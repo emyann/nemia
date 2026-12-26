@@ -6,6 +6,7 @@ import {
   ACT_WORDS,
   type Act,
   type ActBlank,
+  type Args,
   actBlanks,
   actConfirmed,
   actJudged,
@@ -49,11 +50,14 @@ export const givenAt = (fix: Commands) =>
     ),
   ) satisfies Given;
 
-/** The value a blank takes from what was typed or picked, undefined where it is none it takes. */
+/** The value a blank takes from what was typed or picked, after what is written ahead of it; undefined where it is none it takes. */
 const valueOf = (blank: ActBlank, text = '') => {
-  if ('choice' in blank) return blank.choice.find((one) => String(one) === text);
+  if ('choice' in blank) {
+    const picked = blank.choice.find((one) => String(one) === text);
+    return picked === undefined || blank.before === undefined ? picked : `${blank.before}${picked}`;
+  }
   if (blank.amount) return dollarsOf(text);
-  return text.trim() === '' ? undefined : text;
+  return text.trim() === '' ? undefined : `${blank.before ?? ''}${text}`;
 };
 
 /** A command of a fix as it would be sent now: its blanks, its line, whether it is confirmed first, and its request, null until filled. */
@@ -86,26 +90,33 @@ export const filledOf = (acts: Commands['acts'], given: Given, namespace: string
     } satisfies Filled;
   });
 
-/** The refused call made again as it would be made now: its blanks, its line, and what was picked, null until each is given. */
+/** The refused call made again as it would be made now: its blanks, its line, and all it changes, null until each blank is given. */
 type AgainFilled = { readonly blanks: readonly ActBlank[]; readonly line: string; readonly picked: readonly Picked[] | null };
 
 /**
  * The refused call of a fix with what was given of it, after its commands; undefined where the fix makes none again.
  * @param fix The fix: its commands, whose places come before the call's, and the call.
  * @param given What was given.
+ * @param held What the refused call gave, by its command's keys; undefined where its page does not say it.
  */
-export const againOf = (fix: Commands, given: Given) => {
+export const againOf = (fix: Commands, given: Given, held?: Args) => {
   const { acts, again } = fix;
   if (again === undefined) return undefined;
   const blanks = actBlanks(ACT_WORDS, again);
-  const picked = blanks.flatMap((one) => {
-    const value = valueOf(one, given[givenKey(acts.length, one.key)]);
-    return value === undefined ? [] : [{ key: one.key, value, was: again.was?.[one.key] ?? null } satisfies Picked];
+  const filled = Object.fromEntries(
+    blanks.flatMap((one) => {
+      const value = valueOf(one, given[givenKey(acts.length, one.key)]);
+      return value === undefined ? [] : [[one.key, value] as const];
+    }),
+  );
+  const picked = Object.entries(again.args).flatMap(([key, argument]) => {
+    const values = 'value' in argument ? [argument.value].flat() : [filled[key]].filter((one) => one !== undefined);
+    return values.map((value, at) => ({ key, value, was: at === 0 ? (again.was?.[key] ?? null) : null }) satisfies Picked);
   });
   return {
     blanks,
-    line: againPicked(ACT_WORDS, again, Object.fromEntries(picked.map(({ key, value }) => [key, value]))),
-    picked: picked.length === blanks.length ? picked : null,
+    line: againPicked(ACT_WORDS, again, filled, held),
+    picked: Object.keys(filled).length === blanks.length ? picked : null,
   } satisfies AgainFilled;
 };
 

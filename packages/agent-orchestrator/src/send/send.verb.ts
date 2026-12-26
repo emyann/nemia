@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { Invalid } from '../refusal/refusal.ts';
-import { refusalLine } from '../fixes/fixes.ts';
+import { refusalLine } from '../fixes/index.ts';
 import { pageHanding } from '../folder/folder.ts';
 import { handingRefusal, handingWords } from '../workflow/index.ts';
 import type { StepSpec } from '../workflow.ts';

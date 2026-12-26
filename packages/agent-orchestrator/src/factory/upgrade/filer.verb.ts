@@ -7,6 +7,7 @@ import { Context, Effect } from 'effect';
 import { setting } from '../../config/config.store.ts';
 import type { ProposalCaller } from '../../caller/index.ts';
 import { Conflict, Forbidden } from '../../refusal/refusal.ts';
+import { personFixes, sessionFixes } from '../../fixes/index.ts';
 import { sessionCaller } from '../../token/caller.verb.ts';
 import { upgradeFiler } from './person-files.ts';
 
@@ -25,30 +26,29 @@ export const withUpgradeCaller =
     Effect.provideService(program, UpgradeCaller, caller);
 
 /**
- * Refuses the filing of what is a person's alone where an agent's session files it, `Forbidden`, `PersonOnly`, naming the line a person
- * types; a token refused is refused `Conflict`. Reads no caller where `personOnly` is false.
+ * Refuses the filing of what is a person's alone where an agent's session files it, `Forbidden`, `PersonOnly`; a token refused is refused
+ * `Conflict`. Reads no caller where `personOnly` is false.
  * @param personOnly Whether what is filed is a person's alone (`personAskedOf`).
  * @param factory The factory, named in a refusal.
- * @param line The line a person types to file it.
  * @param notDone What a refusal says was not done.
  */
-export const filedByAPerson = Effect.fn('filedByAPerson')(function* (personOnly: boolean, factory: string, line: string, notDone: string) {
+export const filedByAPerson = Effect.fn('filedByAPerson')(function* (personOnly: boolean, factory: string, notDone: string) {
   if (!personOnly) return;
   const given = yield* UpgradeCaller;
   const caller = given ?? (yield* sessionCaller(yield* setting('sessionToken')));
   if (caller.kind === 'refused')
     return yield* Effect.fail(
       new Conflict({
-        message: `the session token in WF_SESSION_TOKEN is refused (${caller.reason}): run it from the session its run filed, or from your own shell, where none is set. ${notDone}`,
-        details: { kind: 'Factory', name: factory, causes: [{ reason: caller.reason }] },
+        message: `the session token in WF_SESSION_TOKEN is refused (${caller.reason}). ${notDone}`,
+        details: { kind: 'Factory', name: factory, causes: [{ reason: caller.reason }], remedies: sessionFixes() },
       }),
     );
   const verdict = upgradeFiler(caller.kind, true);
   if (verdict.kind === 'refused')
     return yield* Effect.fail(
       new Forbidden({
-        message: `this takes code to run from a catalog nobody vouched for, so only a person files it, not an agent's session: type ${line} yourself, or file it on the board. ${notDone}`,
-        details: { kind: 'Factory', name: factory, causes: [{ reason: 'PersonOnly' }] },
+        message: `this takes code to run from a catalog nobody vouched for, so only a person files it, not an agent's session. ${notDone}`,
+        details: { kind: 'Factory', name: factory, causes: [{ reason: 'PersonOnly' }], remedies: personFixes() },
       }),
     );
 });

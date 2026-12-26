@@ -9,6 +9,7 @@
  */
 import { Context, Effect } from 'effect';
 import type { ResolutionKind } from '../../../contracts/resolution.contract.ts';
+import { commandLineFixes } from '../../fixes/index.ts';
 import { Invalid, type Refusal } from '../../refusal/refusal.ts';
 import type { EngineService } from '../../runtime-client.ts';
 import type { PlaceService } from '../../place/place.store.ts';
@@ -31,9 +32,8 @@ export const ResolutionProposer = Context.Reference<ResolutionProposed>('agent-o
   defaultValue: () => (factory) =>
     Effect.fail(
       new Invalid({
-        message:
-          'nemia factory resolve proposes a resolution only from the command line, where a template is a folder on the machine: type nemia factory resolve <name> <conflict> --ours|--theirs|--file <path>.',
-        details: { kind: 'Factory', name: factory },
+        message: 'A resolution is proposed only from the command line, where a template is a folder on the machine.',
+        details: { kind: 'Factory', name: factory, remedies: commandLineFixes(factory) },
       }),
     ),
 });

@@ -7,7 +7,7 @@
  * caller's own `Authorization`, handed to the app's own `fetch`: every middleware, refusal and memo applies to it as to any client, and
  * nothing of tokens or refusals is said again here. A 2xx answers the endpoint's JSON, as text and as `structuredContent`, and a file the
  * api serves as its bytes as a `resource_link` to it, never its bytes (links.ts); anything else is the tool's error, in the api's own
- * words, which say what to do next.
+ * words, then its ways out as the tools to call (`fixesText`, fixes.ts).
  *
  * What a host reads is held here (`bound.ts`): a list is asked a page of `PORT_PAGE` where a call gives no `limit`, with the defaults its
  * link sends (`PortTool.defaults`); a list that answers a `Table` is asked for it and answered as its lines, printed by `objects`'
@@ -88,6 +88,7 @@ import {
   writtenPastTheBound,
 } from './bound.ts';
 import { FILES_EXTENSION, inlined } from './files.ts';
+import { fixesText } from './fixes.ts';
 import { fileRead, fileUriOf, linkOf } from './links.ts';
 import { PORT_INSTRUCTIONS } from './instructions.ts';
 import { FEED_TEMPLATES, type FeedView, SCHEME, viewOf } from './resources.ts';
@@ -273,7 +274,7 @@ const answered = (tool: CalledTool, args: Readonly<Record<string, unknown>>, tex
  * One answer of `app` to `tool` with `args`, as a tool's result: a 2xx's file (a `bytes` read) as a link to it alone (`linkOf`), never its
  * bytes; a 2xx's `Table` as its lines alone (`tableText`), any other JSON as text
  * and as `structuredContent` (a list as `{ items }`), or its text alone where it is not JSON; anything else the tool's error, the body's
- * `error` sentence its text.
+ * `message` its text, then its ways out as the tools to call (`fixesText`, fixes.ts).
  */
 async function answerOf(tool: CalledTool, args: Readonly<Record<string, unknown>>, from: Request, app: Fetching, signal?: AbortSignal) {
   const request = requestOf(tool, args, from, signal);
@@ -288,7 +289,7 @@ async function answerOf(tool: CalledTool, args: Readonly<Record<string, unknown>
   const status = statusIn(json);
   return failed(
     typeof status?.message === 'string'
-      ? status.message
+      ? `${status.message}${fixesText(tool, args, status)}`
       : `${tool.method} ${tool.path} answered ${res.status}${text === '' ? '' : `: ${text}`}`,
     status ?? (Predicate.isObject(json) ? json : undefined),
   ) satisfies CallToolResult;
@@ -388,19 +389,25 @@ const textOfResult = (result: CallToolResult) => {
 /**
  * An error answer's sentence as the tool's error, within `ANSWER_BOUND`: a longer one is cut, and says so. Its `Status`, where the answer
  * was one, stays as `structuredContent` with the message cut as the text is, so that text and Status together, as a host counts them
- * (`sizeOf`), stay within the bound, and its `details` left out where the whole would pass it.
- * @param text The error answer's sentence.
- * @param status The `Status` the api answered, where it did.
+ * (`sizeOf`), stay within the bound, and its `details` left out where the whole would pass it. The ways out are never cut: they follow the
+ * sentence whole, and stay in the text where the `details` that hold them are left out.
+ * @param tool The tool refused.
+ * @param sent The arguments it was sent with.
+ * @param result The error answer.
  */
-const errorOf = (text: string, status?: Readonly<Record<string, unknown>>) => {
+const errorOf = (tool: CalledTool, sent: Readonly<Record<string, unknown>>, result: CallToolResult) => {
+  const status = statusIn(result.structuredContent);
   if (status === undefined) {
+    const text = textOfResult(result);
     const said =
       text.length <= ANSWER_BOUND ? text : `${text.slice(0, ANSWER_BOUND - 100)} … (cut: the error was longer than this port sends)`;
     return failed(said) satisfies CallToolResult as CallToolResult;
   }
+  const text = typeof status.message === 'string' ? status.message : `${tool.name} was refused`;
+  const fixes = fixesText(tool, sent, status);
   const base: Record<string, unknown> = { ...status, message: '' };
   const { details: _dropped, ...bare } = base;
-  const cost = (words: string) => words.length + JSON.stringify({ ...bare, message: words }).length;
+  const cost = (words: string) => words.length + fixes.length + JSON.stringify({ ...bare, message: words }).length;
   const note = ' … (cut: the error was longer than this port sends)';
   let kept = text.length;
   if (cost(text) > ANSWER_BOUND) {
@@ -414,8 +421,10 @@ const errorOf = (text: string, status?: Readonly<Record<string, unknown>>) => {
     kept = low;
   }
   const said = kept === text.length ? text : text.slice(0, kept) + note;
-  const whole = failed(said, { ...status, message: said }) satisfies CallToolResult as CallToolResult;
-  return sizeOf(whole) <= ANSWER_BOUND ? whole : (failed(said, { ...bare, message: said }) satisfies CallToolResult as CallToolResult);
+  const whole = failed(`${said}${fixes}`, { ...status, message: said }) satisfies CallToolResult as CallToolResult;
+  return sizeOf(whole) <= ANSWER_BOUND
+    ? whole
+    : (failed(`${said}${fixes}`, { ...bare, message: said }) satisfies CallToolResult as CallToolResult);
 };
 
 /**
@@ -437,7 +446,7 @@ function partOf(
   bound: number,
 ) {
   const text = textOfResult(result);
-  if (result.isError === true) return errorOf(text, statusIn(result.structuredContent));
+  if (result.isError === true) return errorOf(tool, sent, result);
   const cut = answerPartOf(text, bound - PART_NOTE_ROOM, from);
   if (cut.kind === 'refused') return failed(unknownPart(tool.name)) satisfies CallToolResult as CallToolResult;
   const next = cut.next === null ? undefined : partTokenOf(cut.next, answerDigestOf(text));
@@ -473,7 +482,7 @@ async function partCalled(
   const token = partTokenRead(part);
   if (token === undefined) return failed(unknownPart(tool.name)) satisfies CallToolResult as CallToolResult;
   const result: CallToolResult = await answerOf(tool, sent, from, app, signal);
-  if (result.isError === true) return errorOf(textOfResult(result), statusIn(result.structuredContent));
+  if (result.isError === true) return errorOf(tool, sent, result);
   if (sizeOf(result) <= bound || answerDigestOf(textOfResult(result)) !== token.digest)
     return failed(answerChanged(tool.name)) satisfies CallToolResult as CallToolResult;
   return partOf(tool, sent, result, token.from, undefined, bound);
@@ -504,8 +513,7 @@ async function writeCalled(
   const result: CallToolResult = await answerOf(tool, sent, from, app, signal);
   const size = sizeOf(result);
   if (size <= bound) return result;
-  const status = statusIn(result.structuredContent);
-  if (result.isError) return errorOf(typeof status?.message === 'string' ? status.message : `${tool.name} was refused`, status);
+  if (result.isError) return errorOf(tool, sent, result);
   const { text, written } = writtenPastTheBound(tool.name, size, bound, result.structuredContent);
   return { content: [{ type: 'text', text }], structuredContent: written } satisfies CallToolResult as CallToolResult;
 }

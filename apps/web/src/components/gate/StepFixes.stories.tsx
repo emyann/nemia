@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { runViewOf } from '@/lib/api/judged';
 import { runObjectQuery } from '@/lib/api/run';
-import type { Blocker } from 'objects';
+import { blockingOf } from '@/lib/blocking';
+import type { Blocker, Run } from 'objects';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { DENIED, mayAll, OPEN, ROUNDS, SEVERAL } from '../../../.storybook/fixtures/remedies';
+import { DENIED, HINT, mayAll, OPEN, ROUNDS, SEVERAL } from '../../../.storybook/fixtures/remedies';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { settled } from '../../../.storybook/play';
 import { StepFixes } from './StepFixes';
@@ -16,6 +18,12 @@ const RUN = TARGET_RUNS['1sw7'];
 /** How many writes were asked. */
 const asked = { count: 0 };
 
+/** Counts a write asked of the api. */
+const sent = http.post('/api/namespaces/:namespace/runs/:name/*', () => {
+  asked.count += 1;
+  return HttpResponse.json({});
+});
+
 /** What a story draws: what stops the step, in a column of this width. */
 type Args = { width: number; blocker: Blocker };
 
@@ -25,14 +33,7 @@ const meta: Meta<Args> = {
   tags: ['network'],
   args: { width: 1000, blocker: SEVERAL },
   parameters: {
-    msw: [
-      mayAll(),
-      http.get('/api/runs/:name', () => HttpResponse.json(RUN)),
-      http.post('/api/namespaces/:namespace/runs/:name/*', () => {
-        asked.count += 1;
-        return HttpResponse.json({});
-      }),
-    ],
+    msw: [mayAll(), http.get('/api/runs/:name', () => HttpResponse.json(RUN)), sent],
   },
   beforeEach: () => {
     asked.count = 0;
@@ -98,13 +99,36 @@ export const OutOfRounds: Story = {
 /** The same in a phone's column. */
 export const OutOfRoundsNarrow: Story = { args: { width: 360, blocker: ROUNDS }, play: OutOfRounds.play! };
 
-/** The step moved on since the page was read: a press reads the run again, finds no such fix, and sends nothing. */
+/** The run, its first step stopped by `blocker`. */
+const stoppedBy = (blocker: Blocker) => {
+  const [first, ...rest] = RUN.status.steps;
+  return { ...RUN, status: { ...RUN.status, steps: [{ ...first, blocker }, ...rest] } } satisfies Run as Run;
+};
+
+/** The fixes of the first step of the run as the page reads it now. */
+function AsRead() {
+  const { data } = useQuery(runObjectQuery(RUN.metadata.name));
+  if (!data) return null;
+  const [step] = runViewOf(data).steps;
+  return <StepFixes runId={RUN.metadata.name} step={step.name} blocking={blockingOf(step)} />;
+}
+
+/** The step moved on since the page was read: a press reads the run again, sends nothing, and what stops it now takes the fix's place. */
 export const MovedOn: Story = {
+  parameters: { msw: { handlers: [http.get('/api/runs/:name', () => HttpResponse.json(stoppedBy(HINT))), mayAll(), sent] } },
+  render: ({ width, blocker }) => (
+    <QueryClientProvider client={seeded([[runObjectQuery(RUN.metadata.name).queryKey, stoppedBy(blocker)]])}>
+      <ul style={{ width }}>
+        <AsRead />
+      </ul>
+    </QueryClientProvider>
+  ),
   play: async ({ canvasElement }) => {
     const button = await within(canvasElement).findByRole('button', { name: 'Check again' });
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);
-    await waitFor(() => expect(button).toBeEnabled());
+    await waitFor(() => expect(within(canvasElement).getByText(HINT.message)).toBeVisible());
+    await expect(within(canvasElement).queryByText(SEVERAL.message)).toBeNull();
     await expect(asked.count).toBe(0);
     await settled(canvasElement);
   },

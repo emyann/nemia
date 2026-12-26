@@ -8,7 +8,7 @@ import { RunAsk } from './RunAsk';
 import { runObjectQuery } from '@/lib/api/run';
 import type { RunDetail } from '@/lib/runView';
 import { clientFor, FAILED, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
-import { mayAll, SEVERAL } from '../../../.storybook/fixtures/remedies';
+import { mayAll, severalOf } from '../../../.storybook/fixtures/remedies';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { CODES, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
 
@@ -53,7 +53,7 @@ const TORN_DOWN = {
   pruned: { at: '2026-11-11T09:00:00.000Z', worktrees: [{ path: '/wf/worktrees/r-1/design', bytes: 48_000_000 }], artifacts: null },
   steps: FAILED.steps.map((step) => {
     const refused = tryOf(1, CODES.refused, true, null);
-    const check = refused.check && { ...refused.check, blocker: SEVERAL };
+    const check = refused.check && { ...refused.check, blocker: severalOf({ run: FAILED.id, step: step.name }) };
     return { ...step, ...stepOf(CODES.refused, [{ ...refused, check }]), check, name: step.name };
   }),
 } satisfies RunDetail;
@@ -65,6 +65,8 @@ export const TornDown: Story = {
     await expect(canvasElement.querySelectorAll('[data-run-ask]').length).toBe(1);
     await expect(canvasElement.querySelector('[data-run-ask-form]')).not.toBeNull();
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Check again' })).toBeEnabled());
+    await expect(canvas.getAllByText('The pull request of this branch was closed.'), 'what stopped it is said once').toHaveLength(1);
+    await expect(canvasElement.querySelector('[data-fix-commands]')).toHaveTextContent(' implement ');
   },
 };
 

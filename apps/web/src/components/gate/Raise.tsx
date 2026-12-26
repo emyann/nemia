@@ -68,7 +68,6 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Raise }) {
           multiline
           value={message}
           onChange={setMessage}
-          placeholder={hint}
           supportingText={hint}
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -107,7 +106,7 @@ const RaiseHead = ({ offer }: { offer: Raise }) => (
       </Body>
     </p>
     {offer.needs ? (
-      <Asks data-asks needs={offer.needs} />
+      <Asks data-asks step={offer.step} needs={offer.needs} />
     ) : (
       <p data-asks className="break-words">
         {OFFERS.answer.said}

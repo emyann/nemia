@@ -1,11 +1,12 @@
 /**
  * What a run asks of a person, a line each, as the top of its page lists them (`AsksOfYou`) and a step's node says one (`PartAsks` at
  * S): what there is to decide about its result, then each step whose part asks (`asksOf`), in the run's order, by what it asks — its
- * gate, its harness's wait, its questions, its need, the calls denied it, what it waits for, else the answer
+ * gate, its harness's wait, its questions, its need, the calls denied it, what it waits for, what stops it, else the answer
  * its state waits for; last, each ask that is sent and not picked up. The forms that answer each are in the step's own part; these
  * lines only name and point. Pure.
  */
 import { needNodeText, needOf } from './asks.ts';
+import { blockingOf } from './blocking.ts';
 import { toDecideOf } from './factory.ts';
 import { gateNodeLine, gateOfStep } from './gate.ts';
 import type { RunDetail, StepView } from './runView.ts';
@@ -15,7 +16,7 @@ import { stepState } from './status.ts';
 import { PERSON } from './words.ts';
 
 /** What a line asks: the run's result to decide, else what its step asks, in the order `askOf` reads them. */
-const RUN_ASK_KINDS = ['decide', 'gate', 'harness', 'questions', 'needs', 'denied', 'waiting', 'offer', 'sent'] as const;
+const RUN_ASK_KINDS = ['decide', 'gate', 'harness', 'questions', 'needs', 'denied', 'waiting', 'stop', 'offer', 'sent'] as const;
 
 /** What a line of the run's asks asks. */
 type RunAskKind = (typeof RUN_ASK_KINDS)[number];
@@ -31,7 +32,7 @@ const questionsSaid = (n: number) => `asks ${n} question${n === 1 ? '' : 's'}`;
 
 /**
  * What the step `step` of `run` asks (`asks`), in one line and its kind: its gate's, its harness's wait, the questions its closeout asks,
- * its need, the calls denied it, what it waits for; else what its state means to a person.
+ * its need, the calls denied it, what it waits for, what stops it; else what its state means to a person.
  * @param run The run's detail.
  * @param step The step asked about, one of the run's.
  * @param asks What the step's part asks (`asksOf`), never none.
@@ -54,6 +55,8 @@ export function askOf(run: RunDetail, step: StepView, asks: Asks) {
   if (asks.waitingFor)
     return { kind: 'waiting', line: asks.waitingFor.words } satisfies { kind: Exclude<RunAskKind, 'decide'>; line: string };
   if (asks.needs) return { kind: 'needs', line: asks.needs } satisfies { kind: Exclude<RunAskKind, 'decide'>; line: string };
+  const [stop] = blockingOf(step);
+  if (stop) return { kind: 'stop', line: stop.blocker.message } satisfies { kind: Exclude<RunAskKind, 'decide'>; line: string };
   return { kind: 'offer', line: PERSON[stepState(step, run.cancelledAt !== null, run.holding != null)].meaning } satisfies {
     kind: Exclude<RunAskKind, 'decide'>;
     line: string;

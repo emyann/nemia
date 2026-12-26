@@ -38,17 +38,23 @@ function Form({ view, step }: { view: RunDetail; step: string }) {
   );
 }
 
-/** The first ask in words, over the form that answers it, which is left out while the step's bar is open on it. */
+/**
+ * The first ask in words, over the form that answers it, which is left out while the step's bar is open on it. What stops a step is said
+ * by its form, over its fixes, so the line says it only where the form is not drawn.
+ */
 function Said({ view, ask, elsewhere }: { view: RunDetail; ask: ReturnType<typeof runAsksOf>[number]; elsewhere: boolean }) {
+  const said = ask.kind !== 'stop' || elsewhere;
   return (
     <>
       <div className="space-y-1">
         <Label size="large" component="h2" data-wait-ring className="w-fit">
           Waits on you
         </Label>
-        <Body size="medium" className="break-words">
-          {ask.line}
-        </Body>
+        {said && (
+          <Body size="medium" className="break-words">
+            {ask.line}
+          </Body>
+        )}
       </div>
       {ask.step === null ? <Decide run={view} /> : elsewhere ? null : <Form view={view} step={ask.step} />}
     </>

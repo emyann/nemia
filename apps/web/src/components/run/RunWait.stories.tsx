@@ -14,7 +14,7 @@ const RUN = TARGET_RUNS['1sw7'];
 
 /** Its wait on a run that failed. */
 const WAIT = {
-  runs: [{ run: 'make-the-floor-clear-9k2d', missing: true, cancelledAt: null, failed: true }],
+  runs: [{ run: 'make-the-floor-clear-9k2d', missing: false, cancelledAt: null, failed: true }],
   word: 'waiting on make-the-floor-clear-9k2d (failed)',
   message: null,
   blockers: [PARENT],
@@ -45,6 +45,7 @@ type Story = StoryObj<{ width: number }>;
 export const FailedParent: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(within(canvasElement).getByRole('button', { name: 'Try the failed run again' })).toBeEnabled());
+    await expect(within(canvasElement).getByRole('link', { name: 'make-the-floor-clear-9k2d' })).toBeVisible();
   },
 };
 

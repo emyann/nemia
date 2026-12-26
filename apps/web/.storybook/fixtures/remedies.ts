@@ -34,11 +34,18 @@ export const pickWorkflow = (choice: readonly string[]) =>
 const at = { runId: { value: STOPPED.run } };
 const step = { step: { value: STOPPED.step } };
 
+/** A run and its stopped step, which a fix acts on. */
+type Stopped = { readonly run: string; readonly step: string };
+
 /** The run's label set, to one of the values that would let it through. */
-const LABEL = served({ command: 'label', args: { resource: { value: `runs/${STOPPED.run}` }, labels: { choice: ['work=feature', 'work=fix', 'work=docs'] } } });
+const labelled = ({ run }: Stopped) =>
+  served({ command: 'label', args: { resource: { value: `runs/${run}` }, labels: { choice: ['work=feature', 'work=fix', 'work=docs'] } } });
 
 /** The step's check run again. */
-const RECHECK = served({ command: 'retry', args: { ...at, ...step, mode: { value: 'recheck' } } });
+const rechecked = ({ run, step }: Stopped) =>
+  served({ command: 'retry', args: { runId: { value: run }, step: { value: step }, mode: { value: 'recheck' } } });
+
+const [LABEL, RECHECK] = [labelled(STOPPED), rechecked(STOPPED)];
 
 /** The step tried again past its budget, by an amount to give. */
 const RAISE = served({ command: 'retry', args: { ...at, ...step, budget: { open: 'amount' } } });
@@ -58,11 +65,18 @@ export const CHOICE = blockedBy('This run has no label that says what kind of wo
 /** The same, once the step has moved on. */
 export const EARLIER = { ...CHOICE, pressable: false } satisfies Blocker as Blocker;
 
+/**
+ * Several fixes of one stopped step.
+ * @param stopped The run and the step they act on.
+ */
+export const severalOf = (stopped: Stopped) =>
+  blockedBy('The pull request of this branch was closed.', [
+    { name: 'Check again', acts: [rechecked(stopped)] },
+    { name: 'Set the label and check again', acts: [labelled(stopped), rechecked(stopped)] },
+  ]);
+
 /** Several fixes. */
-export const SEVERAL = blockedBy('The pull request of this branch was closed.', [
-  { name: 'Check again', acts: [RECHECK] },
-  { name: 'Set the label and check again', acts: [LABEL, RECHECK] },
-]);
+export const SEVERAL = severalOf(STOPPED);
 
 /** A step that asked a question after its check failed, its branch as it was: the check to run again, beside the answer. */
 export const ASKED = blockedBy('The check of the try before it did not pass, and its branch has not moved since.', [

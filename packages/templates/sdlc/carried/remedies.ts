@@ -279,7 +279,7 @@ export const MENDS = {
     hint:
       `Fix the factory's setting \`${setting}\`, or what it reads on the branch and the base.` +
       (see ? ` To see it fail, run it in ${see.at} after \`git merge --no-ff --no-commit origin/${see.onto}\`.` : '') +
-      `${bare ? ' Where it needs a dependency the base added, set `landingInstall`.' : ''}`,
+      (bare ? ' Where it needs a dependency the base added, set `landingInstall`.' : ''),
     once: 'it passes',
   }),
   /** An install or a refresh that left files out of the index. */

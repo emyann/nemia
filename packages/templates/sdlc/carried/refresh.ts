@@ -20,8 +20,9 @@
  * outside those paths each take the merge back (`git merge --abort`, then `git reset --hard` of what an install or a command wrote out of
  * the index, the worktree having been clean before the merge) and refuse, nothing pushed. A path the merge leaves unmerged outside those
  * the factory derives is refused as `Unmerged` before either command runs: no command may resolve it, and one run on such a tree fails for
- * the conflict and not for itself, which would leave to a person what the work's own session resolves. Otherwise the merge is committed and pushed to
- * the branch with no force and no git hook run (`pushTo`, `exec.ts`), even where the command changed nothing: CI must judge the tree
+ * the conflict and not for itself, which would leave to a person what the work's own session resolves. Otherwise the merge is committed
+ * and pushed to the branch with no force and no git hook run (`pushTo`, `exec.ts`), even where the command changed nothing: CI must
+ * judge the tree
  * that lands, and a head that lacks the base is not that tree.
  */
 import fs from 'node:fs';
@@ -240,7 +241,8 @@ function pushed(at: string, a: Asked) {
 
 /**
  * The base merged into `a`'s branch, which lacks it, in the worktree that has the branch checked out (a scratch one where none has):
- * a path left unmerged outside the derived ones refused, then the factory's install and command run where it names them, the result bounded by `tried`, then committed and pushed, whether or not
+ * a path left unmerged outside the derived ones refused, then the factory's install and command run where it names them, the result
+ * bounded by `tried`, then committed and pushed, whether or not
  * the command changed anything, so CI judges the tree that lands: the head pushed. Takes the merge back where `tried` refused, and
  * removes a scratch worktree. Refuses as `tried` does, and a worktree a person is working in.
  * @param a The pull request, its branch and tip, the base, and the factory's install, command and derived paths.

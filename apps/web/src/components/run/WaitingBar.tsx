@@ -7,20 +7,19 @@ import { useQuery } from '@tanstack/react-query';
 import { openRunsQuery } from '@/lib/api/runs';
 import { bellHash, bellRows, type BellRow } from '@/lib/bell';
 import { RouteLink } from '../agent/AgentParts';
+import { SentWord } from '../gate/SentAsk';
 import { FactoryTag } from '../factory/FactoryTag';
 import { BarPanel } from '../frame/BarPanel';
-import { Moving, MovingGroup, Pending, Reading, RollingCount, useArrivals, useEmptied } from '@/components/look';
+import { Moving, MovingGroup, Reading, RollingCount, useArrivals, useEmptied } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
 import { troubleOf } from '@/lib/api/read';
 import { cn } from '@/lib/utils';
-import { PERSON } from '@/lib/words';
 import { focusRing } from '@/components/ui/ds/utils';
 
 /**
  * One run waiting on you: its title, its factory and what it waits for, a link to its run's page at its gate, or at its top for none, its
- * yellow edge at its left, drawn down where it newly `arrives`. Once its answer is sent it says `sent` with the look's wait before it,
- * and has
- * no yellow, until the run picks it up.
+ * yellow edge at its left, drawn down where it newly `arrives`. Once its answer is sent it says `sent`
+ * with the look's wait before it, and has no yellow, until the run picks it up.
  */
 function WaitingRow({ row, arrives }: { row: BellRow; arrives: boolean }) {
   return (
@@ -39,10 +38,7 @@ function WaitingRow({ row, arrives }: { row: BellRow; arrives: boolean }) {
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-small text-on-surface-variant">
           <FactoryTag name={row.factory} />{' '}
           {row.sent ? (
-            <span data-sent className="inline-flex items-center gap-1.5">
-              <Pending size={14} />
-              {PERSON['answer-sent'].rail}
-            </span>
+            <SentWord />
           ) : (
             <span data-waits-for data-wait-ring className="text-yours">
               {row.waitsFor.join(' · ')}

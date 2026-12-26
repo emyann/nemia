@@ -73,8 +73,8 @@ const post = async (step: string, act: 'approve' | 'retry', body: object, id = R
 };
 
 /** The act each of the run's steps waits to have picked up, by the list and by the run read alone. */
-const pending = async () => {
-  const [listed, read] = await Promise.all([listedOf(seat().app, R), objectOf(seat().app, R)]);
+const pending = async (id = R) => {
+  const [listed, read] = await Promise.all([listedOf(seat().app, id), objectOf(seat().app, id)]);
   const actsOf = (run: typeof read) =>
     Object.fromEntries(['plan', 'build', 'review'].map((name) => [name, stepOf(run, name).pendingAsk?.act ?? null]));
   assert.deepEqual(actsOf(listed), actsOf(read), 'the list and the run read alone say the same');
@@ -106,6 +106,26 @@ describe("a person's ask is served on its step from its acceptance until the run
     await passed(seat().runtime);
     assert.deepEqual(await pending(), { plan: null, build: null, review: null });
   });
+});
+
+test("a recheck a pause left for a check it stopped, and an ask taken back, are no person's ask still waiting", async () => {
+  const id = 'r-not-theirs';
+  const none = { plan: null, build: null, review: null };
+  settled('t-plan', { outcome: 'done', summary: 'The plan.', needs: null, artifacts: [] });
+  settled('t-build', { outcome: 'done', summary: 'Built.', needs: null, artifacts: [] });
+  planted({ taskId: 't-build' }, id);
+  await passed(seat().runtime);
+
+  const retry = { step: 'build', try: 2, mode: 'recheck', at: at(30) };
+  plantAsk(root, id, 'retry-build-2', JSON.stringify(retry));
+  assert.equal((await pending(id))['build'], 'retry', "a person's recheck is served");
+  plantAsk(root, id, 'retry-build-2', JSON.stringify({ ...retry, interrupted: 't-build-check' }));
+  assert.deepEqual(await pending(id), none, 'the one the pause wrote is not');
+  dropAsk(root, id, 'retry-build-2');
+
+  planted({ taskId: 't-build-2', tries: [{ taskId: 't-build', cause: 'round' }] }, id);
+  plantAsk(root, id, 'done/retry-build-2', JSON.stringify({ ...retry, takenBack: { at: at(40) } }));
+  assert.deepEqual(await pending(id), none, 'taken back, though its try is filed for another reason');
 });
 
 test("an ask reaches a follower of the feed's stream before any line is written of it", async () => {

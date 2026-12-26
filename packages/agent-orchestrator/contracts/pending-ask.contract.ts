@@ -8,7 +8,8 @@
  * - a try, a round or a merge (`retry`, `round`, `merge`) is spent as its number is filed: it pends until the observed status says that
  *   number, the moment between the record and the status included, so nobody reads the old state again.
  *
- * An ask a person took back is never handed to it.
+ * An ask a person took back, and the recheck a pause leaves for a check it stopped, are never handed to it: the read of the rows leaves
+ * them out (src/runs/asks-beside.store.ts).
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { PendingAskAct } from 'objects';

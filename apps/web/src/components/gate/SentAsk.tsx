@@ -25,6 +25,16 @@ export function SentPress({ sent }: { sent: Sent }) {
   );
 }
 
+/** The one word of a run whose answer is sent, with the look's wait before it, on a row that lists what waits. */
+export function SentWord() {
+  return (
+    <span data-sent className="inline-flex items-center gap-1.5">
+      <Pending size={14} />
+      {PERSON['answer-sent'].rail}
+    </span>
+  );
+}
+
 /**
  * An ask that is sent, on its step's own surface: the step, `sent`, what happens next, and its button (`SentPress`), under them where the
  * room is narrow and at their right where it is wide.

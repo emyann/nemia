@@ -10,7 +10,8 @@ import { dollars } from '@/lib/money';
 import { instantWords } from '@/lib/instant';
 import { waitersOf } from '@/lib/nowChip';
 import { railStates, type Now } from '@/lib/runWords';
-import { OPENS } from '@/lib/words';
+import { isSent } from '@/lib/sent';
+import { OPENS, PERSON } from '@/lib/words';
 import { CutButton } from './CutButton';
 import { RunMark, type NamedRun } from './RunMarks';
 import { GraphMark, type GraphWrap } from './GraphMark';
@@ -74,12 +75,15 @@ function Fact({ name, value, under, wide = false }: { name: string; value: React
   );
 }
 
-/** What a run's gates say: how many, and of the first that waits on you, or else the last passed, its word. */
+/** What a run's gates say: how many, and of the first that waits on you, or else is sent, or else the last
+ * passed, its word. */
 function gatesUnder(run: PanelRun) {
   if (run.gates.length === 0) return { value: 'none', under: null };
   const gated = run.gates.map((gate) => gate.step);
-  const yours = gated.find((gate) => run.waitingOnYou.includes(gate));
-  if (yours) return { value: String(run.gates.length), under: `${yours} waits on you` };
+  const yours = gated.filter((gate) => run.waitingOnYou.includes(gate));
+  const asking = yours.find((gate) => !isSent(run.steps, gate));
+  if (asking) return { value: String(run.gates.length), under: `${asking} waits on you` };
+  if (yours[0]) return { value: String(run.gates.length), under: `${yours[0]} ${PERSON['answer-sent'].rail}` };
   const passed = gated.filter((gate) => run.steps.find((step) => step.name === gate)?.phase === 'succeeded');
   return { value: String(run.gates.length), under: passed.length > 0 ? `${passed.join(', ')} approved` : null };
 }

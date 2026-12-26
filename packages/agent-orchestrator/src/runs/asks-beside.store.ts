@@ -17,8 +17,12 @@ const FILED_JSON = `(SELECT json_group_object(s.key, json_object('tries', COALES
   'rounds', (SELECT COUNT(*) FROM json_each(s.value, '$.tries') AS t WHERE json_extract(t.value, '$.cause') = 'round')))
   FROM json_each(runs.doc, '$.steps') AS s)`;
 
-/** The asks of the run at `runs` a read lays on its steps. */
-const ASKS = `FROM run_asks AS a WHERE a.run = runs.name AND json_valid(a.doc)`;
+/**
+ * The asks of the run at `runs` a read lays on its steps: a person's, so not the recheck `nemia pause --now` leaves for a check it stopped
+ * (`interrupted`), and still theirs, so not one taken back (`takenBack`).
+ */
+const ASKS = `FROM run_asks AS a WHERE a.run = runs.name AND json_valid(a.doc)
+  AND json_type(a.doc, '$.interrupted') IS NULL AND json_type(a.doc, '$.takenBack') IS NULL`;
 
 /** The asks of a run going, with what its record has filed, as one text beside its row (`runs`): null for a run at rest or called off. */
 export const ASKS_OF = `(CASE WHEN runs.open = 1 AND runs.cancelled IS NULL AND json_valid(runs.doc) AND EXISTS (SELECT 1 ${ASKS})

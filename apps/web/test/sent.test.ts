@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import type { PendingAsk } from 'objects';
 import type { RunView } from '../src/lib/api/judged.ts';
 import { bellRows } from '../src/lib/bell.ts';
+import { runPlace } from '../src/lib/cardRun.ts';
 import { nowOf, waitOf } from '../src/lib/runWords.ts';
 import { sentOf } from '../src/lib/sent.ts';
 import { stepState } from '../src/lib/status.ts';
@@ -60,6 +61,13 @@ describe('a step whose answer is sent', () => {
     });
     const [still] = bellRows([both]);
     assert.deepEqual([still?.sent, still?.waitsFor], [false, ['answer ship']]);
+  });
+
+  test('a card says its run is sent at the step, and still says another step that waits', () => {
+    const status = (waitingOnYou: string[]) =>
+      ({ steps: sentTo('awaiting approval', 'approve').steps, waitingOnYou, joining: null }) as unknown as Parameters<typeof runPlace>[0];
+    assert.equal(runPlace(status(['build'])), 'sent at build');
+    assert.equal(runPlace(status(['build', 'ship'])), 'waits on you at ship');
   });
 
   test('a run called off or held picks nothing up: its step keeps the state it had, and no button says sent', () => {

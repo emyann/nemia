@@ -21,6 +21,14 @@ type SentRun = Pick<RunView, 'cancelledAt'> & { holding?: RunView['holding']; st
 export type Sent = { step: string; face: string; said: string };
 
 /**
+ * Whether the step `step` has an ask of a person's the run has not picked up yet.
+ * @param steps The run's steps, each with its ask.
+ * @param step The step's name.
+ */
+export const isSent = (steps: readonly { readonly name: string; readonly pendingAsk?: object | undefined }[], step: string) =>
+  steps.some((one) => one.name === step && one.pendingAsk !== undefined);
+
+/**
  * The verb a sent ask was pressed by: Approve for an approval, Send back for work gone back to a loop or to the step at
  * its gate, else the verb the step's wait offers, which its codes still say.
  */

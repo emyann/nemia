@@ -71,7 +71,7 @@ export const OnlyMade: Story = {
     await expect(canvasElement.querySelector('[data-at-rest="sent"]')).toBeNull();
     await expect(within(canvasElement).getByRole('link', { name: 'Read the intent' })).toHaveAttribute(
       'href',
-      expect.stringMatching(/\/steps\/intake$/),
+      expect.stringMatching(/\/steps\/intake\?chip=thing%3Aintent$/),
     );
     await decided(canvasElement);
   },

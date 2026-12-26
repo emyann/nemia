@@ -52,7 +52,9 @@ export const NothingAsked: Story = {
     await userEvent.click(gate.getByRole('button', { name: 'Session' }));
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-gate-session] [data-fact]')).toHaveLength(5));
     await userEvent.click(gate.getByRole('button', { name: 'Session' }));
-    await expect(gate.getByRole('link', { name: 'Read the spec' }).getAttribute('href')).toMatch(/\/runs\/r-1\/steps\/design$/);
+    await expect(gate.getByRole('link', { name: 'Read the spec' }).getAttribute('href')).toMatch(
+      /\/runs\/r-1\/steps\/design\?chip=thing%3Aspec$/,
+    );
     await settled(canvasElement);
   },
 };

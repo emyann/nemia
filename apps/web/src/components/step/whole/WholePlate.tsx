@@ -8,9 +8,10 @@ import { Dash } from '@/components/catalog';
 import { Choice, ChoiceGroup, CutFrame } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
 import { setChip } from '@/lib/chipAddress';
+import { cn } from '@/lib/utils';
 
-/** A chip of the plate: its key, its name, and how many it counts, null for none. */
-export type PlateChip = { readonly key: string; readonly name: string; readonly count: number | null };
+/** A chip of the plate: its key, its name, how many it counts, null for none, and who made it where another chip has its name. */
+export type PlateChip = { readonly key: string; readonly name: string; readonly count: number | null; readonly from?: string | null };
 
 /** One side of the plate: its name, and its chips as one choice, a dash where it has none. */
 function Side({
@@ -44,7 +45,8 @@ function Side({
         >
           {chips.map((chip) => (
             <Choice key={chip.key} id={chip.key} data-chip={chip.key}>
-              <Word name={chip.name} /> {chip.count !== null && <span className="opacity-70">{chip.count}</span>}
+              <Word name={chip.name} /> {chip.from && <Word name={chip.from} dim />}{' '}
+              {chip.count !== null && <span className="opacity-70">{chip.count}</span>}
             </Choice>
           ))}
         </ChoiceGroup>
@@ -53,9 +55,12 @@ function Side({
   );
 }
 
-/** A chip's name, as its author wrote it: one too long for its place ends in an ellipsis, whole on hover and over its view. */
-const Word = ({ name }: { name: string }) => (
-  <span title={name} className="inline-block max-w-48 truncate align-bottom font-mono normal-case @3xl/page:max-w-72">
+/** A chip's name, or, `dim`, its maker's: one too long for its place ends in an ellipsis, whole on hover and over its view. */
+const Word = ({ name, dim = false }: { name: string; dim?: boolean }) => (
+  <span
+    title={name}
+    className={cn('inline-block max-w-48 truncate align-bottom font-mono normal-case @3xl/page:max-w-72', dim && 'max-w-32 opacity-70')}
+  >
     {name}
   </span>
 );

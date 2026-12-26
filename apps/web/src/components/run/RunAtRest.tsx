@@ -12,6 +12,7 @@ import { changedByFolder } from '@/lib/runOverview';
 import { standsOf } from '@/lib/runResult';
 import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import { stepState } from '@/lib/status';
+import { thingChip } from '@/lib/chipAddress';
 import { stepLink } from '@/lib/factoryAddress';
 import { ink } from '@/lib/meaning';
 import { millionthsOf } from '@/lib/money';
@@ -81,7 +82,7 @@ function Changed({ run }: { run: RunDetail }) {
   );
 }
 
-/** What the done step `step` made: the thing's tag, what it hands to, its line, and the way to it, the step's page on its first chip. */
+/** What the done step `step` made: the thing's tag, what it hands to, its line, and the way to it, its page on the chip that holds it. */
 function MadeRow({ run, step, thing }: { run: RunDetail; step: StepView; thing: string }) {
   const tries = useChosenTries();
   const to = [...new Set((run.graph.handoffs ?? []).filter((h) => h.from === step.name).map((h) => h.to))];
@@ -108,7 +109,12 @@ function MadeRow({ run, step, thing }: { run: RunDetail; step: StepView; thing: 
         </Body>
       )}
       <Body size="small">
-        <TextLink {...stepLink(run.factory, run.id, step.name, tries)} data-read-made={step.name} data-closeout-read className="underline">
+        <TextLink
+          {...stepLink(run.factory, run.id, step.name, tries, thingChip(thing))}
+          data-read-made={step.name}
+          data-closeout-read
+          className="underline"
+        >
           Read the {thing}
         </TextLink>
       </Body>

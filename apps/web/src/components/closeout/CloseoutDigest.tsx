@@ -5,6 +5,7 @@
  */
 import { digestFieldOf, digestOf } from '@/lib/closeoutDigest';
 import { reasonWords } from '@/lib/waitLine';
+import { thingChip } from '@/lib/chipAddress';
 import { stepLink } from '@/lib/factoryAddress';
 import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import type { PartGave } from '@/lib/stepPart';
@@ -79,7 +80,7 @@ export function CloseoutDigest({ run, step, gave }: { run: Pick<RunDetail, 'id' 
         </ul>
       )}
       <div>
-        <CutButton quiet {...stepLink(run.factory, run.id, step.name, tries)} data-closeout-read>
+        <CutButton quiet {...stepLink(run.factory, run.id, step.name, tries, thingChip(gave.thing))} data-closeout-read>
           {gave.thing === null ? 'Read it all' : `Read the ${gave.thing}`}
         </CutButton>
       </div>

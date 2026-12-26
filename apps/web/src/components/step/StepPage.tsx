@@ -6,10 +6,10 @@ import { agentsQuery } from '@/lib/api/agents';
 import { broughtFacts, broughtPart } from '@/lib/brought';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
 import { FRAME_AREA, FRAME_EDGE } from '@/lib/classes';
-import { atCurrentTry, type RunDetail, type StepView } from '@/lib/runView';
+import { atCurrentTry, shownMessageOf, type RunDetail, type StepView } from '@/lib/runView';
 import { sentAt } from '@/lib/sent';
 import { sessionStandIn } from '@/lib/sessionStand';
-import { chipHolding, chipShown, inChipsOf, outChipsOf, stepTitleOf, type InChip } from '@/lib/stepChips';
+import { chipHolding, chipShown, chipSought, inChipsOf, outChipsOf, stepTitleOf, type InChip } from '@/lib/stepChips';
 import { stepPartOf, type StepPartModel } from '@/lib/stepPart';
 import { useNow } from '@/lib/useNow';
 import { useUnchecked } from '@/lib/useUnchecked';
@@ -114,10 +114,10 @@ export function StepWhole({ run, step, now: given }: { run: RunDetail; step: Ste
     ...outKeys,
     ...(['report', 'told', 'gate'] as const).filter((view) => views[view]).map((view) => PAGE_VIEWS[view]),
   ];
-  const shown = chipShown(asking, offered, outKeys);
+  const shown = chipShown(chipSought(asking, outs), offered, outKeys);
   const title = stepTitleOf({
     summary: step.closeout?.summary ?? null,
-    message: step.message,
+    message: shownMessageOf(step),
     session: sessionStandIn(run, step) !== 'none',
   });
   const current = atCurrentTry(step);
@@ -135,7 +135,12 @@ export function StepWhole({ run, step, now: given }: { run: RunDetail; step: Ste
             </div>
             <div className="min-w-0 @4xl/page:col-start-1 @4xl/page:row-start-1">
               <WholePlate
-                ins={ins.map((chip) => ({ key: chip.key, name: chip.thing, count: countOf(run, chip) }))}
+                ins={ins.map((chip) => ({
+                  key: chip.key,
+                  name: chip.thing,
+                  count: countOf(run, chip),
+                  from: ins.some((other) => other !== chip && other.thing === chip.thing) ? chip.source : null,
+                }))}
                 outs={outs}
                 shown={shown}
               />

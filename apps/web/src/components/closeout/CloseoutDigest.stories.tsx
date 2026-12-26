@@ -44,7 +44,7 @@ export const Spec: Story = {
     await expect(digest.querySelector('[data-digest-link]')).toHaveAttribute('href', PR.link);
     await expect(within(digest as HTMLElement).getByRole('link', { name: 'Read the spec' })).toHaveAttribute(
       'href',
-      '/runs/r-1/steps/design',
+      '/runs/r-1/steps/design?chip=thing%3Aspec',
     );
   },
 };

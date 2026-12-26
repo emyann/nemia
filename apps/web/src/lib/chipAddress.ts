@@ -1,8 +1,9 @@
 /**
  * The chip a step's page shows, kept in its address (`?chip=<chip>`): validated by the step's two routes (`chipSearch`), written by a
  * press or a link (`setChip`), and how each chip is written: a thing the step takes, by who made it (`inChip`), a chip of its closeout's
- * view, by its key (`outChip`), one Nemia adds after those (`ownChip`, told apart by a `+` from any node an author names), and the page's
- * own views (`PAGE_VIEWS`). A chip the page does not offer is the page's to pass over (`chipShown`). Pure.
+ * view, by its key (`outChip`), one Nemia adds after those (`ownChip`, told apart by a `+` from any node an author names), the thing the
+ * step makes, whichever chip holds it (`thingChip`), and the page's own views (`PAGE_VIEWS`). A chip the page does not offer is the page's
+ * to pass over (`chipShown`). Pure.
  */
 import type { OwnChip } from '../../contracts/step-chips.contract.ts';
 
@@ -38,6 +39,21 @@ export const inChip = (from: string | null, thing: string) => `in:${from ?? ''}/
  * @param key The part's key in the view.
  */
 export const outChip = (key: string) => `out:${key}`;
+
+/** What a link asks for by the thing's name alone. */
+const THING = 'thing:';
+
+/**
+ * The thing the step makes, as a link asks for it where it cannot say which chip holds it: the closeout may not be read there.
+ * @param thing The thing; null for a step that names none, whose page opens on its first chip.
+ */
+export const thingChip = (thing: string | null) => (thing === null ? undefined : `${THING}${thing}`);
+
+/**
+ * The thing `chip` asks for by name (`thingChip`); null for any other chip.
+ * @param chip The chip the address names.
+ */
+export const thingOf = (chip: string) => (chip.startsWith(THING) ? chip.slice(THING.length) : null);
 
 /**
  * The chip of what a closeout hands on beside its fields.

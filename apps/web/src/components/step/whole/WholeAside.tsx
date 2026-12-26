@@ -13,7 +13,7 @@ import { millionthsOf } from '@/lib/money';
 import { memoryWord } from '@/lib/queued';
 import { ranOnWords } from '@/lib/ranOn';
 import { whenWords } from '@/lib/runWords';
-import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
+import { atCurrentTry, shownTryOf, useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import { sessionStandIn } from '@/lib/sessionStand';
 import { stepPartOf, type StepPartModel } from '@/lib/stepPart';
 import { ranOf } from '@/lib/stepSide';
@@ -24,6 +24,9 @@ import { Approved, nextOf } from '../../gate/Gate';
 import { GateAside } from '../../gate/GateAside';
 import { StateTag } from '../part/PartHead';
 import { toViewLine } from './ViewLine';
+
+/** Whether the page shows a try before the step's current one, whose memory, effort and filed model the store does not keep apart. */
+const earlier = (step: StepView) => atCurrentTry(step) !== step;
 
 /** A part of the section, under its name. */
 function Block({ name, children }: { name: string; children: ReactNode }) {
@@ -115,7 +118,7 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
 
 /** Which try is shown of how many, and which round where the step went round. */
 function TryRows({ step }: { step: StepView }) {
-  const shown = step.tries.find((t) => t.try === step.shown);
+  const shown = shownTryOf(step);
   if (shown === undefined) return null;
   const rounds = new Set(step.tries.map((t) => t.round)).size;
   return (
@@ -134,16 +137,20 @@ function TryRows({ step }: { step: StepView }) {
   );
 }
 
-/** The facts of the try shown, each on its line: what it ran on, when, and which try of how many. */
+/**
+ * The facts of the try shown, each on its line: what it ran on, when, and which try of how many. What an earlier try was filed with is not
+ * kept, so of its model only what its harness reported is said, and of its effort nothing.
+ */
 function Facts({ step, head, session, now }: { step: StepView; head: StepPartModel['head']; session: boolean; now: Date }) {
   const facts = head.facts === 'none' || !session ? [] : head.facts;
-  const [model, effort] = ['Model', 'Effort'].map((key) => facts.find((one) => one.key === key));
+  const [own, effort] = ['Model', 'Effort'].map((key) => (earlier(step) ? undefined : facts.find((one) => one.key === key)));
   const ran = ranOf(step, now);
-  const latest = step.tries.find((t) => t.try === step.shown)?.attempts.latest ?? null;
+  const latest = shownTryOf(step)?.attempts.latest ?? null;
+  const model = earlier(step) ? latest?.model : own?.value;
   const on = latest && (latest.release ?? latest.harness) !== null ? ranOnWords({ ...latest, model: null }) : null;
   return (
     <dl className="m-0 border-t border-outline-variant">
-      {model && <Row name="Model">{model.value}</Row>}
+      {model && <Row name="Model">{model}</Row>}
       {effort && <Row name="Effort">{effort.on ? <RankWord {...effort.on} word={effort.value} /> : effort.value}</Row>}
       {ran !== null && (
         <Row name="Ran">
@@ -174,7 +181,7 @@ function Figures({ run, step, head, now }: { run: RunDetail; step: StepView; hea
           head.time !== 'none' && <Tile name={head.time.label} value={head.time.value} note={head.time.note} />
         )}
         {session && head.spend !== 'none' && <SpentTile step={step} spend={head.spend} />}
-        <MemoryTile step={step} />
+        {!earlier(step) && <MemoryTile step={step} />}
       </div>
       <Facts step={step} head={head} session={session} now={now} />
       {session && (

@@ -81,7 +81,10 @@ export const GateView: Story = {
     await expect(view.querySelectorAll('[data-first] li').length).toBe(3);
     await leadsTo(canvasElement, 'All of it, Approach', '?chip=out%3Aroot#field:approach');
     await leadsTo(canvasElement, 'All 9, Risks', '?chip=out%3Aroot#field:risks');
-    await expect(within(canvasElement).getByRole('link', { name: 'Read the spec' })).toHaveAttribute('href', '/runs/r-1/steps/design');
+    await expect(within(canvasElement).getByRole('link', { name: 'Read the spec' })).toHaveAttribute(
+      'href',
+      '/runs/r-1/steps/design?chip=thing%3Aspec',
+    );
     await settled(canvasElement);
   },
 };

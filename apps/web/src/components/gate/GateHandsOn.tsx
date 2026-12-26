@@ -8,6 +8,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { CutButton } from '@/components/look';
 import { Body } from '@/components/ui/ds';
 import { digestFieldOf, digestOf } from '@/lib/closeoutDigest';
+import { thingChip } from '@/lib/chipAddress';
 import { stepLink } from '@/lib/factoryAddress';
 import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import { chipHolding, outChipsOf } from '@/lib/stepChips';
@@ -90,7 +91,12 @@ export function GateHandsOn({
           <ViewNode view={view} at={view.root} context={context} />
         </div>
       )}
-      <CutButton quiet {...stepLink(run.factory, run.id, step.name, tries)} data-closeout-read className="self-start">
+      <CutButton
+        quiet
+        {...stepLink(run.factory, run.id, step.name, tries, thingChip(gave.thing))}
+        data-closeout-read
+        className="self-start"
+      >
         {gave.thing === null ? 'Read it all' : `Read the ${gave.thing}`}
       </CutButton>
     </GateSection>

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import { settled, standing } from '../../../../.storybook/play';
+import { fits, stepAt, WholePage } from '../../../../.storybook/stepWhole';
 import { WholePlate, type PlateChip } from './WholePlate';
 
 /** What a story draws: the chips of each side, by name, the one shown, and the width of the plate. */
@@ -48,3 +49,15 @@ export const ManyNarrow: Story = {
 
 /** Nothing handed out yet: a dash in the chips' place. */
 export const NothingOut: Story = { args: { outs: [], shown: null } };
+
+/** Two things of one name, from two steps: each chip says who made it. */
+export const TwoMakers: Story = {
+  args: { width: 336 },
+  parameters: { at: stepAt('respond') },
+  render: ({ width }) => <WholePage place="twoMakers" width={width} viewer="owner" />,
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole('radio', { name: /findings review/ })).toBeVisible();
+    await expect(canvas.getByRole('radio', { name: /findings security/ })).toBeVisible();
+    await fits(canvasElement);
+  },
+};

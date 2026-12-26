@@ -6,7 +6,7 @@
  */
 import { defaultViewOf, viewChipsOf } from 'objects';
 import type { ChipHolding, ChipShown, LeftOutOf, OwnChip, OwnChipsOf, StepTitleOf } from '../../contracts/step-chips.contract.ts';
-import { inChip, outChip, ownChip } from './chipAddress.ts';
+import { inChip, outChip, ownChip, thingOf } from './chipAddress.ts';
 import type { RunDetail, StepView } from './runView.ts';
 import type { PartGave } from './stepPart.ts';
 import { stepTakesOf } from './stepSide.ts';
@@ -28,6 +28,16 @@ export const chipShown: ChipShown = (asked, offered, outs) => (asked !== null &&
  */
 export const chipHolding: ChipHolding = (chips, sought) =>
   chips.find((chip) => chip.holds.includes(sought))?.key ?? chips.at(0)?.key ?? null;
+
+/**
+ * The chip the address asks for: as it is written, or, where it names the thing the step makes, the one that holds it.
+ * @param asked The chip the address names, or null.
+ * @param outs The chips of what the step hands out, each with what it holds.
+ */
+export const chipSought = (asked: string | null, outs: Parameters<ChipHolding>[0]) => {
+  const thing = asked === null ? null : thingOf(asked);
+  return thing === null ? asked : chipHolding(outs, thing);
+};
 
 /**
  * The chips Nemia adds after the view's own, for what a closeout hands on beside its fields: by how many replies, files and values it

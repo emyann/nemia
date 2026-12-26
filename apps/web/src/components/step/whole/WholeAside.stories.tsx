@@ -29,3 +29,14 @@ export const ApprovedBefore: Story = {
 
 /** A session near the memory it may hold: its figure in the failure's ink, and what happens past it. */
 export const NearItsLimit: Story = { args: { place: 'heavy' }, parameters: { at: stepAt('implement') } };
+
+/** An earlier round shown: the model it ran on, and nothing known of the current one alone. */
+export const EarlierRound: Story = {
+  args: { place: 'older' },
+  parameters: { at: stepAt('implement') },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-fact="Model"]')).toHaveTextContent('sonnet');
+    await expect(canvasElement.querySelector('[data-fact="Effort"]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-tile="memory"]')).toBeNull();
+  },
+};

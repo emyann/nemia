@@ -93,9 +93,15 @@ const design = {
   spec: specOf('planner', ['intent'], 'spec', 'opus', 'high'),
 } satisfies StepView;
 
+/** The try `one`, its session's model reported as `model`. */
+const ranOnModel = (one: ReturnType<typeof tryOf>, model: string) => ({
+  ...one,
+  attempts: { ...one.attempts, latest: one.attempts.latest && { ...one.attempts.latest, model } },
+});
+
 /** The implement step on its try `at` of three rounds, each of one try. */
 const implementAt = (at: number) => {
-  const tries = [1, 2, 3].map((round) => ({ ...tryOf(round, CODES.done, true, builtIn(round), round === 3), round, cause: round < 3 ? ('round' as const) : null }));
+  const tries = [1, 2, 3].map((round) => ({ ...ranOnModel(tryOf(round, CODES.done, true, builtIn(round), round === 3), round < 3 ? 'sonnet' : 'opus'), round, cause: round < 3 ? ('round' as const) : null }));
   return {
     ...remembered(measured(stepOf(CODES.done, tries))),
     name: 'implement',
@@ -143,6 +149,43 @@ const landing = {
   lastLine: 'exit 1: the branch does not hold its base',
 } satisfies StepView;
 
+/** The command node that lands the change, landed on its second try, showing the first, which failed. */
+const landedAgain = {
+  ...stepOf(CODES.done, [
+    { ...tryOf(1, CODES.failed, true, null, false), message: 'exit 1: the branch does not hold its base' },
+    { ...tryOf(2, CODES.done, true, null), message: 'exit 0: landed' },
+  ]),
+  name: 'land',
+  message: 'exit 0: landed',
+  filed: null,
+  shown: 1,
+} satisfies StepView;
+
+/** What a reviewing step signed off with: its findings, a list, beside what it read and whether it asks for another round. */
+const REVIEWED = closeoutOf(
+  'Two findings, both small.',
+  {
+    findings: [
+      { file: 'src/store/prune.ts', what: 'A pinned run is removed with the rest.' },
+      { file: 'src/page/kept.tsx', what: 'The date has no year.' },
+    ],
+    read: 'The whole diff, and the page it changes.',
+    again: 'yes',
+  },
+  { findings: listOf('file', 'what'), read: { type: 'string' }, again: { type: 'string', enum: ['yes', 'no'] } },
+);
+
+/** A step called `name` that hands on findings, done. */
+const reviewing = (name: string) =>
+  ({
+    ...measured(stepOf(CODES.done, [tryOf(1, CODES.done, true, REVIEWED)])),
+    name,
+    spec: specOf('reviewer', ['spec'], 'findings', 'opus', 'high'),
+  }) satisfies StepView;
+
+/** Two reviews of one spec, and the step that takes the findings of both. */
+const REVIEWS = lineOf([design, reviewing('review'), reviewing('security'), toCome('respond', 'builder', ['findings'], 'change')]);
+
 /** A closeout that did not read, as it came. */
 const garbled = {
   ...stepOf(CODES.failed, [{ ...tryOf(1, CODES.failed, true, null), unreadable: { error: 'outcome is not one of done, blocked', raw: '{ "outcome": "finished" }' } }]),
@@ -173,6 +216,9 @@ export const PAGES = {
   running: { run: lineOf([design, working, toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
   toCome: { run: lineOf([design, toCome('implement', 'builder', ['spec'], 'change'), toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
   command: { run: lineOf([design, landing], { land: 'command' }), step: 'land' },
+  landedAgain: { run: lineOf([design, landedAgain], { land: 'command' }), step: 'land' },
+  findings: { run: REVIEWS, step: 'review' },
+  twoMakers: { run: REVIEWS, step: 'respond' },
   waiting: {
     run: lineOf([design, waitNode(stepOf(CODES.checking, [waitingTry()]), { turn: 'True', ci: 'False', merged: 'Unknown' })], { land: 'condition' }),
     step: 'land',

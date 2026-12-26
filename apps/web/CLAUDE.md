@@ -481,8 +481,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   the main view and its one press is in the side section. The panel beside a run (`StepInspector`, in `StepBar`) is the same regions in one
   column, both over `step/whole/useWhole.ts`: its chip is its own state, keyed by run and step, never the address's, so each region is
   handed where a press on a view leads (`ChipWay`, `step/whole/ToChip.tsx`), links on the page and a press in the panel, and what opens
-  the step's page at a field it cut (`opens`), null on the page. A `Composer` whose `onSend` returns
-  the main view and its one press is in the side section. A condition and a wait have a chip of their own first (`nodeChipsOf`), `route` or
+  the step's page at a field it cut (`opens`), null on the page. A condition and a wait have a chip of their own first (`nodeChipsOf`), `route` or
   `conditions`, read from the graph and the served checks by `lib/nodeFacts.ts` (proved by `contracts/node-facts.contract.ts`), never from
   a message, and drawn by `catalog/RouteTaken.tsx` and `catalog/Conditions.tsx` on `catalog/Columns.tsx`. A `Composer` whose `onSend` returns
   a promise holds the words, read-only, until it settles, and keeps them where it is refused; hers returns none, so Enter sends on, and

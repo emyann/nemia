@@ -1,6 +1,14 @@
 /** A person's ask of a step between its sending and the pass that picks it up, as the step serves it (`RunStepStatus.pendingAsk`). */
 import { Schema } from 'effect';
-import { PENDING_ASK_ACTS } from './words.ts';
+
+/**
+ * What a person's ask of a step asks for: the approval of a gate or of a loop's work as it stands, another try, another round, or a merge
+ * of the base.
+ */
+const PENDING_ASK_ACTS = ['approve', 'retry', 'round', 'merge'] as const;
+
+/** One of `PENDING_ASK_ACTS`. */
+export type PendingAskAct = (typeof PENDING_ASK_ACTS)[number];
 
 /** A person's ask of a step the api has taken and the run has not picked up yet. */
 export const PendingAsk = Schema.Struct({

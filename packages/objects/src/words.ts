@@ -263,15 +263,6 @@ export const RETRY_MODES = ['continue', 'fresh', 'recheck'] as const;
 /** One of `RETRY_MODES`. */
 export type RetryMode = (typeof RETRY_MODES)[number];
 
-/**
- * What a person's ask of a step asks for: the approval of a gate or of a loop's work as it stands, another try, another round, or a merge
- * of the base.
- */
-export const PENDING_ASK_ACTS = ['approve', 'retry', 'round', 'merge'] as const;
-
-/** One of `PENDING_ASK_ACTS`. */
-export type PendingAskAct = (typeof PENDING_ASK_ACTS)[number];
-
 /** Where a task stands on the clock. */
 export const SPAN_AT = ['unknown', 'queued', 'starting', 'running', 'ended', 'unspawned'] as const;
 

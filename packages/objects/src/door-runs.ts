@@ -38,7 +38,7 @@ export {
 export { CheckOutput, GateFiles, LoadedSkill, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';
 export { askingWords, byHandWords, ConditionByHand, StepAsk, StepAsking } from './run-step.ts';
 export { waitShownOf } from './wait-shown.ts';
-export { PendingAsk } from './pending-ask.ts';
+export { PendingAsk, type PendingAskAct } from './pending-ask.ts';
 export {
   CloseoutView,
   GateView,

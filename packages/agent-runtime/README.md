@@ -2114,9 +2114,8 @@ and `drainSessions(null)` lifts it; anything else is refused `DrainRefused`. It 
 daemon's restart, which puts and lifts that one, never holds or releases a job. Every job's own process reads it on each poll
 (`bin/ae-claude-job.ts`): a call in flight finishes, and the next call of the main thread waits at its `PreToolUse` hook, as an
 attached session's does under a let-go; a sub-agent's call is never held. The drain has a folder of its own, made before a job starts and
-given to a walled job to read, so a pause put or lifted while it runs is seen behind the wall. It is put and lifted at its former path too,
-`runs/attached/sessions-drain.json`, for the jobs at work that were told that one. The job writes what it does in its run's own folder (`<name>.own/hold`:
-`calling`, `draining`, `heldBack`), which each look reads into its sighting (`heldBack` on the view).
+given to a walled job to read, so a pause put or lifted while it runs is seen behind the wall. The job writes what it does in its
+run's own folder (`<name>.own/hold`: `calling`, `draining`, `heldBack`), which each look reads into its sighting (`heldBack` on the view).
 
 Past the drain's grace with a call still in flight, or held past `JOB_HOLD_MS` (23 h, under Claude Code's 24 h hook timeout,
 `HOOK_HOLD_S`), the job **parks**: `parked` on its hold file with the call it cut, then the SDK's `interrupt()` and the end of its
@@ -2510,7 +2509,7 @@ of pure code sits beside it.
 | `test/telemetry.test.ts` | what a session is handed to export: the collector, the labels with the task's id and the filing's trace through the engine, Claude Code's variables in a job's environment, no child inheriting the engine's own, and each refusal — the real worker, a scratch collector and a stub `claude` on `PATH` |
 | `src/core/engine/counted.test.ts` | a long-lived attempt's counts journalled once a reading, none for a job, and how `fold` and the view read them |
 | `src/core/engine/journal.test.ts` | the store and the feed's cursor, and a journal written before the harness's arguments were one `config`, read in today's shape |
-| `src/core/engine/drain.test.ts` | the sessions' drain put and lifted at its path and its former one, and alone in its own folder |
+| `src/core/engine/drain.test.ts` | the sessions' drain put and lifted, alone in its own folder |
 | `src/core/engine/drain.ts` | the store's drain record: its files' places, the sessions' drain in a folder of its own, written by `replaceFile` and decoded by schema; a harness's sessions are held by it where the harness declares `drain` |
 | `src/core/own-bytes.ts` | the read of a file a session can write (`ownBytesOf`): no link followed, no FIFO waited on, and none but a regular file read |
 | `src/core/replace.ts` | `replaceFile`, the one write-to-a-temporary-then-rename of the runtime's files, with fsync where asked |

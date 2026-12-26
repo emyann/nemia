@@ -6,8 +6,8 @@ import { Count, First } from './Counted';
 const LONG =
   'The first night removes months of records at once and holds the disk while it does, so it is cut into batches of a hundred runs, each a pass of its own, and a run started that night still gets its turn.';
 
-/** The two parts that show some of a list, in a view `width` wide: a count of none, one and many, and the first few, cut or whole. */
-const Counted = ({ width }: { width: number }) => (
+/** What a part cuts and the control under it, seen in the two parts that show some of a list: a count of none, one and many, and the first few. */
+const Listed = ({ width }: { width: number }) => (
   <div style={{ width, maxWidth: '100%' }} className="@container/view space-y-6">
     <ul className="flex flex-wrap gap-x-5 gap-y-1">
       <li>
@@ -46,16 +46,16 @@ const drawn = (ways: number) =>
     ]);
     await expect(canvas.getAllByRole('button').length, 'only what is cut and has a whole to open has a press').toBe(ways);
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
-  }) satisfies StoryObj<typeof Counted>['play'];
+  }) satisfies StoryObj<typeof Listed>['play'];
 
-const meta: Meta<typeof Counted> = { title: 'Run/Counted', component: Counted };
+const meta: Meta<typeof Listed> = { title: 'Run/Cut', component: Listed };
 export default meta;
 
 /** With room: every item shown is whole, so only the list that leaves some out has a press. */
-export const Wide: StoryObj<typeof Counted> = { args: { width: 900 }, play: drawn(1) };
+export const Wide: StoryObj<typeof Listed> = { args: { width: 900 }, play: drawn(1) };
 
 /** In a phone's window: the counts wrap, and a long item is cut, so its list has a press too. */
-export const Narrow: StoryObj<typeof Counted> = {
+export const Narrow: StoryObj<typeof Listed> = {
   args: { width: 360 },
   play: drawn(2),
   beforeEach: async () => {

@@ -395,11 +395,11 @@ test('a step asking questions as data is answered by choosing: radios where it t
   const design = rows.get('design')!;
   assert.ok(design, html);
   assert.deepEqual(
-    [...design.matchAll(/<fieldset data-question="([^"]+)"/g)].map((m) => unescaped(m[1])),
+    [...design.matchAll(/<fieldset [^>]*data-question="([^"]+)"/g)].map((m) => unescaped(m[1])),
     [cut.title, where.title],
   );
   assert.deepEqual(
-    kitChoices([...design.matchAll(/<fieldset data-question[\s\S]*?<\/fieldset>/g)].map((m) => m[0]).join('')),
+    kitChoices([...design.matchAll(/<fieldset [^>]*data-question[\s\S]*?<\/fieldset>/g)].map((m) => m[0]).join('')),
     [
       ['option:0', 'radio', false],
       ['option:1', 'radio', false],
@@ -782,8 +782,8 @@ test('a raise of a step that signed off blocked asking questions as data draws t
       questions: [cut, where],
     },
   ]);
-  assert.match(html, /<fieldset data-question="How is the card cut\?"/);
-  assert.match(html, /<fieldset data-question="Where do the answers go\?"/);
+  assert.match(html, /<fieldset [^>]*data-question="How is the card cut\?"/);
+  assert.match(html, /<fieldset [^>]*data-question="Where do the answers go\?"/);
   assert.ok(
     kitButtons(html).some(([, , words]) => words === 'Use recommended'),
     'the recommended answers offered',

@@ -16,11 +16,9 @@ export const growButtonRecipe = extendButtonRecipe({
 /**
  * The board's grown surface: from a FAB (`head: 'trigger'`), a plate whose cut is smaller than the FAB's, its title in the FAB's capitals
  * over a hairline; from a button, a question as square as the button. The hairline is the body's edge and not the head's, since the head
- * travels at its full width while the plate is still narrow. That travel starts at the button, past the plate's own edge and the window's,
- * so the dialog clips it sideways, or the window would scroll while the plate grows; the ground and its shadow stand outside the dialog.
+ * travels at its full width while the plate is still narrow.
  */
 export const growPlateRecipe = extendGrowSurfaceRecipe({
-  slots: { base: '*:[[role=dialog]]:overflow-x-clip' },
   compoundVariants: [
     {
       head: 'trigger',

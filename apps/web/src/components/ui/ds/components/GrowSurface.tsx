@@ -384,7 +384,10 @@ function Content({
   return (
     <AriaDialog
       ref={dialog}
-      className={`flex min-h-0 flex-col outline-hidden ${isGuarded ? "pointer-events-none" : ""}`}
+      // Clipped sideways: the head's row travels at its full width, from the
+      // trigger's edge, and would widen the page. The drawn surface, with its
+      // shadow, is beside this and is not cut.
+      className={`flex min-h-0 flex-col overflow-x-clip outline-hidden ${isGuarded ? "pointer-events-none" : ""}`}
     >
       {children}
     </AriaDialog>

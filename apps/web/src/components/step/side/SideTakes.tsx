@@ -4,9 +4,7 @@
  * line. Read from the run's graph and the step's record, never from a name.
  */
 import type { RunDetail, StepView } from '@/lib/runView';
-import { handoffsOf } from '@/lib/handoffs';
-import { runHandoffsOf } from '@/lib/runHandoffs';
-import { takesOf, unmade } from '@/lib/stepSide';
+import { stepTakesOf } from '@/lib/stepSide';
 import { CutTag } from '../../look';
 import { Body, Label } from '@/components/ui/ds';
 
@@ -23,10 +21,7 @@ const NOTES = {
  * @param props.step The step.
  */
 export function SideTakes({ run, step }: { run: RunDetail; step: StepView }) {
-  const { carried, marks } = runHandoffsOf(run);
-  const arcs = handoffsOf(step.name, carried, marks);
-  const made = run.steps.flatMap((s) => s.spec?.produces ?? []);
-  const takes = takesOf(step.name, unmade(step.spec?.consumes ?? [], made), arcs, run.from ? 'the card' : 'the run');
+  const takes = stepTakesOf(run, step);
   const notes = [...new Set(takes.flatMap((t) => (t.line === 'declared' ? [] : [t.line])))];
   return (
     <section data-side-takes aria-label="Takes" className="min-w-0 space-y-2">

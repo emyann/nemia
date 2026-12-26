@@ -140,7 +140,7 @@ const SPEC: StepCloseout = {
 /** The same step, which handed on `artifacts` too. */
 export const handing = (artifacts: StepCloseout['artifacts']) => ({ ...SPEC, artifacts }) satisfies StepCloseout;
 
-/** The same step, which asks `questions` in a field of its closeout, so the closeout's reader has them too. */
+/** The same step, which asks `questions` in a field of its closeout, so its chip has them too. */
 export const asking = (questions: readonly Frozen<Question>[]) =>
   ({
     ...SPEC,

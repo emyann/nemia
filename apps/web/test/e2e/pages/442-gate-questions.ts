@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { actorWords, type Actor } from 'objects';
-import { fed, photograph, readCloseout, themeOf, isRunAction, openedPart, openSendBack } from '../board.ts';
+import { askedAt, fed, photograph, readOn, themeOf, isRunAction, openedPart, openSendBack } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { ASKING, writeAsking } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -29,9 +29,8 @@ const posted = (verb: string) => (r: { request: () => { method: () => string }; 
   r.request().method() === 'POST' && isRunAction(new URL(r.url()).pathname, ASKING.id, `/steps/${ASKING.gated}/${verb}`);
 
 /** That the gate opens with its pick chosen and the question with none open. */
-async function opensAt(gate: Locator) {
+async function opensAt(asked: Locator) {
   const { cut, where } = ASKING;
-  const asked = gate.locator('[data-gate-questions]');
   const cutChosen = await chosenOn(asked, cut.title);
   if (cutChosen.join() !== cut.recommended || (await chosenOn(asked, where.title)).length)
     throw new Refused(
@@ -39,7 +38,7 @@ async function opensAt(gate: Locator) {
     );
 }
 
-/** The question with no pick answered as a person would, by a click on its option, in the gate or in the closeout's reader. */
+/** The question with no pick answered as a person would, by a click on its option, in the main view. */
 async function answer(page: Page, asked: Locator) {
   const { where } = ASKING;
   await asked.locator(`fieldset[data-question="${where.title}"] label[data-option="${where.options[1].label}"]`).click();
@@ -60,12 +59,12 @@ async function answeredIn(read: Locator, actor: Actor) {
 
 export default {
   /**
-   * A gate whose step asks questions as data: they are drawn in what its part asks of you, and in the closeout's reader, over one draft.
-   * The gate's press waits — disabled, what is unanswered said under it — until each has a choice. The recommended one is chosen as the
-   * gate opens, a click in the reader chooses the other, and the gate shows it; then the approval goes with its note, the api writes the
-   * approval's words in the package's: whose questions they answer, each answer, the note, and the reader marks what was chosen and says
-   * who answered. Taken back, the questions open afresh, and the same answers, given at the gate, go with a send-back to the gated step,
-   * the objection their note, written as the next try's words. Each write is taken back, and the run with them.
+   * A gate whose step asks questions as data: they are answered in the main view of its page, and its one press stands beside it. The
+   * press waits — disabled, what is unanswered said under it — until each has a choice. The recommended one is chosen as the gate opens,
+   * a click chooses the other; then the approval goes with its note, the api writes the approval's words in the package's: whose
+   * questions they answer, each answer, the note, and the closeout marks what was chosen and says who answered. Taken back, the questions
+   * open afresh, and the same answers, given at the gate, go with a send-back to the gated step, the objection their note, written as the
+   * next try's words. Each write is taken back, and the run with them.
    */
   name: 'gate-questions',
   route: '/runs',
@@ -78,8 +77,8 @@ export default {
       const theme = await themeOf(page);
       await openedPart(page, gated);
       const gate = page.locator(`section[aria-label="The gate of ${gated}"]`);
-      const asked = gate.locator('[data-gate-questions]');
-      await expectVisible(asked, `${gated}'s gate asks its questions`);
+      const asked = (await askedAt(page, 'Questions')).locator('[data-questions="open"][data-questions-state="open"]');
+      await expectVisible(asked, `${gated}'s questions are asked in its main view`);
       await expectCount(asked.locator('fieldset[data-question]'), 2, 'a field for each question it asks');
       const approve = gate.getByRole('button', { name: 'Answer and approve', exact: true });
       if (await approve.isEnabled()) throw new Refused('Approve waits for every answer — it was enabled with one left');
@@ -89,13 +88,10 @@ export default {
       await settled(page);
       await photograph(gate, path.join(OUT, `gate-questions-unanswered-${theme}.png`));
 
-      await opensAt(gate);
-      await readCloseout((await openedPart(page, gated)).locator('[data-part-gave]'), 'open', (read) =>
-        answer(page, read.locator('[data-questions="open"][data-questions-state="open"]')),
-      );
+      await opensAt(asked);
+      await answer(page, asked);
       const inGate = await chosenOn(asked, where.title);
-      if (inGate.join() !== where.options[1].label)
-        throw new Refused(`an option pressed in the reader is chosen at the gate — it chose ${JSON.stringify(inGate)}`);
+      if (inGate.join() !== where.options[1].label) throw new Refused(`an option pressed is chosen — it chose ${JSON.stringify(inGate)}`);
       const note = gate.getByRole('textbox', { name: `A word for the steps after ${gated}` });
       await note.fill(ASKING.note);
       await expectVisible(
@@ -125,13 +121,13 @@ export default {
         `the approval shows in ${gated}'s part, its words the answers`,
       );
 
-      await readCloseout((await openedPart(page, gated)).locator('[data-part-gave]'), 'open', (read) => answeredIn(read, actor));
+      await readOn(await openedPart(page, gated), 'open', (read) => answeredIn(read, actor));
 
       dropStoredAsks(id);
       fed(id, gated, 'awaiting approval');
       await openedPart(page, gated);
       await expectVisible(asked, `with the approval taken back, ${gated} asks its questions again`);
-      await opensAt(gate);
+      await opensAt(asked);
       await answer(page, asked);
       await openSendBack(gate);
       await gate.getByRole('textbox', { name: 'What to change' }).fill(ASKING.objection);

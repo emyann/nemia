@@ -1,24 +1,28 @@
 /**
  * What a gated step hands on and to which steps: what its author wrote for its gate (`closeout.gateView`), or else the plain form, its
- * first text clamped to four lines and a count for each of its lists. Under either, a press opens the whole closeout in its view
- * (`CloseoutReader`), and a text or a list cut for want of room ends with one that opens it at that field. The plain form is read from
- * the closeout's declared fields (`digestOf`), never from a field's name. Nothing here moves but the reader's sheet.
+ * first text clamped to four lines and a count for each of its lists. Under either, a link leads to the step's page, and a text or a list
+ * cut for want of room ends with one that leads there on the chip that holds it. The plain form is read from the closeout's declared
+ * fields (`digestOf`), never from a field's name.
  */
-import { useState } from 'react';
-import { Body, Button } from '@/components/ui/ds';
+import { useNavigate } from '@tanstack/react-router';
+import { CutButton } from '@/components/look';
+import { Body } from '@/components/ui/ds';
 import { digestFieldOf, digestOf } from '@/lib/closeoutDigest';
-import type { StepView } from '@/lib/runView';
+import { thingChip } from '@/lib/chipAddress';
+import { stepLink } from '@/lib/factoryAddress';
+import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
+import { chipHolding, outChipsOf } from '@/lib/stepChips';
+import type { PartGave } from '@/lib/stepPart';
 import { useViewContext } from '@/lib/useViewContext';
 import type { ViewRun } from '@/lib/viewContext';
 import type { View } from '@/lib/viewParts';
 import { reasonWords } from '@/lib/waitLine';
-import { CloseoutReader, type Gave } from '../closeout/CloseoutReader';
 import { ViewNode } from '../closeout/ViewNode';
 import { Markdown } from '../markdown/Markdown';
 import { GateSection } from './GateSection';
 
 /** The plain form of what a step hands on: its first text, and a count for each of its lists. */
-function PlainForm({ gave }: { gave: Gave }) {
+function PlainForm({ gave }: { gave: PartGave }) {
   const { lead, counts } = digestOf(gave.fields.map(digestFieldOf), []);
   return (
     <>
@@ -47,12 +51,24 @@ function PlainForm({ gave }: { gave: Gave }) {
  * @param props.gave What it gave, as its part's model has it.
  * @param props.next The steps that wait on the gate, said where the step names nothing it makes.
  */
-export function GateHandsOn({ run, step, gave, next }: { run: ViewRun; step: StepView; gave: Gave; next: readonly string[] }) {
-  const [open, setOpen] = useState(false);
-  const [at, setAt] = useState<string | null>(null);
-  const read = (field: string | null) => {
-    setAt(field);
-    setOpen(true);
+export function GateHandsOn({
+  run,
+  step,
+  gave,
+  next,
+}: {
+  run: ViewRun & Pick<RunDetail, 'factory'>;
+  step: StepView;
+  gave: PartGave;
+  next: readonly string[];
+}) {
+  const navigate = useNavigate();
+  const tries = useChosenTries();
+  const read = (field: string) => {
+    const chips = outChipsOf(step, gave);
+    const held = chipHolding(chips, field);
+    const others = chips.find((chip) => chip.key === held)?.holds.some((one) => one !== field && one !== gave.thing) ?? false;
+    void navigate({ ...stepLink(run.factory, run.id, step.name, tries, held ?? undefined), ...(others && { hash: `field:${field}` }) });
   };
   const context = useViewContext(run, step, read);
   const view = step.closeout?.gateView as View | undefined;
@@ -75,10 +91,14 @@ export function GateHandsOn({ run, step, gave, next }: { run: ViewRun; step: Ste
           <ViewNode view={view} at={view.root} context={context} />
         </Body>
       )}
-      <Button variant="outlined" size="small" data-closeout-read onPress={() => read(null)}>
+      <CutButton
+        quiet
+        {...stepLink(run.factory, run.id, step.name, tries, thingChip(gave.thing))}
+        data-closeout-read
+        className="self-start"
+      >
         {gave.thing === null ? 'Read it all' : `Read the ${gave.thing}`}
-      </Button>
-      <CloseoutReader run={run} step={step} gave={gave} at={at} isOpen={open} onClose={() => setOpen(false)} />
+      </CutButton>
     </GateSection>
   );
 }

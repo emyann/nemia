@@ -238,15 +238,28 @@ function drawnBy(node: View['elements'][string], output: ViewContext['data']['ou
  * @param props.at The node's key.
  * @param props.context What the view is drawn from: how it stands, what the viewer may do, and what it reads.
  * @param props.held Whether another node holds this one, which is then headed by its field's title and keeps its part's width.
+ * @param props.named Whether what holds it names it already, so neither its field's title nor its group's heads it.
  */
-export function ViewNode({ view, at, context, held = false }: { view: View; at: string; context: ViewContext; held?: boolean }) {
+export function ViewNode({
+  view,
+  at,
+  context,
+  held = false,
+  named = false,
+}: {
+  view: View;
+  at: string;
+  context: ViewContext;
+  held?: boolean;
+  named?: boolean;
+}) {
   const node = view.elements[at];
   if (node === undefined || (node.type === 'Files' && context.data.files.length === 0)) return null;
   if (context.state === 'pending') return <Dash />;
   const { output } = context.data;
   const field = at.startsWith('field:') ? at.slice('field:'.length) : null;
   const value = field === null ? undefined : output[field];
-  const { type, props } = drawnBy(node, output, value);
+  const { type, props } = drawnBy(named && node.type === 'Group' ? { ...node, type: 'Stack', props: {} } : node, output, value);
   const Part = PARTS[type] as (drawn: {
     props: unknown;
     value: unknown;
@@ -262,7 +275,7 @@ export function ViewNode({ view, at, context, held = false }: { view: View; at: 
   if (!held) return part;
   const box = boxOf(type);
   const drawn = box === null ? part : <div className={box}>{part}</div>;
-  if (field === null || WORDED.has(type)) return drawn;
+  if (field === null || named || WORDED.has(type)) return drawn;
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-2" data-view-field={field}>
       <Titled>{partTitle(field)}</Titled>

@@ -9,7 +9,7 @@ import './tsx.ts';
 
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
-const Gates = await import('../src/components/gate/Gate.tsx');
+const Held = await import('../src/components/gate/GateHeld.tsx');
 const { budgetsGiven, GateBudgetRows, GateBudgetTable, stillToSpend } = await import('../src/components/gate/GateBudgets.tsx');
 
 const proposal = (from: 'proposed' | 'approved' = 'proposed') => ({
@@ -34,8 +34,8 @@ const proposal = (from: 'proposed' | 'approved' = 'proposed') => ({
 
 test('an approval sends no budgets where the person changed none, and the changed ones alone where they changed some', () => {
   assert.deepEqual(budgetsGiven(proposal(), {}), { given: [], unread: [] });
-  assert.deepEqual(Gates.approvalBody([], {}, '', budgetsGiven(proposal(), {}).given), {});
-  assert.ok(!('budgets' in Gates.approvalBody([], {}, 'Fine.', [])), 'no budgets key where none changed');
+  assert.deepEqual(Held.approvalBody([], {}, '', budgetsGiven(proposal(), {}).given), {});
+  assert.ok(!('budgets' in Held.approvalBody([], {}, 'Fine.', [])), 'no budgets key where none changed');
 
   const put = budgetsGiven(proposal(), { implement: '60', review: ' 8 ' });
   assert.equal(put.given.length, 0, 'a field put back to the proposal gives nothing');
@@ -43,7 +43,7 @@ test('an approval sends no budgets where the person changed none, and the change
 
   const changed = budgetsGiven(proposal(), { implement: '60', review: '6' });
   assert.deepEqual(changed, { given: [{ step: 'review', usd: 6 }], unread: [] });
-  assert.deepEqual(Gates.approvalBody([], {}, 'Go.', changed.given), { message: 'Go.', budgets: [{ step: 'review', usd: 6 }] });
+  assert.deepEqual(Held.approvalBody([], {}, 'Go.', changed.given), { message: 'Go.', budgets: [{ step: 'review', usd: 6 }] });
 });
 
 test('a field holding no amount above zero gives nothing and holds Approve; caps already approved give nothing', () => {

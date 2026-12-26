@@ -36,7 +36,7 @@ const SPEC_OUTPUT = {
   changes: [
     { path: 'src/lib/closeoutDigest.ts', why: 'the pure decisions' },
     { path: 'src/components/closeout/CloseoutDigest.tsx', why: 'the digest' },
-    { path: 'src/components/closeout/CloseoutReader.tsx', why: 'the reader' },
+    { path: 'src/components/step/StepPage.tsx', why: 'the page' },
   ],
   risks: [],
   handsOver: 'spec',

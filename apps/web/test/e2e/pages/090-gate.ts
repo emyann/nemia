@@ -7,7 +7,7 @@ import {
   openFold,
   openSendBack,
   photograph,
-  readCloseout,
+  readOn,
   themeOf,
   stepBar,
   isRunAction,
@@ -24,8 +24,8 @@ const SEATED = { kind: 'user', user: 'owner', token: SEAT_TOKEN };
 
 export default {
   /**
-   * The gate on the board: a run waiting at plan's gate, in what plan's part asks of you, Approve and Send back above what plan said and
-   * gave in the same part. Refused
+   * The gate on the board: a run waiting at plan's gate, beside plan's main view, Approve and Send back beside what plan said and
+   * gave on the same page. Refused
    * first, in a page of its own whose one refusal is the point: an approval of a step that is not gated, the page having read the gate and
    * the record lost it before Approve was pressed, in the package's words beside the button, and nothing written. Then approved from the
    * page, with words: the approval's file as `wf approve` writes it, and the page reads the approval under the step. Taken back, and sent
@@ -66,45 +66,35 @@ export default {
     );
     const section = await openedPart(page, gated);
     await expectVisible(
-      section.locator('[data-part-asks]').locator(`section[aria-label="The gate of ${gated}"]`),
-      `${gated}'s part has its gate, in what it asks of you`,
+      section.locator('[data-step-aside]').locator(`section[aria-label="The gate of ${gated}"]`),
+      `${gated}'s page has its gate, beside its main view`,
     );
-    const said = section.locator('[data-part-said]');
-    await expectRendered((await openFold(said, 'account')).locator('[data-body]'), {
-      heading: GATED.plan.heading,
-      items: GATED.plan.items,
-    });
-    const gave = section.locator('[data-part-gave="L"]');
-    await expectVisible(
-      gave.locator('[data-digest-lead="approach"]', { hasText: GATED.output.approach }),
-      `the plan's approach leads what it gave, in the same part as its gate (${GATED.output.approach})`,
+    await readOn(section, 'report', async (read) =>
+      expectRendered((await openFold(read.locator('[data-part-said]'), 'account')).locator('[data-body]'), {
+        heading: GATED.plan.heading,
+        items: GATED.plan.items,
+      }),
+    );
+    await readOn(section, 'approach', (read) =>
+      expectVisible(read.getByText(GATED.output.approach), `the plan's approach is read beside its gate (${GATED.output.approach})`),
     );
     for (const [name, entries] of [
       ['steps', GATED.output.steps],
       ['risks', GATED.output.risks],
     ] as const) {
-      await readCloseout(gave, name, (read) =>
-        expectVisible(read.locator(`[data-field="${name}"]`, { hasText: entries[0] }), `its ${name}, ${entries.length} of them, drawn`),
-      );
+      await readOn(section, name, (read) => expectVisible(read.getByText(entries[0]), `its ${name}, ${entries.length} of them, drawn`));
     }
-    await readCloseout(gave, 'files', async (read) => {
-      const files = read.locator('[data-field="files"][data-widget="items"]');
+    await readOn(section, 'files', async (read) => {
       await expectCount(
-        files.locator('[data-item]'),
+        read.locator('[data-item]'),
         GATED.output.files.length,
         `its ${GATED.output.files.length} files are a list of items, a row each, by the widget its schema picks`,
       );
       await expectVisible(
-        files.locator('[data-item-detail]').getByText(GATED.output.files[0].path),
+        read.locator('[data-item-detail]').getByText(GATED.output.files[0].path),
         'the first one read whole, its path in it',
       );
     });
-    const before = await section.evaluate((part) => {
-      const asks = part.querySelector('[data-part-asks]');
-      const gaveIt = part.querySelector('[data-part-gave]');
-      return !!asks && !!gaveIt && !!(asks.compareDocumentPosition(gaveIt) & Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-    if (!before) throw new Refused("what is being approved is in the gated step's own part, under its gate");
     await expectVisible(wordsOf(page), 'a box for the words to approve with');
     if (!(await approveOf(page).isEnabled())) throw new Refused('Approve is enabled with no words: an approval needs none');
     const backForm = gateOf(page).locator(`form[aria-label="Send ${gated} back"]`);

@@ -18,7 +18,7 @@ const words = async (scope: Locator, mark: string, what: string) => {
 export default {
   /**
    * One step, one head, at every size: a step of the first run in flight with a bar on Runs, read as the glance its bar shows (M),
-   * as its part in the step bar (L) and opened from its row on the run's page. Its word, its state's tag, is the same at all
+   * as its part in the step bar and on its own page. Its word, its state's tag, is the same at all
    * three, and its spend the same in each.
    * The bar follows a live step's conversation, a stream that never idles, so the page is left on the run with no bar open.
    */
@@ -42,10 +42,10 @@ export default {
 
     await page.goto(new URL(`/runs/${run}`, page.url()).href, { waitUntil: 'load' });
     await idle(page);
-    const row = (await openedPart(page, step)).locator('[data-step-head="L"]');
+    const row = await openedPart(page, step);
     const ledger = {
-      tag: await words(row, '[data-step-tag]', 'the ledger row says its word'),
-      spend: await words(row, '[data-step-spend]', 'and its spend'),
+      tag: await words(row, '[data-step-tag]', 'its page says its word'),
+      spend: await words(row, '[data-tile="spent"], [data-tile="cost"]', 'and its spend'),
     };
 
     await page.goto(new URL(`/runs/${run}?bar=step:${run}/${step}`, page.url()).href, { waitUntil: 'load' });

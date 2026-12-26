@@ -508,6 +508,38 @@ test(
   },
 );
 
+test(
+  'the view a choice opens slides in along its strip, the way the person went, once; under reduced motion it is there at once',
+  WAITED,
+  async () => {
+    const VIEW = '[data-slide-along]';
+    const ways = async (page: Page, press: string) => {
+      await page.locator(`${VIEW}[data-slide-along="changes"]`).waitFor();
+      await page.waitForFunction((view) => document.querySelector(view)?.getAnimations().length === 0, VIEW);
+      return pressed(page, press, VIEW, VIEW, 40);
+    };
+    await opened('look-moving--along', false, async (page) => {
+      const forward = (await ways(page, 'checks')).map((frame) => frame.transform[0]);
+      assert.ok(
+        forward.some((at) => slid(at) > 0) && forward.every((at) => slid(at) >= 0 && risen(at) === 0),
+        `from the right: ${forward}`,
+      );
+      assert.equal(slid(forward.at(-1)), 0, 'and it rests in its place');
+    });
+    await opened('look-moving--along', false, async (page) => {
+      const back = (await ways(page, 'spec')).map((frame) => frame.transform[0]);
+      assert.ok(back.some((at) => slid(at) < 0) && back.every((at) => slid(at) <= 0 && risen(at) === 0), `from the left: ${back}`);
+    });
+    await opened('look-moving--along', true, async (page) => {
+      const frames = await ways(page, 'checks');
+      assert.ok(
+        frames.every((frame) => frame.opacity.every((opacity) => opacity === 1) && frame.transform.every((at) => slid(at) === 0)),
+        'drawn whole at once',
+      );
+    });
+  },
+);
+
 /** What a chart has drawn at this frame: each bar's height and the sparkline's lines' paths. */
 const drawn = (page: Page) =>
   page.evaluate(() => ({

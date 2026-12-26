@@ -1246,6 +1246,16 @@
       "type": "CallVerdict"
     },
     {
+      "term": "Judged call",
+      "meaning": "what the one judgement of a call comes to, asked before each call the api answers and by a caller that asks whether it may do one: its verdict, or that the roles or an access mode could not be read, and whether it goes through all the same (`CallJudged`, `packages/agent-orchestrator/src/role/judged.verb.ts`).",
+      "type": "CallJudged"
+    },
+    {
+      "term": "Roles granting",
+      "meaning": "the roles that would let a refused call through if they were bound to its caller, as the caller may see them, and whether one it may not read is left out (`RolesGranting`, `packages/agent-orchestrator/contracts/access-review.contract.ts`).",
+      "type": "RolesGranting"
+    },
+    {
       "term": "Ungranted call",
       "meaning": "a call the api answered that no role bound to its caller grants, recorded once per distinct call of a caller (a run's with the run, any other under its day, kept 30 days), and said on the feed as an Ungranted Event and listed as UngrantedCall objects (`ungrantedCallsList`), counted by caller, place and call. A factory at refuse answers it 403 (`UngrantedRecord`, `packages/agent-orchestrator/src/role/ungranted.model.ts`).",
       "type": "UngrantedRecord"

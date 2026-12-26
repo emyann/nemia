@@ -99,6 +99,7 @@ test('every request is handed the built-in binding that grants discovery and hea
         assert.deepEqual(builtin[0]?.rules, [
           { resources: ['discovery', 'health'], resourceNames: [], verbs: ['get'] },
           { resources: ['selfsubjectreview'], resourceNames: [], verbs: ['get'] },
+          { resources: ['selfsubjectaccessreviews'], resourceNames: [], verbs: ['create'] },
         ]);
         assert.equal(builtin[0]?.binding.namespace, null);
       }

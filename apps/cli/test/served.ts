@@ -43,7 +43,7 @@ export const write = (file: string, text: string) => {
 
 /**
  * A store `seed` fills, served by an api whose environment `more` adds to (`WF_EXPOSED`); `nemia` runs the bin on it, `stdin` its input
- * where given.
+ * where given and `as` added to its environment (`WF_SESSION_TOKEN`, another caller's token).
  */
 export async function servedStore(prefix: string, seed: (root: string) => void, more: NodeJS.ProcessEnv = {}) {
   const root = scratch(`${prefix}store-`);
@@ -76,8 +76,8 @@ export async function servedStore(prefix: string, seed: (root: string) => void, 
     void ended.then(() => reject(new Error(`the api ended before it listened:\n${said}`)));
   });
   write(path.join(root, 'daemon.json'), JSON.stringify({ url }));
-  const nemia = (argv: readonly string[], stdin?: string) => {
-    const run = spawn(process.execPath, [CLI, ...argv], { env, stdio: ['pipe', 'pipe', 'pipe'] });
+  const nemia = (argv: readonly string[], stdin?: string, as: NodeJS.ProcessEnv = {}) => {
+    const run = spawn(process.execPath, [CLI, ...argv], { env: { ...env, ...as }, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
     run.stdout.on('data', (chunk) => (out += chunk));

@@ -678,6 +678,25 @@ export const ACCESS_REFUSALS = ['Ungranted', 'Escalates', 'OwnerCredential', 'No
 export type AccessRefusal = (typeof ACCESS_REFUSALS)[number];
 
 /**
+ * Why a call would be let through or not, as a caller that asks is told (`AccessDecision.reason`): a role bound to it grants the call
+ * (`RoleGrants`), or none does and its factory only records such a call (`FactoryRecords`), a user is held to its roles (`NoRole`), the
+ * person keeps the call (`PersonKeeps`), a session writes into another factory than its own (`OutsideFactory`) or a factory refuses such a
+ * call (`FactoryRefuses`); or the roles or an access mode could not be read (`Unread`).
+ */
+export const ACCESS_REASONS = [
+  'RoleGrants',
+  'FactoryRecords',
+  'NoRole',
+  'PersonKeeps',
+  'OutsideFactory',
+  'FactoryRefuses',
+  'Unread',
+] as const;
+
+/** One of `ACCESS_REASONS`. */
+export type AccessReason = (typeof ACCESS_REASONS)[number];
+
+/**
  * The runtime's task phases, as Nemia's status says her session's (`NemiaStatus.phase`): the closed set a task's view stands in, held
  * equal to the runtime's `TaskPhase` by the orchestrator's typecheck (`runtime-client.ts`).
  */

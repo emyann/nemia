@@ -105,7 +105,8 @@ export const AUTH_WHOAMI_WORDS = {
     side: 'cli',
     why: "the api serves it as the caller's own review, `GET /api/selfsubjectreview`, with a handler of its own",
   },
-  served: [{ endpoint: 'auth.whoami' }],
+  served: [{ endpoint: 'auth.whoami', tool: false }],
+  port: { off: 'auth_can-i says it too, in status.userInfo, given an empty list of calls' },
 } as const satisfies CommandWords;
 
 /** The token words, and who-am-I beside them, in the order the help lists them. */

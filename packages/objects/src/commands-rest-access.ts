@@ -3,11 +3,12 @@
  * whole write of the RoleBinding named as the role is (`roleBindOf`). `nemia access <factory> record|refuse [--dry-run]`, served by
  * `PUT /api/factories/:name/access`, whose handler takes the person's token alone, sets what the factory does with a call no role grants:
  * record it, or refuse it. With `--dry-run` it writes nothing and lists, from the Ungranted records, each call that would now be refused.
- * Out of an agent's reach (class `none`): a mode written is a grant withheld. Pure.
+ * Out of an agent's reach (class `none`): a mode written is a grant withheld. And `nemia auth can-i <verb> <resource>`, which says whether
+ * the caller may do a call, and which roles would allow it (`POST /api/selfsubjectaccessreviews`). Pure.
  */
-import type { Args, CommandWords } from './command.ts';
-import { DRY_RUN } from './commands-flags.ts';
-import { ACCESS_MODES } from './words.ts';
+import type { Args, CommandWords, Flag } from './command.ts';
+import { ANSWER_JSON, DRY_RUN } from './commands-flags.ts';
+import { ACCESS_MODES, RESOURCE_VERBS } from './words.ts';
 
 /** How `nemia access` is typed, as its refusals end on it. */
 const ACCESS_SHAPE = 'nemia access <factory> <record|refuse> [--dry-run], as nemia access hiring refuse --dry-run';
@@ -92,5 +93,67 @@ export const BIND_WORDS = {
   only: { side: 'cli', why: "the api serves it as the RoleBinding's `put` of `objects`' Api" },
 } as const satisfies CommandWords;
 
+/** What `nemia auth can-i` takes. */
+const CAN_I_USAGE = '<verb> <resource>[/<sub-resource>] [<name>] [-n <factory> | -A] [--json]';
+
+/** How `nemia auth can-i` is typed, as its refusals end on it. */
+const CAN_I_SHAPE = `nemia auth can-i ${CAN_I_USAGE}, as nemia auth can-i create runs/approve -n hiring`;
+
+/** What each word of `nemia auth can-i` is on the port: a part of the one call its `spec` lists. */
+const IN_SPEC = { keys: ['spec'] } as const;
+
+/** `nemia auth can-i <verb> <resource>`: whether the caller may do a call, and the roles that would allow it. */
+export const AUTH_CAN_I_WORDS = {
+  name: 'auth can-i',
+  usage: CAN_I_USAGE,
+  help: [
+    'whether you may do a call, why, and where you may not, the roles that',
+    'would allow it. Said in the words of a role rule, as create runs/approve',
+    'or get cards; -n names the factory (default without it), -A asks for',
+    'every factory. A gate that names a role needs two: create runs/approve',
+    'and create gates/answer <role>. A dry run is answered as its write.',
+    'Exits 0 for yes and 1 for no. The call itself can still refuse for its',
+    'own reasons',
+  ],
+  spec: {
+    positionals: [
+      { key: 'verb', takes: 'required', kind: 'name', port: IN_SPEC },
+      { key: 'resource', takes: 'required', kind: 'name', port: IN_SPEC },
+      { key: 'name', takes: 'optional', kind: 'name', port: IN_SPEC },
+    ],
+    flags: [
+      ...['-n', '--namespace'].map(
+        (flag) =>
+          ({
+            flag,
+            kind: 'name',
+            key: 'namespace',
+            way: true,
+            port: IN_SPEC,
+            takes: `${flag} takes the factory the call is in: ${CAN_I_SHAPE}`,
+          }) satisfies Flag,
+      ),
+      ...['-A', '--all-namespaces'].map(
+        (flag) => ({ flag, kind: 'switch', key: 'allNamespaces', way: true, port: IN_SPEC }) satisfies Flag,
+      ),
+      ANSWER_JSON,
+    ],
+    unknown: (arg) => `nemia auth can-i does not take ${arg}: ${CAN_I_SHAPE}.`,
+    oneWay: `nemia auth can-i takes one factory by -n, or every one by -A: ${CAN_I_SHAPE}.`,
+    missing: `nemia auth can-i takes the verb, then the resource: ${CAN_I_SHAPE}.`,
+  },
+  check: (args) =>
+    (RESOURCE_VERBS as readonly unknown[]).includes(args.verb)
+      ? null
+      : `the verb is one of ${RESOURCE_VERBS.join(', ')}, as a role rule names it: ${CAN_I_SHAPE}.`,
+  writes: false,
+  class: 'read',
+  only: {
+    side: 'cli',
+    why: "the api serves it as the caller's own access review, `POST /api/selfsubjectaccessreviews`, with a handler of its own",
+  },
+  served: [{ endpoint: 'auth.canI' }],
+} as const satisfies CommandWords;
+
 /** The access words, in the order the help lists them. */
-export const REST_ACCESS_WORDS = [ACCESS_WORDS, BIND_WORDS] as const satisfies readonly CommandWords[];
+export const REST_ACCESS_WORDS = [ACCESS_WORDS, BIND_WORDS, AUTH_CAN_I_WORDS] as const satisfies readonly CommandWords[];

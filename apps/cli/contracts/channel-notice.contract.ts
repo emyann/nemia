@@ -2,10 +2,11 @@
  * What `nemia channel` tells a Claude Code session of one event of the feed (apps/cli, src/watch/channel.ts, `channelNotice`): the
  * `notifications/claude/channel` params, `content` the body of the `<channel>` tag the session reads and `meta` its attributes. The
  * event is `objects`' `Event`, the feed's line served as an object, so the session is told the feed in the words the api serves it in
- * and no others: its sentence as the body, and each of its fields as an attribute under its own name, a nested one joined to its parent by
- * `_` (Claude Code drops a key that is no identifier — letters, digits and underscores — so none is spelled otherwise). A field the event
- * does not carry is no attribute. The labels are left out: a selector already chose the event by them, and a label's key may be no
- * identifier. Pure.
+ * and no others: its sentence as the body, under it each reason that blocks, whole, with the name of its fix, and each of its other fields
+ * as an attribute under its own name, a nested one joined to its parent by `_` (Claude Code drops a key that is no identifier — letters,
+ * digits and underscores — so none is spelled otherwise). A field the event does not carry is no attribute. The labels are left out: a
+ * selector already chose the event by them, and a label's key may be no identifier. That the body holds each reason and each fix's name is
+ * a test's to hold: the verifier reads no text joined from a list. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { Event } from 'objects';
@@ -30,14 +31,27 @@ export type ChannelMeta = {
   readonly try?: string;
 };
 
+/** What blocks, as an event says it: the message whole, and the name of the recommended fix where there is one. */
+export type ToldBlocker = { readonly message: string; readonly remedy?: string };
+
+/**
+ * An event as the session is told it: `objects`' Event, with what blocks where it says so. `Event` alone, and this and `ToldBlocker` gone,
+ * once `objects` has the field.
+ */
+export type ToldEvent = Event & { readonly blockers?: readonly ToldBlocker[] };
+
 /** What a channel's notification says of one event: its body and its attributes. */
 export type ChannelNotice = { readonly content: string; readonly meta: ChannelMeta };
 
-const channelNoticeSpec = spec<(event: Event) => ChannelNotice>({
+const channelNoticeSpec = spec<(event: ToldEvent) => ChannelNotice>({
   ensures: {
-    theSentenceIsTheBody: {
-      description: 'The session reads the sentence the feed wrote for a person as the body of the tag',
-      condition: ({ input: [event], output }) => output.content === event.message,
+    theSentenceLeadsTheBody: {
+      description: 'The body of the tag opens with the sentence the feed wrote for a person',
+      condition: ({ input: [event], output }) => output.content.startsWith(event.message),
+    },
+    theSentenceIsTheBodyWhereNothingBlocks: {
+      description: 'The body is that sentence alone where the event says nothing that blocks',
+      condition: ({ input: [event], output }) => (event.blockers ?? []).length > 0 || output.content === event.message,
     },
     itSaysWhatItIsAbout: {
       description: 'The tag names what the event is about: its kind and its name (a run, run/step, a factory, a daemon or the store)',

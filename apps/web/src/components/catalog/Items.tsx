@@ -87,7 +87,7 @@ export function Items({ items, name, tag }: ViewPartProps['Items']) {
                 onPress={() => pick(i)}
                 style={{ gridRow: i + 1 }}
                 className={cn(
-                  'flex w-full min-w-0 items-baseline gap-2 rounded-none px-3 py-2.5 transition-colors duration-short-4 ease-standard motion-reduce:transition-none @xl/items:col-start-1',
+                  'flex w-full min-w-0 items-baseline gap-2 px-3 py-2.5 transition-colors duration-short-4 ease-standard motion-reduce:transition-none @xl/items:col-start-1',
                   i > 0 && 'border-t border-outline-variant',
                   i === items.length - 1 && '@xl/items:border-b @xl/items:border-b-outline-variant',
                   i === picked && 'bg-surface-container-highest',

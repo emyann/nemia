@@ -275,6 +275,17 @@ const Approval = Schema.Struct({
   try: Schema.Number,
   at: Schema.String,
   message: Schema.optional(Schema.String),
+  answers: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        question: Schema.String,
+        chose: Schema.Array(Schema.String),
+        own: Schema.optionalKey(Schema.String),
+        none: Schema.optionalKey(Schema.Boolean),
+      }),
+    ),
+  ),
+  note: Schema.optional(Schema.String),
   budgets: Schema.optional(Schema.Record(Schema.String, Schema.Number)),
   declined: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ node: Schema.String, name: Schema.String })))),
   accepted: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ node: Schema.String, name: Schema.String })))),

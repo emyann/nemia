@@ -8,6 +8,7 @@ import { ConditionReason } from './condition-form.ts';
 import { Actor } from './token.ts';
 import { Blocker, remediesSaid } from './remedy.ts';
 import { RoleSubject } from './role.ts';
+import { GateAnswers } from './run-approve.ts';
 import { ChatSpeaker } from './nemia.ts';
 import {
   RUN_STATUSES,
@@ -779,6 +780,12 @@ export const StepGate = Schema.Struct({
       try: Schema.Finite.annotate({ description: 'The number of the try that was approved.' }),
       at: Schema.String.annotate({ description: 'When it was approved, an ISO 8601 time.' }),
       message: NullString.annotate({ description: 'What the person said with the approval; null where nothing.' }),
+      answers: Schema.optionalKey(GateAnswers),
+      note: Schema.optionalKey(
+        Schema.String.annotate({
+          description: 'The words the person gave beside their answers; absent where none, or no answer was given.',
+        }),
+      ),
       actor: Schema.optionalKey(Actor),
     }),
   ).annotate({ description: 'The approval a person gave; null while the gate waits.' }),

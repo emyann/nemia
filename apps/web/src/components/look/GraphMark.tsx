@@ -60,7 +60,7 @@ export type GraphRun = {
 } & {
   holding?: RunView['holding'];
   assignee?: RunView['assignee'];
-  /** The route each condition took, by its name (`takenRoutes`), where the run's sentences are read; a route not taken is drawn faint. */
+  /** The route each condition took, by its name (`takenRoutes`), where the run's steps are read whole; a route not taken is drawn faint. */
   taken?: ReadonlyMap<string, string>;
 };
 

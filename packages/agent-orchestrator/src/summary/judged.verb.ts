@@ -415,6 +415,8 @@ type Judged = {
   notes: ReadonlyMap<string, string | null>;
   /** What each step that waits on a condition says of it, and the offers to write one by hand (`Listing`'s `awaited`), by step. */
   awaited: ReadonlyMap<string, NonNullable<Listing['steps'][number]['awaited']>>;
+  /** What each step the run's routing concerns says of it (`Listing`'s `route`), by step. */
+  routes: ReadonlyMap<string, NonNullable<Listing['steps'][number]['route']>>;
   /** The looping steps whose next round is due (`Listing`'s `roundDue`). */
   roundDue: ReadonlySet<string>;
   /**
@@ -670,6 +672,7 @@ export const judge = Effect.fn('judge')(function* (
     codes: new Map(read.steps.map((s) => [s.name, doorCodes(s)])),
     notes: new Map(read.steps.map((s) => [s.name, s.note ?? null])),
     awaited: new Map(read.steps.flatMap((s) => (s.awaited ? [[s.name, s.awaited] as const] : []))),
+    routes: new Map(read.steps.flatMap((s) => (s.route ? [[s.name, s.route] as const] : []))),
     roundDue: new Set(read.steps.filter((s) => s.roundDue).map((s) => s.name)),
     asking: new Map(read.steps.flatMap((s) => (s.asking ? [[s.name, s.asking] as const] : []))),
     beside: new Map(read.steps.map(({ name, waits, denied, asks }) => [name, { waits, denied, asks }])),

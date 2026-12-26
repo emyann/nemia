@@ -514,7 +514,7 @@ describe('a person approves a gate on the board: the need on the list and the de
     });
   });
   s.test(
-    "an approval's answers that fit are its words, in the package's words for the steps after the gate, the words beside them their note, ending with who answered",
+    "an approval's answers that fit are its words, in the package's words for the steps after the gate, the words beside them their note, ending with who answered; and the gate serves the answers and the note as data",
     async () => {
       const id = 'r-gate-asks';
       askingRun(id);
@@ -529,11 +529,12 @@ describe('a person approves a gate on the board: the need on the list and the de
       assert.equal(answered.message, words);
       const written = JSON.parse(askText(root, id, approvalAsk('design', 1)) ?? '') as { message: string };
       assert.equal(written.message, words);
+      const inOrder = [answers[1], answers[0]];
       assert.ok(words.startsWith("The person's answers to design's questions:"), words);
       assert.ok(words.endsWith('Note: Go.\n\nAnswered by: owner, on harness'), words);
       assert.deepEqual((await object(id)).status.steps[0].gate, {
         awaiting: false,
-        approval: { try: 1, at: answered.at, message: words, actor: SEATED },
+        approval: { try: 1, at: answered.at, message: words, answers: inOrder, note: 'Go.', actor: SEATED },
       });
     },
   );

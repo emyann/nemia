@@ -33,7 +33,7 @@ import { closeoutRefusals } from '../question/index.ts';
 import { viewServed, withHeld } from '../view/index.ts';
 import type { StepCost } from '../costs/index.ts';
 import { gateBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
-import type { GateFiles } from 'objects';
+import type { GateAnswers, GateFiles } from 'objects';
 import { gateFilesServed } from '../gate-files/gate-files.ts';
 import { gateChanges, NOT_JUDGED, type GateChange, type Judged } from '../gate-changes/gate-changes.ts';
 import { checkAlone } from '../record/record.ts';
@@ -62,9 +62,10 @@ import {
 
 /**
  * A person's approval of the try a gated step is on (`approvalOf`), off their file (`nemia approve`): the try, when, and the words given
- * with it — handed to every step after the gate under `## Approved` — null where none were.
+ * with it — handed to every step after the gate under `## Approved` — null where none were; and, where they answered the step's questions,
+ * the answers and the note beside them as data.
  */
-export type StepApproval = { try: number; at: string; message: string | null };
+export type StepApproval = { try: number; at: string; message: string | null; answers?: GateAnswers; note?: string };
 
 /**
  * A gated step's gate: its own `gate: true`, or one the run was started with (`hasGate`). `awaiting` while it waits at it — signed off,
@@ -587,6 +588,12 @@ export function driftOf(run: Run, workflows: readonly StepSpec[]) {
   return said.length ? `The workflow folder ${run.workflowDir} has changed since this run started: ${said.join('; ')}.` : null;
 }
 
+/** The answers and the note an approval holds, as its gate serves them; nothing of one that holds none, or of a loop's acceptance. */
+const answeredIn = (approved: ReturnType<typeof approvalOf>) => ({
+  ...(approved?.answers === undefined ? {} : { answers: approved.answers }),
+  ...(approved?.note === undefined ? {} : { note: approved.note }),
+});
+
 /**
  * A step's gate (`StepGate`), or null for a step with none: whether it waits at it, by its reason (`AwaitingApproval`), and the approval of
  * the try it is on — or, for a looping step, the acceptance of that try as it stands (`acceptanceOf`), which `nemia approve` of a loop
@@ -614,16 +621,23 @@ export function gateOf(
 ) {
   const accepted = step.loop ? acceptanceOf(run, step.name) : undefined;
   if (!hasGate(step, run) && accepted === undefined) return null;
-  const given = approvalOf(run, step.name) ?? accepted;
+  const approved = approvalOf(run, step.name);
+  const given = approved ?? accepted;
   const role = gateRoleNamed(step);
   const budgets = gateBudgets(run, step, steps, closeoutOf(step.name), spendOf, costs);
   const changes = gateChanges(run, step, steps, closeoutOf, judged);
-  const files = gateFilesServed(run, step, approvalOf(run, step.name));
+  const files = gateFilesServed(run, step, approved);
   return {
     awaiting: reason === 'AwaitingApproval',
     ...(role === null ? {} : { role: { name: role } }),
     approval: given
-      ? { try: given.try, at: given.at, message: given.message ?? null, ...(given.actor ? { actor: given.actor } : {}) }
+      ? {
+          try: given.try,
+          at: given.at,
+          message: given.message ?? null,
+          ...answeredIn(approved),
+          ...(given.actor ? { actor: given.actor } : {}),
+        }
       : null,
     ...(budgets ? { budgets } : {}),
     ...(changes ? { changes } : {}),

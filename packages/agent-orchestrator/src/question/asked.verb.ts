@@ -12,7 +12,16 @@ import type { Run } from '../record/record.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { judgedSteps, stepsJudged, workflowsOf } from '../summary/reads.verb.ts';
 import { closeoutOf } from '../views/views.verb.ts';
-import { answerRefusal, answerText, approvedAnswerText, askedQuestions, numberedAnswers, type Answer } from './index.ts';
+import {
+  answerRefusal,
+  answersInOrder,
+  answerText,
+  approvedAnswerText,
+  askedQuestions,
+  numberedAnswers,
+  type Answer,
+  type Question,
+} from './index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -37,11 +46,21 @@ const askedNow = Effect.fn('askedNow')(function* (home: string, run: Run, step: 
   return askedQuestions(frozen, closeoutOf(views, run, step));
 });
 
+/** What a person's answers come to: the words a session or the steps after a gate read, and the answers and the note as data. */
+export type AnswersSaid = { readonly message: string; readonly answers: readonly Answer[]; readonly note?: string };
+
+/** The answers and the note as data beside `message`, the words they became: the note trimmed, and left out where blank. */
+const saidWith = (message: string, questions: readonly Question[], answers: readonly Answer[], note: string | undefined) => {
+  const words = note?.trim();
+  return { message, answers: answersInOrder(questions, answers), ...(words ? { note: words } : {}) } satisfies AnswersSaid;
+};
+
 /**
- * The words `typed`, a person's `--answer`s to the questions `step` of run `runId` asks now, become, `note` their note: the try's message
- * (`answerText`), or with `approval` the approval's words (`approvedAnswerText`), each saying who gave them (`actor`, the caller where
- * it is known) or, for answers typed in-process, that they were given at the terminal. Fails `Invalid` with why they cannot be: a value
- * `numberedAnswers` cannot resolve, or answers `answerRefusal` refuses — a step that asks none now among them.
+ * What `typed`, a person's `--answer`s to the questions `step` of run `runId` asks now, come to (`AnswersSaid`), `note` their note: the
+ * answers as data, and their words, the try's message (`answerText`), or with `approval` the approval's words (`approvedAnswerText`), each
+ * saying who gave them (`actor`, the caller where it is known) or, for answers typed in-process, that they were given at the terminal.
+ * Fails `Invalid` with why they cannot be: a value `numberedAnswers` cannot resolve, or answers `answerRefusal` refuses — a step that asks
+ * none now among them.
  */
 export const typedAnswers = Effect.fn('typedAnswers')(function* (
   runId: string,
@@ -61,15 +80,17 @@ export const typedAnswers = Effect.fn('typedAnswers')(function* (
       }),
     );
   const by = actor === undefined ? AT_THE_TERMINAL : actorWords(actor);
-  return approval ? approvedAnswerText(step, questions, answers, note, by) : answerText(questions, answers, note, by);
+  const message = approval ? approvedAnswerText(step, questions, answers, note, by) : answerText(questions, answers, note, by);
+  return saidWith(message, questions, answers, note);
 });
 
 /**
- * The words `answers`, a person's answers to the questions `step` of run `runId` asks now as the board sends them (by title and label),
- * become, `note` their note: the try's message (`answerText`), or with `approval` the approval's words (`approvedAnswerText`), each saying
- * who gave them (`actor`, the caller where it is known; else the person, on the board). Fails
- * `Invalid` where they do not fit the questions the step's current closeout asks (`answerRefusal`) — a step that asks none now among them,
- * as one whose closeout moved on since the page was read. The step is read from its workflow folder under `home` where the run froze none.
+ * What `answers`, a person's answers to the questions `step` of run `runId` asks now as the board sends them (by title and label), come to
+ * (`AnswersSaid`), `note` their note: the answers as data, and their words, the try's message (`answerText`), or with `approval` the
+ * approval's words (`approvedAnswerText`), each saying who gave them (`actor`, the caller where it is known; else the person, on the
+ * board). Fails `Invalid` where they do not fit the questions the step's current closeout asks (`answerRefusal`) — a step that asks none
+ * now among them, as one whose closeout moved on since the page was read. The step is read from its workflow folder under `home` where the
+ * run froze none.
  */
 export const givenAnswers = Effect.fn('givenAnswers')(function* (
   runId: string,
@@ -93,7 +114,8 @@ export const givenAnswers = Effect.fn('givenAnswers')(function* (
       }),
     );
   const by = actor === undefined ? undefined : actorWords(actor);
-  return approval ? approvedAnswerText(step, questions, answers, note, by) : answerText(questions, answers, note, by);
+  const message = approval ? approvedAnswerText(step, questions, answers, note, by) : answerText(questions, answers, note, by);
+  return saidWith(message, questions, answers, note);
 });
 
 /**

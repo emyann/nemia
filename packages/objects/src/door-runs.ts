@@ -81,7 +81,7 @@ export {
   RunStartedFacts,
 } from './run-actions.ts';
 export { ExecEnded, ExecOutput, ExecStreamEvent, RunExec } from './run-actions.ts';
-export { RunApprove, RunApproved } from './run-approve.ts';
+export { GateAnswers, RunApprove, RunApproved } from './run-approve.ts';
 export {
   RunAssign,
   RunAssigned,
@@ -111,6 +111,7 @@ export {
 export { ServedFile } from './served-file.ts';
 export { QueuedFor, RunAssignee, RunHolding, RunWaiting } from './run.ts';
 export { RunJoining, RunStepJoin, joinCountWords } from './run-join.ts';
+export { ROUTE_BY, StepRoute } from './run-route.ts';
 export {
   Collisions,
   Decidable,

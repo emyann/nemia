@@ -9,13 +9,19 @@ import type { Actor } from 'objects';
 import type { FileAt } from '../../contracts/gate-files.contract.ts';
 import type { GateWait, HoldWait, ReleaseWait } from '../../contracts/wait-point.contract.ts';
 import { RunId } from '../record/record.model.ts';
+import type { Answer } from '../../contracts/answer.contract.ts';
 import type { ApprovalHoldPut, TakenBack, TakesMark } from '../record/record.ts';
 import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
 
-/** What completes a gate: when a person approved, the words they gave, the caps they set, and who they are, as the approval's file says. */
+/**
+ * What completes a gate, as the approval's file says it: when a person approved, the words they gave, their answers and note as data, the
+ * caps they set, and who they are.
+ */
 export type GateResult = {
   at: string;
   message?: string;
+  answers?: readonly Answer[];
+  note?: string;
   budgets?: Record<string, number>;
   declined?: { node: string; name: string }[];
   accepted?: { node: string; name: string }[];

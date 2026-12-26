@@ -239,12 +239,17 @@
     },
     {
       "term": "Chip",
-      "meaning": "one thing a step takes or hands out, on the plate of the step's page, where one is shown at a time and named by the address (`?chip=`, `apps/web/src/lib/chipAddress.ts`): In chips are the things the steps before it made, or the run was handed; Out chips are the parts of its closeout's view, by its own markup (`apps/web/src/lib/stepChips.ts`, proved by `apps/web/contracts/step-chips.contract.ts`)."
+      "meaning": "one thing a step takes or hands out, on the plate of the step's page, where one is shown at a time and named by the address (`?chip=`, `apps/web/src/lib/chipAddress.ts`): In chips are the things the steps before it made, or the run was handed; Out chips are the node's own, then the parts of its closeout's view, by its own markup (`apps/web/src/lib/stepChips.ts`, proved by `apps/web/contracts/step-chips.contract.ts`)."
     },
     {
       "term": "Own chip",
       "meaning": "an Out chip Nemia adds after the view's own, for what a closeout hands on beside its fields: its `replies`, its `files` and its `values`, each only where there is some (`ownChipsOf`, `apps/web/src/lib/stepChips.ts`).",
       "type": "OwnChip"
+    },
+    {
+      "term": "Node chip",
+      "meaning": "the Out chip of a node that decides or waits, before any of a closeout: a condition's `route`, each step its routes may start with whether it was taken or skipped, or a wait's `conditions`, each with its result, what was said and when (`nodeChipsOf`, `apps/web/src/lib/stepChips.ts`; read by `apps/web/src/lib/nodeFacts.ts`, proved by `apps/web/contracts/node-facts.contract.ts`).",
+      "type": "NodeChip"
     },
     {
       "term": "Packet",

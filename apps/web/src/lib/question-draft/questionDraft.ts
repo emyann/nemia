@@ -1,6 +1,6 @@
 /**
  * What a person has said so far of a step's questions on the board, and what it sends: the draft the one part that answers a series of
- * questions draws (`QuestionSeries`, components/gate/Questions.tsx). A press on an option's tile writes `chosenDraft`, a press on a way
+ * questions draws (`Questions`, components/catalog/Questions.tsx). A press on an option's tile writes `chosenDraft`, a press on a way
  * out's tile ("Something else", "None of these") writes `wayDraft`; `unanswered` is what still holds the send back, and `answersFrom` is
  * what is sent. Pure; the four are proved by `contracts/question-draft.contract.ts`, read through this folder's tsconfig, which adds
  * `noUncheckedIndexedAccess` to the board's so the verifier reads the draft by a question's title.

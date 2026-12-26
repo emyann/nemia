@@ -1,18 +1,16 @@
 /**
  * What the board says of one thing a step asks around its gate, without React: how it stands (`askStandsOf`, proved by
- * apps/web/contracts/ask-stands.contract.ts), and the words of a wait's line (`waitWords`), the same at the gate, on the step's page
- * after its approval and in a closeout's view, which differ in the last sentence alone. Every fact is the api's; nothing is worked out.
+ * apps/web/contracts/ask-stands.contract.ts), and the words of a wait's line (`waitWords`), whose last sentence alone turns on how
+ * what holds it stands: before the person's answer, after it, or neither. Every fact is the api's; nothing is worked out.
  */
 import type { RunStatusWord } from 'objects';
 import type { AskStands, AskStandsOf } from '../../contracts/ask-stands.contract.ts';
 import { dollars } from './money.ts';
 import type { ViewAsks } from './viewParts.ts';
+import type { ViewState } from './viewStand.ts';
 
 /** One thing a step asks around its gate, as the api serves it. */
 export type AskView = ViewAsks[number];
-
-/** Where an ask is drawn: at the gate before an answer, under the approval, or in a closeout's view, which acts on nothing. */
-export type AskPlace = 'gate' | 'after' | 'view';
 
 /**
  * How an ask stands: a thing to do, done or not; a wait met, never met without the person, on work that asks the person, or going on.
@@ -56,11 +54,11 @@ const factsOf = (on: NonNullable<AskView['on']>) => {
   return [on.step, status, on.costUsd === null ? null : `${dollars(on.costUsd)} so far`].filter((fact) => fact !== null);
 };
 
-/** What the approval does with an open wait, or did: said at the gate and after it, where the wait has steps to hold. */
-const holdSaid = (ask: AskView, place: AskPlace, until: string) => {
-  if (place === 'view') return '';
+/** What the approval does with an open wait while it is still to give, or did once it is given; nothing where neither is so. */
+const holdSaid = (ask: AskView, state: ViewState, until: string) => {
+  if (state !== 'open' && state !== 'settled') return '';
   const them = ask.before.length > 1 ? 'them' : 'it';
-  if (place === 'after') return ask.holds ? `Held until ${until}.` : 'It holds nothing now.';
+  if (state === 'settled') return ask.holds ? `Held until ${until}.` : 'It holds nothing now.';
   return ask.before.length > 0 ? `Approving now holds ${them} until ${until}.` : 'Approving holds nothing.';
 };
 
@@ -72,16 +70,16 @@ const becameOf = ({ message, run }: NonNullable<AskView['on']>) =>
   run !== null && message.startsWith(run) ? `${message}.` : sentence(message);
 
 /** The last sentences of a wait's line, by how it stands: whether there is anything to do, and what the approval holds. */
-const endOf = (ask: AskView, stands: AskStands, place: AskPlace) => {
-  if (stands === 'met') return place === 'gate' ? 'It holds nothing.' : '';
+const endOf = (ask: AskView, stands: AskStands, state: ViewState) => {
+  if (stands === 'met') return state === 'open' ? 'It holds nothing.' : '';
   if (stands === 'never') {
     const until = ask.command === null ? 'you lift the hold' : 'you act';
-    return [ask.on === null ? '' : becameOf(ask.on), holdSaid(ask, place, until)].filter(Boolean).join(' ');
+    return [ask.on === null ? '' : becameOf(ask.on), holdSaid(ask, state, until)].filter(Boolean).join(' ');
   }
-  const held = holdSaid(ask, place, 'then');
+  const held = holdSaid(ask, state, 'then');
   if (notStarted(ask, stands)) return ['It needs its card started.', held].filter(Boolean).join(' ');
   if (stands === 'yours') return ['That work waits on you.', held].filter(Boolean).join(' ');
-  return place === 'gate' ? `Nothing to do: ${held.charAt(0).toLowerCase()}${held.slice(1)}` : held;
+  return state === 'open' ? `Nothing to do: ${held.charAt(0).toLowerCase()}${held.slice(1)}` : held;
 };
 
 /**
@@ -89,15 +87,15 @@ const endOf = (ask: AskView, stands: AskStands, place: AskPlace) => {
  * it is met or can no longer be; `why`, the step's own reason; `end`, what the person has to do about it, empty for nothing to say; and
  * `command`, the api's command that does it, null but where the wait moves by the person alone.
  * @param ask The wait, as the api serves it.
- * @param place Where the line is drawn, which its last sentence turns on.
+ * @param state How the closeout that asks it stands, which its last sentence turns on.
  */
-export const waitWords = (ask: AskView, place: AskPlace) => {
+export const waitWords = (ask: AskView, state: ViewState) => {
   const stands = askStandsOf(ask);
   return {
     lead: leadOf(ask.before, stands === 'met'),
     facts: ask.on !== null && (stands === 'waits' || stands === 'yours') ? factsOf(ask.on) : [],
     why: sentence(ask.why),
-    end: endOf(ask, stands, place),
+    end: endOf(ask, stands, state),
     command: stands === 'never' || notStarted(ask, stands) ? ask.command : null,
   };
 };

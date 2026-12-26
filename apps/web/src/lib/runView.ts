@@ -137,6 +137,17 @@ export const stepViewOf = (row: StepView, tries: readonly StepTry[], told: StepT
 };
 
 /**
+ * A step showing its current try, whichever the address asks it to show: what is asked of a person now is asked by that try alone. As it
+ * is where it shows it already, or where its tries are not read.
+ * @param step The step, as the run's view has it.
+ */
+export const atCurrentTry = (step: StepView) => {
+  const stands = step.tries.find((t) => t.current);
+  if (stands === undefined || stands.try === step.shown) return step;
+  return { ...step, closeout: stands.closeout ?? null, unreadable: stands.unreadable ?? null, shown: stands.try } satisfies StepView;
+};
+
+/**
  * The detail of a run (`RunDetail`): its view (`runViewOf`), its lines and its timeline, each step as the run says it alone (nothing
  * of its tries or what it was told is read: `useStepsRead` fills a step in).
  * @param object The run's object, as the api serves it.

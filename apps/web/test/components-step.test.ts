@@ -23,9 +23,11 @@ import {
   closeoutSaying,
   cut,
   endingRun,
+  fieldDrawn,
   filed,
   planCloseout,
   ranOnce,
+  readingOf,
   routedWith,
   runOf,
   runWith,
@@ -117,13 +119,13 @@ const servedView = (closeout: NonNullable<RunDetail['steps'][number]['closeout']
 /** Each declared field of the step `name` of `run` drawn by its widget, in the schema's order, as the reader draws one part of them. */
 const fieldsOf = (run: RunDetail, name: string = run.steps[0].name) => {
   const closeout = run.steps.find((s) => s.name === name)?.closeout;
+  const view = closeout ? servedView(closeout) : undefined;
+  const context = readingOf(closeout?.output ?? {}, Object.fromEntries((closeout?.questions ?? []).map((q) => [q.field, q.questions])));
   return routedWith(
     createElement(
       'div',
       null,
-      ...gaveBy(run, name).fields.map((f) =>
-        createElement(FieldWidgetView, { key: f.name, ...f, view: closeout ? servedView(closeout) : undefined }),
-      ),
+      ...gaveBy(run, name).fields.map((field) => createElement(FieldWidgetView, { key: field.name, field, view, context })),
     ),
   ) satisfies Promise<string>;
 };
@@ -954,16 +956,19 @@ test("the part says how its try ended and who said it, then gives each declared 
   );
   assert.match(fields, /data-item-field="what"[\s\S]*?<div data-markdown="true"[^>]*><p[^>]*>It never <strong>expires<\/strong>\.<\/p>/);
   assert.deepEqual(textsOf(/<section data-field="again"[\s\S]*?<\/section>/.exec(fields)![0]), [
-    'again',
     'no',
     '— true when a finding is worth another round.',
   ]);
   assert.match(/<section data-field="matrix"[\s\S]*?<\/section>/.exec(fields)![0], /<pre[^>]*>\[\n {2}\[\n {4}1,/);
   assert.match(/<section data-field="notes"[\s\S]*?<\/section>/.exec(fields)![0], /data-dash="true"/, 'a field not given is a dash');
   assert.doesNotMatch(html, /data-field=/, 'the part draws no field: the reader does');
-  const reader = await routedWith(createElement(ReaderBody, { run: 'r-1', step, gave: gaveBy(view) }));
+  const reader = await routedWith(createElement(ReaderBody, { run, step, gave: gaveBy(view) }));
   assert.match(reader, /data-reader-part="findings"/, 'the reader draws the first field that holds something, one part');
-  assert.match(reader, /data-field="findings"/);
+  assert.match(
+    reader,
+    /<h3[^>]*>Findings<\/h3>[\s\S]*?data-field="findings"/,
+    'under its title, which the reader says and the field does not',
+  );
   assert.match(reader, /data-missing="true"/, 'and names the field declared and not given');
   assert.match(html, /data-closeout-digest/);
   const replied = await routedWith(createElement(Replies, { replies }));
@@ -997,7 +1002,7 @@ test('what a step asks around its gate is drawn as the api serves it by the defa
     },
   ];
   const step = { ...run.steps[0], closeout, stepAsks, tries: [{ ...run.steps[0].tries[0], closeout }] };
-  const reader = await routedWith(createElement(ReaderBody, { run: 'r-1', step, gave: gaveBy(withStep(run, step)) }));
+  const reader = await routedWith(createElement(ReaderBody, { run, step, gave: gaveBy(withStep(run, step)) }));
   assert.match(reader, /data-ask="secret" data-ask-stands="done"/);
   assert.doesNotMatch(reader, /<pre/);
 });
@@ -1038,15 +1043,13 @@ test("a plan's approach is prose, its files a list of items, its steps a list; t
 });
 
 test('a questions field is drawn as its questions, read-only, the recommended marked', () => {
-  const html = renderToStaticMarkup(
-    createElement(FieldWidgetView, { name: 'open', widget: 'questions', value: [cut, where], given: true, questions: [cut, where] }),
-  );
+  const html = renderToStaticMarkup(fieldDrawn({ name: 'open', widget: 'questions', value: [cut, where] }, { questions: [cut, where] }));
   const open = /<section data-questions="open"[\s\S]*?<\/section>/.exec(html)![0];
   assert.deepEqual(
-    [...open.matchAll(/<li data-question="([^"]+)"/g)].map((m) => unescaped(m[1])),
+    [...open.matchAll(/<div data-question="([^"]+)"/g)].map((m) => unescaped(m[1])),
     [cut.title, where.title],
   );
-  assert.equal([...open.matchAll(/data-recommended="true"/g)].length, 1);
+  assert.equal([...open.matchAll(/data-tile-note/g)].length, 1);
   assert.doesNotMatch(open, /<input|<button/, 'read-only: nothing to choose');
   assert.doesNotMatch(open, /data-way=/, 'read-only: no way out offered');
 });
@@ -1503,15 +1506,14 @@ test("a node whose field the output does not hold is drawn as its field's JSON, 
       'field:gone': { type: 'Table', props: { rows: { $state: '/output/gone' } }, children: [] },
     },
   } satisfies View;
-  const html = renderToStaticMarkup(createElement(FieldWidgetView, { name: 'next', widget: 'prose', value: 'Kept.', given: true, view }));
+  const html = renderToStaticMarkup(fieldDrawn({ name: 'next', widget: 'prose', value: 'Kept.' }, { view }));
   assert.match(html, /data-markdown="true"[^>]*><p[^>]*>Kept\.<\/p>/, 'the text the group holds');
   assert.match(html, /<pre[^>]*><\/pre>/, 'the JSON of a field that is not there: nothing');
   assert.doesNotMatch(html, /data-view-group|data-table/);
 });
 
 test('a prose field is drawn as markdown; a number as it is', () => {
-  const field = (widget: 'prose' | 'number', value: unknown) =>
-    renderToStaticMarkup(createElement(FieldWidgetView, { name: 'next', widget, value, given: true }));
+  const field = (widget: 'prose' | 'number', value: unknown) => renderToStaticMarkup(fieldDrawn({ name: 'next', widget, value }));
   assert.match(
     field('prose', 'Run `npm test`.'),
     /data-widget="prose"[^]*<div data-markdown="true"[^>]*><p[^>]*>Run <code[^>]*>npm test<\/code>\.<\/p>/,

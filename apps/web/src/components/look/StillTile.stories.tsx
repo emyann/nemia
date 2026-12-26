@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { StillTile } from './StillTile';
 
-/** An option read where nobody can choose it: the tile, never chosen, with no control in it. */
+/** An option read where nobody can choose it: the tile with no control in it. */
 const meta: Meta<typeof StillTile> = {
   title: 'Look/StillTile',
   component: StillTile,
@@ -22,7 +22,23 @@ export const Plain: StoryObj<typeof meta> = {
   },
 };
 
-/** The asker's pick. */
+/** The asker's pick, said by its note. */
 export const Recommended: StoryObj<typeof meta> = {
-  args: { letter: 'a', recommended: true, title: 'Keep it as it is', description: 'Nothing repaints in this change.' },
+  args: { letter: 'a', note: 'Its pick', title: 'Keep it as it is', description: 'Nothing repaints in this change.' },
+};
+
+/** The option chosen: framed as a tile is once pressed, and said in its note. */
+export const Chosen: StoryObj<typeof meta> = {
+  args: {
+    letter: 'a',
+    note: 'Its pick · chosen',
+    chosen: true,
+    title: 'Keep it as it is',
+    description: 'Nothing repaints in this change.',
+  },
+};
+
+/** One of several chosen: a check in its letter's place. */
+export const ChosenAmongSeveral: StoryObj<typeof meta> = {
+  args: { letter: 'a', note: 'chosen', chosen: true, checks: true, title: 'The board', description: 'Drawn on the run’s page.' },
 };

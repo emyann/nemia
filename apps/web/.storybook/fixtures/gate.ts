@@ -140,6 +140,15 @@ const SPEC: StepCloseout = {
 /** The same step, which handed on `artifacts` too. */
 export const handing = (artifacts: StepCloseout['artifacts']) => ({ ...SPEC, artifacts }) satisfies StepCloseout;
 
+/** The same step, which asks `questions` in a field of its closeout, so the closeout's reader has them too. */
+export const asking = (questions: readonly Frozen<Question>[]) =>
+  ({
+    ...SPEC,
+    output: { ...SPEC.output, open: questions },
+    schema: { ...SPEC.schema, open: { type: 'array' } },
+    shapes: { open: 'questions' },
+  }) satisfies StepCloseout;
+
 /** An ask as the api serves it: a thing to do, open, unless `over` says otherwise. */
 const askOf = (name: string, words: string, why: string, over: Partial<StepAsk> = {}) =>
   ({

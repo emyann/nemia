@@ -91,7 +91,7 @@ function Reader({ view, step, onClose }: { view: RunDetail; step: string; onClos
   if (!own) return null;
   const { gave } = stepPartOf(view, step, now);
   if (gave === 'none') return null;
-  return <CloseoutReader run={view.id} step={own} gave={gave} isOpen onClose={onClose} />;
+  return <CloseoutReader run={view} step={own} gave={gave} isOpen onClose={onClose} />;
 }
 
 /**

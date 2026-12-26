@@ -63,7 +63,7 @@ export const Question: Story = {
   render: ({ width }) => (
     <div style={{ width, padding: 8 }}>
       <CheckTileGroup label="Where do the answers go?" defaultValue={['retry', 'gate']} layout="column">
-        <CheckTile value="retry" letter="a" recommended title="retry" description="Into the next try, as its brief." />
+        <CheckTile value="retry" letter="a" note="Its pick" title="retry" description="Into the next try, as its brief." />
         <CheckTile value="gate" letter="b" title="gate" description="With the approval, for the steps after it." />
         <CheckTile value="chat" letter="c" title="chat" description="Into the conversation, where the person asked." />
       </CheckTileGroup>
@@ -71,7 +71,7 @@ export const Question: Story = {
   ),
   play: async ({ canvas }) => {
     const [retry, , chat] = canvas.getAllByRole('checkbox');
-    await expect(retry).toHaveAccessibleName(/^a retry recommended/);
+    await expect(retry).toHaveAccessibleName(/^a retry Its pick/);
     await expect(chat).toHaveAccessibleName(/^c chat/);
   },
 };

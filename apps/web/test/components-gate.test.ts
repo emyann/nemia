@@ -17,6 +17,7 @@ import './tsx.ts';
 import {
   at,
   cut,
+  fieldDrawn,
   offersMarkup,
   proposalIn,
   routedWith,
@@ -37,9 +38,8 @@ const { renderToStaticMarkup } = await import('react-dom/server');
 const { Chips, DecideSection, DiffFileView, GroupBar, LessonChip, TouchedBranch } = await import('../src/components/gate/Decide.tsx');
 const { instantWhole } = await import('../src/lib/instant.ts');
 type Decidable = import('../src/lib/api/decision.ts').Decidable;
-const { FieldWidgetView } = await import('../src/components/field/widgets/FieldWidgetView.tsx');
 const facts = await import('../src/components/step/Facts.tsx');
-const { RecommendButton } = await import('../src/components/gate/Questions.tsx');
+const { RecommendButton } = await import('../src/components/gate/QuestionsForm.tsx');
 type Question = import('../src/lib/api/tries.ts').Question;
 const Answering = await import('../src/components/gate/Decide.tsx');
 const { container, ringed } = await import('../src/lib/meaning.ts');
@@ -318,11 +318,11 @@ test('a step asking questions as data is answered by choosing: radios where it t
   const design = rows.get('design')!;
   assert.ok(design, html);
   assert.deepEqual(
-    [...design.matchAll(/<fieldset data-question="([^"]+)"/g)].map((m) => unescaped(m[1])),
+    [...design.matchAll(/<fieldset [^>]*data-question="([^"]+)"/g)].map((m) => unescaped(m[1])),
     [cut.title, where.title],
   );
   assert.deepEqual(
-    kitChoices([...design.matchAll(/<fieldset data-question[\s\S]*?<\/fieldset>/g)].map((m) => m[0]).join('')),
+    kitChoices([...design.matchAll(/<fieldset [^>]*data-question[\s\S]*?<\/fieldset>/g)].map((m) => m[0]).join('')),
     [
       ['option:0', 'radio', false],
       ['option:1', 'radio', false],
@@ -335,8 +335,8 @@ test('a step asking questions as data is answered by choosing: radios where it t
     ],
     'nothing is chosen until the person chooses, and each question offers its two ways out after its options',
   );
-  assert.equal([...design.matchAll(/data-recommended="true"/g)].length, 1, 'the one recommended option is marked');
-  assert.match(design, /data-option="a"[\s\S]*?a<\/span>[\s\S]*?data-recommended="true"[\s\S]*?The shape and the board first\./);
+  assert.equal([...design.matchAll(/data-tile-note/g)].length, 1, 'the one recommended option is marked');
+  assert.match(design, /data-option="a"[\s\S]*?a<\/span>[\s\S]*?data-tile-note[\s\S]*?The shape and the board first\./);
   for (const way of ['else', 'none'])
     assert.equal([...design.matchAll(new RegExp(`data-way="${way}"`, 'g'))].length, 2, `${way} on each question`);
   assert.match(design, /<strong>big<\/strong>/, 'a body is its markdown');
@@ -366,10 +366,8 @@ test('a question that takes several marks each label it recommends as a list, an
   const many: Question = { ...where, recommended: ['retry', 'gate'] };
   const html = renderToStaticMarkup(createElement(RecommendButton, { questions: [many], draft: {}, onDraft: () => {} }));
   assert.match(html, /data-recommend-all/);
-  const read = renderToStaticMarkup(
-    createElement(FieldWidgetView, { name: 'open', widget: 'questions', value: [many], given: true, questions: [many] }),
-  );
-  assert.equal([...read.matchAll(/data-recommended="true"/g)].length, 2);
+  const read = renderToStaticMarkup(fieldDrawn({ name: 'open', widget: 'questions', value: [many] }, { questions: [many] }));
+  assert.equal([...read.matchAll(/data-tile-note/g)].length, 2);
 });
 
 test('the Decide section puts the answers first, before what there is to decide, and its commands still only copy', () => {
@@ -641,8 +639,8 @@ test('a raise of a step that signed off blocked asking questions as data draws t
       questions: [cut, where],
     },
   ]);
-  assert.match(html, /<fieldset data-question="How is the card cut\?"/);
-  assert.match(html, /<fieldset data-question="Where do the answers go\?"/);
+  assert.match(html, /<fieldset [^>]*data-question="How is the card cut\?"/);
+  assert.match(html, /<fieldset [^>]*data-question="Where do the answers go\?"/);
   assert.ok(
     kitButtons(html).some(([, , words]) => words === 'Use recommended'),
     'the recommended answers offered',
@@ -745,13 +743,13 @@ test('a parts field is drawn as the ordered list of its parts, each with the par
     { name: 'objects', title: 'objects: Serve it', brief: 'b', after: [] },
     { name: 'board', title: 'board: Draw it', brief: 'b', after: ['objects'] },
   ];
-  const html = renderToStaticMarkup(createElement(FieldWidgetView, { name: 'parts', widget: 'parts', value: parts, given: true }));
+  const html = renderToStaticMarkup(fieldDrawn({ name: 'parts', widget: 'parts', value: parts }));
   assert.deepEqual(
     [...html.matchAll(/data-part="([^"]+)"/g)].map((m) => m[1]),
     ['objects', 'board'],
   );
   assert.match(html, /needs objects/);
-  const odd = renderToStaticMarkup(createElement(FieldWidgetView, { name: 'parts', widget: 'parts', value: 'none', given: true }));
+  const odd = renderToStaticMarkup(fieldDrawn({ name: 'parts', widget: 'parts', value: 'none' }));
   assert.doesNotMatch(odd, /data-parts/);
 });
 

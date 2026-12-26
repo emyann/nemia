@@ -1,5 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { contextOf } from '../../../../.storybook/fixtures/viewContext';
 import { FieldWidgetView } from './FieldWidgetView';
+
+type Drawn = Parameters<typeof FieldWidgetView>[0];
+
+/** One field given with `value`, or not given yet, and the output its part reads. */
+const fieldOf = (name: string, widget: 'parts' | 'changes', value: unknown) =>
+  ({ field: { name, widget, given: value !== null, value }, context: contextOf({ data: { output: { [name]: value } } }) }) satisfies Drawn;
 
 /** A declared field of a step's output, drawn by its widget: here the parts a step cut its work into. */
 const meta: Meta<typeof FieldWidgetView> = {
@@ -17,16 +24,11 @@ const part = (name: string, title: string, after: string[] = []) => ({ name, tit
 
 /** Parts in the order they start, the last waiting on the first. */
 export const Parts: StoryObj<typeof meta> = {
-  args: {
-    name: 'parts',
-    widget: 'parts',
-    given: true,
-    value: [
-      part('objects', 'objects: Serve the new shapes'),
-      part('board', 'board: Draw them', ['objects']),
-      part('docs', 'docs: Say how they work', ['objects', 'board']),
-    ],
-  },
+  args: fieldOf('parts', 'parts', [
+    part('objects', 'objects: Serve the new shapes'),
+    part('board', 'board: Draw them', ['objects']),
+    part('docs', 'docs: Say how they work', ['objects', 'board']),
+  ]),
 };
 
 const card = (name: string, body: string | null, labels: string[] = [], resourceVersion: string | null = null) => ({
@@ -45,12 +47,12 @@ const CARDS = [
 
 /** Changes for an applying node to carry out, wide: each one's action, name, the first line of its body and its label edits. */
 export const Cards: StoryObj<typeof meta> = {
-  args: { name: 'changes', widget: 'changes', given: true, value: CARDS },
+  args: fieldOf('changes', 'changes', CARDS),
 };
 
 /** The same changes in a narrow column (360 px): names and titles cut short with the whole text on hover, the labels wrapping. */
 export const CardsNarrow: StoryObj<typeof meta> = {
-  args: { name: 'changes', widget: 'changes', given: true, value: CARDS },
+  args: fieldOf('changes', 'changes', CARDS),
   render: (args) => (
     <div style={{ width: 360 }}>
       <FieldWidgetView {...args} />
@@ -60,5 +62,5 @@ export const CardsNarrow: StoryObj<typeof meta> = {
 
 /** A list the step has not given yet. */
 export const NotGiven: StoryObj<typeof meta> = {
-  args: { name: 'parts', widget: 'parts', given: false, value: null },
+  args: fieldOf('parts', 'parts', null),
 };

@@ -44,6 +44,27 @@ export const Scalars: StoryObj<{ items: unknown[] }> = {
   render: ({ items }) => <List items={items} />,
 };
 
+const LONG_ITEM =
+  'The first night removes months of records at once and holds the disk while it does, so it is cut into batches of a hundred runs, each a pass of its own, and a run started that night still gets its turn, whatever the batch it falls in.';
+
+/** One list in a view with little room and in one with enough: the long item is cut in the first alone, which says how to read it all. */
+export const LongItem: StoryObj<{ items: unknown[] }> = {
+  args: { items: ['A short one.', LONG_ITEM] },
+  render: ({ items }) => (
+    <div className="space-y-6">
+      {[360, 900].map((width) => (
+        <div key={width} data-width={width} className="@container/view" style={{ width, maxWidth: '100%' }}>
+          <List items={items} all={{ face: 'All of it', name: 'All of it, Risks', open: () => undefined }} />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const ways = [...canvasElement.querySelectorAll('[data-read-all]')];
+    await expect(ways.map((way) => way.closest('[data-width]')?.getAttribute('data-width'))).toEqual(['360']);
+  },
+};
+
 /** An object's rows: each key and its value. */
 export const Keys: StoryObj<{ value: Record<string, unknown> }> = {
   args: { value: { rounds: 3, cost: '$80', files: ['a.ts', 'b.ts'] } },

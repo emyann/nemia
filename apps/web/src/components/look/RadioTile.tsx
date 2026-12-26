@@ -55,13 +55,13 @@ type RadioTileProps = Omit<ComponentProps<typeof Radio>, 'children' | 'className
 
 /**
  * One tile of the group, the whole of it pressed: its `title`, its `description`, and before them its number in the group or, for a
- * question's option, the `letter` it is answered by, or where the choices are ranked its `rank`. The asker's pick is `recommended`.
+ * question's option, the `letter` it is answered by, or where the choices are ranked its `rank`. A `note` is a word after its title.
  */
-export function RadioTile({ title, description, letter, recommended, pending, rank, ...props }: RadioTileProps) {
+export function RadioTile({ title, description, letter, note, pending, rank, ...props }: RadioTileProps) {
   return (
     <Radio {...props} className={TILE}>
       {({ isSelected, isDisabled }) => (
-        <TileFace {...{ title, description, letter, recommended, pending, rank }} chosen={isSelected} disabled={isDisabled} />
+        <TileFace {...{ title, description, letter, note, pending, rank }} chosen={isSelected} disabled={isDisabled} />
       )}
     </Radio>
   );

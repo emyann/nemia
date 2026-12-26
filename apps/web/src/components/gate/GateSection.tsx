@@ -1,9 +1,10 @@
 /**
  * One section of a gate: a heading in small caps, a few words beside it, and what it holds, parted from the section before it by a
- * hairline and by nothing else, so a gate is one frame with no box inside.
+ * hairline and by nothing else, so a gate is one frame with no box inside. A title inside it is a level under its heading.
  */
 import type { ReactNode } from 'react';
 import { Body, Label } from '@/components/ui/ds';
+import { HeadingUnder } from '@/lib/headingUnder';
 import { cn } from '@/lib/utils';
 
 /**
@@ -49,7 +50,7 @@ export function GateSection({
         )}
         {action !== undefined && <div className="ml-auto">{action}</div>}
       </div>
-      {children}
+      <HeadingUnder value="h4">{children}</HeadingUnder>
     </section>
   );
 }

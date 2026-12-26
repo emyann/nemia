@@ -1000,7 +1000,7 @@ const moved = (page: Page) =>
   });
 
 test('a choice made opens its cut in 200 ms, its ground turning over; under reduced motion it is drawn at once', WAITED, async () => {
-  for (const id of ['look-choicegroup--words', 'look-radiotile--chosen']) {
+  for (const id of ['look-choicegroup--words', 'look-radiotile--chosen', 'run-questions--open-several']) {
     await opened(id, false, async (page) => {
       const moves = await moved(page);
       const times = moves.filter(({ what }) => what === 'clip-path').map(({ time }) => time);

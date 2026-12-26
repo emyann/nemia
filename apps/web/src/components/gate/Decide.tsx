@@ -21,7 +21,7 @@ import { cn } from '../../lib/utils';
 import { type AnswerMode, Refusal, useAsk } from './Ask';
 import { CommandLine } from '../command/CommandLine';
 import { Facts, HEADING, pathRow, readRows, TrialMerges } from '../step/Facts';
-import { AskedRow, Asks, ModeChoice, QuestionsForm } from './Questions';
+import { AskedRow, Asks, ModeChoice, QuestionsForm } from './QuestionsForm';
 import { RaiseRow } from './Raise';
 import { StepFixes } from './StepFixes';
 import { container, dotted, ringed } from '../../lib/meaning';

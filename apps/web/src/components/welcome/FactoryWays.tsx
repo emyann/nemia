@@ -24,7 +24,13 @@ export function FactoryWays({ value, onChange }: { value: FactoryWay | undefined
       }}
     >
       {FACTORY_WAYS.map((way) => (
-        <RadioTile key={way} value={way} data-factory-way={way} title={WAY_TITLES[way]} recommended={way === 'nemia'} />
+        <RadioTile
+          key={way}
+          value={way}
+          data-factory-way={way}
+          title={WAY_TITLES[way]}
+          note={way === 'nemia' ? 'recommended' : undefined}
+        />
       ))}
     </RadioTileGroup>
   );

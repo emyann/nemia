@@ -147,8 +147,11 @@ function fillings(spec: Spec, act: Act) {
  * What a line says of a value, undefined for a switch that is off.
  * @param value The value given.
  */
-export const saidOf = (value: string | number | boolean | readonly string[]): readonly string[] | undefined =>
-  value === false ? undefined : value === true ? [] : typeof value === 'object' ? value : [String(value)];
+export const saidOf = (value: string | number | boolean | readonly string[]) => {
+  const said: readonly string[] | undefined =
+    value === false ? undefined : value === true ? [] : typeof value === 'object' ? value : [String(value)];
+  return said;
+};
 
 /** Whether the line gives everything `sets` sets, by the words it says. */
 const setsGiven = (sets: Flag['sets'], said: Said) =>

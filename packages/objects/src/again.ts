@@ -6,8 +6,9 @@
  */
 import type { AgainValues } from '../contracts/again-values.contract.ts';
 import { type ActTable, actJudged, actLine, actServed, lineSaying, type Said, saidOf, severalTaken, shownOf } from './act.ts';
+import { Schema } from 'effect';
 import type { Args, CommandWords } from './command.ts';
-import type { Act, Again, RefusalFix, RefusalRemedy } from './remedy.ts';
+import { type Act, type Again, type RefusalFix, RefusalRemedy } from './remedy.ts';
 
 /** A command as it was typed: its name in the table and what its words were read as. */
 export type Typed = { readonly command: string; readonly args: Args };
@@ -25,7 +26,9 @@ export const againValues: AgainValues = (changed) => {
 
 /** `again` as an act of its own: what it changes, and each argument the command cannot go without left open. */
 const wholeOf = (words: CommandWords, again: Omit<Again, 'line'>) => {
-  const required = words.spec.positionals.filter((p) => p.takes === 'required' || p.takes === 'many').map((p) => [p.key, { open: p.key }] as const);
+  const required = words.spec.positionals
+    .filter((p) => p.takes === 'required' || p.takes === 'many')
+    .map((p) => [p.key, { open: p.key }] as const);
   return { command: again.command, args: { ...Object.fromEntries(required), ...again.args } } satisfies Act as Act;
 };
 
@@ -67,22 +70,29 @@ function againServed(table: ActTable, again: Omit<Again, 'line'>) {
   return line === null ? null : ({ ...again, line } satisfies Again as Again);
 }
 
+/** Whether a way out is one the Status carries. */
+const isRemedy = Schema.is(RefusalRemedy);
+
+/** One way out as it is served; null where the table does not take a part of it, or it says nothing to do. */
+function remedyServed(table: ActTable, fix: RefusalFix, namespace: string) {
+  if ('hint' in fix) return fix satisfies RefusalRemedy as RefusalRemedy;
+  const said = fix.acts ?? [];
+  const acts = said.flatMap((act) => actServed(table, act, namespace) ?? []);
+  const again = fix.again === undefined ? undefined : againServed(table, fix.again);
+  if (acts.length < said.length || again === null || (acts.length === 0 && again === undefined)) return null;
+  return { name: fix.name, acts, ...(again === undefined ? {} : { again }) } satisfies RefusalRemedy as RefusalRemedy;
+}
+
 /**
  * The ways out of a refusal as they are served, in their order: one with a command or an argument the table does not take is left out
- * whole, as is one that says nothing to do, and the others stay.
+ * whole, as is one that says nothing to do or that the Status would not carry (a name past its form), and the others stay: a way out said
+ * wrong never keeps the refusal from its reader.
  * @param table The commands a remedy may name.
  * @param fixes The ways out as the verb that refuses says them.
  * @param namespace The namespace of the object the refusal is about.
  */
 export const refusalRemedies = (table: ActTable, fixes: readonly RefusalFix[], namespace: string) =>
-  fixes.flatMap((fix): RefusalRemedy[] => {
-    if ('hint' in fix) return [fix];
-    const said = fix.acts ?? [];
-    const acts = said.flatMap((act) => actServed(table, act, namespace) ?? []);
-    const again = fix.again === undefined ? undefined : againServed(table, fix.again);
-    if (acts.length < said.length || again === null || (acts.length === 0 && again === undefined)) return [];
-    return [{ name: fix.name, acts, ...(again === undefined ? {} : { again }) }];
-  });
+  fixes.flatMap((fix) => remedyServed(table, fix, namespace) ?? []).filter((remedy) => isRemedy(remedy));
 
 /** What one remedy says under its name. */
 const linesUnder = (table: ActTable, remedy: RefusalRemedy, typed: Typed | undefined) =>

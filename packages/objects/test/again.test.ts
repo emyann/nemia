@@ -59,6 +59,8 @@ test('a remedy the table does not take is left out whole, and the others stay wi
       { name: 'No such argument', again: { command: 'start', args: { flow: { value: 'build' } } } },
       { name: 'No such command again', again: { command: 'begin', args: {} } },
       { name: 'Nothing to do' },
+      { name: 'A choice of nothing', again: { command: 'start', args: { workflows: { choice: [] } } } },
+      { name: 'x'.repeat(61), hint: 'A name past its form.' },
       { name: 'Trust the folder', acts: [{ command: 'factory trust', args: { factory: { value: 'dev' } } }], again },
       { name: 'Ask', hint: 'Ask who runs it.' },
     ],

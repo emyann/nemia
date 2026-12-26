@@ -5,7 +5,8 @@
  * value, a choice from listed values, or an open one the person fills. Whoever writes a remedy writes no more (`Remedy`); as it is served
  * each act carries the line and the tool call worked out from it (`act.ts`), so nobody writes those beside it. Plain Schemas of JSON,
  * naming no factory, program or check. A refusal answers the same ways out (`RefusalRemedy`), each of which may end with the refused call
- * made again (`Again`): what changes in it, since only whoever made the call holds the rest. A setup's own way out is another thing: `ReadinessFix` (`readiness.ts`).
+ * made again (`Again`): what changes in it, since only whoever made the call holds the rest. A setup's own way out is another thing:
+ * `ReadinessFix` (`readiness.ts`).
  */
 import { Option, Schema } from 'effect';
 import { CONDITION_LINK_FORM, ConditionReason } from './condition-form.ts';

@@ -711,7 +711,7 @@ export type StepPartModel = {
   got: readonly GotLine[] | None;
   said: PartSaid | None;
   /** What stopped the try shown and the fixes it was offered, once none can be pressed: a record. */
-  offered: Blocker | None;
+  offered: readonly Blocker[] | None;
   gave: PartGave | None;
   detail: PartDetail | None;
 };
@@ -766,13 +766,14 @@ export function stepPartOf(
   const packets = packetsOfView(view);
   const got = gotOf(own, packets);
   const asks = asksOf(own, head.state, view.waitingOnYou.includes(step));
+  const offered = offeredIn(own);
   return {
     head,
     asks,
     approved: own.gate?.approval ?? 'none',
     got: got.length > 0 ? got : 'none',
     said: saidOf(own),
-    offered: offeredIn(own) ?? 'none',
+    offered: offered.length > 0 ? offered : 'none',
     gave: gaveOf(own, view.steps),
     detail: detailOf(own),
   } satisfies StepPartModel;

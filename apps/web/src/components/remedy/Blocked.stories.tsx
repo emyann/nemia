@@ -117,8 +117,8 @@ const LABEL_THEN_CHECK = [
 /** One fix with a choice: its commands in sight, the press waiting for the value. */
 export const Choice: Story = {
   play: async ({ canvasElement }) => {
+    await expect(at(canvasElement, 'narrow').getByText(FIXES.recommended)).toBeVisible();
     for (const part of both(canvasElement)) {
-      await expect(part.getByText(FIXES.recommended)).toBeVisible();
       await expect(part.getByRole('button', { name: SET })).toBeDisabled();
       await expect(part.getAllByRole('button', { name: /^Copy the command/ })).toHaveLength(2);
     }
@@ -145,8 +145,9 @@ export const Several: Story = {
   play: async ({ canvasElement }) => {
     for (const part of both(canvasElement)) {
       await waitFor(() => expect(part.getByRole('button', { name: 'Check again' })).toBeEnabled());
-      await expect(part.getAllByText(FIXES.recommended)).toHaveLength(1);
     }
+    await expect(at(canvasElement, 'narrow').getAllByText(FIXES.recommended)).toHaveLength(1);
+    await expect(at(canvasElement, 'wide').queryByText(FIXES.recommended), 'and none where another blocker leads').toBeNull();
     await expect(reviewed.map((one) => one.resourceAttributes.map((call) => call.subresource))).toEqual([['retry', 'labels']]);
   },
 };
@@ -253,6 +254,11 @@ export const EarlierTry: Story = {
 export const Confirmed: Story = {
   args: { blocker: FOR_GOOD },
   tags: ['overlay'],
+  render: (args) => (
+    <div style={{ minHeight: 768 }}>
+      <Widths {...args} />
+    </div>
+  ),
   play: async ({ canvasElement }) => {
     const part = at(canvasElement, 'wide');
     const name = FOR_GOOD.remedies[0].name;
@@ -266,6 +272,7 @@ export const Confirmed: Story = {
     await waitFor(() => expect(sent.map(([to]) => to)).toEqual(['cancel']));
     await waitFor(() => expect(within(document.body).queryByRole('alertdialog')).toBeNull());
     await pressed(part, name);
-    await asked();
+    await waitFor(async () => expect(await asked()).toBeVisible());
+    await settled(document.body);
   },
 };

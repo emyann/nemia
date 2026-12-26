@@ -6,7 +6,7 @@ import { useContext, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { runViewOf } from '@/lib/api/judged';
 import { runObjectQuery } from '@/lib/api/run';
-import { blockingOf, type Blocking } from '@/lib/blocking';
+import { blockingOf, hasFix, type Blocking } from '@/lib/blocking';
 import { namespaceOf } from '@/lib/factories';
 import { runsMoved } from '@/lib/runWrites';
 import { FIXES } from '@/lib/words';
@@ -44,6 +44,10 @@ export function StepFixes({
       blockingOf(now).some((one) => one.check === check && one.try === of && one.blocker.remedies.some((r) => same(r, fix)))
     );
   };
+  const lead = Math.max(
+    0,
+    blocking.findIndex((one) => hasFix([one])),
+  );
   return (
     <li data-fixes={step} className="min-w-0 space-y-4 border border-yours bg-surface-container-low p-3">
       {blocking.map((one, at) => (
@@ -53,7 +57,7 @@ export function StepFixes({
           press={
             run && {
               namespace: namespaceOf(run.metadata.namespace),
-              lead: at === 0,
+              lead: at === lead,
               stands: (fix) => stands(one, fix),
               moved: () => runsMoved(client, runId),
               done: () => answered?.(),

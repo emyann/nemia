@@ -165,12 +165,23 @@ test('what the try shown was offered is drawn whole on the page alone, once its 
     const blocker = { reason: 'CheckFailed' as const, message: 'No label matches.', remedies: [], pressable };
     const [shown] = step().tries;
     const check = { ...conditionOf('turn', null), blocker };
-    return stepPartOf(detail({ steps: [{ ...own, tries: [{ ...shown, try: 1, check }], shown: 1 }] }), 'implement', NOW);
+    const ci = { ...conditionOf('ci', null), blocker: { ...blocker, message: 'CI is red.' } };
+    return stepPartOf(
+      detail({ steps: [{ ...own, tries: [{ ...shown, try: 1, check, checks: [check, ci] }], shown: 1 }] }),
+      'implement',
+      NOW,
+    );
   };
   const sizes: PartSize[] = ['S', 'M', 'L'];
   assert.deepEqual(
     sizes.filter((size) => slotsOf(offered(false), size).some((s) => s.slot === 'offered')),
     ['L'],
+  );
+  const { offered: left } = offered(false);
+  assert.deepEqual(
+    left === 'none' ? [] : left.map((one) => one.message),
+    ['No label matches.', 'CI is red.'],
+    'each check that stopped it',
   );
   assert.equal(offered(true).offered, 'none');
 });

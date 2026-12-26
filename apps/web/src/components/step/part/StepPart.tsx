@@ -44,7 +44,15 @@ function PartApproved({ run, step, approval }: { run: RunDetail; step: StepView;
 }
 
 /** What an earlier try was offered to get out of its stop, a record with no press; nothing where it was offered none. */
-const PartOffered = ({ offered }: { offered: StepPartModel['offered'] }) => (offered === 'none' ? null : <LazyBlocked blocker={offered} />);
+const PartOffered = ({ offered }: { offered: StepPartModel['offered'] }) =>
+  offered === 'none' ? null : (
+    <div className="space-y-6">
+      {offered.map((blocker, at) => (
+        // oxlint-disable-next-line react/no-array-index-key -- a record is kept by its place, and never moves
+        <LazyBlocked key={at} blocker={blocker} />
+      ))}
+    </div>
+  );
 
 /** What the step asks of a person, or their answer where it is sent and not picked up, which the graph's node says by its word. */
 function AsksSlot({ run, step, asks, size }: { run: RunDetail; step: StepView; asks: StepPartModel['asks']; size: PartSize }) {

@@ -663,6 +663,15 @@ describe('the blockers an offer carries', () => {
       [['turn', 'lint']],
     );
   });
+  test('a try sent of a step whose check had a fix says Fix it, though its fixes are a record by then; with no fix, Try again', () => {
+    const { blocker } = stops('turn', RECHECKS);
+    const face = (checks: ReturnType<typeof check>[]) => {
+      const pendingAsk = { act: 'retry' as const, at: '2026-12-25T10:00:00.000Z' };
+      return sentAt(run([step('implement', 'failed ✗ check (exit 1)', { check: checks[0], checks, pendingAsk })], []), 'implement')?.face;
+    };
+    assert.equal(face([check('ci'), check('turn', { ...blocker, pressable: false })]), 'Fix it');
+    assert.equal(face([check('ci')]), 'Try again');
+  });
   test('REFUSED: the word on a check offers nothing by itself', () => assert.deepEqual(blockingIn([check('turn')]), [[]]));
 });
 

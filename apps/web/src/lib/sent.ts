@@ -3,6 +3,7 @@
  * face of the button that was pressed, and what is said beside it. Which step has one is the api's word. Pure.
  */
 import type { RunView } from './api/judged.ts';
+import { fixedBy } from './blocking.ts';
 import { waitActionOf } from './waitAction.ts';
 import { waitOf } from './runWords.ts';
 import { OFFERS, PERSON, WAIT_ACTIONS } from './words.ts';
@@ -12,7 +13,7 @@ const SEND_BACK = OFFERS['send-back'].button;
 
 /** A step as its sent ask is read off it: its codes, its check, and the ask. */
 type SentStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'verdict' | 'pendingAsk'> &
-  Partial<Pick<RunView['steps'][number], 'check'>>;
+  Partial<Pick<RunView['steps'][number], 'check' | 'checks'>>;
 
 /** A run as its sent asks are read off it: nothing is picked up on one called off, and a held one says its hold. */
 type SentRun = Pick<RunView, 'cancelledAt'> & { holding?: RunView['holding']; steps: readonly SentStep[] };
@@ -30,14 +31,15 @@ export const isSent = (steps: readonly { readonly name: string; readonly pending
 
 /**
  * The verb a sent ask was pressed by: Approve for an approval, Send back for work gone back to a loop or to the step at
- * its gate, else the verb the step's wait offers, which its codes still say.
+ * its gate, Fix it where a check that stopped it has a fix, else the verb the step's wait offers, which its codes still say.
  */
 const faceOf = ({ pendingAsk, ...step }: SentStep) => {
   if (pendingAsk?.act === 'approve') return WAIT_ACTIONS.approve.face;
   if (pendingAsk?.act === 'round' || pendingAsk?.act === 'merge') return SEND_BACK;
   const action = waitActionOf(waitOf({ cancelledAt: null, holding: null, waiting: null, waitingOnYou: [step.name], steps: [step] }));
   if (action?.verb === 'approve') return SEND_BACK;
-  return action ? WAIT_ACTIONS[action.verb].face : OFFERS['try-again'].button;
+  if (action) return WAIT_ACTIONS[action.verb].face;
+  return fixedBy(step) ? WAIT_ACTIONS.fix.face : OFFERS['try-again'].button;
 };
 
 /**

@@ -20,8 +20,9 @@ export type Blocking = {
 /** What blocks a check, as `objects` takes one: a run's view holds it read only, and nothing here writes it. */
 const blockerOf = (check: { readonly blocker?: Frozen<Blocker> | undefined }) => check.blocker as Blocker | undefined;
 
-/** Every check of a step's current try: its list where it has several, else the one. */
-const checksOf = ({ check, checks }: Checked) => checks ?? (check ? [check] : []);
+/** Every check of a try: its list where it has several, else the one. */
+const checksOf = <C>({ check, checks }: { readonly check?: C | null | undefined; readonly checks?: readonly C[] | null | undefined }) =>
+  checks ?? (check ? [check] : []);
 
 /**
  * The checks that stop a step and can be acted on now, in the step's order; none for one that passed, or whose fixes are a record.
@@ -34,15 +35,23 @@ export const blockingOf = (step: Checked) =>
   });
 
 /**
- * What the try shown of a step was offered and can no longer be acted on: the record an earlier try leaves; null where it was offered
- * nothing, or its fixes can be pressed.
+ * What the try shown of a step was offered and can no longer be acted on, for each of its checks: the record an earlier try leaves; empty
+ * where it was offered nothing, or its fixes can be pressed.
  * @param step The step opened: its tries, and the one it shows.
  */
 export const offeredIn = (step: { readonly tries: readonly Frozen<StepTry>[]; readonly shown: number | null }) => {
-  const check = step.tries.find((one) => one.try === step.shown)?.check;
-  const blocker = check ? blockerOf(check) : undefined;
-  return blocker === undefined || blocker.pressable ? null : blocker;
+  const shown = step.tries.find((one) => one.try === step.shown);
+  return (shown ? checksOf(shown) : []).flatMap((check) => {
+    const blocker = blockerOf(check);
+    return blocker && !blocker.pressable ? [blocker] : [];
+  });
 };
+
+/**
+ * Whether a check of the step's current try was given a fix of commands, pressable or not: a new try asked of it is a fix pressed.
+ * @param step The step: its checks.
+ */
+export const fixedBy = (step: Checked) => checksOf(step).some((check) => blockerOf(check)?.remedies.some((one) => 'acts' in one) ?? false);
 
 /**
  * Whether a person has something to press: a way out of one of them is commands to run, and not a hint alone.

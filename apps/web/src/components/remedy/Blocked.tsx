@@ -291,7 +291,7 @@ export function Blocked({ blocker, press }: { blocker: Blocker; press?: BlockedP
           {blocker.remedies.map((fix, at) => (
             // oxlint-disable-next-line react/no-array-index-key -- a fix is kept by its place, never by its name
             <li key={at} data-fix-of={fix.name} className="min-w-0 space-y-3 py-4 first:pt-0 last:pb-0">
-              {at === 0 && pressed && (
+              {at === 0 && pressed?.lead && (
                 <Tag variant="tonal" color="neutral">
                   {FIXES.recommended}
                 </Tag>

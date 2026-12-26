@@ -3,9 +3,9 @@ import type { Page } from 'playwright';
 import { stepAnchor } from '../../../src/lib/asks.ts';
 import { cancelledAt, openReceipt, photograph, themeOf } from '../board.ts';
 import { expectOnScreen, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
-import { DIAMOND, UNMERGED } from '../seed.ts';
+import { DIAMOND, lines, UNMERGED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, keptSteps, OUT, storedRecord, storeRecord } from '../world.ts';
+import { dropStoredRun, keptSteps, OUT, store, storedRecord, storeRecord, taskJournalDropped, taskJournalWritten } from '../world.ts';
 
 /** The run the page writes, its one step signed off and judged by the condition `jobs`, and what a writer says of that condition. */
 const STOPPED = {
@@ -17,10 +17,30 @@ const STOPPED = {
   fix: 'Push the branch again',
 };
 
-/** Writes STOPPED beside the seed, a copy of UNMERGED whose step waits on its condition, and its condition False through the api. */
+/** The task of STOPPED's check. */
+const CHECK = `${STOPPED.id}-${STOPPED.step}-check`;
+
+/** STOPPED's check ended refused: its task as the engine journals one, named by the run's record as the pass that files it writes. */
+function refused() {
+  const at = new Date().toISOString();
+  const ended = { attempt: 1, sessionId: `ae/${CHECK}/1`, observed: 'failed', reason: 'harness', exitCode: 1 };
+  const journal = [
+    { kind: 'filed', at, brief: 'false', cwd: '/', maxAttempts: 1, harness: 'check' },
+    { kind: 'starting', at, attempt: 1 },
+    { kind: 'spawned', at, attempt: 1 },
+    { kind: 'ended', at, ...ended },
+    { kind: 'settled', at, outcome: 'failed' },
+  ];
+  taskJournalWritten(store!, CHECK, lines(journal));
+  const record = storedRecord(STOPPED.id) as { steps: Record<string, object> };
+  const step = { ...record.steps[STOPPED.step], check: { taskId: CHECK, tasks: { [STOPPED.condition]: CHECK } } };
+  storeRecord(STOPPED.id, JSON.stringify({ ...record, steps: { [STOPPED.step]: step } }));
+}
+
+/** Writes STOPPED beside the seed, a copy of UNMERGED whose condition is written False by the api and its check refused. */
 async function stop(page: Page) {
   const { handedOff: _, ...step } = (storedRecord(UNMERGED.id) as { steps: { implement: Record<string, unknown> } }).steps.implement;
-  const checks = [{ name: STOPPED.condition, condition: STOPPED.condition }];
+  const checks = [{ name: STOPPED.condition, run: `condition: ${STOPPED.condition}`, after: [], condition: STOPPED.condition }];
   const stepsFiles = keptSteps([{ name: STOPPED.step, after: [], body: 'Implement what was asked.', harness: 'claude', checks }]);
   const record = { ...storedRecord(UNMERGED.id), id: STOPPED.id, brief: STOPPED.title, stepsFiles, steps: { [STOPPED.step]: step } };
   storeRecord(STOPPED.id, JSON.stringify(record));
@@ -29,6 +49,7 @@ async function stop(page: Page) {
   const data = { status: 'False', try: 1, message: STOPPED.message, unblock: 'person', remedies };
   const wrote = await page.request.put(new URL(at, page.url()).href, { data });
   if (!wrote.ok()) throw new Refused(`the condition is written False — the api answers ${wrote.status()}: ${await wrote.text()}`);
+  refused();
 }
 
 /** A step stopped by a condition written False is listed on Home with its reason and its fix's name, and its link lands on its row. */
@@ -53,6 +74,7 @@ async function homeSaysWhy(page: Page) {
   } finally {
     await page.goto(back, { waitUntil: 'load' });
     dropStoredRun(STOPPED.id);
+    taskJournalDropped(store!, CHECK);
   }
   await idle(page);
 }

@@ -44,10 +44,6 @@ export async function label(args: readonly string[]) {
   const one = await oneNamed('label', typed);
   const overwrite = switchArg(typed, 'overwrite');
   const edits = one.rest;
-  if (edits.length === 0)
-    throw new Refused(
-      'nemia label takes the edits to make after the object: key=value to set a key, key- to remove one, `nemia label runs/<name> team=core`',
-    );
   const { resource, calls, name } = one;
   const namespace = await namespaceOf('label', one);
   const call = calls.label?.in(namespace, name, { labels: edits, ...(overwrite ? { overwrite } : {}) });

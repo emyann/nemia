@@ -27,7 +27,6 @@ export async function edit(args: readonly string[]) {
   const typed = typedOf(EDIT_WORDS, args);
   if (typed === undefined) return 0;
   const one = await oneNamed('edit', typed);
-  if (one.rest.length) throw new Refused(`nemia edit: ${one.rest[0]} is a second word: \`nemia edit <resource>/<name>\`, once per object`);
   const { resource, calls, name } = one;
   const namespace = await namespaceOf('edit', one);
   const read = resource.namespaced ? calls.get.in?.(namespace, name) : calls.get.all?.(name);

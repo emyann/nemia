@@ -101,6 +101,21 @@ describe('a run with its conditions', () => {
     const laid = withConditions(run(0), [written()]);
     assert.equal('conditions' in (unconditioned(laid).steps.merge ?? {}), false);
   });
+
+  const remedies = [{ name: 'Label it', acts: [{ command: 'label', args: { labels: { choice: ['release=minor'] } } }] }];
+  test('lays what an earlier try was written under that try, its remedies kept, and leaves none of it in a rewrite', () => {
+    const laid = withConditions(run(1), [written({ status: 'False', remedies }), written({ try: 2 })]);
+    assert.deepEqual(laid.steps.merge?.earlierConditions?.[1]?.ci?.remedies, remedies);
+    assert.equal(writtenFor(laid, 'merge', 'ci')?.try, 2);
+    assert.equal('earlierConditions' in (unconditioned(laid).steps.merge ?? {}), false);
+  });
+  test('reads remedies where they have their form, and a condition with any other, or none, without them', () => {
+    const read = (over: Record<string, unknown>) =>
+      personConditions([conditionAsk('merge', 1, 'ci')], () => ({ read: { ...written({ status: 'False' }), ...over } }))[0];
+    assert.deepEqual(read({ remedies })?.remedies, remedies);
+    for (const bad of [{}, { remedies: [] }, { remedies: 'label' }, { remedies: [{ name: 'x' }] }, { remedies: [{ name: 'x', acts: [] }] }])
+      assert.equal('remedies' in (read(bad) ?? { remedies: null }), false, JSON.stringify(bad));
+  });
 });
 
 describe('conditionWaitWords', () => {

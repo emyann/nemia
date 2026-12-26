@@ -6,7 +6,7 @@
  */
 import { stepAnchor } from '@/lib/asks';
 import { ink, type Hue } from '@/lib/meaning';
-import { routedOf } from '@/lib/routing';
+import { routeGiven } from '@/lib/routing';
 import { linkedWords, metConditions, resultNodesOf, resultSourceOf } from '@/lib/runOverview';
 import { resultOf, resultStepsOf, runEndOf, runSucceeded } from '@/lib/runResult';
 import type { RunDetail, StepView } from '@/lib/runView';
@@ -120,13 +120,14 @@ function Settled({ run }: { run: RunDetail }) {
     );
   }
   if (source.kind === 'made') {
-    const route = source.route === null ? null : routedOf(step(source.route)?.message ?? '');
+    const condition = source.route === null ? undefined : step(source.route);
+    const route = condition === undefined ? null : routeGiven(condition);
     return (
       <Body size="large" data-run-line="made" className="min-w-0 break-words">
         Made the {thing(source.step)}
-        {source.route !== null && route?.kind === 'routed' && (
+        {route !== null && (
           <span className="text-on-surface-variant">
-            . <span className="font-mono">{source.route}</span> routed <span className="font-mono">{route.route}</span>
+            . <span className="font-mono">{source.route}</span> routed <span className="font-mono">{route}</span>
           </span>
         )}
       </Body>

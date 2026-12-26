@@ -22,6 +22,7 @@ import {
   PLACE_KINDS,
   REVISION_KINDS,
   REVISIONS_POLICIES,
+  ROUTE_BY,
   RUN_PHASES,
   RUN_REASONS,
   STEP_PHASES,
@@ -92,6 +93,7 @@ export const wordsHeld = {
   factoryConditionTypes: true satisfies Same<typeof FACTORY_CONDITION_TYPES, typeof Factories.FACTORY_CONDITION_TYPES>,
   factoryConditionReasons: true satisfies Same<typeof FACTORY_CONDITION_REASONS, typeof Factories.FACTORY_CONDITION_REASONS>,
   factoryConditionStatuses: true satisfies Same<typeof FACTORY_CONDITION_STATUSES, typeof Factories.FACTORY_CONDITION_STATUSES>,
+  routeBy: true satisfies Same<Words<typeof ROUTE_BY>, Records.RouteBy>,
   eventReasons: true satisfies Same<Words<typeof EVENT_REASONS>, Feed.Reason>,
   eventSources: true satisfies Same<typeof EVENT_SOURCES, typeof Feed.LINE_SOURCES>,
 } as const;

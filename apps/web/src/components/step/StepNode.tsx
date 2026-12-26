@@ -4,7 +4,6 @@ import type { WorkflowStepSpec } from '../../lib/api/library.ts';
 import type { StepView } from '../../lib/runView';
 import { LOOP_SOURCE, LOOP_TARGET } from '../../lib/canvas';
 import { contextText } from '../../lib/builder';
-import type { Routed } from '../../lib/routing';
 import type { Frozen } from '../../lib/frozen';
 import { RankWord, type Ranked } from '../agent/RankWord';
 import { TextLink } from '../look';
@@ -160,7 +159,7 @@ export function SpecNode({
         </Body>
       </div>
 
-      {node?.kind === 'condition' && <RouteBand node={node} routes={routes} taken={null} routed={null} sent={null} />}
+      {node?.kind === 'condition' && <RouteBand node={node} routes={routes} taken={null} sent={null} />}
 
       {lines.length > 0 && node?.kind !== 'workflow' && node?.kind !== 'card' && <SpecLines lines={lines} spec={spec} clamp={3} />}
 
@@ -321,30 +320,27 @@ function SentBand({ sent }: { sent: StepView['sent'] | null }) {
 
 /**
  * What a condition, a workflow node or a card node says of its routing, under its head: a condition its routes, the one it took in bold
- * and marked `data-taken`, the one a gate proposes said so, and each it ends on followed by `(ends)`; a workflow or card node the card it
+ * and marked `data-taken`, and each it ends on followed by `(ends)`; a workflow or card node the card it
  * sent, a link to the card's page, which names the run it started.
  */
 function RouteBand({
   node,
   routes = [],
   taken = null,
-  routed = null,
   sent = null,
 }: {
   node: Frozen<GraphNode>;
   routes?: readonly string[];
   taken?: string | null;
-  routed?: Routed | null;
   sent?: StepView['sent'] | null;
 }) {
   if (node.kind === 'workflow' || node.kind === 'card') return <SentBand sent={sent} />;
-  const proposes = routed?.kind === 'proposes' ? routed.route : null;
   return (
     <Body
       size="small"
       colorRole="on-surface-variant"
       data-routes
-      title={taken ? `It took the route ${taken}.` : proposes ? `It proposes the route ${proposes}.` : 'No route taken yet.'}
+      title={taken ? `It took the route ${taken}.` : 'No route taken yet.'}
       className="truncate border-t border-outline-variant px-3 py-1 font-mono"
     >
       {routes.map((route, i) => (
@@ -360,7 +356,6 @@ function RouteBand({
           </span>
         </span>
       ))}
-      {proposes && <span data-proposes={proposes}>{` · proposes ${proposes}`}</span>}
     </Body>
   );
 }

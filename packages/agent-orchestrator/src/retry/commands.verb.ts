@@ -179,9 +179,9 @@ export const RETRY: Served<
     const typed = input.answer ?? [];
     const message =
       answers !== undefined
-        ? { message: yield* givenAnswers(runId, at, answers, { note: how.message, home, actor }) }
+        ? { message: (yield* givenAnswers(runId, at, answers, { note: how.message, home, actor })).message }
         : typed.length
-          ? { message: yield* typedAnswers(runId, at, typed, { note: how.message, actor }) }
+          ? { message: (yield* typedAnswers(runId, at, typed, { note: how.message, actor })).message }
           : {};
     const back = yield* retryAtGate(runId, at, { ...how, ...message }, caller).pipe(Effect.provideService(StoreRoot, home));
     if (back !== undefined) return { step: back.to.step, try: back.to.try, file: back.file, stopFirst: false, ...hinted };

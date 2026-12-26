@@ -3,5 +3,11 @@
   // refuses the contract's read of a draft by a question's title (`contracts/question-draft.contract.ts`).
   "extends": "../../../tsconfig.json",
   "compilerOptions": { "noUncheckedIndexedAccess": true },
-  "include": ["*.ts", "../../../contracts/question-draft.contract.ts"]
+  "include": [
+    "*.ts",
+    "../../../contracts/question-draft.contract.ts",
+    "../../../contracts/question-said.contract.ts",
+    "../../../contracts/view-state.contract.ts",
+    "../../../contracts/gate-owed.contract.ts"
+  ]
 }

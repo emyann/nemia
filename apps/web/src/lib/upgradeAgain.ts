@@ -80,7 +80,17 @@ const isBlock = (source: string) => /^[a-z]+\/[^/@]+@/.test(source);
 const orNone = (words: readonly string[]) => (words.length === 0 ? undefined : words);
 
 /** The words the command gives for the upgrade `ask`, by its keys. */
-const wordsOf = ({ to, template, addOns = [], detach = [], sets = [], renames = [], accept = [], decline = [], ...ask }: FactoryUpgradeWrite) => {
+const wordsOf = ({
+  to,
+  template,
+  addOns = [],
+  detach = [],
+  sets = [],
+  renames = [],
+  accept = [],
+  decline = [],
+  ...ask
+}: FactoryUpgradeWrite) => {
   const sources = addOns.map((one) => wordOf(one, 'add-on'));
   const words: Args = {
     to,

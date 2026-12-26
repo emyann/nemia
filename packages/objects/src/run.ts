@@ -7,9 +7,10 @@
  * (`packages/agent-orchestrator/src/object/run.model.ts`); the words each field is one of are `words.ts`'s.
  *
  * Plain JSON throughout — structs, closed literal unions, arrays, strings, numbers, nulls, no brand and no check but one: a condition's
- * reason (`StepCondition.reason`, `ConditionReason`, in `run-step.ts`), a pattern-checked string with a brand, since its words are the
- * writer's and the closed-state rule refuses a plain string; the brand leaves the document as it is — so effect's OpenAPI writes each
- * into a document that imports back into a Schema decoding the same object.
+ * reason (`StepCondition.reason`, `ConditionReason`, in `condition-form.ts`), a pattern-checked string with a brand, since its words are
+ * the writer's and the closed-state rule refuses a plain string; the brand leaves the document as it is — so effect's OpenAPI writes each
+ * into a document that imports back into a Schema decoding the same object. A step's blocker checks more of what its writer gave
+ * (`remedy.ts`).
  */
 import { Schema } from 'effect';
 import { Actor } from './token.ts';
@@ -35,7 +36,8 @@ import { RunTeardown } from './run-teardown.ts';
 import { JoiningHeld, RunStepJoin } from './run-join.ts';
 export { CheckOutput, SessionReleaseSchema, StepLog, StepUsed } from './run-step.ts';
 import { API_VERSION, listOf } from './meta.ts';
-import { RunClock, RunListMeta } from './run-frame.ts';
+import { RunClock, RunListMeta, StepCost } from './run-frame.ts';
+import { WorkflowPageAddress } from './run-reads.ts';
 import { describedNumber } from './meta.ts';
 import { ObjectGraph } from './graph.ts';
 import {
@@ -648,19 +650,6 @@ export const RunDrift = Schema.Struct({
 });
 
 /**
- * What one step of a run has cost, every try's session together; `cost` null until one was measured or a session at work said what it
- * has spent.
- */
-export const StepCost = Schema.Struct({
-  step: Schema.String.annotate({ description: 'The step, by name.' }),
-  cost: Schema.NullOr(Spent).annotate({
-    description:
-      "What every try's session of the step cost together; null until one was measured or a session at work said what it has spent.",
-  }),
-}).annotate({ identifier: 'StepCost' });
-export type StepCost = typeof StepCost.Type;
-
-/**
  * The run now: the runs list's judged fields (`judgedFields`) — its word and codes, whether it moves, its cost, time at work and tokens,
  * what it waits on, its hold and what a person has to decide — then its graph and each step; and the rest of what the board shows
  * of it but the lines to type, which are the command table's: when it
@@ -823,7 +812,7 @@ export const RunStatus = Schema.Struct({
    * stopped or until `asOf`; where that time went (`clock`, frozen at its finish for a finished run, null where a task of it
    * does not read); each step's cost and when its present wait on a person began (`stepCosts`,
    * `waitingSince`, for a waiting run, null otherwise or where it is not dated); when its work stopped and how it ended (`finishedAt`,
-   * `outcome`, for a finished run, null otherwise).
+   * `outcome`, for a finished run, null otherwise); and where the board pages its workflow (`workflowPage`), on a finished run alone.
    */
   state: Schema.optionalKey(
     Schema.Literals(RUN_STATES).annotate({
@@ -863,6 +852,12 @@ export const RunStatus = Schema.Struct({
     Schema.NullOr(Schema.Literals(RUN_OUTCOMES)).annotate({
       description:
         "How a finished run ended: succeeded, failed, cancelled, undecided (its result waits on a person's decision), or pruned (a prune took its worktrees before it ended: nothing more of it runs until a retry, a round or an approval brings them back); null for one not finished. Present on a list asked by fieldSelector alone.",
+    }),
+  ),
+  workflowPage: Schema.optionalKey(
+    Schema.NullOr(WorkflowPageAddress).annotate({
+      description:
+        "Where the board pages a finished run's workflow; null where it pages none. Present on the finished runs of a list asked by fieldSelector alone, and on no watch; a run read alone has it in its lines (record?include=lines).",
     }),
   ),
 })

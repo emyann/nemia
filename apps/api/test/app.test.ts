@@ -38,7 +38,7 @@ import { runWith } from './builtin-place.ts';
 import { Effect } from 'effect';
 import { DEFAULT_ROUNDS } from 'agent-orchestrator/workflow';
 import { PRECEDENCE } from 'agent-orchestrator/run';
-import type { Status, RunList } from 'objects';
+import type { Blocker, Status, RunList } from 'objects';
 import {
   dropMarker,
   freezeFolder,
@@ -69,18 +69,20 @@ const toldViaOf = async (app: Parameters<typeof toldOf>[0], id: string, step: st
 };
 /**
  * A served check with its name, start and end held on their own, and the rest of it to compare whole: a step of one check serves it as
- * `check`, its start and end instants or null.
+ * `check`, its start and end instants or null. What blocks is held as its reason, whether it can be acted on, and each command's line.
  */
 function timed(check: unknown) {
   if (check === null || check === undefined) return check;
-  const { name, started, ended, ...rest } = check as Record<string, unknown>;
+  const { name, started, ended, blocker, ...rest } = check as Record<string, unknown> & { blocker?: Blocker };
   assert.equal(name, 'check', 'a step of one check serves it under the name check');
   for (const instant of [started, ended])
     assert.ok(
       instant === null || (typeof instant === 'string' && !Number.isNaN(Date.parse(instant))),
       'its start and end are instants, or null',
     );
-  return rest;
+  if (blocker === undefined) return rest;
+  const { reason, pressable, remedies } = blocker;
+  return { ...rest, blocker: { reason, pressable, lines: remedies.flatMap((r) => ('acts' in r ? r.acts.map((a) => a.line) : [])) } };
 }
 
 /** A step's tries with each try's check held as `timed` holds it. */
@@ -1939,6 +1941,7 @@ describe("a step's check read on the board: its command, and once it refused its
       },
       unblock: 'retry',
       oomKilled: null,
+      blocker: { reason: 'CheckFailed', pressable: true, lines: ['nemia retry r-20 test', 'nemia retry r-20 test --recheck'] },
     });
     assert.deepEqual(
       checkOf('e2e'),
@@ -1954,6 +1957,7 @@ describe("a step's check read on the board: its command, and once it refused its
         },
         unblock: 'recheck',
         oomKilled: null,
+        blocker: { reason: 'CheckUnfinished', pressable: true, lines: ['nemia retry r-20 e2e --recheck', 'nemia retry r-20 e2e'] },
       },
       'stopped before it printed: no number, no stderr, no log',
     );
@@ -2228,6 +2232,11 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
               refused: { exit: 'exit 1', stdout: null, stderr: { lines: ['npm error Test failed.'], truncated: false }, unreadable: null },
               unblock: 'retry',
               oomKilled: null,
+              blocker: {
+                reason: 'CheckFailed',
+                pressable: false,
+                lines: ['nemia retry r-50 implement', 'nemia retry r-50 implement --recheck'],
+              },
             },
             closeout: closeout(said.implement),
             unreadable: null,

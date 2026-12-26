@@ -9,7 +9,8 @@ import { closeoutAsked, closeoutReader, exitVerdicts } from '../views/views.verb
 import { phaseOfView } from '../views/views-words.ts';
 import { type Engine, EngineService } from '../runtime-client.ts';
 import { realReleasesDir } from '../release/release.store.ts';
-import type { RaiseReads } from '../retry/index.ts';
+import { type RaiseReads, stepRaise } from '../retry/index.ts';
+import { runNamespace } from '../run-list/index.ts';
 import { bare, type FolderRead, type Views, workflowsOf } from '../summary/reads.verb.ts';
 import { stepSaid } from '../summary/judged.verb.ts';
 import { type JudgedOrWhy, type Judgement, judgementsOf, sameJudgement } from '../summary/judgement.verb.ts';
@@ -87,6 +88,18 @@ export const stepsReading = Effect.fnUntraced(function* (run: Run) {
 });
 
 /**
+ * What the remedies of each step's current try are offered for: the run and its namespace, whether the step waits on a person by the run's
+ * one reading, and, for one that does alone, whether another try of it must raise its cap (`stepRaise`).
+ */
+const offeredFor =
+  (run: Run, { steps, views, judged }: Judgement) =>
+  (step: StepSpec) => {
+    const waitsOnPerson = judged.waitingOnYou.includes(step.name);
+    const raise = waitsOnPerson ? stepRaise(step, run, steps, raiseReads(run, views, steps), judged.spendOf) : null;
+    return { runId: run.id, namespace: runNamespace(run.factory), current: true, waitsOnPerson, pastCap: raise?.by === 'retry' };
+  };
+
+/**
  * The run's steps read once (`StepsReading`) off its judgement in hand (`one`, or why it is not judged) and its `folder` as it loads now,
  * as `stepsReading` reads them: what the RunList builds each run of its page from, having judged the page in one batch.
  */
@@ -108,16 +121,18 @@ export const stepsReadingOf = Effect.fnUntraced(function* (
 });
 
 /**
- * The checks of the judged run's steps and what each refused one printed, through the engine's `output`.
+ * The checks of the judged run's steps, each that did not pass with its ways out (`offeredFor`), and what each refused one printed,
+ * through the engine's `output`.
  * @param e The engine the streams are read through.
  * @param run The run's record.
  * @param judgement The run judged, whose steps and views the checks are read by.
  * @param name The one step whose checks are read, every step's where none is given.
  */
-const checksRead = Effect.fnUntraced(function* (e: Engine, run: Run, { steps, views, judged }: Judgement, name?: string) {
+const checksRead = Effect.fnUntraced(function* (e: Engine, run: Run, judgement: Judgement, name?: string) {
+  const { steps, views, judged } = judgement;
   const own = name === undefined ? steps : steps.filter((s) => s.name === name);
   const stderr = yield* Effect.promise(() => refusedStderr(e, run, views, name === undefined ? undefined : [name]));
-  const checks = yield* Effect.promise(() => checksOf(e, run, own, views, stderr, judged.awaited));
+  const checks = yield* Effect.promise(() => checksOf(e, run, own, views, stderr, judged.awaited, offeredFor(run, judgement)));
   return { stderr, checks };
 });
 

@@ -18,7 +18,6 @@ export async function copy(args: readonly string[]) {
   const typed = typedOf(COPY_WORDS, args);
   if (typed === undefined) return 0;
   const one = await oneNamed('copy', typed);
-  if (one.rest.length) throw new Refused(`nemia copy: ${one.rest[0]} is a second word: \`nemia copy <resource>/<name>\`, once per item`);
   const file = textArg(typed, 'file');
   const call = one.calls.copy?.all(one.name, { file: file === undefined ? undefined : pathSent(file), keep: [...listArg(typed, 'keep')] });
   if (call === undefined) throw new Refused(`nemia copy: ${one.resource.name} are not copied: see \`nemia explain ${one.resource.name}\``);

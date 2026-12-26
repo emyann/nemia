@@ -8,7 +8,6 @@ import { keyFormQuery } from '@/lib/api/builder';
 import { ensured } from '@/lib/ensured';
 import { modelsQuery } from '@/lib/api/models';
 import { ReadRefusal } from '@/lib/api/read';
-import { runLinesQuery } from '@/lib/api/run';
 import { finishedRunsQuery, openRunsQuery } from '@/lib/api/runs';
 import { skillsQuery } from '@/lib/api/skills';
 import { storeQuery } from '@/lib/api/store';
@@ -23,8 +22,8 @@ import { STATS_TABS, type StatsTab } from '@/lib/stats';
 export type RunsAt = { factory?: string; older?: string; l?: string };
 
 /**
- * What the runs page loads before it draws, at `at`: the open runs and the finished runs' page its trail leads to, with each finished
- * run's lines. Where a trail is refused as stale (422), `firstPage` is called, which throws the route's redirect to the first page.
+ * What the runs page loads before it draws, at `at`: the open runs and the finished runs' page its trail leads to. Where a trail is
+ * refused as stale (422), `firstPage` is called, which throws the route's redirect to the first page.
  * @param client The board's query client.
  * @param at What the page reads of its address.
  * @param firstPage Throws the redirect to the first page of the finished runs.
@@ -32,12 +31,10 @@ export type RunsAt = { factory?: string; older?: string; l?: string };
 export const loadRuns = (client: QueryClient, at: RunsAt, firstPage: () => never) =>
   Promise.all([
     ensured(() => client.ensureQueryData(openRunsQuery(at.factory, at.l))),
-    ensured(() => client.ensureQueryData(finishedRunsQuery(at.factory, trailOf(at), at.l)))
-      .then((page) => Promise.all(page.runs.map((run) => client.prefetchQuery(runLinesQuery(run.id)))))
-      .catch((error: unknown) => {
-        if (trailOf(at).length > 0 && error instanceof ReadRefusal && error.status === 422) firstPage();
-        throw error;
-      }),
+    ensured(() => client.ensureQueryData(finishedRunsQuery(at.factory, trailOf(at), at.l))).catch((error: unknown) => {
+      if (trailOf(at).length > 0 && error instanceof ReadRefusal && error.status === 422) firstPage();
+      throw error;
+    }),
   ]);
 
 /**

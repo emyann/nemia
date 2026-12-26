@@ -340,10 +340,13 @@ test('a read of one step reads its own check, no workflow folder and no other ru
         return yield* Effect.provideService(program, RunDoor, { ...door, runs });
       }).pipe(Effect.provideService(Informer, memo), Effect.provideService(StoreRoot, ROOT)) as never,
     );
+  const onPage = (await statusOf(id, 'work')).check;
   const listed = vi.spyOn(fs, 'readdirSync');
   const { tries } = await read(stepTries(id, 'work'));
   assert.deepEqual([tries[0]?.check?.refused?.stdout?.lines, tries[0]?.check?.refused?.stderr.lines], [['work ran'], ['work broke']]);
   assert.deepEqual([...new Set(outputs)], [`${id}-work-check`], "no other step's check is read");
+  assert.equal(tries[0]?.check?.blocker?.reason, 'CheckFailed', 'what blocks is served with its ways out');
+  assert.deepEqual(tries[0]?.check, onPage, "the check is the run object's");
   outputs.length = 0;
   const told = await read(stepTold(id, 'work'));
   assert.ok(told.body?.includes('work it'), 'the steps are those the run froze');

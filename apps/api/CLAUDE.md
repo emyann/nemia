@@ -102,7 +102,7 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   session's; a page of the board needs none (`needOf`, `src/caller/caller.ts`). A file given to a tool goes inline up to
   `MAX_INLINE_BYTES` (`src/mcp/files.ts`), and a larger one by the link `upload_link` answers, then named by its File's id;
   a factory's export leaves by the link `factory_export` answers and comes in as a File `factory_import` names, never in a call's text. A
-  dry run is a write's key `dryRun`, in its query or its body (`readsText`, `writes`). `requestOf` copies the two `X-Forwarded-*` headers a link's address is read from (`reachedAt`), and no other header of the caller's.
+  dry run is a write's key `dryRun`, in its query or its body (`readsText`, `writes`). `requestOf` sends what `objects`' `toolRequestOf` works out of a call (the path, the query and the body), and copies the two `X-Forwarded-*` headers a link's address is read from (`reachedAt`), and no other header of the caller's but its token.
 - **The board's built pages are host content, served after the mount** (`src/board/board.ts`, `GET /*`): `NEMIA_BOARD_DIR`, else the
   running code's `apps/web/dist`, `index.html` for a route of the board's, never a path under `/api`, `/openapi` or `/mcp`. The build's `.br` and `.gz` copies of a file answer a request that accepts one (`copyOf`, proved by `contracts/board-copy.contract.ts`), never under their own names; `compress` skips them for their `Content-Encoding`. The board's
   token is an HttpOnly cookie (`TOKEN_COOKIE`) the api sets and clears (`POST` and `DELETE /api/session`, `src/server/session.ts`);

@@ -27,7 +27,7 @@ import { DENIED_CAP, DENIED_SHOWN, firstSentence, honoursAsks, oneLine, type Run
 import { satisfiesAfter, stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { checkVerdictOf, checksPhase, verdictWord, type CheckVerdict } from '../check/index.ts';
-import { routedRows, routedWords } from '../route/routed/index.ts';
+import { routedRows, routedWords, routesSaid, type StepRouteSaid } from '../route/routed/index.ts';
 import { codedStep, ENGINE_REASON, holdsTheRun, REASON_OF, type CodedStep, type QualifiedStep } from '../phase/phase.ts';
 import { answerOf, dueNote, tryNote, type RetryAsk } from '../retry/index.ts';
 import {
@@ -72,7 +72,8 @@ export type Listing = {
    * `nemia get runs` counts in the note and `nemia decide` prints whole. `awaited`, only on a step whose check waits on a condition that is
    * not decided: the wait in one sentence (`conditionWaitWords`), which `nemia get runs` and the feed print beside the note and the api
    * serves as the step's `now`, and by each condition's name the offer to write it by hand (`byHandOffers`), which the api lays on the
-   * served condition.
+   * served condition. `route`, only on a step the run's routing concerns: the route a condition took or proposes, or the condition that
+   * passed a node by (`routesSaid`), as data beside the sentence that says it.
    *
    * `reason` and `phase` are where the step stands as codes (`StepReason`, `StepPhase`), with `on`, what a `Waiting` step waits on, and
    * `via`, where an `AwaitingAnswer` step's answer is asked (`CodedStep`), set here from the facts the row's word is built from and never
@@ -94,6 +95,7 @@ export type Listing = {
       asks?: number;
       asking?: GateAsking;
       awaited?: { words: string; byHand: Readonly<Record<string, ConditionByHand>> };
+      route?: StepRouteSaid;
     }
   >;
   /**
@@ -280,6 +282,15 @@ type Stood = { status: StepStatus; own: StepStatus };
 /** Whether a step carries a routing key a step's word reads: a condition's `routes:`, or a workflow node's `workflow:`. */
 const routes = (step: StepSpec) => step.routes !== undefined || step.workflow !== undefined || step.kind === 'card';
 
+/** Each step with what it says of the run's routing as data (`routesSaid`), beside its sentence; one that says nothing as it is. */
+const routeNoted = (said: ReturnType<typeof routesSaid>, listed: Listing) => ({
+  ...listed,
+  steps: listed.steps.map((s) => {
+    const route = said.get(s.name);
+    return route === undefined ? s : { ...s, route };
+  }),
+});
+
 /**
  * `listedSteps`, with the routing's rows laid over the steps it words (`routedRows`): a node `skipped (<condition>: <route>)`, a workflow
  * node `sent → <run>`, a condition never filed its route and the line that routes it by hand.
@@ -302,14 +313,15 @@ export function listing(input: ListingInput) {
     input,
     conditionNoted(input, startErrorNoted(input, memoryNoted(input, admissionNoted(input, listedSteps(input, assessed, stoodOf, words))))),
   );
-  const routed = routedRows({ steps, run, closeoutOf: input.closeoutOf }, words);
-  if (!routed.size) return listed;
+  const routing = { steps, run, closeoutOf: input.closeoutOf };
+  const said = routesSaid(routing, words);
+  const routed = routedRows(routing, words, said);
   const rows = listed.steps.map((s) => {
     const row = routed.get(s.name);
     if (row && 'besides' in row) return { ...s, message: `${s.message} · ${row.besides}` };
     return row ? { name: s.name, branch: s.branch, ...row } : s;
   });
-  return { ...listed, steps: rows };
+  return routeNoted(said, { ...listed, steps: rows });
 }
 
 /**

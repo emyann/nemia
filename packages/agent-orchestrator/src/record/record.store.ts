@@ -628,9 +628,20 @@ const Caps = Schema.Record(Schema.String, Dollars);
 /** The changes an approval declines or accepts, each by its applying node and its name in that node's list (`nemia approve --decline`,
  * `--accept`). */
 const ChangesNamed = Schema.Array(Schema.Struct({ node: Schema.NonEmptyString, name: Schema.NonEmptyString }));
+/** A person's answers to the questions a step asked at its gate, as `nemia approve` writes them (`answersInOrder`). */
+const AnswersGiven = Schema.Array(
+  Schema.Struct({
+    question: Schema.NonEmptyString,
+    chose: Schema.Array(Schema.String),
+    own: Schema.optionalKey(Said),
+    none: Schema.optionalKey(Schema.Boolean),
+  }),
+);
 const ApprovalFileSchema = Kept({
   at: When,
   message: Schema.optionalKey(Said),
+  answers: Schema.optionalKey(AnswersGiven),
+  note: Schema.optionalKey(Said),
   budgets: Schema.optionalKey(Caps),
   declined: Schema.optionalKey(ChangesNamed),
   accepted: Schema.optionalKey(ChangesNamed),
@@ -692,6 +703,8 @@ const messageWords = (held: unknown) => (isText(fieldOf(held, 'message')) ? 'its
 /** Why an approval file is refused, by the field refused: one written by hand where `nemia approve` would have refused it. */
 const APPROVAL_WORDS: Record<string, string> = {
   at: 'it says no time it was given',
+  answers: 'its answers are not each a question and the labels chosen',
+  note: 'its note is not text, or is empty',
   budgets: 'its budgets are not dollars above zero',
   declined: 'its declined changes are not each a node and a name',
   accepted: 'its accepted changes are not each a node and a name',
@@ -709,12 +722,14 @@ export function approvalIn(text: string, step: string, n: number) {
   if ('unreadable' in held) return held.unreadable;
   const read = readAs(ApprovalFileSchema, held.read);
   if ('refused' in read) return read.refused === 'message' ? messageWords(held.read) : (APPROVAL_WORDS[read.refused] ?? NO_APPROVAL);
-  const { at, message, budgets, declined, accepted, files } = read.read;
+  const { at, message, answers, note, budgets, declined, accepted, files } = read.read;
   return {
     step,
     try: n,
     at,
     ...(message === undefined ? {} : { message }),
+    ...(answers === undefined ? {} : { answers }),
+    ...(note === undefined ? {} : { note }),
     ...(budgets === undefined ? {} : { budgets: { ...budgets } }),
     ...(declined === undefined ? {} : { declined: declined.map((d) => ({ node: d.node, name: d.name })) }),
     ...(accepted === undefined ? {} : { accepted: accepted.map((d) => ({ node: d.node, name: d.name })) }),

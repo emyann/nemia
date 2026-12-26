@@ -263,7 +263,7 @@
     },
     {
       "term": "Gate",
-      "meaning": "a property of a step: nothing after it is started until it is approved, by whoever may approve a run's step, or, where the gate names a role, by who holds that role alone. A gate that names files stops only while one is owed a yes.",
+      "meaning": "a property of a step: nothing after it is started until it is approved, by whoever may approve a run's step, or, where the gate names a role, by who holds that role alone. A gate that names files stops only while one is owed a yes. Its approval keeps the person's answers to the questions the step asked as data, with their note apart (`Approval`, `packages/agent-orchestrator/src/record/record.ts`), beside the words the steps after it are handed.",
       "see": {
         "label": "A gate",
         "href": "/workflows/#a-gate"
@@ -704,6 +704,11 @@
       "type": "RecordDue"
     },
     {
+      "term": "Route answered",
+      "meaning": "the route a condition gave on the try it is on, and who gave it (`RouteBy`): its table, its script's answer, its judge's closeout, or a person by hand (`nemia route`), whose word wins. Worked out on every pass (`answeredRoute`, `packages/agent-orchestrator/src/route/routed/routed-words.ts`); what each step then says of it as data is `stepRoute`'s (`packages/agent-orchestrator/src/route/routed/step-route.ts`, proved by `packages/agent-orchestrator/contracts/step-route.contract.ts`), and its sentence is worded from the same value.",
+      "type": "RouteBy"
+    },
+    {
       "term": "Run's row",
       "meaning": "the run's one row in the `runs` table, which holds the record (`doc`), the columns a list reads (status, state, outcome, labels, the person's markers), the revision `stamp_revision` (the highest revision of anything that names the run, which a pass compares to know a run moved) and `open` (1 while the run is not finished, so a start reads the open runs alone). What hangs from it is in `run_asks`, `run_said` and `run_children`; a card's claim is in `card_claims`, the forgetting marker in `run_forgetting`, and a label of any kind in `labels` (`packages/agent-orchestrator/src/runs/rows.store.ts`).",
       "type": "Run",
@@ -979,7 +984,8 @@
           "packages/agent-orchestrator/contracts/raise.contract.ts",
           "packages/agent-orchestrator/contracts/standing.contract.ts",
           "packages/agent-orchestrator/contracts/step-machine.contract.ts",
-          "packages/agent-orchestrator/contracts/step-meaning.contract.ts"
+          "packages/agent-orchestrator/contracts/step-meaning.contract.ts",
+          "packages/agent-orchestrator/contracts/step-route.contract.ts"
         ],
         "reader": "ownStatus",
         "tables": [

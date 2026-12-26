@@ -3,4 +3,5 @@
  * say them. Pure.
  */
 export { answeredRoute, routedWords, routeSettled, routeTaken, runWords } from './routed-words.ts';
-export { routeLine, routedRows, SENT_NONE } from './routed-lines.ts';
+export { routeLine, routedRows, routesSaid, SENT_NONE } from './routed-lines.ts';
+export type { StepRouteSaid } from './step-route.ts';

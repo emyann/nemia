@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { openRunsQuery } from '@/lib/api/runs';
 import { WaitingBar } from './WaitingBar';
 import { DRAWN_RUNS, stopped } from '../../../.storybook/fixtures/sidebar';
@@ -107,7 +107,7 @@ export const Blocked: StoryObj<typeof meta> = {
     const press = await within(canvasElement).findByRole('button', { name: 'Read more' });
     await expect(link.contains(press)).toBe(false);
     await userEvent.click(press);
-    await expect(await within(canvasElement).findByRole('button', { name: 'Show less' })).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByRole('button', { name: 'Show less' })).toBeVisible());
     await expect(canvasElement.querySelector('[data-fix]')).toHaveTextContent('Fix: Check again');
   },
 };

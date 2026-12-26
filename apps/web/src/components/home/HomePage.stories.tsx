@@ -202,12 +202,15 @@ export const Narrow: Story = {
   },
 };
 
-/** What stops the run of `Blocked`, longer than its two lines in a phone's column. */
+/** What stops the run of `Stopped`, longer than its two lines in a phone's column. */
 const STOPPED = 'Two jobs failed on the commit that was pushed.\n\ntest: a total of no lines is 0\ntypes: total.ts, 14:3';
 
-/** A run stopped by a check says why on a line of its own, with the fix's name, and its title opens the run at that step. */
-export const Blocked: Story = {
-  args: { open: { ...DRAWN_RUNS, waiting: [stopped('s-1', 'nemia', STOPPED, 'Check again'), ...DRAWN_RUNS.waiting.slice(1)] } },
+/**
+ * A run stopped by a check says why on a line of its own, with the fix's name under it in a phone's column, and its title
+ * opens the run at that step.
+ */
+export const Stopped: Story = {
+  args: { width: 328, open: { ...DRAWN_RUNS, waiting: [stopped('s-1', 'nemia', STOPPED, 'Check again'), ...DRAWN_RUNS.waiting.slice(1)] } },
   play: async ({ canvasElement }) => {
     const row = canvasElement.querySelector<HTMLElement>('li[data-home-waiting="s-1"]')!;
     await expect(within(row).getByRole('link')).toHaveAttribute('href', '/runs/s-1#step-review');
@@ -216,6 +219,3 @@ export const Blocked: Story = {
     await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
   },
 };
-
-/** The same in a phone's column: the fix under the reason. */
-export const BlockedNarrow: Story = { ...Blocked, args: { ...Blocked.args, width: 328 } };

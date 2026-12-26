@@ -24,8 +24,7 @@ export const askedOf = (row: Pick<Listing['steps'][number], 'asks' | 'asking'>, 
   }) satisfies Asked;
 
 /**
- * What `said` says of the wait, and nothing else of it: each key it has.
- * @param said What a line, or a word the feed keeps, says.
+ * What a line, or a word the feed keeps, says of the wait, and nothing else of it: each key it has.
  */
 export const askedIn = ({ blockers, questions, toDo }: Asked) =>
   ({

@@ -68,7 +68,7 @@ export const ROUNDS = {
   ...blockedBy('It asked for round 4, and its 3 rounds are spent.', [
     { name: 'Go round once more', acts: [served({ command: 'retry', args: { ...at, ...step, round: { value: true } } })] },
     {
-      name: 'Accept the work as it stands',
+      name: 'Approve the work as it stands',
       acts: [served({ command: 'approve', args: { ...at, ...step, message: { open: 'reason' } } })],
     },
   ]),

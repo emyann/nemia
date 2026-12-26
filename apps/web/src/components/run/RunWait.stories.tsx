@@ -23,7 +23,7 @@ const WAIT = {
 
 /** A run's wait on another that never succeeds without a person: why, and the fixes of it to press. */
 const meta: Meta<{ width: number }> = {
-  title: 'Run/RunWaitFixes',
+  title: 'Run/RunWait',
   tags: ['network'],
   args: { width: 1000 },
   parameters: { msw: [mayAll(), http.get('/api/runs/:name', () => HttpResponse.json(RUN))] },

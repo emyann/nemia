@@ -26,7 +26,7 @@ export default {
       );
     const seededRecord = storedRecordText(id);
     const row = (await openedPart(page, step)).locator(
-      `[data-part-asks] [data-fixes="${step}"] [data-fix-of="Accept the work as it stands"]`,
+      `[data-part-asks] [data-fixes="${step}"] [data-fix-of="Approve the work as it stands"]`,
     );
     const reason = row.getByRole('textbox', { name: 'Reason', exact: true });
     const press = row.locator('[data-fix-press]');

@@ -66,7 +66,8 @@ const WRONG: Readonly<Record<CheckBlock, (name: string, exit: string | null) => 
 
 /**
  * What a check answers as a blocker, or undefined where nothing blocks: its writer's reason, message and remedies where it gave them,
- * each else Nemia's own. A remedy whose command is no more is left out, and Nemia's take over where none is left. The work of the loop before the
+ * each else Nemia's own. A remedy whose command is no more is left out, and Nemia's take over where none is left. The work of the loop
+ * before the
  * step sent back comes after them, where the run takes it.
  * @param failure How the check went, as `checkUnblock` reads it.
  * @param check The check, and its step.

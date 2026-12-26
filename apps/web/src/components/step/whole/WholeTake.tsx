@@ -14,11 +14,12 @@ import { chipHolding, outChipsOf, type InChip } from '@/lib/stepChips';
 import { stepPartOf, type StepPartModel } from '@/lib/stepPart';
 import { GotSaid } from '../part/PartGot';
 import { ViewLine } from './ViewLine';
+import { readAllOf, type OpensField } from './opensField';
 import { WholeChip } from './WholeChip';
 import { WholeState } from './WholeState';
 
 /** What the step `maker` made of `thing`, off the run read with it. */
-function Made({ run, step, thing }: { run: RunDetail; step: StepView; thing: string }) {
+function Made({ run, step, thing, opens }: { run: RunDetail; step: StepView; thing: string; opens: OpensField }) {
   const [now] = useState(() => new Date());
   const tries = useChosenTries();
   const part = stepPartOf(run, step.name, now);
@@ -46,13 +47,13 @@ function Made({ run, step, thing }: { run: RunDetail; step: StepView; thing: str
         </TextLink>
         {step.tries.length > 1 && step.shown !== null && `, try ${step.shown}`}
       </ViewLine>
-      <WholeChip run={run} step={step} chip={chip} />
+      <WholeChip run={run} step={step} chip={chip} readAll={readAllOf(opens, step.name, chip, part)} />
     </>
   );
 }
 
 /** What another step made: off the run where the page read that step beside its own, else once it is read. */
-function FromStep({ run, maker, thing }: { run: RunDetail; maker: string; thing: string }) {
+function FromStep({ run, maker, thing, opens }: { run: RunDetail; maker: string; thing: string; opens: OpensField }) {
   const beside = run.steps.find((s) => s.name === maker);
   const has = beside?.read === true;
   const { view: asked, error } = useStepView(run.id, maker, !has);
@@ -67,7 +68,7 @@ function FromStep({ run, maker, thing }: { run: RunDetail; maker: string; thing:
         </Body>
       </Reading>
     );
-  return <Made run={view} step={step} thing={thing} />;
+  return <Made run={view} step={step} thing={thing} opens={opens} />;
 }
 
 /** What the run was handed, as the step was told it: from another run, the run or a person; the run's own words where it was told none. */
@@ -97,11 +98,16 @@ function FromRun({ run, got, take }: { run: RunDetail; got: StepPartModel['got']
  * @param props.run The run.
  * @param props.got What the step got, as its part's model has it.
  * @param props.take The chip.
+ * @param props.opens What opens a step's page on a field of its closeout; null where this is the whole.
  */
-export function WholeTake({ run, got, take }: { run: RunDetail; got: StepPartModel['got']; take: InChip }) {
+export function WholeTake({ run, got, take, opens }: { run: RunDetail; got: StepPartModel['got']; take: InChip; opens: OpensField }) {
   return (
     <div data-step-take={take.thing} className="flex min-w-0 flex-col gap-5">
-      {take.maker === null ? <FromRun run={run} got={got} take={take} /> : <FromStep run={run} maker={take.maker} thing={take.thing} />}
+      {take.maker === null ? (
+        <FromRun run={run} got={got} take={take} />
+      ) : (
+        <FromStep run={run} maker={take.maker} thing={take.thing} opens={opens} />
+      )}
     </div>
   );
 }

@@ -21,8 +21,6 @@ const BOARD = 'apps/web/';
  * short sentence, a line that warns or says a format, an error's next step. Empty until an area keeps one.
  */
 const KEPT: Readonly<Record<string, string>> = {
-  'apps/web/src/components/step/side/StepSide.tsx#What it was told':
-    'the link to the view of that name, which the card, the run page and the step page call by it: one name for one thing',
   'apps/web/src/components/library/AddOnSheet.tsx#Adding or removing it files a change you approve. Runs already started keep what they have.':
     "the sheet's one warning, in the owner's own words: what pressing files, and that started runs keep what they have",
   'apps/web/src/components/library/CatalogAddSheet.tsx#A person approves this: it runs code from a catalog nobody vouched for.':

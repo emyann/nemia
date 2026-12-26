@@ -21,7 +21,7 @@ const meta: Meta<Args> = {
       draw={({ run, step, part }) =>
         outChipsOf(step, part.gave)
           .filter((chip) => chip.key === ownChip(args.of))
-          .map((chip) => <WholeChip key={chip.key} run={run} step={step} chip={chip} />)
+          .map((chip) => <WholeChip key={chip.key} run={run} step={step} chip={chip} readAll={null} />)
       }
     />
   ),

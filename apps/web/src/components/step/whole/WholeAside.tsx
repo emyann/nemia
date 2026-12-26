@@ -20,12 +20,12 @@ import { atCurrentTry, shownTryOf, useChosenTries, type RunDetail, type StepView
 import { sessionStandIn } from '@/lib/sessionStand';
 import { stepPartOf, type StepPartModel } from '@/lib/stepPart';
 import { ranOf } from '@/lib/stepSide';
-import { setTry } from '@/lib/tryAddress';
 import { cn } from '@/lib/utils';
 import { RankWord } from '../../agent/RankWord';
 import { Approved, nextOf } from '../../gate/Gate';
 import { GateAside } from '../../gate/GateAside';
 import { StateTag } from '../part/PartHead';
+import type { ChipWay } from './ToChip';
 import { toViewLine } from './ViewLine';
 
 /** Whether the page shows a try before the step's current one, whose memory, effort and filed model the store does not keep apart. */
@@ -257,24 +257,20 @@ function GateBlock({
   run,
   step,
   asked,
-  at,
+  chipOf,
+  way,
 }: {
   run: RunDetail;
   step: StepView;
   asked: boolean;
-  at: (field: string | null) => string | undefined;
+  chipOf: (field: string | null) => string | undefined;
+  way: ChipWay;
 }) {
-  const tries = useChosenTries();
-  const current = setTry({ ...(tries !== undefined && { try: tries }) }, step.name, null).try;
   const { approval, budgets, changes } = step.gate ?? {};
   if (asked)
     return (
       <Block name="Gate">
-        <GateAside
-          key={step.current?.try ?? 0}
-          at={(field) => ({ ...stepLink(run.factory, run.id, step.name, current, at(field)), replace: true, resetScroll: false })}
-          onFollow={toViewLine}
-        />
+        <GateAside key={step.current?.try ?? 0} chipOf={chipOf} way={way} onFollow={toViewLine} />
       </Block>
     );
   if (!approval) return null;
@@ -339,7 +335,8 @@ function Next({ run, step, gave, now }: { run: RunDetail; step: StepView; gave: 
  * @param props.step The step.
  * @param props.part Its part.
  * @param props.asked Whether its gate waits on a person now.
- * @param props.at The chip of the current try a thing the gate asks is answered on: a field's, or, null, the gate's own view.
+ * @param props.chipOf The chip of the current try a thing the gate asks is answered on: a field's, or, null, the gate's own view.
+ * @param props.way The way to the step's views.
  * @param props.now The instant its times are said at.
  */
 export function WholeAside({
@@ -347,20 +344,22 @@ export function WholeAside({
   step,
   part,
   asked,
-  at,
+  chipOf,
+  way,
   now,
 }: {
   run: RunDetail;
   step: StepView;
   part: StepPartModel;
   asked: boolean;
-  at: (field: string | null) => string | undefined;
+  chipOf: (field: string | null) => string | undefined;
+  way: ChipWay;
   now: Date;
 }) {
   return (
     <aside aria-label="Beside it" data-step-aside className="flex min-w-0 flex-col gap-8">
       <Figures run={run} step={step} head={part.head} now={now} />
-      <GateBlock run={run} step={step} asked={asked} at={at} />
+      <GateBlock run={run} step={step} asked={asked} chipOf={chipOf} way={way} />
       <Next run={run} step={step} gave={part.gave} now={now} />
     </aside>
   );

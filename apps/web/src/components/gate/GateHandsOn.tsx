@@ -9,7 +9,7 @@ import { CutButton } from '@/components/look';
 import { Body } from '@/components/ui/ds';
 import { digestFieldOf, digestOf } from '@/lib/closeoutDigest';
 import { thingChip } from '@/lib/chipAddress';
-import { stepLink } from '@/lib/factoryAddress';
+import { stepFieldLink, stepLink } from '@/lib/factoryAddress';
 import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import { chipHolding, outChipsOf } from '@/lib/stepChips';
 import type { PartGave } from '@/lib/stepPart';
@@ -67,8 +67,8 @@ export function GateHandsOn({
   const read = (field: string) => {
     const chips = outChipsOf(step, gave);
     const held = chipHolding(chips, field);
-    const others = chips.find((chip) => chip.key === held)?.holds.some((one) => one !== field && one !== gave.thing) ?? false;
-    void navigate({ ...stepLink(run.factory, run.id, step.name, tries, held ?? undefined), ...(others && { hash: `field:${field}` }) });
+    const chip = chips.find((one) => one.key === held);
+    void navigate(stepFieldLink(run.factory, run.id, step.name, tries, { chip, field, thing: gave.thing }));
   };
   const context = useViewContext(run, step, read);
   const view = step.closeout?.gateView as View | undefined;

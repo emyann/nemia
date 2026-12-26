@@ -3,7 +3,7 @@
  *
  * Pure, so the rules are held by tests without a browser (test/transcript.test.ts). The events are the engine's
  * (`TranscriptEvent`, via GET …/transcript), in the order its reads gave them; the turns are what the session page
- * and the inspector's Activity tab draw, in the same order.
+ * draws, in the same order.
  *
  * Folding follows Claude Code web: the tool calls between two things said fold into one turn that opens to the calls. A
  * thought or a system line between two calls rides in the fold; one before the first call or after the last is drawn on

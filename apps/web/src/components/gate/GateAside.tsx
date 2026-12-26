@@ -3,7 +3,6 @@
  * says once the api has taken either; and the gate as the step's page draws it beside its main view (`GateAside`): who answers it, a row
  * for each thing it asks, leading to where that is answered, then the word and the press, which sends them all.
  */
-import type { LinkProps } from '@tanstack/react-router';
 import type { ViewState } from '../../lib/viewStand';
 import type { AskView } from '../../lib/askStands';
 import type { Frozen } from '../../lib/frozen';
@@ -18,7 +17,8 @@ import { GateRole } from './GateRole';
 import { GateSection } from './GateSection';
 import { GateWord } from './GateWord';
 import { Body } from '@/components/ui/ds';
-import { RollingCount, TextLink } from '@/components/look';
+import { RollingCount } from '@/components/look';
+import { ToChip, type ChipWay } from '../step/whole/ToChip';
 
 /**
  * Why Approve waits, a line each: the files left or not read, the questions not answered, the caps with no amount, and the changes that
@@ -102,29 +102,47 @@ export function GateTaken({ step, taken }: { step: string; taken: { named: strin
   );
 }
 
-/** Where one thing a gate asks is answered: a field of the closeout, or, null, what the gate asks beside its questions. */
-type AnsweredAt = (field: string | null) => Pick<LinkProps, 'to' | 'params' | 'search' | 'replace' | 'resetScroll'>;
-
-/** One thing the gate asks: its name, how many, and the way to it. */
-function AskedRow({ name, count, to, onFollow }: { name: string; count: number; to: ReturnType<AnsweredAt>; onFollow: () => void }) {
+/** One thing the gate asks: its name, how many, and the way to the current try's view it is answered on. */
+function AskedRow({
+  name,
+  count,
+  chip,
+  way,
+  onFollow,
+}: {
+  name: string;
+  count: number;
+  chip: string | undefined;
+  way: ChipWay;
+  onFollow: (row: Element) => void;
+}) {
   return (
     <Body size="medium" component="li" data-gate-row={name} className="border-b border-outline-variant last:border-b-0">
-      <TextLink {...to} onPress={onFollow} className="flex min-h-10 items-center justify-between gap-3">
+      <ToChip way={way} chip={chip} current onFollow={onFollow} className="flex min-h-10 w-full items-center justify-between gap-3">
         {name}
         <span className="font-mono text-on-surface-variant">
           <RollingCount value={count} />
         </span>
-      </TextLink>
+      </ToChip>
     </Body>
   );
 }
 
 /**
- * The gate held around this (`GateHeld`), beside the page's main view.
- * @param props.at Where each thing it asks is answered.
- * @param props.onFollow What a press on one of them does besides, once its view is asked for.
+ * The gate held around this (`GateHeld`), beside the step's main view.
+ * @param props.chipOf The view a thing it asks is answered on: a field of the closeout's, or, null, what it asks beside its questions.
+ * @param props.way The way to the step's views.
+ * @param props.onFollow What a press on one of them does besides, once its view is asked for, handed the row pressed.
  */
-export function GateAside({ at, onFollow }: { at: AnsweredAt; onFollow: () => void }) {
+export function GateAside({
+  chipOf,
+  way,
+  onFollow,
+}: {
+  chipOf: (field: string | null) => string | undefined;
+  way: ChipWay;
+  onFollow: (row: Element) => void;
+}) {
   const { run, step, so, owed, hears, sending } = useHeldGate();
   if (sending.taken) return <GateTaken step={step.name} taken={sending.taken} />;
   const asked = (step.closeout?.questions ?? []).filter((one) => one.questions.length > 0);
@@ -133,12 +151,12 @@ export function GateAside({ at, onFollow }: { at: AnsweredAt; onFollow: () => vo
     ...asked.map((one) => ({
       name: asked.length > 1 ? partTitle(one.field) : 'Questions',
       count: one.questions.length,
-      to: at(one.field),
+      chip: chipOf(one.field),
     })),
-    ...(counts.files > 0 || counts.unread ? [{ name: 'Files left', count: owed.left, to: at(null) }] : []),
-    ...(counts.toDo > 0 ? [{ name: 'To do', count: counts.toDo, to: at(null) }] : []),
-    ...(counts.changes > 0 ? [{ name: 'Changes', count: counts.changes, to: at(null) }] : []),
-    ...(counts.budgets > 0 ? [{ name: 'Budgets', count: counts.budgets, to: at(null) }] : []),
+    ...(counts.files > 0 || counts.unread ? [{ name: 'Files left', count: owed.left, chip: chipOf(null) }] : []),
+    ...(counts.toDo > 0 ? [{ name: 'To do', count: counts.toDo, chip: chipOf(null) }] : []),
+    ...(counts.changes > 0 ? [{ name: 'Changes', count: counts.changes, chip: chipOf(null) }] : []),
+    ...(counts.budgets > 0 ? [{ name: 'Budgets', count: counts.budgets, chip: chipOf(null) }] : []),
   ];
   return (
     <Body size="medium" component="div" className="contents">
@@ -147,7 +165,7 @@ export function GateAside({ at, onFollow }: { at: AnsweredAt; onFollow: () => vo
         {rows.length > 0 && (
           <ul aria-label="What it asks" className="pb-4">
             {rows.map((row) => (
-              <AskedRow key={row.name} {...row} onFollow={onFollow} />
+              <AskedRow key={row.name} {...row} way={way} onFollow={onFollow} />
             ))}
           </ul>
         )}

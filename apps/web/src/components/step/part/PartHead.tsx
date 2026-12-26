@@ -149,19 +149,9 @@ function Facts({ facts }: { facts: readonly HeadFact[] }) {
 }
 
 /**
- * The spend: its label the head's small caps, its words in ink, and under them its bar against its budget where both are measured; with
- * `bar` off, a measured spend is its words alone, marked as the meter's kind.
+ * The spend: its label the head's small caps, its words in ink, and under them its bar against its budget where both are measured.
  */
-export function Spend({ spend, bar = true }: { spend: CardSpend; bar?: boolean }) {
-  if (spend.kind === 'meter' && !bar)
-    return (
-      <div data-step-spend="meter" className="flex flex-wrap items-baseline gap-x-2.5 border-t border-outline-variant pt-3">
-        <Key className="w-24">{spend.label}</Key>
-        <Body size="medium" component="span" colorRole="on-surface" className="font-mono">
-          {spend.said}
-        </Body>
-      </div>
-    );
+function Spend({ spend }: { spend: CardSpend }) {
   if (spend.kind === 'meter')
     return (
       <div data-step-spend="meter" className="border-t border-outline-variant pt-3">

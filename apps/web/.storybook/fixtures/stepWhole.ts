@@ -209,6 +209,21 @@ const approved = {
   },
 } as StepView;
 
+/** The design step stopped on a word of a person's, with no gate. */
+const stopped = {
+  ...measured(stepOf(CODES.gate, [tryOf(1, CODES.gate, true, { ...DESIGNED, outcome: 'blocked', needs: 'Say how long a pinned run is kept.' })])),
+  reason: 'AwaitingAnswer',
+  needs: 'Say how long a pinned run is kept.',
+  message: 'awaiting an answer',
+  spec: specOf('planner', ['intent'], 'spec', 'opus', 'high'),
+} satisfies StepView;
+
+/** The run of `stopped`, waiting on a person there. */
+const STOPPED = { ...lineOf([intake, stopped, toCome('implement', 'builder', ['spec'], 'change')]), waitingOnYou: ['design'] } as unknown as RunDetail;
+
+/** The gated run, its approval sent and not picked up. */
+const sentGate = gateRun({});
+
 /** A step `name` its condition passed by, as it took `route`. */
 const passedBy = (name: string, route: string) =>
   ({
@@ -298,6 +313,11 @@ export const PAGES = {
   heavy: { run: lineOf([design, heavy, toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
   approved: { run: lineOf([intake, approved, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
   gate: { run: gateRun({ closeout: asking([KEEP]), questions: [KEEP], budgets: budgets(true) }), step: 'design' },
+  stopped: { run: STOPPED, step: 'design' },
+  sent: {
+    run: { ...sentGate, steps: sentGate.steps.map((step) => ({ ...step, pendingAsk: { act: 'approve' } })) } as unknown as RunDetail,
+    step: 'design',
+  },
   held: {
     run: gateRun({
       closeout: asking([KEEP]),

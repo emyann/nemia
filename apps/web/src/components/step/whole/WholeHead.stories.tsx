@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import type { PAGES } from '../../../../.storybook/fixtures/stepWhole';
 import { Region, stepAt } from '../../../../.storybook/stepWhole';
+import { linksOf } from './ToChip';
 import { WholeHead } from './WholeHead';
 
 /** What a story draws: the place the step stands in, and the width of the region. */
@@ -16,7 +17,15 @@ const meta: Meta<Args> = {
     <Region
       {...args}
       draw={({ run, step, part }) => (
-        <WholeHead run={run} step={step} head={part.head} title={step.closeout?.summary ?? null} told said={part.said !== 'none'} />
+        <WholeHead
+          run={run}
+          step={step}
+          head={part.head}
+          title={step.closeout?.summary ?? null}
+          told
+          said={part.said !== 'none'}
+          way={linksOf(step.name)}
+        />
       )}
     />
   ),

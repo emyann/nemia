@@ -17,10 +17,6 @@
  * `TalkEmpty` is the same scrolling shell for a conversation with nothing said yet, which its caller's own greeting stands in. Every
  * data mark either writes is under the prefix `marks` names (`mark`).
  *
- * `density` is how closely it stands: a page of its own gives its items the room they want, a panel beside something else
- * (`compact`, the run page's Activity tab) half of it. It is the talk's own layout, so it sits on the talk's elements and on nothing a
- * host hands down — a class on a parent is overridden by the type role of every text under it.
- *
  * `writing` is the message the conversation is being told as it is written, drawn under the items until the whole of it takes its
  * place. It is the talk's too, and not an item of its caller's: what is drawn grows with every character of it, which `drawnCount`
  * cannot see, so the talk would stop following its latest halfway through a message.
@@ -37,7 +33,6 @@ import { Body } from '@/components/ui/ds';
 import { drawnCount, mark, newWords, type ConversationItem } from '@/lib/conversation';
 import { useFrameSize } from '@/lib/useFrameSize';
 import { markScrolls } from '@/lib/useScrollMark';
-import { cn } from '@/lib/utils';
 import { Jump } from './Jump';
 import { Note, Said, Writing } from './Said';
 import { Worked } from './Worked';
@@ -83,7 +78,6 @@ type Props<Own> = {
   readable: string | null;
   onRead: (through: string) => void;
   drawOwn?: (own: Own) => ReactNode;
-  density?: 'page' | 'compact';
   writing?: string | null;
   waiting?: string | null;
 };
@@ -102,7 +96,6 @@ export function Talk<Own>({
   readable,
   onRead,
   drawOwn,
-  density = 'page',
   writing = null,
   waiting = null,
 }: Props<Own>) {
@@ -148,7 +141,7 @@ export function Talk<Own>({
         aria-label={atEnd ? label : backLabel}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls is reached by the keyboard
         tabIndex={0}
-        className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto', density === 'compact' ? 'gap-2' : 'gap-4')}
+        className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto"
       >
         {items.map((item) => (
           <div key={item.id} className="contents">

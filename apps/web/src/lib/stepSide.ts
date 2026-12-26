@@ -1,8 +1,8 @@
 /**
- * What a step takes and its tries, as its side panel and its page say them (`stepTakesOf`, `takesOf`, `tryRowsOf`). The laws are proved
- * by `contracts/step-side.contract.ts`. Pure.
+ * What a step takes, as its page and the panel beside a run say it (`stepTakesOf`, `takesOf`), and when it ran (`ranOf`). The laws of
+ * what it takes are proved by `contracts/step-side.contract.ts`. Pure.
  */
-import type { WithOwn, IntoTakes, TakesOf, Unmade, TryRowsOf } from '../../contracts/step-side.contract.ts';
+import type { WithOwn, IntoTakes, TakesOf, Unmade } from '../../contracts/step-side.contract.ts';
 import { handoffsOf } from './handoffs.ts';
 import { runHandoffsOf } from './runHandoffs.ts';
 import type { RunDetail, StepView } from './runView.ts';
@@ -78,19 +78,3 @@ export function ranOf(step: StepView, now: Date) {
   const ms = session?.ranMs ?? (end === null ? now.getTime() : Date.parse(end)) - Date.parse(start);
   return { start, end, ms };
 }
-
-/**
- * The step's tries newest first, each person's answer under the try it answered, and a cost only on a try that ran its own session.
- * @param tries The step's tries, oldest first.
- */
-export const tryRowsOf: TryRowsOf = (tries) =>
-  tries
-    .map((t) => {
-      const next = tries.at(t.try);
-      return {
-        try: t.try,
-        cost: t.sessionOf === null ? t.costUsd : null,
-        answer: next === undefined || next.answer === null ? null : { text: next.answer, by: next.answeredBy },
-      };
-    })
-    .reverse();

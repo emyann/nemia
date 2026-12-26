@@ -23,7 +23,7 @@ export const specOf = (agent: string, consumes: string[], produces: string | nul
   }) satisfies NonNullable<StepView['spec']>;
 
 /** A try's time on the clock, with what its session cost, or sharing the session of an earlier try. */
-export const clock = (n: number, cost: number | null, sessionOf: number | null = null, said: string | null = null) =>
+const clock = (n: number, cost: number | null, sessionOf: number | null = null, said: string | null = null) =>
   ({
     try: n,
     round: 1,
@@ -64,7 +64,7 @@ export function twoSteps(maker: StepView, taker: StepView, loop = false) {
 }
 
 /** The caps a gate proposes or set for the steps after it. */
-export const caps = (from: 'proposed' | 'approved') => ({
+const caps = (from: 'proposed' | 'approved') => ({
   from,
   steps: [
     { step: 'implement', usd: 14, said: '$14', why: 'A contract and four parts with their stories.', workflow: 10, above: true, measured: null, spent: 0 },
@@ -74,12 +74,6 @@ export const caps = (from: 'proposed' | 'approved') => ({
   spent: { usd: 0, said: '$0.00' },
   rest: { usd: 0, uncapped: [] },
 });
-
-export const intake = {
-  ...measured(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)])),
-  name: 'intake',
-  spec: specOf('listener', [], 'idea', null, null),
-};
 
 /** A design step, done, its caps set and a person's answer to its first try, which asked. */
 export const design = (() => {
@@ -102,24 +96,3 @@ export const design = (() => {
     timeline: [clock(1, 1.1), clock(2, 0.4)],
   } satisfies StepView;
 })();
-
-/** An implement step that took a loop's findings and ran four tries, one on another try's session: no cost of its own on it. */
-export const implement = (() => {
-  const tries = [1, 2, 3, 4].map((n) =>
-    tryOf(
-      n,
-      CODES.done,
-      true,
-      { ...PLAN, summary: `Try ${n} said this.`, output: { ...PLAN.output, commit: `abc${n}def` }, shapes: { commit: 'commit' } },
-      n === 4,
-    ),
-  );
-  return {
-    ...measured(stepOf(CODES.done, tries)),
-    name: 'implement',
-    spec: specOf('builder', ['spec'], 'change', null, null),
-    note: 'round 2 of 3',
-    timeline: [clock(1, 3.1), clock(2, 2.2), clock(3, null, 2, 'It answered try 2’s session.'), clock(4, 1.5)],
-  } satisfies StepView;
-})();
-

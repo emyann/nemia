@@ -99,7 +99,7 @@ function HeldAround() {
           {past ? 'Take it back' : 'Read past the gate'}
         </Button>
         <GateHeld run={run} step={run.steps[0]}>
-          {!past && <GateAside at={() => ({ to: '/' })} onFollow={() => undefined} />}
+          {!past && <GateAside chipOf={() => undefined} way={{ show: () => undefined }} onFollow={() => undefined} />}
         </GateHeld>
       </div>
     </QueryClientProvider>

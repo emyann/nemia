@@ -1,9 +1,8 @@
 /**
- * What a picked step's side panel says of what it takes and of its tries, read from the run's graph and the step's record alone, never
- * from a step's or a workflow's name (`takesOf` and `tryRowsOf`, src/lib/stepSide.ts). It takes each hand-off into it as the run's graph
- * draws it (`handoffsOf`, contracts/hand-offs.contract.ts), then each thing it consumes that no step of the run makes, which the run was
- * handed when it started, and the run's brief where it is handed nothing else. Its tries are said newest first, each person's answer under
- * the try it answered, and a cost only on a try that ran a session of its own.
+ * What a step takes, as its page and the panel beside a run say it, read from the run's graph and the step's record alone, never from a
+ * step's or a workflow's name (`takesOf`, src/lib/stepSide.ts). It takes each hand-off into it as the run's graph draws it (`handoffsOf`,
+ * contracts/hand-offs.contract.ts), then each thing it consumes that no step of the run makes, which the run was handed when it started,
+ * and the run's brief where it is handed nothing else.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { HandoffArc, HandoffLine } from './hand-offs.contract.ts';
@@ -106,66 +105,3 @@ const takesOfSpec = spec<(step: string, handed: readonly string[], arcs: readonl
 
 /** `takesOf`'s type, which src/lib/stepSide.ts takes. */
 export type TakesOf = Implementation<typeof takesOfSpec>;
-
-/**
- * A try of the step as its list reads it: its number, what a person said to it when they asked for it and who said so as the record
- * words them (`actorWords`; null where the record names nobody), what its session cost in dollars (null where not measured), and the
- * number of the try whose session it ran, on a try that shared one (null on a try that ran its own).
- */
-export type TryRecord = {
-  readonly try: number;
-  readonly answer: string | null;
-  readonly answeredBy: string | null;
-  readonly costUsd: number | null;
-  readonly sessionOf: number | null;
-};
-
-/** A row of the step's tries: the try's number, its cost of its own (null where it has none to show), and the answer drawn under it. */
-export type TryRow = {
-  readonly try: number;
-  readonly cost: number | null;
-  readonly answer: { readonly text: string; readonly by: string | null } | null;
-};
-
-const tryRowsOfSpec = spec<(tries: readonly TryRecord[]) => readonly TryRow[]>({
-  requires: ({ input: [tries] }) =>
-    tries.every(
-      (t, i) =>
-        t.try === i + 1 &&
-        (t.costUsd === null || (Number.isFinite(t.costUsd) && t.costUsd >= 0)) &&
-        (t.sessionOf === null || (Number.isInteger(t.sessionOf) && t.sessionOf >= 1 && t.sessionOf < t.try)),
-    ),
-  ensures: {
-    oneRowPerTry: {
-      description: 'The list has one row for each try of the step',
-      condition: ({ input: [tries], output }) => output.length === tries.length,
-    },
-    newestFirst: {
-      description: 'The tries are listed newest first',
-      condition: ({ input: [tries], output }) => output.every((row, i) => row.try === tries.length - i),
-    },
-    answerUnderTheTryItAnswered: {
-      description:
-        'A person’s answer, and who gave it, sits under the try it answered, the one before the try it was said to; a try nobody answered has none under it',
-      condition: ({ input: [tries], output }) =>
-        output.every((row) => {
-          const next = tries.at(row.try);
-          return next === undefined || next.answer === null
-            ? row.answer === null
-            : row.answer !== null && row.answer.text === next.answer && row.answer.by === next.answeredBy;
-        }),
-    },
-    noCostOfASharedSession: {
-      description:
-        "A try that ran another try's session shows no cost of its own; a try that ran its own shows what its session cost, where it was measured",
-      condition: ({ input: [tries], output }) =>
-        output.every((row) => {
-          const t = tries.at(row.try - 1);
-          return t !== undefined && (t.sessionOf === null ? row.cost === t.costUsd : row.cost === null);
-        }),
-    },
-  },
-});
-
-/** `tryRowsOf`'s type, which src/lib/stepSide.ts takes. */
-export type TryRowsOf = Implementation<typeof tryRowsOfSpec>;

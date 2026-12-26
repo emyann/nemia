@@ -32,7 +32,7 @@ import {
 } from '../views/views.verb.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { PlaceService } from '../place/place.store.ts';
-import { broughtBack, unlessPruned } from '../setup/brought-back.store.ts';
+import { broughtBack, unlessRaced } from '../setup/brought-back.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { headsNow } from '../standing/standing.verb.ts';
@@ -103,6 +103,25 @@ function askedAlready(id: string, stepName: string, tryNo: number, file: string,
 }
 
 /**
+ * The refusal of a retry whose ask was not written: what the look refuses now, read again, else why the ask's name is taken
+ * (`askedAlready`).
+ * @param id The run.
+ * @param ask The ask that was not written.
+ * @param written What its write answered.
+ * @param refusal The look, given the asks of the run.
+ */
+const notAsked = Effect.fnUntraced(function* (
+  id: string,
+  ask: RetryAsk,
+  written: { readonly where: string; readonly stray: string | null },
+  refusal: (asks: readonly RetryAsk[]) => RetryRefused | null | undefined,
+) {
+  const asksNow = (yield* (yield* RunDoor).asks.read(RunId.read(id))).asks;
+  const again = yield* tried(() => refusal(asksNow));
+  return yield* Effect.fail(again ? retryRefused(id, again) : askedAlready(id, ask.step, ask.try, written.where, written.stray));
+});
+
+/**
  * Ask for another try of a step — `nemia retry` — by writing the ask, and nothing else. The next tick honours it once.
  *
  * Refused before anything is written, with what to do instead (`retryRefusal`): a message that is empty or rides on `--recheck`, a step
@@ -113,8 +132,12 @@ function askedAlready(id: string, stepName: string, tryNo: number, file: string,
  * cancellation, the ask is the person's own file, and
  * the verb never writes the run's json, which the tick owns. What the person said goes in the ask, `message`, and nowhere else: the tick
  * carries it into the try's brief. An ask written by someone else between the look and the write is refused as the look would have
- * refused it, a run pruned in that time is refused as raced (`unlessPruned`), and a file at the ask's name that no pass reads as one is
+ * refused it, a run pruned in that time is refused as raced (`unlessRaced`), and a file at the ask's name that no pass reads as one is
  * named (`strayAsk`).
+ *
+ * A try that sends the work back from a gate (`sendsBack`) is written only while the run stands as it was read, by its stamp: what follows
+ * the gate, filed in that time, leaves nothing to send back, and the retry is refused as raced. `stamp` is the one a caller that judged the
+ * gate itself read before the run (`sentBackWith`); left out, the verb's own.
  *
  * `stopBlocked` takes a step whose session its harness blocked, with nothing signed (`retryable`): the ask is written as any other, and
  * the tick stops that session before it files the try. `nemia retry` passes it, and so does the board's `POST …/retry`. Left out, such a
@@ -125,8 +148,13 @@ export const retryRun = Effect.fn('retry')(function* (
   id: string,
   stepName: string,
   how: RetryHow,
-  { stopBlocked = false, caller }: { stopBlocked?: boolean; caller?: ProposalCaller | undefined } = {},
+  {
+    stopBlocked = false,
+    caller,
+    stamp: judgedAt,
+  }: { stopBlocked?: boolean; caller?: ProposalCaller | undefined; stamp?: string | undefined } = {},
 ) {
+  const stamp = judgedAt ?? (yield* (yield* RunDoor).runs.stamp(RunId.read(id)));
   const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
   const steps = yield* stepsOf(run);
   const { views, phaseOf } = yield* taskPhasesRead(run);
@@ -180,14 +208,14 @@ export const retryRun = Effect.fn('retry')(function* (
     );
   const ask = askOf(run, stepName, how, caller && actorOf(caller));
   const mark = yield* broughtBack(run);
-  const written = yield* unlessPruned(id, (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask, ...mark }));
+  const judged = standing.sendsBack ? { stamp } : {};
+  const written = yield* unlessRaced(
+    id,
+    (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask, ...judged, ...mark }),
+  );
   const file = written.where;
   if (!written.written) {
-    const { stray } = written;
-    const asksNow = (yield* (yield* RunDoor).asks.read(RunId.read(id))).asks;
-    const again = yield* tried(() => refusal(asksNow));
-    if (again) return yield* Effect.fail(retryRefused(id, again));
-    return yield* Effect.fail(askedAlready(id, stepName, ask.try, file, stray));
+    return yield* notAsked(id, ask, written, refusal);
   }
   return {
     run,

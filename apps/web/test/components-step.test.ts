@@ -69,7 +69,7 @@ type StepFiled = import('../src/lib/api/judged.ts').StepFiledView;
 const { answersFrom, chosenDraft, recommendedDraft, unanswered, wayDraft } = await import('../src/lib/question-draft/questionDraft.ts');
 const Closeouts = await import('../src/components/step/Closeout.tsx');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-const Gates = await import('../src/components/gate/Gate.tsx');
+const Held = await import('../src/components/gate/GateHeld.tsx');
 const { PartDetail } = await import('../src/components/step/part/PartDetail.tsx');
 const { StepPart } = await import('../src/components/step/part/StepPart.tsx');
 const { FieldWidgetView } = await import('../src/components/field/widgets/FieldWidgetView.tsx');
@@ -1637,28 +1637,28 @@ test("a gate in its step's part draws no closeout of its own: what it approves i
 
 test("what a gate's approval sends: every answer in the order asked and the note beside them, left out when empty; a gate that asks nothing, its words alone", () => {
   const draft = { [where.title]: { chose: ['gate'], own: '', way: null }, [cut.title]: { chose: [], own: ' Three ways. ', way: null } };
-  assert.deepEqual(Gates.approvalBody([cut, where], draft, ' Go. '), {
+  assert.deepEqual(Held.approvalBody([cut, where], draft, ' Go. '), {
     answers: [
       { question: cut.title, chose: [], own: 'Three ways.' },
       { question: where.title, chose: ['gate'] },
     ],
     message: ' Go. ',
   });
-  assert.deepEqual(Gates.approvalBody([cut, where], draft, '  '), {
+  assert.deepEqual(Held.approvalBody([cut, where], draft, '  '), {
     answers: [
       { question: cut.title, chose: [], own: 'Three ways.' },
       { question: where.title, chose: ['gate'] },
     ],
   });
-  assert.deepEqual(Gates.approvalBody([], {}, 'Fine.'), { message: 'Fine.' });
-  assert.deepEqual(Gates.approvalBody([], {}, ''), {});
+  assert.deepEqual(Held.approvalBody([], {}, 'Fine.'), { message: 'Fine.' });
+  assert.deepEqual(Held.approvalBody([], {}, ''), {});
 });
 
 test("a send-back carries the gate's answers all or none: every one answered goes with it, none goes without, some is held — and a send-back to another step carries none", () => {
   const all = { [cut.title]: { chose: ['a'], own: '', way: null }, [where.title]: { chose: ['retry'], own: '', way: null } };
   const some = { [cut.title]: { chose: ['a'], own: '', way: null } };
   const back = (to: string, draft: Record<string, { chose: string[]; own: string; way: null }>, objection: string) =>
-    Gates.sendBackBody({ step: 'design', to, mode: 'continue', objection, questions: [cut, where], draft });
+    Held.sendBackBody({ step: 'design', to, mode: 'continue', objection, questions: [cut, where], draft });
   assert.deepEqual(back('design', all, ''), {
     mode: 'continue',
     step: 'design',
@@ -1671,7 +1671,7 @@ test("a send-back carries the gate's answers all or none: every one answered goe
   assert.deepEqual(back('design', {}, 'Smaller.'), { mode: 'continue', message: 'Smaller.', step: 'design' });
   assert.deepEqual(back('plan', all, 'Redo it.'), { mode: 'continue', message: 'Redo it.', step: 'plan' });
   const waits = (to: string, draft: Record<string, { chose: string[]; own: string; way: null }>) =>
-    Gates.sendBackWaits({ step: 'design', to, questions: [cut, where], draft });
+    Held.sendBackWaits({ step: 'design', to, questions: [cut, where], draft });
   assert.deepEqual(waits('design', some), [where.title], 'some answered: held until the rest are');
   assert.equal(waits('design', {}).length, 0, 'none answered: the words go alone');
   assert.equal(waits('design', all).length, 0);

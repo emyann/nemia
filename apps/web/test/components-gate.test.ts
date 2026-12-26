@@ -45,6 +45,7 @@ const Answering = await import('../src/components/gate/Decide.tsx');
 const { container, ringed } = await import('../src/lib/meaning.ts');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const Gates = await import('../src/components/gate/Gate.tsx');
+const Held = await import('../src/components/gate/GateHeld.tsx');
 
 /** Each bar's added and removed widths, in the order the bars are drawn. */
 const barsOf = (html: string) =>
@@ -446,11 +447,11 @@ test('the approval under a step: the try, when, and the words as they were writt
 });
 
 test('the word a gate took names the step it was about, and what the api answered', () => {
-  assert.deepEqual(Gates.takenOf({ approved: 2 }, 'plan'), {
+  assert.deepEqual(Held.takenOf({ approved: 2 }, 'plan'), {
     named: 'plan',
     said: 'approved try 2',
   });
-  assert.deepEqual(Gates.takenOf({ asked: { try: 3, stopFirst: false }, step: 'plan' }, 'plan'), {
+  assert.deepEqual(Held.takenOf({ asked: { try: 3, stopFirst: false }, step: 'plan' }, 'plan'), {
     named: 'plan',
     said: 'try 3 asked — the next tick files it',
   });
@@ -780,7 +781,7 @@ test('the Decide section with no command says a run in flight may yet offer some
 });
 
 test('an approval sends the widening changes the person said yes to as accepted, beside what they declined', async () => {
-  const { approvalBody } = await import('../src/components/gate/Gate.tsx');
+  const { approvalBody } = Held;
   const yes = [{ node: 'apply-changes', name: 'fence' }];
   const no = [{ node: 'apply-changes', name: 'other' }];
   assert.deepEqual(approvalBody([], {}, '', [], no, yes), { declined: no, accepted: yes });

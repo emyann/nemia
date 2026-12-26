@@ -2655,8 +2655,8 @@ checks:
   An argument is a `value`, a `choice` the person picks from, or `open`, a word they fill. An act that names no command, gives an argument
   it does not take or leaves out one it needs is refused at the write (`actRefusal`, objects, proved by
   `contracts/act-refusal.contract.ts`). A command about the machine (`nemia service restart`) is none a remedy may run: write it as a hint.
-- **Every check that did not pass serves what blocks** (`blocker`): a reason, what went wrong, and the ways out, each command as its line,
-  its MCP tool's call and its api request. The writer's are served where it gave them; where it gave none, and for a check that runs a
+- **Every check that did not pass serves what blocks** (`blocker`): a reason, what went wrong, and the ways out, each command as its line and
+  its MCP tool's call. The writer's are served where it gave them; where it gave none, and for a check that runs a
   command, Nemia gives its own: check again, or try the step again (`checkRemedies`, proved by `contracts/check-remedies.contract.ts`).
   `nemia decide` prints them. They are the try's: an earlier try serves its own as a record, `pressable` false, and only the try the step
   is on, while it waits on you, can be acted on.

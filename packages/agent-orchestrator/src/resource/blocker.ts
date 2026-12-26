@@ -53,9 +53,10 @@ const blockOf = ({ result, killedBy }: CheckFailure) =>
 /** A check as a sentence calls it: one written `check: <line>` has no name of its own. */
 const calledOf = (name: string) => (name === 'check' ? 'check' : `check ${name}`);
 
-/** What went wrong with the check `name` calls, which ended `exit`, by why it blocks. */
-const WRONG: Readonly<Record<CheckBlock, (name: string, exit: string) => string>> = {
-  CheckFailed: (name, exit) => `The ${name} failed (${exit}).`,
+/** What went wrong with the check `name` calls, which ended `exit`, null where its condition's writer failed it, by why it blocks. */
+const WRONG: Readonly<Record<CheckBlock, (name: string, exit: string | null) => string>> = {
+  CheckFailed: (name, exit) =>
+    exit === null ? `The ${name} failed: its condition was written False, with no message.` : `The ${name} failed (${exit}).`,
   CheckUnfinished: (name) => `The ${name} did not finish, so it judged nothing.`,
   MachineOutOfMemory: (name) => `The machine ran out of memory while the ${name} ran, so it judged nothing.`,
   CheckOutOfMemory: (name) => `The ${name} ran out of the memory it is allowed.`,
@@ -67,10 +68,10 @@ const WRONG: Readonly<Record<CheckBlock, (name: string, exit: string) => string>
  * @param failure How the check went, as `checkUnblock` reads it.
  * @param check The check, and its step.
  * @param offered What its remedies are offered for.
- * @param exit How it ended, in words, said where it failed and no writer spoke.
+ * @param exit How it ended, in words, said where it failed and no writer spoke; null for a check that waits on a condition.
  * @param said What its condition's writer said with its False; nothing for a check that runs a command.
  */
-export function checkBlocker(failure: CheckFailure, check: BlockedCheck, offered: Offered, exit: string, said: WriterSaid = {}) {
+export function checkBlocker(failure: CheckFailure, check: BlockedCheck, offered: Offered, exit: string | null, said: WriterSaid = {}) {
   const ways = checkRemedies(failure, check.session);
   if (ways.length === 0) return undefined;
   const own = ways.map((way) => ({ name: NAMES[way], acts: [actOf(way, check, offered)] }));

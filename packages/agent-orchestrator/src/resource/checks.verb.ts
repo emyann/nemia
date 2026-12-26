@@ -333,12 +333,14 @@ export const checksIn = (step: StepSpec, check: StepRecord['check'], views: View
     const taskId = check ? Object.fromEntries(checkTasksOf(check))[c.name] : undefined;
     const filed = checkIn(checkLine(c), taskId, views, stderr, c.name, step.checkFailurePolicy);
     const of = { name: c.name, several: checks.length > 1, step: step.name, session };
-    const exit = verdictWord(filed.verdict?.exit ?? 'unfinished');
     if (c.condition === undefined || (!at.offered.current && at.conditions?.[c.condition] === undefined))
-      return withBlocker(filed, checkBlocker(failureOf(filed, step.checkFailurePolicy), of, at.offered, exit));
+      return withBlocker(
+        filed,
+        checkBlocker(failureOf(filed, step.checkFailurePolicy), of, at.offered, verdictWord(filed.verdict?.exit ?? 'unfinished')),
+      );
     const action = checkFailureAction(step.checkFailurePolicy, filed.verdict?.exit ?? 'unfinished');
     const { failure, ...said } = conditionOf(c.condition, at, action);
-    return withBlocker({ ...filed, ...said }, checkBlocker(failure, of, at.offered, exit, at.conditions?.[c.condition]));
+    return withBlocker({ ...filed, ...said }, checkBlocker(failure, of, at.offered, null, at.conditions?.[c.condition]));
   });
 };
 

@@ -138,6 +138,13 @@ describe('a check that did not pass serves what blocks and the ways out of it', 
     assert.equal(ci?.blocker?.message, 'No release label.');
     assert.equal(pushed && 'blocker' in pushed, false);
   });
+  test('a condition written False with no message: that it says nothing, and never how its check’s task ended, which ran nothing', () => {
+    const { ci } = written().conditions;
+    const [check] = checksIn(waits, undefined, new Map(), new Map(), { ...FIRST, conditions: { ci: { ...ci, message: '' } } });
+    assert.equal(check?.blocker?.reason, 'CheckFailed');
+    assert.match(check?.blocker?.message ?? '', /written False/);
+    assert.doesNotMatch(check?.blocker?.message ?? '', /unfinished/);
+  });
   test('its writer’s ways out in place of Nemia’s, one whose command is no more left out', () => {
     const gone = { name: 'Gone', acts: [{ command: 'no-such-command', args: {} }] };
     const [ci] = checksIn(waits, undefined, new Map(), new Map(), written([gone, label]));

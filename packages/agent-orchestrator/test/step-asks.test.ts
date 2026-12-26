@@ -627,6 +627,11 @@ describe('a thing to do is ticked by a person, on the try the step is on', () =>
     assert.deepEqual(await refusedBy(ticks(id, 'secret', { caller: agent })), ['PersonOnly']);
     assert.deepEqual(await refusedBy(ticks(id, 'other')), ['FieldValueNotSupported']);
     assert.deepEqual(await refusedBy(ticks(id, 'secret', { try: 2 })), ['OtherTry']);
+    await assert.rejects(ticks(id, 'secret', { status: 'False', remedies: [{ name: 'Ask', hint: 'Ask who holds it.' }] }), (err) => {
+      const { details } = err as { details?: { causes?: readonly { reason: string; field?: string }[] } };
+      assert.deepEqual(details?.causes, [{ reason: 'FieldValueInvalid', field: 'payload.remedies' }]);
+      return true;
+    });
     assert.deepEqual(
       (await served(id)).map((a) => a.state),
       ['open', 'open'],

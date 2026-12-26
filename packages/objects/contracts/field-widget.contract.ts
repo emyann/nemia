@@ -2,8 +2,8 @@
  * Which widget draws a declared field of a step's output (`widgetOf`, src/field-widget.ts), chosen once per field from its schema and
  * never from its value, so a field looks the same on every run and before its step has run. A field its schema marks with a shape
  * (`x-shape`, carried beside the schema as the closeout's `shapes`) is drawn by that shape's widget; any other by one rule per JSON type:
- * prose for a string, a tag for a string of named words, a number, a yes or no, a list of scalars, a table of objects, the rows of an
- * object, and the JSON itself where its schema names no one type.
+ * prose for a string, a tag for a string of named words, a number, a yes or no, a list of scalars, a list of objects read an item at a
+ * time, the rows of an object, and the JSON itself where its schema names no one type.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { FieldShape } from '../src/words.ts';
@@ -36,7 +36,7 @@ export type FieldWidget =
   | 'number'
   | 'yesNo'
   | 'list'
-  | 'table'
+  | 'items'
   | 'record'
   | 'json';
 
@@ -98,10 +98,10 @@ const widgetOfSpec = spec<(field: FieldRead) => FieldWidget>({
       condition: ({ input: [field], output }) =>
         !(field.shape === null && only(field.types, 'array') && scalar(field.items)) || output === 'list',
     },
-    objectsAreATable: {
-      description: 'An unshaped array of objects is drawn as a table',
+    objectsAreItems: {
+      description: 'An unshaped array of objects is drawn as a list of items, one read at a time',
       condition: ({ input: [field], output }) =>
-        !(field.shape === null && only(field.types, 'array') && only(field.items, 'object')) || output === 'table',
+        !(field.shape === null && only(field.types, 'array') && only(field.items, 'object')) || output === 'items',
     },
     anObjectIsItsRows: {
       description: 'An unshaped object is drawn as its rows',

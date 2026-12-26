@@ -8,7 +8,7 @@ import { WholeAside } from './WholeAside';
 /** What a story draws: the place the step stands in, and the width of the region. */
 type Args = { place: keyof typeof PAGES; width: number };
 
-/** The side section of a step's page: its session's figures, its gate and what comes next. */
+/** The side section of a step's page: its session's figures or its node's, its gate and what comes next. */
 const meta: Meta<Args> = {
   title: 'Run/StepAside',
   args: { place: 'approved', width: 280 },
@@ -38,5 +38,36 @@ export const EarlierRound: Story = {
     await expect(canvasElement.querySelector('[data-fact="Model"]')).toHaveTextContent('sonnet');
     await expect(canvasElement.querySelector('[data-fact="Effort"]')).toBeNull();
     await expect(canvasElement.querySelector('[data-tile="memory"]')).toBeNull();
+  },
+};
+
+/** A wait still standing: headed for a node, its kind, since when it waits, and that nothing comes after it. */
+export const Wait: Story = {
+  args: { place: 'waiting' },
+  parameters: { at: stepAt('land') },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-aside="node"] [data-tile="kind"]')).toHaveTextContent('Wait');
+    await expect(canvasElement.querySelector('[data-fact="Waited"]')).toHaveTextContent(/^since /);
+    await expect(canvasElement.querySelector('[data-next-end]')).toHaveTextContent('Last step');
+  },
+};
+
+/** A wait on a later try: when it began is served by nothing, so only its end is said. */
+export const WaitAgain: Story = {
+  args: { place: 'waitedAgain' },
+  parameters: { at: stepAt('land') },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-tile="time"]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-fact="Waited"]')).toHaveTextContent(/^until /);
+  },
+};
+
+/** A route that ended the run: what it passed by, under that. */
+export const RouteEnds: Story = {
+  args: { place: 'routedToEnd' },
+  parameters: { at: stepAt('choose') },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-tile="kind"]')).toHaveTextContent('Route');
+    await expect(canvasElement.querySelector('[data-next-end]')).toHaveTextContent('Ends the run');
   },
 };

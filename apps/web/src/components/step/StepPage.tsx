@@ -9,7 +9,7 @@ import { FRAME_AREA, FRAME_EDGE } from '@/lib/classes';
 import { atCurrentTry, shownMessageOf, type RunDetail, type StepView } from '@/lib/runView';
 import { sentAt } from '@/lib/sent';
 import { sessionStandIn } from '@/lib/sessionStand';
-import { chipHolding, chipShown, chipSought, inChipsOf, outChipsOf, stepTitleOf, type InChip } from '@/lib/stepChips';
+import { chipHolding, chipShown, chipSought, inChipsOf, nodeChipsOf, outChipsOf, stepTitleOf, type InChip } from '@/lib/stepChips';
 import { stepPartOf, type StepPartModel } from '@/lib/stepPart';
 import { useNow } from '@/lib/useNow';
 import { useUnchecked } from '@/lib/useUnchecked';
@@ -106,7 +106,8 @@ export function StepWhole({ run, step, now: given }: { run: RunDetail; step: Ste
   const asking = useSearch({ strict: false, shouldThrow: false, select: (search: { chip?: string }) => search.chip }) ?? null;
   const asked = part.asks !== 'none' && broughtPart(broughtFacts(run, step.name)) === 'gate';
   const ins = inChipsOf(run, step);
-  const outs = outChipsOf(step, part.gave);
+  const handed = outChipsOf(step, part.gave);
+  const outs = [...nodeChipsOf(run, step), ...handed];
   const views = viewsOf(step, part, asked);
   const outKeys = outs.map((chip) => chip.key);
   const offered = [
@@ -114,7 +115,7 @@ export function StepWhole({ run, step, now: given }: { run: RunDetail; step: Ste
     ...outKeys,
     ...(['report', 'told', 'gate'] as const).filter((view) => views[view]).map((view) => PAGE_VIEWS[view]),
   ];
-  const shown = chipShown(chipSought(asking, outs), offered, outKeys);
+  const shown = chipShown(chipSought(asking, handed), offered, outKeys);
   const title = stepTitleOf({
     summary: step.closeout?.summary ?? null,
     message: shownMessageOf(step),

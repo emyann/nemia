@@ -1,8 +1,10 @@
 /**
- * The side section of a step's page: its session's figures and facts with the way to it, what its gate asks with the one press, or the
- * approval it was given, and the steps it is handed on to. It stands under the page's head where the page is narrow.
+ * The side section of a step's page: its session's figures and facts with the way to it, or, for a node that runs none, its kind and when
+ * it ran or waited; what its gate asks with the one press, or the approval it was given; and what comes next. It stands under the page's
+ * head where the page is narrow.
  */
 import type { ReactNode } from 'react';
+import type { NodeKind } from 'objects';
 import { CutButton, CutFrame, LimitBar, TextLink } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
 import { durationWords } from '@/lib/duration';
@@ -12,6 +14,7 @@ import { ink } from '@/lib/meaning';
 import { millionthsOf } from '@/lib/money';
 import { memoryWord } from '@/lib/queued';
 import { ranOnWords } from '@/lib/ranOn';
+import { nodeClockIn, routeShownOf } from '@/lib/nodeFacts';
 import { whenWords } from '@/lib/runWords';
 import { atCurrentTry, shownTryOf, useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import { sessionStandIn } from '@/lib/sessionStand';
@@ -102,6 +105,42 @@ function MemoryTile({ step }: { step: StepView }) {
   );
 }
 
+/** What each kind of node is called, over a node that runs no session. */
+const KINDS: Record<NodeKind, string> = {
+  step: 'Step',
+  condition: 'Route',
+  workflow: 'Hand-off',
+  card: 'Card',
+  command: 'Command',
+  wait: 'Wait',
+  join: 'Join',
+};
+
+/** When something ran or waited: `start` null where it is not known, `end` null while it goes on or where it is not known. */
+type Span = { readonly start: string | number | null; readonly end: string | number | null };
+
+/** A span in words: one instant, from when to when, since when, or until when; null where neither is known. */
+const spanWords = ({ start, end }: Span, now: Date) => {
+  const [from, to] = [start, end].map((at) => (at === null ? null : whenWords(new Date(at), now)));
+  if (from == null) return to == null ? null : `until ${to}`;
+  if (to == null) return `since ${from}`;
+  return start === end ? from : `${from} to ${to}`;
+};
+
+/** How long a route or a wait took: a route is decided at once; null where its start is not known. */
+const nodeTook = (kind: NodeKind, { start, end }: Span, now: Date) => {
+  if (start === null) return null;
+  if (kind === 'condition') return 'instant';
+  return durationWords(new Date(end ?? now).getTime() - new Date(start).getTime(), 'minute');
+};
+
+/**
+ * What the section says of a node that decides or waits with no session of its own: its kind and when it did, none while nothing is known;
+ * null for any other step, whose session or task has a clock.
+ */
+const nodeOf = (run: RunDetail, step: StepView, kind: NodeKind) =>
+  kind === 'condition' || kind === 'wait' ? { kind, span: nodeClockIn(run, step) ?? { start: null, end: null } } : null;
+
 /** A fact on a line of its own. */
 function Row({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -137,14 +176,33 @@ function TryRows({ step }: { step: StepView }) {
   );
 }
 
+/** When the try shown ran, or a wait waited: nothing where neither its start nor its end is known. */
+function RanRow({ step, node, now }: { step: StepView; node: ReturnType<typeof nodeOf>; now: Date }) {
+  const span = node === null ? ranOf(step, now) : node.span;
+  const words = span && spanWords(span, now);
+  return words && <Row name={node?.kind === 'wait' ? 'Waited' : 'Ran'}>{words}</Row>;
+}
+
 /**
  * The facts of the try shown, each on its line: what it ran on, when, and which try of how many. What an earlier try was filed with is not
- * kept, so of its model only what its harness reported is said, and of its effort nothing.
+ * kept, so of its model only what its harness reported is said, and of its effort nothing. A route or a wait with no session spends
+ * nothing.
  */
-function Facts({ step, head, session, now }: { step: StepView; head: StepPartModel['head']; session: boolean; now: Date }) {
+function Facts({
+  step,
+  head,
+  session,
+  node,
+  now,
+}: {
+  step: StepView;
+  head: StepPartModel['head'];
+  session: boolean;
+  node: ReturnType<typeof nodeOf>;
+  now: Date;
+}) {
   const facts = head.facts === 'none' || !session ? [] : head.facts;
   const [own, effort] = ['Model', 'Effort'].map((key) => (earlier(step) ? undefined : facts.find((one) => one.key === key)));
-  const ran = ranOf(step, now);
   const latest = shownTryOf(step)?.attempts.latest ?? null;
   const model = earlier(step) ? latest?.model : own?.value;
   const on = latest && (latest.release ?? latest.harness) !== null ? ranOnWords({ ...latest, model: null }) : null;
@@ -152,38 +210,39 @@ function Facts({ step, head, session, now }: { step: StepView; head: StepPartMod
     <dl className="m-0 border-t border-outline-variant">
       {model && <Row name="Model">{model}</Row>}
       {effort && <Row name="Effort">{effort.on ? <RankWord {...effort.on} word={effort.value} /> : effort.value}</Row>}
-      {ran !== null && (
-        <Row name="Ran">
-          {ran.end === null
-            ? `since ${whenWords(new Date(ran.start), now)}`
-            : `${whenWords(new Date(ran.start), now)} to ${whenWords(new Date(ran.end), now)}`}
-        </Row>
-      )}
+      <RanRow step={step} node={node} now={now} />
       <TryRows step={step} />
+      {node !== null && <Row name="Spent">nothing</Row>}
       {on && <Row name="On">{on}</Row>}
     </dl>
   );
 }
 
-/** The figures and the facts of the try shown, and the way to its session where it runs one. */
+/** How long the step took, or, for a node with no session, how long it decided or waited, nothing where that is not known. */
+function TimeTile({ step, head, node, now }: { step: StepView; head: StepPartModel['head']; node: ReturnType<typeof nodeOf>; now: Date }) {
+  const ran = ranOf(step, now);
+  const took = node === null ? ran && durationWords(ran.ms, 'minute') : nodeTook(node.kind, node.span, now);
+  if (took !== null) return <Tile name="Time" value={took} />;
+  if (node !== null || head.time === 'none') return null;
+  return <Tile name={head.time.label} value={head.time.value} note={head.time.note} />;
+}
+
+/** The figures and the facts of the try shown, under what it is, a session or a node, and the way to its session where it runs one. */
 function Figures({ run, step, head, now }: { run: RunDetail; step: StepView; head: StepPartModel['head']; now: Date }) {
   const tries = useChosenTries();
   const session = sessionStandIn(run, step) !== 'none';
-  const ran = ranOf(step, now);
-  const kind = run.graph.nodes.find((node) => node.name === step.name)?.kind ?? 'step';
+  const kind = run.graph.nodes.find((one) => one.name === step.name)?.kind ?? 'step';
+  const node = session ? null : nodeOf(run, step, kind);
   return (
-    <Block name={session ? 'Session' : kind}>
+    <Block name={session ? 'Session' : 'Node'}>
       <div className="grid min-w-0 grid-cols-2 gap-2 @2xl/page:grid-cols-4 @4xl/page:grid-cols-2">
         {head.who !== 'none' && <Tile name="Agent" value={head.who.name} />}
-        {ran !== null ? (
-          <Tile name="Time" value={durationWords(ran.ms, 'minute')} />
-        ) : (
-          head.time !== 'none' && <Tile name={head.time.label} value={head.time.value} note={head.time.note} />
-        )}
+        {!session && <Tile name="Kind" value={KINDS[kind]} />}
+        <TimeTile step={step} head={head} node={node} now={now} />
         {session && head.spend !== 'none' && <SpentTile step={step} spend={head.spend} />}
         {!earlier(step) && <MemoryTile step={step} />}
       </div>
-      <Facts step={step} head={head} session={session} now={now} />
+      <Facts step={step} head={head} session={session} node={node} now={now} />
       {session && (
         <CutButton quiet beside className="mt-1 self-start" {...sessionLink(run.factory, run.id, step.name, tries)}>
           Open the session
@@ -226,27 +285,42 @@ function GateBlock({
   );
 }
 
-/** The steps it is handed on to, each with its state and leading to its page. */
+/** A row of what comes next, in a cut frame. */
+const NextRow = ({ children }: { children: ReactNode }) => (
+  <CutFrame size={12} ground="bg-surface-container">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 p-3">{children}</div>
+  </CutFrame>
+);
+
+/** What comes next: the steps it is handed on to, each with its state and leading to its page; that its route ended the run; or neither. */
 function Next({ run, step, gave, now }: { run: RunDetail; step: StepView; gave: StepPartModel['gave']; now: Date }) {
   const tries = useChosenTries();
   const consumers = gave === 'none' ? [] : gave.consumers;
   const next = [...new Set(consumers.length > 0 ? consumers : nextOf(run, step.name))].filter((name) =>
     run.steps.some((s) => s.name === name),
   );
-  if (next.length === 0) return null;
+  const ends = routeShownOf(run, step)?.rows.some((row) => row.step === null && row.result === 'taken') ?? false;
+  const last = ends ? 'Ends the run' : next.length === 0 ? 'Last step' : null;
   return (
     <Block name="Next">
       <ul className="flex flex-col gap-2">
+        {last !== null && (
+          <li data-next-end>
+            <NextRow>
+              <Body size="medium" component="span">
+                {last}
+              </Body>
+            </NextRow>
+          </li>
+        )}
         {next.map((name) => (
           <li key={name} data-next={name}>
-            <CutFrame size={12} ground="bg-surface-container">
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 p-3">
-                <Body size="medium" component="span" className="min-w-0 font-mono break-words">
-                  <TextLink {...stepLink(run.factory, run.id, name, tries)}>{name}</TextLink>
-                </Body>
-                <StateTag head={stepPartOf(run, name, now).head} />
-              </div>
-            </CutFrame>
+            <NextRow>
+              <Body size="medium" component="span" className="min-w-0 font-mono break-words">
+                <TextLink {...stepLink(run.factory, run.id, name, tries)}>{name}</TextLink>
+              </Body>
+              <StateTag head={stepPartOf(run, name, now).head} />
+            </NextRow>
           </li>
         ))}
       </ul>

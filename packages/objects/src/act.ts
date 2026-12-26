@@ -23,6 +23,7 @@ import {
   type Spec,
 } from './command.ts';
 import { COMMAND_WORDS } from './commands.ts';
+import { EDIT_WORDS } from './commands-client.ts';
 import { COPY_WORDS, DELETE_WORDS, LABEL_WORDS } from './commands-general.ts';
 import { runDeleteQuery } from './delete-switches.ts';
 import { kindRoutesOf } from './discovery.ts';
@@ -36,14 +37,14 @@ import { type GeneralVerb, routeToolOf, type ToolWords, toolWordsOf } from './to
 /** The commands an act may name: a table of their words. */
 export type ActTable = readonly CommandWords[];
 
-/** The commands an act names: every one the client holds, and the general verbs on one object that change it. */
-export const ACT_WORDS: ActTable = [...COMMAND_WORDS, LABEL_WORDS, DELETE_WORDS, COPY_WORDS];
+/** The commands an act names: every one the client holds, the general verbs on one object that change it, and `edit`. */
+export const ACT_WORDS: ActTable = [...COMMAND_WORDS, LABEL_WORDS, DELETE_WORDS, COPY_WORDS, EDIT_WORDS];
 
 /** The arguments of an act by key, each a value: what is typed once every choice is made and every open one filled. */
 type Filled = Readonly<Record<string, ActValue>>;
 
 /** What a line says of an argument by its key: the words of its value, none for a switch given. */
-type Said = Readonly<Record<string, readonly string[]>>;
+export type Said = Readonly<Record<string, readonly string[]>>;
 
 /**
  * What is wrong with an act, the first thing wrong alone, or null for one that may be kept.
@@ -87,6 +88,13 @@ function placeOf(spec: Spec, key: string) {
 /** Whether the argument at `place` takes several values, as a list. */
 const takesMany = (place: Place | undefined) =>
   (place?.by === 'positional' && place.word.takes === 'many') || (place?.by === 'flag' && place.word.many === true);
+
+/**
+ * Whether a command takes several of an argument.
+ * @param spec The command's spec.
+ * @param key The argument's key.
+ */
+export const severalTaken = (spec: Spec, key: string) => takesMany(placeOf(spec, key));
 
 /** Whether one text is of the kind the word takes: a name is no blank. */
 const textFits = (word: Positional | Flag, value: unknown) => typeof value === 'string' && (word.kind !== 'name' || value.trim() !== '');
@@ -135,8 +143,12 @@ function fillings(spec: Spec, act: Act) {
   return [first, ...each.flatMap(({ key, values }) => values.slice(1).map((value) => ({ ...first, [key]: value })))] satisfies Filled[];
 }
 
-/** What a line says of `value`, undefined for a switch that is off. */
-const saidOf = (value: ActValue) => (value === false ? undefined : value === true ? [] : Array.isArray(value) ? value : [String(value)]);
+/**
+ * What a line says of a value, undefined for a switch that is off.
+ * @param value The value given.
+ */
+export const saidOf = (value: string | number | boolean | readonly string[]): readonly string[] | undefined =>
+  value === false ? undefined : value === true ? [] : typeof value === 'object' ? value : [String(value)];
 
 /** Whether the line gives everything `sets` sets, by the words it says. */
 const setsGiven = (sets: Flag['sets'], said: Said) =>
@@ -278,11 +290,21 @@ const PLAIN = /^[A-Za-z0-9_@%+=:,./-]+$/;
 /** `text` as a shell reads it back: as it is where it is plain, else between single quotes. */
 const quoted = (text: string) => (PLAIN.test(text) ? text : `'${text.replaceAll("'", String.raw`'\''`)}'`);
 
-/** What a line shows of an argument: its value, or what is still to be chosen or filled in, between angle brackets. */
-const shownOf = (argument: ActArgument) => {
+/**
+ * What a line shows of an argument: its value, or what is still to be chosen or filled in, between angle brackets.
+ * @param argument The argument of the act.
+ */
+export const shownOf = (argument: ActArgument) => {
   if ('value' in argument) return saidOf(argument.value);
   return ['choice' in argument ? `<${argument.choice.join('|')}>` : `<${argument.open}>`];
 };
+
+/**
+ * The command line that gives `said`, each word quoted for a shell where it needs it.
+ * @param words The command's words.
+ * @param said What the line says of each argument, by its key.
+ */
+export const lineSaying = (words: CommandWords, said: Said) => [CLI, words.name, ...argvOf(words.spec, said).map(quoted)].join(' ');
 
 /**
  * The command line of an act, each word quoted for a shell where it needs it, a choice as `'<a|b>'` and an open argument as `'<word>'`,
@@ -299,7 +321,7 @@ export function actLine(table: ActTable, act: Act) {
       return shown === undefined ? [] : [[key, shown] as const];
     }),
   );
-  return [CLI, words.name, ...argvOf(words.spec, said).map(quoted)].join(' ');
+  return lineSaying(words, said);
 }
 
 /** The tools of each command asked for, read off the `Api` once: neither changes while a process runs. */

@@ -3,13 +3,15 @@
  * refusals an object's verbs and a definition's answer with; and the query every list of the `Api` takes. Shared by every group
  * (`api.ts`, `run-api.ts`, `card-api.ts`, …).
  *
- * A departure from Kubernetes: `metadata` is left out, and `details` carries Nemia's own `users`, `exposed`, `pruned` and `addOns`.
+ * A departure from Kubernetes: `metadata` is left out, and `details` carries Nemia's own `users`, `exposed`, `pruned`, `addOns` and
+ * `remedies`, the ways out of the refusal, which its `message` then leaves out.
  * A second: a cause about a line of a file carries its `line` and `column`, which Kubernetes' `StatusCause` has no field for.
  */
 import { Effect, Schema } from 'effect';
 import { DRY_RUN_ALL } from './commands-flags.ts';
 import { AddOnToMove } from './factory.ts';
 import { API_VERSION } from './meta.ts';
+import { RefusalRemedy } from './remedy.ts';
 import { CAUSE_CODES, KINDS, type StatusReason, STATUS_REASONS } from './words.ts';
 
 /** One thing that made a refusal, as Kubernetes' `StatusCause`: a code, the field it is about and the words. */
@@ -37,7 +39,7 @@ export const StatusCause = Schema.Struct({
 }).annotate({ description: 'One thing that made a refusal: a code, the key it is about, the words and where it sits in a file.' });
 export type StatusCause = typeof StatusCause.Type;
 
-/** What a refusal is about, as Kubernetes' `StatusDetails`, and Nemia's four keys. */
+/** What a refusal is about, as Kubernetes' `StatusDetails`, and Nemia's five keys. */
 export const StatusDetails = Schema.Struct({
   kind: Schema.optionalKey(
     Schema.Literals(KINDS).annotate({ description: 'The kind of the object the refusal is about, where it has one.' }),
@@ -70,11 +72,20 @@ export const StatusDetails = Schema.Struct({
         'Nemia: the add-ons an upgrade must also move, sent back in its addOns to preview it with them; present only where moving them is all that is left.',
     }),
   ),
+  remedies: Schema.optionalKey(
+    Schema.Array(RefusalRemedy).annotate({
+      description:
+        'Nemia: the ways out, the recommended one first; empty or absent where none is known as data, the message then saying what to do.',
+    }),
+  ),
 }).annotate({
   description:
-    'What a refusal is about: the object, what made it refused, what holds it, is exposed or was removed, and what must also move.',
+    'What a refusal is about: the object, what made it refused, what holds it, is exposed or was removed, what must also move, and the ways out.',
 });
 export type StatusDetails = typeof StatusDetails.Type;
+
+/** What a refusal's message says. */
+const MESSAGE_SAYS = 'What went wrong. The ways out are in details.remedies; where there are none, these words say what to do too.';
 
 /**
  * The fields every refusal has, with the ones that are constant for its class built by default, so `new NotFound({ message })` is the
@@ -100,7 +111,7 @@ const statusOf = <const R extends readonly [StatusReason, ...StatusReason[]]>(co
     reason: Schema.Literals(reasons)
       .annotate({ description: "Why, as a closed word, in Kubernetes' StatusReason words." })
       .pipe(Schema.withConstructorDefault(Effect.succeed(reasons[0]))),
-    message: Schema.String.annotate({ description: 'What was refused and what to do next: the command to type or the field to set.' }),
+    message: Schema.String.annotate({ description: MESSAGE_SAYS }),
     details: Schema.optionalKey(StatusDetails).annotate({
       description: 'What the refusal is about and what made it, where it says more than its message.',
     }),
@@ -113,7 +124,7 @@ export class Status extends Schema.Class<Status>('Status')({
   status: Schema.Literal('Failure'),
   code: Schema.Number.annotate({ description: 'The HTTP status of the answer.' }),
   reason: Schema.Literals(STATUS_REASONS).annotate({ description: 'Why, as a closed word, one for each class of refusal.' }),
-  message: Schema.String.annotate({ description: 'What was refused and what to do next: the command to type or the field to set.' }),
+  message: Schema.String.annotate({ description: MESSAGE_SAYS }),
   details: Schema.optionalKey(StatusDetails).annotate({
     description: 'What the refusal is about and what made it, where it says more than its message.',
   }),

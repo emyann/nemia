@@ -4,7 +4,8 @@
  * fix, a hint in words with a link where one exists. A command is said as an act: its name in the commands table and its arguments, each a
  * value, a choice from listed values, or an open one the person fills. Whoever writes a remedy writes no more (`Remedy`); as it is served
  * each act carries the line and the tool call worked out from it (`act.ts`), so nobody writes those beside it. Plain Schemas of JSON,
- * naming no factory, program or check. A setup's own way out is another thing: `ReadinessFix` (`readiness.ts`).
+ * naming no factory, program or check. A refusal answers the same ways out (`RefusalRemedy`), each of which may end with the refused call
+ * made again (`Again`): what changes in it, since only whoever made the call holds the rest. A setup's own way out is another thing: `ReadinessFix` (`readiness.ts`).
  */
 import { Option, Schema } from 'effect';
 import { CONDITION_LINK_FORM, ConditionReason } from './condition-form.ts';
@@ -165,6 +166,50 @@ export const ServedRemedy = Schema.Union(
     'A way out of what blocks: a short name with the commands to run in order, or with a hint in words where no command is the fix.',
 });
 export type ServedRemedy = typeof ServedRemedy.Type;
+
+/** How a refused call is made again, by whoever made it. */
+export const Again = Schema.Struct({
+  command: Schema.String.annotate({ description: 'The command that was refused, by its name in the commands table.' }),
+  args: Schema.Record(Schema.String, ActArgument).annotate({
+    description: 'The arguments to change, by the keys of the command; everything else is given as it was. Empty: call it again as it was.',
+  }),
+  was: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.String).annotate({
+      description:
+        'For an argument given several times, the item of it that was refused and is replaced, by the same key; a key absent here is set, or added to.',
+    }),
+  ),
+  line: Schema.String.annotate({
+    description: 'The command line for whoever does not hold the refused call: what it still needs is between angle brackets, quoted.',
+  }),
+}).annotate({
+  identifier: 'Again',
+  description: 'The refused call made again, by whoever made it: the arguments that change, everything else as it was given.',
+});
+export type Again = typeof Again.Type;
+
+/** A way out of a refusal as it is served: a remedy that may end with the refused call made again. */
+export const RefusalRemedy = Schema.Union(
+  [
+    Schema.Struct({
+      name: remedyName,
+      acts: List(ServedAct).annotate({ description: 'The commands to run first, in order; empty where the call is only made again.' }),
+      again: Schema.optionalKey(Again),
+    }),
+    HINT,
+  ],
+  { mode: 'oneOf' },
+).annotate({
+  identifier: 'RefusalRemedy',
+  description:
+    'A way out of a refusal: a short name with the commands to run in order, then the refused call made again where that is due; or a hint in words.',
+});
+export type RefusalRemedy = typeof RefusalRemedy.Type;
+
+/** A way out of a refusal as a verb says it, before it is judged: `refusalRemedies` (`again.ts`) serves it. */
+export type RefusalFix =
+  | { readonly name: string; readonly acts?: readonly Act[]; readonly again?: Omit<Again, 'line'> }
+  | { readonly name: string; readonly hint: string; readonly link?: string };
 
 /** What a thing that blocks answers. */
 export const Blocker = Schema.Struct({

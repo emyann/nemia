@@ -26,6 +26,7 @@ import {
   type RunResent,
   type RunRefreshed,
   type RunRouted,
+  remediesTyped,
   WAIT_WORDS,
   wholeOf,
 } from 'objects';
@@ -205,6 +206,7 @@ export const conditionLines = ({ condition: c }: RunConditionWritten, runId: str
     : [
         `${runId}  ${step} ${c.name}: ${c.status ?? 'not written'}${saidOf(c)} for try ${c.try}${c.message ? ` — ${c.message}` : ''}`,
         ...(c.link === null ? [] : [`   ${c.link}`]),
+        ...(c.remedies ?? []).map(({ name }, i) => `   ${name}${i === 0 ? '  (recommended)' : ''}`),
         `   the next tick ${c.status === 'True' ? `goes on past ${step}'s check` : c.status === 'False' ? `refuses ${step}'s check, as a failed check is` : `leaves ${step} waiting`}`,
       ];
 
@@ -256,6 +258,7 @@ export async function condition(args: Args) {
   const given = textArg(args, 'try');
   const tried = given === undefined ? (run.status.steps.find((s) => s.name === step)?.current?.try ?? 1) : Number(given);
   const unblock = CHECK_UNBLOCKS.find((u) => u === textArg(args, 'unblock'));
+  const remedies = remediesTyped(textArg(args, 'remedies') ?? '');
   const [subject, link] = [textArg(args, 'subject'), textArg(args, 'link')];
   const written = await asked('condition', (c) =>
     c.runs.condition({
@@ -266,6 +269,7 @@ export async function condition(args: Args) {
         ...(subject === undefined ? {} : { subject }),
         ...(link === undefined ? {} : { link }),
         ...(unblock === undefined ? {} : { unblock }),
+        ...(remedies === undefined ? {} : { remedies }),
       },
     }),
   );

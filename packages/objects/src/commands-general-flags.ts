@@ -80,3 +80,46 @@ export function dashedRefusal(spec: Spec, args: Args) {
   const word = spec.positionals.map((one) => dashed(one.key)).find((one) => one !== undefined);
   return word === undefined ? null : spec.unknown(String(word));
 }
+
+/**
+ * What a verb on one object is typed of: the resource as it is spelt, the object's name (`<resource>/<name>`, or the word after the
+ * resource) and the words after it, the verb's own; undefined where they name no resource or no object, or more than one of either.
+ * @param args The arguments parsed by the verb's spec: `resource`, and the words after it as `name`, `names` or `labels`.
+ */
+export function objectTyped(args: Args) {
+  const after = ['name', 'names', 'labels'].flatMap((key) => args[key] ?? []).map(String);
+  const [resource = '', slashed, ...deeper] = String(args.resource ?? '').split('/');
+  const [second, ...tail] = after;
+  const name = slashed ?? second;
+  if (resource === '' || name === undefined || name === '' || deeper.length > 0) return undefined;
+  return { resource, name, rest: slashed === undefined ? tail : after };
+}
+
+/**
+ * The refusal of words that name no object, for a verb on one object.
+ * @param verb The verb the refusal names.
+ */
+export const objectUnnamed = (verb: string) =>
+  `nemia ${verb}: name a resource and an object, \`nemia ${verb} <resource>/<name>\`; the resources are in \`nemia explain\``;
+
+/**
+ * The refusal of the arguments of a verb on one object, or null: one that starts with a dash (`dashedRefusal`), or no object named.
+ * @param verb The verb the refusal names.
+ * @param spec The verb's spec.
+ * @param args The arguments parsed by it.
+ */
+export const objectRefusal = (verb: string, spec: Spec, args: Args) =>
+  dashedRefusal(spec, args) ?? (objectTyped(args) === undefined ? objectUnnamed(verb) : null);
+
+/**
+ * The refusal of the arguments of a verb that takes one object and no word after it, or null (`objectRefusal`).
+ * @param verb The verb the refusal names.
+ * @param spec The verb's spec.
+ * @param args The arguments parsed by it.
+ */
+export function oneObjectRefusal(verb: string, spec: Spec, args: Args) {
+  const [second] = objectTyped(args)?.rest ?? [];
+  const extra =
+    second === undefined ? null : `nemia ${verb}: ${second} is a second word: \`nemia ${verb} <resource>/<name>\`, one at a time`;
+  return objectRefusal(verb, spec, args) ?? extra;
+}

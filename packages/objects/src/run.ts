@@ -7,9 +7,10 @@
  * (`packages/agent-orchestrator/src/object/run.model.ts`); the words each field is one of are `words.ts`'s.
  *
  * Plain JSON throughout — structs, closed literal unions, arrays, strings, numbers, nulls, no brand and no check but one: a condition's
- * reason (`StepCondition.reason`, `ConditionReason`, in `run-step.ts`), a pattern-checked string with a brand, since its words are the
- * writer's and the closed-state rule refuses a plain string; the brand leaves the document as it is — so effect's OpenAPI writes each
- * into a document that imports back into a Schema decoding the same object.
+ * reason (`StepCondition.reason`, `ConditionReason`, in `condition-form.ts`), a pattern-checked string with a brand, since its words are
+ * the writer's and the closed-state rule refuses a plain string; the brand leaves the document as it is — so effect's OpenAPI writes each
+ * into a document that imports back into a Schema decoding the same object. A step's blocker checks more of what its writer gave
+ * (`remedy.ts`).
  */
 import { Schema } from 'effect';
 import { Actor } from './token.ts';

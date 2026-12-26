@@ -260,10 +260,13 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * It is three more for the kind a gate's file is served with: `resource/index.ts`, `resource/file-type.ts`, the types by extension, and
  * `resource/usage.ts`, which that face re-exports beside it: pure, touching no disk. `agent-orchestrator/workflow`, which reads
  * `gate-files/gate-files.ts` too, is five more: those, and the `usage/usage.ts` and `money/money.ts` the run entry loaded already.
+ *
+ * It is one more for `check/check-remedies.ts`, the ways out Nemia gives a check that did not pass, which the check's face re-exports:
+ * pure, importing nothing but types and touching no disk. `agent-orchestrator/workflow`, which reads that face too, is one more.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 368, effect: 15 },
-  'agent-orchestrator/workflow': { all: 296, effect: 15 },
+  'agent-orchestrator/run': { all: 369, effect: 15 },
+  'agent-orchestrator/workflow': { all: 297, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

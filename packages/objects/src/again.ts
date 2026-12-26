@@ -62,13 +62,16 @@ export function againLine(table: ActTable, again: Again, typed?: Typed) {
 }
 
 /**
- * The line that makes a refused call again with what a person picked of it, for whoever holds the call and not its words: what it still
- * needs stays between angle brackets.
+ * The line that makes a refused call again with what a person picked of it: laid over what the call gave where its holder says it, else
+ * with what changes alone. What it still needs stays between angle brackets.
  * @param table The commands a remedy may name.
  * @param again What changes in the refused call.
  * @param given The values picked, by the keys of what changes.
+ * @param held What the refused call gave, by its command's keys; undefined where its holder does not say it.
  */
-export function againPicked(table: ActTable, again: Again, given: Readonly<Record<string, string | number>>) {
+export function againPicked(table: ActTable, again: Again, given: Readonly<Record<string, string | number>>, held?: Args) {
+  if (held !== undefined)
+    return againLine(table, { ...again, args: actWith(table, again, given).args }, { command: again.command, args: held });
   const words = table.find((w) => w.name === again.command);
   return words === undefined ? again.line : (actLine(table, actWith(table, wholeOf(words, again), given)) ?? again.line);
 }

@@ -1,6 +1,7 @@
 /**
  * The ways out of a refused call as the port says them (`fixesText`): a refused `factory_upgrade` called again, its add-ons the objects
- * that tool takes, a list each given under one key, and a setting's field with what is written ahead of it. The tool is the real table's.
+ * that tool takes, a list each given under one key, what
+ * the call sent kept beside it, and a setting's field with what is written ahead of it. The tool is the real table's.
  */
 import '../../test/harness.ts';
 import { test } from 'vitest';
@@ -37,6 +38,21 @@ const ROWS: readonly (readonly [name: string, words: string, holds: string])[] =
   ['a detach, as the words it takes', said({ detach: { value: ['lint'] } }), 'detach ["lint"],'],
   ['a preview, by the key of the tool', said(DRY), 'dryRun "All",'],
   ['a setting, after its name', said({ sets: { open: 'text', before: 'region=' } }), 'sets region=<text>,'],
+  [
+    'a setting to choose, after its name',
+    said({ sets: { choice: ['true', 'false'], before: 'gated=' } }),
+    'sets one of "gated=true", "gated=false",',
+  ],
+  [
+    'an add-on beside those sent, the list whole',
+    said({ addOns: { value: ['/srv/audit'] } }, { factory: 'acme', addOns: [{ name: 'inspect' }] }),
+    'addOns [{"name":"inspect"},{"path":"/srv/audit"}],',
+  ],
+  [
+    'a setting to give beside those sent',
+    said({ sets: { open: 'text', before: 'region=' } }, { factory: 'acme', sets: ['tone=dry'] }),
+    'sets region=<text> added to those sent,',
+  ],
   ['nothing sent already is said again', said(DRY, { factory: 'acme', dryRun: 'All' }), 'again as it was'],
 ];
 

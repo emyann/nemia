@@ -41,22 +41,24 @@ const openWord = Schema.String.annotate({
   description: 'What the person fills in, named in a few words, such as message; a line says it between angle brackets.',
 }).check(Schema.isPattern(OPEN_FORM, { message: 'An open argument is named by one line of at most 60 characters, with no < or >.' }));
 
-/** The form of what is written ahead of an open argument: one line of 1 to 200 characters with no angle bracket. */
+/** The form of what is written ahead of an argument to give: one line of 1 to 200 characters with no angle bracket. */
 const BEFORE_FORM = /^[^<>\n\r]{1,200}$/;
 
-/** What is written ahead of what the person fills in. */
+/** What is written ahead of what the person picks or fills in. */
 const beforeWord = Schema.String.annotate({
   description:
-    'What is written already ahead of what the person fills in, such as region=, so they give the rest alone; absent where nothing is.',
+    'What is written already ahead of what the person picks or fills in, such as region=, so they give the rest alone; absent where nothing is.',
 }).check(
-  Schema.isPattern(BEFORE_FORM, { message: 'What comes before an open argument is one line of at most 200 characters, with no < or >.' }),
+  Schema.isPattern(BEFORE_FORM, {
+    message: 'What comes before an argument to give is one line of at most 200 characters, with no < or >.',
+  }),
 );
 
 /** An argument of an act: a value, a choice or an open one, and never two of them. */
 export const ActArgument = Schema.Union(
   [
     Schema.Struct({ value: ActValue.annotate({ description: 'The value itself: a text, an amount, true for a switch, or texts.' }) }),
-    Schema.Struct({ choice: choices }),
+    Schema.Struct({ choice: choices, before: Schema.optionalKey(beforeWord) }),
     Schema.Struct({ open: openWord, before: Schema.optionalKey(beforeWord) }),
   ],
   { mode: 'oneOf' },

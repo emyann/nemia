@@ -110,10 +110,14 @@ function oneFits(place: Place, value: unknown) {
 /** Whether a switch, or a value flags only set, stands at `place`: a line has no word there that a person could choose or fill. */
 const wordless = (place: Place) => place.by === 'sets' || place.word.kind === 'switch';
 
+/** The values a choice may take, whole: each after what is written ahead of it. */
+const chosenOf = ({ choice, before }: Extract<ActArgument, { choice: unknown }>) =>
+  before === undefined ? choice : choice.map((one) => `${before}${one}`);
+
 /** Whether what an act gives at `place` is of the kind the command takes there. */
 function argumentFits(place: Place, argument: ActArgument) {
   if ('open' in argument) return !wordless(place);
-  if ('choice' in argument) return !wordless(place) && argument.choice.every((one) => oneFits(place, one));
+  if ('choice' in argument) return !wordless(place) && chosenOf(argument).every((one) => oneFits(place, one));
   const { value } = argument;
   if (!takesMany(place)) return oneFits(place, value);
   return Array.isArray(value) && value.length > 0 && value.every((one) => oneFits(place, one));
@@ -134,7 +138,7 @@ const valuesOf = (spec: Spec, key: string, argument: ActArgument) => {
   const place = placeOf(spec, key);
   if ('value' in argument) return [argument.value];
   if ('open' in argument) return [asTaken(place, standIn(place, argument))];
-  return argument.choice.map((one) => asTaken(place, one));
+  return chosenOf(argument).map((one) => asTaken(place, one));
 };
 
 /** The ways `act` may be filled, as it is judged: each choice tried with the others at their first value. */
@@ -225,7 +229,7 @@ function pluralOf(word: string) {
 /** Whether each resource an argument of the general verb `verb` may name is one the api does it to; one left open may. */
 function resourceFits(verb: GeneralVerb, argument: ActArgument) {
   if ('open' in argument) return true;
-  const named = 'choice' in argument ? argument.choice : [argument.value];
+  const named = 'choice' in argument ? chosenOf(argument) : [argument.value];
   return named.every((one) => {
     const plural = pluralOf(String(one).split('/')[0] ?? '');
     return plural !== undefined && routeFor(verb, plural) !== undefined;
@@ -294,8 +298,8 @@ const PLAIN = /^[A-Za-z0-9_@%+=:,./-]+$/;
 /** `text` as a shell reads it back: as it is where it is plain, else between single quotes. */
 const quoted = (text: string) => (PLAIN.test(text) ? text : `'${text.replaceAll("'", String.raw`'\''`)}'`);
 
-/** What is written ahead of an open argument, as what is made of it carries it: left out where nothing is. */
-const beforeOf = ({ before }: Extract<ActArgument, { open: string }>) => (before === undefined ? {} : { before });
+/** What is written ahead of an argument to give, as what is made of it carries it: left out where nothing is. */
+const beforeOf = ({ before }: Exclude<ActArgument, { value: unknown }>) => (before === undefined ? {} : { before });
 
 /**
  * What a line shows of an argument: its value, or what is still to be chosen or filled in, between angle brackets.
@@ -303,7 +307,7 @@ const beforeOf = ({ before }: Extract<ActArgument, { open: string }>) => (before
  */
 export const shownOf = (argument: ActArgument) => {
   if ('value' in argument) return saidOf(argument.value);
-  return ['choice' in argument ? `<${argument.choice.join('|')}>` : `${argument.before ?? ''}<${argument.open}>`];
+  return [`${argument.before ?? ''}<${'choice' in argument ? argument.choice.join('|') : argument.open}>`];
 };
 
 /**
@@ -386,7 +390,7 @@ function calledWith(tool: ToolWords, given: readonly KeyGiven[]) {
     else if ('choice' in argument) {
       const choice = argument.choice.flatMap((one) => valueAs(item ? 'text' : shape, one) ?? []);
       if (choice.length < argument.choice.length) return null;
-      fill.push({ key, choice: choice.filter((one) => typeof one !== 'boolean'), item });
+      fill.push({ key, choice: choice.filter((one) => typeof one !== 'boolean'), ...beforeOf(argument), item });
     } else {
       const value = valueAs(shape, argument.value);
       if (value === undefined) return null;
@@ -583,7 +587,7 @@ export function actConfirmed(table: ActTable, act: Act) {
 
 /** What is left to give of an argument of an act: the values it is chosen from, or the word that names it and whether it is an amount. */
 export type ActBlank =
-  | { readonly key: string; readonly choice: readonly (string | number)[] }
+  | { readonly key: string; readonly choice: readonly (string | number)[]; readonly before?: string }
   | { readonly key: string; readonly open: string; readonly before?: string; readonly amount: boolean };
 
 /**
@@ -597,7 +601,7 @@ export function actBlanks(table: ActTable, act: Act) {
     if ('value' in argument) return [];
     const blank: ActBlank =
       'choice' in argument
-        ? { key, choice: argument.choice }
+        ? { key, choice: argument.choice, ...beforeOf(argument) }
         : { key, open: argument.open, ...beforeOf(argument), amount: isAmount(spec === undefined ? undefined : placeOf(spec, key)) };
     return [blank];
   });

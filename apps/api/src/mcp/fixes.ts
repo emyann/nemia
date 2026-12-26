@@ -24,13 +24,16 @@ export const FIXES_MOST = 8_000;
 const givenWords = (key: string, argument: ActArgument) => {
   if ('value' in argument) return `${key} ${JSON.stringify(argument.value)}`;
   return 'choice' in argument
-    ? `${key} one of ${argument.choice.map((one) => JSON.stringify(one)).join(', ')}`
+    ? `${key} one of ${argument.choice.map((one) => JSON.stringify(argument.before === undefined ? one : `${argument.before}${one}`)).join(', ')}`
     : `${key} ${argument.before ?? ''}<${argument.open}>`;
 };
 
 /** One key of a tool call left to give, in the words of `givenWords`. */
 const fillWords = ({ key, choice, open, before }: ActCall['fill'][number]) =>
-  givenWords(key, choice === undefined ? { open: open ?? key, ...(before === undefined ? {} : { before }) } : { choice: [...choice] });
+  givenWords(key, {
+    ...(choice === undefined ? { open: open ?? key } : { choice: [...choice] }),
+    ...(before === undefined ? {} : { before }),
+  });
 
 /** The fields the objects of a schema hold, those of each of its alternatives, or of a list's items; none where it takes no object. */
 const FieldsOf = Schema.Struct({
@@ -93,14 +96,29 @@ const byToolKey = (tool: CalledTool, { command, args, was }: Again) => {
 /** `value` short enough to name what is replaced, which whoever made the call holds whole. */
 const shortened = (value: string) => (value.length <= 100 ? value : `${value.slice(0, 99)}…`);
 
+/** The items `sent` gave of `key`; none where it gave no list there. */
+const itemsSent = (sent: Readonly<Record<string, unknown>>, key: string) => {
+  const given: unknown = sent[key];
+  const items: readonly unknown[] = Array.isArray(given) ? given : [];
+  return items;
+};
+
+/** What `key` is given again: a list the call sent is said whole, with what a fix adds; what is left to give is said to be added to it. */
+const changedWords = (tool: CalledTool, items: readonly unknown[], key: string, argument: ActArgument, replaced: string | undefined) => {
+  const words = keyWords(tool, key, argument);
+  if (replaced !== undefined) return `${words} in place of ${JSON.stringify(shortened(replaced))}`;
+  if (items.length === 0) return words;
+  if (!('value' in argument)) return `${words} added to those sent`;
+  const added = [argument.value].flat().map((one) => (takesGiven(tool, key) ? givenAs(one) : one));
+  const held = new Set(items.map((one) => JSON.stringify(one)));
+  return `${key} ${JSON.stringify([...items, ...added.filter((one) => !held.has(JSON.stringify(one)))])}`;
+};
+
 /** The refused call made again: the keys to change, and what each takes the place of. */
 const againWords = (tool: CalledTool, sent: Readonly<Record<string, unknown>>, again: Again) => {
   const changed = byToolKey(tool, again)
     .filter(([, { argument }]) => !isSent(argument, sent))
-    .map(([key, { argument, replaced }]) => {
-      const words = keyWords(tool, key, argument);
-      return replaced === undefined ? words : `${words} in place of ${JSON.stringify(shortened(replaced))}`;
-    });
+    .map(([key, { argument, replaced }]) => changedWords(tool, itemsSent(sent, key), key, argument, replaced));
   return changed.length === 0
     ? `call ${tool.name} again as it was`
     : `call ${tool.name} again with ${changed.join(' and ')}, everything else as it was`;

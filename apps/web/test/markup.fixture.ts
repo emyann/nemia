@@ -384,13 +384,13 @@ export const commandsOf = (step: string) => ({
   commands: { approve: `nemia approve r-1 ${step}`, retry: `nemia retry r-1 ${step}`, say: `nemia say r-1 ${step}` },
 });
 
-/** The Decide section's answers for `offers`, and the notes of `asked`, rendered inside the query client their asks are made with. */
-export const offersMarkup = (offers: Answer[], asked: Array<{ step: string; try: number; note: string | null }> = []) =>
+/** The Decide section's answers for `offers`, rendered inside the query client their asks are made with. */
+export const offersMarkup = (offers: Answer[]) =>
   renderToStaticMarkup(
     createElement(
       QueryClientProvider,
       { client: new QueryClient() },
-      createElement(Answering.Offers, { runId: 'r-1', offers, asked, steps: [...offers, ...asked].map((o) => commandsOf(o.step)) }),
+      createElement(Answering.Offers, { runId: 'r-1', offers, steps: offers.map((o) => commandsOf(o.step)) }),
     ),
   );
 

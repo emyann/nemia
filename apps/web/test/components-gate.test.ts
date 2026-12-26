@@ -258,7 +258,7 @@ test('the Decide section copies its commands and runs none: a button per command
 
 test('a step a check stopped: its fixes first, and the row of its own controls folded under them; with nothing to press, the row alone', () => {
   const row = (blocking: readonly Blocking[]) =>
-    offersMarkup([{ step: 'turn', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, blocking }], []);
+    offersMarkup([{ step: 'turn', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, blocking }]);
   const blocker = { reason: 'CheckFailed' as const, message: 'No label matches.', remedies: [], pressable: true };
   const stopped = row([{ check: 'turn', try: 1, blocker }]);
   assert.match(stopped, /<li data-fixes="turn"[\s\S]*data-fold="other-way"/);
@@ -275,23 +275,19 @@ const touches = (cls: string, form: string) => form.split(' ').some((c) => cls.s
 /** Whether `cls` is drawn as a wait on a person: the yours container whole, and nothing of a failure's. */
 const drawnYours = (cls: string) => holds(cls, container.yours) && !touches(cls, container.failure);
 
-test("the answers: a box for a step that asks, Try again for a refused check with a recheck, its box closed while a recheck is chosen — and a try asked, `wf get runs`'s note", () => {
-  const html = offersMarkup(
-    [
-      { step: 'implement', case: 'answer', kind: 'retry', needs: 'Which database?', questions: [] },
-      { step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, blocking: [] },
-      { step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, blocking: [] },
-      { step: 'docs', case: 'try-again', kind: 'retry', recheck: false, unfinished: false, blocking: [] },
-    ],
-    [{ step: 'plan', try: 2, note: 'try 2 asked (--continue, with your answer) — the next tick files it' }],
-  );
+test('the answers: a box for a step that asks, Try again for a refused check with a recheck, its box closed while a recheck is chosen', () => {
+  const html = offersMarkup([
+    { step: 'implement', case: 'answer', kind: 'retry', needs: 'Which database?', questions: [] },
+    { step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, blocking: [] },
+    { step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, blocking: [] },
+    { step: 'docs', case: 'try-again', kind: 'retry', recheck: false, unfinished: false, blocking: [] },
+  ]);
   assert.match(html, /^<section aria-label="Answer"/);
   const rows = new Map(
-    [
-      ...html.matchAll(
-        /<li [^>]*?(?:data-offer="([^"]+)" data-kind="([^"]+)"|data-asked="true") data-step="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g,
-      ),
-    ].map((m) => [m[3], { offer: m[1] ? [m[1], m[2]] : 'asked', html: m[4] }]),
+    [...html.matchAll(/<li [^>]*?data-offer="([^"]+)" data-kind="([^"]+)" data-step="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => [
+      m[3],
+      { offer: [m[1], m[2]], html: m[4] },
+    ]),
   );
   assert.deepEqual(
     [...rows].map(([name, { offer }]) => [name, offer]),
@@ -300,7 +296,6 @@ test("the answers: a box for a step that asks, Try again for a refused check wit
       ['theme', ['try-again', 'retry']],
       ['lint', ['try-again', 'retry']],
       ['docs', ['try-again', 'retry']],
-      ['plan', 'asked'],
     ],
   );
   const said = (name: string) => textsOf(/<(p|div) data-said="true"[^>]*>([\s\S]*?)<\/\1>/.exec(rows.get(name)!.html)![2]).join(' ');
@@ -357,14 +352,6 @@ test("the answers: a box for a step that asks, Try again for a refused check wit
     ['fresh', false],
   ]);
 
-  assert.deepEqual(
-    textsOf(rows.get('plan')!.html),
-    ['plan', 'try 2 asked (--continue, with your answer) — the next tick files it'],
-    'asked: what `wf get runs` says of it',
-  );
-  assert.deepEqual(buttons('plan'), [], 'and nothing to press');
-
-  assert.equal(boxes('plan'), 0);
   assert.doesNotMatch(html, /data-refused/);
 });
 

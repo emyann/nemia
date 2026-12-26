@@ -63,6 +63,7 @@ export const waitKindOf: Record<StepState, WaitKind | null> = {
   waiting: null,
   'waiting-for-slot': null,
   queued: null,
+  'answer-sent': null,
   held: null,
   cancelled: null,
   skipped: null,
@@ -73,7 +74,7 @@ export const waitKindOf: Record<StepState, WaitKind | null> = {
 
 /** A step of a row as the words read it: its name, its codes, and its check's verdict. */
 type CodedStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'verdict'> &
-  Partial<Pick<RunView['steps'][number], 'check' | 'checks' | 'queuedFor' | 'now' | 'join'>>;
+  Partial<Pick<RunView['steps'][number], 'check' | 'checks' | 'queuedFor' | 'pendingAsk' | 'now' | 'join'>>;
 
 /** What the words read of a row of the light answer: of each step its name and its codes, and of the run who it waits on. */
 type WaitingRow = Pick<RunView, 'cancelledAt' | 'holding' | 'waiting' | 'waitingOnYou'> & { steps: ReadonlyArray<CodedStep> };
@@ -338,7 +339,8 @@ const namedAt = (states: ReturnType<typeof railStates>, name: string | null | un
   name ? states.findIndex((step) => step.name === name) : -1;
 
 /**
- * Where among `states` stands the step a row draws: the one its wait on a person names; else, where a join of it is open, the join on
+ * Where among `states` stands the step a row draws: the one its wait on a person names; else the one a person's answer is
+ * sent to and not picked up; else, where a join of it is open, the join on
  * which alone the run waits (`on: 'parts'`), or the step still at work or queued beside it; else the first not done. -1 for none.
  * @param row The run's row: what it waits on, and the join of it that is open.
  * @param states Its steps, as the rail states them.
@@ -347,6 +349,8 @@ const namedAt = (states: ReturnType<typeof railStates>, name: string | null | un
 function drawnAt(row: NowRow, states: ReturnType<typeof railStates>, wait: Wait | null) {
   const named = namedAt(states, wait?.step);
   if (named >= 0) return named;
+  const sent = wait === null ? states.findIndex(({ state }) => state === 'answer-sent') : -1;
+  if (sent >= 0) return sent;
   const join = wait === null ? namedAt(states, row.joining?.step) : -1;
   const beside =
     join < 0 || row.on === 'parts'
@@ -423,7 +427,8 @@ export function agoWords(at: Date, now: Date) {
  */
 export const railStates = (
   steps: ReadonlyArray<
-    Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'> & Partial<Pick<RunView['steps'][number], 'queuedFor'>>
+    Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'> &
+      Partial<Pick<RunView['steps'][number], 'queuedFor' | 'pendingAsk'>>
   >,
   cancelled: boolean,
   held: boolean,
@@ -448,7 +453,7 @@ export const stepSaid = (step: Partial<Pick<RunView['steps'][number], 'sent' | '
 export const railSaid = (
   steps: ReadonlyArray<
     Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'> &
-      Partial<Pick<RunView['steps'][number], 'queuedFor' | 'sent' | 'join'>>
+      Partial<Pick<RunView['steps'][number], 'queuedFor' | 'pendingAsk' | 'sent' | 'join'>>
   >,
   cancelled: boolean,
   held: boolean,

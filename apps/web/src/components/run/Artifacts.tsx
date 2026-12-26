@@ -13,7 +13,7 @@ import { when } from '../step/Facts';
 import { FilesFrame } from '@/components/look';
 
 /**
- * Bytes as a person reads them, as the CLI's `decide` prints a file's size and the CLI's `prune` a worktree's (`sizeOf`).
+ * Bytes as a person reads them, as the CLI's `prune` prints a worktree's size (`sizeOf`).
  *
  * @param bytes the size, in bytes
  */

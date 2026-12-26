@@ -287,8 +287,9 @@ const refusedOf = ({ denied }: Pick<StepView, 'denied'>) => ({ calls: denied?.wo
  * budget reads as any such check — and a try of either that files a session is refused without the raise.
  * A step whose check failed, past a loop its work can go back to (`sendBack`), is offered that beside the check run again, in place of a
  * session of its own. None where the package takes none: the target of a loop held on its budget goes again with its looping step's round,
- * whose row that is. None for a join, whose stopped part's own run is what is tried again or released. None for a step whose next try a
- * person already asked for: that is a note (`askedOf`). Nothing on a run called off, and nothing on a run a person holds (the CLI's
+ * whose row that is. None for a join, whose stopped part's own run is what is tried again or released. None for a step a person's ask
+ * is sent of and not picked up: that is drawn sent (`sentAt`, lib/sent.ts). Nothing on a run called off, and nothing on a run a person
+ * holds (the CLI's
  * `hold`): the package refuses every one of these verbs on it (`heldRefusal`), so an offer would be a button that fails. A run without
  * `holding` is taken for one nobody holds. A torn-down run that kept its files is offered what each step's own state waits for
  * (`askTaken`), since the api names no step of it as waiting: a new try cuts its worktree again.
@@ -298,7 +299,7 @@ export function offersOf(run: Offerable) {
   const calledOff = run.cancelledAt !== null;
   const held = run.holding != null;
   return run.steps.flatMap<Offer>((step) => {
-    if (step.asked || step.reason === 'AwaitingPart') return [];
+    if (step.pendingAsk || step.reason === 'AwaitingPart') return [];
     if (atHarness(step)) return calledOff || held ? [] : [{ step: step.name, case: 'continue', kind: 'retry' }];
     const state = stepState(step, false, false);
     if (!askTaken({ calledOff, held, ...askedFacts(run, step.name, state) })) return [];
@@ -337,18 +338,6 @@ export function offersOf(run: Offerable) {
     if (answers === 'enough') return [{ step: step.name, case: 'enough', kind: 'approve' }];
     return [];
   }) satisfies Offer[];
-}
-
-/**
- * The try a person asked for of `step`, which the next tick files, as the CLI `ls`'s note says it — none for a step nobody asked a try
- * of, and none on a run called off or held, which files nothing. A note beside the step, never an offer: there is nothing left to choose.
- * @param run The run's detail: its steps, when it was called off and who holds it.
- * @param step The step's name.
- */
-export function askedOf(run: Offerable, step: string) {
-  if (run.cancelledAt !== null || run.holding != null) return null;
-  const asked = run.steps.find((s) => s.name === step);
-  return asked?.asked ? { try: asked.asked.try, note: asked.note } : null;
 }
 
 /**

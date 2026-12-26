@@ -40,12 +40,12 @@ export function gateOfSummary(
 
 /**
  * The same gate off a run's detail, for one step: the inspector's and the node's. Null unless the step waits at its gate on you, on a run
- * nobody called off.
+ * nobody called off, and none while an answer to it is sent and not picked up.
  * @param run The run's detail: its calling off and its gates on you.
  * @param step The step asked about: its name, and whether it holds at a gate.
  */
-export function gateOfStep(run: Pick<RunDetail, 'cancelledAt' | 'waitingOnYou'>, step: Pick<StepView, 'name' | 'approve'>) {
-  if (run.cancelledAt !== null || !step.approve || !run.waitingOnYou.includes(step.name)) return null;
+export function gateOfStep(run: Pick<RunDetail, 'cancelledAt' | 'waitingOnYou'>, step: Pick<StepView, 'name' | 'approve' | 'pendingAsk'>) {
+  if (run.cancelledAt !== null || step.pendingAsk || !step.approve || !run.waitingOnYou.includes(step.name)) return null;
   return { step: step.name };
 }
 

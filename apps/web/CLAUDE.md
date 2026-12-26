@@ -511,7 +511,7 @@ here.
   for, and only the gate's press sends them, whole: a decline whose words are still being written leaves its file unanswered; a viewer who may not answer is drawn the files with no answer, press or words.
 - A step her message links to (`/runs/<run>?step=<step>`, read by `broughtOf` in `lib/stepLink.ts`) is drawn under her words by
   `components/nemia/chat/ChatBrought.tsx` from the run's page's own parts, never a copy: `Gate`, Decide's `AnswerRow`, `Continue`,
-  `AskedRow`. Which one is `broughtPart` (`lib/brought.ts`, proved by `contracts/brought.contract.ts`), off the run's page's own reads.
+  `SentAsk`. Which one is `broughtPart` (`lib/brought.ts`, proved by `contracts/brought.contract.ts`), off the run's page's own reads.
 - A proposal her message links to (`/factories/<factory>/proposals/<name>`, read by `proposalLinkOf` in `lib/proposalLink.ts`, held to
   the link `nemia.md` teaches by `tools/guards/test/proposal-link.test.ts`) is drawn under her words by `components/nemia/chat/ChatProposal.tsx`
   from the proposal page's own part, `components/gate/ProposalCard.tsx`, never a copy, in its `form` (`page`, or `chat` at 440 px: the title, each object folded, the decision and a link to the whole diff). The part lays out by its own width, `@container/proposal`: two columns from 960 px, else a stack in the order its `data-proposal-section` blocks name (head, text, changes, decision, diffs, facts). Its Status box is `statusBoxOf`'s (`lib/proposalStatus.ts`, proved by `contracts/proposal-status.contract.ts`); its Approve, Decline and Propose undo are objects' `PROPOSAL_OFFERS`, and what each object changes is read once by `useProposalFields`. Her action ask, the chat event kind `proposal`, is `ChatActions`.

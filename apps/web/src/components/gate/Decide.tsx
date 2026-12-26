@@ -166,25 +166,19 @@ function DecisionParts({ runId, decision, run = null }: DecisionProps) {
   );
 }
 
-/** A step whose next try a person asked for, as the Answer section notes it (`askedOf`). */
-type AskedNote = { step: string; try: number; note: string | null };
-
 /**
  * What the board can answer for each step waiting on you (`offersOf`), a row a step, each pressing the step's own command (`kind`) with
  * the words its case says (`OFFERS`): a step whose closeout asks questions as data is answered by choosing (`QuestionsForm`), a raise
  * with its amount (`RaiseRow`), a loop out of rounds approved as it stands (`EnoughRow`), every other a try (`OfferRow`). Each is made by
- * the api through the package's own verb, which writes the ask and nothing else; the next tick files what follows. Then a note for each
- * step whose next try is already asked.
+ * the api through the package's own verb, which writes the ask and nothing else; the next tick files what follows.
  */
 export function Offers({
   runId,
   offers,
-  asked = [],
   steps,
 }: {
   runId: string;
   offers: readonly Answer[];
-  asked?: readonly AskedNote[];
   steps: readonly Pick<StepView, 'name' | 'commands'>[];
 }) {
   const lineOf = (offer: Answer) => steps.find((s) => s.name === offer.step)?.commands[offer.kind] ?? '';
@@ -196,9 +190,6 @@ export function Offers({
       <ul className="space-y-3">
         {offers.map((offer) => (
           <AnswerRow key={offer.step} runId={runId} offer={offer} line={lineOf(offer)} />
-        ))}
-        {asked.map((one) => (
-          <AskedRow key={one.step} step={one.step} said={one.note ?? `try ${one.try} asked`} />
         ))}
       </ul>
     </section>

@@ -4,7 +4,7 @@
  *
  * The facts are the board's own reads of the run, each the one the run's page already makes: whether the run has the step, whether it
  * waits at its gate on the person (`gateOfStep`, the board's one `Gate`), why the run's page offers it an answer (`offersOf`'s
- * case, a row of the Decide section or the banner's Continue), and whether a try of it is asked already (`askedOf`). The part is the
+ * case, a row of the Decide section or the banner's Continue), and whether an answer to it is sent already (`sentAt`). The part is the
  * one the run's page draws for that state, so the chat never offers an answer the run's page does not, and a step answered elsewhere
  * reads as answered.
  */
@@ -19,14 +19,14 @@ export type BroughtFacts = {
   readonly atGate: boolean;
   /** Why the run's page offers the step an answer (`offersOf`'s case for it), null where it offers none. */
   readonly offer: OfferCase | null;
-  /** Whether a try of the step is asked already, which the tick files (`askedOf`). */
+  /** Whether an answer to the step is sent and the run has not picked it up yet (`sentAt`). */
   readonly asked: boolean;
 };
 
 /**
  * The part drawn: `missing`, the run has no such step; `gate`, the board's one gate (`Gate`); `answer`, the Decide section's row for
- * the step's offer; `continue`, the banner's Continue for a session the harness blocked; `asked`, the note of a try asked already
- * (`AskedRow`); `settled`, the step's state and note, nothing to answer.
+ * the step's offer; `continue`, the banner's Continue for a session the harness blocked; `asked`, the answer sent already, its
+ * button greyed (`SentAsk`); `settled`, the step's state and note, nothing to answer.
  */
 export type BroughtPart = 'missing' | 'gate' | 'answer' | 'continue' | 'asked' | 'settled';
 

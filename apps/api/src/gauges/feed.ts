@@ -1,6 +1,7 @@
 /** The workflow feed followed, as server-sent events: every line the tick writes, relayed as it is written. */
 import { type Context, type Duration, Effect, Stream } from 'effect';
 import {
+  asksMovedSince,
   BOOKMARK_EVERY,
   FeedDoor,
   feedCursorRead,
@@ -18,6 +19,7 @@ import {
 } from 'agent-orchestrator';
 import { BadRequest, type FeedStreamEvent, Invalid } from 'objects';
 import type { BeatsShape } from '../layer.ts';
+import { StoreRoot } from '../store.ts';
 
 /** One event of the stream, as objects' `FeedStreamEvent` says it. */
 type SSEMessage = FeedStreamEvent;
@@ -141,6 +143,26 @@ const messageOf = (f: Followed) =>
  */
 export const OPENED: SSEMessage = { event: 'opened', data: '' };
 
+/** How often a stream looks for a person's ask no line has said yet, where no beat is given. */
+const ASKS_BEAT = '1 second';
+
+/**
+ * The runs with an ask of a person's they have not picked up, each an `asked` event as the stream opens, then the moment an ask is
+ * written, before the pass that acts on it writes a line. A read that fails says nothing, and the next beat reads from the same place.
+ */
+const askedEvents = (beat: Duration.Input) => {
+  const at = { head: 0 };
+  return Stream.tick(beat).pipe(
+    Stream.mapEffect(() => asksMovedSince(at.head).pipe(Effect.catchCause(() => Effect.succeed({ runs: [], head: at.head })))),
+    Stream.tap(({ head }) =>
+      Effect.sync(() => {
+        at.head = head;
+      }),
+    ),
+    Stream.flatMap(({ runs }) => Stream.fromIterable(runs.map((run) => ({ event: 'asked', data: { run } }) satisfies SSEMessage))),
+  );
+};
+
 /**
  * The feed from `from` as the stream's events (`messageOf`), read by the package's live reader (`followFeed`) on the runtime it runs on:
  * a line an event, and a failed read said once as `unreadable` and cleared by `readable`. The reader is held in the stream's scope and let
@@ -151,6 +173,8 @@ export const OPENED: SSEMessage = { event: 'opened', data: '' };
  * Beside the lines, where the stream has read to every `bookmarkEvery` (`bookmark`), merged in rather than written by a fiber of its own,
  * so the one run of this stream stays the socket's one writer; the tick's first beat is dropped, since it comes at subscription and no
  * bookmark precedes the first line. The merge halts with the lines: a feed that ends or fails ends the stream, bookmarks and all.
+ * A stream that follows every line says a person's asks beside them (`askedEvents`); one that selects lines, or reads the feed once,
+ * does not.
  *
  * @param from the id of the feed's row to read from
  * @param selectors the selectors a line must be taken by, none for every line
@@ -189,7 +213,9 @@ export const feedEvents = (
   );
   const merged = Stream.merge(lines, bookmarks, { haltStrategy: 'left' });
   return until === undefined
-    ? merged
+    ? selectors.length > 0
+      ? merged
+      : Stream.merge(merged, askedEvents(beat ?? ASKS_BEAT), { haltStrategy: 'left' })
     : Stream.concat(
         merged,
         Stream.suspend(() => Stream.make(bookmark(at.cursor))),
@@ -292,6 +318,7 @@ export const feedOpened = (
         : [{ event: 'expired', id: feedCursorText(expired.end), data: { message: expired.message } } satisfies SSEMessage];
     const relayed = feedEvents(from, selectors, BOOKMARK_EVERY, beats.feed, until).pipe(
       Stream.catch((err) => Stream.make(unreadable(err, false))),
+      Stream.provideService(StoreRoot, home),
       Stream.provideContext(context),
     );
     return Stream.concat(Stream.fromIterable([OPENED, ...hints, ...said]), relayed);

@@ -1,6 +1,6 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { Option, Schema } from 'effect';
-import { FeedStreamLine, FeedStreamUnreadable } from 'objects';
+import { FeedStreamAsked, FeedStreamLine, FeedStreamUnreadable } from 'objects';
 import type { FeedSignal } from '../../contracts/feed-move.contract.ts';
 import type { FeedStatus } from './feedStatus.ts';
 import { feedMove } from './feedMove.ts';
@@ -206,6 +206,9 @@ const browserTimers: Timers = { set: (f, ms) => setTimeout(f, ms), clear: (t) =>
 /** Decodes a line event's data by `objects`' `FeedStreamLine`, none where it does not. */
 const lineOf = Schema.decodeUnknownOption(Schema.fromJsonString(FeedStreamLine));
 
+/** The run an `asked` event says a person asked something of, decoded by `objects`' `FeedStreamAsked`: none where it does not decode. */
+const askedRunOf = (data: string) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(FeedStreamAsked))(data))?.run;
+
 /** Whether an `unreadable` event says the api reads again, decoded by `objects`' `FeedStreamUnreadable`: none where it does not decode. */
 const retryingOf = (data: string) =>
   Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(FeedStreamUnreadable))(data))?.retrying;
@@ -278,6 +281,8 @@ const gathered = (sink: FeedSink, frames: Frames, timers: Timers) => {
  * (`unreadable`, not `retrying`) and the api ends the response: closed then, on the `error` fired as the response ends, or after
  * `END_GRACE_MS` — never on the event itself, which aborts a request answered in full (`follow`) — and opened again from the end.
  * A listener of a stream closed and replaced does nothing with what that stream still dispatches.
+ * An `asked` event, a person's ask of a run before the run picks it up, reads the run again as a step's line does; it is no line, and moves
+ * no cursor.
  * An event whose data does not decode by `objects`' schema of it (`FeedStreamLine`, `FeedStreamUnreadable`) is left out, as an event
  * of a name it does not listen to is.
  *
@@ -316,6 +321,10 @@ export function followFeed(open: (start: FeedStart) => StreamLike, sink: FeedSin
       if (keys.length) reads.arrive(keys);
     };
     for (const event of ['run', 'step', 'removed', 'daemon', 'store', 'factory'] as const) s.addEventListener(event, read(event));
+    s.addEventListener('asked', (message) => {
+      const run = askedRunOf(message.data);
+      if (current() && run !== undefined) reads.arrive(keysOf('step', run));
+    });
     s.addEventListener('open', () => {
       if (!current()) return;
       opened = true;

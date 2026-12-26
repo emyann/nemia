@@ -45,3 +45,40 @@ export const Waiting: StoryObj<typeof meta> = {
     await expect(getComputedStyle(row).boxShadow).toBe('none');
   },
 };
+
+/** The first run's answers sent and not picked up yet, the others still waiting. */
+const [FIRST, ...OTHERS] = DRAWN_RUNS.waiting;
+const ONE_SENT = {
+  ...DRAWN_RUNS,
+  waiting: [
+    'steps' in FIRST
+      ? {
+          ...FIRST,
+          steps: FIRST.steps.map((step) =>
+            FIRST.waitingOnYou.includes(step.name)
+              ? { ...step, pendingAsk: { act: 'approve' as const, at: '2026-12-25T10:00:00.000Z' } }
+              : step,
+          ),
+        }
+      : FIRST,
+    ...OTHERS,
+  ],
+};
+
+/** A run whose answer is sent says so, with the look's wait and no yellow, beside those that still wait. */
+export const Sent: StoryObj<typeof meta> = {
+  render: () => (
+    <QueryClientProvider client={seeded([[openRunsQuery().queryKey, ONE_SENT]])}>
+      <div style={{ width: 328 }}>
+        <WaitingBar />
+      </div>
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findAllByRole('link');
+    const sent = canvasElement.querySelectorAll('[data-sent]');
+    await expect(sent).toHaveLength(1);
+    await expect(sent[0].closest('[data-wait-edge]'), 'no yellow edge').toBeNull();
+    await expect(canvasElement.querySelectorAll('[data-waits-for]')).toHaveLength(ONE_SENT.waiting.length - 1);
+  },
+};

@@ -198,6 +198,11 @@ export const PERSON: Record<StepState, PersonWords> = {
     meaning: 'Filed, and waits for room on the machine to start.',
     ...NONE,
   },
+  'answer-sent': {
+    rail: 'sent',
+    meaning: 'Your answer is sent. The run picks it up next.',
+    ...NONE,
+  },
   held: {
     rail: 'held',
     meaning: 'A person holds the run.',

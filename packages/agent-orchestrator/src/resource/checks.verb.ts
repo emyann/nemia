@@ -113,15 +113,17 @@ const refusedIn =
   };
 
 /**
- * The stderr of every refused check of the run, every try's — the current one's and each one its record keeps behind it — read through
+ * The stderr of every refused check of `steps`, every try's — the current one's and each one its record keeps behind it — read through
  * the engine's `output`, which observes no harness. A check that kept no stderr, or never started, has none; one the engine could not
  * give its stream of is said why, with the command that reads it from the command line.
  * @param e The engine the streams are read through.
  * @param run The run whose checks are read.
  * @param views The engine's views of the run's tasks, by task id.
+ * @param steps The names of the steps whose checks are read, every step on the record where none are given.
  */
-export async function refusedStderr(e: Engine, run: Run, views: Views) {
-  const ids = Object.values(run.steps)
+export async function refusedStderr(e: Engine, run: Run, views: Views, steps: readonly string[] = Object.keys(run.steps)) {
+  const ids = steps
+    .flatMap((name) => run.steps[name] ?? [])
     .flatMap((r) => [r.check?.taskId, ...(r.tries ?? []).map((t) => t.check?.taskId)])
     .filter(refusedIn(views));
   const read = await Promise.all(

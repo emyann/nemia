@@ -425,6 +425,12 @@ export const FeedStreamUnreadable = Schema.Struct({
 }).annotate({ description: 'A read of the feed that failed.' });
 export type FeedStreamUnreadable = typeof FeedStreamUnreadable.Type;
 
+/** An `asked` event's data: the run a person asked something of. */
+export const FeedStreamAsked = Schema.Struct({
+  run: Schema.String.annotate({ description: "The run's id: read it again, its step carries the ask (`pendingAsk`)." }),
+}).annotate({ description: "A person's ask of a run, said before the run picks it up." });
+export type FeedStreamAsked = typeof FeedStreamAsked.Type;
+
 /** An `expired` event's data: why the cursor was not read from, and that the stream starts again from the feed's end. */
 export const FeedStreamExpired = Schema.Struct({
   message: Schema.String.annotate({ description: "Why the cursor expired, and that the stream starts again from the feed's end." }),
@@ -445,7 +451,8 @@ const feedSaid = <E extends FeedStreamEventName, D extends Schema.Top>(event: E,
 
 /**
  * One event of the feed's stream, by its name (`FEED_STREAM_EVENTS`), its data the JSON of what it says: a line as the feed wrote it
- * (`FeedStreamLine`) with its id the cursor after it; a hint (`FeedStreamHint`); a failed read (`FeedStreamUnreadable`); `{}` for
+ * (`FeedStreamLine`) with its id the cursor after it; a person's ask of a run (`FeedStreamAsked`), which is no line and has no id; a hint
+ * (`FeedStreamHint`); a failed read (`FeedStreamUnreadable`); `{}` for
  * `readable`; the feed's end as the cursor to read on from, once a cursor expired (`FeedStreamExpired`); and nothing for `opened`
  * and for `bookmark`, whose id is where the stream has read to.
  */
@@ -464,6 +471,7 @@ export const FeedStreamEvent = Schema.Union([
     event: Schema.Literal('opened').annotate({ description: "The event's name: the stream's first, which a reader skips." }),
     data: Schema.Literal('').annotate({ description: 'Empty.' }),
   }),
+  feedSaid('asked', FeedStreamAsked, 'The JSON of the run asked.'),
   feedSaid('hint', FeedStreamHint, 'The JSON of the hint.'),
   feedSaid('unreadable', FeedStreamUnreadable, 'The JSON of why the read failed.'),
   feedSaid('readable', Schema.Struct({}), 'The JSON `{}`.'),

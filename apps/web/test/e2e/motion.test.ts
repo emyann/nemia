@@ -917,7 +917,7 @@ test(
     await opened(id, false, async (page) => {
       await playedAgain(page, id);
       await page.getByRole('button', { name: 'Read again' }).click();
-      await page.locator('[data-run-ask="asked"]').waitFor();
+      await page.locator('[data-run-ask="sent"]').waitFor();
       await framesFor(page, 100);
       assert.deepEqual(await played(page), [], 'the step stopped waiting on them');
       await page.getByRole('button', { name: 'Read again' }).click();
@@ -1065,7 +1065,10 @@ test("a switch's cut opens once a press and closes once, in 300 ms; under reduce
 
 test("a refused command's words unfold under it from the press, and under reduced motion are drawn at once", WAITED, async () => {
   const again = async (page: Page) => {
-    await page.getByRole('button', { name: /Labels/ }).first().click();
+    await page
+      .getByRole('button', { name: /Labels/ })
+      .first()
+      .click();
     await page.getByRole('option', { name: 'work=docs' }).click();
     await page.waitForFunction(() => document.querySelectorAll('[data-fix-refused]').length === 1);
     return pressed(page, '[data-fix-press]', '[data-fix-commands]:has(li[data-sent]) [data-fix-refused]', '[data-fix-commands]', 90);

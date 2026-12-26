@@ -160,7 +160,7 @@ const KIND_OF: Record<Exclude<StepPhase, 'pending' | 'stopped'>, StepKind> = {
  */
 export function kindOf(phase: StepPhase, state: StepState, ran: boolean) {
   if (phase === 'failed' && waitsOnPerson(state, false)) return 'gate';
-  if (phase === 'pending' || phase === 'stopped' || state === 'held') return ran ? 'done' : 'come';
+  if (phase === 'pending' || phase === 'stopped' || state === 'held' || state === 'answer-sent') return ran ? 'done' : 'come';
   return KIND_OF[phase];
 }
 

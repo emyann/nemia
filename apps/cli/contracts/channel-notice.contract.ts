@@ -29,21 +29,14 @@ export type ChannelMeta = {
   readonly via?: string;
   readonly call?: string;
   readonly try?: string;
+  readonly questions?: string;
+  readonly to_do?: string;
 };
-
-/** What blocks, as an event says it: the message whole, and the name of the recommended fix where there is one. */
-export type ToldBlocker = { readonly message: string; readonly remedy?: string };
-
-/**
- * An event as the session is told it: `objects`' Event, with what blocks where it says so. `Event` alone, and this and `ToldBlocker` gone,
- * once `objects` has the field.
- */
-export type ToldEvent = Event & { readonly blockers?: readonly ToldBlocker[] };
 
 /** What a channel's notification says of one event: its body and its attributes. */
 export type ChannelNotice = { readonly content: string; readonly meta: ChannelMeta };
 
-const channelNoticeSpec = spec<(event: ToldEvent) => ChannelNotice>({
+const channelNoticeSpec = spec<(event: Event) => ChannelNotice>({
   ensures: {
     theSentenceLeadsTheBody: {
       description: 'The body of the tag opens with the sentence the feed wrote for a person',
@@ -79,6 +72,12 @@ const channelNoticeSpec = spec<(event: ToldEvent) => ChannelNotice>({
         output.meta.on === event.on &&
         output.meta.via === event.via &&
         output.meta.call === event.call,
+    },
+    itCountsWhatIsAskedExactlyWhenTheEventDoes: {
+      description: 'How many questions and how many things to do are asked of a person are attributes exactly when the event counts them',
+      condition: ({ input: [event], output }) =>
+        (output.meta.questions === undefined) === (event.questions === undefined) &&
+        (output.meta.to_do === undefined) === (event.toDo === undefined),
     },
     itSaysTheTryExactlyWhenTheEventHasOne: {
       description: 'The try of a denied call is said exactly when the event carries one',

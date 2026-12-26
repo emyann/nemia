@@ -64,6 +64,11 @@ const signed = {
   source: Schema.optional(Schema.String),
   message: Schema.optional(Schema.String),
   call: Schema.optional(Schema.String),
+  blockers: Schema.optional(
+    Schema.Array(Schema.Struct({ reason: Schema.optional(Schema.String), message: Schema.String, remedy: Schema.optional(Schema.String) })),
+  ),
+  questions: Schema.optional(Schema.Finite),
+  toDo: Schema.optional(Schema.Finite),
   request: Schema.optional(
     Schema.Struct({
       subject: Schema.Struct({ kind: Schema.String, name: Schema.String }),

@@ -238,7 +238,7 @@
     },
     {
       "term": "Waits",
-      "meaning": "`person` on a line that waits on a person: every reason of phase waiting, and `Failed` and `CheckFailed`, from the reason table alone (`PERSON_WAITS`), never from a note.",
+      "meaning": "`person` on a line that waits on a person: every reason of phase waiting, and `Failed` and `CheckFailed`, from the reason table alone (`PERSON_WAITS`), never from a note. A step's line that carries it also says what blocks the step and how many questions and how many other things it asks of the person (`Asked`, `packages/agent-orchestrator/src/feed/asked.ts`).",
       "type": "PERSON_WAITS"
     },
     {

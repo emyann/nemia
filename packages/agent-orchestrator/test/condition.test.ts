@@ -214,6 +214,50 @@ test('a False written for the try is said by the row at once, its check not run 
   assert.match(row.note ?? '', /ci-green.*the build is red at abc$/);
 });
 
+test('a False with a fix is one line of the feed, whole with the fix’s name: another fix is one more, and its check’s task ending is none', async () => {
+  const w = await signedOff();
+  const message = 'No release label.\n\nThe release notes are built from it:\n- minor\n- patch';
+  const refuse = (name: string) =>
+    runWith(
+      w.e,
+      CONDITION.handler({
+        runId: w.id,
+        step: 'implement',
+        condition: 'ci-green',
+        status: 'False',
+        try: 1,
+        message,
+        reason: Schema.decodeUnknownSync(ConditionReason)('NoLabel'),
+        unblock: 'person',
+        remedies: [
+          { name, acts: [{ command: 'label', args: { resource: { value: `runs/${w.id}` }, labels: { value: ['release=minor'] } } }] },
+        ],
+        caller: OWNER,
+      }),
+    );
+  Object.assign(w.e, { tick: () => Effect.succeed({ tasks: 0, actions: [], running: {}, views: [] }), tallied: undefined });
+  const saidAfter = async (passes: number) => {
+    for (let n = 0; n < passes; n += 1) await runWith(w.e, tickRun());
+    return readFeed(ROOT, 0).lines.filter((l) => isRunLine(l) && l.run === w.id && l.step === 'implement' && l.reason === 'CheckFailed');
+  };
+  await refuse('Label it');
+  const [line, ...more] = await saidAfter(2);
+  assert.deepEqual(more, []);
+  assert.equal(line?.waits, 'person');
+  assert.deepEqual(line?.blockers, [{ reason: 'NoLabel', message, remedy: 'Label it' }]);
+  assert.deepEqual([line?.questions, line?.toDo], [0, 0]);
+  await refuse('Say its release');
+  const again = await saidAfter(2);
+  assert.deepEqual(
+    again.map((l) => l.blockers?.map((b) => b.remedy)),
+    [['Label it'], ['Say its release']],
+  );
+  w.b.settle(checks(w)[0] ?? '', 'failed', { exitCode: 1 });
+  const ended = await saidAfter(2);
+  assert.match((await rowOf(w))?.message ?? '', /failed/);
+  assert.equal(ended.length, 2, 'the check’s task ending words the note anew, and the stop is the same one');
+});
+
 test('a condition written again after its False refused the step is judged again: one new try, no retries spent, no session filed', async () => {
   const w = await signedOff();
   await write(w, 'False', 1, 'the build is red', 'person');

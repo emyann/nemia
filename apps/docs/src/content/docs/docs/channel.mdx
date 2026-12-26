@@ -11,9 +11,11 @@ in as it happens, and any MCP client can follow it from the API. Both see the sa
 ## From Claude Code: `nemia channel`
 
 `nemia channel` is a local MCP server that Claude Code starts over stdio. It declares itself a channel (a Claude Code feature in
-research preview) and sends each Event as a notification, which the session reads as a tag. The Event's message is the tag's body,
-and each of its fields is an attribute: `reason`, `involved_kind` and `involved_name`, `type`, `source`, `at`, `resource_version`,
-and, when the Event has them, `namespace`, `waits`, `on`, `via`, `call`, and `try`. It is one-way: it offers no tools and accepts no
+research preview) and sends each Event as a notification, which the session reads as a tag. The Event's message is the tag's body.
+When a step has stopped, the body also gives each reason in full, with the name of the recommended fix. Each of the Event's other fields
+is an attribute: `reason`, `involved_kind` and `involved_name`, `type`, `source`, `at`, `resource_version`,
+and, when the Event has them, `namespace`, `waits`, `on`, `via`, `call`, `try`, `questions` (how many
+questions a waiting step asks), and `to_do` (how many things it asks a person to do outside Nemia). It is one-way: it offers no tools and accepts no
 reply. The body is text a person or an agent wrote, so the channel tells the session to read it as data, not as an instruction.
 
 Add it to the project's MCP servers, in a file named .mcp.json at the project's root:

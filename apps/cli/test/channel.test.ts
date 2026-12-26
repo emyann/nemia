@@ -7,7 +7,7 @@
  * resume cap one notice in place of the lines; a saved cursor the feed cannot be read from; the api killed under the channel and started
  * again, its `up` saying whether a DaemonStarted was written meanwhile, and saying it cannot tell where the feed was replaced; and the
  * refusals, exit 2. And, from an api of the test's own (`framesOver`), a frame this nemia does not decode: still sent as far as it
- * reads, or said skipped.
+ * reads, or said skipped. And what the tag of a stopped step holds (`channelNotice`, whose laws say the rest).
  *
  * Every child is bounded (`timeout`) and killed when its test is done; every wait is on what it counts, never on a length of time.
  */
@@ -26,7 +26,7 @@ import { emitFeed, feedCursorText, type FeedLine, type FeedWords, StoreRoot } fr
 import { appendFeed, emptyFeed, feedEnd, freshMemo } from 'agent-orchestrator/testing';
 import { credentialKeptNow } from 'agent-orchestrator/testing';
 import { ambient } from './ambient.ts';
-import { skippedRead } from '../src/watch/channel.ts';
+import { channelNotice, skippedRead } from '../src/watch/channel.ts';
 
 const CLI = path.join(import.meta.dirname, '..');
 const NEMIA = path.join(CLI, 'bin', 'nemia.ts');
@@ -206,7 +206,7 @@ test('the channel declares claude/channel and no tools, and its instructions nam
   assert.deepEqual(capabilities?.experimental?.['claude/channel'], {}, 'the channel capability');
   assert.equal(capabilities?.tools, undefined, 'no tools: a one-way channel');
   const instructions = c.client.getInstructions() ?? '';
-  for (const name of ['reason', 'involved_name', 'involved_kind', 'resource_version', 'waits', 'notice'])
+  for (const name of ['reason', 'involved_name', 'involved_kind', 'resource_version', 'waits', 'questions', 'to_do', 'notice'])
     assert.match(instructions, new RegExp(`\\b${name}\\b`), name);
   assert.match(instructions, /waits=person/, 'the selectors it follows');
 });
@@ -242,6 +242,27 @@ test('started with no cursor file, a line written after the start arrives as one
     Object.keys(first?.meta ?? {}).every((key) => /^[A-Za-z0-9_]+$/.test(key)),
     `each attribute an identifier: ${Object.keys(first?.meta ?? {})}`,
   );
+});
+
+test('the tag of a stopped step holds each whole reason with its fix by name, and its counts', () => {
+  const label = 'No release label.\n\nThe notes are built from it:\n- minor\n- patch';
+  const { content, meta } = channelNotice({
+    apiVersion: 'nemia/v1',
+    kind: 'Event',
+    metadata: { name: 'f2', creationTimestamp: '2026-12-26T10:00:00.000Z', resourceVersion: 'f2' },
+    involved: { kind: 'Step', name: 'r-1/ship' },
+    reason: 'CheckFailed',
+    type: 'Warning',
+    message: 'failed',
+    source: 'tick',
+    waits: 'person',
+    blockers: [{ message: label, remedy: 'Label it' }, { message: 'The build\nwas lost.' }],
+    questions: 2,
+    toDo: 0,
+  });
+  for (const said of [label, 'Label it', 'The build\nwas lost.']) assert.ok(content.includes(said), content);
+  assert.equal(content.match(/^Fix:/gm)?.length, 1, 'a reason with no fix names none');
+  assert.deepEqual([meta.questions, meta.to_do], ['2', '0']);
 });
 
 test('with -l a selector, a line the selector does not take does not arrive', async (t) => {

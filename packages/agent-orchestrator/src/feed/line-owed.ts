@@ -1,0 +1,42 @@
+/**
+ * Whether the feed owes a line for a run or a step, by what it said of it last (`lineOwed`, proved by contracts/line-owed.contract.ts),
+ * read off two words of the feed as it keeps them (`owed`). Pure.
+ */
+import type { EventBlocker } from 'objects';
+import type { LineOwed } from '../../contracts/line-owed.contract.ts';
+
+/**
+ * Whether a line is owed: always where the word is new; else by what blocks, where both lines say it, whatever the note and at rest or
+ * not; else by a note that moved, while the run is not at rest.
+ * @param last What the feed said of it last, or null where it has said nothing.
+ * @param now What the pass judged of it.
+ * @param atRest Whether the pass found the run at rest, whose notes moving alone are a change of wording.
+ */
+export const lineOwed: LineOwed = (last, now, atRest) => {
+  if (last === null || last.word !== now.word) return true;
+  if (last.blockers !== null && now.blockers !== null) return last.blockers !== now.blockers;
+  return !atRest && last.note !== now.note;
+};
+
+/**
+ * What blocks as one text, its fields in a fixed order, so a line read back compares equal to the line written; null where nothing does.
+ */
+const blockersText = (blockers: readonly EventBlocker[] | undefined) =>
+  blockers === undefined || blockers.length === 0
+    ? null
+    : JSON.stringify(blockers.map(({ reason, message, remedy }) => [reason ?? null, message, remedy ?? null]));
+
+/** A word the feed keeps, as this choice reads it: its note, and what blocks. */
+type Said = { readonly word: string; readonly note?: string; readonly blockers?: readonly EventBlocker[] };
+
+/** `said` as `lineOwed` compares it. */
+const comparedOf = ({ word, note, blockers }: Said) => ({ word, note: note ?? null, blockers: blockersText(blockers) });
+
+/**
+ * Whether the feed owes a line for `now`, having said `last` of the same thing last (`lineOwed`).
+ * @param last What the feed keeps of it, or undefined where it has said nothing.
+ * @param now What the pass judged of it.
+ * @param atRest Whether the pass found the run at rest.
+ */
+export const owed = (last: Said | undefined, now: Said, atRest: boolean) =>
+  lineOwed(last === undefined ? null : comparedOf(last), comparedOf(now), atRest);

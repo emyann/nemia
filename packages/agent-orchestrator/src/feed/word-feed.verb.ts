@@ -18,6 +18,7 @@ import { engineWord, killedMemoryOf, parkedOf, startErrorOf } from '../views/vie
 import { denialText, type TaskView } from '../runtime-client.ts';
 import { taskTryOf, turnTryOf, type Run } from '../record/record.ts';
 import { holdsOf, type ParentRun, type Wait } from '../wait/wait.ts';
+import { blockersSaid } from '../resource/checks.verb.ts';
 import { runLabels, stepLabels } from '../telemetry/telemetry.ts';
 import type { Assessment } from '../tick/assess.ts';
 import type { RunSlot } from '../cap/cap.ts';
@@ -80,6 +81,10 @@ export function wordFeed(
       step: (name) => {
         const step = steps.find((s) => s.name === name);
         return { ...(step ? stepLabels(run, step) : { run: run.id, step: name }), ...run.labels };
+      },
+      blockersOf: (name, reason) => {
+        const step = steps.find((s) => s.name === name);
+        return step ? blockersSaid(run, step, views, reason === 'AwaitingCondition' ? now : undefined) : [];
       },
       denials: denialsOf(run, r),
       acts: [...actsOf(run), ...behindOf(behind)],

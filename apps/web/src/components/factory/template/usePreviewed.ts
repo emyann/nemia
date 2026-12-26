@@ -14,7 +14,7 @@ import { upgradePicked, upgradeRemade } from '@/lib/upgradeAgain';
 type Asked = { ask: FactoryUpgradeWrite; pressed: boolean };
 
 /** What was last refused, a preview or a filing, with the ask it answers. */
-type Refused = { ask: FactoryUpgradeWrite; of: 'preview' | 'filing'; error: Error };
+export type Refused = { ask: FactoryUpgradeWrite; of: 'preview' | 'filing'; error: Error };
 
 /**
  * The preview and the filing of an upgrade of `factory`. A refused filing drops the plan, so the person previews again. A way out pressed
@@ -66,7 +66,7 @@ export function usePreviewed(factory: string, onFiled?: () => void) {
     of,
     refusal: refusalOf(
       error,
-      upgradeRemade((picked) => preview.mutate({ ask: upgradePicked(ask, picked), pressed: true }), pressing),
+      upgradeRemade(ask, (picked) => preview.mutate({ ask: upgradePicked(ask, picked), pressed: true }), pressing),
     ),
   });
   return {

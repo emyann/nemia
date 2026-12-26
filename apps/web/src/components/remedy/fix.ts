@@ -6,6 +6,7 @@ import {
   ACT_WORDS,
   type Act,
   type ActBlank,
+  type Args,
   actBlanks,
   actConfirmed,
   actJudged,
@@ -51,7 +52,10 @@ export const givenAt = (fix: Commands) =>
 
 /** The value a blank takes from what was typed or picked, after what is written ahead of it; undefined where it is none it takes. */
 const valueOf = (blank: ActBlank, text = '') => {
-  if ('choice' in blank) return blank.choice.find((one) => String(one) === text);
+  if ('choice' in blank) {
+    const picked = blank.choice.find((one) => String(one) === text);
+    return picked === undefined || blank.before === undefined ? picked : `${blank.before}${picked}`;
+  }
   if (blank.amount) return dollarsOf(text);
   return text.trim() === '' ? undefined : `${blank.before ?? ''}${text}`;
 };
@@ -93,8 +97,9 @@ type AgainFilled = { readonly blanks: readonly ActBlank[]; readonly line: string
  * The refused call of a fix with what was given of it, after its commands; undefined where the fix makes none again.
  * @param fix The fix: its commands, whose places come before the call's, and the call.
  * @param given What was given.
+ * @param held What the refused call gave, by its command's keys; undefined where its page does not say it.
  */
-export const againOf = (fix: Commands, given: Given) => {
+export const againOf = (fix: Commands, given: Given, held?: Args) => {
   const { acts, again } = fix;
   if (again === undefined) return undefined;
   const blanks = actBlanks(ACT_WORDS, again);
@@ -110,7 +115,7 @@ export const againOf = (fix: Commands, given: Given) => {
   });
   return {
     blanks,
-    line: againPicked(ACT_WORDS, again, filled),
+    line: againPicked(ACT_WORDS, again, filled, held),
     picked: Object.keys(filled).length === blanks.length ? picked : null,
   } satisfies AgainFilled;
 };

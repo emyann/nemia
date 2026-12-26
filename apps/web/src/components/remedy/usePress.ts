@@ -37,7 +37,7 @@ export function usePress(fix: Commands, press: BlockedPress, last: boolean, onOu
   const [given, setGiven] = useState<Given>(() => givenAt(fix));
   const [taken, setTaken] = useState<readonly string[]>([]);
   const commands = filledOf(fix.acts, given, press.namespace);
-  const again = againOf(fix, given);
+  const again = againOf(fix, given, press.again?.given);
   const run = useMutation({
     onMutate: () => onOut(true),
     mutationFn: async () => {

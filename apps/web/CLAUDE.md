@@ -151,7 +151,8 @@ here.
 
 **A write the api refused is drawn by `RefusalBox`** (`src/components/remedy`), from what `refusalOf` (`src/lib/refusal.ts`) reads of the
 error: its words, and its ways out by `LazyBlocked`, never `Blocked` itself. The page that holds the refused call hands `refusalOf` how to
-make it again (`Remake`): which of the command's arguments it can change (`keys`) and which it gives by itself (`holds`). Its `make` is
+make it again (`Remake`): which of the command's arguments it can change (`keys`) and which it gives by itself (`holds`), and,
+where the command has words for them, what the call gave (`given`), so the line drawn above the press is the whole call. Its `make` is
 handed every argument the way out changes, a value the fix says as well as one the person gave, so the page's own mutation or query draws
 the answer; one that names any other argument is typed, never sent short. A page that keeps the refusal drawn until that answer comes says
 its call is `out`: the press made waits, and the others with it. A press of no command reads nothing again. The box goes

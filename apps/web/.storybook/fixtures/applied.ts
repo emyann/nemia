@@ -332,7 +332,7 @@ export const STUCK: DryRefusal = ({ detach = [] }) =>
 /** The settings `mill` 2.1.0 requires with no default, one to fill and one to choose, and the way out that sets each. */
 const REQUIRED = {
   region: again('Set region', { sets: { open: 'text', before: 'region=' } }),
-  nightly: again('Set nightly', { sets: { choice: ['nightly=true', 'nightly=false'] } }),
+  nightly: again('Set nightly', { sets: { choice: ['true', 'false'], before: 'nightly=' } }),
 };
 
 /** The refusal of an upgrade of `mill` that gives no value for a setting it requires, until each has one. */

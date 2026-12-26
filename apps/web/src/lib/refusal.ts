@@ -2,7 +2,7 @@
  * A refusal of a write as a page holds it: the api's words, its ways out, and how the page makes the refused call again with what a person
  * picks of them. The page that asked is the one that still holds the call.
  */
-import { type Again, againValues, type RefusalRemedy } from 'objects';
+import { type Again, againValues, type Args, type RefusalRemedy } from 'objects';
 import { WriteRefusal } from './api/read.ts';
 
 /**
@@ -19,6 +19,8 @@ export type Remake = {
   readonly keys: readonly string[];
   /** The arguments the page gives by itself whatever is pressed, such as what the call is of; what a fix says of them changes nothing. */
   readonly holds?: readonly string[];
+  /** What the refused call gave, by the command's keys, so the line drawn is the whole call; none draws what changes alone. */
+  readonly given?: Args;
   /** Makes it again with every argument the fix changes, everything else as it was. */
   readonly make: (picked: readonly Picked[]) => void;
   /** Whether a call a press made is still out: that press waits on it, and the others with it. */

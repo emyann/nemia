@@ -49,8 +49,8 @@ export const SettingsGiven: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-fix-of="Set region"]')).toBeNull());
     await expect(filed.previewed).toEqual({ to: '2.1.0', sets: ['region=eu'] });
     await waitFor(() => expect(document.activeElement).toContainElement(canvasElement.querySelector('[data-refused]')));
-    await userEvent.click(await view.findByRole('button', { name: /Sets/ }));
-    await userEvent.click(await within(document.body).findByRole('option', { name: 'nightly=true' }));
+    await userEvent.click(await view.findByRole('button', { name: /^nightly/ }));
+    await userEvent.click(await within(document.body).findByRole('option', { name: 'true' }));
     await userEvent.click(view.getByRole('button', { name: 'Set nightly' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-upgrade-plan]')).not.toBeNull());
     await expect(filed.previewed).toEqual({ to: '2.1.0', sets: ['region=eu', 'nightly=true'] });

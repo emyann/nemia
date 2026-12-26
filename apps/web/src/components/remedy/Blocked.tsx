@@ -59,7 +59,7 @@ function Blanks({ filled, given, onGiven }: { filled: readonly Pick<Filled, 'bla
         return 'choice' in blank ? (
           <CutSelect
             key={at}
-            label={labelOf(blank.key)}
+            label={blank.before?.replace(/[\s=:]+$/, '') ?? labelOf(blank.key)}
             choices={blank.choice.map((one) => ({ id: String(one), label: String(one) }))}
             value={given[at] ?? ''}
             onChange={set}

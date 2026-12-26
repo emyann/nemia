@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CatalogItem, CatalogShape, FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
 import { CutSelect, CutTextField, Moving, MovingGroup, Pending, PendingLine } from '@/components/look';
-import { RefusalBox } from '@/components/remedy/RefusalBox';
 import { Body, Button, Checkbox, SideSheet, Tag, Title, snackbar } from '@/components/ui/ds';
 import { focusRing } from '@/components/ui/ds/utils';
 import { APPLY_EVERY_MS, factoriesQuery, factoryNamesQuery, fileUpgrade, previewUpgrade } from '@/lib/api/factories';
@@ -12,6 +11,7 @@ import { catalogAddAsk } from '@/lib/catalogAdd';
 import { type Picked, refusalOf } from '@/lib/refusal';
 import { upgradePicked, upgradeRemade } from '@/lib/upgradeAgain';
 import { addOnLine, PlanOffer, UpgradeRefused } from '../factory/template/UpgradePreview';
+import type { Refused } from '../factory/template/usePreviewed';
 
 /** The sheet stands at the window's right, as the frame's: the kit's 360 pixel floor is lifted so a phone's width holds it. */
 const AT_THE_RIGHT = 'ml-auto min-w-0';
@@ -104,7 +104,7 @@ type Presses = {
   readonly count: number;
   readonly picks: readonly (readonly Picked[])[];
   readonly given: string;
-  readonly refused: Error | null;
+  readonly refused: Refused | null;
 };
 
 /** No way out pressed: what a factory just picked is asked with. */
@@ -153,7 +153,8 @@ function useAddFlow(shape: CatalogShape, catalog: string, item: Pick<CatalogItem
     placeholderData: (last: FactoryUpgradePlan | undefined, asked) => (asked?.queryKey[2] === presses.count ? last : undefined),
   });
   const pressing = presses.count > 0 && presses.given === given && preview.isPending;
-  const refused = pressing ? presses.refused : preview.error;
+  const asked = ask === null ? {} : askPressed(ask, presses);
+  const read = preview.error && ({ ask: asked, of: 'preview', error: preview.error } satisfies Refused);
   const tick = (start: Suggested, checked: boolean) => {
     const key = keyOf(start);
     setTicked(checked ? [...ticked, key] : ticked.filter((one) => one !== key));
@@ -174,12 +175,12 @@ function useAddFlow(shape: CatalogShape, catalog: string, item: Pick<CatalogItem
     edited: draft.trim() !== given,
     isTicked: (start: Suggested) => ticked.includes(keyOf(start)),
     tick,
-    ask: ask === null ? null : askPressed(ask, presses),
+    ask: asked,
     preview,
     pressing,
-    refused,
-    press: (picked: readonly Picked[]) =>
-      setPresses({ count: presses.count + 1, picks: [...presses.picks, picked], given, refused: refused ?? null }),
+    refused: pressing ? presses.refused : read,
+    press: (picked: readonly Picked[], refused: Refused) =>
+      setPresses({ count: presses.count + 1, picks: [...presses.picks, picked], given, refused }),
   };
 }
 
@@ -265,33 +266,88 @@ function useFocusAfter(pending: boolean) {
 /** What the sheet adds: one item of a catalog of a shape. */
 type Added = { shape: CatalogShape; catalog: string; item: Pick<CatalogItem, 'kind' | 'name'> };
 
+/** What a filing sends: the factory, the ask previewed and its plan's digest. */
+type Filing = { readonly factory: string; readonly ask: FactoryUpgradeWrite; readonly plan: string };
+
+/**
+ * The filing of the plan shown, and its refusal while what it sent is still what is asked: another factory, name or start drops it.
+ * @param factory The factory picked.
+ * @param ask What the add asks of it now.
+ * @param onFiled Told the factory the add was filed to, once the factories are read again.
+ */
+function useFiling(factory: string, ask: FactoryUpgradeWrite, onFiled: (factory: string) => void) {
+  const queryClient = useQueryClient();
+  const { mutate, reset, error, variables, isPending } = useMutation({
+    mutationFn: (sent: Filing) => fileUpgrade(sent.factory, { ...sent.ask, plan: sent.plan }),
+    onSuccess: async (_done, sent) => {
+      await queryClient.invalidateQueries({ queryKey: ['factories'], refetchType: 'all' });
+      rereadCatalogs(queryClient, sent.factory);
+      onFiled(sent.factory);
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: ['upgrade-plan'] }),
+  });
+  const standing = variables?.factory === factory && JSON.stringify(variables.ask) === JSON.stringify(ask);
+  return {
+    file: (plan: FactoryUpgradePlan) => mutate({ factory, ask, plan: plan.next.digest }),
+    drop: reset,
+    pending: isPending,
+    refused: error !== null && standing ? ({ ask, of: 'filing', error } satisfies Refused) : null,
+  };
+}
+
+/**
+ * The refusal of the add's dry run or of its filing, with its ways out, each of which previews what was refused again.
+ * @param props.factory The factory picked.
+ * @param props.refused What was refused; null for nothing.
+ * @param props.press Previews it again with what a way out changes.
+ * @param props.pressing Whether that preview is still out.
+ * @param props.line What takes the focus of a press refused again.
+ */
+function AddRefused({
+  factory,
+  refused,
+  press,
+  pressing,
+  line,
+}: {
+  factory: string;
+  refused: Refused | null;
+  press: (picked: readonly Picked[], from: Refused) => void;
+  pressing: boolean;
+  line: React.RefObject<HTMLDivElement | null>;
+}) {
+  const remade = refused && upgradeRemade(refused.ask, (picked) => press(picked, refused), pressing);
+  return (
+    <UpgradeRefused
+      factory={factory}
+      refused={refused && remade && { of: refused.of, refusal: refusalOf(refused.error, remade) }}
+      line={line}
+      notFiled="Not filed"
+    />
+  );
+}
+
 /**
  * The form that previews and files the add: the factory to add it to, the name its workflow takes, each suggested start as a checkbox,
  * what it brings, what it relies on and what runs on the machine, all read from the api's dry run. A change of factory, of name or of
- * start asks a new dry run, and Add files only the plan of the ask shown. A refusal shows its ways out, each a press that previews the add
- * again; what answers it then takes the focus of the press that went.
+ * start asks a new dry run, and Add files only the plan of the ask shown. A refusal, of the dry run or of the filing, shows its ways out,
+ * each a press that previews the add again: it stays drawn until that is answered, and what answers it then takes the focus of the press
+ * that went.
  * @param props.onFiled Told the factory the add was filed to, once the factories are read again.
  * @param props.onClose Closes the sheet.
  */
 function AddForm({ shape, catalog, item, onFiled, onClose }: Added & { onFiled: (factory: string) => void; onClose: () => void }) {
-  const queryClient = useQueryClient();
   const flow = useAddFlow(shape, catalog, item);
-  const { factory, ask, preview, pressing, refused } = flow;
+  const { factory, ask, preview, pressing } = flow;
   const { line, pressed } = useFocusAfter(pressing);
-  const remade = upgradeRemade((picked) => {
+  const filing = useFiling(factory, ask, onFiled);
+  const refused = flow.refused ?? filing.refused;
+  const press = (picked: readonly Picked[], from: Refused) => {
     pressed();
-    flow.press(picked);
-  }, pressing);
-  const filed = useMutation({
-    mutationFn: (plan: FactoryUpgradePlan) => fileUpgrade(factory, { ...ask, plan: plan.next.digest }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['factories'], refetchType: 'all' });
-      rereadCatalogs(queryClient, factory);
-      onFiled(factory);
-    },
-    onError: () => queryClient.invalidateQueries({ queryKey: ['upgrade-plan'] }),
-  });
-  const plan = refused === null ? preview.data : undefined;
+    filing.drop();
+    flow.press(picked, from);
+  };
+  const plan = refused?.of === 'preview' || pressing ? undefined : preview.data;
   const current = plan !== undefined && !preview.isPlaceholderData && !preview.isFetching && !flow.edited;
   return (
     <>
@@ -299,7 +355,10 @@ function AddForm({ shape, catalog, item, onFiled, onClose }: Added & { onFiled: 
         label="Factory"
         choices={(flow.names ?? []).map((name) => ({ id: name, label: name }))}
         value={factory}
-        onChange={flow.setPicked}
+        onChange={(name) => {
+          filing.drop();
+          flow.setPicked(name);
+        }}
         placeholder={flow.names === undefined ? 'Reading' : flow.names.length === 0 ? 'No factory' : undefined}
       />
       {item.kind === 'workflow' && (
@@ -319,30 +378,23 @@ function AddForm({ shape, catalog, item, onFiled, onClose }: Added & { onFiled: 
           <PendingLine at="now">Reading what it changes</PendingLine>
         </div>
       )}
-      <UpgradeRefused
-        factory={factory}
-        refused={refused && { of: 'preview', refusal: refusalOf(refused, remade) }}
-        line={line}
-        notFiled="Not filed"
-      />
-      <RefusalBox
-        refusal={filed.error && refusalOf(filed.error, remade)}
-        not="Not filed"
-        of="filing"
-        namespace={factory}
-        onDone={filed.reset}
-      />
+      <AddRefused factory={factory} refused={refused} press={press} pressing={pressing} line={line} />
       <MovingGroup>
         {plan !== undefined && (
           <Moving key="plan" moved="card" className="min-w-0">
-            <div ref={line} tabIndex={-1} className={focusRing({ className: 'flex min-w-0 flex-col gap-4' })} data-upgrade-plan>
+            <div
+              {...(refused === null ? { ref: line } : {})}
+              tabIndex={-1}
+              className={focusRing({ className: 'flex min-w-0 flex-col gap-4' })}
+              data-upgrade-plan
+            >
               <PlanSections plan={plan} isTicked={flow.isTicked} tick={flow.tick} />
             </div>
           </Moving>
         )}
       </MovingGroup>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        {current ? <PlanOffer plan={plan} press={() => filed.mutate(plan)} pending={filed.isPending} label="Add" /> : <span />}
+        {current ? <PlanOffer plan={plan} press={() => filing.file(plan)} pending={filing.pending} label="Add" /> : <span />}
         <Button variant="outlined" onPress={onClose}>
           Cancel
         </Button>

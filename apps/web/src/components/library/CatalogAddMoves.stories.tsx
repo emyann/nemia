@@ -1,9 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { http } from 'msw';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { Body } from '@/components/ui/ds';
 import { factoryNamesQuery } from '@/lib/api/factories';
-import { BEHIND, filed, MOVES, PLANNED_MOVES, STUCK, upgradeHandler } from '../../../.storybook/fixtures/applied';
+import { BEHIND, filed, MOVES, PLANNED_MOVES, STALE, STUCK, upgradeHandler } from '../../../.storybook/fixtures/applied';
 import { addPlan } from '../../../.storybook/fixtures/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { phone } from '../../../.storybook/phone';
@@ -86,6 +87,7 @@ export const NeedsAddOns: Story = {
     const open = await picked('data-fix-press');
     await expect(open.querySelector('[data-blocked-message]')).toHaveTextContent('weigh-twice 2.0.0 → 2.2.0');
     await expect(open.querySelector('[data-upgrade-press]')).toBeNull();
+    await expect(open.querySelector('[data-refused]')).toHaveTextContent(`--block ${WRITER.name}`);
     atRest();
   },
 };
@@ -169,9 +171,73 @@ export const WindowBack: Story = {
   },
 };
 
+/** What holds the dry runs of a story until it lets them go. */
+const held: { until: Promise<void> | null; go: () => void } = { until: null, go: () => undefined };
+
+/** Holds each dry run asked from now. */
+const hold = () => {
+  held.until = new Promise((go) => {
+    held.go = go;
+  });
+};
+
+/** The api with a filing refused since its plan has moved, a dry run answered once it is let go. */
+const REFUSED_FILING = [
+  http.post('/api/factories/:name/upgrade', async ({ request }) => {
+    if (new URL(request.url).searchParams.has('dryRun')) await held.until;
+  }),
+  upgradeHandler(addPlan({ addOns: [{ ...WRITER, to: '1.0.0' }] }), STALE),
+];
+
+/** The open sheet, once the filing of the add to forge is refused. */
+const filingRefused = async () => {
+  held.until = null;
+  const open = await picked('data-upgrade-press');
+  await userEvent.click(open.querySelector<HTMLElement>('[data-upgrade-press]')!);
+  await waitFor(() => expect(open.querySelector('[data-refused]')).toHaveTextContent('Not filed'));
+  return open;
+};
+
+/** A refused filing previewed again: the refusal stays, its press pending, until the plan comes and takes the focus. */
+export const FilingPressed: Story = {
+  parameters: { msw: { handlers: REFUSED_FILING } },
+  play: async () => {
+    const open = await filingRefused();
+    hold();
+    await userEvent.click(await within(open).findByRole('button', { name: 'Preview it' }));
+    await waitFor(() => expect(open.querySelector('[data-fix-press] [data-pending]')).not.toBeNull());
+    await expect(open.querySelector('[data-refused]')).toHaveTextContent('Not filed');
+    held.go();
+    await waitFor(() => expect(open.querySelector('[data-refused]')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-upgrade-plan'));
+    await expect(open.querySelector('[data-upgrade-press]')).not.toBeNull();
+    atRest();
+  },
+};
+
+/** Another factory picked after a refused filing: the refusal was of the first, and goes with it. */
+export const OtherAfterFiling: Story = {
+  parameters: { msw: { handlers: REFUSED_FILING } },
+  play: async () => {
+    const open = await filingRefused();
+    await pick(open, 'mill');
+    await waitFor(() => expect(open.querySelector('[data-refused]')).toBeNull());
+    await waitFor(() => expect(open.querySelector('[data-upgrade-press]')).not.toBeNull());
+    atRest();
+  },
+};
+
+/** The plan of the add with night-shift gone. */
+const PLAN_WITHOUT = addPlan({
+  addOns: [
+    { ...WRITER, to: '1.0.0' },
+    { name: 'night-shift', from: '1.0.0' },
+  ],
+});
+
 /** An add-on no move settles: gone without in one press, with everything else the add asked. */
 export const AddOnStuck: Story = {
-  parameters: { msw: { handlers: [upgradeHandler(PLAN, undefined, STUCK)] } },
+  parameters: { msw: { handlers: [upgradeHandler(PLAN_WITHOUT, undefined, STUCK)] } },
   play: async () => {
     const open = await picked('data-fix-press');
     await userEvent.click(within(open).getByRole('button', { name: 'Go without night-shift' }));

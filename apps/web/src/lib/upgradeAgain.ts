@@ -2,7 +2,7 @@
  * A refused upgrade asked again with what a person pressed of its fixes laid over it: what a press changes, read off what it picked
  * (`changeOf`), and the whole ask with that change (`upgradeAgain`, proved by contracts/upgrade-again.contract.ts).
  */
-import type { FactoryUpgradeWrite, TemplateGiven } from 'objects';
+import type { Args, FactoryUpgradeWrite, TemplateGiven } from 'objects';
 import type { UpgradeAgain, UpgradeChange } from '../../contracts/upgrade-again.contract.ts';
 import { listPicked, type Picked, pickOf, type Remake } from './refusal.ts';
 
@@ -70,10 +70,35 @@ export const upgradeAgain: UpgradeAgain = (ask, change) => {
  */
 export const upgradePicked = (ask: FactoryUpgradeWrite, picked: readonly Picked[]) => upgradeAgain(ask, changeOf(ask, picked));
 
+/** What the command says of a package given: its name or its path; one sent whole from this browser has no word, so it is left to fill. */
+const wordOf = (given: TemplateGiven, open: string) => ('name' in given ? given.name : 'path' in given ? given.path : `<${open}>`);
+
+/** Whether `source` names a block of a catalog, as the command's `--block` takes it: `<kind>/<name>@<catalog>`. */
+const isBlock = (source: string) => /^[a-z]+\/[^/@]+@/.test(source);
+
+/** The words the command gives for the upgrade `ask`, by its keys. */
+const wordsOf = ({ to, template, addOns = [], detach, sets, renames, accept, decline, downgrade }: FactoryUpgradeWrite) => {
+  const sources = addOns.map((one) => wordOf(one, 'add-on'));
+  const words: Args = {
+    to,
+    template: template && wordOf(template, 'template'),
+    addOns: sources.filter((one) => !isBlock(one)),
+    blocks: sources.filter(isBlock),
+    detach,
+    sets,
+    renames: renames?.map(({ block, name }) => `${block}=${name}`),
+    accept,
+    decline,
+    downgrade,
+  };
+  return words;
+};
+
 /**
  * How a page previews a refused upgrade again. The factory and that it is a preview are the page's own, whatever a fix says of them.
+ * @param ask What the refused upgrade asked.
  * @param make Previews the refused upgrade with what a press changes of it (`upgradePicked`).
  * @param out Whether that preview is still out.
  */
-export const upgradeRemade = (make: (picked: readonly Picked[]) => void, out: boolean) =>
-  ({ command: 'factory upgrade', keys: UPGRADE_KEYS, holds: ['factory', 'dryRun'], make, out }) satisfies Remake;
+export const upgradeRemade = (ask: FactoryUpgradeWrite, make: (picked: readonly Picked[]) => void, out: boolean) =>
+  ({ command: 'factory upgrade', keys: UPGRADE_KEYS, holds: ['factory', 'dryRun'], given: wordsOf(ask), make, out }) satisfies Remake;

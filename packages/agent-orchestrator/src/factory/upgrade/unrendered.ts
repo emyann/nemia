@@ -5,9 +5,9 @@
  */
 import type { StatusCause } from 'objects';
 import type { Args } from '../../command/command.ts';
-import { moveFixes, pickedFixes, settingFixes, stuckFixes, type UpgradeAsked } from '../../fixes/upgrade-fixes.ts';
+import { moveFixes, pickedFixes, settingFixes, stuckFixes, type UpgradeAsked } from '../../fixes/index.ts';
 import { Invalid } from '../../refusal/refusal.ts';
-import { sourceGiven } from '../../template/door/templates.ts';
+import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
 import { movesListed, movesOffered, type AddOnFault, type AddOnsUnready, type Unrendered } from '../applied/pins.ts';
 import type { Factory } from '../factory.ts';
 import { attachGiven, setsGiven } from './words-given.ts';
@@ -39,7 +39,11 @@ const CAUSE = {
 function addOnFixes(asked: UnrenderedAsked, unready: AddOnsUnready) {
   const about = { factory: asked.factory.name, call: asked.call };
   const moves = movesOffered(unready);
-  if (moves.length > 0) return moveFixes(about, moves);
+  if (moves.length > 0)
+    return moveFixes(
+      about,
+      moves.map(({ source }) => ({ source, block: catalogNamed(source)?.block !== undefined })),
+    );
   const attached = attachGiven(asked.args).map(sourceGiven);
   const held = new Set([...(asked.factory.template?.addOns ?? []).map((one) => one.name), ...asked.picks]);
   return stuckFixes(

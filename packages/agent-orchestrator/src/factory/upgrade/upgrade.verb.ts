@@ -56,7 +56,7 @@ import {
   upgradeCall,
   versionFixes,
   waitingFixes,
-} from '../../fixes/upgrade-fixes.ts';
+} from '../../fixes/index.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 import { askedWords, attachGiven, renamesGiven, setsGiven, textOf, wordsGiven } from './words-given.ts';
 import { unrenderedRefusal } from './unrendered.ts';

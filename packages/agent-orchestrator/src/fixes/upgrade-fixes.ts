@@ -5,7 +5,6 @@
  * resolve`) is about an upgrade under way, so its ways out that change the upgrade are commands of their own. Pure, as `fixes.ts`.
  */
 import { type Act, DRY_RUN_ALL, type RefusalFix } from 'objects';
-import { catalogNamed } from '../template/door/templates.ts';
 import { again, editFactory, oneOf, type RefusedCall, served } from './fixes.ts';
 
 /** What refused an upgrade or a choice is told: the factory, and the call to make again (`upgradeCall`, `resolveCall`). */
@@ -66,11 +65,10 @@ const previewWith = ({ factory, call }: UpgradeAsked, args: Act['args'], was?: R
 /**
  * Add-ons that only have to move too: the upgrade previewed with each, a block taken alone under its own argument.
  * @param asked The factory and the call refused.
- * @param moves The add-ons to move, each by the source it was taken from.
+ * @param moves The add-ons to move, each by the source it was taken from, and whether that is a block taken alone.
  */
-export const moveFixes = (asked: UpgradeAsked, moves: readonly { readonly source: string }[]) => {
-  const isBlock = ({ source }: { readonly source: string }) => catalogNamed(source)?.block !== undefined;
-  const sources = (block: boolean) => moves.filter((one) => isBlock(one) === block).map((one) => one.source);
+export const moveFixes = (asked: UpgradeAsked, moves: readonly { readonly source: string; readonly block: boolean }[]) => {
+  const sources = (block: boolean) => moves.filter((one) => one.block === block).map((one) => one.source);
   const under = (key: string, value: string[]) => (value.length === 0 ? {} : { [key]: { value } });
   return served(
     [
@@ -92,7 +90,7 @@ export type StuckAddOn = {
   readonly detaches: boolean;
 };
 
-/** What keeps an add-on that is stuck, in words, since it is done where the add-on is kept. */
+/** What keeps an add-on no move settles, in words, since it is done where the add-on is kept. */
 const keeping = ({ name, source, from, standing }: StuckAddOn) => {
   const ways = {
     Unread: { name: named(`Put ${name} back`), hint: `Put the add-on ${name} ${from} back at ${source}, then try again.` },
@@ -113,11 +111,11 @@ const without = (asked: UpgradeAsked, name: string) =>
  * Add-ons no move settles: for each, what keeps it, then the upgrade without it, in words where the call itself attaches it, since a
  * detach comes before what is attached.
  * @param asked The factory and the call refused.
- * @param stuck The add-ons.
+ * @param faults The add-ons.
  */
-export const stuckFixes = (asked: UpgradeAsked, stuck: readonly StuckAddOn[]) =>
+export const stuckFixes = (asked: UpgradeAsked, faults: readonly StuckAddOn[]) =>
   served(
-    stuck.flatMap((one) => [
+    faults.flatMap((one) => [
       keeping(one),
       one.detaches ? without(asked, one.name) : { name: named(`Leave ${one.name} out`), hint: `Ask again without the add-on ${one.name}.` },
     ]),

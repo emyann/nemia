@@ -21,8 +21,7 @@ import type { AddOnMove } from './packages.ts';
 import { CatalogDoor } from '../../skills/catalog.store.ts';
 import { templatePlace } from '../../template/door/templates.store.ts';
 import { catalogNamed, sourceGiven, type BlockKind } from '../../template/door/templates.ts';
-import type { RefusedCall } from '../../fixes/fixes.ts';
-import { templateFixes, unheldFixes, unlistedFixes } from '../../fixes/upgrade-fixes.ts';
+import { type RefusedCall, templateFixes, unheldFixes, unlistedFixes } from '../../fixes/index.ts';
 import { withValuesAt } from '../../frontmatter/frontmatter.ts';
 
 /**

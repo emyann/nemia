@@ -423,7 +423,7 @@ const STAND_INS: readonly string[] = [
 const CLI_REACHES = ['src/runner.ts', 'src/workflow.ts'];
 
 /** What the exit file may import besides: a refusal's ways out, pure, since a bin prints them before the package loads. */
-const EXIT_REACHES = ['src/fixes/fixes.ts'];
+const EXIT_REACHES = ['src/fixes/index.ts'];
 
 /** The package's files a bin may import: the CLI, and what it exits with, imported before the package loads. */
 const BIN_REACHES = ['src/cli/main.ts', 'src/cli/exit.ts'];

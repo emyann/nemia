@@ -46,8 +46,8 @@ const takesGiven = (tool: CalledTool, key: string) => {
   return fields.includes('name') && fields.includes('path');
 };
 
-/** A package's word as the object a tool takes: a whole path of the api's machine by its path, any other by its name. */
-const givenAs = (word: ActValue) => (typeof word === 'string' && word.startsWith('/') ? { path: word } : { name: word });
+/** A package's source as the object a tool takes: a whole path of the api's machine by its path, any other by its name. */
+const givenAs = (source: ActValue) => (typeof source === 'string' && source.startsWith('/') ? { path: source } : { name: source });
 
 /** What `key` of `tool` is given, in the words of `givenWords`, each word the object it takes there where it takes one. */
 const keyWords = (tool: CalledTool, key: string, argument: ActArgument) => {

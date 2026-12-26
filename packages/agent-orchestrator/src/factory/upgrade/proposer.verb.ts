@@ -9,7 +9,7 @@
  */
 import { Context, Effect } from 'effect';
 import type { ResolutionKind } from '../../../contracts/resolution.contract.ts';
-import { commandLineFixes } from '../../fixes/upgrade-fixes.ts';
+import { commandLineFixes } from '../../fixes/index.ts';
 import { Invalid, type Refusal } from '../../refusal/refusal.ts';
 import type { EngineService } from '../../runtime-client.ts';
 import type { PlaceService } from '../../place/place.store.ts';

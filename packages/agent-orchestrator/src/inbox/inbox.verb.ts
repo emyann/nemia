@@ -61,7 +61,7 @@ import { contextRefusal } from '../start/index.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { defaultStartRefusal, type Factory } from '../factory/factory.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
-import { cardRunFixes, cardStartCall, noCardFixes, noFactoryFixes, noWorkflowFixes, refusalLine, startedFixes } from '../fixes/fixes.ts';
+import { cardRunFixes, cardStartCall, noCardFixes, noFactoryFixes, noWorkflowFixes, refusalLine, startedFixes } from '../fixes/index.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { passParents } from '../views/views.verb.ts';
 import type { Engine } from '../runtime-client.ts';

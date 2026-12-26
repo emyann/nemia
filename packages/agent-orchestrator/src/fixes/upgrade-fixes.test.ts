@@ -48,18 +48,22 @@ const commands = (remedies: readonly RefusalRemedy[]) =>
   remedies.map((one) => ('hint' in one ? [] : [...one.acts.map(({ line }) => line), ...(one.again === undefined ? [] : [one.again.line])]));
 
 const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly (readonly string[])[]]>> = {
-  'one add-on to move, by its path': [moveFixes(ASKED, [{ source: '/srv/lint' }]), [[`${UP} --add-on /srv/lint --dry-run`]]],
+  'one add-on to move, by its path': [moveFixes(ASKED, [{ source: '/srv/lint', block: false }]), [[`${UP} --add-on /srv/lint --dry-run`]]],
   'a block to move goes under its own flag': [
-    moveFixes(ASKED, [{ source: 'agent/writer@alice' }, { source: 'lint@alice' }, { source: 'proof' }]),
+    moveFixes(ASKED, [
+      { source: 'agent/writer@alice', block: true },
+      { source: 'lint@alice', block: false },
+      { source: 'proof', block: false },
+    ]),
     [[`${UP} --add-on lint@alice --add-on proof --block agent/writer@alice --dry-run`]],
   ],
   'an add-on to move, a choice refused': [
-    moveFixes(CHOICE, [{ source: '/srv/lint' }]),
+    moveFixes(CHOICE, [{ source: '/srv/lint', block: false }]),
     [['nemia factory upgrade mill --add-on /srv/lint --dry-run']],
   ],
   'an add-on gone, held': [stuckFixes(ASKED, [GONE]), [[], [`${UP} --detach audit --dry-run`]]],
   'an add-on this call attaches is never detached': [stuckFixes(ASKED, [{ ...GONE, detaches: false }]), [[], []]],
-  'two stuck add-ons are gone without one by one': [
+  'two add-ons at fault are gone without one by one': [
     stuckFixes(ASKED, [GONE, { ...GONE, name: 'lint', standing: 'Changed' }]),
     [[], [`${UP} --detach audit --dry-run`], [], [`${UP} --detach lint --dry-run`]],
   ],

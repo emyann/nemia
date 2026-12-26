@@ -8,7 +8,7 @@
  * the choices kept: a composition that does not read; a workflow left with files but no step; and the removal of what no proposal
  * removes, a Skill, the rules or the instruction. Pure.
  */
-import { chooseFixes } from '../../fixes/upgrade-fixes.ts';
+import { chooseFixes } from '../../fixes/index.ts';
 import { Invalid } from '../../refusal/refusal.ts';
 import { textIn } from '../../folder/folder.ts';
 import { parseAgent, skillTurnCost } from '../../agents/agents.ts';

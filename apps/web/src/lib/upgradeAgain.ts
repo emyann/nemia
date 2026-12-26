@@ -9,9 +9,9 @@ import { listPicked, type Picked, pickOf, type Remake } from './refusal.ts';
 /** The keys of a refused upgrade a press may change, by the command's words. */
 const UPGRADE_KEYS = ['to', 'addOns', 'blocks', 'detach', 'sets', 'downgrade'] as const;
 
-/** The add-on `word` names, as the api takes it: a path of its machine where it starts with `/`, else a name. */
-const givenBy = (word: string) => {
-  const given: TemplateGiven = word.startsWith('/') ? { path: word } : { name: word };
+/** The add-on `source` names, as the api takes it: a path of its machine where it starts with `/`, else a name. */
+const givenBy = (source: string) => {
+  const given: TemplateGiven = source.startsWith('/') ? { path: source } : { name: source };
   return given;
 };
 

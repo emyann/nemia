@@ -14,7 +14,7 @@ import { addOnPlace, TemplateDoor } from '../../template/door/templates.store.ts
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
 import { VERSION } from '../../version/version.store.ts';
 import type { FactoryAddOn, PackageFrom, TemplateAt } from '../factory.ts';
-import type { RefusedCall } from '../../fixes/fixes.ts';
+import type { RefusedCall } from '../../fixes/index.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 import { addOnsUnfit, addOnsUnready, faultWords, type PinRead } from './pins.ts';
 import { renamesRefusal } from './renames.ts';

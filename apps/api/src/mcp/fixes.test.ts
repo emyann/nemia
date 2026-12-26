@@ -2,6 +2,7 @@
  * The ways out of a refused call as the port says them (`fixesText`): a refused `factory_upgrade` called again, its add-ons the objects
  * that tool takes, a list each given under one key, and a setting's field with what is written ahead of it. The tool is the real table's.
  */
+import '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { CLI_VERBS, TABLE } from 'agent-orchestrator';

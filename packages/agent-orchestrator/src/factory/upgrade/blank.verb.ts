@@ -9,7 +9,7 @@ import { nemiaWrites } from '../../audit/ledger.store.ts';
 import { leftoverRefusal } from '../../adopt/index.ts';
 import { tried } from '../../runtime-client.ts';
 import { Conflict, Invalid } from '../../refusal/refusal.ts';
-import { leftOutFixes, settingFixes, takenNameFixes, type UpgradeAsked, upgradeCall } from '../../fixes/upgrade-fixes.ts';
+import { leftOutFixes, settingFixes, takenNameFixes, type UpgradeAsked, upgradeCall } from '../../fixes/index.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
 import type { Unrendered } from '../applied/pins.ts';
 import { addOnMoves } from '../applied/packages.ts';

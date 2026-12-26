@@ -2,7 +2,7 @@
  * An upgrade asked again with what a person pressed of its refusal laid over it (`upgradeAgain`, src/lib/upgradeAgain.ts). The api answers
  * a refused upgrade with its fixes, each naming only what changes (`details.remedies`, `again`); the page holds the rest of what was asked
  * and must send it whole. An add-on is named by a word, as `nemia factory upgrade --add-on` takes it: a word that starts with `/` is a
- * folder or an archive of the api's machine and is sent as a path, any other is the name of an add-on Nemia ships or of one a catalog
+ * folder or an archive of the api's machine and is sent as a path, any other is the name of a builtin add-on or of one a catalog
  * lists. The digest of a plan is never carried: what is asked is no longer what that plan was read for.
  */
 import { type Implementation, spec } from '@emyann/tsverify';

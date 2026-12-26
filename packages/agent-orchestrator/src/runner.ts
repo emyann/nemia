@@ -220,7 +220,7 @@ export {
   type RefusedCall,
   START_CALL,
   unofferedFixes,
-} from './fixes/fixes.ts';
+} from './fixes/index.ts';
 export type { CardRun, CardState, InboxListing, QueueStarted, MissedStart } from './inbox/index.ts';
 export {
   factoryNameRefusal,

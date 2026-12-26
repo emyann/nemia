@@ -44,7 +44,7 @@ import { acceptedInto } from './accepted-wiring.store.ts';
 import { catalogTrust, templateRead, templateTaken, trustedMoves } from './from-catalog.verb.ts';
 import { planAskedOf } from '../upgrade/plan-asked.ts';
 import { previewWords } from '../upgrade/words-given.ts';
-import type { RefusedCall } from '../../fixes/fixes.ts';
+import type { RefusedCall } from '../../fixes/index.ts';
 import { installedBy, type Installed } from '../upgrade/installed.ts';
 import { addPlanDigest } from '../../adopt/adopt.store.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';

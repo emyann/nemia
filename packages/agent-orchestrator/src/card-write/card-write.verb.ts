@@ -13,7 +13,7 @@ import type { CardWriteRefusal } from '../../contracts/card-write.contract.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { RunDoor, runRefs } from '../runs/runs.store.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
-import { cardRepoFixes, cardRunFixes, noCardFixes, queueWriteFixes, startedFixes } from '../fixes/fixes.ts';
+import { cardRepoFixes, cardRunFixes, noCardFixes, queueWriteFixes, startedFixes } from '../fixes/index.ts';
 import { tried } from '../runtime-client.ts';
 import { contextRefusal } from '../start/index.ts';
 import { cardWriteRefusal } from './card-write.ts';

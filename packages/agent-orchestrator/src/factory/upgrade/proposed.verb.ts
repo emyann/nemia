@@ -8,7 +8,7 @@
  */
 import { Effect } from 'effect';
 import type { ProposedObject } from 'objects';
-import { sessionFixes } from '../../fixes/upgrade-fixes.ts';
+import { sessionFixes } from '../../fixes/index.ts';
 import { setting } from '../../config/config.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { Conflict } from '../../refusal/refusal.ts';

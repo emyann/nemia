@@ -51,7 +51,7 @@ export type SettingRefused = {
  * What is wrong with a setting and what to do of it, in words alone.
  * @param refused The setting refused.
  */
-export const settingWords = ({ message, way }: SettingRefused) => (way === '' ? message : `${message} ${way}`);
+export const settingWords = (refused: SettingRefused) => (refused.way === '' ? refused.message : `${refused.message} ${refused.way}`);
 
 /** The value `given` as the setting `name` of `type` takes it, or why it does not read as one. */
 function typed(name: string, type: SettingDeclaration['type'], given: string) {

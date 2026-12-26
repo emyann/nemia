@@ -902,7 +902,7 @@ const offerWordBreaks = (texts: ReadonlyMap<string, string>, sentences: readonly
 const SENTENCES = offerSentences(OFFERS);
 
 test(`an offer's words for a person are written in ${WORDS} alone`, () => {
-  assert.ok(SENTENCES.length >= 10, `the scan has the offers' sentences to look for: ${SENTENCES.length}`);
+  assert.ok(SENTENCES.length >= 4, `the scan has the offers' sentences to look for: ${SENTENCES.length}`);
   assert.deepEqual(offerWordBreaks(sourceTexts(), SENTENCES), []);
 });
 

@@ -1,4 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
+import { waitTitle } from '@/lib/blocking';
 import { useNavigate } from '@tanstack/react-router';
 import { Clock as ClockGlyph } from 'lucide-react';
 import { Body, Cell, Label, Row, Title as TitleType, TooltipTrigger } from '@/components/ui/ds';
@@ -210,7 +211,7 @@ function CostSaid({ run, size }: { run: PartRun; size?: 'small' | 'medium' }) {
 
 /**
  * The few words of the run's wait, on its line, cut to it on a card, with on hover the api's words for its wait or hold, else the words
- * whole, and the advice.
+ * whole, and what it waits for.
  */
 function WordsSaid({ run, look, among, cut }: { run: PartRun; look: Look; among: readonly PartRun[]; cut?: boolean }) {
   const words = look.now.words;
@@ -223,7 +224,7 @@ function WordsSaid({ run, look, among, cut }: { run: PartRun; look: Look; among:
         words={words}
         tone={look.now.tone}
         among={among.filter((other) => other.id !== run.id)}
-        title={cut ? [said || whole, run.waiting?.advice || run.holding?.advice].filter(Boolean).join('\n') : undefined}
+        title={cut ? [said || whole, waitTitle(run.waiting) ?? waitTitle(run.holding)].filter(Boolean).join('\n') : undefined}
         size={cut ? 'small' : 'medium'}
       />
     </span>

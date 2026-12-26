@@ -3,7 +3,6 @@ import type { Locator, Page } from 'playwright';
 import { backToRun, openFold, photograph, themeOf, stepBar, isRunAction, openedPart, closeReceipt, openReceipt, LEDGER } from '../board.ts';
 import { expectCount, expectUncut, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { COSTLY } from '../seed.ts';
-import { dollars } from '../../../src/lib/money.ts';
 import type { PageSpec } from '../visit.ts';
 import { dropStoredAsks, OUT, storedAsks } from '../world.ts';
 
@@ -151,44 +150,32 @@ export default {
     );
 
     await closeReceipt(page);
-    const raiseRow = async (p: Page, name: string) => {
-      const asks = (await openedPart(p, name)).locator('[data-part-asks]');
-      const holder = name === over.step ? await openFold(asks.locator(`[data-fixes="${name}"]`), 'other-way') : asks;
-      return holder.locator(`[data-offer="raise"][data-step="${name}"]`);
-    };
-    const amountOf = (row: Locator, name: string) =>
-      row.getByRole('textbox', { name: new RegExp(`^The cap to raise ${name} to, in dollars`) });
-    for (const [name, startsAt, button] of [
-      [over.step, over.startsAt, 'Raise budget'],
-      [held.step, held.startsAt, 'Raise budget'],
-      [askingStep.step, askingStep.startsAt, 'Raise and answer'],
-    ] as const) {
-      const row = await raiseRow(page, name);
-      await expectVisible(amountOf(row, name), `a box for the cap to raise ${name} to`);
-      const value = await amountOf(row, name).inputValue();
-      if (value !== startsAt)
-        throw new Refused(
-          `the box for ${name}'s cap starts at the first whole dollar above what was spent, ${startsAt} — it starts at ${value}`,
-        );
-      await expectVisible(row.getByRole('button', { name: button }), `${name}'s row offers ${button}`);
-    }
+    const raiseRow = async (p: Page, name: string) =>
+      (await openedPart(p, name)).locator(`[data-part-asks] [data-offer="raise"][data-step="${name}"]`);
+    const fixOf = async (p: Page, name: string, fix: string) =>
+      (await openedPart(p, name)).locator(`[data-part-asks] [data-fixes="${name}"] [data-fix-of="${fix}"]`);
+    const amountOf = (fix: Locator) => fix.getByRole('textbox', { name: 'Amount', exact: true });
+    const again = await fixOf(page, over.step, 'Try the step again');
+    await expectVisible(amountOf(again), `a box for the cap to raise ${over.step} to`);
+    if (await again.locator('[data-fix-press]').isEnabled()) throw new Refused('the raise waits for its amount — it was enabled with none');
     await expectVisible(
-      (await raiseRow(page, over.step)).getByRole('radio', { name: /^a new session/ }),
-      `a new session as an option to continuing ${over.step}'s`,
+      (await fixOf(page, over.step, 'Check again')).locator('[data-fix-press]:enabled'),
+      `its check again for ${over.step}, whose check refused, which needs no raise`,
     );
     await expectVisible(
-      (await raiseRow(page, over.step)).getByRole('radio', { name: /^its check again/ }),
-      `its check again as an option for ${over.step}, whose check refused, which needs no raise`,
-    );
-    await expectVisible(
-      (await raiseRow(page, over.step)).getByRole('textbox', { name: `What to tell ${over.step}, if anything` }),
-      `a box for anything to tell ${over.step}`,
+      amountOf(await fixOf(page, held.step, 'Raise the budget and go round once more')),
+      `a box for the cap ${held.step}'s next round raises`,
     );
     const answering = await raiseRow(page, askingStep.step);
     await expectVisible(
       answering.locator('[data-asks]', { hasText: `asks: ${askingStep.needs}` }),
       `${askingStep.step}'s row says what it asks`,
     );
+    const startsAt = await answering
+      .getByRole('textbox', { name: new RegExp(`^The cap to raise ${askingStep.step} to, in dollars`) })
+      .inputValue();
+    if (startsAt !== askingStep.startsAt)
+      throw new Refused(`the box starts at the first whole dollar above what was spent, ${askingStep.startsAt} — it starts at ${startsAt}`);
     const answerBox = answering.getByRole('textbox', { name: `Your answer to ${askingStep.step}` });
     await expectVisible(answerBox, `an answer box for ${askingStep.step}, which asks, beside its raise`);
     const raiseAndAnswer = answering.getByRole('button', { name: 'Raise and answer' });
@@ -198,9 +185,8 @@ export default {
     if (!(await raiseAndAnswer.isEnabled()))
       throw new Refused('Raise and answer is enabled once an answer is written — it stayed disabled');
     await answerBox.fill('');
-    await expectCount((await raiseRow(page, held.step)).getByRole('radio'), 0, 'a round has no mode to choose');
     await expectCount(
-      (await openedPart(page, held.target)).locator('[data-part-asks] [data-offer]'),
+      (await openedPart(page, held.target)).locator('[data-part-asks] :is([data-offer], [data-fixes])'),
       0,
       `${held.target} has no row of its own: it goes again with ${held.step}'s round`,
     );
@@ -211,18 +197,18 @@ export default {
       const { problems } = watch(refused);
       await refused.goto(page.url(), { waitUntil: 'load' });
       await idle(refused);
-      const row = await raiseRow(refused, over.step);
-      const box = amountOf(row, over.step);
+      const row = await fixOf(refused, over.step, 'Try the step again');
+      const box = amountOf(row);
       await expectVisible(box, `the box for ${over.step}'s cap, on a page of its own`);
       await box.fill(String(COSTLY.refused));
       const [answered] = await Promise.all([
         refused.waitForResponse(retried, { timeout: WAIT_MS }),
-        row.getByRole('button', { name: 'Raise budget' }).click(),
+        row.locator('[data-fix-press]').click(),
       ]);
       const sent = answered.request().postDataJSON() as { mode?: unknown; budget?: unknown } | null;
-      if (sent?.mode !== 'continue' || sent.budget !== COSTLY.refused) {
+      if ((sent?.mode ?? 'continue') !== 'continue' || sent?.budget !== COSTLY.refused) {
         throw new Refused(
-          `the raise is sent as wf retry --budget ${COSTLY.refused} sends it, a nudge with the amount as a number — the board sent ${JSON.stringify(sent)}`,
+          `the raise is sent as wf retry --budget ${COSTLY.refused} sends it, its session continued, with the amount as a number — the board sent ${JSON.stringify(sent)}`,
         );
       }
       const { message: error } = (await answered.json()) as { message?: string };
@@ -232,13 +218,11 @@ export default {
           `the package refuses a raise not above what ${over.step}'s tries cost — the api answered ${answered.status()}: ${JSON.stringify(error)}`,
         );
       }
-      await expectVisible(row.locator('[data-refused]'), 'the refusal is shown beside the box, not swallowed');
-      const shown = await row.locator('[data-refused] p.font-mono').textContent();
-      if (shown !== error)
-        throw new Refused(
-          `the refusal beside the box is the package's sentence, verbatim — it shows ${JSON.stringify(shown)}, and the api said ${JSON.stringify(error)}`,
-        );
-      if ((await box.inputValue()) !== dollars(COSTLY.refused))
+      const shown = row.locator('[data-fix-refused]');
+      await expectVisible(shown, 'the refusal is shown under the command, not swallowed');
+      if (!(await shown.textContent())?.includes(error))
+        throw new Refused(`the refusal is the package's sentence, verbatim — it shows ${JSON.stringify(await shown.textContent())}`);
+      if ((await box.inputValue()) !== String(COSTLY.refused))
         throw new Refused('the amount stays in the box after a refusal, to raise again');
       if (Object.keys(storedAsks(COSTLY.id)).length > 0)
         throw new Refused(`nothing is written on a refusal — the run's asks hold ${Object.keys(storedAsks(COSTLY.id)).join(', ')}`);

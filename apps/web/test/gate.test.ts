@@ -106,7 +106,8 @@ describe("gateOfSummary, readLink: the card's gate, what it approves and sends b
       at: '2026-09-23T07:00:00.000Z',
       runs: [],
       word: 'held until a-1 succeeds',
-      advice: 'wf hold r --off',
+      blockers: [],
+      message: 'wf hold r --off',
       waitingOnYou: false,
     };
     const steps = [step('plan', { approve: 'approve plan' })] as unknown as RunView['steps'];

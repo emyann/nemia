@@ -24,6 +24,7 @@ import { RunLine } from './RunLine';
 import { RunMenu } from './RunMenu';
 import { RunOwes } from './RunOwes';
 import { RunWait } from './RunWait';
+import { WaitFixes } from '../gate/StepFixes';
 import { Body, Label, Title } from '@/components/ui/ds';
 import { focusRing } from '@/components/ui/ds/utils';
 
@@ -136,8 +137,16 @@ export function RunHeader({ run }: { run: RunDetail }) {
         </Body>
       )}
       <KindsBehind run={run} />
-      {run.waiting && <RunWait label="Waiting on runs" wait={run.waiting} />}
-      {run.holding && <RunWait label="Held" wait={run.holding} actor={run.holding.actor} />}
+      {run.waiting && (
+        <RunWait label="Waiting on runs" wait={run.waiting}>
+          <WaitFixes runId={run.id} of="waiting" wait={run.waiting} />
+        </RunWait>
+      )}
+      {run.holding && (
+        <RunWait label="Held" wait={run.holding} actor={run.holding.actor}>
+          <WaitFixes runId={run.id} of="holding" wait={run.holding} />
+        </RunWait>
+      )}
       <RunOwes key={run.id} run={run} onEmptied={() => title.current?.focus()} />
       {run.assignee && <AssigneeLine assignee={run.assignee} />}
       <StartedBy run={run} />

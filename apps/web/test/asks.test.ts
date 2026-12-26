@@ -9,8 +9,6 @@ import {
   answersOf,
   askedSaid,
   gateOffered,
-  modeAt,
-  modesOf,
   needLine,
   needNodeText,
   needOf,
@@ -23,7 +21,6 @@ import {
 } from '../src/lib/asks.ts';
 import type { Blocker } from 'objects';
 import { sentAt } from '../src/lib/sent.ts';
-import type { RetryMode } from '../src/lib/api/asks.ts';
 import type { Blocking } from '../src/lib/blocking.ts';
 import type { RunToDecide } from '../src/lib/api/judged.ts';
 import type { RunDetail } from '../src/lib/runView.ts';
@@ -53,6 +50,10 @@ const HINT: Blocker['remedies'][number] = { name: 'Free the disk', hint: 'Remove
 /** The check `check` stopping its step, with one way out. */
 const stops = (check: string, fix: Blocker['remedies'][number]) =>
   ({ check, try: 1, blocker: { reason: 'CheckFailed', message: 'It stopped.', remedies: [fix], pressable: true } }) satisfies Blocking;
+
+/** What stops a step for itself, with one way out, and the same as the board reads it off a step with no try. */
+const STOPPED: Blocker = { reason: 'Unsigned', message: 'It stopped.', remedies: [RECHECKS], pressable: true };
+const OWN: Blocking[] = [{ check: null, try: null, blocker: STOPPED }];
 
 /** A step as a run's detail gives it, saying `word` with its codes, cut to what these read. */
 const step = (name: string, word: Word, over: Partial<Step> = {}) =>
@@ -189,11 +190,7 @@ describe('needOf: what a step needs from a person — its question, its blocked 
       [{ step: 'plan', kind: 'approve', said: 'approve plan' }],
       'a branch nobody merged names no step, so nothing is left out',
     );
-    assert.deepEqual(
-      offersOf(run(steps, ['plan', 'theme'])),
-      [{ step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, blocking: [] }],
-      "a gate's step is answered where its closeout is, not among the answers",
-    );
+    assert.deepEqual(offersOf(run(steps, ['plan', 'theme'])), [], "a gate's step is answered where its closeout is, not among the answers");
     const note = 'try 2 asked (--continue, with your answer) — the next tick files it';
     const sent = step('plan', 'awaiting approval', {
       note,
@@ -207,7 +204,7 @@ describe('needOf: what a step needs from a person — its question, its blocked 
 });
 
 describe('offersOf: what the Decide section offers a step, and nothing on a run held or called off', () => {
-  test('what the Decide section offers: an answer to a step that asks, Try again for a refused check — recheck first where it did not finish — or an unsigned step, and approve for a loop out of rounds', () => {
+  test('what the Decide section offers: an answer to a step that asks, and the fixes the api serves of any other stop', () => {
     const steps = [
       step('implement', 'succeeded · BLOCKED', { needs: 'Which database?' }),
       step('quiet', 'succeeded · BLOCKED'),
@@ -237,7 +234,7 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
           refused: null,
         },
       }),
-      step('docs', 'unsigned'),
+      step('docs', 'unsigned', { blocker: STOPPED }),
       step('notes', 'denied', { denied: { words: 'denied: Write(/tmp/w/notes.md)', calls: ['Write(/tmp/w/notes.md)'], unchecked: [] } }),
       step('unjudged', 'denied', {
         denied: { words: 'not checked: Bash(make)', calls: [], unchecked: [{ call: 'Bash(make)', reason: 'NoVerdict' }] },
@@ -248,23 +245,19 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
         pendingAsk: { act: 'retry', at: '2026-12-25T10:00:00.000Z' },
         asked: { try: 2, mode: 'fresh', model: null, message: 'The small one.', stopFirst: false },
       }),
-      step('review', 'rounds exhausted'),
+      step('review', 'rounds exhausted', { blocker: STOPPED }),
       step('tokens', 'unverified · done'),
     ];
     const waiting = ['implement', 'quiet', 'theme', 'lint', 'docs', 'notes', 'unjudged', 'review'];
     assert.deepEqual(
       offersOf(run(steps, waiting)),
       [
-        { step: 'implement', case: 'answer', kind: 'retry', needs: 'Which database?', questions: [] },
-        { step: 'quiet', case: 'answer', kind: 'retry', needs: null, questions: [] },
-        { step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, blocking: [] },
-        { step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, blocking: [] },
-        { step: 'docs', case: 'try-again', kind: 'retry', recheck: false, unfinished: false, blocking: [] },
-        { step: 'notes', case: 'denied', kind: 'retry', calls: 'denied: Write(/tmp/w/notes.md)', judged: true },
-        { step: 'unjudged', case: 'denied', kind: 'retry', calls: 'not checked: Bash(make)', judged: false },
-        { step: 'review', case: 'enough', kind: 'approve' },
+        { step: 'implement', case: 'answer', needs: 'Which database?', questions: [] },
+        { step: 'quiet', case: 'answer', needs: null, questions: [] },
+        { step: 'docs', case: 'fix', blocking: OWN },
+        { step: 'review', case: 'fix', blocking: OWN },
       ],
-      'a step denied a call under `denials: fail` is offered a try in a new session, with the calls the api named; review, out of rounds, its approval as it stands; plan, its try asked, nothing; and tokens, done, waits on nobody',
+      'a stop the api serves no fix of is offered nothing, nor plan, its try asked; and tokens, done, waits on nobody',
     );
     assert.equal(sentAt(run(steps, waiting), 'plan')?.face, 'Answer', "plan's answer is sent: its button says so, and offers nothing");
     assert.equal(sentAt(run(steps, waiting), 'implement'), null, 'none for a step nobody answered');
@@ -301,11 +294,10 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
       {
         step: 'design',
         case: 'answer',
-        kind: 'retry',
         needs: 'Three questions.',
         questions: [asking('Which cut?'), asking('Which name?'), asking('When?')],
       },
-      { step: 'spec', case: 'answer', kind: 'retry', needs: 'Postgres or MySQL?', questions: [] },
+      { step: 'spec', case: 'answer', needs: 'Postgres or MySQL?', questions: [] },
     ]);
   });
   test("a session the harness blocked is offered Continue, whether or not the api names it as waiting on you — and once asked, the note of its try, in the Decide section too; Continue itself is the banner's", () => {
@@ -313,16 +305,16 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
     const implement = step('implement', 'succeeded · BLOCKED', { needs: 'Which database?' });
     assert.deepEqual(
       offersOf(run([held], [])),
-      [{ step: 'held', case: 'continue', kind: 'retry' }],
+      [{ step: 'held', case: 'continue' }],
       "it asked nothing, so the package's `waitingOnYou` does not name it; the package takes a try of it all the same",
     );
-    assert.deepEqual(offersOf(run([held], ['held'])), [{ step: 'held', case: 'continue', kind: 'retry' }]);
+    assert.deepEqual(offersOf(run([held], ['held'])), [{ step: 'held', case: 'continue' }]);
     assert.deepEqual(offersOf(run([implement, held], ['implement'])), [
-      { step: 'implement', case: 'answer', kind: 'retry', needs: 'Which database?', questions: [] },
-      { step: 'held', case: 'continue', kind: 'retry' },
+      { step: 'implement', case: 'answer', needs: 'Which database?', questions: [] },
+      { step: 'held', case: 'continue' },
     ]);
     assert.deepEqual(answersOf(run([implement, held], ['implement'])), [
-      { step: 'implement', case: 'answer', kind: 'retry', needs: 'Which database?', questions: [] },
+      { step: 'implement', case: 'answer', needs: 'Which database?', questions: [] },
     ]);
     assert.deepEqual(answersOf(run([held], [])), [], 'no Decide section for it until its try is asked');
 
@@ -334,22 +326,25 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
       asked: { try: 2, mode: 'continue', model: null, message: null, stopFirst: true },
     });
     assert.deepEqual(offersOf(run([asked], [])), [], 'once asked, nothing is left to offer');
-    assert.equal(sentAt(run([asked], []), 'held')?.face, 'Try again', 'its ask is sent, as any');
+    assert.equal(sentAt(run([asked], []), 'held')?.face, 'Continue', 'its button says it was continued');
     assert.deepEqual(
       needsOf(run([asked], [])),
       [{ step: 'held', kind: 'harness', waitingFor: null, lastLine: LOGIN }],
       'the need stays for as long as the harness keeps the session blocked: no tick has stopped it yet',
     );
   });
-  test('a torn-down run, whose steps the api names none of as waiting on you, is offered its failed check again by the state of its step', () => {
+  test('a torn-down run, whose steps the api names none of as waiting on you, is offered the fixes the api serves, and its answer by the state of its step', () => {
     const pruned = { at: '2026-09-30T06:00:00.000Z', worktrees: [], artifacts: null, said: 'pruned' };
     const offered = offersOf({
-      ...run([step('implement', 'failed ✗ check (exit 1)'), step('review', 'waiting')], []),
+      ...run([step('implement', 'succeeded · BLOCKED'), step('review', 'failed', { blocker: STOPPED })], []),
       pruned,
     });
     assert.deepEqual(
       offered.map((o) => [o.step, o.case]),
-      [['implement', 'try-again']],
+      [
+        ['implement', 'answer'],
+        ['review', 'fix'],
+      ],
     );
   });
 
@@ -368,7 +363,8 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
       at: '2026-09-23T07:00:00.000Z',
       runs: [],
       word: 'held until a-1 succeeds',
-      advice: 'wf hold r --off',
+      blockers: [],
+      message: 'wf hold r --off',
       waitingOnYou: false,
     };
     const held = step('held', 'needs-human', {});
@@ -403,7 +399,7 @@ describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate o
       by: 'retry' as const,
       above: 1.5,
       said: '$1.50',
-      modes: ['continue', 'fresh'] as RetryMode[],
+      modes: ['continue' as const, 'fresh' as const],
       own: 'blocked' as const,
     };
     const palette = step('palette', 'over budget $1.50 of $1', { raise: blocked, needs: 'Two questions.', closeout });
@@ -412,184 +408,16 @@ describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate o
     assert.equal(offers[0].case, 'raise');
     assert.deepEqual(offers[0].case === 'raise' && offers[0].questions, [asking('Which cut?'), asking('When?')]);
   });
-  test("a step the api carries a raise for is offered it — with its try, or its loop's round — whatever its word, with its question where it signed off blocked, and whether its check did not finish", () => {
-    const byTry = {
-      by: 'retry' as const,
-      above: 4.25,
-      said: '$4.25',
-      modes: ['continue', 'fresh', 'recheck'] as RetryMode[],
-      own: 'failed (check)' as const,
-    };
-    const byRound = { by: 'round' as const, above: 2.1, said: '$2.10', modes: [] as RetryMode[], own: null };
-    const ended = {
-      by: 'retry' as const,
-      above: 3.02,
-      said: '$3.02',
-      modes: ['continue', 'fresh'] as RetryMode[],
-      own: 'budget exhausted' as const,
-    };
-    const blocked = {
-      by: 'retry' as const,
-      above: 1.5,
-      said: '$1.50',
-      modes: ['continue', 'fresh'] as RetryMode[],
-      own: 'blocked' as const,
-    };
-    const unfinished = { ...byTry, above: 3.5, said: '$3.50' };
-    const steps = [
-      step('tokens', 'over budget $4.25 of $3', {
-        raise: byTry,
-        check: {
-          name: 'check',
-          command: 'npm test',
-          started: null,
-          ended: null,
-          taskId: 't-c',
-          verdict: EXIT_1,
-          unblock: null,
-          oomKilled: null,
-          refused: null,
-        },
-      }),
-      step('review', 'over budget — implement $2.10 of $2', { raise: byRound }),
-      step('lint', 'budget exhausted $3.02 of $3', { raise: ended }),
-      step('palette', 'over budget $1.50 of $1', { raise: blocked, needs: 'Warm colours, or cool ones?' }),
-      step('types', 'failed ✗ check (unfinished)', {
-        raise: unfinished,
-        check: {
-          name: 'check',
-          command: 'npm run typecheck',
-          started: null,
-          ended: null,
-          taskId: 't-t',
-          verdict: UNFINISHED,
-          unblock: null,
-          oomKilled: null,
-          refused: null,
-        },
-      }),
-    ];
-    const worded = steps.map((each) => each.message);
-    const raised = [
-      {
-        step: 'tokens',
-        case: 'raise',
-        blocking: [],
-        kind: 'retry',
-        message: worded[0],
-        needs: null,
-        unfinished: false,
-        questions: [],
-        ...byTry,
-      },
-      {
-        step: 'review',
-        case: 'raise',
-        blocking: [],
-        kind: 'retry',
-        message: worded[1],
-        needs: null,
-        unfinished: false,
-        questions: [],
-        ...byRound,
-      },
-      {
-        step: 'lint',
-        case: 'raise',
-        blocking: [],
-        kind: 'retry',
-        message: worded[2],
-        needs: null,
-        unfinished: false,
-        questions: [],
-        ...ended,
-      },
-      {
-        step: 'palette',
-        case: 'raise',
-        blocking: [],
-        kind: 'retry',
-        message: worded[3],
-        needs: 'Warm colours, or cool ones?',
-        unfinished: false,
-        questions: [],
-        ...blocked,
-      },
-      {
-        step: 'types',
-        case: 'raise',
-        blocking: [],
-        kind: 'retry',
-        message: worded[4],
-        needs: null,
-        unfinished: true,
-        questions: [],
-        ...unfinished,
-      },
-    ];
-    assert.deepEqual(
-      offersOf(run(steps, ['tokens', 'review', 'lint', 'palette', 'types'])),
-      raised,
-      "palette, signed off blocked past its budget, keeps its word `over budget` and the closeout's question; types, whose check did not finish past its budget, keeps a check's word and a session refused without the raise all the same",
-    );
-    assert.deepEqual(
-      answersOf(run(steps, ['tokens'])).map((o) => o.case),
-      ['raise'],
-      'a raise is an answer the Decide section offers',
-    );
-    assert.deepEqual(
-      [raiseTo(4.25), raiseTo(3), raiseTo(2.1), raiseTo(0.004)],
-      [5, 4, 3, 1],
-      'the first whole dollar above what the package says the cap has to pass: never the amount itself, which it refuses',
-    );
+  test('REFUSED: a step past its budget that asks nothing is offered no answer: the api serves the raise as a fix; nor is one offered whose answer is sent, or on a run called off', () => {
+    const raise = { by: 'retry', above: 4.25, said: '$4.25', modes: ['continue', 'fresh'], own: 'failed (check)' } as Step['raise'];
+    const over = step('tokens', 'over budget $4.25 of $3', { raise, blocker: STOPPED });
+    assert.deepEqual(offersOf(run([over], ['tokens'])), [{ step: 'tokens', case: 'fix', blocking: OWN }]);
+    const asked = { ...over, pendingAsk: { act: 'retry' as const, at: '2026-12-25T10:00:00.000Z' } };
+    assert.deepEqual(offersOf(run([asked], [])), []);
+    assert.deepEqual(offersOf(run([over], ['tokens'], '2026-09-15T07:00:00.000Z')), []);
+    assert.deepEqual([raiseTo(4.25), raiseTo(3), raiseTo(2.1), raiseTo(0.004)], [5, 4, 3, 1]);
   });
-  test('REFUSED: no raise for a step past its budget the package takes none of, nor one not waiting on you, nor one whose raise is asked, nor on a run called off — and none for a check that did not finish within its budget', () => {
-    const byTry = {
-      by: 'retry' as const,
-      above: 4.25,
-      said: '$4.25',
-      modes: ['continue', 'fresh', 'recheck'] as RetryMode[],
-      own: 'failed (check)' as const,
-    };
-    assert.deepEqual(
-      offersOf(run([step('implement', 'over budget $2.10 of $2', { raise: null })], ['implement'])),
-      [],
-      "the loop's target goes again with its looping step's round, whose row that is",
-    );
-    assert.deepEqual(offersOf(run([step('tokens', 'over budget $4.25 of $3', { raise: byTry })], [])), []);
-    const note = 'try 3 asked (--continue, --budget 5) — the next tick files it';
-    const asked = step('tokens', 'over budget $4.25 of $3', {
-      raise: byTry,
-      note,
-      pendingAsk: { act: 'retry', at: '2026-12-25T10:00:00.000Z' },
-      asked: { try: 3, mode: 'continue', model: null, message: null, stopFirst: false },
-    });
-    assert.deepEqual(offersOf(run([asked], [])), [], 'once its raise is asked, nothing is left to offer');
-    assert.equal(sentAt(run([asked], []), 'tokens')?.face, 'Try again');
-    assert.deepEqual(
-      offersOf(run([step('tokens', 'over budget $4.25 of $3', { raise: byTry })], ['tokens'], '2026-09-15T07:00:00.000Z')),
-      [],
-    );
-    const lint = step('lint', 'failed ✗ check (unfinished)', {
-      raise: null,
-      check: {
-        name: 'check',
-        command: 'npm run lint',
-        started: null,
-        ended: null,
-        taskId: 't-l',
-        verdict: UNFINISHED,
-        unblock: null,
-        oomKilled: null,
-        refused: null,
-      },
-    });
-    assert.deepEqual(
-      offersOf(run([lint], ['lint'])),
-      [{ step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, blocking: [] }],
-      'a check that did not finish within its budget: the api carries no raise, and the board offers a try again, its recheck first',
-    );
-  });
+
   test("REFUSED: a step's section offers its gate only for the words `wf get runs` asks with — not for a step with none, not for a detail that carries no `approve` at all, and not on a run called off", () => {
     assert.equal(gateOffered({ approve: 'approve plan' }, false), true);
     assert.equal(gateOffered({ approve: null }, false), false, 'approved, sent back, or never gated');
@@ -613,88 +441,31 @@ describe('answersAsk: whether the try of a raise answers the question a step ask
   });
 });
 
-describe('modesOf, modeAt: the ways an answer’s box offers under the fixes, and the one it starts on', () => {
-  const again = (over: { recheck?: boolean; unfinished?: boolean; blocking?: readonly Blocking[] } = {}) => ({
-    step: 'implement',
-    case: 'try-again' as const,
-    kind: 'retry' as const,
-    recheck: true,
-    unfinished: false,
-    blocking: [],
-    ...over,
-  });
-  const denied = { step: 'implement', case: 'denied', kind: 'retry', calls: null, judged: false } as const;
-  test('the check runs again from the box only where no fix runs it, and a denied step starts on a new session', () => {
-    assert.deepEqual(modesOf(again()), ['continue', 'fresh', 'recheck']);
-    assert.deepEqual(modesOf(again({ recheck: false })), ['continue', 'fresh']);
-    assert.deepEqual(modesOf(again({ blocking: [stops('turn', RECHECKS)] })), ['continue', 'fresh']);
-    assert.deepEqual(modesOf(again({ blocking: [stops('turn', HINT)] })), ['continue', 'fresh', 'recheck']);
-    assert.deepEqual(modesOf(denied), ['fresh', 'continue']);
-  });
-  test('it starts on the check run again only where the check did not finish and the box offers it', () => {
-    assert.equal(modeAt(again()), 'continue');
-    assert.equal(modeAt(again({ unfinished: true })), 'recheck');
-    assert.equal(modeAt(again({ unfinished: true, blocking: [stops('turn', RECHECKS)] })), 'continue');
-    assert.equal(modeAt(denied), 'fresh');
-  });
-});
-
 describe('the blockers an offer carries', () => {
-  const check = (name: string, blocker?: Blocker) => ({
-    name,
-    command: 'npm test',
-    started: null,
-    ended: null,
-    taskId: null,
-    verdict: EXIT_1,
-    unblock: 'person' as const,
-    oomKilled: null,
-    refused: null,
-    ...(blocker && { blocker }),
-  });
-  const blockingIn = (checks: ReturnType<typeof check>[]) =>
-    offersOf(run([step('implement', 'failed ✗ check (exit 1)', { check: checks[0], checks })], ['implement'])).map((offer) =>
-      'blocking' in offer ? offer.blocking.map((one) => one.check) : null,
-    );
-  test('every check that can be acted on, and none that passed or is a record', () => {
-    const { blocker } = stops('turn', RECHECKS);
-    assert.deepEqual(
-      blockingIn([check('turn', blocker), check('ci'), check('lint', blocker), check('old', { ...blocker, pressable: false })]),
-      [['turn', 'lint']],
-    );
-  });
-  test('a try sent of a step whose check had a fix says Fix it, though its fixes are a record by then; with no fix, Try again', () => {
-    const { blocker } = stops('turn', RECHECKS);
-    const face = (checks: ReturnType<typeof check>[]) => {
-      const pendingAsk = { act: 'retry' as const, at: '2026-12-25T10:00:00.000Z' };
-      return sentAt(run([step('implement', 'failed ✗ check (exit 1)', { check: checks[0], checks, pendingAsk })], []), 'implement')?.face;
-    };
-    assert.equal(face([check('ci'), check('turn', { ...blocker, pressable: false })]), 'Fix it');
-    assert.equal(face([check('ci')]), 'Try again');
-  });
-  test('REFUSED: the word on a check offers nothing by itself', () => assert.deepEqual(blockingIn([check('turn')]), [[]]));
-});
+  const check = (name: string, blocker?: Blocker) =>
+    ({ name, command: 'npm test', taskId: 't-c', verdict: EXIT_1, blocker }) as NonNullable<Step['check']>;
 
-describe('a failed step that a loop can take back', () => {
-  test('a failed step whose work can go back to a loop is offered the send-back, with why it failed, and no session of its own', () => {
-    const sendBack = { step: 'review', command: 'nemia refresh r-1 review --base --message "<what to fix>"' };
-    const failed = step('publish', 'failed ✗ check (exit 1)', { note: 'condition tests is False: unit failed.', sendBack });
-    assert.deepEqual(offersOf(run([failed], ['publish'])), [
-      { step: 'publish', case: 'send-back', blocking: [], kind: 'retry', loop: 'review', said: 'condition tests is False: unit failed.' },
-    ]);
-    assert.deepEqual(
-      offersOf(run([{ ...failed, sendBack: undefined }], ['publish'])).map((o) => o.case),
-      ['try-again'],
+  const blockingIn = (checks: NonNullable<Step['checks']>, over: Partial<Step> = {}) =>
+    offersOf(run([step('implement', 'failed ✗ check (exit 1)', { check: checks[0], checks, ...over })], ['implement'])).map((offer) =>
+      'blocking' in offer ? offer.blocking.map((one) => one.check) : [],
     );
+
+  test('every check that can be acted on, then the step itself, and none that passed or is a record', () => {
+    const { blocker } = stops('turn', RECHECKS);
+    assert.deepEqual(blockingIn([check('turn', blocker), check('lint'), check('old', { ...blocker, pressable: false })]), [['turn']]);
+    assert.deepEqual(blockingIn([check('turn', blocker)], { blocker: STOPPED }), [['turn', null]]);
   });
-  test('a step past a loop is offered the send-back for a refused check alone: a session or command that failed none, one over its budget its raise', () => {
-    const sendBack = { step: 'review', command: 'nemia refresh r-1 review --base --message "<what to fix>"' };
-    const raise = { by: 'retry' as const, above: 4.25, said: '$4.25', modes: ['recheck'] as RetryMode[], own: null };
-    const crashed = step('approve', 'failed', { sendBack });
-    const over = step('publish', 'failed ✗ check (exit 1)', { sendBack, raise });
-    assert.deepEqual(
-      offersOf(run([crashed, over], ['approve', 'publish'])).map((o) => [o.step, o.case]),
-      [['publish', 'raise']],
-    );
+
+  test('a stop with a hint alone is offered, to read', () => {
+    assert.deepEqual(blockingIn([check('turn', stops('turn', HINT).blocker)]), [['turn']]);
+  });
+
+  test('REFUSED: a check with no blocker offers nothing by itself', () => assert.deepEqual(blockingIn([check('turn')]), []));
+
+  test('a fix sent says Fix it, whatever it sent and though its fixes are gone by then', () => {
+    for (const act of ['retry', 'round', 'merge'] as const) {
+      const sent = step('implement', 'failed ✗ check (exit 1)', { pendingAsk: { act, at: '2026-12-25T10:00:00.000Z' } });
+      assert.equal(sentAt(run([sent], []), 'implement')?.face, 'Fix it', act);
+    }
   });
 });

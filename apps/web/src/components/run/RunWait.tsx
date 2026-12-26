@@ -9,15 +9,16 @@ import { Body } from '@/components/ui/ds';
 type RunWaitFacts = {
   runs: ReadonlyArray<{ run: string; missing: boolean }>;
   word: string;
-  advice: string;
+  message: string | null;
   waitingOnYou: boolean;
 };
 
 /**
- * A run's wait on other runs, on its page, as the CLI's `decide` says it: the CLI `ls`'s word, what it leaves a person to do, and each run
+ * A run's wait on other runs, on its page, as the CLI's `decide` says it: the CLI `ls`'s word, what it waits for, and each run
  * it names, linked to its page where the store has it and plain where it does not. In the yours container when it never ends without a
  * person, in the grey one at rest. `label` names the banner — `Waiting on runs` for a start `--after` runs, `Held` for a person's hold —
- * and `children` are what a person can do about it, the hold's Lift. `actor` is who put a hold, where its file says (`Actor`).
+ * and `children` are what a person can do about it, the fixes of each run that never succeeds without one (`WaitFixes`). `actor` is who
+ * put a hold, where its file says (`Actor`).
  */
 export function RunWait({ label, wait, actor, children }: { label: string; wait: RunWaitFacts; actor?: ActorRead; children?: ReactNode }) {
   return (
@@ -28,7 +29,7 @@ export function RunWait({ label, wait, actor, children }: { label: string; wait:
         className={`space-y-1 px-3 py-2 ${wait.waitingOnYou ? container.yours : container.grey}`}
       >
         <p className="font-mono">{wait.word}</p>
-        <p data-advice>{wait.advice}</p>
+        {wait.message !== null && <p data-wait-message>{wait.message}</p>}
         <Actor actor={actor} className="text-inherit" />
         {wait.runs.length > 0 && (
           <Body size="small" component="div" className="contents">

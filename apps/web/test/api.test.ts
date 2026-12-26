@@ -211,8 +211,6 @@ function asking(
   });
 }
 
-const { askRound } = await import('../src/lib/api/asks.ts');
-
 describe("each ask of a run's page: posted as the api takes it, read back, and refused with the api's status and reason", () => {
   test("saying something to a step posts the words as JSON and resolves with the engine's entry; a refusal rejects with its status and reason, and an answer without the entry says so", async () => {
     const sent: Array<{ url: string; init: RequestInit }> = [];
@@ -294,29 +292,11 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
     answer = () => answered(409, statusOf(409, refusal));
     await refusedAs(askTry('default', 'r-1', 'tokens', { mode: 'continue', budget: 4 }), 409, 'Conflict');
 
-    answer = () => answered(202, { step: 'review', round: 3, file: '/store/runs/r 1.asks/round-review-3' });
-    assert.deepEqual(await askRound('default', 'r 1', 'review', { budget: 3 }), {
-      step: 'review',
-      round: 3,
-      file: '/store/runs/r 1.asks/round-review-3',
-    });
-    const words =
-      '--budget 2 is not above $2.10, what implement has cost: the round would be held again as soon as it was asked for. Give more than $2.10: nemia retry r-1 review --round --budget <amount>.';
-    answer = () => answered(409, statusOf(409, words));
-    await refusedAs(askRound('default', 'r-1', 'review', { budget: 2 }), 409, 'Conflict');
-    answer = () => answered(202, { file: '/f' });
-    await unreadAt(askRound('default', 'r-1', 'review', { budget: 3 }), 'POST /api/namespaces/default/runs/r-1/steps/review/retry', [
-      'step',
-    ]);
-
     assert.deepEqual(
       sent.map(({ url, init }) => [url, init?.method, new Headers(init?.headers).get('content-type'), JSON.parse(text(init?.body))]),
       [
         ['/api/namespaces/default/runs/r-1/steps/tokens/retry', 'POST', 'application/json', { mode: 'continue', budget: 5 }],
         ['/api/namespaces/default/runs/r-1/steps/tokens/retry', 'POST', 'application/json', { mode: 'continue', budget: 4 }],
-        ['/api/namespaces/default/runs/r%201/steps/review/retry', 'POST', 'application/json', { mode: 'continue', round: true, budget: 3 }],
-        ['/api/namespaces/default/runs/r-1/steps/review/retry', 'POST', 'application/json', { mode: 'continue', round: true, budget: 2 }],
-        ['/api/namespaces/default/runs/r-1/steps/review/retry', 'POST', 'application/json', { mode: 'continue', round: true, budget: 3 }],
       ],
     );
   });

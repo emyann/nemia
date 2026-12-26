@@ -57,11 +57,12 @@ const landing = (word: Word, extra: Partial<RunView> = {}) =>
     ...extra,
   }) satisfies RunView;
 
-const holding = { at: '2026-09-30T05:00:00.000Z', runs: [], word: `held: ${COMMAND}`, advice: COMMAND, waitingOnYou: true };
+const holding = { at: '2026-09-30T05:00:00.000Z', runs: [], word: `held: ${COMMAND}`, blockers: [], message: COMMAND, waitingOnYou: true };
 const waiting = {
   runs: [{ run: 'r-0', missing: false, cancelledAt: '2026-09-30T05:00:00.000Z', failed: false }],
   word: 'waiting on r-0 (cancelled)',
-  advice: COMMAND,
+  blockers: [],
+  message: COMMAND,
   waitingOnYou: true,
 };
 
@@ -513,7 +514,8 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
           { run: 'r-0', missing: false, cancelledAt: null, failed: false },
         ],
         word: '',
-        advice: '',
+        blockers: [],
+        message: '',
         waitingOnYou: false,
       },
     });
@@ -538,7 +540,7 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     assert.deepEqual(nowOf(sentBack)?.words, ['sent back: the build failed.'], 'work sent back says what for');
     assert.deepEqual(nowOf(queued)?.words, [PERSON.queued.rail, 'for memory: its check needs 4Gi, 248Mi free, 2Gi kept']);
     assert.equal(nowOf(queued)?.tone, 'rest', 'a check waiting for room is at rest, never alive');
-    const hold = { at: '2026-11-01T00:00:00.000Z', word: '', advice: '', waitingOnYou: false };
+    const hold = { at: '2026-11-01T00:00:00.000Z', word: '', blockers: [], message: '', waitingOnYou: false };
     const held = summary([['design', 'waiting']], {
       holding: { ...hold, runs: [{ run: 'r-9', missing: false, cancelledAt: null, failed: false, released: false }] },
     });

@@ -11,25 +11,22 @@ import {
   type SensitiveDiff,
   type Touched,
 } from '../../lib/api/decision.ts';
-import { type RetryMode } from '../../lib/api/asks.ts';
-import type { RunDetail, StepView } from '../../lib/runView';
-import { askedSaid, modeAt, modesOf, type Answer, type RowAnswer } from '../../lib/asks';
+import type { RunDetail } from '../../lib/runView';
+import { askedSaid, type Answer } from '../../lib/asks';
 import { barOf, changeOf, decidableRun, decisionStamp, isDecidable, mostLines } from '../../lib/decide';
 import { inFlight } from '../../lib/factory';
 import { markedRows, unifiedRows } from '../../lib/diffRows';
 import { readShown } from '../../lib/readShown';
 import { cn } from '../../lib/utils';
-import { MODES, Refusal, useAsk } from './Ask';
+import { type AnswerMode, Refusal, useAsk } from './Ask';
 import { CommandLine } from '../command/CommandLine';
 import { Facts, HEADING, pathRow, readRows, TrialMerges } from '../step/Facts';
-import { AskedRow, Asks, QuestionsForm } from './Questions';
-import { EnoughRow } from '../step/Enough';
+import { AskedRow, Asks, ModeChoice, QuestionsForm } from './Questions';
 import { RaiseRow } from './Raise';
-import { SendBackRow } from './SendBackRow';
 import { StepFixes } from './StepFixes';
 import { container, dotted, ringed } from '../../lib/meaning';
 import { OFFERS } from '../../lib/words';
-import { Body, Radio, RadioGroup, Tag, TextField } from '@/components/ui/ds';
+import { Body, Tag, TextField } from '@/components/ui/ds';
 import { DiffBar, DiffCount, DiffLines, Reading, ReadingLines, Rereading, PendingButton } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
@@ -167,21 +164,10 @@ function DecisionParts({ runId, decision, run = null }: DecisionProps) {
 }
 
 /**
- * What the board can answer for each step waiting on you (`offersOf`), a row a step, each pressing the step's own command (`kind`) with
- * the words its case says (`OFFERS`): a step whose closeout asks questions as data is answered by choosing (`QuestionsForm`), a raise
- * with its amount (`RaiseRow`), a loop out of rounds approved as it stands (`EnoughRow`), every other a try (`OfferRow`). Each is made by
- * the api through the package's own verb, which writes the ask and nothing else; the next tick files what follows.
+ * What the board can answer for each step waiting on you (`offersOf`), a row a step (`AnswerRow`). Each is made by the api through the
+ * package's own verb, which writes the ask and nothing else; the next tick files what follows.
  */
-export function Offers({
-  runId,
-  offers,
-  steps,
-}: {
-  runId: string;
-  offers: readonly Answer[];
-  steps: readonly Pick<StepView, 'name' | 'commands'>[];
-}) {
-  const lineOf = (offer: Answer) => steps.find((s) => s.name === offer.step)?.commands[offer.kind] ?? '';
+export function Offers({ runId, offers }: { runId: string; offers: readonly Answer[] }) {
   return (
     <section aria-label="Answer" className="space-y-2">
       <Body size="small" component="h3" className={HEADING}>
@@ -189,7 +175,7 @@ export function Offers({
       </Body>
       <ul className="space-y-3">
         {offers.map((offer) => (
-          <AnswerRow key={offer.step} runId={runId} offer={offer} line={lineOf(offer)} />
+          <AnswerRow key={offer.step} runId={runId} offer={offer} />
         ))}
       </ul>
     </section>
@@ -197,60 +183,29 @@ export function Offers({
 }
 
 /**
- * One row of the Answer section, for the offer `offer`, whose command's line is `line` (`step.commands[offer.kind]`): where checks stop
- * the step, the api's fixes of each to press, with the row of the page's own controls folded under them (`StepFixes`); else that row: a
- * raise with its amount (`RaiseRow`), a failed step's work sent back (`SendBackRow`), a step whose closeout asks questions as data
- * answered by choosing (`QuestionsForm`), a loop out of rounds approved as it stands (`EnoughRow`), every other a try (`OfferRow`). Drawn
- * wherever a step's answer is: the Decide section, and a step a message links to (`components/nemia/chat/ChatBrought.tsx`). A `<li>`, so
- * its parent is a list.
+ * One row of the Answer section, for the offer `offer`: the api's fixes of what stops the step, to press (`StepFixes`); an answer past the
+ * step's budget, with its amount (`RaiseRow`); a step whose closeout asks questions as data answered by choosing (`QuestionsForm`); any
+ * other answered in words (`OfferRow`). Drawn wherever a step's answer is: the Decide section, and a step a message links to
+ * (`components/nemia/chat/ChatBrought.tsx`). A `<li>`, so its parent is a list.
  */
-export function AnswerRow({ runId, offer, line }: { runId: string; offer: Answer; line: string }) {
-  const row = <OwnRow runId={runId} offer={offer} line={line} />;
-  if (!('blocking' in offer) || offer.blocking.length === 0) return row;
-  return (
-    <StepFixes runId={runId} step={offer.step} blocking={offer.blocking}>
-      {row}
-    </StepFixes>
-  );
-}
-
-/** The row of the page's own controls for `offer`, by its case. */
-function OwnRow({ runId, offer, line }: { runId: string; offer: Answer; line: string }) {
+export function AnswerRow({ runId, offer }: { runId: string; offer: Answer }) {
+  if (offer.case === 'fix') return <StepFixes runId={runId} step={offer.step} blocking={offer.blocking} />;
   if (offer.case === 'raise') return <RaiseRow runId={runId} offer={offer} />;
-  if (offer.case === 'send-back') return <SendBackRow runId={runId} offer={offer} />;
-  if (offer.case === 'answer' && offer.questions.length > 0) return <QuestionsForm runId={runId} offer={offer} />;
-  if (offer.case === 'enough') return <EnoughRow runId={runId} offer={offer} line={line} />;
+  if (offer.questions.length > 0) return <QuestionsForm runId={runId} offer={offer} />;
   return <OfferRow runId={runId} offer={offer} />;
 }
 
-/** What a step needs, as its row says it after its name, when it is not a question: a question is drawn as the markdown it is (`Asks`). */
-function offerSaid(offer: RowAnswer) {
-  if (offer.case === 'answer') return OFFERS.answer.said;
-  if (offer.case === 'denied') return OFFERS.denied[offer.judged ? 'said' : 'unjudged'](offer.calls);
-  const { said } = OFFERS['try-again'];
-  return !offer.recheck ? said.unsigned : offer.unfinished ? said.unfinished : said.refused;
-}
-
 /**
- * One step's answer: what it needs, then the box and the button that ask — an answer to a step that signed off blocked, `Try again` for a
- * refused check or an unsigned step — and the api's refusal beside them, verbatim. Once the api has the ask, the row says what the tick
- * does with it, until the run is read again and the step's note says what the CLI's `ls` says: `try 2 asked (…) — the next tick files it`.
- *
- * As the CLI's `decide` offers it, a check that did not finish is run again first, since the run spent no retry on it, and a denied step
- * gets a new session first, since the one it had was denied and carries on the same permissions. Where a fix of what stops the step runs
- * its check again, this row does not offer it too. A recheck files no session, so it carries
- * no message (`messageRefusal` refuses one) and the box is closed while it is chosen. An answer goes as it was typed, as `--message` takes
- * it; something to tell a try is optional, and none is sent when nothing was written or with a recheck, whatever the closed box still
- * holds.
+ * The answer to a step that signed off blocked: what it needs, then the box and the button that ask, and the api's refusal beside them,
+ * verbatim. Once the api has the ask, the row says what the tick does with it, until the run is read again and the step's note says what
+ * the CLI's `ls` says: `try 2 asked (…) — the next tick files it`. An answer goes as it was typed, as `--message` takes it.
  */
-function OfferRow({ runId, offer }: { runId: string; offer: RowAnswer }) {
+function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { case: 'answer' }> }) {
   const [message, setMessage] = useState('');
-  const [mode, setMode] = useState<RetryMode>(modeAt(offer));
+  const [mode, setMode] = useState<AnswerMode>('continue');
   const field = useId();
-  const rechecking = mode === 'recheck';
   const ask = useAsk(runId, offer.step, () => setMessage(''));
-  const words = OFFERS[offer.case];
-  const recheck = OFFERS['try-again'].recheck;
+  const words = OFFERS.answer;
 
   if (ask.isSuccess) return <AskedRow step={offer.step} said={askedSaid(ask.data)} />;
 
@@ -259,15 +214,14 @@ function OfferRow({ runId, offer }: { runId: string; offer: RowAnswer }) {
       size="medium"
       component="li"
       data-offer={offer.case}
-      data-kind={offer.kind}
       data-step={offer.step}
       className="space-y-2 border border-yours bg-surface-container-low p-3"
     >
-      {offer.case === 'answer' && offer.needs ? (
+      {offer.needs ? (
         <Asks data-said step={offer.step} needs={offer.needs} />
       ) : (
         <p data-said className="break-words">
-          <strong>{offer.step}</strong> {offerSaid(offer)}
+          <strong>{offer.step}</strong> {words.said}
         </p>
       )}
       <form
@@ -275,8 +229,7 @@ function OfferRow({ runId, offer }: { runId: string; offer: RowAnswer }) {
         className="space-y-2"
         onSubmit={(event) => {
           event.preventDefault();
-          const said = !rechecking && (offer.case === 'answer' || message.trim()) ? { message } : {};
-          ask.mutate({ mode, ...said });
+          ask.mutate({ mode, message });
         }}
       >
         <TextField
@@ -284,33 +237,14 @@ function OfferRow({ runId, offer }: { runId: string; offer: RowAnswer }) {
           multiline
           value={message}
           onChange={setMessage}
-          isDisabled={rechecking}
-          placeholder={rechecking ? recheck.placeholder : words.placeholder}
-          supportingText={rechecking ? recheck.placeholder : words.placeholder}
+          placeholder={words.placeholder}
+          supportingText={words.placeholder}
         />
-        {rechecking && message.trim() && (
-          <Body size="small" colorRole="on-surface-variant" data-recheck-note>
-            {recheck.note}
-          </Body>
-        )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <AskPress pending={ask.isPending} held={offer.case === 'answer' && !message.trim()}>
+          <AskPress pending={ask.isPending} held={!message.trim()}>
             {words.button}
           </AskPress>
-          <RadioGroup
-            aria-label={`How to try ${offer.step} again`}
-            name={`${field}-mode`}
-            orientation="horizontal"
-            value={mode}
-            onChange={(m) => setMode(m as RetryMode)}
-            className="gap-x-3 gap-y-1"
-          >
-            {modesOf(offer).map((m) => (
-              <Radio key={m} value={m}>
-                {MODES[m]} <code className="text-on-surface-variant">--{m}</code>
-              </Radio>
-            ))}
-          </RadioGroup>
+          <ModeChoice step={offer.step} name={`${field}-mode`} mode={mode} onMode={setMode} />
         </div>
       </form>
       {ask.isError && <Refusal error={ask.error} />}
@@ -573,7 +507,7 @@ export function LessonChip({ lesson }: { lesson: Lesson }) {
 }
 
 /**
- * Land it, drop it, once more: each command on a line of its own with a button that copies it. The board runs none of them: what it
+ * Land it, drop it: each command on a line of its own with a button that copies it. The board runs none of them: what it
  * presses is an answer's, in the Answer section (`Offers`). With none, a run still `moving` (in flight, `inFlight`) says they may
  * come; a finished one, that nothing is left to decide.
  */

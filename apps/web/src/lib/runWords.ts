@@ -74,7 +74,7 @@ export const waitKindOf: Record<StepState, WaitKind | null> = {
 
 /** A step of a row as the words read it: its name, its codes, and its check's verdict. */
 type CodedStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'verdict'> &
-  Partial<Pick<RunView['steps'][number], 'check' | 'checks' | 'queuedFor' | 'pendingAsk' | 'now' | 'join'>>;
+  Partial<Pick<RunView['steps'][number], 'check' | 'checks' | 'queuedFor' | 'pendingAsk' | 'now' | 'join' | 'blocker'>>;
 
 /** What the words read of a row of the light answer: of each step its name and its codes, and of the run who it waits on. */
 type WaitingRow = Pick<RunView, 'cancelledAt' | 'holding' | 'waiting' | 'waitingOnYou'> & { steps: ReadonlyArray<CodedStep> };
@@ -83,8 +83,8 @@ type WaitingRow = Pick<RunView, 'cancelledAt' | 'holding' | 'waiting' | 'waiting
 type OpenedRow = WaitingRow & { steps: ReadonlyArray<CodedStep & Pick<RunView['steps'][number], 'taskId'>> };
 
 /**
- * A wait: its kind, the step that waits, none for a wait of the run's own, how many of the run's steps are done and, for a wait on a
- * check, the failed check the card names and whether the api offers a fix of it to press now (false for every other kind).
+ * A wait: its kind, the step that waits, none for a wait of the run's own, how many of the run's steps are done, the failed check the card
+ * names for a wait on a check, and whether the api offers a fix of what stops the step to press now (false for an approval and an answer).
  */
 type Wait = Waited & { kind: WaitKind; fixes: boolean };
 
@@ -117,7 +117,13 @@ export function waitOf(row: WaitingRow) {
     if (kind && row.waitingOnYou.includes(step.name)) {
       const checked = kind === 'check' || kind === 'unfinished';
       const failed = checked ? failedCheckOf(failedInputOf(step.check ?? null)) : null;
-      return { kind, step: step.name, done, failed, fixes: checked && hasFix(blockingOf(step)) } satisfies Wait | null;
+      return {
+        kind,
+        step: step.name,
+        done,
+        failed,
+        fixes: kind !== 'approve' && kind !== 'answer' && hasFix(blockingOf(step)),
+      } satisfies Wait | null;
     }
   }
   return (row.waiting?.waitingOnYou ? { kind: 'after', step: null, done, fixes: false } : null) satisfies Wait | null;

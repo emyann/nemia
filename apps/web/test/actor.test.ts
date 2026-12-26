@@ -71,7 +71,8 @@ test('a hold says who put it, where its file says', async () => {
   const wait = {
     runs: [{ run: 'a-1', missing: false }],
     word: 'held until a-1 succeeds',
-    advice: 'nemia hold r-1 --off',
+    blockers: [],
+    message: 'nemia hold r-1 --off',
     waitingOnYou: false,
   };
   const held = await routedWith(createElement(RunWait, { label: 'Held', wait, actor: ACTORS[2] }));

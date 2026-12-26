@@ -389,7 +389,8 @@ export const detail = (extra: Partial<RunDetail> = {}) =>
     waiting: {
       runs: [{ run: 'r-0', missing: false, cancelledAt: null, failed: false }],
       word: 'waiting on r-0',
-      advice: 'wait',
+      blockers: [],
+      message: 'wait',
       waitingOnYou: false,
     },
     context: [],
@@ -399,7 +400,8 @@ export const detail = (extra: Partial<RunDetail> = {}) =>
       at: '2026-09-30T05:00:00.000Z',
       runs: [{ run: 'r-0', missing: false, cancelledAt: null, failed: false, released: false }],
       word: 'held until r-0 succeeds',
-      advice: 'wf hold r-1 --off',
+      blockers: [],
+      message: 'wf hold r-1 --off',
       waitingOnYou: true,
     },
     status: 'running',
@@ -484,7 +486,7 @@ export const decidable = (extra: Partial<Decidable> = {}) =>
     overBudget: null,
     skills: [],
     unloaded: null,
-    commands: [{ label: 'merge it', command: 'git merge wf/r-1/b', said: null, step: null }],
+    commands: [{ label: 'merge it', command: 'git merge wf/r-1/b', said: null, step: null, act: null }],
     awaiting: { branches: ['wf/r-1/b'], direct: false },
     collisions: {
       onto: 'main',

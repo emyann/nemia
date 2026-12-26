@@ -302,11 +302,11 @@ export const QueuedRowWide: Story = queuedRow(1100);
 /** The held run of the targets, as another run held as `holding` says, its id ending in `four`. */
 const heldAs = (four: string, holding: Partial<NonNullable<RunObject['status']['holding']>>) => {
   const held = TARGET_RUNS.c7un;
-  const { at, runs, word, advice, waitingOnYou } = held.status.holding!;
+  const { at, runs, word, message, blockers, waitingOnYou } = held.status.holding!;
   return listed({
     ...held,
     metadata: { ...held.metadata, name: held.metadata.name.replace(/c7un$/, four) },
-    status: { ...held.status, holding: { at, runs, word, advice, waitingOnYou, ...holding } },
+    status: { ...held.status, holding: { at, runs, word, message, blockers, waitingOnYou, ...holding } },
   });
 };
 

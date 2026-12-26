@@ -10,7 +10,7 @@
  * A slot that does not apply to the step says `none`. Pure, so each state is proven without a browser.
  */
 import type { Blocker, HandedHow, StepPhase, TaskSource } from 'objects';
-import { offeredIn } from './blocking.ts';
+import { blockingOf, offeredIn } from './blocking.ts';
 import { awaitedNow, awaitedOf, type Awaited } from './waitLine.ts';
 import type { AgentListing } from './api/agents.ts';
 import type { StepArtifact, StepValue } from './api/tries.ts';
@@ -461,14 +461,15 @@ type PartAsks = {
 
 /**
  * What the step asks of a person while its state waits on one, or the run says it waits on one for it (`waitedOn`, a check failed
- * among them), and what it waits for whatever its state; none where it asks nothing. A step that waits on a person asks even where none
+ * among them), or the api serves a fix of what stops it (a failed session), and what it waits for whatever its state; none where it asks
+ * nothing. A step that waits on a person asks even where none
  * of the five says what (a check failed, a loop out of rounds, a budget past): its part answers it there (`offersOf`).
  * @param step The step, as the run's view has it.
  * @param state The step's state as the board draws it (`stepState`).
  * @param waitedOn Whether the run says it waits on a person for this step.
  */
 export function asksOf(step: StepView, state: StepState, waitedOn: boolean) {
-  const yours = waitsOnYou(state) || waitedOn;
+  const yours = waitsOnYou(state) || waitedOn || blockingOf(step).length > 0;
   const asks: PartAsks = {
     gate: yours && step.gate?.awaiting ? step.gate : null,
     questions: yours ? (step.closeout?.questions ?? []) : [],

@@ -50,7 +50,8 @@ const HELD: NonNullable<RunDetail['holding']> = {
   at,
   runs: [],
   word: 'held until a person lifts it',
-  advice: 'lift it',
+  blockers: [],
+  message: 'lift it',
   waitingOnYou: true,
 };
 

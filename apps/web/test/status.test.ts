@@ -363,7 +363,7 @@ describe("the meanings of a state's colour: one thing each, the look's meanings 
     const onYou = await routedWith(
       createElement(RunWait, {
         label: 'Waiting on runs',
-        wait: { runs, word: 'waiting on a-1, a-2 (missing)', advice: 'start it again', waitingOnYou: true },
+        wait: { runs, word: 'waiting on a-1, a-2 (missing)', message: 'start it again', waitingOnYou: true },
       }),
     );
     assert.match(onYou, /data-on-you="true"/);
@@ -375,7 +375,7 @@ describe("the meanings of a state's colour: one thing each, the look's meanings 
     const resting = await routedWith(
       createElement(RunWait, {
         label: 'Waiting on runs',
-        wait: { runs: runs.slice(0, 1), word: 'waiting on a-1', advice: 'it starts once a-1 lands', waitingOnYou: false },
+        wait: { runs: runs.slice(0, 1), word: 'waiting on a-1', message: 'it starts once a-1 lands', waitingOnYou: false },
       }),
     );
     const tokens = tokensOf(resting);
@@ -389,7 +389,12 @@ describe("the meanings of a state's colour: one thing each, the look's meanings 
         RunWait,
         {
           label: 'Held',
-          wait: { runs: runs.slice(0, 1), word: 'held until a-1 succeeds', advice: 'lift it with hold --off', waitingOnYou: false },
+          wait: {
+            runs: runs.slice(0, 1),
+            word: 'held until a-1 succeeds',
+            message: 'lift it with hold --off',
+            waitingOnYou: false,
+          },
         },
         createElement(LiftHold, { id: 'r-1', onClose: () => {} }),
       ),
@@ -419,7 +424,7 @@ describe('STEP_FACTS: one row for each state says who it waits on, where the res
   test('a failed check waits on you and is drawn as work to try again; a parked session stands as paused and says so', () => {
     assert.equal(STEP_FACTS['failed-check'].waits, 'retry');
     assert.equal(STEP_FACTS['failed-check'].stands, 'yours');
-    assert.equal(STEP_FACTS['failed-check'].answers, 'recheck');
+    assert.equal(STEP_FACTS['failed-check'].answers, 'fix');
     assert.equal(STEP_FACTS.paused.stands, 'paused');
     assert.equal(STEP_FACTS.paused.say, 'paused');
   });

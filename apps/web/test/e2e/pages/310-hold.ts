@@ -22,7 +22,6 @@ export default {
     const { id, gated } = GATED;
     const until = HELD.id;
     const word = `held until ${until} succeeds`;
-    const advice = `nothing of ${id} is filed, and nothing is asked of you, until ${until} has succeeded; to go on before then: nemia hold ${id} --off`;
     try {
       if (storedMarker(id, 'hold') !== null) throw new Refused(`no hold on ${id} before the page writes one — the hold record is there`);
       plantStoredMarker(id, 'hold', JSON.stringify({ at: new Date().toISOString(), until: [until] }, null, 2));
@@ -36,7 +35,7 @@ export default {
       await idle(page);
       const section = page.locator('section[aria-label="Held"]');
       await expectVisible(section.locator('p.font-mono', { hasText: new RegExp(`^${literal(word)}$`) }), `the run's page says ${word}`);
-      await expectVisible(section.locator('[data-advice]', { hasText: new RegExp(`^${literal(advice)}$`) }), 'and how to lift it');
+      await expectVisible(section.locator('[data-wait-message]', { hasText: until }), 'and what it waits for');
       await expectVisible(section.getByRole('link', { name: until, exact: true }), `and links ${until}`);
       await expectVisible(
         page.locator(`section[aria-label="The run's steps as a graph"] [data-step="${gated}"][data-state="held"]`),

@@ -54,6 +54,39 @@ export const SEVERAL = blockedBy('The pull request of this branch was closed.', 
 /** A fix that asks an amount. */
 export const OPEN = blockedBy('The step is over its budget: $4.25 of $3.', [{ name: 'Raise the budget and try again', acts: [RAISE] }]);
 
+/** A step whose session was refused a call: another try, or words that allow the call. */
+export const DENIED = {
+  ...blockedBy('Its session was refused a call it needs: Bash(npm publish).', [
+    { name: 'Try again in a new session', acts: [served({ command: 'retry', args: { ...at, ...step, mode: { value: 'fresh' } } })] },
+    { name: 'Allow the call in a new run', hint: "Add Bash(npm publish) to the step's allowedTools, then start the run again." },
+  ]),
+  reason: 'Denied',
+} satisfies Blocker as Blocker;
+
+/** A loop out of rounds: another round, or its work taken as it stands, with the reason. */
+export const ROUNDS = {
+  ...blockedBy('It asked for round 4, and its 3 rounds are spent.', [
+    { name: 'Go round once more', acts: [served({ command: 'retry', args: { ...at, ...step, round: { value: true } } })] },
+    {
+      name: 'Accept the work as it stands',
+      acts: [served({ command: 'approve', args: { ...at, ...step, message: { open: 'reason' } } })],
+    },
+  ]),
+  reason: 'AwaitingRound',
+} satisfies Blocker as Blocker;
+
+/** A run waited on that failed: its step tried again, or this run called off. */
+export const PARENT = {
+  ...blockedBy('This run waits for make-the-floor-clear-9k2d, whose step implement failed.', [
+    {
+      name: 'Try the failed run again',
+      acts: [served({ command: 'retry', args: { runId: { value: 'make-the-floor-clear-9k2d' }, step: { value: 'implement' } } })],
+    },
+    { name: 'Cancel this run', acts: [CANCEL] },
+  ]),
+  reason: 'RunFailed',
+} satisfies Blocker as Blocker;
+
 /** A fix that is words and a link, beside one to press. */
 export const HINT = blockedBy('The machine ran out of disk.', [
   { name: 'Free some disk', hint: 'Remove what old builds left, then check again.', link: 'https://example.com/disk' },

@@ -59,7 +59,7 @@ export default {
       await photograph(graph, path.join(OUT, `run-routed-graph-${await themeOf(page)}.png`));
       await photograph(page, path.join(OUT, `run-routed-page-${await themeOf(page)}.png`), { fullPage: true });
 
-      await page.goto(new URL(`/runs/${ROUTED.id}/${ROUTED.condition}`, page.url()).href, { waitUntil: 'load' });
+      await page.goto(new URL(`/runs/${ROUTED.id}/steps/${ROUTED.condition}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
       const row = (step: string, stands: string) => page.locator(`[data-route-row="${step}"][data-result="${stands}"]`);
       await expectVisible(row(ROUTED.ran[1], 'taken'), `${ROUTED.condition}'s page opens on its route: it took ${ROUTED.ran[1]}`);

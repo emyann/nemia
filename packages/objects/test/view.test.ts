@@ -61,6 +61,18 @@ test('a count and the first few read their list beside the words they were given
   }
 });
 
+test('the items read their list beside the keys that name and tag one, and null where one of the list is no object', () => {
+  const list = { type: 'array', items: { type: 'object', properties: { file: { type: 'string' }, line: { type: 'integer' } } } };
+  const node = defaultViewOf([{ name: 'found', schema: list, shape: null, value: [{ file: 'a.ts', line: 3 }] }], []).elements[
+    'field:found'
+  ];
+  assert.ok(node);
+  assert.deepEqual(node.props, { items: { $state: '/output/found' }, name: ['file', 'line'], tag: null });
+  assert.deepEqual(partPropsOf(node, { found: [{ file: 'a.ts' }] }), { items: [{ file: 'a.ts' }], name: ['file', 'line'], tag: null });
+  assert.equal(partPropsOf(node, { found: [{ file: 'a.ts' }, 'b.ts'] }), null);
+  assert.equal(partPropsOf(node, { found: 'a.ts' }), null);
+});
+
 test("the step's files take a title written or bound, and read as null where the bound title is no text", () => {
   const titled = (title: string | { $state: string }) => ({ type: 'Files' as const, props: { title } });
   assert.deepEqual(partPropsOf(titled('To look at'), {}), { title: 'To look at' });

@@ -18,18 +18,21 @@ type Judged = { readonly read: AssessRead; readonly assessed: Pick<Assessment, '
  * @param read What the run was judged on.
  * @param step The step.
  */
-export const loopSentBack = ({ steps, run, phaseOf, signedOff, asked, spendOf, verdictOf, roundAsks }: AssessRead, step: StepSpec) =>
-  sendBackOf(steps, run, step, mergeReads(steps, run, phaseOf, signedOff, asked, spendOf, verdictOf), roundAsks);
+export function loopSentBack(read: AssessRead, step: StepSpec) {
+  const { steps, run, phaseOf, signedOff, asked, spendOf, verdictOf, roundAsks } = read;
+  return sendBackOf(steps, run, step, mergeReads(steps, run, phaseOf, signedOff, asked, spendOf, verdictOf), roundAsks);
+}
 
 /**
  * What stops the step `name` for itself, with its ways out (`stepBlocker`), or undefined where nothing of its own does.
  * @param judged The run judged.
  * @param name The step's name.
  */
-export const stepStop = ({ read, assessed }: Judged, name: string) => {
+export function stepStop(judged: Judged, name: string) {
+  const { read, assessed } = judged;
   const step = read.steps.find((s) => s.name === name);
   const stood = assessed.stepWords.get(name);
   if (step === undefined || stood === undefined) return undefined;
   const loop = stepMeaningOf(stood.own).sessionFailed ? loopSentBack(read, step) : null;
   return stepBlocker(step, stood, read, { namespace: runNamespace(read.run.factory), loop });
-};
+}

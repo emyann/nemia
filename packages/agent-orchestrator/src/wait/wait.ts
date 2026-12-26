@@ -443,7 +443,7 @@ export function afterRefusal(after: readonly string[], parentOf: (runId: string)
       return {
         cause: 'FieldValueNotFound',
         run: id,
-        message: `--after ${id}: the store has no run ${id}. --after takes a run this one waits on, by its id — nemia get runs lists them.`,
+        message: `--after ${id}: the store has no run ${id}.`,
       } as const;
     if (record.cancelledAt)
       return {

@@ -1,12 +1,13 @@
 /**
- * The board's drawing of a node of a view (`lib/viewParts.ts`): the component its registry holds for the node's part (`PARTS`),
- * taken through the catalog's door (`components/catalog`). A node names its field and holds no value: its props are read from
- * the closeout's output (objects' `partPropsOf`), and where the output holds none for them the field's JSON is drawn. A part of
- * a shaped field is drawn from what the machinery made of the field, which the board reads where it is served: the questions of
- * the closeout, the gate's budgets, the step's asks with their state, the gate's changes with each definition's diff; where there is
- * none, the step's own list, or the field's JSON. The files the step handed on are in no field: they are read where the closeout serves
- * them, and a node of them draws nothing where there is none. A part the board has no component for is a quiet line saying so. Counts that
- * stand next to one another share a line that wraps; at a gate a text and a list's items are cut to a few lines, the whole one press away.
+ * The board's drawing of a node of a view (`lib/viewParts.ts`): the component its registry holds for the node's part (`PARTS`), taken
+ * through the catalog's door (`components/catalog`). A node names its field and holds no value: its props are read from the closeout's
+ * output (objects' `partPropsOf`), and where the output holds none for them the field's JSON is drawn. A part of a shaped field is drawn
+ * from what the machinery made of the field, which the board reads where it is served: the questions of the closeout, the gate's budgets,
+ * the step's asks with their state, the gate's changes with each definition's diff; where there is none, the step's own list, or the
+ * field's JSON. The files the step handed on are in no field: they are read where the closeout serves them, and a node of them draws
+ * nothing where there is none. A view names no part the board lacks: one another version froze is given its field's own part before it is
+ * served (objects' `knownViewOf`). Counts that stand next to one another share a line that wraps; at a gate a text and a list's items are
+ * cut to a few lines, the whole one press away.
  */
 import type { ReactNode } from 'react';
 import { unescapeToken } from 'effect/JsonPointer';
@@ -28,6 +29,7 @@ import {
   Figure,
   Files,
   First,
+  Items,
   Json,
   Link,
   List,
@@ -144,6 +146,7 @@ const PARTS: { [K in ViewPart]: (drawn: Drawn<K>) => ReactNode } = {
   List: ({ props, made }) => <List items={props.items} clamped={made.drawn === 'gate'} />,
   Count: ({ props }) => <Count {...props} />,
   First: FirstPart,
+  Items: ({ props }) => <Items {...props} />,
   Table: ({ props }) => <Table rows={props.rows} />,
   Rows: ({ props }) => <Rows value={props.value} />,
   Link: ({ props }) => <Link {...props} />,
@@ -164,6 +167,9 @@ const INLINE: ReadonlySet<string> = new Set<ViewPart>(['Tag', 'Link', 'CopyId'])
 /** The parts drawn as wide as the column, each scrolling in a box of its own: rows, columns and a change's diff. */
 const WIDE: ReadonlySet<string> = new Set<ViewPart>(['Table', 'Rows', 'Json', 'Changes']);
 
+/** The parts that lay themselves out by the room they have, and so take the column's whole width. */
+const FLUID: ReadonlySet<string> = new Set<ViewPart>(['Files', 'Items']);
+
 /** The parts that hold others, each of which has a width of its own. */
 const HOLDERS: ReadonlySet<string> = new Set<ViewPart>(['Stack', 'Group']);
 
@@ -172,14 +178,14 @@ const WORDED: ReadonlySet<string> = new Set<ViewPart>(['Count', 'First']);
 
 /**
  * The box a held node of the part `type` is drawn in, null for none: an inline part's own width; and in a view drawn whole or at a gate, a
- * wide part's scroll, the files' whole width, and any other part's reading column, as the reader gives a part drawn alone, or the gate's
- * whole width.
+ * wide part's scroll, the whole width of the files and the items, and any other part's reading column, as the reader gives a part drawn
+ * alone, or the gate's whole width.
  */
 function boxOf(type: string, drawn: Made['drawn']) {
   if (INLINE.has(type)) return 'flex min-w-0 max-w-full';
   if (drawn === 'part' || HOLDERS.has(type)) return null;
   if (WIDE.has(type)) return 'min-w-0 max-w-full overflow-x-auto';
-  return drawn === 'whole' && type !== 'Files' ? 'min-w-0 w-full max-w-lg' : 'min-w-0 w-full';
+  return drawn === 'whole' && !FLUID.has(type) ? 'min-w-0 w-full max-w-lg' : 'min-w-0 w-full';
 }
 
 /** The output's field a node's list (`items`) is bound to, null where it has none or its author wrote it out. */
@@ -229,8 +235,8 @@ function drawnBy(node: View['elements'][string], output: Made['output'], value: 
 }
 
 /**
- * The node of `view` at the key `at`, and the nodes it holds, drawn; a line saying so where the board has no component for its
- * part, as a part a newer Nemia names would be, and nothing where the view holds no such node, or it is of the files and there is none.
+ * The node of `view` at the key `at`, and the nodes it holds, drawn; nothing where the view holds no such node, or it is of the
+ * files and there is none.
  * @param props.view The view.
  * @param props.at The node's key.
  * @param props.made What the view is drawn from: the closeout's output, and what the machinery made of the step's shaped fields.
@@ -239,12 +245,6 @@ function drawnBy(node: View['elements'][string], output: Made['output'], value: 
 export function ViewNode({ view, at, made, held = false }: { view: View; at: string; made: Made; held?: boolean }) {
   const node = view.elements[at];
   if (node === undefined || (node.type === 'Files' && !made.files?.named.length)) return null;
-  if (!Object.hasOwn(PARTS, node.type))
-    return (
-      <Body size="small" component="p" colorRole="on-surface-variant" data-view-undrawn>
-        The board draws no `{node.type}` yet.
-      </Body>
-    );
   const field = at.startsWith('field:') ? at.slice('field:'.length) : null;
   const value = field === null ? undefined : made.output[field];
   const { type, props } = drawnBy(node, made.output, value);

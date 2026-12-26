@@ -66,6 +66,7 @@ import {
   addToInbox as addToInboxVerb,
   readInbox as readInboxVerb,
 } from '../src/runner.ts';
+import { refusalWords } from '../src/fixes/fixes.ts';
 import { addFactoryAt, attachWorkflowAt } from '../testing.ts';
 import { listedRow, stepRow, told } from './typed.ts';
 import { shownStatus, type RunsListed } from '../src/list/list.ts';
@@ -155,11 +156,17 @@ const stoppedBy = (stop: Error) => {
   return { e, own };
 };
 
-/** Refused as `tag`, exit 2, with exactly these `details` where they are given: a plain status's, never its words. */
+/**
+ * Refused as `tag`, exit 2, with exactly these `details` beside its ways out where they are given, and a way out of each command of
+ * `ways`: a plain status's, never its words.
+ */
 const refusedAs =
-  (tag: 'NotFound' | 'Conflict' | 'Invalid', details?: object) => (err: Error & { exitCode?: number; _tag?: string; details?: object }) => {
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', details?: object, ...ways: string[]) =>
+  (err: Error & { exitCode?: number; _tag?: string; details?: { remedies?: unknown } }) => {
     assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
-    if (details !== undefined) assert.deepEqual(err.details, details);
+    const { remedies: _, ...about } = err.details ?? {};
+    if (details !== undefined) assert.deepEqual(about, details);
+    names(refusalWords(err), ...ways);
     return true;
   };
 
@@ -1105,11 +1112,9 @@ describe("the queue's failures: a card whose start is refused — its workflow g
       names(
         refused.queue.refused,
         'nemia get card loose-card: this card names no factory',
-        '`factory: <name>`',
-        'one of solo;',
-        'nemia inbox add "<idea>" --factory <name>',
+        "nemia start loose-card --factory '<solo>'",
+        'nemia factory add ',
       );
-      assert.doesNotMatch(refused.queue.refused, /--factory <name>;|at start/, 'a daemon has no flag to give');
       assert.doesNotMatch(queueLine(refused.queue), / not started on |run nemia up in the repository/);
       assert.deepEqual([(await runWith(b.e, tickRun({ repo: solo }))).queue, listRuns(ROOT)], [undefined, []], 'the refusal lasts');
       const [line] = await listedLines();
@@ -1125,7 +1130,7 @@ describe("the queue's failures: a card whose start is refused — its workflow g
       const history = await runWith(b.e, tickRun({ repo: solo }));
       assert.ok(history.queue && 'refused' in history.queue, JSON.stringify(history.queue));
       assert.ok(history.queue.refused.startsWith('`default` is the default factory'), history.queue.refused);
-      names(history.queue.refused, '`factory: <name>` in ', 'nemia get card default-card, one of solo.');
+      names(history.queue.refused, "nemia start default-card --factory '<solo>'");
       assert.deepEqual(fromCard('default-card'), []);
     },
   );
@@ -1161,7 +1166,10 @@ describe('REFUSED by name at shipped defaults: `nemia inbox queue` of a name wit
   const cards = () => Object.fromEntries(cardNames(ROOT).map((name) => [name, cardText(ROOT, name) ?? '']));
   const queue = (...argv: string[]) => queuedBy(...argv);
   const rows: Array<[string, () => [() => Promise<unknown>, (err: never) => boolean, shipped?: boolean]]> = [
-    ['a name with no card', () => [() => queue('no-such-card'), refusedAs('NotFound', { kind: 'Card', name: 'no-such-card' })]],
+    [
+      'a name with no card',
+      () => [() => queue('no-such-card'), refusedAs('NotFound', { kind: 'Card', name: 'no-such-card' }, 'nemia inbox add ')],
+    ],
     ['no name', () => [() => queue(), refusedFor('Invalid', 'FieldValueInvalid')]],
     [
       'a name that leaves the inbox',
@@ -1194,10 +1202,19 @@ describe('REFUSED by name at shipped defaults: `nemia inbox queue` of a name wit
         refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Card', name: bare.card.name, field: 'spec.workflow' }),
       ],
     ],
-    ['a card already queued', () => [() => queue('queued-a1b2'), refusedAs('Conflict', { kind: 'Card', name: 'queued-a1b2' })]],
+    [
+      'a card already queued',
+      () => [
+        () => queue('queued-a1b2'),
+        refusedAs('Conflict', { kind: 'Card', name: 'queued-a1b2' }, 'nemia inbox queue queued-a1b2 --off'),
+      ],
+    ],
     [
       "a card a run's record names as started",
-      () => [() => queue('kept-a1b2'), refusedAs('Conflict', { kind: 'Card', name: 'kept-a1b2', users: ['started-already-zz99'] })],
+      () => [
+        () => queue('kept-a1b2'),
+        refusedAs('Conflict', { kind: 'Card', name: 'kept-a1b2', users: ['started-already-zz99'] }, 'nemia inbox resend kept-a1b2'),
+      ],
     ],
     [
       'and its start, of the same kind',

@@ -68,18 +68,18 @@ type TrustRead = { readonly harness: string; readonly folder: string; readonly g
 /**
  * The second thing to check, said after a refusal that counted a repository's own allow rules: that the harness has no trust of the
  * folder the rules are in, and withholds them until it does. `undefined` where the trust is given, and where the harness keeps none
- * (`trust` undefined), so a refusal says it only where it is true. `factory` names the factory whose verb asks the trust again, left
- * out for a run started in none, whose person trusts the folder by running the harness there.
+ * (`trust` undefined), so a refusal says it only where it is true. A run started in no factory is told how its person trusts the folder,
+ * by running the harness there; in a factory the refusal carries the command as its fix.
  * @param trust The harness's trust of the rules' folder; undefined where the harness keeps none.
- * @param factory The factory whose verb asks the trust again; undefined for a run started in none.
+ * @param factory The factory the run is started in; undefined for none.
  */
 export const untrustedNote = (trust: TrustRead | undefined, factory?: string) =>
   trust === undefined || trust.trusted
     ? undefined
     : `Check too that ${trust.harness} trusts ${trust.folder}: it does not, and until it does it withholds ${trust.grants}, ` +
-      `so the rules counted above may not reach the session at all. ${
-        factory === undefined ? `Run ${trust.harness} in ${trust.folder} once and accept its prompt` : trustCommandOf(factory)
-      } gives it.`;
+      `so the rules counted above may not reach the session at all.${
+        factory === undefined ? ` Run ${trust.harness} in ${trust.folder} once and accept its prompt to give it.` : ''
+      }`;
 
 /**
  * A harness's trust of one folder that a write left not given: the harness by name, the folder, its file, why it is never kept, and

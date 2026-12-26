@@ -125,6 +125,7 @@ export {
   actWith,
   remediesServed,
 } from './act.ts';
+export { againLine, againPicked, againValues, fixLines, refusalRemedies, type Typed } from './again.ts';
 export { toolRequestOf } from './tool-request.ts';
 export { FACTORY_WORDS_WORDS } from './commands-factories-words.ts';
 export { FACTORY_MANUAL } from './commands-factories-manual.ts';

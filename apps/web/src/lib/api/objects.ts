@@ -135,6 +135,7 @@ import {
   type RunInput,
   SCRIPTED_HEADER,
   uploadBoundMs,
+  Status,
   StatusCause,
   STATUS_REASONS,
   wholeOf,
@@ -312,6 +313,15 @@ const causesOf = (answer: unknown) =>
     () => [],
   );
 
+/** The ways out a Status answer carries, `details.remedies`. */
+const RemediesOf = Schema.Struct({ details: Status.fields.details });
+
+/**
+ * The ways out `answer`'s Status carries, decoded; none where it carries none or they do not read.
+ * @param answer What the api answered, whole.
+ */
+const remediesOf = (answer: unknown) => Option.getOrUndefined(Schema.decodeUnknownOption(RemediesOf)(answer))?.details?.remedies ?? [];
+
 /** What a refusal of a write is built as: the api's words, its status, and its answer whole, which a refusal may read more of. */
 export type Refuse = (words: string, status: number, answer: unknown) => Error;
 
@@ -324,7 +334,7 @@ export type Refuse = (words: string, status: number, answer: unknown) => Error;
  */
 export const write = <A>(schema: Schema.Decoder<A>, may: string, query?: Record<string, string>, refuse?: Refuse) => ({
   schema,
-  refuse: refuse ?? ((words, status, answer) => new WriteRefusal(words, status, causesOf(answer), reasonOf(answer))),
+  refuse: refuse ?? ((words, status, answer) => new WriteRefusal(words, status, causesOf(answer), reasonOf(answer), remediesOf(answer))),
   may,
   ...(query ? { query } : {}),
 });
@@ -546,7 +556,7 @@ export const files = {
           (kept) => kept.id,
           (error: unknown) => {
             throw error instanceof WriteRefusal
-              ? new WriteRefusal(`${file.name}: ${error.message}`, error.status, error.causes, error.reason)
+              ? new WriteRefusal(`${file.name}: ${error.message}`, error.status, error.causes, error.reason, error.remedies)
               : error;
           },
         ));

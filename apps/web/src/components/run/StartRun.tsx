@@ -10,7 +10,10 @@ import { standingOf, titleOf } from '../../lib/factory';
 import { usePickerRuns } from '../../lib/pickerRuns.ts';
 import { ContextPicker, ShowOlder } from '../agent/ContextPicker';
 import { runsMoved } from '@/lib/runWrites';
+import { namespaceOf } from '@/lib/factories';
 import { Reading, PendingButton } from '@/components/look';
+import { listPicked, type Picked, pickOf, type Refusal, refusalOf } from '@/lib/refusal';
+import { RefusalBox } from '../remedy/RefusalBox';
 import { Body, Checkbox, Skeleton, TextField } from '@/components/ui/ds';
 import { pastLimit, StartInputs } from './StartInputs';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
@@ -39,39 +42,82 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
  *
  * A card's inbox is read again after any answer to its start. Taken, the card stays in it, `started`; refused, it may have left or
  * started behind the page's back — a 404 for a card dropped, a 409 for one started — and this form with it. So the caller given
- * `onRefused` shows the refusal where it outlives the form, told the api's words, and null when the start is asked again; the form then
- * shows none of its own.
+ * `onRefused` shows the refusal where it outlives the form, told it and null when the start is asked again; the form then shows none of
+ * its own. A refusal carries its ways out and how the form makes the start again (`START_KEYS`): what was asked, with what a person picked
+ * laid over it, which it still does once it has closed.
  */
-export function StartRun({
-  workflow,
-  card,
-  repo,
-  place,
-  onStarted,
-  onRefused,
-}: {
+export function StartRun({ repo, ...asks }: Asks & { repo?: string }) {
+  const { workflow, card, place, onRefused } = asks;
+  const { start, refusal, handed, brief, setBrief, after, setAfter, context, setContext } = useStart(asks);
+  return (
+    <div className="space-y-3">
+      <form
+        aria-label={card ? `Start ${card.name}` : `Start a run of ${workflow.name}`}
+        className={card ? 'space-y-2' : 'space-y-2 border-t border-outline-variant pt-4'}
+        onSubmit={(event) => {
+          event.preventDefault();
+          start.mutate({ workflow: workflow.name, brief, after, context, files: handed.files });
+        }}
+      >
+        <TextField
+          multiline
+          label={card ? 'Brief' : 'Start a run'}
+          value={brief}
+          onChange={setBrief}
+          placeholder="What to do"
+          className="w-full"
+        />
+        <StartInputs {...handed.drawn(start.isPending)} />
+        <AfterPicker selected={after} onChange={setAfter} />
+        <ContextPicker selected={context} onChange={setContext} />
+        <div className="flex flex-wrap items-center gap-3">
+          <StartPress pending={start.isPending} held={!brief.trim() || handed.files.some(pastLimit)}>
+            {startWords(start.isPending, handed.files.length, handed.sent)}
+          </StartPress>
+          <Where workflow={workflow} repo={repo} factory={place?.factory} card={!!card} />
+        </div>
+        {start.isSuccess && <StartedLine id={start.data.id} after={start.variables.after} />}
+      </form>
+      {!onRefused && (
+        <RefusalBox
+          refusal={refusal}
+          not="Not started"
+          namespace={namespaceOf(start.variables?.factory ?? place?.factory)}
+          onDone={() => start.reset()}
+        />
+      )}
+    </div>
+  );
+}
+
+/** What a start form is of, and whom it tells: `card` starts that filed card, `place` is where a run with no card starts. */
+type Asks = {
   workflow: WorkflowRow;
   card?: { name: string; factory: string | null; body: string };
-  repo?: string;
   place?: Place;
   onStarted?: (started: Started) => void;
-  onRefused?: (message: string | null) => void;
-}) {
+  onRefused?: (refusal: Refusal | null) => void;
+};
+
+/** A start form's fields and its one write, with the refusal it last met. */
+function useStart({ workflow, card, place, onStarted, onRefused }: Asks) {
   const queryClient = useQueryClient();
   const [brief, setBrief] = useState(card?.body ?? '');
   const [after, setAfter] = useState<string[]>([]);
   const [context, setContext] = useState<string[]>([]);
   const handed = useHandedFiles();
   const start = useMutation({
-    mutationFn: (asked: { brief: string; after: string[]; context: string[]; files: File[] }) => {
+    mutationFn: (asked: Asked) => {
       const start = {
-        workflow: workflow.name,
+        workflow: asked.workflow,
         brief: asked.brief,
         ...(asked.after.length ? { after: asked.after } : {}),
         ...(asked.context.length ? { context: asked.context } : {}),
         ...(asked.files.length ? { files: handed.sending(asked.files) } : {}),
       };
-      return card ? startCard(card, start, place?.factory) : startRun({ ...start, from: workflow.from }, place);
+      const at = asked.factory === undefined ? place : { factory: asked.factory };
+      if (card) return startCard(card, start, at?.factory);
+      return startRun(asked.workflow === workflow.name && at === place ? { ...start, from: workflow.from } : start, at);
     },
     onMutate: () => onRefused?.(null),
     onSuccess: (started) => {
@@ -84,42 +130,20 @@ export function StartRun({
       void runsMoved(queryClient);
       onStarted?.(started);
     },
-    onError: (error, asked) => handed.refused(error, asked.files, onRefused),
+    onError: (error, asked) => {
+      handed.refused(error, asked.files);
+      onRefused?.(refused(error, asked));
+    },
     onSettled: () => {
       if (card) void queryClient.invalidateQueries({ queryKey: ['inbox'] });
     },
   });
 
-  return (
-    <form
-      aria-label={card ? `Start ${card.name}` : `Start a run of ${workflow.name}`}
-      className={card ? 'space-y-2' : 'space-y-2 border-t border-outline-variant pt-4'}
-      onSubmit={(event) => {
-        event.preventDefault();
-        start.mutate({ brief, after, context, files: handed.files });
-      }}
-    >
-      <TextField
-        multiline
-        label={card ? 'Brief' : 'Start a run'}
-        value={brief}
-        onChange={setBrief}
-        placeholder="What to do"
-        className="w-full"
-      />
-      <StartInputs {...handed.drawn(start.isPending)} />
-      <AfterPicker selected={after} onChange={setAfter} />
-      <ContextPicker selected={context} onChange={setContext} />
-      <div className="flex flex-wrap items-center gap-3">
-        <StartPress pending={start.isPending} held={!brief.trim() || handed.files.some(pastLimit)}>
-          {startWords(start.isPending, handed.files.length, handed.sent)}
-        </StartPress>
-        <Where workflow={workflow} repo={repo} factory={place?.factory} card={!!card} />
-      </div>
-      {start.isSuccess && <StartedLine id={start.data.id} after={start.variables.after} />}
-      {start.isError && !onRefused && <StartRefused message={start.error.message} />}
-    </form>
-  );
+  const refused = (error: Error, asked: Asked) =>
+    refusalOf(error, { command: 'start', keys: START_KEYS, make: (picked) => start.mutate(askedAgain(asked, picked)) });
+
+  const refusal = start.isError ? refused(start.error, start.variables) : null;
+  return { start, refusal, handed, brief, setBrief, after, setAfter, context, setContext };
 }
 
 /** The form's Start: it waits while its press is out (`pending`), and is disabled while `held`. */
@@ -131,24 +155,36 @@ function StartPress({ pending, held, children }: { pending: boolean; held: boole
   );
 }
 
-/** The api's refusal of a start, in its words, where no caller shows it. */
-function StartRefused({ message }: { message: string }) {
-  return (
-    <div data-refused className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-      <Body size="medium" className="font-medium text-on-failure-container">
-        Not started. The api refused it:
-      </Body>
-      <Body size="small" className="font-mono whitespace-pre-wrap break-words text-on-failure-container">
-        {message}
-      </Body>
-    </div>
-  );
-}
+/** What a start was asked with. */
+type Asked = {
+  workflow: string;
+  /** The factory picked in a way out; the form's own place where none was. */
+  factory?: string;
+  brief: string;
+  after: string[];
+  context: string[];
+  files: File[];
+};
+
+/** What of a refused start the form can change, by the keys of the `start` command. */
+const START_KEYS = ['workflows', 'factory', 'after', 'context'];
+
+/** The start `asked` with what was picked of it laid over, everything else as it was. */
+const askedAgain = (asked: Asked, picked: readonly Picked[]) => {
+  const factory = pickOf(picked, 'factory') ?? asked.factory;
+  return {
+    ...asked,
+    workflow: pickOf(picked, 'workflows') ?? asked.workflow,
+    ...(factory === undefined ? {} : { factory }),
+    after: listPicked(asked.after, picked, 'after'),
+    context: listPicked(asked.context, picked, 'context'),
+  } satisfies Asked;
+};
 
 /**
  * The files a start hands its run, as the form lists them, with how many of them a press has uploaded and the ids of those it has, kept
  * while the form lives so a start refused for another reason sends none again (`sending`); `refused` forgets the id of each file a
- * refusal says the api keeps no more and tells the caller its words, `clear` empties both once a start is taken, and `drawn` is what
+ * refusal says the api keeps no more, `clear` empties both once a start is taken, and `drawn` is what
  * `StartInputs` is drawn with while a start is pressed or not.
  */
 function useHandedFiles() {
@@ -159,9 +195,8 @@ function useHandedFiles() {
     setSent(0);
     return { listed, sent: uploaded, onSent: setSent };
   };
-  const refused = (refusal: Error, listed: readonly File[], told?: (message: string) => void) => {
+  const refused = (refusal: Error, listed: readonly File[]) => {
     startFiles.unkept(listed, uploaded, refusal);
-    told?.(refusal.message);
   };
   const clear = () => {
     setFiles([]);

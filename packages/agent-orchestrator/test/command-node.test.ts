@@ -130,11 +130,9 @@ describe('a command node that exits non-zero is a failed command, offered its co
     names(stop?.blocker.message, 'exited 1');
     assert.equal(/session/.test(JSON.stringify(stop?.blocker)), false, 'a command node has no session to continue');
     const { feed } = await tick(id);
-    assert.deepEqual(
-      feed?.steps.find((step) => step.name === 'file-notes')?.blockers,
-      [{ reason: 'Failed', message: stop?.blocker.message, remedy: 'Run it again' }],
-      'its line of the feed names the same reason and the same first fix',
-    );
+    const [said] = feed?.steps.find((step) => step.name === 'file-notes')?.blockers ?? [];
+    const { reason, message, remedies } = stop.blocker;
+    assert.deepEqual(said, { reason, message, remedy: remedies[0]?.name }, 'its line of the feed names the same reason and first fix');
   });
 });
 

@@ -53,6 +53,7 @@ import {
   fieldKey,
   fieldNodeOf,
   gateViewOf,
+  knownViewOf,
   type Actor,
   type FieldShape,
   type Outcome,
@@ -352,8 +353,8 @@ function viewsOf(
 /** Each declared field with the node Nemia draws it by, or null where it holds nothing. */
 type Nodes = readonly { name: string; node: ReturnType<typeof fieldNodeOf> }[];
 
-/** The nodes of `nodes` that Nemia made for `written`: those of the fields it places by name, and writes no node of. */
-const pickedIn = (written: StepView, nodes: Nodes) => nodes.filter(({ name }) => !Object.hasOwn(written.spec.elements, fieldKey(name)));
+/** The nodes of `nodes` that Nemia made for the view `spec`: those of the fields it places by name, and writes no node of. */
+const pickedIn = (spec: StepView['spec'], nodes: Nodes) => nodes.filter(({ name }) => !Object.hasOwn(spec.elements, fieldKey(name)));
 
 /**
  * What the gate shows of a closeout, by the view `written` for it; null where nothing it reads is held, the files the step
@@ -361,8 +362,9 @@ const pickedIn = (written: StepView, nodes: Nodes) => nodes.filter(({ name }) =>
  * not to be what its part takes is left out at serving, and the view is filled again without it, so no heading is left over nothing.
  */
 function gateViewIn(written: StepView, nodes: Nodes, given: Readonly<Record<string, unknown>>, handed: boolean) {
-  const picked = pickedIn(written, nodes);
-  const filled = gateViewOf(written.spec, nodes, given, handed);
+  const spec = knownViewOf(written.spec);
+  const picked = pickedIn(spec, nodes);
+  const filled = gateViewOf(spec, nodes, given, handed);
   const served = filled && viewServed(filled, given, picked);
   if (!filled || !served) return null;
   const kept = Object.entries(filled.elements).filter(([key]) => Object.hasOwn(served.elements, key));
@@ -373,7 +375,8 @@ function gateViewIn(written: StepView, nodes: Nodes, given: Readonly<Record<stri
 
 /**
  * The view a closeout serves: the one its step's author wrote, or else the default view of what it gave, checked and resolved
- * (`viewServed`); none where it draws nothing.
+ * (`viewServed`); none where it draws nothing. A node of a part this catalog lacks, in a view another version froze, first gives its place
+ * to Nemia's own (`knownViewOf`), here and in the gate's.
  */
 function viewOf(
   read: readonly ViewField[],
@@ -383,7 +386,8 @@ function viewOf(
   written: StepView | undefined,
 ) {
   if (written !== undefined) {
-    const authored = viewServed(authoredViewOf(written.spec, nodes), given, pickedIn(written, nodes));
+    const spec = knownViewOf(written.spec);
+    const authored = viewServed(authoredViewOf(spec, nodes), given, pickedIn(spec, nodes));
     if (authored !== null) return { view: { ...withHeld(authored, nodes), source: 'authored' as const } };
   }
   const view = viewServed(defaultViewOf(read, asked), given, nodes);

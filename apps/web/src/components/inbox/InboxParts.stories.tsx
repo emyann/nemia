@@ -82,7 +82,13 @@ export const Said: Story = {
   render: () => (
     <div style={{ width: 560 }}>
       <Refused
-        refusal={{ entry: queuedCard('route-the-idea', FACTORY, 1), action: 'start', message: 'no card route-the-idea in the inbox' }}
+        refusal={{
+          entry: queuedCard('route-the-idea', FACTORY, 1),
+          action: 'start',
+          message: 'no card route-the-idea in the inbox',
+          remedies: [],
+        }}
+        onDone={() => undefined}
       />
     </div>
   ),

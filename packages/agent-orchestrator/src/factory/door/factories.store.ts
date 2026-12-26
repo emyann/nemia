@@ -32,6 +32,7 @@ import { nemiaWrites } from '../../audit/ledger.store.ts';
 import { checked, fromThrow, rootedDoor } from '../../door/door.store.ts';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { Conflict, Invalid, NotFound, type Refusal } from '../../refusal/refusal.ts';
+import { labelFixes, type RefusedCall } from '../../fixes/fixes.ts';
 import { labelsMissing, labelValuesRefused } from '../../label-spelling/label-spelling.ts';
 import type { LabelGiven, LabelValueOffence } from '../../../contracts/label-values.contract.ts';
 import { defaultFactoryRefusal, defaultWriteRefusal, instructionAt, type Factory, type FactoryWrite } from '../factory.ts';
@@ -361,21 +362,13 @@ export const factoryOrNone = (name: string | undefined) =>
       });
 
 /**
- * The refusal of `offences` in the factory `factory`: each label refused with the values its key takes, what to type instead, then what
- * was not done.
+ * The refusal of `offences` in the factory `factory`: each label refused with the values its key takes, then what was not done.
  * @param factory The factory's name.
  * @param offences The labels refused, each with the values its key takes.
  * @param notDone What the caller did not do, said last.
  */
-const labelValuesRefusal = (factory: string, offences: readonly LabelValueOffence[], notDone: string) => {
-  const each = offences.map((o) => `${o.key}=${o.value}: the factory ${factory} takes ${o.key}=${o.takes.join('|')}`).join('; ');
-  const first = offences[0];
-  const again =
-    first === undefined
-      ? ''
-      : ` Give ${first.key} one of those values, as in ${first.key}=${first.takes[0] ?? '<value>'}, or leave it out, and type it again.`;
-  return `${each}.${again} ${notDone}`;
-};
+const labelValuesRefusal = (factory: string, offences: readonly LabelValueOffence[], notDone: string) =>
+  `${offences.map((o) => `${o.key}=${o.value}: the factory ${factory} takes ${o.key}=${o.takes.join('|')}`).join('; ')}. ${notDone}`;
 
 /**
  * Refuses `Invalid` the labels of `given` the factory `factory` does not take (`labelValuesRefused`), naming each and the values its key
@@ -384,11 +377,13 @@ const labelValuesRefusal = (factory: string, offences: readonly LabelValueOffenc
  * @param factory The factory the cards or runs written are of, by name; none for the default.
  * @param given The labels the write gives, by key: only these are judged.
  * @param notDone What the caller did not do, said at the end of the refusal, as `Nothing was filed.`.
+ * @param call The call refused, which gave the labels: each fix gives it another value. Undefined where no command gave them.
  */
 export const labelValuesJudged = Effect.fn('labelValuesJudged')(function* (
   factory: string | undefined,
   given: Readonly<Record<string, string>>,
   notDone: string,
+  call?: RefusedCall,
 ) {
   const labels: readonly LabelGiven[] = Object.entries(given)
     .filter(([, value]) => value !== '')
@@ -403,7 +398,12 @@ export const labelValuesJudged = Effect.fn('labelValuesJudged')(function* (
     return yield* Effect.fail(
       new Invalid({
         message: labelValuesRefusal(factory, offences, notDone),
-        details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueInvalid', field: 'labels' }] },
+        details: {
+          kind: 'Factory',
+          name: factory,
+          causes: [{ reason: 'FieldValueInvalid', field: 'labels' }],
+          remedies: labelFixes(factory, offences, call),
+        },
       }),
     );
 });
@@ -475,18 +475,12 @@ export {
  * and `defaultStarts` lets it. Refused as `foundFactory` refuses it, and the default factory named (`Invalid`).
  * @param named The factory's name the start gives, or undefined where it names none.
  * @param at The folder the start is made from, whose repository finds the factory where none is named.
- * @param fix The start's words for naming a factory, `<name>` in them: `--factory <name>`, or `?factory=<name>`.
  * @param defaultStarts Whether a start that finds no factory goes to the default one.
  */
-export const startFactory = Effect.fn('startFactory')(function* (
-  named: string | undefined,
-  at: string,
-  fix: string,
-  defaultStarts: boolean,
-) {
+export const startFactory = Effect.fn('startFactory')(function* (named: string | undefined, at: string, defaultStarts: boolean) {
   const door = yield* FactoryDoor;
   const listing = yield* door.factories.listed();
-  if (named === DEFAULT_NAMESPACE) return yield* Effect.fail(defaultNamedRefusal(listing, fix));
+  if (named === DEFAULT_NAMESPACE) return yield* Effect.fail(defaultNamedRefusal(listing));
   if (named !== undefined) {
     const read = yield* door.factories.read(FactoryName.read(named)).pipe(
       Effect.catchTag('NotFound', (miss) =>
@@ -501,7 +495,7 @@ export const startFactory = Effect.fn('startFactory')(function* (
     const atName: { factory?: Factory; repo?: string } = { factory: read as Factory };
     return atName;
   }
-  const found: { factory?: Factory; repo?: string } = yield* fromThrow(() => foundFactory(listing, at, fix, defaultStarts));
+  const found: { factory?: Factory; repo?: string } = yield* fromThrow(() => foundFactory(listing, at, defaultStarts));
   return found;
 });
 

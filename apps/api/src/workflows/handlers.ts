@@ -32,6 +32,7 @@ import {
   libraryUsers,
   inputGraphOf,
   unattachedRefusal,
+  unofferedFixes,
   WORKFLOWS_REMOVE,
   workflowDraftOfFiles,
   workflowSpecAt,
@@ -576,7 +577,8 @@ export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
     .handle('step', ({ params: { namespace, name, step }, query }) =>
       answeredIn(namespace, async (s) => {
         const unattached = s.factory && unattachedRefusal(s.factory, name);
-        if (unattached) throw new NotFound({ message: unattached, details: { kind: 'Workflow', name } });
+        if (s.factory && unattached)
+          throw new NotFound({ message: unattached, details: { kind: 'Workflow', name, remedies: unofferedFixes(s.factory) } });
         const { item } = servedNamed(readableIn(s), name, originIn(s, query.origin), listPath(namespace), 'Workflow');
         return stepPage(s, { name, ...item }, step);
       }),

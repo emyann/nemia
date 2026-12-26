@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Body, Radio, RadioGroup } from '@/components/ui/ds';
 import { PendingButton } from '@/components/look';
 import { resendCard, type InboxEntry } from '@/lib/api/inbox';
+import { pickOf, type Refusal, refusalOf } from '@/lib/refusal';
 import type { CardResent } from 'objects';
 
 /** The choice that names no workflow: the card is left for its factory's card triggers. */
@@ -23,15 +24,18 @@ export function ResendCard({
   entry: Pick<InboxEntry, 'name' | 'factory'>;
   /** The workflows its factory offers, by name: what it may be sent on to. */
   workflows: readonly string[];
-  onRefused: (message: string | null) => void;
+  onRefused: (refusal: Refusal | null) => void;
 }) {
   const queryClient = useQueryClient();
   const [workflow, setWorkflow] = useState(NONE);
   const [answer, setAnswer] = useState<CardResent | null>(null);
   const send = useMutation({
-    mutationFn: () => resendCard(entry, workflow === NONE ? undefined : workflow),
+    mutationFn: (to: string | undefined) => resendCard(entry, to),
     onMutate: () => onRefused(null),
-    onError: (error) => onRefused(error.message),
+    onError: (error, to) =>
+      onRefused(
+        refusalOf(error, { command: 'inbox resend', keys: ['workflow'], make: (picked) => send.mutate(pickOf(picked, 'workflow') ?? to) }),
+      ),
     onSuccess: setAnswer,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['inbox'] }),
   });
@@ -53,7 +57,7 @@ export function ResendCard({
         ))}
         <Radio value={NONE}>None — its factory&apos;s card triggers take it</Radio>
       </RadioGroup>
-      <PendingButton pending={send.isPending} variant="outlined" onPress={() => send.mutate()}>
+      <PendingButton pending={send.isPending} variant="outlined" onPress={() => send.mutate(workflow === NONE ? undefined : workflow)}>
         {send.isPending ? 'Sending on…' : 'Send on'}
       </PendingButton>
       {answer && <Resent answer={answer} />}

@@ -6,6 +6,7 @@ import { startRepo, type StartRepo } from './factories.ts';
 import type { Hue } from './meaning.ts';
 import type { InboxAsked } from './api/inbox.ts';
 import { trailOf } from './finished.ts';
+import type { Refusal } from './refusal.ts';
 
 /**
  * Where a card stands, by its state, one total table: `unstarted` its own three (filed, queued, refused), `in flight` a run pending,
@@ -39,9 +40,9 @@ export const inPlay = (entry: Pick<InboxEntry, 'state'>) => CARD_KIND[entry.stat
 
 /**
  * A start, a drop, a queue or its taking back, or a `from:` set, the api refused: the card as the page listed it, what was asked, and the
- * api's words.
+ * api's words with its ways out.
  */
-export type CardRefusal = { entry: InboxEntry; action: 'start' | 'remove' | 'queue' | 'unqueue' | 'from' | 'resend'; message: string };
+export type CardRefusal = Refusal & { entry: InboxEntry; action: 'start' | 'remove' | 'queue' | 'unqueue' | 'from' | 'resend' };
 
 /**
  * A workflow as a pick is keyed: its source and its name, since the repository and yours may each have one of a name.

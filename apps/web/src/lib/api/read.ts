@@ -5,7 +5,15 @@
  * page (`troubleOf`, `troubleLine`, proved by `contracts/read-trouble.contract.ts`). And every page of a list read as one (`everyPage`).
  */
 import { Result, Schema, SchemaIssue } from 'effect';
-import { LIST_PAGE, refusedIn, type RefusedPlace, type StatusCause, type StatusReason, type TokenRefusal } from 'objects';
+import {
+  LIST_PAGE,
+  refusedIn,
+  type RefusalRemedy,
+  type RefusedPlace,
+  type StatusCause,
+  type StatusReason,
+  type TokenRefusal,
+} from 'objects';
 import type { ReadFailure, Trouble, TroubleKind, TroubleWords } from '../../../contracts/read-trouble.contract.ts';
 
 /**
@@ -49,24 +57,33 @@ export class UnreadAnswer extends Error {
 
 /**
  * A write the api answered with an error: its words, its status, the Status `reason` and the causes it carries (`details.causes`), which a
- * caller reads by their code and field, never by the words. Apart from `ReadRefusal`, so a write's 404 is never taken for a run gone from
- * the store (`readGone`).
+ * caller reads by their code and field, never by the words, and its ways out (`details.remedies`), drawn to press. Apart from
+ * `ReadRefusal`, so a write's 404 is never taken for a run gone from the store (`readGone`).
  */
 export class WriteRefusal extends Error {
   readonly status: number;
   readonly causes: readonly StatusCause[];
   readonly reason: StatusReason | null;
+  readonly remedies: readonly RefusalRemedy[];
   /**
    * @param message What the api said.
    * @param status The answer's HTTP status.
    * @param causes The causes of the answer's Status; none where it carries none.
    * @param reason The answer's Status reason; null where it carries none.
+   * @param remedies The ways out of the refusal; none where the answer carries none.
    */
-  constructor(message: string, status: number, causes: readonly StatusCause[] = [], reason: StatusReason | null = null) {
+  constructor(
+    message: string,
+    status: number,
+    causes: readonly StatusCause[] = [],
+    reason: StatusReason | null = null,
+    remedies: readonly RefusalRemedy[] = [],
+  ) {
     super(message);
     this.status = status;
     this.causes = causes;
     this.reason = reason;
+    this.remedies = remedies;
   }
 }
 

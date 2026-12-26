@@ -1428,6 +1428,14 @@ output, frozen with the step as `output.view`, and served with its `source`: `au
 field and repeats none of its value: each prop a field fills is served as its `$state` binding, a JSON Pointer into the same closeout's `output`, which
 whoever draws the node reads (`partPropsOf`, objects).
 
+A list of objects is drawn by `Items`: the list, and the item picked read whole. Its `name` and `tag` are the keys that name and tag an item, which
+Nemia picks from the items' schema alone (`itemKeysOf`, objects): the first text it declares, with a number declared right after it, and the first
+key with an `enum`. So write first the key an object is known by. A view that writes out an `Items` gives both, and is refused a key the items do
+not declare. `Table` is drawn only where a view names it.
+
+A view is frozen with its run, so it may name a part this Nemia's catalog lacks. Its field is then drawn as the default view draws it, where the node
+stood; a node that held others becomes a column of them (`knownViewOf`, objects). Writing such a view is still refused.
+
 `Files` places the files the step handed on (its closeout's `artifacts`), under a `title`, its one prop. They are not in the output, so no prop
 binds them: whoever draws the node reads them where the closeout serves them, and a field called `files` means nothing to it. The board draws the
 step's panel's own frame, and nothing, not even the title, where the step handed on none. The part has a title of its own, so it needs no
@@ -5603,7 +5611,7 @@ holding a concurrency slot forever.
 | `src/command/commands.verb.ts`, `src/command/entry.verb.ts` | the command table, the in-process CLI's: every entry listed once in `nemia`'s help order (`COMMANDS`, `TABLE`, `RAN`), each defined in its feature's folder (`src/<feature>/commands.verb.ts`: `retry`, `revisions`, `say`, `list`, `cap`, `roster`, `object`, `stats`, `series`, `steps`, `cancel`, `wait`, `forget`, `pause`, `tick`, `watch`, beside `gate`, `inbox`, `labels` and `start`); an entry's two shapes (`Command`, `Ran`) and what the entries share (`checked`, the selector and label flags) |
 | `src/start/commands.verb.ts`, `src/inbox/commands.verb.ts`, `src/factory/factory.verb.ts`, `src/custom/custom.verb.ts` | entries of the command table: `wf start`, a folder or a brief (`START`); `wf get cards`, bare, `add`, `queue` and `rm`, and a card's page, which the api alone serves (`INBOXES`); `wf factory add`, `attach`, `detach`, `hire`, `fire` and `rm` (`FACTORIES`); `wf agents custom` (`AGENTS_CUSTOM`) — each its usage, help, arguments, handler and route |
 | `src/steps/commands.verb.ts`, `src/agents/library.verb.ts`, `src/skills/skills.verb.ts`, `src/workflows/workflows.verb.ts` | entries of the command table the api alone serves, each with why (`only`): a run's page and its steps' files, path and conversation (`PAGES`); the agent library's writes, removal, try and read (`LIBRARY_ENTRIES`); the skill library's read and writes (`SKILLS_READ`, `SKILLS_WRITE`); the workflow builder's reads and writes (`WORKFLOW_ENTRIES`) |
-| `src/cli/exit.ts` | what `nemia` exits with (`exitCodeOf`), imported by each bin, `bin/nemia.ts` and its alias `bin/wf.ts`, before the package |
+| `src/cli/exit.ts` | what `nemia` exits with (`exitCodeOf`) and prints of a refusal (`refusalWords`), imported by each bin, `bin/nemia.ts` and its alias `bin/wf.ts`, before the package |
 
 The package's contract is its `exports`: `agent-orchestrator` (`src/runner.ts`), `agent-orchestrator/run` (`src/run.ts`)
 and `agent-orchestrator/workflow` (`src/workflow.ts`); the root exports the refusals by kind, which the api answers by kind:

@@ -10,6 +10,7 @@ import { CardDoor } from '../cards/cards.store.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { unattachedRefusal } from '../factory/factory.ts';
 import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { noCardFixes, resendCall, resendCardFixes, unknownRunFixes, unofferedFixes } from '../fixes/fixes.ts';
 import { EngineService } from '../runtime-client.ts';
 import { WorkflowError } from '../step/step.ts';
 import { cardRuns, runPhaseOf, type SummaryHow } from '../summary/summary.verb.ts';
@@ -88,8 +89,8 @@ export const resendCard = Effect.fn('resendCard')(function* (asked: ResendAsked,
   if (text === null) {
     return yield* Effect.fail(
       new NotFound({
-        details: { kind: 'Card', name },
-        message: `${noCardLine(name, yield* inboxCards())} Name one of those: nemia inbox resend <name> [--workflow <name>]. Nothing was filed.`,
+        details: { kind: 'Card', name, remedies: noCardFixes('inbox resend') },
+        message: `${noCardLine(name, yield* inboxCards())} Nothing was filed.`,
       }),
     );
   }
@@ -128,11 +129,16 @@ const sentOn = Effect.fnUntraced(function* ({ of, name, card, runs, workflow, ac
   }
   const factory = yield* factoryOrNone(card.factory);
   const unattached = workflow === undefined || factory === undefined ? undefined : unattachedRefusal(factory, workflow);
-  if (unattached !== undefined)
+  if (factory !== undefined && unattached !== undefined)
     return yield* Effect.fail(
       new Invalid({
-        details: { kind: of, name, causes: [{ reason: 'FieldValueNotSupported', field: 'spec.workflow' }] },
-        message: unattached.replace('Nothing was started.', 'Nothing was filed.'),
+        details: {
+          kind: of,
+          name,
+          causes: [{ reason: 'FieldValueNotSupported', field: 'spec.workflow' }],
+          remedies: unofferedFixes(factory, resendCall(of, name)),
+        },
+        message: `${unattached} Nothing was filed.`,
       }),
     );
   const sent = resentCardName(run.id);
@@ -161,8 +167,8 @@ export type ResendRunAsked = { readonly run: string; readonly workflow?: string;
  * in its factory, handed the run as context, to the workflow a person names or naming none for its factory's card triggers; then the run
  * cancelled when it waits on a person. As `resendCard` does for a card, the same refusals and the same cancel.
  *
- * Refused by name, exit 2, before anything is written: a run not in the store (`NotFound`), a run started from a card (`Invalid`, naming
- * `nemia inbox resend <card>`), a workflow that is no workflow's name or its factory does not offer, and a run still at work or sent on
+ * Refused by name, exit 2, before anything is written: a run not in the store (`NotFound`), a run started from a card (`Invalid`, its way
+ * out the card sent on), a workflow that is no workflow's name or its factory does not offer, and a run still at work or sent on
  * already (`Conflict`).
  * @param asked The run by id, the workflow it is sent to, and who asks.
  * @param how The store's root, the informer and whether its answers are verified, which the run's phase is judged through.
@@ -181,15 +187,20 @@ export const resendRun = Effect.fn('resendRun')(function* (asked: ResendRunAsked
   if (run === undefined)
     return yield* Effect.fail(
       new NotFound({
-        details: { kind: 'Run', name: id },
-        message: `There is no run ${id}: read the runs with nemia get runs. Nothing was filed.`,
+        details: { kind: 'Run', name: id, remedies: unknownRunFixes('resend') },
+        message: `There is no run ${id}. Nothing was filed.`,
       }),
     );
   if (run.from !== undefined)
     return yield* Effect.fail(
       new Invalid({
-        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'spec.from' }] },
-        message: `${id} was started from the card ${run.from.inbox}: send the card on, nemia inbox resend ${run.from.inbox}. Nothing was filed.`,
+        details: {
+          kind: 'Run',
+          name: id,
+          causes: [{ reason: 'FieldValueInvalid', field: 'spec.from' }],
+          remedies: resendCardFixes(run.from.inbox, workflow, run.factory),
+        },
+        message: `${id} was started from the card ${run.from.inbox}, and the card is what is sent on. Nothing was filed.`,
       }),
     );
   const phase = yield* runPhaseOf(yield* EngineService, how, id);

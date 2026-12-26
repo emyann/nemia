@@ -41,8 +41,7 @@ const inputSaid = (f: Pick<InputFile, 'given' | 'name'>) => (f.name !== undefine
 
 /** Why the one input `f` cannot be read, naming the fix, or null where it is a regular file. */
 const unreadInput = (f: InputFile) => {
-  if (f.name !== undefined && f.kind === 'missing')
-    return `${f.given} is no longer kept: its File was let go of. Attach it to the card again — nemia inbox attach <card> <path> — and start it again.`;
+  if (f.name !== undefined && f.kind === 'missing') return `${f.given} is no longer kept: its File was let go of.`;
   if (f.kind === 'missing')
     return `--input ${f.given}: there is no file at ${f.resolved}. Give the path to a file to hand the run's steps, from where nemia start is typed or absolute.`;
   if (f.kind === 'directory')
@@ -98,8 +97,7 @@ export const cardsRefusal: CardsRefusal = (cards, unnamed, found, inputs) => {
     return `--input ${CARDS_FOLDER}: the run keeps the cards --card hands it in a folder of that name in its inputs, and the file would take its place. Rename the file, or hand it as a card.`;
   }
   const missing = cards.find((c) => !found.includes(c));
-  if (missing !== undefined)
-    return `--card ${missing}: the inbox has no card ${missing}. Name a card nemia get cards lists, or file it first: nemia inbox add "<idea>".`;
+  if (missing !== undefined) return `--card ${missing}: the inbox has no card ${missing}.`;
   return null;
 };
 

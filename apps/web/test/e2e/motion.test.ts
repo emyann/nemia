@@ -271,6 +271,45 @@ test("a condition's line unfolds its message from its chevron's press, and at on
   });
 });
 
+test(
+  'an item pressed unfolds from its row as the one before it folds; side by side it takes its place at once, and under reduced motion so does either',
+  WAITED,
+  async () => {
+    const press = (page: Page) => pressed(page, '[data-item="A short one"] button', '[data-item-detail]', '[data-items]', 40);
+    await opened('run-items--long-text-narrow', false, async (page) => {
+      const frames = await press(page);
+      const both = frames.filter((frame) => frame.leaving === 1);
+      assert.ok(both.length > 0 && both.every((frame) => frame.reached === 1), 'the one left folds, out of reach');
+      const come = frames.map((frame) => frame.opacity.at(-1) ?? 1);
+      assert.ok(
+        come.some((opacity) => opacity > 0 && opacity < 1),
+        `the one picked comes by degrees: ${come}`,
+      );
+      const boxes = frames.map((frame) => frame.box);
+      assert.ok(
+        boxes.some((box) => box < boxes[0] && box > boxes.at(-1)!),
+        `the list closes the gap by degrees: ${boxes}`,
+      );
+      assert.equal(frames.at(-1)?.count, 1);
+    });
+    await opened('run-items--long-text', false, async (page) => {
+      const frames = await press(page);
+      const drawn = frames.map((frame) => frame.height.filter((height) => height > 0).length);
+      assert.ok(Math.max(...drawn) === 1, `never two over each other: ${drawn}`);
+      assert.equal(frames.at(-1)?.opacity[0], 1);
+    });
+    for (const id of ['run-items--long-text-narrow', 'run-items--long-text'])
+      await opened(id, true, async (page) => {
+        const frames = await press(page);
+        assert.ok(
+          frames.every((frame) => frame.leaving === 0 && frame.opacity.every((opacity) => opacity === 1)),
+          `${id}: nothing fades`,
+        );
+        assert.ok(new Set(frames.map((frame) => frame.box)).size <= 2, `${id}: drawn at once: ${JSON.stringify(frames.slice(0, 6))}`);
+      });
+  },
+);
+
 /** How often each table is opened: a row drawn as two Motion elements loses its fade in about one press of seven, never in
  *  each, so `test/motion.test.ts` refuses that row in the source. */
 const OPENED = 6;
@@ -1085,5 +1124,34 @@ test("a refused command's words unfold under it from the press, and under reduce
     const frames = await again(page);
     assert.ok(frames.at(-1)!.count > 0, 'refused again, the words are there');
     assert.ok(frames.every(drawn), 'and never half drawn');
+  });
+});
+
+test('a refused start opens under its press and folds once its way out went; under reduced motion each is at once', WAITED, async () => {
+  const story = 'run-refusalbox--from-its-press';
+  const start = (page: Page) => pressed(page, 'Start', '[data-refused]', '[data-width]', 40);
+  const wayOut = async (page: Page) => {
+    await page.getByRole('button', { name: /Workflows/ }).click();
+    await page.getByRole('option', { name: 'tidy' }).click();
+    await page.getByRole('button', { name: 'Pick a workflow', disabled: false }).waitFor();
+    return pressed(page, 'Pick a workflow', '[data-refused]', '[data-width]', 60);
+  };
+  const drawn = (frame: Frame) => frame.opacity.every((one) => one === 1) && frame.leaving === 0;
+  await opened(story, false, async (page) => {
+    const came = await start(page);
+    assert.ok(!came.every(drawn), 'the refusal comes by degrees');
+    assert.ok(drawn(came.at(-1)!), 'and rests whole');
+    const went = await wayOut(page);
+    assert.ok(
+      went.some((frame) => frame.leaving === 1),
+      'its way out gone, it leaves by degrees',
+    );
+    assert.equal(went.at(-1)?.count, 0);
+  });
+  await opened(story, true, async (page) => {
+    const came = await start(page);
+    assert.ok(came.at(-1)!.count === 1 && came.every(drawn), 'under reduced motion it is never half drawn');
+    const went = await wayOut(page);
+    assert.ok(went.at(-1)?.count === 0 && went.every(drawn), 'and is gone at once');
   });
 });

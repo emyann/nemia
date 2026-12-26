@@ -38,7 +38,7 @@ import { handedChain } from './handed-chain.ts';
 import { cardsRefusal, inputName, inputRefusal, type InputFile } from './inputs.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { CardName } from '../inbox/inbox.model.ts';
-import { cardNodeRefusal, inboxNameRefusal } from '../inbox/index.ts';
+import { inboxNameRefusal } from '../inbox/index.ts';
 import { inboxDir } from '../record/files.store.ts';
 import { trustRunHome } from '../trust/home.verb.ts';
 import { storeRootRefusal } from './store-root.ts';
@@ -51,6 +51,19 @@ import { workflowFilesOf } from '../frozen/files.store.ts';
 import { PlaceService, openPlace } from '../place/place.store.ts';
 import { parentRecord } from '../steps/steps.verb.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
+import { noHandedCardFixes, noRunFixes, type RefusedCall, startCallOf } from '../fixes/fixes.ts';
+import {
+  afterRefused,
+  cardlessRefusal,
+  gatesRefused,
+  inputsRefused,
+  nodeRefused,
+  refusedAt,
+  rulesRefused,
+  trustRemedies,
+  unfilledRefused,
+  workflowRefused,
+} from './refused.ts';
 import { NO_ALLOWS, repoAllows, type Allows } from '../trust/allows.verb.ts';
 import {
   factoryMountRefusal,
@@ -64,8 +77,6 @@ import {
   factoryRepo,
   wiredRepo,
   outsideRefusal,
-  unattachedRefusal,
-  unfilledRefusal,
   type Factory,
   DEFAULT_NAMESPACE,
 } from '../factory/factory.ts';
@@ -109,7 +120,7 @@ const settingsAt = (factory: Factory | undefined) => {
  * steps. Refused (`Invalid`), naming the file, before a run is written: a rules file that cannot be told — a link, anything that is no
  * file, one that does not read, and a frontmatter block, since rules only add words.
  */
-const stepsIn = Effect.fnUntraced(function* (workflowDir: string, places: Places, factory: Factory | undefined) {
+const stepsIn = Effect.fnUntraced(function* (workflowDir: string, places: Places, factory: Factory | undefined, call?: RefusedCall) {
   const home = yield* StoreRoot;
   const workflows = (yield* WorkflowDoor).workflows;
   const dir = yield* tried(() => workflowDirAt(workflowDir));
@@ -124,38 +135,13 @@ const stepsIn = Effect.fnUntraced(function* (workflowDir: string, places: Places
     );
   if (!factory) return yield* workflows.read(dir, places);
   const workflow = workflowName;
-  const unattached = unattachedRefusal(factory, workflow);
-  if (unattached)
-    return yield* Effect.fail(
-      new Invalid({
-        message: unattached,
-        details: { kind: 'Factory', name: factory.name, causes: [{ reason: 'Unoffered', field: 'payload.workflow' }] },
-      }),
-    );
+  const unattached = workflowRefused(factory, workflow, call);
+  if (unattached) return yield* Effect.fail(unattached);
   const { fills, error } = factoryFills(home, factory, workflow);
-  if (error !== null)
-    return yield* Effect.fail(
-      new Invalid({
-        details: { kind: 'Factory', name: factory.name, causes: [{ reason: 'FieldValueInvalid', field: 'rules' }] },
-        message: `${error} Or remove the rules: nemia factory words ${factory.name} --clear-rules. Nothing was started.`,
-      }),
-    );
+  if (error !== null) return yield* Effect.fail(rulesRefused(factory.name, error, call));
   const steps = yield* workflows.read(dir, places, fills);
-  for (const node of steps) {
-    const unoffered = node.workflow === undefined ? undefined : unattachedRefusal(factory, node.workflow);
-    if (unoffered)
-      return yield* Effect.fail(
-        new Invalid({
-          message: `The node ${node.name} starts a run of another workflow. ${unoffered}`,
-          details: { kind: 'Workflow', name: workflowName, causes: [{ reason: 'Unoffered', field: `steps[${node.name}]` }] },
-        }),
-      );
-  }
-  const unfilled = unfilledRefusal(steps, factory.name, workflow);
-  if (unfilled)
-    return yield* Effect.fail(
-      new Invalid({ message: unfilled, details: { kind: 'Factory', name: factory.name, causes: [{ reason: 'Unfilled' }] } }),
-    );
+  const refused = nodeRefused(factory, workflowName, steps) ?? unfilledRefused(factory.name, workflow, steps);
+  if (refused) return yield* Effect.fail(refused);
   return steps;
 });
 
@@ -165,14 +151,16 @@ const stepsIn = Effect.fnUntraced(function* (workflowDir: string, places: Places
  * @param workflowDir The workflow's folder.
  * @param repo The repository the run is started on; undefined where the factory works on none.
  * @param factory The factory the run is started in, or undefined for the default.
+ * @param call The start that reads them, which a refusal's ways out make again; undefined where nobody made it.
  */
 export const startedSteps = Effect.fn('startedSteps')(function* (
   workflowDir: string,
   repo: string | undefined,
   factory: Factory | undefined,
+  call?: RefusedCall,
 ) {
   const home = yield* StoreRoot;
-  return yield* stepsIn(workflowDir, startPlaces(home, { repo, ...(factory ? { factory: factory.name } : {}) }, factory), factory);
+  return yield* stepsIn(workflowDir, startPlaces(home, { repo, ...(factory ? { factory: factory.name } : {}) }, factory), factory, call);
 });
 
 /**
@@ -207,16 +195,17 @@ export const stepsToStart = Effect.fn('stepsToStart')(function* (
   harnessSettings?: HarnessSettings,
   models: RunModels = {},
   modelSaid: (step: string) => string = (step) => `--model ${step}=${models[step] ?? ''}`,
+  call?: RefusedCall,
 ) {
   const home = yield* StoreRoot;
-  const read = yield* stepsIn(workflowDir, places, factory);
+  const read = yield* stepsIn(workflowDir, places, factory, call);
   const unmodelled = modelsRefusal(read, models, modelSaid, listedModels(home));
   if (unmodelled)
     return yield* Effect.fail(
       new Invalid({ message: unmodelled, details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.models' }] } }),
     );
   const steps = withModels(read, models);
-  const asked = { refused, given, allows, harnessSettings };
+  const asked = { refused, given, allows, harnessSettings, call };
   return yield* tried(() => startable(home, steps, workflowDir, isolate, places, gates, asked));
 });
 
@@ -233,13 +222,14 @@ function startable(
     given,
     allows,
     harnessSettings,
-  }: { refused: ConfigRefused; given: boolean; allows: Allows; harnessSettings?: HarnessSettings },
+    call,
+  }: { refused: ConfigRefused; given: boolean; allows: Allows; harnessSettings?: HarnessSettings; call?: RefusedCall },
 ) {
   const shape = { kind: 'Workflow', name: path.basename(path.resolve(workflowDir)), causes: [{ reason: 'FieldValueInvalid' }] } as const;
   const set = stepSetRefusal(steps, isolate);
   if (set) throw new Invalid({ message: set, details: shape });
-  const unallowed = unallowedRefusal(steps, allows.rules, allows.untrusted);
-  if (unallowed) throw new Invalid({ message: unallowed, details: shape });
+  const unallowed = unallowedRefusal(steps, allows.rules, () => allows.untrusted()?.note);
+  if (unallowed) throw new Invalid({ message: unallowed, details: { ...shape, ...trustRemedies(allows.untrusted(), call) } });
   const undeclared = undeclaredRefusal(steps, home);
   if (undeclared) throw new Invalid({ message: undeclared, details: shape });
   const unruled = storeRootRefusal(home, steps, {
@@ -616,17 +606,6 @@ const parentsOf = (after: readonly string[]) =>
   );
 
 /**
- * An `--after` refused, as the run it is about: `Invalid`, as a start's refusals are, whether the run is not there, is named twice or
- * was called off.
- * @param refused What `afterRefusal` found: the cause, the run it is about, and the words.
- */
-const afterRefused = (refused: NonNullable<ReturnType<typeof afterRefusal>>) =>
-  new Invalid({
-    message: refused.message,
-    details: { kind: 'Run', name: refused.run, causes: [{ reason: refused.cause, field: 'payload.after' }] },
-  });
-
-/**
  * A folder run's record, its workspace its own directory in the store: fails with an `--after`'s refusal (`afterRefusal`), where the runs
  * it waits on read now.
  */
@@ -634,7 +613,7 @@ const folderRun = Effect.fn('folderRun')(function* (id: string, told: Told, step
   const home = yield* StoreRoot;
   const parents = yield* parentsOf(told.after ?? []);
   const refusedAfter = yield* tried(() => afterRefusal(told.after ?? [], (id) => parents.get(id) ?? {}));
-  if (refusedAfter) return yield* Effect.fail(afterRefused(refusedAfter));
+  if (refusedAfter) return yield* Effect.fail(afterRefused(refusedAfter, startCallOf(told)));
   const run: Run = {
     id,
     place: { kind: 'folder' },
@@ -675,7 +654,7 @@ const repositoryRun = Effect.fn('repositoryRun')(function* (id: string, told: To
   const { baseRef, branch } = yield* tried(() => openPlace(place, repo, isolate));
   const parents = yield* parentsOf(told.after ?? []);
   const refusedAfter = yield* tried(() => afterRefusal(told.after ?? [], (id) => parents.get(id) ?? {}));
-  if (refusedAfter) return yield* Effect.fail(afterRefused(refusedAfter));
+  if (refusedAfter) return yield* Effect.fail(afterRefused(refusedAfter, startCallOf(told)));
   const run: Run = {
     id,
     repo,
@@ -944,20 +923,6 @@ const startPlaces = (home: string, opts: Pick<StartOptions, 'repo' | 'factory'>,
   placesOf(home, opts.repo, addedOf(home, opts.factory ?? DEFAULT_NAMESPACE), placedVolumes(factory));
 
 /**
- * Why a run started from no card is refused a workflow with a send-back node (a card node with no `forEach:`): the node sends the
- * run's own card
- * back, and there is none.
- * @param steps The workflow's steps.
- * @param card The card the run is started from, or null for none.
- */
-const cardlessRefusal = (steps: readonly Pick<StepSpec, 'name' | 'kind' | 'forEach'>[], card: string | null) => {
-  const node = cardNodeRefusal(steps, card);
-  return node === null
-    ? undefined
-    : `the node ${node} sends the run's own card back to the inbox, and this run has no card: file the idea as a card (nemia inbox add "<idea>") and start the card (nemia start <card>). Nothing was started.`;
-};
-
-/**
  * Why a run of the workflow at `dir` cannot start with nothing handed: its page takes a thing a run must have (not `optional`), which
  * only a workflow node that consumes it hands. Undefined where the page takes none that is required, or has no page.
  * @param dir The workflow's folder.
@@ -999,6 +964,7 @@ function repoRefusal(opts: StartOptions, folder: boolean, factory: Factory | und
 
 export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   const home = yield* StoreRoot;
+  const call = startCallOf(opts);
   const edits = yield* labelEditsOf(opts);
   const isolate = opts.isolate ?? true;
   const factory = yield* factoryOrNone(opts.factory);
@@ -1018,32 +984,30 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
     harnessSettings,
     opts.models,
     opts.modelSaid,
+    call,
   );
   const folder = isFolderTeam(steps);
   const { repo } = opts;
   const unplaced = repoRefusal(opts, folder, factory, home);
-  if (unplaced)
-    return yield* Effect.fail(
-      new Invalid({ message: unplaced, details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.repo' }] } }),
-    );
+  if (unplaced) return yield* Effect.fail(refusedAt(unplaced, 'query.repo'));
   const refusedGates = refusedAtStart(opts, steps);
-  if (refusedGates)
-    return yield* Effect.fail(
-      new Invalid({ message: refusedGates, details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.gates' }] } }),
-    );
+  if (refusedGates) return yield* Effect.fail(gatesRefused(refusedGates, opts, steps, call));
   const inputs = yield* tried(() => inputsOf(opts.inputs ?? [], opts.cardFiles));
   const refusedInputs = inputRefusal(inputs);
-  if (refusedInputs)
-    return yield* Effect.fail(
-      new Invalid({ message: refusedInputs, details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.inputs' }] } }),
-    );
-  const cards = yield* cardsOf(opts.cards ?? [], inputs);
+  if (refusedInputs) return yield* Effect.fail(inputsRefused(refusedInputs, opts, inputs));
+  const cards = yield* cardsOf(opts.cards ?? [], inputs, call);
   yield* tried(() => frozenRead(opts.workflowDir, factory));
   let id = runId(opts.brief);
   const door = yield* RunDoor;
   while (yield* door.runs.taken(RunId.read(id))) id = runId(opts.brief);
   const known = new Set(yield* door.runs.ids());
-  const refusedContext = contextRefusal(opts.context ?? [], opts.after ?? [], (runId) => known.has(runId), id);
+  const refusedContext = contextRefusal(
+    opts.context ?? [],
+    opts.after ?? [],
+    (runId) => known.has(runId),
+    (runId) => noRunFixes(call, 'context', runId),
+    id,
+  );
   if (refusedContext) return yield* Effect.fail(refusedContext);
   const { inherited, handedThrough } = yield* inheritedOf(id, opts, edits);
   const mounts = mountsAt(factory, folder ? undefined : opts.repo);
@@ -1102,7 +1066,7 @@ const givenAny = (opts: Pick<StartOptions, 'inputs' | 'cards' | 'cardFiles'>) =>
  * The text of each inbox card `cards` names, by name, read through the Card door: refused before anything is written where they cannot
  * be handed (`cardsRefusal`) — `NotFound` where the only fault is a card the inbox does not have, else `Invalid`.
  */
-const cardsOf = Effect.fn('cardsOf')(function* (cards: readonly string[], inputs: readonly InputFile[]) {
+const cardsOf = Effect.fn('cardsOf')(function* (cards: readonly string[], inputs: readonly InputFile[], call: RefusedCall | undefined) {
   const door = yield* CardDoor;
   const texts = new Map<string, string>();
   for (const card of new Set(cards)) {
@@ -1114,10 +1078,17 @@ const cardsOf = Effect.fn('cardsOf')(function* (cards: readonly string[], inputs
   const unnamed = cards.filter((card) => inboxNameRefusal(card) !== undefined);
   const refused = cardsRefusal(cards, unnamed, [...texts.keys()], names);
   if (refused === null) return texts;
+  const missing = cards.find((card) => !texts.has(card)) ?? '';
   const onlyMissing = cardsRefusal(cards, unnamed, cards, names) === null;
   return yield* Effect.fail(
     onlyMissing
-      ? new NotFound({ message: refused, details: { causes: [{ reason: 'FieldValueNotFound', field: 'payload.cards' }] } })
+      ? new NotFound({
+          message: refused,
+          details: {
+            causes: [{ reason: 'FieldValueNotFound', field: 'payload.cards' }],
+            remedies: noHandedCardFixes(call, missing),
+          },
+        })
       : new Invalid({ message: refused, details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.cards' }] } }),
   );
 });
@@ -1137,7 +1108,7 @@ const labelEditsOf = Effect.fnUntraced(function* (opts: StartOptions) {
       }),
     );
   const sets = Object.fromEntries(parsed.edits.flatMap((e) => (e.op === 'set' ? [[e.key, e.value]] : [])));
-  yield* labelValuesJudged(opts.factory, sets, 'Nothing was started.');
+  yield* labelValuesJudged(opts.factory, sets, 'Nothing was started.', startCallOf(opts));
   return parsed.edits;
 });
 

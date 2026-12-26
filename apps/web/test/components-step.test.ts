@@ -901,7 +901,7 @@ test('a step of several tries keeps its own try picker, its tries by round and t
   assert.doesNotMatch(once, /data-try-picker/, 'one try: no picker');
 });
 
-test("the part says how its try ended and who said it, then gives each declared field by the widget its schema picked, in the schema's order — a table, a yes or no with what it means, JSON, a dash for one not given — then what it did not give and its replies", async () => {
+test("the part says how its try ended and who said it, then gives each declared field by the widget its schema picked, in the schema's order — a list of items, a yes or no with what it means, JSON, a dash for one not given — then what it did not give and its replies", async () => {
   const replies = [
     { finding: '`src/cache.ts:12` — the cache never expires', answer: 'fixed', why: 'Entries expire after the **TTL** now.' },
     { finding: 'src/cache.ts:40 — a miss is counted twice', answer: "won't fix", why: 'Once per layer, on purpose.' },
@@ -936,19 +936,23 @@ test("the part says how its try ended and who said it, then gives each declared 
   assert.deepEqual(
     [...fields.matchAll(/<section data-field="([^"]+)" data-widget="([^"]+)"/g)].map((m) => [m[1], m[2]]),
     [
-      ['findings', 'table'],
+      ['findings', 'items'],
       ['again', 'yesNo'],
       ['matrix', 'json'],
       ['notes', 'prose'],
     ],
     "each field under its name, by its schema's widget, in the schema's order",
   );
-  const table = /<table data-table="true"[\s\S]*?<\/table>/.exec(fields)![0];
   assert.deepEqual(
-    [...table.matchAll(/<th scope="col"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]),
-    ['file', 'line', 'what'],
+    [...fields.matchAll(/data-item="([^"]*)"/g)].map((m) => m[1]),
+    ['cache.ts:12', 'cache.test.ts'],
   );
-  assert.match(table, /<td data-cell="what"[^>]*><div data-markdown="true"[^>]*><p[^>]*>It never <strong>expires<\/strong>\.<\/p>/);
+  assert.deepEqual(
+    [...fields.matchAll(/data-item-field="([^"]*)"/g)].map((m) => m[1]),
+    ['file', 'line', 'what'],
+    'the fields of the first item, the one picked',
+  );
+  assert.match(fields, /data-item-field="what"[\s\S]*?<div data-markdown="true"[^>]*><p[^>]*>It never <strong>expires<\/strong>\.<\/p>/);
   assert.deepEqual(textsOf(/<section data-field="again"[\s\S]*?<\/section>/.exec(fields)![0]), [
     'again',
     'no',
@@ -998,7 +1002,7 @@ test('what a step asks around its gate is drawn as the api serves it by the defa
   assert.doesNotMatch(reader, /<pre/);
 });
 
-test("a plan's approach is prose, its files a table, its steps a list; the files it named are in the frame, the one shown opening the viewer by the address", async () => {
+test("a plan's approach is prose, its files a list of items, its steps a list; the files it named are in the frame, the one shown opening the viewer by the address", async () => {
   const shot = '/wf/runs/r-1/artifacts/implement/runs-light.png';
   const artifacts = [
     {
@@ -1019,7 +1023,7 @@ test("a plan's approach is prose, its files a table, its steps a list; the files
     [...(await fieldsOf(view)).matchAll(/<section data-field="([^"]+)" data-widget="([^"]+)"/g)].map((m) => [m[1], m[2]]),
     [
       ['approach', 'prose'],
-      ['files', 'table'],
+      ['files', 'items'],
       ['steps', 'list'],
       ['risks', 'list'],
     ],

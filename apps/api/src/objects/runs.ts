@@ -50,6 +50,7 @@ import {
   runTimelineOf,
   SAY,
   recordOf,
+  START_CALL,
 } from 'agent-orchestrator';
 import {
   Api,
@@ -74,11 +75,12 @@ import {
 } from 'objects';
 import type { Served } from '../layer.ts';
 import { cardIn } from './cards.ts';
+import { namedFor } from '../factory/named.ts';
 import { workflowPageOf } from '../step/step.ts';
 import { findRun, noSuchRun, taskOfStep } from '../store.ts';
 import { forgottenOf } from './forgotten.ts';
 import { baseFileOf, runStart } from '../runs/index.ts';
-import { answered, answeredIn, type ApiError, locatedAt, refusedAs, ServedNow } from './refused.ts';
+import { answered, type ApiError, locatedAt, refusedAs, ServedNow } from './refused.ts';
 import { wantsTable } from './table.ts';
 import { decisionHandler } from '../decide/decide.ts';
 import { readsBounded } from './answer-bound.ts';
@@ -488,7 +490,10 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
     .handle('list', ({ params: { namespace }, query }) => page(namespace, query))
     .handle('get', ({ params: { namespace, name }, query: { keys } }) => oneRead(name, keys, namespace))
     .handle('create', ({ params: { namespace }, payload }) =>
-      answeredIn(namespace, (s) => runStart(s, payload, namespace)).pipe(Effect.tap(({ id }) => locatedAt(id))),
+      answered(async (s) => {
+        const at = await namedFor(s, START_CALL, 'Nothing was started.', () => s.placedIn(namespace));
+        return runStart({ ...s, ...at }, payload, namespace);
+      }).pipe(Effect.tap(({ id }) => locatedAt(id))),
     )
     .handle('delete', ({ params: { namespace, name }, query }) => removed({ namespace, name }, query))
     .handle('refresh', ({ params: { namespace, name }, payload }) => refreshed({ namespace, name }, payload))

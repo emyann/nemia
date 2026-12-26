@@ -24,7 +24,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { SKILLS_EXTENSION_ID, SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { testEngine } from 'agent-runtime/testing';
-import { approvalAsk, askText, keepSteps, markerText, plantRun, runRecord, testPlace } from 'agent-orchestrator/testing';
+import { approvalAsk, askText, keepSteps, markerText, plantFactory, plantRun, runRecord, testPlace } from 'agent-orchestrator/testing';
 import { CLI_VERBS, NEMIA_SKILLS, storeConfigLayer, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { parseWorkflow } from 'agent-orchestrator/workflow';
 import { userToken } from '../../test/harness.ts';
@@ -349,6 +349,26 @@ test('say to a step nothing of which is filed keeps the words beside the run, fo
     [text],
     'the store holds the words',
   );
+  await client.close();
+});
+
+test('REFUSED: a filing over the port is told the key of its tool to change and its values, also where the refusal is cut and its details left out', async () => {
+  const keys = Array.from({ length: 600 }, (_, i) => `key-${i}`);
+  const labelValues = { work: ['feature', 'fix'], ...Object.fromEntries(keys.map((key) => [key, ['a', 'b']])) };
+  plantFactory(root, 'port-fixes', JSON.stringify({ volumes: [], labelValues }));
+  const client = await connected(app);
+  const filing = (label: string[]) =>
+    client.callTool({ name: 'inbox_add', arguments: { namespace: 'port-fixes', body: 'port: Pick a value', label } });
+  const one = await filing(['work=other']);
+  assert.equal(one.isError, true);
+  for (const said of ['inbox_add', 'label', '"work=feature"', '"work=fix"', '"work=other"'])
+    assert.ok(textOf(one).includes(said), textOf(one));
+
+  const many = await filing(keys.map((key) => `${key}=z`));
+  const status = Schema.decodeUnknownSync(Status)(many.structuredContent);
+  assert.equal(status.details, undefined, 'the details pass the bound');
+  assert.ok(textOf(many).includes('"key-0=a", "key-0=b"'), 'the first way out is said all the same');
+  assert.ok(textOf(many).length + JSON.stringify(many.structuredContent).length <= ANSWER_BOUND, 'within the bound');
   await client.close();
 });
 

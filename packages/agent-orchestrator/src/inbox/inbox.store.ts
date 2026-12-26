@@ -32,6 +32,17 @@ import {
 } from './inbox.ts';
 import { queueFactoryRefusal } from './queue-factory.ts';
 import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
+import {
+  FILE_CALL,
+  noCardFixes,
+  noWorkflowFixes,
+  queueCall,
+  queuedFixes,
+  queueFactoryFixes,
+  type RefusedCall,
+  startedFixes,
+  unofferedFixes,
+} from '../fixes/fixes.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { inheritedLabels, parseLabelEdits, type LeftOut } from '../labels/labels.ts';
@@ -183,7 +194,7 @@ export const addToInbox = Effect.fn('addToInbox')(function* (opts: {
   const idea = ideaCard(opts.from ?? 'the idea', opts.text, given);
   const { body } = idea;
   const read = parseInboxCard(opts.from ?? 'the idea', idea.text);
-  yield* refuseUnattached(read, 'Nothing was filed.');
+  yield* refuseUnattached(read, 'Nothing was filed.', FILE_CALL);
   const runDoor = yield* RunDoor;
   const parents = yield* Effect.forEach(read.from ?? [], (run) =>
     Effect.map(
@@ -192,7 +203,7 @@ export const addToInbox = Effect.fn('addToInbox')(function* (opts: {
     ),
   );
   const inherited = inheritedLabels({ parents, ...(read.labels !== undefined ? { card: read.labels } : {}), edits });
-  yield* labelValuesJudged(read.factory, inherited.labels, 'Nothing was filed.');
+  yield* labelValuesJudged(read.factory, inherited.labels, 'Nothing was filed.', FILE_CALL);
   const labelled = parents.length > 0 || edits.length > 0;
   const text = labelled ? labelledText(read, inherited.labels) : idea.text;
   const leftOut: readonly LeftOut[] = inherited.leftOut;
@@ -263,28 +274,30 @@ export const cardFilesJudged = Effect.fn('cardFilesJudged')(function* (
 });
 
 /**
- * Refuses `Invalid` a card whose factory is filed and does not attach its workflow (`unattachedRefusal`, naming the attach), then what was
- * not done. Silent for a card of the default factory, one with no workflow, and one whose factory is not filed or does not read: the
- * start says that.
+ * Refuses `Invalid` a card whose factory is filed and does not attach its workflow (`unattachedRefusal`), then what was not done, the
+ * call refused (`call`) made again among its ways out. Silent for a card of the default factory, one with no workflow, and one whose
+ * factory is not filed or does not read: the start says that.
  */
 const refuseUnattached = Effect.fn('refuseUnattached')(function* (
   card: Pick<InboxCard, 'workflow' | 'factory'>,
   notDone: string,
+  call: RefusedCall,
   name?: string,
 ) {
   const { workflow } = card;
   if (workflow === undefined || card.factory === undefined || card.factory === DEFAULT_NAMESPACE) return;
   const filed = yield* factoryOrNone(card.factory).pipe(Effect.orElseSucceed(() => undefined));
   const refused = filed === undefined ? undefined : unattachedRefusal(filed, workflow);
-  if (refused !== undefined)
+  if (filed !== undefined && refused !== undefined)
     return yield* Effect.fail(
       new Invalid({
         details: {
           kind: 'Card',
           ...(name !== undefined ? { name } : {}),
           causes: [{ reason: 'FieldValueNotSupported', field: 'spec.workflow' }],
+          remedies: unofferedFixes(filed, call),
         },
-        message: refused.replace('Nothing was started.', notDone),
+        message: `${refused} ${notDone}`,
       }),
     );
 });
@@ -305,14 +318,23 @@ export type InboxQueued = {
 /** What `queueInInbox` answers, as its type says it. */
 const queued = (done: InboxQueued) => done;
 
-/** A queue `queueRefusal` refused, by its kind: a card a run's record names, or one already queued, is a `Conflict`; the rest `Invalid`. */
-const queueRefused = (why: string, card: InboxCard, startedAs: readonly string[]) =>
-  startedAs.length || card.queued !== undefined
-    ? new Conflict({ details: { kind: 'Card', name: card.name, ...(startedAs.length ? { users: startedAs } : {}) }, message: why })
-    : new Invalid({
-        details: { kind: 'Card', name: card.name, causes: [{ reason: 'FieldValueRequired', field: 'spec.workflow' }] },
-        message: why,
-      });
+/**
+ * A queue `queueRefusal` refused, by its kind: a card a run's record names, or one already queued, is a `Conflict`; the rest `Invalid`,
+ * with the workflows `offered` to name one of.
+ */
+const queueRefused = (
+  { by, message }: NonNullable<ReturnType<typeof queueRefusal>>,
+  card: InboxCard,
+  startedAs: readonly string[],
+  offered: readonly string[] | undefined,
+) => {
+  const at = { kind: 'Card', name: card.name } as const;
+  if (by === 'started')
+    return new Conflict({ details: { ...at, users: startedAs, remedies: startedFixes(card.name, card.factory) }, message });
+  if (by === 'queued') return new Conflict({ details: { ...at, remedies: queuedFixes(card.name, card.factory) }, message });
+  const causes = [{ reason: 'FieldValueRequired', field: 'spec.workflow' }] as const;
+  return new Invalid({ details: { ...at, causes, remedies: noWorkflowFixes(queueCall(card.name), offered) }, message });
+};
 
 /**
  * Throws what refuses the queue of `card`, in `file`, on `workflow` when one is given: `queueRefusal`'s reasons by their kind
@@ -322,9 +344,12 @@ const queueRefused = (why: string, card: InboxCard, startedAs: readonly string[]
 const refuseQueue = Effect.fn('refuseQueue')(function* (card: InboxCard, file: string, workflow: string | undefined) {
   const listed = (yield* readInbox()).find((l) => l.name === card.name);
   const startedAs = listed?.startedAs ?? [];
-  const why = queueRefusal(card, file, startedAs, listed?.queued?.place ?? null, workflow);
-  if (why) throw queueRefused(why, card, startedAs);
-  const whyFactory = queueFactoryRefusal(card, file, yield* filedNames(), yield* setting('defaultFactoryStarts'));
+  const why = queueRefusal(card, startedAs, listed?.queued?.place ?? null, workflow);
+  if (why) {
+    const filed = yield* factoryOrNone(card.factory).pipe(Effect.orElseSucceed(() => undefined));
+    throw queueRefused(why, card, startedAs, filed?.workflows);
+  }
+  const whyFactory = queueFactoryRefusal(card, file, yield* setting('defaultFactoryStarts'));
   if (whyFactory) {
     throw new Invalid({
       details: {
@@ -333,6 +358,7 @@ const refuseQueue = Effect.fn('refuseQueue')(function* (card: InboxCard, file: s
         causes: [
           { reason: card.factory === DEFAULT_NAMESPACE ? 'FieldValueNotSupported' : 'FieldValueRequired', field: 'metadata.namespace' },
         ],
+        remedies: queueFactoryFixes(file, yield* filedNames()),
       },
       message: whyFactory,
     });
@@ -368,8 +394,8 @@ export const queueInInbox = Effect.fn('queueInInbox')(function* (name: string, h
   const text = yield* door.cards.read(card$);
   if (text === null) {
     return yield* new NotFound({
-      details: { kind: 'Card', name },
-      message: `${noCardLine(name, yield* inboxCards())} Queue one of those — nemia inbox queue <name> — or park the idea first: nemia inbox add "<idea>".`,
+      details: { kind: 'Card', name, remedies: noCardFixes('inbox queue') },
+      message: noCardLine(name, yield* inboxCards()),
     });
   }
   const card = parseInboxCard(`${name}.md`, text);
@@ -386,6 +412,7 @@ export const queueInInbox = Effect.fn('queueInInbox')(function* (name: string, h
     yield* refuseUnattached(
       { workflow: how.workflow, ...(card.factory !== undefined ? { factory: card.factory } : {}) },
       'Nothing was queued.',
+      queueCall(name),
       name,
     );
   }

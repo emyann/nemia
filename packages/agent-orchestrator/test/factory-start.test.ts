@@ -180,13 +180,8 @@ async function startTypedFrom(cwd: string, argv: string[]) {
     const card = await Effect.runPromise(Effect.provideService(inboxNameAt(ROOT, text('brief') ?? ''), StoreRoot, ROOT));
     const here = fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
     if (card !== null)
-      return factsOf(
-        await stage.runWith(
-          stage.board().e,
-          START.handler({ ...args, brief: undefined, card, at: cwd, fix: '--factory <name>', repo: named }),
-        ),
-      );
-    const found = factoriesNow(ROOT, startFactory(text('factory'), named ?? cwd, '--factory <name>', settingsOf(ENV).defaultFactoryStarts));
+      return factsOf(await stage.runWith(stage.board().e, START.handler({ ...args, brief: undefined, card, at: cwd, repo: named })));
+    const found = factoriesNow(ROOT, startFactory(text('factory'), named ?? cwd, settingsOf(ENV).defaultFactoryStarts));
     const typed = text('workflows');
     const wired =
       found.factory === undefined || typed === undefined
@@ -717,30 +712,16 @@ describe('a start in a factory refused step by step, each naming its fix, until 
       { kind: 'Factory', reason: 'Unoffered', field: 'payload.workflow' },
     );
   });
-  s.test('REFUSED: once attached, every step no one fills, a hire line for each', async () => {
-    await startRefused(
-      start,
-      'Invalid',
-      { kind: 'Factory', reason: 'Unfilled' },
-      'build',
-      'pipao',
-      'implement, review',
-      'nemia apply -f hire.yaml -n pipao (a Hire named build.review)',
-    );
+  s.test('REFUSED: once attached, every step no one fills', async () => {
+    await startRefused(start, 'Invalid', { kind: 'Factory', reason: 'Unfilled' }, 'build', 'pipao', 'implement, review');
   });
   s.test("REFUSED: hires into another workflow's steps of the same names fill none of this one's", async () => {
     for (const workflow of ['builder', 'other']) attachWorkflowAt(ROOT, { factory: 'pipao', workflow });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'implementer', step: 'other/implement' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'reviewer', step: 'builder/review' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'reviewer', step: 'build/review' });
-    const said = await startRefused(
-      start,
-      'Invalid',
-      { kind: 'Factory', reason: 'Unfilled' },
-      'implement',
-      'nemia apply -f hire.yaml -n pipao',
-    );
-    assert.ok(!said.includes('a Hire named build.review'), 'review is filled');
+    const said = await startRefused(start, 'Invalid', { kind: 'Factory', reason: 'Unfilled' }, 'the step implement');
+    assert.ok(!said.includes('review'), 'review is filled');
   });
   s.test('REFUSED: a hire of an agent there is not, naming the agents there are', async () => {
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'ada', step: 'build/implement' });
@@ -856,9 +837,9 @@ describe('a start in a factory refused step by step, each naming its fix, until 
   );
   s.test('REFUSED: `nemia start --factory default`, with WF_DEFAULT_FACTORY_STARTS=1 and as shipped', async (sub) => {
     const typed = ['start', 'x', '--workflows', build, '--factory', 'default', '--no-worktree'];
-    await startRefused(() => startTypedFrom(repo, typed), 'Invalid', { kind: 'Factory' }, '`default`', '--factory <name>', 'pipao');
+    await startRefused(() => startTypedFrom(repo, typed), 'Invalid', { kind: 'Factory' }, '`default`');
     asShipped(sub);
-    await startRefused(() => startTypedFrom(repo, typed), 'Invalid', { kind: 'Factory' }, '`default`', '--factory <name>', 'pipao');
+    await startRefused(() => startTypedFrom(repo, typed), 'Invalid', { kind: 'Factory' }, '`default`');
   });
   s.test('REFUSED with WF_DEFAULT_FACTORY_STARTS=1 all the same: a folder two factories hold', async () => {
     const shared = aRepo();
@@ -1036,7 +1017,6 @@ describe('an inbox card started in its factory, or refused with the card kept', 
               callerRepo: other,
               isolate: false,
               factory: 'default',
-              fix: '--factory <name>',
             }),
           ),
         'Invalid',

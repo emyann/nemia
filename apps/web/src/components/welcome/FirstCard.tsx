@@ -13,6 +13,9 @@ import { dollars } from '@/lib/money';
 import { durationWords } from '@/lib/duration';
 import { quotaShort } from '@/lib/footer';
 import { useNow } from '@/lib/useNow';
+import { type Picked, pickOf, type Refusal, refusalOf } from '@/lib/refusal';
+import { RefusalBox } from '../remedy/RefusalBox';
+import type { InboxEntry } from '@/lib/api/inbox';
 import {
   costLineOf,
   ESTIMATE_WORDS,
@@ -49,24 +52,35 @@ function useFirstStart() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
-  const [refused, setRefused] = useState<string | undefined>(undefined);
-  const start = (factory: Factory, workflow: string, body: string) => {
-    setPending(true);
-    setRefused(undefined);
-    readFirstGates(queryClient, factory, workflow)
-      .then(async (gates) => {
-        const card = await fileCard({ factory: factory.name, body, workflow, label: [FIRST_CARD_LABEL] });
-        return startCard({ name: card.name, factory: factory.name }, { workflow, brief: body, ...(gates.length ? { gates } : {}) });
-      })
-      .then(
-        (started) => void navigate({ to: '/runs/$runId', params: { runId: started.id } }),
-        (err: unknown) => {
-          setPending(false);
-          setRefused(err instanceof Error ? err.message : String(err));
-        },
-      );
+  const [refused, setRefused] = useState<Refusal | null>(null);
+  const failed = (refusal: Refusal) => {
+    setPending(false);
+    setRefused(refusal);
   };
-  return { pending, refused, start };
+  const begin = async (card: Pick<InboxEntry, 'name' | 'factory'>, asked: Parameters<typeof startCard>[1]) => {
+    setPending(true);
+    setRefused(null);
+    try {
+      const started = await startCard(card, asked);
+      await navigate({ to: '/runs/$runId', params: { runId: started.id } });
+    } catch (err) {
+      const make = (picked: readonly Picked[]) => void begin(card, { ...asked, workflow: pickOf(picked, 'workflows') ?? asked.workflow });
+      failed(refusalOf(err, { command: 'start', keys: ['workflows'], make }));
+    }
+  };
+  const start = async (factory: Factory, workflow: string, body: string) => {
+    setPending(true);
+    setRefused(null);
+    const gates = await readFirstGates(queryClient, factory, workflow);
+    try {
+      const card = await fileCard({ factory: factory.name, body, workflow, label: [FIRST_CARD_LABEL] });
+      await begin({ name: card.name, factory: factory.name }, { workflow, brief: body, ...(gates.length ? { gates } : {}) });
+    } catch (err) {
+      const make = (picked: readonly Picked[]) => void start(factory, pickOf(picked, 'workflow') ?? workflow, body);
+      failed(refusalOf(err, { command: 'inbox add', keys: ['workflow'], make }));
+    }
+  };
+  return { pending, refused, start, settled: () => setRefused(null) };
 }
 
 /**
@@ -85,7 +99,7 @@ export function FirstCard() {
   const [picked, setPicked] = useState<string | undefined>(undefined);
   const workflow = first ?? (picked !== undefined && offered.includes(picked) ? picked : undefined);
   const [body, setBody] = useState('');
-  const { pending, refused, start } = useFirstStart();
+  const { pending, refused, start, settled } = useFirstStart();
   const own = factories.filter((f) => !f.default);
   return (
     <article data-first-card={factory === undefined ? 'no-factory' : 'write'} className="flex flex-col gap-8">
@@ -109,11 +123,7 @@ export function FirstCard() {
           <CardWords body={body} onBody={setBody} pending={pending} />
           {first === undefined && <WorkflowChoice offered={offered} picked={picked} onPick={setPicked} />}
           {workflow !== undefined && <CostLine workflow={workflow} />}
-          {refused !== undefined && (
-            <p role="alert" data-first-refused className="m-0 text-body-small break-words text-failure">
-              {refused}
-            </p>
-          )}
+          <RefusalBox refusal={refused} not="Not started" of="first" namespace={factory.name} onDone={settled} />
         </>
       )}
       <footer className="flex flex-wrap items-center justify-between gap-3">

@@ -6,6 +6,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import { fieldNodeOf } from 'objects';
 import { parseAgent } from '../src/agents/agents.ts';
 import { parseWorkflow } from '../src/workflow.ts';
 import { refusedFor } from './assessed.ts';
@@ -86,6 +87,50 @@ describe('REFUSED: an element that is no node, or that could hide a field, each 
     test(row, () =>
       refusesView(() => parseWorkflow('a', STEP, reading({ 'x.schema.json': SCHEMA, 'x.view.json': viewOf(['x'], { x: element }) }))),
     );
+});
+
+describe('a node of `Items` names its items by keys its list declares', () => {
+  const listed = (items: unknown) =>
+    JSON.stringify({ type: 'object', properties: { found: { type: 'array', items } }, required: ['found'], additionalProperties: false });
+  const named = {
+    type: 'object',
+    properties: { file: { type: 'string' }, kind: { type: 'string', enum: ['a'] } },
+    required: ['file', 'kind'],
+    additionalProperties: false,
+  };
+  const load = (name: string[], tag: string | null, items: unknown = named) => {
+    const node = { type: 'Items', props: { items: { $state: '/output/found' }, name, tag }, children: [] };
+    return parseWorkflow('a', STEP, reading({ 'x.schema.json': listed(items), 'x.view.json': viewOf(['x'], { x: node }) }));
+  };
+  test('accepted: keys it declares', () => {
+    assert.ok(load(['file'], 'kind').output?.view);
+    assert.ok(load([], null).output?.view);
+  });
+  test('REFUSED: a name or a tag no item declares', () => {
+    refusesView(() => load(['path'], 'kind'));
+    refusesView(() => load(['file'], 'state'));
+  });
+  describe('of items that may be one of several objects', () => {
+    const TEXT = { type: 'string' };
+    const one = (...keys: string[]) => ({
+      type: 'object',
+      properties: Object.fromEntries(keys.map((key) => [key, TEXT])),
+      required: keys,
+      additionalProperties: false,
+    });
+    const ROWS: Record<string, { items: unknown; declared: string }> = {
+      'branches in branches': { items: { anyOf: [{ anyOf: [one('all', 'a'), one('all', 'b')] }, one('all', 'c')] }, declared: 'a' },
+      'keys said beside the branches': { items: { ...named, anyOf: [{ required: ['file'] }, { required: ['kind'] }] }, declared: 'kind' },
+    };
+    for (const [row, { items, declared }] of Object.entries(ROWS))
+      test(`${row}: accepted, a key one of them declares and those the default view picks; REFUSED, any other`, () => {
+        const picked = fieldNodeOf({ name: 'found', schema: { type: 'array', items }, shape: null, value: [{}] }, []);
+        assert.ok(picked?.type === 'Items' && Array.isArray(picked.props.name) && picked.props.name.length > 0);
+        assert.ok(load(picked.props.name as string[], null, items).output?.view);
+        assert.ok(load([declared], null, items).output?.view);
+        refusesView(() => load(['path'], null, items));
+      });
+  });
 });
 
 describe("an agent's view and its step's", () => {

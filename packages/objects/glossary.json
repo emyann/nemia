@@ -711,8 +711,13 @@
     },
     {
       "term": "View part",
-      "meaning": "what one node of a closeout's view is drawn by: a stack of nodes, a group of them under a title, or the part a field's widget picks (prose, a tag, a figure, a yes or no, a list, a count of a list, the first few of a list, a table, an object's rows, a link, a copied id, a step's parts, its changes, its questions, its budgets, the files it handed on, or its JSON); a node names its field and holds no copy of its value, which a surface reads from the closeout's `output` (`partPropsOf`, `packages/objects/src/view.ts`) and draws with its own component, the files alone being read from the closeout beside its `output` (`VIEW_PARTS`, `packages/objects/src/words.ts`).",
+      "meaning": "what one node of a closeout's view is drawn by: a stack of nodes, a group of them under a title, or the part a field's widget picks (prose, a tag, a figure, a yes or no, a list, a count of a list, the first few of a list, a list of objects beside the one picked (`Items`), a table, an object's rows, a link, a copied id, a step's parts, its changes, its questions, its budgets, the files it handed on, or its JSON); a node names its field and holds no copy of its value, which a surface reads from the closeout's `output` (`partPropsOf`, `packages/objects/src/view.ts`) and draws with its own component, the files alone being read from the closeout beside its `output` (`VIEW_PARTS`, `packages/objects/src/words.ts`).",
       "type": "ViewPart"
+    },
+    {
+      "term": "View chip",
+      "meaning": "one of the parts a served view is read in, one at a time: in the default view the first holds the texts, the numbers, the yes or no's and the plain lists, named by what the step produces or `report`, and each list of objects and each shaped field has its own with its count; in an authored view each titled group is one, and the rest is on the first (`viewChipsOf`, `packages/objects/src/view-chips.ts`).",
+      "type": "ViewChip"
     },
     {
       "term": "Gate view",
@@ -1141,12 +1146,17 @@
     },
     {
       "term": "Remedy",
-      "meaning": "a way out of a blocker: a short name with the commands to run in order (its acts), or, where no command is the fix, a hint in words with a link where one exists. A person reads it as a fix. A condition's writer gives them with a False (`nemia condition --status False --remedies`), and Nemia works them out where none is given. It is no `ReadinessFix`, which is a setup's own. The shape is `packages/objects/src/remedy.ts`.",
+      "meaning": "a way out of a blocker: a short name with the commands to run in order (its acts), or, where no command is the fix, a hint in words with a link where one exists. A person reads it as a fix. A condition's writer gives them with a False (`nemia condition --status False --remedies`), and Nemia works them out where none is given. It is no `ReadinessFix`, which is a setup's own. A refusal of the api carries them too, in its `details.remedies` (`RefusalRemedy`), each of which may end with the refused call made again. The shape is `packages/objects/src/remedy.ts`.",
       "type": "Remedy"
     },
     {
+      "term": "Again",
+      "meaning": "the last part of a refusal's way out: the refused call made again by whoever made it, with only the arguments that change said, each a value, a choice or an open one, and, of an argument given several times, the item it replaces (`was`). Everything else is given as it was, which only the caller holds: the CLI lays the changes over the words typed, the board over its form, an agent over its tool call. What a changed argument then holds is proved by `packages/objects/contracts/again-values.contract.ts`.",
+      "type": "Again"
+    },
+    {
       "term": "Act",
-      "meaning": "one command of a remedy: its name in the commands table and its arguments, each a value, a choice from listed values or an open one the person fills. It is judged where it is written (`actJudged`, proved by `packages/objects/contracts/act-refusal.contract.ts`), and its command line, its MCP tool call and its api request are worked out from it (`packages/objects/src/act.ts`), never written beside it, as are what a person still gives it, what to ask of whether they may do it, and whether they confirm it first.",
+      "meaning": "one command of a remedy, a blocked step's or a refusal's: its name in the commands table and its arguments, each a value, a choice from listed values or an open one the person fills. It is judged where it is written (`actJudged`, proved by `packages/objects/contracts/act-refusal.contract.ts`), and its command line, its MCP tool call and its api request are worked out from it (`packages/objects/src/act.ts`), never written beside it, as are what a person still gives it, what to ask of whether they may do it, and whether they confirm it first.",
       "type": "Act"
     },
     {

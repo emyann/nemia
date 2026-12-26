@@ -22,7 +22,7 @@ import { story } from 'test-kit/checkpoints';
 import { linesOf, listedOf } from '../../test/run-reads.ts';
 import { app } from '../app.ts';
 import { listedIn, workflowsListed } from '../../test/definitions.ts';
-import { addToInbox, loadWorkflows, readInbox, hireRefusalOf, unfilledRefusal, StoreRoot } from 'agent-orchestrator';
+import { addToInbox, loadWorkflows, readInbox, hireRefusalOf, unfilledListed, StoreRoot } from 'agent-orchestrator';
 import {
   addFactory,
   attachWorkflow,
@@ -198,8 +198,8 @@ describe('a person works in a factory with hires: the listing names what is unfi
   s.test("`unfilled` names a step a factory's hires leave with no agent, in the package's words, and a hire fills it", async () => {
     const { body: solo } = await workflowsListed<WorkflowListing>(app, 'factory=solo');
     const steps = loadWorkflows(path.join(repoR, 'workflows', 'alpha'));
-    assert.equal(solo[0].unfilled, unfilledRefusal(steps, 'solo', 'alpha'));
-    assert.match(solo[0].unfilled ?? '', /nemia apply -f hire.yaml -n solo \(a Hire named alpha\.implement\)/);
+    assert.equal(solo[0].unfilled, unfilledListed(steps, 'solo', 'alpha'));
+    assert.match(solo[0].unfilled ?? '', /implement/);
     assert.equal(solo[0].steps[0].spec.agent, null);
     assert.equal(solo[0].steps[0].hired, null, 'solo hires no one into it');
 

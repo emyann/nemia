@@ -39,12 +39,10 @@ type Props = {
   live: boolean;
   /** The message the session is writing, drawn after the turns until the whole of it takes its place. */
   writing?: string | null;
-  /** `compact` for the step bar's tail of it; the session page's own by default. */
-  density?: 'page' | 'compact';
 };
 
 /** The talk: the step's turns on the family's shape, its own items drawn by `SessionOwn`, and the message being written. */
-export function SessionTalk({ who, turns, live, writing = null, density = 'page' }: Props) {
+export function SessionTalk({ who, turns, live, writing = null }: Props) {
   return (
     <Talk
       items={sessionItems(turns, who, live)}
@@ -56,7 +54,6 @@ export function SessionTalk({ who, turns, live, writing = null, density = 'page'
       readable={null}
       onRead={() => {}}
       drawOwn={(own) => <SessionOwn own={own} marks={MARKS} />}
-      density={density}
       writing={writing}
     />
   );

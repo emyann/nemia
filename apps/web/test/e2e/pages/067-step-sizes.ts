@@ -18,7 +18,7 @@ const words = async (scope: Locator, mark: string, what: string) => {
 export default {
   /**
    * One step, one head, at every size: a step of the first run in flight with a bar on Runs, read as the glance its bar shows (M),
-   * as its part in the step bar and on its own page. Its word, its state's tag, is the same at all
+   * in the panel beside the run and on its own page. Its word, its state's tag, is the same at all
    * three, and its spend the same in each.
    * The bar follows a live step's conversation, a stream that never idles, so the page is left on the run with no bar open.
    */
@@ -52,7 +52,7 @@ export default {
     const inBar = stepBar(page, run, step);
     const barred = {
       tag: await words(inBar, '[data-step-tag]', 'the bar says its word'),
-      spend: await words(inBar, '[data-step-spend]', 'and its spend'),
+      spend: await words(inBar, '[data-tile="spent"], [data-tile="cost"]', 'and its spend'),
     };
     const tags = [m.tag, ledger.tag, barred.tag];
     const bare = (text: string) => text.replace(/\s+/g, '');

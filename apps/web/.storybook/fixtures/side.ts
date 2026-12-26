@@ -75,12 +75,6 @@ export const caps = (from: 'proposed' | 'approved') => ({
   rest: { usd: 0, uncapped: [] },
 });
 
-export const intake = {
-  ...measured(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)])),
-  name: 'intake',
-  spec: specOf('listener', [], 'idea', null, null),
-};
-
 /** A design step, done, its caps set and a person's answer to its first try, which asked. */
 export const design = (() => {
   const asked = {
@@ -102,24 +96,3 @@ export const design = (() => {
     timeline: [clock(1, 1.1), clock(2, 0.4)],
   } satisfies StepView;
 })();
-
-/** An implement step that took a loop's findings and ran four tries, one on another try's session: no cost of its own on it. */
-export const implement = (() => {
-  const tries = [1, 2, 3, 4].map((n) =>
-    tryOf(
-      n,
-      CODES.done,
-      true,
-      { ...PLAN, summary: `Try ${n} said this.`, output: { ...PLAN.output, commit: `abc${n}def` }, shapes: { commit: 'commit' } },
-      n === 4,
-    ),
-  );
-  return {
-    ...measured(stepOf(CODES.done, tries)),
-    name: 'implement',
-    spec: specOf('builder', ['spec'], 'change', null, null),
-    note: 'round 2 of 3',
-    timeline: [clock(1, 3.1), clock(2, 2.2), clock(3, null, 2, 'It answered try 2’s session.'), clock(4, 1.5)],
-  } satisfies StepView;
-})();
-

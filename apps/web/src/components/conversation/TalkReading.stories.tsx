@@ -9,7 +9,7 @@ const PANEL = { width: 460, height: 420, padding: 16, background: 'var(--md-sys-
 const meta: Meta<typeof TalkReading> = {
   title: 'Run/TalkReading',
   component: TalkReading,
-  args: { marks: 'session', label: 'Reading the conversation…', density: 'page' },
+  args: { marks: 'session', label: 'Reading the conversation…' },
   render: (args) => (
     <div style={PANEL}>
       <TalkReading {...args} />
@@ -23,6 +23,3 @@ export default meta;
 
 /** As a step's session page draws it until the conversation is in. */
 export const Page: StoryObj<typeof TalkReading> = {};
-
-/** Compact, as the step bar draws its conversation's tail until it is in. */
-export const Compact: StoryObj<typeof TalkReading> = { args: { label: 'Reading its conversation…', density: 'compact' } };

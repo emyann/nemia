@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page, Request } from 'playwright';
-import { openConversation, openFromBar, photograph, stepBar, themeOf } from '../board.ts';
+import { openFromBar, photograph, stepBar, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FAKE, FOLDER, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -64,7 +64,7 @@ async function oldLink(page: Page) {
   await expectClosed(page, "the bar's Close closes it");
 }
 
-/** A press on a node shows it, the same node again closes it, another switches it, its part then its conversation in one scroll. */
+/** A press on a node shows it, the same node again closes it, another switches it, its regions in one scroll. */
 async function presses(page: Page) {
   const was = page.viewportSize();
   await page.setViewportSize(WIDE);
@@ -94,17 +94,25 @@ async function pressed(page: Page) {
   await nodeOf(page, FIRST).click();
   const first = await expectShows(page, FIRST, `a click on ${FIRST} shows it again`);
   await expectCount(first.getByRole('tab'), 0, 'the bar is one scroll, with no tabs');
-  await expectVisible(first.locator(`[data-step-side="${FIRST}"]`), `its part whole, at L`);
-  await expectCount(first.locator('section[aria-label="Its conversation"]'), 0, 'and no conversation until a person opens it');
-  await expectVisible(first.getByRole('link', { name: 'Open the step', exact: true }), `its links open ${FIRST}'s page`);
-  await first.getByRole('button', { name: 'What it was told', exact: true }).click();
-  await expectVisible(first.locator('section[aria-label="What it was told"]'), 'What it was told opens in place of the card');
-  await first.getByRole('button', { name: 'Back', exact: true }).click();
-  await expectVisible(first.locator(`[data-step-side="${FIRST}"]`), 'and Back shows the card again');
+  await expectVisible(first.locator(`[data-step-panel="${FIRST}"]`), `${FIRST}'s bar draws it`);
+  const main = first.locator('[data-step-main]');
+  const opensOn = (await main.getAttribute('data-step-main'))!;
+  await first.getByRole('button', { name: 'Instructions', exact: true }).click();
+  await expectVisible(first.locator('[data-step-main="told"]'), 'Instructions shows what it was told, in the bar');
+  await expectShows(page, FIRST, 'and the bar stays in the address as it was');
+  if (new URL(page.url()).searchParams.has('chip')) throw new Refused(`which names no chip of it — it is ${page.url()}`);
   await nodeOf(page, OTHER).click();
   const other = await expectShows(page, OTHER, `a click on ${OTHER} switches the bar to it`);
   await expectCount(stepBar(page, FAKE.id, FIRST), 0, `and ${FIRST} is no longer shown`);
-  await expectVisible(other.locator(`[data-step-side="${OTHER}"]`), `${OTHER}'s bar draws its part`);
+  await expectVisible(other.locator(`[data-step-panel="${OTHER}"]`), `${OTHER}'s bar draws it`);
+  await expectCount(other.locator('[data-step-main="told"]'), 0, 'and not the view chosen on the step before');
+  await nodeOf(page, FIRST).click();
+  await expectVisible(
+    (await expectShows(page, FIRST, `a click on ${FIRST} switches back`)).locator(`[data-step-main="${opensOn}"]`),
+    'on the view it first opened on',
+  );
+  await nodeOf(page, OTHER).click();
+  await expectShows(page, OTHER, `and one on ${OTHER} to it again`);
   await expectVisible(nodeOf(page, OTHER).and(page.locator('[aria-pressed="true"]')), `${OTHER}'s node is drawn pressed`);
 
   await settled(page);
@@ -160,8 +168,8 @@ async function expectNoConversation(page: Page, assertion: string) {
 }
 
 /**
- * The bar's Open opens the step's page, and its Open the session the session's. The step has no session that started, so neither the
- * bar's conversation nor the session's page asks for its conversation, and each says it has none.
+ * The bar's Open opens the step's page, whose Open the session opens the session's. The step has no session that started, so the session's
+ * page asks for no conversation, and says it has none.
  */
 async function opens(page: Page) {
   const asked: string[] = [];
@@ -182,13 +190,6 @@ async function opened(page: Page) {
   const step = `${RUN}/steps/${OTHER}`;
   await nodeOf(page, OTHER).click();
   const bar = await expectShows(page, OTHER, `a click on ${OTHER} shows it`);
-  const talk = await openConversation(bar);
-  await expectVisible(
-    talk.getByText('No session yet.', { exact: true }),
-    `the conversation of ${OTHER}, none of whose sessions started, says it has none yet`,
-  );
-  await talk.getByRole('button', { name: 'Back', exact: true }).click();
-  await expectVisible(bar.locator(`[data-step-side="${OTHER}"]`), `Back shows ${OTHER}'s part again`);
   await idle(page);
   await openFromBar(bar);
   await expectAt(page, step, `the bar's Open opens ${OTHER}'s page`);
@@ -212,92 +213,48 @@ async function keepsTheStart(page: Page) {
 }
 
 /**
- * The conversation of the step whose session is on disk, opened by its card's Its session while each read is held
- * (`slowConversations`), and left by Back while its read is still out; opened again, and left by its closeout's Read it for the
- * card at its Said; opened
- * again and left by a switch to another step, whose bar shows its card, and back, which shows the first step's card and reads nothing;
- * then opened and left by Close. No conversation is read before it is opened, and the board leaves each read to answer, the watch counting
- * any it abandons.
+ * The step whose session is on disk, shown in the bar: none of its conversation is read there, and its Open the session opens the
+ * session's own page, which reads it.
  */
-async function talks(page: Page) {
+async function sessions(page: Page) {
   const asked: string[] = [];
   const ask = (request: Request) => {
     if (TRANSCRIPT.test(new URL(request.url()).pathname)) asked.push(request.url());
   };
+  await visit(page, RUN);
   page.on('request', ask);
   try {
     await nodeOf(page, SESSION.step).click();
     const bar = await expectShows(page, SESSION.step, `a click on ${SESSION.step} shows it`);
-    await expectVisible(bar.locator(`[data-step-side="${SESSION.step}"]`), `${SESSION.step}'s part is drawn`);
+    await expectVisible(bar.locator(`[data-step-panel="${SESSION.step}"]`), `${SESSION.step}'s bar draws it`);
     await idle(page);
-    if (asked.length) throw new Refused(`the bar reads no conversation until a person opens it — asked ${asked.join(', ')}`);
-    await openConversation(bar);
-    await bar.getByRole('button', { name: 'Back', exact: true }).click();
-    await expectVisible(bar.locator(`[data-step-side="${SESSION.step}"]`), 'Back, the read still out, shows the part');
-    const talk = await openConversation(bar);
-    await expectVisible(talk.locator('[data-session-closeout]'), `${SESSION.step}'s conversation is drawn once read`);
-    await talk.getByRole('button', { name: 'Read it', exact: true }).click();
-    await expectCount(talk, 0, "its closeout's Read it leaves the conversation");
-    await expectVisible(bar.locator(`[data-step-side="${SESSION.step}"] [data-part-said]`), 'for the part, at what it said');
-
-    await openConversation(bar);
-    await idle(page);
-    const read = asked.length;
-    await nodeOf(page, OTHER).click();
-    const other = await expectShows(page, OTHER, `a click on ${OTHER} switches the bar on ${SESSION.step}'s conversation to it`);
-    await expectVisible(other.locator(`[data-step-side="${OTHER}"]`), `${OTHER}'s card is drawn`);
-    await expectCount(other.locator('section[aria-label="Its conversation"]'), 0, 'and no conversation: the choice was the other step’s');
-    await nodeOf(page, SESSION.step).click();
-    const again = await expectShows(page, SESSION.step, `a click on ${SESSION.step} switches the bar back`);
-    await expectVisible(again.locator(`[data-step-side="${SESSION.step}"]`), `${SESSION.step}'s card again`);
-    await expectCount(again.locator('section[aria-label="Its conversation"]'), 0, 'not its conversation, which was left with the switch');
-    await idle(page);
-    if (asked.length !== read)
-      throw new Refused(`no conversation is read once the bar moved off it — asked ${asked.slice(read).join(', ')}`);
-    await openConversation(again);
-    await again.getByRole('button', { name: 'Close', exact: true }).click();
-    await expectClosed(page, 'Close closes the bar on its conversation');
+    if (asked.length) throw new Refused(`the bar reads no conversation — asked ${asked.join(', ')}`);
+    await bar.locator('[data-step-aside]').getByRole('link', { name: 'Open the session', exact: true }).click();
+    await expectAt(page, `${RUN}/steps/${SESSION.step}/session`, `its Open the session opens ${SESSION.step}'s session`);
+    await expectVisible(page.locator('[data-session-closeout]'), 'which draws its conversation');
     await idle(page);
   } finally {
     page.off('request', ask);
   }
-  if (!asked.length) throw new Refused(`opening ${SESSION.step}'s conversation reads it`);
-}
-
-/** How long the page holds each read of a step's conversation before the api is asked it. */
-const SLOW_MS = 600;
-
-/**
- * Holds each read of a step's conversation `SLOW_MS` before it reaches the api, as a slow api would: the bar is closed on a step, and
- * switched off it, while its conversation is still read, and the watch counts a read the board then abandons as a failed request.
- */
-async function slowConversations(page: Page) {
-  await page.route(
-    (url) => TRANSCRIPT.test(url.pathname) && !url.pathname.endsWith('/stream'),
-    async (route) => {
-      await new Promise((done) => setTimeout(done, SLOW_MS));
-      await route.continue();
-    },
-  );
+  await visit(page, RUN);
 }
 
 export default {
   /**
    * A run's graph and the frame's side sheet: an old `?step=` link lands on the bar; a press on a node shows it, the same node again
    * closes it, another switches it, the bar one scroll with no tabs; Enter and Escape do as a press and Close, and Escape gives the focus
-   * back to the node; the bar's Open opens the step's page, and a step with no session asks no conversation. No conversation is read
-   * until the bar's Its session shows it in place of the part; each read is held a moment, so Back and Close while one is out
-   * prove the board leaves it to answer rather than abort it. The start of a run stays open in the bar until its Close.
+   * back to the node; the bar's Open opens the step's page, and its Open the session the session's. What is chosen in the bar is not in
+   * the address, and is dropped as it moves to another step. No conversation is read in the bar. The start of a run stays open in the bar
+   * until its Close.
    */
   name: 'run-bar',
   route: RUN,
   expect: async (page) => {
-    await slowConversations(page);
     await oldLink(page);
     await presses(page);
     await keys(page);
     await opens(page);
-    await talks(page);
+    await sessions(page);
     await keepsTheStart(page);
   },
 } satisfies PageSpec;

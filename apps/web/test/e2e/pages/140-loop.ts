@@ -60,7 +60,10 @@ export default {
     if ((await stepBar(page, LOOPING.id, LOOPING.exhausted).count()) === 0)
       await page.locator(`#step-${LOOPING.exhausted} [data-step-open]`).click();
     const inspector = stepBar(page, LOOPING.id, LOOPING.exhausted);
-    await expectVisible(inspector.locator('[data-part-said]'), `${LOOPING.exhausted}'s inspector draws what it said: it has signed off`);
+    await expectVisible(
+      inspector.locator('[data-step-title]'),
+      `${LOOPING.exhausted}'s panel is titled by what it said: it has signed off`,
+    );
     await expectVisible(
       inspector.locator('[data-step-tag]', { hasText: /^waiting$/i }),
       `the step inspector opens on a click on ${LOOPING.exhausted}, its tag saying it waits on you`,

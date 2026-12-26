@@ -488,73 +488,6 @@ test('a line the harness wrote on its own is a quiet note; one between two calls
   );
 });
 
-test('the Activity tab draws the session compact, over the last of its turns, and links to the whole of it', async () => {
-  const compact = renderToStaticMarkup(createElement(SessionTalk, { who: 'implement', turns: [], live: false, density: 'compact' }));
-  assert.match(compact, /data-session-talk="latest"[^>]*class="[^"]*gap-2"/, 'the tab stands its items closer than the page does');
-  assert.doesNotMatch(
-    renderToStaticMarkup(createElement(SessionTalk, { who: 'implement', turns: [], live: false })),
-    /data-session-talk="latest"[^>]*class="[^"]*gap-2"/,
-    'and the page stands them at the room they want',
-  );
-
-  const { ActivityTail, ACTIVITY_TURNS } = await import('../src/components/step/StepInspector.tsx');
-  const { unread } = await import('../src/lib/following.ts');
-  const { prerender } = await import('react-dom/static');
-  const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } = await import('@tanstack/react-router');
-  const said = (i: number) => `turn-${String(i).padStart(2, '0')}`;
-  const events: TranscriptEvent[] = Array.from({ length: ACTIVITY_TURNS + 5 }, (_, i) => ({
-    id: `a-${i}:0`,
-    at,
-    role: 'assistant',
-    kind: 'text',
-    text: said(i),
-  }));
-  const run = runWith(null);
-  const step = { ...run.steps[0], taskId: 't-1', attempts: ranOnce };
-  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
-  const tab = createElement(ActivityTail, { run, step, following: { ...unread(false), events } });
-  // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props, and a .ts file has no JSX.
-  const { prelude } = await prerender(createElement(RouterContextProvider, { router, children: tab }));
-  const html = await new Response(prelude).text();
-
-  const shown = [...html.matchAll(/turn-\d\d/g)].map((m) => m[0]);
-  assert.deepEqual(
-    shown,
-    Array.from({ length: ACTIVITY_TURNS }, (_, i) => said(i + 5)),
-    'the tab draws the tail of the conversation, in its order, not the whole',
-  );
-  assert.ok(
-    textsOf(html)
-      .join(' ')
-      .includes(`The last ${ACTIVITY_TURNS} of ${ACTIVITY_TURNS + 5}.`),
-    'and says it is the tail',
-  );
-  assert.ok(classesAt(html, 'data-session-talk="latest"').includes('gap-2'), 'drawn compact');
-  assert.ok(textsOf(html).includes('Open the session'), 'and the whole of it is one click away');
-  assert.ok(html.includes(`href="/runs/${run.id}/steps/${step.name}/session"`), 'on the page of its session');
-});
-
-test('while its conversation is first read, the Activity tab draws the shape of its turns, and says what it reads to a screen reader alone', async () => {
-  const { ActivityTail } = await import('../src/components/step/StepInspector.tsx');
-  const { unread } = await import('../src/lib/following.ts');
-  const { prerender } = await import('react-dom/static');
-  const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } = await import('@tanstack/react-router');
-  const run = runWith(null);
-  const step = { ...run.steps[0], taskId: 't-1', attempts: ranOnce };
-  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
-  const tab = createElement(ActivityTail, { run, step, following: unread(true) });
-  // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props, and a .ts file has no JSX.
-  const { prelude } = await prerender(createElement(RouterContextProvider, { router, children: tab }));
-  const html = await new Response(prelude).text();
-
-  const reading = /<div data-session-reading[\s\S]*$/.exec(html)?.[0] ?? '';
-  assert.match(reading, /role="status"/, 'the skeleton stands where the talk will, in a status region');
-  assert.match(reading, /<span class="sr-only">Reading its conversation…<\/span>/, 'named by the line it replaces');
-  assert.ok((reading.match(/data-slot="skeleton" data-shape="rectangle" aria-hidden="true"/g) ?? []).length >= 3, 'in the shape of turns');
-  const seen = textsOf(html.replace(/<span class="sr-only">[^<]*<\/span>/g, ''));
-  assert.deepEqual(seen, ['Open the session'], 'and a sighted person reads the way to the whole of it alone');
-});
-
 test('the message being written is drawn after the turns, until the whole of it takes its place', () => {
   const events: TranscriptEvent[] = [{ id: 'u-1:0', at, role: 'user', kind: 'text', text: 'Say how rivers end.' }];
   const writing = renderToStaticMarkup(
@@ -990,7 +923,7 @@ test('what a step asks around its gate is drawn on its chip as the api serves it
   ];
   const step = { ...run.steps[0], closeout, stepAsks, tries: [{ ...run.steps[0].tries[0], closeout }] };
   const chip = outChipsOf(step, 'none').find((one) => one.holds.includes('asks'))!;
-  const drawn = await routedWith(createElement(WholeChip, { run, step, chip }));
+  const drawn = await routedWith(createElement(WholeChip, { run, step, chip, readAll: null }));
   assert.match(drawn, /data-ask="secret" data-ask-stands="done"/);
   assert.doesNotMatch(drawn, /<pre/);
 });
@@ -1571,43 +1504,6 @@ test('what the run did not accept of a closeout is drawn under its words, each u
   const html = renderToStaticMarkup(createElement(Closeouts.Statement, { closeout: { ...planCloseout, refused: [why] } }));
   assert.ok(textsOf(html).includes(`not accepted: ${why}`), html);
   assert.match(html, /<p [^>]*data-refused="true"/);
-});
-
-test("the step bar draws the step's card and no conversation, until its conversation is shown in the card's place", async () => {
-  const { StepInspector } = await import('../src/components/step/StepInspector.tsx');
-  const run = gatedRun(planCloseout);
-  const card = await routedWith(
-    createElement(StepInspector, {
-      run,
-      step: run.steps[0],
-      view: 'card',
-      said: false,
-      onBack: () => undefined,
-      onSaid: () => undefined,
-      onTold: () => undefined,
-      onTalk: () => undefined,
-    }),
-  );
-  assert.doesNotMatch(card, /role="tab"/, 'no tabs');
-  assert.equal(card.match(/data-step-side=/g)?.length, 1, "the step's side panel, once");
-  assert.doesNotMatch(card, /data-step-part="L"/, 'not the part at L');
-  assert.doesNotMatch(card, /^<div[^>]*data-cut-frame/, "drawn on the bar's frame, with no frame of its own");
-  assert.doesNotMatch(card, /aria-label="Its conversation"/, 'no conversation');
-  assert.match(card, /data-digest-lead="approach"/, 'what it gave is there without a press');
-  const talk = await routedWith(
-    createElement(StepInspector, {
-      run,
-      step: run.steps[0],
-      view: 'talk',
-      said: false,
-      onBack: () => undefined,
-      onSaid: () => undefined,
-      onTold: () => undefined,
-      onTalk: () => undefined,
-    }),
-  );
-  assert.match(talk, /aria-label="Its conversation"/, 'its conversation, once shown');
-  assert.doesNotMatch(talk, /data-step-side=/, "in the card's place");
 });
 
 test("a gate in its step's part draws no closeout of its own: what it approves is the part's Said and Gave, each drawn once", async () => {

@@ -65,25 +65,6 @@ export const Dashed: StoryObj<typeof CutTag> = {
   },
 };
 
-/** A tag with no ground, its edge dotted along the whole cut shape: for what the run was handed, or is not handed on yet. */
-export const Dotted: StoryObj<typeof CutTag> = {
-  args: { edge: 'dotted' },
-  render: (args) => (
-    <div style={ON_CARD}>
-      <CutTag {...args}>
-        <Label size="medium" component="span" className="inline-flex h-6 items-center px-2 text-on-surface-variant">
-          Handed to the run
-        </Label>
-      </CutTag>
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    const edge = canvasElement.querySelector('[data-cut-edge="dotted"]');
-    await expect(edge).not.toBeNull();
-    await expect(edge!.closest('[data-cut-shape]')).toBeNull();
-  },
-};
-
 /**
  * The dashed cut close up, six times its size: the dashes run along the left, the bottom, the top up to the cut and the right from it,
  * and along the diagonal, which meets the top and right runs at each corner.

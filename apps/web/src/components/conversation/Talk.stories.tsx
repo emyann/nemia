@@ -7,7 +7,7 @@ import type { ConversationItem } from '@/lib/conversation';
 import { Talk, TalkEmpty } from './Talk';
 
 /**
- * The family's talk: an item of every kind at once, the line over what is new, the compact density, a message being written, the
+ * The family's talk: an item of every kind at once, the line over what is new, a message being written, the
  * empty shell, words just sent, which rise in once and stand still when they are taken, and a line for what is under way. The move is
  * read by `test/e2e/motion.test.ts`, moving and still.
  */
@@ -99,26 +99,6 @@ export const WhatIsNew: StoryObj = {
         readable="m:1"
         onRead={() => {}}
         drawOwn={drawOwn}
-      />
-    </div>
-  ),
-};
-
-/** The same talk compact, as a panel beside something else draws it — the run page's Activity tab. */
-export const Compact: StoryObj = {
-  render: () => (
-    <div style={PANEL}>
-      <Talk
-        items={ITEMS}
-        marks="chat"
-        label="Nemia's talk"
-        backLabel="Earlier messages"
-        newAt={null}
-        unread={0}
-        readable={null}
-        onRead={() => {}}
-        drawOwn={drawOwn}
-        density="compact"
       />
     </div>
   ),

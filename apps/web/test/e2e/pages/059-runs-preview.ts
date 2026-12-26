@@ -119,8 +119,8 @@ async function glanceReads(page: Page, want: StepCardFacts, where: string) {
 const TRANSCRIPT = /^\/api\/runs\/[^/]+\/steps\/[^/]+\/transcript(\/stream)?$/;
 
 /**
- * That `open` opens the step's bar of the run in the frame's side sheet, which draws the step's card and reads none of its conversation,
- * live or not, until a person opens it — so its Close aborts nothing the watch would count — and that Close closes it.
+ * That `open` opens the step's bar of the run in the frame's side sheet, which draws the step and reads none of its conversation,
+ * live or not — so its Close aborts nothing the watch would count — and that Close closes it.
  */
 async function sheetOpens(page: Page, run: string, step: string, where: string, open: () => Promise<void>) {
   const asked: string[] = [];
@@ -131,14 +131,14 @@ async function sheetOpens(page: Page, run: string, step: string, where: string, 
   try {
     await open();
     const sheet = stepBar(page, run, step);
-    await expectVisible(sheet.locator(`[data-step-side="${step}"]`), `${where}: the step opens in the side sheet`);
+    await expectVisible(sheet.locator(`[data-step-panel="${step}"]`), `${where}: the step opens in the side sheet`);
     await idle(page);
     await sheet.getByRole('button', { name: 'Close', exact: true }).click();
     await expectCount(stepBar(page, run, step), 0, `${where}: Close closes the sheet`);
   } finally {
     page.off('request', ask);
   }
-  if (asked.length) throw new Refused(`${where}: the step's bar reads no conversation until it is opened — asked ${asked.join(', ')}`);
+  if (asked.length) throw new Refused(`${where}: the step's bar reads no conversation — asked ${asked.join(', ')}`);
 }
 
 /**

@@ -1,16 +1,5 @@
 import path from 'node:path';
-import {
-  backToRun,
-  closeReceipt,
-  LEDGER,
-  openConversation,
-  openFold,
-  openReceipt,
-  photograph,
-  stepBar,
-  themeOf,
-  openedPart,
-} from '../board.ts';
+import { backToRun, closeReceipt, LEDGER, openFold, openReceipt, photograph, readOn, stepBar, themeOf, openedPart } from '../board.ts';
 import { OUT } from '../world.ts';
 import { expectCount, expectDrawn, expectTwoDeep, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
@@ -21,8 +10,8 @@ export default {
    * The run page of the seeded run: its asks and header, its step graph, the gate that asks and the check that refused, the calls its
    * harness denied, the Decide section read out of the run's real repository (folded under the asks), each step's answer in its own
    * part, what each session used and the mode it runs in (a part's Detail), the timeline off the engine's attempts and the filing each
-   * task's view carries (a receipt), and the step bar's one scroll: the part whole, then its conversation. It ends with tokens' part in
-   * the bar for the photograph, its picture in the frame, served as a PNG never cached, opened in the viewer's sheet.
+   * task's view carries (a receipt), and the panel beside it: what a step handed on and said, on its chips. It ends with tokens' in
+   * the panel for the photograph, its picture in the frame, served as a PNG never cached, opened in the viewer's sheet.
    *
    * The revisions band is photographed where it is read, before any sheet is open: the step sheet the page ends on covers the right third
    * of the page, so the whole-page picture shows neither the band's last tag nor its step-level line.
@@ -170,8 +159,10 @@ export default {
     await closeReceipt(page);
     await page.locator(`#step-${FAKE.unverified} [data-step-open]`).click();
     const inspected = stepBar(page, FAKE.id, FAKE.unverified);
-    await expectVisible(inspected.locator('[data-part-gave]'), `${FAKE.unverified}'s inspector draws what it gave: it has signed off`);
-    await expectVisible(inspected.locator('[data-step-side]'), `the inspector draws ${FAKE.unverified}'s side panel`);
+    await expectVisible(
+      inspected.locator('[data-step-panel] [data-plate-side="out"] [data-chip]').first(),
+      `${FAKE.unverified}'s panel has a chip for what it gave: it has signed off`,
+    );
     await inspected.getByRole('button', { name: 'Close', exact: true }).click();
     await expectCount(inspected, 0, "the inspector's Close closes it, and the canvas widens again");
 
@@ -181,39 +172,38 @@ export default {
 
     await page.locator(`#step-${SESSION.step} [data-step-open]`).click();
     const inspector = stepBar(page, FAKE.id, SESSION.step);
-    await expectVisible(inspector.locator('[data-step-side] [data-part-said]'), `${SESSION.step}'s bar draws its side panel`);
+    await expectVisible(inspector.locator('[data-step-panel] [data-step-main]'), `${SESSION.step}'s bar draws its main view`);
     await expectCount(inspector.getByRole('tab'), 0, 'in one scroll, with no tabs');
-    await expectCount(
-      inspector.locator('section[aria-label="Its conversation"]'),
-      0,
-      `${SESSION.step}'s bar draws no conversation until a person opens it`,
-    );
-    await expectVisible(inspector.getByRole('link', { name: 'Open the step', exact: true }), "the side panel's links open the step's page");
-    const talk = await openConversation(inspector);
     await expectVisible(
-      talk.locator('[data-session-turn="folded"]', { hasText: SESSION.folded }),
-      `${SESSION.step}'s conversation, opened from the bar's menu, is drawn by the family, the calls folded into one line (${SESSION.folded})`,
+      inspector.locator(`a[href="/runs/${FAKE.id}/steps/${SESSION.step}/session"]`, { hasText: 'Open the session' }).first(),
+      `and links to its session's page`,
     );
-    await expectVisible(
-      talk.locator('[data-session-talk].gap-2'),
-      `${SESSION.step}'s bar draws the talk compact, closer than the session's own page`,
-    );
-    await expectVisible(talk.locator('[data-session-closeout]'), `${SESSION.step}'s conversation ends with its closeout's line`);
-    await expectVisible(
-      talk.locator(`a[href="/runs/${FAKE.id}/steps/${SESSION.step}/session"]`, { hasText: 'Open the session' }),
-      `${SESSION.step}'s conversation links to its session's page`,
-    );
-    await settled(page);
-    await photograph(page, path.join(OUT, `run-activity-${await themeOf(page)}.png`), { fullPage: true });
-    await talk.getByRole('button', { name: 'Back', exact: true }).click();
-    await expectVisible(inspector.locator('[data-step-side] [data-part-said]'), `Back shows ${SESSION.step}'s part again`);
-    await expectCount(talk, 0, 'and its conversation is gone');
 
     await page.locator(`#step-${FAKE.unverified} [data-step-open]`).click();
     const output = stepBar(page, FAKE.id, FAKE.unverified);
-    const gave = output.locator('[data-part-gave]');
+    await readOn(output, 'values', async (values) => {
+      await expectVisible(
+        values.locator(`[data-value="${FAKE.envelope.value.name}"] a[href="${FAKE.envelope.value.value}"][target="_blank"]`, {
+          hasText: FAKE.envelope.value.value,
+        }),
+        `${FAKE.unverified}'s panel draws the value it handed on, labelled ${FAKE.envelope.value.name}, linked to its address`,
+      );
+    });
+    await readOn(output, 'report', async (report) => {
+      await expectVisible(
+        report.locator('[data-summary]', { hasText: FAKE.envelope.cut.replace(/…$/, '') }),
+        `${FAKE.unverified}'s full report opens with its summary`,
+      );
+      await expectVisible(
+        report.locator('[data-body]', { hasText: FAKE.envelope.summary }),
+        `${FAKE.unverified}'s whole v1 summary leads its account, so nothing it wrote is lost`,
+      );
+      await expectVisible(report.locator('[data-body] strong', { hasText: 'sky' }), 'its account is drawn as markdown');
+    });
+    await readOn(output, 'files', async () => undefined);
+    const gave = output.locator('[data-step-main]');
     const palette = gave.locator(`[data-ticked-frame] img[alt="${FAKE.artifacts.image}"]`);
-    await expectDrawn(palette, `${FAKE.unverified}'s part in the bar draws the image it named in the frame (${FAKE.artifacts.image})`);
+    await expectDrawn(palette, `${FAKE.unverified}'s files in the panel draw the image it named in the frame (${FAKE.artifacts.image})`);
     const wide = gave.getByRole('link', { name: 'Open wide', exact: true });
     await expectVisible(wide, `and offers to open it wide`);
     await expectVisible(
@@ -228,30 +218,6 @@ export default {
       page.locator(`${LEDGER} #step-${FAKE.unverified} img`),
       0,
       `${FAKE.unverified}'s row of the ledger on the run's page is closed: it draws no picture, which loads once the step is opened`,
-    );
-    await expectVisible(
-      gave.locator(`a[data-digest-link="${FAKE.envelope.value.name}"][href="${FAKE.envelope.value.value}"]`, {
-        hasText: FAKE.envelope.value.value,
-      }),
-      `${FAKE.unverified}'s Gave in the bar draws the value it handed on, linked, beside its files`,
-    );
-    const said = output.locator('[data-part-said]');
-    await expectVisible(
-      said.locator('[data-summary]', { hasText: FAKE.envelope.cut.replace(/…$/, '') }),
-      `${FAKE.unverified}'s Said opens with its summary`,
-    );
-    await expectCount(said.locator('[data-body]'), 0, 'its account one fold down, closed');
-    const account = await openFold(said, 'account');
-    await expectVisible(
-      account.locator('[data-body]', { hasText: FAKE.envelope.summary }),
-      `${FAKE.unverified}'s whole v1 summary leads its account, so nothing it wrote is lost`,
-    );
-    await expectVisible(account.locator('[data-body] strong', { hasText: 'sky' }), 'its account is drawn as markdown');
-    await expectVisible(
-      gave.locator(`a[data-digest-link="${FAKE.envelope.value.name}"][href="${FAKE.envelope.value.value}"][target="_blank"]`, {
-        hasText: FAKE.envelope.value.value,
-      }),
-      `the value it handed on is labelled ${FAKE.envelope.value.name} and links to its address`,
     );
     await photograph(output, path.join(OUT, `run-envelope-${await themeOf(page)}.png`));
     const src = new URL((await palette.getAttribute('src')) ?? '', page.url()).href;
@@ -283,14 +249,14 @@ export default {
     await expectCount(output, 0, "tokens' bar closes, and uncovers theme");
     await page.locator('#step-theme [data-step-open]').click();
     const theme = stepBar(page, FAKE.id, 'theme');
-    const themeSaid = theme.locator('[data-part-said]');
-    await expectVisible(
-      themeSaid.locator('[data-summary]', { hasText: FAKE.envelope.v0.first }),
-      "theme's v0 closeout says its first line as its summary",
-    );
-    const themeAccount = await openFold(themeSaid, 'account');
-    await expectVisible(themeAccount.locator('[data-body]', { hasText: FAKE.envelope.v0.more }), 'and reads its whole text as its account');
-    await expectVisible(themeAccount.locator('[data-body]', { hasText: FAKE.envelope.v0.first }), 'which opens with its first line');
+    await readOn(theme, 'report', async (report) => {
+      await expectVisible(
+        report.locator('[data-summary]', { hasText: FAKE.envelope.v0.first }),
+        "theme's v0 closeout says its first line as its summary",
+      );
+      await expectVisible(report.locator('[data-body]', { hasText: FAKE.envelope.v0.more }), 'and reads its whole text as its account');
+      await expectVisible(report.locator('[data-body]', { hasText: FAKE.envelope.v0.first }), 'which opens with its first line');
+    });
     await settled(page);
   },
 } satisfies PageSpec;

@@ -455,9 +455,7 @@ with no pip.
 
 **Dashed is the lowest rung, dotted is unknown.** A dotted tag is what the board
 cannot read, name or judge yet; it is no rung. This is said of tags alone: a
-dashed box that takes a file, and the lines of a graph, are neither. The chip of
-what a step hands on or takes wears the line of its arc on the graph, dashed from
-the loop and dotted when not handed on yet: that is not a rank.
+dashed box that takes a file, and the lines of a graph, are neither.
 
 ### An amount against its limit
 
@@ -820,7 +818,7 @@ press: a step that newly waits on the person, and a count that changed.
 | It goes, and its gap closes | fades, then the others travel | 110, then 180 | standard accelerate, then decelerate |
 | A page changes | up 8 pixels, or 12 along its tabs, the way the person went | 200 | standard decelerate |
 | A tab inside a page | the line glides and the panel slides | 250 | the kit's |
-| A chip of a step's page is pressed | its view slides 12 pixels in, the way the person went along the chips | 200 | standard decelerate |
+| A chip of a step's page or panel is pressed | its view slides 12 pixels in, the way the person went along the chips | 200 | standard decelerate |
 | A level of a tree opens or closes | its rows come or fade, and the rows below travel | 300, and 200 to fade | emphasized decelerate |
 | A chip comes, goes or grows | the chips beside it make room | 350, and 200 to fade | a small bounce |
 | A press | dips to 97 % while it is held | 100 | standard |

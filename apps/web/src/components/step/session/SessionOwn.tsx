@@ -84,7 +84,7 @@ function Told({ told, marks }: { told: Extract<Own, { what: 'told' }>; marks: st
   );
 }
 
-/** The closeout's button to what the step said, by the way there is (`SaidAway`): a press or a link; none where there is none. */
+/** The closeout's button to what the step said (`SaidAway`); none where there is no way to it. */
 function ToSaid({ marks }: { marks: string }) {
   const away = use(SaidAway);
   if (away === null) return null;

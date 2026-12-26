@@ -123,10 +123,11 @@ export default {
 
     const inspector = stepBar(page, id, gated);
     if ((await inspector.count()) === 0) await page.locator(`#step-${gated} [data-step-open]`).click();
-    await expectVisible(
-      inspector.locator('[data-part-gave] [data-digest-lead="approach"]', { hasText: GATED.output.approach }),
-      `${gated}'s inspector draws what it gave, the approach leading it`,
+    await readOn(inspector, 'approach', (read) =>
+      expectVisible(read.getByText(GATED.output.approach), `${gated}'s panel draws what it gave, its approach on its chip`),
     );
+    await expectVisible(inspector.locator('[data-step-aside] [data-gate="awaiting"]'), `and ${gated}'s gate`);
+    await expectCount(page.locator('[data-gate="awaiting"]'), 1, "the one gate on the run's page while the panel is open on it");
     await settled(page);
     await expectLeftOf(node, inspector, `${gated}'s node stands left of the sheet at 1280`);
     await photograph(page, path.join(OUT, `gate-inspector-${await themeOf(page)}.png`), { fullPage: true });

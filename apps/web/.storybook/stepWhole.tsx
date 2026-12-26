@@ -62,8 +62,9 @@ export function WholePage({ place, width, viewer }: PageArgs) {
 export type PanelArgs = PageArgs & { height: number };
 
 /**
- * The panel beside the run on the step `step` of the place, else its own, in a sheet as the frame holds it. The frame's sheet stands outside
- * the page's column, so no `@<size>/page:` layout is on in it; the stories' ground is such a column, and this one, as narrow, hides it.
+ * The panel beside the run on the step `step` of the place, else its own, in a sheet as the frame holds it. The frame's sheet stands
+ * outside the page's column, so no `@<size>/page:` layout is on in it; the stories' ground is such a column, and this one, as narrow,
+ * hides it.
  */
 export function Panel({ place, width, height, viewer, step }: PanelArgs & { step?: string }) {
   const { run, step: own } = PAGES[place];

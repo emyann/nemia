@@ -16,13 +16,13 @@ const TURNS_READ = [
 
 /**
  * The shell while a conversation is first read: three turns, each who spoke over a bubble, the agent's at the left and the person's at
- * the right, as the talk lays them out at `density`; named once for a screen reader by `label`, the line it replaces. Its data mark is
+ * the right, as the talk lays them out; named once for a screen reader by `label`, the line it replaces. Its data mark is
  * under the prefix `marks` names (`mark`).
  */
-export function TalkReading({ marks, label, density = 'page' }: { marks: string; label: string; density?: 'page' | 'compact' }) {
+export function TalkReading({ marks, label }: { marks: string; label: string }) {
   return (
     <div {...mark(marks, 'reading')} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <Reading label={label} className={cn('flex flex-col', density === 'compact' ? 'gap-2' : 'gap-4 py-4')}>
+      <Reading label={label} className="flex flex-col gap-4 py-4">
         {TURNS_READ.map((turn, at) => (
           <div key={at} className={cn('flex w-[80%] flex-col gap-1.5', turn.who === 'person' && 'items-end self-end')}>
             <Skeleton className="w-28 text-label-small" />

@@ -242,20 +242,6 @@ export const cancelledAt = () => (storedMarker(DIAMOND.cancelled.id, 'cancelled'
 export const stepBar = (page: Page, run: string, step: string) => page.locator(`aside[data-bar="step:${run}/${step}"]`) satisfies Locator;
 
 /**
- * The step's conversation in its bar, opened by its card's Its session, in place of the card. It is handed over as it is drawn, with no
- * wait for rest after the press: it takes the card's place in a bar that stood at rest for the press, and a page may hold its read out
- * on purpose (`066-run-bar.ts`), while which nothing on the page is at rest.
- * @param bar The step's bar (`stepBar`).
- */
-export async function openConversation(bar: Locator) {
-  await press(bar.getByRole('button', { name: 'Its session', exact: true }), 'Its session');
-  const talk = bar.locator('section[aria-label="Its conversation"]');
-  await expectVisible(talk, "Its session opens the step's conversation in place of its card");
-  await expectCount(bar.locator('[data-step-side]'), 0, "and the step's card is no longer drawn");
-  return talk;
-}
-
-/**
  * The page a bar shows, opened by its Open.
  * @param bar The bar.
  */
@@ -682,8 +668,8 @@ export async function openedPart(page: Page, step: string) {
   const bar = page.locator(`aside[data-bar$="/${step}"]`);
   if ((await bar.count()) === 0) await press(page.locator(`#step-${step} [data-step-open]`), `the row of ${step}`);
   await expectVisible(bar, `the bar of ${step} opens from its row`);
-  await press(bar.getByRole('link', { name: 'Open the step', exact: true }), 'Open the step');
-  await expectVisible(part, `Open the step shows ${step}'s page`);
+  await openFromBar(bar);
+  await expectVisible(part, `the bar's Open shows ${step}'s page`);
   await atRest(part, `${step}'s page comes to rest`);
   return part;
 }

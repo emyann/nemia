@@ -1070,8 +1070,8 @@ test("a refused command's words unfold under it from the press, and under reduce
       .first()
       .click();
     await page.getByRole('option', { name: 'work=docs' }).click();
-    await page.waitForFunction(() => document.querySelectorAll('[data-fix-refused]').length === 1);
-    return pressed(page, '[data-fix-press]', '[data-fix-commands]:has(li[data-sent]) [data-fix-refused]', '[data-fix-commands]', 90);
+    await page.waitForFunction(() => document.querySelector('[data-fix-refused]') === null);
+    return pressed(page, '[data-fix-press]', '[data-fix-refused]', '[data-fix-commands]', 90);
   };
   const drawn = (frame: Frame) => frame.opacity.every((one) => one === 1) && frame.leaving === 0;
   await opened('run-blocked--second-refused', false, async (page) => {

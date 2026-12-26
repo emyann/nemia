@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fed, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
+import { askedAt, fed, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { ASKING, writeAsking } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -42,7 +42,7 @@ export default {
       await idle(refused);
       await openedPart(refused, gated);
       const gate = refused.locator(`section[aria-label="The gate of ${gated}"]`);
-      const asked = gate.locator('[data-gate-questions]');
+      const asked = await askedAt(refused, 'Questions');
       await asked.locator(`fieldset[data-question="${where.title}"] label[data-option="${where.options[0].label}"]`).click();
       const approve = gate.getByRole('button', { name: 'Answer and approve', exact: true });
       await expectVisible(

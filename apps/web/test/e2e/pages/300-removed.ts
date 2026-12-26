@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, photograph, themeOf, trailLevel } from '../board.ts';
+import { fed, photograph, stepPageOf, themeOf, trailLevel } from '../board.ts';
 import { expectCount, expectVisible, idle, literal, Refused, settled, watch } from '../checks.ts';
 import { LANDED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -34,7 +34,7 @@ export default {
       const run = await openOn(page, `/runs/${id}`, opened);
       const step = await openOn(page, `/runs/${id}/steps/${ending}`, opened);
       await expectVisible(run.other.locator(`article#step-${ending}`), 'the run page draws the run while it is in the store');
-      await expectVisible(step.other.getByRole('heading', { level: 1, name: ending, exact: true }), 'and the step page its step');
+      await expectVisible(stepPageOf(step.other, ending), 'and the step page its step');
       for (const { problems } of [run, step]) {
         if (problems().length)
           throw new Refused(`the pages saw nothing wrong while the run was there — they saw:\n    ${problems().join('\n    ')}`);

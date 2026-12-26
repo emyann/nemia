@@ -14,7 +14,7 @@ import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import { mergeSaid, sayable } from '@/lib/say';
 import { sessionStandIn, type SessionStand } from '@/lib/sessionStand';
 import { stepState, waitsAtGate } from '@/lib/status';
-import { SAID_ANCHOR } from '@/lib/stepPart';
+import { PAGE_VIEWS } from '@/lib/chipAddress';
 import { foldTranscript, heardIn, sessionToRead, withSaid, type Turn } from '@/lib/transcript';
 import { setTry } from '@/lib/tryAddress';
 import { useStepTranscript, type Following } from '@/lib/useStepTranscript';
@@ -77,7 +77,7 @@ export function Session({ run, step }: { run: RunDetail; step: StepView }) {
   }, [following.events, said]);
   const say = sayable(run, step);
   const itsCurrent = setTry({ ...(tries !== undefined && { try: tries }) }, step.name, null).try;
-  const toSaid = router.buildLocation({ ...stepLink(run.factory, run.id, step.name, itsCurrent), hash: SAID_ANCHOR }).href;
+  const toSaid = router.buildLocation(stepLink(run.factory, run.id, step.name, itsCurrent, PAGE_VIEWS.report)).href;
   const away = useMemo(() => ({ href: toSaid }), [toSaid]);
   return (
     <div className="flex min-h-96 flex-1 flex-col">

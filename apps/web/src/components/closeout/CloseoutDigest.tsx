@@ -1,27 +1,26 @@
 /**
  * What a step's closeout says in a few lines (`digestOf`), read from its declared fields and never from the step's name: the thing it
  * makes and the steps that take it, its lead field clamped to three lines, a count for each list that holds something, its choice, the
- * values it handed on that are links, and the outlined button that opens the reader (`CloseoutReader`) over the page. The reader is the
- * digest's own state: opened by the button, closed by its Close or Escape, and not in the address.
+ * values it handed on that are links, and the way to all of it, the step's page on its first chip.
  */
-import { useState } from 'react';
 import { digestFieldOf, digestOf } from '@/lib/closeoutDigest';
 import { reasonWords } from '@/lib/waitLine';
-import type { StepView } from '@/lib/runView';
-import type { ViewRun } from '@/lib/viewContext';
-import { Body, Button, Label, Tag } from '@/components/ui/ds';
-import { CutTag } from '@/components/look';
+import { thingChip } from '@/lib/chipAddress';
+import { stepLink } from '@/lib/factoryAddress';
+import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
+import type { PartGave } from '@/lib/stepPart';
+import { Body, Label, Tag } from '@/components/ui/ds';
+import { CutButton, CutTag } from '@/components/look';
 import { Markdown } from '../markdown/Markdown';
-import { CloseoutReader, type Gave } from './CloseoutReader';
 
 /**
  * The digest of a step's closeout.
- * @param props.run The run's facts, as the reader takes them.
+ * @param props.run The run, for the way to the step's page.
  * @param props.step The step.
  * @param props.gave What its part's model says it gave.
  */
-export function CloseoutDigest({ run, step, gave }: { run: ViewRun; step: StepView; gave: Gave }) {
-  const [open, setOpen] = useState(false);
+export function CloseoutDigest({ run, step, gave }: { run: Pick<RunDetail, 'id' | 'factory'>; step: StepView; gave: PartGave }) {
+  const tries = useChosenTries();
   const digest = digestOf(
     gave.fields.map(digestFieldOf),
     gave.values.map((v) => ({ name: v.name, value: v.value, link: v.link ?? null })),
@@ -81,11 +80,10 @@ export function CloseoutDigest({ run, step, gave }: { run: ViewRun; step: StepVi
         </ul>
       )}
       <div>
-        <Button variant="outlined" size="small" data-closeout-read onPress={() => setOpen(true)}>
+        <CutButton quiet {...stepLink(run.factory, run.id, step.name, tries, thingChip(gave.thing))} data-closeout-read>
           {gave.thing === null ? 'Read it all' : `Read the ${gave.thing}`}
-        </Button>
+        </CutButton>
       </div>
-      <CloseoutReader run={run} step={step} gave={gave} isOpen={open} onClose={() => setOpen(false)} />
     </div>
   );
 }

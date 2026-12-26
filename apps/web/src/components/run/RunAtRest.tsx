@@ -1,27 +1,25 @@
 /**
  * The run's panel at rest, beside the step list where there is room and under it where there is not: only what the record fills.
  * Changed, the branch's files by folder, where the decision read has them; Made, each thing a done step made, what consumes it and its
- * one line, with Read the thing, which reads the step and opens its closeout in the reader; Sent, the runs and cards its nodes started
+ * one line, with the way to it on the step's page; Sent, the runs and cards its nodes started
  * and filed; and Spent, each capped step's cost against its cap.
  */
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { decisionQuery } from '@/lib/api/decision';
 import { runObjectQuery } from '@/lib/api/run';
 import { decidableRun, decisionStamp, isDecidable } from '@/lib/decide';
 import { changedByFolder } from '@/lib/runOverview';
 import { standsOf } from '@/lib/runResult';
-import { useStepView, type RunDetail, type StepView } from '@/lib/runView';
+import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import { stepState } from '@/lib/status';
-import { stepPartOf } from '@/lib/stepPart';
+import { thingChip } from '@/lib/chipAddress';
+import { stepLink } from '@/lib/factoryAddress';
 import { ink } from '@/lib/meaning';
 import { millionthsOf } from '@/lib/money';
 import { readShown } from '@/lib/readShown';
 import { cn } from '@/lib/utils';
 import { Body, Label } from '@/components/ui/ds';
-import { CloseoutReader } from '../closeout/CloseoutReader';
-import { ReadTrouble } from '../frame/ReadTrouble';
-import { CutTag, DiffCount, PendingButton, Reading, ReadingLines, Rereading, LimitBar, TextLink } from '../look';
+import { CutTag, DiffCount, Reading, ReadingLines, Rereading, LimitBar, TextLink } from '../look';
 import { CardsDone } from './CardsDone';
 
 /** A block of the panel: its name over what it holds, held back whole while `reading`, since it may turn out to hold nothing. */
@@ -84,28 +82,9 @@ function Changed({ run }: { run: RunDetail }) {
   );
 }
 
-/** The closeout of the step `step` of the run read, `view`, in the reader. */
-function Reader({ view, step, onClose }: { view: RunDetail; step: string; onClose: () => void }) {
-  const [now] = useState(() => new Date());
-  const own = view.steps.find((s) => s.name === step);
-  if (!own) return null;
-  const { gave } = stepPartOf(view, step, now);
-  if (gave === 'none') return null;
-  return <CloseoutReader run={view} step={own} gave={gave} isOpen onClose={onClose} />;
-}
-
-/**
- * What the done step `step` made: the thing's tag, what it hands to, its line, and Read the thing, which waits until the step is read. A
- * read that fails ends the press and is said under it, so nothing opens later by itself and the next press reads again.
- */
+/** What the done step `step` made: the thing's tag, what it hands to, its line, and the way to it, its page on the chip that holds it. */
 function MadeRow({ run, step, thing }: { run: RunDetail; step: StepView; thing: string }) {
-  const [pressed, setPressed] = useState(false);
-  const [failed, setFailed] = useState<unknown>(null);
-  const { view, error } = useStepView(run.id, step.name, pressed);
-  if (pressed && !view && error !== null) {
-    setPressed(false);
-    setFailed(error);
-  }
+  const tries = useChosenTries();
   const to = [...new Set((run.graph.handoffs ?? []).filter((h) => h.from === step.name).map((h) => h.to))];
   return (
     <li data-made={step.name} className="min-w-0 space-y-1">
@@ -129,22 +108,16 @@ function MadeRow({ run, step, thing }: { run: RunDetail; step: StepView; thing: 
           {step.current.summary}
         </Body>
       )}
-      <PendingButton
-        variant="text"
-        size="xsmall"
-        data-read-made={step.name}
-        data-closeout-read
-        className="-ml-3"
-        pending={pressed && !view}
-        onPress={() => {
-          setFailed(null);
-          setPressed(true);
-        }}
-      >
-        Read the {thing}
-      </PendingButton>
-      {failed !== null && <ReadTrouble what={`the ${thing}`} error={failed} size="small" />}
-      {pressed && view && <Reader view={view} step={step.name} onClose={() => setPressed(false)} />}
+      <Body size="small">
+        <TextLink
+          {...stepLink(run.factory, run.id, step.name, tries, thingChip(thing))}
+          data-read-made={step.name}
+          data-closeout-read
+          className="underline"
+        >
+          Read the {thing}
+        </TextLink>
+      </Body>
     </li>
   );
 }

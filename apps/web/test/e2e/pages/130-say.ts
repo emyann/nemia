@@ -129,7 +129,7 @@ export default {
         detail.locator('[data-note]', { hasText: 'said to 1×' }),
         "the step's note, in its part's detail, says it was said to, in wf get runs's words",
       );
-      await page.getByRole('link', { name: 'Open the session', exact: true }).click();
+      await page.locator('[data-step-aside]').getByRole('link', { name: 'Open the session', exact: true }).click();
       await expectVisible(told, 'back on its page, the session still holds the words');
       await expectCount(talk.getByText(SAYING.words, { exact: true }), 1, 'drawn once');
 

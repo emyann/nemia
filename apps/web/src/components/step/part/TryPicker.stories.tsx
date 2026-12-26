@@ -30,6 +30,15 @@ export const TwoRounds: StoryObj<typeof meta> = {
   },
 };
 
+/** Three rounds of one try each: a toggle a round. */
+export const RoundsOfOneTry: StoryObj<typeof meta> = {
+  args: { rounds: [1, 2, 3], shown: 2 },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('radio')).toHaveLength(3);
+    await expect(canvas.getByRole('radio', { name: 'Round 2' })).toBeChecked();
+  },
+};
+
 /** Eight tries in a narrow column: they wrap, and none passes it. */
 export const ManyNarrow: StoryObj<typeof meta> = {
   args: { rounds: [1, 1, 1, 1, 1, 2, 2, 3], shown: 2, width: 336 },

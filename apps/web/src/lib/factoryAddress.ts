@@ -65,8 +65,11 @@ export function objectHome(rest: string, namespace: string | undefined, at: stri
   return (home === undefined ? rest : factoryPath(home, rest)) satisfies string | undefined as string | undefined;
 }
 
-/** The search a link to a step or its session keeps: the try each step shows, as the address names it (`?try=`). */
-const trySearchOf = (tries: string | undefined) => (tries === undefined ? {} : { try: tries });
+/** The search a link to a step or its session keeps: the try each step shows, as the address names it (`?try=`), and a step's chip. */
+const trySearchOf = (tries: string | undefined, chip?: string) => ({
+  ...(tries === undefined ? {} : { try: tries }),
+  ...(chip === undefined ? {} : { chip }),
+});
 
 /**
  * A link to the page of a run's step: under its factory's path, or at the store's level for the default factory.
@@ -75,11 +78,16 @@ const trySearchOf = (tries: string | undefined) => (tries === undefined ? {} : {
  * @param runId the run's id
  * @param step the step's name
  * @param tries the try each step shows, as the address names it, kept in the link; none where it names none
+ * @param chip the chip the page opens on (`chipAddress.ts`); none, and it opens on its first
  */
-export const stepLink = (factory: string | null | undefined, runId: string, step: string, tries: string | undefined) =>
+export const stepLink = (factory: string | null | undefined, runId: string, step: string, tries: string | undefined, chip?: string) =>
   factory
-    ? linkOptions({ to: '/factories/$factory/runs/$runId/steps/$step', params: { factory, runId, step }, search: trySearchOf(tries) })
-    : linkOptions({ to: '/runs/$runId/steps/$step', params: { runId, step }, search: trySearchOf(tries) });
+    ? linkOptions({
+        to: '/factories/$factory/runs/$runId/steps/$step',
+        params: { factory, runId, step },
+        search: trySearchOf(tries, chip),
+      })
+    : linkOptions({ to: '/runs/$runId/steps/$step', params: { runId, step }, search: trySearchOf(tries, chip) });
 
 /**
  * A link to the page of a step's session: under its factory's path, or at the store's level for the default factory.

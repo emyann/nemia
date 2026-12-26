@@ -145,7 +145,7 @@ export const Ended: Story = {
   args: { run: ENDED },
   parameters: { at: `${ENDED_STEP}/session?try=design:1,plan:2`, msw: { handlers: ended } },
   play: async ({ canvasElement, canvas }) => {
-    await expect(await canvas.findByRole('link', { name: 'Read it' })).toHaveAttribute('href', `${ENDED_STEP}?try=plan%3A2#said`);
+    await expect(await canvas.findByRole('link', { name: 'Read it' })).toHaveAttribute('href', `${ENDED_STEP}?try=plan%3A2&chip=report`);
     const trail = within(canvas.getByRole('navigation', { name: 'Where you are' }));
     const levels = trail.getAllByRole('listitem').map((level) => level.textContent);
     await expect(levels).toEqual([FACTORY, 'Runs', expect.any(String), 'design', 'Session']);

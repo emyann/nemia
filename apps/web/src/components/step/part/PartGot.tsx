@@ -55,8 +55,12 @@ function titleOf(line: GotLine) {
   }
 }
 
-/** What a line holds, opened. */
-function Said({ run, line }: { run: RunDetail; line: GotLine }) {
+/**
+ * What a line holds, opened.
+ * @param props.run The run.
+ * @param props.line The line.
+ */
+export function GotSaid({ run, line }: { run: RunDetail; line: GotLine }) {
   switch (line.from) {
     case 'you':
     case 'run':
@@ -114,7 +118,7 @@ export function PartGot({ run, got }: { run: RunDetail; got: readonly GotLine[] 
                 </span>
               }
             >
-              <Said run={run} line={line} />
+              <GotSaid run={run} line={line} />
             </Fold>
           </li>
         ))}

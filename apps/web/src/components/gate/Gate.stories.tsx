@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor } from 'storybook/test';
 import { CARDS_ASKS, gateIn, narrow, Placed, pressIn, QUESTIONS_ASKS, saysPress, type GateArgs } from '../../../.storybook/gate';
 import { settled } from '../../../.storybook/play';
 import { CARDS, gateHandlers, REFUSED, WIDENING } from '../../../.storybook/fixtures/gate';
@@ -42,7 +42,7 @@ export const Questions: Story = {
 
 export const QuestionsNarrow: Story = narrow(QUESTIONS_ASKS);
 
-/** Neither cards nor questions: it asks nothing, and the press approves. The session's facts open, and so does the whole closeout. */
+/** Neither cards nor questions: it asks nothing, and the press approves. The session's facts open, and the closeout is a link away. */
 export const NothingAsked: Story = {
   play: async ({ canvasElement }) => {
     const gate = gateIn(canvasElement);
@@ -52,13 +52,9 @@ export const NothingAsked: Story = {
     await userEvent.click(gate.getByRole('button', { name: 'Session' }));
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-gate-session] [data-fact]')).toHaveLength(5));
     await userEvent.click(gate.getByRole('button', { name: 'Session' }));
-    const read = gate.getByRole('button', { name: 'Read the spec' });
-    await userEvent.click(read);
-    const reader = await waitFor(() => within(document.body).getByRole('dialog'));
-    await expect(reader.textContent).toMatch(/A run a person pinned keeps everything/);
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(read, 'the reader gives the focus back a frame after it goes').toHaveFocus());
+    await expect(gate.getByRole('link', { name: 'Read the spec' }).getAttribute('href')).toMatch(
+      /\/runs\/r-1\/steps\/design\?chip=thing%3Aspec$/,
+    );
     await settled(canvasElement);
   },
 };

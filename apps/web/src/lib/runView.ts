@@ -148,6 +148,18 @@ export const atCurrentTry = (step: StepView) => {
 };
 
 /**
+ * The try a step shows; undefined where it has none.
+ * @param step The step, as the run's view has it.
+ */
+export const shownTryOf = (step: StepView) => step.tries.find((t) => t.try === step.shown);
+
+/**
+ * The message the try a step shows is served with: its own, or the step's where it has no try.
+ * @param step The step, as the run's view has it.
+ */
+export const shownMessageOf = (step: StepView) => shownTryOf(step)?.message ?? step.message;
+
+/**
  * The detail of a run (`RunDetail`): its view (`runViewOf`), its lines and its timeline, each step as the run says it alone (nothing
  * of its tries or what it was told is read: `useStepsRead` fills a step in).
  * @param object The run's object, as the api serves it.

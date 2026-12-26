@@ -8,7 +8,7 @@ const thin = (percent: number) => `color-mix(in srgb, var(--md-sys-color-on-surf
 const GLOW = `radial-gradient(900px 420px at 0% 0%, ${thin(7)}, transparent 70%)`;
 
 /** The look's scan lines: one faint line every four pixels, down the ground. */
-const LINES = `repeating-linear-gradient(to bottom, ${thin(4)} 0 1px, transparent 1px 4px)`;
+export const LINES = `repeating-linear-gradient(to bottom, ${thin(4)} 0 1px, transparent 1px 4px)`;
 
 /** The look's ground under a page: a glow and, unless `lines` is false, scan lines over it, both behind what it holds. */
 export function ScanLines({ lines = true, className, children }: { lines?: boolean; className?: string; children: ReactNode }) {

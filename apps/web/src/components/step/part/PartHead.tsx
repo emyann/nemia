@@ -1,9 +1,9 @@
 /**
  * The head of a step's part (`headOf`, lib/stepPart.ts): who the step is given, or what a wait node waits on, its word as a cut tag, its
- * name with its tries and rounds, and, from the modal's size up, its time, its session's five facts, its spend, its one note and its one
- * action; whole, its check and its gate besides. While the run's own answer is read, it says so in place of what it has not read.
+ * name with its tries and rounds, and, from the modal's size up, its time, its session's five facts, its spend and its
+ * one note. While the run's own answer is read, it says so in place of what it has not read.
  */
-import { ChevronRight, Info, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { Info, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { Avatar, Body, Label, Tag, Title } from '@/components/ui/ds';
 import { ink } from '@/lib/meaning';
 import { millionthsOf } from '@/lib/money';
@@ -11,7 +11,7 @@ import type { CardNote, CardSpend, CardTime, HeadFact, PartHead as Head, PartSiz
 import type { Awaited } from '@/lib/waitLine';
 import { cn } from '@/lib/utils';
 import { RankWord } from '../../agent/RankWord';
-import { ConditionLine, CutTag, LimitBar, MeaningTag, Reading, ReadingLines, TextLink } from '../../look';
+import { ConditionLine, CutTag, LimitBar, MeaningTag, Reading, ReadingLines } from '../../look';
 
 /** The ink of the time box's figure, by its kind's meaning. */
 const TIME_INK: Record<CardTime['ink'], string> = {
@@ -50,8 +50,11 @@ export function StateTag({ head }: { head: Head }) {
   );
 }
 
-/** The conditions the step waits on, a line each. */
-function Waits({ waits }: { waits: readonly Awaited[] }) {
+/**
+ * The conditions the step waits on, a line each.
+ * @param props.waits The conditions.
+ */
+export function Waits({ waits }: { waits: readonly Awaited[] }) {
   return (
     <div data-step-waits className="flex min-w-0 flex-col gap-2.5">
       {waits.map((wait) => (
@@ -127,10 +130,7 @@ function Time({ time }: { time: CardTime }) {
   );
 }
 
-/**
- * Facts in a grid of a label and a value: the session's five, its effort and its permission with their level, and whole, its check and
- * gate.
- */
+/** Facts in a grid of a label and a value: the session's five, its effort and its permission with their level. */
 function Facts({ facts }: { facts: readonly HeadFact[] }) {
   return (
     <dl data-step-facts className="m-0 grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5">
@@ -189,8 +189,12 @@ export function Spend({ spend, bar = true }: { spend: CardSpend; bar?: boolean }
   );
 }
 
-/** The head's note, with its icon: in the failure's ink for a refusal, muted for every other; on one line at the node's size. */
-function Note({ note, line = false }: { note: CardNote; line?: boolean }) {
+/**
+ * The head's note, with its icon: in the failure's ink for a refusal, muted for every other; on one line at the node's size.
+ * @param props.note The note.
+ * @param props.line Whether it is kept to one line.
+ */
+export function Note({ note, line = false }: { note: CardNote; line?: boolean }) {
   const Icon = NOTE_ICON[note.icon];
   return (
     <div
@@ -206,21 +210,13 @@ function Note({ note, line = false }: { note: CardNote; line?: boolean }) {
   );
 }
 
-/** The whole head's two facts beside the session's: its check and its gate, each where the step has one. */
-const wholeFacts = (head: Head) => [
-  ...(head.facts === 'none' ? [] : head.facts),
-  ...(head.check === 'none' ? [] : [{ key: 'Check', value: head.check }]),
-  ...(head.gate === 'none' ? [] : [{ key: 'Gate', value: head.gate }]),
-];
-
 /**
- * The head at `size`: on the graph's node (S), its name and word, its tries and its note on a line; in the waiting card's modal
- * (M) and whole
- * (L), its agent, its time, its facts — whole, its check and gate too — its spend, its note and its action, a link to the step's page
- * (`action`: the whole part's where it stands off the step's page).
+ * The head at `size`: on the graph's node (S), its name and word, its tries and its note on a line; in the waiting card's modal (M), its
+ * agent, its time, its facts, its spend and its note.
+ * @param props.head The head, as its part's model has it.
+ * @param props.size The size it is drawn at.
  */
-export function PartHead({ head, size, action: asked }: { head: Head; size: PartSize; action?: boolean }) {
-  const action = asked ?? false;
+export function PartHead({ head, size }: { head: Head; size: PartSize }) {
   if (size === 'S')
     return (
       <div data-step-head="S" data-step-kind={head.kind} className="flex min-w-0 flex-col gap-1">
@@ -231,11 +227,10 @@ export function PartHead({ head, size, action: asked }: { head: Head; size: Part
         {head.note !== 'none' && <Note note={head.note} line />}
       </div>
     );
-  const facts = size === 'L' ? wholeFacts(head) : head.facts === 'none' ? [] : head.facts;
   return (
     <div
       data-step-head={size}
-      {...(size === 'M' && { 'data-step-card': true })}
+      data-step-card
       data-step-name={head.step}
       data-step-kind={head.kind}
       className="flex flex-col gap-3.5 text-on-surface"
@@ -253,23 +248,10 @@ export function PartHead({ head, size, action: asked }: { head: Head; size: Part
           </Reading>
         </div>
       ) : (
-        <Facts facts={facts} />
+        <Facts facts={head.facts} />
       )}
       {head.spend !== 'none' && <Spend spend={head.spend} />}
       {head.note !== 'none' && <Note note={head.note} />}
-      {action && (
-        <TextLink
-          data-step-action
-          to="/runs/$runId/steps/$step"
-          params={{ runId: head.action.runId, step: head.action.step }}
-          className="inline-flex min-h-10 items-center gap-1 self-start uppercase"
-        >
-          <Label size="large" component="span">
-            {head.action.words}
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </Label>
-        </TextLink>
-      )}
     </div>
   );
 }

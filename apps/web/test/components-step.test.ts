@@ -27,7 +27,6 @@ import {
   filed,
   planCloseout,
   ranOnce,
-  readingOf,
   routedWith,
   runOf,
   runWith,
@@ -69,13 +68,14 @@ type StepFiled = import('../src/lib/api/judged.ts').StepFiledView;
 const { answersFrom, chosenDraft, recommendedDraft, unanswered, wayDraft } = await import('../src/lib/question-draft/questionDraft.ts');
 const Closeouts = await import('../src/components/step/Closeout.tsx');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-const Gates = await import('../src/components/gate/Gate.tsx');
+const Held = await import('../src/components/gate/GateHeld.tsx');
 const { PartDetail } = await import('../src/components/step/part/PartDetail.tsx');
+const { TryPicker } = await import('../src/components/step/part/TryPicker.tsx');
 const { StepPart } = await import('../src/components/step/part/StepPart.tsx');
-const { FieldWidgetView } = await import('../src/components/field/widgets/FieldWidgetView.tsx');
+const { WholeChip } = await import('../src/components/step/whole/WholeChip.tsx');
+const { outChipsOf } = await import('../src/lib/stepChips.ts');
 const { stepPartOf } = await import('../src/lib/stepPart.ts');
 const { Replies } = await import('../src/components/step/Outcome.tsx');
-const { ReaderBody } = await import('../src/components/closeout/CloseoutReader.tsx');
 
 /** The run `run` with `step` in place of its step of that name, or its one step where it has none of that name. */
 const withStep = (run: RunDetail, step: RunDetail['steps'][number]) =>
@@ -93,9 +93,9 @@ async function detailOf(run: RunDetail, step: RunDetail['steps'][number] = run.s
   return routedWith(createElement(PartDetail, { run: view, step, detail, open: true }));
 }
 
-/** The part of the step `name` of `run`, whole, as the bar, the ledger and the step's page draw it. */
+/** The part of the step `name` of `run`, as the waiting card's modal draws it. */
 const partOf = (run: RunDetail, name: string = run.steps[0].name) =>
-  routedWith(createElement(StepPart, { view: run, step: name, size: 'L', now: new Date(at) })) satisfies Promise<string>;
+  routedWith(createElement(StepPart, { view: run, step: name, size: 'M', now: new Date(at) })) satisfies Promise<string>;
 
 /** What the step `name` of `run` gave, as its part's model has it. */
 function gaveBy(run: RunDetail, name: string = run.steps[0].name) {
@@ -116,16 +116,17 @@ const servedView = (closeout: NonNullable<RunDetail['steps'][number]['closeout']
     closeout.questions.map((q) => q.field),
   ) as View;
 
-/** Each declared field of the step `name` of `run` drawn by its widget, in the schema's order, as the reader draws one part of them. */
+/** Each declared field of the step `name` of `run` drawn by its widget, in the schema's order. */
 const fieldsOf = (run: RunDetail, name: string = run.steps[0].name) => {
   const closeout = run.steps.find((s) => s.name === name)?.closeout;
   const view = closeout ? servedView(closeout) : undefined;
-  const context = readingOf(closeout?.output ?? {}, Object.fromEntries((closeout?.questions ?? []).map((q) => [q.field, q.questions])));
   return routedWith(
     createElement(
       'div',
       null,
-      ...gaveBy(run, name).fields.map((field) => createElement(FieldWidgetView, { key: field.name, field, view, context })),
+      ...gaveBy(run, name)
+        .fields.filter((field) => field.given)
+        .map((field) => createElement('section', { key: field.name, 'data-field': field.name }, fieldDrawn(field, { view }))),
     ),
   ) satisfies Promise<string>;
 };
@@ -435,7 +436,7 @@ test('a StructuredOutput call is drawn as the closeout, named, with its outcome,
   const html = renderToStaticMarkup(
     createElement(
       SaidAway,
-      { value: { href: '/runs/r-1/steps/implement#said' } },
+      { value: { href: '/runs/r-1/steps/implement?chip=report' } },
       createElement(SessionTalk, { who: 'implement', turns: foldTranscript(events), live: false }),
     ),
   );
@@ -443,7 +444,7 @@ test('a StructuredOutput call is drawn as the closeout, named, with its outcome,
   assert.match(html, />Closeout</);
   assert.match(html, /data-session-outcome="blocked"/);
   const link = /<a\b[^>]*data-session-to-said="true"[^>]*>(?:(?!<\/a>)[\s\S])*>Read it</.exec(html)?.[0] ?? '';
-  assert.match(link, /href="\/runs\/r-1\/steps\/implement#said"/);
+  assert.match(link, /href="\/runs\/r-1\/steps\/implement\?chip=report"/);
   assert.doesNotMatch(talk(events), /data-session-to-said/, 'and no way is offered where there is none');
   assert.doesNotMatch(html, /WORD\.txt is not writable|A writable WORD\.txt/, 'what it said is drawn once, in the part');
   assert.doesNotMatch(html, /data-session-step=/, 'never a line of work');
@@ -866,7 +867,9 @@ test("REFUSED: a step's session alone unread draws an `unread` fact, the runtime
 test('a step of several tries keeps its own try picker, its tries by round and the shown one chosen; its detail says that try: its round and how it was reached, its task, sessions and verdict', async () => {
   const run = runWith('round 2 of 3');
   const step = { ...run.steps[0], ...coded('running (working)'), attempts: threeTries[2].attempts, tries: threeTries, shown: 3 };
-  const html = await partOf(withStep(run, step));
+  const pickerOf = (of: RunDetail['steps'][number]) =>
+    routedWith(createElement(TryPicker, { step: of.name, tries: of.tries, shown: of.shown }));
+  const html = await pickerOf(step);
   const picker = /<div[^>]*data-try-picker="review"[\s\S]*?<\/div><\/div>/.exec(html)?.[0];
   assert.ok(picker, `a try picker: ${html}`);
   assert.deepEqual(
@@ -899,8 +902,7 @@ test('a step of several tries keeps its own try picker, its tries by round and t
   );
   assert.doesNotMatch(await detailOf(run, step), /data-now-facts/, 'the current try shown: no such line');
 
-  const once = await partOf(run);
-  assert.doesNotMatch(once, /data-try-picker/, 'one try: no picker');
+  assert.doesNotMatch(await pickerOf(run.steps[0]), /data-try-picker/, 'one try: no picker');
 });
 
 test("the part says how its try ended and who said it, then gives each declared field by the widget its schema picked, in the schema's order — a list of items, a yes or no with what it means, JSON, a dash for one not given — then what it did not give and its replies", async () => {
@@ -936,14 +938,9 @@ test("the part says how its try ended and who said it, then gives each declared 
   );
   assert.ok(html.indexOf('data-outcome') < html.indexOf('Answered the review.'), 'the outcome before the summary');
   assert.deepEqual(
-    [...fields.matchAll(/<section data-field="([^"]+)" data-widget="([^"]+)"/g)].map((m) => [m[1], m[2]]),
-    [
-      ['findings', 'items'],
-      ['again', 'yesNo'],
-      ['matrix', 'json'],
-      ['notes', 'prose'],
-    ],
-    "each field under its name, by its schema's widget, in the schema's order",
+    [...fields.matchAll(/<section data-field="([^"]+)"/g)].map((m) => m[1]),
+    ['findings', 'again', 'matrix'],
+    "each field given under its name, in the schema's order",
   );
   assert.deepEqual(
     [...fields.matchAll(/data-item="([^"]*)"/g)].map((m) => m[1]),
@@ -960,16 +957,6 @@ test("the part says how its try ended and who said it, then gives each declared 
     '— true when a finding is worth another round.',
   ]);
   assert.match(/<section data-field="matrix"[\s\S]*?<\/section>/.exec(fields)![0], /<pre[^>]*>\[\n {2}\[\n {4}1,/);
-  assert.match(/<section data-field="notes"[\s\S]*?<\/section>/.exec(fields)![0], /data-dash="true"/, 'a field not given is a dash');
-  assert.doesNotMatch(html, /data-field=/, 'the part draws no field: the reader does');
-  const reader = await routedWith(createElement(ReaderBody, { run, step, gave: gaveBy(view) }));
-  assert.match(reader, /data-reader-part="findings"/, 'the reader draws the first field that holds something, one part');
-  assert.match(
-    reader,
-    /<h3[^>]*>Findings<\/h3>[\s\S]*?data-field="findings"/,
-    'under its title, which the reader says and the field does not',
-  );
-  assert.match(reader, /data-missing="true"/, 'and names the field declared and not given');
   assert.match(html, /data-closeout-digest/);
   const replied = await routedWith(createElement(Replies, { replies }));
   assert.deepEqual(
@@ -982,7 +969,7 @@ test("the part says how its try ended and who said it, then gives each declared 
   );
 });
 
-test('what a step asks around its gate is drawn as the api serves it by the default reader, never as its written value', async () => {
+test('what a step asks around its gate is drawn on its chip as the api serves it, never as its written value', async () => {
   const written = [{ kind: 'do', name: 'secret', what: 'Set the secret', why: 'The build reads it.' }];
   const closeout = {
     ...closeoutSaying('Asked.', { output: { asks: written }, schema: { asks: { type: 'array' } } }),
@@ -1002,9 +989,10 @@ test('what a step asks around its gate is drawn as the api serves it by the defa
     },
   ];
   const step = { ...run.steps[0], closeout, stepAsks, tries: [{ ...run.steps[0].tries[0], closeout }] };
-  const reader = await routedWith(createElement(ReaderBody, { run, step, gave: gaveBy(withStep(run, step)) }));
-  assert.match(reader, /data-ask="secret" data-ask-stands="done"/);
-  assert.doesNotMatch(reader, /<pre/);
+  const chip = outChipsOf(step, 'none').find((one) => one.holds.includes('asks'))!;
+  const drawn = await routedWith(createElement(WholeChip, { run, step, chip }));
+  assert.match(drawn, /data-ask="secret" data-ask-stands="done"/);
+  assert.doesNotMatch(drawn, /<pre/);
 });
 
 test("a plan's approach is prose, its files a list of items, its steps a list; the files it named are in the frame, the one shown opening the viewer by the address", async () => {
@@ -1025,7 +1013,7 @@ test("a plan's approach is prose, its files a list of items, its steps a list; t
   const view = withStep(run, step);
   const html = await partOf(view);
   assert.deepEqual(
-    [...(await fieldsOf(view)).matchAll(/<section data-field="([^"]+)" data-widget="([^"]+)"/g)].map((m) => [m[1], m[2]]),
+    gaveBy(view).fields.map((field) => [field.name, field.widget]),
     [
       ['approach', 'prose'],
       ['files', 'items'],
@@ -1514,13 +1502,10 @@ test("a node whose field the output does not hold is drawn as its field's JSON, 
 
 test('a prose field is drawn as markdown; a number as it is', () => {
   const field = (widget: 'prose' | 'number', value: unknown) => renderToStaticMarkup(fieldDrawn({ name: 'next', widget, value }));
-  assert.match(
-    field('prose', 'Run `npm test`.'),
-    /data-widget="prose"[^]*<div data-markdown="true"[^>]*><p[^>]*>Run <code[^>]*>npm test<\/code>\.<\/p>/,
-  );
+  assert.match(field('prose', 'Run `npm test`.'), /<div data-markdown="true"[^>]*><p[^>]*>Run <code[^>]*>npm test<\/code>\.<\/p>/);
   assert.match(
     field('number', 3),
-    /data-widget="number"[^]*<span data-slot="typography" class="(?=[^"]*\bfont-mono\b)(?=[^"]*\btext-body-large\b)[^"]*">3<\/span>/,
+    /<span data-slot="typography" class="(?=[^"]*\bfont-mono\b)(?=[^"]*\btext-body-large\b)[^"]*">3<\/span>/,
   );
 });
 
@@ -1630,35 +1615,35 @@ test("a gate in its step's part draws no closeout of its own: what it approves i
   assert.equal(html.match(/Parse the flag, then store it\./g)?.length, 1, 'the summary once');
   assert.equal(html.match(/data-digest-lead="approach"/g)?.length, 1, 'the digest once, and no field drawn beside it');
   assert.doesNotMatch(html, /data-field=/);
-  const asks = html.indexOf('data-part-asks="L"');
+  const asks = html.indexOf('data-part-asks="M"');
   assert.ok(asks >= 0 && asks < html.indexOf('data-part-said'), 'the gate first, then what it said and gave');
   assert.doesNotMatch(html, /data-handed-on/);
 });
 
 test("what a gate's approval sends: every answer in the order asked and the note beside them, left out when empty; a gate that asks nothing, its words alone", () => {
   const draft = { [where.title]: { chose: ['gate'], own: '', way: null }, [cut.title]: { chose: [], own: ' Three ways. ', way: null } };
-  assert.deepEqual(Gates.approvalBody([cut, where], draft, ' Go. '), {
+  assert.deepEqual(Held.approvalBody([cut, where], draft, ' Go. '), {
     answers: [
       { question: cut.title, chose: [], own: 'Three ways.' },
       { question: where.title, chose: ['gate'] },
     ],
     message: ' Go. ',
   });
-  assert.deepEqual(Gates.approvalBody([cut, where], draft, '  '), {
+  assert.deepEqual(Held.approvalBody([cut, where], draft, '  '), {
     answers: [
       { question: cut.title, chose: [], own: 'Three ways.' },
       { question: where.title, chose: ['gate'] },
     ],
   });
-  assert.deepEqual(Gates.approvalBody([], {}, 'Fine.'), { message: 'Fine.' });
-  assert.deepEqual(Gates.approvalBody([], {}, ''), {});
+  assert.deepEqual(Held.approvalBody([], {}, 'Fine.'), { message: 'Fine.' });
+  assert.deepEqual(Held.approvalBody([], {}, ''), {});
 });
 
 test("a send-back carries the gate's answers all or none: every one answered goes with it, none goes without, some is held — and a send-back to another step carries none", () => {
   const all = { [cut.title]: { chose: ['a'], own: '', way: null }, [where.title]: { chose: ['retry'], own: '', way: null } };
   const some = { [cut.title]: { chose: ['a'], own: '', way: null } };
   const back = (to: string, draft: Record<string, { chose: string[]; own: string; way: null }>, objection: string) =>
-    Gates.sendBackBody({ step: 'design', to, mode: 'continue', objection, questions: [cut, where], draft });
+    Held.sendBackBody({ step: 'design', to, mode: 'continue', objection, questions: [cut, where], draft });
   assert.deepEqual(back('design', all, ''), {
     mode: 'continue',
     step: 'design',
@@ -1671,7 +1656,7 @@ test("a send-back carries the gate's answers all or none: every one answered goe
   assert.deepEqual(back('design', {}, 'Smaller.'), { mode: 'continue', message: 'Smaller.', step: 'design' });
   assert.deepEqual(back('plan', all, 'Redo it.'), { mode: 'continue', message: 'Redo it.', step: 'plan' });
   const waits = (to: string, draft: Record<string, { chose: string[]; own: string; way: null }>) =>
-    Gates.sendBackWaits({ step: 'design', to, questions: [cut, where], draft });
+    Held.sendBackWaits({ step: 'design', to, questions: [cut, where], draft });
   assert.deepEqual(waits('design', some), [where.title], 'some answered: held until the rest are');
   assert.equal(waits('design', {}).length, 0, 'none answered: the words go alone');
   assert.equal(waits('design', all).length, 0);
@@ -2391,9 +2376,9 @@ test('a step of a trace draws what it holds only while open, nested on a rule or
   assert.match(body, /lucide-chevron-right/, 'the chevron that opens it');
 });
 
-test("a step's part draws its slots by its size: on the node its head, what it asks and the first thing it gave, each a line; as the card what it said besides; whole, its detail too", async () => {
+test("a step's part draws its slots by its size: on the node its head, what it asks and the first thing it gave, each a line; as the card what it said besides", async () => {
   const run = atItsGate(planCloseout);
-  const sized = (size: 'S' | 'M' | 'L') =>
+  const sized = (size: 'S' | 'M') =>
     routedWith(createElement(StepPart, { view: run, step: 'review', size, now: new Date(at), id: `step-${size}` }));
   const slots = (html: string) =>
     [...html.matchAll(/data-(step-head|part-(?:asks|got|said|gave|detail))(?:="([^"]*)")?/g)].map((m) => m[1]);
@@ -2405,10 +2390,6 @@ test("a step's part draws its slots by its size: on the node its head, what it a
   const card = await sized('M');
   assert.deepEqual(slots(card), ['step-head', 'part-asks', 'part-said', 'part-gave']);
   assert.match(card, /data-step-card="true"/, "the modal's card keeps its mark");
-  assert.doesNotMatch(card, /data-step-action/, 'the modal is the reading and the approving: no link to the step page');
-  const whole = await sized('L');
-  assert.deepEqual(slots(whole), ['step-head', 'part-asks', 'part-said', 'part-gave', 'part-detail']);
-  assert.doesNotMatch(whole, /data-step-card/);
 });
 
 test('Check offers a fold that reads all its check printed where the check was filed, and none where it was not', async () => {

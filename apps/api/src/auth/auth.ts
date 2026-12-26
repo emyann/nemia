@@ -53,7 +53,9 @@ export const authHandlers = readsBounded(Api, 'auth', (handlers) =>
       answered(async (s) => {
         const who = grantCallerOf(s.caller);
         const calls = callsOf(spec.resourceAttributes, s);
-        const decisions = await s.inRequest(Effect.forEach(calls, ({ request, held }) => callReviewed(request, who, held)));
+        const decisions = await s.inRequest(
+          Effect.forEach(calls, ({ request, held, everywhere }) => callReviewed(request, who, held, everywhere)),
+        );
         const { userInfo } = reviewOf(s.caller).status;
         return {
           apiVersion: 'nemia/v1',

@@ -21,7 +21,11 @@ const misjudged = (endpoints: readonly AskedEndpoint[]) =>
       const { verb, resource, subresource } = REQUEST_ATTRIBUTES[endpoint as ApiEndpointName];
       const named = takes.includes('name') || takes.includes('runId');
       const params = Object.fromEntries(takes.map((key) => [key, key === 'namespace' ? 'acme' : 'one']));
-      const own = { request: grantRequestOf(endpoint, params, {}, CALLER)?.request, held: callKept(endpoint, { method }) };
+      const own = {
+        request: grantRequestOf(endpoint, params, {}, CALLER)?.request,
+        held: callKept(endpoint, { method }),
+        everywhere: false,
+      };
       const asked = {
         verb,
         resource,

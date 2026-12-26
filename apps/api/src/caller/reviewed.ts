@@ -54,9 +54,10 @@ export const unnamedIn = (asked: ResourceAttributes) => {
 };
 
 /**
- * The request `asked` is as the roles judge it, and whether the person keeps it; none where no rule can name it (`unnamedIn`). Of the
- * endpoints of its words, one whose path takes a factory exactly where one is asked, else any; what that path does not take is not read,
- * since the call could not carry it.
+ * The request `asked` is as the roles judge it, whether the person keeps it, and whether it is asked of every factory (`everywhere`), as
+ * where the path takes a factory and none is asked: a call made always names one there. None where no rule can name it (`unnamedIn`).
+ * Of the endpoints of its words, one whose path takes a factory exactly where one is asked, else any; what that path does not take is
+ * not read, since the call could not carry it.
  * @param asked The call asked about.
  * @param caller Who asks.
  * @param endpoints The endpoints it is found among.
@@ -80,6 +81,7 @@ export const reviewedCallOf = (
         run: null,
       } satisfies GrantRequest as GrantRequest,
       held: true,
+      everywhere: namespace === undefined,
     };
   }
   const verb = asked.verb === 'watch' ? 'list' : asked.verb;
@@ -91,5 +93,9 @@ export const reviewedCallOf = (
   );
   const read = grantRequestOf(found.endpoint, params, asked.verb === 'watch' ? { watch: true } : {}, caller);
   if (read === undefined) return undefined;
-  return { request: read.request satisfies GrantRequest as GrantRequest, held: callKept(found.endpoint, { method: found.method }) };
+  return {
+    request: read.request satisfies GrantRequest as GrantRequest,
+    held: callKept(found.endpoint, { method: found.method }),
+    everywhere: found.takes.includes('namespace') && read.request.factory === null,
+  };
 };

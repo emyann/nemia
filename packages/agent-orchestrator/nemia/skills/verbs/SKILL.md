@@ -313,7 +313,8 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                whether you may do a call, why, and where you may not, the roles that
                                would allow it. Said in the words of a role rule, as create runs/approve
                                or get cards; -n names the factory (default without it), -A asks for
-                               every factory. A gate that names a role: create gates/answer <role>.
+                               every factory. A gate that names a role needs two: create runs/approve
+                               and create gates/answer <role>. A dry run is answered as its write.
                                Exits 0 for yes and 1 for no. The call itself can still refuse for its
                                own reasons
                                each tool's words: tools.md#auth_can-i

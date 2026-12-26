@@ -99,6 +99,6 @@ export class AuthGroup extends HttpApiGroup.make('auth').add(
     error: [BadRequest, Invalid, InternalError],
   }).annotate(
     OpenApi.Description,
-    'Answers whether the caller may do each call it names, and where it may not, the roles that would allow it, and who the caller is. It keeps nothing. It covers the roles, the access modes, the calls the person keeps and a session writing outside its factory; the call itself stays the authority, since it can still refuse for its own reasons. A gate that names a role is asked about as create gates/answer with the name of that role. Answers SelfSubjectAccessReview.',
+    'Answers whether the caller may do each call it names, and where it may not, the roles that would allow it, and who the caller is. It keeps nothing. It covers the roles, the access modes, the calls the person keeps and a session writing outside its factory; the call itself stays the authority, since it can still refuse for its own reasons. The query and body of a call are not asked about, so a dry run is answered as the write it stands for. An answer at a gate that names a role needs two calls allowed: create runs/approve on the run, and create gates/answer with the name of that role. Answers SelfSubjectAccessReview.',
   ),
 ) {}

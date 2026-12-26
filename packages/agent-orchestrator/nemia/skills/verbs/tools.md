@@ -2170,12 +2170,13 @@ Its arguments:
     whether you may do a call, why, and where you may not, the roles that
     would allow it. Said in the words of a role rule, as create runs/approve
     or get cards; -n names the factory (default without it), -A asks for
-    every factory. A gate that names a role: create gates/answer <role>.
+    every factory. A gate that names a role needs two: create runs/approve
+    and create gates/answer <role>. A dry run is answered as its write.
     Exits 0 for yes and 1 for no. The call itself can still refuse for its
     own reasons
 ```
 
-Answers whether the caller may do each call it names, and where it may not, the roles that would allow it, and who the caller is. It keeps nothing. It covers the roles, the access modes, the calls the person keeps and a session writing outside its factory; the call itself stays the authority, since it can still refuse for its own reasons. A gate that names a role is asked about as create gates/answer with the name of that role. Answers SelfSubjectAccessReview.
+Answers whether the caller may do each call it names, and where it may not, the roles that would allow it, and who the caller is. It keeps nothing. It covers the roles, the access modes, the calls the person keeps and a session writing outside its factory; the call itself stays the authority, since it can still refuse for its own reasons. The query and body of a call are not asked about, so a dry run is answered as the write it stands for. An answer at a gate that names a role needs two calls allowed: create runs/approve on the run, and create gates/answer with the name of that role. Answers SelfSubjectAccessReview.
 
 Calls `POST /api/selfsubjectaccessreviews`.
 

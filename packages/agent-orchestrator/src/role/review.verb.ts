@@ -49,9 +49,10 @@ const candidatesFor = Effect.fnUntraced(function* (factory: string | null, who: 
  * @param request What the call asks, in the words a role rule names it.
  * @param who Who asks, of its own call.
  * @param held Whether the person keeps the call.
+ * @param everywhere Whether the call, which names no factory, is asked about in every one (`callJudged`).
  */
-export const callReviewed = Effect.fnUntraced(function* (request: GrantRequest, who: GrantCaller, held: boolean) {
-  const call = yield* callJudged(request, who, held);
+export const callReviewed = Effect.fnUntraced(function* (request: GrantRequest, who: GrantCaller, held: boolean, everywhere: boolean) {
+  const call = yield* callJudged(request, who, held, everywhere);
   const decided = accessDecisionOf(call);
   const unread = Effect.fnUntraced(function* (what: string, cause: Cause.Cause<unknown>) {
     yield* Effect.logWarning(`a call asked about was not reviewed whole, since ${what}: ${Cause.pretty(cause)}`);

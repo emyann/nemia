@@ -218,7 +218,9 @@ test('a role written in the factory is named to who may read it and only said le
   assert.deepEqual([admin.allowed, admin.roles, admin.incomplete], [false, [system, { kind: 'Role', name: 'signer' }], false]);
   const nobody = await decisionOf(NOBODY, gate);
   assert.deepEqual([nobody.allowed, nobody.roles, nobody.incomplete], [false, [system], true]);
-  assert.equal((await decisionOf(SIGNER, gate)).allowed, true);
+  const approve = { ...gate, resource: 'runs', subresource: 'approve', name: 'r-none' } as const;
+  const both = await decisionsOf(SIGNER, gate, approve);
+  assert.deepEqual([both[0]?.allowed, both[1]?.allowed], [true, false], 'the gate is one of the two calls an approval needs');
   assert.equal((await decisionOf(session, gate)).reason, 'PersonKeeps', 'no access mode answers a gate');
 });
 
@@ -240,6 +242,25 @@ test('REFUSED: a resource, a sub-resource and a verb no role rule can name, and 
   assert.deepEqual(await refused([{ ...good, subresource: 'none' }]), [422, 'FieldValueNotSupported', `${at}[0].subresource`]);
   assert.deepEqual(await refused([{ ...good, verb: 'patch' }]), [422, 'FieldValueNotSupported', `${at}[0].verb`]);
   assert.deepEqual(await refused(Array.from({ length: 51 }, () => good)), [422, 'FieldValueInvalid', at]);
+});
+
+test('a call asked of every factory is allowed a session only where each would let it through', async () => {
+  const [create, read] = [
+    { verb: 'create', resource: 'cards' },
+    { verb: 'get', resource: 'cards', name: 'mine' },
+  ] as const;
+  const reasons = async (token: string) => (await decisionsOf(token, create, read)).map((decision) => decision.reason);
+  assert.deepEqual(await reasons(session), ['OutsideFactory', 'FactoryRecords']);
+  const elsewhere = await send('POST', '/api/namespaces/elsewhere/cards', session, { body: 'a note on tides' });
+  assert.equal(causeOf(await elsewhere.json())?.reason, 'Ungranted', 'the create in another factory is refused');
+  assert.deepEqual(await reasons(PERSON_TOKEN), ['RoleGrants', 'RoleGrants']);
+});
+
+test('where the roles that would allow a refused call do not read, the refusal keeps its reason and says its list is not whole', async () => {
+  plantAccess(root, 'cluster_roles', '', 'unreadable', 'not a role');
+  const { evaluationError, ...decision } = await decisionOf(NOBODY, { verb: 'create', resource: 'cards', namespace: 'default' });
+  assert.deepEqual(decision, { allowed: false, reason: 'NoRole', roles: [], incomplete: true });
+  assert.equal(typeof evaluationError, 'string');
 });
 
 test('where the roles do not read, no one is told yes, though the session’s call itself goes through at record', async () => {

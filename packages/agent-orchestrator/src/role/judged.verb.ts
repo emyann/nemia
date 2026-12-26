@@ -5,7 +5,7 @@
  */
 import { Cause, Effect, Exit } from 'effect';
 import type { CallVerdict } from '../../contracts/access-verdict.contract.ts';
-import { accessModeOf } from './access.verb.ts';
+import { accessModeOf, strictestAccessMode } from './access.verb.ts';
 import type { GrantCaller, GrantRequest } from './grant.ts';
 import { grantAnswered } from './grant.verb.ts';
 import { callVerdictOf } from './verdict.ts';
@@ -28,12 +28,15 @@ export type CallJudged =
 /** The verbs of a read: any other is a write, which a session's is refused where it reaches another factory than its own. */
 const READING: readonly string[] = ['get', 'list', 'watch'];
 
-/** The access modes of the factory `request` acts in and of the caller's own factory `own`, read together, as an exit. */
-const modesRead = (request: GrantRequest, own: string | null) =>
+/**
+ * The access modes of the factory `request` acts in, the strictest of all where it is asked of every one (`everywhere`), and of the
+ * caller's own factory `own`, read together, as an exit.
+ */
+const modesRead = (request: GrantRequest, own: string | null, everywhere: boolean) =>
   Effect.gen(function* () {
     const modes = yield* Effect.all({
-      request: accessModeOf(request.factory),
-      caller: request.factory === own ? Effect.succeed(undefined) : accessModeOf(own),
+      request: everywhere ? strictestAccessMode : accessModeOf(request.factory),
+      caller: !everywhere && request.factory === own ? Effect.succeed(undefined) : accessModeOf(own),
     });
     return { request: modes.request, caller: modes.caller ?? modes.request };
   }).pipe(Effect.exit);
@@ -45,8 +48,10 @@ const modesRead = (request: GrantRequest, own: string | null) =>
  * @param request What the call asks, in the words a role rule names it.
  * @param who Who calls.
  * @param held Whether the person keeps the call: refused unless a role grants it, at every mode.
+ * @param everywhere Whether `request`, which names no factory, stands for the call in every one, as only a caller that asks whether it
+ * may do a call can say: a write then reaches past a session's own factory, and one factory at refuse refuses. A call made is in one.
  */
-export const callJudged = Effect.fnUntraced(function* (request: GrantRequest, who: GrantCaller, held: boolean) {
+export const callJudged = Effect.fnUntraced(function* (request: GrantRequest, who: GrantCaller, held: boolean, everywhere = false) {
   const answer = yield* Effect.exit(grantAnswered(request, who));
   if (Exit.isFailure(answer)) {
     const { cause } = answer;
@@ -54,18 +59,19 @@ export const callJudged = Effect.fnUntraced(function* (request: GrantRequest, wh
     const what = `the roles bound to the ${who.kind === 'user' ? 'user' : 'caller'} could not be read`;
     if (Cause.hasInterrupts(cause)) return { ...unread, what, through: true } satisfies CallJudged;
     if (who.kind === 'user') return { ...unread, what, through: false } satisfies CallJudged;
-    const modes = yield* modesRead(request, who.factory);
+    const modes = yield* modesRead(request, who.factory, everywhere);
     const through = !held && Exit.isSuccess(modes) && modes.value.request !== 'refuse' && modes.value.caller !== 'refuse';
     return { ...unread, what, through } satisfies CallJudged;
   }
   const verdictAt = (modes: Parameters<typeof callVerdictOf>[2], outside: boolean) =>
     ({ kind: 'judged', verdict: callVerdictOf(answer.value, who, modes, { held, outside }) }) satisfies CallJudged as CallJudged;
   if (answer.value.decision === 'granted' || who.kind === 'user') return verdictAt({ request: 'record', caller: 'record' }, false);
-  const modes = yield* modesRead(request, who.factory);
+  const modes = yield* modesRead(request, who.factory, everywhere);
   if (Exit.isFailure(modes)) {
     const through = Cause.hasInterrupts(modes.cause);
     const what = "a factory's access mode could not be read";
     return { kind: 'unread', of: 'modes', what, cause: modes.cause, through } satisfies CallJudged;
   }
-  return verdictAt(modes.value, !READING.includes(request.verb) && request.factory !== null && request.factory !== who.factory);
+  const elsewhere = everywhere || (request.factory !== null && request.factory !== who.factory);
+  return verdictAt(modes.value, !READING.includes(request.verb) && elsewhere);
 });

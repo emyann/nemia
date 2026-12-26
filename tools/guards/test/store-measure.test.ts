@@ -502,6 +502,7 @@ test('the heap measure runs a pass that renders an agent and is not refused', ()
   const written = JSON.parse(fs.readFileSync(json, 'utf8')) as HeapMeasure;
   assert.deepEqual(written.refusals, []);
   assert.ok(written.reads.pass !== null);
+  assert.ok(written.reads.stepRead !== null, 'a run whose steps are frozen has a step to read');
   assert.deepEqual(fs.readdirSync(tmp), [], 'nothing was left in the temp folder');
 });
 test('on an empty store the heap measure reports every read, names each memo, and leaves no folder or snapshot behind', () => {

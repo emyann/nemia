@@ -596,10 +596,10 @@ async function stepReads(
   if (id === null) return { stepRead: null, recordLines: null };
   const opened = await fresh();
   const named = (await get(opened.app, `/api/runs/${encodeURIComponent(id)}/record`)) as {
-    record?: { workflow?: readonly { name?: string }[] };
+    record?: { steps?: Readonly<Record<string, unknown>> };
   };
   await opened.runtime.dispose();
-  const step = named.record?.workflow?.[0]?.name;
+  const step = Object.keys(named.record?.steps ?? {}).at(0);
   const at = `/api/runs/${encodeURIComponent(id)}`;
   return {
     stepRead:

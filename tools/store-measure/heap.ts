@@ -162,9 +162,9 @@ async function chosen(root: string, fence: Fence) {
     const id = finishedRun ?? openRun;
     if (id !== null) {
       const named = (await getJson(s.built.app, `/api/runs/${encodeURIComponent(id)}/record`, s.token)) as {
-        record?: { workflow?: { name?: string }[] };
+        record?: { steps?: Readonly<Record<string, unknown>> };
       };
-      step = named.record?.workflow?.[0]?.name ?? null;
+      step = Object.keys(named.record?.steps ?? {}).at(0) ?? null;
     }
     const asked: HeapAsked = {
       listLimit,

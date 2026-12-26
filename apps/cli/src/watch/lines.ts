@@ -3,13 +3,26 @@
  * the bookmark of where it has read to (`bookmarkLine`), the pause standing (`pausedWords`), and the liveness of the api it follows
  * (`livenessWords`), said when its stream drops or cannot connect and when it opens again. Pure.
  */
-import type { FeedStreamLine, Paused } from 'objects';
+import type { EventBlocker, FeedStreamLine, Paused } from 'objects';
 
 /** How the watch prints: as JSON (`--json`), else in words. */
 export type Watched = { json?: boolean };
 
 /**
- * What one line of the feed says, without its time: a run's, the store's, a factory's, or a daemon's.
+ * What blocks, at the end of a line: each recommended fix by its name, and the command that says the reason whole, so the
+ * line stays one. Empty where nothing blocks.
+ * @param blockers What the line says blocks, or undefined where it says none.
+ * @param run The id of the run the line is about.
+ */
+const blockersLine = (blockers: readonly Pick<EventBlocker, 'remedy'>[] | undefined, run: string) => {
+  if (blockers === undefined || blockers.length === 0) return '';
+  const fixes = blockers.flatMap(({ remedy }) => (remedy === undefined ? [] : [remedy]));
+  return `${fixes.length > 0 ? `  · fix: ${fixes.join(', ')}` : ''}  · in full: nemia get runs/${run} -o yaml`;
+};
+
+/**
+ * What one line of the feed says, without its time: a run's, the store's, a factory's, or a daemon's. A step's that says what blocks it
+ * ends with the fix's name and the command that says the reason whole (`blockersLine`).
  * @param l The feed's line, decoded by `FeedStreamLine`.
  */
 const feedSaidWords = (l: FeedStreamLine) => {
@@ -24,7 +37,8 @@ const feedSaidWords = (l: FeedStreamLine) => {
         : l.factory !== undefined
           ? `${l.factory}  —`
           : `pid ${l.daemon}`;
-  return `${head}  ${l.word}${who}${notes.map((n) => `  · ${n}`).join('')}`;
+  const blocks = l.run === undefined ? '' : blockersLine(l.blockers, l.run);
+  return `${head}  ${l.word}${who}${notes.map((n) => `  · ${n}`).join('')}${blocks}`;
 };
 
 /**

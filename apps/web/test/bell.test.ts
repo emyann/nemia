@@ -6,7 +6,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { RunView } from '../src/lib/api/judged.ts';
-import { listedStep, summary } from './run.fixture.ts';
+import { blocked, listedStep, summary } from './run.fixture.ts';
 import { bellHash, bellRows } from '../src/lib/bell.ts';
 import { waitsOnYou } from '../src/lib/factory.ts';
 
@@ -102,6 +102,35 @@ describe("bellRows, bellHash: the waiting bar's rows, their order, what each wai
     assert.equal(row.gate, null);
     assert.equal(bellHash(row), undefined);
     assert.deepEqual(row.waitsFor, ['plan']);
+  });
+  test('a run stopped on a check opens at that step, with the whole of why and the name of its first fix', () => {
+    const base = run('stopped', { status: 'failed', moving: false, waitingOnYou: ['plan', 'build'] });
+    const why = 'Two jobs failed.\n\ntest: a total of no lines is 0';
+    const steps = base.steps.map((step) => (step.name === 'build' ? blocked(step, why, 'Check again') : step));
+    const [row] = bellRuns([{ ...base, steps }]);
+    assert.deepEqual(row.blocks, [{ step: 'build', message: why, fix: 'Check again' }]);
+    assert.equal(bellHash(row), 'step-build');
+  });
+  test('REFUSED: a run at an approval opens at its approval, whatever stops a step before it', () => {
+    const base = atGate('both');
+    const [row] = bellRuns([
+      { ...base, steps: base.steps.map((step) => (step.name === 'plan' ? blocked(step, 'It failed.', null) : step)) },
+    ]);
+    assert.equal(row.gate, 'build');
+    assert.deepEqual(row.blocks, [{ step: 'plan', message: 'It failed.', fix: null }], 'and still says what stops the other');
+  });
+  test('each check of a step that stops it is said, and none that can no longer be acted on, nor of a step whose answer is sent', () => {
+    const base = run('checks', { status: 'failed', moving: false, waitingOnYou: ['build'] });
+    const checkOf = (message: string, pressable = true) =>
+      blocked(listedStep('build', 'failed ✗ check (exit 1)', 1), message, null, pressable).check;
+    const having = (extra: Partial<RunView['steps'][number]>) => [
+      { ...base, steps: base.steps.map((step) => (step.name === 'build' ? { ...step, ...extra } : step)) },
+    ];
+    const checks = [checkOf('one'), checkOf('gone', false), checkOf('two')];
+    const saidOf = (runs: readonly RunView[]) => bellRuns(runs)[0].blocks.map(({ message }) => message);
+    assert.deepEqual(saidOf(having({ check: checks[0], checks })), ['one', 'two']);
+    assert.deepEqual(saidOf(having({ check: checks[1] })), []);
+    assert.deepEqual(saidOf(having({ check: checks[0], pendingAsk: { act: 'retry', at: '2026-10-02T00:00:00.000Z' } })), []);
   });
   test('REFUSED: the bell lists its runs oldest first, whatever order the api answers', () => {
     const newer = atGate('b-new', { createdAt: '2026-10-03T00:00:00.000Z' });

@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { FeedStreamLine } from 'objects';
+import { feedLineWords, type FeedLine } from 'agent-orchestrator';
 import { watchedLine } from '../src/watch/lines.ts';
 
 const at = '2026-11-11T10:02:13.000Z';
@@ -27,10 +28,27 @@ const LINES: ReadonlyArray<readonly [FeedStreamLine, string]> = [
     { at, factory: 'acme', word: 'conflicts pending', note: 'agents/coder.md: choose one' },
     '10:02:13  acme  —  conflicts pending  · agents/coder.md: choose one',
   ],
+  [
+    {
+      at,
+      run: 'r-1',
+      step: 'ship',
+      word: 'failed',
+      blockers: [{ message: 'No label.\n\nPick one.', remedy: 'Label it' }, { message: 'red' }],
+    },
+    '10:02:13  r-1  ship  failed  · fix: Label it  · in full: nemia get runs/r-1 -o yaml',
+  ],
+  [
+    { at, run: 'r-1', step: 'ship', word: 'awaiting condition', blockers: [{ message: 'Queued.\nStill.' }] },
+    '10:02:13  r-1  ship  awaiting condition  · in full: nemia get runs/r-1 -o yaml',
+  ],
 ];
 
 test("the client prints each line of the feed in its words, a factory's headed by its name", () => {
-  for (const [line, words] of LINES) assert.equal(watchedLine(line, 'f0', {}), words, JSON.stringify(line));
+  for (const [line, words] of LINES) {
+    assert.equal(watchedLine(line, 'f0', {}), words, JSON.stringify(line));
+    assert.equal(feedLineWords(line as FeedLine), words, 'the orchestrator prints the same');
+  }
 });
 
 test('under --json a line is printed whole, with the cursor just after it', () => {

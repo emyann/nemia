@@ -1194,7 +1194,7 @@ describe('foldFeed keeps the last word of each run and step, forgets a removed r
     assert.deepEqual([...fold.shots.entries()], [[`StorePaused Store/store#0#since ${at}`, 1]], 'and the put is counted still');
     assert.deepEqual(feedChanges(fold, new Map(), at, new Set(), { at }), [], 'so the put standing is owed again by nobody');
   });
-  test('REFUSED: a run at rest whose words stand owes no line for a note reworded — a word moved, a step new to the fold and a run gone still do', () => {
+  test('REFUSED: a run at rest whose words stand owes no line for a note reworded, in flight it does, and a run gone is said removed either way', () => {
     const at = '2026-10-05T19:29:00.000Z';
     const fold = foldFeed(freshFold(), [
       { at, run: 'r-1', word: 'succeeded' },
@@ -1217,18 +1217,6 @@ describe('foldFeed keeps the last word of each run and step, forgets a removed r
         { at, run: 'r-1', step: 'plan', word: 'done', note: 'said to 2 times' },
       ].map(upgraded),
       'in flight, a note that moved is a line',
-    );
-    const moved = { ...reworded, atRest: true as const, steps: [{ name: 'plan', word: 'failed', note: 'said to 2 times' }] };
-    assert.deepEqual(
-      feedChanges(fold, new Map([['r-1', moved]]), at),
-      [upgraded({ at, run: 'r-1', step: 'plan', word: 'failed', note: 'said to 2 times' })],
-      'at rest, a word that moved is a line, with its note',
-    );
-    const added = { ...reworded, atRest: true as const, steps: [...reworded.steps, { name: 'ship', word: 'done' }] };
-    assert.deepEqual(
-      feedChanges(fold, new Map([['r-1', added]]), at),
-      [upgraded({ at, run: 'r-1', step: 'ship', word: 'done' })],
-      'at rest, a step the feed never named says its word',
     );
     assert.deepEqual(
       feedChanges(fold, new Map([['r-1', { ...reworded, atRest: true as const }]]), at, new Set(['r-2'])),

@@ -9,12 +9,15 @@
 import {
   ANSWER_VIA,
   API_VERSION,
+  CHECK_BLOCKS,
   DEFAULT_NAMESPACE,
   EVENT_SOURCES,
   EVENT_TYPES,
   EVENT_WAITS,
   type Event,
+  EventBlocker,
   INVOLVED_KINDS,
+  isConditionReason,
   WAIT_ON,
 } from 'objects';
 import type { EventNamespace, EventReason } from '../../contracts/event.contract.ts';
@@ -72,6 +75,21 @@ const labelsOf = (line: FeedLine) => {
   return Object.keys(out).length > 0 ? out : undefined;
 };
 
+/** One blocker of a line, as the Event serves it: whole, its reason left out where it is no code of the Schema's. */
+const blockerOf = ({ reason, message, remedy }: EventBlocker) =>
+  ({
+    ...(oneOf(CHECK_BLOCKS, reason) || isConditionReason(reason) ? { reason } : {}),
+    message,
+    ...(remedy === undefined ? {} : { remedy }),
+  }) satisfies EventBlocker;
+
+/** What a line says of a wait on a person, as the Event serves it: what blocks the step, and its two counts, each where the line has it. */
+const askedOf = ({ blockers, questions, toDo }: FeedLine) => ({
+  ...(blockers !== undefined ? { blockers: blockers.map(blockerOf) } : {}),
+  ...(questions !== undefined ? { questions } : {}),
+  ...(toDo !== undefined ? { toDo } : {}),
+});
+
 /**
  * The line `line`, the row `id` of the feed, as an Event: who acted (`actor`) carried where the line says, a person's act's. Its name and
  * its `resourceVersion` are the cursor of its row (`feedCursorText`).
@@ -104,6 +122,7 @@ export const eventOf = (line: FeedLine, id: number) => {
     ...(oneOf(ANSWER_VIA, line.via) ? { via: line.via } : {}),
     ...(line.call !== undefined ? { call: line.call } : {}),
     ...(line.try !== undefined ? { try: line.try } : {}),
+    ...askedOf(line),
     ...(line.request !== undefined ? { request: line.request } : {}),
     ...('actor' in line && line.actor !== undefined ? { actor: line.actor } : {}),
   } satisfies Event;

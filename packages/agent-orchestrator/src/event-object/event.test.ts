@@ -123,6 +123,26 @@ test('a reason this nemia does not know is served Unknown, its type and source t
   assert.equal(event.metadata.resourceVersion, 'f10');
 });
 
+test('what blocks a waiting step is served whole with its counts, a reason that is no code left out, and nothing a line of before did not say', () => {
+  const message = 'No release label.\n\nPick one.';
+  const stopped = {
+    ...v1,
+    step: 'plan',
+    reason: 'CheckFailed',
+    blockers: [
+      { reason: 'NoLabel', message, remedy: 'Label it' },
+      { reason: 'no code', message: 'red' },
+    ],
+    questions: 0,
+    toDo: 2,
+  } as unknown as FeedLine;
+  const event = decode(eventOf(stopped, 10));
+  assert.deepEqual(event.blockers, [{ reason: 'NoLabel', message, remedy: 'Label it' }, { message: 'red' }]);
+  assert.deepEqual([event.questions, event.toDo], [0, 2]);
+  const before = decode(eventOf(v1, 10));
+  for (const key of ['blockers', 'questions', 'toDo']) assert.equal(key in before, false, key);
+});
+
 test("a factory's conflicts line is served as an Event about the factory, in its namespace, its reason and type the table's", () => {
   const signed: FeedLine = {
     at: AT,

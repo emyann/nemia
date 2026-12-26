@@ -24,7 +24,7 @@ export {
 } from './api.ts';
 export { GraphEdge, GraphNode, ObjectGraph } from './graph.ts';
 export { Subscription, SubscriptionList, SubscriptionScope, SubscriptionSpec, SubscriptionStatus } from './subscription.ts';
-export { Event, EventInvolved, EventList, EventRequest } from './event.ts';
+export { Event, EventBlocker, EventInvolved, EventList, EventRequest } from './event.ts';
 export { AnyObjectList, BookmarkObject, WatchedObject, watchEventOf } from './watch.ts';
 export {
   APIResource,

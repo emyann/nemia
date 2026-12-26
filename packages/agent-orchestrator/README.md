@@ -101,7 +101,14 @@ a person's word and not on anything that broke says what `wf decide` says of it 
 rounds, a cap reached). `failed` is kept for a run in which a step's task failed or was stopped, or
 its check refused it or did not finish. A step that signed off blocked has what it needs — its
 closeout's `needs`, made one line and clipped at 200 characters — as the first part of its note,
-`needs: …`, so the question is on the watcher's screen and `wf decide` has it whole. **The daemon is its
+`needs: …`, so the question is on the watcher's screen and `wf decide` has it whole. A step's line that waits on a person says of the
+wait, as fields (`Asked`): `blockers`, each check that did not pass with its `reason`, its whole `message` and the recommended fix by its
+name alone (`remedy`), or the condition left Unknown past its hour, off the derivation the gate reads (`blockersSaid`); and `questions` and
+`toDo`, how many questions and how many other things it asks of the person now, 0 included. The line stays a pointer to the run: it holds no
+question and no command, and printed it ends with the fix's name and `nemia get runs/<run> -o yaml`,
+which says the reason whole even before the check of a condition has ended. While the word stands it is said again where what
+blocks moved, and never for the same stop reworded in its note (`lineOwed`). A line written before has none of the three, and is not said
+again to add them. **The daemon is its
 one writer**: its tick appends a line only where what it judged is not what the feed said last, and a run
 whose record is gone (`wf rm`) gets one `removed`. `up`, once it holds the store, appends one line of its
 own — its pid and `word: "daemon started"`, `reason: "DaemonStarted"`, and how the daemon before it ended:
@@ -5526,6 +5533,8 @@ holding a concurrency slot forever.
 | `src/agents/read.store.ts` | the agents read: every agent a workflow's steps may name, in its own folder and its places (`agentsFor`), the agents of one folder (`loadAgents`) and an agent's version (`agentVersion`), with a person's custom instructions for each (`customInstructionsFile`, `readCustomInstructions`); one level above the bottom of the store's tree, on the skills read alone |
 | `src/daemon/daemon.store.ts` | `tick.json` (the two ceilings, `ceilings` and `lastCeilings`), `tick-stats.json` (what the last pass cost, `recordPassCost` and `lastPassCost`), `tick-recent.json` (the recent passes, `recordRecentPass` and `recentPasses`) and `daemon.json` read, judged by `src/daemon/daemon.ts`, and written: the store taken, held, beaten and let go (`takeStore`, `beat`, `releaseStore`), each stamp with its monotonic reading (`instantNow`) |
 | `src/feed/feed.store.ts` | the feed's table: its rows read and appended to through the Feed door (`FeedDoor`, `feedDoorAt`), a cursor refused where it is no row id, a feed file of before the table imported once (`feedImported`), and this process's one fold of it (`feedPass`) |
+| `src/feed/asked.ts` | what a step's line that waits on a person says of the wait — pure: what blocks it and its two counts (`askedOf`, `askedIn`), and the end of the line as it is printed (`blockersLine`) |
+| `src/feed/line-owed.ts` | whether the feed owes a line, by the word, the note and what blocks (`lineOwed`, proved by `contracts/line-owed.contract.ts`; `owed`) |
 | `src/feed/cursor.ts` | the feed's cursor as a reader holds it — pure, proved by `contracts/feed-cursor.contract.ts`: the text of a row id (`feedCursorText`), and a cursor read against the feed's end as a row, `expired` or `refused` (`feedCursorRead`) |
 | `src/feed/denied-once.ts` | a refused call as the feed's one-shot — pure: `ToolDenied` or `ToolUnchecked` (`denialOnce`), the key every one-shot is counted under (`onceKey`), and the `ToolDenied` lines a call later found unjudged gives back (`takenBack`) |
 | `src/feed/feed.verb.ts` | the feed's one verb and its live readers: a pass's lines, a daemon's start, the teardown sweep's processes ended and the keeper's failing beats written once — appended, logged and published to the process's hub (`emitFeed`, `emitDaemonStarted`, `emitStoreLines`, `FeedHub`, `feedHubLayer`) — and read as they come, from the hub where it can and the file where it must (`followFeed`, `FEED_FOLLOWERS`) |

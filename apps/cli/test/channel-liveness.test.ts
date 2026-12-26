@@ -110,3 +110,11 @@ test('a reconnect names each run and step among the missed lines whose last line
   assert.ok(named[0]?.includes('r-1/plan') && named[0].includes('AwaitingApproval'), named[0]);
   assert.ok(named[1]?.includes('r-2') && named[1].includes('AwaitingAnswer'), named[1]);
 });
+
+test('a step stopped meanwhile says under its line the whole of why, and the name of its fix', () => {
+  const step = eventOf('2026-11-27T02:22:00.000Z', 'Step', 'r-1/ship', 'CheckFailed', 'person');
+  const held = [{ ...step, blockers: [{ message: 'No label.\n\nPick one.', remedy: 'Label it' }] }];
+  const { content } = upNotice({ base: BASE, from: '0', held, restarts: [], zone: ZONE });
+  const [, said = ''] = content.split('- Step r-1/ship');
+  assert.deepEqual(said.split('\n').slice(1), ['', '  No label.', '', '  Pick one.', '  Fix: Label it']);
+});

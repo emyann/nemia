@@ -6,7 +6,8 @@
  * no check of (`Invalid`), a try the step is not on (`Conflict`), a session of the step itself (`Forbidden`, `OwnStep`) and a program
  * of the factory whose `writes:` does not name the condition (`Forbidden`, `unwritten`). Then what the write says is judged
  * (`saidAllowed`): a program that declares its states for the condition gives one of them, and a subject and a link have their forms
- * (`Invalid`). A name that is one of the step's own asks
+ * (`Invalid`); and the ways out it gives go with a False alone, each a command it could run (`remediesAllowed`). A name that is one of the
+ * step's own asks
  * (`x-shape: asks`) is a person's word on a thing to do, kept with who gave it (`askWriteAllowed`).
  */
 import {
@@ -17,6 +18,8 @@ import {
   ConditionReason,
   isConditionLink,
   isConditionSubject,
+  Remedies,
+  type Remedy,
   WRITTEN_CONDITION_STATUSES,
 } from 'objects';
 import { Effect, Schema } from 'effect';
@@ -34,6 +37,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { CallerGiven } from '../caller/caller.model.ts';
 import { conditionSaidRefusal, conditionWriteRefusal } from './condition.ts';
+import { remediesAllowed } from './remedies-allowed.ts';
 
 /**
  * What the program `agent` of the factory `factory` declares of the conditions it writes: which (`writes:`), and the states it gives them
@@ -139,10 +143,10 @@ const askNamed = Effect.fnUntraced(function* (run: Run, spec: StepSpec, conditio
 
 /**
  * Refuses a word on an ask (`askWriteRefused`), each naming the fix: one no person writes (`Forbidden`), one on a wait, which the work it
- * names meets (`Invalid`), one on another try (`Conflict`), and one with `--unblock`, which a check alone takes.
+ * names meets (`Invalid`), one on another try (`Conflict`), and one with `--unblock` or `--remedies`, which a check alone takes.
  */
 const askWriteAllowed = (
-  { runId, step, condition, status, try: n, unblock, caller }: Omit<ConditionInput, 'message' | keyof Said>,
+  { runId, step, condition, status, try: n, unblock, remedies, caller }: Omit<ConditionInput, 'message' | keyof Said>,
   ask: StepAskSaid,
   currentTry: number,
 ) => {
@@ -171,12 +175,13 @@ const askWriteAllowed = (
         message: `${step} is on try ${currentTry}, and this speaks of try ${n}: a thing to do is ticked for the try the step is on. Write it again: ${line} --try ${currentTry}.`,
       }),
     );
-  return unblock === undefined
+  const [key] = [...(unblock === undefined ? [] : ['unblock']), ...(remedies === undefined ? [] : ['remedies'])];
+  return key === undefined
     ? Effect.void
     : Effect.fail(
         new Invalid({
-          details: at('FieldValueInvalid', 'payload.unblock'),
-          message: `--unblock says who unblocks a check, and ${condition} is a thing to do. Leave it out: ${line}.`,
+          details: at('FieldValueInvalid', `payload.${key}`),
+          message: `--${key} says how a check is unblocked, and ${condition} is a thing to do. Leave it out: ${line}.`,
         }),
       );
 };
@@ -196,6 +201,7 @@ export const ConditionInput = Schema.Struct({
   reason: Schema.optionalKey(ConditionReason),
   subject: Schema.optionalKey(Schema.String),
   link: Schema.optionalKey(Schema.String),
+  remedies: Schema.optionalKey(Remedies),
   caller: CallerGiven,
 });
 export type ConditionInput = typeof ConditionInput.Type;
@@ -205,6 +211,12 @@ const saidKept = ({ reason, subject, link }: Said) => ({
   ...(reason === undefined ? {} : { reason }),
   ...(subject === undefined ? {} : { subject }),
   ...(link === undefined ? {} : { link }),
+});
+
+/** What a False's writer gave of its way out as the fields it is kept in, each absent where the writer gave none. */
+const wayOutKept = ({ unblock, remedies }: Pick<ConditionInput, 'unblock' | 'remedies'>) => ({
+  ...(unblock === undefined ? {} : { unblock }),
+  ...(remedies === undefined ? {} : { remedies }),
 });
 
 /** Who writes a condition, as its refusals read them: an agent by its run and step and what its program writes, a person by none. */
@@ -245,13 +257,14 @@ export const CONDITION: Served<
     reason?: ConditionReason;
     subject?: string;
     link?: string;
+    remedies?: Remedy[];
   },
   ConditionInput
 > = {
   ...CONDITION_WORDS,
   input: ConditionInput,
   handler: Effect.fnUntraced(function* (given: ConditionInput) {
-    const { runId, step, condition, status, try: n, message, unblock, caller } = given;
+    const { runId, step, condition, status, try: n, message, unblock, remedies, caller } = given;
     const door = yield* RunDoor;
     if (!(yield* door.runs.exists(RunId.read(runId))))
       return yield* Effect.fail(
@@ -305,7 +318,9 @@ export const CONDITION: Served<
           message: `${step} is on try ${currentTry}, and this speaks of try ${n}: a status is written for the try the step is on. Write it again for try ${currentTry}: nemia condition ${runId} ${step} ${condition} --status ${status} --try ${currentTry}.`,
         }),
       );
-    yield* saidAllowed({ runId, condition, line: `nemia condition ${runId} ${step} ${condition} --status ${status}` }, declared, given);
+    const line = `nemia condition ${runId} ${step} ${condition} --status ${status}`;
+    yield* saidAllowed({ runId, condition, line }, declared, given);
+    yield* remediesAllowed({ runId, line, status, remedies });
     return yield* door.asks.condition(RunId.read(runId), {
       step,
       name: condition,
@@ -314,7 +329,7 @@ export const CONDITION: Served<
       message,
       at: new Date().toISOString(),
       by: caller.kind === 'agent' ? caller.agent : null,
-      ...(unblock === undefined ? {} : { unblock }),
+      ...wayOutKept(given),
       ...saidKept(given),
     });
   }),

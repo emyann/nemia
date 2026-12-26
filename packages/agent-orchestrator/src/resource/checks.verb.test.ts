@@ -1,12 +1,12 @@
 /**
  * What each check of a step serves as its move (`unblock`) and whose memory ended it (`oomKilled`), read off its task's view
- * (`checksIn`): a kill of the machine's, a policy's `FailStep`, a plain exit, a pass, and a condition written False under a policy.
+ * (`checksIn`): a kill of the machine's, a policy's `FailStep`, a plain exit, a pass, and a condition written False under a policy; and
+ * what blocks with its ways out (`blocker`): Nemia's own, the writer's in their place, and none of a check that blocks nothing.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { checksIn } from './checks.verb.ts';
+import { checksIn, type TryRead } from './checks.verb.ts';
 import type { Views } from '../summary/reads.verb.ts';
-import type { StepRecord } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 
 const GI = 1024 ** 3;
@@ -25,9 +25,16 @@ const viewOf = (settled: 'failed' | 'succeeded', exitCode: number, memory?: Reco
 
 const stepOf = (extra: Partial<StepSpec>) => ({ name: 'implement', check: 'npm test', ...extra }) as unknown as StepSpec;
 
+/** The first try of a run, waiting on a person, with nothing written of its conditions. */
+const FIRST: TryRead = {
+  try: 1,
+  conditions: undefined,
+  offered: { runId: 'r-1', namespace: 'shop', current: true, waitsOnPerson: true, pastCap: false },
+};
+
 /** The served check of a step whose one check ran as `view`. */
 const served = (view: ReturnType<typeof viewOf>, extra: Partial<StepSpec> = {}) => {
-  const [check] = checksIn(stepOf(extra), { taskId: 'r-1-implement-check' }, new Map([['r-1-implement-check', view]]), new Map());
+  const [check] = checksIn(stepOf(extra), { taskId: 'r-1-implement-check' }, new Map([['r-1-implement-check', view]]), new Map(), FIRST);
   return { unblock: check?.unblock, oomKilled: check?.oomKilled };
 };
 
@@ -48,8 +55,13 @@ describe('a command check serves the move that unblocks it, and whose memory ran
 describe('a condition written False serves the move retries: reads, the step’s policy on its check’s exit included', () => {
   const written = (unblock?: 'recheck' | 'retry' | 'person') =>
     ({
+      ...FIRST,
       conditions: {
         ci: {
+          step: 'implement',
+          name: 'ci',
+          try: 1,
+          by: null,
           status: 'False',
           message: 'red',
           at: '2026-01-01T00:00:00Z',
@@ -57,7 +69,7 @@ describe('a condition written False serves the move retries: reads, the step’s
           ...(unblock ? { unblock } : {}),
         },
       },
-    }) as unknown as StepRecord;
+    }) satisfies TryRead;
   const conditional = (extra: Partial<StepSpec>, unblock?: 'recheck' | 'retry' | 'person') =>
     checksIn(
       stepOf({ check: undefined, checks: [{ name: 'ci', condition: 'ci', after: [] }], ...extra }),
@@ -70,4 +82,73 @@ describe('a condition written False serves the move retries: reads, the step’s
   test('a policy that names its check’s exit FailStep: a person, as retries: leaves it', () =>
     assert.equal(conditional({ checkFailurePolicy: FAIL_ONE }), 'person'));
   test('its writer’s word: what it says', () => assert.equal(conditional({}, 'recheck'), 'recheck'));
+});
+
+describe('a check that did not pass serves what blocks and the ways out of it', () => {
+  const failed = new Map([['r-1-implement-check', viewOf('failed', 1)]]);
+  const filed = { taskId: 'r-1-implement-check' };
+  const linesOf = (check: ReturnType<typeof checksIn>[number] | undefined) =>
+    check?.blocker?.remedies.map((r) => ('acts' in r ? r.acts.map((a) => a.line) : r.hint));
+
+  test('a command that failed: the step tried again first, then its check, each a command whole', () => {
+    const [check] = checksIn(stepOf({}), filed, failed, new Map(), FIRST);
+    assert.equal(check?.blocker?.reason, 'CheckFailed');
+    assert.deepEqual(linesOf(check), [['nemia retry r-1 implement'], ['nemia retry r-1 implement --recheck']]);
+    assert.equal(check?.blocker?.pressable, true);
+  });
+  test('a step at its cap: another try asks the new one', () => {
+    const [check] = checksIn(stepOf({}), filed, failed, new Map(), { ...FIRST, offered: { ...FIRST.offered, pastCap: true } });
+    assert.deepEqual(linesOf(check)?.[0], ["nemia retry r-1 implement --budget '<amount>'"]);
+  });
+  test('a command that passed blocks nothing', () => {
+    const [check] = checksIn(stepOf({}), filed, new Map([['r-1-implement-check', viewOf('succeeded', 0)]]), new Map(), FIRST);
+    assert.equal(check && 'blocker' in check, false);
+  });
+
+  const waits = stepOf({
+    check: undefined,
+    waitsFor: ['ci', 'pushed'],
+    checks: ['ci', 'pushed'].map((c) => ({ name: c, condition: c })),
+  } as never);
+  const written = (remedies?: NonNullable<TryRead['conditions']>[string]['remedies']) =>
+    ({
+      ...FIRST,
+      conditions: {
+        ci: {
+          step: 'implement',
+          name: 'ci',
+          try: 1,
+          status: 'False',
+          message: 'No release label.',
+          at: '2026-01-01T00:00:00Z',
+          transitionedAt: '2026-01-01T00:00:00Z',
+          by: null,
+          ...(remedies === undefined ? {} : { remedies }),
+        },
+      },
+    }) satisfies TryRead;
+  const label = {
+    name: 'Label it',
+    acts: [{ command: 'label', args: { resource: { value: 'runs/r-1' }, labels: { choice: ['release=minor', 'release=patch'] } } }],
+  };
+
+  test('a wait node: its check run again alone, named where the node has others, and nothing of the one not written', () => {
+    const [ci, pushed] = checksIn(waits, undefined, new Map(), new Map(), written());
+    assert.deepEqual(linesOf(ci), [['nemia retry r-1 implement --recheck --check ci']]);
+    assert.equal(ci?.blocker?.message, 'No release label.');
+    assert.equal(pushed && 'blocker' in pushed, false);
+  });
+  test('its writer’s ways out in place of Nemia’s, one whose command is no more left out', () => {
+    const gone = { name: 'Gone', acts: [{ command: 'no-such-command', args: {} }] };
+    const [ci] = checksIn(waits, undefined, new Map(), new Map(), written([gone, label]));
+    assert.deepEqual(linesOf(ci), [["nemia label runs/r-1 '<release=minor|release=patch>'"]]);
+    const [left] = checksIn(waits, undefined, new Map(), new Map(), written([gone]));
+    assert.deepEqual(linesOf(left), [['nemia retry r-1 implement --recheck --check ci']]);
+  });
+  test('an earlier try: what was written for it, a record that offers nothing, and no condition where none was written', () => {
+    const offered = { ...FIRST.offered, current: false, waitsOnPerson: false };
+    const [ci, pushed] = checksIn(waits, undefined, new Map(), new Map(), { ...written([label]), offered });
+    assert.deepEqual([ci?.condition?.message, ci?.blocker?.pressable], ['No release label.', false]);
+    assert.equal(pushed && 'condition' in pushed, false);
+  });
 });

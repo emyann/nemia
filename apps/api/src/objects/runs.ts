@@ -404,6 +404,7 @@ const written = (at: At & { readonly step: string; readonly condition: string },
         subject: done.subject ?? null,
         link: done.link ?? null,
         unblock: done.unblock ?? null,
+        ...given('remedies', done.remedies),
         ...given('by', done.actor),
       },
     };

@@ -409,7 +409,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                nemia cancel <runId>, and start again.
                                each tool's words: tools.md#route
                                on the port: route
-  nemia condition <runId> [<step>] <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--subject "<words>" [--link <url>]] [--unblock recheck|retry|person]
+  nemia condition <runId> [<step>] <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--subject "<words>" [--link <url>]] [--unblock recheck|retry|person] [--remedies '<json>']
                                write a condition a check of the step waits on (condition: <name> in its checks:): True lets
                                the step go on, False refuses it as a failed check is (it counts against retries:, then waits
                                on you), Unknown leaves it waiting. It speaks of one try of the step: --try, else the try the
@@ -426,6 +426,10 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                machine's memory kill, while retries: has tries left), retry (the step is tried again, told the
                                message) or person (the step waits on you at once, no retry spent). Left out, the check is
                                judged as a command's refusal is.
+                               --remedies: with --status False, the ways out of it as a JSON list, the recommended one first: each a
+                               name with the commands to run (acts: a command and its arguments, each a value, a choice or an open
+                               word) or, where no command is the fix, a hint and a link. The message then says only what went wrong.
+                               Left out, Nemia works them out. nemia decide prints them.
                                <name> may be a thing to do the step asks around its gate (nemia decide lists them): --status True
                                says you did it, and is kept with who and when; --status Unknown takes that back. Only a person
                                writes it, at the gate or once the step is approved; a wait is met by the work it names.

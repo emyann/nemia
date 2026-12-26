@@ -15,8 +15,7 @@ export type CheckWayOut = 'recheck' | 'recheck-mended' | 'retry';
 /** Whether the check has something to get out of: it failed, or it did not finish. */
 const notPassed = (c: CheckFailure) => c.result === 'failed' || c.result === 'unfinished';
 /** Whether the check judged nothing, or its writer says it is only to be run again. */
-const runAgain = (c: CheckFailure) =>
-  c.result === 'unfinished' || c.killedBy === 'machine' || c.written === 'recheck';
+const runAgain = (c: CheckFailure) => c.result === 'unfinished' || c.killedBy === 'machine' || c.written === 'recheck';
 /** Whether a person mends it: its writer says so, or the step's `checkFailurePolicy:` does where no writer spoke. */
 const persons = (c: CheckFailure) => !runAgain(c) && (c.written === 'person' || (c.written === null && c.action === 'FailStep'));
 

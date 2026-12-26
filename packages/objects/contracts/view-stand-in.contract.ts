@@ -19,7 +19,8 @@ export type WrittenPart = {
 
 /**
  * What is drawn in a node's place: the node itself, Nemia's own node for the field its key draws (`field`), a plain column of the nodes it
- * holds (`column`), Nemia's own node for the field it binds (`bound`), or nothing.
+ * holds, under any field it binds that the view draws nowhere else (`column`), Nemia's own node for the field it binds (`bound`), or
+ * nothing.
  */
 export type StandIn = 'itself' | 'field' | 'column' | 'bound' | 'nothing';
 

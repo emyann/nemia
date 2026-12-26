@@ -33,5 +33,9 @@ test("fieldReadOf: a schema's type words, its enum and an array's items, each wo
   assert.equal(widgetOf(fieldReadOf({ type: 'array', items: { type: 'object' } }, null)), 'items');
   const either = { anyOf: [{ type: 'object' }, { type: 'object' }, { type: 'null' }] };
   assert.equal(widgetOf(fieldReadOf({ type: 'array', items: either }, null)), 'items', 'a list whose items are one of several objects');
+  const beside = { type: 'object', anyOf: [{ required: ['file'] }, { required: ['line'] }] };
+  assert.equal(widgetOf(fieldReadOf({ type: 'array', items: beside }, null)), 'items', 'a type said beside the branches');
+  const nullable = { anyOf: [{ type: 'array', items: { type: 'object' } }, { type: 'null' }] };
+  assert.equal(widgetOf(fieldReadOf(nullable, null)), 'items', 'a list that may be null, by branches');
   assert.equal(widgetOf(fieldReadOf({ anyOf: [{ type: 'string' }] }, null)), 'json');
 });

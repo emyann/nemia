@@ -1,11 +1,12 @@
 /**
  * Which keys of a list's objects name one of them, and which one is its tag (`itemKeysOf`, proved by
- * `contracts/item-keys.contract.ts`), and a list's schema read into the keys that choice is made from (`keysDeclared`). Both read the
- * schema alone, never an item, so every surface names an item the same way. Pure.
+ * `contracts/item-keys.contract.ts`), and a list's schema read into the keys that choice is made from (`keysDeclared`), or into every key
+ * an author may name one by (`itemKeysSaid`). Each reads the schema alone, never an item, so every surface names an item the same way.
+ * Pure.
  */
 import { isObject } from 'effect/Predicate';
 import type { ItemKey, ItemKeysOf } from '../contracts/item-keys.contract.ts';
-import { branchesOf, branchTypesOf, widgetOf } from './field-widget.ts';
+import { branchesOf, branchTypesOf, itemBranchesOf, widgetOf } from './field-widget.ts';
 
 /**
  * The keys that name an item, the first text and a number declared right after it, and the key of its tag, the first that lists its words.
@@ -31,19 +32,30 @@ const listsWords = (schema: unknown) => {
 /** The `properties` of an object's schema; none where it declares none. */
 const propertiesOf = (schema: unknown) => (isObject(schema) && isObject(schema.properties) ? { ...schema.properties } : {});
 
+/** The objects an item of the list `schema` may be, each by the keys it declares; an item that may be null aside. */
+const objectsIn = (schema: unknown) =>
+  itemBranchesOf(schema)
+    .filter((branch) => !(isObject(branch) && branch.type === 'null'))
+    .map(propertiesOf);
+
 /**
  * The keys a list's schema declares for its items, each with the widget it picks, in the order it declares them; of items that may be one
  * of several objects, the keys every one of them declares, in the first one's order.
  * @param schema The list's JSON Schema; anything that declares no items reads as no keys.
  */
 export function keysDeclared(schema: unknown) {
-  const items = branchesOf(isObject(schema) ? schema.items : undefined).filter((branch) => !(isObject(branch) && branch.type === 'null'));
-  const [first = {}, ...rest] = items.map(propertiesOf);
+  const [first = {}, ...rest] = objectsIn(schema);
   return Object.keys(first)
     .filter((name) => rest.every((properties) => Object.hasOwn(properties, name)))
     .map((name) => {
       const said = [first, ...rest].map((properties) => (properties as Record<string, unknown>)[name]);
-      const read = { shape: null, types: branchTypesOf({ anyOf: said }), enumerated: said.every(listsWords), items: [] };
+      const read = { shape: null, types: branchTypesOf(said.flatMap(branchesOf)), enumerated: said.every(listsWords), items: [] };
       return { name, widget: widgetOf(read) } satisfies ItemKey;
     });
 }
+
+/**
+ * Every key a list's schema declares for an item, those of any one of the objects an item may be: what an author may name an item by.
+ * @param schema The list's JSON Schema; anything that declares no items reads as no keys.
+ */
+export const itemKeysSaid = (schema: unknown) => [...new Set(objectsIn(schema).flatMap((properties) => Object.keys(properties)))];

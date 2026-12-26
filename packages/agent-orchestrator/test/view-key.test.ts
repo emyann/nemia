@@ -97,9 +97,9 @@ describe('a node of `Items` names its items by keys its list declares', () => {
     required: ['file', 'kind'],
     additionalProperties: false,
   };
-  const load = (name: string[], tag: string | null) => {
+  const load = (name: string[], tag: string | null, items: unknown = named) => {
     const node = { type: 'Items', props: { items: { $state: '/output/found' }, name, tag }, children: [] };
-    return parseWorkflow('a', STEP, reading({ 'x.schema.json': listed(named), 'x.view.json': viewOf(['x'], { x: node }) }));
+    return parseWorkflow('a', STEP, reading({ 'x.schema.json': listed(items), 'x.view.json': viewOf(['x'], { x: node }) }));
   };
   test('accepted: keys it declares', () => {
     assert.ok(load(['file'], 'kind').output?.view);
@@ -108,6 +108,16 @@ describe('a node of `Items` names its items by keys its list declares', () => {
   test('REFUSED: a name or a tag no item declares', () => {
     refusesView(() => load(['path'], 'kind'));
     refusesView(() => load(['file'], 'state'));
+  });
+  test('an item of several objects is read as the default view reads it: branches in branches, and what is said beside them', () => {
+    const one = (key: string) => ({
+      type: 'object',
+      properties: { [key]: { type: 'string' } },
+      required: [key],
+      additionalProperties: false,
+    });
+    assert.ok(load(['a'], null, { anyOf: [{ anyOf: [one('a'), one('b')] }, one('c')] }).output?.view);
+    refusesView(() => load(['path'], null, { ...named, anyOf: [{ required: ['file'] }, { required: ['kind'] }] }));
   });
 });
 

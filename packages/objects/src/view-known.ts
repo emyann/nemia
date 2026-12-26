@@ -39,8 +39,8 @@ const fieldsBound = (props: AuthoredElement['props']) => [
 const ROOT_KEY = 'known-root';
 
 /**
- * What the node at `key` gives its place to: itself as it is drawn (`kept`), or the keys listed where it was (`instead`), given the keys
- * the view places (`placed`).
+ * What the node at `key` gives its place to: itself as it is drawn (`kept`), or the keys listed where it was (`instead`), with the
+ * fields it now places (`reads`), given the keys the view places (`placed`).
  */
 const placeOf = (key: string, element: AuthoredElement, placed: ReadonlySet<string>) => {
   const undrawn = fieldsBound(element.props)
@@ -52,15 +52,17 @@ const placeOf = (key: string, element: AuthoredElement, placed: ReadonlySet<stri
     holds: element.children.length > 0,
     bindsUndrawn: undrawn.length > 0,
   });
-  if (standIn === 'itself') return { kept: element, instead: null };
-  if (standIn === 'column') return { kept: { type: 'Stack', props: {}, children: element.children }, instead: null };
-  return { kept: null, instead: standIn === 'field' ? [key] : standIn === 'bound' ? undrawn : [] };
+  if (standIn === 'itself') return { kept: element, instead: null, reads: [] };
+  if (standIn === 'column')
+    return { kept: { type: 'Stack', props: {}, children: [...undrawn, ...element.children] }, instead: null, reads: undrawn };
+  const instead = standIn === 'field' ? [key] : standIn === 'bound' ? undrawn : [];
+  return { kept: null, instead, reads: instead };
 };
 
 /**
  * `view` with each node of an unknown part replaced: a field's own node, by the field placed by name; one that holds others, by a column
- * of them; one bound to a field the view places nowhere, by that field in the same spot; and any other by nothing. A view whose parts are
- * all known is answered as it is.
+ * of the fields it binds that the view places nowhere, then of them; one bound to a field the view places nowhere, by that field in the
+ * same spot; and any other by nothing. A view whose parts are all known is answered as it is.
  * @param view The view, as its step froze it.
  */
 export function knownViewOf(view: Written) {
@@ -71,10 +73,8 @@ export function knownViewOf(view: Written) {
   for (const [key, element] of elements) {
     const place = placeOf(key, element, placed);
     if (place.kept !== null) kept.push([key, place.kept]);
-    else {
-      instead.set(key, place.instead);
-      for (const field of place.instead) placed.add(field);
-    }
+    else instead.set(key, place.instead);
+    for (const field of place.reads) placed.add(field);
   }
   if (instead.size === 0 && kept.every(([key, element]) => view.elements[key] === element)) return view;
   const known = Object.fromEntries(

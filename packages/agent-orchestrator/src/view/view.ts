@@ -9,7 +9,7 @@
  * is refused here (`viewChecked`). Pure.
  */
 import { defineCatalog, defineSchema, evaluateStaticSpec, type ResolvedNode, type Spec } from '@json-render/core';
-import type { FieldShape, ViewElement, ViewPart, ViewPartProps } from 'objects';
+import { itemKeysSaid, type FieldShape, type ViewElement, type ViewPart, type ViewPartProps } from 'objects';
 import { z } from 'zod';
 import { WorkflowError, type FileCause, type StepOutput, type StepView } from '../step/step.ts';
 import type { ViewUse } from '../../contracts/view-refusals.contract.ts';
@@ -231,16 +231,6 @@ const mayList = (schema: unknown): boolean => {
   return schema.type === undefined || [schema.type].flat().includes('array');
 };
 
-/** The keys the items of a list's schema declare, those of each branch where an item may be one of several; none where it declares none. */
-const itemKeysIn = (schema: unknown) => {
-  const branches = (of: unknown) => {
-    const held = isRecord(of) ? (of.anyOf ?? of.oneOf) : undefined;
-    return Array.isArray(held) ? (held as unknown[]) : [of];
-  };
-  const objects = branches(isRecord(schema) ? schema.items : undefined);
-  return [...new Set(objects.flatMap((one) => (isRecord(one) && isRecord(one.properties) ? Object.keys(one.properties) : [])))];
-};
-
 /**
  * What is wrong with the keys a node of `Items` names and tags its items by, and the fix, each said after the node's name: one the items'
  * schema does not declare. None where the node is of another part, or the list it is bound to declares no keys.
@@ -250,7 +240,7 @@ const keyFaults = (node: ReturnType<typeof writtenNodeOf>, properties: StepOutpu
   const [, output, token, ...under] = (pathOf(node.props.items) ?? '').split('/');
   if (output !== 'output' || token === undefined || under.length > 0) return [];
   const field = token.replaceAll('~1', '/').replaceAll('~0', '~');
-  const declared = itemKeysIn(properties[field]);
+  const declared = itemKeysSaid(properties[field]);
   if (declared.length === 0) return [];
   const { name, tag } = node.props;
   return [...(Array.isArray(name) ? (name as unknown[]) : []), tag]

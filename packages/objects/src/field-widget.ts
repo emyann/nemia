@@ -3,6 +3,7 @@
  * (`widgetOf`, proved by `contracts/field-widget.contract.ts`), and the field as that choice reads it, from the schema a closeout
  * carries and the shape its `x-shape` named (`fieldReadOf`). Pure.
  */
+import { isObject } from 'effect/Predicate';
 import type { JsonType, WidgetOf } from '../contracts/field-widget.contract.ts';
 import type { FieldShape } from './words.ts';
 
@@ -47,25 +48,49 @@ function typesOf(schema: unknown) {
   return JSON_TYPES.filter((t) => words.includes(t));
 }
 
+/** One branch of a schema with what the schema says beside its branches (`said`): the branch's own word where both say one, key by key. */
+const branchWith = (said: Record<string, unknown>, branch: unknown) => {
+  if (!isObject(branch)) return said;
+  const narrowed: Record<string, unknown> = { ...said, ...branch };
+  if (!isObject(said.properties) || !isObject(branch.properties)) return narrowed;
+  const keys: Record<string, unknown> = { ...said.properties };
+  for (const [key, schema] of Object.entries(branch.properties))
+    keys[key] = isObject(keys[key]) ? branchWith({ ...keys[key] }, schema) : schema;
+  return { ...narrowed, properties: keys };
+};
+
 /**
- * The schemas a value of `schema` may be one of: each branch of its `anyOf` or `oneOf`, a branch's own branches among them, or itself.
+ * The schemas a value of `schema` may be one of: each branch of its `anyOf` or `oneOf`, with what the schema says beside them, a branch's
+ * own branches among them; or itself.
  * @param schema A JSON Schema.
  */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
 export function branchesOf(schema: unknown): unknown[] {
-  const { anyOf, oneOf } = typeof schema === 'object' && schema !== null ? (schema as { anyOf?: unknown; oneOf?: unknown }) : {};
-  const branches: unknown = anyOf ?? oneOf;
-  return Array.isArray(branches) ? branches.flatMap(branchesOf) : [schema];
+  if (!isObject(schema)) return [schema];
+  const said: Record<string, unknown> = { ...schema };
+  const word = Array.isArray(said.anyOf) ? 'anyOf' : 'oneOf';
+  const { [word]: branches, ...beside } = said;
+  return Array.isArray(branches) ? branches.flatMap((branch) => branchesOf(branchWith(beside, branch))) : [schema];
 }
 
 /**
- * The `type` words of a schema, those of each of its branches where it has some; none where a branch names no type, since its values may
- * then be anything.
- * @param schema A JSON Schema.
+ * The `type` words of the schemas a value may be one of; none where one names no type, since its values may then be anything.
+ * @param branches The schemas, as `branchesOf` reads them.
  */
-export function branchTypesOf(schema: unknown) {
-  const types = branchesOf(schema).map(typesOf);
+export function branchTypesOf(branches: readonly unknown[]) {
+  const types = branches.map(typesOf);
   return types.some((words) => words.length === 0) ? [] : JSON_TYPES.filter((t) => types.some((words) => words.includes(t)));
+}
+
+/**
+ * The schemas an item of a list may be one of, each branch of its items; none for a schema that is not a list's. A list that may be null,
+ * by its `type` or by a branch, is a list.
+ * @param schema The list's JSON Schema.
+ */
+export function itemBranchesOf(schema: unknown) {
+  const lists = branchesOf(schema);
+  if (!only(branchTypesOf(lists), 'array')) return [];
+  return lists.filter((list) => typesOf(list).includes('array')).flatMap((list) => branchesOf(isObject(list) ? list.items : undefined));
 }
 
 /**
@@ -76,12 +101,11 @@ export function branchTypesOf(schema: unknown) {
  * @param shape The shape the field's `x-shape` named, or null for none.
  */
 export function fieldReadOf(schema: unknown, shape: FieldShape | null) {
-  const object = typeof schema === 'object' && schema !== null ? (schema as { enum?: unknown; items?: unknown }) : {};
-  const types = typesOf(schema);
+  const items = itemBranchesOf(schema);
   return {
     shape,
-    types,
-    enumerated: Array.isArray(object.enum),
-    items: types.includes('array') ? branchTypesOf(object.items) : [],
+    types: items.length > 0 ? branchTypesOf(branchesOf(schema)) : typesOf(schema),
+    enumerated: isObject(schema) && 'enum' in schema && Array.isArray(schema.enum),
+    items: branchTypesOf(items),
   };
 }

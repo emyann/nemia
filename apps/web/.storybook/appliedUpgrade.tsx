@@ -42,10 +42,15 @@ export const sections = (root: HTMLElement) =>
  * What a story of a newer release is given: the tab of a factory behind it, over an upgrade endpoint that answers `plan`.
  * @param width The column's width in pixels.
  * @param plan What the dry run answers.
- * @param refusal The api's words refusing the filing; none files it.
- * @param dry What refuses a dry run that does not ask its add-ons moved; none for nothing.
+ * @param refusal What refuses the filing; none files it.
+ * @param dry What refuses a dry run; none for nothing.
  */
-export const newer = (width: number, plan: ReturnType<typeof upgradePlan>, refusal?: string, dry?: DryRefusal) => ({
+export const newer = (
+  width: number,
+  plan: ReturnType<typeof upgradePlan>,
+  refusal?: Parameters<typeof upgradeHandler>[1],
+  dry?: DryRefusal,
+) => ({
   tags: ['network'],
   parameters: { msw: { handlers: [upgradeHandler(plan, refusal, dry)] } },
   render: ({ width }: Width) => shaped(appliedSeeded(millFactory(), { builtin: BUILTIN('2.1.0') }), width),

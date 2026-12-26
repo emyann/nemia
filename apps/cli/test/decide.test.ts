@@ -1,7 +1,8 @@
 /**
  * `nemia decide`, a verb of the client's own, on a stub server that answers `GET /api/health` and `GET /api/runs/:runId/decision` as the
- * api does (`objects`' `RunDecision`): the screen printed off the read, the commands numbered; at a terminal the one picked run as the
- * client runs that verb, its placeholder asked first, a `git` one printed and never run; off a terminal nothing run; every diff asked
+ * api does (`objects`' `RunDecision`): the screen printed off the read, the fixes of what stops it and its commands one
+ * numbered list; at a terminal the one picked run as the client runs each verb, what it leaves open asked first and a yes where it is
+ * confirmed, stopping at the first that fails, a `git` one printed and never run; off a terminal nothing run; every diff asked
  * whole (`?diffs=*`). `--sensitive <globs>` sent as the read's `?sensitive=`, and refused with no glob or given twice, exit
  * 2, before any read.
  */
@@ -28,6 +29,12 @@ const used = {
   peak: null,
   rebuilt: 0,
 };
+
+/** An act as the api serves it, its line and its call worked out by it. */
+const act = (command: string, args: Record<string, unknown>, line: string) => ({ command, args, line, call: null });
+const v = (value: string | boolean) => ({ value });
+/** A stop as the api serves it, its fixes each a name and its acts, or a hint. */
+const stop = (reason: string, message: string, remedies: unknown[]) => ({ reason, message, remedies, pressable: true });
 
 /** What the stub answers for each run: one with something to decide, one waiting on another. */
 const DECISIONS: Record<string, unknown> = {
@@ -56,9 +63,25 @@ const DECISIONS: Record<string, unknown> = {
     skills: [],
     unloaded: null,
     commands: [
-      { label: 'approve', command: 'nemia approve r-1 plan', said: 'lets what follows be filed', step: 'plan' },
-      { label: 'send back', command: 'nemia retry r-1 plan --message "<objection>"', said: null, step: 'plan' },
-      { label: 'merge it', command: 'git -C /repo merge --no-ff wf/r-1/plan', said: null, step: null },
+      {
+        label: 'approve',
+        command: 'nemia approve r-1 plan',
+        act: act('approve', { runId: v('r-1'), step: v('plan') }, 'nemia approve r-1 plan'),
+        said: 'lets what follows be filed',
+        step: 'plan',
+      },
+      {
+        label: 'send back',
+        command: "nemia retry r-1 plan --message '<objection>'",
+        act: act(
+          'retry',
+          { runId: v('r-1'), step: v('plan'), message: { open: 'objection' } },
+          "nemia retry r-1 plan --message '<objection>'",
+        ),
+        said: null,
+        step: 'plan',
+      },
+      { label: 'merge it', command: 'git -C /repo merge --no-ff wf/r-1/plan', act: null, said: null, step: null },
     ],
     awaiting: { branches: ['wf/r-1/plan'], direct: false },
     collisions: null,
@@ -67,9 +90,44 @@ const DECISIONS: Record<string, unknown> = {
     waiting: {
       runs: [{ run: 'r-1', missing: false, cancelledAt: null, failed: false }],
       word: 'waiting on r-1',
-      advice: 'nothing to decide yet',
+      message: 'nothing to decide yet',
+      blockers: [],
       waitingOnYou: false,
     },
+  },
+};
+
+/** r-4, past its budget with a git merge beside its fixes; r-5, waiting on a run that failed. */
+const blockedOn = {
+  step: 'plan',
+  blocker: stop('OverBudget', 'Its session failed, and its tries have cost $4.00 of its $3 budget.', [
+    {
+      name: 'Raise its budget and go on',
+      acts: [
+        act('retry', { runId: v('r-4'), step: v('plan'), budget: { open: 'amount' } }, "nemia retry r-4 plan --budget '<amount>'"),
+        act('cancel', { runId: v('r-4') }, 'nemia cancel r-4'),
+      ],
+    },
+    { name: 'Allow the call in a new run', hint: 'Add Bash(pytest:*) to its allowedTools:.' },
+  ]),
+};
+DECISIONS['r-4'] = {
+  ...(DECISIONS['r-1'] as object),
+  blockers: [blockedOn],
+  commands: [{ label: 'merge it', command: 'git -C /repo merge x', act: null, said: null, step: null }],
+};
+DECISIONS['r-5'] = {
+  waiting: {
+    runs: [{ run: 'r-1', missing: false, cancelledAt: null, failed: true }],
+    word: 'waiting on r-1 (failed)',
+    message: null,
+    blockers: [
+      stop('RunFailed', 'r-1 failed, and a failed run does not succeed on its own.', [
+        { name: 'Go on without it', acts: [act('release', { runId: v('r-1') }, 'nemia release r-1')] },
+        { name: 'Cancel this run', acts: [act('cancel', { runId: v('r-5') }, 'nemia cancel r-5')] },
+      ]),
+    ],
+    waitingOnYou: true,
   },
 };
 
@@ -106,7 +164,7 @@ fs.writeFileSync(path.join(root, 'daemon.json'), JSON.stringify({ url: `http://1
 const env = { ...ambient(), WF_ROOT: root, NEMIA_DAEMON_START: 'off' };
 
 /** An io whose output is kept, its input the lines given, and every command run recorded. */
-function ioOf(interactive: boolean, lines: readonly string[] = []) {
+function ioOf(interactive: boolean, lines: readonly string[] = [], code = 0) {
   const input = new PassThrough();
   input.end(lines.map((line) => `${line}\n`).join(''));
   const output = new PassThrough();
@@ -119,7 +177,7 @@ function ioOf(interactive: boolean, lines: readonly string[] = []) {
     interactive,
     run: async (argv) => {
       ran.push(argv);
-      return 0;
+      return code;
     },
   };
   return { io, ran, said: () => said };
@@ -144,7 +202,7 @@ test('off a terminal, the screen of the decision is printed off the api read, it
 });
 
 test('at a terminal, the command picked runs as the client runs that verb, its placeholder asked first', async () => {
-  const { io, ran } = ioOf(true, ['2', 'too broad']);
+  const { io, ran } = ioOf(true, ['2', 'too broad', 'yes']);
   assert.equal(await decide(['r-1'], io.run, io, env), 0);
   assert.deepEqual(ran, [['retry', 'r-1', 'plan', '--message', 'too broad']]);
 });
@@ -157,6 +215,48 @@ test('at a terminal, a git command picked is printed for the person and never ru
   const none = ioOf(true, ['']);
   assert.equal(await decide(['r-1'], none.io.run, none.io, env), 0);
   assert.deepEqual(none.ran, []);
+});
+
+test('the fixes are numbered first and the commands on from them, a hint beside them with no number', async () => {
+  const { io, said } = ioOf(false);
+  assert.equal(await decide(['r-4'], io.run, io, env), 0);
+  const lines = said().split('\n');
+  const from = lines.indexOf('  plan is stopped (OverBudget)');
+  assert.deepEqual(lines.slice(from + 1, from + 9), [
+    '    Its session failed, and its tries have cost $4.00 of its $3 budget.',
+    '    1. Raise its budget and go on  (recommended)',
+    "      nemia retry r-4 plan --budget '<amount>'",
+    '      nemia cancel r-4',
+    '    Allow the call in a new run',
+    '      Add Bash(pytest:*) to its allowedTools:.',
+    '',
+    '  2. merge it: git -C /repo merge x',
+  ]);
+});
+
+test('a fix picked asks its amount, then runs its commands in order, once confirmed, and stops at the first that fails', async () => {
+  const both = ioOf(true, ['1', '9', 'yes']);
+  assert.equal(await decide(['r-4'], both.io.run, both.io, env), 0);
+  assert.deepEqual(both.ran, [
+    ['retry', 'r-4', 'plan', '--budget', '9'],
+    ['cancel', 'r-4'],
+  ]);
+  const failing = ioOf(true, ['1', '9', 'yes'], 3);
+  assert.equal(await decide(['r-4'], failing.io.run, failing.io, env), 3);
+  assert.equal(failing.ran.length, 1, 'the second is not run after the first failed');
+  const unsure = ioOf(true, ['1', '9', '']);
+  assert.equal(await decide(['r-4'], unsure.io.run, unsure.io, env), 0);
+  assert.deepEqual(unsure.ran, [], 'no yes, nothing run');
+  const wordy = ioOf(true, ['1', 'a lot']);
+  await assert.rejects(decide(['r-4'], wordy.io.run, wordy.io, env), (err: unknown) => err instanceof Refused && err.code === 2);
+  assert.deepEqual(wordy.ran, []);
+});
+
+test('a run waiting on one that failed is offered its ways on, picked as any other', async () => {
+  const { io, ran, said } = ioOf(true, ['1', 'yes']);
+  assert.equal(await decide(['r-5'], io.run, io, env), 0);
+  assert.match(said(), /1\. Go on without it {2}\(recommended\)\n\s+nemia release r-1/);
+  assert.deepEqual(ran, [['release', 'r-1']]);
 });
 
 test('a run waiting on another says what it waits on, and offers nothing', async () => {
@@ -201,20 +301,29 @@ const holding = {
   at: '2026-11-13T10:00:00.000Z',
   runs: [],
   word: 'held',
-  advice: 'nemia hold r-3 --off lifts it',
-  waitingOnYou: true,
+  message: 'nothing of r-3 is filed until a person lifts it',
+  blockers: [],
+  waitingOnYou: false,
 };
 
 test('the decision of a run that is no choice yet is said in its words, its hold, the cap that holds it, or why nothing is left', () => {
-  const waiting = { runs: [], word: 'waiting on r-1', advice: 'nothing to decide yet', waitingOnYou: false };
+  const waiting = { runs: [], word: 'waiting on r-1', message: 'nothing to decide yet', blockers: [], waitingOnYou: false };
   assert.deepEqual(decisionLines('r-3', { waiting, holding }), [
     'r-3',
     '',
     '  waiting on r-1',
     '  nothing to decide yet',
-    '  held as well — nemia hold r-3 --off lifts it',
+    '  held as well',
+    '  nothing of r-3 is filed until a person lifts it',
+    '  nemia hold r-3 --off lifts it',
   ]);
-  assert.deepEqual(decisionLines('r-3', { holding }), ['r-3', '', '  held', '  nemia hold r-3 --off lifts it']);
+  assert.deepEqual(decisionLines('r-3', { holding }), [
+    'r-3',
+    '',
+    '  held',
+    '  nothing of r-3 is filed until a person lifts it',
+    '  nemia hold r-3 --off lifts it',
+  ]);
   assert.deepEqual(decisionLines('r-3', { running: true, held: { inFlight: 2, cap: 2 } }), [
     'r-3',
     '',

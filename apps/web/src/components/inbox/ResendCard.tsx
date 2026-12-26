@@ -34,7 +34,12 @@ export function ResendCard({
     onMutate: () => onRefused(null),
     onError: (error, to) =>
       onRefused(
-        refusalOf(error, { command: 'inbox resend', keys: ['workflow'], make: (picked) => send.mutate(pickOf(picked, 'workflow') ?? to) }),
+        refusalOf(error, {
+          command: 'inbox resend',
+          keys: ['workflow'],
+          holds: ['name'],
+          make: (picked) => send.mutate(pickOf(picked, 'workflow') ?? to),
+        }),
       ),
     onSuccess: setAnswer,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['inbox'] }),

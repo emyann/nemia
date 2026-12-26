@@ -32,8 +32,6 @@ import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { Retry } from '../retry/index.ts';
 import { stepRaise } from '../retry/index.ts';
 import { gatesOf, stepStatus } from '../status/status.ts';
-import { sendBackOf } from '../merge/merge.ts';
-import { mergeReads } from '../merge/merge.verb.ts';
 import { budgetWord } from '../money/money.ts';
 import { runInputGraph } from '../summary/graph.ts';
 import { bare, tryOf } from '../summary/reads.verb.ts';
@@ -63,6 +61,7 @@ import { setupOf } from '../setup/index.ts';
 import { teardownOf } from '../teardown/index.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
 import { commandWordsIn } from '../resource/tries.verb.ts';
+import { stepStop } from '../step-stop/step-stop.verb.ts';
 import { currentOf, raiseReads, runReading, type RunReading, stepReading, triesIn, triesReading } from './read.verb.ts';
 import { saidOf } from '../say/say.ts';
 
@@ -256,16 +255,10 @@ const stepWord = ({ run, steps, views, judged }: StepAt, name: string) => {
   return stepStatus(bare(name), run, reads.phaseOf, reads.closeoutOf, reads.askedCloseout, steps, judged.spendOf, reads.verdictOf);
 };
 
-/**
- * The loop a failed step's work can be sent back to, as the step serves it (`sendBackOf`): nothing where the step did not fail, where no
- * loop is before it, or where a round or a merge of that loop is already due.
- */
-const sendBackIn = ({ run, steps, views, judged }: StepAt, step: StepSpec | undefined) => {
-  const reason = step && judged.codes.get(step.name)?.reason;
-  if (!step || (reason !== 'CheckFailed' && reason !== 'Failed')) return {};
-  const { phaseOf, closeoutOf, askedCloseout, verdictOf } = raiseReads(run, views, steps);
-  const sendBack = sendBackOf(steps, run, step, mergeReads(steps, run, phaseOf, closeoutOf, askedCloseout, judged.spendOf, verdictOf), []);
-  return sendBack === null || judged.roundDue.has(sendBack.step) ? {} : { sendBack };
+/** What stops the step for itself, as the step serves it (`stepStop`): nothing where nothing of its own does. */
+const stopIn = (at: StepAt, name: string) => {
+  const blocker = stepStop(at.judged, name);
+  return blocker === undefined ? {} : { blocker };
 };
 
 /**
@@ -407,7 +400,7 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
       at.judgedItems,
       at.costs,
     ),
-    ...sendBackIn(at, judgedStep),
+    ...stopIn(at, name),
     ...nowIn(at, judgedStep),
     said: taskId ? (views.get(taskId)?.state.said ?? []).map(saidOf) : [],
     asked: askedOf(judged.asked.get(name)),

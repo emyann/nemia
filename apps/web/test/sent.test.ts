@@ -34,11 +34,11 @@ describe('a step whose answer is sent', () => {
     ['awaiting approval', 'approve', 'Approve'],
     ['awaiting approval', 'retry', 'Send back'],
     ['succeeded · BLOCKED', 'retry', 'Answer'],
-    ['unsigned', 'retry', 'Try again'],
+    ['unsigned', 'retry', 'Fix it'],
     ['rounds exhausted', 'approve', 'Approve'],
-    ['rounds exhausted', 'round', 'Send back'],
+    ['rounds exhausted', 'round', 'Fix it'],
     ['awaiting approval', 'merge', 'Send back'],
-  ])('at %s, %s sent: its button keeps the verb %s', (word, act, face) => {
+  ])('at %s, %s sent: its button says %s', (word, act, face) => {
     assert.deepEqual(
       sentOf(sentTo(word, act)).map((sent) => [sent.step, sent.face]),
       [['build', face]],

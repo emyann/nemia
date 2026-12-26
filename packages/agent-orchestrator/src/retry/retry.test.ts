@@ -2,7 +2,8 @@
  * The pure functions of a try: what a try of a step continues and records (`continuesFrom`, `nextTry`), the model it runs on
  * (`sessionModel`), the ask `nemia pause --now` writes and when it is due or void, what `nemia retry` refuses (`retryRefusal`,
  * `messageRefusal`), what a try is told of why it was filed (`retrySection`), and the words a step waiting on a harness or denied a call
- * is shown with (`waitingWords`, `answerIn`, `harnessWaitLine`, `deniedWords`, `deniedOffer`). One table per function; what `assess`,
+ * is shown with (`waitingWords`, `answerIn`, `harnessWaitLine`, `deniedWords`, `deniedSaid`, `allowHint`). One table per function; what
+ * `assess`,
  * `listing` and `decision` make of tries is in `test/assess-retries.test.ts`.
  */
 import { beforeAll, describe, test } from 'vitest';
@@ -30,7 +31,7 @@ import {
   type RetryHow,
   type RetryMode,
 } from './retry-ask.ts';
-import { deniedOffer, pauseAskVoid, pauseAsksVoid, retriesDue, tryNote } from './retry.ts';
+import { allowHint, deniedSaid, pauseAskVoid, pauseAsksVoid, retriesDue, tryNote } from './retry.ts';
 import { retryRefusal as retryRefused } from './retry-refusal.ts';
 
 /** What `retryRefusal` refuses with, as its words: null where it refuses nothing. */
@@ -692,37 +693,33 @@ describe('deniedWords: each denied call as a rule names it, one line, the rest c
   });
 });
 
-describe('deniedOffer: each rule once, one line, the first five named and the rest counted', () => {
-  test('one rule, which allows it', () => {
-    assert.match(
-      deniedOffer(judged('Skill(look)')),
-      /its try a call, .* add Skill\(look\) to the folder's allowedTools:, which allows it\./,
-    );
+describe('what was refused, and the rules a new run needs: each once, one line, the first five named and the rest counted', () => {
+  test('each rule once, five named and the rest counted, and each call as often', () => {
+    const many = judged('Bash(a)', 'Bash(b)', 'Bash(c)', 'Bash(d)', 'Bash(e)', 'Bash(f)', 'Bash(a)');
+    assert.match(allowHint(many), /Bash\(a:\*\), Bash\(b:\*\), Bash\(c:\*\), Bash\(d:\*\), Bash\(e:\*\) and 1 more/);
+    assert.match(deniedSaid(many), /Bash\(a\), Bash\(b\), Bash\(c\), Bash\(d\), Bash\(e\) and 1 more/);
   });
-  test('each rule once, five named and the rest counted', () => {
-    const many = deniedOffer(judged('Bash(a)', 'Bash(b)', 'Bash(c)', 'Bash(d)', 'Bash(e)', 'Bash(f)', 'Bash(a)'));
-    assert.match(many, /add Bash\(a:\*\), Bash\(b:\*\), Bash\(c:\*\), Bash\(d:\*\), Bash\(e:\*\) and 1 more \(nemia logs\) to/);
+  test('a call nobody judged is named, and given no rule', () => {
+    const both = { ...judged('Bash(pytest)'), unchecked: [UNJUDGED] };
+    names(deniedSaid(both), 'Bash(pytest)', 'Bash(make)');
+    names(allowHint(both), 'Bash(pytest:*)');
+    assert.doesNotMatch(allowHint(both), /make/);
+    assert.doesNotMatch(deniedSaid({ denied: [], unchecked: [UNJUDGED] }), /denied/);
   });
-  test('a call nobody judged is offered no rule, alone or beside a judged one', () => {
-    assert.doesNotMatch(deniedOffer({ denied: [], unchecked: [UNJUDGED] }), /allowedTools:|again/);
-    const both = deniedOffer({ ...judged('Bash(pytest)'), unchecked: [UNJUDGED] });
-    names(both, 'Bash(pytest:*)', 'Bash(make)');
-    assert.doesNotMatch(both, /Bash\(make:\*\)/);
+  test("the harness's words made one line", () => {
+    const refused = judged('Bash(rm\n-rf)');
+    for (const said of [deniedSaid(refused), allowHint(refused)]) assert.doesNotMatch(said, /[\n\t]/);
   });
-  test("the harness's words made one line", () => assert.doesNotMatch(deniedOffer(judged('Bash(rm\n-rf)')), /[\n\t]/));
   test('every call its own deny: nothing to add, and which rule is said', () => {
-    const only = deniedOffer(judged('SendMessage'), { disallowedTools: ['SendMessage'] });
-    assert.doesNotMatch(only, /add .* to the folder's allowedTools:/);
-    assert.match(
-      only,
-      /its try a call, .* SendMessage may be its own disallowedTools: at work \(SendMessage\), which beats any allowedTools:, so no rule is offered for it\./,
-    );
+    const only = allowHint(judged('SendMessage'), { disallowedTools: ['SendMessage'] });
+    names(only, 'disallowedTools:', '(SendMessage)');
+    assert.doesNotMatch(only, /add /);
   });
   test('calls its own deny beside one it does not: the rule for that one, and which rules are at work for them', () => {
-    const mixed = deniedOffer(judged('Bash(npm)', 'SendMessage', 'Bash(pytest)'), {
+    const mixed = allowHint(judged('Bash(npm)', 'SendMessage', 'Bash(pytest)'), {
       disallowedTools: ['Bash(npm run build)', 'SendMessage'],
     });
-    names(mixed, 'Bash(pytest:*)', 'Bash(npm), SendMessage', '(Bash(npm run build), SendMessage)', 'no rule is offered for them');
+    names(mixed, 'Bash(pytest:*)', 'Bash(npm), SendMessage', '(Bash(npm run build), SendMessage)');
   });
 });
 

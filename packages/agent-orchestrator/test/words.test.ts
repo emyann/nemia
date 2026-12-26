@@ -201,7 +201,6 @@ const FENCE_WORDS: Baseline = {
   'apps/web/src/components/step/StepNode.tsx': { count: 2, ...MOVES.fenceForm },
   'apps/web/src/lib/agents.ts': { count: 10, ...MOVES.fenceForm },
   'apps/web/src/lib/api/agents.ts': { count: 6, ...MOVES.fenceForm },
-  'apps/web/src/lib/asks.ts': { count: 1, ...MOVES.fenceForm },
   'apps/web/src/lib/builder.ts': { count: 12, ...MOVES.fenceForm },
   'packages/agent-orchestrator/src/agents/agents.ts': { count: 8, ...MOVES.fenceFields },
   'packages/agent-orchestrator/src/factory/applied/render.ts': { count: 1, ...MOVES.fenceFields },

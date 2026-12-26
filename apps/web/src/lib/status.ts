@@ -60,11 +60,10 @@ export type StepState =
 
 /**
  * What a person may do about a step that waits on them: answer its question (`answer`), approve it at its gate (`approve`, offered from
- * the api's words by `gateOffered`), say enough to a loop out of rounds (`enough`), raise its budget (`raise`), try it again without or
- * with its check run again (`retry`, `recheck`), see the calls refused it (`denied`), or answer the session asking through its
+ * the api's words by `gateOffered`), press a fix the api serves of what stops it (`fix`), or answer the session asking through its
  * harness (`continue`). Null where nothing is asked of a person.
  */
-type StepAnswer = 'answer' | 'approve' | 'enough' | 'raise' | 'retry' | 'recheck' | 'denied' | 'continue';
+type StepAnswer = 'answer' | 'approve' | 'fix' | 'continue';
 
 /**
  * Whether the composer may say something to a step's session: `open` where the session is in flight, `paused` where the store's pause
@@ -103,12 +102,12 @@ export const STEP_FACTS: Record<StepState, StepFacts> = {
   sent: row(null, 'done', null, 'ended'),
   blocked: row('gate', 'yours', 'answer', 'ended'),
   'awaiting-approval': row('gate', 'yours', 'approve', 'ended'),
-  exhausted: row('gate', 'yours', 'enough', 'ended'),
-  'over-budget': row('gate', 'yours', 'raise', 'ended'),
-  'budget-exhausted': row('gate', 'yours', 'raise', 'ended'),
-  unsigned: row('retry', 'yours', 'retry', 'ended'),
-  denied: row('retry', 'yours', 'denied', 'ended'),
-  'failed-check': row('retry', 'yours', 'recheck', 'ended'),
+  exhausted: row('gate', 'yours', 'fix', 'ended'),
+  'over-budget': row('gate', 'yours', 'fix', 'ended'),
+  'budget-exhausted': row('gate', 'yours', 'fix', 'ended'),
+  unsigned: row('retry', 'yours', 'fix', 'ended'),
+  denied: row('retry', 'yours', 'fix', 'ended'),
+  'failed-check': row('retry', 'yours', 'fix', 'ended'),
   failed: row(null, 'failed', null, 'ended'),
   unreadable: row(null, 'failed', null, 'ended'),
   waiting: row(null, 'toCome', null, 'unstarted'),

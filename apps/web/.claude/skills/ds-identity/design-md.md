@@ -35,6 +35,7 @@ colors:
   seed: "#4d518a" # required: the key colour everything is derived from
   secondary-key: "#3d6c3d" # optional: replaces one palette
   on-primary-container: "#11144b" # optional: a written role wins
+  success-key: "#3d8f4f" # optional: a colour of the project's own
 typography:
   title-medium:
     fontFamily: Inter
@@ -77,6 +78,8 @@ What the kit reads there, and nothing else:
     colour that must hold in both schemes is a key, not a role. The
     `*-fixed*` roles are the same in both schemes, so a written one applies to
     both.
+  - Any other `<name>-key` is a **static colour**, the project's own beside
+    Material's roles (see **A colour of the project's own**).
 - **`typography`**: the 15 Material roles, `display-large` to `label-small`
   (`display`, `headline`, `title`, `body` and `label`, each in `-large`,
   `-medium` and `-small`), with `fontSize`, `lineHeight`, `letterSpacing`,
@@ -110,10 +113,66 @@ Each is `--md-sys-color-<name>` in the theme and `bg-<name>` / `text-<name>` /
 | Inverse                 | `inverse-surface`, `inverse-on-surface`, `inverse-primary`                                                                                                                                                                                                                                                            |
 | Fixed roles             | `primary-fixed`, `on-primary-fixed`, `primary-fixed-dim`, `on-primary-fixed-variant`, and the same four for `secondary` and `tertiary`                                                                                                                                                                                |
 
+### A colour of the project's own
+
+A colour with a meaning in the project that no Material role has (a success, a
+player's side) is a **static colour**. Material's page, "Define new
+colors", calls it that: it stays as it is when the theme's other colours
+change. Name it in `colors` with `-key` after its name:
+
+```yaml
+colors:
+  seed: "#4d518a"
+  success-key: "#3d8f4f"
+  success: "#2e7d3e" # optional: this role exactly, in the written scheme
+```
+
+The generator derives four roles from the key, in light and in dark, as
+`primary-key` derives primary's:
+
+| Role                   | Utilities                      | Tone, light | Tone, dark |
+| :--------------------- | :----------------------------- | :---------- | :--------- |
+| `success`              | `bg-success`, `text-success`   | 40          | 80         |
+| `on-success`           | `text-on-success`              | 100         | 20         |
+| `success-container`    | `bg-success-container`         | 90          | 30         |
+| `on-success-container` | `text-on-success-container`    | 30          | 90         |
+
+Each is `--md-sys-color-<role>` in both scheme blocks of `theme.css`, and its
+utilities are mapped in one block at the end of `theme.v4.css`. It is CSS
+alone, so it works in a server page as in any other. Put `on-success` on
+`success` and `on-success-container` on `success-container`: each derived pair
+is at 4.5:1 or more. All four are always written; use the ones you need.
+
+- **The key gives the hue and the chroma, not the fill.** The fill is at the
+  tones above, so it is not the hex that was named. Choose the key for the hue
+  and chroma wanted in both schemes: a pale key gives a greyer light scheme.
+- **An exact colour is written as its role** (`success`, `on-success`,
+  `success-container`, `on-success-container`), beside the key. As for
+  Material's roles, a written one wins in the written scheme only, the other
+  scheme stays derived, and its pair is checked. Without the key, those four
+  names are unknown ones: ignored and listed.
+- **The hue is not moved towards the theme's.** Material may harmonise such a
+  colour; the kit keeps the hue the project wrote.
+- **Name it for its meaning**, in lowercase words and digits joined by dashes.
+  A name is not taken, and is ignored and listed, when it starts with `on-` or
+  ends in `-container` or `-key`, when one of its four roles is one of the 49,
+  or when the theme or Tailwind already uses it: `foreground`, `border`,
+  `input`, `ring`, a type role (`title-medium`), `base`, `xs`, `sm`, `lg`,
+  `xl`, `white`, `black`, `transparent`, `current`, `inherit`, `seed`. The
+  list is not every word: also avoid one that Tailwind or shadcn writes after
+  `bg-`, `text-` or `border-` (`cover`, `left`, `accent`), which nothing
+  refuses.
+- **A misspelt Material key is a colour of its own**: `primry-key` gives
+  `bg-primry`, and `primary` does not move. The command's last line names the
+  static colours it wrote: read it.
+- A component token still takes one of the 49 roles only, never a static
+  colour's.
+
 ### Colour names that are not the kit's
 
-The kit reads `seed`, the six `*-key` names and the 49 roles, and no other
-colour name. A DESIGN.md written elsewhere, or a project's own vocabulary
+The kit reads `seed`, the six `*-key` names of Material's palettes, the 49
+roles, and the project's own `<name>-key` colours with their four roles. It
+reads no other colour name. A DESIGN.md written elsewhere, or a project's own vocabulary
 (`brand-pink`, `ink`, `paper`, `accent`, `neon`), is **mapped by you**, the
 agent: the generator never guesses a name. It reads two tables of short names
 as Material's, because the format's own examples and tools write them, and
@@ -144,6 +203,8 @@ the file says what it means.
 - An exact colour that must appear as written (the button fill, the text on
   it) is a role: `primary`, `on-primary`, and so on. Write its partner too
   when the derived one does not read on it; the generator checks the pair.
+- A colour whose meaning Material has no role for is a static colour:
+  `<name>-key`, as above.
 - The foreign names may stay in the file beside the mapped ones. They are
   ignored, and listed as warnings on every run, which is expected: say so
   rather than deleting what the project wrote.
@@ -277,7 +338,8 @@ a previous run left behind. The kit lists a warning, and still writes the
 theme, for:
 
 - a name it does not know inside `colors`, `typography` or `rounded`
-  (`colors.brand-pink`, `typography.h1`, `rounded.pill`), or inside the
+  (`colors.brand-pink`, `typography.h1`, `rounded.pill`), a `<name>-key` whose
+  name a static colour may not take (`colors.ring-key`), or inside the
   reference rule (a component token the kit has no entry for among them);
 - what it **assumed**: a `scheme` read from the ground, a `seed` read from
   `primary`, each with the token it was read from and the line to write to
@@ -292,7 +354,7 @@ theme, for:
   The 40 pairs are text on its background: each `on-X` on `X` and on its
   container, `on-surface` and `on-surface-variant` on every surface, the
   inverse pairs and the fixed pairs (`CONTRAST_PAIRS` in
-  `<kit>/tokens/design-md.mjs`). A pair is checked when at least one side is
+  `<kit>/tokens/design-md.mjs`), and each static colour adds its two. A pair is checked when at least one side is
   written, in the written scheme, against its written or derived partner; a
   pair the kit derived whole is Material's own and is not checked.
 
@@ -393,7 +455,8 @@ scheme, and checks the other scheme by eye.
 ## The complete file: `DESIGN.resolved.md`
 
 Written back beside the generated theme, for agents: the project's front
-matter with every role of the written scheme, the whole type scale and the
+matter with every role of the written scheme (a static colour's four
+included), the whole type scale and the
 corners filled in; its prose verbatim, with the reference block's `:root` rule
 written complete (the dark choice, the 28 values the theme was written with,
 the component tokens the project wrote, then the declarations the kit does

@@ -54,7 +54,7 @@ function Answered({ run, step, asks }: { run: RunDetail; step: StepView; asks: A
   if (part === 'answer' && offer)
     return (
       <ul className="space-y-3">
-        <AnswerRow runId={run.id} offer={offer} line={step.commands[offer.kind]} />
+        <AnswerRow runId={run.id} offer={offer} />
       </ul>
     );
   return <Words asks={asks} />;

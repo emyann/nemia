@@ -18,7 +18,19 @@ import { type Implementation, spec } from '@emyann/tsverify';
  * which the next pass asks again. `card`, on a hold an approval put for a wait on a card: the card's name, `run` being then the run its
  * work stands at, empty where none was started from it.
  */
-export type Wait = { run: string; card?: string; missing?: true; cancelledAt?: string; failed?: true; released?: true; unread?: string };
+export type Wait = {
+  run: string;
+  card?: string;
+  missing?: true;
+  cancelledAt?: string;
+  failed?: true;
+  released?: true;
+  unread?: string;
+  /** The step of a failed run another try with nothing said would be taken on (`nemia retry <run> <step>`), where there is one. */
+  tried?: string;
+  /** The factory of a run that never succeeds, where its record names one: whose namespace its commands are asked in. */
+  factory?: string;
+};
 
 /**
  * What of a run a hold is judged from, read before anything is written (`hold`, wait/wait.verb.ts). `cancelled`, `pruned`: the run was

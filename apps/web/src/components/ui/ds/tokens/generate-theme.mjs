@@ -17,7 +17,8 @@
      theme.css            both colour schemes and the font hooks, whole; dark
                           on a `.dark` class or on the system setting
      theme.v4.css         its type, corner, face, elevation, state and motion
-                          declarations set by name
+                          declarations set by name, then the mapping of the
+                          project's own colours, when it names any
      DESIGN.resolved.md   the complete DESIGN.md, for agents
 
    The front matter gives the colours, the type and the corners; the `:root`
@@ -68,6 +69,9 @@ writeFileSync(join(out, "DESIGN.resolved.md"), generated.resolvedDesignMd);
 for (const warning of generated.warnings) {
   console.error(`warning: ${warning.message}`);
 }
+const statics = generated.theme.colors.statics.map(({ name }) => name);
 console.log(
-  `theme.css, theme.v4.css, DESIGN.resolved.md: generated from ${source} (${generated.warnings.length} warnings)`,
+  `theme.css, theme.v4.css, DESIGN.resolved.md: generated from ${source} (${generated.warnings.length} warnings)${
+    statics.length ? `; static colours: ${statics.join(", ")}` : ""
+  }`,
 );

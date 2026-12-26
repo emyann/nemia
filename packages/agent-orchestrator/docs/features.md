@@ -612,8 +612,8 @@ said.
   (`readAnswers`), and `answerOf` counts one only for the try it names, filed the way it asked. `wf get runs` says
   `try 2 asked (--continue, with your answer)`, then `try 2, nudged on your word, answered`. `wf decide` says the
   same on the step's line and prints `try 1 needs:` and `your answer:` under it; under a blocked step's
-  `needs` it prints `to answer it:  wf retry <run> <step> --message "<answer>"` (`answerLines`). The offers
-  under *once more* are unchanged.
+  `needs` it prints `to answer it:  wf retry <run> <step> --message "<answer>"` (now `answerChoices`,
+  `src/decide-commands/decide-commands.ts`).
 - `workflows/dev-planned/` is `plan → implement ⇄ review`. `plan` is on review's fence (read-only tools and
   Bash in `dontAsk`, the build and the e2e denied by name), with `output: plan.schema.json`: `approach`,
   `files` with a line each, `steps`, `risks`. It signs off `done` with the plan when the brief reads one way,
@@ -743,7 +743,7 @@ What was built:
     waits on a root still says `waiting`. A parent that will never ship without a person gets a reason in
     brackets: `(cancelled)`, `(no such run)` or `(<branch> gone)`. For those it also prints
     `→ waiting on you: … — yours to resolve: wf cancel <run>, or start the work again without --after <parent>`
-    (`waitAdvice`).
+    (now the fixes of the wait's blocker, `waitedWays` in `src/waited-ways/waited-ways.ts`).
   - `wf decide` says the same two lines and offers nothing else.
   - `wf tick` adds the wait to the run's line.
   - The same list is available to code as `Advanced.waiting`, `Listing.waiting` and `decide().waiting`.
@@ -765,7 +765,7 @@ What was measured:
   - an unshipped parent is not ready, pass after pass, and one shipped parent of two is not enough;
   - a started run, including one a round left with no step filed, is ready without a parent being read;
   - a cancelled run reads no parent;
-  - the words, including `waitAdvice`, compared whole;
+  - the words, compared whole;
   - `listing` on a fan-in's roots, on a cancelled run and on a started one;
   - each refusal of `afterRefusal`, by name;
   - which branches a pass records tips for (a finished run's result branches only), that an unchanged tip
@@ -830,7 +830,8 @@ What was measured:
 What it leaves:
 
 - **The Factory's graph of cards** — done by P2 (apps, 2026-09-14): `RunSummary` and `RunDetail` carry `after`
-  and `waiting` (`waitsOf`, `waitWord`, `waitAdvice`, read once per request off the same views), `moving` is false
+  and `waiting` (`waitsOf`, `waitWord`, and now the `blockers` of each run that never succeeds, read once per
+  request off the same views), `moving` is false
   for a run waiting on a run that never ships, the Factory draws the edges and keeps a group joined by `after`
   layered, and the start form takes *after*, with `afterRefusal`'s sentence as its refusal. The api reads whether
   a waited-on run never ships off `Wait`'s contract because `neverShips` is not exported: export it, and that
@@ -954,15 +955,15 @@ What it leaves:
 - ~~**The board refuses what `wf retry` takes.**~~ Done by B8 (apps, 2026-09-14): the POST passes the option, the
   banner offers Continue, and `judge` hands `assess` and `decision` the package's `harnessBlocked(views)`.
 - **`wf decide` offers no `wf retry` for such a step.** A run it keeps running reads `still running`. In a fan-out
-  whose sibling failed, `retryLines` is not given the harness's word, so `wf get runs` is where the step says it can be tried.
+  whose sibling failed, `wf get runs` is where the step says it can be tried.
 - **`waitingOnYou` does not name a harness-blocked step.** The board says "blocked by the harness" from its own field.
 - **The try's brief says its session "was stopped before it signed off".** On the pass that files it, the tick cannot
   tell that the harness had blocked the session, since nothing is carried.
 - **Only a person's ask stops a blocked session.** The tick does not recognise the login message and resume the
   session by itself, which was §4b's first idea, and nobody has filed a Claude Code report on the refresh race.
 - **A child of a failed parent with nothing committed waits with no reason given.** It says `waiting on <parent>`
-  and "nothing to decide yet", though the parent's own `wf decide` has something to decide: `waitAdvice` does not
-  read a parent's outcome.
+  and "nothing to decide yet", though the parent's own `wf decide` has something to decide. (Now a failed parent blocks its waiter with
+  its fixes, `waitedWays`; one that asks its own person is waited on as it stands.)
 
 ## Shipped: a plan as a folder of cards — `wf plan` — and a waiting run handed its parents' closeouts
 
@@ -2850,7 +2851,8 @@ What was built:
   `blocked` is kept. `mayFile` reads the file before each filing, so a pass that read the run before the hold was put files nothing.
 - **The tick lifts the hold** on the pass that reads every run named as shipped (`parentOf`, as `--after` reads it), and goes on in the
   same pass. The lift is noted on the run's line.
-- **Every offer checks the hold.** `retryLines`, `answerLines` and `roundLines` offer nothing, and `overBudgetLine`, `gateLines`, `gateNote`,
+- **Every offer checks the hold.** The answer and the fixes of a stop offer nothing (`answerChoices`, `stepBlocker`), and `overBudgetLine`,
+  `gateLines`, `gateNote`,
   `exhaustedNote` and `heldNote` say the question is asked once the hold lifts (`heldLater`). `listing` waits on nobody and carries
   `holding`, and the feed says `held until <run> ships`. `heldRefusal` is the one wording of why `wf approve` and `wf retry`, with or
   without `--round`, refuse a held run.
@@ -2876,7 +2878,8 @@ Left for later:
 The second of the three cards. The api says a held run is held, not waiting on you, in `wf get runs`'s and `wf decide`'s words:
 
 - **The list and the detail** carry `holdUntil`, the runs the hold names, and `holding`: each run as `holdsOf` reads it, `word`
-  (`holdWord`), `advice` (`holdAdvice`), and `waitingOnYou`, true when only a person can lift the hold: it names no run, or a run that is
+  (`holdWord`), `message` and `blockers` (what it waits for, and the fixes of each run that never succeeds), and
+  `waitingOnYou`, true when only a person can lift the hold: it names no run, or a run that is
   missing, cancelled or whose branch is gone. A run nobody holds, or one called off, carries `[]` and `null`. The runs a hold names are
   read with `seenBy`, as `--after` reads its runs, so no harness is asked anything more.
 - **Nothing waits on you**: `waitingOnYou`, `waitingOnYouWords` and `toDecide` are empty, as `listing` says, and no step is offered an approval or a
@@ -2897,7 +2900,7 @@ The third of the three cards. The board says a held run is held, in the api's wo
   named every caller. On a held run a step not filed and a step at a human gate read `held` and keep their words (`awaiting approval`).
   A step at work, `needs-human`, checking or settled keeps its state. The phase is not touched, so the four exact comparisons of
   `needs-human` still match.
-- **The Factory's card** says the hold's `word` where its gate would be, with `advice` on hover, and has a `held` badge. It is amber
+- **The Factory's card** says the hold's `word` where its gate would be, with why on hover (`waitTitle`), and has a `held` badge. It is amber
   once only a person can lift the hold, and then counts as waiting on you (`waitsOnYou`). It draws no Approve: `gateOfSummary` and
   `offersOf` are null and empty on a held run, since the package refuses those verbs. **The run's page** has a Held section beside
   Waiting on runs. **The Runs list** says the word on the run's row.
@@ -3405,7 +3408,8 @@ What was built, four commits:
   the name is named, with `rm`.
 - **Sending back** is `wf retry --message`: `retryable` gives `nudge` and `fresh` to a step at its gate, or approved with steps after
   it and none of them filed (`sendsBack`) — not to an approved step nothing waits on, whose run is over (found in review, round 2), and `retryRefusal` refuses one without words, and `--recheck`. The try's brief says its handoff waited at its
-  gate and was sent back (`triedFrom`, `retrySection`). `retryLines` offers a gated step nothing: `gateLines` does. `cancelPlan` calls
+  gate and was sent back (`triedFrom`, `retrySection`). A gated step has no blocker of its own
+  (`stepBlocker`): `gateLines` says its way on. `cancelPlan` calls
   a run at its gate off rather than finished; `forgetRefusal` holds it, naming the `wf approve`; `roundAsk` on a loop at its gate says
   to approve or send back, with `--budget` or without it (review, round 2). From review, round 3: the tick files no wordless ask at a
   gate (`heard` in `retriesDue`) — one taken while the harness blocked the session that then signed off would have sent the step back
@@ -4753,7 +4757,8 @@ in `dontAsk` denied the command it was told to run signed off all the same. A st
   `status/status.ts`, read off `TaskSpend.denied`, which `spendReader` fills from the runtime's attempts): nothing after it is filed, its check
   is not run, it is never in `retriesDue`, and the run waits on a person (`DENIED, waiting on you` in `wf decide`; the run's status is
   `blocked`, as it is `awaiting approval` at a gate alone, and `failed` only where a step broke).
-- **The offer names both ways out** (`deniedOffer`): the rule to add to the folder's `allowedTools:` for a new run, worded as Claude Code
+- **The step's blocker names both ways out** (`stepBlocker`): the rule to add to the folder's `allowedTools:` for
+  a new run, worded as Claude Code
   matches it (`allowRuleOf` in `keys/tools.ts`: `Bash(npm:*)`; a denied Write, MultiEdit or NotebookEdit as `Edit(<path>)`; a path in
   the step's own directory from it, `Edit(notes.md)`, since the next run's worktree is named by its own id; any other absolute path
   as `//path`, the run's id as `*`), except for a call the step's own `disallowedTools:` may have denied, which no allow overrides

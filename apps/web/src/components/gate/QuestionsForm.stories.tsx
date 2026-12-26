@@ -10,7 +10,7 @@ import { QuestionsForm } from './QuestionsForm';
 /** A step that signed off blocked, as the run's answers offer it. */
 type Offer = Extract<Answer, { case: 'answer' }>;
 
-const BLOCKED: Offer = { step: 'implement', case: 'answer', kind: 'retry', needs: 'What to keep.', questions: [KEEP, TOLD] };
+const BLOCKED: Offer = { step: 'implement', case: 'answer', needs: 'What to keep.', questions: [KEEP, TOLD] };
 
 /** What the api was asked to try again with, each ask's body in order. */
 const asked: unknown[] = [];

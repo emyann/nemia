@@ -41,12 +41,25 @@ const openWord = Schema.String.annotate({
   description: 'What the person fills in, named in a few words, such as message; a line says it between angle brackets.',
 }).check(Schema.isPattern(OPEN_FORM, { message: 'An open argument is named by one line of at most 60 characters, with no < or >.' }));
 
+/** The form of what is written ahead of an argument to give: one line of 1 to 200 characters with no angle bracket. */
+const BEFORE_FORM = /^[^<>\n\r]{1,200}$/;
+
+/** What is written ahead of what the person picks or fills in. */
+const beforeWord = Schema.String.annotate({
+  description:
+    'What is written already ahead of what the person picks or fills in, such as region=, so they give the rest alone; absent where nothing is.',
+}).check(
+  Schema.isPattern(BEFORE_FORM, {
+    message: 'What comes before an argument to give is one line of at most 200 characters, with no < or >.',
+  }),
+);
+
 /** An argument of an act: a value, a choice or an open one, and never two of them. */
 export const ActArgument = Schema.Union(
   [
     Schema.Struct({ value: ActValue.annotate({ description: 'The value itself: a text, an amount, true for a switch, or texts.' }) }),
-    Schema.Struct({ choice: choices }),
-    Schema.Struct({ open: openWord }),
+    Schema.Struct({ choice: choices, before: Schema.optionalKey(beforeWord) }),
+    Schema.Struct({ open: openWord, before: Schema.optionalKey(beforeWord) }),
   ],
   { mode: 'oneOf' },
 ).annotate({
@@ -130,6 +143,7 @@ const ActFill = Schema.Struct({
   open: Schema.optionalKey(
     Schema.String.annotate({ description: 'What to write there, named in a few words; absent where it is a choice.' }),
   ),
+  before: Schema.optionalKey(beforeWord),
   item: Schema.Boolean.annotate({ description: 'Whether the key takes a list, what is filled in being one item of it.' }),
 });
 
@@ -167,6 +181,22 @@ export const ServedRemedy = Schema.Union(
     'A way out of what blocks: a short name with the commands to run in order, or with a hint in words where no command is the fix.',
 });
 export type ServedRemedy = typeof ServedRemedy.Type;
+
+/**
+ * Why a step stops on a person for itself, by the reason it stands in (`STEP_REASONS`): a call it was refused, no closeout, a session that
+ * failed or was stopped, its budget, or its rounds. A failed check blocks by `CHECK_BLOCKS`,
+ * one from before a step's question too; an approval and an answer block nothing.
+ */
+export const STEP_BLOCKS = ['Denied', 'Unsigned', 'Failed', 'Stopped', 'OverBudget', 'BudgetExhausted', 'AwaitingRound'] as const;
+
+/** One of `STEP_BLOCKS`. */
+export type StepBlock = (typeof STEP_BLOCKS)[number];
+
+/** Why a run waits on another that never succeeds without a person: it failed, it was called off, or the store has no such run or card. */
+export const WAIT_BLOCKS = ['RunFailed', 'RunCancelled', 'RunMissing'] as const;
+
+/** One of `WAIT_BLOCKS`. */
+export type WaitBlock = (typeof WAIT_BLOCKS)[number];
 
 /** How a refused call is made again, by whoever made it. */
 export const Again = Schema.Struct({
@@ -214,18 +244,18 @@ export type RefusalFix =
 
 /** What a thing that blocks answers. */
 export const Blocker = Schema.Struct({
-  reason: Schema.Union([Schema.Literals(CHECK_BLOCKS), ConditionReason]).annotate({
+  reason: Schema.Union([Schema.Literals([...CHECK_BLOCKS, ...STEP_BLOCKS, ...WAIT_BLOCKS]), ConditionReason]).annotate({
     description:
-      "Why it blocks, as a stable code: the writer's own where it gave one, else CheckFailed, CheckUnfinished (it did not finish, so it judged nothing), MachineOutOfMemory or CheckOutOfMemory (its own limit).",
+      "Why it blocks, as a stable code. Of a check, the writer's own where it gave one, else CheckFailed, CheckUnfinished (it did not finish, so it judged nothing), MachineOutOfMemory or CheckOutOfMemory (its own limit). Of a step's own stop, the reason the step stands in, such as Denied or OverBudget. Of a wait on another run, RunFailed, RunCancelled or RunMissing.",
   }),
   message: Schema.String.annotate({ description: 'What went wrong, in words; never what to do, which the remedies say.' }),
   remedies: List(ServedRemedy).annotate({ description: 'The ways out, the recommended one first; empty where none is known.' }),
   pressable: Schema.Boolean.annotate({
     description:
-      'Whether the remedies can be acted on now: the try is the one the step is on, and the step waits on a person. False says they are the record of what was offered.',
+      'Whether the remedies can be acted on now: a wait can, and a step whose current try waits on a person. False says they are the record of what was offered.',
   }),
 }).annotate({
   identifier: 'Blocker',
-  description: 'What blocks a step: a stable reason, what went wrong, and the ways out of it; absent where nothing blocks.',
+  description: 'What blocks a step or a run: a stable reason, what went wrong, and the ways out of it; absent where nothing blocks.',
 });
 export type Blocker = typeof Blocker.Type;

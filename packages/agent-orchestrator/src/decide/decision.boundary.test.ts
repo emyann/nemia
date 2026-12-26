@@ -364,8 +364,8 @@ describe("a finished run's decision: what its branch touched, the lesson, the di
       assert.deepEqual(
         body.commands,
         [
-          { label: 'merge it', command: `git -C ${repo} merge --no-ff ${branch}`, said: null, step: null },
-          { label: 'drop it', command: `git -C ${repo} branch -D ${branch}`, said: null, step: null },
+          { label: 'merge it', command: `git -C ${repo} merge --no-ff ${branch}`, act: null, said: null, step: null },
+          { label: 'drop it', command: `git -C ${repo} branch -D ${branch}`, act: null, said: null, step: null },
         ],
         'printed, never run',
       );
@@ -464,7 +464,7 @@ describe("a run in flight is `running` and runs not one `git`: still running, an
 });
 
 describe('the commands a decision offers are bare `nemia` lines, by the state the run is in', () => {
-  test('a loop out of rounds offers both answers as commands, each the bare `nemia` line and not the sentence that carries it', async () => {
+  test('a loop out of rounds offers the work as it stands, and no round the run would refuse now', async () => {
     const looping = [
       { name: 'implement', kind: 'step' as const, after: [], body: 'Implement it.', harness: 'codex' },
       {
@@ -497,27 +497,20 @@ describe('the commands a decision offers are bare `nemia` lines, by the state th
     });
 
     const body = await decidable('r-d9');
+    const stop = body.blockers?.find((b) => b.step === 'review');
+    assert.equal(stop?.blocker.reason, 'AwaitingRound');
     assert.deepEqual(
-      body.commands
-        .filter((c: { label: string }) => c.label !== 'merge it' && c.label !== 'drop it')
-        .map(({ label, command, step }: DecideCommand) => ({ label, command, step })),
-      [
-        { label: 'once more', command: 'nemia retry r-d9 review --round', step: 'review' },
-        { label: 'approve', command: 'nemia approve r-d9 review --message "<why>"', step: 'review' },
-        { label: 'once more', command: 'nemia retry r-d9 implement', step: 'implement' },
-      ],
-      'both offers are the bare command a person runs (`choicesOf`), never a paragraph under a button that says `once more`',
+      stop?.blocker.remedies.flatMap((r) => ('acts' in r ? r.acts.map((x) => x.line) : [])),
+      ["nemia approve r-d9 review --message '<reason>'"],
+      'no round while implement itself has stopped, unsigned: the run would refuse it',
     );
     assert.deepEqual(
-      body.commands.filter((c) => !/^(nemia|git -C) \S+( \S+)*$/.test(c.command) || /\n|\.$/.test(c.command)).map((c) => c.command),
-      [],
-      'every command is one line a person runs, never a sentence',
+      body.commands.map((c) => c.label),
+      ['merge it', 'drop it'],
+      "the fixes are the stop's own, and said once",
     );
-    const accept = body.commands.find((c) => c.label === 'approve');
-    assert.ok(accept?.said, JSON.stringify(body.commands));
-    assert.match(accept.said, /^review: enough — .*:  nemia approve r-d9 review --message "<why>"$/);
   });
-  test('a step `denials: fail` stopped is offered the bare `nemia retry <run> <step> --fresh`, labelled once more — the rule for `allowedTools:` stays in what `nemia decide` said — and reads `denied`, waited on by a person', async () => {
+  test('a step `denials: fail` stopped is offered a new session, beside the rule for `allowedTools:`, and reads `denied`, waited on by a person', async () => {
     const denying = [
       { ...workflow[0], harness: 'claude', denials: 'fail' },
       { ...workflow[1], harness: 'claude' },
@@ -547,13 +540,14 @@ describe('the commands a decision offers are bare `nemia` lines, by the state th
     });
 
     const body = await decidable('r-d11');
-    const once = body.commands.filter((c: DecideCommand) => c.label === 'once more');
-    assert.deepEqual(
-      once.map(({ label, command }: DecideCommand) => ({ label, command })),
-      [{ label: 'once more', command: 'nemia retry r-d11 implement --fresh' }],
+    const [own] = body.blockers ?? [];
+    assert.deepEqual([own?.step, own?.blocker.reason], ['implement', 'Denied']);
+    const presses = own.blocker.remedies.flatMap((r) => ('acts' in r ? r.acts.map((a) => a.line) : []));
+    assert.ok(presses.includes('nemia retry r-d11 implement --fresh'), presses.join('\n'));
+    assert.ok(
+      own.blocker.remedies.some((r) => 'hint' in r && r.hint.includes('Edit(//tmp/w/notes.md)')),
+      'the rule a new run needs, which nothing here presses',
     );
-    assert.ok(once[0]?.said, JSON.stringify(once));
-    assert.match(once[0].said, /add Edit\(\/\/tmp\/w\/notes\.md\) to the folder's allowedTools:/);
   });
 });
 
@@ -575,13 +569,10 @@ describe('a decision where the place cannot say: a branch it has not is an error
     assert.deepEqual(body.sensitive, [{ branch: gone, files: [], error: unread }]);
     assert.equal(body.commands.length, 1, 'no result branch to land or drop');
     assert.deepEqual(
-      { ...body.commands[0], said: undefined },
-      { label: 'once more', command: 'nemia retry r-d3 implement', said: undefined, step: 'implement' },
-      'implement may be tried again, with the command `nemia decide` prints for it',
+      [body.commands[0]?.label, body.commands[0]?.command, body.commands[0]?.step],
+      ['answer', "nemia retry r-d3 implement --message '<answer>'", 'implement'],
+      'implement may be answered, with the command `nemia decide` prints for it',
     );
-    const [retried] = body.commands;
-    assert.ok(retried?.said, JSON.stringify(retried));
-    assert.match(retried.said, /^implement: .*:  nemia retry r-d3 implement {2}\(--fresh/);
 
     writeRun({
       id: 'r-d3b',
@@ -617,12 +608,12 @@ describe('a decision where the place cannot say: a branch it has not is an error
 });
 
 describe('a decision of a run pruned, called off or unknown', () => {
-  test('a run whose worktrees `nemia prune` removed is still offered its try, which brings them back', async () => {
+  test('a run whose worktrees `nemia prune` removed is still offered its answer, which brings them back', async () => {
     writeRun({ id: 'r-d10', repo, baseRef: base, steps: { implement: { taskId: 't-d3-implement', branch }, review: { taskId: null } } });
     assert.deepEqual(
       (await decidable('r-d10')).commands.map((c: DecideCommand) => c.command),
-      ['nemia retry r-d10 implement'],
-      'as r-d3: implement signed off blocked, and may be tried again',
+      ["nemia retry r-d10 implement --message '<answer>'"],
+      'as r-d3: implement signed off blocked, and may be answered',
     );
     const pruned = { at: '2026-09-13T02:00:00.000Z', worktrees: [{ path: '/wt/r-d10/implement', bytes: 4096 }] };
     plantMarker(root, 'r-d10', 'pruned', JSON.stringify(pruned));
@@ -630,7 +621,7 @@ describe('a decision of a run pruned, called off or unknown', () => {
     const body = await decidable('r-d10');
     assert.deepEqual(
       body.commands.map((c: DecideCommand) => c.command),
-      ['nemia retry r-d10 implement'],
+      ["nemia retry r-d10 implement --message '<answer>'"],
     );
   });
   test("a run called off has nothing to decide: a 200 whose body carries `nothing` alone, and no git call — the verdict's own words are the orchestrator's, pinned there over a real repository", async () => {
@@ -747,6 +738,6 @@ test('a run whose terminal steps both wait is decided on: each result branch rea
   );
   assert.deepEqual(
     decided.commands.map((c: { label: string }) => c.label),
-    ['once more', 'merge it', 'drop it'],
+    ['answer', 'merge it', 'drop it'],
   );
 });

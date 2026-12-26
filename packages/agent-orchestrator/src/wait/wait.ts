@@ -1,6 +1,6 @@
 /**
  * What a run waits on before its steps are filed: the runs it follows (`waitsOf`, `runReady`) and the holds a person put on it
- * (`holdsOf`), with their words, their advice and the refusals they give (`holdRefusal`, `afterRefusal`). Pure.
+ * (`holdsOf`), with their words and the refusals they give (`holdRefusal`, `afterRefusal`). Pure.
  */
 import { pastPrune, prunedWords, type Hold, type Run } from '../record/record.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
@@ -91,9 +91,10 @@ export const heldOn = (hold: Pick<Hold, 'until' | 'cards'>) => [
  * where a wait on it stands (`waitStanding`); why its workflow was not read, when it was not (`unread`): its wait is then unread, and
  * is asked again on the next pass; and whether the run itself asks something of a person on this pass (`asks`): a step of it holds it
  * (`holdsTheRun`) with no try or round due, read only of a run whose workflow was read, and left out where it asks nobody. A card waited
- * on is read as the run its work stands at (`cardsStood`), whose id is `at`, empty where no run was started from it.
+ * on is read as the run its work stands at (`cardsStood`), whose id is `at`, empty where no run was started from it. `tried` is the step
+ * of a failed run that takes another try with nothing said (`retryRefusal`), left out where none does.
  */
-export type ParentRun = { record?: Run; standing: WaitStanding; unread?: string; asks?: boolean; at?: string };
+export type ParentRun = { record?: Run; standing: WaitStanding; unread?: string; asks?: boolean; at?: string; tried?: string };
 
 /**
  * Where a wait on one run stands: released once it succeeded or a person released its waiters, yours where it never succeeds without a
@@ -128,13 +129,14 @@ const afterWaitOf = (id: string, parent: ParentRun) =>
   parent.asks && parent.standing.kind === 'yours' && parent.standing.why === 'failed' ? ({ run: id } satisfies Wait) : waitOf(id, parent);
 
 /** A run this one waits on, as `parent` reads it (`Wait`): why it may never succeed, else why it was not read. */
-function waitOf(id: string, { record, standing, unread }: ParentRun) {
+function waitOf(id: string, { record, standing, unread, tried }: ParentRun) {
+  const factory = record?.factory === undefined ? {} : { factory: record.factory };
   if (standing.kind === 'released') return { run: id, released: true } satisfies Wait;
   if (standing.kind === 'yours') {
     if (standing.why === 'missing') return { run: id, missing: true } satisfies Wait;
     if (standing.why === 'cancelled')
-      return { run: id, cancelledAt: record?.cancelledAt || 'a time its record no longer says' } satisfies Wait;
-    return { run: id, failed: true } satisfies Wait;
+      return { run: id, cancelledAt: record?.cancelledAt || 'a time its record no longer says', ...factory } satisfies Wait;
+    return { run: id, failed: true, ...(tried === undefined ? {} : { tried }), ...factory } satisfies Wait;
   }
   return (standing.on === 'unread' ? { run: id, unread: unread ?? 'its workflow was not read' } : { run: id }) satisfies Wait;
 }
@@ -189,13 +191,6 @@ export const holdStop: HoldStopOf = (p) => {
  */
 export const waitWord = (waits: readonly Wait[]) => `waiting on ${waits.map(waitName).join(', ')}`;
 
-/** Why a run this one waits on never succeeds (`neverSucceeds`), in words: the store has no such run, it was cancelled, or it failed. */
-function neverWhy(w: Wait) {
-  if (w.missing) return w.card === undefined ? `the store has no run ${w.run}` : `the store has no card ${w.card}`;
-  if (w.cancelledAt) return `${w.run} was cancelled at ${w.cancelledAt}, and a cancelled run never succeeds`;
-  return `${w.run} failed, and a failed run does not succeed on its own`;
-}
-
 /**
  * Whether a pass lifts a hold: once every run and every card it names has released it. Never one that names nothing. Pure.
  * @param names What the hold names, each as whether it has released what waits on it.
@@ -204,36 +199,15 @@ export const holdLifts: HoldLifts = (names) =>
   names.runs.length + names.cards.length > 0 && names.runs.every((r) => r) && names.cards.every((c) => c);
 
 /**
- * What a person may do for a run that never succeeds to go on: retry a failed one, or release its waiters; nothing for a missing one, or a
- * card no run was started from.
- * @param w The run waited on.
- */
-export function waysOut(w: Wait) {
-  if (w.missing || w.run === '') return [];
-  return w.failed ? [`nemia retry ${w.run}`, `nemia release ${w.run}`] : [`nemia release ${w.run}`];
-}
-
-/**
- * What a run waiting on runs leaves a person to do, in one line, for `nemia decide` and for `nemia get runs`'s `→ waiting on you`. Pure.
- * Nothing, while each parent may still succeed: the tick files the roots when it does. For a parent that never will without a person — no
- * such run, a cancelled one, a failed one — why, and the ways out: retry it or release its waiters (`nemia release`), cancel this run, or
- * start the work again without that edge.
+ * What a run waits for while each parent may still succeed: the tick files its roots when they have, and nothing is asked of anyone. Null
+ * where one never will without a person, which its blocker says (`waitedBlocker`). Pure.
  * @param run The run whose roots wait.
  * @param waits Each run waited on that has not released it, and why it may never succeed (`waitsOf`).
  */
-export function waitAdvice(run: Run, waits: readonly Wait[]) {
-  const never = waits.filter(neverSucceeds);
-  if (!never.length) {
-    return `nothing of ${run.id} is filed until ${runList(waits.map((w) => w.run))} ${waits.length > 1 ? 'have' : 'has'} succeeded; nothing to decide yet`;
-  }
-  const why = never.map(neverWhy);
-  const outs = [
-    ...never.flatMap(waysOut),
-    `nemia cancel ${run.id}`,
-    `start the work again without ${never.map((w) => `--after ${w.run}`).join(' ')}`,
-  ];
-  return `${why.join('; ')} — yours to resolve: ${outs.join(', or ')}`;
-}
+export const waitMessage = (run: Run, waits: readonly Wait[]) =>
+  waits.some(neverSucceeds)
+    ? null
+    : `nothing of ${run.id} is filed until ${runList(waits.map((w) => w.run))} ${waits.length > 1 ? 'have' : 'has'} succeeded; nothing to decide yet`;
 
 /**
  * The runs a held run waits on to succeed (`Run.hold`), as `nemia get runs` and `nemia decide` name them: each that has not released it,
@@ -291,26 +265,20 @@ export function holdWord(waits: readonly Wait[], said: Pick<Hold, 'why' | 'by'> 
 }
 
 /**
- * What a held run leaves a person to do, in one line, for `nemia decide` and `nemia get runs`. Pure. Nothing, while each run it waits on
- * may still succeed: the tick lifts the hold when they have, and what the run's steps ask is asked then. Nothing either for a hold that
- * names no run: it is the person's word already given, and only `--off` lifts it. For a run that never will without a person — no such
- * run, a cancelled one, a failed one — why, and the ways out: retry it or release its waiters, lift the hold, or cancel the run.
+ * What a held run waits for while nothing is asked of anyone: the runs it names to succeed, when the tick lifts the hold, or a person to
+ * lift one that names no run, their word already given. Null where a run it names never succeeds without a person, which its blocker says
+ * (`waitedBlocker`). Pure.
  * @param run The held run.
  * @param waits Each run the hold waits on (`holdsOf`); none for a hold that names no run.
  */
-export function holdAdvice(run: Run, waits: readonly Wait[]) {
-  const off = `nemia hold ${run.id} --off`;
+export function holdMessage(run: Run, waits: readonly Wait[]) {
+  if (waits.some(neverSucceeds)) return null;
   const gate = holdOf(run)?.gate;
   const nothing = gate ? `nothing after ${gate.step} is filed but the changes its approval accepted` : `nothing of ${run.id} is filed`;
-  if (!waits.length) return `${nothing}, and nothing is asked of you, until a person lifts the hold; to go on: ${off}`;
+  if (!waits.length) return `${nothing}, and nothing is asked of you, until a person lifts the hold`;
   if (waits.every((w) => w.released)) return `the next tick lifts the hold, and ${run.id} goes on; nothing to decide yet`;
-  const never = waits.filter(neverSucceeds);
-  if (!never.length) {
-    const ids = waits.map(waitTarget);
-    return `${nothing}, and nothing is asked of you, until ${runList(ids)} ${ids.length > 1 ? 'have' : 'has'} succeeded; to go on before then: ${off}`;
-  }
-  const outs = [...never.flatMap(waysOut), off, `nemia cancel ${run.id}`];
-  return `${never.map(neverWhy).join('; ')} — yours to resolve: ${outs.join(', or ')}`;
+  const ids = waits.map(waitTarget);
+  return `${nothing}, and nothing is asked of you, until ${runList(ids)} ${ids.length > 1 ? 'have' : 'has'} succeeded`;
 }
 
 /** What something waits on, by its key (a run's id, or `cardKey`), and the words that say the wait. */

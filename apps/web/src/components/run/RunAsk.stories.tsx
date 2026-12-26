@@ -2,22 +2,32 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { Button } from '@/components/ui/ds';
 import { RunAsk } from './RunAsk';
+import { runObjectQuery } from '@/lib/api/run';
 import type { RunDetail } from '@/lib/runView';
 import { clientFor, FAILED, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
+import { mayAll, SEVERAL } from '../../../.storybook/fixtures/remedies';
+import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { CODES, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
+
+/** The stories' client for `run`, the run object read as the page has it, which a fix is pressed against. */
+const readBy = (run: RunDetail) => {
+  const client = clientFor(run);
+  client.setQueryData(runObjectQuery(run.id).queryKey, TARGET_RUNS.lgll);
+  return client;
+};
 
 /** What a run asks of a person, in one frame: the gate's words and its one filled action. */
 const meta: Meta<{ run: RunDetail; width: number }> = {
   title: 'Run/RunAsk',
   tags: ['network'],
   parameters: {
-    msw: [http.get('/api/runs/:runId/decision', () => HttpResponse.json({ nothing: 'its branch is already on its base' }))],
+    msw: [http.get('/api/runs/:runId/decision', () => HttpResponse.json({ nothing: 'its branch is already on its base' })), mayAll()],
   },
   render: ({ run, width }) => (
-    <QueryClientProvider client={clientFor(run)}>
+    <QueryClientProvider client={readBy(run)}>
       <div style={{ width, maxWidth: '100%', containerType: 'inline-size', containerName: 'page' }}>
         <RunAsk run={run} />
       </div>
@@ -36,21 +46,25 @@ export const AtItsGate: Story = {
   },
 };
 
-/** A run torn down after its check failed, its files kept: the api names no step waiting on you, and still takes a try. */
+/** A run torn down after its check failed, its files kept: the api names no step waiting on you, and still serves the check's fixes. */
 const TORN_DOWN = {
   ...FAILED,
   waitingOnYou: [],
   pruned: { at: '2026-11-11T09:00:00.000Z', worktrees: [{ path: '/wf/worktrees/r-1/design', bytes: 48_000_000 }], artifacts: null },
-  steps: FAILED.steps.map((step) => ({ ...step, ...stepOf(CODES.refused, [tryOf(1, CODES.refused, true, null)]), name: step.name })),
+  steps: FAILED.steps.map((step) => {
+    const refused = tryOf(1, CODES.refused, true, null);
+    const check = refused.check && { ...refused.check, blocker: SEVERAL };
+    return { ...step, ...stepOf(CODES.refused, [{ ...refused, check }]), check, name: step.name };
+  }),
 } satisfies RunDetail;
 
-/** A torn-down run offers its retry again. */
+/** A torn-down run still offers the fixes of its failed check. */
 export const TornDown: Story = {
   args: { run: TORN_DOWN, width: 640 },
   play: async ({ canvas, canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-run-ask]').length).toBe(1);
     await expect(canvasElement.querySelector('[data-run-ask-form]')).not.toBeNull();
-    await expect(canvas.getByRole('button', { name: /try again/i })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Check again' })).toBeEnabled());
   },
 };
 

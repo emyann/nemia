@@ -1,11 +1,11 @@
 /**
- * What a person asks of a run from the board — a try, a round, an approval (a gate's, or a loop's as it stands), words to a session —
+ * What a person asks of a run from the board — a try, an approval, words to a session —
  * each a named action of the run in its namespace (`runs.retry`, `runs.approve`, `runs.say` of the objects' client), the namespace its
  * factory's, `default` for a run of none (`namespaceOf`).
  */
 
 import { Schema } from 'effect';
-import { RunConditionWritten, RunRefreshed, type RetryMode, type RunApprove, type RunStepStatus } from 'objects';
+import { RunConditionWritten, type RetryMode, type RunApprove, type RunStepStatus } from 'objects';
 import { decoded } from './read.ts';
 import { call, runs, write } from './objects.ts';
 
@@ -30,15 +30,11 @@ export type { RetryMode } from 'objects';
  */
 const AskedTrySchema = Schema.Struct({ try: Schema.Number, file: Schema.String, stopFirst: Schema.Boolean });
 
-/** What an ask of a round must answer of `RunAsked`: the looping step, the round asked for, and its ask file. */
-const AskedRoundSchema = Schema.Struct({ step: Schema.String, round: Schema.Number, file: Schema.String });
-
 /** The route an ask of `step` of the run `runId` is sent to, as an answer it does not read names it. */
 const retryRoute = (namespace: string, runId: string, step: string) =>
   `POST /api/namespaces/${encodeURIComponent(namespace)}/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(step)}/retry`;
 
 const TRY_MAY = "The ask may be written: look at the step's note on the run's page before asking again.";
-const ROUND_MAY = "The ask may be written: look at the looping step's note on the run's page before asking again.";
 
 /**
  * Ask for another try of a step, as the CLI's `retry` does: the api calls the package's `retry()`, which writes the ask and nothing else,
@@ -64,39 +60,6 @@ export async function askTry(
   const asked = await runs.retry(namespace, runId, step, how, TRY_MAY);
   return decoded(retryRoute(namespace, runId, step), AskedTrySchema, asked, TRY_MAY);
 }
-
-/**
- * Ask for another round of the loop `step` closes, as the CLI's `retry --round` does — `POST …/retry` with `"round": true` — past a
- * cap, with `budget`, `--budget`: the api calls the package's `round()`, which writes the ask and nothing else, and the next tick files
- * the round. Resolves with the looping step, the round asked for, and its ask file; rejects with the api's refusal in full — the
- * package's words for a round the loop may not go, or a budget not above what its steps have cost — or the api's own about the request;
- * and an answer the board does not read, saying the ask may be written.
- *
- * Sent as `application/json`, which the api requires of it, as of a try.
- * @param namespace The namespace of the run: its factory's, `default` for a run of none.
- * @param runId The run's id.
- * @param step The step that closes the loop.
- * @param how The budget the loop's cap is raised to, in dollars, or none.
- */
-export async function askRound(namespace: string, runId: string, step: string, how: { budget?: number }) {
-  const asked = await runs.retry(namespace, runId, step, { mode: 'continue', round: true, ...how }, ROUND_MAY);
-  return decoded(retryRoute(namespace, runId, step), AskedRoundSchema, asked, ROUND_MAY);
-}
-
-/**
- * Send a run's work back to the loop `step` closes, as the CLI's `refresh --base --message` does: the loop's first step brings its base in
- * and fixes what `message` says, on the same round, and every step after it goes again. Resolves with the ask, which the next tick files;
- * rejects with the api's refusal in full, or, for an answer the board does not read, saying the ask may be written.
- * @param namespace The namespace of the run: its factory's, `default` for a run of none.
- * @param runId The run's id.
- * @param step The step that closes the loop.
- * @param message What the work is sent back for.
- */
-export const askSendBack = (namespace: string, runId: string, step: string, message: string) =>
-  call(
-    (c) => c.runs.refresh({ params: { namespace, name: runId }, payload: { base: true, step, message } }),
-    write(RunRefreshed, ROUND_MAY),
-  );
 
 /**
  * Approve a step waiting at its gate, as the CLI's `approve` does — with `message`, `--message`, the words every step after the gate is

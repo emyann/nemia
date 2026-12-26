@@ -45,7 +45,8 @@ const holdOn = (onYou: boolean) =>
     at: '2026-10-01T00:00:00.000Z',
     runs: [{ run: 'p', missing: onYou, cancelledAt: null, failed: false, released: false }],
     word: onYou ? 'held until p succeeds (no such run)' : 'held until p succeeds',
-    advice: 'wf hold r --off',
+    blockers: [],
+    message: 'wf hold r --off',
     waitingOnYou: onYou,
   }) satisfies RunView['holding'];
 
@@ -54,7 +55,8 @@ const waitOn = (onYou: boolean) =>
   ({
     runs: [{ run: 'p', missing: false, cancelledAt: onYou ? '2026-10-01T00:00:00.000Z' : null, failed: false }],
     word: onYou ? 'waiting on p (cancelled)' : 'waiting on p',
-    advice: 'nothing to decide yet',
+    blockers: [],
+    message: 'nothing to decide yet',
     waitingOnYou: onYou,
   }) satisfies RunView['waiting'];
 

@@ -11,9 +11,10 @@ const SEATED = { kind: 'user', user: 'owner', token: SEAT_TOKEN };
 
 export default {
   /**
-   * `nemia approve` of a loop out of rounds as a button: review on round 3 of 3 and asking again, approved as it stands from its run's
-   * Answer section with a reason, through `POST …/approve`. The api calls the package's `accept()`, which writes the acceptance as
-   * `nemia approve` does and nothing else, and the page reads the run move: the loop is over on the person's word, and nobody is waited
+   * `nemia approve` of a loop out of rounds as a button: review on round 3 of 3 and asking again, its work accepted as it stands
+   * by the fix its step's part offers, with a reason, through `POST …/approve`. The api calls the package's `accept()`, which writes
+   * the acceptance as `nemia approve` does and nothing else, and the page reads the run move:
+   * the loop is over on the person's word, and nobody is waited
    * on. Taken back, so every page after this one, and this one in the other theme, reads the store as seeded.
    */
   name: 'accept',
@@ -25,26 +26,25 @@ export default {
         `the store is as seeded before the page presses anything — the run's asks hold ${Object.keys(storedAsks(id)).join(', ')}`,
       );
     const seededRecord = storedRecordText(id);
-    const row = (await openedPart(page, step)).locator(`[data-part-asks] [data-offer="enough"][data-kind="approve"][data-step="${step}"]`);
-    const form = row.locator(`form[aria-label="Approve ${step} as it stands"]`);
-    const reason = form.getByRole('textbox', { name: `Why ${step} is good enough` });
-    const press = form.getByRole('button', { name: 'Approve as it stands', exact: true });
+    const row = (await openedPart(page, step)).locator(
+      `[data-part-asks] [data-fixes="${step}"] [data-fix-of="Approve the work as it stands"]`,
+    );
+    const reason = row.getByRole('textbox', { name: 'Reason', exact: true });
+    const press = row.locator('[data-fix-press]');
     const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
     const chip = graph.locator(`[data-step="${step}"][data-state="exhausted"]`);
     const section = await openedPart(page, step);
     const waiting = page.locator(`section[aria-label="Waits on you"][data-step="${step}"], [data-ask-link="${step}"]`).first();
 
     await expectVisible(
-      row.locator('code', { hasText: `nemia approve ${id} ${step} --message "<why>"` }),
+      row.getByText(`nemia approve ${id} ${step} --message`),
       `${step}'s part offers its own approve line, with the reason a loop's requires`,
     );
-    await expectVisible(reason, `a box for why ${step} is good enough`);
+    await expectVisible(reason, `a box for the reason ${step} is accepted`);
     if (await press.isEnabled())
-      throw new Refused(
-        'Approve as it stands is disabled while there is no reason, as the CLI waits for --message — it was enabled with none',
-      );
+      throw new Refused('Accept is disabled while there is no reason, as the CLI waits for --message — it was enabled with none');
     await reason.fill('   ');
-    if (await press.isEnabled()) throw new Refused('Approve as it stands is disabled while the reason is only whitespace — it was enabled');
+    if (await press.isEnabled()) throw new Refused('Accept is disabled while the reason is only whitespace — it was enabled');
     await backToRun(page);
     await expectVisible(chip, `${step} reads rounds exhausted before it is accepted`);
     await openedPart(page, step);
@@ -102,7 +102,7 @@ export default {
     await expectVisible(chip, `with the acceptance taken back, ${step} reads rounds exhausted again`);
     await expectVisible(waiting, `and ${step} is waiting on you again`);
     await openedPart(page, step);
-    await expectVisible(row.locator('code', { hasText: `nemia approve ${id} ${step}` }), 'and its part offers its approval again');
+    await expectVisible(row.getByText(`nemia approve ${id} ${step} --message`), 'and its part offers its approval again');
     await settled(page);
   },
 } satisfies PageSpec;

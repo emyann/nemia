@@ -13,9 +13,8 @@ import type { RunDetail, StepView } from './runView';
 import type { AskTaken } from '../../contracts/ask-taken.contract.ts';
 import { STEP_FACTS, stepState, waitsOnPerson, type StepState } from './status.ts';
 import type { Frozen } from './frozen.ts';
-import type { RetryMode, StepStatusWord } from 'objects';
-import { blockingOf, rechecksIn, type Blocking } from './blocking.ts';
-import { failedCheckOf, failedInputOf } from './failedCheck.ts';
+import type { StepStatusWord } from 'objects';
+import { blockingOf, type Blocking } from './blocking.ts';
 
 /** Whether a step's own word is a question put to a person: only `blocked`, a step that signed off asking. */
 const OWN_ASKS: Readonly<Record<StepStatusWord, boolean>> = {
@@ -163,94 +162,39 @@ export const askedIn = (closeout: Frozen<Pick<StepCloseout, 'questions'>> | null
   closeout?.questions.flatMap((a) => a.questions) ?? [];
 
 /**
- * What a run's page offers for a step, by why it waits (`case`), each with the command it presses (`kind`), whose line is the api's
- * (`step.commands[kind]`): the board spells no verb itself.
+ * What a run's page offers for a step, by why it waits (`case`):
  *
- *   answer     it signed off blocked: an answer to its `needs`, carried into a continue, or a fresh session — and where its closeout asks
- *              questions as data (`StepCloseout.questions`), those, every field's in the schema's order, answered by choosing
- *   try-again  it was refused by its check, or it ended without its closeout: another session, with something to say if you like —
- *              and where a check did not pass, the check run again; first, when it did not finish
- *   denied     its harness denied its try a call, and it says `denials: fail`: another session, a new one first, as the CLI's `decide`
- *              offers it — the run's `allowedTools:` is frozen, so a try is denied the same call again. `calls` is the line naming them
- *              (`StepNeeds.denied`), and `judged` whether any of them was judged: a call nobody judged needs no allow, and a new try may
- *              pass
- *   raise      a try of it, or its loop's round, has to carry a raise of its cap (`StepRaise`): over its budget, ended at it, or a check
- *              that did not finish past it. With its try — the CLI's `retry --budget`, a continue or a new session, and for a step that
- *              signed off blocked the answer to its `needs` beside it (`--message`), or its check again, which needs no raise — or with
- *              its loop's round, the CLI's `retry --round --budget`. `message` is its word, with the amounts; `unfinished` whether its
- *              check did not finish
- *   send-back  it failed past a loop whose work can be done again (`RunStep.sendBack`): that work sent back with what to fix, or its check
- *              run again — never a session of its own. `loop` is the step that closes the loop, `said` why it failed, whole
- *   continue   the harness blocked its session, with nothing signed: a continue, with something to say if you like, which the package takes
- *              as the CLI's `retry` does — the tick stops the session, then files the try. Its part offers it, beside what the session
- *              said last
- *   enough     a loop out of rounds, waiting on you: its work taken as it stands, with your reason — the CLI's `approve` of a loop
- *
- * A try, a raise and a send-back carry what stops the step now (`blocking`, each check with the api's fixes of it), which the row draws
- * first, with its own controls folded under them.
- *
- * Every case but `enough` presses `retry`; no case presses `say` yet. A raise carries `questions` as an answer does (`askedIn`): what its
- * closeout asks as data, which a raise of a step that signed off blocked answers by choosing, beside the budget, rather than in words.
+ *   fix       something stops it: the api's fixes of each blocker (`blocking`), its checks' and its own, to press
+ *   answer    it signed off blocked: an answer to its `needs`, carried into a continue, or a fresh session — and where its closeout asks
+ *             questions as data (`StepCloseout.questions`), those, every field's in the schema's order, answered by choosing.
+ *             `blocking`, on it and on a raise, is what the api offers beside the answer: the failed check from before the question, to
+ *             run again; left out where it offers nothing
+ *   raise     it signed off blocked past its budget: the same answer, whose try has to carry a raise of its cap past `above` (`StepRaise`).
+ *             `message` is its word, with the amounts
+ *   continue  the harness blocked its session, with nothing signed: a continue, with something to say if you like, which the package takes
+ *             as the CLI's `retry` does — the tick stops the session, then files the try. Its part offers it, beside what the session
+ *             said last
  */
 export type Offer =
-  | { step: string; case: 'answer'; kind: 'retry'; needs: string | null; questions: readonly Frozen<Question>[] }
+  | { step: string; case: 'fix'; blocking: readonly Blocking[] }
+  | { step: string; case: 'answer'; needs: string | null; questions: readonly Frozen<Question>[]; blocking?: readonly Blocking[] }
   | {
       step: string;
-      case: 'try-again';
-      kind: 'retry';
-      recheck: boolean;
-      unfinished: boolean;
-      blocking: readonly Blocking[];
-    }
-  | { step: string; case: 'denied'; kind: 'retry'; calls: string | null; judged: boolean }
-  | ({
-      step: string;
       case: 'raise';
-      kind: 'retry';
       message: string;
       needs: string | null;
-      unfinished: boolean;
       questions: readonly Frozen<Question>[];
-      blocking: readonly Blocking[];
-    } & NonNullable<StepView['raise']>)
-  | { step: string; case: 'send-back'; kind: 'retry'; loop: string; said: string; blocking: readonly Blocking[] }
-  | { step: string; case: 'continue'; kind: 'retry' }
-  | { step: string; case: 'enough'; kind: 'approve' };
+      blocking?: readonly Blocking[];
+      above: number;
+      said: string;
+    }
+  | { step: string; case: 'continue' };
 
 /** Why a step waits, as its offer says it. */
 export type OfferCase = Offer['case'];
 
 /** What a step's part answers with a row (`AnswerRow`): every offer but `continue`, which its part makes with `Continue`. */
 export type Answer = Exclude<Offer, { case: 'continue' }>;
-
-/**
- * The answers a row of the Decide section asks with: every one but a raise and a send-back, each with its own row (`RaiseRow`,
- * `SendBackRow`).
- */
-export type RowAnswer = Extract<Answer, { case: 'answer' | 'try-again' | 'denied' }>;
-
-/**
- * The ways an answer's box offers: a new session first where denied; its check run again last where a check stopped it, and not at all
- * where a fix of what stops the step runs it already.
- * @param offer The row's answer.
- */
-export const modesOf = (offer: RowAnswer) => {
-  if (offer.case === 'denied') return ['fresh', 'continue'] satisfies RetryMode[] as RetryMode[];
-  const rechecks = offer.case === 'try-again' && offer.recheck && !rechecksIn(offer.blocking);
-  return ['continue', 'fresh', ...(rechecks ? ['recheck' as const] : [])] satisfies RetryMode[];
-};
-
-/**
- * The way an answer's box starts on: its check run again where it did not finish and the box offers it, a new session where denied, else
- * the session continued (`retries:`'s own way).
- * @param offer The row's answer.
- */
-export const modeAt = (offer: RowAnswer) =>
-  (offer.case === 'denied'
-    ? 'fresh'
-    : offer.case === 'try-again' && offer.unfinished && modesOf(offer).includes('recheck')
-      ? 'recheck'
-      : 'continue') satisfies RetryMode;
 
 /**
  * Whether a step may be offered an answer: one the api names as waiting on a person, and, on a torn-down run that kept its files, whose
@@ -275,19 +219,13 @@ const askedFacts = (run: Offerable, step: string, state: StepState) => ({
   waits: waitsOnPerson(state, false),
 });
 
-/** What the harness refused a denied step's try, as its offer says it: the line naming the calls, and whether any was judged. */
-const refusedOf = ({ denied }: Pick<StepView, 'denied'>) => ({ calls: denied?.words ?? null, judged: Boolean(denied?.calls.length) });
-
 /**
- * The offers of a run's page, in the run's order: one per step waiting on you that a try or an approval can answer, and one per session
- * the harness blocked. A session the harness blocked is not waiting on you in the package's words — it asked nothing — and is offered
- * Continue all the same. A loop out of rounds is offered `enough`, its work taken as it stands; going round once more is the Decide
- * section's command to copy. A step the api carries a raise for (`raise`) is offered that, whatever its word: over its budget its word is
- * `over budget`, whether it signed off blocked, ended unsigned or was refused by its check, and a check that did not finish past its
- * budget reads as any such check — and a try of either that files a session is refused without the raise.
- * A step whose check failed, past a loop its work can go back to (`sendBack`), is offered that beside the check run again, in place of a
- * session of its own. None where the package takes none: the target of a loop held on its budget goes again with its looping step's round,
- * whose row that is. None for a join, whose stopped part's own run is what is tried again or released. None for a step a person's ask
+ * The offers of a run's page, in the run's order: one per step waiting on you that asks something, one per step something stops, and one
+ * per session the harness blocked. A session the harness blocked is not waiting on you in the package's words — it asked nothing — and is
+ * offered Continue all the same. A step that signed off blocked is offered its answer, with a raise of its cap where its next try is
+ * refused without one (`raise`), and beside it the fixes the api serves of it. Any other is offered the fixes the api serves of it
+ * (`blockingOf`), which are there only while the run takes them. None for a join, whose stopped part's own
+ * run is what is tried again or released. None for a step a person's ask
  * is sent of and not picked up: that is drawn sent (`sentAt`, lib/sent.ts). Nothing on a run called off, and nothing on a run a person
  * holds (the CLI's
  * `hold`): the package refuses every one of these verbs on it (`heldRefusal`), so an offer would be a button that fails. A run without
@@ -298,45 +236,20 @@ const refusedOf = ({ denied }: Pick<StepView, 'denied'>) => ({ calls: denied?.wo
 export function offersOf(run: Offerable) {
   const calledOff = run.cancelledAt !== null;
   const held = run.holding != null;
+  if (calledOff || held) return [] satisfies Offer[];
   return run.steps.flatMap<Offer>((step) => {
     if (step.pendingAsk || step.reason === 'AwaitingPart') return [];
-    if (atHarness(step)) return calledOff || held ? [] : [{ step: step.name, case: 'continue', kind: 'retry' }];
-    const state = stepState(step, false, false);
-    if (!askTaken({ calledOff, held, ...askedFacts(run, step.name, state) })) return [];
-    const unfinished = step.check?.verdict?.result === 'unfinished';
+    if (atHarness(step)) return [{ step: step.name, case: 'continue' }];
     const blocking = blockingOf(step);
-    if (step.raise) {
-      const questions = askedIn(step.closeout);
-      return [
-        {
-          step: step.name,
-          case: 'raise',
-          kind: 'retry',
-          message: step.message,
-          needs: step.needs,
-          unfinished,
-          questions,
-          blocking,
-          ...step.raise,
-        },
-      ];
-    }
-    const answers = STEP_FACTS[state].answers;
-    if (answers === 'answer') {
-      return [{ step: step.name, case: 'answer', kind: 'retry', needs: step.needs, questions: askedIn(step.closeout) }];
-    }
-    if (answers === 'recheck') {
-      if (step.sendBack) {
-        const said = failedCheckOf(failedInputOf(step.check))?.whole ?? step.note ?? step.message;
-        return [{ step: step.name, case: 'send-back', kind: 'retry', loop: step.sendBack.step, said, blocking }];
-      }
-      return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: true, unfinished, blocking }];
-    }
-    if (answers === 'retry')
-      return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: false, unfinished: false, blocking: [] }];
-    if (answers === 'denied') return [{ step: step.name, case: 'denied', kind: 'retry', ...refusedOf(step) }];
-    if (answers === 'enough') return [{ step: step.name, case: 'enough', kind: 'approve' }];
-    return [];
+    const state = stepState(step, false, false);
+    const asks = step.raise ? answersAsk(step.raise.own) : STEP_FACTS[state].answers === 'answer';
+    if (!asks) return blocking.length > 0 ? [{ step: step.name, case: 'fix', blocking }] : [];
+    if (!askTaken({ calledOff, held, ...askedFacts(run, step.name, state) })) return [];
+    const beside = blocking.length > 0 ? { blocking } : {};
+    const asked = { step: step.name, needs: step.needs, questions: askedIn(step.closeout), ...beside };
+    return step.raise
+      ? [{ ...asked, case: 'raise', message: step.message, above: step.raise.above, said: step.raise.said }]
+      : [{ ...asked, case: 'answer' }];
   }) satisfies Offer[];
 }
 
@@ -348,7 +261,7 @@ export function offersOf(run: Offerable) {
 export const raiseTo = (above: number) => Math.floor(above) + 1;
 
 /**
- * The offers answered by a row, in the run's order: every offer but Continue (`Answer`).
+ * The offers a row draws, in the run's order: every offer but Continue (`Answer`).
  * @param run The run's detail: its steps, the steps waiting on you, when it was called off and who holds it.
  */
 export const answersOf = (run: Offerable) => offersOf(run).filter((offer): offer is Answer => offer.case !== 'continue');

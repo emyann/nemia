@@ -16,7 +16,7 @@ import {
   unfilledFixes,
   unofferedFixes,
   untrustedFixes,
-} from '../fixes/fixes.ts';
+} from '../fixes/index.ts';
 import { isJoin } from '../joined/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import type { afterRefusal } from '../wait/wait.ts';

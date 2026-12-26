@@ -10,7 +10,7 @@ import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
+import type { StatusDetails } from 'objects';
 import { setKey } from '../../../test/step-key.ts';
 import { parse, stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
@@ -684,13 +684,16 @@ describe('an upgrade that removes an agent and turns a step it fills into a wait
     await main(['factory', 'resolve', 'wait', conflict.at, '--theirs'], noEngine());
     await assert.rejects(
       main(['factory', 'resolve', 'wait', 'nowhere#nothing', '--theirs'], noEngine()),
-      (err: Error & { _tag?: string; details?: unknown }) =>
-        err._tag === 'NotFound' &&
-        isDeepStrictEqual(err.details, {
-          kind: 'Factory',
-          name: 'wait',
-          causes: [{ reason: 'FieldValueNotFound', field: 'nowhere#nothing' }],
-        }),
+      (err: Error & { _tag?: string; details?: StatusDetails }) => {
+        const { remedies = [], ...named } = err.details ?? {};
+        assert.equal(err._tag, 'NotFound');
+        assert.deepEqual(named, { kind: 'Factory', name: 'wait', causes: [{ reason: 'FieldValueNotFound', field: 'nowhere#nothing' }] });
+        assert.deepEqual(
+          remedies.map((one) => one.name),
+          ['Pick a conflict'],
+        );
+        return true;
+      },
     );
     const proposal: string = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'wait'), 'utf8')).proposals?.['Workflow/dev'] ?? '';
     assert.ok(proposal, 'the workflow is proposed');

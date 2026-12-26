@@ -103,7 +103,7 @@ its check refused it or did not finish. A step that signed off blocked has what 
 closeout's `needs`, made one line and clipped at 200 characters — as the first part of its note,
 `needs: …`, so the question is on the watcher's screen and `wf decide` has it whole. A step's line that waits on a person says of the
 wait, as fields (`Asked`): `blockers`, each check that did not pass with its `reason`, its whole `message` and the recommended fix by its
-name alone (`remedy`), or the condition left Unknown past its hour, off the derivation the gate reads (`blockersSaid`); and `questions` and
+name alone (`remedy`), or the condition left Unknown past its hour, and what stops the step for itself (a refused call, its budget, its rounds), off the derivation the gate reads (`blockersSaid`); and `questions` and
 `toDo`, how many questions and how many other things it asks of the person now, 0 included. The line stays a pointer to the run: it holds no
 question and no command, and printed it ends with the fix's name and `nemia get runs/<run> -o yaml`,
 which says the reason whole even before the check of a condition has ended. While the word stands it is said again where what
@@ -2083,7 +2083,7 @@ retries: 1
   it is, as the same try, no session filed, and the blocked closeout stands on that check (`checking`, then `verified` or
   `failed (check)`). Nothing committed since is read off the world, never the session's word: the commit the branch was at when the
   run filed that check (`CheckTask.tip`) against where it is now, once the run has handed the blocked session off
-  (`blockedRecheck`, `contracts/blocked-recheck.contract.ts`). `wf decide` offers it first there, and says beside a blocked step's
+  (`blockedRecheck`, `contracts/blocked-recheck.contract.ts`). `wf decide` says beside a blocked step's
   answer the refusal of any `nemia retry` its `needs` names (`retriesNamed`). Each refusal
   says what to do instead: a step still running or checking, a verified step, a cancelled run, a try already
   asked for, a step the run is about to try again itself.
@@ -2678,8 +2678,15 @@ checks:
 - **Every check that did not pass serves what blocks** (`blocker`): a reason, what went wrong, and the ways out, each command as its line and
   its MCP tool's call. The writer's are served where it gave them; where it gave none, and for a check that runs a
   command, Nemia gives its own: check again, or try the step again (`checkRemedies`, proved by `contracts/check-remedies.contract.ts`).
-  `nemia decide` prints them. They are the try's: an earlier try serves its own as a record, `pressable` false, and only the try the step
+  They are the try's: an earlier try serves its own as a record, `pressable` false, and only the try the step
   is on, while it waits on you, can be acted on.
+- **Every other stop on a person is said the same way.** A step refused a call, unsigned, failed, stopped, out of rounds or past its budget
+  serves its own `blocker` (`stepBlocker`, `src/step-ways/step-ways.ts`), and a run that waits on one that failed, was cancelled or is
+  missing, or is held until one, serves `blockers` on its `waiting` or `holding` (`waitedBlocker`, `src/waited-ways/waited-ways.ts`). The message
+  says only why; the ways out are remedies, the one that keeps most of the work first. One is offered only while the run would take its
+  command, and an amount, a note or a reason is an `open` argument. A step at its gate, or one that asked a question, is no blocker: it is
+  approved or answered. `nemia decide` numbers the remedies of every blocker and runs the one you pick, asking for what is open; the board
+  presses them, and an MCP client reads each as its tool's call.
 - **A condition can carry a reason**: `--reason <Code>`, a short CamelCase code of the writer's own (`Queued`), allowed with any
   status. Nemia checks its form (`ConditionReason`), and its words only against the ones the program that writes it declares (`states:`,
   below). It is served on the check's `condition.reason` (null where none was written), and each write replaces the whole condition, so a
@@ -5493,7 +5500,7 @@ holding a concurrency slot forever.
 | `src/factory/factory.ts` | a factory — pure: its name, a lowercase slug (`FACTORY_NAME`, `factoryNameRefusal`), the one default factory, which is no file and is read, never written (`defaultFactoryRefusal`; its record is `DefaultFactory`, `src/factory/factory.model.ts`), what a missing factory says (`noFactoryLine`), the workflows it offers: a workflow's name (`workflowNameRefusal`) and a start of one not attached (`unattachedRefusal`), and its hires: their shape (`hireRefusal`), one workflow's (`fillsOf`), and the steps they leave unfilled (`unfilledRefusal`) |
 | `src/run.ts` | the entry `agent-orchestrator/run` — pure: each name it exports re-exported by name from the folders below, and nothing else |
 | `src/tick/assess.ts` | **`assess`** — pure: which steps are ready, due a check, another try or another round, blocked, done, off each step's standing (`stepStatus`, `status/status.ts`), and the run's one word (`status`): `failed` where a step broke, `awaiting approval` or `waiting` where only a person stops it (`stoppedOnWord`) |
-| `src/round/round.ts` | a loop's rounds — pure: those due (`roundsDue`) and the steps once one is filed (`roundFiled`), what `nemia retry --round` and `nemia approve` of a loop ask and refuse (`roundAsk`, `acceptAsk`), and what `wf get runs` and `wf decide` say of a loop (`roundDueNote`, `roundLines`) |
+| `src/round/round.ts` | a loop's rounds — pure: those due (`roundsDue`) and the steps once one is filed (`roundFiled`), what `nemia retry --round` and `nemia approve` of a loop ask and refuse (`roundAsk`, `acceptAsk`), and what `wf get runs` and `wf decide` say of a loop (`roundDueNote`) |
 | `src/cancel/cancel.ts` | what cancelling a run has to do, and what to tell the person who asked (`cancelPlan`) — pure |
 | `src/forget/forgetting/forgetting.ts` | what the engine forgot of a run's tasks, pure: each run's share of one answer (`forgettingOf`), whether nothing is left (`forgettingDone`), and its words (`engineWords`, `uncountedWords`) |
 | `src/forget/forget.ts` | `wf rm` from the run's side — pure: **`forgetRefusal`**, whether a run may be forgotten, which worktrees, branches and check logs are its own (`runWorktrees`, `branchFates`, `checkLogsOf`), and the line a refusal says of a run it did not forget (`notForgottenLine`) |
@@ -5512,7 +5519,7 @@ holding a concurrency slot forever.
 | `src/run-state/run-state.ts` | a listed run's state — pure: waiting on a person, in flight or finished (`kindOf`), its wall time and outcome, and the factory a read keeps (`runInFactory`) |
 | `src/engine-verbs/engine-verbs.verb.ts` | every verb of the runtime's engine once (`ENGINE_VERBS`): the meter's phase it is counted in and what it changes of a task |
 | `src/step-machine/step-machine.ts` | a step's lifecycle as a machine — pure: **`stepMove`**, whether two words read on two passes are a move it draws (`STEP_EDGES`), and its drawing (`stepMachineGraph`, `stepDiagram`); it decides nothing, held to `stepStatus` by its replay |
-| `src/wait/wait.ts` | what a run waits on before its steps are filed — pure: **`runReady`**, whether a run's roots may be filed yet (`--after`, `waitsOf`), where a wait on one run stands (`waitStanding`: succeeded, released by a person, or yours), the holds a person put on it (`holdsOf`), their words and advice, and what they refuse (`holdRefusal`, `afterRefusal`) |
+| `src/wait/wait.ts` | what a run waits on before its steps are filed — pure: **`runReady`**, whether a run's roots may be filed yet (`--after`, `waitsOf`), where a wait on one run stands (`waitStanding`: succeeded, released by a person, or yours), the holds a person put on it (`holdsOf`), their words, and what they refuse (`holdRefusal`, `afterRefusal`) |
 | `src/artifacts/artifacts.ts` | the files a step leaves — pure: what its brief says of them (`artifactsContract`), where one it names is found (`artifactPlace`), and what one the run does not have is said as (`lackLines`); `artifacts/artifacts.store.ts` copies them |
 | `src/forget/prune/prune.ts` | a finished run pruned — pure: what a prune kept (`prunedKept`), whether it may run again (`pruneAgain`), what it refuses (`pruneRefusal`), what a run whose files went or a held run refuses (`filesGoneRefusal`, `heldRefusal`), and what it frees (`pruneLines`); and the teardown sweep's backstop: the run a process is of by its environment (`runOfEnvironment`), what the sweep does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), and its words (`leftLineNote`, `heldWords`) |
 | `src/ending/ending.ts` | a run's end, for a person — pure: what is left to decide (`toDecide`, `gateRefusal`) and the steps whose gate ends the run (`endingSteps`) |
@@ -5528,7 +5535,9 @@ holding a concurrency slot forever.
 | `src/closeout/closeout.ts` | the closeout — pure: the schema a step is filed with (`closeoutSchemaOf`, a loop's target's `replies` included), reading the statement a session gave (`parseCloseout`), what of it a step declared and owes (`declaredOutput`), how `wf decide` prints that, and what every step is told about finishing |
 | `src/retry/retry-ask.ts` | trying again — pure: how a person asks for another try (`wf retry`'s modes, its ask, `messageRefusal`), the tries a step's record keeps and what they have spent (`retriesSpent`, `signoffsSpent`), a record once a try is filed (`nextTry`), the model a continued session keeps, and the words for a try due and an answered one; what reads a step's standing (`retryable`, `retriesDue`) is `retry/retry.ts`'s, and `retryRefusal` `retry/retry-refusal.ts`'s |
 | `src/retry/retry-refusal.ts` | what `wf retry` refuses — pure: `retryRefusal`, the ask read first, then the step's standing, each refusal a named phase asked in the order a person is told them |
-| `src/retry/retry.ts` | a person's try from the run's side — pure: what may be asked (`retryable`), the tries due now (`retriesDue`), and what `wf get runs` and `wf decide` say of them (`tryNote`, `retryLines`, `answerLines`, `deniedOffer`, `overBudgetLine`) |
+| `src/retry/retry.ts` | a person's try from the run's side — pure: what may be asked (`retryable`), the tries due now (`retriesDue`), and what `wf get runs` and `wf decide` say of them (`tryNote`, `overBudgetLine`) |
+| `src/step-ways/step-ways.ts` | what a step that stops on a person for itself answers (`stepBlocker`): why, and which ways out the run takes now (`stepWays`, proved), the one that keeps most of its work first |
+| `src/waited-ways/waited-ways.ts` | the same for a run waited on, or held until, that never succeeds without a person (`waitedBlocker`, `waitedWays`, proved) |
 | `src/setup/setup.ts` | a run's setup — pure: its duties and where each stands (`setupOf`, `dutyStanding`), whether they hold the run (`setupHolds`), what a pass does about a missing workspace (`workspaceMove`), and the last failure and when to try again; `setup.verb.ts` beside it makes what is missing (`setUp`), and `brought-back.store.ts` takes a pruned mark back (`broughtBack`) |
 | `src/duty/duty.ts` | a duty of a run — pure: its moves (`dutyMove`) and their diagram, how it is served (`dutyStands`), what holds (`dutyHolds`), what is late (`dutyLate`) and who may answer (`dutyWriteRefusal`); `duties.ts` beside it is a run's list of them: who holds each, what waits, and what a person reads (`dutyWords`) |
 | `src/teardown/teardown.ts` | a run's teardown — pure: when it is due (`teardownDueAt`), where it stands (`teardownStanding`, `teardownDuty`), when the sweep looks again (`teardownLook`), what a person reads of each reason, and the teardown as served (`teardownOf`); `teardown.verb.ts` beside it is the sweep (`teardownOnce`, `teardown`) |

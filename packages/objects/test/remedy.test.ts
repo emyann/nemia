@@ -18,6 +18,7 @@ test('a remedy is commands or a hint, whole, and never both', () => {
     'an empty choice': { name: 'Try again', acts: [{ ...ACT, args: { step: { choice: [] } } }] },
     'an argument of two kinds': { name: 'Try again', acts: [{ ...ACT, args: { step: { value: 'a', open: 'step' } } }] },
     'an open word with a bracket': { name: 'Try again', acts: [{ ...ACT, args: { step: { open: '<step>' } } }] },
+    'a bracket ahead of an open word': { name: 'Try again', acts: [{ ...ACT, args: { step: { open: 'step', before: '<a>=' } } }] },
     'a link that runs': { name: 'Look', hint: 'Look.', link: 'javascript:alert(1)' },
   };
   for (const [name, remedy] of Object.entries(refused)) assert.equal(taken(remedy), false, name);

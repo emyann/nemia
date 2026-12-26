@@ -6,9 +6,11 @@ import assert from 'node:assert/strict';
 import { listing as listed, type ListedPhase, type RepositoryRun, type Run, type TaskPhase } from '../src/run.ts';
 import type { StepSpec } from '../src/workflow.ts';
 import { feedPhase, feedWords, PHASE_OF, reasonOf } from '../src/feed/index.ts';
-import type { AssessRead } from '../src/tick/assess.ts';
 import type { ListingInput } from '../src/list/list.ts';
 import type { Closeout } from '../src/closeout/closeout.ts';
+import { stepBlocker } from '../src/step-ways/step-ways.ts';
+import { assess, type AssessRead } from '../src/tick/assess.ts';
+import { ACT_WORDS, actArgv, type Blocker } from 'objects';
 
 /** A step of a workflow, waiting on `after`. */
 export const step = (name: string, after: string[] = []) =>
@@ -113,13 +115,20 @@ export const refusedFor =
 
 /**
  * A refusal of the class `tag`, exit 2, whose `details` name the served object `kind` and `name` and carry no cause: a refusal no
- * reason tells from its neighbours, asserted by what a caller reads of it. For `assert.rejects`.
+ * reason tells from its neighbours, asserted by what a caller reads of it: `fixes` names each way out it says, none by default. For
+ * `assert.rejects`.
  */
 export const refusedAbout =
-  (tag: string, about: { kind: string; name: string }) => (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
+  (tag: string, about: { kind: string; name: string }, fixes: readonly string[] = []) =>
+  (err: Error & { exitCode?: number; _tag?: string; details?: { readonly remedies?: readonly { readonly name: string }[] } }) => {
     assert.equal(err._tag, tag, err.message);
     assert.equal(err.exitCode, 2, err.message);
-    assert.deepEqual(err.details, about);
+    const { remedies = [], ...named } = err.details ?? {};
+    assert.deepEqual(named, about);
+    assert.deepEqual(
+      remedies.map((one) => one.name),
+      fixes,
+    );
     return true;
   };
 
@@ -228,3 +237,28 @@ export const listing = (input: ListedInput) => {
   });
   return l satisfies ReturnType<typeof listed>;
 };
+
+/**
+ * What stops the step `name` for itself in `read`: its reason and each command its fixes press, as typed. Null where nothing of its own
+ * stops it.
+ */
+export const stopOf = (read: AssessRead, name: string) => {
+  const stood = assess(read).stepWords.get(name);
+  const step = read.steps.find((x) => x.name === name);
+  const blocker = step && stood && stepBlocker(step, stood, read, { namespace: 'default', loop: null });
+  return blocker ? { reason: blocker.reason, lines: linesOf(blocker), blocker } : null;
+};
+
+/**
+ * The words the fix of `blocker` whose command is typed `line` sends: its served act's own command and arguments (`actArgv`), never the
+ * line read back. Fails the test where no fix sends that line, or it leaves something to give.
+ */
+export const argvOf = (blocker: Blocker | undefined, line: string) => {
+  const act = blocker?.remedies.flatMap((r) => ('acts' in r ? r.acts : [])).find((a) => a.line === line);
+  const argv = act && actArgv(ACT_WORDS, act);
+  assert.ok(argv, `no fix sends ${line} whole: ${blocker && linesOf(blocker).join(', ')}`);
+  return [...argv] satisfies string[];
+};
+
+/** Each command the fixes of `blocker` press, as typed, in the order offered. */
+export const linesOf = (blocker: Blocker) => blocker.remedies.flatMap((r) => ('acts' in r ? r.acts.map((a) => a.line) : []));

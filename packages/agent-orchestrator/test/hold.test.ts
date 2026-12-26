@@ -30,9 +30,9 @@ import type { PlaceService } from '../src/place/place.store.ts';
 import type { StoreRoot } from '../src/config/root.store.ts';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { decidedOn, decisionOn } from './screens.ts';
+import { decidedOn, decisionOn, offeredBy, offeredOn } from './screens.ts';
 import { staged, story, type Board } from './story.ts';
-import { codesOf, names, refusedFor } from './assessed.ts';
+import { argvOf, codesOf, linesOf, names, refusedFor } from './assessed.ts';
 import { storeGiven } from './config-given.ts';
 import {
   acceptRun,
@@ -43,7 +43,6 @@ import {
   decideRun,
   forgetRun,
   hold,
-  holdAdvice,
   holdRefusal,
   holdWord,
   prune,
@@ -329,10 +328,7 @@ describe('a run held until another succeeds: said by every screen with why and w
     const held = await decision(run.id);
     assert.ok('holding' in held && held.holding !== undefined && !('waiting' in held), JSON.stringify(held));
     assert.equal(held.holding.word, `held until ${target.id} succeeds`);
-    assert.ok(
-      held.holding.advice.startsWith(`nothing of ${run.id} is filed, and nothing is asked of you, until ${target.id} has succeeded`),
-      held.holding.advice,
-    );
+    names(held.holding.message, run.id, target.id);
   });
   s.test('a hold written between the read and the filing holds: the pass checks the file at the filing', async () => {
     const other = await aStarted(repo, 'read before its hold');
@@ -377,7 +373,8 @@ describe('a run held until another succeeds: said by every screen with why and w
       const older = await decision(olderGate.id);
       assert.equal('holding' in older ? older.holding?.word : JSON.stringify(older), `held until ${target.id} succeeds`);
       const d = await stage.runWith(b.e, decideRun(atGate.id));
-      assert.deepEqual([d.retrying, d.rounding, d.offers, d.answering], [[], [], [], {}]);
+      assert.deepEqual([d.retrying, d.rounding], [[], []]);
+      assert.deepEqual(await offeredOn(stage, atGate.id), []);
       assert.deepEqual(
         d.gates,
         { implement: `awaiting approval:  ${words}; its approval is asked once the hold lifts` },
@@ -497,10 +494,11 @@ describe('a run held until another succeeds: said by every screen with why and w
       asOlder(going.id);
       await aPass(b.e);
       const read = await decisionOn(stage, going.id);
-      const word = (w: { word: string; advice: string; waitingOnYou: boolean } | undefined) => w && [w.word, w.advice, w.waitingOnYou];
+      const word = (w: { word: string; message: string | null; waitingOnYou: boolean } | undefined) =>
+        w && [w.word, w.message, w.waitingOnYou];
       assert.deepEqual('holding' in read.decision && !('waiting' in read.decision) ? word(read.decision.holding) : read.decision, [
         `held until ${cancelled.id} succeeds`,
-        `nothing of ${going.id} is filed, and nothing is asked of you, until ${cancelled.id} has succeeded; to go on before then: nemia hold ${going.id} --off`,
+        `nothing of ${going.id} is filed, and nothing is asked of you, until ${cancelled.id} has succeeded`,
         false,
       ]);
       assert.deepEqual(read.decided?.decision, { kind: 'running', waiting: ['implement'] }, 'what still runs');
@@ -530,15 +528,11 @@ describe('a run held until another succeeds: said by every screen with why and w
       const resolve = await decision(child.id);
       assert.deepEqual(
         ['waiting' in resolve ? word(resolve.waiting) : resolve, 'holding' in resolve ? word(resolve.holding) : null],
-        [
-          waiting,
-          [
-            `held until ${cancelled.id} (cancelled) succeeds`,
-            `${cancelled.id} was cancelled at ${at}, and a cancelled run never succeeds — yours to resolve: nemia release ${cancelled.id}, or nemia hold ${child.id} --off, or nemia cancel ${child.id}`,
-            true,
-          ],
-        ],
+        [waiting, [`held until ${cancelled.id} (cancelled) succeeds`, null, true]],
       );
+      const [stop] = 'holding' in resolve ? (resolve.holding?.blockers ?? []) : [];
+      assert.equal(stop?.reason, 'RunCancelled');
+      assert.deepEqual(linesOf(stop), [`nemia release ${cancelled.id}`, `nemia hold ${child.id} --off`, `nemia cancel ${child.id}`]);
       assert.deepEqual(await decision(cancelled.id), { nothing: `cancelled at ${at} — nothing to decide` });
     },
   );
@@ -558,6 +552,48 @@ describe('a run held until another succeeds: said by every screen with why and w
       assert.equal(runRecord(ROOT, run.id).hold, undefined);
     },
   );
+  s.test('a hold until a failed run tries again the step that broke it, never one before it that asks a question', async () => {
+    const steps = { 'ask.md': '---\nkind: step\nplace: git\n---\nask it\n', 'implement.md': '---\nkind: step\nplace: git\n---\ndo it\n' };
+    const other = await aStarted(repo, 'asks, and fails', folderOf('asks-', steps));
+    await tick(b, other.id);
+    b.settle(`${other.id}-ask`, 'succeeded', { ...SIGNED, outcome: 'blocked', needs: 'Which one?' });
+    b.settle(`${other.id}-implement`, 'failed');
+    await tick(b, other.id);
+    const heldOn = await aStarted(repo, 'waits for both');
+    await stage.runWith(b.e, hold(heldOn.id, [other.id]));
+    const d = await decision(heldOn.id);
+    const stop = 'holding' in d ? d.holding?.blockers?.[0] : undefined;
+    assert.equal(stop?.reason, 'RunFailed');
+    assert.equal(linesOf(stop)[0], `nemia retry ${other.id} implement`);
+  });
+  s.test(
+    'each fix of a hold until a cancelled run, sent as it is served, moves the held run: let go, lifted, or called off',
+    async (sub) => {
+      const stopped = async () => {
+        const other = await aRunning(b, repo);
+        const heldOn = await aStarted(repo, 'waits for the other');
+        await stage.runWith(b.e, hold(heldOn.id, [other.id]));
+        await said(sub, 'cancel', other.id);
+        const d = await decision(heldOn.id);
+        const stop = 'holding' in d ? d.holding?.blockers?.[0] : undefined;
+        return { other: other.id, held: heldOn.id, press: (line: string) => stage.main(argvOf(stop, line)) };
+      };
+      const goesOn = async (id: string) => {
+        await tick(b, id);
+        assert.equal(holdText(id), undefined, `${id} is held no more`);
+        assert.ok(b.filings.includes(`${id}-implement`), `${id} goes on`);
+      };
+      const freed = await stopped();
+      await freed.press(`nemia release ${freed.other}`);
+      await goesOn(freed.held);
+      const lifted = await stopped();
+      await lifted.press(`nemia hold ${lifted.held} --off`);
+      await goesOn(lifted.held);
+      const off = await stopped();
+      await off.press(`nemia cancel ${off.held}`);
+      assert.ok(runRecord(ROOT, off.held).cancelledAt, 'the held run is called off');
+    },
+  );
   s.test(
     'REFUSED: nemia delete runs of a run another holds on names the hold to lift; nemia delete runs of a held run takes its hold with it',
     async (sub) => {
@@ -572,12 +608,9 @@ describe('a run held until another succeeds: said by every screen with why and w
       names(refusedRm.refusal, `${heldOn.id} is held until it succeeds`, `nemia hold ${heldOn.id} --off`);
       const ls = await listed(heldOn.id);
       assert.deepEqual(holdSaid(ls), { word: `held until ${other.id} (cancelled) succeeds`, onYou: true });
-      names(
-        holdAdvice(ls.run, ls.listing.holding!),
-        `${other.id} was cancelled at`,
-        `nemia hold ${heldOn.id} --off`,
-        `nemia cancel ${heldOn.id}`,
-      );
+      const never = await decision(heldOn.id);
+      const offered = 'holding' in never ? (never.holding?.blockers ?? []).flatMap(linesOf) : [];
+      assert.deepEqual(offered.slice(1), [`nemia hold ${heldOn.id} --off`, `nemia cancel ${heldOn.id}`]);
       await said(sub, 'cancel', heldOn.id);
       assert.equal((await stage.runWith(b.e, forgetRun(heldOn.id, {}))).kind, 'forgotten');
       assert.ok(!(holdText(heldOn.id) !== undefined), 'the hold went with the run');
@@ -1028,9 +1061,9 @@ test('the whole decision of a loop out of rounds, once a pass has read where its
   const d = read.decision;
   assert.ok('touched' in d && decided.decision.kind === 'awaiting', JSON.stringify(d));
   assert.deepEqual([decided.decision.unverified, decided.decision.exhausted], [['implement'], ['review']]);
-  assert.deepEqual(decided.offers, [
-    `review: it asked for round 2, and \`rounds: 1\` are spent. Its findings are below. Once more — implement continued, then a new review:  nemia retry ${loop.id} review --round`,
-    `review: enough — go on with what is there; its findings stay on the record, and the run ends with them on the record:  nemia approve ${loop.id} review --message "<why>"`,
+  assert.deepEqual(offeredBy(read).slice(0, 2), [
+    `nemia retry ${loop.id} review --round`,
+    `nemia approve ${loop.id} review --message '<reason>'`,
   ]);
   assert.deepEqual(
     d.touched.map((x) => [x.branch, 'error' in x.radius ? x.radius.error : x.radius.changes]),

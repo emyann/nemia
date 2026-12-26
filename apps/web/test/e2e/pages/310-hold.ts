@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openFold, photograph, themeOf, openedPart, backToRun } from '../board.ts';
-import { expectCount, expectVisible, idle, literal, Refused, settled } from '../checks.ts';
+import { fed, isRunAction, openFold, photograph, themeOf, openedPart, backToRun } from '../board.ts';
+import { expectCount, expectVisible, idle, literal, Refused, settled, WAIT_MS } from '../checks.ts';
 import { DIAMOND, GATED, HELD } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { dropStoredMarker, OUT, plantStoredMarker, storedMarker } from '../world.ts';
@@ -13,8 +13,8 @@ export default {
    * Its page says the hold and how to lift it, links HELD, and
    * offers no answer. The hold is written as `wf hold` writes it, then taken back as `wf hold --off` does and said on the feed, so every
    * page after reads the store as seeded — and the card, read again, offers its gate as it did. That hold is one older code wrote, with
-   * no why and no name, and reads the plain line; the one written next has both (`heldWithWords`). Last, a held run nothing of which has
-   * started (`heldNotStarted`).
+   * no why and no name, and reads the plain line; the one written next has both (`heldWithWords`). Then a held run nothing of which has
+   * started (`heldNotStarted`), and last the same held until a run that was called off, lifted by its fix (`liftedByItsFix`).
    */
   name: 'hold',
   route: '/runs',
@@ -22,7 +22,6 @@ export default {
     const { id, gated } = GATED;
     const until = HELD.id;
     const word = `held until ${until} succeeds`;
-    const advice = `nothing of ${id} is filed, and nothing is asked of you, until ${until} has succeeded; to go on before then: nemia hold ${id} --off`;
     try {
       if (storedMarker(id, 'hold') !== null) throw new Refused(`no hold on ${id} before the page writes one — the hold record is there`);
       plantStoredMarker(id, 'hold', JSON.stringify({ at: new Date().toISOString(), until: [until] }, null, 2));
@@ -36,7 +35,7 @@ export default {
       await idle(page);
       const section = page.locator('section[aria-label="Held"]');
       await expectVisible(section.locator('p.font-mono', { hasText: new RegExp(`^${literal(word)}$`) }), `the run's page says ${word}`);
-      await expectVisible(section.locator('[data-advice]', { hasText: new RegExp(`^${literal(advice)}$`) }), 'and how to lift it');
+      await expectVisible(section.locator('[data-wait-message]', { hasText: until }), 'and what it waits for');
       await expectVisible(section.getByRole('link', { name: until, exact: true }), `and links ${until}`);
       await expectVisible(
         page.locator(`section[aria-label="The run's steps as a graph"] [data-step="${gated}"][data-state="held"]`),
@@ -64,6 +63,7 @@ export default {
     );
     await heldWithWords(page);
     await heldNotStarted(page);
+    await liftedByItsFix(page);
   },
 } satisfies PageSpec;
 
@@ -157,6 +157,34 @@ async function heldNotStarted(page: Page) {
     );
     await settled(page);
     await photograph(page, path.join(OUT, `hold-not-started-run-${theme}.png`), { fullPage: true });
+  } finally {
+    dropStoredMarker(id, 'hold');
+    dropStoredMarker(id, 'unheld');
+    fed(id, 'waiting');
+  }
+}
+
+/**
+ * DIAMOND's bottom held until a run that was called off, which never succeeds: its page offers the lift among the fixes, and one press of
+ * it removes the hold's record, the page then saying no hold.
+ */
+async function liftedByItsFix(page: Page) {
+  const { id } = DIAMOND.bottom;
+  try {
+    plantStoredMarker(id, 'hold', JSON.stringify({ at: new Date().toISOString(), until: [DIAMOND.cancelled.id] }, null, 2));
+    fed(id, 'held');
+    await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
+    await idle(page);
+    const section = page.locator('section[aria-label="Held"]');
+    const press = section.locator('[data-fix-of="Lift the hold"] [data-fix-press]');
+    await expectVisible(press, `${id}'s page offers the lift of a hold that never lifts by itself`);
+    await settled(page);
+    await photograph(page, path.join(OUT, `hold-fixes-${await themeOf(page)}.png`), { fullPage: true });
+    const lifts = (r: { url: () => string }) => isRunAction(new URL(r.url()).pathname, id, '/hold');
+    const [answer] = await Promise.all([page.waitForResponse(lifts, { timeout: WAIT_MS }), press.click()]);
+    if (!answer.ok()) throw new Refused(`the api takes the lift — it answered ${answer.status()}: ${await answer.text()}`);
+    if (storedMarker(id, 'hold') !== null) throw new Refused('the press removed the hold record — it is still there');
+    await expectCount(section, 0, 'and the page says no hold');
   } finally {
     dropStoredMarker(id, 'hold');
     dropStoredMarker(id, 'unheld');

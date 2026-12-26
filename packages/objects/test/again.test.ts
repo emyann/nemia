@@ -5,7 +5,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { ACT_WORDS, againLine, fixLines, parseArgv, type RefusalFix, refusalRemedies, START_WORDS } from 'objects';
+import { ACT_WORDS, againLine, againPicked, fixLines, parseArgv, type RefusalFix, refusalRemedies, START_WORDS } from 'objects';
 
 const TYPED = ['./brief.md', '--input', 'a.png', '--input', 'b c.png', '--after', 'r-1', '--label', 'team=x', '--label', 'area=api'];
 
@@ -39,6 +39,15 @@ describe('a refused call said again', () => {
     const line = "nemia start '<brief>' --label '<team=core|team=board>'";
     assert.equal(againLine(ACT_WORDS, relabelled), line);
     assert.equal(againLine(ACT_WORDS, relabelled, { command: 'inbox add', args: { idea: 'an idea' } }), line);
+  });
+
+  test('what is picked is laid over what the call gave where its holder says it, else said alone', () => {
+    const given = Object.fromEntries(Object.keys(relabelled.args).map((key) => [key, 'team=core']));
+    assert.equal(
+      againPicked(ACT_WORDS, relabelled, given, typedStart().args),
+      "nemia start ./brief.md --after r-1 --input a.png --input 'b c.png' --label team=core --label area=api",
+    );
+    assert.equal(againPicked(ACT_WORDS, relabelled, given), "nemia start '<brief>' --label team=core");
   });
 
   test('a call that changes nothing is the one typed', () => {

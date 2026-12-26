@@ -64,18 +64,14 @@ export const askedWords = (args: Args, source: string) => [
 ];
 
 /**
- * The one line that previews an upgrade: the factory, the version where one is named, the words asked, and each add-on to move besides.
+ * The one line that previews an upgrade: the factory, the version where one is named, and each add-on to move.
  * @param factory The factory's name.
- * @param asked The version, left out where none is named, the words the upgrade is asked with (`askedWords`), and the add-ons to move.
+ * @param asked The version, left out where none is named, and the add-ons to move.
  */
-export const previewWords = (
-  factory: string,
-  asked: { to: string | undefined; words: readonly string[]; moves: readonly { readonly source: string }[] },
-) =>
+export const previewWords = (factory: string, asked: { to: string | undefined; moves: readonly { readonly source: string }[] }) =>
   `nemia factory upgrade ${[
     factory,
     ...(asked.to === undefined ? [] : ['--to', asked.to]),
-    ...asked.words,
     ...asked.moves.flatMap((one) => ['--add-on', one.source]),
     '--dry-run',
   ]

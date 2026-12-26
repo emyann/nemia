@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { waitTitle } from '@/lib/blocking';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { startRun, type Place, type Started, type WorkflowRow } from '../../lib/api/workflows.ts';
@@ -139,7 +140,7 @@ function useStart({ workflow, card, place, onStarted, onRefused }: Asks) {
   });
 
   const refused = (error: Error, asked: Asked) =>
-    refusalOf(error, { command: 'start', keys: START_KEYS, make: (picked) => start.mutate(askedAgain(asked, picked)) });
+    refusalOf(error, { command: 'start', keys: START_KEYS, holds: ['brief'], make: (picked) => start.mutate(askedAgain(asked, picked)) });
 
   const refusal = start.isError ? refused(start.error, start.variables) : null;
   return { start, refusal, handed, brief, setBrief, after, setAfter, context, setContext };
@@ -319,7 +320,7 @@ function AfterPicker({ selected, onChange }: { selected: readonly string[]; onCh
                     colorRole="on-surface-variant"
                     data-standing
                     className="shrink-0"
-                    title={run.waiting?.advice}
+                    title={waitTitle(run.waiting)}
                   >
                     {standingOf(run)}
                   </Body>

@@ -12,7 +12,7 @@ import { PlaceService, openPlace } from '../place/place.store.ts';
 import { isFolderTeam } from '../workflow/index.ts';
 import { placesOf } from '../folder/lookup.store.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
-import { remediesOf } from '../fixes/fixes.ts';
+import { remediesOf } from '../fixes/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { tried as lifted } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';

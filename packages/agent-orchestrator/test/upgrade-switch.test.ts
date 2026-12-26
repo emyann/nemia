@@ -169,7 +169,7 @@ describe('a switch onto another template: previewed with no common base, held to
     const filedAs = factoryText(ROOT, 'crew');
     await assert.rejects(
       stage.main(['factory', 'upgrade', 'crew', '--to', '1.0.0', '--template', dirs.other]),
-      refusedAbout('Invalid', { kind: 'Factory', name: 'crew' }),
+      refusedAbout('Invalid', { kind: 'Factory', name: 'crew' }, ['Preview it']),
     );
     assert.equal(factoryText(ROOT, 'crew'), filedAs, 'refused, nothing written');
     const filed = (await stage.main(['factory', 'upgrade', 'crew', '--to', '1.0.0', '--template', dirs.other, '--plan', plan])) as {
@@ -259,10 +259,10 @@ test('a base whose status names no template is refused a switch until a pass nam
   };
   unnamed();
   const before = bytesUnder(FACTORIES);
-  await assert.rejects(stage.main(diff), refusedAbout('Conflict', { kind: 'Factory', name: 'later' }));
+  await assert.rejects(stage.main(diff), refusedAbout('Conflict', { kind: 'Factory', name: 'later' }, ['Start the daemon']));
   await assert.rejects(
     stage.main(['factory', 'upgrade', 'later', '--to', '1.0.0', '--template', dirs.other, '--plan', 'sha256:0']),
-    refusedAbout('Conflict', { kind: 'Factory', name: 'later' }),
+    refusedAbout('Conflict', { kind: 'Factory', name: 'later' }, ['Start the daemon']),
   );
   assert.deepEqual(bytesUnder(FACTORIES), before, 'refused, nothing written');
   assert.equal((await reconciled(factory('later'))).template, 'team', 'one pass names it');
@@ -291,7 +291,7 @@ test('a base unnamed whose template cannot be read is named by no pass, and the 
   assert.deepEqual([gone.conditions[0]?.reason, gone.template], ['TemplateInvalid', undefined], 'a folder gone names nothing');
   const before = bytesUnder(FACTORIES);
   const diff = ['factory', 'upgrade', 'moved', '--to', '1.0.0', '--template', dirs.other, '--dry-run'];
-  await assert.rejects(stage.main(diff), refusedAbout('Conflict', { kind: 'Factory', name: 'moved' }));
+  await assert.rejects(stage.main(diff), refusedAbout('Conflict', { kind: 'Factory', name: 'moved' }, ['Put the template back']));
   assert.deepEqual(bytesUnder(FACTORIES), before, 'refused, nothing written');
   fs.renameSync(aside, dirs.team);
   assert.equal((await reconciled(factory('moved'))).template, 'team', 'put back, one pass names it');

@@ -20,7 +20,7 @@ import { Effect } from 'effect';
 import type { Engine } from '../src/runtime-client.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { decidedOn } from './screens.ts';
+import { decidedOn, offeredOn } from './screens.ts';
 import type { Decided } from '../src/decide/decide.verb.ts';
 import { askedQuestions, closeoutRefusals, questionLines } from '../src/question/index.ts';
 import { lacksTold } from '../src/tick/told.verb.ts';
@@ -459,10 +459,7 @@ describe('files a closeout names', () => {
         told.some((l) => l.startsWith(`- \`${gone}\`: it is not a file in \`${files}\`.`)),
         told.join('\n'),
       );
-      assert.ok(
-        decided.commands.some((c) => c.command.includes(`nemia retry ${id} implement`)),
-        JSON.stringify(decided.commands),
-      );
+      assert.ok((await offeredOn(stage, id)).includes(`nemia retry ${id} implement`));
     },
   );
   const kept = () => path.join(files, 'kept-dark.png');
@@ -907,7 +904,7 @@ describe('a blocked step asks questions in two fields, and is answered by their 
         plan,
       ),
     ).map((l) => `    ${l}`);
-    screen.push(`    ${decided.answering.plan}`);
+    screen.push(`    ${decided.commands.find((c) => c.label === 'answer')?.command}`);
     const at = screen.indexOf('    later:');
     assert.ok(screen.indexOf('    open:') === 0 && at > screen.indexOf('    open:'), screen.join('\n'));
     assert.deepEqual(screen.slice(at, at + 5), [
@@ -923,9 +920,7 @@ describe('a blocked step asks questions in two fields, and is answered by their 
       'each label a question that takes several recommends is marked',
     );
     assert.ok(
-      screen.includes(
-        `    to answer it:  nemia retry ${id} plan --answer 1=<letter> --answer 2=<letter> --answer 3=<letter> [--message "<note>"]`,
-      ),
+      screen.includes(`    nemia retry ${id} plan --answer 1=<letter> --answer 2=<letter> --answer 3=<letter> [--message "<note>"]`),
       screen.join('\n'),
     );
   });

@@ -310,10 +310,11 @@ part a person only selects or sets. A text action is the look's link.
 
 ### The four meanings
 
-A meaning is a colour of the board's own, outside the theme: the kit reads
-the seed, the six keys and Material's 49 roles and no other name, so the
-board defines these beside the theme (`src/styles.css`, `--meaning-*`) and
-writes them here. Each has the four roles Material gives a static colour:
+A meaning is a colour of the board's own, outside the theme: the board
+defines these beside it (`src/styles.css`, `--meaning-*`), each value exact
+in both schemes, and writes them here. The kit can derive a colour of the
+project's own from a `<name>-key` under `colors`; the board names none, and
+a meaning is not added there. Each has the four roles Material gives a static colour:
 the colour, the ink on it, a container, and the ink on that.
 
 | Meaning | Says | Dark | Light |

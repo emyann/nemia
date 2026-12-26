@@ -42,7 +42,7 @@ import {
   type RefusedCall,
   startedFixes,
   unofferedFixes,
-} from '../fixes/fixes.ts';
+} from '../fixes/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { inheritedLabels, parseLabelEdits, type LeftOut } from '../labels/labels.ts';

@@ -6,12 +6,11 @@
  */
 import { useId, useState } from 'react';
 import type { Question } from '../../lib/api/tries.ts';
-import type { RetryMode } from '../../lib/api/asks.ts';
 import { askedSaid, type Answer } from '../../lib/asks';
 import { OFFERS } from '../../lib/words';
 import { answersFrom, recommendedDraft, recommendedOf, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
 import { formContextOf } from '../../lib/viewContext';
-import { MODES, Refusal, useAsk } from './Ask';
+import { ANSWER_MODES, type AnswerMode, MODES, Refusal, useAsk } from './Ask';
 import { Markdown } from '../markdown/Markdown';
 import type { Frozen } from '../../lib/frozen';
 import { Body, Button, Radio, RadioGroup, TextField } from '@/components/ui/ds';
@@ -68,17 +67,27 @@ export function AskedRow({ step, said }: { step: string; said: string }) {
 }
 
 /** How the answers reach the step: its session continued, or a new one — a recheck files no session to read them. */
-function ModeChoice({ name, step, mode, onMode }: { name: string; step: string; mode: RetryMode; onMode: (m: RetryMode) => void }) {
+export function ModeChoice({
+  name,
+  step,
+  mode,
+  onMode,
+}: {
+  name: string;
+  step: string;
+  mode: AnswerMode;
+  onMode: (m: AnswerMode) => void;
+}) {
   return (
     <RadioGroup
       aria-label={`How to try ${step} again`}
       name={name}
       orientation="horizontal"
       value={mode}
-      onChange={(m) => onMode(m as RetryMode)}
+      onChange={(m) => onMode(m as AnswerMode)}
       className="gap-x-3 gap-y-1"
     >
-      {(['continue', 'fresh'] as const).map((m) => (
+      {ANSWER_MODES.map((m) => (
         <Radio key={m} value={m}>
           {MODES[m]} <code className="text-on-surface-variant">--{m}</code>
         </Radio>
@@ -96,7 +105,7 @@ function ModeChoice({ name, step, mode, onMode }: { name: string; step: string; 
 export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<Answer, { case: 'answer' }> }) {
   const [draft, setDraft] = useState<Draft>({});
   const [note, setNote] = useState('');
-  const [mode, setMode] = useState<RetryMode>('continue');
+  const [mode, setMode] = useState<AnswerMode>('continue');
   const field = useId();
   const ask = useAsk(runId, offer.step, () => setNote(''));
   if (ask.isSuccess) return <AskedRow step={offer.step} said={askedSaid(ask.data)} />;
@@ -106,7 +115,6 @@ export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<
       size="medium"
       component="li"
       data-offer={offer.case}
-      data-kind={offer.kind}
       data-questions
       data-step={offer.step}
       className="space-y-2 border border-yours bg-surface-container-low p-3"

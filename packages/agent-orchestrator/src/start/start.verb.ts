@@ -51,7 +51,7 @@ import { workflowFilesOf } from '../frozen/files.store.ts';
 import { PlaceService, openPlace } from '../place/place.store.ts';
 import { parentRecord } from '../steps/steps.verb.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
-import { noHandedCardFixes, noRunFixes, type RefusedCall, startCallOf } from '../fixes/fixes.ts';
+import { noHandedCardFixes, noRunFixes, type RefusedCall, startCallOf } from '../fixes/index.ts';
 import {
   afterRefused,
   cardlessRefusal,

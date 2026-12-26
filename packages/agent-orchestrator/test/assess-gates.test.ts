@@ -4,7 +4,7 @@
  * holds a slot for (`slotNeed`), what `nemia cancel` and `nemia delete runs` do (`cancelPlan`, `forgetRefusal`), what a step
  * after an approved
  * gate is told (`composeBrief`), and a gate of a pruned run. And a send-back from such a gate: a step at its gate may be tried with words
- * (`retryable`, `retryRefusal`, `retryLines`), what its next try is told (`triedFrom`, `retrySection`), a wordless ask that no tick
+ * (`retryable`, `retryRefusal`), what its next try is told (`triedFrom`, `retrySection`), a wordless ask that no tick
  * honours at a gate (`retriesDue`, `assess`, `listing`), and a round of a loop at its gate (`roundAsk`). A gate on disk is
  * `gate.test.ts`.
  */
@@ -20,7 +20,6 @@ import {
   onYouWords,
   retriesDue,
   retryable,
-  retryLines,
   retryRefusal as retryRefused,
   retrySection,
   roundAsk,
@@ -36,7 +35,7 @@ import {
 import { PRECEDENCE } from '../src/brief/index.ts';
 import type { Closeout } from '../src/closeout/closeout.ts';
 import type { OutputSchema, StepSpec } from '../src/workflow.ts';
-import { aRead, listing, names, phases, run, step, STEPS } from './assessed.ts';
+import { aRead, listing, names, phases, run, step, STEPS, stopOf } from './assessed.ts';
 import type { RetryAsk, RetryHow } from '../src/retry/retry-ask.ts';
 
 /** What `retryRefusal` refuses with, as its words: null where it refuses nothing. */
@@ -501,9 +500,8 @@ describe('retryable and retryRefusal: sending back from a gate is `nemia retry -
   test('a step nothing waits on, not yet approved, may be sent back', () => {
     assert.equal(retryRefusal(terminal, { ...last, approvals: undefined }, 'implement', more, passed, signedDone, asked), null);
   });
-  test('nemia decide offers a gate its own lines, never a try with nothing to change (retryLines)', () => {
-    const d = decision(aRead(PLANNED, atPlan(), { phaseOf: PLAN_DONE, signedOff: signedDone, asked }), () => false);
-    assert.deepEqual(retryLines(PLANNED, atPlan(), d, PLAN_DONE, signedDone, asked), []);
+  test('a gate is no stop of its own: it is approved or sent back, never offered a try with nothing to change', () => {
+    assert.equal(stopOf(aRead(PLANNED, atPlan(), { phaseOf: PLAN_DONE, signedOff: signedDone, asked }), 'plan'), null);
   });
 });
 

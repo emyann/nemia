@@ -3,13 +3,11 @@
  * face of the button that was pressed, and what is said beside it. Which step has one is the api's word. Pure.
  */
 import type { RunView } from './api/judged.ts';
-import { fixedBy } from './blocking.ts';
-import { waitActionOf } from './waitAction.ts';
 import { waitOf } from './runWords.ts';
 import { OFFERS, PERSON, WAIT_ACTIONS } from './words.ts';
 
-/** The verb of work gone back to a loop, or to the step at its gate. */
-const SEND_BACK = OFFERS['send-back'].button;
+/** The verb of work gone back to the step at its gate. */
+const SEND_BACK = 'Send back';
 
 /** A step as its sent ask is read off it: its codes, its check, and the ask. */
 type SentStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'verdict' | 'pendingAsk'> &
@@ -30,16 +28,15 @@ export const isSent = (steps: readonly { readonly name: string; readonly pending
   steps.some((one) => one.name === step && one.pendingAsk !== undefined);
 
 /**
- * The verb a sent ask was pressed by: Approve for an approval, Send back for work gone back to a loop or to the step at
- * its gate, Fix it where a check that stopped it has a fix, else the verb the step's wait offers, which its codes still say.
+ * The verb a sent ask was pressed by: Approve for an approval; Send back for another try of a step at its gate; Answer for one of a step
+ * that asked, Continue for one of a session the harness blocked; else Fix it, as every other ask is a fix of what stopped the step.
  */
 const faceOf = ({ pendingAsk, ...step }: SentStep) => {
   if (pendingAsk?.act === 'approve') return WAIT_ACTIONS.approve.face;
-  if (pendingAsk?.act === 'round' || pendingAsk?.act === 'merge') return SEND_BACK;
-  const action = waitActionOf(waitOf({ cancelledAt: null, holding: null, waiting: null, waitingOnYou: [step.name], steps: [step] }));
-  if (action?.verb === 'approve') return SEND_BACK;
-  if (action) return WAIT_ACTIONS[action.verb].face;
-  return fixedBy(step) ? WAIT_ACTIONS.fix.face : OFFERS['try-again'].button;
+  const wait = waitOf({ cancelledAt: null, holding: null, waiting: null, waitingOnYou: [step.name], steps: [step] });
+  if (wait?.kind === 'approve') return SEND_BACK;
+  if (wait?.kind === 'answer') return WAIT_ACTIONS.answer.face;
+  return step.reason === 'AwaitingAnswer' && step.via === 'session' ? OFFERS.continue.button : WAIT_ACTIONS.fix.face;
 };
 
 /**

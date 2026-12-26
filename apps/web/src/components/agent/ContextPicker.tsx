@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { waitTitle } from '@/lib/blocking';
 import { useQuery } from '@tanstack/react-query';
 import { concludedQuery } from '../../lib/api/runs.ts';
 import type { RunView } from '../../lib/api/judged.ts';
@@ -71,7 +72,7 @@ export function ContextPicker({
                   <Body size="small" component="span" colorRole="on-surface-variant" className="hidden shrink-0 font-mono @md/page:inline">
                     {run.id}
                   </Body>
-                  <Body size="small" component="span" colorRole="on-surface-variant" data-standing className="shrink-0" title={run.advice}>
+                  <Body size="small" component="span" colorRole="on-surface-variant" data-standing className="shrink-0" title={run.waits}>
                     {run.standing}
                   </Body>
                 </span>
@@ -127,7 +128,7 @@ export function ConcludedPreview({ run }: { run: string }) {
 }
 
 /** A run to read, as the list draws it. */
-const listedOf = (run: RunView) => ({ id: run.id, title: titleOf(run), standing: standingOf(run), advice: run.waiting?.advice });
+const listedOf = (run: RunView) => ({ id: run.id, title: titleOf(run), standing: standingOf(run), waits: waitTitle(run.waiting) });
 
 /**
  * Show older, under a picker's list: asks for the next, older page of the finished runs (`usePickerRuns`'s `older`), `pending` while it is

@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import {
   type Act,
   ACT_WORDS,
+  actArgv,
   actAsked,
   actBlanks,
   actCall,
@@ -108,6 +109,28 @@ const ACTS: readonly {
     request: null,
   },
   {
+    name: 'a setting whose name is written ahead of the value to fill in',
+    act: { command: 'factory upgrade', args: { factory: v('mill'), sets: { open: 'text', before: 'region=' } } },
+    line: "nemia factory upgrade mill --set 'region=<text>'",
+    call: {
+      tool: 'factory_upgrade',
+      arguments: { factory: 'mill' },
+      fill: [{ key: 'sets', open: 'text', before: 'region=', item: true }],
+    },
+    request: null,
+  },
+  {
+    name: 'a setting whose name is written ahead of the values to choose from',
+    act: { command: 'factory upgrade', args: { factory: v('mill'), sets: { choice: ['true', 'false'], before: 'gated=' } } },
+    line: "nemia factory upgrade mill --set 'gated=<true|false>'",
+    call: {
+      tool: 'factory_upgrade',
+      arguments: { factory: 'mill' },
+      fill: [{ key: 'sets', choice: ['true', 'false'], before: 'gated=', item: true }],
+    },
+    request: null,
+  },
+  {
     name: 'a try with words a shell would read',
     act: { command: 'retry', args: { ...RETRY, mode: v('continue'), message: v(NOTE), budget: v(12.5) } },
     line: `nemia retry r-1 implement --message 'it'\\''s a "b" $HOME\n\`c\`' --budget 12.5`,
@@ -192,6 +215,7 @@ describe('an act', () => {
       if (Object.values(args).includes(undefined)) continue;
       const read = parseArgv(specOf(act.command), shellWords(line, act.command));
       assert.deepEqual({ ...read, ...args }, read, name);
+      assert.deepEqual(actArgv(ACT_WORDS, act), [...act.command.split(' '), ...shellWords(line, act.command)], name);
     }
   });
 });
@@ -211,6 +235,13 @@ describe('an act offered to a person', () => {
     ]);
   });
 
+  test('says what is written ahead of an argument to give', () => {
+    const set: Act = { command: 'factory upgrade', args: { factory: v('mill'), sets: { open: 'text', before: 'region=' } } };
+    assert.deepEqual(actBlanks(ACT_WORDS, set), [{ key: 'sets', open: 'text', before: 'region=', amount: false }]);
+    const choose: Act = { command: 'factory upgrade', args: { factory: v('mill'), sets: { choice: ['on'], before: 'gated=' } } };
+    assert.deepEqual(actBlanks(ACT_WORDS, choose), [{ key: 'sets', choice: ['on'], before: 'gated=' }]);
+  });
+
   test('takes what is given: an item of a list, an amount and a text, each in its line and its request', () => {
     const labelled = actWith(ACT_WORDS, label, { labels: 'area=board' });
     assert.equal(actLine(ACT_WORDS, labelled), 'nemia label runs/r-1 area=board --overwrite');
@@ -221,6 +252,7 @@ describe('an act offered to a person', () => {
       ['message'],
     );
     assert.equal(actRequest(ACT_WORDS, half, 'shop'), null, 'nothing is sent while one is left');
+    assert.equal(actArgv(ACT_WORDS, half), null, 'nor run');
     const raised = actWith(ACT_WORDS, half, { message: 'the lint' });
     assert.deepEqual(actRequest(ACT_WORDS, raised, 'shop')?.body, { budget: 12.5, message: 'the lint' });
     assert.deepEqual(actJudged(ACT_WORDS, actWith(ACT_WORDS, raise, { budget: 0 })), { reason: 'ArgumentInvalid', argument: 'budget' });

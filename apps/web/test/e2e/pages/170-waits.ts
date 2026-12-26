@@ -104,8 +104,9 @@ export default {
       banner.getByText(DIAMOND.words.orphan, { exact: true }),
       `the page says what wf get runs says of ${orphan.id}: ${DIAMOND.words.orphan}`,
     );
-    const advice = `${cancelled.id} was cancelled at ${cancelledAt()}, and a cancelled run never succeeds — yours to resolve: nemia release ${cancelled.id}, or nemia cancel ${orphan.id}, or start the work again without --after ${cancelled.id}`;
-    await expectVisible(banner.locator('[data-advice]', { hasText: advice }), 'and what wf decide leaves you to do, word for word');
+    const fixes = banner.locator('[data-wait-fixes]');
+    await expectVisible(fixes.locator('[data-blocked-message]', { hasText: cancelledAt() }), 'and why it never succeeds');
+    await expectVisible(fixes.locator('[data-fix-press]').first(), 'with a fix to press');
     await expectVisible(banner.locator(`a[href="/runs/${cancelled.id}"]`), `${cancelled.id} is linked to its page`);
     await expectVisible(
       (await openReceipt(page, 'where')).locator('[data-fact="started"] dd', {

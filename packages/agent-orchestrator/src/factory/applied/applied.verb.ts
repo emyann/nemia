@@ -41,13 +41,14 @@ import { loadRefusals } from './loads.ts';
 import { movesListed, movesOffered, settleWords, type Unrendered } from './pins.ts';
 import { LOCK_FILE, addOnMoves, lockedDigestIn, lockText, sameAccepts, sameAddOns } from './packages.ts';
 import { acceptedInto } from './accepted-wiring.store.ts';
-import { catalogPackage, catalogTrust, templateRead, trustedMoves } from './from-catalog.verb.ts';
+import { catalogTrust, templateRead, templateTaken, trustedMoves } from './from-catalog.verb.ts';
 import { planAskedOf } from '../upgrade/plan-asked.ts';
 import { previewWords } from '../upgrade/words-given.ts';
+import type { RefusedCall } from '../../fixes/index.ts';
 import { installedBy, type Installed } from '../upgrade/installed.ts';
 import { addPlanDigest } from '../../adopt/adopt.store.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';
-import { builtinPlace, catalogNamed, isBuiltinSource, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
+import { builtinPlace, catalogNamed, isBuiltinSource, nameOfSource } from '../../template/door/templates.ts';
 import { declaredSettings, removedOutputLines, type FactorySpec } from '../../template/index.ts';
 import {
   appliedDir,
@@ -70,7 +71,7 @@ import {
   type Status,
 } from './applied.store.ts';
 import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
-import { overlaid, renderFactory, resolveSettings, type Settings } from './index.ts';
+import { overlaid, renderFactory, resolveSettings, settingWords, type Settings } from './index.ts';
 import type { SettingsDeclared } from '../../setting/setting.ts';
 import { transitionedAt } from './condition-time.ts';
 import { generationOf } from '../door/index.ts';
@@ -207,7 +208,9 @@ function renderOpened(read: OpenTemplate, digest: string, { sets: given, held, o
   const { settings: params, refusals } = resolveSettings(declared, sets, offered);
   const unrendered = { version: spec.version, name: read.name, settings: { declared, offered } };
   if (refusals.length)
-    return { problems: refusals, ...unrendered, settingRefused: true } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
+    return { problems: refusals.map(settingWords), ...unrendered, settingsRefused: refusals } satisfies RenderedAt | Unrendered as
+      | RenderedAt
+      | Unrendered;
   const rendered = renderFactory(read, params, BUILTIN_WORKFLOW_NAMES);
   if (rendered.refusals.length)
     return { problems: rendered.refusals, ...unrendered } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
@@ -297,7 +300,7 @@ function conditionOf(factory: Factory & { template: FactoryTemplate }, version: 
   const settle = 'problems' in read ? settleWords(read.addOns, factory.template.addOns ?? []) : '';
   const inSettings = read.version === version || isBuiltinSource(factory.template.source);
   const next = (to: string | undefined) =>
-    `Its runs go on as they are. Preview the upgrade ${inSettings ? "in the factory's settings, or " : ''}with ${previewWords(factory.name, { to, words: [], moves })}`;
+    `Its runs go on as they are. Preview the upgrade ${inSettings ? "in the factory's settings, or " : ''}with ${previewWords(factory.name, { to, moves })}`;
   if (read.version !== undefined && read.version !== version)
     return condition(
       'Applied',
@@ -928,6 +931,9 @@ const manyOf = (args: Args, key: string) => {
   return (Array.isArray(value) ? value.map(String) : []) satisfies string[];
 };
 
+/** The call that makes the factory `name`, which a refusal's way out makes again. */
+const addCall = (name: string) => ({ command: 'factory add', args: { name: { value: name } } }) satisfies RefusedCall;
+
 /**
  * The add-ons the template at `at` lists as its factory's start that are attached to the factory `name` made with `volumes`
  * (those whose origin condition holds on `firstOriginOf`), pinned as `nemia factory upgrade --add-on` pins them (`addOnsWanted`), and the
@@ -949,6 +955,7 @@ export const startedFor = Effect.fn('startedFor')(function* (at: TemplateAt, nam
         renames: [],
         verb: 'nemia factory add',
         notDone: 'Nothing was filed.',
+        call: addCall(name),
       })
     : [];
   return { addOns, sets: started.flatMap(({ values }) => values.map((one) => `${one.key}=${String(one.value)}`)) };
@@ -981,28 +988,6 @@ export type AddPlanned = {
   digest: string;
   line: string;
 };
-
-/**
- * The template `given`, as the factory records it: a catalog's `<name>@<catalog>` kept as typed and pinned to the commit its catalog read,
- * else the builtin's name or the folder's whole path. Refused `Invalid` for a block, which is no template, and as `catalogPackage` refuses.
- * @param given The `--template` word as typed.
- * @param name The factory's name, said in a refusal.
- * @param notDone What a refusal says was not done.
- */
-export const templateTaken = Effect.fn('templateTaken')(function* (given: string, name: string, notDone: string) {
-  if (catalogNamed(given)?.block !== undefined)
-    return yield* Effect.fail(
-      new Invalid({
-        message: `${given} is a ${catalogNamed(given)?.block} a catalog lists, not a template: name a template, <name>@<catalog>, or take the block with nemia factory upgrade --block. ${notDone}`,
-        details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'template' }] },
-      }),
-    );
-  const from = yield* catalogPackage(given, 'template');
-  return {
-    source: from === undefined ? sourceGiven(given) : given,
-    ...(from === undefined ? {} : { from }),
-  } satisfies TemplateAt;
-});
 
 /** What a factory made from `render` installs, all of it new: the preview of an add. */
 const installsOfAdd = (render: RenderedAt) =>
@@ -1057,7 +1042,7 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
     refuseName(name, 'add');
     return volumesGiven(home, name, manyOf(args, 'volumes'), process.cwd());
   });
-  const at = yield* templateTaken(given, name, 'Nothing was filed.');
+  const at = yield* templateTaken(given, name, 'Nothing was filed.', addCall(name));
   const { source } = at;
   const { addOns, sets: startingSets } = yield* startedFor(at, name, volumes);
   const sets = [...startingSets, ...(yield* originSetsAt(at, volumes)), ...manyOf(args, 'sets')];
@@ -1086,7 +1071,7 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
       digest,
       line: addLine(name, given, args, asked ? ['--plan', digest] : []),
     } satisfies AddPlanned;
-  yield* filedByAPerson(personOnly, name, addLine(name, given, args, ['--plan', digest]), 'Nothing was filed.');
+  yield* filedByAPerson(personOnly, name, 'Nothing was filed.');
   if (asked && textOf(args, 'plan') !== digest) return yield* Effect.fail(addRefused(name, given, args, textOf(args, 'plan')));
   const tree = treeDir(home, name);
   yield* cloned(clonesOf(volumes), name);

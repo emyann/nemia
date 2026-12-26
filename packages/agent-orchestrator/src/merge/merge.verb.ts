@@ -21,7 +21,7 @@ import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRea
 import type { Verdict } from '../check/index.ts';
 import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { StepSpec } from '../step/step.ts';
-import { mergeAsk, mergeOffer, sendBackOf, sendBackOffer, stepWorking, type MergeAsk, type MergeSaid } from './merge.ts';
+import { mergeAsk, mergeOffer, stepWorking, type MergeAsk, type MergeSaid } from './merge.ts';
 import type { Decision } from '../decide/decide.ts';
 import { broughtBack } from '../setup/brought-back.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -90,8 +90,7 @@ const trialOf = (run: Run, place: Place) => (branch: string) => {
 /**
  * The merges `nemia decide` offers on a run awaiting a person (`Decision`): one for each loop whose merge the verb would take now
  * (`mergeAsk`, which asks the place last, once nothing else refuses it), on the commit its trial read the base at, in the words of
- * `mergeOffer`; and one for each loop whose merge it would not take but a step past it failed, its work sent back with words
- * (`sendBackOffer`).
+ * `mergeOffer`. Work sent back from a step past the loop is that step's own remedy (`stepBlocker`, `checkBlocker`).
  * None on any other run.
  * @param place The run's place, which makes the trial merge.
  * @param steps The workflow's steps.
@@ -122,9 +121,7 @@ export function mergeOffers(
     .filter((s) => s.loop)
     .flatMap((looping) => {
       const answer = mergeAsk(steps, run, looping.name, reads, rounds, trialOf(run, place), at);
-      if ('ask' in answer) return [mergeOffer(run, answer.ask)];
-      const failed = steps.find((s) => sendBackOf(steps, run, s, reads, rounds)?.step === looping.name);
-      return failed ? [sendBackOffer(run, looping, failed.name)] : [];
+      return 'ask' in answer ? [mergeOffer(run, answer.ask)] : [];
     });
 }
 

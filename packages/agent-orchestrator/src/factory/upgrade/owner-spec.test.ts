@@ -5,6 +5,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import type { StatusDetails } from 'objects';
 import { mergeTrees, type TreeFile } from './index.ts';
 import { ownerObjects as objectsOf } from './owner-spec.ts';
 
@@ -26,10 +27,21 @@ describe('an owner as the choices compose it, row by row: a removal of the rules
       const [conflict] = merge.conflicts;
       assert.ok(conflict !== undefined, 'the change and the removal conflict');
       assert.throws(
-        () => ownerObjects('acme', { kind: 'Factory', name: 'acme' }, merge, { [conflict.at]: 'theirs' }, texts(ours)),
+        () =>
+          ownerObjects(
+            { factory: 'acme', owner: { kind: 'Factory', name: 'acme' }, conflicts: [conflict.at] },
+            merge,
+            { [conflict.at]: 'theirs' },
+            texts(ours),
+          ),
         (err: { _tag?: string }) => err._tag === 'Invalid',
       );
-      const kept = ownerObjects('acme', { kind: 'Factory', name: 'acme' }, merge, { [conflict.at]: 'ours' }, texts(ours));
+      const kept = ownerObjects(
+        { factory: 'acme', owner: { kind: 'Factory', name: 'acme' }, conflicts: [conflict.at] },
+        merge,
+        { [conflict.at]: 'ours' },
+        texts(ours),
+      );
       assert.deepEqual(kept, { [file === 'RULES.md' ? 'rules' : 'instruction']: 'mine\n' });
     });
   test('a hire the composed wiring drops is proposed with its workflow and step and no agent: a fire', () => {
@@ -41,8 +53,15 @@ describe('an owner as the choices compose it, row by row: a removal of the rules
     const at = merge.conflicts.find((c) => c.at === 'factory.json#hires.flow/review')?.at;
     assert.ok(at !== undefined, merge.conflicts.map((c) => c.at).join(', '));
     const hire = { kind: 'Hire', name: 'flow.review' } as const;
-    assert.deepEqual(ownerObjects('acme', hire, merge, { [at]: 'theirs' }, texts(ours)), { workflow: 'flow', step: 'review' });
-    assert.deepEqual(ownerObjects('acme', hire, merge, { [at]: 'ours' }, texts(ours)), { workflow: 'flow', step: 'review', agent: 'mine' });
+    assert.deepEqual(ownerObjects({ factory: 'acme', owner: hire, conflicts: [at] }, merge, { [at]: 'theirs' }, texts(ours)), {
+      workflow: 'flow',
+      step: 'review',
+    });
+    assert.deepEqual(ownerObjects({ factory: 'acme', owner: hire, conflicts: [at] }, merge, { [at]: 'ours' }, texts(ours)), {
+      workflow: 'flow',
+      step: 'review',
+      agent: 'mine',
+    });
   });
   describe('an agent the choices remove', () => {
     const wiring = (hires: Record<string, string>) => ({ 'factory.json': `${JSON.stringify({ workflows: ['flow'], hires }, null, 2)}\n` });
@@ -57,7 +76,7 @@ describe('an owner as the choices compose it, row by row: a removal of the rules
     test('proposes a hire fired for each step the tree hires it into, then its removal', () => {
       const m = merge(wiring({}));
       const at = 'workflows/agents/implementer.md';
-      const objects = objectsOf('acme', agent, m, { [at]: 'theirs' }, texts(ours));
+      const objects = objectsOf({ factory: 'acme', owner: agent, conflicts: [at] }, m, { [at]: 'theirs' }, texts(ours));
       assert.deepEqual(
         objects.map((o) => [o.kind, o.name]),
         [
@@ -68,9 +87,12 @@ describe('an owner as the choices compose it, row by row: a removal of the rules
     });
     test('is refused Invalid where the composed wiring still hires it', () => {
       const m = merge({ ...wiring({ 'flow/review': 'implementer' }) });
+      const at = 'workflows/agents/implementer.md';
       assert.throws(
-        () => objectsOf('acme', agent, m, { 'workflows/agents/implementer.md': 'theirs' }, texts(ours)),
-        (err: { _tag?: string }) => err._tag === 'Invalid',
+        () => objectsOf({ factory: 'acme', owner: agent, conflicts: [at] }, m, { [at]: 'theirs' }, texts(ours)),
+        (err: { _tag?: string; details?: StatusDetails }) =>
+          err._tag === 'Invalid' &&
+          !!err.details?.remedies?.some((one) => 'acts' in one && one.acts.some((act) => act.command === 'delete')),
       );
     });
   });

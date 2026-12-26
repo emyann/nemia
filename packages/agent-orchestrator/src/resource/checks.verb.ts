@@ -362,21 +362,25 @@ const blockerSaid = ({ reason, message, remedies }: Pick<Blocker, 'reason' | 'me
 /**
  * What blocks a step that waits on a person, as its line of the feed says it: each check of its current try that did not pass, off the same
  * derivation the gate reads (`checksIn`), and, for a step `overdue`, each condition left Unknown past its hour, whole, with no way out of
- * its own. It reads no output of the engine: a refused check's is no part of its reason.
+ * its own; then what stops the step for itself. It reads no output of the engine: a refused check's is no part of its reason.
  * @param run The run's record.
  * @param step The step.
  * @param views The engine's views of the run's tasks, by task id.
  * @param overdue Now, in milliseconds since the epoch, for a step that awaits a condition past its hour; undefined for any other.
+ * @param own What stops the step for itself (`stepStop`), undefined where nothing of its own does.
  */
-export function blockersSaid(run: Run, step: StepSpec, views: Views, overdue: number | undefined) {
-  if (!hasChecks(step)) return [];
+export function blockersSaid(run: Run, step: StepSpec, views: Views, overdue: number | undefined, own?: Blocker) {
   const record = run.steps[step.name];
-  const offered = { runId: run.id, namespace: runNamespace(run.factory), current: true, waitsOnPerson: true, pastCap: false };
+  const offered = { runId: run.id, namespace: runNamespace(run.factory), current: true, waitsOnPerson: true, pastCap: false, loop: null };
   const at = { try: (record?.tries?.length ?? 0) + 1, conditions: record?.conditions, offered };
   const refused = checksIn(step, record?.check, views, new Map(), at).flatMap(({ blocker }) => (blocker ? [blockerSaid(blocker)] : []));
   const names = stepChecks(step).flatMap((c) => (c.condition === undefined ? [] : [c.condition]));
   const late = overdue === undefined ? [] : overdueConditions(run, step.name, names, overdue);
-  return [...refused, ...late.map((name) => lateSaid(name, record?.conditions?.[name]))] satisfies EventBlocker[] as EventBlocker[];
+  return [
+    ...refused,
+    ...late.map((name) => lateSaid(name, record?.conditions?.[name])),
+    ...(own === undefined ? [] : [blockerSaid(own)]),
+  ] satisfies EventBlocker[] as EventBlocker[];
 }
 
 /** What a condition left Unknown past its hour says: its writer's reason and whole message, or Nemia's words where it wrote none. */

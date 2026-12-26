@@ -1,14 +1,14 @@
 /**
  * The preview of an upgrade and the press that files it. A Preview press asks the api's dry run (nothing is written, nothing kept across
  * visits); the plan it answers is drawn whole, and its digest is what the Upgrade press files. The press is offered only where every
- * workflow would still load. Where the factory's add-ons must move too, the api's answer names them, and one press previews the same
- * upgrade with them. The add-ons to move and the plan each rise in once from the press that asked, and fade as they go; under reduced
- * motion each is drawn at once.
+ * workflow would still load. A refused preview shows the api's ways out, each a press that previews the same upgrade with what it
+ * changes. The refusal opens and the plan rises once from the press that asked, and each goes as it is answered; under reduced motion each
+ * is drawn at once.
  */
-import type { ReactNode, Ref } from 'react';
-import type { AddOnToMove, FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
-import { Refusal } from '@/components/gate/Ask';
-import { CutFrame, CutPress, Moving, MovingGroup, PendingButton } from '@/components/look';
+import type { ReactNode, Ref, RefObject } from 'react';
+import type { FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
+import { CutPress, Moving, MovingGroup, PendingButton } from '@/components/look';
+import { RefusalBox } from '@/components/remedy/RefusalBox';
 import { WallFixes } from '@/components/setup/WallRow';
 import { Body, Title } from '@/components/ui/ds';
 import { focusRing } from '@/components/ui/ds/utils';
@@ -225,45 +225,45 @@ export function PlanOffer({
 }
 
 /**
- * The add-ons an upgrade must also move, each from the version the factory has to the one it would take, and the press that previews the
- * upgrade with them. Nothing is moved by it: it asks for a plan.
- * @param props.addOns The add-ons to move, as the refusal names them.
- * @param props.press Previews the upgrade with them.
- * @param props.pending Whether that preview is still out.
+ * The refusal of an upgrade's preview or its filing, with its ways out to press. It takes the focus of a press that is refused again.
+ * @param props.factory The factory's name.
+ * @param props.refused What was refused; null for nothing.
+ * @param props.line What takes the focus of the press that went, while a refusal is drawn.
+ * @param props.notFiled What a refused filing is said as.
  */
-export function AddOnsOffer({ addOns, press, pending }: { addOns: readonly AddOnToMove[]; press: () => void; pending: boolean }) {
+export function UpgradeRefused({
+  factory,
+  refused,
+  line,
+  notFiled,
+}: {
+  factory: string;
+  refused: ReturnType<typeof usePreviewed>['refused'];
+  line: RefObject<HTMLDivElement | null>;
+  notFiled: string;
+}) {
   return (
-    <CutFrame>
-      <div className="flex min-w-0 flex-col gap-3 px-4 py-4" data-upgrade-moves>
-        <Title size="small" component="h3">
-          Add-ons to move
-        </Title>
-        <ul className="flex min-w-0 flex-col gap-1">
-          {addOns.map((one) => (
-            <Body size="medium" component="li" key={one.name} className="break-words" data-upgrade-move={one.name}>
-              {one.name} <span className="font-mono">{one.from}</span> → <span className="font-mono">{one.to}</span>
-            </Body>
-          ))}
-        </ul>
-        <div>
-          <CutPress data-upgrade-moves-press pending={pending} onPress={press}>
-            Preview with {addOns.length === 1 ? 'it' : 'them'}
-          </CutPress>
-        </div>
-      </div>
-    </CutFrame>
+    <div {...(refused === null ? {} : { ref: line })} tabIndex={-1} className={focusRing({ className: 'min-w-0 empty:hidden' })}>
+      <RefusalBox
+        refusal={refused?.refusal ?? null}
+        not={refused?.of === 'filing' ? notFiled : 'Not previewed'}
+        of="upgrade"
+        namespace={factory}
+        onDone={() => undefined}
+      />
+    </div>
   );
 }
 
 /**
  * A Preview press for the upgrade `ask` of `factory`, and under it what it answers: the plan with the press that files exactly what was
- * previewed, or the add-ons that must move too with the press that previews it with them. Any other refusal shows the api's words; a
- * refused filing drops the plan, so the person previews again. What takes the place of a press that went takes its focus.
+ * previewed, or the api's refusal with its ways out, each of which previews the same upgrade again with what it changes. A refused filing
+ * drops the plan, so the person previews again. What takes the place of a press that went takes its focus.
  * @param props.factory The factory's name.
  * @param props.ask What the upgrade asks: a version, or add-ons to attach, move or detach.
  */
 export function UpgradePreview({ factory, ask }: { factory: string; ask: FactoryUpgradeWrite }) {
-  const { line, preview, reading, moving, refused, plan, addOns, previewWithThem, file, filed } = usePreviewed(factory);
+  const { line, preview, reading, pressing, refused, plan, file, filing } = usePreviewed(factory);
   return (
     <div className="flex min-w-0 flex-col gap-3" data-upgrade-preview>
       <div>
@@ -271,31 +271,18 @@ export function UpgradePreview({ factory, ask }: { factory: string; ask: Factory
           variant="outlined"
           data-upgrade-preview-press
           pending={reading}
-          isDisabled={moving}
-          onPress={() => {
-            filed.reset();
-            preview({ ask, moving: false });
-          }}
+          isDisabled={pressing}
+          onPress={() => preview({ ask, pressed: false })}
         >
           Preview
         </PendingButton>
       </div>
-      {refused !== null && (
-        <div ref={line} tabIndex={-1} className={focusRing()}>
-          <Refusal error={refused} not="Not previewed" />
-        </div>
-      )}
-      {filed.isError && <Refusal error={filed.error} not="Not upgraded" />}
+      <UpgradeRefused factory={factory} refused={refused} line={line} notFiled="Not upgraded" />
       <MovingGroup>
-        {addOns !== null && (
-          <Moving key="moves" moved="card" className="min-w-0">
-            <AddOnsOffer addOns={addOns} pending={moving} press={previewWithThem} />
-          </Moving>
-        )}
         {plan !== null && (
           <Moving key="plan" moved="card" className="flex min-w-0 flex-col gap-3">
             <UpgradePlanView plan={plan} versions={line} />
-            <PlanOffer plan={plan} press={file} pending={filed.isPending} label="Upgrade" />
+            <PlanOffer plan={plan} press={file} pending={filing} label="Upgrade" />
           </Moving>
         )}
       </MovingGroup>

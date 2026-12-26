@@ -8,6 +8,7 @@
  * the choices kept: a composition that does not read; a workflow left with files but no step; and the removal of what no proposal
  * removes, a Skill, the rules or the instruction. Pure.
  */
+import { chooseFixes } from '../../fixes/index.ts';
 import { Invalid } from '../../refusal/refusal.ts';
 import { textIn } from '../../folder/folder.ts';
 import { parseAgent, skillTurnCost } from '../../agents/agents.ts';
@@ -47,84 +48,98 @@ const under = (texts: Texts, prefix: string, direct: boolean) =>
     .filter(([at]) => at.startsWith(prefix) && !(direct && at.slice(prefix.length).includes('/')))
     .map(([at, text]) => ({ path: at.slice(prefix.length), text }));
 
-/**
- * What a refusal of `nemia factory resolve` says last: nothing proposed, the choice kept, and how to choose again.
- * @param factory The factory's name.
- * @param owner The owner of the conflicts chosen for: its kind and name.
- */
-const keptLine = (factory: string, owner: ResolutionOwner) =>
-  `Nothing was proposed; your choice is kept. Choose again for a conflict of the ${owner.kind} ${owner.name} to propose it again ` +
-  `(nemia factory resolve ${factory} <conflict> --ours|--theirs|--file <path>).`;
+/** What is proposed: an owner of the factory's upgrade, its kind and name, and its conflicts, by their addresses. */
+export type OwnerAsked = { readonly factory: string; readonly owner: ResolutionOwner; readonly conflicts: readonly string[] };
 
-/** A removal no proposal makes, refused: what to type instead. */
-const unremovable = (factory: string, owner: ResolutionOwner, what: string) =>
-  new Invalid({
-    message: `nemia factory resolve: your choices remove ${what}, which no proposal removes: keep it, --ours or --file <path> on its conflict. ${keptLine(factory, owner)}`,
-    details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueInvalid', field: `${owner.kind}/${owner.name}` }] },
+/**
+ * Choices that compose nothing to propose, refused: why, the choice kept, and the sides that settle it, or the hires to fire.
+ * @param asked What is proposed.
+ * @param why What the choices compose that no proposal carries.
+ * @param sides The sides of a conflict to choose again.
+ * @param hires The hires that hold an agent the choices remove.
+ */
+const uncomposed = (asked: OwnerAsked, why: string, sides: Parameters<typeof chooseFixes>[2], hires: readonly string[] = []) => {
+  const { factory, owner, conflicts } = asked;
+  return new Invalid({
+    message: `${why} Nothing was proposed; your choice is kept.`,
+    details: {
+      kind: 'Factory',
+      name: factory,
+      causes: [{ reason: 'FieldValueInvalid', field: `${owner.kind}/${owner.name}` }],
+      remedies: chooseFixes(factory, conflicts, sides, hires),
+    },
   });
+};
+
+/** A removal no proposal makes, refused. */
+const unremovable = (asked: OwnerAsked, what: string) =>
+  uncomposed(asked, `Your choices remove ${what}, which no proposal removes.`, ['ours', 'file']);
 
 /** `read()`, or `Invalid` saying the owner as the choices compose it does not read. */
-function readOrRefused<A>(factory: string, owner: ResolutionOwner, read: () => A) {
+function readOrRefused<A>(asked: OwnerAsked, read: () => A) {
   try {
     return read();
   } catch (err) {
-    throw new Invalid({
-      message: `nemia factory resolve: the ${owner.kind} ${owner.name} as your choices compose it does not read: ${err instanceof Error ? err.message : String(err)} ${keptLine(factory, owner)}`,
-      details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueInvalid', field: `${owner.kind}/${owner.name}` }] },
-    });
+    const { kind, name } = asked.owner;
+    const why = err instanceof Error ? err.message : String(err);
+    throw uncomposed(asked, `The ${kind} ${name} as your choices compose it does not read: ${why}`, ['ours', 'theirs', 'file']);
   }
 }
 
 /** The Workflow `name` as `texts` compose its folder, its removal where it is left no file. */
-function workflowOf(factory: string, owner: ResolutionOwner, texts: Texts) {
+function workflowOf(asked: OwnerAsked, texts: Texts) {
+  const { owner } = asked;
   const files = under(texts, `workflows/${owner.name}/`, true).map(({ path, text }) => ({ name: path, text }));
   if (files.length === 0) return undefined;
-  const spec = readOrRefused(factory, owner, () => workflowSpecOf(files));
+  const spec = readOrRefused(asked, () => workflowSpecOf(files));
   if (spec.nodes.length === 0)
-    throw new Invalid({
-      message: `nemia factory resolve: your choices leave the workflow ${owner.name} with no step, and a workflow has one at least: keep a step's file, --ours or --theirs on its conflict. ${keptLine(factory, owner)}`,
-      details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueInvalid', field: `${owner.kind}/${owner.name}` }] },
-    });
+    throw uncomposed(asked, `Your choices leave the workflow ${owner.name} with no step, and a workflow has one at least.`, [
+      'ours',
+      'theirs',
+    ]);
   return spec;
 }
 
 /** The Agent `name` as `texts` compose its file and its result schema, its removal where it is left no file. */
-function agentOf(factory: string, owner: ResolutionOwner, texts: Texts) {
+function agentOf(asked: OwnerAsked, texts: Texts) {
+  const { owner } = asked;
   const folder = `workflows/${AGENTS_FOLDER}/`;
   const text = texts.get(`${folder}${owner.name}.md`);
   if (text === undefined) return undefined;
-  const agent = readOrRefused(factory, owner, () => parseAgent(owner.name, text, (file) => texts.get(`${folder}${file}`)));
+  const agent = readOrRefused(asked, () => parseAgent(owner.name, text, (file) => texts.get(`${folder}${file}`)));
   const file = agent.keys.output;
   const schema = file === undefined ? undefined : texts.get(`${folder}${file}`);
   return agentSpecOf(agent, file === undefined || schema === undefined ? null : { file, text: schema });
 }
 
 /** The Skill `name` as `texts` compose its folder; refused where it is left no SKILL.md. */
-function skillOf(factory: string, owner: ResolutionOwner, texts: Texts) {
+function skillOf(asked: OwnerAsked, texts: Texts) {
+  const { owner } = asked;
   const files = under(texts, `workflows/${SKILLS_FOLDER}/${owner.name}/`, false);
   const page = files.find((f) => f.path === 'SKILL.md');
-  if (page === undefined) throw unremovable(factory, owner, `the skill ${owner.name}'s SKILL.md`);
+  if (page === undefined) throw unremovable(asked, `the skill ${owner.name}'s SKILL.md`);
   const others = files.filter((f) => f.path !== 'SKILL.md');
-  return readOrRefused(factory, owner, () => skillSpecOf(owner.name, page.text, others, skillTurnCost(owner.name, page.text).preload));
+  return readOrRefused(asked, () => skillSpecOf(owner.name, page.text, others, skillTurnCost(owner.name, page.text).preload));
 }
 
 /** The Hire `<workflow>.<step>` as the composed wiring hires its step: its agent, or none where the wiring hires no one there. */
-function hireOf(factory: string, owner: ResolutionOwner, texts: Texts) {
+function hireOf(asked: OwnerAsked, texts: Texts) {
+  const { owner } = asked;
   const cut = owner.name.indexOf('.');
   const [workflow, step] = [owner.name.slice(0, cut), owner.name.slice(cut + 1)];
-  const wiring = readOrRefused(factory, owner, () => JSON.parse(texts.get(WIRING_FILE) ?? '{}'));
+  const wiring = readOrRefused(asked, () => JSON.parse(texts.get(WIRING_FILE) ?? '{}'));
   const hires = isJsonObject(wiring) ? wiring.hires : undefined;
   const agent = isJsonObject(hires) ? hires[`${workflow}/${step}`] : undefined;
   return { workflow, step, ...(typeof agent === 'string' && { agent }) };
 }
 
 /** The Factory's rules and instruction as `texts` compose them; refused where either is removed. */
-function factoryOf(factory: string, owner: ResolutionOwner, texts: Texts, ours: Texts) {
+function factoryOf(asked: OwnerAsked, texts: Texts, ours: Texts) {
+  const { factory } = asked;
   const rules = texts.get('RULES.md');
   const instruction = texts.get('NEMIA.md');
-  if (rules === undefined && ours.has('RULES.md')) throw unremovable(factory, owner, `the factory ${factory}'s rules, RULES.md`);
-  if (instruction === undefined && ours.has('NEMIA.md'))
-    throw unremovable(factory, owner, `the factory ${factory}'s instruction, NEMIA.md`);
+  if (rules === undefined && ours.has('RULES.md')) throw unremovable(asked, `the factory ${factory}'s rules, RULES.md`);
+  if (instruction === undefined && ours.has('NEMIA.md')) throw unremovable(asked, `the factory ${factory}'s instruction, NEMIA.md`);
   return { ...(rules !== undefined && { rules }), ...(instruction !== undefined && { instruction }) };
 }
 
@@ -169,41 +184,37 @@ const fired = (step: string) => {
  * an Agent the composition removes, first a Hire fired for each step the tree's wiring hires it into, so the factory never holds a hire of
  * an agent it no longer has. `ours`, the tree's text files now, says what a removal of the rules or the instruction takes away, and what
  * the tree hires. Thrown `Invalid` as the file's head says, and where the composed wiring still hires the agent it removes.
- * @param factory The factory's name.
- * @param owner The owner of the conflicts: its kind and name.
+ * @param asked The factory, the owner of the conflicts and their addresses.
  * @param merge The merge of the trees: its clean entries and its conflicts.
  * @param choices The person's choice for each conflict, by where it is; a conflict with none is taken as the tree has it.
  * @param ours The tree's text files now, by their path in it.
  */
-export function ownerObjects(
-  factory: string,
-  owner: ResolutionOwner,
-  merge: TreeMerge,
-  choices: Readonly<Record<string, Choice>>,
-  ours: Texts,
-) {
+export function ownerObjects(asked: OwnerAsked, merge: TreeMerge, choices: Readonly<Record<string, Choice>>, ours: Texts) {
+  const { owner } = asked;
   const texts = composedTexts(merge, choices);
   const object = (spec: unknown) => ({ kind: owner.kind, name: owner.name, spec }) satisfies OwnerObject;
   switch (owner.kind) {
     case 'Workflow':
-      return [object(workflowOf(factory, owner, texts))];
+      return [object(workflowOf(asked, texts))];
     case 'Agent': {
-      const spec = agentOf(factory, owner, texts);
+      const spec = agentOf(asked, texts);
       if (spec !== undefined) return [object(spec)];
       const removed = agentHiresFired(owner.name, hiresIn(ours.get(WIRING_FILE)), hiresIn(texts.get(WIRING_FILE)));
       if ('stillHired' in removed)
-        throw new Invalid({
-          message: `nemia factory resolve: your choices remove the agent ${owner.name}, which the upgraded wiring still hires into ${removed.stillHired.join(', ')}: keep the agent, --ours or --file <path> on its conflict, or fire its hires, nemia delete hires/<workflow>.<step> -n <workflow>.<step>. ${keptLine(factory, owner)}`,
-          details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueInvalid', field: `${owner.kind}/${owner.name}` }] },
-        });
+        throw uncomposed(
+          asked,
+          `Your choices remove the agent ${owner.name}, which the upgraded wiring still hires into ${removed.stillHired.join(', ')}.`,
+          ['ours', 'file'],
+          removed.stillHired,
+        );
       return [...removed.fire.map(fired), object(undefined)];
     }
     case 'Skill':
-      return [object(skillOf(factory, owner, texts))];
+      return [object(skillOf(asked, texts))];
     case 'Hire':
-      return [object(hireOf(factory, owner, texts))];
+      return [object(hireOf(asked, texts))];
     case 'Factory':
-      return [object(factoryOf(factory, owner, texts, ours))];
+      return [object(factoryOf(asked, texts, ours))];
   }
   return [];
 }

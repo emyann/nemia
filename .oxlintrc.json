@@ -748,7 +748,7 @@
       "files": ["packages/agent-orchestrator/src/retry/retry.ts"],
       "rules": {
         "complexity": ["error", { "max": 26 }],
-        "sonarjs/cognitive-complexity": ["error", 22]
+        "sonarjs/cognitive-complexity": ["error", 19]
       }
     },
     {

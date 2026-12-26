@@ -1,18 +1,31 @@
 /**
- * The refusal of an upgrade whose template does not render (`unrenderedRefusal`), pure: its add-ons only have to move too, said as data a
- * client sends back and as the one line that previews it with them; an add-on no move settles; a setting refused; or the template's own
- * problems.
+ * The refusal of an upgrade whose template does not render (`unrenderedRefusal`), pure: its add-ons only have to move too, an add-on no
+ * move settles, a setting refused, or the template's own problems. Its message says why alone, and its ways out are data
+ * (`src/fixes/upgrade-fixes.ts`).
  */
 import type { StatusCause } from 'objects';
 import type { Args } from '../../command/command.ts';
+import { moveFixes, pickedFixes, settingFixes, stuckFixes, type UpgradeAsked } from '../../fixes/index.ts';
 import { Invalid } from '../../refusal/refusal.ts';
-import { givenOf } from '../../template/door/templates.ts';
-import { faultWords, movesListed, movesOffered, type AddOnFault, type Unrendered } from '../applied/pins.ts';
+import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
+import { movesListed, movesOffered, type AddOnFault, type AddOnsUnready, type Unrendered } from '../applied/pins.ts';
 import type { Factory } from '../factory.ts';
-import { askedWords, previewWords, textOf } from './words-given.ts';
+import { attachGiven, setsGiven } from './words-given.ts';
 
-/** An upgrade that does not render: the factory, the version, the template's source, the words asked, and how its refusal speaks. */
-type UnrenderedAsked = { factory: Factory; to: string; source: string; args: Args; verb: string; notDone: string };
+/**
+ * An upgrade that does not render: the factory, the version, the template's source, the words asked and the call to make again, the add-ons
+ * the version's declaration attaches, and how its refusal speaks.
+ */
+type UnrenderedAsked = {
+  factory: Factory;
+  to: string;
+  source: string;
+  args: Args;
+  call: UpgradeAsked['call'];
+  picks: readonly string[];
+  verb: string;
+  notDone: string;
+};
 
 /** The code of the cause each fault is: a move to make, an add-on not there, or one that is wrong. */
 const CAUSE = {
@@ -22,38 +35,58 @@ const CAUSE = {
   Unfit: 'FieldValueInvalid',
 } as const satisfies Record<AddOnFault['standing'], StatusCause['reason']>;
 
+/** The ways out of the add-ons at fault: those that moved, where moving them is all that is left, else each one no move settles. */
+function addOnFixes(asked: UnrenderedAsked, unready: AddOnsUnready) {
+  const about = { factory: asked.factory.name, call: asked.call };
+  const moves = movesOffered(unready);
+  if (moves.length > 0)
+    return moveFixes(
+      about,
+      moves.map(({ source }) => ({ source, block: catalogNamed(source)?.block !== undefined })),
+    );
+  const attached = attachGiven(asked.args).map(sourceGiven);
+  const held = new Set([...(asked.factory.template?.addOns ?? []).map((one) => one.name), ...asked.picks]);
+  return stuckFixes(
+    about,
+    unready.faults.flatMap(({ name, source, from, standing }) =>
+      standing === 'Moved' ? [] : [{ name, source, from, standing, detaches: held.has(name) && !attached.includes(source) }],
+    ),
+  );
+}
+
 /**
  * The refusal of the upgrade `asked`, which does not render as `read` says.
  * @param asked The upgrade: its factory, version, template and words, and the verb and last sentence of its refusals.
  * @param read Why it does not render.
  */
 export function unrenderedRefusal(asked: UnrenderedAsked, read: Unrendered) {
-  const { factory, to, source, args, verb, notDone } = asked;
+  const { factory, to, source, args, call, picks, verb, notDone } = asked;
   const about = { kind: 'Factory', name: factory.name } as const;
   if (read.addOns === undefined) {
-    const { length } = read.problems;
-    const hint = read.settingRefused ? '; give a setting the version requires with --set <key>=<value>' : '';
+    const { settingsRefused } = read;
+    const problems = settingsRefused?.map((one) => one.message) ?? read.problems;
+    const { length } = problems;
+    const upgrade = { factory: factory.name, call };
     return new Invalid({
-      message: `${verb}: ${source} does not render ${factory.name} at ${to}, with ${length} problem${length === 1 ? '' : 's'}${hint}:\n${read.problems.join('\n')}\n${notDone}`,
-      details: read.settingRefused ? { ...about, causes: [{ reason: 'FieldValueInvalid', field: 'settings' }] } : about,
+      message: `${verb}: ${source} does not render ${factory.name} at ${to}, with ${length} problem${length === 1 ? '' : 's'}:\n${problems.join('\n')}\n${notDone}`,
+      details: {
+        ...about,
+        ...(settingsRefused === undefined ? {} : { causes: [{ reason: 'FieldValueInvalid', field: 'settings' }] }),
+        remedies: [...settingFixes(upgrade, setsGiven(args), settingsRefused ?? []), ...pickedFixes(upgrade, picks)],
+      },
     });
   }
-  const held = factory.template?.addOns ?? [];
-  const said = read.addOns.faults.map((one) => ({ one, message: faultWords(one, held) }));
-  const causes = said.map(({ one, message }) => ({ reason: CAUSE[one.standing], field: `addOns[${one.name}]`, message }));
+  const { faults } = read.addOns;
+  const causes = faults.map(({ name, standing, message }) => ({ reason: CAUSE[standing], field: `addOns[${name}]`, message }));
+  const remedies = addOnFixes(asked, read.addOns);
   const moves = movesOffered(read.addOns);
   if (!moves.length)
     return new Invalid({
-      message: `${verb}: ${factory.name}'s add-ons do not go with ${source} ${to}:\n${said.map(({ message }) => message).join('\n')}\n${notDone}`,
-      details: { ...about, causes },
+      message: `${verb}: ${factory.name}'s add-ons do not go with ${source} ${to}:\n${faults.map(({ message }) => message).join('\n')}\n${notDone}`,
+      details: { ...about, causes, remedies },
     });
-  const line = previewWords(factory.name, { to: textOf(args, 'to'), words: askedWords(args, source), moves });
   return new Invalid({
-    message: `${verb}: ${factory.name} at ${source} ${to} needs ${moves.length === 1 ? 'this add-on' : 'these add-ons'} moved too: ${movesListed(moves)}. Preview it with ${moves.length === 1 ? 'it' : 'them'}: ${line}\n${notDone}`,
-    details: {
-      ...about,
-      causes,
-      addOns: moves.map(({ name, from, to: now, source: at }) => ({ name, from, to: now, given: givenOf(at) })),
-    },
+    message: `${verb}: ${factory.name} at ${source} ${to} needs ${moves.length === 1 ? 'this add-on' : 'these add-ons'} moved too: ${movesListed(moves)}.\n${notDone}`,
+    details: { ...about, causes, remedies },
   });
 }

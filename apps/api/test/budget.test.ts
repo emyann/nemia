@@ -522,14 +522,12 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
       );
       assert.equal(body.cost, said.runCost[0].replace(/^cost\s+/, ''));
       assert.equal(body.cost, 'run $6.35 measured · 2 sessions not measured');
-      const once = body.commands.filter((c) => c.label === 'once more');
       assert.deepEqual(
-        once.map((c) => c.said),
-        said.offers,
-      );
-      assert.deepEqual(
-        once.map((c) => c.command),
-        [`nemia retry ${R} review --round --budget <amount>`, `nemia retry ${R} tokens --budget <amount>`],
+        body.blockers?.map((x) => [x.step, x.blocker.remedies.flatMap((r) => ('acts' in r ? r.acts.map((act) => act.line) : []))[0]]),
+        [
+          ['review', `nemia retry ${R} review --round --budget '<amount>'`],
+          ['tokens', `nemia retry ${R} tokens --budget '<amount>'`],
+        ],
       );
     },
   );
@@ -545,8 +543,8 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
         assert.equal(body.overBudget, said.overBudgetLine, 'one function says it, for `nemia decide` and for the board');
         assert.doesNotMatch(body.overBudget, /waiting on you/);
         assert.ok(
-          body.commands.some((c) => c.command.startsWith(`nemia retry ${R} tokens --budget`)),
-          JSON.stringify(body.commands),
+          body.blockers?.some((x) => x.step === 'tokens'),
+          JSON.stringify(body.blockers),
         );
 
         const run = await detail();
@@ -641,9 +639,10 @@ describe('steps past their budget on their own work: one that signed off blocked
         own: 'failed (check)',
       });
       assert.equal(palette.needs, PALETTE_NEEDS, "its question is still the closeout's");
+      const { commands } = await runWith(engine(), decideRun(R2));
       assert.equal(
-        (await runWith(engine(), decideRun(R2))).answering.palette,
-        `to answer it, its cap raised above $1.50:  nemia retry ${R2} palette --budget <amount> --message "<answer>"`,
+        commands.find((c) => c.label === 'answer')?.command,
+        `nemia retry ${R2} palette --message '<answer>' --budget '<amount>'`,
         'nemia decide: the raise and the answer on one ask',
       );
     },

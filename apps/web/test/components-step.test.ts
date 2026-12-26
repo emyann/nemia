@@ -1680,7 +1680,7 @@ test("a send-back carries the gate's answers all or none: every one answered goe
 
 test("what a raise's try sends: the budget typed, and for a step asking questions as data its answers in the order asked, the note left out when empty", () => {
   const draft = { [where.title]: { chose: ['retry', 'gate'], own: '', way: null }, [cut.title]: { chose: ['b'], own: '', way: null } };
-  const asked = { mode: 'continue' as const, amount: '3', asks: true, questions: [cut, where], draft };
+  const asked = { mode: 'continue' as const, amount: '3', questions: [cut, where], draft };
   const answers = [
     { question: cut.title, chose: ['b'] },
     { question: where.title, chose: ['retry', 'gate'] },
@@ -1689,7 +1689,6 @@ test("what a raise's try sends: the budget typed, and for a step asking question
   assert.deepEqual(raiseBody({ ...asked, message: 'Hurry.' }), { mode: 'continue', budget: 3, answers, message: 'Hurry.' });
   assert.deepEqual(raiseBody({ ...asked, amount: ' ', message: '' }), { mode: 'continue', answers });
   assert.deepEqual(raiseBody({ ...asked, questions: [], message: 'Warm.' }), { mode: 'continue', budget: 3, message: 'Warm.' });
-  assert.deepEqual(raiseBody({ ...asked, asks: false, questions: [], message: '' }), { mode: 'continue', budget: 3 });
 });
 
 test('REFUSED: the Debug panel is closed by default, and reads and draws nothing of the path while it is', async () => {

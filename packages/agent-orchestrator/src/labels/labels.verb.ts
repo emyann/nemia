@@ -9,7 +9,7 @@ import { Effect } from 'effect';
 import { labelEdits, parseLabelEdits, type Labels } from './labels.ts';
 import type { Labelled } from 'objects';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
-import { labelCall, noCardFixes, unknownRunFixes } from '../fixes/fixes.ts';
+import { labelCall, noCardFixes, unknownRunFixes } from '../fixes/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { idRefusal } from '../forget/forget.ts';

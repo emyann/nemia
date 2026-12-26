@@ -65,7 +65,7 @@ function useFirstStart() {
       await navigate({ to: '/runs/$runId', params: { runId: started.id } });
     } catch (err) {
       const make = (picked: readonly Picked[]) => void begin(card, { ...asked, workflow: pickOf(picked, 'workflows') ?? asked.workflow });
-      failed(refusalOf(err, { command: 'start', keys: ['workflows'], make }));
+      failed(refusalOf(err, { command: 'start', keys: ['workflows'], holds: ['brief'], make }));
     }
   };
   const start = async (factory: Factory, workflow: string, body: string) => {

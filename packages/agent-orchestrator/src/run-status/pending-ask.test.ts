@@ -16,7 +16,11 @@ const step = (name: string, over: object = {}) => {
 const steps = [
   step('build', { phase: 'succeeded', reason: 'Completed' }),
   step('review', { phase: 'failed', reason: 'AwaitingRound' }),
-  step('land', { phase: 'failed', reason: 'CheckFailed', sendBack: { step: 'review', command: '' } }),
+  step('land', {
+    phase: 'failed',
+    reason: 'CheckFailed',
+    check: { blocker: { remedies: [{ acts: [{ command: 'refresh', args: { step: { value: 'review' } } }] }] } },
+  }),
   step('gate', { reason: 'AwaitingApproval', gate: { awaiting: true, approval: null } }),
   step('beside'),
 ];

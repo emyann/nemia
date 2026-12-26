@@ -12,8 +12,8 @@ import { AddOnSheet } from './AddOnSheet';
 
 /**
  * The sheet that previews and files an add-on's attach or detach for one factory. Its plan, its press and its filing are held by the
- * add-on page's stories, which open it; here only the states they do not reach, a dry run the api refuses and the add-ons it says must
- * move too. The kit's sheet slides in; the add-ons to move and the plan each rise in once, and at once under reduced motion.
+ * add-on page's stories, which open it; here only the states they do not reach, a dry run the api refuses, with no way out and with one.
+ * The kit's sheet slides in; the refusal opens and the plan rises once, and at once under reduced motion.
  */
 const meta: Meta<typeof AddOnSheet> = {
   title: 'Pages/AddOnSheet',
@@ -68,19 +68,19 @@ const PLAN = upgradePlan({ name: 'forge', from: '2.0.0', to: '2.0.0', addOns: [{
 /** The factory's other add-ons must move too: the dry run is refused until they are asked. */
 const behind = { msw: { handlers: [upgradeHandler(PLAN, undefined, BEHIND)] } };
 
-/** The sheet once it names the add-ons to move. */
+/** The sheet once it offers to move the add-ons. */
 const needing = async () => {
   const sheet = await within(document.body).findByRole('dialog', { name: 'Add inspect to forge' });
-  await waitFor(() => expect(sheet.querySelector('[data-upgrade-moves-press]')).not.toBeNull());
+  await waitFor(() => expect(sheet.querySelector('[data-fix-press]')).not.toBeNull());
   return sheet;
 };
 
 /** The sheet once the add is previewed with them. */
 const withThem = async () => {
   const sheet = await needing();
-  await userEvent.click(within(sheet).getByRole('button', { name: 'Preview with them' }));
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Move the add-ons too' }));
   await waitFor(() => expect(sheet.querySelector('[data-upgrade-plan]')).not.toBeNull());
-  await waitFor(() => expect(sheet.querySelector('[data-upgrade-moves]')).toBeNull());
+  await waitFor(() => expect(sheet.querySelector('[data-refused]')).toBeNull());
   return sheet;
 };
 
@@ -91,14 +91,13 @@ const fits = async () => {
   await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
 };
 
-/** The factory's other add-ons must move too: each with its versions, and the one press that previews the add with them. */
+/** The factory's other add-ons must move too: the api's words, and the one press that previews the add with them. */
 export const NeedsAddOns: Story = {
   parameters: behind,
   play: async () => {
     const sheet = await needing();
-    const moves = [...sheet.querySelectorAll('[data-upgrade-move]')].map((li) => li.textContent);
-    await expect(moves).toEqual(['night-shift 1.0.0 → 2.2.0', 'weigh-twice 2.0.0 → 2.2.0']);
-    await expect(sheet.querySelector('[data-refused]')).toBeNull();
+    await expect(sheet.querySelector('[data-blocked-message]')).toHaveTextContent('weigh-twice 2.0.0 → 2.2.0');
+    await expect(sheet.querySelector('[data-refused]')).toHaveTextContent('mill --add-on inspect --add-on night-shift');
     await expect(sheet.querySelector('[data-upgrade-press]')).toBeNull();
   },
 };
@@ -118,7 +117,7 @@ export const WithAddOns: Story = {
   parameters: behind,
   play: async () => {
     const sheet = await withThem();
-    await expect(filed.previewed).toEqual({ addOns: [{ name: 'inspect' }, ...MOVES.map((one) => one.given)] });
+    await expect(filed.previewed).toEqual({ addOns: [{ name: 'inspect' }, ...MOVES] });
     const lines = [...sheet.querySelectorAll('[data-plan-section="addons"] li')].map((li) => li.textContent);
     await expect(lines).toEqual(['Attach inspect 1.2.0', 'Move night-shift 1.0.0 → 2.2.0', 'Move weigh-twice 2.0.0 → 2.2.0']);
     await waitFor(() => expect(document.activeElement).toHaveAttribute('data-plan-versions'));
@@ -143,9 +142,7 @@ export const FiledWithAddOns: Story = {
     filed.body = null;
     const sheet = await withThem();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add' }));
-    await waitFor(() =>
-      expect(filed.body).toEqual({ addOns: [{ name: 'inspect' }, ...MOVES.map((one) => one.given)], plan: 'sha256-fixture' }),
-    );
+    await waitFor(() => expect(filed.body).toEqual({ addOns: [{ name: 'inspect' }, ...MOVES], plan: 'sha256-fixture' }));
     await waitFor(() => expect(args.onClose).toHaveBeenCalled());
     atRest();
   },

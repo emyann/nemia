@@ -8,6 +8,7 @@
  */
 import { Effect } from 'effect';
 import type { ProposedObject } from 'objects';
+import { sessionFixes } from '../../fixes/index.ts';
 import { setting } from '../../config/config.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { Conflict } from '../../refusal/refusal.ts';
@@ -52,8 +53,8 @@ const resolutionProposed: ResolutionProposed = (factory, owned, title, body) =>
     if (caller.kind === 'refused')
       return yield* Effect.fail(
         new Conflict({
-          message: `nemia factory resolve: the session token in WF_SESSION_TOKEN is refused (${caller.reason}): run it from the session its run filed, or from your own shell, where none is set. Nothing was proposed; your choice is kept.`,
-          details: { kind: 'Factory', name: factory, causes: [{ reason: caller.reason }] },
+          message: `The session token in WF_SESSION_TOKEN is refused (${caller.reason}). Nothing was proposed; your choice is kept.`,
+          details: { kind: 'Factory', name: factory, causes: [{ reason: caller.reason }], remedies: sessionFixes() },
         }),
       );
     return yield* proposedBy(caller, place)(factory, owned, title, body);

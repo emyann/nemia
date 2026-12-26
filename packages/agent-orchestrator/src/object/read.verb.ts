@@ -11,6 +11,8 @@ import { type Engine, EngineService } from '../runtime-client.ts';
 import { realReleasesDir } from '../release/release.store.ts';
 import { type RaiseReads, stepRaise } from '../retry/index.ts';
 import { runNamespace } from '../run-list/index.ts';
+import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
+import { loopSentBack } from '../step-stop/step-stop.verb.ts';
 import { bare, type FolderRead, type Views, workflowsOf } from '../summary/reads.verb.ts';
 import { stepSaid } from '../summary/judged.verb.ts';
 import { type JudgedOrWhy, type Judgement, judgementsOf, sameJudgement } from '../summary/judgement.verb.ts';
@@ -18,7 +20,7 @@ import { informedJudgements, Informer, informerRead } from '../rest/informer.ver
 import { setting } from '../config/config.store.ts';
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import type { Run } from '../record/record.ts';
+import type { Run, StepStatus } from '../record/record.ts';
 import type { BranchReader } from '../branches/branches.store.ts';
 import type { StepSpec } from '../step/step.ts';
 import { type CheckStderr, checksOf, decidingCheck, refusedStderr, severalChecks, type StepCheck } from '../resource/checks.verb.ts';
@@ -89,15 +91,30 @@ export const stepsReading = Effect.fnUntraced(function* (run: Run) {
 
 /**
  * What the remedies of each step's current try are offered for: the run and its namespace, whether the step waits on a person by the run's
- * one reading, and, for one that does alone, whether another try of it must raise its cap (`stepRaise`).
+ * one reading, and, for one that does alone, whether another try of it must raise its cap (`stepRaise`) and the loop its work can be sent
+ * back to (`sendBackOf`).
  */
 const offeredFor =
   (run: Run, { steps, views, judged }: Judgement) =>
   (step: StepSpec) => {
-    const waitsOnPerson = judged.waitingOnYou.includes(step.name);
+    const waitsOnPerson = judged.waitingOnYou.includes(step.name) || tornDownOnCheck(run, judged.assessed.stepWords.get(step.name));
     const raise = waitsOnPerson ? stepRaise(step, run, steps, raiseReads(run, views, steps), judged.spendOf) : null;
-    return { runId: run.id, namespace: runNamespace(run.factory), current: true, waitsOnPerson, pastCap: raise?.by === 'retry' };
+    return {
+      runId: run.id,
+      namespace: runNamespace(run.factory),
+      current: true,
+      waitsOnPerson,
+      pastCap: raise?.by === 'retry',
+      loop: waitsOnPerson ? loopSentBack(judged.read, step) : null,
+    };
   };
+
+/**
+ * Whether a step of a run torn down with its files kept stands on a check that did not pass: nobody is named as waited on there, and a
+ * person's try still cuts its worktree again, as it does for a step that stops for itself (`stepStop`).
+ */
+const tornDownOnCheck = (run: Run, stood: { readonly own: StepStatus } | undefined) =>
+  !run.cancelledAt && run.pruned !== undefined && !run.pruned.artifacts && stood !== undefined && stepMeaningOf(stood.own).checkFailed;
 
 /**
  * The run's steps read once (`StepsReading`) off its judgement in hand (`one`, or why it is not judged) and its `folder` as it loads now,

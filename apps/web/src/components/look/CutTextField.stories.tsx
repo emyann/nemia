@@ -56,6 +56,26 @@ export const WithHelpAndEnd: Story = {
   },
 };
 
+/** A field with text fixed ahead of what is typed, which its value does not hold; a long one is cut to half the field. */
+export const Lead: Story = {
+  args: { label: 'region=text', lead: 'region=' },
+  render: (args) => (
+    <div style={{ ...ON_PLAIN, width: 360 }} className="space-y-4">
+      <CutTextField {...args} />
+      <CutTextField label="A long key" lead="the-region-the-factory-of-the-night-shift-runs-in=" />
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const field = within(canvasElement).getByRole('textbox', { name: 'region=text' });
+    await userEvent.type(field, 'eu');
+    await expect(field).toHaveValue('eu');
+    const lead = canvasElement.querySelector('[data-field-lead]')!.getBoundingClientRect();
+    const typed = field.getBoundingClientRect();
+    await expect(typed.left, 'what is typed follows on the same line').toBeGreaterThanOrEqual(lead.right);
+    await expect(typed.top).toBeLessThan(lead.bottom);
+  },
+};
+
 /** A field whose label is for a screen reader alone, where its place says what it is. */
 export const HiddenLabel: Story = {
   args: { label: 'Filter by labels', hideLabel: true, placeholder: 'Filter by labels: team=core' },

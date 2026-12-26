@@ -72,7 +72,7 @@ function Part({ part, run, step }: { part: BroughtPart; run: RunDetail; step: St
     if (offer) {
       return (
         <ul className="space-y-3">
-          <AnswerRow runId={run.id} offer={offer} line={step.commands[offer.kind]} />
+          <AnswerRow runId={run.id} offer={offer} />
         </ul>
       );
     }

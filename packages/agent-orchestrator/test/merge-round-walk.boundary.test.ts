@@ -18,7 +18,18 @@ import { TEAM } from './team.ts';
 import { promised } from './promised.ts';
 import { Effect } from 'effect';
 import { runGiven, runOver } from './placed.ts';
-import { advanceRun, CONDITION, decideRun, list, mergeRun, OWNER, startRun, runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
+import { decisionOf, offeredBy } from './screens.ts';
+import {
+  advanceRun,
+  CONDITION,
+  list,
+  mergeRun,
+  OWNER,
+  startRun,
+  runWith as runEngine,
+  builtinGitPlace,
+  gitPlaceLayer,
+} from '../src/runner.ts';
 import { roundOf } from '../src/run.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { RunId } from '../src/record/record.model.ts';
@@ -258,10 +269,11 @@ test('a step past the loop that failed has the work sent back with words on a ba
   await advance();
   settle(runRecord(ROOT, id).steps.land.check!.taskId, 'failed', undefined, 1);
   await advance();
-  const { commands } = await runWith(e, decideRun(id));
+  const read = await decisionOf(e, id, { place: builtinGitPlace, env: ENV });
+  const offered = offeredBy(read);
   assert.ok(
-    commands.some((c) => c.label === 'send back' && c.command.startsWith(`nemia refresh ${id} review --base --message `)),
-    JSON.stringify(commands),
+    offered.some((line) => line.startsWith(`nemia refresh ${id} review --base --message `)),
+    JSON.stringify(offered),
   );
 
   const actor = { kind: 'agent' as const, agent: 'ci-watch' };

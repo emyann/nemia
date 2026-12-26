@@ -43,7 +43,7 @@ import { volumeOf, volumeRefusal, withVolume } from './volume/volume.ts';
 import { volumesFromRepos, type FileVolume } from './from-repos/from-repos.ts';
 import { firesOf } from './schedule/schedule.store.ts';
 import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
-import { noFactoryFixes, severalFactoriesFixes, START_CALL } from '../fixes/fixes.ts';
+import { noFactoryFixes, severalFactoriesFixes, START_CALL } from '../fixes/index.ts';
 import type { WiringPartOf } from '../../contracts/wiring-part.contract.ts';
 import { firstRefusal, isDirectory } from '../record/record.store.ts';
 import { CardTriggerSchema, readTreeWiring, statusOf, treeDir, treeTriggersOn, type writeTreeWiring } from './applied/applied.store.ts';

@@ -1,29 +1,32 @@
 /**
- * One upgrade of a factory, previewed then filed: what the api's dry run last answered, a plan or the add-ons that must move too, each
- * kept with the ask it answers, so the filing sends exactly what was previewed. The Template tab's upgrade and the Library's Add and
- * Remove are each drawn over it.
+ * One upgrade of a factory, previewed then filed: the plan the api's dry run last answered, or the refusal of a preview or a filing, each
+ * kept with the ask it answers, so the filing sends exactly what was previewed and a way out asks the rest again. The Template tab's
+ * upgrade and the Library's Add and Remove are each drawn over it.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { AddOnToMove, FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
-import { AddOnsToMove, fileUpgrade, previewUpgrade } from '@/lib/api/factories';
-import { withMoves } from '@/lib/withMoves';
+import type { FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
+import { fileUpgrade, previewUpgrade } from '@/lib/api/factories';
+import { refusalOf } from '@/lib/refusal';
+import { upgradePicked, upgradeRemade } from '@/lib/upgradeAgain';
 
-/** What a preview asks, and whether it was asked from the add-ons to move, whose press goes with them. */
-type Asked = { ask: FactoryUpgradeWrite; moving: boolean };
+/** What a preview asks, and whether a way out of a refusal asked it, whose press goes with the refusal. */
+type Asked = { ask: FactoryUpgradeWrite; pressed: boolean };
 
-/** What the last preview answered: a plan, or the add-ons that must move too, each kept with the ask it answers. */
-type Answer = { ask: FactoryUpgradeWrite } & ({ plan: FactoryUpgradePlan } | { addOns: readonly AddOnToMove[] });
+/** What was last refused, a preview or a filing, with the ask it answers. */
+export type Refused = { ask: FactoryUpgradeWrite; of: 'preview' | 'filing'; error: Error };
 
 /**
- * The preview and the filing of an upgrade of `factory`. A refused filing drops the plan, so the person previews again. What takes the
- * place of the add-ons to move, once they are previewed, takes the focus of the press that went: it is given `line`.
+ * The preview and the filing of an upgrade of `factory`. A refused filing drops the plan, so the person previews again. A way out pressed
+ * previews the refused ask with what it changes; the refusal stays drawn until that is answered, and what takes its place then takes the
+ * focus of the press that went: it is given `line`.
  * @param factory The factory's name.
  * @param onFiled Called once the upgrade is filed and the factories are read again; the plan goes where none is given.
  */
 export function usePreviewed(factory: string, onFiled?: () => void) {
   const queryClient = useQueryClient();
-  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [answer, setAnswer] = useState<{ ask: FactoryUpgradeWrite; plan: FactoryUpgradePlan } | null>(null);
+  const [refused, setRefused] = useState<Refused | null>(null);
   const [arrived, setArrived] = useState(0);
   const line = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -31,36 +34,51 @@ export function usePreviewed(factory: string, onFiled?: () => void) {
   }, [arrived]);
   const preview = useMutation({
     mutationFn: (asked: Asked) => previewUpgrade(factory, asked.ask),
-    onSuccess: (plan, asked) => setAnswer({ ask: asked.ask, plan }),
-    onError: (error, asked) => setAnswer(error instanceof AddOnsToMove ? { ask: asked.ask, addOns: error.addOns } : null),
+    onMutate: (asked) => {
+      if (!asked.pressed) setRefused(null);
+    },
+    onSuccess: (plan, { ask }) => {
+      setRefused(null);
+      setAnswer({ ask, plan });
+    },
+    onError: (error, { ask }) => {
+      setAnswer(null);
+      setRefused({ ask, of: 'preview', error });
+    },
     onSettled: (_plan, _error, asked) => {
-      if (asked.moving) setArrived((n) => n + 1);
+      if (asked.pressed) setArrived((n) => n + 1);
     },
   });
   const filed = useMutation({
-    mutationFn: (write: FactoryUpgradeWrite) => fileUpgrade(factory, write),
+    mutationFn: (asked: { ask: FactoryUpgradeWrite; plan: string }) => fileUpgrade(factory, { ...asked.ask, plan: asked.plan }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['factories'] });
       if (onFiled === undefined) setAnswer(null);
       else onFiled();
     },
-    onError: () => setAnswer(null),
+    onError: (error, { ask }) => {
+      setAnswer(null);
+      setRefused({ ask, of: 'filing', error });
+    },
   });
-  const moving = preview.isPending && preview.variables.moving;
+  const pressing = preview.isPending && preview.variables.pressed;
+  const refusalNow = ({ ask, of, error }: Refused) => ({
+    of,
+    refusal: refusalOf(
+      error,
+      upgradeRemade(ask, (picked) => preview.mutate({ ask: upgradePicked(ask, picked), pressed: true }), pressing),
+    ),
+  });
   return {
     line,
     preview: preview.mutate,
-    reading: preview.isPending && !moving,
-    moving,
-    refused: preview.isError && !(preview.error instanceof AddOnsToMove) ? preview.error : null,
-    plan: answer !== null && 'plan' in answer ? answer.plan : null,
-    addOns: answer !== null && 'addOns' in answer ? answer.addOns : null,
-    previewWithThem: () => {
-      if (answer !== null && 'addOns' in answer) preview.mutate({ ask: withMoves(answer.ask, answer.addOns), moving: true });
-    },
+    reading: preview.isPending && !pressing,
+    pressing,
+    refused: refused && refusalNow(refused),
+    plan: answer?.plan ?? null,
     file: () => {
-      if (answer !== null && 'plan' in answer) filed.mutate({ ...answer.ask, plan: answer.plan.next.digest });
+      if (answer !== null) filed.mutate({ ask: answer.ask, plan: answer.plan.next.digest });
     },
-    filed,
+    filing: filed.isPending,
   };
 }

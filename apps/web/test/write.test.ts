@@ -10,7 +10,7 @@ import { Resumed } from 'objects';
 import { ReadRefusal, UnreadAnswer, WriteRefusal } from '../src/lib/api/read.ts';
 import { call, write, type Refuse } from '../src/lib/api/objects.ts';
 import { liftHold, pruneRun, putHold, removeRun } from '../src/lib/api/runs.ts';
-import { approveStep, askRound, askTry, sayToStep } from '../src/lib/api/asks.ts';
+import { approveStep, askTry, sayToStep } from '../src/lib/api/asks.ts';
 import { dropCard, fileCard, queueCard, startCard } from '../src/lib/api/inbox.ts';
 import { AgentRefusal, createAgent, removeAgent, tryAgent, type AgentDraft } from '../src/lib/api/agents.ts';
 import { copySkill, saveSkill, SkillRefusal, type SkillDraft } from '../src/lib/api/skills.ts';
@@ -209,7 +209,6 @@ describe('each family of writes: its answer decoded, an answer unread refused wi
     answering(t, statusOf(422, words), 422);
     for (const ask of [
       askTry('default', 'r-1', 'plan', { mode: 'continue' }),
-      askRound('default', 'r-1', 'review', {}),
       approveStep('default', 'r-1', 'plan', {}),
       sayToStep('default', 'r-1', 'plan', 'hi'),
     ]) {

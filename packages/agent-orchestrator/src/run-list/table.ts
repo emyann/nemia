@@ -99,13 +99,17 @@ const statusCell = ({ status }: Run) => {
   return asking.length ? `${word} — ${asking.join('; ')}` : word;
 };
 
+/** Why a run waits on another that never succeeds, and where its fixes are. */
+const blockedWords = (name: string, { message, blockers }: Pick<NonNullable<Run['status']['waiting']>, 'message' | 'blockers'>) =>
+  `${blockers.length ? blockers.map((b) => b.message).join(' ') : (message ?? '')} — nemia decide ${name}`;
+
 /**
- * A hold in `nemia get runs`'s words, with what lifts it: its advice where a run it names never succeeds, nothing while the tick
- * lifts it.
+ * A hold in `nemia get runs`'s words, with what lifts it: why and `nemia decide` where a run it names never succeeds, nothing while the
+ * tick lifts it.
  */
 const holdWords = (name: string, holding: NonNullable<Run['status']['holding']>) => {
   const lifting = holding.runs.length > 0 && holding.runs.every((r) => r.released);
-  if (holding.waitingOnYou) return `${holding.word}: ${holding.advice}`;
+  if (holding.waitingOnYou) return `${holding.word}: ${blockedWords(name, holding)}`;
   return lifting ? holding.word : `${holding.word} — nemia hold ${name} --off lifts it`;
 };
 
@@ -118,8 +122,8 @@ const resultNamed = ({ result = [], toDecide }: Run['status']) =>
 
 /**
  * What waits on you, as `nemia get runs` said it under a run (`asksLines`): what to decide with its command, the steps waiting on you (an
- * approval named once) with `nemia decide`, a run waited on that never lands with what to do, a hold with what lifts it — each asked of
- * its assignee instead while someone has the run in hand, with who, when it comes back and how to give it back — and where its
+ * approval named once) with `nemia decide`, a run waited on that never lands with why and `nemia decide`, a hold with what lifts it — each
+ * asked of its assignee instead while someone has the run in hand, with who, when it comes back and how to give it back — and where its
  * work ended up (`result`), merged or not, unless what to decide names those branches already.
  */
 const waitsCell = ({ metadata: { name }, status }: Run) => {
@@ -129,7 +133,7 @@ const waitsCell = ({ metadata: { name }, status }: Run) => {
   return [
     ...(toDecide ? [`to decide: ${toDecide.said}`] : []),
     ...(asked.length ? [`${of}: ${asked.join(', ')} — nemia decide ${name}`] : []),
-    ...(waiting?.waitingOnYou ? [`${of}: ${waiting.advice}`] : []),
+    ...(waiting?.waitingOnYou ? [`${of}: ${blockedWords(name, waiting)}`] : []),
     ...(holding ? [holdWords(name, holding)] : []),
     ...(assignee ? [`${assignee.word} — nemia assign ${name} --off gives it back`] : []),
     ...(resultNamed(status) ? [] : [`result: ${(status.result ?? []).join(', ')} — nemia decide ${name}`]),

@@ -28,7 +28,7 @@ import {
   engine,
   list,
   passStanding,
-  waitAdvice,
+  waitMessage,
   waitWord,
   builtin,
   type EngineService,
@@ -198,6 +198,10 @@ const asWaits = (waiting: Listed['waiting']) =>
     ...(w.failed ? { failed: true as const } : {}),
   }));
 
+/** Each wait as the object names it: the ways on (`tried`, `factory`) are said by its blockers. */
+const waitsSaid = <W extends { tried?: unknown; factory?: unknown }>(waits: readonly W[]) =>
+  waits.map(({ tried: _tried, factory: _factory, ...wait }) => wait);
+
 describe('a run waiting on runs, read on the list, its page and its decision as `nemia get runs` and `nemia decide` say: what it waits on, whether it moves, when it started', () => {
   const s = story(test);
   s.test(
@@ -211,7 +215,8 @@ describe('a run waiting on runs, read on the list, its page and its decision as 
         {
           runs: [{ run: 'b-running', missing: false, cancelledAt: null, failed: false }],
           word: 'waiting on b-running',
-          advice: 'nothing of d-waits is filed until b-running has succeeded; nothing to decide yet',
+          message: d.waiting?.message,
+          blockers: [],
           waitingOnYou: false,
         },
         'a-done has succeeded, so only b-running is waited on',
@@ -225,9 +230,16 @@ describe('a run waiting on runs, read on the list, its page and its decision as 
       assert.deepEqual(e.waiting, {
         runs: [{ run: 'c-cancelled', missing: false, cancelledAt, failed: false }],
         word: 'waiting on c-cancelled (cancelled)',
-        advice: `c-cancelled was cancelled at ${cancelledAt}, and a cancelled run never succeeds — yours to resolve: nemia release c-cancelled, or nemia cancel e-cancelled-parent, or start the work again without --after c-cancelled`,
+        message: null,
+        blockers: e.waiting?.blockers,
         waitingOnYou: true,
       });
+      const [stop] = e.waiting?.blockers ?? [];
+      assert.equal(stop?.reason, 'RunCancelled');
+      assert.deepEqual(
+        stop?.remedies.flatMap((r) => ('acts' in r ? r.acts.map((a) => a.line) : [])),
+        ['nemia release c-cancelled', 'nemia cancel e-cancelled-parent'],
+      );
       assert.deepEqual(runs.get('f-no-such-parent')!.waiting?.runs, [
         { run: 'no-such-run', missing: true, cancelledAt: null, failed: false },
       ]);
@@ -265,7 +277,7 @@ describe('a run waiting on runs, read on the list, its page and its decision as 
       assert.deepEqual([j.waiting?.waitingOnYou, j.waitingOnYou], [false, []], 'the child waits on the run, not on you');
     },
   );
-  s.test("the list's words and waits are `list`'s, run by run — and `advice` is `waitAdvice` over them, `word` `waitWord`", async () => {
+  s.test("the list's words and waits are `list`'s, run by run — and `message` is `waitMessage` over them, `word` `waitWord`", async () => {
     const runs = await listedRuns();
     const e = engine(ENV);
     for (const id of [
@@ -282,7 +294,7 @@ describe('a run waiting on runs, read on the list, its page and its decision as 
     ]) {
       const api = runs.get(id)!;
       const cli = await runWith(e, list(e, runsNow(root).runs.read(id)));
-      assert.deepEqual(asWaits(api.waiting), cli.waiting, id);
+      assert.deepEqual(asWaits(api.waiting), waitsSaid(cli.waiting), id);
       assert.deepEqual(
         api.steps.map((s) => s.message),
         cli.steps.map((s) => s.message),
@@ -290,11 +302,11 @@ describe('a run waiting on runs, read on the list, its page and its decision as 
       );
       if (cli.waiting.length) {
         assert.equal(api.waiting?.word, waitWord(cli.waiting), id);
-        assert.equal(api.waiting?.advice, waitAdvice(runsNow(root).runs.read(id), cli.waiting), id);
+        assert.equal(api.waiting?.message, waitMessage(runsNow(root).runs.read(id), cli.waiting), id);
         assert.equal(
           api.waiting?.waitingOnYou,
-          !waitAdvice(runsNow(root).runs.read(id), cli.waiting).startsWith(`nothing of ${id} is filed until `),
-          `${id}: on you exactly when waitAdvice does not say "nothing of <run> is filed until …", which it says while every run waited on may still succeed`,
+          (api.waiting?.blockers.length ?? 0) > 0,
+          `${id}: on you exactly when a blocker says the ways on`,
         );
       }
     }
@@ -371,9 +383,9 @@ describe('a run waiting on runs, read on the list, its page and its decision as 
       assert.deepEqual(body, { waiting: runs.get(id)!.waiting }, id);
       assert.ok('waiting' in body, id);
       const { run, waiting } = await runWith(e, decideRun(id));
-      assert.deepEqual(asWaits(body.waiting), waiting, id);
+      assert.deepEqual(asWaits(body.waiting), waitsSaid(waiting), id);
       assert.equal(body.waiting.word, waitWord(waiting), id);
-      assert.equal(body.waiting.advice, waitAdvice(run, waiting), id);
+      assert.equal(body.waiting.message, waitMessage(run, waiting), id);
     }
     assert.deepEqual(
       await (await app.request('/api/runs/g-parents-done/decision')).json(),

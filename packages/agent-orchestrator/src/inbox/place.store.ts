@@ -11,7 +11,7 @@ import { workflowFolder } from '../folder/folder.store.ts';
 import { unattachedRefusal, wiredRepo, type Factory } from '../factory/factory.ts';
 import { inboxDir } from '../record/files.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { type RefusedCall, unofferedFixes } from '../fixes/fixes.ts';
+import { type RefusedCall, unofferedFixes } from '../fixes/index.ts';
 import { FileDoor, filesDir } from '../start/files.store.ts';
 import { WorkflowError } from '../step/step.ts';
 import type { InboxCard } from './inbox.ts';

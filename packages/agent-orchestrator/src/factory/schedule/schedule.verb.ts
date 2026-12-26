@@ -16,7 +16,7 @@ import { schedulesOf } from '../applied/applied.store.ts';
 import { wire } from '../wiring/wire.verb.ts';
 import { unscheduledRefusal } from '../factory.ts';
 import { Invalid, NotFound } from '../../refusal/refusal.ts';
-import { refusalLine } from '../../fixes/fixes.ts';
+import { refusalLine } from '../../fixes/index.ts';
 import type { Schedule } from '../factory.ts';
 import { startRun, wiredRepoFor } from '../../start/start.verb.ts';
 import { putScheduleTry } from './schedule.store.ts';

@@ -77,7 +77,7 @@ export const CAUSE_WORDS = { memory: 'out of memory', unfinished: 'did not finis
 
 /**
  * The words around a blocker's own (`Blocked`): the tag of the fix the api recommends, what stands in place of a press the caller or the
- * board cannot make, what is said where a command was refused, the head of what an earlier try offered, and the fold of the other ways.
+ * board cannot make, what is said where a command was refused, and the head of what an earlier try offered.
  */
 export const FIXES = {
   recommended: 'Recommended',
@@ -86,7 +86,6 @@ export const FIXES = {
   terminal: 'Run this in a terminal',
   refused: 'Refused',
   offered: 'Offered then',
-  otherWay: 'Another way',
   dollars: 'In dollars',
   choose: 'Choose',
   sent: 'Sent',
@@ -472,10 +471,8 @@ const TELL_IT = 'Optional. Told to the next try.';
 const toTell = (step: string) => `What to tell ${step}, if anything`;
 
 /**
- * A person's words for each offer of a run's page, by why its step waits (`OfferCase`): what its row says after the step's name — null
- * where it says the step's own words instead (its question, the api's word for a raise) — and the names of its form and its box, the box's
- * hint and the button. A case's words that only its row reads sit beside them: a try's words for why it ended unsigned, unfinished or
- * refused, the recheck's, the note beside answers chosen, a raise's buttons, and what a row says once its command is taken.
+ * A person's words for each offer of a run's page that its row words itself, by why its step waits (`OfferCase`): the names of its form
+ * and its box, the box's hint and the button, and what the row says where the step says nothing of its own. A fix is worded by the api.
  */
 export const OFFERS = {
   answer: {
@@ -486,45 +483,9 @@ export const OFFERS = {
     note: 'Note (optional)',
     button: 'Answer and continue',
   },
-  'try-again': {
-    said: {
-      unsigned: 'gave no closeout the run accepts',
-      unfinished: 'has a check that did not finish',
-      refused: 'was refused by its check',
-    },
-    form: (step: string) => `Try ${step} again`,
-    field: toTell,
-    placeholder: TELL_IT,
-    button: 'Try again',
-    recheck: {
-      placeholder: 'A recheck tells nobody.',
-      note: 'Not sent. Pick a session to send it.',
-    },
-  },
-  denied: {
-    said: (calls: string | null) => `was denied a call${calls ? ` (${calls})` : ''}; a new run can allow it`,
-    unjudged: (calls: string | null) => `was refused a call${calls ? ` (${calls})` : ''}; a new try may pass`,
-    form: (step: string) => `Try ${step} again`,
-    field: toTell,
-    placeholder: TELL_IT,
-    button: 'Try again',
-  },
   raise: {
-    said: null,
     form: (step: string) => `Raise ${step}'s budget`,
-    field: toTell,
-    placeholder: TELL_IT,
-    button: 'Raise budget',
-    buttons: { round: 'Raise budget', recheck: 'Recheck', answer: 'Raise and answer' },
-  },
-  'send-back': {
-    said: 'failed',
-    form: (step: string) => `Send back the work of ${step}`,
-    field: () => 'What to fix (optional)',
-    placeholder: 'What to fix. Empty: what is said above.',
-    button: 'Send back',
-    again: 'Check again',
-    asked: 'sent back; the next tick files it',
+    button: 'Raise and answer',
   },
   continue: {
     said: 'is asked to stop; its next try follows',
@@ -533,15 +494,7 @@ export const OFFERS = {
     placeholder: TELL_IT,
     button: 'Continue',
   },
-  enough: {
-    said: 'is out of rounds; approve it as it stands',
-    form: (step: string) => `Approve ${step} as it stands`,
-    field: (step: string) => `Why ${step} is good enough`,
-    placeholder: 'Required. Handed to every step after the loop.',
-    button: 'Approve as it stands',
-    approved: (step: string) => `of ${step} approved as it stands`,
-  },
-} as const satisfies Record<OfferCase, OfferWords & Readonly<Record<string, unknown>>>;
+} as const satisfies Record<Exclude<OfferCase, 'fix'>, OfferWords & Readonly<Record<string, unknown>>>;
 
 /**
  * The words of a series of questions (`Questions`): that a question takes several answers, which option its asker picks and which was
@@ -591,10 +544,7 @@ export const UNCHECKED_WORDS: Readonly<Record<UncheckedReason, string>> = {
 
 /** What every offer's words hold (`OFFERS`). */
 interface OfferWords {
-  readonly said: string | null | Readonly<Record<string, string>> | ((calls: string | null) => string);
   readonly form: (step: string) => string;
-  readonly field: (step: string) => string;
-  readonly placeholder: string;
   readonly button: string;
 }
 

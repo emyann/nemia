@@ -259,11 +259,11 @@ const actionRow = (four: keyof typeof TARGET_RUNS, verb: string, width: number) 
     },
   }) satisfies Story;
 
-/** A quick run's short graph, its Approve under it, in a narrow column. */
-export const ActionRowShortNarrow: Story = actionRow('vqvd', 'Approve', 360);
+/** A quick run's short graph, its Fix it under it and why it waits kept beside its clock, in a narrow column. */
+export const ActionRowShortNarrow: Story = actionRow('vqvd', 'Fix it', 360);
 
-/** A quick run's short graph, its Approve under it at the right, in a wide column. */
-export const ActionRowShortWide: Story = actionRow('vqvd', 'Approve', 720);
+/** A quick run's short graph, its Fix it under it at the right, in a wide column. */
+export const ActionRowShortWide: Story = actionRow('vqvd', 'Fix it', 720);
 
 /** A build's long graph, its Answer under it, in a narrow column. */
 export const ActionRowLongNarrow: Story = actionRow('72wy', 'Answer', 360);
@@ -302,11 +302,11 @@ export const QueuedRowWide: Story = queuedRow(1100);
 /** The held run of the targets, as another run held as `holding` says, its id ending in `four`. */
 const heldAs = (four: string, holding: Partial<NonNullable<RunObject['status']['holding']>>) => {
   const held = TARGET_RUNS.c7un;
-  const { at, runs, word, advice, waitingOnYou } = held.status.holding!;
+  const { at, runs, word, message, blockers, waitingOnYou } = held.status.holding!;
   return listed({
     ...held,
     metadata: { ...held.metadata, name: held.metadata.name.replace(/c7un$/, four) },
-    status: { ...held.status, holding: { at, runs, word, advice, waitingOnYou, ...holding } },
+    status: { ...held.status, holding: { at, runs, word, message, blockers, waitingOnYou, ...holding } },
   });
 };
 

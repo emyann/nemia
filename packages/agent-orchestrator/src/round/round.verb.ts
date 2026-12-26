@@ -120,7 +120,7 @@ export type Accepted = { run: Run; acceptance: Acceptance; file: string };
  *
  * Who accepts (`actor`, the caller where it is known) is kept on the acceptance; one given in-process keeps none.
  *
- * Going round once more is not this verb's: `nemia retry <run> [<step>] --round` — and the two are offered side by side (`roundLines`).
+ * Going round once more is not this verb's: `nemia retry <run> [<step>] --round` — and the two are offered side by side.
  * Fails with a refusal, the verb's or one a read threw; dies of anything else (`tried`).
  */
 export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: string, message?: string, actor?: Actor) {

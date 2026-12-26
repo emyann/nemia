@@ -3,6 +3,7 @@
  * it waits at its gate, why the run's page offers it an answer, and whether a try of it is asked already, each off the run's own record.
  * Which part those facts draw is `broughtPart`'s, proved by `contracts/brought.contract.ts`.
  */
+import type { Blocker } from 'objects';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { broughtFacts } from '../src/lib/brought.ts';
@@ -19,17 +20,26 @@ const step = (name: string, word: Word, over: Partial<Step> = {}) =>
 const run = (steps: Step[], waiting: string[], over: Partial<RunDetail> = {}) =>
   detail({ holding: null, cancelledAt: null, pruned: null, steps, waitingOnYou: waiting, ...over }) satisfies RunDetail;
 
+/** What the api serves of a step that stops: one fix to press. */
+const STOPPED: Blocker = {
+  reason: 'Failed',
+  message: 'It stopped.',
+  remedies: [{ name: 'Free the disk', hint: 'Remove what the build left.' }],
+  pressable: true,
+};
+
 const ASKED = { try: 2, mode: 'continue', model: null, message: null, stopFirst: false } as const;
 
 test("broughtFacts: a step she brings, read as the run's page reads it", () => {
   const gated = step('design', 'awaiting approval', { approve: 'approve design' });
   const blocked = step('implement', 'succeeded · BLOCKED', { needs: 'Which way?' });
   const raise = step('lint', 'budget exhausted $3.02 of $3', {
-    raise: { by: 'retry', above: 3.02, said: 'raise it', modes: ['continue', 'fresh'], own: 'budget exhausted' },
+    raise: { by: 'retry', above: 3.02, said: 'raise it', modes: ['continue', 'fresh'], own: 'blocked' },
+    needs: 'Which rule?',
   });
-  const refused = step('test', 'failed ✗ check (exit 1)');
+  const refused = step('test', 'failed ✗ check (exit 1)', { blocker: STOPPED });
   const harness = step('build', 'needs-human');
-  const loop = step('review', 'rounds exhausted');
+  const loop = step('review', 'rounds exhausted', { blocker: STOPPED });
   const asked = step('plan', 'succeeded · BLOCKED', { asked: ASKED, pendingAsk: { act: 'retry', at: '2026-12-25T10:00:00.000Z' } });
   const done = step('ship', 'verified ✓');
   const steps = [gated, blocked, raise, refused, harness, loop, asked, done];
@@ -39,10 +49,10 @@ test("broughtFacts: a step she brings, read as the run's page reads it", () => {
   const rows: Array<[string, RunDetail, string, ReturnType<typeof broughtFacts>]> = [
     ['a step at its gate, waiting on you', live, 'design', { found: true, atGate: true, offer: null, asked: false }],
     ['signed off blocked', live, 'implement', { found: true, atGate: false, offer: 'answer', asked: false }],
-    ['held on its budget', live, 'lint', { found: true, atGate: false, offer: 'raise', asked: false }],
-    ['refused by its check', live, 'test', { found: true, atGate: false, offer: 'try-again', asked: false }],
+    ['asking, past its budget', live, 'lint', { found: true, atGate: false, offer: 'raise', asked: false }],
+    ['refused by its check', live, 'test', { found: true, atGate: false, offer: 'fix', asked: false }],
     ['its session blocked by the harness', live, 'build', { found: true, atGate: false, offer: 'continue', asked: false }],
-    ['a loop out of rounds', live, 'review', { found: true, atGate: false, offer: 'enough', asked: false }],
+    ['a loop out of rounds', live, 'review', { found: true, atGate: false, offer: 'fix', asked: false }],
     ['its next try asked already', live, 'plan', { found: true, atGate: false, offer: null, asked: true }],
     ['waiting on nobody', live, 'ship', { found: true, atGate: false, offer: null, asked: false }],
     [

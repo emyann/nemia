@@ -303,7 +303,8 @@ const onLgll = () => waitingOn('land', 'run', `waiting on ${LGLL.metadata.name}`
 const WAITS_ON_LGLL = {
   runs: [{ run: LGLL.metadata.name, missing: false, cancelledAt: null, failed: false }],
   word: `waiting on ${LGLL.metadata.name}`,
-  advice: '',
+  message: null,
+      blockers: [],
   waitingOnYou: false,
 };
 
@@ -483,7 +484,8 @@ const HELD = staged({
       at: before(30),
       runs: [{ run: AT_WORK.metadata.name, missing: false, cancelledAt: null, failed: false, released: false }],
       word: `held until ${AT_WORK.metadata.name} succeeds (why: merge conflicts with 1sw7’s schema change; by ann)`,
-      advice: '',
+      message: null,
+      blockers: [],
       waitingOnYou: false,
       why: 'merge conflicts with 1sw7’s schema change',
       by: 'ann',

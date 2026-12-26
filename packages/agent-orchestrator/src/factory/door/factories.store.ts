@@ -32,7 +32,7 @@ import { nemiaWrites } from '../../audit/ledger.store.ts';
 import { checked, fromThrow, rootedDoor } from '../../door/door.store.ts';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { Conflict, Invalid, NotFound, type Refusal } from '../../refusal/refusal.ts';
-import { labelFixes, type RefusedCall } from '../../fixes/fixes.ts';
+import { labelFixes, type RefusedCall } from '../../fixes/index.ts';
 import { labelsMissing, labelValuesRefused } from '../../label-spelling/label-spelling.ts';
 import type { LabelGiven, LabelValueOffence } from '../../../contracts/label-values.contract.ts';
 import { defaultFactoryRefusal, defaultWriteRefusal, instructionAt, type Factory, type FactoryWrite } from '../factory.ts';

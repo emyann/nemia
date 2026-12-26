@@ -177,10 +177,11 @@ test('a loop out of rounds says `rounds exhausted` in its status, and waits on y
   assert.equal(cellOf(run, 'Waits'), 'waiting on you: review — nemia decide r-rounds');
 });
 
-test('a held run says held, with what lifts it: `nemia hold <run> --off`, its advice where a run it names never lands, nothing while it lifts', () => {
+test('a held run says held, with what lifts it: `nemia hold <run> --off`, the command that lists its fixes where a run it names never lands, nothing while it lifts', () => {
   const holding = (runs: object[], waitingOnYou: boolean) => ({
     word: 'held until r-other succeeds',
-    advice: 'resolve it',
+    message: null,
+    ...(waitingOnYou ? { blockers: [{ reason: 'RunMissing', message: 'the store has no r-other.', remedies: [], pressable: true }] } : {}),
     runs,
     waitingOnYou,
   });
@@ -188,12 +189,12 @@ test('a held run says held, with what lifts it: `nemia hold <run> --off`, its ad
   assert.equal(cellOf(held, 'Status'), 'waiting, held');
   assert.equal(cellOf(held, 'Waits'), 'held until r-other succeeds — nemia hold r-held --off lifts it');
   const never = runOf('r-never', { status: { status: 'waiting', holding: holding([{ run: 'r-other', released: false }], true) } });
-  assert.equal(cellOf(never, 'Waits'), 'held until r-other succeeds: resolve it');
+  assert.equal(cellOf(never, 'Waits'), 'held until r-other succeeds: the store has no r-other. — nemia decide r-never');
   const lifting = runOf('r-lifting', { status: { status: 'waiting', holding: holding([{ run: 'r-other', released: true }], false) } });
   assert.equal(cellOf(lifting, 'Waits'), 'held until r-other succeeds');
 });
 
-test('a run waiting on a run that never lands waits on you with its advice; a session waiting on its harness says for what', () => {
+test('a run waiting on a run that never lands waits on you, with why and the command that lists its fixes; a session waiting on its harness says for what', () => {
   const run = runOf('r-after', {
     status: {
       status: 'waiting',
@@ -204,10 +205,16 @@ test('a run waiting on a run that never lands waits on you with its advice; a se
           waitingFor: { words: 'a permission', advice: 'answer it' },
         }),
       ],
-      waiting: { runs: [], word: 'waiting on r-gone', advice: 'the store has no run r-gone — nemia cancel r-after', waitingOnYou: true },
+      waiting: {
+        runs: [],
+        word: 'waiting on r-gone',
+        message: null,
+        blockers: [{ reason: 'RunMissing', message: 'The store has no run r-gone.', remedies: [], pressable: true }],
+        waitingOnYou: true,
+      },
     },
   });
-  assert.equal(cellOf(run, 'Waits'), 'waiting on you: the store has no run r-gone — nemia cancel r-after');
+  assert.equal(cellOf(run, 'Waits'), 'waiting on you: The store has no run r-gone. — nemia decide r-after');
   assert.equal(cellOf(run, 'Steps'), 'build needs-human: a permission');
   const running = runOf('r-running', {
     status: {

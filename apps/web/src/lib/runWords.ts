@@ -141,6 +141,12 @@ function wordsOf(kind: WaitKind) {
 }
 
 /**
+ * Whether a waiting card's button says by itself what the run waits for: Approve and Answer do, and Fix it does not say what stopped it.
+ * @param row The run's row: its steps with their codes, its hold, the run it waits on and the steps that wait on you.
+ */
+export const buttonSays = (row: WaitingRow) => ['approve', 'answer'].includes(waitOf(row)?.kind ?? '');
+
+/**
  * The sentence of a wait of `kind`.
  * @param wait The wait: its kind, the step that waits, and how many steps are done.
  */

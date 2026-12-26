@@ -36,7 +36,7 @@ const PENDING = { phase: 'pending', reason: 'Pending', on: null, via: null, mess
 /** A step of `RUN`, by its name and its codes, with nothing a person is asked. */
 const step = (
   name: string,
-  codes: typeof VERIFIED | typeof APPROVAL | typeof BLOCKED | typeof WAITED | typeof PENDING | typeof FAILED_CODES,
+  codes: typeof VERIFIED | typeof APPROVAL | typeof BLOCKED | typeof WAITED | typeof PENDING | typeof FAILED_CODES | typeof ROUND_CODES,
   i: number | null,
 ) => ({
   name,
@@ -205,6 +205,9 @@ const FAILED_CODES = {
   verdict: { result: 'failed', exit: 1 },
 } as const;
 
+/** A loop of `RUN` that asks for a round past its last. */
+const ROUND_CODES = { phase: 'waiting', reason: 'AwaitingRound', on: null, via: null, message: 'out of rounds', verdict: null } as const;
+
 /** What a failed check answers: why, and a fix to press. */
 const stoppedBy = (message: string) =>
   ({ reason: 'CheckFailed', message, remedies: [{ name: 'Check again', acts: [] }], pressable: true }) satisfies Blocker;
@@ -290,3 +293,22 @@ export const TURN_UNFINISHED = failedCheck(
     },
   }),
 );
+
+/** `RUN` whose `review` loop is out of rounds, with the fix the store serves of it. */
+export const OUT_OF_ROUNDS = {
+  ...RUN,
+  gates: [],
+  status: 'waiting',
+  reason: 'AwaitingRound',
+  steps: [
+    step('design', VERIFIED, 0),
+    step('implement', VERIFIED, 1),
+    {
+      ...step('review', ROUND_CODES, 2),
+      blocker: { ...stoppedBy('It asked for round 4, and its 3 rounds are spent.'), reason: 'AwaitingRound' },
+    },
+    step('land', PENDING, null),
+  ],
+  waitingOnYou: ['review'],
+  waitingOnYouWords: ['out of rounds'],
+} satisfies WaitingRun;

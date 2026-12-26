@@ -149,6 +149,11 @@ changed inside a line on a stronger band, the mark in a column of its own, both 
 through `storybook dev` on a port of its own (*Build and e2e*). A new part of the look gets its stories in the same change, and its name
 here.
 
+**A write the api refused is drawn by `RefusalBox`** (`src/components/remedy`), from what `refusalOf` (`src/lib/refusal.ts`) reads of the
+error: its words, and its ways out by `LazyBlocked`, never `Blocked` itself. The page that holds the refused call hands `refusalOf` how to
+make it again and which of the command's arguments it can change; a way out that asks for more is typed, never sent short. The box goes
+beside its form and never in it: a way out is a form of its own, and a press in it would submit both.
+
 ## Build and e2e
 
 - `public/` holds the install files (manifest, favicon, icons), which the build copies into `dist/` unchanged. The PNGs are drawn from

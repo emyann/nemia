@@ -25,6 +25,7 @@ import {
   outsideRefusal,
   unattachedHireRefusal,
   unattachedRefusal,
+  unfilledListed,
   unfilledRefusal,
   workflowNameRefusal,
 } from './factory.ts';
@@ -125,6 +126,8 @@ describe('what a refused start names: the factory, the workflow, the steps and t
       { name: 'ship', harness: 'claude', agent: undefined },
     ];
     const why = unfilledRefusal(steps, 'pipao', 'build');
+    names(unfilledListed(steps, 'acme', 'sew'), 'sew.implement', 'sew.ship', '-n acme');
+    assert.equal(unfilledListed(steps.slice(1, 3), 'acme', 'sew'), undefined);
     names(why, 'build', 'pipao', '2', 'implement, ship');
     assert.doesNotMatch(why!, /build\/review|build\/ask|default factory|plain session/);
     assert.equal(unfilledRefusal(steps.slice(1, 3), 'pipao', 'build'), undefined);

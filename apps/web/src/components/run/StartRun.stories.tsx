@@ -7,7 +7,7 @@ import { StartRun } from './StartRun';
 import { noRuns } from '../../../.storybook/fixtures/runs';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { refusal } from '../../../.storybook/fixtures/refusal';
-import { mayAll } from '../../../.storybook/fixtures/remedies';
+import { mayAll, pickWorkflow, waysOut } from '../../../.storybook/fixtures/remedies';
 
 /** A file named `name` of `size` bytes, as a browser hands one; its size set, so a story lists a large one without holding it. */
 const fileOf = (name: string, size: number, type = 'image/png') => {
@@ -153,13 +153,7 @@ const asked: Array<Pick<RunStart, 'workflow' | 'brief'>> = [];
 const pickOne = (message: string, choice: string[]) =>
   refusal(404, message, {
     causes: [{ reason: 'FieldValueNotFound', field: 'payload.workflow' }],
-    remedies: [
-      {
-        name: 'Pick a workflow',
-        acts: [],
-        again: { command: 'start', args: { workflows: { choice } }, line: 'nemia start "<workflows>" "<brief>"' },
-      },
-    ],
+    remedies: waysOut([pickWorkflow(choice)]),
   });
 
 /** The api refuses the first two starts, each with its own choice, and takes the third. */
@@ -194,7 +188,7 @@ export const StartedAgain: Story = {
       await userEvent.click(press);
       await waitFor(() => expect(asked.at(-1)?.workflow).toBe(workflow));
     }
-    await expect(await canvas.findByRole('link', { name: /sort-the-notes/ })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('link', { name: /sort-the-notes/ })).toBeVisible());
     await waitFor(() => expect(canvasElement.querySelector('[data-refused]')).toBeNull());
     await expect(asked.map(({ brief }) => brief)).toEqual(['Sort the notes', 'Sort the notes', 'Sort the notes']);
   },

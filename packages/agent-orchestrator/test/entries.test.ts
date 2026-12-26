@@ -709,7 +709,7 @@ const PINNED: Record<string, string[]> = {
     'tryNote',
     'tryOf',
     'unattachedRefusal',
-    'unfilledRefusal',
+    'unfilledListed',
     'unhold',
     'unjudgedOf',
     'unreadableJournal',

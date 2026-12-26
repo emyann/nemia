@@ -232,10 +232,20 @@ function Unfixed({ factory, initial }: { factory: Factory; initial?: string }) {
   );
 }
 
+/** The row of `rows` whose start is open, where it can start; the row as it was last listed once the factory stops offering it. */
+function useOpened(rows: readonly WorkflowRow[] | undefined, picked: string | null) {
+  const [held, setHeld] = useState<WorkflowRow | null>(null);
+  const listed = rows?.find((w) => workflowKey(w) === picked);
+  if (listed !== undefined && listed !== held) setHeld(listed);
+  if (listed !== undefined) return whyNotStarted(listed) === null ? listed : null;
+  return held !== null && workflowKey(held) === picked ? held : null;
+}
+
 /**
  * The workflows `place`'s factory offers on its repository, read with its hires, one a radio tile: one that cannot start says why, in the
  * package's words (`whyNotStarted`), and cannot be picked. Then `StartRun` in the factory for the one picked. Where it offers none there,
- * the line that attaches one, as the api answers it on the factory (`commands.attach`). With `only`, the workflow of that name alone.
+ * the line that attaches one, as the api answers it on the factory (`commands.attach`). With `only`, the workflow of that name alone. The
+ * form of one the factory stops offering stays, with what was typed: the start says why it cannot go, and what else can.
  */
 function Workflows({ place, only, initial }: { place: Place; only?: string; initial?: string }) {
   const read = useQuery(factoryWorkflowsQuery(place));
@@ -244,7 +254,7 @@ function Workflows({ place, only, initial }: { place: Place; only?: string; init
   const attach = factories?.find((f) => f.name === place.factory)?.commands.attach;
   const [picked, setPicked] = useState<string | null>(initial ?? null);
   const legend = useId();
-  const workflow = workflows.data?.find((w) => whyNotStarted(w) === null && workflowKey(w) === picked) ?? null;
+  const workflow = useOpened(workflows.data, picked);
 
   return (
     <>

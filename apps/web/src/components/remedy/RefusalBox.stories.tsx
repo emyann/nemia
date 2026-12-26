@@ -2,32 +2,28 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import type { RefusalRemedy } from 'objects';
+import type { RefusalFix } from 'objects';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { FIXES } from '@/lib/words';
 import type { Picked } from '@/lib/refusal';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { mayAll } from '../../../.storybook/fixtures/remedies';
+import { mayAll, pickWorkflow, waysOut } from '../../../.storybook/fixtures/remedies';
 import { RefusalBox } from './RefusalBox';
 
 /** What a story draws. */
-type Args = { remedies: RefusalRemedy[] };
+type Args = { fixes: RefusalFix[] };
 
-/** The refused call picked again: another workflow, one of two. */
-const PICK: RefusalRemedy = {
-  name: 'Pick a workflow',
-  acts: [],
-  again: { command: 'start', args: { workflows: { choice: ['mend', 'tidy'] } }, line: 'nemia start "<workflows>" "<brief>"' },
-};
+/** Another workflow for the refused start, one of two. */
+const PICK = pickWorkflow(['mend', 'tidy']);
 
 /** A hint, which no command answers. */
-const TOLD: RefusalRemedy = { name: 'Attach the workflow', hint: 'Write its folder under the factory, then start again.' };
+const TOLD: RefusalFix = { name: 'Attach the workflow', hint: 'Write its folder under the factory, then start again.' };
 
 /** What the call was made again with, a press after a press. */
 const made: Array<readonly Picked[]> = [];
 
 /** The box in a column of `width`, under a page that can make its start again, with the workflow alone to change. */
-function Box({ width, remedies }: Args & { width: number }) {
+function Box({ width, fixes }: Args & { width: number }) {
   const [out, setOut] = useState(false);
   const [client] = useState(() => seeded([]));
   return (
@@ -39,7 +35,7 @@ function Box({ width, remedies }: Args & { width: number }) {
               ? null
               : {
                   message: 'the factory night-shift offers no workflow ship',
-                  remedies,
+                  remedies: waysOut(fixes),
                   remake: { command: 'start', keys: ['workflows'], make: (picked) => void made.push(picked) },
                 }
           }
@@ -57,7 +53,7 @@ function Box({ width, remedies }: Args & { width: number }) {
 const meta: Meta<Args> = {
   title: 'Run/RefusalBox',
   tags: ['network'],
-  args: { remedies: [PICK, TOLD] },
+  args: { fixes: [PICK, TOLD] },
   parameters: { msw: [mayAll(), http.post('/api/namespaces/:namespace/runs', () => HttpResponse.json({}))] },
   beforeEach: () => {
     made.length = 0;
@@ -104,17 +100,17 @@ export const MadeAgain: Story = {
 
 /** A call the page cannot make again, since it holds no such field: its line is there to copy, with no press. */
 export const Typed: Story = {
-  args: { remedies: [{ ...PICK, again: { command: 'inbox add', args: {}, line: 'nemia inbox add "<text>"' } }] },
+  args: { fixes: [{ name: 'File it again', again: { command: 'inbox add', args: {} } }] },
   play: async ({ canvasElement }) => {
     const box = at(canvasElement, 360);
-    await expect(await within(box).findByText(FIXES.terminal)).toBeVisible();
-    await expect(within(box).queryByRole('button', { name: 'Pick a workflow' })).toBeNull();
+    await waitFor(() => expect(within(box).getByText(FIXES.terminal)).toBeVisible());
+    await expect(within(box).queryByRole('button', { name: 'File it again' })).toBeNull();
   },
 };
 
 /** No way out: the api's words alone. */
 export const Words: Story = {
-  args: { remedies: [] },
+  args: { fixes: [] },
   play: async ({ canvasElement }) => {
     await expect(at(canvasElement, 360).querySelector('[data-refused="start"]')).toHaveTextContent('offers no workflow ship');
   },

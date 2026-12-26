@@ -49,7 +49,8 @@ test('REFUSED: a command in the message of a refusal built, thrown by refuse, or
   const others = {
     'a usage line': "export const USAGE = 'usage: nemia start <brief>';",
     'a comment': "// nemia start\nthrow new Invalid({ message: 'No card.' });",
-    "a remedy's command": "throw new Invalid({ message: 'No card.', details: { remedies: [{ name: 'File', acts: [{ command: 'inbox add' }] }] } });",
+    "a remedy's command":
+      "throw new Invalid({ message: 'No card.', details: { remedies: [{ name: 'File', acts: [{ command: 'inbox add' }] }] } });",
     'the name alone': "throw new Invalid({ message: 'nemia: no card.' });",
   };
   for (const [what, source] of Object.entries(others)) assert.equal(commandsIn(file, source), 0, what);

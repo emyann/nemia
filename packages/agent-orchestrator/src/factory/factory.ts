@@ -551,6 +551,20 @@ export function unfilledRefusal(steps: readonly Filled[], factory: string, workf
 }
 
 /**
+ * Why a workflow of a list cannot start in the factory it is listed in, with the hire that fills each step: a list has nothing to press,
+ * so its words say the way out, which a refused start gives apart (`unfilledFixes`). Undefined where every step has an agent.
+ * @param steps The workflow's steps, by their names, agents, harnesses and routes.
+ * @param factory The factory's name.
+ * @param workflow The workflow's folder name.
+ */
+export function unfilledListed(steps: readonly Filled[], factory: string, workflow: string) {
+  const why = unfilledRefusal(steps, factory, workflow);
+  if (why === undefined) return undefined;
+  const hires = unfilledSteps(steps).map((step) => `nemia apply -f hire.yaml -n ${factory} (a Hire named ${workflow}.${step})`);
+  return `${why} Hire an agent: ${hires.join('; ')}.`;
+}
+
+/**
  * Why a run of `workflow` cannot start in `factory`, or undefined when the factory offers it: a factory offers only the workflows attached
  * to it, and none when none is — named.
  * @param factory The factory, by its name and the workflows it offers.

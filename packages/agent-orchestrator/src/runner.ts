@@ -222,7 +222,7 @@ export {
   noFactoryLine,
   outsideRefusal,
   unattachedRefusal,
-  unfilledRefusal,
+  unfilledListed,
   volumeAddLine,
   workedOn,
 } from './factory/factory.ts';

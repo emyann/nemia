@@ -11,15 +11,19 @@ import type { Listing } from '../list/list.ts';
  */
 export type Asked = { blockers?: readonly EventBlocker[]; questions?: number; toDo?: number };
 
+/** What stops a step that waits on a person, as the pass reads it: each thing that blocks it, and how many questions its closeout asks. */
+export type Waiting = { readonly blockers: readonly EventBlocker[]; readonly questions: number };
+
 /**
- * What the line of a step that waits on a person says of the wait: its counts are the row's, 0 where it asks none.
+ * What the line of a step that waits on a person says of the wait: its counts are 0 where it asks none.
  * @param row The step's row of the listing.
- * @param blockers What blocks the step, empty where nothing does.
+ * @param wait What blocks the step, and how many questions its closeout asks, counted off the closeout and not the row, which has none
+ *   until the step's checks have ended.
  */
-export const askedOf = (row: Pick<Listing['steps'][number], 'asks' | 'asking'>, blockers: readonly EventBlocker[]) =>
+export const askedOf = (row: Pick<Listing['steps'][number], 'asking'>, { blockers, questions }: Waiting = { blockers: [], questions: 0 }) =>
   ({
     ...(blockers.length > 0 ? { blockers } : {}),
-    questions: row.asks ?? 0,
+    questions,
     toDo: row.asking?.toDo ?? 0,
   }) satisfies Asked;
 
@@ -35,7 +39,7 @@ export const askedIn = ({ blockers, questions, toDo }: Asked) =>
 
 /**
  * What blocks, at the end of a line as it is printed: each recommended fix by its name, and the command that says the reason whole, so the
- * line stays one. Empty where nothing blocks.
+ * line stays one: the run's own object, since `nemia decide` says a condition's only once its check has ended. Empty where nothing blocks.
  * The client prints it in the same words (apps/cli, src/watch/lines.ts), said there again since a pure file loads no value of `objects`.
  * @param blockers What the line says blocks, or undefined where it says none.
  * @param run The id of the run the line is about.
@@ -43,5 +47,5 @@ export const askedIn = ({ blockers, questions, toDo }: Asked) =>
 export const blockersLine = (blockers: readonly Pick<EventBlocker, 'remedy'>[] | undefined, run: string) => {
   if (blockers === undefined || blockers.length === 0) return '';
   const fixes = blockers.flatMap(({ remedy }) => (remedy === undefined ? [] : [remedy]));
-  return `${fixes.length > 0 ? `  · fix: ${fixes.join(', ')}` : ''}  · in full: nemia decide ${run}`;
+  return `${fixes.length > 0 ? `  · fix: ${fixes.join(', ')}` : ''}  · in full: nemia get runs/${run} -o yaml`;
 };

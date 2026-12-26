@@ -27,7 +27,7 @@ const asking = (toDo: number) => ({ asks: [], waits: 0, toDo, toFile: 0, words: 
 
 /** The run's words as a pass judged it, its one step's row `row`, stopped by `RED` where it asks what blocks it. */
 const words = (row: Partial<Listing['steps'][number]> = {}, status: 'failed' | 'cancelled' = 'failed') =>
-  feedWords(listed(row), { steps: {} }, { status }, undefined, { blockersOf: () => [RED] });
+  feedWords(listed(row), { steps: {} }, { status }, undefined, { waitOf: () => ({ blockers: [RED], questions: 0 }) });
 
 /** The lines a pass owes a feed holding `held`. */
 const owedBy = (held: readonly FeedLine[], now: ReturnType<typeof words>) =>
@@ -44,7 +44,9 @@ describe('a waiting step’s line says what blocks it and how much it asks, and 
   });
   test('a step at its gate counts its questions and its open things to do; one ticked is said again', () => {
     const gate = (toDo: number, note: string) =>
-      feedWords(listed({ ...GATE, note, asks: 2, asking: asking(toDo) }), { steps: {} }, { status: 'awaiting approval' });
+      feedWords(listed({ ...GATE, note, asking: asking(toDo) }), { steps: {} }, { status: 'awaiting approval' }, undefined, {
+        waitOf: () => ({ blockers: [], questions: 2 }),
+      });
     const lines = owedBy([], gate(1, 'do: sign in (open)'));
     assert.deepEqual([lines[1]?.questions, lines[1]?.toDo, lines[1]?.blockers], [2, 1, undefined]);
     const ticked = owedBy(lines, gate(0, 'do: sign in (met)'));

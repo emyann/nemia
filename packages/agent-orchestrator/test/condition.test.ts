@@ -55,32 +55,52 @@ const STEPS: Readonly<Record<string, string>> = {
   'review.md': '---\nkind: step\nafter: implement\nplace: git\nagent: reviewer\n---\n',
 };
 
-/** A copy of the tests' team with the workflow planted beside its `dev/`: its folder. */
-const folder = () => {
+/** What implement signs off with where a test has it ask: one question, in its field `open`. */
+const ONE_QUESTION = {
+  open: [{ title: 'Which?', body: '', options: [{ label: 'now', meaning: 'Today.' }], recommended: 'now', multiple: false }],
+};
+
+/** What names `open` a field of questions, and the step that signs off with it. */
+const ASKING: Readonly<Record<string, string>> = {
+  'implement.md': `${STEPS['implement.md'].replace('agent: implementer\n', 'output: implement.schema.json\n')}Build it.\n`,
+  'implement.schema.json': JSON.stringify({
+    type: 'object',
+    properties: { open: { 'x-shape': 'questions' } },
+    required: ['open'],
+    additionalProperties: false,
+  }),
+};
+
+/**
+ * A copy of the tests' team with the workflow planted beside its `dev/`: its folder.
+ * @param asks Whether its implement signs off with questions.
+ */
+const folder = (asks: boolean) => {
   const dir = path.join(teamCopy('wf-condition-team-'), 'waits');
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  for (const [file, text] of Object.entries(STEPS)) fs.writeFileSync(path.join(dir, file), text);
+  for (const [file, text] of Object.entries(asks ? { ...STEPS, ...ASKING } : STEPS)) fs.writeFileSync(path.join(dir, file), text);
   return dir;
 };
 
 /**
  * A run of the workflow with its implement signed off: its id, the engine's stand-in and its client.
  * @param within The factory the run is started in and the repository it works on; left out, none and one of its own.
+ * @param asked What its closeout asks; left out, nothing.
  */
-async function signedOff(within?: { factory: string; repo: string }) {
+async function signedOff(within?: { factory: string; repo: string }, asked?: typeof ONE_QUESTION) {
   const b = engine();
   const e = engineOf(b.layer);
   const repo = within?.repo ?? fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stand().world.repository(repo, { 'a.ts': 'export const a = 1;\n' });
   const run = await runPlaced(
-    startRun({ brief: 'wait on ci', repo, workflowDir: folder(), ...(within ? { factory: within.factory } : {}) }),
+    startRun({ brief: 'wait on ci', repo, workflowDir: folder(asked !== undefined), ...(within ? { factory: within.factory } : {}) }),
   );
   assert.deepEqual((await runWith(e, advanceRun(runRecord(ROOT, run.id)))).filed, ['implement']);
   const work = runRecord(ROOT, run.id).steps.implement.workspace!;
   fs.appendFileSync(path.join(work, 'a.ts'), 'export const b = 2;\n');
   stand().world.commit(work, 'add b');
-  b.settle(`${run.id}-implement`, 'succeeded', { closeout: { outcome: 'done', summary: 'done', artifacts: [], needs: null } });
+  b.settle(`${run.id}-implement`, 'succeeded', { closeout: { outcome: 'done', summary: 'done', artifacts: [], needs: null, ...asked } });
   return { id: run.id, b, e };
 }
 
@@ -215,7 +235,7 @@ test('a False written for the try is said by the row at once, its check not run 
 });
 
 test('a False with a fix is one line of the feed, whole with the fix’s name: another fix is one more, and its check’s task ending is none', async () => {
-  const w = await signedOff();
+  const w = await signedOff(undefined, ONE_QUESTION);
   const message = 'No release label.\n\nThe release notes are built from it:\n- minor\n- patch';
   const refuse = (name: string) =>
     runWith(
@@ -245,7 +265,8 @@ test('a False with a fix is one line of the feed, whole with the fix’s name: a
   assert.deepEqual(more, []);
   assert.equal(line?.waits, 'person');
   assert.deepEqual(line?.blockers, [{ reason: 'NoLabel', message, remedy: 'Label it' }]);
-  assert.deepEqual([line?.questions, line?.toDo], [0, 0]);
+  assert.deepEqual([line?.questions, line?.toDo], [1, 0], 'counted off the closeout, its check not ended yet');
+  assert.equal((await checkOf(w))?.blocker?.message, message, 'the run’s object, which the printed line names, says it whole already');
   await refuse('Say its release');
   const again = await saidAfter(2);
   assert.deepEqual(

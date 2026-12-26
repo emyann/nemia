@@ -17,7 +17,7 @@ export type Watched = { json?: boolean };
 const blockersLine = (blockers: readonly Pick<EventBlocker, 'remedy'>[] | undefined, run: string) => {
   if (blockers === undefined || blockers.length === 0) return '';
   const fixes = blockers.flatMap(({ remedy }) => (remedy === undefined ? [] : [remedy]));
-  return `${fixes.length > 0 ? `  · fix: ${fixes.join(', ')}` : ''}  · in full: nemia decide ${run}`;
+  return `${fixes.length > 0 ? `  · fix: ${fixes.join(', ')}` : ''}  · in full: nemia get runs/${run} -o yaml`;
 };
 
 /**

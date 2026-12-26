@@ -5,6 +5,7 @@
  * It names no cause it cannot see: never asleep, the network or the server down. Pure: each time is handed in, so a test injects the clock.
  */
 import type { Event } from 'objects';
+import { blockersTold } from './blockers-told.ts';
 
 /** How far past its last beat the channel must be before it says its own process did not run: far longer than `RECONNECT_EVERY`. */
 export const RAN_GAP_AFTER_MS = 60_000;
@@ -103,6 +104,7 @@ export type HeldLine = {
   readonly reason: string;
   readonly waits?: string | undefined;
   readonly message: string;
+  readonly blockers?: Event['blockers'];
 };
 
 /** What the channel read once the api answered again. */
@@ -122,7 +124,10 @@ function restartsSaid(restarts: readonly Event[] | undefined, zone: string | und
   return `The server's daemon restarted at ${times.join(', ')}.`;
 }
 
-/** Each run and step among `held` whose last line waits on a person, one line each, in the order they were written. */
+/**
+ * Each run and step among `held` whose last line waits on a person, in the order they were written: a line each, and under it what blocks,
+ * whole and with its fix's name (`blockersTold`), set in from the line it is of.
+ */
 function waitingSaid(held: readonly HeldLine[]) {
   const last = new Map<string, HeldLine>();
   for (const e of held) {
@@ -131,7 +136,13 @@ function waitingSaid(held: readonly HeldLine[]) {
   }
   const waiting = [...last.values()].filter((e) => e.waits === 'person');
   if (waiting.length === 0) return 'None of them waits on a person.';
-  return ['Waiting on a person:', ...waiting.map((e) => `- ${e.involved.kind} ${e.involved.name} (${e.reason}): ${e.message}`)].join('\n');
+  return [
+    'Waiting on a person:',
+    ...waiting.map(
+      (e) =>
+        `- ${e.involved.kind} ${e.involved.name} (${e.reason}): ${e.message}${blockersTold(e.blockers).replaceAll(/\n(?=.)/g, '\n  ')}`,
+    ),
+  ].join('\n');
 }
 
 /**

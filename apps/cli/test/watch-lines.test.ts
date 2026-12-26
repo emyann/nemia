@@ -36,11 +36,11 @@ const LINES: ReadonlyArray<readonly [FeedStreamLine, string]> = [
       word: 'failed',
       blockers: [{ message: 'No label.\n\nPick one.', remedy: 'Label it' }, { message: 'red' }],
     },
-    '10:02:13  r-1  ship  failed  · fix: Label it  · in full: nemia decide r-1',
+    '10:02:13  r-1  ship  failed  · fix: Label it  · in full: nemia get runs/r-1 -o yaml',
   ],
   [
     { at, run: 'r-1', step: 'ship', word: 'awaiting condition', blockers: [{ message: 'Queued.\nStill.' }] },
-    '10:02:13  r-1  ship  awaiting condition  · in full: nemia decide r-1',
+    '10:02:13  r-1  ship  awaiting condition  · in full: nemia get runs/r-1 -o yaml',
   ],
 ];
 

@@ -105,7 +105,8 @@ closeout's `needs`, made one line and clipped at 200 characters — as the first
 wait, as fields (`Asked`): `blockers`, each check that did not pass with its `reason`, its whole `message` and the recommended fix by its
 name alone (`remedy`), or the condition left Unknown past its hour, off the derivation the gate reads (`blockersSaid`); and `questions` and
 `toDo`, how many questions and how many other things it asks of the person now, 0 included. The line stays a pointer to the run: it holds no
-question and no command, and printed it ends with the fix's name and `nemia decide <run>`. While the word stands it is said again where what
+question and no command, and printed it ends with the fix's name and `nemia get runs/<run> -o yaml`,
+which says the reason whole even before the check of a condition has ended. While the word stands it is said again where what
 blocks moved, and never for the same stop reworded in its note (`lineOwed`). A line written before has none of the three, and is not said
 again to add them. **The daemon is its
 one writer**: its tick appends a line only where what it judged is not what the feed said last, and a run

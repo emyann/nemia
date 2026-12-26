@@ -29,6 +29,7 @@ import { CONTEXT_VARIABLE, chosenOf, LOCAL_CONTEXT } from '../context.ts';
 import { served } from '../daemon.ts';
 import { Refused, statusIn } from '../refused.ts';
 import { servedAt } from '../where.ts';
+import { blockersTold } from './blockers-told.ts';
 import { downNotice, gapAtLoss, gapOf, upNotice, zoneOf, type Gap, type HeldLine } from './channel-liveness.ts';
 import { framesOf } from './list.ts';
 import { kept, RECONNECT_EVERY, savedIn, SIGNALS } from './watch.ts';
@@ -56,10 +57,6 @@ entry and loaded with \`claude --dangerously-load-development-channels server:<n
   --cursor-file <path>   where the cursor is kept: a channel started again sends what was written while it was down, at most
                          ${RESUME_MOST} lines (one notice says how many it skipped past that); without it, the channel starts from now
 `;
-
-/** What blocks, under the event's message in the tag's body: each reason whole, and the name of its fix where there is one. */
-const blockersTold = (blockers: Event['blockers'] = []) =>
-  blockers.map(({ message, remedy }) => `\n\n${message}${remedy === undefined ? '' : `\nFix: ${remedy}`}`).join('');
 
 /**
  * Each Event as the session reads it: its message the body of the tag, with what blocks whole under it (`blockersTold`), each other field

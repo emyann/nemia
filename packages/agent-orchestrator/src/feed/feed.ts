@@ -56,8 +56,8 @@ import {
 } from './reason.ts';
 import { denialOnce, onceInvolved, onceKey, takenBack, type FeedDenial } from './denied-once.ts';
 import { currentOf } from '../former-reason/former-reason.ts';
-import type { Actor, EventBlocker, EventRequest, EventWaits, Readiness } from 'objects';
-import { askedIn, askedOf, blockersLine, type Asked } from './asked.ts';
+import type { Actor, EventRequest, EventWaits, Readiness } from 'objects';
+import { askedIn, askedOf, blockersLine, type Asked, type Waiting } from './asked.ts';
 import { owed } from './line-owed.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import type { ConflictsDue } from '../../contracts/conflicts-said.contract.ts';
@@ -1365,8 +1365,8 @@ const holdingOn = (run: Waited, status: Assessment['status']) => {
  *   word.
  * @param labelled The labels of the run and of each of its steps, from the one source a filing's labels come from (`stepLabels`), and the
  *   one-shots the pass read of the run beside them — the calls its steps were denied, a person's acts, the runtime's faults, the closeouts
- *   its steps gave, and the two moments a hold is paired by (`FeedWords`); and what blocks a step (`blockersOf`), asked only of a step
- *   whose reason waits on a person, on a run nobody called off. The labels have one writer, the pass that files the steps:
+ *   its steps gave, and the two moments a hold is paired by (`FeedWords`); and what stops a step and how much it asks (`waitOf`), read only
+ *   of a step whose reason waits on a person, on a run nobody called off. The labels have one writer, the pass that files the steps:
  *   nothing here decides what a label is.
  */
 export function feedWords(
@@ -1377,7 +1377,7 @@ export function feedWords(
   labelled: {
     run?: FeedLabels;
     step?: (step: string) => FeedLabels;
-    blockersOf?: (step: string, reason: Reason) => readonly EventBlocker[];
+    waitOf?: (step: string, reason: Reason) => Waiting;
     denials?: readonly FeedDenial[];
     acts?: readonly Once[];
     faults?: readonly Once[];
@@ -1419,7 +1419,7 @@ export function feedWords(
         word: calledOff ? CALLED_OFF.word : s.on === 'limit' ? SLOT_WAIT : shownStatus(s),
         ...(note ? { note } : {}),
         ...(calledOff ? said(CALLED_OFF) : said(s)),
-        ...(waits && !calledOff ? askedOf(s, labelled.blockersOf?.(s.name, s.reason) ?? []) : {}),
+        ...(waits && !calledOff ? askedOf(s, labelled.waitOf?.(s.name, s.reason)) : {}),
         ...(labels ? { labels } : {}),
       };
     }),

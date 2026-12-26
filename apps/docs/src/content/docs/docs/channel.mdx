@@ -65,6 +65,7 @@ Enterprise organization, an administrator must turn channels on first, with the 
     from 9:22 PM to 9:52 PM (its clock jumped 30 min)". Otherwise it says it has had no answer from the API since a given time. It
     retries every second and loses no line.
   - `up`: the API answers again. The notice says how many lines were written in the meantime and after which `resource_version`.
+    A step that came to wait on you in the meantime is listed with its whole reason and the name of its fix.
     It says whether the server's daemon restarted in that time ("restarted at 9:40 PM" or "did not restart"), as the feed's
     `DaemonStarted` lines show, whatever the channel's selectors. It also lists each run and step among those lines that waits for a
     person, one per line. If it can't read those lines from where it lost the API (for example, the feed was replaced in the

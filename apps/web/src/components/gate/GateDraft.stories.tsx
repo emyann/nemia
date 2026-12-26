@@ -29,10 +29,10 @@ function Page({ olderShown }: { olderShown: boolean }) {
     <QueryClientProvider client={client}>
       <div className="space-y-6" style={{ width: 640, maxWidth: '100%' }}>
         <ButtonGroup aria-label="The page">
-          <Button variant="text" onPress={() => setOpen(!open)}>
+          <Button variant="outlined" onPress={() => setOpen(!open)}>
             {open ? 'Close the gate' : 'Open the gate'}
           </Button>
-          <Button variant="text" onPress={() => setSecond(true)}>
+          <Button variant="outlined" onPress={() => setSecond(true)}>
             Next try
           </Button>
         </ButtonGroup>

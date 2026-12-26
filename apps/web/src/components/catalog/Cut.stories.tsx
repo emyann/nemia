@@ -6,7 +6,7 @@ import { Count, First } from './Counted';
 const LONG =
   'The first night removes months of records at once and holds the disk while it does, so it is cut into batches of a hundred runs, each a pass of its own, and a run started that night still gets its turn.';
 
-/** What a part cuts and the control under it, seen in the two parts that show some of a list: a count of none, one and many, and the first few. */
+/** What a part cuts and the control under it, in the parts that show some of a list: a count of none, one and many, and the first few. */
 const Listed = ({ width }: { width: number }) => (
   <div style={{ width, maxWidth: '100%' }} className="@container/view space-y-6">
     <ul className="flex flex-wrap gap-x-5 gap-y-1">

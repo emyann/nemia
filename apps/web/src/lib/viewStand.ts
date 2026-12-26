@@ -6,9 +6,8 @@ import type { ViewStandOf } from '../../contracts/view-state.contract.ts';
 export type { ViewState } from '../../contracts/view-state.contract.ts';
 
 /**
- * The state of what is drawn and whether the viewer may answer it, proved by `contracts/view-state.contract.ts`.
- * @param facts The shown try and whether it gave anything, the try that stands, whether that one waits for a person, and whether the
- *   viewer may answer its gate.
+ * The state of what is drawn and whether the viewer may answer it, proved by `contracts/view-state.contract.ts`: from the shown try and
+ * whether it gave anything, the try that stands, whether that one waits for a person, and whether the viewer may answer its gate.
  */
 export const viewStandOf: ViewStandOf = ({ given, shown, stands, waits, holder }) => {
   if (!given) return { state: 'pending', answer: false };

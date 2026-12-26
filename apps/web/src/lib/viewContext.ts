@@ -53,12 +53,8 @@ export type ViewContext = {
 /**
  * The context of the closeout a step shows: open while its gate waits on a person, or while it signed off blocked and asks with no gate,
  * which nobody answers in a view.
- * @param of.run The run's facts.
- * @param of.step The step, as the run's view has it: the try it shows, and the one that stands.
- * @param of.holder Whether the viewer may answer its gate.
- * @param of.draft The viewer's answers in progress.
- * @param of.onDraft Writes them.
- * @param of.readAll Opens the whole of a field; null where there is no other whole to open.
+ * @param of The run's facts; the step as the run's view has it, the try it shows and the one that stands; whether the viewer may answer
+ *   its gate, their answers in progress and what writes them; and what opens the whole of a field, null where there is no other whole.
  */
 export function viewContextOf(of: {
   run: ViewRun;

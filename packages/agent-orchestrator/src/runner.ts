@@ -211,7 +211,16 @@ export { clearCustomInstructions, customInstructionsFor, writeCustomInstructions
 export { cardToStart, planLines, planStopped, type Card, type Planned } from './plan/plan.ts';
 export { INBOX_KEY_MEANINGS, INBOX_KEYS, inboxLines, inboxNameRefusal, noCardLine, queueLine, queueOrder } from './inbox/index.ts';
 export { filedNames } from './inbox/inbox.store.ts';
-export { cardStartCall, goneUploadFixes, noFactoryFixes, START_CALL, unofferedFixes } from './fixes/fixes.ts';
+export {
+  cardStartCall,
+  FILE_CALL,
+  goneUploadFixes,
+  noFactoryFixes,
+  noWorkflowFixes,
+  type RefusedCall,
+  START_CALL,
+  unofferedFixes,
+} from './fixes/fixes.ts';
 export type { CardRun, CardState, InboxListing, QueueStarted, MissedStart } from './inbox/index.ts';
 export {
   factoryNameRefusal,

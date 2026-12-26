@@ -15,6 +15,7 @@ import {
   filedNames,
   goneUploadFixes,
   noFactoryFixes,
+  noWorkflowFixes,
   START_CALL,
   Invalid as Refused,
   START,
@@ -221,6 +222,23 @@ export async function cardStart(s: Served, card: string, body: CardStart, factor
 }
 
 /**
+ * A start's own refusal as it is thrown: one that found no workflow of the name given has those `offered` to pick from.
+ * @param refusal Why it does not start.
+ * @param offered The workflows its factory offers; undefined for none.
+ */
+const refusedStart = (refusal: Refusal, offered: readonly string[] | undefined) =>
+  declaredAs(START_REFUSALS, {
+    ...refusal,
+    ...(refusal.reason === 'NotFound' ? { details: { ...refusal.details, remedies: noWorkflowFixes(START_CALL, offered) } } : {}),
+  });
+
+/** The start asked, or its own refusal thrown (`refusedStart`). */
+const startable = (asked: Asked | Refusal, offered: readonly string[] | undefined) => {
+  if ('reason' in asked) throw refusedStart(asked, offered);
+  return asked;
+};
+
+/**
  * The factory a start in `default` runs in, found from `repo` (`startFactory`): the one whose repository holds it. Where none or two
  * do, the start's own refusal (`first`) where it has one, said before the factory's, else the factory's.
  */
@@ -228,7 +246,7 @@ async function foundFactory(s: Served, repo: string, first: Asked | Refusal) {
   try {
     return await s.inRequest(startFactory(undefined, repo, s.config.defaultFactoryStarts));
   } catch (err) {
-    if ('reason' in first) throw declaredAs(START_REFUSALS, first);
+    if ('reason' in first) throw refusedStart(first, undefined);
     throw err;
   }
 }
@@ -277,12 +295,12 @@ export async function runStart(s: Served, body: RunStart, namespace: string) {
   const wiredIn = (name: string) => s.inRequest(wiredRepoFor(name, path.basename(body.workflow)));
   const { named, repo } = await repoOfStart(s, factory === undefined ? undefined : wiredIn(factory.name));
   const first = startOf(body, repo, home, factory?.tree);
-  if ('reason' in first && factory !== undefined) throw declaredAs(START_REFUSALS, first);
+  if ('reason' in first && factory !== undefined) throw refusedStart(first, factory.workflows);
   const found = factory ? { factory, repo } : await foundFactory(s, repo ?? repoNeeded(s), first);
   const wired = named ?? (found.factory === undefined ? undefined : await wiredIn(found.factory.name)) ?? undefined;
   const at = wired ?? found.repo ?? repo;
-  const asked = at === repo && found.factory?.tree === factory?.tree ? first : startOf(body, at, home, found.factory?.tree);
-  if ('reason' in asked) throw declaredAs(START_REFUSALS, asked);
+  const again = at === repo && found.factory?.tree === factory?.tree ? first : startOf(body, at, home, found.factory?.tree);
+  const asked = startable(again, found.factory?.workflows);
   const given: StartInput = {
     brief: asked.brief,
     ...(at === undefined ? {} : { repo: at }),

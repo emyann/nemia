@@ -25,6 +25,7 @@ import {
   cardList,
   cardObject,
   cardPreviewed,
+  cardStartCall,
   cardTable,
   INBOX_ADD,
   INBOX_ATTACH,
@@ -44,6 +45,7 @@ import {
 } from 'agent-orchestrator';
 import { Api, type CardList, DEFAULT_NAMESPACE, type Table } from 'objects';
 import { filingOf } from '../inbox/inbox.ts';
+import { namedFor } from '../factory/named.ts';
 import type { Served } from '../layer.ts';
 import { cardStart } from '../runs/index.ts';
 import { answered, locatedAt, orFailed } from './refused.ts';
@@ -210,7 +212,8 @@ export const cardsHandlers = readsBounded(Api, 'cards', (handlers) =>
         orFailed(async (s) => {
           await cardIn(s, namespace, name);
           const factory = factoryOf(namespace);
-          const placed = factory === undefined ? s : { ...s, ...(await s.placedIn(namespace)) };
+          const at = () => s.placedIn(namespace);
+          const placed = factory === undefined ? s : { ...s, ...(await namedFor(s, cardStartCall(name), 'Nothing was started.', at)) };
           const started = await cardStart(placed, name, payload, factory ?? s.factory?.name, namespace);
           return started;
         }),

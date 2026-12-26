@@ -6,7 +6,9 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { rewriteRun, runRecord, runsNow } from '../testing.ts';
+import { ACT_WORDS, fixLines } from 'objects';
+import { plantFactory, rewriteRun, runRecord, runsNow } from '../testing.ts';
+import { unofferedFixes } from '../src/fixes/fixes.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -186,6 +188,20 @@ describe('a pass that finds some parts claimed starts the rest, the later part a
     assert.deepEqual(runRecord(ROOT, again[2]?.id ?? '').after, [first?.id]);
     const sent = runRecord(ROOT, id).steps.ship?.sent;
     assert.ok(sent && 'runs' in sent && sent.runs.length === 3);
+  });
+});
+
+describe("a part whose workflow its run's factory does not offer: the node keeps the way out, in words", () => {
+  const s = story(test);
+  s.test('the refusal written on the node says the command that attaches it', async () => {
+    const id = await planned([part('only')]);
+    const run = runRecord(ROOT, id);
+    const shop = { name: 'shop', workflows: ['mend'] };
+    plantFactory(ROOT, shop.name, JSON.stringify({ volumes: [{ path: run.repo, readOnly: false }], workflows: shop.workflows }));
+    rewriteRun(ROOT, { ...run, factory: shop.name });
+    await pass(id);
+    const kept = JSON.stringify(runRecord(ROOT, id).steps.ship?.refused);
+    for (const line of fixLines(ACT_WORDS, unofferedFixes(shop))) assert.ok(kept.includes(line.trim()), line);
   });
 });
 

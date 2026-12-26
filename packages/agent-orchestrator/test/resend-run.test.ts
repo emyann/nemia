@@ -111,7 +111,10 @@ describe('a run no card started, waiting on its person at a gate, is sent on as 
     await assert.rejects(resend(b, id, 'deliver'), refusedAs('AlreadyExists', { kind: 'Card', name: `${id}-resent` }));
   });
   s.test('a run that is not there is refused NotFound, and a workflow that is a path Invalid', async () => {
-    await assert.rejects(resend(b, 'no-such-run-k2q9'), refusedAs('NotFound', { kind: 'Run', name: 'no-such-run-k2q9' }));
+    await assert.rejects(
+      resend(b, 'no-such-run-k2q9'),
+      refusedAs('NotFound', { kind: 'Run', name: 'no-such-run-k2q9', remedies: unknownRunFixes('resend') }),
+    );
     await assert.rejects(resend(b, id, 'a/b'), refusedAs('Invalid'));
   });
 });

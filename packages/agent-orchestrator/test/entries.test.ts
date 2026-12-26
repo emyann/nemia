@@ -558,6 +558,8 @@ const PINNED: Record<string, string[]> = {
     'cardStartCall',
     'goneUploadFixes',
     'noFactoryFixes',
+    'noWorkflowFixes',
+    'FILE_CALL',
     'START_CALL',
     'unofferedFixes',
     'noFactoryLine',

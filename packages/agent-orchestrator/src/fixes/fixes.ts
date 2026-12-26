@@ -118,7 +118,7 @@ export const noWorkflowFixes = (call: RefusedCall, offered: readonly string[] | 
       ? [{ name: 'Name a workflow', ...again(call, { [workflowKey(call)]: { open: 'workflow' } }) }]
       : offered.length > 0
         ? pickWorkflow(call, offered)
-        : [{ name: 'Attach a workflow first', hint: "There is no workflow to name yet: attach one to the card's factory, then name it." }],
+        : [{ name: 'Attach a workflow first', hint: 'There is no workflow to name yet: attach one to its factory, then name it.' }],
   );
 
 /** Files a factory on a repository, then makes it offer a workflow. */

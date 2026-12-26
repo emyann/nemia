@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import type { RefusalFix } from 'objects';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { Button } from '@/components/ui/ds';
 import { FIXES } from '@/lib/words';
 import type { Picked } from '@/lib/refusal';
 import { seeded } from '../../../.storybook/fixtures/proposals';
@@ -19,16 +20,30 @@ const PICK = pickWorkflow(['mend', 'tidy']);
 /** A hint, which no command answers. */
 const TOLD: RefusalFix = { name: 'Attach the workflow', hint: 'Write its folder under the factory, then start again.' };
 
+/** The refused run's card given a label, which the board sends itself. */
+const LABEL: RefusalFix = {
+  name: 'Set the label',
+  acts: [{ command: 'label', args: { resource: { value: 'cards/fix-it' }, labels: { value: ['work=fix'] } } }],
+};
+
 /** What the call was made again with, a press after a press. */
 const made: Array<readonly Picked[]> = [];
 
-/** The box in a column of `width`, under a page that can make its start again, with the workflow alone to change. */
-function Box({ width, fixes }: Args & { width: number }) {
-  const [out, setOut] = useState(false);
+/**
+ * The box in a column of `width`, under a page that can make its start again, with the workflow alone to change; not `asked`, no refusal
+ * yet, under its Start.
+ */
+function Box({ width, fixes, asked = true }: Args & { width: number; asked?: boolean }) {
+  const [out, setOut] = useState(!asked);
   const [client] = useState(() => seeded([]));
   return (
     <QueryClientProvider client={client}>
       <div data-width={width} style={{ width }}>
+        {!asked && (
+          <Button variant="outlined" size="xsmall" onPress={() => setOut(false)}>
+            Start
+          </Button>
+        )}
         <RefusalBox
           refusal={
             out
@@ -105,6 +120,31 @@ export const Typed: Story = {
     const box = at(canvasElement, 360);
     await waitFor(() => expect(within(box).getByText(FIXES.terminal)).toBeVisible());
     await expect(within(box).queryByRole('button', { name: 'File it again' })).toBeNull();
+  },
+};
+
+/** A way out this person may not take: greyed, and the role that can named under it, narrow and wide. */
+export const Greyed: Story = {
+  args: { fixes: [LABEL] },
+  parameters: { msw: [mayAll(['create', 'update', 'patch'])] },
+  play: async ({ canvasElement }) => {
+    for (const width of [360, 1000]) {
+      const press = await within(at(canvasElement, width)).findByRole('button', { name: 'Set the label' });
+      await waitFor(() => expect(press).toHaveAccessibleDescription(FIXES.needs(['operator'])));
+      await expect(press).toBeDisabled();
+    }
+  },
+};
+
+/** Brought by the press it answers: under reduced motion, as here, whole at once; it opens from it where motion is drawn. */
+export const FromItsPress: Story = {
+  render: (args) => <Box width={360} asked={false} {...args} />,
+  play: async ({ canvasElement }) => {
+    const box = at(canvasElement, 360);
+    await expect(box.querySelector('[data-refused]')).toBeNull();
+    await userEvent.click(within(box).getByRole('button', { name: 'Start' }));
+    await expect(await within(box).findByRole('button', { name: 'Pick a workflow' })).toBeDisabled();
+    await expect(getComputedStyle(box.querySelector('[data-refused]')!).opacity).toBe('1');
   },
 };
 

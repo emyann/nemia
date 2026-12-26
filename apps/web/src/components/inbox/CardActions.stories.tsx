@@ -1,3 +1,4 @@
+import { type ComponentProps, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { delay, http, HttpResponse } from 'msw';
@@ -5,9 +6,18 @@ import { expect, fn, waitFor, within } from 'storybook/test';
 import type { Card } from 'objects';
 import { SnackbarRegion } from '@/components/ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
+import { cardBodyQuery } from '@/lib/api/inbox';
+import { storeQuery } from '@/lib/api/store';
+import { factoryWorkflowsQuery } from '@/lib/api/workflows';
+import type { CardRefusal } from '@/lib/inbox';
+import { yourStore } from '../../../.storybook/fixtures/agents';
+import { listing, offering } from '../../../.storybook/fixtures/factories';
+import { mayAll, pickWorkflow, waysOut } from '../../../.storybook/fixtures/remedies';
+import { noRuns } from '../../../.storybook/fixtures/runs';
 import { FACTORY, factoryView, queuedCard, seeded, unstartedCard } from '../../../.storybook/fixtures/proposals';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { CardActions } from './CardActions';
+import { Refused } from './InboxParts';
 
 /** What each write of a Start sent the stand-in api, newest last: the card's name and, for a start, its body. */
 const sent: { queue: string[]; start: { name: string; body: unknown }[] } = { queue: [], start: [] };
@@ -187,5 +197,73 @@ export const AfterRefused: Story = {
       ),
     );
     await waitFor(() => expect(within(list).getByText('first-slice')).toBeVisible());
+  },
+};
+
+/** The api refusing the first start of a card for its workflow, with another to pick, and taking the next. */
+const refusesOnce = [
+  ...noRuns,
+  mayAll(),
+  http.get('/api/cards/:name', ({ params }) => HttpResponse.json(served(String(params.name)))),
+  http.post('/api/namespaces/:namespace/cards/:name/start', async ({ params, request }) => {
+    sent.start.push({ name: String(params.name), body: await request.json() });
+    return sent.start.length === 1
+      ? HttpResponse.json(
+          refusal(422, 'the factory offers no workflow build', {
+            causes: [{ reason: 'FieldValueNotFound', field: 'payload.workflow' }],
+            remedies: waysOut([pickWorkflow(['mend', 'tidy'])]),
+          }),
+          { status: 422 },
+        )
+      : HttpResponse.json({ id: 'decode-the-reads-r4nd', card: String(params.name) }, { status: 201 });
+  }),
+];
+
+/** The actions of a card whose page keeps what was refused and draws it beside them, as the Inbox does. */
+function Kept({ entry, ...rest }: ComponentProps<typeof CardActions>) {
+  const [kept, setKept] = useState<CardRefusal | null>(null);
+  return (
+    <div style={{ width: 360 }}>
+      <CardActions {...rest} entry={entry} onRefused={(refused) => setKept(refused === null ? null : { ...refused, entry })} />
+      <Refused refusal={kept} onDone={() => setKept(null)} />
+    </div>
+  );
+}
+
+/** A start refused from its form, the form closed since: the way out still starts the card, with the workflow picked and its brief. */
+export const RefusedThenClosed: Story = {
+  parameters: { msw: refusesOnce },
+  render: (args) => (
+    <QueryClientProvider
+      client={seeded([
+        [factoriesQuery.queryKey, [offering()]],
+        [storeQuery.queryKey, yourStore],
+        [factoryWorkflowsQuery({ factory: FACTORY, repo: '/work/nemia' }).queryKey, [listing('build')]],
+        [cardBodyQuery('decode-the-reads').queryKey, 'Decode the reads.\n'],
+      ])}
+    >
+      <Kept {...args} />
+      <SnackbarRegion />
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    sent.start.length = 0;
+    const page = within(document.body);
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'More actions on decode-the-reads' }));
+    await userEvent.click(await page.findByRole('menuitem', { name: 'Start now, ahead of its chain' }));
+    const sheet = within(await page.findByRole('dialog', { name: 'Start decode-the-reads' }));
+    await userEvent.click(await sheet.findByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-refused="start"]')).not.toBeNull());
+    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
+    const refused = within(canvasElement.querySelector<HTMLElement>('[data-refused="start"]')!);
+    await userEvent.click(await refused.findByRole('button', { name: /Workflows/ }));
+    await userEvent.click(await page.findByRole('option', { name: 'tidy' }));
+    const press = refused.getByRole('button', { name: 'Pick a workflow' });
+    await waitFor(() => expect(press).toBeEnabled());
+    await userEvent.click(press);
+    await waitFor(() => expect(sent.start).toHaveLength(2));
+    await expect(sent.start[1]).toMatchObject({ name: 'decode-the-reads', body: { workflow: 'tidy', brief: 'Decode the reads.\n' } });
+    await waitFor(() => expect(canvasElement.querySelector('[data-refused]')).toBeNull());
   },
 };

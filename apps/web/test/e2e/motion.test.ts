@@ -1087,3 +1087,32 @@ test("a refused command's words unfold under it from the press, and under reduce
     assert.ok(frames.every(drawn), 'and never half drawn');
   });
 });
+
+test('a refused start opens under its press and folds once its way out went; under reduced motion each is at once', WAITED, async () => {
+  const story = 'run-refusalbox--from-its-press';
+  const start = (page: Page) => pressed(page, 'Start', '[data-refused]', '[data-width]', 40);
+  const wayOut = async (page: Page) => {
+    await page.getByRole('button', { name: /Workflows/ }).click();
+    await page.getByRole('option', { name: 'tidy' }).click();
+    await page.getByRole('button', { name: 'Pick a workflow', disabled: false }).waitFor();
+    return pressed(page, 'Pick a workflow', '[data-refused]', '[data-width]', 60);
+  };
+  const drawn = (frame: Frame) => frame.opacity.every((one) => one === 1) && frame.leaving === 0;
+  await opened(story, false, async (page) => {
+    const came = await start(page);
+    assert.ok(!came.every(drawn), 'the refusal comes by degrees');
+    assert.ok(drawn(came.at(-1)!), 'and rests whole');
+    const went = await wayOut(page);
+    assert.ok(
+      went.some((frame) => frame.leaving === 1),
+      'its way out gone, it leaves by degrees',
+    );
+    assert.equal(went.at(-1)?.count, 0);
+  });
+  await opened(story, true, async (page) => {
+    const came = await start(page);
+    assert.ok(came.at(-1)!.count === 1 && came.every(drawn), 'under reduced motion it is never half drawn');
+    const went = await wayOut(page);
+    assert.ok(went.at(-1)?.count === 0 && went.every(drawn), 'and is gone at once');
+  });
+});

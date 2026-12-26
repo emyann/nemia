@@ -642,7 +642,7 @@ export const withDiskParts = (object: RunObject, parts: RunDiskParts) => {
   };
 };
 
-/** The run `runId`'s record and its one read for its step `step` (`stepReading`): refused where the run is not judged, or has no such step. */
+/** The run `runId`'s one read for its step `step` (`stepReading`): refused where the run is not judged, or has no such step. */
 const stepRead = Effect.fnUntraced(function* (runId: string, step: string) {
   const run = yield* (yield* RunDoor).runs.read(RunId.read(runId));
   const at = yield* stepReading(run);

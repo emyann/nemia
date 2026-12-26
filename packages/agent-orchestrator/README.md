@@ -2044,8 +2044,9 @@ retries: 1
   `configuration`, `reserved`. A file still in the workspace whose copy the run did not make refuses nothing. The run continues
   such a step under the same one sign-off ask a round as a session that gave no closeout (`cause: 'signoff'`): its session
   continued, told in `## Try <n>` each file, why, a near name its files directory holds (the same last name in another case or
-  folder), and the two fixes. A nudged try that names a missing file again leaves the step `unsigned`, on you: `wf decide` names
-  each file and why under `UNSIGNED`, and `wf retry` tries it again. A task is read once (`filesDue`, by the record's
+  folder), and the two fixes. A nudged try that names a missing file again leaves the step `unsigned`, on you: the
+  tick's note names each file, `nemia decide` lists every file the step named and not which are missing, and `wf retry` tries it
+  again, its brief naming each missing file and why (`lacksTold`). A task is read once (`filesDue`, by the record's
   `filesRead`), so a file its check, its gate's wait or a later step removes after its closeout was accepted unsigns nothing,
   and a recheck, the same task, reads none again; nor is a task read that signed before this rule (its settle counted in
   `settlesCounted`, a
@@ -2956,8 +2957,8 @@ it files the step.
   that passes through a folder a harness reads as its own configuration (the runtime names them:
   `configFolderIn`, from `agent-runtime/vocabulary`) is refused and never collected: every later step mounts
   `<dir>`, and its harness would take such a file as its own, a skill among them.
-- **A closeout that names a file the run does not have is refused**, and `nemia decide` names each such file (*It makes a lost artifact
-  visible*, above).
+- **A closeout that names a file the run does not have is refused** (*It makes a lost artifact visible*, above): the tick's note names each
+  such file, and the step's next brief each with why (`lacksTold`). `nemia decide` does not say which are missing.
 - **`nemia decide` lists the files a step that waits on you named**, and `nemia step` those of each try: each path with its sentence and
   its before under it (*Why a file is handed on, and its before*).
 - **A file named by its path from the workspace is served as one in the directory is**, at `…/steps/:step/files/:file`, its path from the

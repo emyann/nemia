@@ -25,7 +25,7 @@
  * Imports no sibling but the shared reads (`test/api-files.test.ts`).
  */
 import { Cause, Effect, Exit, Option, Schema } from 'effect';
-import { FetchHttpClient } from 'effect/http';
+import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http';
 import {
   type AccessMode,
   apiClient,
@@ -128,6 +128,8 @@ import {
   KeyForm,
   type DefinitionOrigin,
   LIST_PAGE,
+  READ_BOUND_MS,
+  type actRequest,
   BODY_PAGE,
   type StepTry,
   FileObject,
@@ -250,6 +252,29 @@ export async function call<A>(use: (client: Client) => Effect.Effect<A, unknown>
   const said = Option.getOrUndefined(Schema.decodeUnknownOption(Said)(body))?.message;
   throw how.refuse(said ?? `${seen.route} answered ${seen.status} ${seen.statusText}`, seen.status, body);
 }
+
+/** A request `objects` worked out of a command (`actRequest`): its method, its path, its query and its body. */
+export type ActSent = NonNullable<ReturnType<typeof actRequest>>;
+
+/**
+ * Sends a request `objects` worked out, the one a typed call of the same command makes, and rejects as every write of the board does: in
+ * the api's words where it refused. Its answer is not read: what the page shows next, it reads again.
+ * @param sent The request.
+ * @param may What the write may have done, said where its answer does not read.
+ */
+export const sendWorked = (sent: ActSent, may: string) =>
+  call(
+    () =>
+      Effect.flatMap(HttpClient.HttpClient, (http) =>
+        http.pipe(HttpClient.filterStatusOk, HttpClient.timeout(READ_BOUND_MS)).execute(
+          HttpClientRequest.make(sent.method)(typeof location === 'undefined' ? `${NO_PAGE}${sent.path}` : sent.path).pipe(
+            HttpClientRequest.appendUrlParams(sent.query),
+            sent.body === null ? (request) => request : HttpClientRequest.bodyJsonUnsafe(sent.body),
+          ),
+        ),
+      ).pipe(Effect.asVoid, Effect.provide(FetchHttpClient.layer)),
+    write(Schema.Void, may),
+  );
 
 /**
  * How a read is refused: a `ReadRefusal`, whose 404 on a run is the run gone.

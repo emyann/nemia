@@ -14,7 +14,7 @@ import { asksBesides, assigneeName, nowOf, pieceWords, presentWait, type Now } f
 import { says, type RunLayout, type RunSays, type RunSize } from '@/lib/runSays';
 import { stepAnchor } from '@/lib/asks';
 import type { Awaited } from '@/lib/waitLine';
-import { CHECK_CAUSES, ENDED, NOW_WORDS, OPENS } from '@/lib/words';
+import { ENDED, NOW_WORDS, OPENS } from '@/lib/words';
 import { ConditionLine } from './ConditionLine';
 import { HeldTooltip } from './HeldTooltip';
 import { CutButton } from './CutButton';
@@ -216,7 +216,7 @@ function WordsSaid({ run, look, among, cut }: { run: PartRun; look: Look; among:
   const words = look.now.words;
   if (words.length === 0) return null;
   const whole = words.map(pieceWords).join(' ');
-  const said = look.now.cause?.said ?? (run.waiting?.word || run.holding?.word);
+  const said = look.now.cause ?? (run.waiting?.word || run.holding?.word);
   return (
     <span data-wait-ring={look.now.tone === 'yours' ? '' : undefined} {...saying('words')} className={cn('min-w-0', cut && 'truncate')}>
       <Words
@@ -553,11 +553,6 @@ function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
       <WaitSaid look={look} still={still} />
       <span className={s.now()}>
         {worded && <WordsSaid run={run} look={look} among={among} cut={look.now.cause !== null} />}
-        {look.now.cause && (
-          <Tag data-cause={look.now.cause.word} variant="outlined" title={CHECK_CAUSES[look.now.cause.word].meaning} className="uppercase">
-            {CHECK_CAUSES[look.now.cause.word].word}
-          </Tag>
-        )}
         <span className={s.end()}>
           {!xl && <RunMemory run={run} />}
           {!xl && waiters > 0 && (

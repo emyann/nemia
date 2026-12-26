@@ -8,7 +8,7 @@ import { format, formatDistanceStrict, isSameDay, isSameYear } from 'date-fns';
 import type { RunView } from './api/judged.ts';
 import type { NowStands } from '../../contracts/now-chip.contract.ts';
 import { chipTone, nowStandsOf, type ChipTone } from './nowChip.ts';
-import { actorWords, askingWords, joinCountWords, type CheckUnblock, type WaitOn } from 'objects';
+import { actorWords, askingWords, joinCountWords, type WaitOn } from 'objects';
 import { joinSaid, partsNeeding, type JoinRead, type PartNeeding } from './joinSays.ts';
 import { sentSaid } from './sentWords.ts';
 import { stepState, waitsOnPerson, type StepState } from './status.ts';
@@ -17,7 +17,7 @@ import { durationWords } from './duration.ts';
 import { queuedWords } from './queued.ts';
 import { failedCheckOf, failedInputOf } from './failedCheck.ts';
 import { awaitedNow, type Awaited } from './waitLine.ts';
-import type { CheckCause } from '../../contracts/failed-check.contract.ts';
+import { blockingOf, hasFix } from './blocking.ts';
 import { ANY_WAIT, NOW_WORDS, OPENS, PERSON, RUN_WAITS, stateWordsOf, type Wait as Waited } from './words.ts';
 
 /** Every kind of wait on a person the page has a sentence for. */
@@ -83,9 +83,9 @@ type OpenedRow = WaitingRow & { steps: ReadonlyArray<CodedStep & Pick<RunView['s
 
 /**
  * A wait: its kind, the step that waits, none for a wait of the run's own, how many of the run's steps are done and, for a wait on a
- * check, the failed check the card names and what the store says unblocks it (null for every other kind).
+ * check, the failed check the card names and whether the api offers a fix of it to press now (false for every other kind).
  */
-type Wait = Waited & { kind: WaitKind; unblock: CheckUnblock | null };
+type Wait = Waited & { kind: WaitKind; fixes: boolean };
 
 /**
  * The kind of wait a step is on its row: its state's (`waitKindOf`), but `unfinished` where its check did not finish (its verdict's
@@ -110,15 +110,16 @@ const stateOn = (row: WaitingRow, step: CodedStep) => stepState(step, Boolean(ro
  */
 export function waitOf(row: WaitingRow) {
   const done = row.steps.filter((step) => ['verified', 'unverified'].includes(stateOn(row, step))).length;
-  if (row.holding?.waitingOnYou) return { kind: 'hold', step: null, done, unblock: null } satisfies Wait | null;
+  if (row.holding?.waitingOnYou) return { kind: 'hold', step: null, done, fixes: false } satisfies Wait | null;
   for (const step of row.steps) {
     const kind = kindOn(row, step);
     if (kind && row.waitingOnYou.includes(step.name)) {
-      const failed = kind === 'check' || kind === 'unfinished' ? failedCheckOf(failedInputOf(step.check ?? null)) : null;
-      return { kind, step: step.name, done, failed, unblock: failed?.move ?? null } satisfies Wait | null;
+      const checked = kind === 'check' || kind === 'unfinished';
+      const failed = checked ? failedCheckOf(failedInputOf(step.check ?? null)) : null;
+      return { kind, step: step.name, done, failed, fixes: checked && hasFix(blockingOf(step)) } satisfies Wait | null;
     }
   }
-  return (row.waiting?.waitingOnYou ? { kind: 'after', step: null, done, unblock: null } : null) satisfies Wait | null;
+  return (row.waiting?.waitingOnYou ? { kind: 'after', step: null, done, fixes: false } : null) satisfies Wait | null;
 }
 
 /**
@@ -205,8 +206,8 @@ export type Now = {
   words: NowPart[];
   /** The condition its step waits on, which the row draws as a line of its own in place of words; null where it waits on none. */
   wait: Awaited | null;
-  /** Whose failure a waiting check's is, null where the run waits on no failed check (`failedCheckOf`). */
-  cause: { word: CheckCause; said: string } | null;
+  /** The failed check the run waits on with its whole cause, null where it waits on none (`failedCheckOf`). */
+  cause: string | null;
 };
 
 /** A row as NOW reads it: its wait, and of each step its codes, its frozen spec, its current try, its budget and what it spent. */
@@ -385,7 +386,7 @@ export function nowOf(row: NowRow) {
     budget: step.budget ? { spent: step.spent?.usd ?? 0, cap: step.budget.usd, capSaid: step.budget.said, over: step.budget.over } : null,
     words: awaited ? inHandWords : asked ? askedWords(row, wait, drawn) : waitWords(row, stands, drawn.state, step),
     wait: awaited,
-    cause: wait?.failed ? { word: wait.failed.word, said: `${wait.failed.check}: ${wait.failed.whole}` } : null,
+    cause: wait?.failed ? `${wait.failed.check}: ${wait.failed.whole}` : null,
   };
 }
 

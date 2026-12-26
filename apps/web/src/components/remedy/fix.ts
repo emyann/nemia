@@ -1,0 +1,121 @@
+/**
+ * A fix of what blocks as the page fills it and sends it: what is given of each command, the commands filled, the request each makes, and
+ * the run through them. `objects` works out every command and request (`act.ts`); nothing here spells one.
+ */
+import {
+  ACT_WORDS,
+  type ActBlank,
+  actBlanks,
+  actConfirmed,
+  actJudged,
+  actLine,
+  actRequest,
+  actWith,
+  dollarsOf,
+  type ServedRemedy,
+} from 'objects';
+import { sendAct } from '@/lib/api/acts';
+import { pressFrom } from '@/lib/pressFrom';
+
+/** A fix that is commands to run. */
+export type Commands = Extract<ServedRemedy, { acts: unknown }>;
+
+/** What a person gave a fix, as typed or picked, by the place of its command and the argument's key (`givenKey`). */
+export type Given = Readonly<Record<string, string>>;
+
+/**
+ * Where what is given of an argument is kept.
+ * @param at The place of its command in the fix.
+ * @param key The argument's key.
+ */
+export const givenKey = (at: number, key: string) => `${at}.${key}`;
+
+/** What a person is asked for, by each command of the fix, in order. */
+const blanksOf = (acts: Commands['acts']) => acts.map((act) => actBlanks(ACT_WORDS, act));
+
+/**
+ * What a fix starts with: the one value of each choice that lists no other.
+ * @param acts The commands of the fix.
+ */
+export const givenAt = (acts: Commands['acts']) =>
+  Object.fromEntries(
+    blanksOf(acts).flatMap((blanks, at) =>
+      blanks.flatMap((one) => ('choice' in one && one.choice.length === 1 ? [[givenKey(at, one.key), String(one.choice[0])] as const] : [])),
+    ),
+  ) satisfies Given;
+
+/** The value a blank takes from what was typed or picked, undefined where it is none it takes. */
+const valueOf = (blank: ActBlank, text = '') => {
+  if ('choice' in blank) return blank.choice.find((one) => String(one) === text);
+  if (blank.amount) return dollarsOf(text);
+  return text.trim() === '' ? undefined : text;
+};
+
+/** A command of a fix as it would be sent now: its blanks, its line, whether it is confirmed first, and its request, null until filled. */
+export type Filled = {
+  readonly blanks: readonly ActBlank[];
+  readonly line: string;
+  readonly confirmed: boolean;
+  readonly request: ReturnType<typeof actRequest>;
+};
+
+/**
+ * Each command of a fix with what was given of it.
+ * @param acts The commands of the fix.
+ * @param given What was given.
+ * @param namespace The namespace of what is blocked.
+ */
+export const filledOf = (acts: Commands['acts'], given: Given, namespace: string) =>
+  blanksOf(acts).map((blanks, at) => {
+    const values = blanks.flatMap((one) => {
+      const value = valueOf(one, given[givenKey(at, one.key)]);
+      return value === undefined ? [] : [[one.key, value] as const];
+    });
+    const offered = acts[at];
+    const act = actWith(ACT_WORDS, offered, Object.fromEntries(values));
+    return {
+      blanks,
+      line: actLine(ACT_WORDS, act) ?? offered.line,
+      confirmed: actConfirmed(ACT_WORDS, act),
+      request: actJudged(ACT_WORDS, act) === null ? actRequest(ACT_WORDS, act, namespace) : null,
+    } satisfies Filled;
+  });
+
+/**
+ * The request of a command, whole, as one text: two commands that make the same one are the same press (`pressFrom`).
+ * @param filled The command as it would be sent now.
+ */
+export const askOf = ({ request }: Filled) => JSON.stringify(request);
+
+/** How a press ended: every command went, one was refused, or what it was pressed for has moved on and none was sent. */
+export type Pressed = { readonly end: 'done' } | { readonly end: 'moved' } | { readonly end: 'refused'; readonly ask: string; readonly error: Error };
+
+/** `thrown` as an error. */
+const errorOf = (thrown: unknown) => (thrown instanceof Error ? thrown : new Error(String(thrown)));
+
+/**
+ * Runs a press: nothing where what it is for no longer stands; else each command in order from the first the api has not taken, stopping at
+ * the first refused.
+ * @param commands The commands of the fix, each filled.
+ * @param taken The requests an earlier press of it already sent.
+ * @param stands Whether the fix is still offered, read again now.
+ * @param onTaken Called with every request taken so far, after each.
+ */
+export async function runPress(
+  commands: readonly Filled[],
+  taken: readonly string[],
+  stands: () => Promise<boolean>,
+  onTaken: (taken: readonly string[]) => void,
+) {
+  if (!(await stands())) return { end: 'moved' } satisfies Pressed as Pressed;
+  const asks = commands.map(askOf);
+  const from = pressFrom(asks, taken);
+  onTaken(asks.slice(0, from));
+  for (const [at, { request }] of commands.entries()) {
+    if (at < from || request === null) continue;
+    const error = await sendAct(request).then(() => null, errorOf);
+    if (error !== null) return { end: 'refused', ask: asks[at], error } satisfies Pressed as Pressed;
+    onTaken(asks.slice(0, at + 1));
+  }
+  return { end: 'done' } satisfies Pressed as Pressed;
+}

@@ -13,8 +13,9 @@ import type { RunDetail, StepView } from './runView';
 import type { AskTaken } from '../../contracts/ask-taken.contract.ts';
 import { STEP_FACTS, stepState, waitsOnPerson, type StepState } from './status.ts';
 import type { Frozen } from './frozen.ts';
-import type { StepStatusWord } from 'objects';
-import { failedCheckOf, failedInputOf, type FailedCheck } from './failedCheck.ts';
+import type { RetryMode, StepStatusWord } from 'objects';
+import { blockingOf, rechecksIn, type Blocking } from './blocking.ts';
+import { failedCheckOf, failedInputOf } from './failedCheck.ts';
 
 /** Whether a step's own word is a question put to a person: only `blocked`, a step that signed off asking. */
 const OWN_ASKS: Readonly<Record<StepStatusWord, boolean>> = {
@@ -185,6 +186,9 @@ export const askedIn = (closeout: Frozen<Pick<StepCloseout, 'questions'>> | null
  *              said last
  *   enough     a loop out of rounds, waiting on you: its work taken as it stands, with your reason — the CLI's `approve` of a loop
  *
+ * A try, a raise and a send-back carry what stops the step now (`blocking`, each check with the api's fixes of it), which the row draws
+ * first, with its own controls folded under them.
+ *
  * Every case but `enough` presses `retry`; no case presses `say` yet. A raise carries `questions` as an answer does (`askedIn`): what its
  * closeout asks as data, which a raise of a step that signed off blocked answers by choosing, beside the budget, rather than in words.
  */
@@ -196,7 +200,7 @@ export type Offer =
       kind: 'retry';
       recheck: boolean;
       unfinished: boolean;
-      failed: FailedCheck | null;
+      blocking: readonly Blocking[];
     }
   | { step: string; case: 'denied'; kind: 'retry'; calls: string | null; judged: boolean }
   | ({
@@ -207,8 +211,9 @@ export type Offer =
       needs: string | null;
       unfinished: boolean;
       questions: readonly Frozen<Question>[];
+      blocking: readonly Blocking[];
     } & NonNullable<StepView['raise']>)
-  | { step: string; case: 'send-back'; kind: 'retry'; loop: string; said: string }
+  | { step: string; case: 'send-back'; kind: 'retry'; loop: string; said: string; blocking: readonly Blocking[] }
   | { step: string; case: 'continue'; kind: 'retry' }
   | { step: string; case: 'enough'; kind: 'approve' };
 
@@ -225,23 +230,27 @@ export type Answer = Exclude<Offer, { case: 'continue' }>;
 export type RowAnswer = Extract<Answer, { case: 'answer' | 'try-again' | 'denied' }>;
 
 /**
- * The way an answer's box starts on: its check run again where it did not finish or the store says the machine's or a person's move
- * unblocks it, a new session where denied, else the session continued (`retries:`'s own way).
+ * The ways an answer's box offers: a new session first where denied; its check run again last where a check stopped it, and not at all
+ * where a fix of what stops the step runs it already.
  * @param offer The row's answer.
  */
-export const modeAt = (offer: RowAnswer) => {
-  if (offer.case === 'denied') return 'fresh';
-  const again = offer.case === 'try-again' && (offer.unfinished || offer.failed?.move === 'recheck' || offer.failed?.move === 'person');
-  return again ? 'recheck' : 'continue';
+export const modesOf = (offer: RowAnswer) => {
+  if (offer.case === 'denied') return ['fresh', 'continue'] satisfies RetryMode[] as RetryMode[];
+  const rechecks = offer.case === 'try-again' && offer.recheck && !rechecksIn(offer.blocking);
+  return ['continue', 'fresh', ...(rechecks ? ['recheck' as const] : [])] satisfies RetryMode[] as RetryMode[];
 };
 
 /**
- * The one check a recheck names where only a person can mend it: the person's fix was of that check, and the rest are run as before.
+ * The way an answer's box starts on: its check run again where it did not finish and the box offers it, a new session where denied, else
+ * the session continued (`retries:`'s own way).
  * @param offer The row's answer.
- * @param rechecking Whether the recheck is the mode chosen.
  */
-export const checkNamed = (offer: RowAnswer, rechecking: boolean) =>
-  rechecking && offer.case === 'try-again' && offer.failed?.move === 'person' ? { check: offer.failed.check } : {};
+export const modeAt = (offer: RowAnswer) =>
+  (offer.case === 'denied'
+    ? 'fresh'
+    : offer.case === 'try-again' && offer.unfinished && modesOf(offer).includes('recheck')
+      ? 'recheck'
+      : 'continue') satisfies RetryMode as RetryMode;
 
 /**
  * Whether a step may be offered an answer: one the api names as waiting on a person, and, on a torn-down run that kept its files, whose
@@ -294,10 +303,21 @@ export function offersOf(run: Offerable) {
     const state = stepState(step, false, false);
     if (!askTaken({ calledOff, held, ...askedFacts(run, step.name, state) })) return [];
     const unfinished = step.check?.verdict?.result === 'unfinished';
+    const blocking = blockingOf(step);
     if (step.raise) {
       const questions = askedIn(step.closeout);
       return [
-        { step: step.name, case: 'raise', kind: 'retry', message: step.message, needs: step.needs, unfinished, questions, ...step.raise },
+        {
+          step: step.name,
+          case: 'raise',
+          kind: 'retry',
+          message: step.message,
+          needs: step.needs,
+          unfinished,
+          questions,
+          blocking,
+          ...step.raise,
+        },
       ];
     }
     const answers = STEP_FACTS[state].answers;
@@ -305,15 +325,14 @@ export function offersOf(run: Offerable) {
       return [{ step: step.name, case: 'answer', kind: 'retry', needs: step.needs, questions: askedIn(step.closeout) }];
     }
     if (answers === 'recheck') {
-      const failed = failedCheckOf(failedInputOf(step.check));
       if (step.sendBack) {
-        const said = failed?.whole ?? step.note ?? step.message;
-        return [{ step: step.name, case: 'send-back', kind: 'retry', loop: step.sendBack.step, said }];
+        const said = failedCheckOf(failedInputOf(step.check))?.whole ?? step.note ?? step.message;
+        return [{ step: step.name, case: 'send-back', kind: 'retry', loop: step.sendBack.step, said, blocking }];
       }
-      return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: true, unfinished, failed }];
+      return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: true, unfinished, blocking }];
     }
     if (answers === 'retry')
-      return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: false, unfinished: false, failed: null }];
+      return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: false, unfinished: false, blocking: [] }];
     if (answers === 'denied') return [{ step: step.name, case: 'denied', kind: 'retry', ...refusedOf(step) }];
     if (answers === 'enough') return [{ step: step.name, case: 'enough', kind: 'approve' }];
     return [];

@@ -144,18 +144,22 @@ export const CutButton = routeLink(Cut);
  * its ring is the link's own. With `isDisabled` it takes no press and no focus, and is drawn in the disabled ground and ink. With
  * `pending`, its press still out, it draws the look's wait before its words and takes no second press, by the pointer, the keyboard or its
  * form (`usePressOut`): it keeps its ground and the focus, whatever `isDisabled` says, so a caller passes `isDisabled` for its other
- * reasons alone. Its children are words, or an icon alone, which the press then names with `aria-label`.
+ * reasons alone. `quiet`, `beside` and `wraps` draw it as the link's own do (`Body`). Its children are words, or an icon alone, which the press then names with `aria-label`.
  */
 export function CutPress({
   className,
   children,
   isDisabled = false,
   pending = false,
+  quiet = false,
+  beside = false,
   wraps = false,
   ...props
 }: Omit<ButtonProps, 'className' | 'children' | 'style' | 'isPending'> & {
   className?: string;
   pending?: boolean;
+  quiet?: boolean;
+  beside?: boolean;
   wraps?: boolean;
   children: ReactNode;
 }) {
@@ -170,7 +174,7 @@ export function CutPress({
       data-cut-button="press"
       className={cn(HOLDER, pending ? 'cursor-default' : 'cursor-pointer disabled:cursor-default', className)}
     >
-      <Body disabled={isDisabled && !pending} pending={pending} wraps={wraps}>
+      <Body disabled={isDisabled && !pending} pending={pending} quiet={quiet} beside={beside} wraps={wraps}>
         {children}
       </Body>
     </AriaButton>

@@ -66,8 +66,6 @@ export const OPENS = 'Open the run';
 export const WAIT_ACTIONS = {
   approve: { face: 'Approve', named: (step: string) => `Approve ${step}` },
   answer: { face: 'Answer', named: (step: string) => `Answer ${step}` },
-  recheck: { face: 'Recheck', named: (step: string) => `Recheck ${step}` },
-  retry: { face: 'Try again', named: (step: string) => `Try again ${step}` },
   fix: { face: 'Fix it', named: (step: string) => `Fix it ${step}` },
 } as const satisfies Record<WaitVerb, { face: string; named: (step: string) => string }>;
 
@@ -77,12 +75,24 @@ export const CAUSE_MAX = 48;
 /** The causes the board names itself, from codes: a memory kill, a check that did not finish, a check that says no more than it failed. */
 export const CAUSE_WORDS = { memory: 'out of memory', unfinished: 'did not finish', failed: 'failed' } as const;
 
-/** Whose failure a check's is, in one word, and what it means on hover: by the move the store says unblocks it. */
-export const CHECK_CAUSES = {
-  machine: { word: 'machine', meaning: 'The machine failed it. Run the check again.' },
-  change: { word: 'change', meaning: 'The change failed it. Try the step again.' },
-  person: { word: 'person', meaning: 'Only a person can fix it. Then rerun the check.' },
-} as const satisfies Record<FailedCheck['word'], { word: string; meaning: string }>;
+/**
+ * The words around a blocker's own (`Blocked`): the tag of the fix the api recommends, what stands in place of a press the caller or the
+ * board cannot make, what is said where a command was refused, the head of what an earlier try offered, and the fold of the other ways.
+ */
+export const FIXES = {
+  recommended: 'Recommended',
+  needs: (roles: readonly string[]) => `Needs the role ${roles.join(' or ')}`,
+  noRole: 'No role you can see allows this',
+  terminal: 'Run this in a terminal',
+  refused: 'Refused',
+  offered: 'Offered then',
+  otherWay: 'Another way',
+  dollars: 'In dollars',
+  choose: 'Choose',
+  sent: 'Sent',
+  cancel: 'Cancel',
+  link: 'Open the page',
+} as const;
 
 /** A count up to twelve in a word, capitalised; in digits past it. */
 const COUNTED = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
@@ -476,8 +486,6 @@ export const OFFERS = {
       unsigned: 'gave no closeout the run accepts',
       unfinished: 'has a check that did not finish',
       refused: 'was refused by its check',
-      machine: 'failed its check by the machine',
-      person: 'failed a check only a person can fix',
     },
     form: (step: string) => `Try ${step} again`,
     field: toTell,

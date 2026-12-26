@@ -111,19 +111,17 @@ function Opened({
   );
 }
 
-/** The data mark a card's button carries, by what it does: `data-approve`, `data-answer`, `data-recheck`, `data-retry`, `data-fix`. */
+/** The data mark a card's button carries, by what it does: `data-approve`, `data-answer`, `data-fix`. */
 function markOf({ verb, step }: Action) {
   if (verb === 'approve') return { 'data-approve': step };
   if (verb === 'answer') return { 'data-answer': step };
-  if (verb === 'recheck') return { 'data-recheck': step };
-  if (verb === 'retry') return { 'data-retry': step };
   return { 'data-fix': step };
 }
 
 /**
- * A waiting card's button, `action`: its verb alone on its face, Approve or Answer, whatever the step's name, and the verb with the step
+ * A waiting card's button, `action`: its verb alone on its face, Approve, Answer or Fix it, whatever the step's name, and the verb with the step
  * as its name and its hover (`WAIT_ACTIONS`); and the modal it opens, named so too. At an approval's gate, the whole gate; at a step that
- * waits on an answer, its part at M: what it needs, its questions and the answer that asks its next try. What it holds draws the modal's
+ * waits on an answer, its part at M: what it needs, its questions and the answer that asks its next try; at one a check stopped, its fixes. What it holds draws the modal's
  * one cut frame: the kit's dialog draws no surface of its own around it, and keeps the scrim, the focus trap and Escape. The modal grows
  * out of the press that opened it and shrinks back into it, as every kit dialog does, and closes once the api has taken the answer
  * (`Answered`).

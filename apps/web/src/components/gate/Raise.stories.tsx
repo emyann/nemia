@@ -13,6 +13,7 @@ type Offer = Extract<Answer, { case: 'raise' }>;
 const OVER: Offer = {
   step: 'implement',
   case: 'raise',
+  blocking: [],
   kind: 'retry',
   message: 'over budget $4.25 of $3',
   by: 'retry',

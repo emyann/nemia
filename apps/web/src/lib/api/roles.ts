@@ -2,12 +2,23 @@
  * The roles and bindings the Roles page reads (`GET /api/namespaces/{factory}/roles`, `…/rolebindings`, `/api/clusterroles`,
  * `/api/clusterrolebindings`) and the calls no role granted (`GET /api/ungrantedcalls`, or a factory's), and what a press on an
  * ungranted call writes: the person's own role and binding, since no agent may. And what hands a gate's role over: the binding named as the
- * role is, the users there are, and the one write (`bindRole`). Read through the objects' client; read on each visit of the page and after
+ * role is, the users there are, and the one write (`bindRole`). And whether the caller may do calls it is about to be offered
+ * (`mayQuery`). Read through the objects' client; read on each visit of the page and after
  * a write, never polled.
  */
 import { queryOptions } from '@tanstack/react-query';
 import { Effect } from 'effect';
-import { type BindWay, roleBindOf, type RoleRule, UserList } from 'objects';
+import {
+  type AccessDecision,
+  type BindWay,
+  type ResourceAttributes,
+  REVIEWED_MOST,
+  roleBindOf,
+  type RoleRule,
+  SelfSubjectAccessReview,
+  UserList,
+} from 'objects';
+import type { MaySay } from '../../../contracts/fix-stand.contract.ts';
 import { call, clusterRoleBindings, clusterRoles, everyPage, listed, read, roleBindings, roles, ungrantedCalls } from './objects.ts';
 import { ReadRefusal } from './read.ts';
 import type { GrantOffer, HeldRole, RoleAt, UngrantedCall } from '../roles.ts';
@@ -153,4 +164,52 @@ export const createGrant = async (offer: Extract<GrantOffer, { kind: 'create' }>
   }
   await roles.put(role.namespace, role.name, spec);
   await roleBindings.put(role.namespace, binding, { roleRef: { kind: 'Role', name: role.name }, subjects: [subject] });
+};
+
+/** What the roles say of one call: whether the caller may do it, and where they may not, the names of the roles that would let them. */
+export type CallMay = { readonly may: MaySay; readonly roles: readonly string[] };
+
+/** What a decision of the api's says; one it could not read the roles for refuses nobody. */
+const mayOf = ({ allowed, reason, roles: allowing }: AccessDecision) =>
+  ({
+    may: allowed ? 'yes' : reason === 'Unread' ? 'unread' : 'no',
+    roles: [...new Set(allowing.map((role) => role.name))],
+  }) satisfies CallMay as CallMay;
+
+/**
+ * The key an answer of `mayQuery` is found by: the call asked about, whole, as one text.
+ * @param asked The call asked about.
+ */
+export const mayKey = (asked: ResourceAttributes) => JSON.stringify(asked);
+
+/** What one review answers of `asked`, at most `REVIEWED_MOST` calls, each by its key. */
+const reviewed = async (asked: readonly ResourceAttributes[]) => {
+  const { status } = await call(
+    (c) => c.auth.canI({ payload: { spec: { resourceAttributes: asked } } }),
+    read(SelfSubjectAccessReview),
+  );
+  return asked.flatMap((one, at) => {
+    const decision = status.decisions[at];
+    return decision === undefined ? [] : [[mayKey(one), mayOf(decision)] as const];
+  });
+};
+
+/**
+ * Whether the caller may do each of `calls`, by `mayKey`: one review for them all, each asked once, and another for every
+ * `REVIEWED_MOST` past the first. Never asked again where it fails: the call itself is the authority.
+ * @param calls The calls the page is about to offer.
+ */
+export const mayQuery = (calls: readonly ResourceAttributes[]) => {
+  const asked = [...new Map(calls.map((one) => [mayKey(one), one])).values()];
+  return queryOptions({
+    retry: false,
+    enabled: asked.length > 0,
+    queryKey: [...ACCESS_KEY, 'may', asked],
+    queryFn: async () => {
+      const pages = Array.from({ length: Math.ceil(asked.length / REVIEWED_MOST) }, (_, at) =>
+        asked.slice(at * REVIEWED_MOST, (at + 1) * REVIEWED_MOST),
+      );
+      return Object.fromEntries((await Promise.all(pages.map(reviewed))).flat()) satisfies Record<string, CallMay>;
+    },
+  });
 };

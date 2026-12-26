@@ -62,8 +62,8 @@ const ANSWERERS: Record<Extract<StepRoute, { by: unknown }>['by'], string> = {
 };
 
 /** Who answered the route, or proposes it, or what passed the condition by; null while it has answered none. */
-const answeredBy = ({ said }: RouteShown) => {
-  if (said === null) return null;
+const answeredBy = ({ said, passedBy }: RouteShown) => {
+  if (said === null) return passedBy ? 'passed by' : null;
   if (said.kind === 'skipped') return `passed by: ${said.condition} took ${said.route}`;
   return `${said.kind === 'took' ? 'answered' : 'proposed'} by ${ANSWERERS[said.by]}`;
 };

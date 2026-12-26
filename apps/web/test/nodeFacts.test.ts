@@ -4,10 +4,10 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { conditionsTold } from '../.storybook/fixtures/nodes.ts';
+import { CHOICE_GRAPH, choiceAt, conditionsTold } from '../.storybook/fixtures/nodes.ts';
 import { SEVERAL } from '../.storybook/fixtures/remedies.ts';
-import { CODES, stepOf, tryOf } from '../.storybook/fixtures/steps.ts';
-import { nodeClockIn } from '../src/lib/nodeFacts.ts';
+import { CODES, conditionCheck, stepOf, tryOf } from '../.storybook/fixtures/steps.ts';
+import { nodeClockIn, routeShownOf } from '../src/lib/nodeFacts.ts';
 import type { StepView } from '../src/lib/runView.ts';
 
 test('a condition nothing is written for keeps its place in the order the node waits for them', () => {
@@ -28,6 +28,15 @@ test("a failed condition names its blocker's fixes in their order, and any other
     conditions?.map(({ fixes }) => fixes),
     [SEVERAL.remedies.map((fix) => fix.name), []],
   );
+});
+
+test('a condition passed by with no route of its own starts nothing: every row is skipped, and none is still open', () => {
+  const read = (over: Partial<StepView>) => {
+    const route = routeShownOf({ graph: CHOICE_GRAPH }, { ...choiceAt(null), ...over });
+    return { passedBy: route?.passedBy, results: [...new Set(route?.rows.map((row) => row.result))] };
+  };
+  assert.deepEqual(read({ phase: 'stopped', reason: 'Skipped' }), { passedBy: true, results: ['skipped'] });
+  assert.deepEqual(read({}), { passedBy: false, results: ['open'] }, 'one still to answer');
 });
 
 const STARTED = '2026-10-12T17:00:00.000Z';
@@ -73,6 +82,9 @@ const answeredAt = (steps: StepView[], after: readonly string[]) => {
   return nodeClockIn(run, last)?.end ?? null;
 };
 
+/** The checks of a wait whose one condition is met. */
+const MET = [conditionCheck('turn', 'True', { reason: 'Free', message: 'Nothing else is in the way.' })];
+
 const NOON = '2026-10-12T12:00:00.000Z';
 const ONE = '2026-10-12T13:00:00.000Z';
 
@@ -87,4 +99,20 @@ test('a node was ready when the last thing before it was done', () => {
   for (const [what, steps, after, end] of rows) {
     assert.equal(answeredAt(steps, after), end === null ? null : Date.parse(end), what);
   }
+});
+
+test('an earlier try of a wait says no start, though it was the first: what stands before it is served on a later one', () => {
+  const met = conditionsTold(['turn']).conditions?.[0]?.writtenAt ?? '';
+  const tries = [1, 2].map((n) => ({ ...tryOf(n, CODES.succeeded, true, null, n === 2), checks: MET }));
+  const wait = { ...stepOf(CODES.succeeded, tries), name: 'last', checks: MET } satisfies StepView;
+  const run = {
+    startedAt: STARTED,
+    steps: [ran('first', '2026-10-13T12:00:00.000Z'), wait],
+    graph: {
+      roots: ['first'],
+      edges: [{ from: 'first', to: 'last', kind: 'after' as const }],
+      nodes: [{ name: 'last', kind: 'wait' as const }],
+    },
+  };
+  assert.deepEqual(nodeClockIn(run, { ...wait, shown: 1 }), { start: null, end: Date.parse(met) });
 });

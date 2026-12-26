@@ -41,8 +41,14 @@ export const nodeClock: NodeClockOf = (times) => {
 /** What a condition's routes lead to, a step or, null, the run's end: the routes that lead there, and how it stands. */
 export type RouteRow = { readonly step: string | null; readonly routes: readonly string[]; readonly result: RouteResult };
 
-/** A condition's route as its page draws it: what the condition says of its routing, null while it has answered none, and its rows. */
-export type RouteShown = { readonly said: StepRoute | null; readonly rows: readonly RouteRow[] };
+/**
+ * A condition's route as its page draws it: what the condition says of its routing, null where it says none; whether it was passed by, so
+ * will answer none; and its rows.
+ */
+export type RouteShown = { readonly said: StepRoute | null; readonly passedBy: boolean; readonly rows: readonly RouteRow[] };
+
+/** Whether `step` was passed by: by a route, which its own `route` names, or as everything before it was, which leaves it none. */
+const passedByIn = (step: StepView) => step.reason === 'Skipped';
 
 /** The kind of the node `name` in the graph; a step's where the graph does not name it. */
 const kindIn = (graph: RunDetail['graph'], name: string) => graph.nodes.find((node) => node.name === name)?.kind ?? 'step';
@@ -56,8 +62,12 @@ export function routeShownOf(run: Pick<RunDetail, 'graph'>, step: StepView) {
   const { graph } = run;
   if (kindIn(graph, step.name) !== 'condition' || atCurrentTry(step) !== step) return null;
   const said = step.route ?? null;
-  const rows = routeStartsOf(graph, step.name).map((start) => ({ ...start, result: routeResult(start.routes, said) }));
-  return { said, rows } satisfies RouteShown as RouteShown;
+  const passedBy = passedByIn(step);
+  const rows = routeStartsOf(graph, step.name).map((start) => ({
+    ...start,
+    result: passedBy ? 'skipped' : routeResult(start.routes, said),
+  }));
+  return { said, passedBy, rows } satisfies RouteShown as RouteShown;
 }
 
 /** A condition of a wait as its page draws it: its line and its offer by hand, when it was last written, and the names of its fixes. */
@@ -135,14 +145,15 @@ function readyAt(run: ClockRun, name: string) {
   if (before.length === 0) return latestOf([run.startedAt]);
   const done = before
     .flatMap((from) => run.steps.find((step) => step.name === from) ?? [])
-    .filter((step) => step.reason !== 'Skipped')
+    .filter((step) => !passedByIn(step))
     .map((step) => doneAt(run, step));
   return done.length === 0 || done.includes(null) ? null : Math.max(...done.filter((at) => at !== null));
 }
 
 /**
  * When the try the route or the wait `step` shows ran or waited (`nodeClock`); null for any other node, and for one that has not begun, was
- * passed by or was stopped. A later try and a route given by hand say no start: nothing serves it.
+ * passed by or was stopped. Only a first try that still stands says its start: nothing serves a later try's or that of a route given by
+ * hand, and what stands before an earlier try may have run again since.
  * @param run The run, for its graph, its steps and when it started.
  * @param step The step, as the run's view has it.
  */
@@ -156,7 +167,7 @@ export function nodeClockIn(run: ClockRun, step: StepView) {
     kind: kind === 'wait' ? 'wait' : 'route',
     over: kind === 'wait' ? TIMED[phase].over : taken !== null,
     ready: readyAt(run, step.name),
-    began: (step.shown ?? 1) === 1 && taken?.by !== 'person',
+    began: atCurrentTry(step) === step && (step.shown ?? 1) === 1 && taken?.by !== 'person',
     changed: kind === 'wait' ? latestOf(checksOf(read).map((check) => check.condition?.lastTransitionTime)) : null,
   });
 }

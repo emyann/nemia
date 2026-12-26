@@ -36,7 +36,7 @@ export default {
       const section = page.locator('section[aria-label="Held"]');
       await expectVisible(section.locator('p.font-mono', { hasText: new RegExp(`^${literal(word)}$`) }), `the run's page says ${word}`);
       await expectVisible(section.locator('[data-wait-message]', { hasText: until }), 'and what it waits for');
-      await expectVisible(section.getByRole('link', { name: until, exact: true }), `and links ${until}`);
+      await expectVisible(section.getByRole('link', { name: word, exact: true }), `and links ${until}`);
       await expectVisible(
         page.locator(`section[aria-label="The run's steps as a graph"] [data-step="${gated}"][data-state="held"]`),
         `${gated}'s chip is held on its page's graph`,

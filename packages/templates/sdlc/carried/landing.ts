@@ -11,6 +11,7 @@
 import { PASSED, declaresCi, latest, pending, verdict } from './ci-log.ts';
 import type { HeadCi, Queue } from './land-write.ts';
 import { Refusal, Unread, git, noGh, run } from './exec.ts';
+import { type Why, MENDS } from './remedies.ts';
 
 /** The one `mergeable` GitHub gives a pull request that can be merged now; `CONFLICTING` and `UNKNOWN` are not. */
 export const MERGEABLE = 'MERGEABLE';
@@ -37,7 +38,10 @@ export type Branch = { branch: string; tip: string };
 /** What `gh` printed for `args`, trimmed; refuses, naming what it was asked, when `gh` fails or is not there. */
 export function gh(...args: string[]) {
   const ran = run('gh', args);
-  if (ran.missing) throw new Refusal(noGh('the merge of the pull request'));
+  if (ran.missing) {
+    const { why, mend } = noGh('the merge of the pull request');
+    throw new Refusal(`${why}. ${mend.hint}`, mend);
+  }
   if (ran.status !== 0) throw new Refusal(`\`gh ${args.join(' ')}\` failed: ${ran.err}`);
   return ran.out.trim();
 }
@@ -129,16 +133,19 @@ export function standing(id: string) {
 
 /**
  * How the run's pull requests stand as `Pull` says, with the one open pull request and the merge commit where there is one; where they
- * stand as none the program lands, the state that says which, and the merged pull request it is `about` where there is one alone.
+ * stand as none the program lands, the state that says which, why and what mends it, and the merged pull request it is `about` where
+ * there is one alone.
  * @param id The run.
+ * @param onto The base branch.
  */
-export function pullOf(id: string) {
+export function pullOf(id: string, onto: string) {
   const { merged, open } = standing(id);
   if (merged.length > 1 || open.length > 1 || (merged.length === 1 && open.length === 1))
     return {
       pull: 'other' as const,
       reason: 'SeveralPullRequests' as const,
       why: `the run has ${merged.length} merged and ${open.length} open pull requests, and a run lands one`,
+      mend: MENDS.several(open[0] ?? merged[0], `wf/${id}/`),
     };
   if (merged.length === 1) {
     const oid = merged[0].mergeCommit?.oid;
@@ -147,7 +154,8 @@ export function pullOf(id: string) {
         pull: 'other' as const,
         reason: 'Missing' as const,
         about: merged[0],
-        why: `#${merged[0].number} is merged but names no merge commit: read ${merged[0].url}`,
+        why: `#${merged[0].number} is merged but names no merge commit`,
+        mend: MENDS.noMergeCommit(merged[0]),
       };
     run('git', ['fetch', 'origin']);
     const parents = run('git', ['rev-list', '--parents', '-n', '1', oid]);
@@ -159,6 +167,7 @@ export function pullOf(id: string) {
         reason: 'Squashed' as const,
         about: merged[0],
         why: `#${merged[0].number} landed as ${short(oid)}, which is not a merge commit: it was squashed or rebased`,
+        mend: MENDS.squashed(merged[0], onto),
       };
     return { pull: 'merged' as const, pr: merged[0], oid };
   }
@@ -180,21 +189,26 @@ export function aboutOf(found: ReturnType<typeof pullOf>) {
 }
 
 /**
- * Why `pr` is not this run's own, or undefined where it is: not a draft, on the base, its head the tip of a result branch here — the sha
- * the review read.
+ * Why `pr` is not this run's own and what mends it, or undefined where it is: not a draft, on the base, its head the tip of a result
+ * branch here — the sha the review read.
  * @param pr The pull request.
  * @param onto The base branch.
  * @param named The run's result branches here.
  */
 export function ownWhy(pr: Pr, onto: string, named: readonly Branch[]) {
-  if (pr.isDraft) return `#${pr.number} is a draft: a person marks it ready (\`gh pr ready ${pr.number}\`)`;
+  const said = (why: string, mend: Why['mend']) => ({ why, mend }) satisfies Why;
+  if (pr.isDraft) return said(`#${pr.number} is a draft`, MENDS.draft(pr));
   if (pr.baseRefName !== onto)
-    return `#${pr.number} is based on \`${pr.baseRefName}\`, not on the base branch \`${onto}\`: a person moves its base (\`gh pr edit ${pr.number} --base ${onto}\`)`;
+    return said(`#${pr.number} is based on \`${pr.baseRefName}\`, not on the base branch \`${onto}\``, MENDS.otherBase(pr, onto));
   const mine = named.find((it) => it.branch === pr.headRefName);
-  if (!mine) return `#${pr.number}'s head is \`${pr.headRefName}\`, which this checkout has no branch of: a person fetches it`;
+  if (!mine)
+    return said(`#${pr.number}'s head is \`${pr.headRefName}\`, which this checkout has no branch of`, MENDS.noBranch(pr, pr.headRefName));
   if (pr.headRefOid !== mine.tip) {
     const stands = ancestry(pr.headRefOid, mine.tip);
-    return `#${pr.number} has ${pr.headRefOid.slice(0, 12)} as its head and \`${mine.branch}\` is at ${mine.tip.slice(0, 12)} here (${stands}): a person brings the two together`;
+    return said(
+      `#${pr.number} has ${pr.headRefOid.slice(0, 12)} as its head and \`${mine.branch}\` is at ${mine.tip.slice(0, 12)} here (${stands})`,
+      MENDS.apart(pr, mine.branch),
+    );
   }
   return undefined;
 }

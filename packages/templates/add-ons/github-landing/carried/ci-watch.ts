@@ -57,8 +57,12 @@
  * merge left unfinished in the worktree, a refresh refused for anything but a path left unmerged, a red merge already on the base;
  * `recheck` where CI is due again — a re-run due that GitHub refused, a merge commit cancelled whose base's tip is red.
  *
- * It imports `ci-log.ts`, `ci-write.ts`, `dispatch.ts`, `follow.ts`, `github.ts`, `pace.ts`, `pushed.ts`, `refresh.ts`, `rerun.ts`,
- * `send-back.ts` and `exec.ts`, and the types of `states.ts`, beside it: the run freezes the carried folder whole.
+ * A `False` for a person or a recheck says only why, and carries its fixes (`remedies.ts`), which `condition.ts` writes and compares with
+ * those served; one for a retry says what to do in its words, which the step's next session reads.
+ *
+ * It imports `ci-log.ts`, `ci-write.ts`, `condition.ts`, `dispatch.ts`, `follow.ts`, `github.ts`, `pace.ts`, `pushed.ts`, `refresh.ts`,
+ * `remedies.ts`, `rerun.ts`, `send-back.ts` and `exec.ts`, and the types of `states.ts`, beside it: the run freezes the carried folder
+ * whole.
  */
 import { parseArgs } from 'node:util';
 import {
@@ -67,6 +71,7 @@ import {
   type Told,
   JOBS,
   PASSED,
+  commitUrl,
   declaresCi,
   failures,
   latest,
@@ -95,6 +100,7 @@ import {
   rejudgeWrite,
   waitState,
 } from './ci-write.ts';
+import { type Standing, write } from './condition.ts';
 import { Refusal, Unread, pushTo, run, seconds } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { dispatchStuck, runsAt, stuckIn } from './dispatch.ts';
@@ -102,6 +108,7 @@ import { gh, hinted, jobsOf, parsed, read } from './github.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { judgePushed } from './pushed.ts';
 import { Unmerged, lacksBase, refresh } from './refresh.ts';
+import { MENDS, mended } from './remedies.ts';
 import { attemptOfRun, jobIdOf, judgedRed, redJobsOf, rerunOnce, runIdOf, toldSaid } from './rerun.ts';
 import type { Condition, Written } from './states.ts';
 
@@ -125,15 +132,7 @@ type Pr = {
 type ServedStepCheck = {
   name: string;
   verdict: { result: string } | null;
-  condition?: {
-    name: string;
-    try: number;
-    status: 'True' | 'False' | 'Unknown' | null;
-    message: string | null;
-    reason?: string | null;
-    subject?: string | null;
-    link?: string | null;
-  };
+  condition?: Standing & { name: string; try: number };
 };
 
 /** A step of a served run, as far as the watcher reads one. */
@@ -166,12 +165,6 @@ const CONDITIONS = ['pushed', 'ci', 'base-ci'] as const satisfies readonly Condi
 
 /** The folder the program started in, which a pass returns to after a refresh moved into a step's workspace. */
 const HOME = process.cwd();
-
-/**
- * Who unblocks a False, written with it (`nemia condition --unblock`): `recheck`, CI is due again, so the check is run again; `retry`, the
- * change failed it, so the step is tried again; `person`, no step can mend it.
- */
-type Unblock = 'recheck' | 'retry' | 'person';
 
 /** The code `land.ts` writes `landed` Unknown with where ci is red at the head that would land. */
 const CI_RED = 'CiRed';
@@ -349,26 +342,29 @@ function ciOf(entries: readonly Entry[], check: string) {
 
 /**
  * The lines that say the base is red too, where `check` is red on `onto` at the commit the head holds (`compare`'s merge base): the base's
- * jobs that did not pass, and how to read the head's against them. A hint, never a verdict: a read that fails adds nothing.
+ * jobs that did not pass (`why`), and how a session reads the head's against them (`how`). A hint, never a verdict: a read that fails
+ * adds nothing.
  */
 function baseRed(cwd: string, pr: Pr, check: string) {
+  const none: { why: string[]; how: string[] } = { why: [], how: [] };
   const sha = hinted<{ merge_base_commit?: { sha?: string } }>(
     cwd,
     'api',
     `repos/{owner}/{repo}/compare/${pr.baseRefName}...${pr.headRefOid}`,
   )?.merge_base_commit?.sha;
-  if (!sha) return [];
+  if (!sha) return none;
   try {
     const entries = latest(entriesAt(cwd, sha));
-    if (ciOf(entries, check) !== 'failed') return [];
-    return [
-      `  \`${check}\` is red on \`${pr.baseRefName}\` too, at ${sha.slice(0, 12)}, the base this head holds: a job failing there fails here whatever`,
-      `  this change does, so read the jobs below against these, and merge \`${pr.baseRefName}\` where it moved since:`,
-      ...listing(entries.filter((entry) => !pending(entry) && ![PASSED, 'SKIPPED', 'NEUTRAL'].includes(verdict(entry)))),
-      '  git merge main-worktree/HEAD',
-    ];
+    if (ciOf(entries, check) !== 'failed') return none;
+    return {
+      why: [
+        `  \`${check}\` is red on \`${pr.baseRefName}\` too, at ${sha.slice(0, 12)}, the base this head holds: a job failing there fails here whatever this change does:`,
+        ...listing(entries.filter((entry) => !pending(entry) && ![PASSED, 'SKIPPED', 'NEUTRAL'].includes(verdict(entry)))),
+      ],
+      how: [`  Read the jobs below against these, and merge \`${pr.baseRefName}\` where it moved since:`, '  git merge main-worktree/HEAD'],
+    };
   } catch {
-    return [];
+    return none;
   }
 }
 
@@ -458,7 +454,7 @@ const absentSaid = (branch: string, prs: readonly Pr[]) => {
   };
 };
 
-/** What a refusal to refresh ends with: the merge a person types. */
+/** The merge the step's session is asked to make, in the words of a False for its retry. */
 const RETRY =
   "  Merge the base into the run's branch, resolve the conflicts, commit, and open the round again:\n  git merge main-worktree/HEAD";
 
@@ -468,7 +464,7 @@ const RETRY =
  */
 const conflictSaid = (pr: Pr, check: string) =>
   `GitHub says #${pr.number} at ${short(pr.headRefOid)} conflicts with its base \`${pr.baseRefName}\`, and it runs no \`pull_request\` workflow on a conflicting ` +
-  `head, so no \`${check}\` would come.${RETRY.replace(/^ {2}/, ' ')}`;
+  `head, so no \`${check}\` would come.`;
 
 /**
  * A conflicting pull request of the step's own refreshed, in the step's workspace: \`Unknown\` naming the head pushed, for CI to judge;
@@ -484,7 +480,7 @@ function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
   try {
     let lacks: boolean;
     try {
-      lacks = lacksBase(pr.baseRefName, pr.headRefOid, RETRY);
+      lacks = lacksBase(pr.baseRefName, pr.headRefOid);
     } catch (err) {
       if (err instanceof Refusal) throw new Unread(err.message);
       throw err;
@@ -505,7 +501,6 @@ function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
         command: given.refresh,
         derives: given.derives,
         install: given.install,
-        retry: RETRY,
       });
       return {
         status: 'Unknown' as const,
@@ -519,8 +514,9 @@ function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
         forwarded(a.repo, pr.baseRefName);
         return sentBack(a.id, a.step.name, { cause: 'conflict', conflicts: err.files }, { message, reason: 'RefreshRefused' });
       }
-      if (err instanceof Unmerged) return retriedBack(a.id, a.step.name, served.name, { message, reason: 'RefreshRefused' });
-      return { status: 'False' as const, reason: 'RefreshRefused' as const, message, unblock: 'person' as const };
+      if (err instanceof Unmerged) return retriedBack(a.id, a.step.name, served.name, { message, reason: 'RefreshRefused' }, RETRY);
+      const remedies = mended({ id: a.id, step: a.step.name }, err.mend ?? MENDS.git(cwd));
+      return { status: 'False' as const, reason: 'RefreshRefused' as const, message, unblock: 'person' as const, remedies };
     }
   } finally {
     process.chdir(HOME);
@@ -565,7 +561,14 @@ function judgeHead(a: Asked, served: ServedStepCheck, check: string, due: boolea
   if (first === 'refresh') return { ...refreshed(a, pr, given, served), ...about(pr) };
   if (first === 'refuse') {
     const refused = { message: conflictSaid(pr, check), reason: 'Conflicting' as const };
-    if (!waitNode(a.step)) return { status: 'False' as const, ...refused, ...about(pr), unblock: 'retry' as const };
+    if (!waitNode(a.step))
+      return {
+        status: 'False' as const,
+        ...refused,
+        ...about(pr),
+        message: `${refused.message}${RETRY.replace(/^ {2}/, ' ')}`,
+        unblock: 'retry' as const,
+      };
     forwarded(a.repo, pr.baseRefName);
     return { ...sentBack(a.id, a.step.name, { cause: 'conflict', conflicts: [] }, refused), ...about(pr) };
   }
@@ -631,12 +634,16 @@ function headSaid(a: Asked, act: Act, r: HeadReading) {
   }
   if (act === 'rerun') {
     const again = rerunOnce(r.ourEntries, a.cwd);
-    if (!again?.runs.length) return falsely(a, r, again?.lines ?? [], 'recheck');
+    if (!again?.runs.length) {
+      const remedies = mended({ id: a.id, step: a.step.name }, MENDS.rerun(pageOf(r)));
+      return { ...falsely(a, r, again?.lines ?? []).left, status: 'False' as const, unblock: 'recheck' as const, remedies };
+    }
     const done = `${r.head} was red on ${jobsSaid(failedIn(a, r.entries), r.ourEntries, r.check)}, and its failed jobs are re-run once (run ${again.runs.join(', ')})`;
     const message = [done, r.red.line, ...again.lines].join('\n');
     return { status: 'Unknown' as const, reason: 'Rerunning' as const, ...about(pr, pageOf(r)), message };
   }
-  if (act === 'refuse') return waitNode(a.step) ? redSentBack(a, r) : falsely(a, r, [], 'retry');
+  if (act === 'refuse')
+    return waitNode(a.step) ? redSentBack(a, r) : { ...falsely(a, r, []).asked, status: 'False' as const, unblock: 'retry' as const };
   if (act === 'wait' && rerunning(r)) return undefined;
   if (act === 'wait' && !(r.served.condition?.reason === 'Stuck' && r.ci === 'absent'))
     return {
@@ -654,9 +661,10 @@ function headSaid(a: Asked, act: Act, r: HeadReading) {
  * the merge asked reads its base.
  */
 function redSentBack(a: Asked, r: HeadReading) {
-  const { message, reason, subject, link } = falsely(a, r, [], 'person');
+  const { asked, left } = falsely(a, r, []);
+  const { message, reason, subject, link } = left;
   forwarded(a.repo, r.pr.baseRefName);
-  const sent = sentBack(a.id, a.step.name, { cause: 'red', said: message }, { message, reason });
+  const sent = sentBack(a.id, a.step.name, { cause: 'red', said: asked.message }, { message, reason });
   return { ...sent, subject, link: sent.reason === SENT_BACK ? r.pr.url : link };
 }
 
@@ -672,28 +680,30 @@ function jobsSaid(failed: readonly Entry[], ours: readonly Entry[], check: strin
 }
 
 /**
- * A red head written `False`: what it says, its first sentence naming the head judged (which `headNamed` reads back) and the failing
- * jobs, where the base is red too, the failing jobs and the Actions address, and `unblock`: a
- * recheck where the re-run due could not be made, else the change's own.
+ * A red head written `False`: its first sentence naming the head judged (which `headNamed` reads back) and the failing jobs, where the
+ * base is red too, the failing jobs and the Actions address. Said twice: `asked`, to a session, with how it reads and answers them, and
+ * `left`, to a person, whose fixes are written beside it.
  */
-function falsely(a: Asked, r: HeadReading, rerun: string[], unblock: Unblock) {
+function falsely(a: Asked, r: HeadReading, rerun: string[]) {
   const { pr, ourEntries, entries, red, check } = r;
   const failed = failedIn(a, entries);
-  return {
-    status: 'False' as const,
+  const base = baseRed(a.cwd, pr, check);
+  const said = (session: boolean) => ({
     reason: 'Failed' as const,
     ...about(pr, pageOf(r)),
     message: [
       `${check} failed at ${short(pr.headRefOid)} of #${pr.number}: ${jobsSaid(failed, ourEntries, check)}.`,
       ...(red.line ? [red.line] : []),
+      ...(session && red.red === 'change' ? ['  A failing line this change did not touch (a flaky test) is said so in the sign-off.'] : []),
       ...rerun,
-      ...baseRed(a.cwd, pr, check),
+      ...base.why,
+      ...(session ? base.how : []),
       `  The Actions URL: ${pageOf(r)}`,
-      '  The jobs that did not pass (read why through the GitHub server: `actions_list`, `get_job_logs`):',
+      `  The jobs that did not pass${session ? ' (read why through the GitHub server: `actions_list`, `get_job_logs`)' : ''}:`,
       ...listing(failed),
     ].join('\n'),
-    unblock,
-  };
+  });
+  return { asked: said(true), left: said(false) };
 }
 
 /** The pull request the run landed, with its merge commit; undefined with the words that say why where there is none to speak of. */
@@ -831,7 +841,7 @@ function mergeWaitSaid({ pr, oid, at, check, ours, ci }: MergeReading) {
 function mergeSaid(a: Asked, act: Act, r: MergeReading) {
   const { pr, oid, at, check, entries, ours, tip } = r;
   const l: Landing = { number: pr.number, url: pr.url, oid, onto: pr.baseRefName, check };
-  const retry = `  Then: nemia retry ${a.id} ${a.step.name} --recheck`;
+  const stopped = { id: a.id, step: a.step.name };
   const job = about(pr, linkOf(ours[0] ?? {}));
   if (act === 'pass') {
     const reason = !r.sameTree && r.ci === 'undeclared' ? ('Skipped' as const) : ('Passed' as const);
@@ -850,21 +860,22 @@ function mergeSaid(a: Asked, act: Act, r: MergeReading) {
       status: 'False' as const,
       reason: 'Failed' as const,
       ...job,
-      message: [...reddened(l, oid, entries, undefined, again?.lines ?? [], false), retry].join('\n'),
+      message: reddened(l, oid, entries, undefined, again?.lines ?? [], false).join('\n'),
       unblock: 'recheck' as const,
+      remedies: mended(stopped, MENDS.rerun(job.link)),
     };
   }
   if (act === 'refuse') {
+    const red = r.ci === 'superseded' ? (tip.sha ?? oid) : oid;
     const refused =
-      r.ci === 'superseded'
-        ? reddened(l, tip.sha ?? oid, tip.entries ?? [], noVerdict(ours))
-        : reddened(l, oid, entries, undefined, [], true);
+      r.ci === 'superseded' ? reddened(l, red, tip.entries ?? [], noVerdict(ours)) : reddened(l, red, entries, undefined, [], true);
     return {
       status: 'False' as const,
       reason: 'Failed' as const,
       ...job,
-      message: [...refused, retry].join('\n'),
+      message: refused.join('\n'),
       unblock: r.ci === 'superseded' ? ('recheck' as const) : ('person' as const),
+      remedies: mended(stopped, MENDS.baseRed(pr.baseRefName, `${commitUrl(l, red)}/checks`)),
     };
   }
   if (act !== 'wait') return undefined;
@@ -886,39 +897,6 @@ const folderOfRun = (r: ServedRun) =>
   r.status.steps.find((s) => s.workspace !== null && s.branch?.startsWith(`wf/${r.metadata.name}/`))?.workspace ??
   r.spec?.repo ??
   undefined;
-
-/** Whether the api serves just what `written` says already. */
-const servedAs = (was: ServedStepCheck['condition'], written: Written<Condition>) =>
-  was?.status === written.status &&
-  (was.message ?? '') === written.message &&
-  was.reason === written.reason &&
-  (was.subject ?? undefined) === written.subject &&
-  (was.link ?? undefined) === written.link;
-
-/** Writes `written` as the condition `name` of the step's try, unless the api serves just that already. */
-function write(a: Asked, served: ServedStepCheck, name: Condition, written: Written<Condition>) {
-  if (servedAs(served.condition, written)) return false;
-  const ran = run('nemia', [
-    'condition',
-    a.id,
-    a.step.name,
-    name,
-    '--status',
-    written.status,
-    '--message',
-    written.message,
-    '--try',
-    String(a.tried),
-    ...(written.status === 'False' ? ['--unblock', written.unblock] : []),
-    '--reason',
-    written.reason,
-    ...(written.subject === undefined ? [] : ['--subject', written.subject]),
-    ...(written.link === undefined ? [] : ['--link', written.link]),
-  ]);
-  if (ran.status !== 0) throw new Unread(`\`nemia condition ${a.id} ${a.step.name} ${name}\` failed: ${ran.err}`);
-  process.stdout.write(`nemia ci-watch: ${a.id} ${a.step.name} ${name}: ${written.status} for try ${a.tried}\n`);
-  return true;
-}
 
 /** Whether each check of `checks` listed before the first that waits on the condition `name` passed on this try, in order. */
 const aheadOf = (checks: readonly ServedStepCheck[], name: string) => {
@@ -944,7 +922,7 @@ const JUDGES: { readonly [C in Condition]: (a: Asked, waiting: ServedStepCheck, 
 function saidOf<C extends Condition>(a: Asked, waiting: ServedStepCheck, name: C, reads: (a: Asked) => Written<C> | undefined) {
   try {
     const written = reads(a);
-    if (written) write(a, waiting, name, written);
+    if (written) write('ci-watch', { id: a.id, step: a.step.name, tried: a.tried }, name, waiting.condition, written);
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
     process.stderr.write(`nemia ci-watch: ${a.id} ${a.step.name} ${name}: ${err.message}\n`);

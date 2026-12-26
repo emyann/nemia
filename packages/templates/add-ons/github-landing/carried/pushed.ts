@@ -26,11 +26,15 @@
  * Each is written with where it stands, a state of `states.ts`: `Pushed`; `Pushing`, a push that failed and is made again; `Waiting`,
  * for GitHub to list, take or show the pull request; `Unread`, a read that failed; `Refused`, for a retry; `Blocked`, for a person.
  *
- * It imports `ci-write.ts`, `exec.ts` and `github.ts`, beside it: the run freezes the carried folder whole.
+ * A `False` for a person says only why, and carries its fixes (`remedies.ts`): for a run no rule matches, one that sets a label the rules
+ * take and checks again.
+ *
+ * It imports `ci-write.ts`, `exec.ts`, `github.ts` and `remedies.ts`, beside it: the run freezes the carried folder whole.
  */
 import { type Opened, type PushedRead, pushedWrite } from './ci-write.ts';
 import { Refusal, Unread, base, pushTo, run, seconds, sleep, type Ran, unauthed } from './exec.ts';
-import { gh, parsed } from './github.ts';
+import { gh, hinted, parsed } from './github.ts';
+import { type Mend, type Remedies, MENDS, mended, relabel } from './remedies.ts';
 
 /** How long, in seconds, a pass reads the pull request's head again for after a push; `WF_PR_HEAD_SECONDS` sets it. */
 const HEAD_SECONDS = 10;
@@ -63,6 +67,9 @@ export type Judged = {
 /** What the step's closeout says of its pull request. */
 type Told = { title: string; description: string };
 
+/** Why only a person can answer, and what they can do. */
+type Refused = { why: string; remedies: Remedies };
+
 /** The labels the rules give the run, and every label a rule could give. */
 type Plan = { want: ReadonlySet<string>; givable: ReadonlySet<string> };
 
@@ -71,8 +78,8 @@ type Plan = { want: ReadonlySet<string>; givable: ReadonlySet<string> };
  */
 type World = {
   read: PushedRead;
-  /** Why only a person can answer, where `read` says so. */
-  person: string;
+  /** Why only a person can answer and their fixes, where `read` says so. */
+  person: Refused | undefined;
   /** Why the step's session can answer, where `read` says so. */
   session: string;
   /** Why nothing is decided yet. */
@@ -106,35 +113,39 @@ const UNREAD: PushedRead = {
 /** The first twelve characters of a commit. */
 const short = (sha: string) => sha.slice(0, 12);
 
-/** What a person types once they answered, for the refusal that is theirs. */
-const recheck = (j: Judged) => `  Then: nemia retry ${j.id} ${j.step} --recheck`;
+/** The refusal `why`, mended outside Nemia, then checked again. */
+const refusal = (j: Judged, why: string, mend: Mend) => ({ why, remedies: mended(j, mend) }) satisfies Refused;
 
-/** A rule as written: a key with no `=`, a value with no `:`, and the label, each non-empty and with no whitespace. */
-const RULE = /^([^=\s]+)=([^:\s]+):(\S+)$/;
+/**
+ * A rule as written: a key with no `=`, a value with no `:`, and the label, each non-empty and with no whitespace. A key that starts with
+ * a dash is none: `nemia label` would read the label as a flag, so no run could be given it.
+ */
+const RULE = /^([^=\s-][^=\s]*)=([^:\s]+):(\S+)$/;
 
-/** Why the machine or the repository gives no way to GitHub; undefined where `gh` is signed in and there is an `origin`. */
+/** Why the machine or the repository gives no way to GitHub, and its fixes; undefined where `gh` is signed in and there is an `origin`. */
 function unreachable(j: Judged) {
   const signedOut = unauthed('opening the pull request', j.cwd);
-  if (signedOut !== undefined) return signedOut;
+  if (signedOut !== undefined) return refusal(j, signedOut.why, signedOut.mend);
   if (run('git', ['remote', 'get-url', 'origin'], j.cwd).status === 0) return undefined;
-  return (
-    'this repository has no `origin` remote, and the pull request is opened on it: see `git remote -v`, and add it with ' +
-    '`git remote add origin <address>`'
-  );
+  return refusal(j, 'this repository has no `origin` remote, and the pull request is opened on it', MENDS.noOrigin(j.cwd));
 }
 
 /**
- * Why a run whose labels match none of `rules` is refused: each key the rules read, the run's value of it and the values the rules take,
- * and the `nemia label` that sets one. A pull request no rule labels fails a check that reads its labels, found out at the merge.
+ * Why a run whose labels match none of `rules` is refused: each key the rules read, the run's value of it and the values the rules take;
+ * and the one fix, a label they take set over the run's own. A pull request no rule labels fails a check that reads its labels, found out
+ * at the merge.
  */
 function unmatched(rules: readonly { key: string; value: string }[], j: Judged) {
   const has = (key: string) => (Object.hasOwn(j.labels, key) ? `${key}=${j.labels[key]}` : `no ${key}`);
   const takes = (key: string) => `${key}=${rules.flatMap((rule) => (rule.key === key ? [rule.value] : [])).join('|')}`;
   const keys = [...new Set(rules.map((rule) => rule.key))].map((key) => `\n  the run has ${has(key)}; the rules take ${takes(key)}`);
-  return (
-    `this run's labels match none of the factory's label rules, so its pull request would carry no label:${keys.join('')}` +
-    `\n  label the run with one: nemia label runs/${j.id} <key>=<value> --overwrite`
-  );
+  return {
+    why: `this run's labels match none of the factory's label rules, so its pull request would carry no label:${keys.join('')}`,
+    remedies: relabel(
+      j,
+      rules.map((rule) => `${rule.key}=${rule.value}`),
+    ),
+  } satisfies Refused;
 }
 
 /**
@@ -152,9 +163,11 @@ function planned(j: Judged, given: string) {
     const wrong = words.find((word) => !RULE.test(word));
     return {
       plan: none,
-      refused:
-        `\`${wrong}\` is no rule of the factory's \`pullRequestLabels\`, which are each \`<key>=<value>:<label>\` (\`kind=bug:bug\` labels ` +
-        '`bug` the pull request of a run labelled kind=bug): fix the setting',
+      refused: refusal(
+        j,
+        `\`${wrong}\` is no rule of the factory's \`pullRequestLabels\`, which are each \`<key>=<value>:<label>\``,
+        MENDS.labelRule(),
+      ),
     };
   }
   if (!rules.length) return { plan: none };
@@ -167,9 +180,11 @@ function planned(j: Judged, given: string) {
   if (!lacking.length) return { plan };
   return {
     plan,
-    refused:
-      `the repository has no label ${lacking.map((label) => `\`${label}\``).join(', ')}, which the factory's \`pullRequestLabels\` give: create it ` +
-      `(${lacking.map((label) => `\`gh label create ${label}\``).join(', ')}), or take it out of the setting`,
+    refused: refusal(
+      j,
+      `the repository has no label ${lacking.map((label) => `\`${label}\``).join(', ')}, which the factory's \`pullRequestLabels\` give`,
+      MENDS.missingLabels(lacking, hinted<{ html_url?: string }>(j.cwd, 'api', 'repos/{owner}/{repo}')?.html_url),
+    ),
   };
 }
 
@@ -180,33 +195,37 @@ const pullsOf = (j: Judged) =>
     gh(j.cwd, 'pr', 'list', '--head', j.branch, '--state', 'open', '--json', 'number,url,isDraft,baseRefName,headRefOid,title,body,labels'),
   );
 
-/** Which of `Opened` the pull requests `open` are, against the base `onto`, and the words for a person where they are not one to judge. */
+/** Which of `Opened` the pull requests `open` are, against the base `onto`, and a person's refusal where they are not one to judge. */
 function openedOf(j: Judged, open: readonly Pr[], onto: string) {
   const [pr] = open;
-  if (!pr) return { opened: 'none' as Opened, refused: '', pr };
+  if (!pr) return { opened: 'none' as Opened, refused: undefined, pr };
   if (open.length > 1)
     return {
       opened: 'several' as Opened,
-      refused:
-        `${open.length} open pull requests have \`${j.branch}\` as their head (${open.map((one) => `#${one.number}`).join(', ')}), and a run ` +
-        'has one: close all but one with `gh pr close <number>`',
+      refused: refusal(
+        j,
+        `${open.length} open pull requests have \`${j.branch}\` as their head (${open.map((one) => `#${one.number}`).join(', ')}), and a run has one`,
+        MENDS.several(pr, j.branch),
+      ),
       pr,
     };
   if (pr.isDraft)
     return {
       opened: 'draft' as Opened,
-      refused: `#${pr.number} is a draft, which the CI context branch protection requires does not judge: \`gh pr ready ${pr.number}\``,
+      refused: refusal(j, `#${pr.number} is a draft, which the CI context branch protection requires does not judge`, MENDS.draft(pr)),
       pr,
     };
   if (pr.baseRefName !== onto)
     return {
       opened: 'otherBase' as Opened,
-      refused:
-        `#${pr.number} is based on \`${pr.baseRefName}\`, not on the remote's default branch \`${onto}\`, so landing it would not land on ` +
-        `the base: \`gh api -X PATCH repos/{owner}/{repo}/pulls/${pr.number} -f base=${onto}\``,
+      refused: refusal(
+        j,
+        `#${pr.number} is based on \`${pr.baseRefName}\`, not on the remote's default branch \`${onto}\`, so landing it would not land on the base`,
+        MENDS.otherBase(pr, onto),
+      ),
       pr,
     };
-  return { opened: 'open' as Opened, refused: '', pr };
+  return { opened: 'open' as Opened, refused: undefined, pr };
 }
 
 /** A text as GitHub may give it back: its line endings one kind, its ends trimmed. */
@@ -260,7 +279,7 @@ function sessionSaid(j: Judged, own: boolean, told: Told) {
 function surveyed(j: Judged, rules: string) {
   const world: World = {
     read: UNREAD,
-    person: '',
+    person: undefined,
     session: '',
     waiting: '',
     onto: '',
@@ -447,13 +466,16 @@ export function judgePushed(j: Judged, rules: string) {
         message: `#${w.pr?.number ?? 0} is at ${short(w.head)}, the commit this check judges: ${w.pr?.url ?? ''}`,
       };
     if (act === 'person')
-      return {
-        status: 'False' as const,
-        reason: 'Blocked' as const,
-        ...about(w),
-        message: `${w.person}.\n${recheck(j)}`,
-        unblock: 'person' as const,
-      };
+      return (
+        w.person && {
+          status: 'False' as const,
+          reason: 'Blocked' as const,
+          ...about(w),
+          message: `${w.person.why}.`,
+          unblock: 'person' as const,
+          remedies: w.person.remedies,
+        }
+      );
     if (act === 'retry')
       return { status: 'False' as const, reason: 'Refused' as const, ...about(w), message: w.session, unblock: 'retry' as const };
     const reason = w.read.push === 'failed' ? ('Pushing' as const) : ('Waiting' as const);

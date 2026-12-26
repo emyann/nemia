@@ -31,7 +31,7 @@ import {
   testPlace,
 } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
-import type { RunDecision, Status } from 'objects';
+import { ACT_WORDS, actRequest, actWith, type RunDecision, type Status } from 'objects';
 import { acceptRun, list, roundRun } from 'agent-orchestrator';
 import { story } from 'test-kit/checkpoints';
 import { objectOf, stepOf } from '../../test/run-reads.ts';
@@ -234,9 +234,15 @@ describe('a person accepts a loop out of rounds on the board: the acceptance wri
   let took!: (Acceptance & { file: string }) | undefined;
   const s = story(test);
   s.test(
-    "an acceptance as the board sends it is the package's: 202 with the step, the try, when, the words and its file — the file as `nemia approve` writes it, the record untouched",
+    "the fix offered, sent as the board presses it, is the package's acceptance: 202 with the step, the try, when, the words and its file — the file as `nemia approve` writes it, the record untouched",
     async () => {
-      const res = await acceptOver('review', { message: WHY });
+      const stopped = stepOf(await objectOf(app(), R), 'review').blocker;
+      const acts = stopped?.remedies.flatMap((r) => ('acts' in r ? r.acts : [])) ?? [];
+      const accept = acts.find((act) => act.command === 'approve');
+      assert.ok(accept, JSON.stringify(stopped));
+      const request = actRequest(ACT_WORDS, actWith(ACT_WORDS, accept, { message: WHY }), 'default');
+      assert.ok(request, 'the fix, its reason given, is a request of the api');
+      const res = await app().request(request.path, { method: request.method, headers: BOARD, body: JSON.stringify(request.body) });
       assert.equal(res.status, 202, await res.clone().text());
       took = (await res.json()) as Acceptance & { file: string };
       assert.deepEqual(
@@ -283,8 +289,8 @@ describe('a person accepts a loop out of rounds on the board: the acceptance wri
       assert.notEqual(review.message, 'exhausted', "the loop over on the person's word");
       assert.deepEqual(run.status.waitingOnYou, [], 'and nobody waited on');
       const decision = (await (await app().request(`/api/runs/${R}/decision`)).json()) as RunDecision;
-      const commands = 'commands' in decision ? decision.commands : [];
-      assert.ok(!commands.some((c) => c.label === 'approve'), `the loop's approve is offered no more: ${JSON.stringify(commands)}`);
+      assert.deepEqual('blockers' in decision ? decision.blockers : undefined, undefined, 'the loop is stopped no more');
+      assert.equal(review.blocker, undefined);
     },
   );
   s.test('a second acceptance is refused (409), naming the try accepted and when, and nothing more is written', async () => {

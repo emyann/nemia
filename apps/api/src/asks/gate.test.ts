@@ -105,7 +105,7 @@ let record = '';
 const CANCELLED = 'r-gate-cancelled';
 /** The commands the decision offers at the plan gate, and what it says of the approve one. */
 const approveCommand = `nemia approve ${R} plan`;
-const sendBackCommand = `nemia retry ${R} plan --message "<objection>"`;
+const sendBackCommand = `nemia retry ${R} plan --message '<objection>'`;
 const approveSaid = `plan waits at its gate — with words: nemia approve ${R} plan --message "<words>"`;
 beforeEachTest(() => {
   record = gatedRun(R);
@@ -421,8 +421,9 @@ describe('a person approves a gate on the board: the need on the list and the de
         "the RunList carries each step's gate as the run object does",
       );
 
+      assert.equal(run.status.steps.find((s) => s.name === 'plan')?.blocker, undefined, 'a gate is approved: nothing stops the step');
       assert.deepEqual(
-        await commandsOf(),
+        (await commandsOf()).map(({ label, command, said, step }) => ({ label, command, said, step })),
         [
           { label: 'approve', command: approveCommand, said: approveSaid, step: 'plan' },
           { label: 'send back', command: sendBackCommand, said: null, step: 'plan' },

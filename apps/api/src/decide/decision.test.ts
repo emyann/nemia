@@ -280,7 +280,7 @@ describe("a run's decision on the api, and the run object beside it: one reading
         },
       });
       assert.ok(
-        (await decidable('r-d9')).commands.some((c) => c.command === 'nemia approve r-d9 review --message "<why>"'),
+        (await decidable('r-d9')).blockers?.some((x) => x.step === 'review' && x.blocker.reason === 'AwaitingRound'),
         'the acceptance of a loop out of rounds is offered',
       );
       const stepsOf = async () => (await detailOf('r-d9')).status.steps;
@@ -353,13 +353,13 @@ describe("a run's decision on the api, and the run object beside it: one reading
         ['denied', 'pending', ['implement']],
       );
       assert.deepEqual(
-        (await decidable('r-d11')).commands.filter((c) => c.label === 'once more').map((c) => c.command),
-        ['nemia retry r-d11 implement --fresh'],
+        (await decidable('r-d11')).blockers?.map((b) => [b.step, b.check, b.blocker.reason, b.blocker.remedies.length]),
+        [['implement', undefined, 'Denied', 4]],
       );
     },
   );
   s.test(
-    'once pruned the decision still offers its try, and the run object says the prune, waits on nobody and has no try coming',
+    'once pruned the decision still offers its answer, and the run object says the prune, waits on nobody and has no try coming',
     async () => {
       settledTask('t-d10-implement', blocked);
       writeRun({ id: 'r-d10', repo, baseRef: base, steps: { implement: { taskId: 't-d10-implement', branch }, review: { taskId: null } } });
@@ -368,7 +368,7 @@ describe("a run's decision on the api, and the run object beside it: one reading
       plantMarker(root, 'r-d10', 'pruned', JSON.stringify(pruned));
       assert.deepEqual(
         (await decidable('r-d10')).commands.map((c) => c.command),
-        ['nemia retry r-d10 implement'],
+        ["nemia retry r-d10 implement --message '<answer>'"],
       );
       const page = await detailOf('r-d10');
       assert.deepEqual(

@@ -202,7 +202,7 @@ describe('a run at its gate: `to decide` says the approval on the list and the p
       );
       assert.deepEqual(
         commands.slice(0, 2).map((c) => c.command),
-        [`nemia approve r-ending implement`, `nemia retry r-ending implement --message "<objection>"`],
+        [`nemia approve r-ending implement`, `nemia retry r-ending implement --message '<objection>'`],
       );
       assert.deepEqual(
         standings.map((b) => [b.branch, b.where]),

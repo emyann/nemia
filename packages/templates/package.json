@@ -9,13 +9,13 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "agent-orchestrator": "*"
+    "agent-orchestrator": "*",
+    "objects": "*"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^26.6.12",
     "js-yaml": "^4.3.2",
-    "objects": "*",
     "test-kit": "*",
     "vite-plus": "1.10.0"
   }

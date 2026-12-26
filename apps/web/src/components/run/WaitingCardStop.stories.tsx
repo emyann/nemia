@@ -25,8 +25,15 @@ const meta: Meta<typeof Stopped> = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Where the page is narrow. */
-export const Narrow: Story = { args: { width: 360 } };
+/** Where the page is narrow: the steps scroll in their own box, whose edge fades where more of them lies beyond it. */
+export const Narrow: Story = {
+  args: { width: 360 },
+  play: async (context) => {
+    await meta.play?.(context);
+    const rail = context.canvasElement.querySelector<HTMLElement>('[data-scrolls]')!;
+    await expect(getComputedStyle(rail).maskImage, 'the edge it is cut at fades').toContain('linear-gradient');
+  },
+};
 
 /** Where the page is wide. */
 export const Wide: Story = { args: { width: 760 } };

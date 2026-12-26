@@ -291,7 +291,13 @@ const PLANNED_VIEW = {
   },
 };
 
-/** The same with the approach placed by its name, so it is headed, and the risks in a group, under a title written out. */
+/** A view of the risks alone. */
+export const RISKS_VIEW = {
+  ...PLANNED_VIEW,
+  elements: { ...PLANNED_VIEW.elements, root: { type: 'Stack', props: {}, children: ['risks'] } },
+};
+
+/** The gate's first view with the approach placed by its name, so it is headed, and the risks in a group, under a title written out. */
 export const NAMED_VIEW = {
   root: 'root',
   elements: {

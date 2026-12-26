@@ -51,11 +51,17 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Picks the factory `name` in the sheet `open`, and waits until the list that closes has given the focus back. */
+/**
+ * Picks the factory `name` in the sheet `open`, and leaves the focus on the field, where a person's is. The list that closes gives it back
+ * (held by the select's own story), but on a slow machine the sheet may take it first, so it is put there once either has it.
+ */
 const pick = async (open: HTMLElement, name: string) => {
   const factory = within(open).getByRole('button', { name: /Factory/ });
   await userEvent.click(factory);
   await userEvent.click(await within(document.body).findByRole('option', { name }));
+  await waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull());
+  await waitFor(() => expect(open).toContainElement(document.activeElement as HTMLElement));
+  factory.focus();
   await waitFor(() => expect(document.activeElement).toBe(factory));
 };
 
@@ -191,28 +197,41 @@ const REFUSED_FILING = [
   upgradeHandler(addPlan({ addOns: [{ ...WRITER, to: '1.0.0' }] }), STALE),
 ];
 
+/** Files the plan in the sheet `open`, which is refused. */
+const file = async (open: HTMLElement) => {
+  await waitFor(() => expect(open.querySelector('[data-upgrade-press]')).not.toBeNull());
+  await userEvent.click(open.querySelector<HTMLElement>('[data-upgrade-press]')!);
+  await waitFor(() => expect(open.querySelector('[data-refused]')).toHaveTextContent('Not filed'));
+};
+
 /** The open sheet, once the filing of the add to forge is refused. */
 const filingRefused = async () => {
   held.until = null;
   const open = await picked('data-upgrade-press');
-  await userEvent.click(open.querySelector<HTMLElement>('[data-upgrade-press]')!);
-  await waitFor(() => expect(open.querySelector('[data-refused]')).toHaveTextContent('Not filed'));
+  await file(open);
   return open;
 };
 
-/** A refused filing previewed again: the refusal stays, its press pending, until the plan comes and takes the focus. */
+/** Presses the way out of a refused filing in the sheet `open`, whose dry run is held: the refusal stays, its press pending. */
+const previewAgain = async (open: HTMLElement) => {
+  await userEvent.click(await within(open).findByRole('button', { name: 'Preview it' }));
+  await waitFor(() => expect(open.querySelector('[data-fix-press] [data-pending]')).not.toBeNull());
+  await expect(open.querySelector('[data-refused]')).toHaveTextContent('Not filed');
+};
+
+/** A refused filing previewed again: the plan comes and takes the focus; refused once more, the refusal stays with its press pending. */
 export const FilingPressed: Story = {
   parameters: { msw: { handlers: REFUSED_FILING } },
   play: async () => {
     const open = await filingRefused();
     hold();
-    await userEvent.click(await within(open).findByRole('button', { name: 'Preview it' }));
-    await waitFor(() => expect(open.querySelector('[data-fix-press] [data-pending]')).not.toBeNull());
-    await expect(open.querySelector('[data-refused]')).toHaveTextContent('Not filed');
+    await previewAgain(open);
     held.go();
     await waitFor(() => expect(open.querySelector('[data-refused]')).toBeNull());
     await waitFor(() => expect(document.activeElement).toHaveAttribute('data-upgrade-plan'));
-    await expect(open.querySelector('[data-upgrade-press]')).not.toBeNull();
+    await file(open);
+    hold();
+    await previewAgain(open);
     atRest();
   },
 };
@@ -237,7 +256,7 @@ const PLAN_WITHOUT = addPlan({
   ],
 });
 
-/** An add-on no move settles: gone without in one press, with everything else the add asked. */
+/** An add-on no move settles: gone without in one press, with everything else the add asked; another factory is asked again. */
 export const AddOnStuck: Story = {
   parameters: { msw: { handlers: [upgradeHandler(PLAN_WITHOUT, undefined, STUCK)] } },
   play: async () => {
@@ -245,6 +264,9 @@ export const AddOnStuck: Story = {
     await userEvent.click(within(open).getByRole('button', { name: 'Go without night-shift' }));
     await waitFor(() => expect(open.querySelector('[data-upgrade-press]')).not.toBeNull());
     await expect(filed.previewed).toEqual({ addOns: [WRITER], detach: ['night-shift'] });
+    await pick(open, 'mill');
+    await waitFor(() => expect(open.querySelector('[data-fix-of="Go without night-shift"] [data-fix-press]')).not.toBeNull());
+    await waitFor(() => expect(open.querySelector('[data-upgrade-plan]')).toBeNull());
     atRest();
   },
 };

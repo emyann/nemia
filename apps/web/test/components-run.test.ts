@@ -543,6 +543,14 @@ test("runAsksOf: a line per ask, each of its kind and step — the result to dec
     'a loop out of rounds asks, though none of the five says what: its part answers it',
   );
   assert.ok(runAsksOf(exhausted)[0].line.length > 0, 'and says it in words');
+  const blocker = { reason: 'CheckFailed' as const, message: 'Its branch is behind.', remedies: [], pressable: true };
+  const failing = needing('failed ✗ check (exit 1)', {}, { waitingOnYou: [] });
+  const stopped = runAsksOf({ ...failing, steps: [{ ...failing.steps[0], blocker }] });
+  assert.deepEqual(
+    stopped.map(({ kind, line }) => [kind, line]),
+    [['stop', blocker.message]],
+    'a step the api says what stops is said in those words',
+  );
   const asked = needing('failed ✗ check (exit 1)', {}, { waitingOnYou: [] });
   const tried = {
     ...asked,

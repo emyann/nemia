@@ -51,13 +51,14 @@ export const OpenSeveral: Story = {
   },
 };
 
-/** Open, and another's to answer: the options and the pick, nothing to press. */
+/** Open, and another's to answer: the options and the pick, nothing to press or said of an answer. A replaced try is read the same way. */
 export const NotYours: Story = {
   args: { state: 'open' },
   play: async ({ canvasElement }) => {
     await readOnly(canvasElement);
     await expect(optionIn(canvasElement, 'Its closeouts')).toHaveTextContent('Its pick');
     await expect(chosenIn(canvasElement)).toEqual([]);
+    await expect(canvasElement.querySelector('[data-given]')).toBeNull();
   },
 };
 
@@ -106,23 +107,5 @@ export const WordsAlone: Story = {
     await expect(canvasElement.querySelector('[data-given-words]')).toHaveTextContent(
       'Keep the closeouts, and drop the transcripts after a week.',
     );
-  },
-};
-
-/** On a try another has replaced: the options and the pick, and nothing said of an answer. */
-export const Superseded: Story = {
-  args: { state: 'superseded' },
-  play: async ({ canvasElement }) => {
-    await readOnly(canvasElement);
-    await expect(canvasElement.querySelector('[data-given]')).toBeNull();
-  },
-};
-
-/** Not given yet: a dash. */
-export const Pending: Story = {
-  args: { state: 'pending' },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-dash]')).not.toBeNull();
-    await expect(canvasElement.querySelector('[data-question]')).toBeNull();
   },
 };

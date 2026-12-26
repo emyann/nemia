@@ -58,7 +58,7 @@ export const WithHelpAndEnd: Story = {
 
 /** A field with text fixed ahead of what is typed, which its value does not hold; a long one is cut to half the field. */
 export const Lead: Story = {
-  args: { label: 'region=text', lead: 'region=' },
+  args: { label: 'region', lead: 'region=' },
   render: (args) => (
     <div style={{ ...ON_PLAIN, width: 360 }} className="space-y-4">
       <CutTextField {...args} />
@@ -66,7 +66,7 @@ export const Lead: Story = {
     </div>
   ),
   play: async ({ canvasElement, userEvent }) => {
-    const field = within(canvasElement).getByRole('textbox', { name: 'region=text' });
+    const field = within(canvasElement).getByRole('textbox', { name: 'region' });
     await userEvent.type(field, 'eu');
     await expect(field).toHaveValue('eu');
     const lead = canvasElement.querySelector('[data-field-lead]')!.getBoundingClientRect();

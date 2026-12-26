@@ -87,9 +87,9 @@ export function GateHandsOn({
       {view === undefined ? (
         <PlainForm gave={gave} />
       ) : (
-        <div data-gate-view className="@container/view">
+        <Body size="medium" component="div" data-gate-view className="@container/view">
           <ViewNode view={view} at={view.root} context={context} />
-        </div>
+        </Body>
       )}
       <CutButton
         quiet

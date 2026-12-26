@@ -248,7 +248,6 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
           multiline
           value={message}
           onChange={setMessage}
-          placeholder={words.placeholder}
           supportingText={words.placeholder}
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -295,7 +294,6 @@ export function Continue({ runId, step, line }: { runId: string; step: string; l
           multiline
           value={message}
           onChange={setMessage}
-          placeholder={OFFERS.continue.placeholder}
           supportingText={OFFERS.continue.placeholder}
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

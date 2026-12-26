@@ -23,7 +23,7 @@ import {
 } from '../src/lib/status.ts';
 import type { StepPhase, StepReason } from 'objects';
 import type { StepCodes } from '../src/lib/status.ts';
-import { container, meaningOf } from '../src/lib/meaning.ts';
+import { container, edged, meaningOf } from '../src/lib/meaning.ts';
 import { HELD_TO_COME, PAUSED, PERSON, stateWordsOf } from '../src/lib/words.ts';
 import { isLive, movingInto } from '../src/lib/canvas.ts';
 
@@ -367,7 +367,8 @@ describe("the meanings of a state's colour: one thing each, the look's meanings 
       }),
     );
     assert.match(onYou, /data-on-you="true"/);
-    assert.equal(wears(tokensOf(onYou), container.yours), true, 'a wait only a person ends reads yours');
+    assert.equal(wears(tokensOf(onYou), edged.yours), true, 'a wait only a person ends reads yours');
+    assert.equal(wears(tokensOf(onYou), container.grey), false, 'and is not at rest');
     assert.match(onYou, /<a [^>]*href="\/runs\/a-1"[^>]*>a-1<\/a>/, 'a run the store has is linked to its page');
     assert.doesNotMatch(onYou, /href="\/runs\/a-2"/, 'a missing run is named, not linked');
     assert.match(onYou, /<span[^>]*>a-2<\/span>/, 'and still named');

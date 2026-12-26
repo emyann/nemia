@@ -1,7 +1,7 @@
 import type { RunView } from '@/lib/api/judged';
 import type { RunGraph } from '@/lib/api/graph';
 import type { NodeKind, ObjectGraph, WaitOn } from 'objects';
-import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useRef, type CSSProperties, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { edgesOf } from '@/lib/canvas';
 import {
@@ -34,6 +34,7 @@ import { CutTag } from './CutTag';
 import { Glyph } from './Glyph';
 import { Told } from './HeldTooltip';
 import { JoinBars, JoinLines } from './JoinMark';
+import { fadeOf, useScrolls, type Beyond, type Stretch } from './markScroll';
 import { cn, focusRing } from '@/components/ui/ds/utils';
 
 /** What a run's graph says under a step's node at M: its agent, and a line of its own, its time and cost. */
@@ -808,54 +809,35 @@ function Starts({ starts, y, reach, size }: { starts: readonly MarkStart[]; y: n
   );
 }
 
-/** Whether the box scrolls sideways, as its room changes: a box that does is reached by the keyboard, so its whole can be scrolled to. */
-function useScrolls(content: number) {
-  const box = useRef<HTMLDivElement>(null);
-  const [scrolls, setScrolls] = useState(false);
-  const [more, setMore] = useState({ before: false, after: false });
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return undefined;
-    const read = () => {
-      const past = content - el.clientWidth;
-      setScrolls(past > 1);
-      setMore({ before: el.scrollLeft > 1, after: el.scrollLeft < past - 1 });
-    };
-    read();
-    const watch = new ResizeObserver(read);
-    watch.observe(el);
-    el.addEventListener('scroll', read, { passive: true });
-    return () => {
-      watch.disconnect();
-      el.removeEventListener('scroll', read);
-    };
-  }, [content]);
-  return { box, scrolls, more };
-}
+/** What a node's outline takes beyond its half width, in pixels. */
+const OUTLINE = 2;
+
+/**
+ * Where the first step of a run's mark that waits on the person stands, its name with it: from half a column before it to half a column
+ * after, or to the mark's end where its name stands at its side. None where no step waits on them.
+ */
+const yoursAt = (facts: Facts, size: MarkSize) => {
+  const one = facts.layout.points.find((point) => facts.at.get(point.name)?.mark === 'yours');
+  if (!one) return null;
+  const { px, k } = GEOMETRY[size];
+  const side = { from: Math.floor(one.x - HALF_WIDTH[one.kind] * k) - OUTLINE, to: Infinity };
+  return (one.label === 'side' ? side : { from: one.x - px / 2, to: one.x + px / 2 }) satisfies Stretch;
+};
 
 /**
  * The style of the box a mark scrolls in: its top room grown so the first row stands `rowAt` pixels from the top where that is given, and
- * for a workflow's mark its edges fading where more lies beyond them.
+ * its edges fading where more lies beyond them.
  */
-const boxStyle = (workflow: boolean, more: { before: boolean; after: boolean }, rowAt: number | undefined, rootY: number) =>
+const boxStyle = (more: Beyond, rowAt: number | undefined, rootY: number) =>
   ({
     ...(rowAt === undefined ? {} : { paddingTop: 12 + Math.max(0, rowAt - rootY) }),
-    ...(workflow ? fadeOf(more) : {}),
+    ...fadeOf(more),
   }) satisfies CSSProperties;
 
 /** Where the first node of a workflow's mark stands, or the middle of its left edge where it is none. */
 const rootOf = (workflow: GraphWorkflow | undefined, layout: Facts['layout']) => {
   const root = layout.points.find((point) => point.name === workflow?.graph.roots[0]);
   return { x: root?.x ?? 0, y: root?.y ?? layout.height / 2, half: root ? HALF_WIDTH[root.kind] : 0 };
-};
-
-/** The width an edge fades over where a workflow's mark scrolls, in pixels. */
-const FADE = 28;
-
-/** A mask that fades the edge of a box where more of it lies beyond that edge: the sign it scrolls. */
-const fadeOf = (more: { before: boolean; after: boolean }) => {
-  const mask = `linear-gradient(to right, ${more.before ? 'transparent' : 'black'} 0, black ${FADE}px, black calc(100% - ${FADE}px), ${more.after ? 'transparent' : 'black'} 100%)`;
-  return more.before || more.after ? ({ maskImage: mask, WebkitMaskImage: mask } satisfies CSSProperties) : undefined;
 };
 
 /**
@@ -887,7 +869,8 @@ const fitted = (run: GraphRun, size: MarkSize, width: number) => {
  * A small graph drawn one way everywhere, at `size` `xs` (no names), `s` (names in small caps, an end of the graph named at its side)
  * or `m` (names, what is under each, what each lane hands on, rounds). Given a `workflow` alone it draws the shape in ink; given a `run`
  * it paints each node by its mark (`stepMark`, `markPaint`) on the same layout (`markLayout`, `lib/graphMark.ts`), whole and at its
- * natural width: nothing is folded, and a graph wider than its room scrolls inside its box. Each kind has its outline (a step a diamond,
+ * natural width: nothing is folded, and a graph wider than its room scrolls inside its box, whose edges fade where more lies beyond them
+ * and which starts at the step that waits on the person. Each kind has its outline (a step a diamond,
  * a condition a circle, a workflow two chevrons named by the workflow it starts, a card a tray, a command a cut square, a wait an
  * hourglass), a gate a tick, a node that runs once for each item stacked, a loop above the row with its count. At `m` a lane says its
  * route's word or the field it hands on, with the count of a list, and a node that acts on a list says under its name what it made; at
@@ -927,7 +910,7 @@ function GraphMarkAt({ props }: { props: GraphMarkProps }) {
   const { layout } = facts;
   const g = GEOMETRY[size];
   const startsDrawn = (props.starts?.length ?? 0) > 0 && size !== 'xs';
-  const { box, scrolls, more } = useScrolls(layout.width + (startsDrawn ? START_ROOM[size] : 0));
+  const { box, scrolls, more } = useScrolls(layout.width + (startsDrawn ? START_ROOM[size] : 0), yoursAt(facts, size));
   const root = rootOf(props.workflow, layout);
   return (
     <div className={cn('flex min-w-0 max-w-full flex-col gap-1', className)}>
@@ -937,7 +920,7 @@ function GraphMarkAt({ props }: { props: GraphMarkProps }) {
         tabIndex={scrolls ? 0 : undefined}
         data-scrolls={scrolls ? '' : undefined}
         className={cn('-my-3 max-w-full overflow-x-auto py-3', startsDrawn && 'flex', scrolls && focusRing())}
-        style={boxStyle(props.workflow !== undefined, more, props.rowAt, root.y)}
+        style={boxStyle(more, props.rowAt, root.y)}
       >
         {props.starts && props.starts.length > 0 && size !== 'xs' && (
           <Starts starts={props.starts} y={root.y} reach={root.x - root.half * g.k} size={size} />

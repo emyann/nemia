@@ -97,7 +97,7 @@ export const NeedsAddOns: Story = {
   play: async () => {
     const sheet = await needing();
     await expect(sheet.querySelector('[data-blocked-message]')).toHaveTextContent('weigh-twice 2.0.0 → 2.2.0');
-    await expect(sheet.querySelector('[data-refused]')).toHaveTextContent('mill --add-on inspect --add-on night-shift');
+    await expect(sheet.querySelector('[data-refused]')).toHaveTextContent('upgrade forge --add-on inspect --add-on night-shift');
     await expect(sheet.querySelector('[data-upgrade-press]')).toBeNull();
   },
 };

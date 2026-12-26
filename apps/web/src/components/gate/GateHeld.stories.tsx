@@ -10,6 +10,7 @@ import { clientFor } from '../../../.storybook/fixtures/runPage';
 import { NOW } from '../../../.storybook/fixtures/steps';
 import { signedIn } from '../../../.storybook/gateRole';
 import { optionIn } from '../../../.storybook/questionsAt';
+import { TryPicker } from '../step/part/TryPicker';
 import { Gate } from './Gate';
 import { GateAside } from './GateAside';
 import { GateHeld } from './GateHeld';
@@ -37,6 +38,7 @@ function Page({ olderShown }: { olderShown: boolean }) {
             Next try
           </Button>
         </ButtonGroup>
+        {olderShown && <TryPicker step={design.name} tries={design.tries} shown={older.shown} />}
         {open && <Gate run={run} step={olderShown ? older : design} place="page" now={NOW} />}
       </div>
     </QueryClientProvider>
@@ -73,7 +75,8 @@ export const KeptForItsTry: Story = {
 /** While the page shows an older try, the gate still asks what the try that stands asks. */
 export const OlderTryShown: Story = {
   args: { olderShown: true },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole('radio', { name: 'try 1' })).toBeChecked();
     await expect(canvasElement.querySelectorAll('fieldset[data-question]').length).toBe(1);
     await expect(optionIn(canvasElement, 'Its closeouts')).toHaveAttribute('data-selected', 'true');
   },

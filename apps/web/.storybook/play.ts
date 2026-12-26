@@ -202,3 +202,31 @@ export async function fillsItsBox(user: { click: (element: Element) => Promise<v
   await user.click(met!);
   await expect(input).toHaveFocus();
 }
+
+/** What a box that scrolls by whole pixels leaves of a text whose width is none: under half a pixel. */
+const PART_OF_A_PIXEL = 0.5;
+
+/** The width the edges of a run graph's box fade over, in pixels, as its mask says it. */
+const fadesOver = (box: HTMLElement) =>
+  Math.max(...[...getComputedStyle(box).maskImage.matchAll(/([0-9.]+)px/g)].map(([, width]) => Number(width)));
+
+/**
+ * That the step waiting on the person is seen on a run's graph wherever its box is cut: the step and its whole name stand inside the
+ * box, clear of each edge that fades, with nobody having scrolled it.
+ * @param root What holds the one graph.
+ * @param step The step that waits.
+ */
+export async function waitingStepSeen(root: HTMLElement, step: string) {
+  const box = root.querySelector<HTMLElement>('[data-scrolls]')!;
+  const room = box.getBoundingClientRect();
+  const past = box.scrollWidth - box.clientWidth;
+  const fade = fadesOver(box);
+  const left = room.left + (box.scrollLeft > 1 ? fade : 0) - PART_OF_A_PIXEL;
+  const right = room.right - (box.scrollLeft < past - 1 ? fade : 0) + PART_OF_A_PIXEL;
+  await expect(box.querySelector(`[data-step="${step}"]`), 'the step waits on the person').toHaveAttribute('data-mark', 'yours');
+  for (const part of [`[data-step="${step}"] [data-node]`, `[data-named="${step}"] > *`]) {
+    const at = box.querySelector(part)!.getBoundingClientRect();
+    await expect(at.left, `${part} starts clear of the edge`).toBeGreaterThanOrEqual(left);
+    await expect(at.right, `${part} ends clear of the edge`).toBeLessThanOrEqual(right);
+  }
+}

@@ -28,9 +28,11 @@ export const SettingsAsked: Story = {
   ...newer(1000, upgradePlan(), undefined, UNSET),
   play: async ({ canvasElement, userEvent }) => {
     await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
-    await expect(within(canvasElement).getByRole('textbox', { name: 'region=text' })).toHaveValue('');
+    await expect(within(canvasElement).getByRole('textbox', { name: 'region' })).toHaveValue('');
     await expect(within(canvasElement).getByRole('button', { name: 'Set region' })).toBeDisabled();
-    await expect(within(canvasElement).getByText(/ mill --to 2\.1\.0 --set 'region=<text>' --dry-run$/)).toBeVisible();
+    await expect(canvasElement.querySelector('[data-fix-of="Set region"] [data-run-id]')).toHaveTextContent(
+      / upgrade nemia --to 2\.1\.0 --set 'region=<text>' --dry-run$/,
+    );
     await fits(canvasElement);
   },
 };
@@ -45,7 +47,7 @@ export const SettingsGiven: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const view = within(canvasElement);
     await pressed(canvasElement, userEvent, 'data-upgrade-preview-press', 'data-fix-press');
-    await userEvent.type(view.getByRole('textbox', { name: 'region=text' }), 'eu');
+    await userEvent.type(view.getByRole('textbox', { name: 'region' }), 'eu');
     await userEvent.click(view.getByRole('button', { name: 'Set region' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-fix-of="Set region"]')).toBeNull());
     await expect(filed.previewed).toEqual({ to: '2.1.0', sets: ['region=eu'] });
@@ -59,7 +61,7 @@ export const SettingsGiven: Story = {
   },
 };
 
-/** A filing refused since its plan has moved: the plan goes, and one press previews the same upgrade again. */
+/** A filing refused since its plan has moved: the plan goes, and one press previews the same upgrade again, whose filing is refused too. */
 export const FilingRefused: Story = {
   args: { width: 1000 },
   ...newer(1000, upgradePlan(), STALE),
@@ -72,5 +74,7 @@ export const FilingRefused: Story = {
     await pressed(canvasElement, userEvent, 'data-fix-press', 'data-upgrade-plan');
     await expect(filed.previewed).toEqual({ to: '2.1.0' });
     await expect(canvasElement.querySelector('[data-refused]')).toBeNull();
+    await pressed(canvasElement, userEvent, 'data-upgrade-press', 'data-fix-press');
+    await expect(canvasElement.querySelector('[data-refused]')).toHaveTextContent('Not upgraded');
   },
 };

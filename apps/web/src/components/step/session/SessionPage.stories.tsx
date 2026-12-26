@@ -5,6 +5,7 @@ import type { StepTranscript } from 'objects';
 import { transcriptPath } from '@/lib/api/steps';
 import { unread } from '@/lib/following';
 import type { RunDetail } from '@/lib/runView';
+import { FACTORY } from '../../../../.storybook/fixtures/proposals';
 import { CODES, PLAN, runOf, stepOf, tryOf } from '../../../../.storybook/fixtures/steps';
 import { saysReading } from '../../../../.storybook/unread';
 import { Session, SessionBody } from './SessionPage';
@@ -12,8 +13,11 @@ import { Session, SessionBody } from './SessionPage';
 /** A step tried again, its second try's session at work. */
 const AT_WORK = runOf(stepOf(CODES.work, [tryOf(1, CODES.refused, true, PLAN, false), tryOf(2, CODES.work, false, null)]));
 
-/** The step signed off, its session ended. */
-const ENDED = runOf(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]));
+/** The step signed off, its session ended, in a factory with a name. */
+const ENDED = { ...runOf(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)])), factory: FACTORY } satisfies RunDetail;
+
+/** The address of that run's step, under its factory. */
+const ENDED_STEP = `/factories/${FACTORY}/runs/r-1/steps/design`;
 
 /** A command at work: a task of it filed and started, and no session. */
 const COMMAND = (() => {
@@ -131,13 +135,23 @@ export const AtWork: Story = {
 /** At work on a phone: the header wraps, and the composer stays in view. */
 export const AtWorkNarrow: Story = { ...AtWork, args: { run: AT_WORK }, render: column(360) };
 
-/** Ended: a band says nothing more arrives, no composer, and the closeout leads to what the current try said on the step's page. */
+/**
+ * Ended, in a factory: a band says nothing more arrives, no composer, and the closeout leads to what the current try said on the step's
+ * page. The trail names the factory, its runs, the run, the step and the session, and each way to the step stays under the factory and
+ * keeps the tries the address shows.
+ */
 export const Ended: Story = {
   tags: ['network'],
   args: { run: ENDED },
-  parameters: { at: '/runs/r-1/steps/design/session?try=design:1,plan:2', msw: { handlers: ended } },
+  parameters: { at: `${ENDED_STEP}/session?try=design:1,plan:2`, msw: { handlers: ended } },
   play: async ({ canvasElement, canvas }) => {
-    await expect(await canvas.findByRole('link', { name: 'Read it' })).toHaveAttribute('href', '/runs/r-1/steps/design?try=plan%3A2#said');
+    await expect(await canvas.findByRole('link', { name: 'Read it' })).toHaveAttribute('href', `${ENDED_STEP}?try=plan%3A2#said`);
+    const trail = within(canvas.getByRole('navigation', { name: 'Where you are' }));
+    const levels = trail.getAllByRole('listitem').map((level) => level.textContent);
+    await expect(levels).toEqual([FACTORY, 'Runs', expect.any(String), 'design', 'Session']);
+    const kept = `${ENDED_STEP}?try=design%3A1%2Cplan%3A2`;
+    await expect(trail.getByRole('link', { name: 'design' }), "the trail's step leads to its page").toHaveAttribute('href', kept);
+    await expect(canvas.getByRole('link', { name: 'Open the step' }), 'and so does the way back').toHaveAttribute('href', kept);
     await expect(canvasElement.querySelector('[data-band="stopped"]')).toBeVisible();
     await expect(canvas.queryByRole('textbox'), 'no composer').toBeNull();
     await expect(canvas.queryByText('following live')).toBeNull();

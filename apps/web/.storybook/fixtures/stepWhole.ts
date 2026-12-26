@@ -8,7 +8,8 @@ import { FACTORY } from './proposals';
 import { asking, budgets, gateRun, KEEP } from './gate';
 import { INTENT } from './closeout';
 import { specOf } from './side';
-import { CODES, measured, NOW, PLAN, runOf, stepOf, tryOf, waitingTry, waitNode } from './steps';
+import { CHOICE, CHOICE_GRAPH, choiceAt } from './nodes';
+import { CODES, conditionCheck, measured, NOW, PLAN, runOf, stepOf, tryOf, waitingTry, waitNode } from './steps';
 import { PAGE_PICTURE, PHONE_PICTURE } from '../../src/components/look/stories.fixture';
 
 /** A closeout of `output`, each field of the schema `schema`. */
@@ -208,6 +209,65 @@ const approved = {
   },
 } as StepView;
 
+/** A step `name` its condition passed by, as it took `route`. */
+const passedBy = (name: string, route: string) =>
+  ({
+    ...toCome(name, 'builder', [], null),
+    phase: 'stopped',
+    reason: 'Skipped',
+    message: `skipped (${CHOICE}: ${route})`,
+    route: { kind: 'skipped', condition: CHOICE, route },
+  }) satisfies StepView;
+
+/** A run whose condition took `route`: what each of its routes may start, those it did not take passed by. */
+const chosen = (route: 'small' | 'nothing' | 'large', by: 'table' | 'person' = 'table') => {
+  const takes: Record<string, readonly string[]> = { build: ['small'], notes: ['small', 'large'], split: ['large'] };
+  const after = Object.entries(takes).map(([name, routes]) =>
+    routes.includes(route) ? toCome(name, 'builder', ['spec'], null) : passedBy(name, route),
+  );
+  const run = lineOf([design, choiceAt({ kind: 'took', route, by }), ...after]);
+  return { ...run, graph: { ...run.graph, ...CHOICE_GRAPH } } satisfies RunDetail;
+};
+
+/** A run whose condition stands as `choice`, after `before`, with what its routes may start as `after` has each. */
+const choosing = (before: StepView, choice: StepView, after: (name: string) => StepView) => {
+  const run = lineOf([before, choice, ...['build', 'notes', 'split'].map(after)]);
+  return { ...run, waitingOnYou: choice.approve ? [CHOICE] : [], graph: { ...run.graph, ...CHOICE_GRAPH } } satisfies RunDetail;
+};
+
+/** A condition whose judge signed off with the route it proposes, at its gate. */
+const proposing = {
+  ...stepOf(CODES.gate, [tryOf(1, CODES.gate, true, closeoutOf('The change is in three parts.', {}, {}))], true),
+  name: CHOICE,
+  gate: { awaiting: true, approval: null },
+  route: { kind: 'proposes', route: 'large', by: 'judge' },
+} satisfies StepView;
+
+/** `step` passed by as everything before it was, so with no route to name. */
+const passedOver = (step: StepView) => ({ ...step, phase: 'stopped', reason: 'Skipped', message: 'skipped', tries: [] }) satisfies StepView;
+
+/** What each condition of a wait that passed says, and when. */
+const SAID = {
+  turn: { reason: 'Parallel', message: 'No slot: the runs go side by side.', at: '2026-10-12T17:06:40.000Z' },
+  ci: { reason: 'Passed', message: 'Every test of #1900 passed.', subject: '#1900', link: 'https://git.example.com/acme/shop/pull/1900', at: '2026-10-12T17:06:50.000Z' },
+  merged: { reason: 'Merged', message: '#1900 is merged with a merge commit.', at: '2026-10-12T17:07:10.000Z' },
+  'base-ci': { reason: 'Passed', message: 'Every test passed after the merge.', at: '2026-10-12T17:10:30.000Z' },
+};
+
+/** A wait that passed on its try `at`. */
+const passedOn = (at: 1 | 2) => {
+  const message = 'every condition is met';
+  const tries = [1, 2].slice(0, at).map((n) => ({ ...waitingTry(), ...CODES.succeeded, try: n, current: n === at, message }));
+  const node = waitNode(stepOf(CODES.succeeded, tries), { turn: 'True', ci: 'True', merged: 'True', 'base-ci': 'True' }, SAID);
+  return { ...node, message } satisfies StepView;
+};
+
+/** The design step signed off, whose check waits on a condition. */
+const judged = (() => {
+  const check = conditionCheck('ci', 'Unknown', { reason: 'Running', message: 'The tests are still at work.' });
+  return { ...stepOf(CODES.checking, [tryOf(1, CODES.checking, true, null)]), checks: [check], check } satisfies StepView;
+})();
+
 /** The step's page in each place a step stands: the run, and the step whose page it is. */
 export const PAGES = {
   closeout: { run: lineOf([intake, design, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
@@ -220,9 +280,20 @@ export const PAGES = {
   findings: { run: REVIEWS, step: 'review' },
   twoMakers: { run: REVIEWS, step: 'respond' },
   waiting: {
-    run: lineOf([design, waitNode(stepOf(CODES.checking, [waitingTry()]), { turn: 'True', ci: 'False', merged: 'Unknown' })], { land: 'condition' }),
+    run: lineOf([design, waitNode(stepOf(CODES.checking, [waitingTry()]), { turn: 'True', ci: 'False', merged: 'Unknown' })], { land: 'wait' }),
     step: 'land',
   },
+  waited: { run: lineOf([design, passedOn(1)], { land: 'wait' }), step: 'land' },
+  waitedAgain: { run: lineOf([design, passedOn(2)], { land: 'wait' }), step: 'land' },
+  routed: { run: chosen('small'), step: CHOICE },
+  routedToEnd: { run: chosen('nothing'), step: CHOICE },
+  routedByHand: { run: chosen('large', 'person'), step: CHOICE },
+  proposed: { run: choosing(design, proposing, (name) => toCome(name, 'builder', ['spec'], null)), step: CHOICE },
+  passedBy: {
+    run: choosing(passedOver(toCome('design', 'architect', [], 'spec')), passedOver(choiceAt(null)), (name) => passedOver(toCome(name, 'builder', [], null))),
+    step: CHOICE,
+  },
+  checking: { run: lineOf([judged, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
   unreadable: { run: lineOf([intake, garbled]), step: 'design' },
   heavy: { run: lineOf([design, heavy, toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
   approved: { run: lineOf([intake, approved, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },

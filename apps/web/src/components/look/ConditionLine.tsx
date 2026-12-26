@@ -16,8 +16,11 @@ const HUES: Record<Exclude<WaitTone, 'unwritten'>, Hue> = { atWork: 'alive', goo
 /** How a word of the line is cut where it has no room, its whole text its title. */
 const CUT = 'min-w-0 truncate';
 
-/** The condition's state: its word as the writer gave it, in the tone of its status; an outlined tag while nothing is written. */
-function StateWord({ line }: { line: WaitLine }) {
+/**
+ * The condition's state: its word as the writer gave it, in the tone of its status; an outlined tag while nothing is written.
+ * @param props.line The condition, as its line reads it (`waitLineOf`).
+ */
+export function ConditionTag({ line }: { line: WaitLine }) {
   if (line.tag === null || line.tone === null) return null;
   return line.tone === 'unwritten' ? (
     <Tag data-condition-tag={line.tag} data-tone={line.tone} variant="outlined" className="shrink-0">
@@ -36,8 +39,12 @@ function StateWord({ line }: { line: WaitLine }) {
   );
 }
 
-/** What the condition is about: the link that opens it, its text alone where it has none or the line is `still`; nothing without either. */
-function Subject({ line, still }: { line: WaitLine; still: boolean }) {
+/**
+ * What the condition is about: the link that opens it, its text alone where it has none or the line is `still`; nothing without either.
+ * @param props.line The condition, as its line reads it (`waitLineOf`).
+ * @param props.still Whether the line holds nothing to press.
+ */
+export function ConditionSubject({ line, still = false }: { line: WaitLine; still?: boolean }) {
   if (line.link === null || still)
     return line.subject === null ? null : (
       <Body size="small" component="span" data-condition-subject title={line.subject} className={CUT}>
@@ -116,8 +123,8 @@ export function ConditionLine({
         >
           {line.name}
         </Body>
-        <StateWord line={line} />
-        <Subject line={line} still={still} />
+        <ConditionTag line={line} />
+        <ConditionSubject line={line} still={still} />
       </span>
       {brief && <Brief said={brief} still={still} />}
       {offer && (

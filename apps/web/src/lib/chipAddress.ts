@@ -1,7 +1,7 @@
 /**
  * The chip a step's page shows, kept in its address (`?chip=<chip>`): validated by the step's two routes (`chipSearch`), written by a
  * press or a link (`setChip`), and how each chip is written: a thing the step takes, by who made it (`inChip`), a chip of its closeout's
- * view, by its key (`outChip`), one Nemia adds after those (`ownChip`, told apart by a `+` from any node an author names), the thing the
+ * view, by its key (`outChip`), one Nemia adds beside those (`ownChip`, told apart by a `+` from any node an author names), the thing the
  * step makes, whichever chip holds it (`thingChip`), and the page's own views (`PAGE_VIEWS`). A chip the page does not offer is the page's
  * to pass over (`chipShown`). Pure.
  */
@@ -34,6 +34,9 @@ export function setChip<S extends { chip?: string }>(search: S, chip: string | n
  */
 export const inChip = (from: string | null, thing: string) => `in:${from ?? ''}/${thing}`;
 
+/** What a node that decides or waits shows on a chip of its own, before any of a closeout: its route, or its conditions. */
+export type NodeChip = 'route' | 'conditions';
+
 /**
  * The chip of a part of the closeout's view.
  * @param key The part's key in the view.
@@ -59,4 +62,4 @@ export const thingOf = (chip: string) => (chip.startsWith(THING) ? chip.slice(TH
  * The chip of what a closeout hands on beside its fields.
  * @param of What it is of.
  */
-export const ownChip = (of: OwnChip['of']) => `out:+${of}`;
+export const ownChip = (of: OwnChip['of'] | NodeChip) => `out:+${of}`;

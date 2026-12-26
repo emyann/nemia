@@ -21,6 +21,8 @@ export const contextOf = ({
       changes: null,
       asks: null,
       files: [],
+      route: null,
+      conditions: null,
       ...data,
     },
     does: { answer: null, readAll: null, ...does },

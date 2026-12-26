@@ -3,7 +3,7 @@
  */
 import type { StepCloseout, StepTry } from '../../src/lib/api/tries';
 import type { RunDetail, StepView } from '../../src/lib/runView';
-import { type ConditionByHand, isConditionReason } from 'objects';
+import { type Blocker, type ConditionByHand, isConditionReason } from 'objects';
 import { FLAG_PNG } from './flag';
 
 /** The instant the stories read the run at. */
@@ -294,13 +294,15 @@ export const toldInLayers = (step: StepView) => ({
 /** The conditions the wait node of the stories waits on, in its `waitsFor:` order. */
 export const WAITS = ['turn', 'ci', 'merged', 'base-ci'] as const;
 
-/** What a condition's writer said with it: its reason code and its message. */
+/** What a condition's writer said with it: its reason code and its message, what blocks where it failed, and when, else `NOW`. */
 export type ConditionSaid = {
   reason: string | null;
   message: string | null;
   subject?: string;
   link?: string;
   byHand?: ConditionByHand;
+  blocker?: Blocker;
+  at?: string;
 };
 
 /** The reason a condition is served with: objects' own code form, the fixture failing where it is not one. */
@@ -312,6 +314,7 @@ const reasonOf = (said: ConditionSaid | undefined) => {
 
 /** A condition check of a wait node as the api serves it, written `status` for try 1, or not written yet where null. */
 export const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown' | null, said?: ConditionSaid) => ({
+  ...(said?.blocker && { blocker: said.blocker }),
   name,
   command: `condition: ${name}`,
   started: null,
@@ -326,8 +329,8 @@ export const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown
     try: 1,
     status,
     message: status === null ? null : said ? said.message : `${name} written ${status}`,
-    writtenAt: status === null ? null : NOW.toISOString(),
-    lastTransitionTime: status === null ? null : NOW.toISOString(),
+    writtenAt: status === null ? null : (said?.at ?? NOW.toISOString()),
+    lastTransitionTime: status === null ? null : (said?.at ?? NOW.toISOString()),
     reason: status === null ? null : reasonOf(said),
     subject: said?.subject ?? null,
     link: said?.link ?? null,

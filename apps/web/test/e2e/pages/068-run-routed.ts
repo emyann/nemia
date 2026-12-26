@@ -9,9 +9,10 @@ export default {
   /**
    * A routed run's page, the run written by the page and taken back (`seedRouted`): its condition drawn as one, its routes listed with the
    * one it took marked and the one it ends on said; the route it took labelled; the node
-   * it passed by reading `skipped`; its workflow node, whose row says it sent and whose run the panel at rest links. Then its
-   * workflow, a folder of yours written beside it: the condition and the workflow node drawn as such, its route edges labelled. It ends
-   * back on the Workflows page, the run and the folder taken back, which the runner's own picture shows.
+   * it passed by reading `skipped`; its workflow node, whose row says it sent and whose run the panel at rest links. Then the
+   * condition's own page, which lists what each route starts, taken or skipped. Then its workflow, a folder of
+   * yours written beside it: the condition and the workflow node drawn as such, its route edges labelled. It ends back on the Workflows
+   * page, the run and the folder taken back, which the runner's own picture shows.
    */
   name: 'run-routed',
   route: '/workflows',
@@ -57,6 +58,14 @@ export default {
       await photograph(result, path.join(OUT, `run-routed-result-${await themeOf(page)}.png`));
       await photograph(graph, path.join(OUT, `run-routed-graph-${await themeOf(page)}.png`));
       await photograph(page, path.join(OUT, `run-routed-page-${await themeOf(page)}.png`), { fullPage: true });
+
+      await page.goto(new URL(`/runs/${ROUTED.id}/steps/${ROUTED.condition}`, page.url()).href, { waitUntil: 'load' });
+      await idle(page);
+      const row = (step: string, stands: string) => page.locator(`[data-route-row="${step}"][data-result="${stands}"]`);
+      await expectVisible(row(ROUTED.ran[1], 'taken'), `${ROUTED.condition}'s page opens on its route: it took ${ROUTED.ran[1]}`);
+      await expectVisible(row(ROUTED.workflowNode, 'taken'), `and ${ROUTED.workflowNode}, which the same route starts`);
+      await expectVisible(row(ROUTED.skipped, 'skipped'), `and passed ${ROUTED.skipped} by`);
+      await expectVisible(row('', 'skipped'), 'and did not end the run');
 
       await page.goto(new URL(`/workflows/user/${ROUTED.folder}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);

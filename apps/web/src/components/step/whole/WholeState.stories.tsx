@@ -11,7 +11,7 @@ type Args = { place: keyof typeof PAGES; width: number };
 /** Where a step stands, in place of a closeout it has not given. */
 const meta: Meta<Args> = {
   title: 'Run/StepState',
-  args: { place: 'waiting', width: 784 },
+  args: { place: 'checking', width: 784 },
   parameters: { at: stepAt('land') },
   render: (args) => <Region {...args} draw={(at) => <WholeState {...at} title={null} />} />,
 };
@@ -38,9 +38,10 @@ export const NoCloseout: Story = {
 /** The same in a phone's column. */
 export const NoCloseoutNarrow: Story = { ...NoCloseout, args: { place: 'toCome', width: 360 } };
 
-/** A wait node: each condition it waits on, with where that stands. */
+/** A step whose own check waits on a condition: which, with where it stands. */
 export const WaitsOnConditions: Story = {
-  play: async ({ canvasElement }) => expect(canvasElement.querySelectorAll('[data-waits-on]')).toHaveLength(4),
+  parameters: { at: stepAt('design') },
+  play: async ({ canvasElement }) => expect(canvasElement.querySelectorAll('[data-waits-on]')).toHaveLength(1),
 };
 
 /** A closeout that did not read: why, and the statement as it came. */

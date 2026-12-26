@@ -1,7 +1,8 @@
 /**
  * How a served view reads as chips (`viewChipsOf`), for the surfaces that show one part of a closeout at a time: which chip each node
  * directly under the root is on (`chipPlaceOf`, proved by `contracts/view-chips.contract.ts`), and the chips laid out, each named and
- * counted. Judged by the part a node is served as, never by its field's schema, so a field that fell back to its JSON is read as that. Pure.
+ * counted. Judged by the part a node is served as, never by its field's schema, so a field that fell back to its JSON is read as that.
+ * Pure.
  */
 import type { ChipPlaceOf } from '../contracts/view-chips.contract.ts';
 import { boundValuesOf, fieldKey, holdsNothing, partPropsOf } from './view.ts';

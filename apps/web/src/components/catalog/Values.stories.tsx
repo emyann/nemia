@@ -22,6 +22,22 @@ export const Objects: StoryObj<{ rows: Record<string, unknown>[] }> = {
   },
 };
 
+/** A table too wide for its place: it scrolls inside its own box, and nothing around it does. */
+export const ObjectsNarrow: StoryObj<{ rows: Record<string, unknown>[] }> = {
+  args: Objects.args,
+  render: ({ rows }) => (
+    <div style={{ width: 328 }} data-box>
+      <Table rows={rows} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const table = canvasElement.querySelector('[role="group"]')!;
+    await expect(table.scrollWidth).toBeGreaterThan(table.clientWidth);
+    const box = canvasElement.querySelector('[data-box]')!;
+    await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+  },
+};
+
 /** A list of scalars, a line each. */
 export const Scalars: StoryObj<{ items: unknown[] }> = {
   args: { items: ['Nothing reads a name.', 'One component system, `ui/ds`.', 360] },

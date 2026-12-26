@@ -1,12 +1,12 @@
 /**
  * A closeout's view as it is served (`viewServed`): a view, a json-render spec built of the catalog's parts (objects' `VIEW_PARTS`),
  * checked against the catalog and resolved by json-render into the flat map of nodes a surface draws (objects' `CloseoutView`). A prop
- * bound to the output is resolved to be checked and served as its binding, so a view repeats no value of the output. The
- * catalog says, in zod, the props each part takes, held to the props objects declares for it (`ViewPartProps`), so a view is refused
- * here, behind the api, and no surface checks one. A view is read-only: a node that acts, one of a part the catalog does not name
- * and one handed props its part does not take are each left out, a field's node drawn as the field's JSON in its place. What stands in for a
- * node of a part the catalog does not name, in a view frozen by another version, is decided before a view is served (objects'
- * `knownViewOf`); an author who writes one is refused here (`viewChecked`). Pure.
+ * bound to the output is resolved to be checked and served as its binding, so a view repeats no value of the output. The catalog says, in
+ * zod, the props each part takes, held to the props objects declares for it (`ViewPartProps`), so a view is refused here, behind the api,
+ * and no surface checks one. A view is read-only: a node that acts, one of a part the catalog does not name and one handed props its part
+ * does not take are each left out, a field's node drawn as the field's JSON in its place. What stands in for a node of a part the catalog
+ * does not name, in a view frozen by another version, is decided before a view is served (objects' `knownViewOf`); an author who writes one
+ * is refused here (`viewChecked`). Pure.
  */
 import { defineCatalog, defineSchema, evaluateStaticSpec, type ResolvedNode, type Spec } from '@json-render/core';
 import type { FieldShape, ViewElement, ViewPart, ViewPartProps } from 'objects';
@@ -269,10 +269,11 @@ const refuseEach = (field: 'view' | 'gateView', messages: readonly string[]) => 
 };
 
 /**
- * Refuses `view`, a step's view, unless it is a view of the step's output: first each element that has not a node's shape, then Nemia's
- * own rules (`viewRefusals`), a node that holds itself, and what the catalog says of each prop (json-render's side, held in zod): a prop
- * is a literal or one `$state` path, so every field a view reads is known here, and each key a node of `Items` names is one its list declares. A bound prop's value is read at serving. Throws a
- * `WorkflowError` with a cause per refusal, each naming the step, the view's file, the node and the fix.
+ * Refuses `view`, a step's view, unless it is a view of the step's output: first each element that has not a node's shape, then Nemia's own
+ * rules (`viewRefusals`), a node that holds itself, and what the catalog says of each prop (json-render's side, held in zod): a prop is a
+ * literal or one `$state` path, so every field a view reads is known here, and each key a node of `Items` names is one its list declares. A
+ * bound prop's value is read at serving. Throws a `WorkflowError` with a cause per refusal, each naming the step, the view's file, the node
+ * and the fix.
  * @param step The step's name, which a refusal starts with.
  * @param view The view and its file.
  * @param output The step's joined output: the fields the view places.

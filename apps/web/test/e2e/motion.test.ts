@@ -271,6 +271,45 @@ test("a condition's line unfolds its message from its chevron's press, and at on
   });
 });
 
+test(
+  'an item pressed unfolds from its row as the one before it folds; side by side it takes its place at once, and under reduced motion so does either',
+  WAITED,
+  async () => {
+    const press = (page: Page) => pressed(page, '[data-item="A short one"] button', '[data-item-detail]', '[data-items]', 40);
+    await opened('run-items--long-text-narrow', false, async (page) => {
+      const frames = await press(page);
+      const both = frames.filter((frame) => frame.leaving === 1);
+      assert.ok(both.length > 0 && both.every((frame) => frame.reached === 1), 'the one left folds, out of reach');
+      const come = frames.map((frame) => frame.opacity.at(-1) ?? 1);
+      assert.ok(
+        come.some((opacity) => opacity > 0 && opacity < 1),
+        `the one picked comes by degrees: ${come}`,
+      );
+      const boxes = frames.map((frame) => frame.box);
+      assert.ok(
+        boxes.some((box) => box < boxes[0]! && box > boxes.at(-1)!),
+        `the list closes the gap by degrees: ${boxes}`,
+      );
+      assert.equal(frames.at(-1)?.count, 1);
+    });
+    await opened('run-items--long-text', false, async (page) => {
+      const frames = await press(page);
+      const drawn = frames.map((frame) => frame.height.filter((height) => height > 0).length);
+      assert.ok(Math.max(...drawn) === 1, `never two over each other: ${drawn}`);
+      assert.equal(frames.at(-1)?.opacity[0], 1);
+    });
+    for (const id of ['run-items--long-text-narrow', 'run-items--long-text'])
+      await opened(id, true, async (page) => {
+        const frames = await press(page);
+        assert.ok(
+          frames.every((frame) => frame.leaving === 0 && frame.opacity.every((opacity) => opacity === 1)),
+          `${id}: nothing fades`,
+        );
+        assert.ok(new Set(frames.map((frame) => frame.box)).size <= 2, `${id}: drawn at once: ${JSON.stringify(frames.slice(0, 6))}`);
+      });
+  },
+);
+
 /** How often each table is opened: a row drawn as two Motion elements loses its fade in about one press of seven, never in
  *  each, so `test/motion.test.ts` refuses that row in the source. */
 const OPENED = 6;

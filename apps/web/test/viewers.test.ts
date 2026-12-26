@@ -30,6 +30,8 @@ test("fieldReadOf: a schema's type words, its enum and an array's items, each wo
   assert.deepEqual(fieldReadOf({ type: 'array', items: { type: 'object' } }, null).items, ['object']);
   assert.deepEqual(fieldReadOf({ type: ['string', 'string'] }, null).types, ['string'], 'a word named twice is read once');
   assert.deepEqual(fieldReadOf(null, 'commit'), { shape: 'commit', types: [], enumerated: false, items: [] });
-  assert.equal(widgetOf(fieldReadOf({ type: 'array', items: { type: 'object' } }, null)), 'table');
+  assert.equal(widgetOf(fieldReadOf({ type: 'array', items: { type: 'object' } }, null)), 'items');
+  const either = { anyOf: [{ type: 'object' }, { type: 'object' }, { type: 'null' }] };
+  assert.equal(widgetOf(fieldReadOf({ type: 'array', items: either }, null)), 'items', 'a list whose items are one of several objects');
   assert.equal(widgetOf(fieldReadOf({ anyOf: [{ type: 'string' }] }, null)), 'json');
 });

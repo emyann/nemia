@@ -23,8 +23,8 @@ const scalar = (types: readonly JsonType[]) =>
 
 /**
  * The widget of `field`: its shape's where its schema names one; else, by its one type but null, prose for a string (a tag for one that
- * lists its words), a number, a yes or no, a list of scalars or a list of items, one read at a time, for an array of objects, the rows of an object; and its JSON for
- * any other, a schema naming no one type among them.
+ * lists its words), a number, a yes or no, a list of scalars or a list of items, one read at a time, for an array of objects, the rows of
+ * an object; and its JSON for any other, a schema naming no one type among them.
  * @param field The field as `fieldReadOf` reads it: its shape, its types, whether it lists its words, and an array's items' types.
  */
 export const widgetOf: WidgetOf = (field) => {

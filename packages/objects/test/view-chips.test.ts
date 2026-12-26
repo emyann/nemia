@@ -63,7 +63,7 @@ describe('an authored view', () => {
     ]);
   });
   test('a root that holds nothing is itself on the first chip', () => {
-    const view = { source: 'authored' as const, root: 'only', elements: { only: DEFAULT.elements['field:found']! } };
+    const view = { source: 'authored' as const, root: 'only', elements: { only: DEFAULT.elements['field:found'] } };
     assert.deepEqual(viewChipsOf(view, OUTPUT, null), [{ key: 'only', name: 'report', count: null, nodes: ['only'] }]);
   });
   test('a part that reads no field, as the files the step handed on, is on the first chip', () => {

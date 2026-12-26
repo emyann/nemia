@@ -13,4 +13,5 @@ export { Artifacts as Files } from '../run/Artifacts';
 export { Json } from '../step/Outcome';
 export { Asks } from './Asks';
 export { Count, First } from './Counted';
+export { Items } from './Items';
 export { ChangeList, Dash, Figure, Link, List, Parts, Rows, Table, YesNo } from './Values';

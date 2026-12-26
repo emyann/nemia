@@ -38,6 +38,25 @@ const fieldsBound = (props: AuthoredElement['props']) => [
 const ROOT_KEY = 'known-root';
 
 /**
+ * What the node at `key` gives its place to: itself as it is drawn (`kept`), or the keys listed where it was (`instead`), given the keys
+ * the view places (`placed`).
+ */
+const placeOf = (key: string, element: AuthoredElement, placed: ReadonlySet<string>) => {
+  const undrawn = fieldsBound(element.props)
+    .map(fieldKey)
+    .filter((field) => !placed.has(field));
+  const standIn = standInOf({
+    known: VIEW_PARTS.some((part) => part === element.type),
+    drawsField: key.startsWith(fieldKey('')),
+    holds: element.children.length > 0,
+    bindsUndrawn: undrawn.length > 0,
+  });
+  if (standIn === 'itself') return { kept: element, instead: null };
+  if (standIn === 'column') return { kept: { type: 'Stack', props: {}, children: element.children }, instead: null };
+  return { kept: null, instead: standIn === 'field' ? [key] : standIn === 'bound' ? undrawn : [] };
+};
+
+/**
  * `view` with each node of an unknown part replaced: a field's own node, by the field placed by name; one that holds others, by a column
  * of them; one bound to a field the view places nowhere, by that field in the same spot; and any other by nothing. A view whose parts are
  * all known is answered as it is.
@@ -46,28 +65,21 @@ const ROOT_KEY = 'known-root';
 export function knownViewOf(view: Written) {
   const elements = Object.entries(view.elements) as [string, AuthoredElement][];
   const placed = new Set([...elements.map(([key]) => key), ...elements.flatMap(([, element]) => element.children)]);
-  const instead = new Map<string, string[]>();
+  const instead = new Map<string, readonly string[]>();
   const kept: [string, AuthoredElement][] = [];
   for (const [key, element] of elements) {
-    const undrawn = fieldsBound(element.props)
-      .map(fieldKey)
-      .filter((field) => !placed.has(field));
-    const standIn = standInOf({
-      known: VIEW_PARTS.some((part) => part === element.type),
-      drawsField: key.startsWith(fieldKey('')),
-      holds: element.children.length > 0,
-      bindsUndrawn: undrawn.length > 0,
-    });
-    if (standIn === 'itself') kept.push([key, element]);
-    else if (standIn === 'column') kept.push([key, { type: 'Stack', props: {}, children: element.children }]);
-    else instead.set(key, standIn === 'field' ? [key] : standIn === 'bound' ? undrawn : []);
-    if (standIn === 'bound') for (const field of undrawn) placed.add(field);
+    const place = placeOf(key, element, placed);
+    if (place.kept !== null) kept.push([key, place.kept]);
+    else {
+      instead.set(key, place.instead);
+      for (const field of place.instead) placed.add(field);
+    }
   }
-  if (kept.length === elements.length && kept.every(([key, element]) => view.elements[key] === element)) return view;
+  if (instead.size === 0 && kept.every(([key, element]) => view.elements[key] === element)) return view;
   const known = Object.fromEntries(
     kept.map(([key, element]) => [key, { ...element, children: element.children.flatMap((child) => instead.get(child) ?? [child]) }]),
   );
   const root = instead.get(view.root);
   if (root === undefined) return { root: view.root, elements: known };
-  return { root: ROOT_KEY, elements: { ...known, [ROOT_KEY]: { type: 'Stack', props: {}, children: root } } };
+  return { root: ROOT_KEY, elements: { ...known, [ROOT_KEY]: { type: 'Stack', props: {}, children: [...root] } } };
 }

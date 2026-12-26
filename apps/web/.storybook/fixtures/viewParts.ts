@@ -98,7 +98,10 @@ const SHAPED = {
     pr: { type: 'string' },
     head: { type: 'string' },
     evidence: { type: 'array', items: { type: 'string' } },
-    byStep: { type: 'array', items: { type: 'object' } },
+    byStep: {
+      type: 'array',
+      items: { type: 'object', properties: { step: { type: 'string' }, handed: { type: 'integer' }, opened: { type: 'integer' } } },
+    },
     cost: { type: 'object' },
     cut: { type: 'array' },
     open: { type: 'array' },

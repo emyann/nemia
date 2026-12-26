@@ -237,11 +237,18 @@ function AuthoredBody({
 }
 
 /**
- * The widgets drawn as wide as what they hold, up to Tailwind's `6xl`: rows, columns and a change's diff, which a reading column
+ * The widgets drawn as wide as what they hold, up to Tailwind's `6xl`: rows, JSON and a change's diff, which a reading column
  * would cut. Any other
  * part keeps a reading column (`lg`), and the sheet takes the width of the part it shows, never past the window.
  */
-const WIDE: ReadonlySet<string> = new Set(['table', 'record', 'json', 'changes']);
+const WIDE: ReadonlySet<string> = new Set(['record', 'json', 'changes']);
+
+/**
+ * The width a field's widget is drawn at. The items lay out by their own container, which has no width of its own to lend a box as wide as
+ * what it holds, so they are given one.
+ * @param widget The field's widget.
+ */
+const widthOf = (widget: string) => (widget === 'items' ? 'w-4xl max-w-full' : WIDE.has(widget) ? 'w-max max-w-6xl' : 'max-w-lg');
 
 /** The one part drawn: a field by its widget, the replies, or the values. */
 function Part({
@@ -278,8 +285,8 @@ function Part({
   if (field === undefined) return null;
   return (
     <div
-      className={`space-y-3 ${WIDE.has(field.widget) ? 'w-max max-w-6xl' : 'max-w-lg'}`}
-      data-reader-wide={WIDE.has(field.widget) ? '' : undefined}
+      className={`space-y-3 ${widthOf(field.widget)}`}
+      data-reader-wide={field.widget === 'items' || WIDE.has(field.widget) ? '' : undefined}
     >
       <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
         {partTitle(field.name)}

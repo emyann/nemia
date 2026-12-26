@@ -95,11 +95,11 @@ export const Replies: Story = {
   },
 };
 
-/** One row of a wide table: a file, what changed in it, the lines it moved and how it was checked. */
+/** One item of a long list: a file, what changed in it, the lines it moved and how it was checked. */
 const row = (path: string, what: string, lines: string, checked: string) => ({ path, what, lines, checked });
 
 /**
- * A table too wide for a reading column: the sheet takes the table's width, up to the window, and a text part beside it keeps the
+ * A list of objects, too wide for a reading column: the sheet takes the items' width, up to the window, and a text part beside it keeps the
  * reading column.
  */
 export const Wide: Story = {
@@ -109,12 +109,15 @@ export const Wide: Story = {
         summary: 'Four files changed.',
         files: [
           row('apps/web/src/components/closeout/CloseoutReader.tsx', 'The sheet takes the width of the part it shows', '+18 −6', 'stories'),
-          row('apps/web/src/components/closeout/CloseoutReader.stories.tsx', 'A story of a wide table', '+31 −0', 'stories'),
+          row('apps/web/src/components/closeout/CloseoutReader.stories.tsx', 'A story of a list of objects', '+31 −0', 'stories'),
           row('apps/web/src/components/field/widgets/FieldWidgetView.tsx', 'Nothing drawn differently', '+0 −0', 'check'),
-          row('apps/web/test/candidates/run-closeoutreader--wide.png', 'The picture of the wide table', 'new', 'by eye'),
+          row('apps/web/test/candidates/run-closeoutreader--wide.png', 'The picture of the list', 'new', 'by eye'),
         ],
       },
-      schema: { summary: { type: 'string' }, files: { type: 'array', items: { type: 'object' } } },
+      schema: {
+        summary: { type: 'string' },
+        files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' } } } },
+      },
     }),
   },
   play: async () => {
@@ -124,6 +127,8 @@ export const Wide: Story = {
     await waitFor(() => expect(sheet.querySelector('[data-reader-wide]')).not.toBeNull());
     await waitFor(() => expect(sheet.offsetWidth).toBeGreaterThan(reading));
     await expect(sheet.offsetWidth).toBeLessThanOrEqual(innerWidth);
+    await expect(sheet.querySelectorAll('[data-item]').length).toBe(4);
+    await expect(sheet.querySelector('[data-table]')).toBeNull();
   },
 };
 

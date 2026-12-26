@@ -1,8 +1,9 @@
 /**
  * Which keys of a list's objects name one of them, and which one is its tag (`itemKeysOf`, src/item-keys.ts), chosen from the items' JSON
- * Schema alone: never from what an item holds, and never from what a key is called, since the keys are each workflow's own. A schema says no
- * text's length, so its order stands for it: an author writes first the key an object is known by. The name is the first text the schema
- * declares, with the number declared right after it (a file and its line); the tag is the first string that lists the words it may take. Pure.
+ * Schema alone: never from what an item holds, and never from what a key is called, since the keys are each workflow's own. A schema says
+ * no text's length, so its order stands for it: an author writes first the key an object is known by. The name is the first text the schema
+ * declares, with the number declared right after it (a file and its line); the tag is the first string that lists the words it may take.
+ * Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { FieldWidget } from './field-widget.contract.ts';

@@ -23,10 +23,10 @@ type ListedChange = { name: string; action: string; title: string; labels: reado
 /**
  * The props each part takes. A stack holds nodes and takes none, a group holds them under a title; `Changes` takes the step's own list
  * where it reads as one, null where it does not; `Items` takes the list and the keys of its objects that name one (`name`) and tag it
- * (`tag`, null for none), chosen from the items' schema (`itemKeysOf`, item-keys.ts); `Count` takes the list it counts and the words for one item and for any other number;
- * `First` takes the list's title, the list whole and the most items it shows; `Questions` and `Asks` name the field they were asked
- * under; `Budgets` takes none: the gate holds them; `Files` takes its title alone, and the surface reads the files the step handed on where
- * the closeout serves them, beside its output.
+ * (`tag`, null for none), chosen from the items' schema (`itemKeysOf`, item-keys.ts); `Count` takes the list it counts and the words for
+ * one item and for any other number; `First` takes the list's title, the list whole and the most items it shows; `Questions` and `Asks`
+ * name the field they were asked under; `Budgets` takes none: the gate holds them; `Files` takes its title alone, and the surface reads the
+ * files the step handed on where the closeout serves them, beside its output.
  */
 export type ViewPartProps = {
   Stack: Record<string, never>;

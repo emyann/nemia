@@ -15,12 +15,17 @@ const CLOSEOUT = RUN.step.closeout!;
 /** The default view of the reviewing step's closeout, which holds a node of every part a field is drawn by. */
 const BY_FIELD = CLOSEOUT.view as unknown as View;
 
-/** That view with the parts only an author places, a count, the first few of a list and the step's files: a node of every part. */
+/** That view with the parts only an author places, a table, a count, the first few of a list and the step's files: a node of every part. */
 const VIEW = {
   root: 'root',
   elements: {
     ...BY_FIELD.elements,
-    root: { type: 'Stack', props: {}, children: [...(BY_FIELD.elements[BY_FIELD.root]?.children ?? []), 'count', 'first', 'files'] },
+    root: {
+      type: 'Stack',
+      props: {},
+      children: [...(BY_FIELD.elements[BY_FIELD.root]?.children ?? []), 'table', 'count', 'first', 'files'],
+    },
+    table: { type: 'Table', props: { rows: { $state: '/output/byStep' } }, children: [] },
     count: { type: 'Count', props: { items: { $state: '/output/evidence' }, one: 'run', many: 'runs' }, children: [] },
     first: { type: 'First', props: { title: 'Evidence', items: { $state: '/output/evidence' }, most: 2 }, children: [] },
     files: { type: 'Files', props: { title: 'Files to look at' }, children: [] },
@@ -69,27 +74,24 @@ export const Catalog: Story = {
   play: async ({ canvasElement }) => {
     await compared(canvasElement);
     const parts = [...canvasElement.querySelectorAll('[data-view-part]')].map((part) => part.getAttribute('data-view-part'));
-    await expect(new Set(parts).size).toBe(18);
-    await expect(canvasElement.querySelector('[data-view-undrawn]')).toBeNull();
+    await expect(new Set(parts).size).toBe(19);
     await expect(canvasElement.querySelectorAll('[data-change-object]').length).toBe(2);
   },
 };
 
-/** What the api serves is what is drawn: a view that makes the first field a tag and names a part this board does not have. */
+/** What the api serves is what is drawn: a view that makes the first field a tag. */
 export const Served: Story = {
   args: {
     view: {
       root: 'root',
       elements: {
-        root: { type: 'Stack', props: {}, children: ['field:found', 'field:later'] },
+        root: { type: 'Stack', props: {}, children: ['field:found'] },
         'field:found': { type: 'Tag', props: { word: 'two rules disagree' }, children: [] },
-        'field:later': { type: 'Chart', props: {}, children: [] },
       },
     } as unknown as View,
   },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-words]')?.textContent).toBe('two rules disagree');
-    await expect(canvasElement.querySelector('[data-view-undrawn]')?.textContent).toBe('The board draws no `Chart` yet.');
   },
 };
 

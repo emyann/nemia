@@ -64,7 +64,7 @@ export const SEVERAL = blockedBy('The pull request of this branch was closed.', 
   { name: 'Set the label and check again', acts: [LABEL, RECHECK] },
 ]);
 
-/** A step that asked a question after its check refused, its branch as it was: the check to run again, beside the answer. */
+/** A step that asked a question after its check failed, its branch as it was: the check to run again, beside the answer. */
 export const ASKED = blockedBy('The check of the try before it did not pass, and its branch has not moved since.', [
   { name: 'Run its check on the work as it stands', acts: [RECHECK] },
 ]);

@@ -13,7 +13,7 @@ import { AnswerRow } from './Decide';
 /** The run the step is of. */
 const RUN = TARGET_RUNS['1sw7'];
 
-/** The step that asks, after its check refused and with nothing changed since: its check to run again, and its question. */
+/** The step that asks, after its check failed and with nothing changed since: its check to run again, and its question. */
 const OFFER: Answer = {
   step: RUN.status.steps[0].name,
   case: 'answer',
@@ -43,7 +43,7 @@ export default meta;
 
 type Story = StoryObj<Args>;
 
-/** A question asked after a refused check: the check to press, then the answer. */
+/** A question asked after a failed check: the check to press, then the answer. */
 export const CheckOrAnswer: Story = {
   play: async ({ canvasElement }) => {
     const row = within(canvasElement);

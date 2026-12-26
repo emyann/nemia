@@ -5,6 +5,7 @@
  */
 import { Schema } from 'effect';
 import { RunHolding, RunWaiting, StepUsed } from './run.ts';
+import { Blocker } from './remedy.ts';
 import { GateChanges, GateFiles, LoadedSkill, relativePath, saidOfFile, StepAsk } from './run-step.ts';
 import { DECIDE_LABELS, LESSON_STATES } from './words.ts';
 
@@ -310,6 +311,14 @@ export const StepGateFiles = Schema.Struct({
 }).annotate({ identifier: 'StepGateFiles' });
 export type StepGateFiles = typeof StepGateFiles.Type;
 
+/** What blocks a step waiting on a person: the check it is stopped by, and the ways out of it. */
+export const StepBlocker = Schema.Struct({
+  step: Schema.String.annotate({ description: 'The step waiting on a person.' }),
+  check: Schema.String.annotate({ description: 'The name of the check it is stopped by.' }),
+  blocker: Blocker,
+}).annotate({ identifier: 'StepBlocker' });
+export type StepBlocker = typeof StepBlocker.Type;
+
 /**
  * What there is to decide about a run: where each result branch stands, what each branch read touched, the lesson, the check-affecting
  * diffs, what each filed step consumed and their total, the run's cost and OVER BUDGET line (each the package's words without a screen's
@@ -346,6 +355,12 @@ export const Decidable = Schema.Struct({
     description:
       "The skills the run's brief names that its sessions were offered and none loaded, with the line saying so; null where there are none.",
   }),
+  blockers: Schema.optionalKey(
+    List(StepBlocker).annotate({
+      description:
+        'What stops each step waiting on a person, a row for each check that did not pass, with its ways out; absent where no check stops one.',
+    }),
+  ),
   commands: List(DecideCommand).annotate({ description: 'The commands nemia decide offers for the run.' }),
   awaiting: Schema.NullOr(
     Schema.Struct({

@@ -14,7 +14,7 @@ import type { ConditionStanding } from '../../contracts/condition-standing.contr
 import type { ConditionWriter } from '../program/program.ts';
 import type { ConditionWriteRefusalOf } from '../../contracts/condition-write.contract.ts';
 import type { ConditionSaidRefusalOf } from '../../contracts/condition-said.contract.ts';
-import type { Actor, CheckUnblock, ConditionByHand as ByHandOffer, ConditionReason, waitShownOf } from 'objects';
+import type { Act, Actor, CheckUnblock, ConditionByHand as ByHandOffer, ConditionReason, Remedy, waitShownOf } from 'objects';
 import { checkTaskId, firstSentence, type ConditionWritten, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
 import { checkStandings } from '../check/index.ts';
@@ -109,12 +109,34 @@ export const conditionAsk = (step: string, n: number, name: string) => `conditio
 const isActor = (value: unknown): value is Actor =>
   typeof value === 'object' && value !== null && 'kind' in value && (value.kind === 'user' || value.kind === 'agent');
 
+/** Whether `value` holds keys, as an object of JSON does. */
+const isKeyed = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Whether a kept argument of an act is a value, a choice or an open one. */
+const isArgument = (value: unknown) =>
+  isKeyed(value) && ('value' in value || (Array.isArray(value.choice) && value.choice.length > 0) || typeof value.open === 'string');
+
+/** Whether `value` is a kept act: a command by its name with its arguments. */
+const isAct = (value: unknown): value is Act =>
+  isKeyed(value) && typeof value.command === 'string' && isKeyed(value.args) && Object.values(value.args).every(isArgument);
+
+/** Whether `value` is a kept remedy, its commands or its hint; its whole form was checked as it was written (`Remedies`, objects). */
+const isRemedy = (value: unknown): value is Remedy =>
+  isKeyed(value) &&
+  typeof value.name === 'string' &&
+  (Array.isArray(value.acts) ? value.acts.length > 0 && value.acts.every(isAct) : typeof value.hint === 'string');
+
+/** Whether `value` is the remedies a write kept: a list of one at least, each of them whole. */
+const areRemedies = (value: unknown): value is Remedy[] => Array.isArray(value) && value.length > 0 && value.every(isRemedy);
+
 /** What a condition's record keeps beside its status and its words, each only where it has its form: one that has not is left out. */
-const codesOf = ({ unblock, reason, subject, link }: Readonly<Record<string, unknown>>) => ({
+const codesOf = ({ unblock, reason, subject, link, remedies }: Readonly<Record<string, unknown>>) => ({
   ...(UNBLOCKS.some((u) => u === unblock) ? { unblock: unblock as CheckUnblock } : {}),
   ...(typeof reason === 'string' && REASON_FORM.test(reason) ? { reason: reason as ConditionReason } : {}),
   ...(typeof subject === 'string' && SUBJECT_FORM.test(subject) ? { subject } : {}),
   ...(typeof link === 'string' && LINK_FORM.test(link) ? { link } : {}),
+  ...(areRemedies(remedies) ? { remedies } : {}),
 });
 
 /**
@@ -150,8 +172,9 @@ export function personConditions(names: readonly string[], read: (name: string) 
 }
 
 /**
- * The run with each written condition laid on its step's record, under its name, for the try the step is on: what was written for any
- * other try is not laid, so the record holds only what speaks of the try now.
+ * The run with each written condition laid on its step's record: under its name for the try the step is on (`conditions`), and by its try
+ * then its name for an earlier one (`earlierConditions`), the record of what was said of it. What names a try the step has not reached is
+ * not laid.
  * @param run The run whose step records are laid on.
  * @param written The conditions written (`personConditions`).
  */
@@ -159,8 +182,13 @@ export const withConditions = <R extends Pick<Run, 'steps'>>(run: R, written: re
   const steps = { ...run.steps };
   for (const w of written) {
     const record = steps[w.step];
-    if (record && w.try === (record.tries?.length ?? 0) + 1)
-      steps[w.step] = { ...record, conditions: { ...record.conditions, [w.name]: w } };
+    const current = (record?.tries?.length ?? 0) + 1;
+    if (record === undefined || w.try > current) continue;
+    const earlier = record.earlierConditions;
+    steps[w.step] =
+      w.try === current
+        ? { ...record, conditions: { ...record.conditions, [w.name]: w } }
+        : { ...record, earlierConditions: { ...earlier, [w.try]: { ...earlier?.[w.try], [w.name]: w } } };
   }
   return { ...run, steps };
 };
@@ -173,8 +201,8 @@ export const unconditioned = <R extends Pick<Run, 'steps'>>(run: R) => ({
   ...run,
   steps: Object.fromEntries(
     Object.entries(run.steps).map(([name, record]) => {
-      if (record.conditions === undefined) return [name, record];
-      const { conditions: _, ...rest } = record;
+      if (record.conditions === undefined && record.earlierConditions === undefined) return [name, record];
+      const { conditions: _, earlierConditions: _earlier, ...rest } = record;
       return [name, rest satisfies StepRecord];
     }),
   ),

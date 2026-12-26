@@ -37,6 +37,7 @@ import type { GateFiles } from 'objects';
 import { gateFilesServed } from '../gate-files/gate-files.ts';
 import { gateChanges, NOT_JUDGED, type GateChange, type Judged } from '../gate-changes/gate-changes.ts';
 import { checkAlone } from '../record/record.ts';
+import { runNamespace } from '../run-list/index.ts';
 import type { SpendOf } from '../status/status.ts';
 import { filedOwed } from '../pinned/pinned.ts';
 import type { Closeout } from '../closeout/index.ts';
@@ -478,6 +479,11 @@ export function triesOf(
   const step = steps.find((s) => s.name === name) ?? bare(name);
   const record = run.steps[name];
   const earlier = record?.tries ?? [];
+  const offered = { runId: run.id, namespace: runNamespace(run.factory), current: false, waitsOnPerson: false, pastCap: false };
+  const checksAt = (t: EarlierTry, n: number) => {
+    const checks = checksIn(step, t.check, views, stderr, { try: n, conditions: record?.earlierConditions?.[n], offered });
+    return { check: decidingCheck(checks), ...severalChecks(checks) };
+  };
   const turnAt = (t: EarlierTry, i: number) => turnOfTry(earlier.slice(0, i), t);
   const recordAt = (n: number) => ({ taskId: null, tries: earlier.slice(0, n - 1) });
   const askAt = (n: number) => answerOf({ ...run, steps: { ...run.steps, [name]: recordAt(n) } }, name, answers);
@@ -509,8 +515,7 @@ export function triesOf(
           note: noteOf(i + 1),
           ...earlierSaid(t, i),
           attempts: attemptsIn(t.taskId, views, releases, turnAt(t, i)),
-          check: decidingCheck(checksIn(step, t.check, views, stderr)),
-          ...severalChecks(checksIn(step, t.check, views, stderr)),
+          ...checksAt(t, i + 1),
           closeout: closeoutIn(home, run, name, step, t.taskId, views, steps, printed, turnAt(t, i)),
           unreadable: unreadableIn(t.taskId, views, turnAt(t, i)),
           answer: answerAt(i + 1),

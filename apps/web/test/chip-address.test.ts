@@ -20,7 +20,7 @@ test('a chip of a thing with a slash in its name is read back whole', () => {
 });
 
 test('a node an author names as one of Nemia’s own chips keeps a chip of its own', () => {
-  for (const of of ['replies', 'files', 'values'] as const) assert.notEqual(outChip(of), ownChip(of));
+  for (const of of ['route', 'conditions', 'replies', 'files', 'values'] as const) assert.notEqual(outChip(of), ownChip(of));
 });
 
 test('a thing is asked for by its name, and no other chip is read as one', () => {

@@ -1,10 +1,10 @@
 /**
  * What the canvases read of a routed run (src/lib/routing.ts): the route a table or a person gave a condition, the route each condition
- * took, the graph's conditions and workflow nodes, a condition's routes, and the routes that lead to a node.
+ * took, the graph's conditions and workflow nodes, a condition's routes, what each starts, and the routes that lead to a node.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { nodeKinds, routeGiven, routesOf, routesTo, takenRoutes } from '../src/lib/routing.ts';
+import { nodeKinds, routeGiven, routesOf, routeStartsOf, routesTo, takenRoutes } from '../src/lib/routing.ts';
 import type { StepRoute } from 'objects';
 import type { RunGraph } from '../src/lib/api/graph.ts';
 
@@ -83,4 +83,28 @@ test('routesTo: the routes that lead to a node, both where two do, none where a 
     ['review', []],
   ];
   for (const [node, routes] of rows) assert.deepEqual(routesTo(graph, node), routes, node);
+});
+
+test('routeStartsOf: a step two routes start once with both, the ends of the run as one, and nothing a plain edge leads to', () => {
+  const graph: RunGraph = {
+    roots: ['choose'],
+    edges: [
+      { from: 'choose', to: 'notes', kind: 'route', route: 'small' },
+      { from: 'choose', to: 'build', kind: 'route', route: 'small' },
+      { from: 'choose', to: 'notes', kind: 'route', route: 'large' },
+      { from: 'choose', to: 'tidy', kind: 'after' },
+      { from: 'again', to: 'split', kind: 'route', route: 'large' },
+    ],
+    nodes: [{ name: 'choose', kind: 'condition', ends: ['none', 'later'] }],
+  };
+  assert.deepEqual(routeStartsOf(graph, 'choose'), [
+    { step: 'notes', routes: ['small', 'large'] },
+    { step: 'build', routes: ['small'] },
+    { step: null, routes: ['none', 'later'] },
+  ]);
+  assert.deepEqual(
+    routeStartsOf(graph, 'again'),
+    [{ step: 'split', routes: ['large'] }],
+    'a condition that never ends the run has no such row',
+  );
 });

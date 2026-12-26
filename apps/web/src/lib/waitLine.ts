@@ -5,6 +5,7 @@
 import { type ConditionByHand, waitShownOf } from 'objects';
 import type { WaitLine, WaitLineOf } from '../../contracts/wait-line.contract.ts';
 import type { RunView } from './api/judged.ts';
+import type { Frozen } from './frozen.ts';
 
 /** The tone of each written status: the wait goes on, it is met, it is refused. */
 const TONES = { True: 'good', False: 'bad', Unknown: 'atWork' } as const;
@@ -47,11 +48,17 @@ export function unlinked(message: string, link: string | null) {
 export type Awaited = { readonly line: WaitLine; readonly byHand: ConditionByHand | null };
 
 /** What is read of a step to say the conditions it waits on: its reason and its checks. */
-type Awaiting = Pick<RunView['steps'][number], 'reason'> & Partial<Pick<RunView['steps'][number], 'check' | 'checks'>>;
+type Awaiting = Pick<RunView['steps'][number], 'reason'> & Partial<Frozen<Pick<RunView['steps'][number], 'check' | 'checks'>>>;
+
+/**
+ * The checks a step or a try of it is judged by, in their order: each of several, its one, or none.
+ * @param step The step or the try: its check and its checks.
+ */
+export const checksOf = ({ check, checks }: Omit<Awaiting, 'reason'>) => checks ?? (check ? [check] : []);
 
 /** The conditions the checks of `step` wait on, in their order. */
-const conditionsOf = ({ check, checks }: Omit<Awaiting, 'reason'>) =>
-  (checks ?? (check ? [check] : [])).flatMap(({ condition }) => (condition === undefined ? [] : [condition]));
+const conditionsOf = (step: Omit<Awaiting, 'reason'>) =>
+  checksOf(step).flatMap(({ condition }) => (condition === undefined ? [] : [condition]));
 
 /**
  * The conditions `names` of a wait node, each as its line is drawn; one the step does not serve yet has no state.

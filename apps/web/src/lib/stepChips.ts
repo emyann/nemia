@@ -1,12 +1,13 @@
 /**
- * The chips of a step's page: what it takes (In), what its closeout hands on (Out), and which of them is shown, read from the run's graph,
- * the closeout's view and the names it is handed, never from what a step or a field is called. The view's own chips are the one rule in
- * `objects` (`viewChipsOf`); which is shown, which holds a thing, Nemia's own, the note of what was left out and the page's title are
- * proved by `contracts/step-chips.contract.ts`. Pure.
+ * The chips of a step's page: what it takes (In), what a node decided or waits on and what its closeout hands on (Out), and which of them
+ * is shown, read from the run's graph, the closeout's view and the names it is handed, never from what a step or a field is called. The
+ * view's own chips are the one rule in `objects` (`viewChipsOf`); which is shown, which holds a thing, Nemia's own, the note of what was
+ * left out and the page's title are proved by `contracts/step-chips.contract.ts`. Pure.
  */
 import { defaultViewOf, viewChipsOf } from 'objects';
 import type { ChipHolding, ChipShown, LeftOutOf, OwnChip, OwnChipsOf, StepTitleOf } from '../../contracts/step-chips.contract.ts';
-import { inChip, outChip, ownChip, thingOf } from './chipAddress.ts';
+import { inChip, outChip, ownChip, thingOf, type NodeChip } from './chipAddress.ts';
+import { conditionsShownOf, routeShownOf } from './nodeFacts.ts';
 import type { RunDetail, StepView } from './runView.ts';
 import type { PartGave } from './stepPart.ts';
 import { stepTakesOf } from './stepSide.ts';
@@ -69,7 +70,7 @@ export type InChip = { readonly key: string; readonly thing: string; readonly ma
 
 /**
  * A chip of what the step hands out: its key, its name, how many it counts, what a link finds it by, and what it draws: nodes of the
- * view, or, `of`, what Nemia adds.
+ * view, or, `of`, what Nemia adds: the node's own, before the closeout's, or what a closeout hands on beside its fields, after them.
  */
 export type OutChip = {
   readonly key: string;
@@ -77,7 +78,7 @@ export type OutChip = {
   readonly count: number | null;
   readonly holds: readonly string[];
   readonly nodes: readonly string[];
-  readonly of: OwnChip['of'] | null;
+  readonly of: OwnChip['of'] | NodeChip | null;
 };
 
 /** The field a node of a view is of, by its key: none for a node of no field. */
@@ -116,6 +117,21 @@ export function closeoutViewOf(step: StepView) {
     closeout.questions.map((q) => q.field),
   );
   return { ...drawn, source: 'default' } satisfies ServedView;
+}
+
+/**
+ * The chip of what a node decided or waits on, before any its closeout gives: a condition's `route`, or a wait's `conditions` with how many
+ * there are. None for any other step, nor for an earlier try of a condition, whose route is not served.
+ * @param run The run, for its graph.
+ * @param step The step, as the run's view has it.
+ */
+export function nodeChipsOf(run: Pick<RunDetail, 'graph'>, step: StepView) {
+  const conditions = conditionsShownOf(step);
+  const own: { of: NodeChip; count: number | null }[] = [
+    ...(routeShownOf(run, step) === null ? [] : [{ of: 'route' as const, count: null }]),
+    ...(conditions === null ? [] : [{ of: 'conditions' as const, count: conditions.length }]),
+  ];
+  return own.map(({ of, count }) => ({ key: ownChip(of), name: of, count, holds: [], nodes: [], of })) satisfies OutChip[];
 }
 
 /**

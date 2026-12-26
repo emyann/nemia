@@ -42,7 +42,8 @@ const startOf = (content: number, room: number, shown: Stretch) => {
  * Whether the box scrolls sideways, as its room changes, and where more of it lies: a box that does is reached by the keyboard, so its
  * whole can be scrolled to. It starts, at once and with no motion, where the step that waits on the person (`shown`) stands whole, and
  * keeps to it as its room or that step changes, until the person scrolls it themselves.
- * @param content How wide the mark is laid out, in pixels.
+ * @param content How wide the mark is laid out, in pixels: by an estimate of its names, so where the step shown ends the mark the box is
+ * asked how wide its name came out.
  * @param shown Where the step that waits on the person stands in it, or null where none does.
  */
 export function useScrolls(content: number, shown: Stretch | null) {
@@ -55,7 +56,7 @@ export function useScrolls(content: number, shown: Stretch | null) {
     const el = box.current;
     if (!el) return undefined;
     let placed = { room: 0, left: 0 };
-    const whole = () => Math.max(content, el.scrollWidth);
+    const whole = () => (to === Infinity || (to > content && content > el.clientWidth) ? Math.max(content, el.scrollWidth) : content);
     const read = () => {
       const past = whole() - el.clientWidth;
       setScrolls(past > 1);

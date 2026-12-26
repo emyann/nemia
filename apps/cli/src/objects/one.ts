@@ -5,8 +5,8 @@
  * else the one the object is read in across namespaces by its store-wide name (the Run, the Card), else `default`, as `nemia get` reads
  * one.
  */
-import { type APIResource, type Args, DEFAULT_NAMESPACE } from 'objects';
-import { listArg, textArg } from '../commands/requests.ts';
+import { type APIResource, type Args, DEFAULT_NAMESPACE, objectTyped, objectUnnamed } from 'objects';
+import { textArg } from '../commands/requests.ts';
 import { asked, discovered, resourceFor } from '../objects.ts';
 import { Refused } from '../refused.ts';
 import { KIND_CALLS, type KindCalls } from './kinds.ts';
@@ -21,24 +21,17 @@ type One = {
 };
 
 /**
- * The resource and the object `args` name, for the verb `verb`: the resource typed as `<resource>/<name>`, or `<resource>` and then
- * `<name>`; the words after them are `rest`, the verb's own.
+ * The resource and the object `args` name (`objectTyped`, which the verb's own `check` reads too), for the verb `verb`, the resource found
+ * among those the api serves.
  * @param verb The verb typed, named in a refusal.
  * @param args The arguments parsed by the verb's spec: `resource`, the words after it as `name`, `names` or `labels`, and `namespace`.
  */
 export async function oneNamed(verb: string, args: Args) {
-  const after = ['name', 'names', 'labels'].flatMap((key) => listArg(args, key));
-  const namespace = textArg(args, 'namespace');
-  const [word = '', slashed, ...deeper] = (textArg(args, 'resource') ?? '').split('/');
-  const [second, ...tail] = after;
-  const name = slashed ?? second;
-  const rest = slashed === undefined ? tail : after;
-  if (word === '' || name === undefined || deeper.length)
-    throw new Refused(
-      `nemia ${verb}: name a resource and an object, \`nemia ${verb} <resource>/<name>\`; the resources are in \`nemia explain\``,
-    );
-  const resource = resourceFor(verb, await discovered(verb), word);
-  return { resource, calls: KIND_CALLS[resource.kind], name, namespace, rest } satisfies One;
+  const typed = objectTyped(args);
+  if (typed === undefined) throw new Refused(objectUnnamed(verb));
+  const { name, rest } = typed;
+  const resource = resourceFor(verb, await discovered(verb), typed.resource);
+  return { resource, calls: KIND_CALLS[resource.kind], name, namespace: textArg(args, 'namespace'), rest } satisfies One;
 }
 
 /**

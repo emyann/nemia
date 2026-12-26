@@ -5,7 +5,7 @@
  * which prints its long usage. Pure.
  */
 import type { CommandWords, Spec } from './command.ts';
-import { dashedRefusal, generalUnknown, namespaceFlags, RESOURCE_WORD } from './commands-general-flags.ts';
+import { generalUnknown, namespaceFlags, oneObjectRefusal, RESOURCE_WORD } from './commands-general-flags.ts';
 
 /** A verb of the client's: its words, with a spec where they are parsed by one, and why the port has no tool of it. */
 type ClientWords = Omit<CommandWords, 'spec' | 'port'> & { readonly spec?: Spec; readonly port: { readonly off: string } };
@@ -39,7 +39,7 @@ export const EDIT_WORDS = {
   help: ['open one object in your editor, and apply what you leave in it (nemia edit --help)'],
   manual: EDIT_MANUAL,
   spec: EDIT_SPEC,
-  check: (args) => dashedRefusal(EDIT_SPEC, args),
+  check: (args) => oneObjectRefusal('edit', EDIT_SPEC, args),
   writes: true,
   class: 'ask',
   port: OPENS_HERE,

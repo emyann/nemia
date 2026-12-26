@@ -211,6 +211,27 @@ describe('an act judged', () => {
     });
   });
 
+  test('refuses a verb on one object that names none, or a label that says no edit, as the client does', () => {
+    const refused = { reason: 'CheckRefused', argument: null };
+    for (const [command, args] of [
+      ['label', { resource: v('runs/r-1') }],
+      ['label', { resource: v('runs'), labels: v(['a=b']) }],
+      ['delete', { resource: v('runs') }],
+      ['copy', { resource: v('skills') }],
+      ['copy', { resource: v('skills/look'), name: v('other') }],
+    ] as const)
+      assert.deepEqual(judged(args, command), refused, JSON.stringify([command, args]));
+  });
+
+  test('takes a resource by its singular, its call and its request under the plural, and refuses one the verb does nothing to', () => {
+    const act = { command: 'label', args: { resource: v('Run/r-1'), labels: v(['a=b']) } };
+    assert.equal(actJudged(ACT_WORDS, act), null);
+    assert.equal(actCall(ACT_WORDS, act, 'shop')?.arguments.resource, 'runs');
+    assert.equal(actRequest(ACT_WORDS, act, 'shop')?.path, '/api/namespaces/shop/runs/r-1/labels');
+    for (const resource of [v('volumes/v-1'), v('things/x'), { choice: ['runs/r-1', 'things/x'] }])
+      assert.deepEqual(judged({ resource, labels: v(['a=b']) }, 'label'), { reason: 'ArgumentInvalid', argument: 'resource' });
+  });
+
   test('refuses a machine command, which the table has not, and names the argument that is wrong', () => {
     assert.deepEqual(judged({}, 'service restart'), { reason: 'CommandUnknown', argument: null });
     assert.deepEqual(judged({ ...RETRY, label: v('x') }), { reason: 'ArgumentUnknown', argument: 'label' });

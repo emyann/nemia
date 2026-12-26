@@ -194,13 +194,31 @@ const readsAs = (read: Args, filled: Filled) =>
     value === false ? read[key] === undefined : JSON.stringify(read[key]) === JSON.stringify(value),
   );
 
+/** The plural of the kind a resource is typed for, by its plural or its singular in any case, as the client reads it. */
+function pluralOf(word: string) {
+  const typed = word.toLowerCase();
+  return Object.entries(RESOURCE_PLURALS).find(([kind, plural]) => plural === typed || kind.toLowerCase() === typed)?.[1];
+}
+
+/** Whether each resource an argument of the general verb `verb` may name is one the api does it to; one left open may. */
+function resourceFits(verb: GeneralVerb, argument: ActArgument) {
+  if ('open' in argument) return true;
+  const named = 'choice' in argument ? argument.choice : [argument.value];
+  return named.every((one) => {
+    const plural = pluralOf(String(one).split('/')[0] ?? '');
+    return plural !== undefined && routeFor(verb, plural) !== undefined;
+  });
+}
+
 /** The facts of each argument `act` gives, then of each its command requires and it leaves out, by key. */
-function argumentsRead(spec: Spec, act: Act) {
+function argumentsRead({ spec, general }: CommandWords, act: Act) {
   const required = spec.positionals.filter((p) => p.takes === 'required').map((p) => p.key);
   const given = Object.entries(act.args).map(([key, argument]) => {
     const place = placeOf(spec, key);
     const takes = place === undefined ? 'untaken' : required.includes(key) ? 'required' : 'optional';
-    return { key, facts: { takes, given: true, fits: place === undefined || argumentFits(place, argument) } satisfies ActArgumentFacts };
+    const ofKind = general === undefined || key !== 'resource' || resourceFits(general, argument);
+    const fits = place === undefined || (ofKind && argumentFits(place, argument));
+    return { key, facts: { takes, given: true, fits } satisfies ActArgumentFacts };
   });
   const missing = required
     .filter((key) => !Object.hasOwn(act.args, key))
@@ -230,7 +248,7 @@ const ABOUT: Readonly<Partial<Record<ActRefusal, (facts: ActArgumentFacts) => bo
  */
 export function actJudged(table: ActTable, act: Act) {
   const words = table.find((w) => w.name === act.command);
-  const args = words === undefined ? [] : argumentsRead(words.spec, act);
+  const args = words === undefined ? [] : argumentsRead(words, act);
   const ways =
     words === undefined || !args.every(({ facts }) => rightAlone(facts))
       ? []
@@ -378,11 +396,11 @@ const eachOnce = (given: readonly KeyGiven[]) => given.filter(([key], at) => giv
 /** The object a general verb's words name, by its resource alone or `<resource>/<name>`, and what its several words say beside the name. */
 function objectNamed(resource: string, several: ActArgument | undefined) {
   const cut = resource.indexOf('/');
-  if (cut >= 0) return { plural: resource.slice(0, cut), name: resource.slice(cut + 1), several };
-  if (several === undefined || !('value' in several) || !Array.isArray(several.value))
-    return { plural: resource, name: undefined, several };
+  const plural = pluralOf(cut < 0 ? resource : resource.slice(0, cut)) ?? resource;
+  if (cut >= 0) return { plural, name: resource.slice(cut + 1), several };
+  if (several === undefined || !('value' in several) || !Array.isArray(several.value)) return { plural, name: undefined, several };
   const [name, ...left] = several.value;
-  return { plural: resource, name, several: left.length === 0 ? undefined : ({ value: left } satisfies ActArgument) };
+  return { plural, name, several: left.length === 0 ? undefined : ({ value: left } satisfies ActArgument) };
 }
 
 /** The arguments of `act` as its general verb's tool takes them: the object apart from its resource, whichever word names it. */

@@ -1116,7 +1116,7 @@
     },
     {
       "term": "Blocker",
-      "meaning": "what a thing that blocks answers: a stable reason, a message that says only what went wrong, and its ways out, each a remedy, the recommended one first, with whether they can be acted on now (`pressable`: the try is the one the step is on, and the step waits on a person). Served on a check that did not pass (`StepCheck.blocker`) and for each step waiting on a person (`Decidable.blockers`). The shape is `packages/objects/src/remedy.ts`; the reasons, remedies and `pressable` of a check are worked out in `packages/agent-orchestrator/src/check/check-remedies.ts`.",
+      "meaning": "what a thing that blocks answers: a stable reason, a message that says only what went wrong, and its ways out, each a remedy, the recommended one first, with whether they can be acted on now (`pressable`: the try is the one the step is on, and the step waits on a person). Served on a check that did not pass (`StepCheck.blocker`) and for each step waiting on a person (`Decidable.blockers`). The shape is `packages/objects/src/remedy.ts`; a check's reason, message and remedies are put together in `packages/agent-orchestrator/src/resource/blocker.ts`, and which ways out it has and `pressable` are decided in `packages/agent-orchestrator/src/check/check-remedies.ts`.",
       "type": "Blocker"
     },
     {

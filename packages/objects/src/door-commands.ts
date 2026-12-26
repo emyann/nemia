@@ -102,6 +102,7 @@ export { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
 export { FACTORY_ADOPT_WORDS, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS } from './commands-factories-templated.ts';
 export { APPLY_WORDS } from './commands-apply.ts';
 export { COPY_WORDS, DECIDE_WORDS, DELETE_WORDS, EXPLAIN_WORDS, LABEL_WORDS, PROPOSE_WORDS } from './commands-general.ts';
+export { objectTyped, objectUnnamed } from './commands-general-flags.ts';
 export { GET_WORDS } from './commands-general-get.ts';
 export { CLIENT_WORDS, type ClientCommand, EDIT_WORDS } from './commands-client.ts';
 export { FACTORY_HOME_WORDS } from './commands-factories-home.ts';

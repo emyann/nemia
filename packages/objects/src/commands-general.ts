@@ -5,7 +5,7 @@
  */
 import type { Args, CommandWords, Spec } from './command.ts';
 import { DRY_RUN } from './commands-flags.ts';
-import { dashedRefusal, generalUnknown, namespaceFlags, RESOURCE_WORD } from './commands-general-flags.ts';
+import { generalUnknown, namespaceFlags, objectRefusal, objectTyped, oneObjectRefusal, RESOURCE_WORD } from './commands-general-flags.ts';
 
 /** Why a verb on one object asks no `allNamespaces` at a shell. */
 const ALL_NAMESPACES_OWN = 'the shell asks outside a namespace first where -n is left out, as the port does';
@@ -42,7 +42,7 @@ export const DELETE_WORDS = {
   ],
   manual: DELETE_MANUAL,
   spec: DELETE_SPEC,
-  check: (args) => dashedRefusal(DELETE_SPEC, args),
+  check: (args) => objectRefusal('delete', DELETE_SPEC, args),
   writes: true,
   class: 'ask',
   general: 'delete',
@@ -65,6 +65,10 @@ const LABEL_SPEC: Spec = {
   ...generalUnknown('label'),
 };
 
+/** The refusal of a `nemia label` that names an object and says no edit. */
+const NO_EDITS =
+  'nemia label takes the edits to make after the object: key=value to set a key, key- to remove one, `nemia label runs/<name> team=core`';
+
 /** `nemia label`: a run's or a card's labels edited, as `kubectl label` spells it. */
 export const LABEL_WORDS = {
   name: 'label',
@@ -72,7 +76,7 @@ export const LABEL_WORDS = {
   help: ["edit a run's or a card's labels: key=value sets a key, key- removes it (nemia label --help)"],
   manual: LABEL_MANUAL,
   spec: LABEL_SPEC,
-  check: (args) => dashedRefusal(LABEL_SPEC, args),
+  check: (args) => objectRefusal('label', LABEL_SPEC, args) ?? (objectTyped(args)?.rest.length ? null : NO_EDITS),
   writes: true,
   class: 'act',
   general: 'label',
@@ -115,7 +119,7 @@ export const COPY_WORDS = {
   help: ["copy a builtin item into the person's library, by its name (nemia copy --help)"],
   manual: COPY_MANUAL,
   spec: COPY_SPEC,
-  check: (args) => dashedRefusal(COPY_SPEC, args),
+  check: (args) => oneObjectRefusal('copy', COPY_SPEC, args),
   writes: true,
   class: 'act',
   general: 'copy',

@@ -24,6 +24,11 @@
                   scheme is derived from the key colours alone. The `*-fixed*`
                   roles are the same in both schemes, so a written one applies
                   to both.
+                  Any other `<name>-key` is a static colour, the project's own
+                  beside Material's roles: its four roles (`<name>`,
+                  `on-<name>`, `<name>-container`, `on-<name>-container`) are
+                  derived in both schemes as `primary-key` derives primary's,
+                  and one written here wins in the written scheme.
      typography   the 15 Material type roles (`display-large` … `label-small`,
                   or with the format's short sizes, `title-md`), each with the
                   family written on it, or its face's when it writes none
@@ -179,6 +184,55 @@ const KEYS = {
   "neutral-variant-key": "neutralVariantPalette",
   "error-key": "errorPalette",
 };
+
+/** A static colour's four roles → the accent roles they are derived as. The
+    role names are the project's: look one up with `Object.hasOwn`. */
+const staticRoles = (name) => ({
+  [name]: "primary",
+  [`on-${name}`]: "onPrimary",
+  [`${name}-container`]: "primaryContainer",
+  [`on-${name}-container`]: "onPrimaryContainer",
+});
+
+/** The pairs of those four, text on its background. */
+const staticPairs = (name) => [
+  [`on-${name}`, name],
+  [`on-${name}-container`, `${name}-container`],
+];
+
+const STATIC_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/** Names a static colour may not take, beside Material's roles: `bg-<name>`,
+    `text-<name>` or `border-<name>` already means something in the theme or in
+    Tailwind. The type roles are refused too (`text-title-medium` is a size). */
+const RESERVED_NAMES = [
+  // declared by theme.v4.css
+  ...["foreground", "border", "input", "ring"],
+  // Tailwind's own text sizes and colours
+  ...["base", "xs", "sm", "lg", "xl"],
+  ...["white", "black", "transparent", "current", "inherit"],
+  // the kit's key colour, under `colors` too
+  "seed",
+];
+
+/** Why `<name>-key` cannot name a static colour, or null when it can. */
+function staticNameFault(name) {
+  if (!STATIC_NAME.test(name)) {
+    return "a name is lowercase words and digits joined by dashes";
+  }
+  if (/^on(?:-|$)|-container$/.test(name)) {
+    return "`on-` and `-container` name the roles the kit derives from it";
+  }
+  // `<name>` would be read as a key itself: `primary-key-key`.
+  if (/(?:^|-)key$/.test(name)) return "`-key` is written once";
+  if (Object.keys(staticRoles(name)).some((role) => Object.hasOwn(ROLES, role))) {
+    return `\`${name}\` is a Material role`;
+  }
+  if (RESERVED_NAMES.includes(name) || Object.hasOwn(TYPE_DEFAULTS, name)) {
+    return `\`${name}\` already has a meaning in the theme or in Tailwind`;
+  }
+  return null;
+}
 
 const SCHEMES = ["light", "dark"];
 
@@ -958,8 +1012,38 @@ function deriveColors(front, warnings) {
 
   const keys = { seed: argb(assumed.seed ?? "seed", seed) };
   const written = {};
+
+  /* The project's own colours, found before the names are sorted: a role of
+     one may be written above its key. */
+  const statics = [];
+  const faults = new Map();
+  for (const [token, value] of Object.entries(colors)) {
+    if (!token.endsWith("-key") || Object.hasOwn(KEYS, token)) continue;
+    const name = token.slice(0, -"-key".length);
+    const fault = staticNameFault(name);
+    if (fault) faults.set(token, fault);
+    else {
+      statics.push({
+        name,
+        token,
+        key: argb(token, value),
+        roles: Object.keys(staticRoles(name)),
+      });
+    }
+  }
+  const staticTokens = new Set(statics.map(({ token }) => token));
+  const staticNames = new Set(statics.flatMap(({ roles }) => roles));
+
   for (const [name, value] of Object.entries(colors)) {
-    if (name in KEYS) keys[name] = argb(name, value);
+    if (staticTokens.has(name)) continue;
+    if (staticNames.has(name)) written[name] = argb(name, value);
+    else if (faults.has(name)) {
+      warnings.push({
+        kind: "ignored",
+        token: `colors.${name}`,
+        message: `colors.${name} is not a colour of the project's own: ${faults.get(name)} — ignored. Name it for its meaning, such as \`success-key\``,
+      });
+    } else if (name in KEYS) keys[name] = argb(name, value);
     else if (name in ROLES) written[name] = argb(name, value);
     else if (name !== "seed") {
       warnings.push({
@@ -974,15 +1058,18 @@ function deriveColors(front, warnings) {
   for (const [name, palette] of Object.entries(KEYS)) {
     if (name in keys) palettes[palette] = TonalPalette.fromInt(keys[name]);
   }
-  const derive = (name) => {
-    const dynamic = new DynamicScheme({
+  const dynamicScheme = (name, own) =>
+    new DynamicScheme({
       sourceColorHct: Hct.fromInt(keys.seed),
       variant: Variant.TONAL_SPOT,
       contrastLevel: 0,
       isDark: name === "dark",
       specVersion: "2021",
       ...palettes,
+      ...own,
     });
+  const derive = (name) => {
+    const dynamic = dynamicScheme(name);
     const roles = {};
     for (const [role, key] of Object.entries(ROLES)) {
       roles[role] =
@@ -990,12 +1077,26 @@ function deriveColors(front, warnings) {
           ? written[role]
           : MaterialDynamicColors[key].getArgb(dynamic);
     }
+    for (const colour of statics) {
+      const own = dynamicScheme(name, {
+        primaryPalette: TonalPalette.fromInt(colour.key),
+      });
+      for (const [role, key] of Object.entries(staticRoles(colour.name))) {
+        roles[role] =
+          Object.hasOwn(written, role) && name === scheme
+            ? written[role]
+            : MaterialDynamicColors[key].getArgb(own);
+      }
+    }
     return roles;
   };
 
   const result = {
     scheme,
     keys,
+    /** The project's own colours, in the file's order: the name, the `*-key`
+        token and its value, and the four roles `light` and `dark` hold. */
+    statics,
     assumed,
     light: derive("light"),
     dark: derive("dark"),
@@ -1005,8 +1106,13 @@ function deriveColors(front, warnings) {
      against its partner, in the scheme it is written in (a fixed role is the
      same in both, so once is enough). */
   const roles = result[scheme];
-  for (const [text, background] of CONTRAST_PAIRS) {
-    if (!(text in written) && !(background in written)) continue;
+  for (const [text, background] of [
+    ...CONTRAST_PAIRS,
+    ...statics.flatMap(({ name }) => staticPairs(name)),
+  ]) {
+    if (!Object.hasOwn(written, text) && !Object.hasOwn(written, background)) {
+      continue;
+    }
     const ratio = Contrast.ratioOfTones(
       lstarFromArgb(roles[text]),
       lstarFromArgb(roles[background]),
@@ -1382,17 +1488,27 @@ const themeCssHead = ({
    ========================================================================== */
 `;
 
-function schemeBlock(selector, roles, scheme, components = {}) {
+const staticRoleNames = ({ statics }) => statics.flatMap(({ roles }) => roles);
+
+function schemeBlock(selector, theme, scheme) {
+  const roles = theme.colors[scheme];
+  const { components } = theme.reference;
   // The light block is the one that titles its groups.
   const titled = scheme === "light";
-  const groups = ROLE_GROUPS.map(([title, group]) =>
+  const roleGroup = (title, names) =>
     [
       ...(titled ? [`  /* ${title} */`] : []),
-      ...Object.keys(group).map(
+      ...names.map(
         (role) => `  --md-sys-color-${role}: ${hslColor(roles[role])};`,
       ),
-    ].join("\n"),
+    ].join("\n");
+  const groups = ROLE_GROUPS.map(([title, group]) =>
+    roleGroup(title, Object.keys(group)),
   );
+  const own = staticRoleNames(theme.colors);
+  if (own.length > 0) {
+    groups.push(roleGroup("Static colours: this project's own (DESIGN.md)", own));
+  }
   /* A component token is written in both blocks, so its role resolves in
      the scheme of the element that reads it. None written, none here. */
   const written = Object.entries(components);
@@ -1420,19 +1536,9 @@ ${groups.join("\n\n")}\n}\n`;
     `:root` inside the system's `prefers-color-scheme` query. */
 function darkBlock(theme) {
   if (theme.reference.darkMode === "class") {
-    return schemeBlock(
-      ".dark",
-      theme.colors.dark,
-      "dark",
-      theme.reference.components,
-    );
+    return schemeBlock(".dark", theme, "dark");
   }
-  const block = schemeBlock(
-    ":root",
-    theme.colors.dark,
-    "dark",
-    theme.reference.components,
-  )
+  const block = schemeBlock(":root", theme, "dark")
     .replace(/^(?=.)/gm, "  ")
     .trimEnd();
   return `@media (prefers-color-scheme: dark) {\n${block}\n}\n`;
@@ -1456,7 +1562,7 @@ export function renderThemeCss(theme) {
    The mono face, which \`font-mono\` gives, is ${theme.mono.family.replaceAll("*/", "* /")}, on \`${theme.mono.hook}\`${monoOwn ? "" : ", the hook it shares"}.`
     : "";
   return `${themeCssHead(DARK_SWITCH[theme.reference.darkMode])}
-${schemeBlock(":root", theme.colors.light, "light", theme.reference.components)}
+${schemeBlock(":root", theme, "light")}
 ${darkBlock(theme)}
 /* Typeface. The type scale is set in ${names}, as DESIGN.md writes it.
    ${hookNames} is the hook a host app fills with its own loaded face (Next:
@@ -1469,10 +1575,35 @@ ${[...hooks.values()].map((face) => `  ${face.hook}: ${face.stack};`).join("\n")
 `;
 }
 
+/** The comment that opens the static colours' mapping in theme.v4.css, by
+    which a later run finds the block. */
+const STATIC_MARK =
+  "/* Static colours: this project's own, from the `<name>-key` colours of DESIGN.md */";
+
+/** The mapping of the static colours, or nothing when there is none. It is a
+    block of its own at the end of theme.v4.css, never in theme.css: a file
+    that holds `@theme inline` is read as theme.v4.css. */
+function staticBlock({ colors }) {
+  const own = staticRoleNames(colors);
+  if (own.length === 0) return "";
+  return `\n${STATIC_MARK}\n@theme inline {\n${own
+    .map((role) => `  --color-${role}: var(--md-sys-color-${role});`)
+    .join("\n")}\n}\n`;
+}
+
+/** A theme.v4.css text without the block a previous run ended it with. */
+function withoutStaticBlock(v4Css) {
+  const start = v4Css.indexOf(`\n${STATIC_MARK}\n`);
+  if (start < 0) return v4Css;
+  return v4Css.slice(0, start) + v4Css.slice(v4Css.indexOf("}\n", start) + 2);
+}
+
 /** Sets the type, corner, face, elevation, state and motion declarations of a
-    theme.v4.css text, by name, inside `@theme inline`. Nothing else in the
-    file is touched. */
-export function applyThemeV4(v4Css, theme) {
+    theme.v4.css text, by name, inside `@theme inline`, and ends it with the
+    mapping of the project's static colours. Nothing else in the file is
+    touched. */
+export function applyThemeV4(template, theme) {
+  const v4Css = withoutStaticBlock(template);
   const warnings = [];
   const start = v4Css.indexOf("@theme inline {");
   if (start < 0) {
@@ -1549,7 +1680,7 @@ export function applyThemeV4(v4Css, theme) {
   }
 
   return {
-    css: v4Css.slice(0, start) + block + v4Css.slice(end),
+    css: v4Css.slice(0, start) + block + v4Css.slice(end) + staticBlock(theme),
     warnings,
   };
 }
@@ -1623,7 +1754,17 @@ ${fenced}`;
 export function renderResolvedDesignMd(theme, warnings = theme.warnings) {
   const { front, colors, typography, typeNames, rounded } = theme;
   const written = colors[colors.scheme];
-  const known = (name) => name === "seed" || name in KEYS || name in ROLES;
+  const staticTokens = Object.fromEntries(
+    colors.statics.flatMap(({ token, key, roles }) => [
+      [token, hexFromArgb(key)],
+      ...roles.map((role) => [role, hexFromArgb(written[role])]),
+    ]),
+  );
+  const known = (name) =>
+    name === "seed" ||
+    name in KEYS ||
+    name in ROLES ||
+    Object.hasOwn(staticTokens, name);
   const extra = (name, kept) =>
     Object.fromEntries(
       Object.entries(isMap(front[name]) ? front[name] : {}).filter(
@@ -1657,6 +1798,7 @@ export function renderResolvedDesignMd(theme, warnings = theme.warnings) {
           .filter((role) => !unsaid(role))
           .map((role) => [role, hexFromArgb(written[role])]),
       ),
+      ...staticTokens,
       ...extra("colors", known),
     },
     typography: {
@@ -1685,7 +1827,7 @@ export function renderResolvedDesignMd(theme, warnings = theme.warnings) {
   };
 
   const cell = (value) => `\`${hexFromArgb(value)}\` \`${hslColor(value)}\``;
-  const rows = Object.keys(ROLES).map(
+  const rows = [...Object.keys(ROLES), ...staticRoleNames(colors)].map(
     (role) =>
       `| \`${role}\` | ${cell(colors.light[role])} | ${cell(colors.dark[role])} |`,
   );

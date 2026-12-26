@@ -32,7 +32,7 @@ import {
 } from '../views/views.verb.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { PlaceService } from '../place/place.store.ts';
-import { broughtBack } from '../setup/brought-back.store.ts';
+import { broughtBack, unlessPruned } from '../setup/brought-back.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { headsNow } from '../standing/standing.verb.ts';
@@ -113,7 +113,8 @@ function askedAlready(id: string, stepName: string, tryNo: number, file: string,
  * cancellation, the ask is the person's own file, and
  * the verb never writes the run's json, which the tick owns. What the person said goes in the ask, `message`, and nowhere else: the tick
  * carries it into the try's brief. An ask written by someone else between the look and the write is refused as the look would have
- * refused it, and a file at the ask's name that no pass reads as one is named (`strayAsk`).
+ * refused it, a run pruned in that time is refused as raced (`unlessPruned`), and a file at the ask's name that no pass reads as one is
+ * named (`strayAsk`).
  *
  * `stopBlocked` takes a step whose session its harness blocked, with nothing signed (`retryable`): the ask is written as any other, and
  * the tick stops that session before it files the try. `nemia retry` passes it, and so does the board's `POST …/retry`. Left out, such a
@@ -179,7 +180,7 @@ export const retryRun = Effect.fn('retry')(function* (
     );
   const ask = askOf(run, stepName, how, caller && actorOf(caller));
   const mark = yield* broughtBack(run);
-  const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask, ...mark });
+  const written = yield* unlessPruned(id, (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask, ...mark }));
   const file = written.where;
   if (!written.written) {
     const { stray } = written;

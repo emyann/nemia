@@ -309,8 +309,8 @@ test("a run forgotten loses its record, its claim and its asks, key by key, then
   for (const id of [run.id, other.id]) {
     store.holds.put(id, ['x'], {});
     store.runs.cancel(id);
-    pruned(id);
     store.asks.write(id, { kind: 'approve', of: 'gate', ask: { step: 'implement', try: 1, at } });
+    pruned(id);
     fs.mkdirSync(path.join(runsDir(ROOT), id, 'artifacts'), { recursive: true });
     fs.writeFileSync(path.join(runsDir(ROOT), id, 'artifacts', 'x'), 'x');
   }

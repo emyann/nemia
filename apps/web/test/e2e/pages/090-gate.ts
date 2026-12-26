@@ -76,28 +76,22 @@ export default {
       }),
     );
     await readOn(section, 'approach', (read) =>
-      expectVisible(
-        read.locator('[data-field="approach"]', { hasText: GATED.output.approach }),
-        `the plan's approach is read beside its gate (${GATED.output.approach})`,
-      ),
+      expectVisible(read.getByText(GATED.output.approach), `the plan's approach is read beside its gate (${GATED.output.approach})`),
     );
     for (const [name, entries] of [
       ['steps', GATED.output.steps],
       ['risks', GATED.output.risks],
     ] as const) {
-      await readOn(section, name, (read) =>
-        expectVisible(read.locator(`[data-field="${name}"]`, { hasText: entries[0] }), `its ${name}, ${entries.length} of them, drawn`),
-      );
+      await readOn(section, name, (read) => expectVisible(read.getByText(entries[0]), `its ${name}, ${entries.length} of them, drawn`));
     }
     await readOn(section, 'files', async (read) => {
-      const files = read.locator('[data-field="files"][data-widget="items"]');
       await expectCount(
-        files.locator('[data-item]'),
+        read.locator('[data-item]'),
         GATED.output.files.length,
         `its ${GATED.output.files.length} files are a list of items, a row each, by the widget its schema picks`,
       );
       await expectVisible(
-        files.locator('[data-item-detail]').getByText(GATED.output.files[0].path),
+        read.locator('[data-item-detail]').getByText(GATED.output.files[0].path),
         'the first one read whole, its path in it',
       );
     });

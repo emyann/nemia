@@ -71,7 +71,7 @@ export default {
     const picker = target.locator(`[data-try-picker="${LOOPING.target}"]`);
     const rows = picker.locator('[data-try]');
     await expectCount(rows, 3, `${LOOPING.target}'s try picker, in its part on its page, lists its three tries`);
-    for (const [i, label] of ['try 1', 'try 2', 'try 3 (current)'].entries()) {
+    for (const [i, label] of ['Round 1', 'Round 2', 'Round 3'].entries()) {
       await expectVisible(
         picker.locator(`[data-round="${i + 1}"] [data-try="${i + 1}"]`, { hasText: label }),
         `round ${i + 1} holds ${label}`,

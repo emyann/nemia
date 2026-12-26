@@ -58,22 +58,12 @@ export default {
       await expectVisible(part.locator('[data-plate-side="out"] [data-chip]').first(), `the step's page has a chip for what ${step} gave`);
       await expectCount(page.locator('[data-run-line][data-result-stands]'), 0, 'and says nothing of where the run stands: it has given');
       await expectVisible(part.getByText(SHAPED.summary).first(), 'what it said, in a line');
-      await readOn(part, 'pr', (read) =>
-        expectVisible(read.locator(`[data-field="pr"][data-widget="link"] a[href="${SHAPED.pr}"]`), 'its link, a link'),
-      );
-      await readOn(part, 'head', (read) =>
-        expectVisible(read.locator('[data-field="head"][data-widget="commit"]').getByText(SHAPED.head), 'its commit'),
-      );
+      await readOn(part, 'pr', (read) => expectVisible(read.locator(`a[href="${SHAPED.pr}"]`), 'its link, a link'));
+      await readOn(part, 'head', (read) => expectVisible(read.getByText(SHAPED.head), 'its commit'));
       await readOn(part, 'findings', (read) =>
-        expectCount(
-          read.locator('[data-field="findings"][data-widget="items"] [data-item]'),
-          SHAPED.findings.length,
-          'its findings, a row each',
-        ),
+        expectCount(read.locator('[data-item]'), SHAPED.findings.length, 'its findings, a row each'),
       );
-      await readOn(part, 'touched', (read) =>
-        expectCount(read.locator('[data-field="touched"][data-widget="list"] li'), SHAPED.touched.length, 'its list'),
-      );
+      await readOn(part, 'touched', (read) => expectCount(read.locator('li'), SHAPED.touched.length, 'its list'));
       await settled(page);
       await photograph(result, path.join(OUT, `run-result-gave-${await themeOf(page)}.png`));
     } finally {

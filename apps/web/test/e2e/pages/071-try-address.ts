@@ -21,7 +21,7 @@ async function stepPartKeeping(page: Page, step: string) {
 async function onTryOne(page: Page, when: string) {
   const other = await stepPartKeeping(page, exhausted);
   await expectVisible(
-    other.locator(`[data-try-picker="${exhausted}"] [data-selected]`).getByText('(current)', { exact: false }),
+    other.locator(`[data-try-picker="${exhausted}"] [data-try="3"][data-selected]`),
     `${when}: ${exhausted} stays on its current try`,
   );
   await expectCount(
@@ -56,7 +56,7 @@ export default {
   expect: async (page) => {
     const part = await openedPart(page, target);
     const picker = part.locator(`[data-try-picker="${target}"]`);
-    await expectVisible(picker.locator('[data-try][data-selected]').getByText('(current)', { exact: false }), 'the current try is picked');
+    await expectVisible(picker.locator('[data-try="3"][data-selected]'), 'the current try is picked');
     await picker.locator('[data-try="1"]').click();
     await page.waitForURL((url) => url.searchParams.get('try') === `${target}:1`);
     await onTryOne(page, 'chosen');

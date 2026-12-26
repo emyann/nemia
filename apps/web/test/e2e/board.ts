@@ -690,10 +690,10 @@ export async function openedPart(page: Page, step: string) {
 
 /**
  * What a step's page shows on one of its chips, read: opens the full report, the instructions, or the Out chip that draws the field
- * `what` or holds what was handed on beside the fields (`replies`, `files`, `values`), and hands `read` the main view.
+ * `what` or holds what was handed on beside the fields (`replies`, `files`, `values`), and hands `read` what draws it.
  * @param on The step's page (`openedPart`).
  * @param what `report`, `told`, a field's name, or what was handed on beside the fields.
- * @param read What to check in the view.
+ * @param read What to check in what draws it.
  */
 export async function readOn(on: Locator, what: string, read: (view: Locator) => Promise<void>) {
   const main = on.locator('[data-step-main]');
@@ -703,14 +703,17 @@ export async function readOn(on: Locator, what: string, read: (view: Locator) =>
     await expectVisible(on.locator(`[data-step-main="${what}"]`), `which opens in the main view`);
     return read(main);
   }
-  const chips = on.locator('[data-plate-side="out"] [data-chip]');
-  const keys = await chips.evaluateAll((all) => all.map((chip) => chip.getAttribute('data-chip')!));
-  for (const key of keys) {
+  const chips = await on
+    .locator('[data-plate-side="out"] [data-chip]')
+    .evaluateAll((all) => all.map((chip) => ({ key: chip.getAttribute('data-chip')!, name: chip.querySelector('[title]')!.textContent })));
+  for (const { key, name } of chips) {
     await press(on.locator(`[data-chip="${key}"]`), `the chip ${key}`);
     await expectVisible(on.locator(`[data-step-main="${key}"]`), 'whose view it opens');
-    if (key === `out:+${what}` || (await main.locator(`[data-view-field="${what}"]`).count()) > 0) return read(main);
+    const field = main.locator(`[data-view-field="${what}"]`);
+    if ((await field.count()) > 0) return read(field);
+    if (name === what) return read(main);
   }
-  throw new Refused(`a chip of the step draws ${what} — it has ${keys.join(', ') || 'none'}`);
+  throw new Refused(`a chip of the step draws ${what} — it has ${chips.map((chip) => chip.name).join(', ') || 'none'}`);
 }
 
 /**

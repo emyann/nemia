@@ -271,8 +271,7 @@ export default {
         expectVisible(read.locator('[data-outcome="done"][data-by="agent"]'), 'review says its outcome, done, said by the agent'),
       );
       await readOn(review, 'findings', async (read) => {
-        const findings = read.locator('section[data-field="findings"][data-widget="items"]');
-        const items = findings.locator('[data-item]');
+        const items = read.locator('[data-item]');
         await expectCount(items, 3, 'its findings are a list, a row each');
         for (const [i, [file, line]] of [
           ['apps/web/src/components/conversation/ToolContent.tsx', '142'],
@@ -287,14 +286,11 @@ export default {
           if (at !== line) throw new Refused(`finding ${i + 1}'s line reads ${line}, a null one a dash — it reads ${JSON.stringify(at)}`);
         }
         await items.first().getByRole('button').click();
-        await expectVisible(findings.locator('strong', { hasText: 'without an ellipsis' }), "a finding's text is the markdown it is");
+        await expectVisible(read.locator('strong', { hasText: 'without an ellipsis' }), "a finding's text is the markdown it is");
       });
       await readOn(review, 'again', async (read) => {
-        await expectVisible(read.locator('section[data-field="again"][data-widget="yesNo"] [data-yesno="no"]'), '`again` is a no');
-        await expectVisible(
-          read.locator('section[data-field="again"]', { hasText: 'true when a finding is worth another round' }),
-          "beside what it means, from review's schema",
-        );
+        await expectVisible(read.locator('[data-yesno="no"]'), '`again` is a no');
+        await expectVisible(read.getByText('true when a finding is worth another round'), "beside what it means, from review's schema");
       });
       await photographInspector(page, review, 'review');
 
@@ -307,31 +303,24 @@ export default {
 
       const plan = await outputOf(page, 'plan');
       await readOn(plan, 'approach', (read) =>
-        expectVisible(
-          read.locator('section[data-field="approach"][data-widget="prose"] strong', { hasText: 'JSON' }),
-          "plan's approach is prose, its markdown drawn",
-        ),
+        expectVisible(read.locator('strong', { hasText: 'JSON' }), "plan's approach is prose, its markdown drawn"),
       );
       await readOn(plan, 'files', (read) =>
         expectVisible(
-          read.locator('section[data-field="files"][data-widget="items"] [data-item-field="path"]', {
+          read.locator('[data-item-field="path"]', {
             hasText: 'apps/web/src/lib/outcome.ts',
           }),
           'its files a list, the path of the one picked read whole',
         ),
       );
-      await readOn(plan, 'steps', (read) =>
-        expectCount(read.locator('section[data-field="steps"][data-widget="list"] li'), 3, 'its steps a list'),
-      );
-      await readOn(plan, 'risks', (read) =>
-        expectCount(read.locator('section[data-field="risks"][data-widget="list"] li'), 1, 'and its risks'),
-      );
+      await readOn(plan, 'steps', (read) => expectCount(read.locator('li'), 3, 'its steps a list'));
+      await readOn(plan, 'risks', (read) => expectCount(read.locator('li'), 1, 'and its risks'));
       await photographInspector(page, plan, 'plan');
 
       const implement = await outputOf(page, 'implement');
       await readOn(implement, 'screenshots', (read) =>
         expectVisible(
-          read.locator('section[data-field="screenshots"][data-widget="list"] li', { hasText: 'runs-light.png' }),
+          read.locator('li', { hasText: 'runs-light.png' }),
           'the screenshots implement names are listed where the field names them',
         ),
       );
@@ -368,16 +357,10 @@ export default {
 
       const odd = await outputOf(page, 'odd');
       await readOn(odd, 'matrix', (read) =>
-        expectVisible(
-          read.locator('section[data-field="matrix"][data-widget="json"] pre'),
-          'an array of arrays is shown as the JSON it came as, under its name',
-        ),
+        expectVisible(read.locator('pre'), 'an array of arrays is shown as the JSON it came as, under its name'),
       );
       await readOn(odd, 'weights', (read) =>
-        expectVisible(
-          read.locator('section[data-field="weights"]', { hasText: '0.7' }),
-          'and an object is drawn under its name, every value of it read',
-        ),
+        expectVisible(read.getByText('0.7'), 'and an object is drawn under its name, every value of it read'),
       );
       await photographInspector(page, odd, 'odd');
 

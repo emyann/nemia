@@ -113,7 +113,7 @@ export default {
       return at && bar && at.y >= 0 && at.y < bar.y ? null : `it stands at ${at?.y}, the machine bar at ${bar?.y}`;
     }, 'at what the step said, in view');
     await expectCount(talk, 0, 'the step’s page draws no conversation');
-    await page.getByRole('link', { name: 'Open the session', exact: true }).click();
+    await page.locator('[data-step-aside]').getByRole('link', { name: 'Open the session', exact: true }).click();
     await expectVisible(page.locator('[data-session-talk="latest"]'), 'its Open the session leads back, at the latest');
 
     const scrolled = () => talk.evaluate((element) => element.scrollTop);

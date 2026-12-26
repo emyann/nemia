@@ -158,6 +158,13 @@ const LINE_KEYS = {
   message: Schema.optionalKey(Schema.String),
   call: Schema.optionalKey(Schema.String),
   try: Schema.optionalKey(Schema.Finite),
+  blockers: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({ reason: Schema.optionalKey(Schema.String), message: Schema.String, remedy: Schema.optionalKey(Schema.String) }),
+    ),
+  ),
+  questions: Schema.optionalKey(Schema.Finite),
+  toDo: Schema.optionalKey(Schema.Finite),
 };
 
 /**

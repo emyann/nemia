@@ -263,11 +263,9 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * It is one more for `check/check-remedies.ts`, the ways out Nemia gives a check that did not pass, which the check's face re-exports:
  * pure, importing nothing but types and touching no disk. `agent-orchestrator/workflow`, which reads that face too, is one more.
- * The run entry is one more for `route/routed/step-route.ts`, what a step says of its routing as data, which the listing asks: pure, and
- * reading the steps' meanings alone, which the entry loaded already.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 370, effect: 15 },
+  'agent-orchestrator/run': { all: 372, effect: 15 },
   'agent-orchestrator/workflow': { all: 297, effect: 15 },
 };
 

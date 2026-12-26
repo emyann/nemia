@@ -1,12 +1,14 @@
 /** A step's session output and its check's, as a run's page is given them: the end of each, and what a refused check said. */
 import { Effect } from 'effect';
-import type { Blocker, CheckUnblock, ConditionByHand, ConditionReason, OomKilledBy, Remedy } from 'objects';
+import type { Blocker, CheckUnblock, ConditionByHand, ConditionReason, EventBlocker, OomKilledBy, Remedy } from 'objects';
+import { overdueConditions } from '../condition/condition.ts';
 import { attemptVerdict, checkFailureAction, checkUnblock, checkVerdictOf, type CheckVerdict, verdictWord } from '../check/index.ts';
 import { outOfMemory } from '../out-of-memory/index.ts';
 import { killedMemoryOf, phaseOfView } from '../views/views-words.ts';
 import type { Views } from '../summary/reads.verb.ts';
 import { checkTasksOf, type ConditionWritten, type Run, type StepRecord } from '../record/record.ts';
 import { checkLine, hasChecks, stepChecks, type StepSpec } from '../step/step.ts';
+import { runNamespace } from '../run-list/index.ts';
 import { isWaitNode } from '../wait-node/index.ts';
 import { checkBlocker, type Offered } from './blocker.ts';
 import { asked, type Engine } from '../runtime-client.ts';
@@ -340,11 +342,49 @@ export const checksIn = (step: StepSpec, check: StepRecord['check'], views: View
         filed,
         checkBlocker(failureOf(filed, step.checkFailurePolicy), of, at.offered, verdictWord(filed.verdict?.exit ?? 'unfinished')),
       );
-    const action = checkFailureAction(step.checkFailurePolicy, filed.verdict?.exit ?? 'unfinished');
+    const action = checkFailureAction(step.checkFailurePolicy, conditionExit(filed.verdict, at.conditions?.[c.condition]?.status));
     const { failure, ...said } = conditionOf(c.condition, at, action);
     return withBlocker({ ...filed, ...said }, checkBlocker(failure, of, at.offered, null, at.conditions?.[c.condition]));
   });
 };
+
+/**
+ * How the check of a condition exits, as the step's policy reads it: its task's exit once it ended; before that, a condition written False
+ * is refused already, as its task will exit once it runs, so what blocks and its ways out read the same before and after.
+ */
+const conditionExit = (verdict: CheckVerdict | null, status: ConditionWritten['status'] | undefined) =>
+  verdict?.exit ?? (status === 'False' && (verdict === null || verdict.result === 'running') ? 1 : 'unfinished');
+
+/** What an Event says of one blocker: why, whole, and the recommended way out by its name. */
+const blockerSaid = ({ reason, message, remedies }: Pick<Blocker, 'reason' | 'message' | 'remedies'>) =>
+  ({ reason, message, ...(remedies[0] === undefined ? {} : { remedy: remedies[0].name }) }) satisfies EventBlocker;
+
+/**
+ * What blocks a step that waits on a person, as its line of the feed says it: each check of its current try that did not pass, off the same
+ * derivation the gate reads (`checksIn`), and, for a step `overdue`, each condition left Unknown past its hour, whole, with no way out of
+ * its own. It reads no output of the engine: a refused check's is no part of its reason.
+ * @param run The run's record.
+ * @param step The step.
+ * @param views The engine's views of the run's tasks, by task id.
+ * @param overdue Now, in milliseconds since the epoch, for a step that awaits a condition past its hour; undefined for any other.
+ */
+export function blockersSaid(run: Run, step: StepSpec, views: Views, overdue: number | undefined) {
+  if (!hasChecks(step)) return [];
+  const record = run.steps[step.name];
+  const offered = { runId: run.id, namespace: runNamespace(run.factory), current: true, waitsOnPerson: true, pastCap: false };
+  const at = { try: (record?.tries?.length ?? 0) + 1, conditions: record?.conditions, offered };
+  const refused = checksIn(step, record?.check, views, new Map(), at).flatMap(({ blocker }) => (blocker ? [blockerSaid(blocker)] : []));
+  const names = stepChecks(step).flatMap((c) => (c.condition === undefined ? [] : [c.condition]));
+  const late = overdue === undefined ? [] : overdueConditions(run, step.name, names, overdue);
+  return [...refused, ...late.map((name) => lateSaid(name, record?.conditions?.[name]))] satisfies EventBlocker[] as EventBlocker[];
+}
+
+/** What a condition left Unknown past its hour says: its writer's reason and whole message, or Nemia's words where it wrote none. */
+const lateSaid = (name: string, written: ConditionWritten | undefined) =>
+  ({
+    ...(written?.reason === undefined ? {} : { reason: written.reason }),
+    message: written?.message.trim() ? written.message : `The condition ${name} has stayed Unknown for over an hour, with no message.`,
+  }) satisfies EventBlocker;
 
 /** `check` with what blocks on it, where anything does. */
 const withBlocker = (check: StepCheck, blocker: Blocker | undefined) =>

@@ -347,6 +347,9 @@ erDiagram
     string source "optional"
     string message "optional"
     string call "optional"
+    list blockers "optional"
+    number questions "optional"
+    number toDo "optional"
     object request "optional"
     TryNumber try FK "optional"
   }
@@ -364,6 +367,9 @@ erDiagram
     string source "optional"
     string message "optional"
     string call "optional"
+    list blockers "optional"
+    number questions "optional"
+    number toDo "optional"
     object request "optional"
   }
   StoreLine {
@@ -382,6 +388,9 @@ erDiagram
     string source "optional"
     string message "optional"
     string call "optional"
+    list blockers "optional"
+    number questions "optional"
+    number toDo "optional"
     object request "optional"
   }
   FactoryLine {
@@ -398,6 +407,9 @@ erDiagram
     string source "optional"
     string message "optional"
     string call "optional"
+    list blockers "optional"
+    number questions "optional"
+    number toDo "optional"
     object request "optional"
   }
   Run ||--o{ RepositoryRun : id

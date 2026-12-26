@@ -31,7 +31,7 @@ import {
 import { StatsAgents, StatsChecks, StatsFactories, StatsHeadlineView, StatsOverview, StatsSkills, StatsSteps } from './stats-views.ts';
 import { SubscriptionScope } from './subscription.ts';
 import { SessionReleaseSchema } from './run.ts';
-import { Event } from './event.ts';
+import { Event, eventBlockers, eventQuestions, eventToDo } from './event.ts';
 import { WallFixes } from './wall.ts';
 
 export {
@@ -405,6 +405,9 @@ export const FeedStreamLine = Schema.StructWithRest(
     note: Schema.optionalKey(Schema.String.annotate({ description: 'What the word is qualified with, where it is.' })),
     by: Schema.optionalKey(Schema.String.annotate({ description: "Who paused the store, on the store's line that says so." })),
     why: Schema.optionalKey(Schema.String.annotate({ description: "Why the store was paused, on the store's line that says so." })),
+    blockers: Schema.optionalKey(eventBlockers),
+    questions: Schema.optionalKey(eventQuestions),
+    toDo: Schema.optionalKey(eventToDo),
   }),
   [Schema.Record(Schema.String, describedOne(Schema.Unknown, 'Another key of the line, kept as the feed wrote it.'))],
 ).annotate({ description: 'A line of the feed, every key it carries kept as written.' });

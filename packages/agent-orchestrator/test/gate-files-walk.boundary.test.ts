@@ -5,8 +5,8 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { runRecord } from '../testing.ts';
-import { test } from 'vitest';
+import { askNames, runRecord } from '../testing.ts';
+import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +16,7 @@ import type { TaskPhase } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
 import { TEAM } from './team.ts';
 import { promised } from './promised.ts';
+import { refusedFor } from './assessed.ts';
 import { Effect } from 'effect';
 import { runGiven, runOver } from './placed.ts';
 import { advanceRun, startRun, runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
@@ -23,6 +24,7 @@ import { APPROVE } from '../src/gate/commands.verb.ts';
 import { RETRY } from '../src/retry/commands.verb.ts';
 import { decisionRead } from '../src/decide/decision.verb.ts';
 import { roundOf } from '../src/run.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { builtinGitPlace } from '../src/place/builtin.store.ts';
 import { PlaceService } from '../src/place/place.store.ts';
@@ -379,4 +381,75 @@ test('after the yes, a branch that moved opens the gate on a pass that could not
   const pass = await runOver(runEngine, unread, ENV)(run.e, advanceRun(run.record()));
   assert.deepEqual(pass.filed, []);
   assert.deepEqual(await run.listed(), ['modified docs/a.md']);
+});
+
+describe('REFUSED as raced: an answer of a gate the run left between its read and its write sends nothing back', () => {
+  type Started = Awaited<ReturnType<typeof started>>;
+
+  const raced = <A, E>(
+    run: Started,
+    verb: () => Effect.Effect<A, E, Effect.Services<Parameters<typeof runWith>[1]>>,
+    between: () => Promise<unknown>,
+  ) =>
+    runWith(
+      run.e,
+      Effect.gen(function* () {
+        const real = yield* RunDoor;
+        const write = (...args: Parameters<typeof real.asks.write>) => Effect.andThen(Effect.promise(between), real.asks.write(...args));
+        return yield* verb().pipe(Effect.provideService(RunDoor, { ...real, asks: { ...real.asks, write } }));
+      }),
+    );
+
+  const landed = async (run: Started) => {
+    assert.deepEqual((await run.tick()).filed, ['land']);
+    await run.done('land');
+  };
+
+  const refused = async (run: Started, answer: Promise<unknown>) => {
+    await assert.rejects(answer, refusedFor('Conflict', 'Raced', { kind: 'Run', name: run.id }));
+    assert.deepEqual(
+      askNames(ROOT, run.id).filter((name) => !/^(done\/)?approve-/.test(name)),
+      [],
+      'no send-back waits',
+    );
+    const last = await run.tick();
+    assert.deepEqual([last.filed, last.tried, last.looped], [[], [], []]);
+    assert.equal(run.work().taskId, `${run.id}-implement`, 'the work is not filed again');
+  };
+
+  test('a retry of an approved gate of files, the next step filed and landed since', async () => {
+    const run = await reviewed({ 'docs/a.md': 'a2\n' });
+    await run.approve();
+    const retry = () => RETRY.handler({ runId: run.id, step: 'publish', mode: 'continue', message: 'again' });
+    await refused(
+      run,
+      raced(run, retry, () => landed(run)),
+    );
+  });
+
+  test('a file declined, the gate approved and the next step landed since', async () => {
+    const run = await reviewed({ 'docs/a.md': 'a2\n' });
+    const decline = () => APPROVE.handler({ runId: run.id, step: 'publish', declineFile: ['docs/a.md=no'] });
+    const between = async () => {
+      await run.approve();
+      await landed(run);
+    };
+    await refused(run, raced(run, decline, between));
+  });
+
+  test('a retry of an approved gate that lists no file, the next step filed and landed since', async () => {
+    const run = await started({
+      'implement.md': '---\nkind: step\nplace: git\ngate: true\n---\nimplement it\n',
+      'review.md': null,
+      'publish.md': null,
+      'land.md': '---\nkind: command\nplace: git\nagent: reviewer\nafter: implement\nrun: "true"\n---\n',
+    });
+    await run.done('implement');
+    await run.approve({ step: 'implement' });
+    const retry = () => RETRY.handler({ runId: run.id, step: 'implement', mode: 'continue', message: 'again' });
+    await refused(
+      run,
+      raced(run, retry, () => landed(run)),
+    );
+  });
 });

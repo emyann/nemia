@@ -23,7 +23,7 @@ import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { StepSpec } from '../step/step.ts';
 import { mergeAsk, mergeOffer, stepWorking, type MergeAsk, type MergeSaid } from './merge.ts';
 import type { Decision } from '../decide/decide.ts';
-import { broughtBack, unlessPruned } from '../setup/brought-back.store.ts';
+import { broughtBack, unlessRaced } from '../setup/brought-back.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 
@@ -137,8 +137,10 @@ export function mergeOffers(
  * @param id The run.
  * @param stepName The looping step or its target; left out where the run has one loop.
  * @param said What the asker said the work is sent back for, and who asks; nothing where absent.
+ * @param stamp The run's stamp a gate's no was judged at: the merge is refused as raced once the run has moved from it (`unlessRaced`).
+ *   Left out, the merge is asked whatever the run filed since, as the steps past the loop run again after it.
  */
-export const mergeRun = Effect.fn('merge')(function* (id: string, stepName?: string, said: MergeSaid = {}) {
+export const mergeRun = Effect.fn('merge')(function* (id: string, stepName?: string, said: MergeSaid = {}, stamp?: string) {
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new NotFound({
@@ -166,7 +168,7 @@ export const mergeRun = Effect.fn('merge')(function* (id: string, stepName?: str
   if ('refusal' in first) return yield* Effect.fail(mergeRefused(id, first));
   const { ask } = first;
   const mark = yield* broughtBack(run);
-  const written = yield* unlessPruned(id, (yield* RunDoor).asks.write(RunId.read(id), { kind: 'refresh', of: 'base', ask, ...mark }));
+  const written = yield* unlessRaced(id, (yield* RunDoor).asks.write(RunId.read(id), { kind: 'refresh', of: 'base', ask, stamp, ...mark }));
   if (!written.written) {
     const now = answer((yield* (yield* RunDoor).asks.read(RunId.read(id))).rounds);
     if ('refusal' in now) return yield* Effect.fail(mergeRefused(id, now));

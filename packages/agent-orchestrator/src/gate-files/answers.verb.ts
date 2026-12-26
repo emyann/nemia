@@ -156,12 +156,14 @@ export const filesAnsweredAt = Effect.fnUntraced(function* (
 
 /**
  * Send a gate's work back: the ask of the loop before it, on the round it is on, with the files accepted beside it, kept once a pass
- * files it; or, with no loop before it, a try of the gated step itself.
+ * files it; or, with no loop before it, a try of the gated step itself. Written only while the run is at the stamp the gate was judged at,
+ * and refused as raced otherwise (`unlessRaced`): what follows the gate may have been filed, and landed, since.
  * @param run The run's record.
  * @param steps The run's steps.
  * @param gate The gated step.
  * @param said The words for the whole, the files declined and those accepted.
  * @param caller Who answers, absent where the call came by no door that knows.
+ * @param stamp The run's stamp, read before `run` was.
  */
 export const sentBackWith = Effect.fnUntraced(function* (
   run: Run,
@@ -169,16 +171,17 @@ export const sentBackWith = Effect.fnUntraced(function* (
   gate: string,
   said: { readonly message: string | undefined; readonly declined: readonly FileDeclined[]; readonly accepted: readonly FileAt[] },
   caller: ProposalCaller | undefined,
+  stamp: string | undefined,
 ) {
   const message = declinedWords(gate, said.message, said.declined);
   const files = { gate, accepted: said.accepted };
   const by = caller === undefined ? {} : { actor: actorOf(caller) };
   const looping = loopBefore(steps, gate);
   if (looping !== undefined) {
-    const { ask, file } = yield* mergeRun(run.id, looping.name, { message, files, ...by });
+    const { ask, file } = yield* mergeRun(run.id, looping.name, { message, files, ...by }, stamp);
     return { run, to: { step: ask.merge.target, try: ask.merge.try }, at: ask.at, message, ...by, file } satisfies SentBack;
   }
-  const { ask, file } = yield* retryRun(run.id, gate, { mode: 'continue', message, files }, { caller });
+  const { ask, file } = yield* retryRun(run.id, gate, { mode: 'continue', message, files }, { caller, stamp });
   return { run, to: { step: ask.step, try: ask.try }, at: ask.at, message, ...by, file } satisfies SentBack;
 });
 
@@ -195,8 +198,8 @@ const takesNo = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[
 
 /**
  * Files declined at a gate, and those accepted beside them: no approval is written, and the work goes back to the step that made it
- * (`sentBackWith`). Refused of a step that does not wait at its gate, of one approved until that is taken back, and for
- * what `filesAnsweredAt` refuses.
+ * (`sentBackWith`). Refused of a step that does not wait at its gate, of one approved until that is taken back, for what
+ * `filesAnsweredAt` refuses, and as raced where the run moves before the ask is written.
  * @param id The run's id.
  * @param name The gated step.
  * @param said The answers, one a no at least.
@@ -210,7 +213,9 @@ export const declineAtGate = Effect.fn('decline-files')(function* (
   message: string | undefined,
   caller: ProposalCaller | undefined,
 ) {
-  const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
+  const { runs } = yield* RunDoor;
+  const stamp = yield* runs.stamp(RunId.read(id));
+  const run = yield* runs.read(RunId.read(id));
   const steps = yield* stepsOf(run);
   const step = steps.find((s) => s.name === name);
   yield* answerJudged(run, step, caller);
@@ -227,13 +232,14 @@ export const declineAtGate = Effect.fn('decline-files')(function* (
       ),
     );
   const answered = yield* filesAnsweredAt(run, steps, step, said, message);
-  return yield* sentBackWith(run, steps, name, { message, declined: answered?.declined ?? [], accepted: answered?.accepted ?? [] }, caller);
+  const answers = { message, declined: answered?.declined ?? [], accepted: answered?.accepted ?? [] };
+  return yield* sentBackWith(run, steps, name, answers, caller, stamp);
 });
 
 /**
  * `nemia retry` of a step at a gate that lists files, read as what it says there: a no, whole, to each file not accepted, with the words
  * given. Undefined where the step is at no such gate, and the retry is an ordinary one. Refused without words, and with a model, a budget
- * or a check to run again, which the work sent back takes none of.
+ * or a check to run again, which the work sent back takes none of, and as raced where the run moves before the ask is written.
  * @param id The run's id.
  * @param name The step retried.
  * @param how How it is retried.
@@ -242,6 +248,7 @@ export const declineAtGate = Effect.fn('decline-files')(function* (
 export const retryAtGate = Effect.fnUntraced(function* (id: string, name: string, how: RetryHow, caller: ProposalCaller | undefined) {
   const { runs } = yield* RunDoor;
   if (!(yield* runs.exists(RunId.read(id)))) return undefined;
+  const stamp = yield* runs.stamp(RunId.read(id));
   const run = yield* runs.read(RunId.read(id));
   const steps = yield* stepsOf(run);
   const step = steps.find((s) => s.name === name);
@@ -266,7 +273,7 @@ export const retryAtGate = Effect.fnUntraced(function* (id: string, name: string
     );
   const accepted = approvalOf(run, name)?.files ?? [];
   const declined = (yield* listedNow(run, steps, step)).filter((f) => !accepted.some((a) => a.path === f.path && a.content === f.content));
-  return yield* sentBackWith(run, steps, name, { message: how.message, declined, accepted }, caller);
+  return yield* sentBackWith(run, steps, name, { message: how.message, declined, accepted }, caller, stamp);
 });
 
 /**

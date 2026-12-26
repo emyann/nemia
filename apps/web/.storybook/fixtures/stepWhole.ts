@@ -149,14 +149,14 @@ const landing = {
   lastLine: 'exit 1: the branch does not hold its base',
 } satisfies StepView;
 
-/** The command node that lands the change, landed on its second try, showing the first, which failed. */
-const landedAgain = {
+/** The command node that lands the change, done on its second try, showing the first, which failed. */
+const doneAgain = {
   ...stepOf(CODES.done, [
     { ...tryOf(1, CODES.failed, true, null, false), message: 'exit 1: the branch does not hold its base' },
-    { ...tryOf(2, CODES.done, true, null), message: 'exit 0: landed' },
+    { ...tryOf(2, CODES.done, true, null), message: 'exit 0: merged' },
   ]),
   name: 'land',
-  message: 'exit 0: landed',
+  message: 'exit 0: merged',
   filed: null,
   shown: 1,
 } satisfies StepView;
@@ -216,7 +216,7 @@ export const PAGES = {
   running: { run: lineOf([design, working, toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
   toCome: { run: lineOf([design, toCome('implement', 'builder', ['spec'], 'change'), toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
   command: { run: lineOf([design, landing], { land: 'command' }), step: 'land' },
-  landedAgain: { run: lineOf([design, landedAgain], { land: 'command' }), step: 'land' },
+  doneAgain: { run: lineOf([design, doneAgain], { land: 'command' }), step: 'land' },
   findings: { run: REVIEWS, step: 'review' },
   twoMakers: { run: REVIEWS, step: 'respond' },
   waiting: {

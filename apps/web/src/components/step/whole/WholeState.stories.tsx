@@ -48,11 +48,11 @@ export const Unreadable: Story = { args: { place: 'unreadable' } };
 
 /** An earlier try of a node with no session: the title, the state and the message are all that try's. */
 export const EarlierTry: Story = {
-  args: { place: 'landedAgain', width: 1152 },
+  args: { place: 'doneAgain', width: 1152 },
   render: (args) => <WholePage {...args} viewer="owner" />,
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('exit 1: the branch does not hold its base');
     await expect(canvasElement.querySelector('[data-step-state]')).toHaveAttribute('data-step-state', 'failed');
-    await expect(canvasElement).not.toHaveTextContent('exit 0: landed');
+    await expect(canvasElement).not.toHaveTextContent('exit 0: merged');
   },
 };

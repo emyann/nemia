@@ -122,7 +122,7 @@ a page's name; `Sticker` for a tile that carries a number and `StatTile` for one
 `RunCost` for its parts a table draws alone, `RunMemory` for what its sessions hold of the machine, `QuietLabels` for a run's labels said quietly, `HoldLine` for a held run's hold under
 its row's words, `AssigneeLine` for who has a run in hand, after the hold's, `RunMark` for another run named in a run's words);
 `ConditionLine` for a condition a step waits on, wherever one is drawn (its name, its writer's state as a tag in the status's tone, its subject
-as a link, the whole message on demand, and the command that writes it by hand where the api offers one; `still` in a tooltip, with nothing to press); `Reading`
+as a link, the whole message on demand, and the command that writes it by hand where the api offers one; `still` in a tooltip, with nothing to press; `ConditionTag` and `ConditionSubject` for its tag and its link where the rest is laid out in columns); `Reading`
 for what a page or a part draws while its first read is out, the kit's `SkeletonGroup` named by the line it replaces around the kit's
 `Skeleton`s in the shape of what is coming, held back a moment so a fast read draws nothing (`reading.css`), and `ReadingLines` for its
 lines of text; `Rereading` around content already shown while it is read again, which keeps its ink under a `ProgressLine`, the thin line in
@@ -482,6 +482,9 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   column, both over `step/whole/useWhole.ts`: its chip is its own state, keyed by run and step, never the address's, so each region is
   handed where a press on a view leads (`ChipWay`, `step/whole/ToChip.tsx`), links on the page and a press in the panel, and what opens
   the step's page at a field it cut (`opens`), null on the page. A `Composer` whose `onSend` returns
+  the main view and its one press is in the side section. A condition and a wait have a chip of their own first (`nodeChipsOf`), `route` or
+  `conditions`, read from the graph and the served checks by `lib/nodeFacts.ts` (proved by `contracts/node-facts.contract.ts`), never from
+  a message, and drawn by `catalog/RouteTaken.tsx` and `catalog/Conditions.tsx` on `catalog/Columns.tsx`. A `Composer` whose `onSend` returns
   a promise holds the words, read-only, until it settles, and keeps them where it is refused; hers returns none, so Enter sends on, and
   the words on their way are drawn in the talk (`lib/chatSending.ts`), and those that did not go are kept, each on its own
   (`lib/chatOutbox.ts`).

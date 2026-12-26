@@ -49,6 +49,22 @@ export function routesOf(graph: Frozen<RunGraph>, condition: string) {
 }
 
 /**
+ * What each route of a condition starts, in the graph's order: a step once, with every route that starts it, then the run's end (`step`
+ * null) with the routes that end it, where some do.
+ * @param graph The run's graph.
+ * @param condition The condition's name.
+ */
+export function routeStartsOf(graph: Frozen<RunGraph>, condition: string) {
+  const edges = graph.edges.flatMap((e) => (e.kind === 'route' && e.from === condition ? [e] : []));
+  const ends = nodeKinds(graph).get(condition)?.ends ?? [];
+  const routesInto = (step: string) => [...new Set(edges.filter((e) => e.to === step).map((e) => e.route))];
+  return [
+    ...[...new Set(edges.map((e) => e.to))].map((step) => ({ step, routes: routesInto(step) })),
+    ...(ends.length > 0 ? [{ step: null, routes: ends }] : []),
+  ];
+}
+
+/**
  * The routes that lead to a node, in the graph's order, each word once: those of every condition whose route edge starts it, none for a
  * node no route starts.
  * @param graph The graph of a run or of a workflow.

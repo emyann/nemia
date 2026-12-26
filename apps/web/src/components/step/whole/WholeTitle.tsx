@@ -37,9 +37,9 @@ export function WholeTitle({
           size="large"
           component={level}
           data-step-title
-          className="max-w-240 min-w-0 font-body-large font-medium break-words @lg/page:text-headline-small"
+          className="max-w-240 min-w-0 break-words @lg/page:text-headline-small @lg/page:font-headline-small"
         >
-          {summaryShown(title)}
+          <span className="block font-body-large font-medium">{summaryShown(title)}</span>
         </Title>
       )}
       {(said || step.tries.length > 1) && (

@@ -123,6 +123,7 @@ export default {
 
     const inspector = stepBar(page, id, gated);
     if ((await inspector.count()) === 0) await page.locator(`#step-${gated} [data-step-open]`).click();
+    await expectVisible(inspector.locator('[data-plate-side="out"] [data-chip]').first(), `${gated}'s panel draws its chips`);
     await readOn(inspector, 'approach', (read) =>
       expectVisible(read.getByText(GATED.output.approach), `${gated}'s panel draws what it gave, its approach on its chip`),
     );

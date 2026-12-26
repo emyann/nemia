@@ -254,10 +254,10 @@ export const RETRY_MODES = ['continue', 'fresh', 'recheck'] as const;
 export type RetryMode = (typeof RETRY_MODES)[number];
 
 /**
- * What a person's ask of a step asks for, by the word its record is named with: a gate's approval, an acceptance of a loop's work as it is,
- * another try, another round, or a merge of the base.
+ * What a person's ask of a step asks for: the approval of a gate or of a loop's work as it stands, another try, another round, or a merge
+ * of the base.
  */
-export const PENDING_ASK_ACTS = ['approve', 'accept', 'retry', 'round', 'merge'] as const;
+export const PENDING_ASK_ACTS = ['approve', 'retry', 'round', 'merge'] as const;
 
 /** One of `PENDING_ASK_ACTS`. */
 export type PendingAskAct = (typeof PENDING_ASK_ACTS)[number];

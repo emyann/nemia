@@ -21,11 +21,11 @@ type SentRun = Pick<RunView, 'cancelledAt'> & { holding?: RunView['holding']; st
 export type Sent = { step: string; face: string; said: string };
 
 /**
- * The verb a sent ask was pressed by: Approve for an approval or an acceptance, Send back for work gone back to a loop or to the step at
+ * The verb a sent ask was pressed by: Approve for an approval, Send back for work gone back to a loop or to the step at
  * its gate, else the verb the step's wait offers, which its codes still say.
  */
 const faceOf = ({ pendingAsk, ...step }: SentStep) => {
-  if (pendingAsk?.act === 'approve' || pendingAsk?.act === 'accept') return WAIT_ACTIONS.approve.face;
+  if (pendingAsk?.act === 'approve') return WAIT_ACTIONS.approve.face;
   if (pendingAsk?.act === 'round' || pendingAsk?.act === 'merge') return SEND_BACK;
   const action = waitActionOf(waitOf({ cancelledAt: null, holding: null, waiting: null, waitingOnYou: [step.name], steps: [step] }));
   if (action?.verb === 'approve') return SEND_BACK;

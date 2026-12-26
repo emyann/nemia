@@ -326,13 +326,19 @@ const goingWaits = (holding: readonly unknown[] | null, onParts: boolean) =>
       : null) satisfies QualifiedRun | null;
 
 /** The steps that stand in `phase`, in their order. */
-const inPhase = (steps: readonly CodedStep[], phase: StepPhase) => steps.filter((s) => s.phase === phase);
+const inPhase = <S extends Pick<CodedStep, 'phase'>>(steps: readonly S[], phase: StepPhase) => steps.filter((s) => s.phase === phase);
 
 /**
  * Whether any of a run's steps is at work, by its phase.
  * @param steps The run's steps, with their codes.
  */
 export const stepAtWork = (steps: readonly CodedStep[]) => inPhase(steps, 'running').length > 0;
+
+/**
+ * Whether a step is done, by its phase.
+ * @param step The step, or its phase alone.
+ */
+export const stepDone = (step: Pick<CodedStep, 'phase'>) => inPhase([step], 'succeeded').length > 0;
 
 /**
  * A run's codes. A running run a person holds (`holding`, the runs the hold waits for, null when nobody holds it) is `Waiting` on `run`

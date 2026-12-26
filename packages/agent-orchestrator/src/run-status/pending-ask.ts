@@ -5,16 +5,20 @@
  * An ask is a row a verb writes at once, and a run's observed status is what the run controller wrote on its last pass, so a read lays the
  * one over the other: the list, the run read alone and the feed's stream all through `asksLaid`, off the same row.
  */
-import { PENDING_ASK_ACTS, type PendingAsk, type PendingAskAct, type RunStepStatus } from 'objects';
+import type { PendingAsk, PendingAskAct, RunStepStatus } from 'objects';
 import type { AskPends, AskStands } from '../../contracts/pending-ask.contract.ts';
+import { stepDone } from '../phase/phase.ts';
+import type { AskOf } from '../record/record.ts';
+import { ASK_WORDS } from '../runs/index.ts';
 
 /**
  * Whether an ask still waits for the run to pick it up (proved by contracts/pending-ask.contract.ts).
  * @param ask The ask: its act, the try or the round it names, and whether the record has answered it or set it aside.
  * @param stands Where its step stands by the observed status and by the record.
+ * @public
  */
 export const askPends: AskPends = (ask, stands) => {
-  if (ask.act === 'approve' || ask.act === 'accept') return !ask.spent && ask.n === stands.observed && stands.waits;
+  if (ask.act === 'approve') return !ask.spent && ask.n === stands.observed && stands.waits;
   return ask.n > stands.observed && (!ask.spent || stands.recorded >= ask.n);
 };
 
@@ -33,21 +37,27 @@ export type AsksRead = {
   readonly filed: Readonly<Record<string, { readonly tries: number; readonly rounds: number }>>;
 };
 
-/** Which ask a name says: its act, its step and its number, the counter a spent one of the same name carries left out. */
+/** Each kind of ask by the act it is served as: a gate's approval and a loop's are one act to a person. */
+const ACT_OF: Record<AskOf, PendingAskAct> = { gate: 'approve', loop: 'approve', try: 'retry', round: 'round', base: 'merge' };
+
+/** Every kind of ask. */
+const KINDS = ['gate', 'loop', 'try', 'round', 'base'] as const satisfies readonly AskOf[];
+
+/** Which ask a name says (`askName`): its kind, its step and its number, the counter a spent one of the same name carries left out. */
 const placeOf = (name: string) => {
   const [, word, step, n] = /^([a-z]+)-(.+)-(\d+)(?:\.\d+)?$/.exec(name) ?? [];
-  const act = PENDING_ASK_ACTS.find((one) => one === word);
-  return act === undefined || step === undefined ? undefined : { act, step, n: Number(n) };
+  const of = KINDS.find((kind) => ASK_WORDS[kind] === word);
+  return of === undefined || step === undefined ? undefined : { of, act: ACT_OF[of], step, n: Number(n) };
 };
 
-/** Where `step` stands for an ask of `act`. */
-const standsOf = (act: PendingAskAct, step: RunStepStatus, filed: AsksRead['filed']) => {
+/** Where `step` stands for an ask of the kind `of`. */
+const standsOf = (of: AskOf, step: RunStepStatus, filed: AsksRead['filed']) => {
   const after = filed[step.name];
-  if (act === 'round') return { observed: step.current?.round ?? 1, recorded: 1 + (after?.rounds ?? 0), waits: false } satisfies AskStands;
+  if (of === 'round') return { observed: step.current?.round ?? 1, recorded: 1 + (after?.rounds ?? 0), waits: false } satisfies AskStands;
   return {
     observed: step.current?.try ?? 1,
     recorded: 1 + (after?.tries ?? 0),
-    waits: act === 'approve' ? step.gate?.awaiting === true : step.reason === 'AwaitingRound',
+    waits: of === 'gate' ? step.gate?.awaiting === true : step.reason === 'AwaitingRound',
   } satisfies AskStands;
 };
 
@@ -57,7 +67,7 @@ const standsOf = (act: PendingAskAct, step: RunStepStatus, filed: AsksRead['file
  */
 const reaches = (act: PendingAskAct, of: string, ask: AskRead, step: RunStepStatus) => {
   if (act !== 'round' && act !== 'merge') return step.name === of;
-  if (step.phase === 'succeeded') return false;
+  if (stepDone(step)) return false;
   const loop = ask.loop ?? of;
   return step.name === of || step.name === loop || step.name === ask.gate || step.sendBack?.step === loop;
 };
@@ -75,7 +85,7 @@ export const asksLaid = (steps: readonly RunStepStatus[], read: AsksRead) => {
       const step = place && byName.get(place.step);
       if (place === undefined || step === undefined) return [];
       const held = { act: place.act, n: place.n, spent: ask.spent === 1 };
-      return askPends(held, standsOf(place.act, step, read.filed)) ? [{ ...place, ask }] : [];
+      return askPends(held, standsOf(place.of, step, read.filed)) ? [{ ...place, ask }] : [];
     })
     .sort((a, b) => (a.ask.at ?? '').localeCompare(b.ask.at ?? ''));
   return steps.map((step) => {

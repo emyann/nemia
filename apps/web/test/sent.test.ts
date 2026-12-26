@@ -34,7 +34,7 @@ describe('a step whose answer is sent', () => {
     ['awaiting approval', 'retry', 'Send back'],
     ['succeeded · BLOCKED', 'retry', 'Answer'],
     ['unsigned', 'retry', 'Try again'],
-    ['rounds exhausted', 'accept', 'Approve'],
+    ['rounds exhausted', 'approve', 'Approve'],
     ['rounds exhausted', 'round', 'Send back'],
     ['awaiting approval', 'merge', 'Send back'],
   ])('at %s, %s sent: its button keeps the verb %s', (word, act, face) => {

@@ -26,7 +26,7 @@ const ask = (name: string, over: Partial<AskRead> = {}) =>
 
 const rows: { of: string; asks: AskRead[]; laid: Record<string, string> }[] = [
   { of: 'a try is laid on its step alone', asks: [ask('retry-beside-2')], laid: { beside: 'retry' } },
-  { of: 'an acceptance, on the loop out of rounds', asks: [ask('accept-review-1')], laid: { review: 'accept' } },
+  { of: 'an acceptance, on the loop out of rounds', asks: [ask('accept-review-1')], laid: { review: 'approve' } },
   {
     of: 'a round, on the loop and the step that sends back to it',
     asks: [ask('round-review-2')],

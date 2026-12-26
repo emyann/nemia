@@ -3,8 +3,8 @@
  * `askPends`). A verb writes the ask and answers at once, and the run controller acts on it on a later pass, so between the two the run's
  * observed status says what it said before. An ask is read against that status, and against the run's record, which the pass moves first:
  *
- * - an approval or an acceptance (`approve`, `accept`) is kept while it holds, so it pends only while the step still waits on it, on the
- *   try it names;
+ * - an approval (`approve`), of a gate or of a loop's work as it stands, is kept while it holds, so it pends only while the step still
+ *   waits on it, on the try it names;
  * - a try, a round or a merge (`retry`, `round`, `merge`) is spent as its number is filed: it pends until the observed status says that
  *   number, the moment between the record and the status included, so nobody reads the old state again.
  *
@@ -23,12 +23,12 @@ export type AskHeldAs = { readonly act: PendingAskAct; readonly n: number; reado
 export type AskStands = { readonly observed: number; readonly recorded: number; readonly waits: boolean };
 
 /** Whether an act answers the try a step is on, rather than asks for the next. */
-const holds = (act: PendingAskAct) => act === 'approve' || act === 'accept';
+const holds = (act: PendingAskAct) => act === 'approve';
 
 const askPendsSpec = spec<(ask: AskHeldAs, stands: AskStands) => boolean>({
   ensures: {
     anApprovalPendsWhileItsTryStillWaits: {
-      description: 'An approval or an acceptance pends exactly while it stands and the status still says its own try waits on it',
+      description: 'An approval pends exactly while it stands and the status still says its own try waits on it',
       condition: ({ input: [ask, stands], output }) =>
         !holds(ask.act) || output === (!ask.spent && ask.n === stands.observed && stands.waits),
     },

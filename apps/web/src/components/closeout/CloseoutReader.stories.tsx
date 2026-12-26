@@ -53,7 +53,10 @@ export const Spec: Story = {
   },
 };
 
-/** The same in a phone's window: the outline is the select above the part, and one part is drawn. */
+/**
+ * The same in a phone's window: the outline is the select above the part, one part is drawn, and a list of objects takes no more than the
+ * sheet has.
+ */
 export const Narrow: Story = {
   beforeEach: async () => {
     const { innerWidth, innerHeight } = window;
@@ -70,9 +73,18 @@ export const Narrow: Story = {
     await expect(trigger.right, 'within half a pixel').toBeLessThanOrEqual(sheet.getBoundingClientRect().right + 0.5);
     await expect(within(sheet).queryByRole('tab', { name: /Constraints/ }), 'the tabs are folded into the select').toBeNull();
     await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
-    await userEvent.click(within(sheet).getByRole('button', { name: /Part/ }));
-    await userEvent.click(await screen.findByRole('option', { name: /Constraints/ }));
-    await waitFor(() => expect(sheet.querySelector('[data-reader-part]')).toHaveAttribute('data-reader-part', 'constraints'));
+    const pick = async (part: string) => {
+      await userEvent.click(within(sheet).getByRole('button', { name: /Part/ }));
+      await userEvent.click(await screen.findByRole('option', { name: new RegExp(part, 'i') }));
+      await waitFor(() => expect(sheet.querySelector('[data-reader-part]')).toHaveAttribute('data-reader-part', part));
+    };
+    await pick('changes');
+    await expect(sheet.querySelectorAll('[data-item]').length).toBe(3);
+    const items = sheet.querySelector('[data-items]')!.getBoundingClientRect();
+    await expect(items.right, 'the items end inside the sheet').toBeLessThanOrEqual(sheet.getBoundingClientRect().right);
+    for (let box = sheet.querySelector('[data-items]'); box !== null && sheet.contains(box); box = box.parentElement)
+      await expect(box.scrollWidth, 'nothing scrolls sideways').toBeLessThanOrEqual(box.clientWidth);
+    await pick('constraints');
   },
 };
 

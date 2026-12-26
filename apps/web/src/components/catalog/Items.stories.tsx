@@ -3,8 +3,8 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { ViewPartProps } from 'objects';
 import { Items } from './Items';
 
-/** A list of objects and the keys that name and tag one, drawn in a box `width` pixels wide. */
-type Shown = ViewPartProps['Items'] & { width: number };
+/** A list of objects and the keys that name and tag one, drawn in a box `width` pixels wide, which scrolls past a `height` it is given. */
+type Shown = ViewPartProps['Items'] & { width: number; height?: number };
 
 /**
  * A list of objects read one at a time: the items by name and tag, and the one picked read whole, beside the list where its container has
@@ -12,8 +12,8 @@ type Shown = ViewPartProps['Items'] & { width: number };
  */
 const meta: Meta<Shown> = {
   title: 'Run/Items',
-  render: ({ width, ...props }) => (
-    <div style={{ width, maxWidth: '100%' }} data-box>
+  render: ({ width, height, ...props }) => (
+    <div style={{ width, height, maxWidth: '100%', overflowY: height === undefined ? undefined : 'auto' }} data-box>
       <Items {...props} />
     </div>
   ),
@@ -96,6 +96,28 @@ export const Wide: Story = {
     const { box, row, detail } = await pressed(canvasElement);
     await expect(detail.left).toBeGreaterThanOrEqual(row.right);
     await expect(detail.top - box.getBoundingClientRect().top, 'its top is the list’s').toBeLessThan(4);
+  },
+};
+
+/** A list longer than the box that scrolls it: the last item's fields stand at the box's top, in view, however far down its row is. */
+export const Scrolled: Story = {
+  args: {
+    ...NAMED,
+    items: Array.from({ length: 30 }, (_, i) => found(`src/file-${i + 1}.ts`, i + 1, 'other', `What was found in file ${i + 1}.`)),
+    width: 720,
+    height: 360,
+  },
+  play: async ({ canvasElement }) => {
+    const scroller = canvasElement.querySelector<HTMLElement>('[data-box]')!;
+    const { rows } = partsIn(canvasElement);
+    scroller.scrollTop = scroller.scrollHeight;
+    await userEvent.click(rows.at(-1)!);
+    rows.at(-1)!.blur();
+    const { box, detail } = await pickedAt(canvasElement, rows.length - 1);
+    const seen = scroller.getBoundingClientRect();
+    await expect(box.getBoundingClientRect().top, 'the list’s own top is scrolled past').toBeLessThan(seen.top - detail.height);
+    await expect(detail.top, 'its top is in the box').toBeGreaterThanOrEqual(seen.top - 1);
+    await expect(detail.bottom).toBeLessThanOrEqual(seen.bottom + 1);
   },
 };
 

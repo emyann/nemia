@@ -29,7 +29,7 @@ import path from 'node:path';
 import v8 from 'node:v8';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, type Fence } from './fence.ts';
 import { inClaudeConfig, inTempDir, listedWithin, passOf, serving, tasksIn, type Served } from './served.ts';
-import { commitHere, FINISHED, getJson, machineNow, rootAsWritten } from './report.ts';
+import { commitHere, FINISHED, firstStepOf, getJson, machineNow, rootAsWritten } from './report.ts';
 import { spreadOf } from './loop.ts';
 import { sampled, type Sampled } from './sample.ts';
 import { removedStore } from './clean.ts';
@@ -160,12 +160,7 @@ async function chosen(root: string, fence: Fence) {
     const of = listed.items.find((r) => r.metadata.name === (finishedRun ?? openRun));
     let step: string | null = null;
     const id = finishedRun ?? openRun;
-    if (id !== null) {
-      const named = (await getJson(s.built.app, `/api/runs/${encodeURIComponent(id)}/record`, s.token)) as {
-        record?: { steps?: Readonly<Record<string, unknown>> };
-      };
-      step = Object.keys(named.record?.steps ?? {}).at(0) ?? null;
-    }
+    if (id !== null) step = firstStepOf(await getJson(s.built.app, `/api/runs/${encodeURIComponent(id)}/record`, s.token));
     const asked: HeapAsked = {
       listLimit,
       finishedRun,

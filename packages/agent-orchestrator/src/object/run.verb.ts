@@ -1,6 +1,7 @@
 /**
  * The run as one object (`RunObject.Run`, run.model.ts), and its sub-resources: a step's tries, one try, its closeout and what it was told.
- * Each is built off one read of the run (`runReading`), and its status's run-level fields from the function the runs list calls
+ * The object is built off one read of the run (`runReading`), a sub-resource off its judgement and its own step's streams alone
+ * (`stepReading`, `triesReading`), and the object's status's run-level fields from the function the runs list calls
  * (`judgedFields`), so the object and the list say a run alike. The board reads the object, and a step's tries and told layers at their
  * sub-resources, each its own read.
  */
@@ -62,7 +63,7 @@ import { setupOf } from '../setup/index.ts';
 import { teardownOf } from '../teardown/index.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
 import { commandWordsIn } from '../resource/tries.verb.ts';
-import { currentOf, raiseReads, runReading, type RunReading, stepsReading, triesIn } from './read.verb.ts';
+import { currentOf, raiseReads, runReading, type RunReading, stepReading, triesIn, triesReading } from './read.verb.ts';
 import { saidOf } from '../say/say.ts';
 
 /**
@@ -641,10 +642,10 @@ export const withDiskParts = (object: RunObject, parts: RunDiskParts) => {
   };
 };
 
-/** The run `runId`'s record and its one read, its step `step` named: refused where the run is not judged, or has no such step. */
+/** The run `runId`'s record and its one read for its step `step` (`stepReading`): refused where the run is not judged, or has no such step. */
 const stepRead = Effect.fnUntraced(function* (runId: string, step: string) {
   const run = yield* (yield* RunDoor).runs.read(RunId.read(runId));
-  const at = yield* stepsReading(run);
+  const at = yield* stepReading(run);
   if ('unjudged' in at)
     return yield* Effect.fail(
       new Conflict({
@@ -683,14 +684,14 @@ const tryIn = (runId: string, step: string, tries: readonly StepTry[], asked: st
 /** A step's tries, earliest first, the current one last (`StepTries`). */
 export const stepTries = Effect.fn('stepTries')(function* (runId: string, step: string) {
   const home = yield* StoreRoot;
-  const at = yield* stepRead(runId, step);
+  const at = yield* triesReading(yield* stepRead(runId, step), step);
   return { tries: triesIn(home, at, step) };
 });
 
 /** One try of a step (`StepTry`): `asked`, or its latest. */
 export const stepTry = Effect.fn('stepTry')(function* (runId: string, step: string, asked?: string) {
   const home = yield* StoreRoot;
-  const at = yield* stepRead(runId, step);
+  const at = yield* triesReading(yield* stepRead(runId, step), step);
   return yield* tryIn(runId, step, triesIn(home, at, step), asked);
 });
 

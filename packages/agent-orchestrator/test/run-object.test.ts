@@ -8,7 +8,7 @@
  * The store is the file's own, at `ROOT`, given as `ENV`; each test empties the store's runs first.
  */
 import { emptyRuns, runRecord } from '../testing.ts';
-import { beforeEach, test } from 'vitest';
+import { beforeEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,6 +34,8 @@ import {
   runObject,
 } from '../src/runner.ts';
 import { tryShort } from '../src/object/run.verb.ts';
+import { Informer, informerMemo, passStarted } from '../src/rest/informer.verb.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
 import { SUMMARY_MAX, summaryLine } from '../src/closeout/envelope.ts';
 import { artifactsDir } from '../src/record/record.store.ts';
 import { NotFound } from '../src/refusal/refusal.ts';
@@ -306,6 +308,50 @@ test('the sub-resources of a step: its tries, one, its closeout and what it was 
     assert.equal(err.exitCode, 2);
     assert.deepEqual(err.details, { kind: 'Run', name: id, causes: [{ reason: 'FieldValueNotFound', field }] });
   }
+});
+
+test('a read of one step reads its own check, no workflow folder and no other run, whatever the run and the store hold', async () => {
+  const workflowDir = folder({ plan: null, work: null });
+  for (const name of ['plan', 'work'])
+    fs.writeFileSync(path.join(workflowDir, `${name}.md`), `---\nkind: step\nplace: git\ncheck: npm test\n---\n${name} it\n`);
+  const repo = scratch('wf-run-object-repo-');
+  stand().world.repository(repo, {});
+  const { id } = await runPlaced(startRun({ brief: 'object me', repo, workflowDir }));
+  await advanced(id);
+  for (const name of ['plan', 'work']) engine().settle(`${id}-${name}`, 'succeeded', { closeout: SIGNED });
+  await advanced(id);
+  for (const name of ['plan', 'work'])
+    engine().settle(`${id}-${name}-check`, 'failed', { exitCode: 1, printed: { stdout: `${name} ran\n`, stderr: `${name} broke\n` } });
+
+  const outputs: string[] = [];
+  const everyStamp: string[] = [];
+  const counted = { ...e(), output: (...asked: Parameters<ReturnType<typeof e>['output']>) => (outputs.push(asked[0]), e().output(...asked)) };
+  const memo = informerMemo();
+  passStarted(memo);
+  const read = <A, E, R>(program: Effect.Effect<A, E, R>) =>
+    runWith<A, E>(
+      counted,
+      Effect.gen(function* () {
+        const door = yield* RunDoor;
+        const runs = { ...door.runs, stamps: () => (everyStamp.push('asked'), door.runs.stamps()) };
+        return yield* Effect.provideService(program, RunDoor, { ...door, runs });
+      }).pipe(Effect.provideService(Informer, memo), Effect.provideService(StoreRoot, ROOT)) as never,
+    );
+  const listed = vi.spyOn(fs, 'readdirSync');
+  const { tries } = await read(stepTries(id, 'work'));
+  assert.deepEqual([tries[0]?.check?.refused?.stdout?.lines, tries[0]?.check?.refused?.stderr.lines], [['work ran'], ['work broke']]);
+  assert.deepEqual([...new Set(outputs)], [`${id}-work-check`], "no other step's check is read");
+  outputs.length = 0;
+  const told = await read(stepTold(id, 'work'));
+  assert.ok(told.body?.includes('work it'), 'the steps are those the run froze');
+  assert.deepEqual(outputs, [], 'what a step was told reads no check');
+  assert.deepEqual(
+    listed.mock.calls.map(([dir]) => String(dir)).filter((dir) => dir.startsWith(workflowDir)),
+    [],
+    'a run that froze its steps is not read through its folder',
+  );
+  assert.deepEqual(everyStamp, [], "the run's own stamp alone is read");
+  assert.ok(memo.runs.has(id), 'and its judgement is kept');
 });
 
 test('the record read answers the record', async () => {

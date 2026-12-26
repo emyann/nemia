@@ -57,7 +57,18 @@ import {
 } from '@modelcontextprotocol/server';
 import type { SkillCatalog } from '@modelcontextprotocol/server/ext/skills';
 import { boundGrantsEverywhere, CLI_VERBS, grantedSomewhere, TABLE } from 'agent-orchestrator';
-import { Api, DRY_RUN_ALL, type ReadBound, READS, RETURN_MINIMAL, Status, TABLE_ACCEPT, type Table, tableLines } from 'objects';
+import {
+  Api,
+  DRY_RUN_ALL,
+  type ReadBound,
+  READS,
+  RETURN_MINIMAL,
+  Status,
+  TABLE_ACCEPT,
+  type Table,
+  tableLines,
+  toolRequestOf,
+} from 'objects';
 import {
   ANSWER_BOUND,
   ANSWER_PART_KEY,
@@ -133,9 +144,6 @@ const SERVER_INFO = { name: 'nemia', version: '1' };
 /** The headers by which a proxy in front of the api says the scheme and the host its client asked for. */
 const FORWARDED = ['x-forwarded-proto', 'x-forwarded-host'] as const;
 
-/** A value of a call's arguments as a path segment or a query value says it: a string as it is, anything else as its JSON. */
-const asText = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
-
 /** A tool's error: `text`, which says what to do next, and the body it was read off where there is one. */
 const failed = (text: string, body?: Readonly<Record<string, unknown>>) =>
   ({
@@ -152,9 +160,9 @@ const statusIn = (body: unknown) =>
 const jsonOf = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text));
 
 /**
- * The request a call of `tool` with `args` makes of the api, from the request `from` that carried it: the path's names filled in and
- * encoded, the query's keys as its query (each value of a list once), every other key as its JSON body on any method but a GET (`{}`
- * where there is none, `content-type: application/json` always, so the write guard takes it, and `Prefer: return=minimal`, so an object
+ * The request a call of `tool` with `args` makes of the api, from the request `from` that carried it: its method, path, query and body as
+ * `objects`' `toolRequestOf` works them out, the body as JSON on any method but a GET (`{}` where there is none, `content-type:
+ * application/json` always, so the write guard takes it, and `Prefer: return=minimal`, so an object
  * of a kind is answered without its files' content, as a list serves it), and the caller's `Authorization`, with the address a proxy in
  * front says the caller reached (`FORWARDED`), which an upload link or an export link is made under.
  * @param tool The tool called: its endpoint's path, method and keys.
@@ -163,13 +171,9 @@ const jsonOf = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOptio
  * @param signal What aborts the request, where one is given.
  */
 function requestOf(tool: CalledTool, args: Readonly<Record<string, unknown>>, from: Request, signal?: AbortSignal) {
-  const filled = tool.path.replace(/:([A-Za-z]+)/g, (_, key: string) => encodeURIComponent(asText(args[key])));
-  const url = new URL(filled, from.url);
-  for (const key of tool.queryKeys) {
-    const value = args[key];
-    if (value === undefined || value === null) continue;
-    for (const one of Array.isArray(value) ? value : [value]) url.searchParams.append(key, asText(one));
-  }
+  const { method, path, query, body } = toolRequestOf(tool, args);
+  const url = new URL(path, from.url);
+  for (const [key, value] of query) url.searchParams.append(key, value);
   const headers = new Headers({ accept: tool.table ? `${TABLE_ACCEPT}, application/json` : 'application/json' });
   const authorization = from.headers.get('authorization');
   if (authorization !== null) headers.set('authorization', authorization);
@@ -177,11 +181,10 @@ function requestOf(tool: CalledTool, args: Readonly<Record<string, unknown>>, fr
     const value = from.headers.get(name);
     if (value !== null) headers.set(name, value);
   }
-  if (tool.method === 'GET') return new Request(url, { method: 'GET', headers, signal });
+  if (body === null) return new Request(url, { method, headers, signal });
   headers.set('content-type', 'application/json');
   headers.set('prefer', RETURN_MINIMAL);
-  const body = Object.fromEntries(Object.entries(args).filter(([key]) => !tool.pathKeys.includes(key) && !tool.queryKeys.includes(key)));
-  return new Request(url, { method: tool.method, headers, body: JSON.stringify(body), signal });
+  return new Request(url, { method, headers, body: JSON.stringify(body), signal });
 }
 
 /**

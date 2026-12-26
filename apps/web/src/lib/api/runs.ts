@@ -8,6 +8,7 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { Run, RunList, RunUnjudged } from 'objects';
 import { RunRecordRead, type RunClock, type RunOutcome, type StepCost } from 'objects';
 import { pace } from '../feed.ts';
+import type { WorkflowPageAddress } from './address.ts';
 import { askOnMount } from './mounted.ts';
 import { selectorKey } from './selector.ts';
 import { call, partOf, read, runs, type RunListQuery } from './objects.ts';
@@ -171,9 +172,16 @@ export const openRunsQuery = (factory?: string, selector?: string) =>
 
 /**
  * A finished run: when its work stopped (`finishedAt`), its wall time from its creation until then (`wallMs`), how it ended
- * (`outcome`), and where that wall time went (`clock`), read where its work stopped and so standing still.
+ * (`outcome`), where that wall time went (`clock`), read where its work stopped and so standing still, and where its workflow's page is
+ * (`workflowPage`), null where the board pages none.
  */
-export type FinishedRun = RunView & { wallMs: number; finishedAt: string; outcome: RunOutcome; clock: RunClock | null };
+export type FinishedRun = RunView & {
+  wallMs: number;
+  finishedAt: string;
+  outcome: RunOutcome;
+  clock: RunClock | null;
+  workflowPage: WorkflowPageAddress | null;
+};
 
 /**
  * One page of the finished runs, newest finished first, measured to `asOf`: `total` finished in all (the list's count), the rows of this
@@ -196,6 +204,7 @@ export function finishedOf(list: RunList) {
       finishedAt: run.status.finishedAt ?? run.metadata.creationTimestamp,
       outcome: run.status.outcome ?? 'undecided',
       clock: run.status.clock ?? null,
+      workflowPage: run.status.workflowPage ?? null,
     })),
     continue: list.metadata.continue || null,
   };

@@ -2636,6 +2636,30 @@ checks:
   `recheck` runs the check again, and nothing else, while `retries:` has tries left, as a machine's memory kill does. `retry`, or none,
   is a refusal as before. The same word is served on the check (`unblock`, `checkUnblock`, proved by
   `contracts/check-unblock.contract.ts`), where the board offers Recheck, Try again or Fix it by it.
+- **A `False` can carry its ways out**: `--remedies '<json>'` (allowed with `False` only), the recommended one first. Each is a short name
+  with the commands to run in order, or a `hint` in words, with an http or https `link` where there is more to read:
+
+  ```json
+  [
+    {
+      "name": "Label it and check again",
+      "acts": [
+        { "command": "label", "args": { "resource": { "value": "runs/<run>" }, "labels": { "choice": ["release=minor", "release=patch"] } } },
+        { "command": "retry", "args": { "runId": { "value": "<run>" }, "step": { "value": "<step>" }, "mode": { "value": "recheck" } } }
+      ]
+    },
+    { "name": "Ask who ships", "hint": "The release label is the shipper's to choose." }
+  ]
+  ```
+
+  An argument is a `value`, a `choice` the person picks from, or `open`, a word they fill. An act that names no command, gives an argument
+  it does not take or leaves out one it needs is refused at the write (`actRefusal`, objects, proved by
+  `contracts/act-refusal.contract.ts`). A command about the machine (`nemia service restart`) is none a remedy may run: write it as a hint.
+- **Every check that did not pass serves what blocks** (`blocker`): a reason, what went wrong, and the ways out, each command as its line and
+  its MCP tool's call. The writer's are served where it gave them; where it gave none, and for a check that runs a
+  command, Nemia gives its own: check again, or try the step again (`checkRemedies`, proved by `contracts/check-remedies.contract.ts`).
+  `nemia decide` prints them. They are the try's: an earlier try serves its own as a record, `pressable` false, and only the try the step
+  is on, while it waits on you, can be acted on.
 - **A condition can carry a reason**: `--reason <Code>`, a short CamelCase code of the writer's own (`Queued`), allowed with any
   status. Nemia checks its form (`ConditionReason`), and its words only against the ones the program that writes it declares (`states:`,
   below). It is served on the check's `condition.reason` (null where none was written), and each write replaces the whole condition, so a

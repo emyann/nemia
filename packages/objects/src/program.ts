@@ -6,7 +6,7 @@
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
-import { ConditionReason } from './run-step.ts';
+import { ConditionReason } from './condition-form.ts';
 import { DUTY_PHASES, PROGRAM_PHASES } from './words.ts';
 
 /** What a program takes on for every run of its factory. */

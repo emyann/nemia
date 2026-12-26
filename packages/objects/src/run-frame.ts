@@ -1,10 +1,11 @@
 /**
  * The board's frame of a run, as a RunList asked by state (`?fieldSelector=status.state…`) carries it: where a run's wall time went
- * (`RunClock`), and the list's metadata with its counts per state and the instant it is measured to (`RunListMeta`). The keys of the
- * Run's status beside them are `run.ts`'s.
+ * (`RunClock`), what each step cost (`StepCost`), and the list's metadata with its counts per state and the instant it is measured to
+ * (`RunListMeta`). The keys of the Run's status beside them are `run.ts`'s.
  */
 import { Schema } from 'effect';
 import { ListMeta } from './meta.ts';
+import { Spent } from './run-step.ts';
 
 /**
  * Where a run's wall time went, in ms (`RunClock`): its sessions, its checks, a person's turn, waiting for a run slot, and the rest, the
@@ -19,6 +20,19 @@ export const RunClock = Schema.Struct({
   restMs: Schema.Finite.annotate({ description: 'The rest of its wall time, none of the four above.' }),
 }).annotate({ identifier: 'RunClock' });
 export type RunClock = typeof RunClock.Type;
+
+/**
+ * What one step of a run has cost, every try's session together; `cost` null until one was measured or a session at work said what it
+ * has spent.
+ */
+export const StepCost = Schema.Struct({
+  step: Schema.String.annotate({ description: 'The step, by name.' }),
+  cost: Schema.NullOr(Spent).annotate({
+    description:
+      "What every try's session of the step cost together; null until one was measured or a session at work said what it has spent.",
+  }),
+}).annotate({ identifier: 'StepCost' });
+export type StepCost = typeof StepCost.Type;
 
 /**
  * A RunList's metadata (`ListMeta`) and, on a list asked by state alone, how many runs of its namespace and labels are in each state

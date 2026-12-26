@@ -598,7 +598,7 @@ Its arguments:
 ## condition
 
 ```text
-  nemia condition <runId> [<step>] <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--subject "<words>" [--link <url>]] [--unblock recheck|retry|person]
+  nemia condition <runId> [<step>] <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--subject "<words>" [--link <url>]] [--unblock recheck|retry|person] [--remedies '<json>']
     write a condition a check of the step waits on (condition: <name> in its checks:): True lets
     the step go on, False refuses it as a failed check is (it counts against retries:, then waits
     on you), Unknown leaves it waiting. It speaks of one try of the step: --try, else the try the
@@ -615,6 +615,10 @@ Its arguments:
     machine's memory kill, while retries: has tries left), retry (the step is tried again, told the
     message) or person (the step waits on you at once, no retry spent). Left out, the check is
     judged as a command's refusal is.
+    --remedies: with --status False, the ways out of it as a JSON list, the recommended one first: each a
+    name with the commands to run (acts: a command and its arguments, each a value, a choice or an open
+    word) or, where no command is the fix, a hint and a link. The message then says only what went wrong.
+    Left out, Nemia works them out. nemia decide prints them.
     <name> may be a thing to do the step asks around its gate (nemia decide lists them): --status True
     says you did it, and is kept with who and when; --status Unknown takes that back. Only a person
     writes it, at the gate or once the step is approved; a wait is met by the work it names.
@@ -636,11 +640,12 @@ Its arguments:
 - condition (<condition> at a shell): The condition's name, one a check of the step waits on in its condition:, or the name of a thing to do the step asks.
 - status (--status at a shell): True: it holds, the step goes on. False: it does not, the step is refused as a failed check is. Unknown: not decided yet.
 - try (--try at a shell): The try of the step the status speaks of, from 1; it must be the one the step is on.
-- message (--message at a shell): The writer's words with the status: what it saw, and what to do where it is False.
+- message (--message at a shell): The writer's words with the status: what it saw, and never what to do, which remedies says.
 - reason (--reason at a shell): A short CamelCase code the condition's writer gives beside its message, such as Queued; its words are the writer's own.
 - subject (--subject at a shell): What the condition is about, one line of 1 to 64 characters with no space at either end, such as #12. Left out, it has none, and a write without one clears the one before.
 - link (--link at a shell): The web address that opens the subject, http or https, given only with a subject. Left out, it has none, and a write without one clears the one before.
 - unblock (--unblock at a shell): Who unblocks a False: recheck (run the check again, as after a machine's memory kill), retry (try the step again, told the message) or person (waits on a person at once, no retry spent). Allowed with False only; left out, the step's checkFailurePolicy: decides.
+- remedies (--remedies at a shell): The ways out of a False, the recommended one first, each a name with the commands to run in order or a hint in words. Allowed with False only; left out, Nemia works them out.
 
 ## refresh
 

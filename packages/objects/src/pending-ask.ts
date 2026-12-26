@@ -8,7 +8,7 @@ export const PendingAsk = Schema.Struct({
     description:
       "What was asked: approve, the approval of a gate or of a loop's work as it stands; retry, another try; round, another round; merge, a merge of the base.",
   }),
-  at: Schema.NullOr(Schema.String).annotate({ description: 'When it was asked; null where its record does not say.' }),
+  at: Schema.String.annotate({ description: 'When it was asked.' }),
 }).annotate({
   identifier: 'PendingAsk',
   description:

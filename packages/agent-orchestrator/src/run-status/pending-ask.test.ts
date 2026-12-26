@@ -42,6 +42,7 @@ const rows: { of: string; asks: AskRead[]; laid: Record<string, string> }[] = [
     asks: [ask('retry-land-2', { at: '2026-12-25T10:01:00.000Z' }), ask('round-review-2')],
     laid: { review: 'round', land: 'retry' },
   },
+  { of: 'a row that says no time, which no pass honours, on none', asks: [ask('retry-beside-2', { at: null })], laid: {} },
   { of: 'an ask of a step the run has not, or of no act, on none', asks: [ask('retry-gone-2'), ask('route-gate-2')], laid: {} },
 ];
 

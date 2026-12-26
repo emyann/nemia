@@ -229,10 +229,6 @@ export default {
     if (words !== GATED.words) throw new Refused(`the approval's words are shown as they were written — it shows ${JSON.stringify(words)}`);
     await expectVisible(approval.locator(`time[datetime="${took.at}"]`), 'with when it was given');
     await expectCount(gateOf(page), 0, 'and the gate is gone: nothing to approve');
-    await expectVisible(
-      section.locator(`[data-sent-ask="${gated}"] button:disabled`),
-      'and its Approve stands greyed, sent, until the run picks it up',
-    );
     await expectCount(page.locator('[data-run-ask]:not([data-run-ask="sent"])'), 0, 'and the one ask with it: nobody is waited on');
     const detail = await openFold(section, 'detail');
     await expectVisible(

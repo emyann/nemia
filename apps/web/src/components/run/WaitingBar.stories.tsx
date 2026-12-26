@@ -55,7 +55,9 @@ const ONE_SENT = {
       ? {
           ...FIRST,
           steps: FIRST.steps.map((step) =>
-            FIRST.waitingOnYou.includes(step.name) ? { ...step, pendingAsk: { act: 'approve' as const, at: null } } : step,
+            FIRST.waitingOnYou.includes(step.name)
+              ? { ...step, pendingAsk: { act: 'approve' as const, at: '2026-12-25T10:00:00.000Z' } }
+              : step,
           ),
         }
       : FIRST,

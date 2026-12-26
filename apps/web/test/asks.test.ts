@@ -177,7 +177,7 @@ describe('needOf: what a step needs from a person — its question, its blocked 
     const note = 'try 2 asked (--continue, with your answer) — the next tick files it';
     const sent = step('plan', 'awaiting approval', {
       note,
-      pendingAsk: { act: 'retry', at: null },
+      pendingAsk: { act: 'retry', at: '2026-12-25T10:00:00.000Z' },
       asked: { try: 2, mode: 'continue', model: null, message: 'Store it first.', stopFirst: false },
     });
     assert.deepEqual(answersOf(run([sent], [])), [], 'sent back, its try is asked: nothing left to offer');
@@ -225,7 +225,7 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
       step('plan', 'succeeded · BLOCKED', {
         needs: 'Which plan?',
         note: 'try 2 asked (--fresh, with your answer) — the next tick files it',
-        pendingAsk: { act: 'retry', at: null },
+        pendingAsk: { act: 'retry', at: '2026-12-25T10:00:00.000Z' },
         asked: { try: 2, mode: 'fresh', model: null, message: 'The small one.', stopFirst: false },
       }),
       step('review', 'rounds exhausted'),
@@ -310,7 +310,7 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
     const asked = step('held', 'needs-human', {
       lastLine: LOGIN,
       note,
-      pendingAsk: { act: 'retry', at: null },
+      pendingAsk: { act: 'retry', at: '2026-12-25T10:00:00.000Z' },
       asked: { try: 2, mode: 'continue', model: null, message: null, stopFirst: true },
     });
     assert.deepEqual(offersOf(run([asked], [])), [], 'once asked, nothing is left to offer');
@@ -518,7 +518,7 @@ describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate o
     const asked = step('tokens', 'over budget $4.25 of $3', {
       raise: byTry,
       note,
-      pendingAsk: { act: 'retry', at: null },
+      pendingAsk: { act: 'retry', at: '2026-12-25T10:00:00.000Z' },
       asked: { try: 3, mode: 'continue', model: null, message: null, stopFirst: false },
     });
     assert.deepEqual(offersOf(run([asked], [])), [], 'once its raise is asked, nothing is left to offer');

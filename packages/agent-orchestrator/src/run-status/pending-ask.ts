@@ -22,7 +22,10 @@ export const askPends: AskPends = (ask, stands) => {
   return ask.n > stands.observed && (!ask.spent || stands.recorded >= ask.n);
 };
 
-/** An ask as its row holds it: its name, whether it is spent, when it was asked, and of a merge the loop and the gate it answers. */
+/**
+ * An ask as its row holds it: its name, whether it is spent, when it was asked, and of a merge the loop and the gate it answers. A row that
+ * says no time is no ask: no pass honours it, so nothing pends.
+ */
 export type AskRead = {
   readonly name: string;
   readonly spent: number;
@@ -83,15 +86,15 @@ export const asksLaid = (steps: readonly RunStepStatus[], read: AsksRead) => {
     .flatMap((ask) => {
       const place = placeOf(ask.name);
       const step = place && byName.get(place.step);
-      if (place === undefined || step === undefined) return [];
+      if (ask.at === null || place === undefined || step === undefined) return [];
       const held = { act: place.act, n: place.n, spent: ask.spent === 1 };
-      return askPends(held, standsOf(place.of, step, read.filed)) ? [{ ...place, ask }] : [];
+      return askPends(held, standsOf(place.of, step, read.filed)) ? [{ ...place, ask, at: ask.at }] : [];
     })
-    .sort((a, b) => (a.ask.at ?? '').localeCompare(b.ask.at ?? ''));
+    .sort((a, b) => a.at.localeCompare(b.at));
   return steps.map((step) => {
     const last = pending.filter((one) => reaches(one.act, one.step, one.ask, step)).at(-1);
     if (last === undefined) return step;
-    const pendingAsk: PendingAsk = { act: last.act, at: last.ask.at };
+    const pendingAsk: PendingAsk = { act: last.act, at: last.at };
     return { ...step, pendingAsk };
   });
 };

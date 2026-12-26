@@ -125,14 +125,15 @@ const asTaken = (place: Place | undefined, one: string | number) => (takesMany(p
 /** Whether the argument at `place` is an amount, which is given as a number. */
 const isAmount = (place: Place | undefined) => place !== undefined && place.by !== 'sets' && place.word.kind === 'amount';
 
-/** What stands for an open argument while its act is judged: its word, or an amount. */
-const standIn = (place: Place | undefined, word: string) => (isAmount(place) ? 1 : word);
+/** What stands for an open argument while its act is judged: its word after what is written ahead of it, or an amount. */
+const standIn = (place: Place | undefined, { open, before = '' }: Extract<ActArgument, { open: string }>) =>
+  isAmount(place) ? 1 : `${before}${open}`;
 
 /** Every value an argument may take, a list of one but for a choice. */
 const valuesOf = (spec: Spec, key: string, argument: ActArgument) => {
   const place = placeOf(spec, key);
   if ('value' in argument) return [argument.value];
-  if ('open' in argument) return [asTaken(place, standIn(place, argument.open))];
+  if ('open' in argument) return [asTaken(place, standIn(place, argument))];
   return argument.choice.map((one) => asTaken(place, one));
 };
 
@@ -293,13 +294,16 @@ const PLAIN = /^[A-Za-z0-9_@%+=:,./-]+$/;
 /** `text` as a shell reads it back: as it is where it is plain, else between single quotes. */
 const quoted = (text: string) => (PLAIN.test(text) ? text : `'${text.replaceAll("'", String.raw`'\''`)}'`);
 
+/** What is written ahead of an open argument, as what is made of it carries it: left out where nothing is. */
+const beforeOf = ({ before }: Extract<ActArgument, { open: string }>) => (before === undefined ? {} : { before });
+
 /**
  * What a line shows of an argument: its value, or what is still to be chosen or filled in, between angle brackets.
  * @param argument The argument of the act.
  */
 export const shownOf = (argument: ActArgument) => {
   if ('value' in argument) return saidOf(argument.value);
-  return ['choice' in argument ? `<${argument.choice.join('|')}>` : `<${argument.open}>`];
+  return ['choice' in argument ? `<${argument.choice.join('|')}>` : `${argument.before ?? ''}<${argument.open}>`];
 };
 
 /**
@@ -378,7 +382,7 @@ function calledWith(tool: ToolWords, given: readonly KeyGiven[]) {
     const shape = shapeOf(tool.inputSchema.properties[key]);
     if (shape === null) return null;
     const item = shape === 'list';
-    if ('open' in argument) fill.push({ key, open: argument.open, item });
+    if ('open' in argument) fill.push({ key, open: argument.open, ...beforeOf(argument), item });
     else if ('choice' in argument) {
       const choice = argument.choice.flatMap((one) => valueAs(item ? 'text' : shape, one) ?? []);
       if (choice.length < argument.choice.length) return null;
@@ -580,7 +584,7 @@ export function actConfirmed(table: ActTable, act: Act) {
 /** What is left to give of an argument of an act: the values it is chosen from, or the word that names it and whether it is an amount. */
 export type ActBlank =
   | { readonly key: string; readonly choice: readonly (string | number)[] }
-  | { readonly key: string; readonly open: string; readonly amount: boolean };
+  | { readonly key: string; readonly open: string; readonly before?: string; readonly amount: boolean };
 
 /**
  * What a person gives an act before it is sent, in the order of its arguments: each choice to make and each open argument to fill.
@@ -594,7 +598,7 @@ export function actBlanks(table: ActTable, act: Act) {
     const blank: ActBlank =
       'choice' in argument
         ? { key, choice: argument.choice }
-        : { key, open: argument.open, amount: isAmount(spec === undefined ? undefined : placeOf(spec, key)) };
+        : { key, open: argument.open, ...beforeOf(argument), amount: isAmount(spec === undefined ? undefined : placeOf(spec, key)) };
     return [blank];
   });
 }

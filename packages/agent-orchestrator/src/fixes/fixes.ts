@@ -73,23 +73,38 @@ const workflowKey = (call: RefusedCall) => (call.command === 'start' ? 'workflow
 /** The key each command takes a label under. */
 const labelArgument = (call: RefusedCall) => (call.command === 'label' ? 'labels' : 'label');
 
-/** `call` made again with `args` changed, the items of `was` replaced; nothing where no call was made. */
-const again = (call: RefusedCall | undefined, args: Act['args'] = {}, was?: Readonly<Record<string, string>>) =>
+/**
+ * `call` made again with `args` changed, the items of `was` replaced; nothing where no call was made.
+ * @param call The call refused; undefined where none was made.
+ * @param args The arguments that change, by the command's keys.
+ * @param was The item each replaces, of an argument given several times.
+ */
+export const again = (call: RefusedCall | undefined, args: Act['args'] = {}, was?: Readonly<Record<string, string>>) =>
   call === undefined
     ? {}
     : { again: { command: call.command, args: { ...call.args, ...args }, ...(was === undefined ? {} : { was: { ...was } }) } };
 
-/** The command that opens a factory in the person's editor. */
-const editFactory = (factory: string) => ({ command: 'edit', args: { resource: { value: `factories/${factory}` } } }) satisfies Act;
+/**
+ * The command that opens a factory in the person's editor.
+ * @param factory The factory's name.
+ */
+export const editFactory = (factory: string) => ({ command: 'edit', args: { resource: { value: `factories/${factory}` } } }) satisfies Act;
 
 /** Files an idea as a card. */
 const fileACard: RefusalFix = { name: 'File the idea as a card', acts: [{ command: 'inbox add', args: { idea: { open: 'idea' } } }] };
 
-/** One of `names`, in order, each once. */
-const oneOf = (names: readonly string[]) => ({ choice: [...new Set(names)].sort() }) satisfies ActArgument;
+/**
+ * One of `names`, in order, each once.
+ * @param names The values to choose from.
+ */
+export const oneOf = (names: readonly string[]) => ({ choice: [...new Set(names)].sort() }) satisfies ActArgument;
 
-/** `fixes` served in `namespace`, the default one where a refusal is about no factory. */
-const served = (fixes: readonly RefusalFix[], namespace: string = DEFAULT_NAMESPACE) =>
+/**
+ * `fixes` served in `namespace`, the default one where a refusal is about no factory.
+ * @param fixes The ways out, the recommended one first.
+ * @param namespace The factory the refusal is about.
+ */
+export const served = (fixes: readonly RefusalFix[], namespace: string = DEFAULT_NAMESPACE) =>
   refusalRemedies(ACT_WORDS, fixes, namespace) satisfies StatusDetails['remedies'];
 
 /** Names a workflow the factory offers, in the call made again; nothing where it offers none. */

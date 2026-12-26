@@ -24,21 +24,20 @@ describe("a template's settings given values: typed, defaulted, substituted, and
     assert.deepEqual(resolveSettings(DECLARED, ['budget=1', 'model=a=b'], {}).settings.model, 'a=b');
   });
   test('a key not declared, a value of the wrong type, a --set with no key and a required setting not given are refused, every one', () => {
-    const { refusals } = resolveSettings(DECLARED, ['colour=red', 'gated=yes', '=3', 'model'], {});
-    assert.equal(refusals.length, 5, refusals.join('\n'));
-    assert.ok(refusals[0].startsWith('--set colour=red'), refusals[0]);
-    assert.ok(refusals[0].includes('budget, gated, model'), refusals[0]);
-    assert.match(refusals[1], /--set =3: a setting is given as <key>=<value>/);
-    assert.match(refusals[2], /--set model: a setting is given as <key>=<value>/);
-    assert.ok(refusals[3].includes('(dollars a step)'), refusals[3]);
-    assert.ok(refusals[3].includes('add --set budget=<number>'), refusals[3]);
-    assert.ok(refusals[4].startsWith('--set gated=yes'), refusals[4]);
-    assert.ok(refusals[4].includes('true or false'), refusals[4]);
-    assert.match(
-      resolveSettings(DECLARED, ['budget=lots'], {}).refusals.join('\n'),
-      /--set budget=lots: budget is a number, and lots is none/,
-    );
-    assert.match(resolveSettings(DECLARED, ['budget='], {}).refusals.join('\n'), /--set budget=: budget is a number, and nothing is none/);
+    const refused = (sets: string[]) => resolveSettings(DECLARED, sets, {}).refusals.map(({ key, why, word }) => ({ key, why, word }));
+    assert.deepEqual(refused(['colour=red', 'gated=yes', '=3', 'model']), [
+      { key: 'colour', why: 'Undeclared', word: 'colour=red' },
+      { key: '', why: 'Malformed', word: '=3' },
+      { key: '', why: 'Malformed', word: 'model' },
+      { key: 'budget', why: 'Unset', word: undefined },
+      { key: 'gated', why: 'Mistyped', word: 'gated=yes' },
+    ]);
+    for (const word of ['budget=lots', 'budget=']) assert.deepEqual(refused([word]), [{ key: 'budget', why: 'Mistyped', word }]);
+  });
+  test('a setting refused carries its type, its description and the names declared, for a way out of it', () => {
+    const [unknown, unset] = resolveSettings(DECLARED, ['colour=red'], {}).refusals;
+    assert.deepEqual(unknown.declared, ['budget', 'gated', 'model']);
+    assert.deepEqual([unset.type, unset.description], ['number', 'dollars a step']);
   });
   test('a setting only an offered workflow declares is resolved where given, and absent where not', () => {
     assert.deepEqual(resolveSettings({}, ['kept=tidy'], OFFERED), { settings: { kept: 'tidy' }, refusals: [] });

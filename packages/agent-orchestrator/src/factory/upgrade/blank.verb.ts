@@ -9,7 +9,9 @@ import { nemiaWrites } from '../../audit/ledger.store.ts';
 import { leftoverRefusal } from '../../adopt/index.ts';
 import { tried } from '../../runtime-client.ts';
 import { Conflict, Invalid } from '../../refusal/refusal.ts';
+import { leftOutFixes, settingFixes, takenNameFixes, type UpgradeAsked, upgradeCall } from '../../fixes/upgrade-fixes.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
+import type { Unrendered } from '../applied/pins.ts';
 import { addOnMoves } from '../applied/packages.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 import { acceptedOf, offeredBy } from '../applied/accepted.ts';
@@ -98,16 +100,25 @@ export const firstAddOnsAsked = Effect.fn('firstAddOnsAsked')(function* (factory
   const { name } = factory;
   const { attach, renames, sets, verb, notDone } = asked;
   const about = { kind: 'Factory', name } as const;
-  const addOns = yield* addOnsWanted([], { factory: name, attach, detach: [], renames, verb, notDone });
+  const refused = { factory: name, call: upgradeCall(name, {}) } satisfies UpgradeAsked;
+  const addOns = yield* addOnsWanted([], { factory: name, attach, detach: [], renames, verb, notDone, call: refused.call });
   const wanted = startsWanted({ held: [], accept: asked.accept, decline: asked.decline });
   const render = yield* renderedAt(
     { source: BLANK, accepts: wanted },
     { sets, held: factory.settings ?? {}, addOns, offered: yield* offeredSettings(factory, home) },
   );
-  if ('problems' in render)
+  if ('problems' in render) {
+    const { problems, settingsRefused }: Unrendered = render;
     return yield* Effect.fail(
-      new Invalid({ message: `${verb}: ${name} cannot take it:\n${render.problems.join('\n')}\n${notDone}`, details: about }),
+      new Invalid({
+        message: `${verb}: ${name} cannot take it:\n${(settingsRefused?.map((one) => one.message) ?? problems).join('\n')}\n${notDone}`,
+        details: {
+          ...about,
+          remedies: settingsRefused === undefined ? leftOutFixes() : settingFixes(refused, sets, settingsRefused),
+        },
+      }),
     );
+  }
   const accepts = yield* startsAccepted(render.entries, {
     held: [],
     accept: asked.accept,
@@ -120,8 +131,8 @@ export const firstAddOnsAsked = Effect.fn('firstAddOnsAsked')(function* (factory
   if (taken.length)
     return yield* Effect.fail(
       new Conflict({
-        message: `${verb}: ${name} has ${taken.length === 1 ? 'a workflow' : 'workflows'} named ${taken.join(', ')} already, and a factory has one of a name: detach yours first, nemia edit factories/${name}, or leave the add-on out. ${notDone}`,
-        details: about,
+        message: `${verb}: ${name} has ${taken.length === 1 ? 'a workflow' : 'workflows'} named ${taken.join(', ')} already, and a factory has one of a name. ${notDone}`,
+        details: { ...about, remedies: takenNameFixes(refused) },
       }),
     );
   const read = treeWiringOf(render.entries);

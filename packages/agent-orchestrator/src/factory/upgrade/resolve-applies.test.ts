@@ -8,6 +8,7 @@
 import { proposalHeld } from '../../../test/proposal-walks.ts';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
+import type { StatusDetails } from 'objects';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse, stringify } from 'yaml';
@@ -233,11 +234,9 @@ test('a choice that names a result schema the merged files do not hold is refuse
   fs.writeFileSync(chosen, 'output: nowhere.schema.json\n');
   await assert.rejects(main(['factory', 'resolve', 'unnamed', at, '--file', chosen]), (err: unknown) => {
     assert.equal((err as { _tag?: string })._tag, 'Invalid');
-    assert.deepEqual((err as { details?: unknown }).details, {
-      kind: 'Factory',
-      name: 'unnamed',
-      causes: [{ reason: 'FieldValueInvalid', field: 'Agent/shipper' }],
-    });
+    const { remedies, ...named } = (err as { details?: StatusDetails }).details ?? {};
+    assert.deepEqual(named, { kind: 'Factory', name: 'unnamed', causes: [{ reason: 'FieldValueInvalid', field: 'Agent/shipper' }] });
+    assert.ok(remedies?.some((one) => one.name === 'Give the text'));
     return true;
   });
   const kept = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'unnamed'), 'utf8'));

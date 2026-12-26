@@ -14,8 +14,9 @@ import { addOnPlace, TemplateDoor } from '../../template/door/templates.store.ts
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
 import { VERSION } from '../../version/version.store.ts';
 import type { FactoryAddOn, PackageFrom, TemplateAt } from '../factory.ts';
+import type { RefusedCall } from '../../fixes/fixes.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
-import { addOnsUnfit, addOnsUnready, type PinRead } from './pins.ts';
+import { addOnsUnfit, addOnsUnready, faultWords, type PinRead } from './pins.ts';
 import { renamesRefusal } from './renames.ts';
 import { catalogPackage, fetchedBlock, fetchedPackage, templateRead } from './from-catalog.verb.ts';
 
@@ -69,7 +70,7 @@ export const assembledAt = Effect.fn('assembledAt')(function* (template: Templat
   if (unready !== undefined)
     return yield* tried(() => {
       const { version } = checkedTree(tree, packageSkillNames());
-      const problems = unready.faults.map((one) => one.message);
+      const problems = unready.faults.map((one) => faultWords(one, addOns));
       return { problems, name: tree.name, addOns: unready, ...(typeof version === 'string' ? { version } : {}) };
     });
   return yield* tried(() => {
@@ -100,8 +101,9 @@ const pinned = Effect.fn('pinned')(function* (
   notDone: string,
   held: readonly FactoryAddOn[],
   renamed: string | undefined,
+  call: RefusedCall,
 ) {
-  const from = yield* catalogPackage(given, 'add-on');
+  const from = yield* catalogPackage(given, 'add-on', call);
   const source = from === undefined ? sourceGiven(given) : given;
   const block = catalogNamed(source)?.block;
   const kept = block === undefined || from === undefined ? undefined : held.find((one) => one.source === source)?.as;
@@ -142,7 +144,10 @@ const formOf = (one: FactoryAddOn) => {
   return block === undefined ? 'an add-on' : `the ${block} block`;
 };
 
-/** What an upgrade asks of a factory's add-ons: the sources to attach or move, the names to detach, and the words of its refusals. */
+/**
+ * What an upgrade asks of a factory's add-ons: the sources to attach or move, the names to detach, the words of its refusals, and the call
+ * their ways out make again.
+ */
 type AddOnsAsked = {
   factory: string;
   attach: readonly string[];
@@ -150,6 +155,7 @@ type AddOnsAsked = {
   renames: readonly Rename[];
   verb: string;
   notDone: string;
+  call: RefusedCall;
 };
 
 /** What a refused rename says to do next. */
@@ -214,7 +220,8 @@ function plugLost(
  * (`Conflict`), but one taken from a catalog, which its commit pins; a block taken alone and an add-on under one name (`Conflict`, since
  * the one would replace the other unasked); and a detach of one the factory does not have (`NotFound`, naming those it has).
  * @param held The add-ons the factory has, in order.
- * @param asked What is asked of them: the factory's name, the renames of the workflow blocks it attaches, and its refusals' words.
+ * @param asked What is asked of them: the factory's name, the renames of the workflow blocks it attaches, its refusals' words and the call
+ *   refused.
  */
 export const addOnsWanted = Effect.fn('addOnsWanted')(function* (held: readonly FactoryAddOn[], asked: AddOnsAsked) {
   const { factory, verb, notDone } = asked;
@@ -233,7 +240,14 @@ export const addOnsWanted = Effect.fn('addOnsWanted')(function* (held: readonly 
   if (invalid !== undefined) return yield* Effect.fail(invalid);
   const plugs: { add: FactoryAddOn; plugsInto: string[] }[] = [];
   for (const given of asked.attach) {
-    const { add: one, plugsInto } = yield* pinned(given, verb, notDone, held, asked.renames.find((r) => r.block === given)?.name);
+    const { add: one, plugsInto } = yield* pinned(
+      given,
+      verb,
+      notDone,
+      held,
+      asked.renames.find((r) => r.block === given)?.name,
+      asked.call,
+    );
     plugs.push({ add: one, plugsInto });
     const before = held.find((other) => other.name === one.name);
     if (one.from === undefined && before?.version === one.version && before.digest !== one.digest)

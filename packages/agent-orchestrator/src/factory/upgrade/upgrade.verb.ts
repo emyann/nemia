@@ -40,16 +40,32 @@ import type { Factory, FactoryAddOn, FactoryTemplate, TemplateAt } from '../fact
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
 import { installedBy, installsNothing, type Installed } from './installed.ts';
 import { addOnMoves, sameAccepts, type AddOnMove } from '../applied/packages.ts';
+import {
+  chooseFixes,
+  conflictFixes,
+  downgradeFixes,
+  fileFixes,
+  otherVersionFixes,
+  passFixes,
+  previewFixes,
+  resolveCall,
+  sameVersionFixes,
+  unfiledFixes,
+  untemplatedFixes,
+  type UpgradeAsked,
+  upgradeCall,
+  versionFixes,
+  waitingFixes,
+} from '../../fixes/upgrade-fixes.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
-import { askedWords, attachGiven, previewWords, renamesGiven, setsGiven, textOf, wordsGiven } from './words-given.ts';
+import { askedWords, attachGiven, renamesGiven, setsGiven, textOf, wordsGiven } from './words-given.ts';
 import { unrenderedRefusal } from './unrendered.ts';
 import { sameVersionOf, setsMove, switchOf } from './same-version.verb.ts';
 import { offeredSettings } from '../settings/declared.verb.ts';
-import { catalogFollowing, catalogTrust, trustedMoves } from '../applied/from-catalog.verb.ts';
+import { catalogFollowing, catalogTrust, templateTaken, trustedMoves } from '../applied/from-catalog.verb.ts';
 import {
   phasesNamed,
   renderedAt,
-  templateTaken,
   renderedOrNot,
   setsOf,
   mergeBreaks,
@@ -74,10 +90,8 @@ import {
   type Entry,
 } from '../applied/applied.store.ts';
 import {
-  approveLine,
   compareVersions,
   compose,
-  declineLine,
   mergeBaseOf,
   mergeTrees,
   ownerOfKey,
@@ -131,14 +145,14 @@ function rendered(home: string, factory: Factory, status: Status | undefined, ve
   const name = factory.name;
   if (factory.template === undefined)
     throw new Invalid({
-      message: `${verb}: ${name} is not made from a template, so it has none to upgrade; to add a workflow to it, name the add-on alone, nemia factory upgrade ${name} --add-on <name|folder|archive> --dry-run; to put a template onto it in place, nemia factory adopt ${name} --template <name|folder|archive> --dry-run previews the takeover, then nemia factory adopt. ${notDone}`,
-      details: { kind: 'Factory', name },
+      message: `${verb}: ${name} is not made from a template, so it has none to upgrade. ${notDone}`,
+      details: { kind: 'Factory', name, remedies: untemplatedFixes(name) },
     });
   const base = entriesIn(appliedDir(home, name));
   if (!base.length)
     throw new Conflict({
-      message: `${verb}: ${name} is not rendered yet, so there is no base to merge with: start the daemon, nemia up, and try again once nemia get factories shows it applied. ${notDone}`,
-      details: { kind: 'Factory', name },
+      message: `${verb}: ${name} is not rendered yet, so there is no base to merge with. ${notDone}`,
+      details: { kind: 'Factory', name, remedies: passFixes() },
     });
   return { factory: factory as Templated, from: status?.version ?? undefined, base, status };
 }
@@ -156,37 +170,41 @@ const renderTo = Effect.fn('renderTo')(function* (
   notDone: string,
   args: Args,
   addOns: readonly FactoryAddOn[],
+  picks: readonly string[],
 ) {
   const sets = setsGiven(args);
   const params = factory.settings ?? {};
   const offered = yield* offeredSettings(factory, yield* StoreRoot);
   const read = yield* renderedOrNot(renderedAt(at, { sets, held: params, addOns, offered }));
-  return yield* judgedTo(verb, factory, at, to, notDone, args, read);
+  const call = upgradeCall(factory.name, args);
+  return yield* judgedTo({ verb, factory, at, to, notDone, args, call, picks }, read);
 });
 
-/** The render `read` of the template `at`, refused where it is at another version than `to`, or does not render (`renderTo`). */
-const judgedTo = Effect.fn('judgedTo')(function* (
-  verb: string,
-  factory: Templated,
-  at: TemplateAt,
-  to: string,
-  notDone: string,
-  args: Args,
-  read: RenderedAt | Unrendered,
-) {
+/** What a render is judged for: the upgrade asked, its refusals' words, the call to make again, and the add-ons the version declares. */
+type JudgedAsked = {
+  verb: string;
+  factory: Templated;
+  at: TemplateAt;
+  to: string;
+  notDone: string;
+  args: Args;
+  call: UpgradeAsked['call'];
+  picks: readonly string[];
+};
+
+/** The render `read` of the template asked, refused where it is at another version than `to`, or does not render (`renderTo`). */
+const judgedTo = Effect.fn('judgedTo')(function* (asked: JudgedAsked, read: RenderedAt | Unrendered) {
+  const { verb, factory, at, to, notDone, args, call, picks } = asked;
   const { source } = at;
-  const catalog = catalogNamed(source)?.catalog;
+  const catalog = at.from === undefined ? undefined : catalogNamed(source)?.catalog;
   if (read.version !== undefined && read.version !== to)
     return yield* Effect.fail(
       new Conflict({
-        message:
-          catalog === undefined || at.from === undefined
-            ? `${verb}: ${source} is at version ${read.version}, not ${to}: put the template at ${to}, or name a template, folder or archive at ${to} with --template <name|folder|archive|name@catalog>. ${notDone}`
-            : `${verb}: ${source} at ${at.from.commit.slice(0, 7)} is at version ${read.version}, not ${to}: read the catalog again, nemia catalogs update ${catalog}, or name a template at ${to} with --template <name|folder|archive|name@catalog>. ${notDone}`,
-        details: { kind: 'Factory', name: factory.name },
+        message: `${verb}: ${source}${at.from === undefined ? '' : ` at ${at.from.commit.slice(0, 7)}`} is at version ${read.version}, not ${to}. ${notDone}`,
+        details: { kind: 'Factory', name: factory.name, remedies: otherVersionFixes({ factory: factory.name, call }, to, catalog) },
       }),
     );
-  if ('problems' in read) return yield* Effect.fail(unrenderedRefusal({ factory, to, source, args, verb, notDone }, read));
+  if ('problems' in read) return yield* Effect.fail(unrenderedRefusal({ factory, to, source, args, call, picks, verb, notDone }, read));
   return read;
 });
 
@@ -200,15 +218,15 @@ const upgradeTemplate = Effect.fn('upgradeTemplate')(function* (
   factory: Templated,
   given: string | undefined,
   follows: boolean,
-  verb: string,
+  call: UpgradeAsked['call'],
   notDone: string,
 ) {
   const { source, from } = factory.template;
   if (given === undefined)
     return from === undefined || !follows
       ? ({ source, ...(from === undefined ? {} : { from }) } satisfies TemplateAt)
-      : ({ source, from: yield* catalogFollowing(source, from) } satisfies TemplateAt);
-  const taken = yield* templateTaken(given, factory.name, notDone);
+      : ({ source, from: yield* catalogFollowing(source, from, call) } satisfies TemplateAt);
+  const taken = yield* templateTaken(given, factory.name, notDone, call);
   if (taken.from === undefined) yield* templatePlace(taken.source);
   return taken;
 });
@@ -235,6 +253,7 @@ type RenderAsked = {
 const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
   const { factory, from, to, status, at, args, asks, verb, notDone } = asked;
   const { source } = at;
+  const call = upgradeCall(factory.name, args);
   const declared = yield* declaredFor(at, { factory, from, to, status, detach: asks.detach });
   const had = factory.template.addOns ?? [];
   const skipped = asks.detach.filter((name) => !had.some((one) => one.name === name) && declared.holding.includes(name));
@@ -245,6 +264,7 @@ const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
     renames: asks.renames,
     verb,
     notDone,
+    call,
   });
   const picked = declared.picks.length
     ? yield* addOnsWanted([], {
@@ -254,15 +274,17 @@ const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
         renames: [],
         verb,
         notDone,
+        call,
       })
     : [];
   const attached = [...picked, ...addOns.filter((one) => !picked.some((other) => other.name === one.name))];
 
-  const render = yield* renderTo(verb, factory, at, to, notDone, args, attached).pipe(
+  const picks = declared.picks.map((one) => one.name);
+  const render = yield* renderTo(verb, factory, at, to, notDone, args, attached, picks).pipe(
     Effect.mapError((error) =>
       error instanceof Invalid && declared.picks.length
         ? new Invalid({
-            message: `${error.message}\nThe declaration of ${source} attaches ${declared.picks.map((one) => `${one.name} (${one.when})`).join(', ')} on this upgrade: detach one with --detach <name> to go without it.`,
+            message: `${error.message}\nThe declaration of ${source} attaches ${declared.picks.map((one) => `${one.name} (${one.when})`).join(', ')} on this upgrade.`,
             details: error.details,
           })
         : error,
@@ -277,7 +299,7 @@ const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
  * builtin template (`NotFound`, `templatePlace`); a template at another version
  * than `--to` (`Conflict`, naming `--template`); a template that does not render with the factory's settings overlaid by each
  * `--set` (`Invalid`, a `--set` of a key neither it nor a workflow the factory offers declares among them); a `--template` while the
- * status names a version but not yet the template the base holds, no upgrade waiting (`Conflict`, naming `nemia up`, whose next pass
+ * status names a version but not yet the template the base holds, no upgrade waiting (`Conflict`, until the daemon's next pass
  * names it); the version its base holds asked again, the same content or another (`Conflict`); and a downgrade without `--downgrade`
  * where `downgrades` (`Conflict`). A switch onto a template of another name is judged by no version: its numbers are another template's.
  * Where no status names the version its base holds, any `--to` is taken: the controller checks it against the base.
@@ -287,6 +309,7 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
   const filed = yield* filedFactory(textOf(args, 'factory') ?? '', 'upgrade');
   const last = yield* (yield* FactoryDoor).status.read(FactoryName.read(filed.name));
   const { factory, from, base, status } = yield* tried(() => rendered(home, filed, last, verb, notDone));
+  const call = upgradeCall(factory.name, args);
   const asks = { attach: attachGiven(args), detach: wordsGiven(args, 'detach'), renames: renamesGiven(args) };
   const starts = { accept: wordsGiven(args, 'accept'), decline: wordsGiven(args, 'decline') };
   const to =
@@ -297,16 +320,17 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
   if (to === undefined || !VERSION.test(to))
     return yield* Effect.fail(
       new Invalid({
-        message: `${verb} takes the version to upgrade to, three numbers: ${verb} ${factory.name} --to <x.y.z>, or a change at the version applied, --set <key>=<value> among them. ${notDone}`,
+        message: `${verb} takes the version to upgrade to, three numbers, or a change at the version applied. ${notDone}`,
         details: {
           kind: 'Factory',
           name: factory.name,
           causes: [{ reason: 'FieldValueInvalid', field: 'spec.template.version' }],
+          remedies: versionFixes({ factory: factory.name, call }),
         },
       }),
     );
   const given = textOf(args, 'template');
-  const taken = yield* upgradeTemplate(factory, given, textOf(args, 'to') !== undefined, verb, notDone);
+  const taken = yield* upgradeTemplate(factory, given, textOf(args, 'to') !== undefined, call, notDone);
   const held = factory.template.accepts ?? [];
   const wanted = startsWanted({ held, ...starts });
   const at = { ...taken, ...(wanted.length ? { accepts: wanted } : {}) } satisfies TemplateAt;
@@ -362,8 +386,7 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
 
 /**
  * The refusal of an upgrade naming `given` while `factory`'s status names no template its base holds: where the template its file names
- * cannot be read, and its source fixes no name, no pass can name it, so the fix is to put it back, then `nemia up`; else the next pass
- * names it, `nemia up`.
+ * cannot be read, and its source fixes no name, no pass can name it until it is put back; else the daemon's next pass names it.
  */
 const unnamedBase = Effect.fn('unnamedBase')(function* (verb: string, factory: Templated, given: string, notDone: string) {
   const { source } = factory.template;
@@ -374,14 +397,17 @@ const unnamedBase = Effect.fn('unnamedBase')(function* (verb: string, factory: T
   const why = `${factory.name}'s status does not name the template its base was rendered from yet, so whether ${given} is another template, to merge with no common base, cannot be told`;
   if ('problems' in own && own.name === undefined && nameOfSource(source) === undefined)
     return new Conflict({
-      message: `${verb}: ${why}, and no pass can name it: ${source}, the template ${factory.name}'s file names, cannot be read (${own.problems[0] ?? 'it is not there'}). Put the template back at ${source}, then start the daemon, nemia up, whose next pass names it, and ${verb} again. ${notDone}`,
-      details: { kind: 'Factory', name: factory.name },
+      message: `${verb}: ${why}, and no pass can name it: ${source}, the template ${factory.name}'s file names, cannot be read (${own.problems[0] ?? 'it is not there'}). ${notDone}`,
+      details: { kind: 'Factory', name: factory.name, remedies: passFixes(source) },
     });
   return new Conflict({
-    message: `${verb}: ${why}: start the daemon, nemia up, whose next pass names it, then ${verb} again. ${notDone}`,
-    details: { kind: 'Factory', name: factory.name },
+    message: `${verb}: ${why}. ${notDone}`,
+    details: { kind: 'Factory', name: factory.name, remedies: passFixes() },
   });
 });
+
+/** The factory `name` and the call that previews the upgrade `args` ask, for the ways out of a refusal. */
+const asOf = (name: string, args: Args) => ({ factory: name, call: upgradeCall(name, args) }) satisfies UpgradeAsked;
 
 /**
  * The upgrade `asked`, refused where it asks the version its base holds again — already applied, or a template changed under it — rather
@@ -395,13 +421,13 @@ function upgradeChecked(asked: Asked, verb: string, notDone: string, downgrades:
       message:
         asked.same === 'applied'
           ? `${verb}: ${factory.name} is already applied at ${to}: its base holds the template at ${to}. ${notDone}`
-          : `${verb}: ${factory.name} was applied at ${to}, and the template at ${to} now renders other content: a template changed under the same version is no upgrade — give it a new version, then ${verb} ${factory.name} --to <it>. ${notDone}`,
-      details: { kind: 'Factory', name: factory.name },
+          : `${verb}: ${factory.name} was applied at ${to}, and the template at ${to} now renders other content: a template changed under the same version is no upgrade. ${notDone}`,
+      details: { kind: 'Factory', name: factory.name, ...(asked.same === 'applied' ? {} : { remedies: sameVersionFixes() }) },
     });
   if (downgrades && from !== undefined && compareVersions(to, from) < 0 && args.downgrade !== true)
     throw new Conflict({
-      message: `${verb}: ${to} is below ${from}, the version ${factory.name} was applied at: a downgrade is asked with --downgrade, ${verb} ${factory.name} --to ${to} --downgrade. ${notDone}`,
-      details: { kind: 'Factory', name: factory.name },
+      message: `${verb}: ${to} is below ${from}, the version ${factory.name} was applied at, and a downgrade is only made where it is asked for. ${notDone}`,
+      details: { kind: 'Factory', name: factory.name, remedies: downgradeFixes(asOf(factory.name, args)) },
     });
   return asked;
 }
@@ -466,28 +492,23 @@ const planRequired = (asked: Asked, args: Args) =>
     otherwise: planReasons(asked, args),
   });
 
-/** The line that previews the upgrade `asked` as `args` give it. */
-const previewLine = (asked: Asked, args: Args) =>
-  previewWords(asked.factory.name, { to: asked.to, words: askedWords(args, asked.source), moves: [] });
-
 /**
  * The upgrade `asked`, held to the plan a person previewed: refused where it changes the factory's settings and no `--plan` is given
  * (`Invalid`), and where a `--plan` given is not the plan of the upgrade now (`Conflict`); each naming the preview to run.
  */
 function planHeld(home: string, asked: Asked, args: Args, verb: string, notDone: string) {
   const plan = textOf(args, 'plan');
-  const preview = previewLine(asked, args);
   if (plan === undefined) {
     if (!planRequired(asked, args)) return asked;
     throw new Invalid({
-      message: `${verb}: this upgrade ${asked.switched === undefined ? (planReasons(asked, args) ? `rewrites ${asked.factory.name}'s settings or its add-ons` : `runs something new from ${asked.source}, a catalog's template nobody vouched for`) : `switches ${asked.factory.name} from ${asked.switched.from} onto ${asked.switched.to}, another template, with no common base`}, so it files only a plan a person previewed: ${preview} prints it and the line to type, which carries --plan <digest>. ${notDone}`,
-      details: { kind: 'Factory', name: asked.factory.name },
+      message: `${verb}: this upgrade ${asked.switched === undefined ? (planReasons(asked, args) ? `rewrites ${asked.factory.name}'s settings or its add-ons` : `runs something new from ${asked.source}, a catalog's template nobody vouched for`) : `switches ${asked.factory.name} from ${asked.switched.from} onto ${asked.switched.to}, another template, with no common base`}, so it files only a plan a person previewed. ${notDone}`,
+      details: { kind: 'Factory', name: asked.factory.name, remedies: previewFixes(asOf(asked.factory.name, args)) },
     });
   }
   if (plan !== planDigest(asked.factory, asked.render, asked.source, asked.switched?.from))
     throw new Conflict({
-      message: `${verb}: --plan ${plan} is not the plan of ${asked.factory.name}'s upgrade now — the factory's file, the template, its version, the settings or the render changed since it was previewed: preview it again, ${preview}. ${notDone}`,
-      details: { kind: 'Factory', name: asked.factory.name },
+      message: `${verb}: --plan ${plan} is not the plan of ${asked.factory.name}'s upgrade now — the factory's file, the template, its version, the settings or the render changed since it was previewed. ${notDone}`,
+      details: { kind: 'Factory', name: asked.factory.name, remedies: previewFixes(asOf(asked.factory.name, args)) },
     });
   return asked;
 }
@@ -560,7 +581,7 @@ const reliesSaid = Effect.fn('reliesSaid')(function* (factory: Factory, base: re
 /**
  * `nemia factory upgrade --dry-run`: the merge an upgrade would make, what merges cleanly and each conflict, the settings it drops, the
  * plan's digest and the upgrade line that files it. Nothing written. Refused as `upgradeAsked` refuses: a factory made by hand is
- * refused naming the takeover's own preview, `nemia factory adopt --dry-run`.
+ * refused with the takeover's own preview among its ways out.
  */
 const previewed = Effect.fn('previewed')(function* (args: Args) {
   const home = yield* StoreRoot;
@@ -645,8 +666,8 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
   if (plan !== digest)
     return yield* Effect.fail(
       new (plan === undefined ? Invalid : Conflict)({
-        message: `${verb}: ${plan === undefined ? 'an add-on brings code the steps run, so it is attached only by a plan a person previewed' : `--plan ${plan} is not the plan now: the factory's file, the add-on or its settings changed since it was previewed`}: ${line('--dry-run')}. ${notDone}`,
-        details: { kind: 'Factory', name },
+        message: `${verb}: ${plan === undefined ? 'an add-on brings code the steps run, so it is attached only by a plan a person previewed' : `--plan ${plan} is not the plan now: the factory's file, the add-on or its settings changed since it was previewed`}. ${notDone}`,
+        details: { kind: 'Factory', name, remedies: previewFixes(asOf(name, args)) },
       }),
     );
   const file = yield* firstAddOnsTaken(asked);
@@ -738,14 +759,20 @@ export const FACTORY_UPGRADE: Served<Upgraded | Planned> = {
 /**
  * The text of the file `given` resolves a conflict with, refused where it is not there (`Invalid`).
  * @param given The path of the file, as typed.
- * @param name The factory's name, said in a refusal.
+ * @param args The words of the choice, for its refusal's way out.
  */
-function fileText(given: string, name: string) {
+function fileText(given: string, args: Args) {
   const file = path.resolve(given);
+  const name = textOf(args, 'factory') ?? '';
   if (!fs.existsSync(file) || !fs.statSync(file).isFile())
     throw new Invalid({
-      message: `nemia factory resolve: there is no file at ${file} to resolve the conflict with. Nothing was resolved.`,
-      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'file' }] },
+      message: `There is no file at ${file} to resolve the conflict with. Nothing was resolved.`,
+      details: {
+        kind: 'Factory',
+        name,
+        causes: [{ reason: 'FieldValueInvalid', field: 'file' }],
+        remedies: fileFixes({ factory: name, call: resolveCall(name, args) }),
+      },
     });
   return fs.readFileSync(file, 'utf8');
 }
@@ -760,12 +787,19 @@ function choiceOf(args: Args) {
   const text = textOf(args, 'text');
   if (text !== undefined) return { text } satisfies Choice as Choice;
   const file = textOf(args, 'file');
-  if (file === undefined)
+  if (file === undefined) {
+    const name = textOf(args, 'factory') ?? '';
     throw new Invalid({
-      message: FACTORY_RESOLVE_WORDS.spec.oneWay ?? 'nemia factory resolve takes one choice: --ours, --theirs, --text or --file.',
-      details: { kind: 'Factory', name: textOf(args, 'factory') ?? '', causes: [{ reason: 'FieldValueRequired', field: 'choice' }] },
+      message: "A choice is your side, the template's or a text, and this gives none. Nothing was resolved.",
+      details: {
+        kind: 'Factory',
+        name,
+        causes: [{ reason: 'FieldValueRequired', field: 'choice' }],
+        remedies: chooseFixes(name, [textOf(args, 'conflict') ?? ''], ['ours', 'theirs', 'file']),
+      },
     });
-  return { text: fileText(file, textOf(args, 'factory') ?? '') } satisfies Choice as Choice;
+  }
+  return { text: fileText(file, args) } satisfies Choice as Choice;
 }
 
 /**
@@ -783,11 +817,12 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
   const last = yield* (yield* FactoryDoor).status.read(FactoryName.read(filed.name));
   const { factory, from, base, status } = yield* tried(() => rendered(home, filed, last, verb, notDone));
   const to = factory.template.version;
+  const refused = { factory: factory.name, call: resolveCall(factory.name, args) } satisfies UpgradeAsked;
   if (from === undefined)
     return yield* Effect.fail(
       new Conflict({
-        message: `${verb}: no status names the version ${factory.name}'s base was applied at, so no upgrade of it can be merged: name it, nemia factory upgrade ${factory.name} --to <it> [--template <name|folder|archive>], and upgrade again once nemia get factories shows it applied. ${notDone}`,
-        details: { kind: 'Factory', name: factory.name },
+        message: `${verb}: no status names the version ${factory.name}'s base was applied at, so no upgrade of it can be merged. ${notDone}`,
+        details: { kind: 'Factory', name: factory.name, remedies: unfiledFixes(refused) },
       }),
     );
   const offered = yield* offeredSettings(factory, home);
@@ -798,18 +833,18 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
   if (ahead !== undefined && to === from && sameTemplate)
     return yield* Effect.fail(
       new Conflict({
-        message: `${verb}: no upgrade of ${factory.name} to ${ahead} is filed yet, and a conflict nemia factory upgrade --dry-run showed for it is resolved for that upgrade: file it first, nemia factory upgrade ${factory.name} --to ${ahead}, then resolve the conflict again. ${notDone}`,
-        details: { kind: 'Factory', name: factory.name },
+        message: `${verb}: no upgrade of ${factory.name} to ${ahead} is filed yet, and a conflict its preview showed is resolved for that upgrade. ${notDone}`,
+        details: { kind: 'Factory', name: factory.name, remedies: unfiledFixes(refused, ahead) },
       }),
     );
-  const render = yield* judgedTo(verb, factory, factory.template, to, notDone, args, read);
+  const render = yield* judgedTo({ verb, factory, at: factory.template, to, notDone, args, call: refused.call, picks: [] }, read);
   const switched = switchOf(status, render);
   const same = yield* sameVersionOf(factory.template, status, base, render, switched, factory.template.addOns ?? [], false);
   if (to === from && switched === undefined && same !== 'params')
     return yield* Effect.fail(
       new Conflict({
-        message: `${verb}: no upgrade of ${factory.name} is under way, so it has no conflict to resolve: nemia factory upgrade ${factory.name} --to <x.y.z> --dry-run, then nemia factory upgrade. ${notDone}`,
-        details: { kind: 'Factory', name: factory.name },
+        message: `${verb}: no upgrade of ${factory.name} is under way, so it has no conflict to resolve. ${notDone}`,
+        details: { kind: 'Factory', name: factory.name, remedies: unfiledFixes(refused) },
       }),
     );
   const merging = { from, to, template: render.name, base: digestOf(base) };
@@ -847,13 +882,26 @@ const proposedResolution = Effect.fn('proposedResolution')(function* (
   merge: TreeMerge,
   choices: Readonly<Record<string, Choice>>,
   ours: readonly Entry[],
+  conflicts: readonly string[],
 ) {
   const owner = ownerOfKey(key);
   const tree = new Map(ours.flatMap((e) => (textIn(e.bytes) === null ? [] : [[e.path, textIn(e.bytes) ?? ''] as const])));
-  const objects = yield* tried(() => ownerObjects(factory.name, owner, merge, choices, tree));
+  const objects = yield* tried(() => ownerObjects({ factory: factory.name, owner, conflicts }, merge, choices, tree));
   const title = `Upgrade ${factory.name} to ${to}: resolve ${ownerSaid(key)}`;
   return yield* (yield* ResolutionProposer)(factory.name, objects, title, 'The choices made for its conflicts compose it.');
 });
+
+/** The refusal of a choice for `at`, which is none of `conflicts`, those of the upgrade to `to` of the factory `refused` names. */
+const noSuchConflict = (refused: UpgradeAsked, to: string, at: string, conflicts: readonly string[]) =>
+  new NotFound({
+    message: `${at} is no conflict of ${refused.factory}'s upgrade to ${to}; ${conflicts.length ? `its conflicts: ${conflicts.join(', ')}` : 'it has none'}. Nothing was resolved.`,
+    details: {
+      kind: 'Factory',
+      name: refused.factory,
+      causes: [{ reason: 'FieldValueNotFound', field: at }],
+      remedies: conflictFixes(refused, conflicts),
+    },
+  });
 
 /**
  * The choice `args` give for one conflict of `read`'s merge, the upgrade of `factory` named by `merging` — its versions, its template and
@@ -875,24 +923,18 @@ const resolvedWith = Effect.fn('resolvedWith')(function* (
 ) {
   const { to } = merging;
   const { merge } = read;
-  const verb = 'nemia factory resolve';
-  const notDone = 'Nothing was resolved.';
+  const refused = { factory: factory.name, call: resolveCall(factory.name, args) } satisfies UpgradeAsked;
   const at = textOf(args, 'conflict') ?? '';
-  if (!merge.conflicts.some((c) => c.at === at))
-    return yield* Effect.fail(
-      new NotFound({
-        message: `${verb}: ${at} is no conflict of ${factory.name}'s upgrade to ${to}; ${merge.conflicts.length ? `its conflicts: ${merge.conflicts.map((c) => c.at).join(', ')}` : 'it has none'} (nemia factory upgrade ${factory.name} --to ${to} --dry-run). ${notDone}`,
-        details: { kind: 'Factory', name: factory.name, causes: [{ reason: 'FieldValueNotFound', field: at }] },
-      }),
-    );
+  const conflicts = merge.conflicts.map((c) => c.at);
+  if (!conflicts.includes(at)) return yield* Effect.fail(noSuchConflict(refused, to, at, conflicts));
   const choice = yield* tried(() => choiceOf(args));
   const owner = read.owners.get(at);
   const waiting = owner === undefined ? undefined : read.resolved.get(owner);
   if (waiting?.resolution === 'proposed' && waiting.proposal !== undefined)
     return yield* Effect.fail(
       new Conflict({
-        message: `${verb}: the conflicts of ${owner === undefined ? '' : ownerSaid(owner)} are resolved by the proposal ${waiting.proposal.name}, which is ${waiting.proposal.phase}: approve it, ${approveLine(factory.name, waiting.proposal.name)}; or decline it, ${declineLine(factory.name, waiting.proposal.name)}, then resolve again. ${notDone}`,
-        details: { kind: 'Factory', name: factory.name },
+        message: `The conflicts of ${owner === undefined ? '' : ownerSaid(owner)} are resolved by the proposal ${waiting.proposal.name}, which is ${waiting.proposal.phase}. Nothing was resolved.`,
+        details: { kind: 'Factory', name: factory.name, remedies: waitingFixes(refused, waiting.proposal.name) },
       }),
     );
   const kept = readResolutions(home, factory.name);
@@ -916,8 +958,9 @@ const resolvedWith = Effect.fn('resolvedWith')(function* (
   };
   yield* tried(written);
   let proposed: Resolved['proposed'];
-  if (owner !== undefined && merge.conflicts.every((c) => read.owners.get(c.at) !== owner || Object.hasOwn(choices, c.at))) {
-    const proposal = yield* proposedResolution(factory, to, owner, merge, choices, ours);
+  const own = conflicts.filter((one) => read.owners.get(one) === owner);
+  if (owner !== undefined && own.every((one) => Object.hasOwn(choices, one))) {
+    const proposal = yield* proposedResolution(factory, to, owner, merge, choices, ours, own);
     proposals[owner] = proposal;
     yield* tried(written);
     proposed = { ...ownerOfKey(owner), proposal };

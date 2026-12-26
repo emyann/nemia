@@ -141,7 +141,7 @@ describe('a template a catalog lists', () => {
     assert.doesNotMatch(inTree('made', REVIEW) ?? '', /A line the commit does not hold/);
     await assert.rejects(
       factory('upgrade', 'made', '--to', '0.2.0', '--dry-run'),
-      refusedAbout('NotFound', { kind: 'Catalog', name: 'sdlc-like' }),
+      refusedAbout('NotFound', { kind: 'Catalog', name: 'sdlc-like' }, ['Add its catalog']),
     );
 
     fs.writeFileSync(
@@ -153,7 +153,10 @@ describe('a template a catalog lists', () => {
     setKey(inShelf, REVIEW, 'check', 'npm run two');
     const second = stand().world.commit(shelf, 'version 0.2.0');
     await catalogs.update();
-    await assert.rejects(factory('upgrade', 'made', '--to', '0.2.0'), refusedAbout('Invalid', { kind: 'Factory', name: 'made' }));
+    await assert.rejects(
+      factory('upgrade', 'made', '--to', '0.2.0'),
+      refusedAbout('Invalid', { kind: 'Factory', name: 'made' }, ['Preview it']),
+    );
     const plan = (await factory('upgrade', 'made', '--to', '0.2.0', '--dry-run')) as Upgrade;
     await factory('upgrade', 'made', '--to', '0.2.0', '--plan', plan.next.digest);
     assert.equal(templated('made').template.from?.commit, second);
@@ -166,7 +169,7 @@ describe('a template a catalog lists', () => {
     await catalogs.update();
     await assert.rejects(
       factory('upgrade', 'made', '--to', '0.2.0', '--dry-run'),
-      refusedAbout('Conflict', { kind: 'Factory', name: 'made' }),
+      refusedAbout('Conflict', { kind: 'Factory', name: 'made' }, ['Give the template a new version']),
     );
 
     await catalogs.trust();

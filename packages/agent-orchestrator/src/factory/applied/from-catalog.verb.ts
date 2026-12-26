@@ -20,7 +20,9 @@ import type { FactoryAddOn, PackageFrom, TemplateAt } from '../factory.ts';
 import type { AddOnMove } from './packages.ts';
 import { CatalogDoor } from '../../skills/catalog.store.ts';
 import { templatePlace } from '../../template/door/templates.store.ts';
-import { catalogNamed, type BlockKind } from '../../template/door/templates.ts';
+import { catalogNamed, sourceGiven, type BlockKind } from '../../template/door/templates.ts';
+import type { RefusedCall } from '../../fixes/fixes.ts';
+import { templateFixes, unheldFixes, unlistedFixes } from '../../fixes/upgrade-fixes.ts';
 import { withValuesAt } from '../../frontmatter/frontmatter.ts';
 
 /**
@@ -29,10 +31,12 @@ import { withValuesAt } from '../../frontmatter/frontmatter.ts';
  * `NotFound` where the store holds no such catalog, or the catalog lists no such package or block, naming those it lists.
  * @param given The source as the person typed it.
  * @param asked The kind of package asked for, where `given` names no block.
+ * @param call The call that names it, which the refusal's way out makes again.
  */
 export const catalogPackage = Effect.fn('catalogPackage')(function* (
   given: string,
   asked: Extract<CatalogItemKind, 'template' | 'add-on'>,
+  call: RefusedCall,
 ) {
   const named = catalogNamed(given);
   if (named === undefined) return undefined;
@@ -44,8 +48,8 @@ export const catalogPackage = Effect.fn('catalogPackage')(function* (
     const listed = record.read.items.filter((one) => one.kind === kind).map((one) => one.name);
     return yield* Effect.fail(
       new NotFound({
-        message: `the catalog ${catalog} lists no ${kind} named ${name} at ${record.read.commit.slice(0, 7)}: ${listed.length ? `its ${kind}s are ${listed.join(', ')}` : `it lists no ${kind}`}. Read it again with nemia catalogs update ${catalog} if it was added since.`,
-        details: { kind: 'Catalog', name: catalog },
+        message: `the catalog ${catalog} lists no ${kind} named ${name} at ${record.read.commit.slice(0, 7)}: ${listed.length ? `its ${kind}s are ${listed.join(', ')}` : `it lists no ${kind}`}.`,
+        details: { kind: 'Catalog', name: catalog, remedies: unlistedFixes(call, catalog) },
       }),
     );
   }
@@ -58,22 +62,30 @@ export const catalogPackage = Effect.fn('catalogPackage')(function* (
  * Refused `NotFound` where no held catalog is of that repository or lists it, naming the catalog to add.
  * @param source The template's source as the factory records it.
  * @param from The pin the factory holds now.
+ * @param call The upgrade that follows it, which the refusal's ways out make again.
  */
-export const catalogFollowing = Effect.fn('catalogFollowing')(function* (source: string, from: PackageFrom) {
+export const catalogFollowing = Effect.fn('catalogFollowing')(function* (source: string, from: PackageFrom, call: RefusedCall) {
   const name = catalogNamed(source)?.name ?? '';
   const records = yield* (yield* CatalogDoor).catalogs.list();
-  const found = records
-    .filter((record) => sameRepository(record.read.url) === sameRepository(from.repository))
-    .flatMap((record) => {
-      const item = record.read.items.find((one) => one.kind === 'template' && one.name === name);
-      return item === undefined || item.path === null ? [] : [{ repository: record.read.url, path: item.path, commit: record.read.commit }];
-    });
+  const held = records.filter((record) => sameRepository(record.read.url) === sameRepository(from.repository));
+  const found = held.flatMap((record) => {
+    const item = record.read.items.find((one) => one.kind === 'template' && one.name === name);
+    return item === undefined || item.path === null ? [] : [{ repository: record.read.url, path: item.path, commit: record.read.commit }];
+  });
   const [first] = found;
   if (first === undefined)
     return yield* Effect.fail(
       new NotFound({
-        message: `no catalog held lists the template ${name} of ${from.repository}: add it with nemia catalogs add ${from.repository}, or read it again with nemia catalogs update <catalog>, then upgrade again.`,
-        details: { kind: 'Catalog', name },
+        message: `no catalog held lists the template ${name} of ${from.repository}.`,
+        details: {
+          kind: 'Catalog',
+          name,
+          remedies: unheldFixes(
+            call,
+            from.repository,
+            held.map((record) => record.name),
+          ),
+        },
       }),
     );
   return first satisfies PackageFrom;
@@ -193,4 +205,27 @@ export const trustedMoves = Effect.fn('trustedMoves')(function* (moves: readonly
       return record === undefined ? move : { ...move, trust: record.spec.trust };
     }),
   );
+});
+
+/**
+ * The template `given`, as the factory records it: a catalog's `<name>@<catalog>` kept as typed and pinned to the commit its catalog read,
+ * else the builtin's name or the folder's whole path. Refused `Invalid` for a block, which is no template, and as `catalogPackage` refuses.
+ * @param given The `--template` word as typed.
+ * @param name The factory's name, said in a refusal.
+ * @param notDone What a refusal says was not done.
+ * @param call The call that names it, which a refusal's way out makes again.
+ */
+export const templateTaken = Effect.fn('templateTaken')(function* (given: string, name: string, notDone: string, call: RefusedCall) {
+  if (catalogNamed(given)?.block !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        message: `${given} is a ${catalogNamed(given)?.block} a catalog lists, not a template. ${notDone}`,
+        details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'template' }], remedies: templateFixes(call) },
+      }),
+    );
+  const from = yield* catalogPackage(given, 'template', call);
+  return {
+    source: from === undefined ? sourceGiven(given) : given,
+    ...(from === undefined ? {} : { from }),
+  } satisfies TemplateAt;
 });

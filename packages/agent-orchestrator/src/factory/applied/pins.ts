@@ -7,32 +7,41 @@ import type { AddOnFiles, AddOnsNext, AddOnsNextOf, PinStanding, PinStandingOf }
 import type { Problem } from '../../template/door/templates.ts';
 import type { SettingsDeclared } from '../../setting/setting.ts';
 import type { FactoryAddOn } from '../factory.ts';
+import type { SettingRefused } from './settings.ts';
 
 /** An add-on whose place holds another version than the factory has: what an upgrade that names its `source` moves. */
-export type MovedAddOn = { name: string; source: string; standing: 'Moved'; from: string; to: string; message: string };
+export type MovedAddOn = { name: string; source: string; standing: 'Moved'; from: string; to: string; message: string; way: string };
 
 /**
- * An add-on that stops a factory's template being assembled, with the words of why: one moved, or one no move settles, changed under its
- * version, not read, or, read as pinned, with no place in the template or beside another add-on (`Unfit`).
+ * An add-on that stops a factory's template being assembled, with why in words (`message`), and what to do of it in words, for a reader
+ * that is offered no fix (`way`, none for one that does not fit, which `faultWords` says): one moved, or one no move settles, changed
+ * under its version, not read, or, read as pinned, with no place in the template or beside another add-on (`Unfit`).
  */
 export type AddOnFault =
   | MovedAddOn
-  | { name: string; source: string; standing: Exclude<PinStanding, 'Held' | 'Moved'> | 'Unfit'; from: string; message: string };
+  | {
+      name: string;
+      source: string;
+      standing: Exclude<PinStanding, 'Held' | 'Moved'> | 'Unfit';
+      from: string;
+      message: string;
+      way: string;
+    };
 
 /** The add-ons that stop a factory's template being assembled, those no move settles first, and what is next for them. */
 export type AddOnsUnready = { next: Exclude<AddOnsNext, 'Assemble'>; faults: readonly AddOnFault[] };
 
 /**
  * What a render answers where it does not render: every problem a line, with the template's name and version where they were read, the
- * add-ons at fault where they are why, whether a setting was refused, and the settings it and the workflows offered beside it declare,
- * where the template itself reads.
+ * add-ons at fault where they are why, the settings refused where they are, and the settings it and the workflows offered beside it
+ * declare, where the template itself reads.
  */
 export type Unrendered = {
   problems: string[];
   version?: string;
   name?: string;
   addOns?: AddOnsUnready;
-  settingRefused?: true;
+  settingsRefused?: readonly SettingRefused[];
   settings?: { readonly declared: SettingsDeclared; readonly offered: SettingsDeclared };
 };
 
@@ -70,7 +79,8 @@ function faultOf(pin: FactoryAddOn, read: PinRead) {
         source,
         standing: 'Unread',
         from,
-        message: `The add-on ${name} ${from} cannot be read at ${source}: put it back there, ${without}. ${read.why}`,
+        message: `The add-on ${name} ${from} cannot be read at ${source}. ${read.why}`.trim(),
+        way: `Put it back there, ${without}.`,
       },
     ] satisfies AddOnFault[] as AddOnFault[];
   const standing = pinStanding(pin, read.now);
@@ -82,7 +92,8 @@ function faultOf(pin: FactoryAddOn, read: PinRead) {
         standing,
         from,
         to: read.now.version,
-        message: `The add-on ${name} is at version ${read.now.version} at ${source}, and the factory has it at ${from}: preview the factory's upgrade to move it.`,
+        message: `The add-on ${name} is at version ${read.now.version} at ${source}, and the factory has it at ${from}.`,
+        way: `Preview the factory's upgrade to move it.`,
       },
     ] satisfies AddOnFault[] as AddOnFault[];
   if (standing === 'Changed')
@@ -92,7 +103,8 @@ function faultOf(pin: FactoryAddOn, read: PinRead) {
         source,
         standing,
         from,
-        message: `The files of the add-on ${name} at ${source} changed under version ${from}: give it a new version for the change, or put its files back, ${without}.`,
+        message: `The files of the add-on ${name} at ${source} changed under version ${from}.`,
+        way: `Give it a new version for the change, or put its files back, ${without}.`,
       },
     ] satisfies AddOnFault[] as AddOnFault[];
   return [];
@@ -121,7 +133,7 @@ export function addOnsUnfit(pins: readonly FactoryAddOn[], problems: readonly Pr
     const own = problems.filter((problem) => problem.addOn === name);
     if (!own.length) return [];
     const message = `The add-on ${name} ${from} does not fit: ${own.map((problem) => problem.message).join(' ')}`;
-    return [{ name, source, standing: 'Unfit', from, message }] satisfies AddOnFault[];
+    return [{ name, source, standing: 'Unfit', from, message, way: '' }] satisfies AddOnFault[];
   });
   return faults.length ? ({ next: 'Settle', faults } satisfies AddOnsUnready) : undefined;
 }
@@ -147,7 +159,7 @@ export const movesListed = (moves: readonly MovedAddOn[]) => moves.map((one) => 
 export const faultWords = (fault: AddOnFault, held: readonly { name: string }[]) =>
   fault.standing === 'Unfit'
     ? `${fault.message} Take a version of ${fault.name} that fits, or ${held.some((one) => one.name === fault.name) ? `go without it with --detach ${fault.name}` : 'leave it out'}.`
-    : fault.message;
+    : `${fault.message} ${fault.way}`;
 
 /**
  * What to settle before an upgrade previews: the words of each add-on no move settles, none where moving them is all that is left.

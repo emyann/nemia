@@ -160,7 +160,7 @@ describe('an upgrade into a major attaches the add-ons the version declares, pic
   test('the declaration is held to the preview: filing it without the plan is refused, nothing written', async () => {
     const dir = await made('held', ['remote=true']);
     millAfter(dir, REMOTE_PICKS);
-    await assert.rejects(upgrade('held', '--to', '1.0.0'), refusedAbout('Invalid', { kind: 'Factory', name: 'held' }));
+    await assert.rejects(upgrade('held', '--to', '1.0.0'), refusedAbout('Invalid', { kind: 'Factory', name: 'held' }, ['Preview it']));
     assert.equal(record('held').template.addOns, undefined);
   });
   test('a setting held that the version neither declares nor lists as removed stays dropped, not removed', async () => {

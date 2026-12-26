@@ -235,7 +235,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     const before = bytesUnder(FACTORIES);
     await assert.rejects(
       stage.main(['factory', 'resolve', 'crew', LINE, '--ours']),
-      refusedAbout('Conflict', { kind: 'Factory', name: 'crew' }),
+      refusedAbout('Conflict', { kind: 'Factory', name: 'crew' }, ['File the upgrade']),
     );
     assert.deepEqual(bytesUnder(FACTORIES), before, 'nothing is resolved');
   });
@@ -334,7 +334,10 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     assert.deepEqual([review.keys.rounds, review.keys.budget], [5, 9], "the template's rounds and the person's budget");
     assert.deepEqual(bytesUnder(tree()), waitingTree, 'the tree is left as it is: the proposal writes it once applied');
     const recorded = fs.readFileSync(resolutionsFile(ROOT, 'crew'), 'utf8');
-    await assert.rejects(resolve(ROUNDS, '--ours'), refusedAbout('Conflict', { kind: 'Factory', name: 'crew' }));
+    await assert.rejects(
+      resolve(ROUNDS, '--ours'),
+      refusedAbout('Conflict', { kind: 'Factory', name: 'crew' }, ['Approve the proposal', 'Decline it and choose again']),
+    );
     assert.equal(fs.readFileSync(resolutionsFile(ROOT, 'crew'), 'utf8'), recorded, 'a refused resolve writes nothing');
     const mine = path.join(scratch('wf-upgrade-conflict-choice-'), 'line.md');
     fs.writeFileSync(mine, 'Never push on a Friday, nor on a weekend.\n');
@@ -422,7 +425,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
       assert.deepEqual(bytesUnder(tree()), mergedTree);
       await assert.rejects(
         stage.main(['factory', 'resolve', 'crew', LINE, '--ours']),
-        refusedAbout('Conflict', { kind: 'Factory', name: 'crew' }),
+        refusedAbout('Conflict', { kind: 'Factory', name: 'crew' }, ['File the upgrade']),
       );
     },
   );

@@ -31,21 +31,47 @@ export const settingRendered: SettingRenderedOf = (template, offered, given) => 
   return given === 'set' ? { kind: 'refused', reason: 'undeclared' } : { kind: 'dropped' };
 };
 
+/**
+ * A setting refused, as facts: its key, why, its type and description where it is declared, the word that gave it where one did
+ * (`<key>=<value>`), the settings declared where it is none of them, what is wrong with it (`message`), and what to do of it in words, for
+ * a reader that is offered no fix (`way`).
+ */
+export type SettingRefused = {
+  readonly key: string;
+  readonly why: 'Unset' | 'Mistyped' | 'Undeclared' | 'Malformed';
+  readonly type?: SettingDeclaration['type'];
+  readonly description?: string;
+  readonly word?: string;
+  readonly declared?: readonly string[];
+  readonly message: string;
+  readonly way: string;
+};
+
+/**
+ * What is wrong with a setting and what to do of it, in words alone.
+ * @param refused The setting refused.
+ */
+export const settingWords = ({ message, way }: SettingRefused) => (way === '' ? message : `${message} ${way}`);
+
 /** The value `given` as the setting `name` of `type` takes it, or why it does not read as one. */
 function typed(name: string, type: SettingDeclaration['type'], given: string) {
+  const word = `${name}=${given}`;
+  const mistyped = (message: string, way: string) =>
+    ({ refused: { key: name, why: 'Mistyped', type, word, message: `${word}: ${message}`, way } }) satisfies { refused: SettingRefused };
   if (type === 'number') {
     const n = Number(given);
     if (given.trim() === '' || !Number.isFinite(n))
-      return [`--set ${name}=${given}: ${name} is a number, and ${given || 'nothing'} is none. Give a number: --set ${name}=<number>.`];
-    return n;
+      return mistyped(`${name} is a number, and ${given || 'nothing'} is none.`, `Give a number: --set ${name}=<number>.`);
+    return { value: n };
   }
   if (type === 'boolean') {
-    if (given === 'true' || given === 'false') return given === 'true';
-    return [
-      `--set ${name}=${given}: ${name} is a boolean, true or false, and ${given || 'nothing'} is neither. Give --set ${name}=true or --set ${name}=false.`,
-    ];
+    if (given === 'true' || given === 'false') return { value: given === 'true' };
+    return mistyped(
+      `${name} is a boolean, true or false, and ${given || 'nothing'} is neither.`,
+      `Give --set ${name}=true or --set ${name}=false.`,
+    );
   }
-  return given;
+  return { value: given };
 }
 
 /** What the template and the workflows offered beside it each declare of a setting: what `settingRendered` decides by. */
@@ -59,25 +85,31 @@ const renderedOf = ({ declared, offered }: Sources, name: string, given: Paramet
     given,
   );
 
-/** The names of the settings `sources` declare, as a refusal lists them, and what to do of a name that is none of them. */
-const declaredWords = ({ declared, offered }: Sources, key: string) => {
-  const names = [...new Set([...Object.keys(declared), ...Object.keys(offered)])].sort();
+/** The names of the settings `sources` declare, in order. */
+const declaredNames = ({ declared, offered }: Sources) => [...new Set([...Object.keys(declared), ...Object.keys(offered)])].sort();
+
+/** A setting neither the template nor a workflow offered declares, refused. */
+const undeclared = (sources: Sources, key: string, word: string) => {
+  const names = declaredNames(sources);
   const off = `take ${key} off the factory's settings`;
-  return names.length ? `those declared are ${names.join(', ')}. Name one of them, or ${off}` : `none is declared, so ${off}`;
+  return {
+    key,
+    why: 'Undeclared',
+    word,
+    declared: names,
+    message: `${word}: neither the template nor a workflow the factory offers declares a setting ${key}; ${names.length ? `those declared are ${names.join(', ')}` : 'none is declared'}.`,
+    way: names.length ? `Name one of them, or ${off}.` : `So ${off}.`,
+  } satisfies SettingRefused;
 };
 
 /** The value each `--set <key>=<value>` of `sets` gives a key `sources` declare, the last winning; a `--set` refused into `refusals`. */
-function givenOf(sources: Sources, sets: readonly string[], refusals: string[]) {
+function givenOf(sources: Sources, sets: readonly string[], refusals: SettingRefused[]) {
   const given = new Map<string, string>();
   for (const set of sets) {
     const at = set.indexOf('=');
     const key = set.slice(0, at);
-    if (at <= 0)
-      refusals.push(`--set ${set}: a setting is given as <key>=<value>, and this has no key before an =. Write --set <key>=<value>.`);
-    else if (renderedOf(sources, key, 'set').kind === 'refused')
-      refusals.push(
-        `--set ${set}: neither the template nor a workflow the factory offers declares a setting ${key}; ${declaredWords(sources, key)}.`,
-      );
+    if (at <= 0) refusals.push({ key: '', why: 'Malformed', word: set, message: `${set}: a setting is given as <key>=<value>.`, way: '' });
+    else if (renderedOf(sources, key, 'set').kind === 'refused') refusals.push(undeclared(sources, key, set));
     else given.set(key, set.slice(at + 1));
   }
   return given;
@@ -93,7 +125,7 @@ function givenOf(sources: Sources, sets: readonly string[], refusals: string[]) 
  * @param offered The settings the workflows the factory offers beside the template's own declare, by name.
  */
 export function resolveSettings(declared: SettingsDeclared, sets: readonly string[], offered: SettingsDeclared) {
-  const refusals: string[] = [];
+  const refusals: SettingRefused[] = [];
   const sources = { declared, offered } satisfies Sources;
   const given = givenOf(sources, sets, refusals);
   const resolved: Record<string, SettingValue> = {};
@@ -101,14 +133,20 @@ export function resolveSettings(declared: SettingsDeclared, sets: readonly strin
     const written = given.get(name);
     const made = renderedOf(sources, name, written === undefined ? 'none' : 'set');
     if (made.kind === 'default') resolved[name] = made.value;
-    else if (made.kind === 'refused')
-      refusals.push(
-        `${name} has no default, and no --set gives it (${declared[name]?.description}): add --set ${name}=<${declared[name]?.type}>.`,
-      );
-    else if (made.kind === 'typed' && written !== undefined) {
-      const value = typed(name, made.type, written);
-      if (Array.isArray(value)) refusals.push(...value);
-      else resolved[name] = value;
+    else if (made.kind === 'refused') {
+      const { type, description = '' } = declared[name] ?? {};
+      refusals.push({
+        key: name,
+        why: 'Unset',
+        ...(type === undefined ? {} : { type }),
+        description,
+        message: `${name} has no default, and no value is given (${description}).`,
+        way: `Add --set ${name}=<${type}>.`,
+      });
+    } else if (made.kind === 'typed' && written !== undefined) {
+      const read = typed(name, made.type, written);
+      if ('refused' in read) refusals.push(read.refused);
+      else resolved[name] = read.value;
     }
   }
   return { settings: resolved, refusals };

@@ -783,13 +783,11 @@ const takesNoFlags = (harness: string | undefined) => {
   return declared !== undefined && !declared.can.includes('claudeFlags');
 };
 
+/** The step's keys that say whether its sessions can be given what an agent composes. */
+type ComposedFor = Pick<StepSpec, 'harness' | 'tools' | 'disallowedTools' | 'resume'>;
+
 /** The words of `composedRefusal`: each asks of the skills first, so where there are any they are what it refuses. */
-function composedWords(
-  named: string,
-  skills: readonly string[] | undefined,
-  harnessPrompt: HarnessPrompt | undefined,
-  step: Pick<StepSpec, 'harness' | 'tools' | 'disallowedTools' | 'resume'>,
-) {
+function composedWords(named: string, skills: readonly string[] | undefined, harnessPrompt: HarnessPrompt | undefined, step: ComposedFor) {
   const listed = skills?.length ? `\`skills: ${skills.join(', ')}\`` : undefined;
   if (step.resume && (listed || (harnessPrompt ?? 'keep') !== 'keep')) {
     return `${named}: ${listed ?? `\`harnessPrompt: ${harnessPrompt}\``} shapes the prompt of a session the step starts, and \`resume: ${step.resume}\` continues ${step.resume}'s, which keeps the prompt it was started with: it would reach nothing. Name an agent without it, or delete \`resume:\`.`;
@@ -836,7 +834,7 @@ export function composedRefusal(
   named: string,
   skills: readonly string[] | undefined,
   harnessPrompt: HarnessPrompt | undefined,
-  step: Pick<StepSpec, 'harness' | 'tools' | 'disallowedTools' | 'resume'>,
+  step: ComposedFor,
 ) {
   const message = composedWords(named, skills, harnessPrompt, step);
   return message === undefined ? undefined : { key: skills?.length ? ('skills' as const) : ('harnessPrompt' as const), message };

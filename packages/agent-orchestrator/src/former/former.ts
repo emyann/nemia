@@ -10,6 +10,7 @@ import {
   LIST_KEYS,
   refuse,
   type ChangeAction,
+  type FileCause,
   type Gathered,
   splitFrontmatter,
   type HarnessPassed,
@@ -78,6 +79,9 @@ export const FORMER_HARNESS_PROMPTS: Readonly<Record<string, HarnessPrompt>> = {
 export const harnessPromptNamed = (word: string) =>
   (Object.hasOwn(FORMER_HARNESS_PROMPTS, word) ? FORMER_HARNESS_PROMPTS[word] : undefined) ?? word;
 
+/** The mode key a sandboxed file once named its sandbox under, as a cause's `field` names it. */
+const MODE_KEY = 'permissionMode';
+
 /**
  * A step's or an agent's lines with a codex `permissionMode:` read as the `sandbox:` it names — `bypassPermissions`, which the engine takes
  * for the widest sandbox, as `danger-full-access` — for a step or agent that runs on `harness`. So a folder, or an agent, that names a
@@ -97,7 +101,7 @@ export function codexSandboxNamed<K extends string>(
   if (meta.sandbox !== undefined) {
     refuse({
       reason: 'FieldValueDuplicate',
-      field: 'permissionMode',
+      field: MODE_KEY,
       message: `${file}: \`permissionMode: ${word}\` and \`sandbox: ${meta.sandbox}\` are both set, and on codex they are one key: \`permissionMode:\` is the former name of a codex step's sandbox, and \`sandbox:\` is Codex's own name for it. Keep the \`sandbox:\` line and delete the other.`,
     });
   }
@@ -601,7 +605,7 @@ export const overridableLine = (file: string) =>
  * for that key where the file's harness is not known: it stays where it is.
  */
 function movedTo(key: string, value: FrontmatterValue, harness: string | undefined) {
-  if (key !== 'permissionMode') {
+  if (key !== MODE_KEY) {
     const block = harnessTaking(key);
     return block === undefined ? undefined : { block, key, value };
   }
@@ -679,7 +683,7 @@ export const formerKeyWritten = (file: string, former: string) =>
 const renamed = (former: string) => FORMER_KEYS[former] ?? FORMER_OWN_KEYS[former];
 
 /**
- * Why a codex `permissionMode` (`formerSandbox`) is not written, as `formerKeyWritten` says of a former name: read
+ * The cause of a codex `permissionMode` (`formerSandbox`) that is written, on that key, as `formerKeyWritten` says of a former name: read
  * from a file, it is `sandbox:` on the step (`codexSandboxNamed`), and nothing puts it in one — `renderStep`, `renderAgent`, and
  * `writeWorkflow` for a step whose harness is its agent's. What sends one is a stale form that still names a codex sandbox as
  * `permissionMode`, or a step moved onto codex that kept its Claude Code mode, which a file would read as its sandbox. It names no word for
@@ -688,7 +692,11 @@ const renamed = (former: string) => FORMER_KEYS[former] ?? FORMER_OWN_KEYS[forme
  * @param word The mode the save sent in the fence's mode key.
  */
 export const codexModeWritten = (file: string, word: string) =>
-  `${file}: \`permissionMode: ${word}\` on a step that runs on codex is the former name of \`sandbox:\` there, which a file may still say but nothing writes. Send the sandbox as \`sandbox:\` instead: a page that sends the former name is stale — reload it, and save again; and a step moved onto codex from Claude Code keeps its permission mode — clear it, and set the sandbox.`;
+  ({
+    reason: 'FieldValueNotSupported',
+    field: MODE_KEY,
+    message: `${file}: \`permissionMode: ${word}\` on a step that runs on codex is the former name of \`sandbox:\` there, which a file may still say but nothing writes. Send the sandbox as \`sandbox:\` instead: a page that sends the former name is stale — reload it, and save again; and a step moved onto codex from Claude Code keeps its permission mode — clear it, and set the sandbox.`,
+  }) satisfies FileCause;
 
 /**
  * What `nemia start` says of a file whose codex step or agent still names its sandbox as `permissionMode:`. The one writer of it.

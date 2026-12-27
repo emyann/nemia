@@ -1,7 +1,7 @@
 /**
  * The pass's write of the long-lived sessions' rows (`session_attempts`), walked through the step itself (`tickRun`) over the runtime's own
- * engine, its journal on disk, and a harness the test signs by hand, since what matters is what the runtime's report leaves out: a task
- * that settled. Each test has a store of its own.
+ * engine, its journal on disk, and a harness the test signs by hand: its subject is what the runtime's own `tick` reports and leaves out, a
+ * task that settled, and the engine's stand-in keeps no `tick`. Each test has a store of its own.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

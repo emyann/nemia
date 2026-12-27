@@ -2,13 +2,12 @@
  * What the pass writes of the long-lived sessions' attempts and what the stats read back (`session_attempts`, the migration
  * `0019_session_attempts`): the sessions Nemia files outside every run, her own, each program's and any other task filed with
  * `restartPolicy: 'Always'`. Which rows are due (`attemptsDue`, `attemptsGone`) and which a query keeps (`sessionKept`), as
- * `contracts/session-attempts.contract.ts` proves; the attempts of a view as rows (`attemptRowsOf`); and the rows grouped into sessions
+ * `contracts/session-attempts.contract.ts` proves; the attempts of a view as rows (`attemptsOfView`); and the rows grouped into sessions
  * with their memory (`sessionsOf`). Pure.
  */
 import type { StatsSessionKind } from 'objects';
 import type { AttemptsDue, AttemptsGone, SessionAsked, SessionKept } from '../../contracts/session-attempts.contract.ts';
 import { tryMemoryOf } from '../out-of-memory/index.ts';
-import type { TaskView } from '../runtime-client.ts';
 import { memoryOf, type TryMemoryFact } from './memory.ts';
 
 /**
@@ -63,12 +62,31 @@ export type SessionAttemptRow = SessionIdentity & TryMemoryFact & { readonly day
  */
 export const attemptKey = (at: AttemptAt) => `${at.task}\t${at.filedAt}\t${at.attempt}`;
 
+/** What of a task's view its rows are read off: the runtime's `TaskView`, by the fields read here, since a pure file names no runtime. */
+type SessionView = {
+  readonly id: string;
+  readonly state: {
+    readonly filedAt?: string;
+    readonly restartPolicy?: string;
+    readonly settled: string | null;
+    readonly attempts: ReadonlyArray<
+      Parameters<typeof tryMemoryOf>[0][number] & {
+        readonly n: number;
+        readonly startedAt: string;
+        readonly ended: string | null;
+        readonly endedAt: string | null;
+      }
+    >;
+  };
+};
+
 /**
  * The attempts of a view the rows are of: none for a job, which a workflow's step or check files, nor for an attempt that ran under no
  * memory limit, of which nothing is measured. An attempt of a settled task has ended, whether or not its journal holds its end.
  * @param view The task as the runtime shows it.
  */
-export const attemptsOfView = ({ id, state }: TaskView) => {
+export const attemptsOfView = (view: SessionView) => {
+  const { id, state } = view;
   const { filedAt } = state;
   if (state.restartPolicy !== 'Always' || filedAt === undefined) return [];
   return state.attempts

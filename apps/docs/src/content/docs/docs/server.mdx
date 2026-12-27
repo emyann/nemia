@@ -99,7 +99,7 @@ nemia daemon log
 It prints the last lines the daemon wrote, then the commands that read the lines before and after them. Someone who works through
 [MCP](/docs/operate-through-mcp/) reads the same with the `daemon_log` tool.
 
-The lines come from wherever the daemon's output is kept: the systemd journal, the log launchd writes on macOS, or `daemon.log` in the
+The lines come from wherever the daemon's output is kept: the systemd journal, the log launchd writes on macOS, or a file in the
 store's folder when a command started the daemon. A daemon you run by hand in a terminal keeps no log.
 
 The log shows the work of every factory, so only the `admin` role reads it. To let someone else read it, apply a role and give it to

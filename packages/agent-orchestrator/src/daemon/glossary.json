@@ -45,8 +45,7 @@
     },
     {
       "term": "Daemon's log",
-      "meaning": "what the daemon prints about every factory of the machine, kept where its output goes: systemd's journal, under the unit it runs as (`journal`), or a file, the one launchd writes, the store's `daemon.log` or another (`file`); nowhere for a daemon that prints to a terminal or a pipe. Read a page at a time, by `admin` or a role that names `daemon/log`.",
-      "type": "DaemonLog"
+      "meaning": "what the daemon prints about every factory of the machine, kept where its output goes: systemd's journal, under the unit it runs as (`journal`), or a file, one launchd or a start on demand writes among them (`file`); nowhere for a daemon that prints to a terminal or a pipe. Read a page at a time, by `admin` or a role that grants its read apart from the daemon's."
     },
     {
       "term": "Disk kind",

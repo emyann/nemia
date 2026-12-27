@@ -25,6 +25,7 @@ const CONTINUED = 3;
  * Which of the lines a window holds a page is.
  * @param window The window: its lines, the way it is read, and which of its ends may fall inside a line.
  * @param limit The most lines the page holds.
+ * @public
  */
 export const outputPageCut: OutputPageCutOf = (window, limit) => {
   const cut = window.back ? window.cutHead : window.cutTail;

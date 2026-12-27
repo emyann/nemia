@@ -17,7 +17,7 @@ import { runOver } from '../run-ending/run-ending.ts';
 import { runTasks, type Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { namesPrograms, programsStanding } from '../program/program.verb.ts';
-import type { ProgramStanding } from '../program/program.ts';
+import type { ProgramStanding } from '../program/index.ts';
 import {
   judgedSteps,
   stepsJudged,

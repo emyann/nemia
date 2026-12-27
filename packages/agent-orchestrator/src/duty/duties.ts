@@ -5,7 +5,7 @@
  */
 import type { DutyPhase, SetupDuty } from 'objects';
 import type { Program } from '../factory/factory.ts';
-import type { ProgramStanding } from '../program/program.ts';
+import type { ProgramStanding } from '../program/index.ts';
 import { dutyHolds, dutyLate, dutyStands } from './duty.ts';
 import type { RunDuty } from './duty.model.ts';
 

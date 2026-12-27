@@ -13,7 +13,7 @@ import { NotFound, type Invalid } from '../../refusal/refusal.ts';
 import { objectsListed, type ObjectQuery } from '../../object/listed.verb.ts';
 import { valueVersion } from '../../digest/digest.ts';
 import { declaredPrograms, filedIdOf, heldOfView } from '../../program/program.verb.ts';
-import { programSpecOf, programStatus } from '../../program/program.ts';
+import { programSpecOf, programStatus } from '../../program/index.ts';
 import { factoryFiled } from './factory.verb.ts';
 
 /** The programs the factory `namespace` declares, each under the task id its controller filed, with when the factory was filed. */

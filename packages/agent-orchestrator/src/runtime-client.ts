@@ -58,7 +58,7 @@ import { ALLOW_LINE } from './wall/wall.ts';
 import { ASKED_PRIORITY, CHECK_PRIORITY, RAISED_AFTER_MS } from './status/status.ts';
 import { servesOnStore } from './daemon/daemon.store.ts';
 import { reservedFor } from './service/index.ts';
-import { PROGRAM_HARNESS } from './program/program.ts';
+import { PROGRAM_HARNESS } from './program/index.ts';
 import { declarationOf, HARNESSES as STEP_HARNESSES, REMOTE_PREFIX, remoteNameOf } from './harness/harness.ts';
 import { Invalid, isRefusal, type Refusal } from './refusal/refusal.ts';
 import { runtimeRefused } from './runtime-refusal/runtime-refusal.ts';

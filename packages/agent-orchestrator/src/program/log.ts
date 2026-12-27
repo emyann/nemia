@@ -37,10 +37,7 @@ const POSITION = /^([0-9a-f]{8})\.([1-9][0-9]*)\.([0-9]+)$/;
  */
 export const programFilingOf = (id: string) => id.slice(-8);
 
-/**
- * A position as a page answers it.
- * @param position The place it names.
- */
+/** A position as a page answers it. */
 export const programPositionText = ({ filing, attempt, byte }: ProgramPosition) => `${filing}.${attempt}.${byte}`;
 
 /**

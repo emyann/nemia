@@ -10,7 +10,7 @@ import { asked, type Engine } from '../../runtime-client.ts';
 import { Invalid } from '../../refusal/refusal.ts';
 import { checkOutputLines } from '../../check-output/check-output.ts';
 import { countOf } from '../../transcript-page/transcript-page.ts';
-import { PROGRAM_LOG_BYTES, programFilingOf, programLogAsked, programPositionOf, programPositionText } from '../../program/log.ts';
+import { PROGRAM_LOG_BYTES, programFilingOf, programLogAsked, programPositionOf, programPositionText } from '../../program/index.ts';
 import { declaredProgram } from './program.verb.ts';
 
 /** What a read of a program's log asks, as its query or its command line spells it. */

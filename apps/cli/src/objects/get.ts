@@ -297,7 +297,7 @@ async function listPrinted(
 ) {
   if (typed.output === 'table') {
     const answered = askedTable('get', await asked('get', call, process.env, READ_BOUND_MS, AS_TABLE));
-    const table = typed.all && resource.namespaced && !inLibrary ? withNamespace(answered) : answered;
+    const table = shownOf(resource, typed, inLibrary)(answered);
     if (resource.kind === 'Run') return runsPrinted(table, askedOf(typed), typed.selector);
     const lines = tableLines(table, askedOf(typed));
     if (lines.length === 0) process.stderr.write(`${noneFound(resource, typed, wholeStore, inLibrary)}\n`);
@@ -311,13 +311,6 @@ async function listPrinted(
   return 0;
 }
 
-/** The list's Table as a watch prints it: asked as `get` asks it, with NAMESPACE where the list is across all. */
-const tableAsked =
-  (call: Call<Table | { readonly items: readonly Served[] }>, resource: APIResource, typed: GetAsked, inLibrary: boolean) => async () => {
-    const answered = askedTable('get', await asked('get', call, process.env, READ_BOUND_MS, AS_TABLE));
-    return typed.all && resource.namespaced && !inLibrary ? withNamespace(answered) : answered;
-  };
-
 /** `word` as a shell reads it back whole: in single quotes where it holds a character the shell reads. */
 const quoted = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
 
@@ -325,12 +318,12 @@ const quoted = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${wor
 function watchList(resource: APIResource, typed: GetAsked, wholeStore: boolean, inLibrary: boolean) {
   const calls = KIND_CALLS[resource.kind];
   const namespace = typed.namespace ?? DEFAULT_NAMESPACE;
-  const [url, call] = inLibrary
-    ? [calls.watch.library?.(typed.selector), calls.list.library?.(typed.selector)]
+  const url = inLibrary
+    ? calls.watch.library?.(typed.selector)
     : !resource.namespaced || wholeStore
-      ? [calls.watch.all?.(typed.selector, typed.fieldSelector), calls.list.all?.(typed.selector, typed.fieldSelector)]
-      : [calls.watch.in?.(namespace, typed.selector, typed.fieldSelector), calls.list.in?.(namespace, typed.selector, typed.fieldSelector)];
-  if (url === undefined || call === undefined)
+      ? calls.watch.all?.(typed.selector, typed.fieldSelector)
+      : calls.watch.in?.(namespace, typed.selector, typed.fieldSelector);
+  if (url === undefined)
     throw new Refused(
       `nemia get: the api lists ${resource.name} in one namespace at a time: \`nemia get ${resource.name} -w -n <namespace>\``,
     );
@@ -340,7 +333,7 @@ function watchList(resource: APIResource, typed: GetAsked, wholeStore: boolean, 
     events: typed.events,
     how: askedOf(typed),
     url,
-    table: tableAsked(call, resource, typed, inLibrary),
+    shown: shownOf(resource, typed, inLibrary),
     again: `nemia get ${typed.argv.map(quoted).join(' ')}`,
   });
 }
@@ -381,6 +374,10 @@ const withNamespace = (table: Table) =>
     ],
     rows: table.rows.map((row) => ({ ...row, cells: [namespaceOf(row.object), ...row.cells] })),
   }) satisfies Table;
+
+/** How a table of `resource` is shown: with NAMESPACE where the list is across all, as it is for a kind of no namespace and the library. */
+const shownOf = (resource: APIResource, typed: GetAsked, inLibrary: boolean) => (table: Table) =>
+  typed.all && resource.namespaced && !inLibrary ? withNamespace(table) : table;
 
 /** A list's answer as its page, refused where the api answered a `Table` to a list asked for its objects. */
 const pageAnswered = <P extends { readonly items: readonly Served[] }>(answer: P | Table) => {

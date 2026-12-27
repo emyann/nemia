@@ -1,11 +1,13 @@
 /**
  * The Event lists' watch (decision 23: the feed is the Event's watch): rather than read the whole feed again for every line it writes,
  * the watch follows it (`followFeed`) and makes each line an Event by the rule a page of events reads (`eventKept`), in the namespace
- * and by the selectors the list was asked, each line's name the cursor of its row. The watch sends each as ADDED once (`watchable`).
+ * and by the selectors the list was asked, each line's name the cursor of its row. The watch sends each as ADDED once (`watchable`), or,
+ * asked as a `Table`, as the row a page of events prints of it (`eventTable`).
  */
 import type { Duration } from 'effect';
 import { Stream } from 'effect';
-import { eventKept, followFeed } from 'agent-orchestrator';
+import { eventKept, eventTable, followFeed } from 'agent-orchestrator';
+import { API_VERSION } from 'objects';
 import type { Follow } from '../watch/index.ts';
 
 /**
@@ -35,6 +37,11 @@ export const eventsFollowed: Follow = (c, from, beat: Duration.Input | undefined
   });
   return followFeed(from, beat === undefined ? {} : { beat }).pipe(
     Stream.filter((f) => f.kind === 'line'),
-    Stream.map((f) => ({ object: kept(f.line, f.cursor), at: f.cursor })),
+    Stream.map((f) => {
+      const object = kept(f.line, f.cursor);
+      const table = (event: NonNullable<typeof object>) =>
+        eventTable({ apiVersion: API_VERSION, kind: 'EventList', metadata: {}, items: [event] });
+      return { followed: object === undefined ? undefined : { object, table: () => table(object) }, at: f.cursor };
+    }),
   );
 };

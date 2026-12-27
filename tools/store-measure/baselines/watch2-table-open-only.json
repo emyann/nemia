@@ -1,0 +1,96 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v26.15.1",
+    "platform": "linux",
+    "load": 3.81
+  },
+  "commit": "0876f4d6085fa6ea40191674fbc40ace4ebdf3ff",
+  "date": "2026-12-27T16:48:33.380Z",
+  "from": "/tmp/watch-table-measure-FIfNig/s0/wf",
+  "engine": "/tmp/watch-table-measure-FIfNig/s0/ae",
+  "changes": 10,
+  "longer": 0,
+  "table": true,
+  "counts": {
+    "finished": 0,
+    "open": 10
+  },
+  "listLimit": 500,
+  "write": {
+    "finished": null,
+    "open": {
+      "rows": {
+        "p50": 1,
+        "p95": 1,
+        "p99": 1,
+        "max": 1,
+        "count": 10
+      },
+      "cpuMs": {
+        "p50": 3.843,
+        "p95": 6.555,
+        "p99": 6.555,
+        "max": 6.555,
+        "count": 10
+      },
+      "ms": {
+        "p50": 3.0232169999999314,
+        "p95": 3.5131820000001426,
+        "p99": 3.5131820000001426,
+        "max": 3.5131820000001426,
+        "count": 10
+      },
+      "bytes": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0,
+        "count": 10
+      }
+    }
+  },
+  "opened": {
+    "ms": 11.919010000000071,
+    "sent": 10,
+    "bytes": 6495,
+    "cpuMs": 24.678,
+    "heapPeakMb": 145.775024
+  },
+  "change": {
+    "finished": null,
+    "open": {
+      "rows": {
+        "p50": 4,
+        "p95": 4,
+        "p99": 4,
+        "max": 4,
+        "count": 10
+      },
+      "cpuMs": {
+        "p50": 12.62,
+        "p95": 20.758,
+        "p99": 20.758,
+        "max": 20.758,
+        "count": 10
+      },
+      "ms": {
+        "p50": 1008.993027999999,
+        "p95": 1009.6680040000001,
+        "p99": 1009.6680040000001,
+        "max": 1009.6680040000001,
+        "count": 10
+      },
+      "bytes": {
+        "p50": 521,
+        "p95": 521,
+        "p99": 521,
+        "max": 521,
+        "count": 10
+      }
+    }
+  },
+  "refusals": []
+}

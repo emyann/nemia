@@ -1277,33 +1277,50 @@ test('the watch measure refuses what it cannot be called with, exit 2, before it
     ['--from', path.join(from, 'not-there'), '--engine', from],
   ])
     assert.equal(typeof watchArgsOf(args, {}), 'string', `refused: ${args.join(' ')}`);
-  assert.deepEqual(watchArgsOf(stores, {}), { from, engine: from, changes: 10, longer: 0, json: undefined, compare: undefined });
+  assert.deepEqual(watchArgsOf(stores, {}), {
+    from,
+    engine: from,
+    changes: 10,
+    longer: 0,
+    table: false,
+    json: undefined,
+    compare: undefined,
+  });
+  const asTable = watchArgsOf(['--table', ...stores], {});
+  assert.ok(typeof asTable !== 'string' && asTable.table && asTable.from === from, '--table takes no value');
   const planted = path.join(scratch('store-measure-watch-planted-'), 'watch.json');
   fs.writeFileSync(planted, '{}');
   assert.equal(report([...stores, '--compare', planted], {}, false, WATCH).status, 2, 'a file that is no watch report');
 });
 
-test('on a small seed a change a watch of every run sends reads as many rows of runs as on a store with no finished run', () => {
-  const measured = (finished: number) => {
-    const { out } = seeded(finished, 2);
-    const tmp = scratch('store-measure-watch-tmp-');
-    const json = path.join(scratch('store-measure-watch-json-'), 'watch.json');
-    const stores = ['--from', path.join(out, 'wf'), '--engine', path.join(out, 'ae')];
-    const ran = report([...stores, '--changes', '2', '--json', json], { TMPDIR: tmp }, false, WATCH);
-    assert.equal(ran.status, 0, ran.stderr);
-    assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
-    return JSON.parse(fs.readFileSync(json, 'utf8')) as WatchMeasure;
-  };
-  const many = measured(12);
-  const none = measured(0);
-  assert.deepEqual(many.counts, { finished: 12, open: 2 });
-  assert.ok('sent' in many.opened && many.opened.sent === 14, 'every run is sent as the watch opens');
-  assert.deepEqual(many.refusals, []);
-  assert.equal(none.change?.finished, null, 'no finished run to write to');
-  assert.ok((many.write.open?.rows.max ?? 0) > 0, 'the rows a write reads are counted');
-  assert.equal(many.change?.open?.rows.max, none.change?.open?.rows.max);
-  assert.equal(many.change?.finished?.rows.max, many.change?.open?.rows.max);
-});
+test.for([
+  { sends: 'its objects', flags: [] },
+  { sends: 'its rows', flags: ['--table'] },
+])(
+  'on a small seed a change a watch of every run sends as $sends reads as many rows of runs as on a store with no finished run',
+  ({ flags }) => {
+    const measured = (finished: number) => {
+      const { out } = seeded(finished, 2);
+      const tmp = scratch('store-measure-watch-tmp-');
+      const json = path.join(scratch('store-measure-watch-json-'), 'watch.json');
+      const stores = ['--from', path.join(out, 'wf'), '--engine', path.join(out, 'ae')];
+      const ran = report([...stores, '--changes', '2', ...flags, '--json', json], { TMPDIR: tmp }, false, WATCH);
+      assert.equal(ran.status, 0, ran.stderr);
+      assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
+      return JSON.parse(fs.readFileSync(json, 'utf8')) as WatchMeasure;
+    };
+    const many = measured(12);
+    const none = measured(0);
+    assert.deepEqual(many.counts, { finished: 12, open: 2 });
+    assert.equal(many.table, flags.length > 0, 'the report says what was asked');
+    assert.ok('sent' in many.opened && many.opened.sent === 14, 'every run is sent as the watch opens');
+    assert.deepEqual(many.refusals, []);
+    assert.equal(none.change?.finished, null, 'no finished run to write to');
+    assert.ok((many.write.open?.rows.max ?? 0) > 0, 'the rows a write reads are counted');
+    assert.equal(many.change?.open?.rows.max, none.change?.open?.rows.max);
+    assert.equal(many.change?.finished?.rows.max, many.change?.open?.rows.max);
+  },
+);
 
 test('the page measure refuses what it cannot be called with, exit 2, before it seeds or builds anything, and takes its defaults', () => {
   const bare = scratch('store-measure-page-bare-');

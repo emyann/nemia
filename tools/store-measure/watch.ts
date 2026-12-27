@@ -1,6 +1,6 @@
 /**
  * What a watch of every run costs, measured on a copy of the store: `node tools/store-measure/watch.ts [--from <wf-root>] [--engine
- * <ae-root>] [--changes N] [--longer N] [--json <file>] [--compare <watch.json>]`.
+ * <ae-root>] [--changes N] [--longer N] [--table] [--json <file>] [--compare <watch.json>]`.
  *
  * It copies both stores as `report.ts` does (`copyStore`, fenced by `installFence`), builds the api's serving layer over the copy
  * (`serving`) and runs one pass, so each run has its status. It labels `--changes` finished runs and as many open ones through the api
@@ -13,6 +13,8 @@
  * With `--longer N` the brief of each run's recorded status is made N characters longer on the copy before anything is read: a seed's runs
  * are shorter than a real store's, so its page of 500 fits the api's answer bound where a real one does not.
  *
+ * With `--table` the watch is asked as a `Table`, as `nemia get runs -A -w` asks it, and an event's run is read off its row.
+ *
  * The rows are classed by the seed's ids (`readClassOf`): on a copy of a real store only the times and the bytes mean anything. It
  * refuses itself, exit 1, where the fence refused anything; exit 2 for what it cannot be called with.
  */
@@ -20,6 +22,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { TABLE_ACCEPT } from 'objects';
 import { removedStore } from './clean.ts';
 import { totalsOf, totalsSince, type Totals } from './daemon.ts';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, type Fence } from './fence.ts';
@@ -28,10 +31,10 @@ import { commitHere, FINISHED, machineNow, rootAsWritten } from './report.ts';
 import { inClaudeConfig, inTempDir, listedWithin, passOf, serving, type Item, type Served } from './served.ts';
 
 /** What the watch measure was asked. */
-export type WatchAsked = { from: string; engine: string; changes: number; longer: number; json?: string; compare?: string };
+export type WatchAsked = { from: string; engine: string; changes: number; longer: number; table: boolean; json?: string; compare?: string };
 
 const USAGE =
-  'usage: node tools/store-measure/watch.ts [--from <wf-root>] [--engine <ae-root>] [--changes N] [--longer N] [--json <file>] [--compare <watch.json>]';
+  'usage: node tools/store-measure/watch.ts [--from <wf-root>] [--engine <ae-root>] [--changes N] [--longer N] [--table] [--json <file>] [--compare <watch.json>]';
 
 const FLAGS = ['--from', '--engine', '--changes', '--longer', '--json', '--compare'];
 
@@ -68,6 +71,8 @@ export type WatchMeasure = {
   changes: number;
   /** How many characters longer each run's brief was made on the copy. */
   longer: number;
+  /** Whether the watch was asked as a `Table`; absent from a report taken before it could be. */
+  table?: boolean;
   write: Costs;
   opened: WatchOpened;
   change: Costs | null;
@@ -81,10 +86,11 @@ export type WatchMeasure = {
  */
 export function watchArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
   const given: Record<string, string> = {};
-  for (let i = 0; i < args.length; i += 2) {
-    const flag = args[i] ?? '';
+  const pairs = args.filter((arg) => arg !== '--table');
+  for (let i = 0; i < pairs.length; i += 2) {
+    const flag = pairs[i] ?? '';
     if (!FLAGS.includes(flag)) return `${flag} is not a flag of the watch measure. ${USAGE}`;
-    const value = args[i + 1];
+    const value = pairs[i + 1];
     if (value === undefined || value.startsWith('--')) return `${flag} takes a value. ${USAGE}`;
     given[flag] = value;
   }
@@ -107,6 +113,7 @@ export function watchArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
     engine,
     changes: Number(changes),
     longer: Number(longer),
+    table: args.includes('--table'),
     json: at('--json'),
     compare: at('--compare'),
   } satisfies WatchAsked;
@@ -121,8 +128,14 @@ const cpuSince = (was: NodeJS.CpuUsage) => {
   return (used.user + used.system) / 1000;
 };
 
-/** An event of the watch as the measure reads it. */
-type Sent = { type: string; object: { metadata: { name?: string } } };
+/** An object of an event as the measure reads it. */
+type Named = { metadata: { name?: string } };
+
+/** An event of the watch as the measure reads it: of an object, or of the one row of a `Table`. */
+type Sent = { type: string; object: Named | { rows: { object?: Named }[] } };
+
+/** The name of the run an event is of, none for a row of no object. */
+const nameIn = ({ object }: Sent) => ('rows' in object ? object.rows[0]?.object : object)?.metadata.name;
 
 /** A watch as it is read: the bytes and the runs sent so far, and the wait for the next event that `is` one. */
 type Reading = {
@@ -206,7 +219,7 @@ async function costOf(s: Served, fence: Fence, items: readonly Item[], value: st
     const sent = watch?.counted.bytes ?? 0;
     const cpuWas = process.cpuUsage();
     const t0 = performance.now();
-    const came = watch?.next((event) => event.object.metadata.name === item.metadata.name, `the change of ${item.metadata.name}`);
+    const came = watch?.next((event) => nameIn(event) === item.metadata.name, `the change of ${item.metadata.name}`);
     await Promise.all([labelled(s, item, value), came]);
     times.push(performance.now() - t0);
     cpu.push(cpuSince(cpuWas));
@@ -216,8 +229,8 @@ async function costOf(s: Served, fence: Fence, items: readonly Item[], value: st
   return { rows: spreadOf(rows), cpuMs: spreadOf(cpu), ms: spreadOf(times), bytes: spreadOf(bytes) } satisfies Cost;
 }
 
-/** A watch of every run opened and read to its first BOOKMARK, or its refusal. */
-async function openedOn(s: Served) {
+/** A watch of every run opened, as a `Table` where `table`, and read to its first BOOKMARK, or its refusal. */
+async function openedOn(s: Served, table: boolean) {
   const gone = new AbortController();
   let peak = process.memoryUsage().heapUsed;
   const sampled = setInterval(() => {
@@ -227,7 +240,7 @@ async function openedOn(s: Served) {
   const t0 = performance.now();
   try {
     const res = await s.built.app.request('/api/runs?watch=true', {
-      headers: { authorization: `Bearer ${s.token}` },
+      headers: { authorization: `Bearer ${s.token}`, ...(table ? { accept: TABLE_ACCEPT } : {}) },
       signal: gone.signal,
     });
     if (res.status !== 200 || res.body === null) {
@@ -276,7 +289,7 @@ async function measured(asked: WatchAsked, root: string, fence: Fence) {
     });
     await costs('warm');
     const write: Costs = await costs('alone');
-    const { opened, reading } = await openedOn(s);
+    const { opened, reading } = await openedOn(s, asked.table);
     let change: Costs | null = null;
     if (reading !== undefined)
       try {
@@ -305,6 +318,7 @@ type Row = readonly [string, (m: WatchMeasure) => string];
 const ROWS: readonly Row[] = [
   ['finished runs, open runs', (m) => `${m.counts.finished}, ${m.counts.open}`],
   ['each run made longer by', (m) => `${m.longer} characters`],
+  ['the watch sends', (m) => (m.table === true ? 'rows (Table)' : 'objects')],
   ['largest page of the list answered', (m) => String(m.listLimit)],
   ['watch of every run', (m) => ('refused' in m.opened ? `refused ${m.opened.refused.status} ${m.opened.refused.reason}` : 'opened')],
   ['open: time to the BOOKMARK', (m) => whenOpen(m, (o) => `${o.ms.toFixed(0)} ms`)],
@@ -385,6 +399,7 @@ export async function main(args: readonly string[]) {
       engine: rootAsWritten(asked.engine),
       changes: asked.changes,
       longer: asked.longer,
+      table: asked.table,
       ...numbers,
       refusals: fence.refusals,
     };

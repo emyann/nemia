@@ -12,7 +12,7 @@
  * back. A call the api takes and does not answer within `READ_BOUND_MS` gives up, refused naming the service's status and its restart:
  * it starts no daemon, since one holds the port and took the request.
  */
-import { Cause, Effect, Exit, Option } from 'effect';
+import { Cause, Effect, Exit, Option, Result } from 'effect';
 import { FetchHttpClient, HttpClientError } from 'effect/http';
 import { HttpApiClient } from 'effect/http-api';
 import {
@@ -23,6 +23,8 @@ import {
   type APIResource,
   Conflict,
   LIST_PAGE,
+  pageJudged,
+  pageRefusedAs,
   READ_BOUND_MS,
   RETURN_MINIMAL,
   type Status,
@@ -244,16 +246,33 @@ const joined = <P extends Paged>(first: P, pages: readonly P[]) => {
 };
 
 /**
+ * One page of a list, from the `continue` `after` (none for the first), of `most` objects or, where the api refuses that for its length,
+ * of the first half of it that fits (`pageJudged`), with the size that fitted; any other refusal is the page's, asked once.
+ */
+const pageFitting = <P extends Paged, E>(ask: (page: PageAsked) => Effect.Effect<P, E>, most: number, after: string | undefined) =>
+  Effect.gen(function* () {
+    let limit = most;
+    for (;;) {
+      const answered = yield* Effect.result(ask({ limit: String(limit), ...(after === undefined ? {} : { continue: after }) }));
+      if (Result.isSuccess(answered)) return { page: answered.success, limit };
+      const refusal = answered.failure;
+      const judged = pageJudged(isRefusal(refusal) ? pageRefusedAs(refusal) : 'refused', limit);
+      if (judged.kind !== 'smaller') return yield* Effect.fail(refusal);
+      limit = judged.limit;
+    }
+  });
+
+/**
  * Every page of a list, read as one, for a client that prints the list whole: `ask` asked for a page of `LIST_PAGE.most` and again with
  * the `continue` each page answers, until a page answers none (the api answers a page of `LIST_PAGE.byDefault` to a list asked with no
- * `limit`, and `continue` on every page but the last). A page that answers back the `continue` it was asked with is an api that would
- * be asked forever, refused naming the restart.
+ * `limit`, and `continue` on every page but the last). A page refused for its length is asked again from the same place at half the size,
+ * which the pages after it keep (`pageFitting`), so the list is read whole on a store whose longest page is past the api's bound. A page
+ * that answers back the `continue` it was asked with is an api that would be asked forever, refused naming the restart.
  * @param ask Asks for one page of the list, given its `limit` and the `continue` the page before answered.
  */
 export const everyPage = <P extends Paged, E>(ask: (page: PageAsked) => Effect.Effect<P, E>) =>
   Effect.gen(function* () {
-    const limit = String(LIST_PAGE.most);
-    const first = yield* ask({ limit });
+    let { page: first, limit } = yield* pageFitting(ask, LIST_PAGE.most, undefined);
     const pages = [first];
     let sent: string | undefined;
     let next = first.metadata.continue;
@@ -263,9 +282,10 @@ export const everyPage = <P extends Paged, E>(ask: (page: PageAsked) => Effect.E
           new Error('the api answered a page the same `continue` it was asked with: restart it, `nemia service restart`'),
         );
       sent = next;
-      const page = yield* ask({ limit, continue: next });
-      pages.push(page);
-      next = page.metadata.continue;
+      const fitted = yield* pageFitting(ask, limit, next);
+      limit = fitted.limit;
+      pages.push(fitted.page);
+      next = fitted.page.metadata.continue;
     }
     return joined(first, pages);
   }) satisfies Effect.Effect<P, E | Error> as Effect.Effect<P, E | Error>;

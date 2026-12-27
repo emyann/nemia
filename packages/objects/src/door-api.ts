@@ -85,4 +85,5 @@ export { includedOf } from './included.ts';
 export { getReadsOf, type GetRead, type ReadReason, readsUnlinked, UNLINKED_READS, unlinkedReadsOf } from './read-verbs.ts';
 export type { UnlinkedBreak, UnlinkedBreakReason } from './read-verbs.ts';
 export { refusedIn, type RefusedPlace } from './refused.ts';
+export { pageJudged, pageRefusedAs, type PageAnswered } from './list-page.ts';
 export { LISTED_WITHOUT, RETURN_MINIMAL, asListed, filesHeld, filesLeftOut, prefersMinimal } from './listed.ts';

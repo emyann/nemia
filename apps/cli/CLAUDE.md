@@ -20,7 +20,9 @@ this machine's daemon, reached through its api. It sits beside the board, above 
   url, decoded by the Schemas the api encodes with: `nemia record`'s record, `nemia step`'s tries, `nemia decide`'s
   RunDecision, the pause `nemia watch` says, and the runs and cards lists `nemia get runs` and `nemia get cards` ask for their `Table`. **One ask**:
   `served` (`src/daemon.ts`) takes the lease's url where something listens there, else starts the daemon once and waits until `GET
-  /api/health` answers, bounded; the read then asks once (`asked`). No read retries after a refused connection.
+  /api/health` answers, bounded; the read then asks once (`asked`). No read retries after a refused connection. A list read whole
+  (`everyPage`) asks a page past the answer bound (the cause `AnswerTooLong`) again at half, by `objects`' `pageJudged`, which the api's
+  watch reads its list by too; any other refusal is said at once.
 - **`nemia server upgrade [<tag> | --back]` upgrades the server a context names** (`src/server/upgrade.ts`), as the board's Settings and
   the MCP port's `upgrade` tool do: it reads `GET /api/server?include=version,upgrades`, chooses the release (`upgradeTarget`, proved by
   `contracts/server-upgrade.contract.ts`), posts `POST /api/upgrades`, and follows `GET /api/upgrades/:id/output` through the daemon's

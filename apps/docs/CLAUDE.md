@@ -1,7 +1,7 @@
 # apps/docs — the site: the home page and the documentation
 
-Pages for a person who will use Nemia, on Astro Starlight: what Nemia is, the map of its four parts, a page for each part and idea
-(the runtime, A2A, workflows, agents, factories, how a run lives, Nemia), a glossary, and getting started. It sits beside the
+Pages for a person who will use Nemia, on Astro Starlight: getting started, a short page for each thing met day to day (nodes, gates, checks,
+cards …), the ideas (factories, workflows, agents, how a run lives, Nemia), the guides, the reference, how Nemia works inside, and a glossary. It sits beside the
 layers, not among them: it imports no workspace package and depends on none, and reads the repository's text at build, by path from
 its root. A page holds built material only; a term designed and not built sits in the glossary under its `planned` badge.
 
@@ -26,6 +26,12 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
 
 ## Pages and diagrams
 
+- **A page shows more than it says**: at most 120 words before its first block of code, picture or diagram, one such visual for every 400
+  words, and 2,500 words in all, held by `test/bound.test.ts` for every sidebar group but Reference, How it works inside and the
+  Glossary (`OUTSIDE`). A block of one or two lines ends the opening and counts for no visual, and a table is words. A page past it moves
+  what is looked up to a Reference page.
+- **A file of the repository is shown by a ```` ```snippet ```` fence** holding its path, and `frontmatter` on a second line to show that alone
+  (`src/snippet.ts`, which lists the folders it reads): a node or a gate is shown as a file Nemia loads, never a copy that drifts.
 - **A package's generated document is shown by a ```` ```generated ```` fence** holding its path (`src/generated.ts`): the database page shows `packages/agent-orchestrator/docs/database.md`, written from the migrations.
 
 - **A state machine's diagram is its code's**, and so is a layer's model (an `erDiagram`, the model page's two): a page names it with
@@ -43,8 +49,10 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
 - **The look is the board's** (`apps/web/DESIGN.md`): `src/theme.ts` reads the colours from `apps/web/theme/theme.css` at build, so no
   colour is written here, and `src/styles/board.css` sets them on Starlight's variables with the board's faces, its cut frame and its
   ground. A role the stylesheet starts to read is added to `ROLES`, which `test/theme.test.ts` holds equal to what it reads.
-- **The board is shown by its own approved pictures** (`apps/web/test/approved/`), on the docs' first page and on the home page, so they follow
-  the board: a story renamed there fails this build. Its path is an input of `docs#build` and of `pages.yml`, as any new picture's is.
+- **The board is shown by its own approved pictures** (`apps/web/test/approved/`), on the docs' pages and on the home page, so they follow
+  the board: a story renamed there fails this build. A page puts one in a `<div class="board">`, or in a `<div class="board-top" style="--height: <pixels>">`
+  that cuts it at that height; either scrolls sideways in its own box where the column is narrow. The pictures are dark in both themes. Each picture
+  and each snippet's file is an input of `docs#build` and `docs#test` and a path of `pages.yml`, held by `test/inputs.test.ts`.
 - **The section being read is drawn as the sidebar's open page is**, plain ink on the selection's fill, with a rule of ink at its start: the
   fill alone is too close to the ground to be a sign. One rule of `board.css` draws it in the wide list and in the folded one, it does
   not move, and `test/current-section.test.ts` holds its contrasts in both themes.
@@ -67,7 +75,7 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
 ## Publishing
 
 `.github/workflows/pages.yml` builds the site and publishes it to GitHub Pages, at https://nemia.run, on each push to main
-that changes what the build reads: this folder, the board's theme and picture, and the packages' docs and glossary tables. A plugin that reads the
+that changes what the build reads: this folder, the board's theme and pictures, and the packages' docs, glossary tables and example files. A plugin that reads the
 repository somewhere new adds that path to the workflow's `paths`.
 
 Visits are counted by Cloudflare Web Analytics, with no cookie: `src/analytics.ts` is the script every page carries, and `built.ts` refuses

@@ -365,7 +365,7 @@ test('an answerPart that names no part is an error, and the call without it is n
   assert.equal((await call(client, 'workflows_step', STEP_ARGS)).isError, false);
 });
 
-test('a step transcript past the bound is asked again with its last halved, as a list is asked again with its limit halved', async () => {
+test('a step transcript is asked the one count its call gives, halved past the bound, and the first page where it gives none', async () => {
   const tool = portTools(TABLE, CLI_VERBS, Api)
     .filter((t) => t.kind === 'link')
     .find((t) => t.endpoint === 'steps.transcript');
@@ -380,16 +380,16 @@ test('a step transcript past the bound is asked again with its last halved, as a
       return Response.json({ events, cursor: 'c', live: false, open: false });
     },
   };
-  const result = await called(tool, { runId: 'r', step: 's' }, new Request('http://127.0.0.1/mcp'), fetching);
-  assert.equal(result.isError, undefined, 'answered once a page fits');
-  assert.deepEqual(
-    asked.map((q) => [q.last, q.limit]),
-    [
-      ['50', undefined],
-      ['25', undefined],
-    ],
-    'its link asks the last 50, then the last 25: never a limit beside last, which the read refuses',
-  );
+  for (const [given, sent] of [
+    [{ last: '50' }, [{ last: '50' }, { last: '25' }]],
+    [{ limit: '50' }, [{ limit: '50' }, { limit: '25' }]],
+    [{}, [{ limit: String(PORT_PAGE) }]],
+  ] as const) {
+    asked.length = 0;
+    const result = await called(tool, { runId: 'r', step: 's', ...given }, new Request('http://127.0.0.1/mcp'), fetching);
+    assert.equal(result.isError, undefined, 'answered once a page fits');
+    assert.deepEqual(asked, sent, `${JSON.stringify(given)}: never a limit and a last together, which the read refuses`);
+  }
 });
 
 test('a write whose answer is past the bound is sent once, asking return=minimal, and answered as written, naming what it wrote', async () => {

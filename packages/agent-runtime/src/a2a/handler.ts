@@ -523,8 +523,8 @@ export class HarnessHandler implements A2ARequestHandler, SessionMethods {
    * the record, and no registry is asked. Otherwise, and for a name no attempt is journalled under yet, since a session is
    * listed before its spawn is written, it is found by name when the harness can `find` one in flight, and looked for by
    * name (`sightingOf`) when it cannot or finds none. A registry that cannot be read this time is nothing observed, and a
-   * `find` that fails is nothing found: a caller polls again, as it would a session not registered yet. The read itself
-   * answers in the harness's words.
+   * `find` that fails is nothing found: a caller polls again, as it would a session not registered yet. The read is given the
+   * name beside the id, and answers in the harness's words.
    */
   async sessionTranscript(params: TranscriptRequest, _context: ServerCallContext) {
     if (!this.ops.transcript) {
@@ -552,7 +552,7 @@ export class HarnessHandler implements A2ARequestHandler, SessionMethods {
       !attempt?.nativeId && inFlight && this.ops.find ? await this.run(this.ops.find(params.name)).catch(() => undefined) : undefined;
     const sessionId = attempt?.nativeId ?? found?.sessionId ?? (await this.sightingOf(params.name).catch(() => undefined))?.sessionId;
     if (!sessionId) return null;
-    return this.run(this.ops.transcript(sessionId, params.after));
+    return this.run(this.ops.transcript(sessionId, params.after, params.name));
   }
 
   async observeSessions(params: { expected: readonly ExpectedSession[] }, _context: ServerCallContext) {

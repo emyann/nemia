@@ -45,7 +45,8 @@ The documentation is at [nemia.run/docs](https://nemia.run/docs/).
 - [How a run lives](https://nemia.run/docs/how-a-run-lives/)
 - [Workflows](https://nemia.run/docs/workflows/)
 - [Factories](https://nemia.run/docs/factories/)
-- [Install](https://nemia.run/docs/install/): what the installer does, its options, and how to install a server.
+- [Install](https://nemia.run/docs/install/): what the installer does, and its options.
+- [Host Nemia on a server](https://nemia.run/docs/self-hosting/)
 
 ## Contributing
 

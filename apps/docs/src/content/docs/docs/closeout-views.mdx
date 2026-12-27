@@ -3,7 +3,7 @@ title: Closeout views
 description: How to write how a step's closeout reads on the board, and what its gate shows.
 ---
 
-A step's closeout shows each field its `output` declares, in the order of its schema. To arrange them yourself, write a view: a JSON file named by a `view:` line beside the `output:` line, on the agent or on the step.
+A step's [closeout](/docs/closeouts/) shows each field its `output` declares, in the order of its schema. To arrange them yourself, write a view: a JSON file named by a `view:` line beside the `output:` line, on the agent or on the step.
 
 ```yaml
 output: themis.schema.json
@@ -80,7 +80,13 @@ It has the same format and the same parts. Two of them suit a gate: `Count` says
 }
 ```
 
-It differs from a closeout's view in four ways:
+sdlc's design step has a longer one. It counts the files, steps and tests its spec names, and shows the first three risks:
+
+```snippet
+packages/templates/sdlc/agents/seldon/gate-view.json
+```
+
+A gate view differs from a closeout's view in four ways:
 
 - You may leave fields out. Nemia adds none, and the whole closeout is one press away.
 - A part whose fields are all empty is not shown, so an empty list is not counted. If nothing is left, the gate shows what it shows without a view.

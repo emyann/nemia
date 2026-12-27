@@ -1,28 +1,9 @@
 ---
 title: Agents
-description: Who does a step's work, with its tools, fence, and skills, and the five layers of instructions it receives.
+description: Who does a step’s work, with its tools, fence, and skills, and the five layers of instructions it receives.
 ---
 
-An agent is who does a step's work. A step is a position in a workflow, with its connections. An agent is attached to that position,
-and the run gives it a brief. One agent can do the work of many steps, in many workflows: you write a reviewer once, and every step
-that needs a review names it.
-
-**It owns** who the worker is: its instructions, the harness and model it runs on, the tools it has, what it may not do, and the
-skills it has.
-
-**It never touches** how the steps connect. Which step comes after which, the check, the gate, and the loop all belong to the step. An
-agent file that sets one of them is rejected, with a message saying it belongs on the step.
-
-**Its entry point** is a step's `agent` key. When a run starts, each step's agent is read once and frozen on the run. So editing an
-agent only affects runs started after the edit.
-
-## An agent's file
-
-An agent is one Markdown file in an `agents` folder, next to the workflow folders. In a repository, that is the `agents` folder
-inside `workflows`. For your own agents, it is `~/.agent-workflows/workflows/agents/`. The frontmatter holds the role's keys, and the
-body holds its instructions.
-
-A factory uses an agent of your library once it has added it. On the factory's Agents page, _Add an agent_ picks one from your library, and _Remove_ takes it off again, except while a step of the factory runs it.
+An agent is who does a step's work. You write a reviewer once, and every step that needs a review names it.
 
 ```md
 ---
@@ -41,98 +22,45 @@ claude:
 Review the changes on this branch. Be specific about correctness, not style.
 ```
 
-The frontmatter is YAML, like a step's. Quote a value that contains `: ` or ` #`, as in
-`description: "Reviews a change: correctness, not style"`. Write a long value as a literal block: `|-`, with the value indented on
-the lines below it. A key that takes a list, such as `tools`, accepts both `Read, Grep` and `[Read, Grep]`.
+A step is a position in a workflow, with its connections. An agent is attached to that position,
+and the run gives it a brief. One agent can do the work of many steps, in many workflows.
 
-Fence keys go under the block for the harness the agent runs on. `claude` takes `permissionMode`, `tools`, `allowedTools`, and
-`disallowedTools` under its `fence`, and `codex` takes `sandbox`. A block holds its `fence` and nothing else. Older files put fence keys
-at the top level. Those are still read as if they were in the block, and starting a run lists each file that still does this. To move
-them into the block, run `nemia frontmatter rewrite <folder>`, which keeps every value as written. One case stays put: a permission
-mode in a step that names neither its harness nor an agent next to it, since either harness could run it. The rewrite tells you so:
-add a harness line and run the rewrite again.
+**It owns** who the worker is: its instructions, the harness and model it runs on, the tools it has, what it may not do, and the
+skills it has.
+
+**It never touches** how the steps connect. Which step comes after which, the check, the gate, and the loop all belong to the step. An
+agent file that sets one of them is rejected, with a message saying it belongs on the step.
+
+**Its entry point** is a step's `agent` key. When a run starts, each step's agent is read once and frozen on the run. So editing an
+agent only affects runs started after the edit.
+
+## An agent's file
+
+An agent is one Markdown file in an `agents` folder, next to the workflow folders. In a repository, that is the `agents` folder
+inside `workflows`. For your own agents, it is `~/.agent-workflows/workflows/agents/`. The frontmatter holds the role's keys, and the
+body holds its instructions.
+
+A factory uses an agent of your library once it has added it. On the factory's Agents page, _Add an agent_ picks one from your library, and _Remove_ takes it off again, except while a step of the factory runs it.
 
 The agent's keys are defaults. A step can set any of the same keys, and the step's value wins, with one exception: fence keys can only
-narrow (see below).
+narrow (see below). Here a step gives the reviewer another model, and denies it one more command:
 
-## What a step may override
-
-A step can always override the properties of the harness its agent runs on: `model`, `effort`, `context`, `codeMode`, and `harness`. Anything
-else a step may override is listed on the agent's `overridable` line. The allowed words are `remote`, `output`, `fence`, `skills`, and
-`mcp` (`OVERRIDABLE`). A harness property on that line is rejected. `fence` covers every fence key at once, and a step can still only
-narrow it. `skills` and `mcp` can only add. The reviewer above lets a step narrow its fence, and nothing else about its behavior.
-
-If a step sets something the line doesn't allow, the workflow is rejected when it is read (`offerRefusal`), with the key and the agent
-named. Either delete the step's line, or add the word to the agent's. This applies both to a step that names its agent and to one a
-factory hires the agent into. An agent with no `overridable` line allows everything, and starting a run suggests adding one.
-`packages/agent-orchestrator/src/agents/read.store.ts` reads the agents. The `sdlc` template's team is in
-`packages/templates/sdlc/agents/`.
-
-## Code Mode (experimental)
-
-Claude Code has an experimental Code Mode. A session in it has a `REPL` tool: the agent writes one JavaScript program that makes many
-tool calls, and only the program's output returns to its context. It suits a step that reads or edits many files. Turn it on with
-`codeMode: true` in an agent's `claude:` block, or on a step's own line. It needs Claude Code 2.1.333
-or later, and a model and account that take it. Left unset, a session is exactly as it was.
-
-Every call a program makes passes the same rules as a direct call: the agent's and the step's allow and deny rules, and the factory's
-admission. A call that is denied inside a program is refused and recorded as a denial. A program stops after ten minutes.
-
-Code Mode may change or be removed in any Claude Code release. A step that asks for it where it is not available is refused, and a
-session that Claude Code refuses Code Mode to is ended with Claude Code's reason; it never runs on without it. It cannot be used with `remote: true`, and a
-deny rule for `REPL` is refused.
-
-To turn it off, delete the `codeMode` line. A session already started in Code Mode can be resumed only with Code Mode on, so a step
-retried after the line is gone starts a new session or is refused by Claude Code.
-
-Turning it on reaches runs already in flight when the factory's `revisions` is `follow` ([its revisions](/docs/factories/#its-revisions)). A step retried then resumes a session
-that started without Code Mode, and Claude Code keeps that session on the ordinary tools. The try goes on without Code Mode, and its
-log says so in Claude Code's words. The next new session uses Code Mode.
-
-## Passing variables and flags through
-
-A new switch of a harness is a line in an agent, not a new version of Nemia. An agent's or a step's harness block takes two maps
-beside its fence:
-
-```yaml
+```md
+---
+kind: step
+place: git
+consumes: implement
+agent: reviewer
+model: claude-sonnet-5-6
 claude:
-  env:
-    SOME_HARNESS_SWITCH: '1'
-  options:
-    fallbackModel: sonnet
+  fence:
+    disallowedTools: Bash(npm run lint)
+---
+
+Review the changes on this branch.
 ```
 
-- `env` is a map of environment variables. On Claude Code they reach the session through its settings; on Codex they are the
-  session's environment.
-- `options` is a map of the harness's own command-line flags, with the flag's name in camelCase (`--fallback-model` is
-  `fallbackModel`). A value is text, `true` for a flag alone, or a list of text. Only Claude Code reads `options`.
-
-A step's block lies over its agent's one name at a time, so a step that sets one variable keeps the agent's others. Nothing here
-changes what a session may do: a step's fence only narrows its agent's, and a flag that could widen it is refused.
-
-Some names are refused when the file loads. The message names the entry and what to write instead.
-
-- **Variables Nemia sets itself:** `WF_…` and `NEMIA_…`, the session's token, memory and files.
-- **Variables the runtime sets:** its telemetry (`OTEL_…` and Claude Code's telemetry switches), its sign-in token, and the switches
-  of Claude Code's job mode. Use `tracing:` for tracing and `codeMode:` for Code Mode.
-- **Flags the runtime gives itself:** the model, the effort, the tools, the permission mode and the rest of the fence, the
-  session's name, its prompt and its output format. Use the word Nemia has for each.
-- **Flags that would widen the fence or load what the session runs:** `settings`, plugins, subagents, `--bare` and the modes that
-  skip the checkout's settings, and the flags that run the session somewhere else. Settings belong in the checkout's
-  `.claude/settings.json`, which every step of it reads.
-- **On Codex,** every option, `trustFrom` included.
-
-The list of flags that widen the fence was measured from Claude Code 2.1.354. When the SDK moves to a newer Claude Code, its bump
-checks the list again.
-
-A variable to try something goes in `env`. Once Nemia depends on a setting, it becomes a word of its own, like `codeMode`, `context`
-or `tracing`.
-
-### Tracing
-
-Where the engine names a collector, every Claude Code session exports metrics, events and spans. `tracing: false` on an agent or a
-step keeps the metrics and events, so cost and token figures stay, and leaves out the spans. A step may always override its agent's
-`tracing`. Left out, a session is exactly as it was. It is refused on a harness with no tracing to turn off.
+An agent can say what a step may override. [Agent files](/docs/agent-files/) lists every key, with Code Mode, variables and flags.
 
 ## Tools and the fence
 
@@ -156,144 +84,23 @@ Three things control what a session can do:
 mode can be no wider than the agent's. From narrowest to widest, the modes are: `plan`; then `dontAsk`, `default`, and `manual`; then
 `acceptEdits`; then `auto`; then `bypassPermissions`. A step that needs a wider fence needs a different agent.
 
+```mermaid
+flowchart LR
+  plan --> dontAsk[dontAsk, default, manual] --> acceptEdits --> auto --> bypassPermissions
+```
+
 ## Skills
 
-A skill is a folder of instructions and files for one kind of work, with a SKILL.md file at its top (this repository's
-[`.claude/skills/look/SKILL.md`](https://github.com/emyann/nemia/blob/main/.claude/skills/look/SKILL.md) is one). An agent lists the skills it has (`skills`). A step can add more for its own position, but can
-never remove one of the agent's. Nemia looks for a skill in this order: a `skills` folder next to the agents, then each volume of the
-factory, then your store's library, then the skills built into Nemia. The repository a run works in comes first among the volumes, the
-others follow by name, and a volume is read by its own `.claude/skills/` and then by the skills its dependencies ship (see
-`dependencySkills` in [Factories](/docs/factories/)). The first place that has the name wins, with one exception: a name that two volumes
-hold is refused, never chosen silently. Write `<name>@<volume>` on the `skills` line to pick one, as `ds-build@web`.
+A skill is a folder of instructions and files for one kind of work, with a SKILL.md file at its top. An agent lists the skills it has
+(`skills`). A step can add more for its own position, but can never remove one of the agent's.
 
-On Claude Code, each step's agent is rendered when the run starts. Its instructions, your custom instructions, and the factory's rules
-come after Claude Code's own prompt. Its skills become a plugin for that step, `nemia-<agent>`, which the session loads by name. A
-step's session is offered three layers of skills, plus Claude Code's own bundled skills:
+```sh
+nemia skills add owner/repo --skill review-a-change        # install one into your library
+nemia skills use review-a-change --gets named --factory pipao  # give it to a factory
+nemia get skilluses -n pipao                               # the skills the factory uses, and who gets each
+```
 
-1. the home's skills, where the factory has a home;
-2. the skills of the repository the run works in, with the skills its dependencies ship under the paths its volume declares, listed from
-   the first turn;
-3. the skills its agent and its step name, from any volume.
-
-Another repository's skills are never offered, but a step can name them. A read-only volume whose skills switch is on is offered to every
-run. A factory with no home follows the same rule, with layers 2 and 3. Every other skill is turned off, so a step never sees a skill that
-was given to another step.
-
-A factory keeps one list of the skills it uses, `factories/<name>/skills.json`. A factory's Skills page shows it: each skill once, with
-_Stored in_ (the home, a volume, your library, or a _Built in_ tag, linked to the skill's page in the Library, for one Nemia comes with), _Who gets it_ and _Named by_ (the agents and steps that name it). _Who gets
-it_ is one of three choices: _Every run_, _Runs in one repository_, or _Only where named_, which means only the steps and agents that name
-the skill get it. Pick one on the page, or type `nemia skills use <name> --gets every-run|one-repository|named --factory <factory>`, and
-`nemia get skilluses -n <factory>` lists the same. A change reaches the runs started after it, and a run already going keeps what it began
-with. A step or an agent that names a skill still gets it, wherever it is stored. A skill in the factory's folders (the home, a volume or
-the factory's own files) is in the list by itself, with a starting value: the home's to every run, a repository's to the runs in it. A
-library skill or one of Nemia's own is in the list once you use it (one that comes with a built-in workflow is there by itself once that workflow's own agent names it; for any other agent, copy it to your library first), and `nemia skills drop <name> --factory <factory>` takes a row off
-again: a skill of a folder goes back to its starting value, and a library skill leaves the list. On the page, _Add a skill_ picks a skill from your library or Nemia's own, and asks who gets it, _Every run_ or _Only where named_, with neither chosen at first; a skill your library does not hold is added in the Library first. _Give to…_ then lists the factory's agents and steps: _Give_ names the skill in that agent's or step's own file, and _Take back_ takes the name out. An agent or a workflow of your library is changed on its own page, since it reaches every factory that uses it. Where someone else approves your changes, the row says _Proposed_ until they do. _Remove_ takes an added skill off the list. A skill of the factory's folders has no _Remove_: set it to _Only where named_ instead. A skill an agent or a step names stays in the list while it is named. A row whose skill is no longer found
-reads _Missing_, and says the fix. A skill the home turns off in its own `.claude/settings.json` (`skillOverrides`) shows with its choice
-held, since the home changes by a proposal.
-
-A run shows which skills its sessions loaded. Each step's page lists them try by try, with where each was held, and the run's page has a
-Skills section with the same rows. `nemia decide` prints them too. A session that opened a skill's SKILL.md with its file tools, instead
-of loading it, counts as having loaded it and is marked "read by path". Where the brief or a card handed to the run names a skill that
-its sessions were offered and none loaded, the decision says so in one line, for example "The brief names tsverify, which no session of
-this run loaded." The match is on whole words in any case, so a skill named with a common word may be flagged when the brief only uses
-the word. `nemia stats` still counts only the skills a session loaded with the Skill tool.
-
-### A skill in a nested folder of the repository
-
-A repository can keep a skill beside the part of the code it is for, in the `.claude/skills/` of a nested folder. An agent or a step
-names it with that folder, `<folder>:<name>`: `apps/web:ds-build` is the skill `ds-build` in `apps/web/.claude/skills/`. Nemia reads
-that one folder because the line names it, and never searches the repository for others, so a nested skill nothing names is not listed.
-An agent of the factory that fills no step counts too.
-
-This and a library skill are both supported ways to give a skill:
-
-- A skill named with its folder travels with the repository: a run reads it at the commit it works on, and a change to it is a change
-  to the repository like any other. `nemia skills update` does not move it.
-- A library skill installed from a source is pinned, and shows its source and its commit. It moves when you run `nemia skills update`,
-  and every factory that uses it gets the same one.
-
-The factory's Skills page lists a skill named with its folder under that whole name, with the repository and the folder it is in. Its
-_Who gets it_ is always _Only where named_. It has a page of its own, and `nemia stats` counts its loads under the same name. Where the
-folder does not hold the skill, its row reads _Missing_ and says the fix.
-
-### Installing a skill from its source
-
-`nemia skills add <source>` installs a skill into your library. The source is a GitHub repository written as owner/repo, a skills.sh link
-(`https://www.skills.sh/<owner>/<repo>/<skill>`, read as that repository and that skill), a GitHub folder URL
-(`https://github.com/<owner>/<repo>/tree/<ref>/<path>`), any git URL, or the absolute path of a git repository on the machine Nemia runs
-on. Where the source holds several skills, name one with `--skill <name>`; `--ref <ref>` picks a branch or a tag. Nemia fetches that one
-commit and copies the skill's whole folder, its scripts (with their mode), its pictures and its license, then pins it in the library's
-`skills-lock.json`: the source, the ref, the commit, the folder's digest and the license. Use it in a factory with
-`nemia skills use <name> --gets named --factory <factory>`. Nemia holds no credential: a URL with a password is refused, and git uses
-the machine's own.
-
-On the board, _Add a skill_ on the Library's _Blocks_ tab does the same from a _URL_ or a _Catalog_. It looks the source up first, and shows its source, the commit it will pin, its license and the catalog's trust label (or that no catalog of yours holds it) before you press _Add_. _Add_ then installs that commit into your library and opens the skill's page. No factory gets it yet: pick it on each factory's Skills page. If the branch moved since you looked, the install is refused: look again. On the command line, `--dry-run` prints the commit and license an install would pin and writes nothing, and `--commit <commit>` refuses the install where the ref names another commit now.
-
-An installed skill changes only when you say so. `nemia skills update` with no name lists each installed skill and what an update would
-change, and writes nothing. `nemia skills update <name>` moves the skill to the commit its ref names now and lists the files it
-changed. A skill you edited in your library is never written over: the update is refused and names the edited files, unless you add
-`--discard-edits`. The factory's Skills page and the skill's own page show where it came from, the commit it is at, and whether it was
-edited. The skill's page in the Library also lists the factories that use it, those whose agents or steps only name it among them, and offers _Remove…_ once none does: that deletes its folder.
-
-### Catalogs
-
-A catalog is a repository Nemia reads for items, in one of three shapes: a Claude Code plugin marketplace (a repository with a
-marketplace file under its .claude-plugin folder, whose items are plugins), a repository of Nemia packages (folders holding a
-nemia.yaml, each a template or an add-on, and the workflows, agents and skills kept beside an add-ons folder, which are its blocks), or a
-plain repository of skills (folders of SKILL.md). A marketplace file wins over packages, and packages over loose skills. Nemia's own templates and add-ons are not a catalog you add:
-they ship with Nemia, and [Nemia's catalog](/docs/catalog/) lists them.
-
-- `nemia catalogs add SOURCE` adds one. SOURCE is owner/repo, a git URL or the absolute path of a git repository. `--ref`, `--name` and
-  `--trust` set the branch or tag it follows, the name it is kept under and its label.
-- `nemia get catalogs` lists them, and `nemia get catalog NAME -o yaml` lists a catalog's items.
-- `nemia catalogs update NAME` reads the repository again, `nemia catalogs trust NAME LABEL` sets its label (official, trusted or unreviewed), and
-  `nemia delete catalog NAME` removes one.
-
-Nemia fetches one commit and keeps what it read, so listing a catalog never waits on the network. The Library's Catalogs page shows the
-same, and adds a catalog, sets its label, reads it again or removes it. A repository of none of the three shapes is refused, and so is a
-marketplace with a plugin that has no name or no source.
-
-Each catalog carries a trust label you set: official, trusted or unreviewed (the label every catalog starts with). It is your word, and
-Nemia changes nothing by it: installing works the same at every level. The label is shown on the catalog and on every skill installed
-from it, and follows the catalog if you change it later. Only you set it: an agent's token is refused. Install a skill of a skill
-repository with `nemia skills add SOURCE --skill NAME`, SOURCE being the catalog's source; install a marketplace's plugin as the next section says.
-
-### Install a plugin
-
-`nemia plugins add PLUGIN@CATALOG` installs a plugin of a marketplace catalog into your library, with the id Claude Code uses. A plugin bundles
-several kinds of part, and your library holds two of them:
-
-- Its **skills** are copied whole into your library, each pinned in `skills-lock.json` like any installed skill: the repository, the ref, the
-  commit, the folder's path and digest, and the license. A skill shows the plugin and the catalog it came from, with the catalog's label.
-- Its **MCP servers** are recorded in your library where the library takes them: a remote server (http or sse) with no credential header and no
-  `${…}` value that only Claude Code substitutes. Each is pinned in the plugins lock beside the skills lock and shows where it came from.
-  A factory uses an MCP server of your library once it has added it: on the factory's MCP page, _Add an MCP server_ picks one from
-  your library, and _Remove_ takes it off again. A server the factory records itself is used first. Each added server shows its state, and _Sign in_ where it needs one, as the factory's own servers do.
-
-Everything else is not installed, and the install names each part with its reason: hooks, commands, agents, language servers, output styles,
-monitors, themes, workflows and executables (the library holds no such part), a server that starts a program (declare it in a checkout's
-`.mcp.json`), a server that needs a `${…}` value, and a remote server your library's own rule refuses. A plugin with nothing the library takes is
-refused, and so is one whose skill or server shares a name with one your library holds: nothing is written, and the message says what to remove or
-rename. Nemia fetches git repositories only, so a plugin whose marketplace source is an npm package, an archive or a command is refused.
-
-A plugin changes only when you say so. `nemia catalogs update NAME` moves the catalog; then `nemia plugins update` with no id lists each installed
-plugin and what an update would change, and writes nothing. `nemia plugins update PLUGIN@CATALOG` applies it, part by part: added, changed, removed,
-or kept. `--dry-run` shows the same for one plugin. A part you edited is never written over: the update is refused and names it, unless you add
-`--discard-edits`. A part you removed from your library stays removed. A skill a plugin brought is updated by its plugin, not by
-`nemia skills update`.
-
-### A skill written for a person at a terminal
-
-A step has nobody to ask. It runs on its own, asking the user is refused there, and its result must fit the step's closeout, not the
-skill's own report. So a skill that asks for a fixed point, the place of a spec or a confirmation needs a few words from you first.
-
-Don't edit the skill. Ask an agent (your own coding session, or Nemia in chat) to follow Nemia's built-in skill `adapt-a-skill` for that
-step. It drafts a paragraph for the step, or for the agent when the agent names the skill: where each input is in a run, what to do where
-the skill would ask or confirm, which closeout field each part of its report fills, and which tools the skill needs that the step's fence
-does not allow.
-
-You read the paragraph before it lands, as with any change to a step, and you widen the fence yourself if you want to. This is for Claude
-steps only: Codex and A2A steps load no skills.
+[Skills](/docs/skills/) says where Nemia looks for one, who gets it, and how to install skills, catalogs and plugins.
 
 ## What an agent is told: five layers
 

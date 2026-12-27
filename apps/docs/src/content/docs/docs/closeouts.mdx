@@ -1,0 +1,49 @@
+---
+title: Closeouts
+description: The signed answer every step ends with - what it holds, how to ask for more fields, and where a later step reads it.
+---
+
+Every step ends by signing off with a structured answer, its closeout. The next steps read it as data, and so do you.
+
+<div class="board">
+
+![A step that has signed off, on the board with sample data: its one-line summary, what it was given, the three things it hands on, and the spec it wrote](../../../../../web/test/approved/run-steppage--with-a-closeout.png)
+
+</div>
+
+It holds the same fields for every step, in a versioned envelope (`apiVersion: "nemia/v1"`):
+
+- an `outcome`: `done` or `blocked`;
+- a one-line `summary` for the person who decides;
+- a Markdown `body` for everything else;
+- the `artifacts` it made: files, or named values such as a pull request's URL. A file can say in one sentence why it is there, and
+  a picture which other picture is its before;
+- what it `needs`, only when blocked.
+
+When a step signs off `blocked`, everything waiting on it stops, and the person is told.
+
+## Ask for more fields
+
+A step's `output` names a JSON Schema. sdlc's front door asks one step for an answer:
+
+```snippet
+packages/templates/sdlc/workflows/front-door/answer.schema.json
+```
+
+These fields come on top of the common ones and of its agent's own, each field declared once. A later step reads them with `consumes`, as data.
+
+The board displays each field of `output` according to its schema: text, a list, a list of objects read one at a time, a yes or no, or a
+number. A field can also name a shape, such as `questions` or `budgets`, which the board draws in its own way
+([the shapes](/docs/workflow-files/#output-shapes)). To arrange the fields yourself, or to say what the step's gate shows, write
+[a view](/docs/closeout-views/).
+
+## Read one
+
+```sh
+nemia step <run> <step>            # what the step's last try signed off with
+nemia step <run> <step> --try 1    # an earlier try
+nemia decide <run>                 # what the whole run made, and what it leaves you
+```
+
+Once a step signs off, the run saves its whole closeout as a file named closeout.json in the step's files directory, where later steps
+read it. Claude Code returns the answer through its `StructuredOutput` tool, and Codex through its output schema.

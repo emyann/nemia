@@ -1,0 +1,67 @@
+---
+title: Budgets
+description: The most a step may spend, what happens past it, and a cost line for a whole run.
+---
+
+A budget is the most a step may spend, in dollars: all of its tries together, across every round. Here is one at $8:
+
+```snippet
+packages/templates/add-ons/security-review/steps/security-review.md
+```
+
+Past it, the step shows `over budget`, and the run starts nothing more for it on its own. A step's cap also ends its session. The cost is
+the price the harness reports for each attempt, read by the runtime once the attempt ends.
+
+You raise a cap when you try the step again:
+
+```sh
+nemia retry <run> <step> --budget 12             # one more try, under a new cap
+nemia retry <run> <step> --round --budget 12     # one more round of a loop
+```
+
+## Set them at a gate
+
+A step that waits at its [gate](/docs/gates/) can propose budgets for the steps after it, each with its reason. Approving the gate makes them those
+steps' caps, with any amount you change:
+
+```sh
+nemia approve <run> <step> --budget implement=20 --budget review=8
+```
+
+The board shows each amount beside the one the workflow gives, and says when a cap is above it.
+
+<div class="board">
+
+![The budgets an approval set, on the board with sample data: two steps, one of them above the budget its workflow gives, and the most the run can still cost](../../../../../web/test/approved/run-gatebudgets--approved.png)
+
+</div>
+
+If a proposed cap is higher than the step's own `budget`, Nemia at `auto` never approves that gate on her own: a person must. In a step, the
+field that proposes them has the budgets shape (`"x-shape": "budgets"`), with one item per step: its name, its amount in dollars, and why.
+
+When a step has several caps, the first that applies is the one it runs under:
+
+1. a person's `--budget` on `nemia retry`, for the step's current try;
+2. the most recent approval that set it a cap;
+3. the step's own `budget`.
+
+## A cost line for a run
+
+A factory can say what a run of each workflow should stay under, with every try and round of every step:
+
+```yaml
+# nemia edit factories/pipao
+costLines:
+  build: 80
+```
+
+- At a gate with budgets, the most the run can cost is what it has already spent plus what each step's cap still allows. If that exceeds
+  the line, the gate says so, on the board and in `nemia decide`, and Nemia at `auto` never approves that gate on her own. With no line set,
+  or with caps at or under it, nothing is shown.
+- The line doesn't cut anything: a step's own cap still ends its session.
+- A run keeps the line it started with: a later change only affects runs started after it.
+- Lines are yours. They live in the factory's own file (`"costLines": { "build": 80 }`), never in a template, and
+  `nemia factory adopt` and `nemia factory upgrade` keep them. `nemia get factories -o wide` lists them in its Cost lines column, and on the board, each
+  workflow's page sets and clears its line.
+- Rejected: a workflow the factory doesn't offer, an amount that isn't a dollar amount above zero, and the default factory. A workflow
+  with a line can't be detached until its line is removed.

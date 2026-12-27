@@ -133,7 +133,7 @@
       "type": "GateBudgets",
       "see": {
         "label": "What a step may spend",
-        "href": "/workflows/#what-a-step-may-spend"
+        "href": "/budgets/"
       }
     },
     {
@@ -151,7 +151,7 @@
       "meaning": "the most a step's tries may cost together, in dollars: its `budget:`, unless the approval of a gate before it set it a cap (an approved budget) or a person raised it (`nemia retry --budget`), which wins over both.",
       "see": {
         "label": "What a step may spend",
-        "href": "/workflows/#what-a-step-may-spend"
+        "href": "/budgets/"
       }
     },
     {
@@ -178,7 +178,7 @@
       "meaning": "a command the run executes after a step signs off; its exit code, not the agent's word, decides whether the run goes on. `nemia check-output <run> <step> [--try n]` prints what a try's check printed, a page at a time, and the api serves the same on `GET /api/runs/:runId/steps/:step/tries/:try/check/output`.",
       "see": {
         "label": "The check",
-        "href": "/workflows/#the-check"
+        "href": "/checks/"
       }
     },
     {
@@ -187,7 +187,7 @@
       "type": "CheckVerdict",
       "see": {
         "label": "The check",
-        "href": "/workflows/#the-check"
+        "href": "/checks/#what-counts-as-a-verdict"
       }
     },
     {
@@ -217,7 +217,7 @@
       "type": "CheckFailurePolicy",
       "see": {
         "label": "Trying again",
-        "href": "/workflows/#trying-again"
+        "href": "/checks/#when-it-isnt-the-work"
       }
     },
     {
@@ -226,7 +226,7 @@
       "type": "Closeout",
       "see": {
         "label": "The closeout",
-        "href": "/workflows/#the-closeout"
+        "href": "/closeouts/"
       }
     },
     {
@@ -235,7 +235,7 @@
       "type": "GateBudgets",
       "see": {
         "label": "What a step may spend",
-        "href": "/workflows/#what-a-step-may-spend"
+        "href": "/budgets/#a-cost-line-for-a-run"
       }
     },
     {
@@ -266,7 +266,7 @@
       "meaning": "a property of a step: nothing after it is started until it is approved, by whoever may approve a run's step, or, where the gate names a role, by who holds that role alone. A gate that names files stops only while one is owed a yes. Its approval keeps the person's answers to the questions the step asked as data, with their note apart (`Approval`, `packages/agent-orchestrator/src/record/record.ts`), beside the words the steps after it are handed.",
       "see": {
         "label": "A gate",
-        "href": "/workflows/#a-gate"
+        "href": "/gates/"
       }
     },
     {
@@ -538,7 +538,7 @@
       },
       "see": {
         "label": "A node",
-        "href": "/workflows/#a-node"
+        "href": "/nodes/"
       }
     },
     {
@@ -616,7 +616,7 @@
       "type": "StepReason",
       "see": {
         "label": "A step",
-        "href": "/workflows/#a-node"
+        "href": "/nodes/"
       }
     },
     {
@@ -954,7 +954,7 @@
       "type": "Step",
       "see": {
         "label": "A step",
-        "href": "/workflows/#a-node"
+        "href": "/nodes/#step"
       }
     },
     {
@@ -994,7 +994,7 @@
       },
       "see": {
         "label": "A step",
-        "href": "/workflows/#a-node"
+        "href": "/nodes/"
       }
     },
     {
@@ -1051,7 +1051,7 @@
       ],
       "see": {
         "label": "Trying again",
-        "href": "/workflows/#trying-again"
+        "href": "/checks/#try-again"
       }
     },
     {
@@ -1060,7 +1060,7 @@
       "type": "TryCause",
       "see": {
         "label": "Trying again",
-        "href": "/workflows/#trying-again"
+        "href": "/checks/#try-again"
       }
     },
     {
@@ -1069,7 +1069,7 @@
       "type": "BlockedRecheck",
       "see": {
         "label": "Trying again",
-        "href": "/workflows/#trying-again"
+        "href": "/checks/#try-again"
       }
     },
     {
@@ -1078,7 +1078,7 @@
       "type": "MergeSaid",
       "see": {
         "label": "Trying again",
-        "href": "/workflows/#trying-again"
+        "href": "/checks/#try-again"
       }
     },
     {

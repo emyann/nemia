@@ -1,0 +1,131 @@
+---
+title: Agent files
+description: Every key of an agent’s file - its harness block and fence, what a step may override, Code Mode, variables and flags, and tracing.
+---
+
+What an agent's file may say, key by key. Read [Agents](/docs/agents/) first.
+
+```md
+---
+description: Reviews a change read-only, as a second engineer would
+harness: claude
+model: claude-opus-5-6
+skills: review-a-change
+overridable: fence
+claude:
+  fence:
+    tools: Read, Grep, Glob, Bash
+    permissionMode: dontAsk
+    allowedTools: Bash(git diff:*), Bash(git log:*), Bash(npm run lint)
+---
+
+Review the changes on this branch. Be specific about correctness, not style.
+```
+
+| Key               | What it says                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `description`     | one line on what the agent does                                                                                    |
+| `harness`         | what runs its sessions, `claude` or `codex`                                                                        |
+| `model`           | the model it runs on, beside `effort` and `context`                                                                |
+| `skills`          | the [skills](/docs/skills/) it has                                                                                 |
+| `mcp`             | the MCP servers it has                                                                                             |
+| `output`          | the schema of the fields it signs off with ([Closeouts](/docs/closeouts/#ask-for-more-fields))                     |
+| `overridable`     | what a step may override ([below](#what-a-step-may-override))                                                      |
+| `claude`, `codex` | the block of one harness: its `fence`, its `env` and its `options` ([below](#passing-variables-and-flags-through)) |
+
+## How a value is written
+
+The frontmatter is YAML, like a step's. Quote a value that contains `: ` or ` #`, as in
+`description: "Reviews a change: correctness, not style"`. Write a long value as a literal block: `|-`, with the value indented on
+the lines below it. A key that takes a list, such as `tools`, accepts both `Read, Grep` and `[Read, Grep]`.
+
+Fence keys go under the block for the harness the agent runs on. `claude` takes `permissionMode`, `tools`, `allowedTools`, and
+`disallowedTools` under its `fence`, and `codex` takes `sandbox`. A block holds its `fence`, its `env` and its `options`, and nothing else. Older files put fence keys
+at the top level. Those are still read as if they were in the block, and starting a run lists each file that still does this. To move
+them into the block, run `nemia frontmatter rewrite <folder>`, which keeps every value as written. One case stays put: a permission
+mode in a step that names neither its harness nor an agent next to it, since either harness could run it. The rewrite tells you so:
+add a harness line and run the rewrite again.
+
+## What a step may override
+
+A step can always override the properties of the harness its agent runs on: `model`, `effort`, `context`, `codeMode`, and `harness`. Anything
+else a step may override is listed on the agent's `overridable` line. The allowed words are `remote`, `output`, `fence`, `skills`, and
+`mcp` (`OVERRIDABLE`). A harness property on that line is rejected. `fence` covers every fence key at once, and a step can still only
+narrow it. `skills` and `mcp` can only add. The reviewer above lets a step narrow its fence, and nothing else about its behavior.
+
+If a step sets something the line doesn't allow, the workflow is rejected when it is read (`offerRefusal`), with the key and the agent
+named. Either delete the step's line, or add the word to the agent's. This applies both to a step that names its agent and to one a
+factory hires the agent into. An agent with no `overridable` line allows everything, and starting a run suggests adding one.
+`packages/agent-orchestrator/src/agents/read.store.ts` reads the agents. The `sdlc` template's team is in
+`packages/templates/sdlc/agents/`.
+
+## Code Mode (experimental)
+
+Claude Code has an experimental Code Mode. A session in it has a `REPL` tool: the agent writes one JavaScript program that makes many
+tool calls, and only the program's output returns to its context. It suits a step that reads or edits many files. Turn it on with
+`codeMode: true`, on a line of its own in the front matter of the agent or the step, outside the `claude:` block. It needs Claude Code 2.1.333
+or later, and a model and account that take it. Left unset, a session is exactly as it was.
+
+Every call a program makes passes the same rules as a direct call: the agent's and the step's allow and deny rules, and the factory's
+admission. A call that is denied inside a program is refused and recorded as a denial. A program stops after ten minutes.
+
+Code Mode may change or be removed in any Claude Code release. A step that asks for it where it is not available is refused, and a
+session that Claude Code refuses Code Mode to is ended with Claude Code's reason; it never runs on without it. It cannot be used with `remote: true`, and a
+deny rule for `REPL` is refused.
+
+To turn it off, delete the `codeMode` line. A session already started in Code Mode can be resumed only with Code Mode on, so a step
+retried after the line is gone starts a new session or is refused by Claude Code.
+
+Turning it on reaches runs already in flight when the factory's `revisions` is `follow` ([its revisions](/docs/factories/#its-revisions)). A step retried then resumes a session
+that started without Code Mode, and Claude Code keeps that session on the ordinary tools. The try goes on without Code Mode, and its
+log says so in Claude Code's words. The next new session uses Code Mode.
+
+## Passing variables and flags through
+
+A new switch of a harness is a line in an agent, not a new version of Nemia. An agent's or a step's harness block takes two maps
+beside its fence:
+
+```yaml
+claude:
+  env:
+    SOME_HARNESS_SWITCH: '1'
+  options:
+    fallbackModel: sonnet
+```
+
+- `env` is a map of environment variables. On Claude Code they reach the session through its settings; on Codex they are the
+  session's environment.
+- `options` is a map of the harness's own command-line flags, with the flag's name in camelCase (`--fallback-model` is
+  `fallbackModel`). A value is text, `true` for a flag alone, or a list of text. Only Claude Code reads `options`.
+
+A step's block lies over its agent's one name at a time, so a step that sets one variable keeps the agent's others. Nothing here
+changes what a session may do: a step's fence only narrows its agent's, and a flag that could widen it is refused.
+
+Some names are refused when the file loads. The message names the entry and what to write instead.
+
+- **Variables Nemia sets itself:** `WF_…` and `NEMIA_…`, the session's token, memory and files.
+- **Variables the runtime sets:** its telemetry (`OTEL_…` and Claude Code's telemetry switches), its sign-in token, and the switches
+  of Claude Code's job mode. Use `tracing:` for tracing and `codeMode:` for Code Mode.
+- **Flags the runtime gives itself:** the model, the effort, the tools, the permission mode and the rest of the fence, the
+  session's name, its prompt and its output format. Use the word Nemia has for each.
+- **Flags that would widen the fence or load what the session runs:** `settings`, plugins, subagents, `--bare` and the modes that
+  skip the checkout's settings, and the flags that run the session somewhere else. Settings belong in the checkout's
+  `.claude/settings.json`, which every step of it reads.
+- **On Codex,** every option, `trustFrom` included.
+
+The list of flags that widen the fence was measured from Claude Code 2.1.354. When the SDK moves to a newer Claude Code, its bump
+checks the list again.
+
+A variable to try something goes in `env`. Once Nemia depends on a setting, it becomes a word of its own, like `codeMode`, `context`
+or `tracing`.
+
+### Tracing
+
+Where the engine names a collector, every Claude Code session exports metrics, events and spans. `tracing: false` on an agent or a
+step keeps the metrics and events, so cost and token figures stay, and leaves out the spans. A step may always override its agent's
+`tracing`. Left out, a session is exactly as it was. It is refused on a harness with no tracing to turn off.
+
+## Sources
+
+This page is based on `packages/agent-orchestrator/README.md` (_An agent is a node's attachment_, _What a step may have_, _What a step may
+not have_), and on `packages/agent-orchestrator/src/agents/read.store.ts`.

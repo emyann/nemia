@@ -6,15 +6,6 @@ description: A factory names the repositories a body of work uses, the workflows
 A factory is a named body of work. It sets which repositories the work happens in, which workflows it offers, which agent does each
 step, what every agent working in it is told, and what Nemia should know about it. Every run starts in a factory.
 
-**It owns** its repositories, the workflows attached to it, its hires, its rules, and its instruction file.
-
-**It never touches** a run that has already started. A run reads its factory once, when it starts, and freezes what it read. A hire
-or a detach made later only affects runs started after it.
-
-**Its entry point** is one row of the `factories` table in your store's database (under `WF_ROOT`). The
-`nemia factory <verb>` commands and the board write it. The factory's name is the row's name. A `factories/<name>.json` file from an
-earlier release is imported once and moved aside. The code is in `packages/agent-orchestrator/src/factory/`.
-
 ```bash
 nemia factory add pipao --volume ~/code/pipao:rw     # a factory that works on one repository
 nemia edit factories/pipao                           # add build to its workflows: it offers the workflow build
@@ -23,6 +14,17 @@ nemia apply -f hire.yaml -n pipao                    # a Hire named build.implem
 nemia start "add a flag" --workflows build --factory pipao
 ```
 
+<div class="board">
+
+![The settings of a factory on the board, with sample data: its template, its three folders with a switch each for memory files and skills, its programs, and what happens to a call no role allows](../../../../../web/test/approved/pages-factory-settings--with-template.png)
+
+</div>
+
+**It owns** its repositories, the workflows attached to it, its hires, its rules, and its instruction file.
+
+**It never touches** a run that has already started. A run reads its factory once, when it starts, and freezes what it read. A hire
+or a detach made later only affects runs started after it.
+
 On the board, the + beside _Factories_ in the sidebar opens the form that creates one, at any time.
 
 You can also create a factory from a template, which gives it workflows, agents, and hires all at once. Nemia has one built in:
@@ -30,19 +32,25 @@ You can also create a factory from a template, which gives it workflows, agents,
 not, can take add-ons that insert steps into its workflows or add to the steps they have
 ([Templates and add-ons](/docs/packages/)).
 
+[Factory file](/docs/factory-file/) lists what a factory's file can say, setting by setting.
+
 ## Its volumes
 
-A factory's file lists its volumes (`"volumes"`, each `{ "path", "readOnly" }`), the way a container is given volumes. Each one is a
+A factory lists its volumes, the way a container is given volumes. Each one is a
 folder on the machine the store runs on, or a git URL that machine clones into the store (keeping its `origin` alongside). Each is
 marked the way docker compose marks one: read-only (`:ro`) or writable (`:rw`). The mark is required, so that no volume is ever
 writable without someone saying so.
 
-```sh
-nemia factory add pipao                                      # a factory with no volume yet
-nemia apply -f volume.yaml -n pipao                         # a Volume: path ~/code/pipao, readOnly false, a repository it works on
-nemia apply -f volume.yaml -n pipao                         # a Volume: path /home/me/notes, readOnly true, which every local step reads
-nemia delete volumes/notes -n pipao                         # take a volume off, by its name
+```yaml
+apiVersion: nemia/v1
+kind: Volume
+metadata: { name: notes }
+spec:
+  path: /home/me/notes
+  readOnly: true
 ```
+
+Apply that file with `nemia apply -f volume.yaml -n pipao`, and take the volume off with `nemia delete volumes/notes -n pipao`.
 
 - **A writable volume is a repository the factory works on.** A run works in one of them, in its own worktree. Every other volume is
   mounted read-only for each step (`factoryMounts`), so a step can read code it doesn't change. A step that must write to one of them
@@ -53,119 +61,9 @@ nemia delete volumes/notes -n pipao                         # take a volume off,
   isn't a directory, one of the factory's repositories, and a folder at or inside Nemia's store (except this volume's own clone, when you add it by URL).
 - **A factory can have no volume.** It is created, but every start in it is rejected, with a pointer to
   `nemia apply -f volume.yaml -n <factory>` (a Volume with `readOnly: false`), until it has a repository to work on.
-- A run copies the volumes when it starts, so a later change only affects runs started after it. If a step's harness can't mount a
-  volume, the start is rejected before anything is written.
-- Volumes are yours. They live in the factory's own file, never in a template, and `nemia factory adopt` and
-  `nemia factory upgrade` keep them. `nemia get factories` shows what the factory works on, and `nemia get factories -o wide` lists its volumes. The
-  factory's Settings page on the board lists each volume with its mark, adds one from a path or URL with its mode, and removes one with
-  Remove.
-- **You can read a repository's code without a checkout.** `nemia repo files`, `nemia repo lines`, `nemia repo search` and `nemia repo log`
-  read a factory's repository through the daemon, and an agent connected over MCP has the same four as tools. They read committed files on
-  the base branch, or on any branch, tag or commit with `--ref`, or a run's work with `--run`. Each answer says which commit it read and
-  when the branch was last fetched. Anyone who can view the factory can read its code.
-- **Each volume has two switches.** `claudeMd: true` loads the volume's `CLAUDE.md` files into the sessions that start in the factory's
-  home (off by default), and `skills: false` hides the skills in its `.claude/skills` from every run (on by default). A repository's
-  skills are offered to the runs that work in it, and a read-only volume's to every run. Set them in the volume's file when you apply it, or later by the volume's name (`nemia get volumes -n <factory>` lists the names):
-  `nemia apply -f volume.yaml -n pipao` with `claudeMd: true` in the Volume named `notes`. A switch you don't set keeps its value. The Settings page shows both switches
-  on each volume, explains what each does, and flips one when you click it. Like every volume setting, they affect runs started after
-  the change, and no proposal changes them.
-- **A factory says who gets each skill.** The Skills page of the factory's board has a _Who gets it_ choice on each skill (_Every run_, _Runs in
-  one repository_, _Only where named_), written to the factory's own list of skills: the choice reaches the runs started after the change.
-  A step or an agent that names a skill still gets it (see [Agents](/docs/agents/)).
-- **A volume can say where its dependencies ship skills.** `dependencySkills` lists paths from the volume's folder, with `*` standing for
-  any run of characters within one name. For an npm repository, give the folders of its installed packages that hold a skills folder, one path for plain packages and one for scoped ones. Nemia lists
-  the skills it finds there with the repository's own, for the runs that work in it, and any run can name one as `<name>@<volume>`. It
-  reads no package manifest, so with no path declared nothing under `node_modules` is listed. A run copies what is installed when it
-  starts. Paths are relative, with no `..`, `**` or backslash, and each is given once. Set them in the volume's file when you apply it.
-  Where two dependencies ship a skill of one name, narrow the paths.
-- **The Permissions page shows the rules a factory's sessions run under.** It lists the allow, ask and deny rules in `.claude/settings.json` of
-  the factory's home and of each volume, each under where it comes from, and under each step of each workflow it runs: the agent, the
-  fence, the skills it names and its MCP servers. `nemia factory permissions <name>` prints the same. A session reads the rules of the
-  folder it starts in and no other: where a factory has a home, sessions start there, so a volume's rules apply only to a session that
-  starts in that volume, and a shared read-only volume's rules apply to none. Each file says who reads it. A local settings file is not shown.
-- A store written by an earlier release, whose files used `"repos"` and `"origins"`, is migrated once, when its daemon starts. Each
-  repository becomes a writable volume with its origin, and those keys are no longer read.
 
-When you give a factory a writable volume (`nemia factory add`, `nemia factory add --template`, `nemia apply -f volume.yaml -n <factory>`), Nemia trusts it
-for the harness its steps run on, right then. For Claude Code, that is the folder's entry in Claude Code's own configuration file, at
-the repository's root. Without that trust, the harness ignores the allow rules in the folder's own project settings, and a step is
-denied commands the repository meant to allow. The command prints the location, what the trust grants, and how to revoke it.
-`--no-trust` adds the volume without it. If a location isn't trusted (because it was added earlier, opted out, or revoked),
-`nemia get factories` and the factory's page say so; `nemia factory trust <name>` trusts it. When a run's calls are
-denied in such a location, the message points to it as the likely cause.
-
-## Its harness settings
-
-A factory can set harness settings that every session of its runs' steps receives, on top of the repository's own settings, the way
-a Pod gives a container its configuration. Set a preference once, and every repository the factory works on gets it. Nothing is
-written into a repository: for Claude Code, the settings reach the session through the Agent SDK's settings option. The value is
-JSON:
-
-```sh
-nemia edit factories/pipao   # under harnessSettings, set claude.attribution to {"commit":"","pr":""}: no Co-Authored-By trailer, no pull request line
-nemia edit factories/pipao   # take the key out again to remove it
-```
-
-- A factory can set only `claude.attribution`, `claude.includeGitInstructions`, `claude.language`, and `claude.autoMode`. The first
-  three change what a session writes or says. The last changes what Claude Code's auto mode treats as routine (see
-  [below](#what-auto-mode-treats-as-routine)).
-- Every other key is rejected, with a pointer to where it belongs instead. Permissions are a step's `allowedTools:` and
-  `disallowedTools:`. Hooks go in the repository's `.claude/settings.json`. MCP servers go in an agent's `mcp:` and
-  `nemia apply -f server.yaml -n <factory>`. A key that runs a program (`apiKeyHelper`, `statusLine`, …) belongs to no factory. Claude Code keeps
-  adding settings, so the list says what is allowed: each new key is a deliberate decision, never let through by default.
-- When a step's own agent sets the same key, the agent's value wins. A step on Codex, or on a remote agent, gets none of these
-  settings.
-- A run copies the settings when it starts, so a later change only affects runs started after it. If a disallowed key is added to the
-  factory's file by hand, every start in the factory is rejected until it is removed.
-- Settings are yours. They live in the factory's own file (`"harnessSettings": { "claude": { … } }`), never in a template, and
-  `nemia factory adopt` and `nemia factory upgrade` keep them. `nemia get factories <name> -o yaml` shows them. The board doesn't show
-  them yet.
-- The default factory has none, just as it has no volume: a run that names no factory gets no factory settings.
-
-### What auto mode treats as routine
-
-In auto mode, a safety check reviews each call that no permission rule settles. It can refuse work that is routine for you, such as
-running your tests. Tell it in plain sentences, under `harnessSettings` in `nemia edit factories/<factory>`:
-
-```yaml
-harnessSettings:
-  claude:
-    autoMode:
-      allow:
-        - "Running this repository's tests and its linter is routine"
-      environment:
-        - 'Each session works in a throwaway copy of the repository'
-```
-
-- `allow` says what is routine, and `environment` describes where the work happens. Set either one or both. No other `autoMode` key is
-  accepted.
-- Claude Code's built-in rules always stay. Nemia adds `$defaults`, the word that keeps them, to any list that doesn't have it.
-- The lines go in the factory because Claude Code ignores `autoMode` in a project's `.claude/settings.json`. Otherwise, a repository
-  could approve its own calls.
-- A line is advice to the check, not a permission. A `disallowedTools:` rule always wins, and so do the check's hard blocks.
-- If a step's own Claude Code settings aren't a JSON object, the step is refused rather than started without the factory's settings.
-
-When the safety check gives no answer, the call is refused too. The board shows that call as **not checked** instead of **denied**, and
-no rule is suggested for it: a new try may pass.
-
-## Its cost lines
-
-For each workflow it offers, a factory can set a dollar amount that a run of that workflow should stay under, including all tries and
-rounds:
-
-```sh
-nemia edit factories/pipao   # costLines: { build: 80 }
-nemia edit factories/pipao   # take the line out again
-```
-
-- If a gate's caps would let the run exceed its line, the gate says so, and Nemia at `auto` never approves that gate on her own
-  ([What a step may spend](/docs/workflows/#what-a-step-may-spend)). The line doesn't cut anything.
-- A run keeps the line it started with: a later change only affects runs started after it.
-- Lines are yours. They live in the factory's own file (`"costLines": { "build": 80 }`), never in a template, and
-  `nemia factory adopt` and `nemia factory upgrade` keep them. `nemia get factories -o wide` lists them in its Cost lines column, and on the board, each
-  workflow's page sets and clears its line.
-- Rejected: a workflow the factory doesn't offer, an amount that isn't a dollar amount above zero, and the default factory. A workflow
-  with a line can't be detached until its line is removed.
+The first time you add a writable volume, Nemia trusts it for the harness its steps run on, and says what that grants
+([the trust](/docs/factory-file/#the-trust-of-a-volume)).
 
 ## Attached workflows
 
@@ -190,6 +88,13 @@ keeps it, but it is never used.
 A step doesn't have to name its agent: a factory can hire one into it. A hire maps a step, written `<workflow>/<step>`, to an agent
 (`"hires": { "build/implement": "ada" }` in the file). This way, two factories can run the same workflow with different agents.
 
+```yaml
+apiVersion: nemia/v1
+kind: Hire
+metadata: { name: build.implement }
+spec: { workflow: build, step: implement, agent: ada }
+```
+
 - A step whose own file names its agent is already filled, in every factory, and takes no hire.
 - When a run starts, each hired step is read exactly as if its file named the agent, and frozen that way on the run.
 - A start that would leave a step without an agent is rejected, listing each such step and the hire that would fill it
@@ -209,8 +114,13 @@ A factory has its own rules: its rules and policies, in Markdown, given to every
 store with the factory and never in a repository: `~/.agent-workflows/factories/<name>/RULES.md` (`WF_ROOT`). A factory created from
 a template keeps the file in its tree, where a template can ship it and an upgrade merges it as text.
 
-- `nemia factory words <name> --rules <path>` writes them, `nemia factory words <name>` prints them (with the instruction), and
-  `--clear-rules` removes them. The factory's settings page on the board also reads, writes, and clears them.
+```sh
+nemia factory words pipao                      # print its rules, and its instruction
+nemia factory words pipao --rules ./RULES.md   # write its rules
+nemia factory words pipao --clear-rules        # remove them
+```
+
+- The factory's settings page on the board reads, writes, and clears them.
 - Every step of every run started in the factory receives them, after the agent's custom instructions and before the step's own
   policy. They are the fourth of an agent's [instruction layers](/docs/agents/#what-an-agent-is-told-five-layers), and the step's own
   policy outranks them. A step on a remote agent receives none.
@@ -236,155 +146,32 @@ repository instead, or keep the text in your store, for a repository you'd rathe
 ## Its revisions
 
 A run keeps the workflow, agents, skills, and rules it resolved: a fix merged while it runs doesn't reach it on its own. A factory
-decides whether it should, with one key in its file, `revisions`. It works like a Pod's image pull policy, which decides whether a
-container picks up a newer image:
+decides whether it should, with one key in its file, `revisions`:
 
-- `pinned`, the default, like a Pod's IfNotPresent: a run keeps what it resolved the first time it started a step, until a person refreshes
-  it with `nemia refresh <run>`.
-- `follow`, like `Always`: each step uses the files as they are when it starts, retries, or begins a new round.
-  `nemia refresh` is rejected for such a run, since there is nothing to request.
-
-A run in progress takes a change to its factory's files (an edit, a merge, or `nemia factory upgrade`) like this, in a factory that
-follows:
-
-- A step that hasn't started takes the new definition when it starts.
-- A retry or a new round takes the new definition at that moment.
-- A step that has already started keeps the definition it started with: its instructions, output, gate, and check. A step that
-  signed off stays signed off, and an approved gate stays approved, with the budgets approved there. A new required field in an
-  agent's output is owed on the next start of that step, never by a step that has ended.
-- The run keeps its steps and how they connect. No step is added, a step that was removed from the files is kept, and each step keeps
-  the steps it waits on and reads from, whatever the new files say.
+- `pinned`, the default: a run keeps what it resolved the first time it started a step, until a person refreshes it with
+  `nemia refresh <run>`.
+- `follow`: each step uses the files as they are when it starts, retries, or begins a new round.
 
 Either way, a run that hasn't started any step yet picks up the current files when it starts its first one.
-
-- `nemia edit factories/<name>` sets `revisions` to `follow` (or `pinned`), and `nemia get factories -o wide` shows it in the Revisions column.
-- A factory created from a template sets it in its manifest, as `spec.revisions`, which the render writes into the file of its tree
-  that records its attached workflows and hires. `nemia edit factories/<factory>` writes that file afterwards.
-- The daemon reads it on every pass, so a run in progress takes a change to the files at the next step start, retry, or round, as above.
+[What a run in progress takes](/docs/factory-file/#revisions) says the rest.
 
 ## Change a setting
 
 A factory keeps the values of its settings in its file (`settings`), whether it was made from a template or not. A workflow declares
 the settings it reads in its page, and a template declares the settings its own files read in its manifest. A workflow reads its
 settings when it loads, so a run you start takes the values the factory holds then, and a run keeps the values it started with.
-A factory made from a template also keeps the settings of the workflows Nemia ships with it, and an upgrade keeps their values.
-`nemia factory adopt` keeps each value that the template or one of those workflows declares, and its preview names the settings it drops.
-A template may name a group for each setting. Its settings are then listed under those groups, in the order the template first names them, with ungrouped settings after; a template that names none lists them flat.
 
-On the board, open the factory's **Settings › Template**, or a step's page, which lists the settings that step reads. A setting opens
-to what it is for, who reads it and its field. Type the new value, read the old and the new one, and press **Save**: new runs take it.
-**Default** puts the setting back to its default. A value the factory refuses is explained beside the field, and a change somebody else
-made meanwhile is shown rather than overwritten. Where the new value would give agents more access, the change is filed and waits
-for you to approve its proposal.
+On the board, open the factory's **Settings › Template**, or a step's page, which lists the settings that step reads. Type the new value, read
+the old and the new one, and press **Save**: new runs take it.
 
-`nemia factory settings <factory>` lists each setting with its value, its default and who reads it.
-An agent on the MCP port reads the same with `get`, given the factory and `include: settings`.
-
-An agent, or you, can propose the change, so it is approved and kept on record: a proposal of the Factory whose `settings` name the
-new values (see [Proposals](/docs/proposals/#what-a-proposal-can-change)). It works for any factory.
-
-From the command line, in a factory with no template, edit its file: `nemia edit factories/<factory>`. In a factory made from a
-template, preview the change, then run the command the preview prints last:
-
-```bash
-nemia factory upgrade pipao --dry-run --set ciCheck=build          # at the version applied
-nemia factory upgrade pipao --to 2.5.0 --set ciCheck=build --plan sha256:…
+```sh
+nemia factory settings pipao                              # each setting, its value, its default and who reads it
+nemia edit factories/pipao                                # change one, in a factory with no template
+nemia factory upgrade pipao --dry-run --set ciCheck=build # preview the change, in one made from a template
 ```
 
-The preview does a three-way merge, like an upgrade. The base is the template at that version, rendered with the factory's original
-settings. Ours is the factory's tree. Theirs is the template rendered with the new settings. The upgrade writes the settings
-into the factory's file, bound to the plan you previewed, and the daemon merges on its next pass. Where your tree changed the same
-line, it waits for `nemia factory resolve`. A setting changed by hand in the file is merged the same way. If the template's files
-changed without a new version number, the change is still rejected: publish a new version, and upgrade to that.
-
-A conflict in a file that belongs to an object of the tree is resolved by a proposal of that object, its owner:
-
-| The conflicted file                                                        | Its owner                                      |
-| -------------------------------------------------------------------------- | ---------------------------------------------- |
-| A text file directly in a workflow's folder: a step, a script next to them | that Workflow, its other files in `spec.files` |
-| An agent's file, or the result schema next to it                           | that Agent, its schema in `spec.output`        |
-| A text file in a skill's folder, at any depth                              | that Skill, its other files in `spec.files`    |
-| A step's hire in the factory's file (`hires`)                              | the Hire named `<workflow>.<step>`             |
-| The rules and the instruction file, RULES.md and NEMIA.md                  | the Factory itself                             |
-
-`nemia factory resolve` records each choice. Once every conflict of an owner has a choice, it proposes that object as the choices
-make it, at its current version, and prints the command that approves it: `nemia proposals approve <proposal> -n <factory>`. The
-daemon merges once each such proposal has been applied, in any order. If one is declined or goes stale, your choices are kept: the
-factory's status gives one line that proposes the object again, and asks you again only for a conflict whose text changed since you
-chose. Resolving an agent's removal also fires the hires of that agent, in the same proposal.
-
-When an upgrade turns a step into a wait node, any key of yours on that step that a wait node can't take (`disallowedTools`, `budget`
-and so on) shows up in `nemia factory upgrade --dry-run` as a conflict, with the reason, so you settle it before you approve anything. A choice that would remove a skill, the rules, or the instruction file (which no proposal can remove) is rejected, and the
-choice is kept: keep the existing version with `--ours`, or provide a file.
-
-Every other conflict is settled by your choice alone. That covers the factory file's other keys (its revisions policy is your
-setting) or the whole file, a file nested deeper in a workflow's folder, and a file that isn't text. A carried file, in the tree's
-carried folder (a script that a check runs), also stays your choice. Every workflow shares it, so no object owns it, and a proposal's
-access review judges what an agent may do, not what a script does. Giving carried files their own kind waits on a way to review that
-code.
-
-## Move it to another store
-
-You can move a factory from one store to another, such as from your laptop to a server, without a shell on either machine. Each store
-is a [context](/docs/install/#a-client-of-another-machine) in `nemia config`. `--to` names the destination store, and `--from` the store
-the factory is in now (by default, the current context).
-
-```bash
-nemia factory move shop --to vps
-nemia factory move shop --from local --to vps --volume shop=https://example.com/me/shop.git --volume notes=/srv/notes
-```
-
-What moves with the factory:
-
-- Its file, with the template and version it was applied with, and its settings. So a later `nemia factory upgrade` on the target still
-  does a three-way merge against the original base.
-- Its folder: its tree with every edit made to it, its MCP servers, its harness settings, its schedules, its cost lines,
-  and its revisions policy.
-- Its open cards that no run has started. Each is created on the target without `repo:`, `from:`, and `queued:`, so none starts until
-  you trust the factory there. Each card's text ends with a line naming the card it was on the source. `--cards stay` leaves them all
-  behind.
-
-What stays on the source: its runs, the cards runs were started from, and its folder's proposals, which refer to the
-source's runs and callers.
-
-- **`--volume <name>=<url|path>`** gives a volume something else on the target. Name the volume by its name, as
-  `nemia get volumes -n <factory>` lists them, or by its path on the source if it has no name. Whether it is read-only or writable
-  comes from the volume itself, never from the flag.
-- **Repositories** (writable volumes) are cloned on the target from their origins. For one with no origin, or one you'd rather take
-  from elsewhere, give it a git URL or a folder of the target with `--volume`. A repository with neither is rejected, with the flag to
-  use.
-- **Read-only volumes** keep their path if the target accepts it, judged the way `nemia apply -f volume.yaml -n <factory>` judges one there. If it doesn't,
-  the move is rejected, with the `--volume <name>=<path>` to use. A folder
-  inside the target's store is rejected just as `nemia apply -f volume.yaml -n <factory>` would reject it there, including a clone another factory
-  works on: mount a folder outside the store. A read-only volume given a git URL with `--volume` is cloned on the target, as
-  `nemia factory add --volume <url>:ro` clones one.
-- **Nothing is written on the target** if the move is rejected or fails partway: no file, no folder, no card. A repository already
-  cloned may stay on disk, and a second try reuses it.
-- **The move never trusts the factory.** Run `nemia factory trust <name>` in the target's context once you have reviewed what it
-  trusts.
-- **MCP server sign-ins don't move.** A server's token is kept in the runtime's or the harness's own store, on the machine whose
-  daemon signed in, not in the factory's folder. On the target, click _Sign in_ on the server's row again
-  ([from a remote browser](/docs/install/#signing-in-from-a-remote-browser) if the daemon runs on a server).
-- **The source keeps its factory**, untouched, until you run `nemia delete factories/<name>` in the source's context. Until then, both
-  stores have it, and both may run its schedules.
-
-Both daemons must run the same release as your client: upgrade an older one first.
-
-A factory with add-ons is refused: detach them, move it, and attach them again on the target ([attach an add-on](/docs/attach-an-add-on/#detach-it)).
-
-### From an agent
-
-An agent connected to both stores' [MCP ports](/docs/install/#connect-a-coding-agent) moves a factory in four steps. It needs a shell:
-
-1. On the source, `factory_export` answers a link and the `curl` command that saves the export to a file. The link works once, for ten
-   minutes.
-2. The agent runs the command.
-3. On the target, `upload_link` for the namespace `default` answers a second command. The agent runs it to send the file, and gets the
-   file's id.
-4. On the target, `factory_import` creates the factory from that id, with a value for each volume that needs one.
-
-The rules above apply here too. If the import is rejected, fix the cause and call `factory_import` again with the same id. Delete the saved
-export when you are done: it holds the factory's whole folder.
+An agent, or you, can also [propose the change](/docs/proposals/#what-a-proposal-can-change), so it is approved and kept on record.
+[Factory file](/docs/factory-file/#change-a-setting) says how the change merges with your own edits, and who settles a conflict.
 
 ## Open its home yourself
 
@@ -423,6 +210,4 @@ This page is based on `packages/agent-orchestrator/README.md` (_Factories: a nam
 _A factory's instruction_, and _Five layers_), and on `packages/agent-orchestrator/src/factory/factory.ts`,
 `packages/agent-orchestrator/src/factory/factory.store.ts`, `packages/agent-orchestrator/src/factory/instruction.store.ts`,
 `packages/agent-orchestrator/src/revisions/pin.verb.ts`, `packages/agent-orchestrator/src/factory/rules/rules.store.ts`,
-`packages/agent-orchestrator/src/factory/upgrade/upgrade.verb.ts`, `packages/agent-orchestrator/src/factory/applied/applied.verb.ts`,
-`packages/objects/src/commands-factories-move.ts`, `packages/objects/src/factory-move.ts`,
-`packages/agent-orchestrator/src/factory/servers/sign-in.verb.ts`, and `packages/agent-orchestrator/src/trust/home.verb.ts`.
+`packages/agent-orchestrator/src/factory/upgrade/upgrade.verb.ts`, `packages/agent-orchestrator/src/factory/applied/applied.verb.ts`, and `packages/agent-orchestrator/src/trust/home.verb.ts`.

@@ -1,0 +1,104 @@
+---
+title: Gates
+description: A gate stops a run until you approve. How to answer one, who may answer, and what a gate can ask besides a yes.
+---
+
+A gate is where a run waits for you. When a step with `gate: true` signs off, nothing after it starts until a person approves. While it
+waits, the step shows `awaiting approval`, holds no slot, and spends nothing.
+
+```snippet
+packages/templates/sdlc/workflows/build/design.md
+frontmatter
+```
+
+On the board, the step's page shows what it made, what it asks you, and the two answers you can give.
+
+<div class="board">
+
+![A step at its gate on the board, with sample data: a question with two choices, a field for your own words, and the buttons Answer and approve, and Send back](../../../../../web/test/approved/run-steppage--at-its-gate.png)
+
+</div>
+
+## Answer it
+
+```sh
+nemia decide <run>                               # what the run made, and what it asks you
+nemia approve <run> <step> --message "…"         # let the run go on
+nemia retry <run> <step> --message "…"           # send the step back
+```
+
+The message of an approval reaches the next step as data. A step you send back works on your objection, and waits at its gate again.
+
+## Add one to a run
+
+You can also add a gate when you start a run (`--gate <step>`), or on a card.
+
+```sh
+nemia start "add a flag" --workflows build --factory pipao --gate review
+```
+
+## Choose who may answer
+
+To choose who may answer, name a role: `gate: { role: signer }`. Then only someone who holds that role can approve the step, take the
+approval back or send the step back. You, the owner, always hold it, and the `admin` role does not include it. To let someone else hold
+it, write the role once, under the name the gate uses, with `nemia apply -f`:
+
+```yaml
+apiVersion: nemia/v1
+kind: Role
+metadata: { name: signer }
+spec:
+  rules:
+    - { resources: [runs/approve, runs/retry], resourceNames: [], verbs: [create] }
+    - { resources: [gates/answer], resourceNames: [signer], verbs: [create] }
+    # Optional: whoever holds the role may hand it on too.
+    - { resources: [rolebindings], resourceNames: [signer], verbs: [get, update] }
+```
+
+Then hand it to a user, and take it back, in one command each:
+
+```sh
+nemia bind signer sam --factory acme
+nemia bind signer sam --factory acme --off
+```
+
+On the board, the gate says who holds its role, and **Hand on** beside it does the same. Without the optional rule, only you can hand
+the role on. With it, a holder can too, and can also take it back from anyone but you. The change holds at once, also for a run that
+already waits, and the factory's Roles page lists it as a binding named `signer`.
+
+## Ask about each file
+
+To ask for a yes on each file the run changed, name the files. The `accept-files` add-on does it this way:
+
+```snippet
+packages/templates/add-ons/accept-files/steps/accept-files.md
+```
+
+`paths` are globs from the root of the repository, and `changes` is any of `modified`, `removed` and `added`. Nemia reads the list from
+the run's branch. If the branch changed no such file, the run goes on without stopping.
+
+- `nemia decide <run>` lists the files.
+- `nemia approve <run> <step>` accepts them all.
+- `nemia approve <run> <step> --decline-file "<path>=<what is wrong>"` declines one and accepts the rest. The work goes back with your
+  words, and the gate comes again.
+
+An accepted file is asked about again only if its content changes. You can add `role` beside `files` to choose who answers. The gate goes
+on a step outside a loop.
+
+A gate stops the run, not a merge made another way: read [its two limits](/docs/workflow-files/#a-gate-on-files) before you rely on it.
+
+## What a gate can ask you
+
+A gate can carry questions, each with its choices, and the [budgets](/docs/budgets/) of the steps after it. A gated step can also say what it needs of you besides a yes, with the asks shape (`"x-shape": "asks"`). An ask is one of two kinds:
+
+- `wait`: a run or a card that must succeed first, and why.
+- `do`: something only you can do outside Nemia, and why.
+
+An ask never stops you from approving. If a wait is still open when you approve, the cards you accepted are filed at once and the run holds
+until the wait is met. `nemia hold <run> --off` goes on without it. When you have done a thing it asks, say so with
+`nemia condition <run> <step> <ask> --status True`.
+
+A gate can also list changes to carry out once you approve, such as cards to file. You can say no to any of them
+([a list of changes](/docs/triggers/#a-list-of-changes)).
+
+To choose what a gate shows first, write [a view for it](/docs/closeout-views/#a-view-for-the-gate).

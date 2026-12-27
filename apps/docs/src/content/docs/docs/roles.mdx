@@ -1,0 +1,124 @@
+---
+title: Roles
+description: A role says what an agent, a program or a person may do in a factory. Write one, bind it, and choose what happens to a call no role allows.
+---
+
+A role is a list of what its holder may do. A binding gives it to someone. Both work as they do in Kubernetes. This role lets its holder
+file [proposals](/docs/proposals/), and nothing else:
+
+```snippet
+packages/templates/sdlc/roles/proposer/role.yaml
+```
+
+And this binding gives it to three agents:
+
+```snippet
+packages/templates/sdlc/rolebindings/proposers/rolebinding.yaml
+```
+
+These two are files of a [template](/docs/packages/). One you apply yourself starts with `apiVersion: nemia/v1`, as in
+[the last example](#let-an-agent-approve).
+
+A subject can also be a program, a step, or a user. Rules only add: none of them denies. Three roles are built in: `view`, `edit` and `admin`.
+
+<div class="board">
+
+![The Roles page of a factory, with sample data: its roles, who each binding gives them to, and the calls no role allowed, each with a button that writes a role for it](../../../../../web/test/approved/pages-rolespage--factory.png)
+
+</div>
+
+## Give someone a role
+
+```sh
+nemia apply -f role.yaml                              # write a role, or a binding
+nemia bind signer sam --factory acme                  # give a role to a user
+nemia bind signer sam --factory acme --off            # take it back
+```
+
+A [gate](/docs/gates/#choose-who-may-answer) can name the role that answers it. Then only its holders can, and you.
+
+## Roles are approved by you alone
+
+A proposal that changes a Role or a RoleBinding grants access, so only you approve it. An agent never does, whatever its roles
+or its rules. Only you change roles and bindings, whatever a role says.
+
+## Calls no role grants are recorded
+
+Nemia judges every call an agent makes against the roles bound to it, and it records each call no role grants: once per distinct call, on
+the feed as an `Ungranted` event, and counted in the list that `nemia get ungrantedcalls` prints and `GET /api/ungrantedcalls` serves. A factory answers such a call as it always did
+unless you switch its access mode (below). Every caller is granted `get` on health and discovery by the built-in binding `system:discovery`, which
+Kubernetes binds the same way.
+A call made in a run is kept with the run, and any other for 30 days. Your own calls are never judged.
+
+The board lists these calls on its Roles page: in Settings, under Roles for the whole store, and from each factory's Settings for that factory.
+The page also lists the roles and their bindings, with the command word each rule serves beside it. Each call is offered as a rule to add: to a
+role you wrote that is already bound to the caller, or as a new role and binding for it. One press writes it. A call made by an agent that acts
+in no factory is granted in every factory, which the row says before you press.
+
+## A factory can refuse what no role grants
+
+Each factory has an access mode, `record` (every factory starts there, **Watch** on the board) or `refuse` (**Enforce**), which only you switch: `nemia access <factory> refuse`, or
+the Access section of the factory's Settings on the board. At `refuse` the api answers a call no role grants with a 403 (reason `ungranted`) and
+still records it; the refusal names the missing grant and how to add it, a Role and a RoleBinding sent with `nemia propose`, or the offer on the
+factory's Roles page. It holds the factory's own team, and the calls made into the factory by callers of other factories. At `record`, nothing changes.
+
+Switching to `refuse` warns and never blocks. Run `nemia access <factory> refuse --dry-run` first: it writes nothing and lists, from the calls no role
+granted, each call that would now be refused, by agent, step or program. The board shows the same list before you confirm, each call offered as a rule
+to add.
+
+```sh
+nemia get ungrantedcalls                 # the calls no role granted
+nemia access <factory> refuse --dry-run  # what would now be refused
+nemia access <factory> refuse            # refuse them
+```
+
+## Let an agent approve
+
+By default, no agent approves anything. An agent approves a proposal only where the roles bound to it grant two things: the approval
+itself (`create` on the `approve` of proposals), and every change the proposal makes (its verb on its resource and name). This is Kubernetes'
+escalation rule: no one grants by an approval what they don't hold. You write the role and bind it, as you write any role. The rule below
+lets `ada` approve updates to workflows in `pipao`.
+
+```yaml
+apiVersion: nemia/v1
+kind: Role
+metadata:
+  name: ada-approves
+  namespace: pipao
+spec:
+  rules:
+    - resources: [proposals/approve]
+      resourceNames: []
+      verbs: [create]
+    - resources: [workflows]
+      resourceNames: []
+      verbs: [update]
+---
+apiVersion: nemia/v1
+kind: RoleBinding
+metadata:
+  name: ada-approves
+  namespace: pipao
+spec:
+  roleRef:
+    kind: Role
+    name: ada-approves
+  subjects:
+    - kind: Agent
+      name: ada
+```
+
+```bash
+nemia apply -f ada-approves.yaml
+```
+
+A role alone approves nothing more than it says. The built-in `admin` role grants the approval of proposals and every write but those on access (`edit` does not answer),
+so an agent bound to it can approve, under a confirmed rule, any proposal that doesn't change a Role or a RoleBinding.
+A proposal that gives someone the role a gate names, or takes it from them, needs an approver who holds that role.
+
+The agent approves a proposal only under a rule you confirmed for it, among the rules of its policy. That rule's answer is
+`approve-proposal`. It names the factory, the resources, names, and verbs it covers, whether it accepts a proposal that widens access
+(`widens`), and whose proposals it accepts (`proposedBy`, all agents if empty). You propose and confirm it like any policy rule, with
+`nemia policy propose` and `nemia policy confirm`. The confirm is rejected if the rule reaches beyond the agent's roles, or if they don't
+grant it the approval. So an agent approves a proposal only when all of these hold: its roles grant the approval
+and the change, a confirmed rule covers it, and the agent didn't propose it.

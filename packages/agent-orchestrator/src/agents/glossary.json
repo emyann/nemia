@@ -74,7 +74,7 @@
       "type": "HARNESS_PROPERTIES",
       "see": {
         "label": "What a step may override",
-        "href": "/agents/#what-a-step-may-override"
+        "href": "/agent-files/#what-a-step-may-override"
       }
     },
     {
@@ -83,7 +83,7 @@
       "type": "HARNESS_PROPERTIES",
       "see": {
         "label": "Code Mode (experimental)",
-        "href": "/agents/#code-mode-experimental"
+        "href": "/agent-files/#code-mode-experimental"
       }
     },
     {
@@ -92,7 +92,7 @@
       "type": "HARNESS_PROPERTIES",
       "see": {
         "label": "Passing variables and flags through",
-        "href": "/agents/#passing-variables-and-flags-through"
+        "href": "/agent-files/#passing-variables-and-flags-through"
       }
     },
     {
@@ -101,7 +101,7 @@
       "type": "HarnessPassed",
       "see": {
         "label": "Passing variables and flags through",
-        "href": "/agents/#passing-variables-and-flags-through"
+        "href": "/agent-files/#passing-variables-and-flags-through"
       }
     },
     {
@@ -110,7 +110,7 @@
       "type": "OVERRIDABLE",
       "see": {
         "label": "What a step may override",
-        "href": "/agents/#what-a-step-may-override"
+        "href": "/agent-files/#what-a-step-may-override"
       }
     },
     {
@@ -138,7 +138,7 @@
       "meaning": "a repository Nemia reads for its items, a Claude Code plugin marketplace (items are plugins), a repository of Nemia packages (items are templates, add-ons and the workflows, agents and skills kept beside an add-ons/ folder) or a plain skill repository (items are skills), read at one commit by `catalogOf` and kept with the person's trust label: `CATALOGS_ADD` in `packages/agent-orchestrator/src/skills/catalog.verb.ts`.",
       "see": {
         "label": "Catalogs",
-        "href": "/agents/#catalogs"
+        "href": "/skills/#catalogs"
       },
       "type": "CatalogRecord"
     },
@@ -147,7 +147,7 @@
       "meaning": "one thing a Claude Code plugin bundles: a skill, an MCP server, a hook, a command, an agent, a language server, an output style, a monitor, a theme, a workflow or an executable. The library holds the first two; `nemia plugins add` installs those and names every other part as left out.",
       "see": {
         "label": "Install a plugin",
-        "href": "/agents/#install-a-plugin"
+        "href": "/skills/#install-a-plugin"
       }
     },
     {

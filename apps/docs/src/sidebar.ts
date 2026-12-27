@@ -1,5 +1,6 @@
 /**
- * The site's pages, grouped as a reader meets them: what starts them, what they learn, what they do, and last how Nemia works inside.
+ * The site's pages, grouped as a reader meets them: what starts them, what they meet each day, what they learn, what they do, what they
+ * look up, and last how Nemia works inside.
  * The one list of them: Starlight draws the sidebar from it (`astro.config.mjs`), and `built.ts` asks the build for each page it names.
  */
 
@@ -11,6 +12,21 @@ export const SIDEBAR = [
       { label: 'What Nemia is', link: '/docs/' },
       { label: 'Getting started', link: '/docs/getting-started/' },
       { label: 'Install', link: '/docs/install/' },
+    ],
+  },
+  {
+    label: 'Day to day',
+    items: [
+      { label: 'Nodes', link: '/docs/nodes/' },
+      { label: 'Gates', link: '/docs/gates/' },
+      { label: 'Checks', link: '/docs/checks/' },
+      { label: 'Conditions', link: '/docs/conditions/' },
+      { label: 'Closeouts', link: '/docs/closeouts/' },
+      { label: 'Cards', link: '/docs/cards/' },
+      { label: 'The inbox', link: '/docs/inbox/' },
+      { label: 'Landing', link: '/docs/landing/' },
+      { label: 'Budgets', link: '/docs/budgets/' },
+      { label: 'Roles', link: '/docs/roles/' },
     ],
   },
   {
@@ -35,6 +51,22 @@ export const SIDEBAR = [
       { label: 'Write a program', link: '/docs/write-a-program/' },
       { label: 'Host Nemia on a server', link: '/docs/self-hosting/' },
       { label: 'Follow the feed from an agent', link: '/docs/channel/' },
+      { label: 'Operate through MCP', link: '/docs/operate-through-mcp/' },
+      { label: 'Move a factory', link: '/docs/move-a-factory/' },
+    ],
+  },
+  {
+    label: 'Reference',
+    items: [
+      { label: 'Workflow files', link: '/docs/workflow-files/' },
+      { label: 'Agent files', link: '/docs/agent-files/' },
+      { label: 'Skills', link: '/docs/skills/' },
+      { label: 'Factory file', link: '/docs/factory-file/' },
+      { label: 'Triggers', link: '/docs/triggers/' },
+      { label: 'sdlc settings', link: '/docs/sdlc-settings/' },
+      { label: 'sdlc upgrades', link: '/docs/sdlc-upgrades/' },
+      { label: 'This machine', link: '/docs/machine/' },
+      { label: 'Server', link: '/docs/server/' },
     ],
   },
   {

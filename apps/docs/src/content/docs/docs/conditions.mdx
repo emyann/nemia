@@ -1,0 +1,68 @@
+---
+title: Conditions
+description: A condition node picks a route. A named condition is a status a run waits on. How to write, read and set each.
+---
+
+The word has two meanings in Nemia. A **condition node** is a file of a workflow that picks what runs next. A **condition** on a run is a
+named status, such as `ci`, that is `True`, `False` or `Unknown`, and that a check or a wait node waits on.
+
+## A condition node
+
+This is the front matter of one, from sdlc's build workflow:
+
+```snippet
+packages/templates/sdlc/workflows/build/next.md
+frontmatter
+```
+
+`route` says how it answers, in one of three ways:
+
+- **A table** looks up a field an earlier step signed off with, as above. Nothing runs.
+- **A script** is your own code: `route: { script: routes/pick.ts }`.
+- **A judge** is a session that only reads, then chooses: `route: judge`.
+
+`routes` says where each answer goes: a node, several nodes, or `end`, which ends the run. A node a route starts waits on the condition
+without saying so. A node no route starts runs whatever the answer. The board shows the route taken and the ones it skipped.
+
+<div class="board">
+
+![A condition node on the board, with sample data: the answer it gave, the two steps that answer starts, and the ones it skips](../../../../../web/test/approved/run-steppagenode--route-taken.png)
+
+</div>
+
+You can choose another route until a node after it has started: `nemia route <run> <condition> <route>`.
+
+## A condition a run waits on
+
+A wait node names the conditions it needs. It is done once each one is `True`:
+
+```snippet
+packages/templates/add-ons/github-landing/steps/land.md
+```
+
+A step's check can wait on one too, beside the commands it runs. Each condition says its status, a short message, and when it changed.
+Nothing is spent while the run waits.
+
+<div class="board">
+
+![A wait node whose four conditions are met, on the board with sample data: each with its name, its result, a message and its time](../../../../../web/test/approved/run-steppagenode--wait-met.png)
+
+</div>
+
+| Status    | What it means                       |
+| --------- | ----------------------------------- |
+| `True`    | met: the run goes on by itself      |
+| `False`   | it failed, and its message says why |
+| `Unknown` | no answer yet, or still at work     |
+
+## Who writes a condition
+
+A [program](/docs/write-a-program/) of the factory writes most of them: it watches something outside Nemia, such as your CI, and tells the
+run what it found. You can write one by hand:
+
+```sh
+nemia condition <run> <step> <condition> --status True --message "checked by hand"
+```
+
+A run can also wait on a condition before it starts, or before its folder is removed. That is
+[a duty](/docs/write-a-program/#when-a-duty-is-asked).

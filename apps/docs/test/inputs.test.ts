@@ -1,0 +1,60 @@
+/**
+ * Every picture and every file of the repository a page shows is named where the site is built again for it: in the paths that publish the
+ * site (`.github/workflows/pages.yml`), and in turbo's inputs of `docs#build` and `docs#test` (`turbo.json`). One left out would leave the
+ * site as it was after the board or the file changed.
+ */
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { parse } from 'yaml';
+import { snippetsIn } from '../src/snippet.ts';
+
+const ROOT = path.join(import.meta.dirname, '..', '..', '..');
+const PAGES = 'apps/docs/src/content/docs/docs';
+
+/** What a page shows of the repository, each by its path from the root: its pictures, then the files of its `snippet` fences. */
+const shownBy = (text: string) => [
+  ...[...text.matchAll(/!\[[^\]]*\]\((\.[^)\s]+)\)/g)].map((m) => path.posix.join(PAGES, m[1] ?? '')),
+  ...snippetsIn(text),
+];
+
+/** Each file of `shown` that a list of globs names nowhere, or takes out again. */
+const unnamed = (shown: string[], globs: string[]) => {
+  const named = (file: string, glob: string) => path.matchesGlob(file, glob);
+  return shown.filter(
+    (file) => !globs.some((glob) => named(file, glob)) || globs.some((glob) => glob.startsWith('!') && named(file, glob.slice(1))),
+  );
+};
+
+/** The three lists that name what the site reads, each by where it is written, turbo's from the repository's root. */
+const lists = () => {
+  const turbo = JSON.parse(fs.readFileSync(path.join(ROOT, 'turbo.json'), 'utf8')) as { tasks: Record<string, { inputs?: string[] }> };
+  const inputs = (task: string) => (turbo.tasks[task]?.inputs ?? []).map((glob) => glob.replace('$TURBO_ROOT$/', ''));
+  const pages = parse(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'pages.yml'), 'utf8')) as {
+    on: { push: { paths: string[] } };
+  };
+  return {
+    'paths of .github/workflows/pages.yml': pages.on.push.paths,
+    'inputs of docs#build in turbo.json': inputs('docs#build'),
+    'inputs of docs#test in turbo.json': inputs('docs#test'),
+  };
+};
+
+test('REFUSED: a picture or a file a page shows that a list does not name, or takes out again', () => {
+  const page =
+    '![the board](../../../../../web/test/approved/a.png)\n\n![away](https://example.org/b.png)\n\n```snippet\npackages/templates/t/s.md\n```\n';
+  const shown = shownBy(page);
+  assert.deepEqual(shown, ['apps/web/test/approved/a.png', 'packages/templates/t/s.md']);
+  assert.deepEqual(unnamed(shown, ['apps/web/test/approved/a.png', 'packages/templates/**']), []);
+  assert.deepEqual(unnamed(shown, ['packages/templates/**']), ['apps/web/test/approved/a.png']);
+  assert.deepEqual(unnamed(shown, ['apps/web/**', 'packages/templates/*.md']), ['packages/templates/t/s.md']);
+  assert.deepEqual(unnamed(shown, ['**', '!packages/templates/t/**']), ['packages/templates/t/s.md']);
+});
+
+test('what the pages show is named in the paths that publish the site and in the inputs of its build and its tests', () => {
+  const dir = path.join(ROOT, PAGES);
+  const shown = [...new Set(fs.readdirSync(dir).flatMap((page) => shownBy(fs.readFileSync(path.join(dir, page), 'utf8'))))];
+  assert.ok(shown.includes('apps/web/test/approved/pages-runs--one-waits-on-you.png'), `the scan read ${shown.join(', ')}`);
+  for (const [list, globs] of Object.entries(lists())) assert.deepEqual(unnamed(shown, globs), [], `add each to the ${list}`);
+});

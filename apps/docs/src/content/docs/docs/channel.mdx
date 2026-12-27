@@ -4,9 +4,25 @@ description: Push Nemia's feed into a Claude Code session as it happens with nem
 ---
 
 Nemia's feed has one line for each thing that happens: a run starts, a step waits for a person, an agent's call is refused. `nemia
-watch` prints it in a terminal. This page shows how to put it in front of an agent instead. A Claude Code session can have it pushed
-in as it happens, and any MCP client can follow it from the API. Both see the same thing: the Event list the API serves
-(`GET /api/events`), one Event per line, filtered by the same label selectors as `nemia watch -l`.
+watch` prints it in a terminal. This page shows how to put it in front of an agent instead:
+
+```bash
+nemia channel                        # every line, into a Claude Code session
+nemia channel -l waits=person        # only the lines that wait for a person
+nemia channel -n myapp               # only the lines of one factory
+```
+
+A Claude Code session can have the feed pushed in as it happens, and any MCP client can follow it from the API:
+
+```mermaid
+flowchart LR
+  feed[Nemia's feed] -->|nemia channel| session[A Claude Code session]
+  feed -->|the API's resources| client[Any MCP client]
+```
+
+Both see the same thing: the Event list the API serves
+(`GET /api/events`), one Event per line, filtered by the same label selectors as `nemia watch -l`. To let the agent act too, and not only follow,
+read [Operate Nemia through MCP](/docs/operate-through-mcp/).
 
 ## From Claude Code: `nemia channel`
 

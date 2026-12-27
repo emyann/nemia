@@ -1,11 +1,22 @@
 ---
 title: Proposals
-description: How an agent changes a factory's definitions - the agent proposes, you approve (or an agent whose roles allow it does), and Nemia applies the change when it is due.
+description: How an agent changes a factory’s definitions - the agent proposes, you approve (or an agent whose roles allow it does), and Nemia applies the change when it is due.
 ---
 
-A proposal is a change to a factory's definitions, made all at once. It carries the same objects `nemia apply -f` takes, each read at
-the version it changes, and writes them all together once the change is approved. It is how an agent changes what a factory is made
-of. An agent never writes a definition itself: the commands that would (`nemia apply -f hire.yaml -n <factory>`, `nemia apply -f agent.yaml`, and the others
+A proposal is a change to a factory's definitions, made all at once. An agent never changes what a factory is made of by itself: it
+proposes, and you approve.
+
+```bash
+nemia propose -f change.yaml -n pipao --title "Hire a reviewer"               # propose the objects of a file in the factory pipao
+nemia propose -f change.yaml -n pipao --title "Hire a reviewer" --at run-end  # applied only once the proposing run has succeeded
+nemia get proposals -n pipao                        # what waits, what applied
+nemia get proposal hire-a-reviewer-k3x9 -n pipao -o yaml  # one proposal whole: its objects, its changes, who proposed it
+nemia proposals approve hire-a-reviewer-k3x9 -n pipao
+nemia proposals decline hire-a-reviewer-k3x9 -n pipao
+```
+
+A proposal carries the same objects `nemia apply -f` takes, each read at
+the version it changes, and writes them all together once the change is approved. An agent never writes a definition itself: the commands that would (`nemia apply -f hire.yaml -n <factory>`, `nemia apply -f agent.yaml`, and the others
 that write a factory's definitions) are out of its reach, so it proposes instead.
 
 **It owns** the objects it carries, who proposed them, their title and body, when they apply, and what happened to them. A declined proposal also records who declined it and when.
@@ -18,11 +29,17 @@ proposal is a file in your store, `~/.agent-workflows/factories/<factory>/propos
 title, as a card is: its first words and four random letters or digits. On the board, each factory has a Proposals page, at `/factories/<factory>/proposals`. Each proposal opens its own page,
 where you approve or decline it, or, once it has applied, propose its undo.
 
+<div class="board">
+
+![A proposal waiting on the board, with sample data: what it changes, line by line, with Approve and Decline](../../../../../web/test/approved/factory-proposalcard--waiting.png)
+
+</div>
+
 ## What a proposal can change
 
 A proposal lives in a factory's namespace and changes only that factory. It carries one or more objects of these kinds
 (`PROPOSABLE_KINDS`, in `packages/objects/src/words.ts`): a Workflow, an Agent, or a Skill from the factory's tree or its home, a Hire, an
-McpServer, a Role or a RoleBinding (who may do what, see below), and the Factory itself (for the workflows it offers, its rules, its instruction file, and its settings). Each object is created, updated,
+McpServer, a Role or a RoleBinding (who may do what, see [Roles](/docs/roles/)), and the Factory itself (for the workflows it offers, its rules, its instruction file, and its settings). Each object is created, updated,
 or deleted, in Kubernetes' terms. An object with a `resourceVersion` is an update at that version. One without is created. One marked
 `verb: delete` is removed.
 
@@ -53,7 +70,7 @@ before, stop refusing one it refused, or run in a permission mode that reaches f
 refused went with what it let through. A setting widens access when a step, an agent, or a program that reads it could then do more, or
 when a command changes that a step, a check, or a workflow's machine need runs, or what a step passes to its harness. A proposal that widens access says so when it is listed, with one line under each change for
 every rule it lets through anew, every refusal it drops and a mode that reaches further, and a rule has to accept that explicitly (see
-[below](#roles-and-rules)).
+[Roles](/docs/roles/#let-an-agent-approve)).
 
 ## Who proposes, and who approves
 
@@ -63,18 +80,10 @@ which agent, run, and step is asking from the session's own token (see below), n
 You approve or decline. Nothing an agent proposes is applied until someone approves it, and only you can decline. An agent can
 approve only where its roles grant it the approval and every change, and never its own proposal.
 
-```bash
-nemia propose -f change.yaml -n pipao --title "Hire a reviewer"               # propose the objects of a file in the factory pipao
-nemia propose -f change.yaml -n pipao --title "Hire a reviewer" --at run-end  # applied only once the proposing run has succeeded
-nemia get proposals -n pipao                        # what waits, what applied
-nemia get proposal hire-a-reviewer-k3x9 -n pipao -o yaml  # one proposal whole: its objects, its changes, who proposed it
-nemia proposals approve hire-a-reviewer-k3x9 -n pipao
-nemia proposals decline hire-a-reviewer-k3x9 -n pipao
-```
-
 `nemia propose` takes the objects from a file (`-f -` for standard input), or inline with `--objects`, as JSON or YAML, for a session
 that doesn't write files. `--title` gives the proposal a one-line title of 120 characters at most, and it is required. `--body` adds a longer description in Markdown, and it is optional. If a file gives no `resourceVersion`, the client reads the object's current
-version and proposes against it. Each command prints the proposal's name and its phase.
+version and proposes against it. Each command prints the proposal's name and its phase. An agent that approves needs
+[a role and a rule you confirmed](/docs/roles/#let-an-agent-approve), and a change to a role is [yours alone to approve](/docs/roles/#roles-are-approved-by-you-alone).
 
 ## What becomes of a proposal
 
@@ -111,87 +120,6 @@ applied is not undone: Nemia refuses, and says what to type instead.
 nemia propose --undo hire-a-reviewer-k3x9 -n pipao
 ```
 
-## Roles are approved by you alone
-
-A proposal that changes a Role or a RoleBinding grants access, so only you approve it. An agent never does, whatever its roles, its
-rules.
-
-## Calls no role grants are recorded
-
-Nemia judges every call an agent makes against the roles bound to it, and it records each call no role grants: once per distinct call, on
-the feed as an `Ungranted` event, and counted in the list that `nemia get ungrantedcalls` prints and `GET /api/ungrantedcalls` serves. A factory answers such a call as it always did
-unless you switch its access mode (below). Every caller is granted `get` on health and discovery by the built-in binding `system:discovery`, which
-Kubernetes binds the same way.
-A call made in a run is kept with the run, and any other for 30 days. Your own calls are never judged.
-
-The board lists these calls on its Roles page: in Settings, under Roles for the whole store, and from each factory's Settings for that factory.
-The page also lists the roles and their bindings, with the command word each rule serves beside it. Each call is offered as a rule to add: to a
-role you wrote that is already bound to the caller, or as a new role and binding for it. One press writes it. A call made by an agent that acts
-in no factory is granted in every factory, which the row says before you press.
-
-## A factory can refuse what no role grants
-
-Each factory has an access mode, `record` (every factory starts there) or `refuse`, which only you switch: `nemia access <factory> refuse`, or
-the Access section of the factory's Settings on the board. At `refuse` the api answers a call no role grants with a 403 (reason `ungranted`) and
-still records it; the refusal names the missing grant and how to add it, a Role and a RoleBinding sent with `nemia propose`, or the offer on the
-factory's Roles page. It holds the factory's own team, and the calls made into the factory by callers of other factories. At `record`, nothing changes.
-
-Switching to `refuse` warns and never blocks. Run `nemia access <factory> refuse --dry-run` first: it writes nothing and lists, from the calls no role
-granted, each call that would now be refused, by agent, step or program. The board shows the same list before you confirm, each call offered as a rule
-to add.
-
-## Roles and rules
-
-By default, no agent approves anything. An agent approves a proposal only where the roles bound to it grant two things: the approval
-itself (`create` on the `approve` of proposals), and every change the proposal makes (its verb on its resource and name). This is Kubernetes'
-escalation rule: no one grants by an approval what they don't hold. You write the role and bind it, as you write any role. The rule below
-lets `ada` approve updates to workflows in `pipao`.
-
-```yaml
-apiVersion: nemia/v1
-kind: Role
-metadata:
-  name: ada-approves
-  namespace: pipao
-spec:
-  rules:
-    - resources: [proposals/approve]
-      resourceNames: []
-      verbs: [create]
-    - resources: [workflows]
-      resourceNames: []
-      verbs: [update]
----
-apiVersion: nemia/v1
-kind: RoleBinding
-metadata:
-  name: ada-approves
-  namespace: pipao
-spec:
-  roleRef:
-    kind: Role
-    name: ada-approves
-  subjects:
-    - kind: Agent
-      name: ada
-```
-
-```bash
-nemia apply -f ada-approves.yaml
-```
-
-A role alone approves nothing more than it says. The built-in `admin` role grants the approval of proposals and every write but those on access (`edit` does not answer),
-so an agent bound to it can approve, under a confirmed rule, any proposal that doesn't change a Role or a RoleBinding.
-Only you change roles and bindings, whatever a role says.
-A proposal that gives someone the role a gate names, or takes it from them, needs an approver who holds that role.
-
-The agent approves a proposal only under a rule you confirmed for it, among the rules of its policy. That rule's answer is
-`approve-proposal`. It names the factory, the resources, names, and verbs it covers, whether it accepts a proposal that widens access
-(`widens`), and whose proposals it accepts (`proposedBy`, all agents if empty). You propose and confirm it like any policy rule, with
-`nemia policy propose` and `nemia policy confirm`. The confirm is rejected if the rule reaches beyond the agent's roles, or if they don't
-grant it the approval. So an agent approves a proposal only when all of these hold: its roles grant the approval
-and the change, a confirmed rule covers it, and the agent didn't propose it.
-
 ## The session token
 
 Each session Nemia starts for a step's try gets its own token, `WF_SESSION_TOKEN`, and so does Nemia's own session. The client sends
@@ -199,7 +127,7 @@ it with every request, and the API reads from it who is asking: that agent, in t
 token whose try has ended, or that Nemia never issued, is rejected. So is a request with no token.
 
 When you run `nemia` yourself, it sends a credential that the server keeps for you in its store. The
-[wall](/docs/install/) a session runs behind hides that credential, so a session that drops its token is rejected instead of being taken
+[wall](/docs/machine/#the-wall-around-each-session) a session runs behind hides that credential, so a session that drops its token is rejected instead of being taken
 for you. If you let sessions run without a wall, they can read it and act as you.
 
 ## Sources

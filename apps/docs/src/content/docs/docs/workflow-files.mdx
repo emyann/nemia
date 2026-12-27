@@ -1,0 +1,242 @@
+---
+title: Workflow files
+description: Every key of every kind of node, and the exact rules of settings, output shapes, gates on files and check failures.
+---
+
+A workflow is a folder: a Markdown file for each node, and the page WORKFLOW.md. This page lists what each may say. For what they are for,
+read [Workflows](/docs/workflows/) and [Nodes](/docs/nodes/).
+
+## Every file
+
+Every file starts with `kind`, which says what the file is. A file with no `kind` is refused. Each kind takes its own keys, and any
+other key is refused by name, before anything is spent (`packages/agent-orchestrator/src/workflow/step-file.ts`).
+
+| Kind        | What it is                                 | Its keys                                                                                                                                                                               |
+| ----------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `step`      | a session with an agent                    | [the keys of a step](#the-keys-of-a-step) and [the session keys](#the-session-keys)                                                                                                    |
+| `condition` | picks a route                              | `routes` and `route`, `consumes`, `gate`, `produces`, `output`, `view`, `gateView`, `tally`, and [the session keys](#the-session-keys) a judge needs                                   |
+| `workflow`  | starts a run of another workflow           | `workflow`, `consumes` (what it hands that run), `brief` and `forEach`                                                                                                                 |
+| `card`      | acts on cards                              | `relabel` or `forEach`                                                                                                                                                                 |
+| `command`   | runs a shell line                          | `run`, `agent` (the caller it acts as), `consumes`, `produces`, `output`, `view`, `gateView`, `retries`, `checkFailurePolicy`, `deadlineSeconds`, `memory`, `memoryRequest` and `gate` |
+| `wait`      | waits on conditions                        | `waitsFor`                                                                                                                                                                             |
+| `join`      | waits for the runs a workflow node started | `after` alone, which names one workflow node with a `forEach`                                                                                                                          |
+
+Every kind takes `after`, and every kind but `join` takes `place`:
+
+| `place`  | Where the node works                             |
+| -------- | ------------------------------------------------ |
+| `git`    | on branches of a repository                      |
+| `folder` | in folders the run makes, with no git repository |
+
+`place` is required on every kind but `wait` and `join`: a file without it is refused, and so is a workflow that mixes the two.
+
+Below the frontmatter, a `command`, a `wait` and a `join` hold no text. A `condition`, a `workflow` and a `card` need some, and so does a
+`step` unless its agent has instructions of its own.
+
+## The keys of a step
+
+| Key                  | What it says                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `produces`           | the handoff the step makes: what its `output` schema describes. One step produces each handoff                                                                      |
+| `consumes`           | the handoffs the step reads. It starts once their producers have finished, so the order of a workflow follows from what its steps hand on                           |
+| `after`              | steps that must finish first where nothing is handed on. A step that already waits on one through a handoff is refused if it names it too                           |
+| `resume`             | an earlier step whose session this one continues, instead of starting a new one. It waits on that step                                                              |
+| `writable`           | the other folders of the factory this step may write, by name. Every other step only reads them                                                                     |
+| `reads`              | what the step may read of the store: `inbox`, the cards waiting to be started, or `costs`, what recent runs of its workflow cost                                    |
+| `slot`               | `none` when the run takes none of the places for runs at work. Only for a workflow of one step, one that watches other runs                                         |
+| `check`              | a command that measures the work ([Checks](/docs/checks/))                                                                                                          |
+| `checks`             | several named checks, each with its command (`run`) or a condition it waits on (`condition`), and the checks it waits on (`after`)                                  |
+| `checkMemory`        | the memory a check asks of the machine, such as `256Mi`                                                                                                             |
+| `retries`            | how many times the run sends the work back on its own after a check refuses it. None by default                                                                     |
+| `checkFailurePolicy` | which exit codes of a check are yours to resolve ([below](#check-failure-policy))                                                                                   |
+| `gate`               | makes a person approve before anything after the step starts ([Gates](/docs/gates/))                                                                                |
+| `output`             | a JSON Schema file beside the step: the fields it signs off with ([Closeouts](/docs/closeouts/#ask-for-more-fields))                                                |
+| `view`, `gateView`   | a file beside the step that lays out its closeout, and one that lays out what its gate shows                                                                        |
+| `tally`              | the fields of its closeout that `nemia stats` counts                                                                                                                |
+| `loop`               | an earlier step to send the work back to. A looping step that `produces:` something hands it to the step it runs again, and the run graph draws it on the loop edge |
+| `rounds`             | how many rounds a loop may run, the first included. 3 by default, so the work goes back twice, then a person decides                                                |
+
+With `place: git`, every step works in a worktree of the run's own. `workspace: base`, which once ran a step in the repository's own
+checkout, is refused when the folder loads. Write a step that works in a worktree and merges in a command of its own.
+
+## The session keys
+
+A step, and a condition that asks a judge, also say how their session runs:
+
+| Key                                                          | What it says                                                                                                                                  |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent`                                                      | who does the work: an agent defined once, in the `agents` folder next to the workflows (see [Agents](/docs/agents/))                          |
+| `skills`, `mcp`                                              | the skills and the MCP servers it adds to its agent's                                                                                         |
+| `harness`                                                    | what runs the session: `claude`, `codex`, or `a2a:<name>` for a [remote agent](/docs/a2a/)                                                    |
+| `model`, `effort`                                            | the model, and how hard it thinks                                                                                                             |
+| `context`                                                    | the session's context window, such as `200k`. The model's whole window by default                                                             |
+| `codeMode`, `tracing`                                        | [Code Mode](/docs/agent-files/#code-mode-experimental) and [tracing](/docs/agent-files/#tracing), each `true` or `false`, on Claude Code only |
+| `permissionMode`, `tools`, `allowedTools`, `disallowedTools` | Claude Code's fence, written in the step's `claude:` block, under `fence` ([Agent files](/docs/agent-files/#how-a-value-is-written))          |
+| `sandbox`                                                    | Codex's fence, written in the step's `codex:` block, under `fence`                                                                            |
+| `denials`                                                    | `fail` when a session that was denied a call must wait for you instead of passing its work on. On Claude Code only                            |
+| `remote`                                                     | `true` to open the session to claude.ai, where anyone signed in to the account can drive it. On Claude Code only                              |
+| `deadlineSeconds`                                            | how long a session may run before Nemia stops it                                                                                              |
+| `memory`, `memoryRequest`                                    | the most memory a session may use, and what it asks of the machine, such as `4Gi`                                                             |
+| `budget`                                                     | caps what all of the step's tries may cost together, in dollars ([Budgets](/docs/budgets/))                                                   |
+
+## The keys of a condition
+
+`route` says how a condition answers, and its `routes` says where each answer goes, in the same file. `routes` maps each answer to the
+node or nodes it starts, or to `end` to end the run:
+
+```md
+---
+kind: condition
+place: git
+routes: { web: build-web, docs: [write-docs, notes], skip: end }
+route: { from: scope.surface, table: { web: web, docs: docs, skip: skip } }
+---
+
+Send the work to whoever builds it.
+```
+
+The condition reads the field `scope.surface` of the handoff `scope`, so it waits on the step that produces it. A node a route starts
+waits on the condition without saying so, and a node no route starts runs whatever the answer.
+
+## How a value is written
+
+The frontmatter is YAML, and every value is read as the text you wrote. Quote a value that contains `: ` or ` #`, or that starts with
+a character YAML treats specially (such as `[`, `{`, `*`, `&`, or `-`), as in `check: "grep -q 'status: done' out.md"`. Write a long or
+multi-line check as a literal block: `|-`, with the command indented on the lines below it:
+
+```md
+---
+kind: step
+place: git
+consumes: implement
+check: |-
+  npm run typecheck &&
+  npm test -- --grep "review: findings"
+gate: true
+---
+```
+
+A key that takes a list, such as `consumes`, accepts both `plan, design` and `[plan, design]`.
+
+## The page, WORKFLOW.md
+
+The folder's WORKFLOW.md is not a step. Its frontmatter holds `description:`, one line saying what the workflow is for (required: a workflow without one does not start), and `needs:`, the machine needs it has, and `settings:`, the settings its files read; the markdown below is its body, which the board shows and a routing agent reads. A `README.md` is never read.
+
+| Key           | What it says                                                                                                |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| `description` | one line saying what the workflow is for. A workflow without one does not start                             |
+| `needs`       | what the workflow needs of the machine, each with its fix ([This machine](/docs/machine/#what-is-in-place)) |
+| `takes`       | the things a run is handed at its start                                                                     |
+| `handsBack`   | the things a run hands back to whoever started it                                                           |
+| `suggests`    | what could start the workflow                                                                               |
+| `settings`    | the settings its files read                                                                                 |
+
+### What a run takes and hands back
+
+```yaml
+takes:
+  intent:
+    description: The intent an intake run settled.
+    optional: true
+handsBack: [merged-change]
+```
+
+A take is a thing a node reads by name with `consumes:`. Whoever starts the run hands it. A take that is not `optional` must be handed. An
+optional take may be left out, but a node that has the thing before it must hand it. `handsBack:` lists what a run of the workflow hands back to
+whoever started it, things its nodes make, whether or not a node of it reads them too. A thing a node makes that nobody reads must be listed there. A node that starts another workflow hands it what it `consumes:`, and a `forEach:` node hands each item's run the same.
+
+Nemia checks this when it loads the workflow, before any run starts, and each refusal says the line to write or delete. It refuses a node that
+reads something a route can skip, something made that nobody reads and the page does not hand back, a branch answer that goes nowhere, a take
+that no node reads, and a node that hands a workflow too little or too much. The refusal shows on the workflow's page on the board and in
+`nemia get workflows`. A workflow with a required take cannot be started by `nemia start`: start it from a workflow node that hands it.
+
+### What starts it
+
+The page can also suggest what starts the workflow, at most one time and one card label:
+
+```yaml
+suggests:
+  - kind: time
+    cron: '0 16 * * 5'
+    brief: Write the notes of what was merged this week.
+  - kind: cards
+    labelSelector: kind=release
+```
+
+A suggestion starts nothing by itself. When an add-on brings the workflow to your factory, `nemia factory upgrade` shows each suggestion with the command that accepts it, `--accept <name>`, which writes the start in the same upgrade as the workflow. Its `--dry-run` also lists what the workflow relies on, such as a repository or an MCP server, and says which of these your factory lacks.
+
+## Settings
+
+The page declares each setting its files read, with its type (`string`, `number` or `boolean`), what it is for, and a default:
+
+```yaml
+settings:
+  github:
+    type: boolean
+    description: whether the factory checks and lands its work on GitHub
+    default: false
+    group: Landing
+```
+
+A setting may also name a `group`, a heading the board reads it under. Every place that declares one setting names the same group, or none.
+
+A step file reads one as `${{ settings.github }}`, in its frontmatter or its body. The factory's value is written in when the workflow loads, so a run you start takes the values the factory holds then, and a run keeps the values it started with. A setting the page doesn't declare is refused, and so is a factory value of another type: `nemia edit factories/<factory>` mends it. To choose written text, `${{ case(settings.github, 'github', '') }}` gives its first text where the boolean is true and its second where it is false, and the lines `${{ if settings.github }}`, `${{ else }}` and `${{ end }}`, each alone on its line, keep only the passage between them that applies.
+
+A workflow may also read `${{ factory.repository }}`, which is true where the factory works on a repository. It takes the same forms as a setting, and a step uses it to run in folders where there is no repository: `place: ${{ case(factory.repository, 'git', 'folder') }}`. A factory with no repository can start a workflow written that way. A workflow whose steps work on a repository is refused there, with the line that adds one.
+
+## Output shapes
+
+A field of a step's `output` can name a
+shape instead of a schema, `{ "x-shape": "<shape>", "description": "…" }`. The run expands the shape to its schema before the harness
+reads it, and the board displays the field as that shape:
+
+- `questions`: questions a person answers by choosing among options, on the board or with `nemia retry --message`.
+- `budgets`: the spending caps a gated step proposes for the steps after it ([Budgets](/docs/budgets/#set-them-at-a-gate)).
+- `link`: a URL, or null for none, shown as a link.
+- `commit`: a commit hash, or null for none, shown as the commit.
+- `asks`: what a gated step needs of you besides a yes ([Gates](/docs/gates/#what-a-gate-can-ask-you)).
+- `changes`: changes to cards or definitions that a card node carries out ([a list of changes](/docs/triggers/#a-list-of-changes)).
+- `parts`: the parts a workflow node starts a run for, one each ([what a routing workflow does](/docs/triggers/#what-a-routing-workflow-does)).
+
+## A gate on files
+
+A gate can ask for a yes on each file the run changed ([Gates](/docs/gates/#ask-about-each-file)):
+
+```yaml
+gate:
+  files:
+    paths: [docs/**, '*.md']
+    changes: [modified, removed]
+```
+
+The gate goes on a step outside a loop. Two limits to know:
+
+- The gate stops the run, not a merge made another way. sdlc's landing merges only the commit whose files you accepted. If you merge the
+  branch by hand, or with a landing of your own that doesn't check that commit, a file changed after your yes can still land.
+- A renamed file counts as one removed and one added. If you leave out `added`, the new path lands without being asked about.
+
+## Check failure policy
+
+A check can also declare which exit codes mean a failure only you can resolve, such as a tool that isn't signed in. This is its check
+failure policy. It works like a Kubernetes Job's pod failure policy: rules are read in order, and the first one that matches decides.
+On such an exit code, the run doesn't retry on its own and uses up no try. The step waits for you, and once you have resolved it,
+`nemia decide` offers to run its check again.
+
+This one leaves exit code 78 to you:
+
+```yaml
+check: npm test
+retries: 2
+checkFailurePolicy:
+  rules:
+    - action: FailStep
+      onExitCodes:
+        operator: In
+        values:
+          - 78
+```
+
+## Sources
+
+This page is based on `packages/agent-orchestrator/README.md` (_The format_, _The closeout_, _The check_, _Trying again_, _A gate_), and on
+`packages/agent-orchestrator/src/workflow/step-file.ts` and `packages/agent-orchestrator/src/check/check-policy.ts`.

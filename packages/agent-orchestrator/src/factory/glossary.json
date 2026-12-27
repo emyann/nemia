@@ -133,7 +133,7 @@
       "type": "HarnessSettings",
       "see": {
         "label": "Factories",
-        "href": "/factories/#its-harness-settings"
+        "href": "/factory-file/#harness-settings"
       }
     },
     {
@@ -320,7 +320,7 @@
       "type": "TreeMerge",
       "see": {
         "label": "Moving onto sdlc from another template",
-        "href": "/sdlc/#moving-onto-it-from-another-template"
+        "href": "/sdlc-upgrades/#moving-onto-it-from-another-template"
       }
     },
     {
@@ -384,7 +384,7 @@
       "type": "RepoOnTarget",
       "see": {
         "label": "Factories",
-        "href": "/factories/#move-it-to-another-store"
+        "href": "/move-a-factory/"
       }
     },
     {

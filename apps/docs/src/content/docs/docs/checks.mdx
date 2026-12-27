@@ -1,0 +1,68 @@
+---
+title: Checks
+description: A check is a command that decides whether a step passed. What each exit code means, and how a run tries again.
+---
+
+A check is a command Nemia runs once a step says it is done. The run doesn't take the agent's word for it: the command decides.
+
+```snippet
+packages/agent-orchestrator/wf-examples/fanout/integrate.md
+```
+
+It runs after the step signs off, in the step's own workspace:
+
+| The command     | The step shows   | What happens next                                                           |
+| --------------- | ---------------- | --------------------------------------------------------------------------- |
+| exits 0         | `verified`       | the next step starts                                                        |
+| exits otherwise | `failed (check)` | nothing that waits on the step runs                                         |
+| isn't set       | `unverified`     | the next step starts, and nobody mistakes this one for one that was checked |
+
+The board shows what the command printed.
+
+<div class="board">
+
+![The output of a check on the board, with sample data: the last lines of a test run, one of which failed, with a search field and buttons to earlier lines](../../../../../web/test/approved/run-checkoutput--the-end.png)
+
+</div>
+
+## What counts as a verdict
+
+The command comes from the folder as it was when the run started, frozen on the run's record. A check added to the folder later, even
+by a step, never reaches the run. Only a check that finished counts as a verdict on the work. A check killed at its deadline, or
+stopped, says nothing about the work, and you can run it again with `--recheck`.
+
+## Try again
+
+When a check fails a step, `retries` sets how many times the run sends the work back on its own. It continues the same session and
+tells it why.
+
+```md
+---
+kind: step
+place: git
+after: docs, tests
+check: npm test
+retries: 2
+---
+```
+
+You can also retry a step yourself:
+
+```sh
+nemia retry <run> <step> --message "…"     # continue its session, with your words
+nemia retry <run> <step> --fresh           # start again in a new session
+nemia retry <run> <step> --model <model>   # the same, on another model
+nemia retry <run> <step> --recheck         # run its check again, and nothing else
+```
+
+## When it isn't the work
+
+A check can fail for reasons unrelated to the work: the machine ran out of memory, or a test is flaky. In that case, the continued
+session changes nothing and signs off as before, and the run runs the check again, up to the `retries` limit. If the session instead
+signed off blocked, with nothing committed since the check failed, you can run that check again with `nemia retry --recheck`. The run
+compares the commit the check judged with the branch's current commit, and accepts the result only if they match.
+
+A check can also say which exit codes mean a failure only you can resolve, such as a tool that isn't signed in. The run then waits for
+you instead of trying again: see [the check failure policy](/docs/workflow-files/#check-failure-policy).
+
+A step whose task the engine has no record of shows `lost`, and the run reads as failed. There is no session left to continue, so `nemia retry <run> <step> --fresh` starts it again in a new one.

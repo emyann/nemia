@@ -1,0 +1,86 @@
+---
+title: Move a factory
+description: Move a factory from one store to another, such as from your laptop to a server - what goes with it, and what stays.
+---
+
+You can move a factory from one store to another, such as from your laptop to a server, without a shell on either machine. Each store
+is a [context](/docs/server/#a-client-of-another-machine) in `nemia config`.
+
+```bash
+nemia config get-contexts                  # the stores you can reach
+nemia factory move shop --to vps           # from the current one to vps
+nemia factory move shop --from local --to vps \
+  --volume shop=https://example.com/me/shop.git --volume notes=/srv/notes
+```
+
+`--to` names the destination store, and `--from` the store
+the factory is in now (by default, the current context). Both daemons must run the same release as your client: upgrade an older one first.
+
+A factory with add-ons is refused: detach them, move it, and attach them again on the target ([attach an add-on](/docs/attach-an-add-on/#detach-it)).
+
+## What moves
+
+- Its file, with the template and version it was applied with, and its settings. So a later `nemia factory upgrade` on the target still
+  does a three-way merge against the original base.
+- Its folder: its tree with every edit made to it, its MCP servers, its harness settings, its schedules, its cost lines,
+  and its revisions policy.
+- Its open cards that no run has started. Each is created on the target without `repo:`, `from:`, and `queued:`, so none starts until
+  you trust the factory there. Each card's text ends with a line naming the card it was on the source. `--cards stay` leaves them all
+  behind.
+
+## What stays
+
+These stay on the source: its runs, the cards runs were started from, and its folder's proposals, which refer to the
+source's runs and callers.
+
+The source keeps its factory, untouched, until you delete it there. Until then, both stores have it, and both may run its schedules.
+
+## Say where each volume is
+
+- **`--volume <name>=<url|path>`** gives a volume something else on the target. Name the volume by its name, as
+  `nemia get volumes -n <factory>` lists them, or by its path on the source if it has no name. Whether it is read-only or writable
+  comes from the volume itself, never from the flag.
+- **Repositories** (writable volumes) are cloned on the target from their origins. For one with no origin, or one you'd rather take
+  from elsewhere, give it a git URL or a folder of the target with `--volume`. A repository with neither is rejected, with the flag to
+  use.
+- **Read-only volumes** keep their path if the target accepts it, judged the way `nemia apply -f volume.yaml -n <factory>` judges one there. If it doesn't,
+  the move is rejected, with the `--volume <name>=<path>` to use. A folder
+  inside the target's store is rejected just as `nemia apply -f volume.yaml -n <factory>` would reject it there, including a clone another factory
+  works on: mount a folder outside the store. A read-only volume given a git URL with `--volume` is cloned on the target, as
+  `nemia factory add --volume <url>:ro` clones one.
+
+## After the move
+
+- **Nothing is written on the target** if the move is rejected or fails partway: no file, no folder, no card. A repository already
+  cloned may stay on disk, and a second try reuses it.
+- **The move never trusts the factory.** Run `nemia factory trust <name>` in the target's context once you have reviewed what it
+  trusts.
+- **MCP server sign-ins don't move.** A server's token is kept in the runtime's or the harness's own store, on the machine whose
+  daemon signed in, not in the factory's folder. On the target, click _Sign in_ on the server's row again
+  ([from a remote browser](/docs/server/#signing-in-from-a-remote-browser) if the daemon runs on a server).
+
+```bash
+nemia config use-context vps
+nemia factory trust shop                   # once you have reviewed what it trusts
+nemia config use-context local
+nemia delete factories/shop                # once you no longer need it there
+```
+
+## From an agent
+
+An agent connected to both stores' [MCP ports](/docs/operate-through-mcp/) moves a factory in four steps. It needs a shell:
+
+1. On the source, `factory_export` answers a link and the `curl` command that saves the export to a file. The link works once, for ten
+   minutes.
+2. The agent runs the command.
+3. On the target, `upload_link` for the namespace `default` answers a second command. The agent runs it to send the file, and gets the
+   file's id.
+4. On the target, `factory_import` creates the factory from that id, with a value for each volume that needs one.
+
+The rules above apply here too. If the import is rejected, fix the cause and call `factory_import` again with the same id. Delete the saved
+export when you are done: it holds the factory's whole folder.
+
+## Sources
+
+This page is based on `packages/objects/src/commands-factories-move.ts`, `packages/objects/src/factory-move.ts`, and
+`packages/agent-orchestrator/src/factory/servers/sign-in.verb.ts`.

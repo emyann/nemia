@@ -1,0 +1,99 @@
+---
+title: Nodes
+description: The seven kinds of node a workflow is made of, each shown as a short file you can copy.
+---
+
+A [workflow](/docs/workflows/) is a folder of Markdown files, and each file is a node. The `kind` on its first line says what the node
+does. There are seven. The first runs an agent. The others route, start, file, run a command or wait, and only a condition that asks a
+judge runs an agent too.
+
+<div class="board-top" style="--height: 470">
+
+![The nodes of a workflow on the board, with sample data: three steps with their agents and budgets, a condition with its routes, a node that waits, and one that starts other runs](../../../../../web/test/approved/pages-workflow-steps--wide.png)
+
+</div>
+
+These files come from Nemia's own templates and examples. The part between the `---` lines sets the node up. The text below it is what an
+agent is asked to do. In a condition, a workflow or a card node, it says what the node is for. A command, a wait and a join hold no text.
+
+## Step
+
+A step is a session with an agent. The text is its brief, and `output` names the fields it signs off with.
+
+```snippet
+packages/templates/sdlc/workflows/front-door/answer.md
+```
+
+This one names no agent, so the factory [hires one](/docs/factories/#hires) into it. A step can also have a [check](/docs/checks/), a
+[gate](/docs/gates/) and a [budget](/docs/budgets/). `${{ settings.… }}` reads a [setting](/docs/workflows/#its-settings) of the factory.
+
+## Condition
+
+A condition picks what runs next. `route` says how it answers, and `routes` where each answer goes.
+
+```snippet
+packages/templates/sdlc/workflows/build/next.md
+```
+
+This one reads a field an earlier step signed off with. A condition can also run a script, or ask a judge: a session that only reads.
+See [Conditions](/docs/conditions/).
+
+## Workflow
+
+A workflow node starts a run of another workflow, right away. The new run goes on by itself.
+
+```snippet
+packages/templates/sdlc/workflows/front-door/to-build.md
+frontmatter
+```
+
+With `brief: card`, the new run is given the card this run started from. With `forEach`, the node starts one run for each item of a list.
+
+## Card
+
+A card node files or changes [cards](/docs/cards/), or sends the run's own card back to the inbox.
+
+```snippet
+packages/templates/sdlc/workflows/build/file-cards.md
+```
+
+## Command
+
+A command node runs one shell line, with no session. It acts as an agent, the one it names or the one the factory
+[hires](/docs/factories/#hires) into it: its calls to Nemia are judged by that agent's [roles](/docs/roles/).
+
+```snippet
+packages/templates/add-ons/accept-files/steps/accept-files.md
+```
+
+This one runs `true`, which does nothing: it is there for its gate, which asks you about the files the run changed.
+
+## Wait
+
+A wait node holds the run until each condition it names is true. It costs nothing while it waits.
+
+```snippet
+packages/templates/add-ons/github-landing/steps/land.md
+```
+
+Something else writes those conditions, such as a [program](/docs/write-a-program/) that follows your CI.
+
+## Join
+
+A join waits for all the runs a workflow node started, then hands on what each one concluded.
+
+```snippet
+packages/agent-orchestrator/wf-examples/join/join.md
+```
+
+Here `split` is a workflow node with a `forEach`. See [a join's rules](/docs/triggers/#what-a-routing-workflow-does).
+
+## What runs first
+
+Nodes have no numbers. What each one reads and waits on gives the order:
+
+- `produces` names what a node hands on.
+- `consumes` lists what it reads. It starts once the nodes that make those things have finished.
+- `after` names nodes to wait for when nothing is handed on.
+
+Nodes that wait on nothing between them run side by side. [Workflow files](/docs/workflow-files/) lists every key of every kind.

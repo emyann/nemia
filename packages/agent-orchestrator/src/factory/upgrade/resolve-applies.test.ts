@@ -135,6 +135,27 @@ test('one file of a workflow conflicts while its page moves in the release to de
   assert.match(textIn(tree, review), /memoryRequest: 8Gi/);
 });
 
+test('a workflow whose step holds `run: true`, a boolean, resolves: proposed as the word the loader reads', async () => {
+  vi.spyOn(console, 'log');
+  const dir = await applied('worded-run');
+  const tree = treeDir(ROOT, 'worded-run');
+  const accept = 'workflows/dev/accept.md';
+  fs.writeFileSync(path.join(tree, accept), '---\nkind: command\nafter: review\nplace: git\nagent: shipper\nrun: true\n---\n');
+  setKey(tree, 'workflows/dev/review.md', 'memoryRequest', '4Gi');
+  released(dir);
+  setKey(dir, 'workflows/dev/review.md', 'memoryRequest', '8Gi');
+  const decided = await resolvedAndApproved('worded-run');
+  for (const proposal of decided) assert.equal(proposal.status.phase, 'applied', proposal.status.message);
+  const merged = await reconciled(templated('worded-run'));
+  assert.equal(merged.version, '0.2.0', JSON.stringify([merged.conditions, merged.upgrade]));
+  const [run] = decided.flatMap((p) =>
+    p.spec.objects.flatMap((o) =>
+      (o.spec as { nodes: { name: string; keys: { run?: unknown } }[] }).nodes.filter((n) => n.name === 'accept'),
+    ),
+  );
+  assert.equal(run?.keys.run, 'true');
+});
+
 /** The reviewer's result schema `at` under `dir` with a field that asks for the shape `shape`, written where the file is read-only too. */
 const shapedSchema = (dir: string, at: string, shape: string) => {
   const file = path.join(dir, at);
@@ -239,6 +260,5 @@ test('a choice that names a result schema the merged files do not hold is refuse
     assert.ok(remedies?.some((one) => one.name === 'Give the text'));
     return true;
   });
-  const kept = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'unnamed'), 'utf8'));
-  assert.equal(kept.proposals, undefined, 'nothing is proposed');
+  assert.equal(fs.existsSync(resolutionsFile(ROOT, 'unnamed')), false, 'nothing is proposed, and no choice is recorded');
 });

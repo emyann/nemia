@@ -611,6 +611,22 @@ const releaseOn = (root: string) =>
     }).pipe(Effect.flatMap((record) => claudeTakenBack('release', session.sessionId, record)))) satisfies NonNullable<RunnerOps['release']>;
 
 /**
+ * The holder's `transcript`: read by the session's name, as its run file says its Claude Code's id and its folders, or by that id, its
+ * folders read off the run file of `name` where the caller gives it.
+ */
+const transcriptOn = (root: string) =>
+  ((sessionId, after, name) =>
+    Effect.tryPromise({
+      try: () => {
+        const asked = readRun(filesOf(root, sessionId).run);
+        const held = asked ?? (name === undefined ? undefined : readRun(filesOf(root, name).run));
+        const id = asked === undefined && held !== undefined ? sessionId : held?.sessionId;
+        return readTranscript(id ? claudeTranscriptFile(id, foldersOfRun(held)) : undefined, after, claudeTranscriptEvents);
+      },
+      catch: failed('transcript'),
+    })) satisfies NonNullable<RunnerOps['transcript']>;
+
+/**
  * The refusal of an interrupt of session `name`, which is not answering: there is no turn to end.
  * @param name The session's name.
  * @param run Its run file as read, or undefined where it is no attached session.
@@ -668,15 +684,7 @@ const opsOf = (
         catch: failed('logs'),
       }),
     inUse: (name) => Effect.sync(() => inUseIn(readRun(filesOf(root, name).run)?.cgroup)),
-    transcript: (name, after) =>
-      Effect.tryPromise({
-        try: () => {
-          const held = readRun(filesOf(root, name).run);
-          const id = held?.sessionId;
-          return readTranscript(id ? claudeTranscriptFile(id, foldersOfRun(held)) : undefined, after, claudeTranscriptEvents);
-        },
-        catch: failed('transcript'),
-      }),
+    transcript: transcriptOn(root),
     interrupt: (session) =>
       Effect.tryPromise({
         try: async () => {

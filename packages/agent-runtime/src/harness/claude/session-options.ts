@@ -9,8 +9,8 @@
  * an HTTP server (`sdk.d.ts:1466-1482`), and nor is `headersHelper`, which Claude Code documents and `withTokenHelpers` lays on a server
  * signed in to by a code, so the cast is what lets them through and no typecheck reads it. What it does is measured rather
  * than typed: on 0.3.308, and again on 0.3.316 (its schema re-read unchanged on 0.3.322, 0.3.323, 0.3.325,
- * 0.3.333, 0.3.336, 0.3.337, 0.3.353 and 0.3.354), the SDK's own schema for an http server declares `oauth` and the server comes back
- * with it echoed on
+ * 0.3.333, 0.3.336, 0.3.337, 0.3.353, 0.3.354 and 0.3.358), the SDK's own schema for an http server declares `oauth` and
+ * the server comes back with it echoed on
  * `McpServerStatus.config` (`seam.ts`, `docs/harness.md`). An SDK
  * that renamed the field would break every sign-in silently — the server would simply come back `needs-auth` for ever — so it is
  * re-measured at each bump, not carried.
@@ -259,7 +259,7 @@ export const attachedOptions = (r: SpawnRequest) => {
     strictMcpConfig: true,
     ...askedOf(r),
     /**
-     * What is left of Claude Code's command line: `config.claude`'s own flags, and the two the Agent SDK 0.3.354 has no `Options`
+     * What is left of Claude Code's command line: `config.claude`'s own flags, and the two the Agent SDK 0.3.358 has no `Options`
      * for — `--no-chrome`, because Claude in Chrome, switched on by a user setting (`claudeInChromeDefaultEnabled`), connects even in
      * a strict session, and a session that needs a browser names one in `mcp` or its checkout's `.mcp.json`; and `--worktree`. Looked
      * for in `sdk.d.ts` and not there; everything else a task gives here is a flag only Claude Code has. Look for an `Options`
@@ -268,7 +268,7 @@ export const attachedOptions = (r: SpawnRequest) => {
      * `--autocompact` beside them for the one task that cannot carry `autoCompactWindow`: where `config.claude.settings` is a
      * file's path there is no settings object of ours to put the window in, and the runtime rewrites no settings file
      * (`memorylessSettings`). The two reach the same window, measured on 0.3.270 against the real Claude Code and carried, both
-     * options still there on 0.3.354: 150000 asked each
+     * options still there on 0.3.358: 150000 asked each
      * way gave `rawMaxTokens: 150000`, where a session asked for neither got the model's 200000.
      */
     extraArgs: {

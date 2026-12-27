@@ -53,7 +53,7 @@ const resolutionProposed: ResolutionProposed = (factory, owned, title, body) =>
     if (caller.kind === 'refused')
       return yield* Effect.fail(
         new Conflict({
-          message: `The session token in WF_SESSION_TOKEN is refused (${caller.reason}). Nothing was proposed; your choice is kept.`,
+          message: `The session token in WF_SESSION_TOKEN is refused (${caller.reason}). Nothing was proposed, and this choice was not recorded.`,
           details: { kind: 'Factory', name: factory, causes: [{ reason: caller.reason }], remedies: sessionFixes() },
         }),
       );

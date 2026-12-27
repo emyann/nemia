@@ -119,11 +119,14 @@ export type Located = {
   readonly remote: boolean;
 };
 
+/** How a `fetch` that was answered ended: the remote was read, or there was none to read. */
+export type FetchEnded = 'no-upstream' | 'fetched';
+
 /**
  * What `fetch` answers once it has read the remote branch the base branch follows, no file of any folder moved: `fetched`;
  * `no-upstream`, it follows none; or `unfetched`, the remote could not be read, `message` saying its words and what to do.
  */
-export type Fetched = { readonly state: 'no-upstream' | 'fetched' } | { readonly state: 'unfetched'; readonly message: string };
+export type Fetched = { readonly state: FetchEnded } | { readonly state: 'unfetched'; readonly message: string };
 
 /**
  * What `make` answers: the directory a step works in, its line of work, the paths a fan-in merge left conflicted, and notes for the run's

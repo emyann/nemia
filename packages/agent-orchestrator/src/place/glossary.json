@@ -111,6 +111,15 @@
       }
     },
     {
+      "term": "Fetch ended",
+      "meaning": "how a fetch of the base branch's remote that was answered ended: it was read, or the branch follows none.",
+      "type": "FetchEnded",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "a reading of the remote when it is fetched, kept nowhere"
+      }
+    },
+    {
       "term": "Follow stopped",
       "meaning": "why a follow of a checkout moved nothing: its branch was left as it is, or its remote could not be read.",
       "type": "FollowStopped",

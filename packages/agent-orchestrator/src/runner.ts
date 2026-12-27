@@ -447,7 +447,7 @@ export { CHECK_OUTPUT, LOGS, recordOf } from './object/commands.verb.ts';
 export { stepTold, stepTries, stepTry } from './object/run.verb.ts';
 export { STATS } from './stats/commands.verb.ts';
 export { BASE_FILE } from './base-file/base-file.verb.ts';
-export { type FetchMemo, fetchMemo } from './repository/fetched.verb.ts';
+export { type FetchMemo, fetchMemo } from './repository/fetched.store.ts';
 export {
   REPOSITORY_COMMITS,
   REPOSITORY_CONTENT,

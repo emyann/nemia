@@ -21,7 +21,7 @@ import type { PlaceService } from '../place/place.store.ts';
 import type { StoreRoot } from '../config/root.store.ts';
 import type { StoreConfig } from '../config/config.store.ts';
 import { addFactoryAt, keepSteps, plantRun } from '../../testing.ts';
-import { fetchMemo } from './fetched.verb.ts';
+import { fetchMemo } from './fetched.store.ts';
 import { REPOSITORY_COMMITS, REPOSITORY_CONTENT, REPOSITORY_FILES, REPOSITORY_LINES, REPOSITORY_SEARCH } from './repository.verb.ts';
 
 const DATA = scratch('wf-repository-');

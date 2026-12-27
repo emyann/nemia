@@ -35,7 +35,7 @@ import { isRepositoryRun } from '../record/record.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { refusedPath } from '../resource/files.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
-import { freshened, freshnessOf } from './fetched.verb.ts';
+import { freshened, freshnessOf } from './fetched.store.ts';
 import { contentAddress, cutAt, isTextFile, pageToken, pageTokenRead, repositoryAsked, runBranchRead } from './repository.ts';
 
 /** How long the place may take over one question of a read, in milliseconds. */

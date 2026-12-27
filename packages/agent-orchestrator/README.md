@@ -4248,7 +4248,7 @@ nothing uncommitted is served and no checkout moves (`src/repository/repository.
   says the commit it read, and a later page stays at it whatever the branch does since (`repositoryAsked`,
   `contracts/repository-asked.contract.ts`).
 - **How fresh.** A read of the base branch first fetches it from the remote it follows, at most once a minute for a repository
-  (`fetchMemo`, `src/repository/fetched.verb.ts`), and moves no branch but its remote's mark. The answer says when it was last fetched, and
+  (`fetchMemo`, `src/repository/fetched.store.ts`), and moves no branch but its remote's mark. The answer says when it was last fetched, and
   why it could not be where the remote did not answer: it is then read from the copy as it stands. No other ref is fetched.
 - **Who may.** Each read is a resource of its own beside the volume, `volumes/files`, `volumes/files/content`, `volumes/search` and
   `volumes/commits`, all in the built-in `view`. A clone two factories share is one repository: a ref of either is read through both.
@@ -5589,7 +5589,7 @@ holding a concurrency slot forever.
 | `src/gate-files/gate-file.verb.ts` | one file a gate asks a yes for, as it is at one of the two commits the gate compared, asked of the run's place (`GATE_FILE`), each reason it is not served refused in its own words: the api calls it by its name, and no command says it |
 | `src/base-file/base-file.verb.ts` | one file of a run's repository as it was at the run's recorded base, asked of its place (`BASE_FILE`, the place's `read`), each reason it is not served refused in its own words: the api calls it by its name, and no command says it |
 | `src/repository/repository.verb.ts` | the reads of a factory's repository at one commit: its files, a file's lines or bytes, the lines that match and the log, each asked of the place and refused by its cause (`REPOSITORY_FILES`, `REPOSITORY_LINES`, `REPOSITORY_CONTENT`, `REPOSITORY_SEARCH`, `REPOSITORY_COMMITS`) |
-| `src/repository/fetched.verb.ts` | when each repository's base branch was last fetched, and the fetch asked for one not fetched in the last minute, once for the reads that come together (`fetchMemo`, `freshened`) |
+| `src/repository/fetched.store.ts` | when each repository's base branch was last fetched, and the fetch asked for one not fetched in the last minute, once for the reads that come together (`fetchMemo`, `freshened`) |
 | `src/file-before/file-before.store.ts` | the files of a step's closeouts with their pairs laid on them (`filesPaired`), the facts read off the step's folder and asked of the run's place |
 | `src/file-before/file-before.verb.ts` | a step's tries with the pairs of the files their closeouts named (`pairedTries`): what the api's read of a step serves where its files are asked |
 | `src/artifacts/artifacts.store.ts` | the files a step hands over, copied out of its workspace (`collectArtifacts`), each it named that the run does not have, off the disk alone as the step signs off (`filesLacked`), those there for the step after (`filesHanded`), what its files directory holds (`artifactFiles`) and one file of that directory or of a step's folder, read by its name and never by a path (`artifactFile`, `fileIn`) |

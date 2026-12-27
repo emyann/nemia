@@ -118,13 +118,14 @@ const FRAME_MS = 16;
  * `count` frames, the first one in the same turn as the press: the items `watch` names, and the height of the box `box` names. The page
  * is one `stepped` opened, and its time stands still but for `FRAME_MS` between two reads, so a slow machine misses no part of a move: its
  * clock moves what Motion draws itself, and each animation the browser runs is moved with it, from its start: Motion starts one at the
- * held clock's time, which is ahead of the browser's own.
+ * held clock's time, which is ahead of the browser's own. The clock is held at a time still to come, and runs until it is: that time is
+ * the test's whole timeout away, so no stall between the read and the hold can pass it before the runner ends the test.
  */
 async function pressed(page: Page, press: string, watch: string, box: string, count: number) {
   const session = await page.context().newCDPSession(page);
   await session.send('Animation.enable');
   await session.send('Animation.setPlaybackRate', { playbackRate: 0 });
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + WAITED.timeout);
   const read = (press: string | null) =>
     page.evaluate(
       ({ press, watch, box }) => {

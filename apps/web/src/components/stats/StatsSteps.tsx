@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
+import type { StatsSteps as StatsStepsView } from 'objects';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, Reading, RuleBar, TableAtCut, Rereading } from '@/components/look';
 import { Body, Cell, Column, Label, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
@@ -11,6 +12,9 @@ import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { useStatsView } from '@/lib/useStatsView';
 import { selectedKeyOf, stepRowKeyOf } from '@/lib/statsSteps';
 import { type StepRow, StatsStepPanel } from './StatsStepPanel';
+
+/** A long-lived session of the steps view. */
+type SessionRow = StatsStepsView['sessions'][number];
 
 const MI = 2 ** 20;
 
@@ -141,8 +145,8 @@ function StepsTable({
   );
 }
 
-/** One bar of a chart card: the name, the rule and the figure in text. */
-type Bar = { name: string; figure: string; value: number; reach?: number; tick?: number };
+/** One bar of a chart card: the name, the rule and the figure in text; its `key` where two may share a name. */
+type Bar = { key?: string; name: string; figure: string; value: number; reach?: number; tick?: number };
 
 /** A chart card: its title and aside, then a row for each bar on one axis, or `empty` where there is none. */
 function BarsCard({ title, aside, bars, axis, empty }: { title: string; aside: string; bars: Bar[]; axis: number; empty: string }) {
@@ -164,7 +168,7 @@ function BarsCard({ title, aside, bars, axis, empty }: { title: string; aside: s
         ) : (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {bars.map((bar) => (
-              <li key={bar.name} className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-3">
+              <li key={bar.key ?? bar.name} className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-3">
                 <Body size="small" component="span" className="truncate" title={bar.name}>
                   {bar.name}
                 </Body>
@@ -215,6 +219,47 @@ function memoryBars(rows: readonly StepRow[]) {
   });
   bars.sort((a, b) => b.value - a.value);
   return { bars, axis: Math.max(1, ...bars.flatMap((bar) => [bar.reach, bar.tick ?? 0])) };
+}
+
+/** A session's name in its chart, with its factory where two share the name. */
+const sessionNameOf = (session: SessionRow, sessions: readonly SessionRow[]) =>
+  sessions.filter((one) => one.name === session.name).length > 1 ? `${session.name} · ${session.factory ?? 'no factory'}` : session.name;
+
+/** Memory by long-lived session: the median held in use, reaching to the most, a tick at what it asks; one not measured is left out. */
+function sessionBars(sessions: readonly SessionRow[]) {
+  const bars = sessions.flatMap((session) => {
+    const { askedBytes, inUse } = session.memory;
+    if (inUse.medianBytes === null) return [];
+    const most = inUse.maxBytes ?? inUse.medianBytes;
+    return [
+      {
+        key: JSON.stringify([session.kind, session.factory, session.name]),
+        name: sessionNameOf(session, sessions),
+        figure: `${memoryWord(inUse.medianBytes)} · peak ${memoryWord(most)}`,
+        value: Math.round(inUse.medianBytes / MI),
+        reach: Math.round(most / MI),
+        tick: askedBytes === null ? undefined : Math.round(askedBytes / MI),
+      } satisfies Bar,
+    ];
+  });
+  return bars.sort((a, b) => b.value - a.value);
+}
+
+/** The card of the long-lived sessions, which belong to no step: nothing where none was measured. */
+function SessionsCard({ sessions }: { sessions: readonly SessionRow[] }) {
+  const bars = sessionBars(sessions);
+  if (bars.length === 0) return null;
+  return (
+    <div data-stats-sessions className="min-w-0">
+      <BarsCard
+        title="Memory in use, long-lived sessions"
+        aside="grey: up to its peak · tick: what it asks"
+        bars={bars}
+        axis={Math.max(1, ...bars.flatMap((bar) => [bar.reach, bar.tick ?? 0]))}
+        empty=""
+      />
+    </div>
+  );
 }
 
 /** The two cards under the table. */
@@ -274,8 +319,8 @@ function Head({ span, before }: { span: StatsTabProps['span']; before: { from: s
 
 /**
  * The Steps tab: a table of the steps and their agents, each figure beside the window before, the spend per try and the memory of each
- * step under it, and the selected step's panel beside it where the page has room and under it where it has not. The selected row is the
- * address's `row`. Reads only its own view for the range.
+ * step under it, the memory of the long-lived sessions after them, and the selected step's panel beside it where the page has room and
+ * under it where it has not. The selected row is the address's `row`. Reads only its own view for the range.
  */
 export function StatsSteps({ factory, row, ...asked }: StatsTabProps) {
   const navigate = useNavigate();
@@ -317,6 +362,7 @@ export function StatsSteps({ factory, row, ...asked }: StatsTabProps) {
               <Charts rows={rows} range={range} days={days} />
             </>
           )}
+          <SessionsCard sessions={read.data.sessions} />
         </div>
         {current !== undefined && <StatsStepPanel factory={factory} row={current} range={range} span={span} />}
       </div>

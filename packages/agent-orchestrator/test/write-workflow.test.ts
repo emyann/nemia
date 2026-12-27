@@ -410,7 +410,7 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
           dir,
           devSteps(dir).map((s) => (s.name === 'review' ? { ...s, tally: ['findings', 'nope'] } : s)),
         ),
-      causes: [['FieldValueInvalid', 'steps[review]']],
+      causes: [['FieldValueInvalid', 'steps[review].tally']],
       asLoaded: (dir) => {
         const review = path.join(dir, 'review.md');
         const original = fs.readFileSync(review, 'utf8');

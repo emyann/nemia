@@ -255,7 +255,9 @@ A checkout is refused a store whose pointer names an install, but for `version` 
 (`trialRefusal`, in the CLI's `main` and the api's). Where nothing ticks the store, a command whose work waits on the next pass (`ticks`
 in the command table) starts the daemon before it runs (`ensureDaemon`, `src/demand/demand.verb.ts`): the store's login service where
 one is installed, else the daemon that service would run, detached, into `$WF_ROOT/daemon.log`; the CLI's `main` alone does, since the
-api is the daemon, and Nemia's session turns it off (`NEMIA_DAEMON_START=off`).
+api is the daemon, and Nemia's session turns it off (`NEMIA_DAEMON_START=off`). However it was started, the daemon reads its own log off
+where its own output goes (`daemonLog`, `src/daemon/log.verb.ts`): a file by the runtime's bounded `filePage`, or systemd's journal by
+`journalctl`; `GET /api/daemon/log` serves it a page at a time.
 
 **A journal's bodies** are the runtime's storage: each long text of a line kept once, under the sha256 of its text, resolved on every
 read and removed only by `sweep` (`agent-runtime/src/core/engine/bodies.ts`, `ae sweep`). Where a brief is cut is the orchestrator's
@@ -406,7 +408,7 @@ is `the person, on board-<day>`; from their terminal, `the person, on local`; fr
 **A gate that names a role is judged where it is answered.** `gate: { role: <name> }` asks one more permission of an approval, of its take-back and of a send-back: `create` on `gates/answer` with the role's name in `resourceNames`, as Kubernetes asks an approver of a certificate for `approve` on the named signer. No endpoint serves that resource, so the orchestrator's verbs judge it (`answerJudged`, `gate/answer.verb.ts`), every door alike, against the bindings as they stand then; the run freezes the role's name alone. `admin` does not grant it: the owner holds it by the built-in `system:gates`, anyone else by a binding to a role that names it. The rule against escalation then keeps a non-holder from binding itself or minting a holder's token, and beside it a write that replaces or removes a holder's binding, or the role it names, asks for the same hold (`gatesJudged`); so handing the role on is one whole write of the RoleBinding named as the role, decided by `roleBindOf` (`objects`) for `nemia bind` and the board alike, with no endpoint of its own. A proposal is judged so as it is approved and again as it is written, and a factory's tree, which nobody's hold stands behind, hands no gate at all (`treeAccessOf`, `AccessHandsAGate`). No route, a person's or a condition's own, starts or skips anything past such a gate, and a run that has started keeps the role of each of its gates through a refresh.
 
 **Roles judge access, and no caller grants more than it holds.** There is no route the person alone reaches: `admin` opens every route the
-old owner-only guard closed, and the built-in `edit` and `view` grant none of them (the access resources, `ACCESS_RESOURCES`, and
+old owner-only guard closed, and the built-in `edit` and `view` grant none of them (the access resources, `ACCESS_RESOURCES`, the daemon's log `daemon/log` among them, and
 the writes of the machine, `MACHINE_RESOURCES`, in `objects`' `request-attributes.ts`); the api refuses such a call at every access mode
 unless a role grants it (`adminAlone`). One write no agent makes whatever its roles: letting sessions run with no wall, and taking that
 back (`PUT` and `DELETE /api/wall/bare`, `bareChange`, refused `PersonOnly`). Kubernetes' rule against escalation holds beside it, in the orchestrator's pure

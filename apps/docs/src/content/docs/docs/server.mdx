@@ -90,6 +90,41 @@ Commands about the machine itself always act on the machine you type them on: th
 so it is rejected with a remote context: run it on the server. With a remote context, `nemia upgrade` still upgrades your laptop's
 install. You upgrade the server from your laptop with a different command (see [From another machine](#from-another-machine)).
 
+## Read the server's log
+
+```bash
+nemia daemon log
+```
+
+It prints the last lines the daemon wrote, then the commands that read the lines before and after them. Someone who works through
+[MCP](/docs/operate-through-mcp/) reads the same with the `daemon_log` tool.
+
+The lines come from wherever the daemon's output is kept: the systemd journal, the log launchd writes on macOS, or `daemon.log` in the
+store's folder when a command started the daemon. A daemon you run by hand in a terminal keeps no log.
+
+The log shows the work of every factory, so only the `admin` role reads it. To let someone else read it, apply a role and give it to
+them for the whole store:
+
+```yaml
+apiVersion: nemia/v1
+kind: ClusterRole
+metadata:
+  name: log-reader
+spec:
+  rules:
+    - resources: [daemon/log]
+      verbs: [get]
+---
+apiVersion: nemia/v1
+kind: ClusterRoleBinding
+metadata:
+  name: log-reader
+spec:
+  roleRef: { kind: ClusterRole, name: log-reader }
+  subjects:
+    - { kind: User, name: sam }
+```
+
 ## Signing in from a remote browser
 
 Some sign-ins open a page in a browser that then calls back an address on the machine that asked, such as when a factory's MCP server

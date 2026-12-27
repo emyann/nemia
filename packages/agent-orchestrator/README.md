@@ -4791,6 +4791,15 @@ screen of the board.
   `$WF_ROOT/daemon.log`, waited for up to 60 s and named in one line with `kill <pid>`. It has the service's environment, not the shell's:
   `PORT`, `WF_MAX_CONCURRENT`, `WF_MAX_RUNS` and `OTEL_EXPORTER_OTLP_ENDPOINT` come from `nemia service install --env`. A daemon that ticks is
   left alone; `NEMIA_DAEMON_START=off` starts none, and says so.
+- **The daemon's log is read by the page, however the daemon was started** (`nemia daemon log`, the port's `daemon_log`, `GET
+  /api/daemon/log`; `daemonLog`, `src/daemon/log.verb.ts`): its last lines, 200 unless `limit` says otherwise and 2,000 at most
+  (`DAEMON_LOG_PAGE`), out of 256 KiB at most. The process that answers is the daemon, so it finds the log by its own output and never by
+  what is installed (`daemonLogPlace`, proved by `contracts/daemon-log-place.contract.ts`): systemd's journal where `JOURNAL_STREAM` is the
+  identity of its stdout or stderr, read by `journalctl` under the unit its cgroup names and stopped once the page is full; else the file its
+  stdout is, the store's `daemon.log` or the one launchd writes among them, read by the runtime's `filePage`. A page gives the position of the
+  lines before it and of those to come: the place's digest, then the file's byte or the journal's own cursor, so one kept after the log moved
+  is refused (`daemonLogAsked`, `contracts/daemon-log-asked.contract.ts`). A daemon that prints to a terminal or a pipe has no log to read, and an api beside another daemon
+  names that daemon instead. The log shows every factory's work, so `daemon/log` is an access resource: `admin` reads it, and `view` and `edit` do not.
 - **`nemia service restart` restarts the service's daemon gracefully** (`src/service/restart.verb.ts`), as `nemia service install
   --take-over` and `nemia upgrade` take a daemon over (`takeOver`, `src/service/takeover.verb.ts`): it pauses the store unless a person's
   pause stands, waits up to the timeout for the calls in flight of the daemon's own sessions, sends SIGTERM to the pid it confirmed,
@@ -5636,6 +5645,9 @@ holding a concurrency slot forever.
 | `src/watch/selector.ts` | the feed's selector grammar — pure: the keys a selector may name (`SELECTABLE_KEYS`, the labels and the five reserved, which no label may take: `labelKeysRefusal`), every malformed form refused by name (`selectorsRefusal`), the parse of checked text (`parseSelectors`), what a line offers a selector (`selectableOf`) and whether it is selected (`selects`) |
 | `src/cli/main.ts` | the verbs' table: `main`, which looks up the command in the table and runs it, or prints the help; and the runners of the commands the CLI runs itself (`RUNS`): `wf tick`, `wf up` and `wf watch` — with its liveness (`livenessLines`) — and `wf rm` and `wf prune` |
 | `src/controller/run.verb.ts`, `factory.verb.ts`, `program.verb.ts`, `nemia.verb.ts`, `subscription.verb.ts` | the controllers, one loop and its pace per kind they own (`runController`, `factoryController`, `programController`, `nemiaController`, `subscriptionController`), each calling the pass that stays in its kind's folder; started by `up`, listed in `docs/architecture.md`, *The controllers* |
+| `src/daemon/log.ts` | where the daemon's log is kept and what a read of it is of — pure: the place (`daemonLogPlace`), the unit off a cgroup (`unitOf`), how many lines or the refusal (`daemonLogAsked`), a position's spelling and what `journalctl` is given |
+| `src/daemon/log.store.ts` | what this process sees of its own output (`outputSeen`), and a page of systemd's journal by `journalctl`, stopped once it is full (`journalRead`) |
+| `src/daemon/log.verb.ts` | a page of the daemon's log (`daemonLog`), the machine it reaches given as `DaemonLogHost` |
 | `src/daemon/up.verb.ts` | the daemon's loop, one for its two kinds, the api's process and `wf up`: `up`, which takes the store's lease in its scope and lets it go as the scope closes; `holdUrl`, which writes into the lease where the api serves; and `runMain`, which runs either as the process's command |
 | `src/cli/flags.ts`, `src/cli/start.ts`, `src/cli/runs.ts` | what the CLI's verbs and runners share: the help, a usage refusal, a person's yes; the runners of `wf start` (a brief, or a folder of cards) and `wf inbox add`, which read the files and folders their command line names; and the runners of `wf agents custom`, `wf rm` and `wf prune` |
 | `src/command/commands.verb.ts`, `src/command/entry.verb.ts` | the command table, the in-process CLI's: every entry listed once in `nemia`'s help order (`COMMANDS`, `TABLE`, `RAN`), each defined in its feature's folder (`src/<feature>/commands.verb.ts`: `retry`, `revisions`, `say`, `list`, `cap`, `roster`, `object`, `stats`, `series`, `steps`, `cancel`, `wait`, `forget`, `pause`, `tick`, `watch`, beside `gate`, `inbox`, `labels` and `start`); an entry's two shapes (`Command`, `Ran`) and what the entries share (`checked`, the selector and label flags) |

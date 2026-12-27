@@ -18,6 +18,18 @@ export const consumedOf = (node: Pick<StepSpec, 'consumes' | 'forEach' | 'route'
   return named.filter((thing, i) => named.indexOf(thing) === i);
 };
 
+/**
+ * The key of a node's file it reads a thing by: its `forEach:` where that names the thing, else its table's `route:` where that does, else
+ * its `consumes:`. The line a refusal of the read is about.
+ * @param node The node, with what its file wrote.
+ * @param thing The thing it reads, one of `consumedOf`'s.
+ */
+export const readKey = (node: Pick<StepSpec, 'forEach' | 'route'>, thing: string) => {
+  if (node.forEach !== undefined && thingOf(node.forEach) === thing) return 'forEach';
+  if (node.route?.kind === 'table' && thingOf(node.route.from) === thing) return 'route';
+  return 'consumes';
+};
+
 /** The name of the node that stands for the page, which produces each thing a run takes. */
 export const TAKEN = 'WORKFLOW.md';
 

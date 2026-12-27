@@ -20,7 +20,7 @@ import {
   writtenFor,
 } from '../condition/condition.ts';
 import type { RunDuty } from '../duty/index.ts';
-import type { ConditionWriter } from '../program/program.ts';
+import type { ConditionWriter } from '../program/index.ts';
 import type { AttemptMemory, EnginePhase } from '../views/views-words.ts';
 import { memoryBytesWord, outOfMemory, outOfMemoryWords } from '../out-of-memory/index.ts';
 import { DENIED_CAP, DENIED_SHOWN, firstSentence, honoursAsks, oneLine, type Run, type StepStatus } from '../record/record.ts';

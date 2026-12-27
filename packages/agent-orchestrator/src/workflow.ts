@@ -138,12 +138,14 @@ export {
   stepFilled,
   stepFiles,
   stepNameRefusal,
+  workflowNameReason,
 } from './folder/folder.ts';
 export {
   AGENT_KEYS,
   AGENT_OWN_KEYS,
   agentCard,
   agentDraftOf,
+  agentNameReason,
   agentNameRefusal,
   cardRetired,
   CLAUDE_CODE_IGNORED,

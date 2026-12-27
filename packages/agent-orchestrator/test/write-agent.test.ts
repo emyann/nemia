@@ -343,9 +343,13 @@ describe('REFUSED: a write or a removal the store will not make, by its kind and
       reason: 'FieldValueInvalid',
     });
   });
-  ok("a name that is no agent's: a file name, a path out of agents/", () => {
-    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, name: 'x.md' }, v), 'Invalid', { reason: 'FieldValueInvalid' });
-    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, name: '../dev/plan' }, v), 'Invalid', { reason: 'FieldValueInvalid' });
+  ok("a name that is no agent's: a file name, a path out of agents/, the folder's README", () => {
+    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, name: 'x.md' }, v), 'Invalid', { reason: 'FieldValueInvalid', field: 'name' });
+    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, name: '../dev/plan' }, v), 'Invalid', {
+      reason: 'FieldValueInvalid',
+      field: 'name',
+    });
+    refused(() => writeAgent(ROOT, AGENTS, { ...scribe, name: 'README' }, v), 'Invalid', { reason: 'Reserved', field: 'name' });
   });
   ok('outside the two places the board lists agents from, and outside a folder of agents; let through `anywhere`', () => {
     const elsewhere = path.join(ROOT, 'elsewhere', 'agents');

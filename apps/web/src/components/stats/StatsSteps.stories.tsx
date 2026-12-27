@@ -2,7 +2,14 @@ import type { CSSProperties } from 'react';
 import { AsksHer } from '../../../.storybook/asksHer';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { CHECKED_ROW, FIRST_ROW, statsStepsEmpty, statsStepsHandlers, statsStepsWeek } from '../../../.storybook/fixtures/statsSteps';
+import {
+  CHECKED_ROW,
+  FIRST_ROW,
+  statsStepsEmpty,
+  statsStepsHandlers,
+  statsStepsSessionsOnly,
+  statsStepsWeek,
+} from '../../../.storybook/fixtures/statsSteps';
 import { StatsSteps } from './StatsSteps';
 
 /** The room of a board at 1440 pixels with the rail open. */
@@ -44,7 +51,11 @@ const loaded = (canvas: HTMLElement) =>
     timeout: 5000,
   });
 
-/** A week at 1440 pixels: the table with the panel beside it, the first step selected, and the two charts under the table. */
+/** The card of the long-lived sessions in `canvas`. */
+const sessionsOf = (canvas: HTMLElement) => canvas.querySelector('[data-stats-sessions]') as HTMLElement;
+
+/** A week at 1440 pixels: the table with the panel beside it, the first step selected, the two charts under the table and the long-lived
+ * sessions' card after them, without the one whose memory in use was not measured. */
 export const Week: Story = {
   parameters: { room: WIDE },
   play: async ({ canvasElement }) => {
@@ -55,7 +66,8 @@ export const Week: Story = {
       within(canvasElement.querySelector('[data-stats-panel]') as HTMLElement).getByRole('heading', { name: 'intake' }),
     ).toBeVisible();
     await expect(within(canvasElement).getByRole('button', { name: 'Ask Nemia' })).toBeEnabled();
-    await expect(canvasElement.querySelectorAll('[data-rule-bar]')).toHaveLength(11);
+    await expect(canvasElement.querySelectorAll('[data-rule-bar]')).toHaveLength(13);
+    await expect(within(sessionsOf(canvasElement)).getByText('922Mi · peak 1.6Gi')).toBeVisible();
   },
 };
 
@@ -75,6 +87,8 @@ export const Narrow: Story = {
     await expect(box.scrollWidth).toBeGreaterThan(box.clientWidth);
     const root = canvasElement.querySelector('[data-stats-steps-tab]') as HTMLElement;
     await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+    const long = within(sessionsOf(canvasElement)).getByTitle('watch-the-continuous-integration');
+    await expect(long.scrollWidth).toBeGreaterThan(long.clientWidth);
   },
 };
 
@@ -85,6 +99,16 @@ export const NothingCounted: Story = {
     await loaded(canvasElement);
     await expect(within(canvasElement).getByText('No step ran this week.')).toBeVisible();
     await expect(canvasElement.querySelector('[data-stats-panel]')).toBeNull();
+  },
+};
+
+/** A range in which no step ran: the long-lived sessions' card under the line that says so. */
+export const SessionsAlone: Story = {
+  parameters: { room: WIDE, msw: { handlers: statsStepsHandlers(statsStepsSessionsOnly) } },
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await expect(within(canvasElement).getByText('No step ran this week.')).toBeVisible();
+    await expect(within(sessionsOf(canvasElement)).getByText('nemia')).toBeVisible();
   },
 };
 

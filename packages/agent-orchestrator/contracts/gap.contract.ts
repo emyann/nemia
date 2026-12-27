@@ -16,6 +16,10 @@
  * Each decision reads facts worked out by its caller one thing at a time (who produces or reads a thing, whether a route can skip it,
  * whether a take is handed), so each law reads one fact and none compares two lists.
  *
+ * `gapAt` says which key a gap's cause is about, so a client marks the line to mend and a test tells two gaps apart by their code: a key
+ * of the page (`handsBack:`, `takes:`), or a key of the node at fault: the one it produces by, or the one it reads the thing by. The
+ * words stay `gapWords`'.
+ *
  * `handingRefusal`, asked of each workflow or `forEach:` node whose started workflow's page is found, refuses, in this order:
  * - `missing`: a thing the started workflow takes, not optional, that the node does not hand;
  * - `unwanted`: a thing the node hands that the started workflow does not take;
@@ -25,12 +29,17 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
+/** The key of a node's file it reads a thing by: its `forEach:`, its table's `route:`, or its `consumes:` where neither names it. */
+export type ReadKey = 'consumes' | 'forEach' | 'route';
+
 /**
- * One thing a node reads: its name, its producer (null where the run's start produces it: a thing the page takes), whether a route can
- * reach the node without passing that producer, and whether the node reads a field of it (its `forEach:`, its table's `from:`).
+ * One thing a node reads: its name, the key it reads it by, its producer (null where the run's start produces it: a thing the page
+ * takes), whether a route can reach the node without passing that producer, and whether the node reads a field of it (its `forEach:`,
+ * its table's `from:`).
  */
 export type GapRead = {
   readonly thing: string;
+  readonly key: ReadKey;
   readonly producer: string | null;
   readonly skippable: boolean;
   readonly field: boolean;
@@ -67,8 +76,8 @@ export type GapWorkflow = {
 export type GapRefused =
   | { readonly kind: 'closed' }
   | { readonly kind: 'handsBackUnproduced'; readonly thing: string }
-  | { readonly kind: 'fieldOfTaken'; readonly node: string; readonly thing: string }
-  | { readonly kind: 'skippable'; readonly node: string; readonly thing: string; readonly producer: string }
+  | { readonly kind: 'fieldOfTaken'; readonly node: string; readonly thing: string; readonly key: ReadKey }
+  | { readonly kind: 'skippable'; readonly node: string; readonly thing: string; readonly key: ReadKey; readonly producer: string }
   | { readonly kind: 'unread'; readonly node: string; readonly thing: string }
   | { readonly kind: 'takenUnread'; readonly thing: string };
 
@@ -136,6 +145,17 @@ const gapRefusalSpec = spec<(w: GapWorkflow) => GapRefused>({
         );
       },
     },
+    fieldOfTakenSaysItsKey: {
+      description: 'A field of a taken thing is refused at the key the node reads it by',
+      condition: ({ input: [w], output }) =>
+        output.kind !== 'fieldOfTaken' || output.key === w.nodes.find((n) => n.reads.some(fieldOfTaken))?.reads.find(fieldOfTaken)?.key,
+    },
+    skippableSaysItsKey: {
+      description: 'A skippable read is refused at the key the node reads the thing by',
+      condition: ({ input: [w], output }) =>
+        output.kind !== 'skippable' ||
+        output.key === w.nodes.find((n) => n.reads.some((r) => r.skippable))?.reads.find((r) => r.skippable)?.key,
+    },
     unreadNamesTheFirst: {
       description: 'An unread product is named with the first node in order that makes one, and the thing it makes',
       condition: ({ input: [w], output }) => {
@@ -153,6 +173,41 @@ const gapRefusalSpec = spec<(w: GapWorkflow) => GapRefused>({
 
 /** `gapRefusal`'s type, which `src/workflow/gap.ts` takes. */
 export type GapRefusal = Implementation<typeof gapRefusalSpec>;
+
+/** A gap found: what `gapRefusal` answers where a workflow does not close. */
+export type GapFound = Exclude<GapRefused, { kind: 'closed' }>;
+
+/** Where a gap is mended: a key of the workflow's page, or a key of the file of the node named. */
+export type GapPlace =
+  | { readonly on: 'page'; readonly key: 'handsBack' | 'takes' }
+  | { readonly on: 'node'; readonly node: string; readonly key: 'produces' | ReadKey };
+
+const gapAtSpec = spec<(gap: GapFound) => GapPlace>({
+  ensures: {
+    unproducedOnHandsBack: {
+      description: "A thing handed back that no node produces is refused at the page's `handsBack:`",
+      condition: ({ input: [gap], output }) => gap.kind !== 'handsBackUnproduced' || (output.on === 'page' && output.key === 'handsBack'),
+    },
+    takenUnreadOnTakes: {
+      description: "A taken thing nothing reads is refused at the page's `takes:`",
+      condition: ({ input: [gap], output }) => gap.kind !== 'takenUnread' || (output.on === 'page' && output.key === 'takes'),
+    },
+    unreadOnProduces: {
+      description: 'A product nothing reads is refused at the `produces:` of the node that makes it',
+      condition: ({ input: [gap], output }) =>
+        gap.kind !== 'unread' || (output.on === 'node' && output.node === gap.node && output.key === 'produces'),
+    },
+    readOnItsKey: {
+      description: 'A read that cannot be made is refused at the key the node reads the thing by',
+      condition: ({ input: [gap], output }) =>
+        (gap.kind !== 'fieldOfTaken' && gap.kind !== 'skippable') ||
+        (output.on === 'node' && output.node === gap.node && output.key === gap.key),
+    },
+  },
+});
+
+/** `gapAt`'s type, which `src/workflow/gap.ts` takes: the key a gap's cause is about. */
+export type GapAt = Implementation<typeof gapAtSpec>;
 
 /**
  * A thing a workflow's page takes, as a node that starts the workflow sees it: its name, whether a run may start without it, whether the

@@ -1,7 +1,8 @@
 /**
  * The stats' and the costs' one reader of a run's rows (`tries`, `checks`, `run_facts`) in the keyspace of the
- * store `StoreRoot` names, and the pass's read of what the rows of one run hold. It only reads: no journal is opened and nothing is
- * written. A run's facts come back as `statsOf` takes them (`factsOfRows`); only a run whose `run_facts` row is there, one that is over,
+ * store `StoreRoot` names, and the pass's read of what the rows of one run hold; and the long-lived sessions' rows (`session_attempts`),
+ * which it reads for the stats and the pass and writes for the pass alone (`attemptsWritten`). A run's rows it only reads, and no journal
+ * is opened. A run's facts come back as `statsOf` takes them (`factsOfRows`); only a run whose `run_facts` row is there, one that is over,
  * counts.
  */
 import { Effect, Schema } from 'effect';
@@ -10,6 +11,7 @@ import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { costsOf, RECENT_RUNS } from '../costs/index.ts';
 import type { Run } from '../record/record.ts';
 import { dayOf, keysOf, type Facts } from './stats.ts';
+import { attemptKey, type SeenAttempt, type SessionAttemptRow, type SessionIdentity } from './session-attempts.ts';
 import { factsOfRows, type CheckRowHeld, type RunDoc, type RunFactsHeld, type TryDocHeld, type TryRowHeld } from './try-rows.ts';
 
 const docIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
@@ -19,6 +21,10 @@ const RUN_COLUMNS =
 const TRY_COLUMNS =
   'run, step, try, ended, agent, day, ran_ms AS ranMs, check_ms AS checkMs, cost_usd AS costUsd, input_tokens AS inputTokens, output_tokens AS outputTokens, cache_read_tokens AS cacheReadTokens, cache_write_tokens AS cacheWriteTokens, uncached_tokens AS uncachedTokens, tool_calls AS toolCalls, verdict, gate_wait_ms AS gateWaitMs, denials, doc';
 const CHECK_COLUMNS = 'run, step, try, name, ms, verdict';
+
+/** The SQL of the rows still open and of the ended rows of the tasks a JSON array names: each half over its own index, and no row twice. */
+export const ATTEMPTS_HELD_SQL =
+  'SELECT task, filed_at AS filedAt, attempt, ended FROM session_attempts WHERE ended = 0 UNION ALL SELECT task, filed_at AS filedAt, attempt, ended FROM session_attempts WHERE ended = 1 AND task IN (SELECT value FROM json_each(?))';
 
 type RunRowRead = Omit<RunFactsHeld, 'merged' | 'doc'> & { readonly merged: number | null; readonly doc: string };
 
@@ -133,6 +139,79 @@ export const rowsHeldOf = Effect.fnUntraced(function* (id: string) {
     checks: new Map(checks.map((c) => [`${c.step}/${c.try}/${c.name}`, { verdict: c.verdict === 1 }])),
     facts: facts.length > 0,
   } satisfies RowsHeld;
+});
+
+/** A row of `session_attempts` as the pass asks it: the attempt it is of, by its key, and whether it says the attempt ended. */
+export type AttemptHeld = {
+  readonly key: string;
+  readonly task: string;
+  readonly filedAt: string;
+  readonly attempt: number;
+  readonly ended: boolean;
+};
+
+/**
+ * The rows of the attempts still open and of every attempt of `tasks`, over the index of each.
+ * @param tasks The tasks whose rows are read whole.
+ */
+export const attemptsHeld = Effect.fnUntraced(function* (tasks: readonly string[]) {
+  const home = yield* StoreRoot;
+  const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
+  const rows = yield* keyspace.rows.all<Omit<AttemptHeld, 'key' | 'ended'> & { readonly ended: number }>(ATTEMPTS_HELD_SQL, [
+    JSON.stringify(tasks),
+  ]);
+  return rows.map((row) => ({ ...row, key: attemptKey(row), ended: row.ended === 1 }) satisfies AttemptHeld);
+});
+
+/**
+ * The rows of the long-lived sessions' attempts written, in one transaction: those `made`, those of an attempt that `ended` while its row
+ * was open, and those of an attempt `lost`, closed on their day with nothing measured. A row another process made first is written over.
+ * @param due What the pass found due.
+ */
+export const attemptsWritten = Effect.fnUntraced(function* (due: {
+  readonly made: readonly (SeenAttempt & SessionIdentity)[];
+  readonly ended: readonly SeenAttempt[];
+  readonly lost: readonly (AttemptHeld & { readonly day: string })[];
+}) {
+  const home = yield* StoreRoot;
+  const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
+  yield* keyspace
+    .within((tx) =>
+      Effect.gen(function* () {
+        for (const a of due.made)
+          yield* tx.rows.run(
+            'INSERT OR REPLACE INTO session_attempts (task, filed_at, attempt, kind, name, factory, ended, day, asked_bytes, peak_bytes, in_use_peak_bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [a.task, a.filedAt, a.attempt, a.kind, a.name, a.factory, a.ended ? 1 : 0, a.day, a.askedBytes, a.peakBytes, a.inUsePeakBytes],
+          );
+        for (const a of due.ended)
+          yield* tx.rows.run(
+            'UPDATE session_attempts SET ended = 1, day = ?, asked_bytes = ?, peak_bytes = ?, in_use_peak_bytes = ? WHERE task = ? AND filed_at = ? AND attempt = ?',
+            [a.day, a.askedBytes, a.peakBytes, a.inUsePeakBytes, a.task, a.filedAt, a.attempt],
+          );
+        for (const a of due.lost)
+          yield* tx.rows.run('UPDATE session_attempts SET ended = 1, day = ? WHERE task = ? AND filed_at = ? AND attempt = ?', [
+            a.day,
+            a.task,
+            a.filedAt,
+            a.attempt,
+          ]);
+      }),
+    )
+    .pipe(Effect.orDie);
+});
+
+/**
+ * The long-lived sessions' attempts that ended between two UTC days, both included, the oldest filed first.
+ * @param from The first day, `YYYY-MM-DD`, or null from the first held.
+ * @param to The last day, `YYYY-MM-DD`.
+ */
+export const sessionRowsRead = Effect.fnUntraced(function* (from: string | null, to: string) {
+  const home = yield* StoreRoot;
+  const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
+  return yield* keyspace.rows.all<SessionAttemptRow>(
+    'SELECT kind, name, factory, day, asked_bytes AS askedBytes, peak_bytes AS peakBytes, in_use_peak_bytes AS inUsePeakBytes FROM session_attempts WHERE ended = 1 AND day >= ? AND day <= ? ORDER BY filed_at, task, attempt',
+    [from ?? '', to],
+  );
 });
 
 /**

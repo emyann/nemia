@@ -37,6 +37,7 @@ import {
 import {
   agentsDir,
   agentsFolderRefusal,
+  folderCause,
   pageFilled,
   pageSettings,
   parseFolder,
@@ -69,7 +70,7 @@ import { entriesOf } from '../skills/read.store.ts';
 export function loadWorkflowsWith(dir: string, found: Found, fills?: Fills, lists?: ModelLists) {
   if (!fs.existsSync(dir)) throw new WorkflowError([{ reason: 'FieldValueNotFound', message: `no workflow folder at ${dir}` }]);
   const agents = agentsFolderRefusal(dir);
-  if (agents) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: agents }]);
+  if (agents) throw new WorkflowError([folderCause(dir, agents)]);
   const entries = fs.readdirSync(dir);
   const files = stepFiles(entries);
   if (!files.length)
@@ -244,7 +245,7 @@ const isFolder = (at: string) => Boolean(fs.statSync(at, { throwIfNoEntry: false
  */
 export function workflowDirAt(dir: string) {
   const refused = workflowDirRefusal(dir);
-  if (refused !== null) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: refused }]);
+  if (refused !== null) throw new WorkflowError([folderCause(dir, refused)]);
   return WorkflowDir.read(dir);
 }
 
@@ -271,7 +272,7 @@ export function workflowFolder(given: string, from: string, repo: string | undef
     bare && given === AGENTS_FOLDER
       ? agentsFolderRefusal(path.join(repo === undefined ? BUILTIN_WORKFLOWS : path.join(repo, WORKFLOWS_FOLDER), given))
       : undefined;
-  if (agentsRefused !== undefined) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: agentsRefused }]);
+  if (agentsRefused !== undefined) throw new WorkflowError([folderCause(given, agentsRefused)]);
   if (bare && tree !== undefined && isFolder(path.join(tree, 'workflows', given)))
     return workflowDirAt(path.resolve(tree, 'workflows', given)) satisfies WorkflowDir as WorkflowDir;
   const workflows = repo === undefined ? undefined : path.join(repo, 'workflows');

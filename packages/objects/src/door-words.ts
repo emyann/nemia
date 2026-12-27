@@ -240,6 +240,8 @@ export {
   type StatsInsightRule,
   STATS_INSIGHT_KINDS,
   type StatsInsightKind,
+  STATS_SESSION_KINDS,
+  type StatsSessionKind,
   STATS_INSIGHT_ACTIONS,
   type StatsInsightAction,
   FEED_STREAM_EVENTS,

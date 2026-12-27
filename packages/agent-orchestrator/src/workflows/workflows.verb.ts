@@ -29,7 +29,7 @@ import { Invalid, type Refusal } from '../refusal/refusal.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { StepDraft } from '../workflow/index.ts';
 import type { StepText } from '../step/step.ts';
-import { stillNeeded, type Fills } from '../folder/folder.ts';
+import { stillNeeded, workflowNameReason, type Fills } from '../folder/folder.ts';
 import { workflowDirAt } from '../folder/folder.store.ts';
 import type { Places } from '../skills/read.store.ts';
 import type { WorkflowRemoved, WorkflowWritten } from '../folder/write.store.ts';
@@ -132,7 +132,7 @@ const yoursWorkflowDir = Effect.fn('yoursWorkflowDir')(function* (
     if (badName)
       throw new Invalid({
         message: `${who}: ${badName}`,
-        details: { kind: 'Workflow', name, causes: [{ reason: 'FieldValueInvalid', field: 'name' }] },
+        details: { kind: 'Workflow', name, causes: [{ reason: workflowNameReason(name), field: 'name' }] },
       });
     return workflowDirAt(path.resolve(yours, name));
   });

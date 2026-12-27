@@ -79,6 +79,34 @@ export const Program = Schema.Struct({
 }).annotate({ identifier: 'Program' });
 export type Program = typeof Program.Type;
 
+/** A page of what a factory's program printed, out of one of the runtime's starts of it. */
+export const ProgramLog = Schema.Struct({
+  attempt: Schema.NullOr(Schema.Finite).annotate({
+    description:
+      'Which start of the program printed the lines, counted from 1; null where it has not started yet. An earlier one is read by its number, as attempt.',
+  }),
+  running: Schema.Boolean.annotate({ description: 'Whether the process that printed the lines still runs, so more may come.' }),
+  lines: Schema.Array(Schema.String.annotate({ description: 'A line as it was printed, on either stream, with no line end.' })).annotate({
+    description:
+      'The lines of the page, in the order they were printed. The last one may be a line still being written; a line too long for one read is answered in parts, a page each.',
+  }),
+  before: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'The position to read the lines before this page from, as before; absent where the page starts at the first line.',
+    }),
+  ),
+  next: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'The position to read on from, as from, for what is printed after this page; a read there answers no line where there is none yet. Absent where the program has not started yet.',
+    }),
+  ),
+}).annotate({
+  identifier: 'ProgramLog',
+  description: "A page of what a factory's program printed since the runtime started it.",
+});
+export type ProgramLog = typeof ProgramLog.Type;
+
 /** A page of a template's programs. */
 export const ProgramList = listOf('Program', Program).annotate({ identifier: 'ProgramList' });
 export type ProgramList = typeof ProgramList.Type;

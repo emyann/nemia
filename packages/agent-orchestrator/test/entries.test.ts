@@ -811,6 +811,7 @@ const PINNED: Record<string, string[]> = {
     'volumeList',
     'volumeObject',
     'programList',
+    'programLog',
     'programObject',
     'eventKept',
     'eventList',
@@ -1210,6 +1211,7 @@ const PINNED: Record<string, string[]> = {
     'NODE_KEY_MEANINGS',
     'WorkflowError',
     'agentCard',
+    'agentNameReason',
     'agentNameRefusal',
     'agentsDir',
     'agentsFolderRefusal',
@@ -1283,6 +1285,7 @@ const PINNED: Record<string, string[]> = {
     'validate',
     'withKey',
     'withPreload',
+    'workflowNameReason',
     'writtenAfter',
   ],
 };

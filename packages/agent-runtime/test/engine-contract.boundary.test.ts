@@ -9,6 +9,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import { Engine, nameFor, testOps, type RunnerOps, type Sighting } from '../src/index.ts';
+import { outputPageIn, outputWindowOf } from '../src/core/index.ts';
 import { noTranscript } from '../src/harness/transcript.ts';
 import { builtEngine } from './engine.ts';
 import { APART, apartOn, UNKEPT, unwalked, walksOn, type End, type Moved } from './engine-walks.ts';
@@ -32,6 +33,13 @@ function realSide() {
     say: () => Effect.void,
     transcript: () => Effect.succeed(noTranscript()),
     output: (name, stream, lastBytes) => Effect.succeed(tailOf(printed.get(name)?.[stream], lastBytes)),
+    outputPage: (name, stream, ask) => {
+      const text = printed.get(name)?.[stream];
+      if (text === undefined) return Effect.succeed(undefined);
+      const bytes = Buffer.from(text);
+      const { at, length } = outputWindowOf(bytes.length, ask);
+      return Effect.succeed(outputPageIn(bytes.subarray(at, at + length), at, bytes.length, ask));
+    },
     inUse: (name) => Effect.succeed(inUse.get(name)),
   };
   const engine = builtEngine(Engine.layer({ root: scratch('ae-engine-walks-'), harnesses: { test: harness }, defaultHarness: 'test' }));

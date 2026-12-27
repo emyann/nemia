@@ -130,6 +130,26 @@ export const statsStepsWeek = {
       before: null,
     },
   ],
+  sessions: [
+    {
+      kind: 'agent',
+      name: 'nemia',
+      factory: null,
+      memory: { tries: 6, measured: 6, medianBytes: 1.9 * GI, p90Bytes: 3.1 * GI, maxBytes: 3.1 * GI, askedBytes: 1 * GI, aboveAsked: 5, inUse: { measured: 6, medianBytes: 0.9 * GI, p90Bytes: 1.6 * GI, maxBytes: 1.6 * GI, aboveAsked: 2 } },
+    },
+    {
+      kind: 'program',
+      name: 'watch-the-continuous-integration',
+      factory: 'nemia',
+      memory: { tries: 14, measured: 14, medianBytes: 0.2 * GI, p90Bytes: 0.3 * GI, maxBytes: 0.4 * GI, askedBytes: 0.25 * GI, aboveAsked: 3, inUse: { measured: 14, medianBytes: 0.1 * GI, p90Bytes: 0.2 * GI, maxBytes: 0.2 * GI, aboveAsked: 0 } },
+    },
+    {
+      kind: 'program',
+      name: 'land',
+      factory: 'nemia',
+      memory: { tries: 2, measured: 2, medianBytes: 0.2 * GI, p90Bytes: 0.2 * GI, maxBytes: 0.2 * GI, askedBytes: 0.25 * GI, aboveAsked: 0, inUse: { measured: 0, medianBytes: null, p90Bytes: null, maxBytes: null, aboveAsked: 0 } },
+    },
+  ],
 } satisfies StatsSteps;
 
 /** The address's `row` of the first step and of the one with checks, which a story names. */
@@ -137,7 +157,10 @@ export const FIRST_ROW = 'intake.iris';
 export const CHECKED_ROW = 'implement.grace';
 
 /** A range that counted nothing: no rows, no window before. */
-export const statsStepsEmpty = { ...statsStepsWeek, steps: [], before: null } satisfies StatsSteps;
+export const statsStepsEmpty = { ...statsStepsWeek, steps: [], sessions: [], before: null } satisfies StatsSteps;
+
+/** A range in which no step ran, and the long-lived sessions did. */
+export const statsStepsSessionsOnly = { ...statsStepsEmpty, sessions: statsStepsWeek.sessions } satisfies StatsSteps;
 
 /** `steps` as it reads for the days a request asks for. */
 const askedFor = (steps: StatsSteps, from: string | null, to: string | null) => ({ ...steps, from: from ?? steps.from, to: to ?? steps.to });

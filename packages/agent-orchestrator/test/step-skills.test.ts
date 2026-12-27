@@ -435,11 +435,11 @@ describe("a step's own `skills:` line, read beside its agent's: what it adds, wh
     );
     assert.deepEqual(
       refusal(() => stepOf(AGENTS, 'agent: writer\nskills: app:alpha')),
-      { reason: 'FieldValueInvalid' },
+      { reason: 'FieldValueInvalid', field: 'skills' },
     );
     assert.deepEqual(
       refusal(() => stepOf(AGENTS, 'agent: nested\nskills: b:x')),
-      { reason: 'FieldValueInvalid' },
+      { reason: 'FieldValueInvalid', field: 'skills' },
     );
     assert.deepEqual(stepOf(AGENTS, 'agent: nested\nskills: a:x, b:y').agent?.skills, ['a:x', 'b:y'], 'the agent’s own again');
   });
@@ -526,7 +526,7 @@ describe('REFUSED at a start and at the folder’s check: a skill no session can
     const dev = teamWith({ 'dev/implement.md': implementAdding('app:implement-a-change') });
     assert.deepEqual(await startRefused(() => runPlaced(startRun({ brief: 'x', repo, workflowDir: dev }))), {
       reason: 'FieldValueInvalid',
-      field: 'steps[implement]',
+      field: 'steps[implement].skills',
     });
   });
   test('REFUSED: a skill the step adds that no place has, naming every place looked in and the fix; one the team has loads', () => {

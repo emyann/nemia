@@ -2132,6 +2132,31 @@ Its arguments:
 
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 
+## programs_log
+
+```text
+  nemia programs log <factory> <program> [--attempt <n> | --before <position> | --from <position>] [--limit <n>]
+    what a factory's program printed, its last lines by default; --before or --from
+    <position>: the lines before or after a page, as that page says it;
+    --attempt <n>: the last lines of an earlier start; --limit <n>: that many
+```
+
+Reads what one of a factory's programs printed, its standard output and error as one, a page at a time: the last lines of its latest start where no place is named, those before or after a position a page gave, or the last lines of an earlier start. A read takes at most 256 KiB, so a page of long lines holds fewer than it asked. Answers ProgramLog. Invalid for a position given before the program's declaration or its factory changed, since what it printed until then is not kept.
+
+Calls `GET /api/namespaces/:namespace/programs/:name/log`.
+
+Its arguments:
+
+- namespace (<factory> at a shell): The namespace the object is in: the name of its factory, default for one that names none.
+- name (<program> at a shell): The object's name, unique in its namespace for its kind.
+- attempt (--attempt at a shell): The start of the program to read the last lines of, a whole number from 1; absent, the latest. Not with from or before.
+- from (--from at a shell): The position to read on from, a page's next. Not with attempt or before.
+- before (--before at a shell): The position to read the lines before, a page's before. Not with attempt or from.
+- limit (--limit at a shell): The most lines to answer, a whole number from 1: 200 where absent, and never more than 2000.
+
+- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Sends limit=200 where the call gives no limit: give it to ask otherwise.
+
 ## server
 
 ```text

@@ -68,6 +68,7 @@ export {
   StatsInsight,
   StatsMark,
   StatsOverview,
+  StatsSession,
   StatsSkills,
   StatsSteps,
 } from './stats-views.ts';

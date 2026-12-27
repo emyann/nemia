@@ -37,6 +37,7 @@ const LIES: { readonly [V in Kept]: (answer: Answer) => Answer } = {
   logs: Effect.map(() => 'elsewhere'),
   feed: Effect.map((feed) => ({ ...(feed as object), cursor: 1 })),
   output: Effect.catch(() => Effect.succeed('elsewhere')),
+  outputPage: Effect.catch(() => Effect.succeed('elsewhere')),
   inUse: Effect.map(() => 'elsewhere'),
   list: Effect.map((list) => ({ ...(list as object), unreadable: [{ taskId: 'elsewhere', why: 'elsewhere' }] })),
   unfinished: Effect.map((list) => ({ ...(list as object), unreadable: [{ taskId: 'elsewhere', why: 'elsewhere' }] })),

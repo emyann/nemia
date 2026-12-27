@@ -7,7 +7,16 @@
  * `src` imports this file dynamically too, or `src` is loaded before the variable is set.
  */
 import { Effect } from 'effect';
-import { formerStateOf, isSessionState, SESSION_STATES, type SessionState, type Sighting, type Usage } from '../src/core/index.ts';
+import {
+  formerStateOf,
+  isSessionState,
+  SESSION_STATES,
+  type OutputPage,
+  type OutputPageAsk,
+  type SessionState,
+  type Sighting,
+  type Usage,
+} from '../src/core/index.ts';
 import { RunnerError, type RunnerOps, type SpawnRequest, type Transcript, type TranscriptCursor } from '../src/harness/index.ts';
 import { JournalError, type BodiedJournalOps, type Cursor, type Event, type FeedEntry, type StoreOps } from '../src/index.ts';
 
@@ -41,6 +50,8 @@ export type AsyncRunner = {
    * it whole, or its last `lastBytes` bytes; `undefined` when it kept none. Without it, `output` refuses this harness's tasks.
    */
   output?(name: string, stream: 'stdout' | 'stderr', lastBytes?: number): Promise<string | undefined>;
+  /** Optional. A page of one stream of the session under `name`. Without it, `outputPage` refuses this harness's tasks. */
+  outputPage?(name: string, stream: 'stdout' | 'stderr', ask: OutputPageAsk): Promise<OutputPage | undefined>;
   /**
    * Optional. Let go of a session whose attempt's end the engine has written down — stop it if it
    * runs, drop it from your registry. Called on every pass that still observes it, so make it
@@ -111,6 +122,15 @@ export const asyncOps = (h: AsyncRunner) =>
             wrap(
               () => h.output!(name, stream, lastBytes),
               (m) => new RunnerError({ verb: 'output', message: m }),
+            ),
+        }
+      : {}),
+    ...(h.outputPage
+      ? {
+          outputPage: (name: string, stream: 'stdout' | 'stderr', ask: OutputPageAsk) =>
+            wrap(
+              () => h.outputPage!(name, stream, ask),
+              (m) => new RunnerError({ verb: 'outputPage', message: m }),
             ),
         }
       : {}),

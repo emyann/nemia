@@ -16,6 +16,7 @@ import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { skillNamesIn } from '../agents/read.store.ts';
 import { definitionRevisionsNow } from '../definition-index/definition-index.store.ts';
 import { digestOf } from '../revisions/revisions.ts';
+import { workflowNameReason } from '../folder/folder.ts';
 import { agentRead, agentSkillsFound } from '../roster/roster.store.ts';
 import type { AgentReading } from '../roster/roster.ts';
 import type { SkillsFound } from '../agents/agents.ts';
@@ -78,10 +79,15 @@ const triedAgent = Effect.fnUntraced(function* ({ who, from, name, brief, repo, 
       }),
     );
   const untried = untriedOf({ ...reading, from: 'user', schemaFile: reading.schema?.file ?? null }, home);
-  if (untried)
+  if (untried) {
+    const reason = workflowNameReason(name);
     return yield* Effect.fail(
-      new Invalid({ message: untried.why, details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid' }] } }),
+      new Invalid({
+        message: untried.why,
+        details: { kind: 'Agent', name, causes: [{ reason, ...(reason === 'Reserved' && { field: 'name' }) }] },
+      }),
     );
+  }
   const found = repo ? yield* agentSkillsFound(reading.dir, repo, home) : undefined;
   const theirs = repoSkillsRefusal(name, found ? repoOnlySkills(reading, repo, found) : [], yourSkillsDir(home));
   if (theirs)

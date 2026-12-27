@@ -47,7 +47,7 @@ import { engineWord, killedMemoryOf, parkedOf, startErrorOf } from '../views/vie
 import { readRun, type RunRead } from '../tick/told.verb.ts';
 import { dutyWords } from '../duty/index.ts';
 import { dutyLateMs } from '../duty/duty.verb.ts';
-import { writerOfIn, type ProgramStanding } from '../program/program.ts';
+import { writerOfIn, type ProgramStanding } from '../program/index.ts';
 import { programsOfRuns } from '../program/program.verb.ts';
 import { readPause } from '../pause/pause.store.ts';
 import { currentTasks, finishingAmong, parkedAmong, type Pause, type Paused, type PauseHeld } from '../pause/pause.ts';

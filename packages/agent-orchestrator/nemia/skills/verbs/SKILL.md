@@ -274,6 +274,12 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                <path> alone where one is given; back from the base branch, --ref or --run
                                each tool's words: tools.md#repo_log
                                on the port: repo_log
+  nemia programs log <factory> <program> [--attempt <n> | --before <position> | --from <position>] [--limit <n>]
+                               what a factory's program printed, its last lines by default; --before or --from
+                               <position>: the lines before or after a page, as that page says it;
+                               --attempt <n>: the last lines of an earlier start; --limit <n>: that many
+                               each tool's words: tools.md#programs_log
+                               on the port: programs_log
   nemia watch [cursor] [--once] [-l <key>=<value>]... [--cursor-file <path>] [--json]
                                the feed's lines, followed as the tick writes them, until ^C, and a
                                daemon down line when nothing ticks the store, daemon up when it does

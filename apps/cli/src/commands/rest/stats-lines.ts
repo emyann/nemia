@@ -1,11 +1,11 @@
 /**
  * The stats in words, off `GET /api/stats`' answer, its groups read by `objects`' `StatsGroup` and its health by `StatsHealth`: the tiles,
  * a row per day, a row per change to what the runs froze, a row per step, a row per workflow step's memory peaks against what
- * it asks, a row per call a step was refused, a row per skill a step loaded, a
+ * it asks, a row per long-lived session's memory, a row per call a step was refused, a row per skill a step loaded, a
  * row per rule a step's skills declare, a row per day and count a step declares (`tally:`), and the one line the morning recap quotes. A
  * number with nothing measured under it reads `—`, never 0. Pure.
  */
-import { memoryBytesWord, type StatsGroup, type StatsHeadline, type StatsHealth, type StatsStepRow } from 'objects';
+import { memoryBytesWord, type StatsGroup, type StatsHeadline, type StatsHealth, type StatsSession, type StatsStepRow } from 'objects';
 
 /** The stats as this file reads them: the answer's keys, its groups and health decoded. */
 export type StatsRead = {
@@ -15,6 +15,7 @@ export type StatsRead = {
   readonly filters: Readonly<Record<string, string>>;
   readonly all: StatsGroup;
   readonly groups: readonly (StatsGroup & { readonly key: string | null })[];
+  readonly sessions: readonly StatsSession[];
   readonly unreadable: readonly string[];
   readonly health: StatsHealth;
 };
@@ -180,6 +181,33 @@ function inUseLines(memory: NonNullable<StatsGroup['memory']>) {
   ];
 }
 
+/**
+ * A row per long-lived session: its attempts that ended, the median, p90 and highest of the most each held in use, how many held more than
+ * it asks, the highest peak with file cache in it, and what it asks; none where none ended.
+ * @param sessions The long-lived sessions of the range.
+ */
+function sessionLines(sessions: StatsRead['sessions']) {
+  if (!sessions.length) return [];
+  return [
+    'memory the long-lived sessions held in use, file cache left out, each attempt counted once it ended (sampled, so a lower bound)',
+    ...table([
+      ['session', 'kind', 'factory', 'attempts', 'median', 'p90', 'max', 'above it', 'peak', 'asks'],
+      ...sessions.map(({ name, kind, factory, memory: m }) => [
+        name,
+        kind,
+        factory ?? NONE,
+        String(m.tries),
+        or(m.inUse.medianBytes, memoryBytesWord),
+        or(m.inUse.p90Bytes, memoryBytesWord),
+        or(m.inUse.maxBytes, memoryBytesWord),
+        m.inUse.measured ? `${m.inUse.aboveAsked} of ${m.inUse.measured}` : NONE,
+        or(m.maxBytes, memoryBytesWord),
+        or(m.askedBytes, memoryBytesWord),
+      ]),
+    ]),
+  ];
+}
+
 /** A row per call each step and agent was refused, with how many times; none where no step was refused a call. */
 function denialLines(steps: readonly StatsStepRow[]) {
   const rows = steps.flatMap((s) => s.denials.map((d) => [s.step, s.agent ?? NONE, d.call, String(d.count), String(d.runs)]));
@@ -286,6 +314,7 @@ export function statsLines(s: StatsRead) {
     ...block(markLines(s.all.marks)),
     ...block(stepLines(s.all.steps)),
     ...block(memoryLines(s.all.memory)),
+    ...block(sessionLines(s.sessions)),
     ...block(denialLines(s.all.steps)),
     ...block(skillLines(s.all.steps)),
     ...block(ruleLines(s.all.steps)),

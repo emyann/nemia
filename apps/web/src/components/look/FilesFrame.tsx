@@ -6,8 +6,8 @@ import { blinked, fileAfter, linesDrawn, type Compared, type CompareMode, type P
 import { markScrolls } from '@/lib/useScrollMark';
 import { extensionOf, viewerOf } from '@/lib/viewers';
 import { Choice, ChoiceGroup } from './ChoiceGroup';
-import { FileStrip, modified, placeOf, stepOf, type FrameFile } from './FileStrip';
-import { PairCompare, WholePicture, type PairRead } from './PairCompare';
+import { FileStrip, modified, placeOf, STAYS_MS, stepOf, type FrameFile } from './FileStrip';
+import { Awaited, PairCompare, WholePicture, type PairRead } from './PairCompare';
 import { Reading, ReadingLines } from './Reading';
 import { TickedFrame } from './TickedFrame';
 
@@ -27,6 +27,8 @@ type FilesFrameProps = {
   shown: string;
   /** Told the id of the file to show. */
   onShow: (id: string) => void;
+  /** The id of the file the caller goes on to from the one shown, held ahead; the one after it in the list where not given. */
+  onward?: string | undefined;
   /** The read of the file shown where it is a text, null where it is not. */
   read: FileRead | null;
   /** Draws a markdown source. */
@@ -193,6 +195,10 @@ const MODES: readonly (readonly [CompareMode, string])[] = [
  * Anywhere in it but on the wipe's line and in the modes, the left and right arrows show the file beside the one shown, and B swaps a
  * pair in Blink, whatever its mode was. With Alt, Ctrl or Meta held, a key stays the browser's, and an arrow with Shift the selection's.
  *
+ * The picture shown is asked for first, once the file has stayed for `STAYS_MS`, at once as the frame is first drawn; once its read has
+ * ended, so is that of the file to come (`onward`), held hidden behind it (`data-ahead`), so going on shows it at once. No other file's
+ * is asked for: not one an arrow held down only passes.
+ *
  * The modes keep their room while the list holds a pair, so the frame stays where it is from file to file.
  */
 export function FilesFrame({ files, others, ...shown }: FilesFrameProps) {
@@ -257,8 +263,21 @@ function FileLine({ place, file, fact, action }: { place: string | null; file: F
   );
 }
 
-/** What the reads of a file's pictures ended with, by the file they are of, so one file's is never said of the next. */
-type PicturesRead = { readonly id: string; readonly pair: PairRead | null; readonly size: PictureSize | null };
+/** What the reads of a file's pictures say so far: a pair's, or how the one picture's ended, null where it could not be read. */
+type PicturesRead = { readonly pair: PairRead } | { readonly size: PictureSize | null };
+
+/** Whether what a file shows is read, or could not be: until then nothing else is asked for. */
+const hasEnded = (file: FrameFile, read: FileRead | null, pictures: PicturesRead | undefined) => {
+  if (file.kind === 'text') return read !== null && read.state !== 'out';
+  return pictures !== undefined && !('pair' in pictures && pictures.pair.state === 'waiting');
+};
+
+/** What the line under the frame says of a file beside its name, null while there is nothing to say. */
+const factOf = (file: FrameFile, read: FileRead | null, pictures: PicturesRead | undefined, whole: boolean) => {
+  if (file.kind === 'text') return textWord(file.name, read, whole);
+  if (pictures === undefined) return null;
+  return 'pair' in pictures ? pairWord(pictures.pair) : pictures.size && sizeWord(pictures.size);
+};
 
 /**
  * Gives `keys`, the element that hears the frame's keys, the focus of the dialog around it as it is first drawn, where `takes`: at once
@@ -276,34 +295,103 @@ function useTakenFocus(keys: RefObject<HTMLElement | null>, takes: boolean) {
   }, [keys, takes]);
 }
 
+/** The id of the last file shown that has stayed for `STAYS_MS`, `id` being the one shown now: the first one has from the start. */
+function useStayed(id: string | undefined) {
+  const [stayed, setStayed] = useState(id);
+  useEffect(() => {
+    const timer = setTimeout(() => setStayed(id), STAYS_MS);
+    return () => clearTimeout(timer);
+  }, [id]);
+  return stayed;
+}
+
+/**
+ * What the pictures of the file shown and of `next`, the one to come, say as they are read, and which may be asked for: `drawn` where the
+ * file shown's are, since it has stayed or was held ahead as it came, and `ahead` the one to come, once the file shown has nothing out.
+ */
+function useReads(file: FrameFile | undefined, next: FrameFile | undefined, read: FileRead | null) {
+  const [reads, setReads] = useState<ReadonlyMap<string, PicturesRead>>(new Map());
+  const stayed = useStayed(file?.id);
+  const [held, setHeld] = useState<string | null>(null);
+  if (!file) return { pictures: undefined, drawn: false, ahead: [], keep: () => {} };
+  const pictures = reads.get(file.id);
+  const comes = next !== undefined && next.id !== file.id && next.kind !== 'text';
+  const ahead = comes && stayed === file.id && hasEnded(file, read, pictures) ? [next] : [];
+  if (ahead[0] && ahead[0].id !== held) setHeld(ahead[0].id);
+  const keep = (id: string, said: PicturesRead) =>
+    setReads((was) => new Map([...[...was].filter(([one]) => one === file.id || one === next?.id), [id, said]]));
+  return { pictures, drawn: file.kind === 'text' || stayed === file.id || held === file.id, ahead, keep };
+}
+
+/** What a file is drawn by, its pictures asked for first or after the page's others, and told how they are read. */
+type FileDrawnProps = Required<Pick<FilesFrameProps, 'read' | 'markdown' | 'whole'>> & {
+  file: FrameFile;
+  first: boolean;
+  compared: Compared;
+  onCompared: (next: Compared) => void;
+  onRead: (said: PicturesRead) => void;
+};
+
+/** One file by its kind: a picture whole, a pair compared, or a text. */
+function FileDrawn({ file, first, read, markdown, whole, compared, onCompared, onRead }: FileDrawnProps) {
+  if (file.kind === 'text') return <TextFile name={file.name} read={read} markdown={markdown} whole={whole} />;
+  const fetchPriority = first ? 'high' : 'low';
+  if (file.kind === 'picture')
+    return <WholePicture name={file.name} src={file.src} fetchPriority={fetchPriority} onEnd={(size) => onRead({ size })} />;
+  return (
+    <PairCompare
+      name={file.name}
+      before={file.before}
+      after={file.after}
+      fetchPriority={fetchPriority}
+      compared={compared}
+      onCompared={onCompared}
+      onRead={(pair) => onRead({ pair })}
+    />
+  );
+}
+
 /** The file shown in its frame, what is said of it, and the strip. */
-function Shown({ files, shown, onShow, read, markdown, head, action, whole = false, takesFocus = false }: Omit<FilesFrameProps, 'others'>) {
+function Shown({
+  files,
+  shown,
+  onShow,
+  onward,
+  read,
+  markdown,
+  head,
+  action,
+  whole = false,
+  takesFocus = false,
+}: Omit<FilesFrameProps, 'others'>) {
   const keys = useRef<HTMLDivElement>(null);
   useTakenFocus(keys, takesFocus);
   const [compared, setCompared] = useState<Compared>({ mode: 'wipe', side: 'before' });
-  const [ended, setEnded] = useState<PicturesRead | null>(null);
   const at = Math.max(
     0,
     files.findIndex((file) => file.id === shown),
   );
   const file = files[at];
+  const next = files.find((one) => one.id === onward) ?? files[fileAfter(at, files.length, 'next')];
+  const { pictures, drawn, ahead, keep } = useReads(file, next, read);
   if (!file) return null;
-  const { pair, size } = ended?.id === file.id ? ended : { pair: null, size: null };
-  const comparing = pair?.state === 'compared';
+  const comparing = drawn && pictures !== undefined && 'pair' in pictures && pictures.pair.state === 'compared';
   const pairs = files.some((one) => one.kind === 'pair');
-  const fact = file.kind === 'text' ? textWord(file.name, read, whole) : pair ? pairWord(pair) : size && sizeWord(size);
+  const fact = factOf(file, read, pictures, whole);
   const place = files.length === 1 ? null : `${placeOf(at, files.length)}/${placeOf(files.length - 1, files.length)}`;
+
+  const drawing = { read, markdown, whole, compared, onCompared: setCompared };
 
   const keyed = (event: KeyboardEvent<HTMLElement>) => {
     if (event.defaultPrevented || modified(event)) return;
     if (comparing && event.key.toLowerCase() === 'b') setCompared(blinked(compared));
     const step = stepOf(event);
-    const next = step ? fileAfter(at, files.length, step) : at;
-    const to = files[next];
-    if (next === at || !to) return;
+    const stepped = step ? fileAfter(at, files.length, step) : at;
+    const to = files[stepped];
+    if (stepped === at || !to) return;
     onShow(to.id);
     event.currentTarget
-      .querySelector<HTMLElement>(`[data-slot="carousel-item"][data-index="${next}"] [data-slot="carousel-item-container"]`)
+      .querySelector<HTMLElement>(`[data-slot="carousel-item"][data-index="${stepped}"] [data-slot="carousel-item-container"]`)
       ?.focus({ preventScroll: true });
   };
 
@@ -327,21 +415,15 @@ function Shown({ files, shown, onShow, read, markdown, head, action, whole = fal
         </div>
       )}
       <TickedFrame>
-        {file.kind === 'picture' ? (
-          <WholePicture key={file.id} name={file.name} src={file.src} onEnd={(own) => setEnded({ id: file.id, pair: null, size: own })} />
-        ) : file.kind === 'pair' ? (
-          <PairCompare
-            key={file.id}
-            name={file.name}
-            before={file.before}
-            after={file.after}
-            compared={compared}
-            onCompared={setCompared}
-            onRead={(next) => setEnded({ id: file.id, pair: next, size: null })}
-          />
-        ) : (
-          <TextFile key={file.id} name={file.name} read={read} markdown={markdown} whole={whole} />
-        )}
+        {[file, ...ahead].map((one) => (
+          <div key={one.id} hidden={one !== file} data-ahead={one === file ? undefined : ''} className="absolute inset-0">
+            {one === file && !drawn ? (
+              <Awaited name={one.name} />
+            ) : (
+              <FileDrawn file={one} first={one === file} onRead={(said) => keep(one.id, said)} {...drawing} />
+            )}
+          </div>
+        ))}
       </TickedFrame>
       <FileLine place={place} file={file} fact={fact} action={action} />
       {files.length > 1 && <FileStrip files={files} shown={file.id} onShow={onShow} />}

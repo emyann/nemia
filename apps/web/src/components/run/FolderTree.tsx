@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { FileText, Folder, FolderOpen } from 'lucide-react';
 import type { StepArtifact } from '../../lib/api/tries.ts';
 import { folderTreeOf, type FolderTreeNode } from '../../lib/folderTree.ts';
+import { thumbnailOf } from '../../lib/thumbnail';
 import { viewOpened } from '../../lib/viewAddress';
 import { Body, Tree, TreeItem, type TreeProps } from '../ui/ds';
 import { when } from '../step/Facts';
@@ -33,7 +34,7 @@ function Lead({ file }: { file: StepArtifact }) {
   if ('url' in file && file.kind === 'image')
     return (
       <Picture
-        src={file.url}
+        src={thumbnailOf(file.url)}
         alt=""
         loading="lazy"
         data-file-preview

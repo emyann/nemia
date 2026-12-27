@@ -496,7 +496,14 @@ opens with a note of its commit, since a host reads no header (`commitNote`, `ap
 lists, and only at the two commits its list was read at (`gateFileAsked`, `contracts/gate-file-asked.contract.ts`), the base the branch
 left and the branch, neither of them the run's recorded base nor a closeout's word: so an address is of one content, and one from before
 the branch moved is a 404 rather than another picture. What the commit holds there is `GATE_FILE`'s
-(`src/gate-files/gate-file.verb.ts`), by the same `baseFileVerdict`. The answer is `no-store`, since a file accepted leaves the list.
+(`src/gate-files/gate-file.verb.ts`), by the same `baseFileVerdict`. What a commit holds never changes, so the browser keeps the answer
+for a day (`private, max-age=86400, immutable`), even once the file is accepted and leaves the list. A step's own file stays
+`no-store`, since a step that runs again writes its files again.
+
+**Either of the two is answered small where `?as=thumbnail` asks it** (`apps/api/src/steps/thumbnail.ts`): a WebP of at most 320 by 200
+pixels cut from the picture's top, for a strip or a row that draws many. It is made by sharp on each request, two at a time for the app,
+and kept by no store of ours, since one takes about 11 ms and 2 KB; sharp is loaded at the first one asked. What no thumbnail can be made
+of (a text, an SVG, a picture that does not read) is answered whole, so a caller needs no other address.
 
 **Which picture is the before of another is the orchestrator's to say**, once for every reader: `beforeBy` and `beforesTaken`
 (`src/file-before/file-before.ts`, `contracts/file-before.contract.ts`) decide it, and `filesPaired` lays it on the files a closeout named.

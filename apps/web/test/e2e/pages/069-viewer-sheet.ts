@@ -24,9 +24,9 @@ function viewing(page: Page, step: string, file: string) {
 /** The name a change is called by, and the path of its after. */
 const [FIRST, SECOND] = SHAPED.changes.map(({ stem }) => ({ name: stem, path: `${stem}-after.png` }));
 
-/** Refuses unless the pair shown in `holder`'s frame is compared, its two pictures drawn. */
+/** Refuses unless the pair shown in `holder`'s frame is compared, its two pictures drawn: the next one, held hidden, is not it. */
 async function comparedIn(holder: Locator, where: string) {
-  const pair = holder.locator('[data-pair-state="compared"]');
+  const pair = holder.locator(':not([data-ahead]) > [data-pair-state="compared"]');
   await expectVisible(pair, `${where} compares the pair`);
   await expectCount(pair.locator('img'), 2, `${where} draws its before and its after`);
 }

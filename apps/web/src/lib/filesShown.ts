@@ -8,6 +8,7 @@
 import type { FileShownOf, FilesPlace } from '../../contracts/files-shown.contract.ts';
 import type { StepArtifact } from './api/tries.ts';
 import { fileKey } from './stepPart.ts';
+import { thumbnailOf } from './thumbnail.ts';
 import { extensionOf, viewerOf } from './viewers.ts';
 
 /** A file the api serves: its name, its link and its kind. */
@@ -19,14 +20,17 @@ type ServedFacts = Omit<ServedFile, 'size'>;
 /** What is read of any file. */
 type FileFacts = ServedFacts | StepArtifact;
 
-/** A file the frame shows, known by its key (`fileKey`), as the look's `FrameFile` takes it: a text's `src` is where it is read. */
+/**
+ * A file the frame shows, known by its key (`fileKey`), as the look's `FrameFile` takes it: a text's `src` is where it is read, and
+ * `thumb` where the small picture of a picture is, a pair's being its after's.
+ */
 export type FramedFile = {
   readonly id: string;
   readonly name: string;
   readonly says: string | null;
 } & (
-  | { readonly kind: 'picture'; readonly src: string }
-  | { readonly kind: 'pair'; readonly before: string; readonly after: string }
+  | { readonly kind: 'picture'; readonly src: string; readonly thumb: string }
+  | { readonly kind: 'pair'; readonly before: string; readonly after: string; readonly thumb: string }
   | { readonly kind: 'text'; readonly src: string }
 );
 
@@ -90,9 +94,13 @@ const rankOf = (file: ServedFacts) => {
 function framedOf(file: ServedFacts) {
   const said = { id: fileKey(file), name: file.name, says: file.says ?? null };
   const before = beforeOfFile(file);
-  if (before)
-    return { ...said, kind: 'pair', name: pairNameOf(file.name, before.path), before: before.url, after: file.url } satisfies FramedFile;
-  return { ...said, kind: file.kind === 'image' ? 'picture' : 'text', src: file.url } satisfies FramedFile;
+  const thumb = thumbnailOf(file.url);
+  if (before) {
+    const name = pairNameOf(file.name, before.path);
+    return { ...said, kind: 'pair', name, before: before.url, after: file.url, thumb } satisfies FramedFile;
+  }
+  if (file.kind === 'image') return { ...said, kind: 'picture', src: file.url, thumb } satisfies FramedFile;
+  return { ...said, kind: 'text', src: file.url } satisfies FramedFile;
 }
 
 /**

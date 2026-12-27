@@ -14,6 +14,7 @@ const PAGE = {
   kind: 'picture',
   name: 'inbox-empty.png',
   src: PAGE_PICTURE,
+  thumb: PAGE_PICTURE,
   says: "The inbox with no card: the empty state's words and its one action.",
 } satisfies FrameFile;
 const PAIR = {
@@ -22,6 +23,7 @@ const PAIR = {
   name: 'catalogs-page-at-rest',
   before: PAGE_BEFORE,
   after: PAGE_PICTURE,
+  thumb: PAGE_PICTURE,
   says: null,
 } satisfies FrameFile;
 const GROWN = {
@@ -30,9 +32,17 @@ const GROWN = {
   name: 'catalogs-page-open',
   before: PAGE_BEFORE,
   after: PAGE_GROWN,
+  thumb: PAGE_GROWN,
   says: null,
 } satisfies FrameFile;
-const PHONE = { id: 'phone', kind: 'picture', name: 'inbox-narrow.png', src: PHONE_PICTURE, says: null } satisfies FrameFile;
+const PHONE = {
+  id: 'phone',
+  kind: 'picture',
+  name: 'inbox-narrow.png',
+  src: PHONE_PICTURE,
+  thumb: PHONE_PICTURE,
+  says: null,
+} satisfies FrameFile;
 const NOTE = { id: 'note', kind: 'text', name: 'notes.md', says: 'What was tried, and what was kept.' } satisfies FrameFile;
 const DIFF = { id: 'diff', kind: 'text', name: 'inbox.diff', says: null } satisfies FrameFile;
 const LOG = { id: 'log', kind: 'text', name: 'check.log', says: null } satisfies FrameFile;
@@ -250,7 +260,7 @@ export const OnePicture: Story = {
 
 /** A picture that could not be read says so in the frame. */
 export const PictureFailed: Story = {
-  args: { files: [{ ...PAGE, src: NO_PICTURE }, PHONE], shown: 'page' },
+  args: { files: [{ ...PAGE, src: NO_PICTURE, thumb: NO_PICTURE }, PHONE], shown: 'page' },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(within(canvasElement).getByText(/could not be read/)).toBeVisible());
     await expect(lineOf(canvasElement)).toHaveTextContent(/^01\/02 inbox-empty\.png$/);

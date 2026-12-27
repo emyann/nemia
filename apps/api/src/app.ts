@@ -28,7 +28,7 @@ import { writeGuard } from './guard.ts';
 import { openapi, REFERENCE_BUNDLE, referenceOf } from './openapi/index.ts';
 import { mcpPort, type PortSkills, SKILLS_CACHE_HINT } from './mcp/index.ts';
 import { saidRequest } from './request/request.ts';
-import { Followings } from './steps/index.ts';
+import { Followings, Thumbnails } from './steps/index.ts';
 import { Forgotten } from './server/index.ts';
 import { Engine } from './store.ts';
 import { UpgradeStarts } from './upgrades/index.ts';
@@ -56,10 +56,9 @@ export const answerError: ErrorHandler = (err, c) => {
  * and the store's root and settings, read from `env` (`StoreRoot` and `StoreConfig`, `storeConfigLayer`: `WF_ROOT` and every `WF_`
  * setting), a quota asker with nothing asked yet
  * (`QuotaAsker`), reads that have kept nothing yet (`ReadMemo`), the one permit an upgrade's start is filed under
- * (`UpgradeStarts`), an informer of each run's judgement holding none, which the
- * daemon's passes fill and every request reads (`informerLayer`: one per app, so the store's daemon and the board's reads judge a run
- * once),
- * a memo of each listed proposal's line counts (`proposalLinesLayer`), the steps followed live,
+ * (`UpgradeStarts`), the two turns the thumbnails of pictures are made in (`Thumbnails`), an informer of each run's judgement holding
+ * none, which the daemon's passes fill and every request reads (`informerLayer`: one per app, so the store's daemon and the board's
+ * reads judge a run once), a memo of each listed proposal's line counts (`proposalLinesLayer`), the steps followed live,
  * none yet (`Followings`), the tokens Forget cleared from a browser, none yet (`Forgotten`), the hub the feed's lines are published to as
  * the process's daemon writes them (`feedHubLayer`), the hub the store's writes are published to, which wakes the daemon's loops as the
  * handlers write (`storeWritesLayer`), the git place (`gitPlaceLayer`), and the memory of the store's machine needs
@@ -81,6 +80,7 @@ export const liveOf = (env: NodeJS.ProcessEnv = process.env) =>
     QuotaAsker.live,
     ReadMemo.live,
     UpgradeStarts.live,
+    Thumbnails.live,
     informerLayer(),
     proposalLinesLayer(),
     Followings.live,

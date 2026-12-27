@@ -13,7 +13,10 @@ import { PairMark } from './PairMark';
 import { Picture } from './Picture';
 import { stripRecipe } from './strip.recipe.ts';
 
-/** A file the frame shows: what every one has, and by its kind where its pictures are read from. */
+/**
+ * A file the frame shows: what every one has, and by its kind where its pictures are read from, `thumb` being the small one its plate
+ * draws, a pair's being its after's.
+ */
 export type FrameFile = {
   /** What it is known by among the files. */
   readonly id: string;
@@ -23,8 +26,8 @@ export type FrameFile = {
   /** What the person said of it, where they are asked; none while they have not. */
   readonly answered?: 'accepted' | 'declined';
 } & (
-  | { readonly kind: 'picture'; readonly src: string }
-  | { readonly kind: 'pair'; readonly before: string; readonly after: string }
+  | { readonly kind: 'picture'; readonly src: string; readonly thumb: string }
+  | { readonly kind: 'pair'; readonly before: string; readonly after: string; readonly thumb: string }
   | { readonly kind: 'text' }
 );
 
@@ -34,6 +37,12 @@ const INNER_CUT = CUT - (2 - Math.SQRT2);
 
 /** The time a plate takes to be chosen or left, once, and none of it under reduced motion. */
 const MOVES = 'duration-short-4 ease-standard motion-reduce:transition-none';
+
+/**
+ * How long a file stays before its picture is asked for, in milliseconds, a plate's near view and the frame's shown: one that a scroll or
+ * a held arrow takes past is never asked for.
+ */
+export const STAYS_MS = 100;
 
 /** The word a plate draws where it has no picture: a log's, else the name's extension, else what the file is. */
 const wordOf = ({ kind, name }: FrameFile) => {
@@ -72,7 +81,7 @@ const heldArrow = (event: KeyboardEvent) => event.key.startsWith('Arrow') && (mo
  * is, so the button's name stays the file's alone.
  */
 function Plate({ file, number, chosen, near }: { file: FrameFile; number: string; chosen: boolean; near: boolean }) {
-  const src = file.kind === 'picture' ? file.src : file.kind === 'pair' ? file.after : null;
+  const src = file.kind === 'text' ? null : file.thumb;
   const [failed, setFailed] = useState<string | null>(null);
   const words = src === null || failed === src;
   return (
@@ -109,6 +118,7 @@ function Plate({ file, number, chosen, near }: { file: FrameFile; number: string
                 src={src}
                 alt=""
                 decoding="async"
+                fetchPriority="low"
                 className="h-full w-full object-cover object-top"
                 onEnd={(size) => size === null && setFailed(src)}
               />
@@ -148,23 +158,32 @@ const plateName = ({ name, answered }: FrameFile, shown: boolean) =>
 /** What scrolls in the strip: the carousel's own scroller. */
 const scrollerOf = (strip: HTMLElement | null) => strip?.querySelector<HTMLElement>('[data-slot="carousel-scroller"]') ?? null;
 
-/** The ids of the files whose plates have come within a strip's width of view, each kept once it has. */
+/** The ids of the files whose plates have stayed within a strip's width of view for `STAYS_MS`, each kept once it has. */
 function useNear(strip: RefObject<HTMLElement | null>, files: readonly FrameFile[]) {
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     const scroller = scrollerOf(strip.current);
     if (!scroller) return undefined;
+    const staying = new Map<Element, ReturnType<typeof setTimeout>>();
     const watch = new IntersectionObserver(
       (entries) => {
-        const came = entries
-          .filter((one) => one.isIntersecting)
-          .flatMap((one) => files[Number(one.target.getAttribute('data-index'))]?.id ?? []);
-        setNear((was) => (came.every((id) => was.has(id)) ? was : new Set([...was, ...came])));
+        for (const { target, isIntersecting } of entries) {
+          clearTimeout(staying.get(target));
+          const id = files[Number(target.getAttribute('data-index'))]?.id;
+          if (!isIntersecting || id === undefined) continue;
+          staying.set(
+            target,
+            setTimeout(() => setNear((was) => (was.has(id) ? was : new Set([...was, id]))), STAYS_MS),
+          );
+        }
       },
       { root: scroller, rootMargin: '0px 100%' },
     );
     for (const item of scroller.querySelectorAll('[data-slot="carousel-item"]')) watch.observe(item);
-    return () => watch.disconnect();
+    return () => {
+      watch.disconnect();
+      for (const timer of staying.values()) clearTimeout(timer);
+    };
   }, [strip, files]);
   return near;
 }
@@ -196,8 +215,8 @@ function useFollowed(strip: RefObject<HTMLElement | null>, at: number) {
  * A list of files as a strip of plates that scrolls, one of them shown: the kit's `Carousel`, whose arrows move the focus along it, and
  * here the file shown with it. A plate at rest is dim, and the one shown is full and cut, in ink. A pair's plate shows its after and
  * wears `PairMark`; a text's says its extension. One the person answered has a check or a cross beside its number. A plate loads its
- * picture only once it is within a strip's width of view, and the strip scrolls to the plate of the file shown. It stands in a
- * `@container/files`, whose room its plates are sized by.
+ * small picture only once it has stayed within a strip's width of view, after what the page asks first, and the strip scrolls to the
+ * plate of the file shown. It stands in a `@container/files`, whose room its plates are sized by.
  */
 export function FileStrip({
   files,

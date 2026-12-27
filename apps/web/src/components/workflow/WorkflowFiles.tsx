@@ -9,6 +9,7 @@ import { agentQuery } from '@/lib/api/agents';
 import { keyFormQuery } from '@/lib/api/builder';
 import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
 import { workflowLink } from '@/lib/factoryAddress';
+import { extensionOf, fileFormOf, languageOf } from '@/lib/fileForms';
 import { agentFileKeys, pageFileKeys, stepFileKeys } from '@/lib/fileKeys';
 import { gatesOf } from '@/lib/stepTags';
 import { nodeUsesOf, openedFile, workflowFilesTree } from '@/lib/workflowFiles';
@@ -194,24 +195,29 @@ function Opened({
       />
     );
   }
+  const extension = extensionOf(row.file);
   return (
     <FileView
       glyph={<Glyph name="step" size={16} />}
       name={row.file}
       kind="file"
       about={[`${workflow.dir}/${row.file}`]}
-      content={{
-        form: 'markdown',
-        source: text,
-        keys: [],
-        read: (
-          <>
-            <Body size="medium" component="div" className="contents">
-              <Markdown top>{text}</Markdown>
-            </Body>
-          </>
-        ),
-      }}
+      content={
+        fileFormOf({ extension, mediaType: null, text: true }) === 'markdown'
+          ? {
+              form: 'markdown',
+              source: text,
+              keys: [],
+              read: (
+                <>
+                  <Body size="medium" component="div" className="contents">
+                    <Markdown top>{text}</Markdown>
+                  </Body>
+                </>
+              ),
+            }
+          : { form: 'source', source: text, language: languageOf(extension) }
+      }
     />
   );
 }

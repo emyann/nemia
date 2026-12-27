@@ -1,11 +1,12 @@
 /**
  * How each read the api serves is bounded, so that no request makes the daemon build an answer it cannot hold. The numbers: a list's page
  * (`LIST_PAGE`), a conversation's (`TRANSCRIPT_PAGE`), a closeout's body's (`BODY_PAGE`), a log's tail (`LOG_TAIL`), a check's output's
- * page (`CHECK_OUTPUT_PAGE`), the output field a closeout keeps when none is named (`SHORT_FIELD`), and the most any answer is, its JSON's
- * length, before the api refuses to build it (`ANSWER_MOST`). And `READS`, one entry for every GET endpoint of the `Api`: the shape of its
- * read — a list's page (`page`), a read from a cursor (`cursor`), a whole read by part (`part`), one object (`one`), a stream (`stream`), a
- * file's bytes (`bytes`) — and the query keys that narrow it, which the api's refusal of an answer past its bound names. Typed over every
- * GET name, so a read the `Api` gains with no entry does not compile, and held to each endpoint's query by `readsUnbounded`.
+ * page (`CHECK_OUTPUT_PAGE`), the pages of a repository's files, lines, matches and commits (`REPOSITORY_FILES_PAGE` and its like), the
+ * output field a closeout keeps when none is named (`SHORT_FIELD`), and the most any answer is, its JSON's length, before the api refuses
+ * to build it (`ANSWER_MOST`). And `READS`, one entry for every GET endpoint of the `Api`: the shape of its read — a list's page (`page`),
+ * a read from a cursor (`cursor`), a whole read by part (`part`), one object (`one`), a stream (`stream`), a file's bytes (`bytes`) — and
+ * the query keys that narrow it, which the api's refusal of an answer past its bound names. Typed over every GET name, so a read the `Api`
+ * gains with no entry does not compile, and held to each endpoint's query by `readsUnbounded`.
  */
 import type { ApiGetName } from './api.ts';
 import type { READ_SHAPES } from './words.ts';
@@ -27,6 +28,18 @@ export const LOG_TAIL: PageBounds = { byDefault: 200, most: 2000 };
 
 /** A page of a check's output, in lines: 200 where neither `limit` nor `last` is asked, and never more than 2,000. */
 export const CHECK_OUTPUT_PAGE: PageBounds = { byDefault: 200, most: 2000 };
+
+/** A page of a repository's files: 200 where no `limit` is asked, and never more than 1,000. */
+export const REPOSITORY_FILES_PAGE: PageBounds = { byDefault: 200, most: 1000 };
+
+/** A page of a repository's file, in lines: 200 where no `limit` is asked, and never more than 2,000. */
+export const REPOSITORY_LINES_PAGE: PageBounds = { byDefault: 200, most: 2000 };
+
+/** A page of a repository's lines that match: 100 where no `limit` is asked, and never more than 500. */
+export const REPOSITORY_MATCHES_PAGE: PageBounds = { byDefault: 100, most: 500 };
+
+/** A page of a repository's commits: 20 where no `limit` is asked, and never more than 200. */
+export const REPOSITORY_COMMITS_PAGE: PageBounds = { byDefault: 20, most: 200 };
 
 /** The JSON length, in characters, of a closeout's output field kept where no `fields` is named: a longer one is named, to be asked. */
 export const SHORT_FIELD = 2000;
@@ -120,6 +133,11 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'skilluses.get': ONE,
   'volumes.list': LIST,
   'volumes.get': ONE,
+  'volumes.files': { shape: 'cursor', narrow: ['path', 'match', 'limit', 'continue'] },
+  'volumes.lines': { shape: 'part', narrow: ['from', 'limit'] },
+  'volumes.content': { shape: 'bytes', why: "a file of a factory's repository at one commit, served as its bytes, never as JSON" },
+  'volumes.search': { shape: 'cursor', narrow: ['match', 'limit', 'continue'] },
+  'volumes.commits': { shape: 'cursor', narrow: ['path', 'limit', 'continue'] },
   'programs.list': LIST,
   'programs.get': ONE,
   'workflows.list': LIST,

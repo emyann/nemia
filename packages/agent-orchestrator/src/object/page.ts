@@ -46,8 +46,11 @@ export const pageSizeOf = (limit: number | null, bounds: PageBounds) => {
  */
 export const continueToken = (name: string) => Buffer.from(name, 'utf8').toString('base64url');
 
-/** The token's refusal: it names the fix. */
-const badToken = (token: string) =>
+/**
+ * The token's refusal: it names the fix.
+ * @param token The `continue` token a request passed, which is none of the list's.
+ */
+export const badToken = (token: string) =>
   new Invalid({
     details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.continue' }] },
     message: `continue ${JSON.stringify(token)} is no token of this list: pass the continue a page's metadata answered, as it is, or leave continue out to read from the first object`,

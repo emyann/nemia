@@ -39,15 +39,20 @@ export const seenIn = (outcome: PlaceOutcome<'read'>, commit: string, file: stri
 };
 
 /**
+ * The refusal of a run the store has none of by that name, or none the caller may be told of.
+ * @param name The run's id, as it was asked.
+ */
+export const noRunNamed = (name: string) =>
+  new NotFound({ message: `No run '${name}' in this store: nemia get runs lists the runs it has.`, details: { kind: 'Run', name } });
+
+/**
  * The run `name`, or `NotFound` where the store has none.
  * @param name The run's id.
  */
 export const runNamed = Effect.fnUntraced(function* (name: string) {
   const run = yield* runFound(name);
   if (run) return run;
-  return yield* Effect.fail(
-    new NotFound({ message: `No run '${name}' in this store: nemia get runs lists the runs it has.`, details: { kind: 'Run', name } }),
-  );
+  return yield* Effect.fail(noRunNamed(name));
 });
 
 /** What the refusal of a read that serves nothing says, and its cause. */

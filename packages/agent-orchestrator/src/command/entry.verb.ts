@@ -10,6 +10,7 @@ import type { StoreRoot } from '../config/root.store.ts';
 import type { StoreConfig } from '../config/config.store.ts';
 import { Invalid, type Refusal } from '../refusal/refusal.ts';
 import type { InformerMemo } from '../rest/informer.verb.ts';
+import type { FetchMemo } from '../repository/fetched.verb.ts';
 import type { PauseRuns } from '../pause/pause.ts';
 import type { SeriesMemo } from '../series/series.ts';
 import type { Args, CommandSpec } from './command.ts';
@@ -18,12 +19,13 @@ import { parseSelectors, selectorsRefusal, type Selectors } from '../watch/selec
 /**
  * What a caller that lives long keeps between its calls of the table's handlers: the
  * informer of each run's judgement (`runs`), the series' days read (`series`), and `records`, a memo per read that wants a little of
- * every run (`keptRecords`), each keyed by the run's stamp alone.
+ * every run (`keptRecords`), each keyed by the run's stamp alone; and when each repository's base branch was last fetched (`fetches`).
  */
 export type Kept = {
   readonly series?: SeriesMemo;
   readonly runs?: InformerMemo;
   readonly records?: KeptRecords;
+  readonly fetches?: FetchMemo;
 };
 
 /**

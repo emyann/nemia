@@ -447,6 +447,14 @@ export { CHECK_OUTPUT, LOGS, recordOf } from './object/commands.verb.ts';
 export { stepTold, stepTries, stepTry } from './object/run.verb.ts';
 export { STATS } from './stats/commands.verb.ts';
 export { BASE_FILE } from './base-file/base-file.verb.ts';
+export { type FetchMemo, fetchMemo } from './repository/fetched.verb.ts';
+export {
+  REPOSITORY_COMMITS,
+  REPOSITORY_CONTENT,
+  REPOSITORY_FILES,
+  REPOSITORY_LINES,
+  REPOSITORY_SEARCH,
+} from './repository/repository.verb.ts';
 export { GATE_FILE } from './gate-files/gate-file.verb.ts';
 export { pairedTries } from './file-before/file-before.verb.ts';
 export { STEP_FILE, stepPathOf, STEP_TRANSCRIPT } from './steps/commands.verb.ts';

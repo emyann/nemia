@@ -135,7 +135,7 @@ test('one file of a workflow conflicts while its page moves in the release to de
   assert.match(textIn(tree, review), /memoryRequest: 8Gi/);
 });
 
-test("a workflow whose step holds `run: true`, a boolean, resolves: proposed as the word the loader reads", async () => {
+test('a workflow whose step holds `run: true`, a boolean, resolves: proposed as the word the loader reads', async () => {
   vi.spyOn(console, 'log');
   const dir = await applied('worded-run');
   const tree = treeDir(ROOT, 'worded-run');
@@ -149,7 +149,9 @@ test("a workflow whose step holds `run: true`, a boolean, resolves: proposed as 
   const merged = await reconciled(templated('worded-run'));
   assert.equal(merged.version, '0.2.0', JSON.stringify([merged.conditions, merged.upgrade]));
   const [run] = decided.flatMap((p) =>
-    p.spec.objects.flatMap((o) => (o.spec as { nodes: { name: string; keys: { run?: unknown } }[] }).nodes.filter((n) => n.name === 'accept')),
+    p.spec.objects.flatMap((o) =>
+      (o.spec as { nodes: { name: string; keys: { run?: unknown } }[] }).nodes.filter((n) => n.name === 'accept'),
+    ),
   );
   assert.equal(run?.keys.run, 'true');
 });

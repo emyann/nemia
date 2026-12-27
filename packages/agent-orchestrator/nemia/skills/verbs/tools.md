@@ -2066,11 +2066,14 @@ Its arguments:
 
 - namespace (<factory> at a shell): The namespace the object is in: the name of its factory, default for one that names none.
 - name (<volume> at a shell): The object's name, unique in its namespace for its kind.
-- file (<file> at a shell): The file's path from the repository's root, encoded whole as one segment of the request's path, its `/` as `%2F` (`docs%2Fbar.md`). One that climbs out (`..`) or is absolute is refused, and a link is never followed.
+- file (<file> at a shell): The file's path from the repository's root, given as it is (`docs/bar.md`) to a tool or a command, which encode it; a client that writes the request's path itself encodes it whole as one segment, its `/` as `%2F`. One that climbs out (`..`) or is absolute is refused, and a link is never followed.
 - from (--from at a shell): The line to read from, counted from 1; absent, the first.
 - limit (--limit at a shell): The most items a page holds, a whole number from 1.
 - ref (--ref at a shell): The branch, tag or commit to read, any the machine's copy holds; absent, the base branch, fetched first where it was not in the last minute. Not taken with run.
 - run (--run at a shell): A run of this factory on this repository, to read its work at its one branch, by the run's id. Not taken with ref.
+
+- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Sends limit=200 where the call gives no limit: give it to ask otherwise.
 
 ## repo_search
 

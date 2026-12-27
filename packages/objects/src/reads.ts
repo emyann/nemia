@@ -134,7 +134,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'volumes.list': LIST,
   'volumes.get': ONE,
   'volumes.files': { shape: 'cursor', narrow: ['path', 'match', 'limit', 'continue'] },
-  'volumes.lines': { shape: 'part', narrow: ['from', 'limit'] },
+  'volumes.lines': { shape: 'cursor', narrow: ['from', 'limit'] },
   'volumes.content': { shape: 'bytes', why: "a file of a factory's repository at one commit, served as its bytes, never as JSON" },
   'volumes.search': { shape: 'cursor', narrow: ['match', 'limit', 'continue'] },
   'volumes.commits': { shape: 'cursor', narrow: ['path', 'limit', 'continue'] },

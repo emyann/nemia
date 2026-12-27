@@ -89,11 +89,14 @@ const search: Runner = async (args) => {
     ...(switchArg(args, 'ignoreCase') ? { ignoreCase: 'true' } : {}),
   };
   const found = await asked('repo search', (client) => client.volumes.search({ params: paramsOf(args), query }));
+  const cut = found.items
+    .filter((item) => item.cut)
+    .map((item) => `${item.path}:${item.line} is cut: it is too long to print whole, and the match may be past the cut`);
   const flags = { fixed: '--fixed', ignoreCase: '--ignore-case', match: '--match', limit: '--limit' };
   const next = (word: readonly string[]) => again('repo search', args, 'pattern', flags, word);
   return printed(
     found.items.map((item) => `${item.path}:${item.line}:${item.text}`),
-    beside(found.at, [`${found.items.length} of ${found.total} lines that match`, ...pageAfter(found.metadata.continue, next)]),
+    beside(found.at, [...cut, `${found.items.length} of ${found.total} lines that match`, ...pageAfter(found.metadata.continue, next)]),
   );
 };
 

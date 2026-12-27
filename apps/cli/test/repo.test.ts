@@ -19,6 +19,7 @@ const git = (...args: string[]) =>
 git('init', '-q', '-b', 'main');
 fs.writeFileSync(path.join(REPO, 'a b.txt'), 'one\ntwo\nthree\n');
 fs.writeFileSync(path.join(REPO, 'src', 'c.txt'), 'two\n');
+fs.writeFileSync(path.join(REPO, 'src', 'wide.md'), `${'w'.repeat(3_000)}\n`);
 git('add', '-A');
 git('commit', '-qm', 'First');
 const COMMIT = git('rev-parse', 'HEAD');
@@ -39,6 +40,7 @@ test('each prints what was asked alone, the commit beside it', async () => {
     [['files', 'mill', 'app'], 'a b.txt\nsrc/\n'],
     [['files', 'mill', 'app', '--match', '**/*.txt'], 'a b.txt\nsrc/c.txt\n'],
     [['lines', 'mill', 'app', 'a b.txt', '--from', '2'], 'two\nthree\n'],
+    [['lines', 'mill', 'app', 'src/c.txt'], 'two\n'],
     [['search', 'mill', 'app', 'TWO', '--ignore-case'], 'a b.txt:2:two\nsrc/c.txt:1:two\n'],
   ];
   for (const [argv, out] of table) {
@@ -48,6 +50,15 @@ test('each prints what was asked alone, the commit beside it', async () => {
   }
   const log = await nemia(['repo', 'log', 'mill', 'app']);
   assert.ok(log.out.startsWith(COMMIT) && log.out.trim().endsWith('First'), log.out);
+});
+
+test('a matching line too long to print whole is named on standard error', async () => {
+  const said = await nemia(['repo', 'search', 'mill', 'app', 'www']);
+  assert.ok(said.out.length < 3_000, 'the line is cut');
+  assert.ok(
+    said.err.split('\n').some((line) => line.includes('src/wide.md:1') && line.includes('cut')),
+    said.err,
+  );
 });
 
 test("the next page's command reads on, at the first page's commit once the branch has moved", async () => {

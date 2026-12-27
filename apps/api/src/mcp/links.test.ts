@@ -72,6 +72,33 @@ test('on the port, a search then a read at the commit it answered, after the bra
   await client.close();
 });
 
+test('on the port, a nested file by its plain path, and a long file line by line to its end at one commit, though the branch moved', async () => {
+  const client = await connected();
+  const at = { namespace: 'mill', name: 'app' };
+  const nested = await called<RepositoryLines>(client, 'repo_lines', { ...at, file: 'docs/été 1.md' });
+  assert.deepEqual(
+    nested.lines.map((line) => line.text),
+    ['# two'],
+  );
+  const commit = stand().world.head(REPO);
+  const read: string[] = [];
+  let page = await called<RepositoryLines>(client, 'repo_lines', { ...at, file: 'long.txt', limit: 2_000 });
+  stand().world.branch(REPO, 'main', { 'long.txt': 'moved\n' });
+  while (page.next !== undefined) {
+    read.push(...page.lines.map((line) => line.text));
+    page = await called<RepositoryLines>(client, 'repo_lines', {
+      ...at,
+      file: 'long.txt',
+      limit: 2_000,
+      ref: page.at.commit,
+      from: page.next,
+    });
+    assert.equal(page.at.commit, commit);
+  }
+  assert.equal([...read, ...page.lines.map((line) => line.text)].join('\n'), LONG);
+  await client.close();
+});
+
 type Part = { uri: string; mimeType?: string; text?: string };
 
 test('a file read as a resource opens with the note of its commit, a path of encoded slashes and a long file in parts alike', async () => {

@@ -598,7 +598,7 @@ const repositoryFileParams = {
   ...cardParams,
   file: Schema.String.annotate({
     description:
-      "The file's path from the repository's root, encoded whole as one segment of the request's path, its `/` as `%2F` (`docs%2Fbar.md`). One that climbs out (`..`) or is absolute is refused, and a link is never followed.",
+      "The file's path from the repository's root, given as it is (`docs/bar.md`) to a tool or a command, which encode it; a client that writes the request's path itself encodes it whole as one segment, its `/` as `%2F`. One that climbs out (`..`) or is absolute is refused, and a link is never followed.",
   }),
 };
 

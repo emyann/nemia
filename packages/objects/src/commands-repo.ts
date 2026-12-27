@@ -3,6 +3,7 @@
  * a ref or a run's branch — and each a tool of the MCP port. Whether a ref and a run are asked together is the api's to refuse. Pure.
  */
 import { CLI, type CommandWords, type Flag, type Positional } from './command.ts';
+import { REPOSITORY_LINES_PAGE } from './reads.ts';
 
 /** The factory and its volume, which the port names as every object is named. */
 const REPOSITORY: readonly [Positional, Positional] = [
@@ -61,7 +62,7 @@ const LINES_USAGE = `<factory> <volume> <file> ${AT} [--from <n>] [--limit <n>]`
 /** `nemia repo lines`: the lines of one file of a factory's repository. */
 export const REPO_LINES_WORDS = {
   name: 'repo lines',
-  served: [{ endpoint: 'volumes.lines' }],
+  served: [{ endpoint: 'volumes.lines', query: { limit: String(REPOSITORY_LINES_PAGE.byDefault) } }],
   usage: LINES_USAGE,
   help: [
     "the lines of one file of a factory's repository, at the base branch, --ref or",

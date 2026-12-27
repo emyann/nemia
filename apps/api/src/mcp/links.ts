@@ -112,6 +112,40 @@ const partUriOf = (whole: string, token: string) => {
 };
 
 /**
+ * What an answer of a file read at one commit of a repository says of it in its headers, as the note a host reads before the file, since
+ * it reads no header: the commit, when the base branch was last fetched, and why it could not be just now. Undefined where the answer names
+ * no address of the file for good (`content-location`).
+ * @param headers The headers the api answered the file with.
+ */
+const commitNote = (headers: Headers) => {
+  const location = headers.get('content-location');
+  if (location === null) return undefined;
+  const commit = new URL(location, `${SCHEME}://`).searchParams.get('ref');
+  const fetchedAt = headers.get('nemia-fetched-at');
+  const unfetched = headers.get('nemia-unfetched');
+  const said = [
+    `The file that follows was read at commit ${commit}.`,
+    ...(fetchedAt === null ? [] : [`The base branch was last fetched at ${fetchedAt}.`]),
+    ...(unfetched === null ? [] : [`It could not be fetched just now, so newer commits may be missing: ${decodeURIComponent(unfetched)}`]),
+  ];
+  return { location: `${SCHEME}://${location}`, text: said.join(' ').slice(0, PART_NOTE_ROOM) };
+};
+
+/**
+ * What opens the answer of a file read: the note of its commit, where the answer says one, the characters left for the file beside it, and
+ * the URI its next part is read at, the file's for good where it has one.
+ * @param headers The headers the api answered the file with.
+ * @param uri The URI the read names, answered beside the note.
+ * @param whole The file's URI without `answerPart`.
+ */
+const openedBy = (headers: Headers, uri: string, whole: string) => {
+  const read = commitNote(headers);
+  return read === undefined
+    ? { opening: [], bound: ANSWER_BOUND, address: whole }
+    : { opening: [{ uri, mimeType: 'text/plain', text: read.text }], bound: ANSWER_BOUND - PART_NOTE_ROOM, address: read.location };
+};
+
+/**
  * The note that opens a part of a long file: which characters it holds, of how many, and where the next part is read; the next URI is
  * alone on the last line and never cut.
  * @param size The file's length as sent, in characters.
@@ -143,7 +177,8 @@ const unknownFilePart = (whole: string) =>
 
 /**
  * The file read through `app` with `from`'s `Authorization`, as `resources/read` answers it: its text for a text type, else its bytes as
- * base64, in one content within `ANSWER_BOUND`, else in parts (a note, then a slice); a refusal in words where the api refuses it, the
+ * base64, in one content within `ANSWER_BOUND`, else in parts (a note, then a slice), and before either the note of the commit it was read
+ * at where the answer says one (`commitNote`), the next part then read at that commit; a refusal in words where the api refuses it, the
  * file changed since the part's token was cut, or the token names no part.
  * @param uri The URI the read names, answered beside each content.
  * @param file What `fileUriOf` read from the URI.
@@ -168,14 +203,15 @@ export async function fileRead(uri: string, file: NonNullable<ReturnType<typeof 
   const token = part === undefined ? undefined : partTokenRead(part);
   if (part !== undefined && token === undefined) return { kind: 'refused' as const, message: unknownFilePart(whole) };
   const digest = answerDigestOf(payload);
-  if (token === undefined && answerFit(payload.length, ANSWER_BOUND, null).kind === 'answer')
-    return { kind: 'read' as const, contents: [slice(payload)] };
-  if (token !== undefined && (payload.length <= ANSWER_BOUND || digest !== token.digest))
+  const { opening, bound, address } = openedBy(res.headers, uri, whole);
+  if (token === undefined && answerFit(payload.length, bound, null).kind === 'answer')
+    return { kind: 'read' as const, contents: [...opening, slice(payload)] };
+  if (token !== undefined && (payload.length <= bound || digest !== token.digest))
     return { kind: 'refused' as const, message: fileChanged(whole) };
   const start = token?.from ?? 0;
-  const cut = answerPartOf(payload, ANSWER_BOUND - PART_NOTE_ROOM, start);
+  const cut = answerPartOf(payload, bound - PART_NOTE_ROOM, start);
   if (cut.kind === 'refused') return { kind: 'refused' as const, message: unknownFilePart(whole) };
-  const next = cut.next === null ? undefined : partUriOf(whole, partTokenOf(cut.next, digest));
+  const next = cut.next === null ? undefined : partUriOf(address, partTokenOf(cut.next, digest));
   const note = { uri, mimeType: 'text/plain', text: filePartNote(payload.length, start, cut.to, next, path) };
-  return { kind: 'read' as const, contents: [note, slice(payload.slice(start, cut.to))] };
+  return { kind: 'read' as const, contents: [...opening, note, slice(payload.slice(start, cut.to))] };
 }

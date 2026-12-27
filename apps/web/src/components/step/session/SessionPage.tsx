@@ -17,6 +17,7 @@ import { stepState, waitsAtGate } from '@/lib/status';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
 import { foldTranscript, heardIn, sessionToRead, withSaid, type Turn } from '@/lib/transcript';
 import { setTry } from '@/lib/tryAddress';
+import { cn } from '@/lib/utils';
 import { useStepTranscript, type Following } from '@/lib/useStepTranscript';
 import { SaidAway } from './saidAway';
 import { SessionQueuedBand, SessionRetryingBand, SessionStoppedBand, SessionUnreadableBand } from './SessionBand';
@@ -42,8 +43,8 @@ export function SessionPage({ runId, name, gone }: { runId: string; name: string
 /**
  * The session of `step` in `run`, as a conversation that fills the page's column at the frame's whole width: its header, then the bands
  * over its talk, its talk, which alone scrolls, and the composer under it, in view — drawn only while there is a session to say anything
- * to, the stopped band standing in its place where there is not (`sayable`). A step that runs no session (`sessionStandIn`) says so, reads
- * nothing, and has neither band nor composer.
+ * to, the stopped band standing in its place where there is not (`sayable`), and the talk then running to the page's foot. A step that
+ * runs no session (`sessionStandIn`) says so, reads nothing, and has neither band nor composer.
  *
  * The transcript is told whether the step waits on a person's word — its session over, nothing of it running — and never whether the run is
  * held: a hold (the CLI's `hold`) answers nothing, and the session runs or rests as it did. What this page said that the run, as last read,
@@ -76,6 +77,7 @@ export function Session({ run, step }: { run: RunDetail; step: StepView }) {
     return withSaid(foldTranscript(heard.events), heard.said);
   }, [following.events, said]);
   const say = sayable(run, step);
+  const talks = stand !== 'none' && say.open;
   const itsCurrent = setTry({ ...(tries !== undefined && { try: tries }) }, step.name, null).try;
   const toSaid = router.buildLocation(stepLink(run.factory, run.id, step.name, itsCurrent, PAGE_VIEWS.report)).href;
   const away = useMemo(() => ({ href: toSaid }), [toSaid]);
@@ -83,7 +85,7 @@ export function Session({ run, step }: { run: RunDetail; step: StepView }) {
     <div className="flex min-h-96 flex-1 flex-col">
       <SessionHead run={run} step={step} following={following} tries={tries} />
       <div className={`flex min-h-0 flex-1 flex-col ${FRAME_EDGE}`}>
-        <div className={`${FRAME_AREA} flex min-h-0 flex-1 flex-col gap-3 pt-3 pb-4`}>
+        <div className={cn(FRAME_AREA, 'flex min-h-0 flex-1 flex-col gap-3 pt-3', talks && 'pb-4')}>
           {stand !== 'none' && (
             <div className="flex shrink-0 flex-col gap-3 empty:hidden">
               {step.queuedFor !== null && <SessionQueuedBand why={stepQueuedSaid(step.queuedFor)} />}
@@ -97,7 +99,7 @@ export function Session({ run, step }: { run: RunDetail; step: StepView }) {
               <SessionBody who={step.name} stand={stand} following={following} turns={turns} />
             </SaidAway>
           </div>
-          {stand !== 'none' && say.open && (
+          {talks && (
             <SessionComposer
               runId={run.id}
               step={step.name}

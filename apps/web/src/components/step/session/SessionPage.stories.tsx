@@ -155,6 +155,9 @@ export const Ended: Story = {
     await expect(canvasElement.querySelector('[data-band="stopped"]')).toBeVisible();
     await expect(canvas.queryByRole('textbox'), 'no composer').toBeNull();
     await expect(canvas.queryByText('following live')).toBeNull();
+    const talk = canvasElement.querySelector('[data-session-talk]')!.getBoundingClientRect();
+    const told = canvas.getByText('What it was told').getBoundingClientRect();
+    await expect(told.top, 'the first row is whole under the band').toBeGreaterThanOrEqual(talk.top);
     await fits(canvasElement);
   },
 };

@@ -137,10 +137,14 @@ function Layers({ layers, parts }: { layers: Frozen<StepLayers>; parts: Frozen<T
 
 /**
  * A step's body, drawn apart from `Told` only where its run froze no layers (`layers` null): there it is all the record says of the step's
- * own words. Nothing where layers were frozen, since the fold draws each of the body's words by layer, and nothing for an empty body.
+ * own words. `none` stands instead for an empty body, and where layers were frozen, since the fold draws each of the body's words by
+ * layer.
+ * @param props.body The step's body, null where the record holds none.
+ * @param props.layers The layers its run froze.
+ * @param props.none What stands where no body is drawn; nothing unless given.
  */
-export function StepBody({ body, layers }: { body: string | null; layers: Frozen<StepLayers> | null }) {
-  if (layers !== null || !body) return null;
+export function StepBody({ body, layers, none = null }: { body: string | null; layers: Frozen<StepLayers> | null; none?: ReactNode }) {
+  if (layers !== null || !body) return none;
   return (
     <Body size="medium" component="div" className="contents">
       <Markdown>{body}</Markdown>

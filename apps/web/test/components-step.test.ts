@@ -779,7 +779,9 @@ test("a step's detail says what a step used and what it cost beside its sessions
   );
   const html = await detailOf(run, unfiledStep);
   assert.match(html, /<p [^>]*data-unfiled="true"[^>]*>not filed yet<\/p>/, 'said once');
-  assert.match(html, /<p[^>]*>No spec:/, 'and what its spec says still below: none, on this fixture');
+  assert.doesNotMatch(html, /No spec:/, 'and its own words below, never that it has none beside them');
+  const wordless = await detailOf(run, { ...unfiledStep, body: null });
+  assert.match(wordless, /<p[^>]*>No spec:/, 'with no words either, it says there is no spec');
   const gated = await detailOf({ ...run, waitingOnYou: [] }, { ...unfiledStep, approve: 'approve implement' });
   assert.match(gated, /<p [^>]*data-unfiled="true"[^>]*>not filed yet: it waits at its gate<\/p>/, 'at its gate, it says so');
 });

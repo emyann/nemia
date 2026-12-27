@@ -577,7 +577,7 @@ const withAttached = (job: RunnerOps, attached: Attached) => {
       return by.release ? by.release(session, task) : Effect.succeed(undefined);
     },
     interrupt: (session) => interruptThrough(to(session.name), session),
-    transcript: (name, after) => verbOf(to(name), 'transcript')(name, after),
+    transcript: (sessionId, after, name) => verbOf(to(name ?? sessionId), 'transcript')(sessionId, after, name),
     say: (session, text) => verbOf(to(session.name), 'say')(session, text),
     follow: (name) => verbOf(to(name), 'follow')(name),
   } satisfies RunnerOps;

@@ -740,6 +740,12 @@ describe('the next holder takes up a session left behind: what it tells the sess
       await until(rt, async () => Exit.isSuccess(await Effect.runPromise(release)), 'the session released', { everyMs: 50 });
       assert.equal(fs.existsSync(sessionFolder), false);
       assert.deepEqual(await read(), ['before', 'Half a thought']);
+      const byId = await Effect.runPromise(h.attached.ops.transcript!(sessionId, undefined, NAME));
+      assert.deepEqual(
+        byId.events.map((e) => e.text),
+        ['before', 'Half a thought'],
+        'asked by the id its end was recorded with, and its name',
+      );
       assert.equal(fs.readFileSync(recordIn(harnessFolder), 'utf8').startsWith(line), true);
     });
   for (const row of [

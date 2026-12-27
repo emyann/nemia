@@ -754,7 +754,8 @@ the folder read-only Claude Code runs but writes no transcript, so nothing could
 
 So the folder has two roles. The host's (`harnessFolder`) holds the trust, what is remembered of a server's sign-in, and the transcripts; a
 session's own (`sessionFolder`, `src/harness/claude/taken.ts`) is made for one run and removed after it. A transcript is looked for in the
-session's folder, then the host's, then the engine's own, so a follow or a cursor goes on across the take-back. The needs-auth cache is not
+session's folder, then the host's, then the engine's own, so a follow or a cursor goes on across the take-back. Its run file alone says
+the first two, so an ended session, which is asked by its Claude Code's id, is asked with its name beside it. The needs-auth cache is not
 given to a session, which has none to read. A run started before this has no `sessionFolder` in its run file and is read in its
 `harnessFolder` to its end; a held one taken up is given a folder of its own then. A plugin installed in the factory's folder is found by no
 walled session: the task names it (`config.claude.pluginDir`).

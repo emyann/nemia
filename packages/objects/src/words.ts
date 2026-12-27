@@ -1273,6 +1273,7 @@ export const CAUSE_CODES = [
   'PersonOnly',
   'LinkLeaves',
   'AddOnMoved',
+  'AnswerTooLong',
 ] as const;
 
 /** One of `CAUSE_CODES`. */

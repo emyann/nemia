@@ -102,10 +102,17 @@ test('every read of the Api is refused past the app bound: a 422 saying how to n
   assert.deepEqual(pages, [], 'every list, which answers whatever it holds, is refused 422 past the bound');
 });
 
-test('a read refused past the bound names the keys that narrow it', async () => {
+/** A refusal as this file reads it. */
+type Refused = { reason: string; details?: { causes?: { reason: string; field?: string }[] } };
+
+test('a read refused past the bound says so in its cause, and at the key that shortens it where it is a page', async () => {
   const res = await app().request('/api/runs');
   assert.equal(res.status, 422);
-  assert.equal(((await res.json()) as { reason: string }).reason, 'Invalid');
+  const list = (await res.json()) as Refused;
+  assert.equal(list.reason, 'Invalid');
+  assert.deepEqual(list.details?.causes, [{ reason: 'AnswerTooLong', field: 'query.limit' }], 'a page is shortened by its limit');
+  const one = (await (await app().request(`/api/namespaces/default/runs/${RUN}`)).json()) as Refused;
+  assert.deepEqual(one.details?.causes, [{ reason: 'AnswerTooLong' }], 'a read that is no page has no limit to name');
 });
 
 /** The same store, at the shipped bound. */

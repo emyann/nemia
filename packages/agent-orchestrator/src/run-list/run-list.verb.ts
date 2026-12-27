@@ -50,7 +50,8 @@ export { runNamespace };
 /**
  * What a list of runs is asked: its namespace (none for every run), `?limit=`, `?continue=`, its label selectors, OR'd, and its
  * `?fieldSelector=`, the runs in one state (`runStateSelector`) the finished runs of one outcome (`runOutcomeSelector`) or those that owe
- * a duty (`runOwesSelector`).
+ * a duty (`runOwesSelector`); and the `names` of the runs it keeps to, none of them for an empty list, which a watch that knows what
+ * moved asks alone.
  */
 export type RunQuery = {
   readonly namespace?: string | undefined;
@@ -58,6 +59,7 @@ export type RunQuery = {
   readonly continue?: string | undefined;
   readonly labelSelector?: readonly string[] | undefined;
   readonly fieldSelector?: string | undefined;
+  readonly names?: readonly string[] | undefined;
 };
 
 /** The words of `words` said as a person lists them: `a, b or c`. */
@@ -93,8 +95,8 @@ type PageRow = {
 };
 
 /**
- * The condition and parameters that keep the runs of `query.namespace` its label selectors take and that have a status, or `Invalid`
- * for a selector that is not one.
+ * The condition and parameters that keep the runs of `query.namespace` its label selectors take and that have a status, among
+ * `query.names` where they are given, or `Invalid` for a selector that is not one.
  */
 const keptOf = (query: RunQuery) => {
   const selectors = query.labelSelector ?? [];
@@ -106,6 +108,10 @@ const keptOf = (query: RunQuery) => {
   if (query.namespace !== undefined) {
     parts.push('runs.run_namespace = ?');
     params.push(query.namespace);
+  }
+  if (query.names !== undefined) {
+    parts.push("runs.namespace = '' AND runs.name IN (SELECT value FROM json_each(?))");
+    params.push(JSON.stringify(query.names));
   }
   parts.push(labels.text);
   params.push(...labels.params);
@@ -256,7 +262,7 @@ const pagedOf = Effect.fnUntraced(function* (
  * the status of each run of the page decoded. `Invalid` for a selector, a limit or a token that is not one. Asked by a field
  * (`fieldSelector`), every run the namespace and labels keep is counted by state, then those the selector takes are ordered and paged, and
  * each of the page is laid with the frame.
- * @param query What the list is asked: its namespace, limit, continue token, label selectors and field selector.
+ * @param query What the list is asked: its namespace, limit, continue token, label selectors, field selector and names.
  */
 export const runList = Effect.fn('runList')(function* (query: RunQuery) {
   const field = fieldSelectorOf(query);

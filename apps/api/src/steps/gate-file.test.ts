@@ -93,22 +93,24 @@ const thumbnailAsked = async (name: string, bytes: Uint8Array) => {
   return { res, body: Buffer.from(await res.arrayBuffer()) };
 };
 
-/** A PNG of `width` by `height` pixels, no two rows of it alike, as a page's picture is. */
-const picture = (width: number, height: number) =>
+/** A PNG of `width` by `height` pixels, no two rows of it alike, as a page's picture is, under `top` rows of red. */
+const picture = (width: number, height: number, top = 0) =>
   sharp(
-    Uint8Array.from({ length: width * height * 3 }, (_, i) => (i * 31 + (i >> 7)) % 251),
+    Uint8Array.from({ length: width * height * 3 }, (_, i) => (i < width * top * 3 ? (i % 3 ? 0 : 255) : (i * 31 + (i >> 7)) % 251)),
     { raw: { width, height, channels: 3 } },
   )
     .png()
     .toBuffer();
 
-test('a picture asked as a thumbnail is a small WebP in the proportions of a plate, kept for a day', async () => {
-  const whole = await picture(1200, 800);
+test('a picture asked as a thumbnail is a small WebP of its top in the proportions of a plate, kept for a day', async () => {
+  const whole = await picture(1200, 3000, 750);
   const { res, body } = await thumbnailAsked('docs/page.png', whole);
   assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('cache-control')], [200, 'image/webp', KEPT]);
   const { format, width, height } = await sharp(body).metadata();
   assert.deepEqual([format, width, height], ['webp', 320, 200]);
   assert.ok(body.length < whole.length, `${body.length} bytes of ${whole.length}`);
+  const [red = 0, green = 255, blue = 255] = await sharp(body).extract({ left: 160, top: 100, width: 1, height: 1 }).raw().toBuffer();
+  assert.ok(red > 200 && green < 50 && blue < 50, `its middle is ${red}, ${green}, ${blue}`);
 });
 
 test('a picture smaller than a thumbnail is not enlarged', async () => {

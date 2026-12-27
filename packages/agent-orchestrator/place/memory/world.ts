@@ -21,11 +21,12 @@ export type Checkout = { readonly dir: string; readonly branch: string; staged?:
 
 /**
  * One repository: its root, and its commits, branches and tags by name, and its checkouts by directory; and, for one cloned, the branch
- * that follows the branch of the same name of the repository it was cloned from, at `origin` (its remote, as git's clone sets it).
+ * that follows the branch of the same name of the repository it was cloned from, at `origin` (its remote, as git's clone sets it), and
+ * each branch of that repository as it was last read (`seen`).
  */
 export type Repository = {
   readonly root: string;
-  readonly follows?: { readonly branch: string; readonly origin: string };
+  readonly follows?: { readonly branch: string; readonly origin: string; readonly seen: Map<string, string> };
   readonly commits: Map<string, Commit>;
   readonly branches: Map<string, string>;
   readonly tags: Map<string, string>;

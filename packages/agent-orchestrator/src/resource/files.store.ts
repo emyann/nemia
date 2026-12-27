@@ -61,6 +61,10 @@ const ROUTE_WORDS = {
     under: "a file of the run's repository, from its root",
     find: 'Ask GET /api/runs/<run>/base/files/<file> with the path as the repository has it, encoded whole as one segment, its `/` as `%2F`.',
   },
+  volume: {
+    under: "a file or a folder of the volume's repository, from its root",
+    find: 'GET /api/namespaces/<factory>/volumes/<volume>/files lists what the root holds, each entry by its path.',
+  },
   gate: {
     under: "a file the step's gate lists, from the repository's root",
     find: "GET /api/runs/<run> lists the files of each step's gate, each with the address its `before` and its `after` are read at.",
@@ -71,8 +75,8 @@ const ROUTE_WORDS = {
  * Why a path is not one the file routes serve, or null when it is (`isFilePath`): an absolute path, one with a `..`, a backslash or a NUL
  * in it, or an empty part, is refused before the disk is touched or the place is asked.
  * @param rel The path the route was asked for, from where it reads.
- * @param route Which route was asked, whose words the refusal says: a step's folder (`step`), a run's base (`base`)
- *   or a gate's files (`gate`).
+ * @param route Which route was asked, whose words the refusal says: a step's folder (`step`), a run's base (`base`),
+ *   a volume's repository (`volume`) or a gate's files (`gate`).
  */
 export function refusedPath(rel: string, route: keyof typeof ROUTE_WORDS) {
   if (!isFilePath(rel)) {

@@ -7,39 +7,9 @@
  * reset: one with commits of its own, a merge in progress, changes not committed or no branch is left as it is, and said, with what to
  * do. Refuses a `repo` that is no directory, or no git repository.
  */
-import { ENTERS_NONE, failedWords, git, gitSays, isDirectory, printed, refused, type Reply } from '../git.ts';
+import { ENTERS_NONE, failedWords, git, gitSays, isDirectory, refused, type Reply } from '../git.ts';
+import { unfetched, upstreamOf } from '../upstream.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
-
-/** Git asks no one at a terminal for a credential: one the machine does not hold fails the fetch at once. */
-const NO_PROMPT = { GIT_TERMINAL_PROMPT: '0' };
-
-/** A branch's upstream: the remote it is read from (`.` for a branch of this repository), the ref fetched there, and git's name for it. */
-type Upstream = { readonly remote: string; readonly ref: string; readonly name: string };
-
-/** The upstream of `branch` in `repo`, undefined where it follows none. */
-function* upstreamOf(repo: string, branch: string) {
-  const remote = yield* gitSays(repo, ['config', '--get', `branch.${branch}.remote`]);
-  const ref = yield* gitSays(repo, ['config', '--get', `branch.${branch}.merge`]);
-  const name = yield* gitSays(repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}']);
-  if (!remote || !ref) return undefined;
-  return { remote, ref, name: name || `${remote}/${ref.replace(/^refs\/heads\//, '')}` };
-}
-
-/** What fetching `upstream`'s branch into `repo` failed with, in git's words and what to do; undefined once it is fetched. */
-function* unfetched(repo: string, upstream: Upstream) {
-  if (upstream.remote === '.') return undefined;
-  try {
-    yield* printed({
-      cmd: 'git',
-      cwd: repo,
-      args: ['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', upstream.remote, upstream.ref],
-      env: NO_PROMPT,
-    });
-    return undefined;
-  } catch (err) {
-    return `${upstream.remote} could not be read, so ${repo} was not brought up to ${upstream.name}: ${failedWords(err)} — check that git can fetch it there (git -C ${repo} fetch ${upstream.remote})`;
-  }
-}
 
 /** Why `repo`, on `branch` and behind its upstream, is not to be fast-forwarded, with what to do; undefined when it is. */
 function* heldBack(repo: string, branch: string, upstream: string, own: number) {

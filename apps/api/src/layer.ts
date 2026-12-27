@@ -13,6 +13,8 @@ import {
   type Running,
   type SeriesMemo,
   type Factory,
+  type FetchMemo,
+  fetchMemo,
   Informer,
   type InformerMemo,
   recordMemo,
@@ -54,9 +56,9 @@ export class ApiConfig extends Context.Service<ApiConfig, { readonly env: NodeJS
  * in `liveOf`): where each blocked session's conversation was
  * last read (`said`), the series' days read (`series`, the package's `SeriesMemo`), and `records`, one memo per read that wants a little
  * of every run (the package's `RecordMemo`, keyed by the run's stamp alone): the factories' schedules, the pause's current tasks and a
- * step's recent runs (a summary of each run, not the run). One for an app, built with its runtime (`live`), so an app over another engine
- * starts with none. A cache: nothing
- * is decided by it.
+ * step's recent runs (a summary of each run, not the run); and when each repository's base branch was last fetched (`fetches`, the
+ * package's `FetchMemo`). One for an app, built with its runtime (`live`), so an app over another engine starts with none. A cache:
+ * nothing is decided by it.
  */
 export class ReadMemo extends Context.Service<
   ReadMemo,
@@ -68,13 +70,17 @@ export class ReadMemo extends Context.Service<
       readonly pause: PauseRuns;
       readonly step: RecordMemo<StepRun>;
     };
+    readonly fetches: FetchMemo;
   }
 >()('api/ReadMemo') {
-  static readonly live: Layer.Layer<ReadMemo> = Layer.sync(ReadMemo)(() => ({
-    said: new Map(),
-    series: seriesMemo(),
-    records: { factories: recordMemo(), pause: recordMemo(), step: recordMemo() },
-  }));
+  static readonly live: Layer.Layer<ReadMemo> = Layer.effect(ReadMemo)(
+    Effect.map(fetchMemo(), (fetches) => ({
+      said: new Map(),
+      series: seriesMemo(),
+      records: { factories: recordMemo(), pause: recordMemo(), step: recordMemo() },
+      fetches,
+    })),
+  );
 }
 
 /**

@@ -13,5 +13,5 @@
     "erasableSyntaxOnly": true,
     "types": ["node"]
   },
-  "include": ["built.ts", "src/**/*.ts", "test"]
+  "include": ["built.ts", "contracts", "src/**/*.ts", "test"]
 }

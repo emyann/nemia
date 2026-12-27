@@ -254,6 +254,378 @@ const FOLLOW: readonly Walk[] = [
   },
 ];
 
+/** `locate` of `ref` in `repo`, the base branch where none is given. */
+const located = ({ place }: Side, repo: string, ref: string | null = null) => place.askNow('locate', { repo, ref }) satisfies unknown;
+
+const LOCATE: readonly Walk[] = [
+  {
+    name: 'no name and the name of the branch the folder is on are the base branch; another branch, a tag and a commit are each read as named, and a name nothing has is none',
+    walk: (side, area) => {
+      const { root, base, work, main } = forked(side, area);
+      side.world.tag(root, 'v1', base);
+      const of = (ref: string | null) => located(side, root, ref);
+      return {
+        base,
+        work,
+        main,
+        none: of(null),
+        named: of('main'),
+        branch: of('work'),
+        tag: of('v1'),
+        commit: of(base),
+        missing: of('gone'),
+      };
+    },
+    says: {
+      base: 'commit-1',
+      branch: { answer: { base: false, commit: 'commit-2', ref: 'refs/heads/work', remote: false } },
+      commit: { answer: { base: false, commit: 'commit-1', ref: null, remote: false } },
+      main: 'commit-3',
+      missing: { answer: { base: false, commit: null, ref: null, remote: false } },
+      named: { answer: { base: true, commit: 'commit-3', ref: 'refs/heads/main', remote: false } },
+      none: { answer: { base: true, commit: 'commit-3', ref: 'refs/heads/main', remote: false } },
+      tag: { answer: { base: false, commit: 'commit-1', ref: 'refs/tags/v1', remote: false } },
+      work: 'commit-2',
+    },
+  },
+  {
+    name: "a clone's base branch is its remote's commit where the clone is only behind it, and its own where it is ahead or has diverged",
+    walk: (side, area) => {
+      const { root, base } = repoIn(side, area);
+      const [behind, own] = [cloneOf(side, area, root, 'behind'), cloneOf(side, area, root, 'own')];
+      fs.writeFileSync(path.join(own, 'c.txt'), 'mine\n');
+      const mine = side.world.commit(own, 'mine');
+      const ahead = located(side, own);
+      const moved = side.world.branch(root, 'main', { 'a.txt': 'two\n' });
+      const before = located(side, behind);
+      for (const repo of [behind, own]) answerOf(side.place.askNow('fetch', { repo }));
+      return { base, mine, moved, ahead, before, behind: located(side, behind), diverged: located(side, own) };
+    },
+    says: {
+      ahead: { answer: { base: true, commit: 'commit-1', ref: 'refs/heads/main', remote: true } },
+      base: 'commit-2',
+      behind: { answer: { base: true, commit: 'commit-3', ref: 'refs/heads/main', remote: true } },
+      diverged: { answer: { base: true, commit: 'commit-1', ref: 'refs/heads/main', remote: true } },
+      mine: 'commit-1',
+      moved: 'commit-3',
+      before: { answer: { base: true, commit: 'commit-2', ref: 'refs/heads/main', remote: true } },
+    },
+  },
+  {
+    name: "a branch the clone holds of its remote alone is found by the remote's name for it",
+    walk: (side, area) => {
+      const { root, work } = forked(side, area);
+      return { work, found: located(side, cloneOf(side, area, root), 'work') };
+    },
+    says: { found: { answer: { base: false, commit: 'commit-1', ref: 'refs/remotes/origin/work', remote: false } }, work: 'commit-1' },
+  },
+  {
+    name: 'REFUSED: a name that opens with a dash or a caret is a name nothing has, and a folder that is no repository is refused',
+    walk: (side, area) => {
+      const { root } = repoIn(side, area);
+      return [located(side, root, '--all'), located(side, root, '^main'), located(side, area), located(side, path.join(area, 'none'))];
+    },
+    says: [
+      { answer: { base: false, commit: null, ref: null, remote: false } },
+      { answer: { base: false, commit: null, ref: null, remote: false } },
+      { refused: true },
+      { refused: true },
+    ],
+  },
+];
+
+/** `fetch` of `repo`, its message read as whether there is one. */
+function fetchedOf({ place }: Side, repo: string) {
+  const outcome = place.askNow('fetch', { repo });
+  if (!('answer' in outcome) || !('message' in outcome.answer)) return outcome satisfies unknown;
+  return { answer: { state: outcome.answer.state, said: outcome.answer.message.length > 0 } } satisfies unknown;
+}
+
+const FETCH: readonly Walk[] = [
+  {
+    name: "a remote that moved is read, and the clone's own files and commit are where they were",
+    walk: (side, area) => {
+      const { root, base } = repoIn(side, area);
+      const clone = cloneOf(side, area, root);
+      const moved = side.world.branch(root, 'main', { 'a.txt': 'two\n', 'b.txt': 'new\n' });
+      const fetched = fetchedOf(side, clone);
+      return { base, moved, fetched, files: filesIn(clone), head: side.world.head(clone), located: located(side, clone) };
+    },
+    says: {
+      base: 'commit-1',
+      fetched: { answer: { state: 'fetched' } },
+      files: { 'a.txt': 'one\n' },
+      head: 'commit-1',
+      located: { answer: { base: true, commit: 'commit-2', ref: 'refs/heads/main', remote: true } },
+      moved: 'commit-2',
+    },
+  },
+  {
+    name: 'a repository with no remote follows none, and a remote that is gone is said and leaves what was read of it',
+    walk: (side, area) => {
+      const { root } = repoIn(side, area);
+      const clone = cloneOf(side, area, root);
+      const alone = fetchedOf(side, root);
+      fs.renameSync(root, `${root}.gone`);
+      return { alone, gone: fetchedOf(side, clone), located: located(side, clone) };
+    },
+    says: {
+      alone: { answer: { state: 'no-upstream' } },
+      gone: { answer: { said: true, state: 'unfetched' } },
+      located: { answer: { base: true, commit: 'commit-1', ref: 'refs/heads/main', remote: true } },
+    },
+  },
+  {
+    name: 'REFUSED: a path that is no directory, and a directory that is no repository',
+    walk: (side, area) => [fetchedOf(side, path.join(area, 'none')), fetchedOf(side, area)],
+    says: [{ refused: true }, { refused: true }],
+  },
+];
+
+/** The files the walks of `list` and `search` read. */
+const SOURCES = {
+  'README.md': 'foo (one)\nbar\n',
+  'src/a.ts': 'const Foo = 1;\nfoo(Foo);\nfoo();\n',
+  'src/deep/b.ts': 'none\n',
+  'src/deep/c.ts': 'foo\nfoo again',
+  'src.txt': '',
+};
+
+/** A repository of `SOURCES` and the commit a walk reads, its files changed since and one added that no commit has. */
+function sources(side: Side, area: string) {
+  const { root, base } = repoIn(side, area, SOURCES);
+  fs.writeFileSync(path.join(root, 'src', 'a.ts'), 'foo untracked\n');
+  fs.writeFileSync(path.join(root, 'new.ts'), 'foo\n');
+  return { repo: root, commit: base };
+}
+
+const LIST: readonly Walk[] = [
+  {
+    name: "the root and a folder each list their own entries, folders among them, as the commit has them; a window answers its part and the whole's count",
+    walk: (side, area) => {
+      const at = sources(side, area);
+      const of = (folder: string | null, skip = 0, most = 10) =>
+        side.place.askNow('list', { ...at, path: folder, match: null, skip, most });
+      return { root: of(null), folder: of('src'), second: of(null, 1, 1), past: of(null, 9) };
+    },
+    says: {
+      folder: {
+        answer: {
+          at: 'directory',
+          items: [
+            { kind: 'file', path: 'src/a.ts', size: 32 },
+            { kind: 'directory', path: 'src/deep', size: null },
+          ],
+          total: 2,
+        },
+      },
+      past: { answer: { at: 'directory', items: [], total: 3 } },
+      root: {
+        answer: {
+          at: 'directory',
+          items: [
+            { kind: 'file', path: 'README.md', size: 14 },
+            { kind: 'file', path: 'src.txt', size: 0 },
+            { kind: 'directory', path: 'src', size: null },
+          ],
+          total: 3,
+        },
+      },
+      second: { answer: { at: 'directory', items: [{ kind: 'file', path: 'src.txt', size: 0 }], total: 3 } },
+    },
+  },
+  {
+    name: 'a pattern lists the files it names in every folder: a star stays in its folder, two cross them, and one no file matches lists none',
+    walk: (side, area) => {
+      const at = sources(side, area);
+      const of = (match: string, skip = 0, most = 10) => side.place.askNow('list', { ...at, path: null, match, skip, most });
+      const paths = (match: string) => {
+        const { answer } = of(match) as { answer: { items: readonly { path: string }[]; total: number } };
+        return [answer.total, ...answer.items.map((item) => item.path)];
+      };
+      return { two: of('**/*.ts', 1, 1), star: paths('src/*'), across: paths('src/**'), top: paths('*.ts'), one: paths('**/[bc].t?') };
+    },
+    says: {
+      across: [3, 'src/a.ts', 'src/deep/b.ts', 'src/deep/c.ts'],
+      one: [2, 'src/deep/b.ts', 'src/deep/c.ts'],
+      star: [1, 'src/a.ts'],
+      top: [0],
+      two: { answer: { at: 'directory', items: [{ kind: 'file', path: 'src/deep/b.ts', size: 5 }], total: 3 } },
+    },
+  },
+  {
+    name: 'REFUSED: a path that is absent, one that is a file, a commit the repository lacks and a folder that is no repository are each told apart from an empty folder',
+    walk: (side, area) => {
+      const at = sources(side, area);
+      const of = (folder: string, more: object = {}) =>
+        side.place.askNow('list', { ...at, path: folder, match: null, skip: 0, most: 10, ...more });
+      return [of('gone'), of('src/a.ts'), of('src', { commit: 'f'.repeat(40) }), of('src', { repo: path.join(area, 'none') })];
+    },
+    says: [{ answer: { at: 'absent' } }, { answer: { at: 'file' } }, { refused: true }, { refused: true }],
+  },
+];
+
+const SEARCH: readonly Walk[] = [
+  {
+    name: 'a line that ends as Windows ends one is answered with no line end',
+    walk: (side, area) => {
+      const { root, base } = repoIn(side, area, { 'crlf.txt': 'foo\r\nbar\r\n' });
+      return side.place.askNow('search', {
+        repo: root,
+        commit: base,
+        pattern: 'foo',
+        fixed: true,
+        ignoreCase: false,
+        match: null,
+        skip: 0,
+        most: 10,
+      });
+    },
+    says: { answer: { items: [{ line: 1, path: 'crlf.txt', text: 'foo' }], total: 1 } },
+  },
+  {
+    name: 'the lines that match are answered by path then line, as the commit has them, and none is an answer; case counts unless it is asked not to',
+    walk: (side, area) => {
+      const at = sources(side, area);
+      const of = (pattern: string, more: object = {}) =>
+        side.place.askNow('search', { ...at, pattern, fixed: false, ignoreCase: false, match: null, skip: 0, most: 10, ...more });
+      return {
+        foo: of('^foo'),
+        none: of('untracked'),
+        fixed: of('(', { fixed: true, match: 'src/*' }),
+        anyCase: of('CONST|BAR', { ignoreCase: true }),
+        dash: of('-e'),
+      };
+    },
+    says: {
+      anyCase: {
+        answer: {
+          items: [
+            { line: 2, path: 'README.md', text: 'bar' },
+            { line: 1, path: 'src/a.ts', text: 'const Foo = 1;' },
+          ],
+          total: 2,
+        },
+      },
+      dash: { answer: { items: [], total: 0 } },
+      fixed: {
+        answer: {
+          items: [
+            { line: 2, path: 'src/a.ts', text: 'foo(Foo);' },
+            { line: 3, path: 'src/a.ts', text: 'foo();' },
+          ],
+          total: 2,
+        },
+      },
+      foo: {
+        answer: {
+          items: [
+            { line: 1, path: 'README.md', text: 'foo (one)' },
+            { line: 2, path: 'src/a.ts', text: 'foo(Foo);' },
+            { line: 3, path: 'src/a.ts', text: 'foo();' },
+            { line: 1, path: 'src/deep/c.ts', text: 'foo' },
+            { line: 2, path: 'src/deep/c.ts', text: 'foo again' },
+          ],
+          total: 5,
+        },
+      },
+      none: { answer: { items: [], total: 0 } },
+    },
+  },
+  {
+    name: 'a window that opens within a file and ends within another answers its lines alone, with the count of all; one past the end answers none',
+    walk: (side, area) => {
+      const at = sources(side, area);
+      const of = (skip: number, most: number) =>
+        side.place.askNow('search', { ...at, pattern: '^foo', fixed: false, ignoreCase: false, match: '**/*.ts', skip, most });
+      return { within: of(1, 2), past: of(4, 2) };
+    },
+    says: {
+      past: { answer: { items: [], total: 4 } },
+      within: {
+        answer: {
+          items: [
+            { line: 3, path: 'src/a.ts', text: 'foo();' },
+            { line: 1, path: 'src/deep/c.ts', text: 'foo' },
+          ],
+          total: 4,
+        },
+      },
+    },
+  },
+  {
+    name: 'REFUSED: a pattern that is no expression, and a commit the repository lacks',
+    walk: (side, area) => {
+      const at = { ...sources(side, area), fixed: false, ignoreCase: false, match: null, skip: 0, most: 10 };
+      return [
+        side.place.askNow('search', { ...at, pattern: '(' }),
+        side.place.askNow('search', { ...at, pattern: 'foo', commit: 'f'.repeat(40) }),
+      ];
+    },
+    says: [{ refused: true }, { refused: true }],
+  },
+];
+
+const LOG: readonly Walk[] = [
+  {
+    name: "a commit's history is answered latest first with its messages, a window of it saying whether more are left, and by path those that touched it",
+    walk: (side, area) => {
+      const { root, base } = repoIn(side, area);
+      const two = side.world.branch(root, 'main', { 'dir/b.txt': 'two\n' });
+      const three = side.world.branch(root, 'main', { 'a.txt': 'three\n' });
+      const of = (folder: string | null, skip: number, most: number, commit = three) => {
+        const { items, more } = answerOf(side.place.askNow('log', { repo: root, commit, path: folder, skip, most }));
+        const dated = items.every((item) => item.author.length > 0 && !Number.isNaN(Date.parse(item.date)));
+        return { items: items.map((item) => [item.commit, item.message]), more, dated };
+      };
+      return {
+        base,
+        two,
+        three,
+        whole: of(null, 0, 3),
+        first: of(null, 0, 1),
+        next: of(null, 1, 1),
+        older: of(null, 0, 9, two),
+        touched: of('dir', 0, 9),
+      };
+    },
+    says: {
+      base: 'commit-1',
+      first: { dated: true, items: [['commit-2', 'on main']], more: true },
+      next: { dated: true, items: [['commit-3', 'on main']], more: true },
+      older: {
+        dated: true,
+        items: [
+          ['commit-3', 'on main'],
+          ['commit-1', 'base'],
+        ],
+        more: false,
+      },
+      three: 'commit-2',
+      touched: { dated: true, items: [['commit-3', 'on main']], more: false },
+      two: 'commit-3',
+      whole: {
+        dated: true,
+        items: [
+          ['commit-2', 'on main'],
+          ['commit-3', 'on main'],
+          ['commit-1', 'base'],
+        ],
+        more: false,
+      },
+    },
+  },
+  {
+    name: 'REFUSED: a commit the repository lacks, and a path that is no directory',
+    walk: (side, area) => {
+      const { root, base } = repoIn(side, area);
+      const of = (repo: string, commit: string) => side.place.askNow('log', { repo, commit, path: null, skip: 0, most: 1 });
+      return [of(root, 'f'.repeat(40)), of(path.join(area, 'none'), base)];
+    },
+    says: [{ refused: true }, { refused: true }],
+  },
+];
+
 const MAKE: readonly Walk[] = [
   {
     name: "a branch's tip is the commit it is at: a cut's is the commit it was cut from, and a branch the repository lacks has none",
@@ -1442,12 +1814,17 @@ export const WALKS: { readonly [V in PlaceVerb]: readonly Walk[] } = {
   root: ROOT,
   open: OPEN,
   follow: FOLLOW,
+  locate: LOCATE,
+  fetch: FETCH,
   make: MAKE,
   beside: BESIDE,
   handoff: HANDOFF,
   read: READ,
   report: REPORT,
   changed: CHANGED,
+  list: LIST,
+  search: SEARCH,
+  log: LOG,
   standing: STANDING,
   trial: TRIAL,
   inventory: INVENTORY,

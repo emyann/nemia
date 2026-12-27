@@ -16,12 +16,17 @@ export const PLACE_VERBS = [
   'root',
   'open',
   'follow',
+  'locate',
+  'fetch',
   'make',
   'beside',
   'handoff',
   'read',
   'report',
   'changed',
+  'list',
+  'search',
+  'log',
   'standing',
   'trial',
   'inventory',
@@ -45,12 +50,17 @@ export const PLACE_DEADLINE_MS: Readonly<Record<PlaceVerb, number>> = {
   root: 120_000,
   open: 120_000,
   follow: 120_000,
+  locate: 120_000,
+  fetch: 120_000,
   make: 600_000,
   beside: 120_000,
   handoff: 120_000,
   read: 120_000,
   report: 120_000,
   changed: 120_000,
+  list: 120_000,
+  search: 120_000,
+  log: 120_000,
   standing: 120_000,
   trial: 120_000,
   inventory: 120_000,
@@ -94,6 +104,29 @@ export type Followed =
   | { readonly state: 'up-to-date' | 'ahead'; readonly upstream: string }
   | { readonly state: 'fast-forwarded'; readonly upstream: string; readonly from: string; readonly to: string }
   | { readonly state: FollowStopped; readonly upstream?: string; readonly message: string };
+
+/**
+ * What `locate` answers of a name: the commit it stands for now, null where the repository has none of that name; the whole name it was
+ * found by (`ref`), null for a commit named by its id; whether it is the base branch, the one the repository's own folder is on, which
+ * is what no name stands for (`base`); and whether that branch follows one of a remote, so a `fetch` may move it (`remote`, false for
+ * any other name). The base branch stands for the commit a run started now would start from: its remote's, as last read, where the
+ * repository's own folder is only behind it, else the folder's own.
+ */
+export type Located = {
+  readonly commit: string | null;
+  readonly ref: string | null;
+  readonly base: boolean;
+  readonly remote: boolean;
+};
+
+/** How a `fetch` that was answered ended: the remote was read, or there was none to read. */
+export type FetchEnded = 'no-upstream' | 'fetched';
+
+/**
+ * What `fetch` answers once it has read the remote branch the base branch follows, no file of any folder moved: `fetched`;
+ * `no-upstream`, it follows none; or `unfetched`, the remote could not be read, `message` saying its words and what to do.
+ */
+export type Fetched = { readonly state: FetchEnded } | { readonly state: 'unfetched'; readonly message: string };
 
 /**
  * What `make` answers: the directory a step works in, its line of work, the paths a fan-in merge left conflicted, and notes for the run's
@@ -177,6 +210,36 @@ export type Changed = {
   readonly base: string;
   readonly tip: string;
   readonly files: readonly (FileAt & { readonly change: GateFileChange })[];
+};
+
+/** One entry of a commit's files: its path from the root, its kind, and a file's size in bytes, null for what is no file. */
+export type ListedEntry = {
+  readonly path: string;
+  readonly kind: Exclude<PathKind, 'absent'>;
+  readonly size: number | null;
+};
+
+/**
+ * What `list` answers: the window asked of a folder's entries, or of the files a pattern matches, by path in order, and how many there
+ * are in all; or what is at the path asked where that is no folder.
+ */
+export type Listed =
+  | { readonly at: 'directory'; readonly items: readonly ListedEntry[]; readonly total: number }
+  | { readonly at: Exclude<PathKind, 'directory'> };
+
+/** What `search` answers: the window asked of the lines that match, by path then line, counted from 1, and how many match in all. */
+export type Searched = {
+  readonly items: readonly { readonly path: string; readonly line: number; readonly text: string }[];
+  readonly total: number;
+};
+
+/**
+ * What `log` answers: the window asked of the commits, the latest first, each with its author's name, never an address, its date as an
+ * ISO time and its message; and whether there are more.
+ */
+export type Logged = {
+  readonly items: readonly { readonly commit: string; readonly author: string; readonly date: string; readonly message: string }[];
+  readonly more: boolean;
 };
 
 /**
@@ -268,12 +331,17 @@ export type PlaceAnswers = {
   readonly root: Rooted;
   readonly open: Opened;
   readonly follow: Followed;
+  readonly locate: Located;
+  readonly fetch: Fetched;
   readonly make: Made;
   readonly beside: BesideOf;
   readonly handoff: HandedOff;
   readonly read: Read;
   readonly report: Changes;
   readonly changed: Changed;
+  readonly list: Listed;
+  readonly search: Searched;
+  readonly log: Logged;
   readonly standing: Standing;
   readonly trial: Trials;
   readonly inventory: Inventory;
@@ -292,11 +360,17 @@ export type PlaceAnswers = {
  * included, and never part of what a hand-off commits. Its `again` asks for a workspace made before and gone since: brought back on its
  * branch as the branch stands, never on a new one. `read`'s paths are from the repository's root, each as written; its `most` is the
  * largest file whose bytes are answered, null for none: whether a path is there, and whether two commits hold the same, need no bytes.
+ * `list`, `search` and `log` read one commit, by its id, and answer the `most` items after the first `skip`. `list` reads one folder
+ * (`path`, null for the root) or, across every folder, the files `match` names; `search` reads the text files `match` names, or all.
+ * A `match` is a pattern of a whole path: `*` and `?` stay within one folder, and `**` crosses them. A search's `pattern` is an
+ * extended regular expression, or the text itself where `fixed`.
  */
 export type PlaceRequests = {
   readonly root: { readonly dir: string };
   readonly open: { readonly root: string; readonly isolate: boolean };
   readonly follow: { readonly repo: string };
+  readonly locate: { readonly repo: string; readonly ref: string | null };
+  readonly fetch: { readonly repo: string };
   readonly make: {
     readonly repo: string;
     readonly at: string;
@@ -316,6 +390,31 @@ export type PlaceRequests = {
     readonly most: number | null;
   };
   readonly changed: { readonly repo: string; readonly onto: string; readonly branch: string };
+  readonly list: {
+    readonly repo: string;
+    readonly commit: string;
+    readonly path: string | null;
+    readonly match: string | null;
+    readonly skip: number;
+    readonly most: number;
+  };
+  readonly search: {
+    readonly repo: string;
+    readonly commit: string;
+    readonly pattern: string;
+    readonly fixed: boolean;
+    readonly ignoreCase: boolean;
+    readonly match: string | null;
+    readonly skip: number;
+    readonly most: number;
+  };
+  readonly log: {
+    readonly repo: string;
+    readonly commit: string;
+    readonly path: string | null;
+    readonly skip: number;
+    readonly most: number;
+  };
   readonly report: {
     readonly repo: string;
     readonly baseRef: string;

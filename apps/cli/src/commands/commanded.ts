@@ -12,6 +12,7 @@ import { LIBRARY_RUNNERS } from './library/runners.ts';
 import { FACTORY_RUNNERS } from './factories/runners.ts';
 import { INBOX_RUNNERS } from './inbox/runners.ts';
 import { READ_RUNNERS } from './reads/runners.ts';
+import { REPO_RUNNERS } from './repo/runners.ts';
 import { REST_RUNNERS } from './rest/runners.ts';
 import type { Runner } from './runner.ts';
 import { RUN_RUNNERS } from './runs/runners.ts';
@@ -24,6 +25,7 @@ const RUNNERS: Readonly<Record<MovedCommand, Runner>> = {
   ...DEFINITION_RUNNERS,
   ...LIBRARY_RUNNERS,
   ...READ_RUNNERS,
+  ...REPO_RUNNERS,
   ...REST_RUNNERS,
 };
 

@@ -7,14 +7,36 @@ import { type Asking, type Command, failedWords, printed, printedBytes, refused 
 /** A git command that failed with an exit status: the place's refusal, in git's words. */
 export class Refused extends Error {}
 
-/** Git asked of `repo` with `args`, its paths printed unquoted and each path of `args` taken as written, never as a pattern. */
-const command = (repo: string, args: readonly string[], input?: string) =>
+/**
+ * Git asked of `repo` with `args`, its paths printed unquoted and each path of `args` taken as written, never as a pattern, unless
+ * `literal` is false.
+ * @param repo The repository's folder.
+ * @param args Git's arguments, the command first.
+ * @param input What git reads on its stdin.
+ * @param literal Whether each path is taken as written.
+ */
+export const command = (repo: string, args: readonly string[], input?: string, literal = true) =>
   ({
     cmd: 'git',
     cwd: repo,
-    args: ['-c', 'core.quotePath=false', '--literal-pathspecs', ...args],
+    args: ['-c', 'core.quotePath=false', ...(literal ? ['--literal-pathspecs'] : []), ...args],
     ...(input === undefined ? {} : { input }),
   }) satisfies Command;
+
+/**
+ * The path git reads as the pattern `match` of a whole path from the root: `*` and `?` stay within a folder, and `**` crosses them.
+ * @param match The pattern.
+ */
+export const patternOf = (match: string) => `:(top,glob)${match}`;
+
+/** Every path of a commit, wherever in the repository git is asked from. */
+export const EVERY_PATH = ':(top)';
+
+/**
+ * The path `path` as written, read from the root wherever in the repository git is asked from, by a command whose paths are patterns.
+ * @param path The path, from the repository's root.
+ */
+export const pathOf = (path: string) => `:(top,literal)${path}`;
 
 /** What `asking` of git `name` answers; a failure with an exit status is `Refused`, and any other is thrown as it is. */
 function* orRefused<A>(name: string | undefined, asking: Asking<A>) {
@@ -30,8 +52,10 @@ function* orRefused<A>(name: string | undefined, asking: Asking<A>) {
  * Git's stdout as the text it printed.
  * @param repo The repository's folder.
  * @param args Git's arguments, the command first.
+ * @param literal Whether each path of `args` is taken as written, as it is unless one is a pattern (`patternOf`).
  */
-export const textOf = (repo: string, args: readonly string[]) => orRefused(args[0], printed(command(repo, args)));
+export const textOf = (repo: string, args: readonly string[], literal = true) =>
+  orRefused(args[0], printed(command(repo, args, undefined, literal)));
 
 /**
  * Git's stdout as the bytes it printed.
@@ -56,12 +80,18 @@ export function* asked(repo: string, args: readonly string[]) {
   }
 }
 
+/** A commit's whole id. Git verifies `^<rev>` too, and prints it as an exclusion, which is no commit. */
+const WHOLE_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
 /**
  * The commit `rev` names in `repo`, or undefined where git has none.
  * @param repo The repository's folder.
  * @param rev A branch, a tag or a commit's id.
  */
-export const commitOf = (repo: string, rev: string) => asked(repo, ['rev-parse', '--verify', '--quiet', `${rev}^{commit}`]);
+export function* commitOf(repo: string, rev: string) {
+  const id = yield* asked(repo, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${rev}^{commit}`]);
+  return id !== undefined && WHOLE_ID.test(id) ? id : undefined;
+}
 
 /**
  * What `body` answers, or the place's refusal where a command of its was `Refused`.

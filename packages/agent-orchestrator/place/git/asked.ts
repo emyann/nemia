@@ -97,10 +97,17 @@ const each =
   (request: Request) =>
     keys.forEach((key) => check(request, key));
 
-/** Refuses a `ref` of `request` that is neither a string nor null. */
-function refName(request: Request) {
-  if (request.ref !== null && typeof request.ref !== 'string')
-    throw new Malformed(`the request's \`ref\` is ${said(request.ref)}, where a string or null is asked`);
+/** Refuses a `key` of `request` that is neither a string nor null. */
+function textOrNull(request: Request, key: string) {
+  if (request[key] !== null && typeof request[key] !== 'string')
+    throw new Malformed(`the request's \`${key}\` is ${said(request[key])}, where a string or null is asked`);
+}
+
+/** Refuses a `key` of `request` that is no whole number from 0. */
+function whole(request: Request, key: string) {
+  const value = request[key];
+  if (!(typeof value === 'number' && Number.isInteger(value) && value >= 0))
+    throw new Malformed(`the request's \`${key}\` is ${said(value)}, where a whole number from 0 is asked`);
 }
 
 /** What each verb reads of its request, in the order it names what it cannot read. */
@@ -108,12 +115,22 @@ const READS: { readonly [V in PlaceVerb]: readonly ((request: Request) => void)[
   root: [each(text, 'dir')],
   open: [each(text, 'root'), each(flag, 'isolate')],
   follow: [each(text, 'repo')],
+  locate: [each(text, 'repo'), each(textOrNull, 'ref')],
+  fetch: [each(text, 'repo')],
   make: [each(text, 'repo', 'at', 'run', 'leaf', 'from'), each(texts, 'also'), given, again],
   beside: [each(text, 'workspace')],
   handoff: [each(text, 'workspace', 'step', 'why')],
   read: [each(text, 'repo'), each(texts, 'at', 'paths'), most],
   report: [each(text, 'repo', 'baseRef', 'onto'), each(texts, 'branches', 'diffOf', 'atBase')],
   changed: [each(text, 'repo', 'onto', 'branch')],
+  list: [each(text, 'repo', 'commit'), each(textOrNull, 'path', 'match'), each(whole, 'skip', 'most')],
+  search: [
+    each(text, 'repo', 'commit', 'pattern'),
+    each(flag, 'fixed', 'ignoreCase'),
+    each(textOrNull, 'match'),
+    each(whole, 'skip', 'most'),
+  ],
+  log: [each(text, 'repo', 'commit'), each(textOrNull, 'path'), each(whole, 'skip', 'most')],
   standing: [each(text, 'repo', 'base'), branches],
   trial: [each(text, 'repo'), pairs],
   inventory: [each(text, 'repo', 'under', 'run', 'base')],
@@ -121,7 +138,7 @@ const READS: { readonly [V in PlaceVerb]: readonly ((request: Request) => void)[
   export: [each(text, 'repo', 'tag', 'into')],
   seal: [each(text, 'tree')],
   clone: [each(text, 'url', 'into')],
-  snapshot: [each(text, 'url', 'into'), refName],
+  snapshot: [each(text, 'url', 'into'), each(textOrNull, 'ref')],
   init: [each(text, 'dir')],
 };
 

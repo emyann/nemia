@@ -12,8 +12,9 @@
  */
 import { Effect, type Layer } from 'effect';
 import { worldOf } from './handle.ts';
+import { list, locate, log, search } from './files.ts';
 import { beside, changed, inventory, open, read, report, root, standing, trial, type Reply } from './reads.ts';
-import { cloned, exported, follow, handoff, initialized, make, remove, seal, snapshotted } from './writes.ts';
+import { cloned, exported, fetch, follow, handoff, initialized, make, remove, seal, snapshotted } from './writes.ts';
 import type { Held, World } from './world.ts';
 import { PlaceService, threwWords, unreadNow, type Place } from '../../src/place/place.store.ts';
 import type { PlaceDeclared, PlaceOutcome, PlaceRequests, PlaceVerb } from '../../src/place/place.ts';
@@ -23,12 +24,17 @@ const VERBS: { readonly [V in PlaceVerb]: (held: Held, request: PlaceRequests[V]
   root,
   open,
   follow,
+  locate,
+  fetch,
   make,
   beside,
   handoff,
   read,
   report,
   changed,
+  list,
+  search,
+  log,
   standing,
   trial,
   inventory,

@@ -4,9 +4,9 @@
  * part is left out, and each is named with its reason. Plain Schemas of JSON, as every object of this package is.
  */
 import { Schema } from 'effect';
-import { PLUGIN_LEFT_REASONS, PLUGIN_PART_CHANGES, PLUGIN_PART_KINDS, PLUGIN_UPDATE_KINDS } from './words.ts';
+import { PLUGIN_LEFT_REASONS, PLUGIN_PART_CHANGES, PLUGIN_PART_KINDS, PLUGIN_UPDATE_KINDS } from './words-plugin.ts';
 
-export type { PluginLeftReason, PluginPartChange, PluginPartKind } from './words.ts';
+export type { PluginLeftReason, PluginPartChange, PluginPartKind } from './words-plugin.ts';
 
 /** An install (`POST /api/catalogs/:name/install`): the plugin's name in the catalog. */
 export const PluginInstall = Schema.Struct({

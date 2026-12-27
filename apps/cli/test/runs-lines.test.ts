@@ -195,6 +195,22 @@ test('nemia approve names what the hold it put waits for and the command that li
   assert.ok(!approveLines(approved, 'r-1', false).join('\n').includes('nemia hold'));
 });
 
+test('nemia approve and nemia retry name each question the act left unanswered, and print no such line where none was', () => {
+  const unanswered = ['How?', 'Where?'];
+  const approved = { step: 'plan', try: 1, at: 't', message: 'no', file: 'f', loop: false, caps: [], next: 'nothing' as const };
+  const typed = { runId: 'r-1', step: 'plan', round: false, mode: 'continue', answered: false };
+  const naming = (lines: readonly string[]) => lines.filter((line) => unanswered.every((title) => line.includes(title))).length;
+  const sentBack = { step: 'plan', try: 2 };
+  for (const [left, count] of [
+    [{ unanswered }, 1],
+    [{}, 0],
+  ] as const) {
+    assert.equal(naming(approveLines({ ...approved, sentBack, ...left }, 'r-1', false)), count, 'work sent back');
+    assert.equal(naming(approveLines({ ...approved, loop: true, ...left }, 'r-1', false)), count, 'a loop ended');
+    assert.equal(naming(retryLines({ try: 2, file: 'f', ...left }, typed)), count, 'another try');
+  }
+});
+
 /** What `nemia condition` is answered with, no state and nothing it is about. */
 const WRITTEN = {
   condition: { name: 'secret', try: 1, status: 'Unknown', reason: null, subject: null, link: null, message: '', at: 't', by: null },

@@ -339,7 +339,9 @@ test('step carries no list of the files a try handed on, only how many, and with
   const whole = (await stepped({})) as { tries: { closeout: { artifacts: unknown[]; artifactsLeftOut: number } }[] };
   assert.deepEqual([whole.tries[0]?.closeout.artifacts, whole.tries[0]?.closeout.artifactsLeftOut], [[], 1]);
   const narrow = await stepped({ keys: 'tries.check.verdict' });
-  assert.deepEqual(narrow.answer, { tries: [{ try: 1, asked: { questions: 2, toDo: 0 }, check: { verdict: { result: 'passed', exit: 0 } } }] });
+  assert.deepEqual(narrow.answer, {
+    tries: [{ try: 1, asked: { questions: 2, toDo: 0 }, check: { verdict: { result: 'passed', exit: 0 } } }],
+  });
   await client.close();
 });
 

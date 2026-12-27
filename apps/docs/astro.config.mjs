@@ -10,6 +10,7 @@ import { remarkGlossary } from './src/glossary.ts';
 import { remarkMermaid } from './src/mermaid.ts';
 import { remarkRepoPaths } from './src/repo-paths.ts';
 import { SIDEBAR } from './src/sidebar.ts';
+import { remarkSnippet } from './src/snippet.ts';
 import { boardColours } from './src/theme.ts';
 
 /** The repository's root, where the pages read the package docs' diagrams and the contexts' glossary tables. */
@@ -72,6 +73,7 @@ export default defineConfig({
         [remarkGlossary, { root }],
         [remarkCatalog, { root }],
         [remarkGenerated, { root }],
+        [remarkSnippet, { root }],
         [remarkMermaid, { root }],
         [remarkRepoPaths, { root }],
       ],

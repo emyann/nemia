@@ -2172,7 +2172,7 @@ Its arguments:
     --limit <n>: that many
 ```
 
-Reads what the daemon printed, wherever its log is kept, a page at a time: its last lines where no position is named, else those before or after a position a page gave. The log is of every factory of the machine, so only the built-in admin role reads it, or a ClusterRole that names daemon/log. A read takes at most 256 KiB, so a page of long lines holds fewer than it asked. Answers DaemonLog. NotFound where the daemon prints to a terminal or a pipe and keeps no log, Conflict where this api is not the store's daemon, and Invalid for a position given before the log moved.
+Reads what the daemon printed, wherever its log is kept, a page at a time: its last lines where no position is named, else those before or after a position a page gave. The log is of every factory of the machine, so only the built-in admin role reads it, or a ClusterRole that names daemon/log. A read takes at most 256 KiB, so a page of long lines holds fewer than it asked. Answers DaemonLog. NotFound where the daemon's output goes to no log that can be found, as to a terminal or a pipe, Conflict where this api is not the store's daemon, and Invalid for a position given before the log moved.
 
 Calls `GET /api/daemon/log`.
 

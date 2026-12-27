@@ -616,12 +616,15 @@ const portPaged = (endpoint: ApiEndpointName) => {
   return shape === undefined || shape === 'page' || shape === 'cursor';
 };
 
+/** What names the next page of a list answered as its lines (`Table`), whose `metadata` no line shows. */
+const LAST_LINE_TOKEN = 'the token its last line names';
+
 /** How the port answers a general tool, where it says anything beyond what the endpoint it finds does. */
 const generalAnswers = (verb: GeneralVerb) =>
   verb === 'get'
     ? [
         'Answers a line per item, as `get -o wide` prints them.',
-        `Answers ${PORT_PAGE} at most unless limit is given; a last line or metadata.continue names the token for the next page.`,
+        `Answers ${PORT_PAGE} at most unless limit is given; to read on, give ${LAST_LINE_TOKEN} as continue.`,
       ]
     : [];
 
@@ -633,7 +636,7 @@ const generalAnswers = (verb: GeneralVerb) =>
 const pageSaid = (tool: LinkWords) => {
   const counts = tool.queryKeys.includes('last') ? 'limit or last' : 'limit';
   const ways = tool.pages.map(
-    ({ field, key, way }) => `to read ${way}, give ${tool.table ? 'the token its last line names' : `its answer's ${field}`} as ${key}`,
+    ({ field, key, way }) => `to read ${way}, give ${tool.table ? LAST_LINE_TOKEN : `its answer's ${field}`} as ${key}`,
   );
   return [`Answers ${tool.defaults.limit ?? PORT_PAGE} at most unless ${counts} is given`, ...ways].join('; ').concat('.');
 };

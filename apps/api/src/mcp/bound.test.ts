@@ -20,7 +20,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { testEngine } from 'agent-runtime/testing';
 import { addFactoryAt, keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { CLI_VERBS, Informer, informerMemo, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
-import { Api } from 'objects';
+import { Api, CHECK_OUTPUT_PAGE } from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { ANSWER_BOUND, answerPartOf, PORT_PAGE } from './bound.ts';
 import { portTools } from './tools.ts';
@@ -420,49 +420,68 @@ const answerHolds = (endpoint: string, field: string) => {
   });
 };
 
-test('every tool says the one page the port really asks where a call gives no limit, and names the next by a field its answer holds', async () => {
+/** A list answered as lines, planted beside the port's own tools, of which only `get` is one today. */
+const PLANTED_LIST = {
+  name: 'planted',
+  usage: '',
+  help: ['a planted list'],
+  class: 'read',
+  served: [{ endpoint: 'runs.listAll' }],
+} as const;
+
+/** The page the api answers of a read the port sends no `limit` of, by its endpoint. */
+const API_PAGES: Readonly<Record<string, number>> = { 'steps.checkOutput': CHECK_OUTPUT_PAGE.byDefault };
+
+/** An api that answers every read with a next page: a `Table` where one is asked for, else an empty object; `asked` keeps each `limit`. */
+const pagedApi = (asked: Array<string | null>) => ({
+  fetch: async (request: Request) => {
+    asked.push(new URL(request.url).searchParams.get('limit'));
+    const table = { kind: 'Table', apiVersion: 'nemia/v1', metadata: { continue: 'the-next' }, columnDefinitions: [], rows: [] };
+    return Response.json(request.headers.get('accept')?.includes('as=Table') ? table : {});
+  },
+});
+
+test('every tool says the one page a call with no limit is answered, and names the next by what its answer really holds', async () => {
   const wrong: string[] = [];
   const paged: string[] = [];
-  for (const tool of portTools(TABLE, CLI_VERBS, Api)) {
+  const asLines: string[] = [];
+  for (const tool of portTools([...TABLE, PLANTED_LIST], CLI_VERBS, Api)) {
     if (!('limit' in tool.inputSchema.properties)) {
       if (/metadata\.continue|\d+ at most unless/.test(tool.description)) wrong.push(`${tool.name} takes no limit and says a page`);
       continue;
     }
+    paged.push(tool.name);
     const asked: Array<string | null> = [];
-    const fetching = {
-      fetch: async (request: Request) => {
-        asked.push(new URL(request.url).searchParams.get('limit'));
-        return Response.json({});
-      },
-    };
     const args =
       tool.kind === 'link' ? Object.fromEntries(tool.pathKeys.map((key) => [key, '1'])) : { resource: 'runs', allNamespaces: true };
-    await called(tool, args, new Request('http://127.0.0.1/mcp'), fetching);
+    const answer = await called(tool, args, new Request('http://127.0.0.1/mcp'), pagedApi(asked));
     assert.equal(asked.length, 1, `${tool.name} asks the api once`);
+    const page = asked[0] ?? String(tool.kind === 'link' ? API_PAGES[tool.endpoint] : undefined);
     const said = [...tool.description.matchAll(/(\d+) at most unless|limit=(\d+)|(\d+) where absent/g)].map((m) => m[1] ?? m[2] ?? m[3]);
-    const [sent] = asked;
-    if (said.some((count) => count !== sent)) wrong.push(`${tool.name} says ${said.join(' and ')}, and the port asks ${sent}`);
-    if (sent === null) continue;
-    paged.push(tool.name);
-    if (said.length === 0) wrong.push(`${tool.name} says no page, and the port asks ${sent}`);
-    const endpoint = tool.kind === 'link' ? tool.endpoint : 'runs.listAll';
+    if (said.length === 0 || said.some((count) => count !== page))
+      wrong.push(`${tool.name} says ${said.join(' and ') || 'no page'}, and is answered ${page}`);
     const ways = [...tool.description.matchAll(/its answer's (\S+) as (\w+)/g)].map(([, field = '', key = '']) => ({ field, key }));
-    const named = [...ways.map((way) => way.field), ...(tool.description.includes('metadata.continue') ? ['metadata.continue'] : [])];
-    if (named.length === 0) wrong.push(`${tool.name} names no field for the next page`);
-    for (const field of named) if (!answerHolds(endpoint, field)) wrong.push(`${tool.name} names ${field}, which its answer has not`);
+    const fields = [...tool.description.matchAll(/its answer's (\S+)|a page's (next|before|cursor)\b|(metadata\.continue)/g)].map(
+      (m) => m[1] ?? m[2] ?? m[3] ?? '',
+    );
+    const last = tool.description.includes('its last line names as continue');
+    const [text] = answer.content;
+    if (answer.structuredContent === undefined && text?.type === 'text' && text.text.endsWith('the-next')) {
+      asLines.push(tool.name);
+      if (!last) wrong.push(`${tool.name} is answered as lines, and does not say its last line names the next page`);
+      for (const field of fields) wrong.push(`${tool.name} names ${field}, which the lines it answers have not`);
+      continue;
+    }
+    if (last) wrong.push(`${tool.name} names a last line, and is not answered as lines`);
+    if (fields.length === 0) wrong.push(`${tool.name} names no field for the next page`);
+    const endpoint = tool.kind === 'link' ? tool.endpoint : '';
+    for (const field of fields) if (!answerHolds(endpoint, field)) wrong.push(`${tool.name} names ${field}, which its answer has not`);
     for (const { key } of ways) if (!(key in tool.inputSchema.properties)) wrong.push(`${tool.name} gives ${key}, which it does not take`);
   }
   assert.deepEqual(wrong, []);
-  for (const name of ['get', 'audit', 'repo_lines', 'programs_log', 'daemon_log', 'step_transcript'])
+  assert.deepEqual(asLines.sort(), ['get', 'planted'], 'the tools answered as lines');
+  for (const name of ['audit', 'check-output', 'repo_lines', 'programs_log', 'daemon_log', 'step_transcript'])
     assert.ok(paged.includes(name), `${name} is among the paged tools read`);
-});
-
-test('a link to a list answered as lines names the token of its last line, never a field its lines do not show', () => {
-  const planted = { name: 'planted', usage: '', help: ['a planted list'], class: 'read', served: [{ endpoint: 'runs.listAll' }] } as const;
-  const [tool] = portTools([planted], [], Api);
-  assert.ok(tool?.kind === 'link' && tool.table, 'the planted link answers a Table');
-  assert.ok(!tool.description.includes('metadata.continue'), 'a line holds no metadata');
-  assert.match(tool.description, /last line names as continue/);
 });
 
 test('a write whose answer is past the bound is sent once, asking return=minimal, and answered as written, naming what it wrote', async () => {

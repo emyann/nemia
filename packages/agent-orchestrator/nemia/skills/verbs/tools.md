@@ -745,7 +745,7 @@ Its arguments:
 - stream (--stderr at a shell): The stream to read, stdout or stderr; stdout where not given.
 - from (--from at a shell): The line number to read on from, from 1, as a page's next says it; never with before or last.
 - before (--before at a shell): The line number the lines answered end before, from 1, as a page's before says it: the limit lines held just before it; never with from or last.
-- limit (--limit at a shell): How many lines to answer from there, or before it; never with last.
+- limit (--limit at a shell): How many lines to answer from there, or before it: 200 where absent, and never more than 2000; never with last.
 - last (--last at a shell): How many of the last lines to answer; never with from, before or limit.
 - match (--match at a shell): A text the lines answered contain, as it is, compared case-insensitively; every line where not given.
 
@@ -1809,7 +1809,7 @@ Its arguments:
 - orderBy (--sort at a shell): Cards only: the order of the list: metadata.creationTimestamp desc, metadata.creationTimestamp, metadata.name.
 
 - On the port: Answers a line per item, as `get -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Answers 20 at most unless limit is given; to read on, give the token its last line names as continue.
 
 ## apply
 

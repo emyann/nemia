@@ -450,12 +450,15 @@ export const unansweredFixes = (run: string, step: string, count: number, factor
     factory,
   );
 
-/** The way out of a read of the log of a daemon that keeps none: start it where its output is kept. */
-export const noLogFixes = () =>
+/**
+ * The way out of a read of the log of a daemon that keeps none: start it where its output is kept.
+ * @param file The file a daemon's output is found in on every system: the store's own.
+ */
+export const noLogFixes = (file: string) =>
   served([
     {
       name: 'Keep the log',
-      hint: "On the daemon's machine, stop it and run nemia service install, which keeps what it prints; or redirect its output to a file as it starts.",
+      hint: `On the daemon's machine, stop it and run nemia service install, which keeps what it prints; or start it with its output appended to ${file}.`,
     },
   ]);
 

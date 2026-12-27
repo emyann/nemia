@@ -53,7 +53,7 @@ describe('a log kept in a file', () => {
     assert.deepEqual((await page({ from: last.next })).lines, ['four']);
   });
 
-  test('REFUSED: a position kept after another file took its place, one of the journal, a word, two positions and no count', async () => {
+  test('REFUSED: a position kept after its file was emptied or another took its place, one of the journal, a word, two positions and no count', async () => {
     fs.writeFileSync(file, 'one\ntwo\n');
     const { next = '' } = await page({});
     const forged = `${next.split('.')[0]}.${Buffer.from('s=1').toString('base64url')}`;
@@ -61,6 +61,12 @@ describe('a log kept in a file', () => {
     await refused([seen, { from: 'yesterday' }], 'Invalid', 'query.from');
     await refused([seen, { from: next, before: next }], 'Invalid', 'query.before');
     await refused([seen, { limit: '0' }], 'Invalid', 'query.limit');
+    fs.truncateSync(file);
+    fs.appendFileSync(file, 'new\n');
+    await refused([seen, { from: next }], 'Invalid', 'query.from');
+    await refused([seen, { before: next }], 'Invalid', 'query.before');
+    fs.appendFileSync(file, 'and\n');
+    assert.deepEqual((await page({ from: next })).lines, [], 'a position at the very end is still read on from');
     fs.writeFileSync(`${file}.new`, 'other\n');
     fs.renameSync(`${file}.new`, file);
     await refused([seen, { from: next }], 'Invalid', 'query.from');

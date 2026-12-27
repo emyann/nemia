@@ -10,6 +10,7 @@ import { Context, Effect } from 'effect';
 import { DAEMON_LOG_PAGE, type DaemonLog } from 'objects';
 import type { LogFile, LogUnit } from '../../contracts/daemon-log-place.contract.ts';
 import { checkOutputLines } from '../check-output/check-output.ts';
+import { DAEMON_LOG } from '../demand/demand.ts';
 import { noLogFixes } from '../fixes/index.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { filePage, tried } from '../runtime-client.ts';
@@ -56,11 +57,11 @@ export const DaemonLogHost = Context.Reference<DaemonLogHostShape>('agent-orches
 const refusedFor = (field: keyof DaemonLogQuery, message: string) =>
   new Invalid({ details: { causes: [{ reason: 'FieldValueInvalid', field: `query.${field}` }] }, message });
 
-/** The refusal of a daemon whose output is kept nowhere. */
-const nowhere = () =>
+/** The refusal of a daemon whose output is kept nowhere a read finds, naming the file of the store `home` that every system finds. */
+const nowhere = (home: string) =>
   new NotFound({
-    details: { causes: [{ reason: 'FieldValueNotFound', field: 'daemon.log' }], remedies: noLogFixes() },
-    message: 'this daemon keeps no log: it prints to a terminal or a pipe',
+    details: { causes: [{ reason: 'FieldValueNotFound', field: 'daemon.log' }], remedies: noLogFixes(path.join(home, DAEMON_LOG)) },
+    message: 'this daemon keeps no log that can be found: its output goes to a terminal, a pipe or a file Nemia does not know',
   });
 
 /** The refusal of a read asked of a process that is not the daemon, naming where the daemon `file` is. */
@@ -120,22 +121,26 @@ type PageAsked = {
 const byteAt = (key: 'from' | 'before', position: DaemonLogPosition | null) =>
   position !== null && 'byte' in position ? { [key]: position.byte } : {};
 
-/** A page of a log kept in `file`; none where the file has gone since it was seen. */
-const fileLog = (file: LogFile, { place, from, before, lines }: PageAsked) =>
-  Effect.map(
-    tried(() => filePage(file.path, { ...byteAt('from', from), ...byteAt('before', before), lines, bytes: DAEMON_LOG_BYTES })),
-    (page) => {
-      if (page === undefined) return undefined;
-      const at = (byte: number) => daemonLogPositionText({ place, byte });
-      return {
-        source: 'file',
-        name: file.path,
-        lines: checkOutputLines(page.text, undefined).map((line) => line.text),
-        ...(page.from === 0 ? {} : { before: at(page.from) }),
-        next: at(page.to),
-      } satisfies DaemonLog;
-    },
+/**
+ * A page of a log kept in `file`; none where the file has gone since it was seen. A position past the file's end is of a file emptied in
+ * place since, which keeps its identity, so it is refused as moved; one the file has grown past again cannot be told apart.
+ */
+const fileLog = Effect.fnUntraced(function* (file: LogFile, { place, from, before, lines }: PageAsked, query: DaemonLogQuery) {
+  const page = yield* tried(() =>
+    filePage(file.path, { ...byteAt('from', from), ...byteAt('before', before), lines, bytes: DAEMON_LOG_BYTES }),
   );
+  if (page === undefined) return undefined;
+  const position = from ?? before;
+  if (position !== null && 'byte' in position && position.byte > page.size) return yield* Effect.fail(refusedRead('moved', query));
+  const at = (byte: number) => daemonLogPositionText({ place, byte });
+  return {
+    source: 'file',
+    name: file.path,
+    lines: checkOutputLines(page.text, undefined).map((line) => line.text),
+    ...(page.from === 0 ? {} : { before: at(page.from) }),
+    next: at(page.to),
+  } satisfies DaemonLog;
+});
 
 /** A page of a log the journal keeps under `unit`, oldest first: read back from the end or from `before`, or on from `from`. */
 const journalLog = Effect.fnUntraced(function* (program: string, unit: LogUnit, { place, from, before, lines }: PageAsked) {
@@ -177,7 +182,7 @@ export const daemonLog = Effect.fn('daemonLog')(function* (home: string, query: 
   const holder = holderAgainst(daemonStanding(home), process.pid);
   if (holder !== undefined) return yield* Effect.fail(heldElsewhere(holder.file));
   const kept = daemonLogPlace(host.seen(home));
-  if (kept.kind === 'nowhere') return yield* Effect.fail(nowhere());
+  if (kept.kind === 'nowhere') return yield* Effect.fail(nowhere(home));
   const from = positionOf('from', query);
   if (from instanceof Invalid) return yield* Effect.fail(from);
   const before = positionOf('before', query);
@@ -191,5 +196,5 @@ export const daemonLog = Effect.fn('daemonLog')(function* (home: string, query: 
     return yield* Effect.fail(noPosition(from === null ? 'before' : 'from', query));
   const asked = { place, from, before, lines: read.lines };
   if (kept.kind === 'journal') return yield* journalLog(host.journalctl, kept.unit, asked);
-  return (yield* fileLog(kept.file, asked)) ?? (yield* Effect.fail(nowhere()));
+  return (yield* fileLog(kept.file, asked, query)) ?? (yield* Effect.fail(nowhere(home)));
 });

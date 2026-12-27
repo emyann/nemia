@@ -4798,7 +4798,9 @@ screen of the board.
   identity of its stdout or stderr, read by `journalctl` under the unit its cgroup names and stopped once the page is full; else the file its
   stdout is, the store's `daemon.log` or the one launchd writes among them, read by the runtime's `filePage`. A page gives the position of the
   lines before it and of those to come: the place's digest, then the file's byte or the journal's own cursor, so one kept after the log moved
-  is refused (`daemonLogAsked`, `contracts/daemon-log-asked.contract.ts`). A daemon that prints to a terminal or a pipe has no log to read, and an api beside another daemon
+  is refused (`daemonLogAsked`, `contracts/daemon-log-asked.contract.ts`), and so is one past the end of a file emptied in place; a file emptied
+  and already grown past the position again cannot be told apart, and is read from that byte. A daemon that prints to a terminal or a pipe has no
+  log to read, nor, on macOS, which does not say what file a stdout is, one that prints to a file other than those two, and an api beside another daemon
   names that daemon instead. The log shows every factory's work, so `daemon/log` is an access resource: `admin` reads it, and `view` and `edit` do not.
 - **`nemia service restart` restarts the service's daemon gracefully** (`src/service/restart.verb.ts`), as `nemia service install
   --take-over` and `nemia upgrade` take a daemon over (`takeOver`, `src/service/takeover.verb.ts`): it pauses the store unless a person's

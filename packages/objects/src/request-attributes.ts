@@ -136,7 +136,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'volumes.list': at('list', 'volumes', null, 'get'),
   'volumes.get': at('get', 'volumes', null, 'get'),
   'volumes.files': at('get', 'volumes', 'files', 'repo files'),
-  'volumes.lines': at('get', 'volumes', 'files', 'repo read'),
+  'volumes.lines': at('get', 'volumes', 'files', 'repo lines'),
   'volumes.content': at('get', 'volumes', 'files/content', null),
   'volumes.search': at('get', 'volumes', 'search', 'repo search'),
   'volumes.commits': at('get', 'volumes', 'commits', 'repo log'),

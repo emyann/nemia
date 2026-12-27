@@ -111,7 +111,7 @@ export const UNLINKED_READS: { readonly [K in ApiGetName]?: string } = {
   'runs.baseFile':
     "a file of a run's repository at its base, for a page to set beside what the run made of it: a session or a person with the repository reads it there, at the base `nemia record` names",
   'volumes.content':
-    "a file of a factory's repository as its bytes, for a client that mounts or downloads it: `nemia repo read` prints its lines",
+    "a file of a factory's repository as its bytes, for a client that mounts or downloads it: `nemia repo lines` prints its lines",
   'steps.gateFile':
     "a file a gate asks a yes for, before or after, for a page to set side by side: a session or a person with the repository reads it there, at the commits the run's `gate.files` names",
   'folders.list': "no kind, the person's alone, as its endpoint says: the board's folder picker",

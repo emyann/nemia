@@ -61,7 +61,7 @@ export const GUIDANCE: readonly Guidance[] = [
       '- `apply` to change an object: `get` it, edit it, and send it back whole under the key object.',
       "- `say` to tell a running step's session something.",
       "- `step` for what a step's try signed off with; give it a try's number for an earlier one.",
-      "- `repo_search` and `repo_read` for the code of a factory's repository, at its base branch, a ref or a run's branch; `get` of its",
+      "- `repo_search` and `repo_lines` for the code of a factory's repository, at its base branch, a ref or a run's branch; `get` of its",
       '  `resource: "volumes"` names its repositories.',
     ].join('\n'),
     shell: [
@@ -75,7 +75,7 @@ export const GUIDANCE: readonly Guidance[] = [
       '- `nemia apply -f` to change an object: `nemia get <resource> <name> -o yaml`, edit it, and apply the file whole.',
       "- `nemia say` to tell a running step's session something.",
       "- `nemia step <runId> <step>` for what a step's try signed off with, `--try <n>` for an earlier one.",
-      "- `nemia repo search <factory> <volume> <pattern>` and `nemia repo read` for the code of a factory's repository, at its base branch,",
+      "- `nemia repo search <factory> <volume> <pattern>` and `nemia repo lines` for the code of a factory's repository, at its base branch,",
       '  `--ref` or `--run`; `nemia get volumes -n <factory>` names its repositories.',
     ].join('\n'),
   },

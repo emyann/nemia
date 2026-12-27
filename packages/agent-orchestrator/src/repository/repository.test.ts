@@ -1,7 +1,7 @@
 /**
- * What the reads of a factory's repository do around their laws (`contracts/repository-asked.contract.ts`): the wiring to the place, the memory
- * of fetches on a steered clock, and one refusal of each cause. On the test place, a repository cloned from another, so its base branch
- * follows a remote, under one factory of this file's store.
+ * What the reads of a factory's repository do around their laws (`contracts/repository-asked.contract.ts`): the wiring to the place, the
+ * memory of fetches on a steered clock, and one refusal of each cause. On the test place, a repository cloned from another, so its base
+ * branch follows a remote, under one factory of this file's store.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

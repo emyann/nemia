@@ -4238,7 +4238,7 @@ no permission rule can name refuses `wf start` of a workflow with such a later s
 ### Reading a factory's repository: `nemia repo`
 
 A client with no checkout and no shell on the daemon's machine reads the code a factory works on through the daemon: `nemia repo files`,
-`nemia repo read`, `nemia repo search` and `nemia repo log`, the same on the api under
+`nemia repo lines`, `nemia repo search` and `nemia repo log`, the same on the api under
 `/api/namespaces/<factory>/volumes/<volume>/` and as tools of the MCP port. What is read is a volume that is a repository: a writable one,
 or a read-only one mounted from a git URL; a plain read-only folder is refused. The reads take a commit's objects, never a file on disk, so
 nothing uncommitted is served and no checkout moves (`src/repository/repository.verb.ts`, over the place's `locate`, `list`, `read`,

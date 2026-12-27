@@ -1,5 +1,5 @@
 /**
- * `nemia repo files`, `read`, `search` and `log` through the bin, on a served store whose factory works on a real repository: standard
+ * `nemia repo files`, `lines`, `search` and `log` through the bin, on a served store whose factory works on a real repository: standard
  * output is what was asked alone, standard error says the commit read and the command of the next page, and that command, run as it is
  * printed, reads on at the same commit.
  */
@@ -38,7 +38,7 @@ test('each prints what was asked alone, the commit beside it', async () => {
   const table: readonly (readonly [readonly string[], string])[] = [
     [['files', 'mill', 'app'], 'a b.txt\nsrc/\n'],
     [['files', 'mill', 'app', '--match', '**/*.txt'], 'a b.txt\nsrc/c.txt\n'],
-    [['read', 'mill', 'app', 'a b.txt', '--from', '2'], 'two\nthree\n'],
+    [['lines', 'mill', 'app', 'a b.txt', '--from', '2'], 'two\nthree\n'],
     [['search', 'mill', 'app', 'TWO', '--ignore-case'], 'a b.txt:2:two\nsrc/c.txt:1:two\n'],
   ];
   for (const [argv, out] of table) {
@@ -51,7 +51,7 @@ test('each prints what was asked alone, the commit beside it', async () => {
 });
 
 test("the next page's command reads on, at the first page's commit once the branch has moved", async () => {
-  const lines = await nemia(['repo', 'read', 'mill', 'app', 'a b.txt', '--limit', '2']);
+  const lines = await nemia(['repo', 'lines', 'mill', 'app', 'a b.txt', '--limit', '2']);
   const found = await nemia(['repo', 'search', 'mill', 'app', 'two', '--limit', '1']);
   assert.deepEqual([lines.out, found.out], ['one\ntwo\n', 'a b.txt:2:two\n']);
   fs.writeFileSync(path.join(REPO, 'a b.txt'), 'moved\n');
@@ -63,7 +63,7 @@ test("the next page's command reads on, at the first page's commit once the bran
 });
 
 test('REFUSED: a file the commit does not hold exits as one not found, with nothing on standard output', async () => {
-  const said = await nemia(['repo', 'read', 'mill', 'app', 'nope.txt']);
+  const said = await nemia(['repo', 'lines', 'mill', 'app', 'nope.txt']);
   assert.notEqual(said.code, 0);
   assert.equal(said.out, '');
 });

@@ -329,9 +329,6 @@ export type RunsInBy = (typeof RUNS_IN_BY)[number];
 /** What an entry of a repository's folder is: a file, a folder, a symbolic link, or anything else, as a repository inside it. */
 export const REPOSITORY_ENTRY_KINDS = ['file', 'directory', 'link', 'other'] as const;
 
-/** One of `REPOSITORY_ENTRY_KINDS`. */
-export type RepositoryEntryKind = (typeof REPOSITORY_ENTRY_KINDS)[number];
-
 /** What the board does with a file a closeout named: shows it as an image, as text, or links it. */
 export const ARTIFACT_KINDS = ['image', 'text', 'other'] as const;
 

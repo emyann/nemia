@@ -64,16 +64,16 @@ const files: Runner = async (args) => {
   );
 };
 
-/** `nemia repo read`. */
-const read: Runner = async (args) => {
+/** `nemia repo lines`. */
+const lines: Runner = async (args) => {
   const query = queryOf(args, ['ref', 'run', 'from', 'limit']);
   const params = { ...paramsOf(args), file: textArg(args, 'file') ?? '' };
-  const answer = await asked('repo read', (client) => client.volumes.lines({ params, query }));
+  const answer = await asked('repo lines', (client) => client.volumes.lines({ params, query }));
   const cut = answer.lines.filter((line) => line.cut).map((line) => `line ${line.line} is cut: it is too long to print whole`);
   const on =
     answer.next === undefined
       ? []
-      : [`more: ${again('repo read', args, 'file', { limit: '--limit' }, ['--ref', answer.at.commit, '--from', String(answer.next)])}`];
+      : [`more: ${again('repo lines', args, 'file', { limit: '--limit' }, ['--ref', answer.at.commit, '--from', String(answer.next)])}`];
   return printed(
     answer.lines.map((line) => line.text),
     beside(answer.at, [...cut, ...on]),
@@ -111,7 +111,7 @@ const log: Runner = async (args) => {
 /** Each command of the group by its name. */
 export const REPO_RUNNERS: Readonly<Record<RepoCommand, Runner>> = {
   'repo files': files,
-  'repo read': read,
+  'repo lines': lines,
   'repo search': search,
   'repo log': log,
 };

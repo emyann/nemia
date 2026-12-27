@@ -1,5 +1,5 @@
 /**
- * The words of the reads of a factory's repository: `nemia repo files`, `read`, `search` and `log`, each at one commit — the base branch,
+ * The words of the reads of a factory's repository: `nemia repo files`, `lines`, `search` and `log`, each at one commit — the base branch,
  * a ref or a run's branch — and each a tool of the MCP port. Whether a ref and a run are asked together is the api's to refuse. Pure.
  */
 import { CLI, type CommandWords, type Flag, type Positional } from './command.ts';
@@ -56,13 +56,13 @@ export const REPO_FILES_WORDS = {
   class: 'read',
 } as const satisfies CommandWords;
 
-const READ_USAGE = `<factory> <volume> <file> ${AT} [--from <n>] [--limit <n>]`;
+const LINES_USAGE = `<factory> <volume> <file> ${AT} [--from <n>] [--limit <n>]`;
 
-/** `nemia repo read`: the lines of one file of a factory's repository. */
-export const REPO_READ_WORDS = {
-  name: 'repo read',
+/** `nemia repo lines`: the lines of one file of a factory's repository. */
+export const REPO_LINES_WORDS = {
+  name: 'repo lines',
   served: [{ endpoint: 'volumes.lines' }],
-  usage: READ_USAGE,
+  usage: LINES_USAGE,
   help: [
     "the lines of one file of a factory's repository, at the base branch, --ref or",
     '--run; --from <n>: from that line; --limit <n>: that many',
@@ -70,11 +70,11 @@ export const REPO_READ_WORDS = {
   spec: {
     positionals: [...REPOSITORY, { key: 'file', takes: 'required', kind: 'name' }],
     flags: [
-      ...commitFlags('read'),
-      flagOf('read', '--from', 'from', 'the line to read from, counted from 1'),
-      flagOf('read', '--limit', 'limit', 'the most lines to print, a whole number from 1'),
+      ...commitFlags('lines'),
+      flagOf('lines', '--from', 'from', 'the line to read from, counted from 1'),
+      flagOf('lines', '--limit', 'limit', 'the most lines to print, a whole number from 1'),
     ],
-    unknown: takesNo('read', READ_USAGE),
+    unknown: takesNo('lines', LINES_USAGE),
   },
   writes: false,
   class: 'read',
@@ -129,4 +129,9 @@ export const REPO_LOG_WORDS = {
 } as const satisfies CommandWords;
 
 /** The group's words, in the order the help lists them. */
-export const REPO_WORDS = [REPO_FILES_WORDS, REPO_READ_WORDS, REPO_SEARCH_WORDS, REPO_LOG_WORDS] as const satisfies readonly CommandWords[];
+export const REPO_WORDS = [
+  REPO_FILES_WORDS,
+  REPO_LINES_WORDS,
+  REPO_SEARCH_WORDS,
+  REPO_LOG_WORDS,
+] as const satisfies readonly CommandWords[];

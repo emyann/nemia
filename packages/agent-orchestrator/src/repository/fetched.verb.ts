@@ -20,7 +20,7 @@ const FETCH_MS = 30_000;
 const REPOSITORIES = 256;
 
 /** How fresh a repository's copy is, as a read's answer says it. */
-export type Freshness = Pick<RepositoryAt, 'fetchedAt' | 'unfetched'>;
+type Freshness = Pick<RepositoryAt, 'fetchedAt' | 'unfetched'>;
 
 /** The base branch of `repo` fetched now, its time kept in `last` where it succeeded: why it could not be, null where nothing failed. */
 const tried = Effect.fnUntraced(function* (last: Map<string, string>, repo: string) {

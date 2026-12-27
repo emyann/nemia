@@ -59,7 +59,7 @@ nemia delete volumes/notes -n pipao                         # take a volume off,
   `nemia factory upgrade` keep them. `nemia get factories` shows what the factory works on, and `nemia get factories -o wide` lists its volumes. The
   factory's Settings page on the board lists each volume with its mark, adds one from a path or URL with its mode, and removes one with
   Remove.
-- **You can read a repository's code without a checkout.** `nemia repo files`, `nemia repo read`, `nemia repo search` and `nemia repo log`
+- **You can read a repository's code without a checkout.** `nemia repo files`, `nemia repo lines`, `nemia repo search` and `nemia repo log`
   read a factory's repository through the daemon, and an agent connected over MCP has the same four as tools. They read committed files on
   the base branch, or on any branch, tag or commit with `--ref`, or a run's work with `--run`. Each answer says which commit it read and
   when the branch was last fetched. Anyone who can view the factory can read its code.

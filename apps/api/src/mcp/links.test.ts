@@ -61,7 +61,7 @@ test('on the port, a search then a read at the commit it answered, after the bra
   const [match] = found.items;
   assert.ok(match);
   stand().world.branch(REPO, 'main', { 'a.txt': 'moved\n' });
-  const read = await called<RepositoryLines>(client, 'repo_read', {
+  const read = await called<RepositoryLines>(client, 'repo_lines', {
     ...at,
     file: match.path,
     ref: found.at.commit,

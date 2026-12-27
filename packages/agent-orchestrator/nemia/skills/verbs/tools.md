@@ -2050,10 +2050,10 @@ Its arguments:
 
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 
-## repo_read
+## repo_lines
 
 ```text
-  nemia repo read <factory> <volume> <file> [--ref <ref> | --run <runId>] [--from <n>] [--limit <n>]
+  nemia repo lines <factory> <volume> <file> [--ref <ref> | --run <runId>] [--from <n>] [--limit <n>]
     the lines of one file of a factory's repository, at the base branch, --ref or
     --run; --from <n>: from that line; --limit <n>: that many
 ```

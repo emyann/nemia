@@ -27,7 +27,7 @@ import { resultBranchesOf } from '../branches/index.ts';
 import type { Handled, Kept } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { factoryFiled } from '../factory/object/factory.verb.ts';
-import { factoryVolumesNamed } from '../factory/volume/volume.ts';
+import { factoryVolumesNamed } from '../factory/volume/index.ts';
 import { badLimit, listPage, pageSizeOf } from '../object/page.ts';
 import type { PlaceOutcome, PlaceRequests, PlaceVerb } from '../place/place.ts';
 import { PlaceService } from '../place/place.store.ts';

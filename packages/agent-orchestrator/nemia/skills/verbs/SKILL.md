@@ -31,7 +31,7 @@ Start with:
 - `nemia apply -f` to change an object: `nemia get <resource> <name> -o yaml`, edit it, and apply the file whole.
 - `nemia say` to tell a running step's session something.
 - `nemia step <runId> <step>` for what a step's try signed off with, `--try <n>` for an earlier one.
-- `nemia repo search <factory> <volume> <pattern>` and `nemia repo read` for the code of a factory's repository, at its base branch,
+- `nemia repo search <factory> <volume> <pattern>` and `nemia repo lines` for the code of a factory's repository, at its base branch,
   `--ref` or `--run`; `nemia get volumes -n <factory>` names its repositories.
 
 How you are told of the feed without polling: inside, while some factory is above `manual`, your subscription to the feed wakes you
@@ -257,11 +257,11 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                at --ref <branch, tag or commit> or --run <runId>, a run's branch
                                each tool's words: tools.md#repo_files
                                on the port: repo_files
-  nemia repo read <factory> <volume> <file> [--ref <ref> | --run <runId>] [--from <n>] [--limit <n>]
+  nemia repo lines <factory> <volume> <file> [--ref <ref> | --run <runId>] [--from <n>] [--limit <n>]
                                the lines of one file of a factory's repository, at the base branch, --ref or
                                --run; --from <n>: from that line; --limit <n>: that many
-                               each tool's words: tools.md#repo_read
-                               on the port: repo_read
+                               each tool's words: tools.md#repo_lines
+                               on the port: repo_lines
   nemia repo search <factory> <volume> <pattern> [--fixed] [--ignore-case] [--match <glob>] [--ref <ref> | --run <runId>] [--limit <n>] [--continue <token>]
                                the lines of a factory's repository that match <pattern>, as path:line:text, at
                                the base branch, --ref or --run; the pattern is git's extended regular

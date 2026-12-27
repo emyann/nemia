@@ -8,10 +8,10 @@ import { bytesWord } from '../../lib/runFiles';
 import { useFileRead } from '../../lib/useFileRead';
 import { useViewedRun } from '../../lib/useViewedRun';
 import { viewOpened, viewValue } from '../../lib/viewAddress';
-import { Body, Button, Chip as KitChip, IconButton, Label, Tooltip, TooltipTrigger } from '../ui/ds';
+import { Body, Chip as KitChip, IconButton, Label, Tooltip, TooltipTrigger } from '../ui/ds';
 import { Markdown } from '../markdown/Markdown';
 import { when } from '../step/Facts';
-import { FileLabel, FilesFrame } from '@/components/look';
+import { FileLabel, FilesFrame, TextLink } from '@/components/look';
 
 /** The step whose files are drawn, and its run. */
 type Of = { run: string; step: string };
@@ -153,7 +153,6 @@ export function FileChips({ files, run, step }: { files: readonly StepArtifact[]
  * @param props.step The step's name.
  */
 export function FolderLine({ files, run, step }: { files: readonly StepArtifact[] } & Of) {
-  const viewer = useViewer({ run, step });
   const served = files.filter((file): file is ServedFile => 'url' in file);
   if (files.length === 0) return <>Its folder is empty.</>;
   return (
@@ -161,11 +160,24 @@ export function FolderLine({ files, run, step }: { files: readonly StepArtifact[
       Its folder: {files.length} {files.length === 1 ? 'file' : 'files'}
       {served.length > 0 && <> · {bytesWord(served.reduce((sum, file) => sum + file.size, 0))}</>}
       {served[0] && (
-        <Button variant="text" size="xsmall" data-opens-view={fileKey(served[0])} {...linked(viewer(fileKey(served[0])))}>
-          Open
-        </Button>
+        <span data-opens-view={fileKey(served[0])} className="font-medium underline underline-offset-4">
+          <OpensFolder run={run} view={{ step, path: fileKey(served[0]) }} />
+        </span>
       )}
     </span>
+  );
+}
+
+/** The link that opens a folder in the viewer at the file `view` names, where `useViewer` opens it. */
+function OpensFolder({ run, view }: { run: string; view: { step: string; path: string } }) {
+  return useViewedRun() === run ? (
+    <TextLink to="." search={(prev) => viewOpened(prev, view)} routerOptions={{ resetScroll: false }}>
+      Open
+    </TextLink>
+  ) : (
+    <TextLink to="/runs/$runId" params={{ runId: run }} search={{ view: viewValue(view) }} target="_blank" rel="noreferrer">
+      Open
+    </TextLink>
   );
 }
 

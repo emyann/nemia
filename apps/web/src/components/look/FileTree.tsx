@@ -76,9 +76,10 @@ function Item({ branch }: { branch: Branch }) {
 }
 
 /**
- * A folder's files as a tree, dense, every level open, the open file selected; folded into a File picker where the page is narrow (below
- * its `@3xl`), which lists the files alone, each with the folders it is in. A press on a row that opens nothing folds what is under it, or
- * unfolds it. It knows no workflow: the page hands it the rows, in the order it wants them, and what a press opens.
+ * A folder's files as a tree, dense, every level open, the open file selected; folded into a File picker where the container around it is
+ * narrow (the page's column, or a sheet's body: below its `@3xl`), which lists the files alone, each with the folders it is in. A press on
+ * a row that opens nothing folds what is under it, or unfolds it. It knows no workflow: the page hands it the rows, in the order it wants
+ * them, and what a press opens.
  * @param props.label What the tree is, for a reader that cannot see it: the folder's name.
  * @param props.rows The files, in order, each with its depth and its word.
  * @param props.selected The id of the row that is open.
@@ -111,7 +112,7 @@ export function FileTree({
   };
   return (
     <div className="min-w-0 space-y-3">
-      <div data-file-picker className="@3xl/page:hidden">
+      <div data-file-picker className="@3xl:hidden">
         <Select
           label="File"
           items={rows.filter((row) => row.opens !== false || row.id === selected)}
@@ -132,7 +133,7 @@ export function FileTree({
           )}
         </Select>
       </div>
-      <div data-file-tree className="hidden @3xl/page:block">
+      <div data-file-tree className="hidden @3xl:block">
         <Tree
           aria-label={label}
           density="dense"

@@ -48,7 +48,7 @@ export const Chosen: Story = {
     const sheet = await sheetOpen();
     await compared(sheet);
     await userEvent.click(within(sheet).getByRole('row', { name: /^notes\.md/ }));
-    await expect(await within(sheet).findByRole('region', { name: 'notes.md' })).toBeVisible();
+    await waitFor(() => expect(within(sheet).getByRole('region', { name: 'notes.md' })).toBeVisible());
     await waitFor(() => expect(address(canvasElement)).toContain(`view=${STEP.name}/notes.md`));
     await expect(sheet.querySelector('[data-files-frame]')).toBeNull();
     await expect(sheet.querySelector('[data-file-row="notes.md"]')).toHaveAttribute('aria-selected', 'true');

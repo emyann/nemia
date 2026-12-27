@@ -706,12 +706,6 @@
       }
     },
     {
-      "files": ["apps/web/src/components/agent/SkillPage.tsx"],
-      "rules": {
-        "max-lines-per-function": ["error", { "max": 98, "skipBlankLines": true, "skipComments": true }]
-      }
-    },
-    {
       "files": ["packages/agent-orchestrator/src/agents/agents.store.ts"],
       "rules": {
         "sonarjs/cognitive-complexity": ["error", 19]

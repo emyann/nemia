@@ -30,7 +30,7 @@ export function ViewedFile({ run, step: name, path }: { run: string; step: strin
   const files = [...named, ...unnamed];
   const file = fileNamed(files, path);
   return (
-    <div data-viewer-sheet={`${name}/${path}`} className="@container/page">
+    <div data-viewer-sheet={`${name}/${path}`} className="@container/viewer">
       {!view && error ? (
         <ReadTrouble what={path} error={error} />
       ) : !view ? (
@@ -67,10 +67,10 @@ function Opened({ step, files, path, file }: { step: string; files: readonly Ste
     );
   if (files.length < 2) return opened;
   return (
-    <div className="grid gap-6 @3xl/page:grid-cols-[20rem_minmax(0,1fr)] @5xl/page:grid-cols-[22rem_minmax(0,1fr)]">
+    <div className="grid gap-6 @3xl/viewer:grid-cols-[20rem_minmax(0,1fr)] @5xl/viewer:grid-cols-[22rem_minmax(0,1fr)]">
       <div
         data-viewer-files
-        className="min-w-0 @3xl/page:sticky @3xl/page:top-0 @3xl/page:max-h-[calc(100dvh-7rem)] @3xl/page:self-start @3xl/page:overflow-y-auto"
+        className="min-w-0 @3xl/viewer:sticky @3xl/viewer:top-0 @3xl/viewer:max-h-[calc(100dvh-7rem)] @3xl/viewer:self-start @3xl/viewer:overflow-y-auto"
       >
         <FileTree label={`Files of ${step}`} rows={runFileRows(files)} selected={path} onOpen={show} />
       </div>

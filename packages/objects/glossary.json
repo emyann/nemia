@@ -31,7 +31,7 @@
     },
     {
       "term": "Tool words",
-      "meaning": "what a tool of the MCP port says, read once off the command table's links and the `Api` for both of Nemia's seats: its name, input, method and path, whether it answers a `Table`, the defaults its link sends, its endpoint's description and each key's (`toolWordsOf`); the port describes each tool by them (`toolDescriptionOf`) and Nemia's verbs skill says them to her shell seat (`packages/objects/src/tool-words.ts`).",
+      "meaning": "what a tool of the MCP port says, read once off the command table's links and the `Api` for both of Nemia's seats: its name, input, method and path, whether it answers a `Table`, the ways to its other pages, the defaults its link sends, its endpoint's description and each key's (`toolWordsOf`); the port describes each tool by them (`toolDescriptionOf`) and Nemia's verbs skill says them to her shell seat (`packages/objects/src/tool-words.ts`).",
       "type": "ToolWords"
     },
     {

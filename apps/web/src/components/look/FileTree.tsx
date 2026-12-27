@@ -124,6 +124,7 @@ export function FileTree({
           {(row) => (
             <SelectItem
               id={row.id}
+              className="**:data-[slot=menu-item-text]:min-w-0"
               label={<FileName name={row.name} className="font-mono" />}
               supportingText={under.get(row.id) || undefined}
               textValue={row.name}

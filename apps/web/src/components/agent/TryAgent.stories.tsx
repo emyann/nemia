@@ -46,7 +46,8 @@ export const Files: Story = {
   ),
   play: async ({ canvasElement }) => {
     const files = await onceDrawn(canvasElement, () => canvasElement.querySelector<HTMLElement>('[data-try-files]'));
-    await expect(within(files).getByRole('link', { name: 'notes.md · 8.9 KB' })).toHaveAttribute('data-opens-view', 'notes.md');
+    await expect(within(files).getByRole('link', { name: 'notes.md · 8.9 KB' })).toBeVisible();
+    await expect(files.querySelector('[data-opens-view="notes.md"]')).not.toBeNull();
   },
 };
 

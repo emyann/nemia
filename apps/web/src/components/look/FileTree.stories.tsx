@@ -177,7 +177,13 @@ export const Folders: Story = {
 /** The same at 360 px, the picker open: the files alone, each with the folders it is in and its size. */
 export const FoldersNarrow: Story = {
   tags: ['overlay'],
-  render: (args) => column(360, <Kept rows={DEEP} first="notes.md" onOpen={args.onOpen} />),
+  render: (args) =>
+    column(
+      360,
+      <div style={{ minHeight: 400 }}>
+        <Kept rows={DEEP} first="notes.md" onOpen={args.onOpen} />
+      </div>,
+    ),
   play: async ({ canvasElement, userEvent }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: /File/ }));
     const options = await within(document.body).findAllByRole('option');

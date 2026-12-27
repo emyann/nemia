@@ -114,7 +114,7 @@ function InReader({ file }: { file: StepArtifact }) {
   return (
     <FileView
       {...header}
-      content={unread(opens === 'pruned' ? 'Its files were removed by a prune of its files.' : 'The api does not serve this file.')}
+      content={unread(opens === 'pruned' ? 'This file was removed by a prune.' : 'The api does not serve this file.')}
     />
   );
 }

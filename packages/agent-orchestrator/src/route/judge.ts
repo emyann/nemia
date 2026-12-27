@@ -4,8 +4,7 @@
  */
 import { firstLine } from '../record/record.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
-import { JUDGE_ROUTE, routeWords, type StepSpec } from '../step/step.ts';
-import { refusedAt } from './refused.ts';
+import { JUDGE_ROUTE, routeWords, type NodeKey, type StepSpec } from '../step/step.ts';
 
 /**
  * Whether `step` is a judge: a condition whose eval is `route: judge`.
@@ -18,6 +17,14 @@ export const isJudge = (step: Pick<StepSpec, 'route'>) => step.route?.kind === '
  * resolved with its agent's (`writesNothing`), and whether the step's own file sets one, which no hire's agent replaces (`fencedItself`).
  */
 export type JudgeFence = { writesNothing: (s: StepSpec) => boolean; fencedItself: (s: StepSpec) => boolean };
+
+/**
+ * A refusal of a workflow's routing, at the line that mends it.
+ * @param step The step whose file is to mend.
+ * @param key The key of that file to mend, or undefined where the step as a whole is refused (its name).
+ * @param message The words that say what is wrong and the fix.
+ */
+export const refusedAt = (step: string, key: NodeKey | undefined, message: string) => ({ step, key, message });
 
 /**
  * Why the judge `s` cannot run, at the key to mend (`output`, or `route` where its fence writes, since the fence may be its agent's), or

@@ -4,8 +4,7 @@
 import { producerOf, type StepSpec } from '../step/step.ts';
 import { partFields } from '../parts/parts.ts';
 import { changeFields } from '../changes/index.ts';
-import { judgeRefusal, type JudgeFence } from './judge.ts';
-import { refusedAt } from './refused.ts';
+import { judgeRefusal, refusedAt, type JudgeFence } from './judge.ts';
 import { END } from './route-keys.ts';
 
 /**

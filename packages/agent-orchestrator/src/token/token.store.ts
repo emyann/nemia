@@ -34,7 +34,7 @@ import { isRemoteHarness } from '../harness/harness.ts';
 import { SESSION_SECRET } from '../filed/filed.ts';
 import { asideOf, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../keyspace/import.store.ts';
 import { OWNER_USER, type StatusDetails } from 'objects';
-import { SESSION_PAGE_SQL, SESSION_TOKEN_SQL, STANDING_TOKEN_SQL } from '../keyspace/access-tables.store.ts';
+import { SESSION_PAGE_SQL, SESSION_TASK_SQL, SESSION_TOKEN_SQL, STANDING_TOKEN_SQL } from '../keyspace/access-tables.store.ts';
 import type { KeyRefused, KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../workflow.ts';
@@ -234,13 +234,15 @@ const standingFrom = (row: StandingRow) =>
   }) satisfies StandingTokenFiled;
 
 /**
- * The token door's shape: session tokens minted, read, paged by task and removed by task; standing tokens minted by name, read by
- * digest, listed and removed by name.
+ * The token door's shape: session tokens minted, read by the token or by its task, paged by task and removed by task; standing tokens
+ * minted by name, read by digest, listed and removed by name.
  */
 export type TokenDoorShape = {
   readonly tokens: {
     readonly mint: (record: TokenMinted) => Effect.Effect<string, Refusal>;
     readonly read: (token: string) => Effect.Effect<TokenFiled | null, Refusal>;
+    /** The token of the session that runs in `task`, null where the store keeps none. */
+    readonly of: (task: string) => Effect.Effect<TokenFiled | null, Refusal>;
     readonly page: (after: string | null, limit: number) => Effect.Effect<readonly TokenFiled[], Refusal>;
     readonly remove: (tasks: readonly string[]) => Effect.Effect<number, Refusal>;
   };
@@ -343,6 +345,12 @@ const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effe
       Effect.gen(function* () {
         const keyspace = yield* held;
         const [row] = keyspace === undefined ? [] : yield* keyspace.rows.all<SessionRow>(SESSION_TOKEN_SQL, [tokenDigest(token)]);
+        return row === undefined ? null : sessionOf(row);
+      }),
+    of: (task) =>
+      Effect.gen(function* () {
+        const keyspace = yield* held;
+        const [row] = keyspace === undefined ? [] : yield* keyspace.rows.all<SessionRow>(SESSION_TASK_SQL, [task]);
         return row === undefined ? null : sessionOf(row);
       }),
     page: (after, limit) =>

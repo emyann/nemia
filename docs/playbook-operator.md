@@ -458,7 +458,9 @@ estimated. To size it:
 Room is kept for a turn a person waits on: the next turn after they answer a step, a `nemia retry` or `--round` they ask for, and an
 upgrade they start. `WF_KEPT_TURNS` (default 1, 0 for none) keeps that many places per pool beyond `WF_MAX_CONCURRENT`, and as many
 of a session's ask of the memory, which no other work is admitted into but a check, so a person's answer starts on the next pass while
-builds hold the rest, or, where a check has taken that memory, once the check ends. With it, the sessions at once can reach `WF_MAX_CONCURRENT` plus `WF_KEPT_TURNS` per pool; `nemia up` says the bound.
+builds hold the rest, or, where a check has taken that memory, once the check ends. Before you set it, or the `WF_MEMORY_REQUEST` a session
+asks by default, read what the long-lived sessions held in use: `nemia stats` has a row for each (Nemia's own, each program), and so has the
+Stats page's Steps tab. A session counts once it stops, so one at work since before has no figure yet. With it, the sessions at once can reach `WF_MAX_CONCURRENT` plus `WF_KEPT_TURNS` per pool; `nemia up` says the bound.
 
 1. **Read whether it fits**: `nemia doctor`. Its `memory-fit` piece counts every session at once and one check beside them, says how many sessions fit, and what to set.
 2. **Size it**, either by `nemia service install --size auto`, which writes `WF_MAX_CONCURRENT`, `WF_MEMORY_LIMIT`

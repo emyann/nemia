@@ -14,6 +14,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 16 | `run_teardown` |
 | 17 | `factory_ledgers` |
 | 18 | `run_duties` |
+| 19 | `session_attempts` |
 
 ## access
 
@@ -712,6 +713,33 @@ The MCP servers of each factory, one row for each factory.
 | `revision` | INTEGER | no |  |  |
 | `created_revision` | INTEGER | no |  |  |
 | `doc` | TEXT | no |  |  |
+
+## session_attempts
+
+The attempts of each long-lived session run under a memory limit, one row for each: who the session is, whether the attempt ended and on which day, what it asked and the most memory it used.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `task` | TEXT | no |  | primary key (1) |
+| `filed_at` | TEXT | no |  | primary key (2) |
+| `attempt` | INTEGER | no |  | primary key (3) |
+| `kind` | TEXT | no |  |  |
+| `name` | TEXT | no |  |  |
+| `factory` | TEXT | yes |  |  |
+| `ended` | INTEGER | no |  |  |
+| `day` | TEXT | yes |  |  |
+| `asked_bytes` | INTEGER | yes |  |  |
+| `peak_bytes` | INTEGER | yes |  |  |
+| `in_use_peak_bytes` | INTEGER | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `session_attempts_day_index` | `day` | no |  |
+| `session_attempts_open_index` | `task` | no | `ended = 0` |
 
 ## session_tokens
 

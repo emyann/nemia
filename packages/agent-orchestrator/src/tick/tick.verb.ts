@@ -33,6 +33,7 @@ import { reconciled } from './reconcile.verb.ts';
 import { frozenConverted } from '../frozen/converted.verb.ts';
 import { homeConverted } from '../frozen/home-converted.verb.ts';
 import { storeStep, type StoreStepped } from './store-step.verb.ts';
+import { sessionAttemptsWritten } from '../stats/session-attempts.verb.ts';
 import { workingSetOf, type WorkingSet } from './working-set.verb.ts';
 
 /**
@@ -274,6 +275,8 @@ type StepGiven = { repo: string; verify: boolean; readiness?: () => FeedReadines
  *   (`followedEngine`);
  * - the runs of the plan and those named are reconciled (`reconciled`);
  * - the step across runs, where the plan or a reconcile asks for it (`storeStep`);
+ * - the long-lived sessions' attempts that started or ended are written as rows, off the views of the step's last tick
+ *   (`sessionAttemptsWritten`);
  * - where the process keeps an informer (`Informer`, the api's daemon), the step begins its number first (`passStarted`), and the
  *   reconciles judge each run as the api serves it and keep it there, so a request reads what the step judged. The first step runs
  *   under `informerFilling`, which holds the requests back until it ends and which it never waits on itself.
@@ -375,6 +378,7 @@ const steppedOnce = Effect.fn('pass')(function* (engine: Engine, ws: WorkingSet,
   const moved = passMoved(movesOf(report ? passOf(report, [], ws).runtime : undefined, filed));
   const start = { report, engineDue: dueAt(first), acted: report?.actions ?? 0, moved };
   const handed = yield* handedOff(engine, ws, start);
+  if (handed.report) yield* sessionAttemptsWritten(engine, ws.views);
   const runs = [...ws.reported.values()].sort((a, b) => a.run.id.localeCompare(b.run.id));
   ws.reported.clear();
   const pass = { ...ranOver(passOf(handed.report, runs, ws), handed.acted), ...store } satisfies Pass;

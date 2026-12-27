@@ -14,8 +14,8 @@ import {
   keptOf,
   knownSum,
   mean,
-  memoryOf,
   statsOf,
+  sessionsKept,
   stepRowsOf,
   within,
   type Facts,
@@ -24,6 +24,7 @@ import {
   type TryFact,
 } from './stats.ts';
 import { insightsOf } from './insights.ts';
+import { memoryOf } from './memory.ts';
 import { beforeOf, daysBefore } from './window.ts';
 
 /** How many calls a row of a view keeps. */
@@ -325,7 +326,7 @@ export function statsViewOf(
     case 'factories':
       return { view: 'factories' as const, ...compared, ...factoriesOf(frame, healthOver(from, to)) };
     case 'steps':
-      return { view: 'steps' as const, ...compared, steps: stepsOf(frame) };
+      return { view: 'steps' as const, ...compared, steps: stepsOf(frame), sessions: sessionsKept(facts, query, from, to) };
     case 'agents':
       return { view: 'agents' as const, ...compared, agents: agentsOf(frame), marks: marksOf(frame) };
     case 'skills':

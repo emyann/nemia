@@ -114,6 +114,17 @@ describe(
       assert.equal(await Effect.runPromise(engine.output(ids.seq, 'stdout', 14)), '199999\n200000\n');
       assert.equal(await Effect.runPromise(engine.output(ids.seq, 'stderr')), '', 'a stream it wrote nothing on is empty, not absent');
     });
+    s.test('a page of its last lines reads no more of the file than the window asked', async () => {
+      const before = Effect.runSync(engine.io()).bytesRead;
+      const page = await Effect.runPromise(engine.outputPage(ids.seq, 'stdout', { lines: 2, bytes: 4096 }));
+      const read = Effect.runSync(engine.io()).bytesRead - before;
+      const journal = Effect.runSync(engine.io()).bytesRead;
+      await Effect.runPromise(engine.output(ids.seq, 'stdout', 1));
+      const alone = Effect.runSync(engine.io()).bytesRead - journal - 1;
+      assert.equal(page?.text, '199999\n200000\n');
+      assert.equal(page?.to, page?.size, 'the end of the stream');
+      assert.equal(read - alone, 4096, 'the window, beside the journal every read of a task opens');
+    });
     s.test('stderr is kept apart from stdout, and the exit code is the verdict', async () => {
       const state = await attempt(ids.split);
       assert.deepEqual([state.attempts[0].exitCode, state.settled], [5, 'failed']);

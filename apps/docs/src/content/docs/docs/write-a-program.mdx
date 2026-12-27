@@ -164,6 +164,20 @@ nemia condition <run> database-ready --status True
 
 The run's page offers **Skip** for a late duty, which does the same.
 
+## Read what it printed
+
+```bash
+nemia programs log <factory> <program>
+```
+
+It prints the last lines the program wrote, on either stream, then the commands that read the lines before and after them. Someone who works
+through [MCP](/docs/operate-through-mcp/) reads the same with the `programs_log` tool.
+
+A program starts again when it ends. To read what an earlier start printed, name it: `--attempt 1` is the first. Change the program, or
+upgrade the factory it belongs to, and it starts over: what it printed before is out of reach.
+
+Anyone whose [role](/docs/roles/) reads the log of the factory's programs can read these lines, so never print a secret.
+
 ## Rename or remove a program
 
 A duty belongs to its condition, not to the program's name. Rename the program and it still answers the runs that wait.

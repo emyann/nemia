@@ -811,6 +811,7 @@ const PINNED: Record<string, string[]> = {
     'volumeList',
     'volumeObject',
     'programList',
+    'programLog',
     'programObject',
     'eventKept',
     'eventList',

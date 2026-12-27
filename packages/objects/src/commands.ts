@@ -8,6 +8,7 @@ import type { CommandWords } from './command.ts';
 import { DEFINITION_WORDS } from './commands-definitions.ts';
 import { FACTORY_WORDS } from './commands-factories.ts';
 import { INBOX_WORDS } from './commands-inbox.ts';
+import { PROGRAM_WORDS } from './commands-programs.ts';
 import { READ_WORDS } from './commands-reads.ts';
 import { REPO_WORDS } from './commands-repo.ts';
 import { REST_WORDS } from './commands-rest.ts';
@@ -23,6 +24,7 @@ const WORDS = [
   ...LIBRARY_WORDS_ALL,
   ...READ_WORDS,
   ...REPO_WORDS,
+  ...PROGRAM_WORDS,
   ...REST_WORDS,
 ] as const;
 
@@ -42,4 +44,5 @@ export type FactoryCommand = (typeof FACTORY_WORDS)[number]['name'];
 export type DefinitionCommand = (typeof DEFINITION_WORDS)[number]['name'];
 export type ReadCommand = (typeof READ_WORDS)[number]['name'];
 export type RepoCommand = (typeof REPO_WORDS)[number]['name'];
+export type ProgramCommand = (typeof PROGRAM_WORDS)[number]['name'];
 export type RestCommand = (typeof REST_WORDS)[number]['name'];

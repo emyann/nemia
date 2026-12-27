@@ -1,24 +1,25 @@
 /**
  * The engine's stand-in, `testEngine()`: the `Engine` service kept by hand in a layer (`layer`), with no journal, no harness and no pass,
  * for a test of a layer above the runtime. A test settles a task itself (`settle`), leaving with its end the text its session printed
- * (`printed`), which `output` then answers stream by stream, and reads back what the engine was asked: each task (`tasks`), every filing
- * by id (`filings`) and by what it was filed with (`specs`), each stop taken (`stopped`), each word said (`said`), each interrupt asked
- * (`interrupts`), each drain and sessions' drain put or lifted (`drains`, `sessionDrains`) and each `forget` call by call (`forgets`);
- * `refuseSay(n)` refuses the next `n` says as the runtime refuses a session not running; `keeps(id, sizes)` plants what `kept` answers of
- * a task, and `failKept(n)` fails the next `n` as a store that does not list fails one; `plantTranscript(id, n, events)` plants what
- * `transcript` reads of an attempt, `plantWait(id, wait)` why a queued task waits to be admitted, and `restart(id)` starts a task's
- * next; `plantMcpState(name, state)` plants the state a server reads as, `failMcpState(why)` makes the next read a look that failed,
- * and `mcpReads` counts the reads asked, which is how a test proves a pass read a record's states once rather than once per task.
+ * (`printed`), which `output` and `outputPage` then answer stream by stream, and reads back what the engine was asked: each task
+ * (`tasks`), every filing by id (`filings`) and by what it was filed with (`specs`), each stop taken (`stopped`), each word said
+ * (`said`), each interrupt asked (`interrupts`), each drain and sessions' drain put or lifted (`drains`, `sessionDrains`) and each
+ * `forget` call by call (`forgets`); `refuseSay(n)` refuses the next `n` says as the runtime refuses a session not running; `keeps(id,
+ * sizes)` plants what `kept` answers of a task, and `failKept(n)` fails the next `n` as a store that does not list fails one;
+ * `plantTranscript(id, n, events)` plants what `transcript` reads of an attempt, `plantWait(id, wait)` why a queued task waits to be
+ * admitted, and `restart(id)` starts a task's next; `plantMcpState(name, state)` plants the state a server reads as, `failMcpState(why)`
+ * makes the next read a look that failed, and `mcpReads` counts the reads asked, which is how a test proves a pass read a record's states
+ * once rather than once per task.
  *
- * It keeps `file`, `view`, `list`, `unfinished`, `stop`, `logs`, `feed`, `output`, `inUse`, `say`, `interrupt`, `answer`, `transcript`,
- * `forget`, `kept`, `mcpState`, the four sign-in verbs (`signIns`, `signOuts`, `callbacks` and `settleSignIn` read and move them), the
- * four account sign-in verbs (`accountSignIns`, `accountCodes`) and `io`, each answering what the real engine answers over a harness
- * that costs nothing: `test/engine-walks.ts` holds the walks both run, and `APART`
- * there what this one cannot say. Every other verb dies naming itself. Reached from another package through `agent-runtime/testing`
- * alone, and by no file of a `src`.
+ * It keeps `file`, `view`, `list`, `unfinished`, `stop`, `logs`, `feed`, `output`, `outputPage`, `inUse`, `say`, `interrupt`, `answer`,
+ * `transcript`, `forget`, `kept`, `mcpState`, the four sign-in verbs (`signIns`, `signOuts`, `callbacks` and `settleSignIn` read and move
+ * them), the four account sign-in verbs (`accountSignIns`, `accountCodes`) and `io`, each answering what the real engine answers over a
+ * harness that costs nothing: `test/engine-walks.ts` holds the walks both run, and `APART` there what this one cannot say. Every other
+ * verb dies naming itself. Reached from another package through `agent-runtime/testing` alone, and by no file of a `src`.
  */
 import type { RefusalReason } from '../core/refusal-reasons.ts';
 import { Effect, Layer } from 'effect';
+import { attemptRefusal } from './attempt-asked.ts';
 import { type Attempt, type Input, type Said, type SessionAsk, type TaskPhase } from '../core/index.ts';
 import type { HarnessDeclared } from '../harness/declaration.ts';
 import type { AdmissionWait } from '../core/admission.ts';
@@ -36,7 +37,6 @@ import {
   type TaskView,
 } from '../core/engine/index.ts';
 import {
-  attemptRefusal,
   cursorOf,
   drainChecked,
   drainSessionsChecked,
@@ -59,10 +59,11 @@ import { mcpHeld, type TestMcpState } from './test-mcp-state.ts';
 import { accountSignInHeld, signInHeld } from './test-sign-in.ts';
 
 export type { TestKeeps } from './test-kept.ts';
+export type { Printed } from './test-output.ts';
 export type { TestMcpState } from './test-mcp-state.ts';
 import type { SessionInUse } from '../harness/cgroup.ts';
 import type { WallRead } from '../harness/wall-backend.ts';
-import { notACount, notAStream, OutputRefused } from './output.ts';
+import { outputVerbsOf, type Printed } from './test-output.ts';
 import { SayRefused } from './say.ts';
 import { InterruptRefused, notInterruptible } from './interrupt.ts';
 import { AnswerRefused, noCallHeld, type Answering } from './answer.ts';
@@ -74,9 +75,6 @@ type TestAnswer = { taskId: string; id: string; answers: Record<string, string> 
 /** A task as it was filed: its spec, under the id it was filed with or given. */
 export type TestFiling = TaskSpec & { readonly id: string };
 
-/** The text a session printed, stream by stream: a stream left out printed nothing. */
-export type Printed = { readonly stdout?: string; readonly stderr?: string };
-
 /**
  * What `settle` lays over a task's attempt, field for field, and, kept beside it, the text its session printed and what its session at
  * work holds of the machine (`inUse`).
@@ -86,7 +84,7 @@ export type TestEnd = Partial<Attempt> & { readonly printed?: Printed; readonly 
 /**
  * A task the stand-in holds: what it was filed with and when, the phase `settle` left it in, whether a stop was asked, what was said to
  * it, its attempt in flight or last, `null` until it starts, those before it (`earlier`, by `restart`), the transcript planted for each
- * attempt by its `n`, and the text its session printed.
+ * attempt by its `n`, and the text each attempt's session printed, by its `n` too.
  */
 export type TestTask = {
   spec: TestFiling;
@@ -99,7 +97,7 @@ export type TestTask = {
   attempt: Attempt | null;
   earlier: Attempt[];
   transcripts: Map<number, TranscriptEvent[]>;
-  printed: Printed;
+  printed: Map<number, Printed>;
   /** What its session at work holds of the machine, planted by `settle`: absent for one in no scope of its own. */
   inUse?: SessionInUse;
   /** The questions of its session waiting on a person, planted by `plantAsk`, and those whose call took an answer (`answerAsk`). */
@@ -248,7 +246,7 @@ const transcriptOf = (tasks: Map<string, TestTask>) =>
   }) satisfies EngineShape['transcript'];
 
 /** The verbs whose asking `io` counts as one read each: what the stand-in answers out of what it holds. */
-const READS = ['view', 'list', 'unfinished', 'logs', 'output', 'inUse', 'transcript'] as const;
+const READS = ['view', 'list', 'unfinished', 'logs', 'output', 'outputPage', 'inUse', 'transcript'] as const;
 
 /**
  * `verbs` with each read of `READS` counted once as it is asked, and `io`, which answers the count so far: the reads a test's verbs
@@ -342,7 +340,7 @@ export type TestEngine = {
    * Leaves the task `id` in `phase`: `pending` takes its attempt away; `succeeded`, `failed` and `stopped` settle it and end
    * its attempt; any other phase is an attempt in flight. A task stopped before it started settles with no attempt, as the engine
    * settles one, unless `end` is given. `end` is laid over the attempt, field for field, but its `printed`, the text the session
-   * printed, which the task keeps until a settle gives another. `input-required` ends the attempt `succeeded`, a turn that ended and
+   * printed, which that attempt keeps until a settle gives it another. `input-required` ends the attempt `succeeded`, a turn that ended and
    * waits on a person; once one is answered (`answer`), the next settle begins the answer's turn, a new attempt carrying its `turn`.
    * Throws for a task never filed.
    */
@@ -402,22 +400,6 @@ export type TestEngine = {
   /** How many pasted codes `harnessSignInCode` took: a count only, since a code is kept nowhere, and never its text. */
   readonly accountCodes: { readonly count: number };
 };
-
-/**
- * `output` over the tasks a stand-in holds: refuses a stream that is neither, a count of bytes that is none and a task not held, as
- * the engine does and in its order; then the text the task's session printed on `stream`, whole or its last `lastBytes` bytes, and
- * `undefined` for a task with no attempt or a stream left empty.
- */
-const outputOf = (tasks: Map<string, TestTask>) =>
-  ((id, stream, lastBytes) => {
-    const refuse = (reason: RefusalReason, message: string) => Effect.fail(new OutputRefused({ reason, message }));
-    if (stream !== 'stdout' && stream !== 'stderr') return refuse('BadArgument', notAStream(stream));
-    if (lastBytes !== undefined && !(Number.isSafeInteger(lastBytes) && lastBytes > 0)) return refuse('BadArgument', notACount(lastBytes));
-    const t = tasks.get(id);
-    if (!t) return refuse('UnknownTask', unknownTask(id));
-    const text = t.attempt ? t.printed[stream] : undefined;
-    return Effect.succeed(text === undefined || lastBytes === undefined ? text : Buffer.from(text).subarray(-lastBytes).toString());
-  }) satisfies EngineShape['output'];
 
 /**
  * `forget` over the tasks a stand-in holds: each call kept in `forgets`, a task not held or not settled (`settledIn`) refused as
@@ -585,7 +567,7 @@ const keptOf = (
           attempt: null,
           earlier: [],
           transcripts: new Map(),
-          printed: {},
+          printed: new Map(),
           asks: [],
           asksTaken: [],
           asksSaid: false,
@@ -621,7 +603,7 @@ const keptOf = (
       }),
     logs: (id) => Effect.sync(() => (tasks.get(id)?.attempt ? '(the test engine keeps no logs)' : '(no session yet)')),
     feed: () => Effect.succeed({ entries: [], cursor: 0 }),
-    output: outputOf(tasks),
+    ...outputVerbsOf(tasks),
     inUse: (id) =>
       Effect.sync(() => {
         const t = tasks.get(id);
@@ -703,7 +685,7 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
     const unstarted = never === 'always' || (never === 'unless-it-ran' && !t.attempt && !end);
     const { printed, inUse, ...over } = end ?? {};
     t.attempt = unstarted ? null : attemptOf(t, phase, over);
-    if (printed) t.printed = printed;
+    if (printed && t.attempt) t.printed.set(t.attempt.n, printed);
     if (inUse) t.inUse = inUse;
     t.phase = phase;
     return t;

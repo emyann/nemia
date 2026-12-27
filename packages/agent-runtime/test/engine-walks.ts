@@ -387,6 +387,58 @@ const OUTPUT: readonly Walk[] = [
   },
 ];
 
+/** What a page of a stream asks that each walk of `outputPage` lays its own places over. */
+const PAGE = { lines: 2, bytes: 1000 } as const;
+
+const OUTPUT_PAGE: readonly Walk[] = [
+  {
+    name: 'a page of a stream of a task nothing was filed under is refused',
+    walk: ({ engine }) => asked(engine.outputPage('nope', 'stdout', PAGE)),
+    says: { refused: 'OutputRefused' },
+  },
+  {
+    name: 'before an attempt, and of a session that printed nothing, there is no page',
+    walk: async ({ engine, settle }) => {
+      await asked(engine.file(task('a')));
+      const before = await asked(engine.outputPage('a', 'stdout', PAGE));
+      await settle('a', 'working');
+      return [before, await asked(engine.outputPage('a', 'stdout', PAGE))];
+    },
+    says: [null, null],
+  },
+  {
+    name: 'the last lines of a task at work, the ones before them, and, once it printed more, the ones since',
+    walk: async ({ engine, settle }) => {
+      await asked(engine.file(task('a')));
+      await settle('a', 'working', { printed: { stdout: 'one\ntwo\nthree\n' } });
+      const last = await asked(engine.outputPage('a', 'stdout', PAGE));
+      const earlier = await asked(engine.outputPage('a', 'stdout', { ...PAGE, before: 4 }));
+      await settle('a', 'working', { printed: { stdout: 'one\ntwo\nthree\nfour\n' } });
+      return [last, earlier, await asked(engine.outputPage('a', 'stdout', { ...PAGE, from: 14 }))];
+    },
+    says: [
+      { text: 'two\nthree\n', from: 4, to: 14, size: 14 },
+      { text: 'one\n', from: 0, to: 4, size: 14 },
+      { text: 'four\n', from: 14, to: 19, size: 19 },
+    ],
+  },
+  {
+    name: 'an earlier attempt is read by its number, and the latest where none is named',
+    walk: async ({ engine, settle }) => {
+      await asked(engine.file(heldOpen('a')));
+      await settle('a', 'succeeded', { exitCode: 0, printed: { stdout: 'first\n' } });
+      await asked(engine.answer('a', 'go on'));
+      await settle('a', 'working', { printed: { stdout: 'second\n' } });
+      return [
+        await asked(engine.outputPage('a', 'stdout', { ...PAGE, attempt: 1 })),
+        await asked(engine.outputPage('a', 'stdout', PAGE)),
+        await asked(engine.outputPage('a', 'stdout', { ...PAGE, attempt: 3 })),
+      ];
+    },
+    says: [{ text: 'first\n', from: 0, to: 6, size: 6 }, { text: 'second\n', from: 0, to: 7, size: 7 }, { refused: 'OutputRefused' }],
+  },
+];
+
 const IN_USE: readonly Walk[] = [
   {
     name: 'what a session holds of the machine is said while it is at work, and not before it starts, once it has ended, or for no task',
@@ -898,6 +950,7 @@ export const WALKS = {
   logs: LOGS,
   feed: FEED,
   output: OUTPUT,
+  outputPage: OUTPUT_PAGE,
   inUse: IN_USE,
   list: LIST,
   unfinished: UNFINISHED,

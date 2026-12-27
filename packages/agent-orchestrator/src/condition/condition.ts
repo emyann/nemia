@@ -11,7 +11,7 @@ import type { ByHandReason, ConditionByHand } from '../../contracts/condition-by
 import type { ConditionOverdue } from '../../contracts/condition-overdue.contract.ts';
 import type { ConditionRejudged } from '../../contracts/condition-rejudged.contract.ts';
 import type { ConditionStanding } from '../../contracts/condition-standing.contract.ts';
-import type { ConditionWriter } from '../program/program.ts';
+import type { ConditionWriter } from '../program/index.ts';
 import type { ConditionWriteRefusalOf } from '../../contracts/condition-write.contract.ts';
 import type { ConditionSaidRefusalOf } from '../../contracts/condition-said.contract.ts';
 import type { Act, Actor, CheckUnblock, ConditionByHand as ByHandOffer, ConditionReason, Remedy, waitShownOf } from 'objects';

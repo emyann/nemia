@@ -19,7 +19,7 @@
  * `RunnerError` is in `error.ts`, beneath this file and every runner that builds one, so no runner imports the seam for it.
  */
 import { Context, Effect, Layer, type Stream } from 'effect';
-import type { SessionState, Sighting, Usage } from '../core/index.ts';
+import type { OutputPage, OutputPageAsk, SessionState, Sighting, Usage } from '../core/index.ts';
 import type { SessionInUse } from './cgroup.ts';
 import { own } from '../core/own.ts';
 import { argsRefusalOf, type HarnessArgs } from './args.ts';
@@ -311,6 +311,16 @@ export type RunnerOps = {
    * from the other has `logs`, and that is all.
    */
   readonly output?: (name: string, stream: 'stdout' | 'stderr', lastBytes?: number) => Effect.Effect<string | undefined, RunnerError>;
+  /**
+   * A page of one stream of the session under `name` (`OutputPageAsk`), read by a window of the bytes asked and never whole
+   * (`outputWindowOf`, `outputPageIn`); `undefined` when it kept none under the name. Optional: a harness that keeps no stream apart has
+   * no page of one.
+   */
+  readonly outputPage?: (
+    name: string,
+    stream: 'stdout' | 'stderr',
+    ask: OutputPageAsk,
+  ) => Effect.Effect<OutputPage | undefined, RunnerError>;
   /**
    * What the session under `name` holds of the machine now, read off its own scope (`inUseIn`); `undefined` where it runs in none, or has
    * ended. Optional: a harness whose process is not this host's has none. Read when a person's page asks, never by a pass.

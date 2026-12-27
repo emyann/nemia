@@ -34,7 +34,7 @@ import { waitingSinceOf } from '../timeline/index.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { RefusedCalls } from '../keys/index.ts';
-import type { ProgramStanding } from '../program/program.ts';
+import type { ProgramStanding } from '../program/index.ts';
 import type { CheckVerdict } from '../check/index.ts';
 import {
   runCodes,

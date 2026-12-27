@@ -45,6 +45,7 @@ import { hostBackend } from '../host.ts';
 import type { Backend, Wrap, WrapFile } from '../backend.ts';
 import { ownFolderOf, writtenFile } from './own-folder.ts';
 import { spawnFiles, spawnInput } from './spawn-files.ts';
+import { outputPageOf } from './output-page.ts';
 import type { HarnessIO } from './harness-io.ts';
 import type { Capability } from '../declaration.ts';
 
@@ -615,7 +616,7 @@ export const endedRunsOf = (spec: HarnessSpec, root: string, nativeId: string) =
 /** The file a run's `stream` is kept whole in, beside its run file in `dir`. */
 const streamFileOf = (dir: string, name: string, stream: StreamName) => path.join(dir, `${safe(name)}.${stream}`);
 
-/** The runner's `output`, for a spec that keeps its streams (`streams`): each read from its own file in `dir` (`streamIn`). */
+/** The runner's `output` and `outputPage`, for a spec that keeps its streams (`streams`): each read from its own file in `dir`. */
 const outputOps = (spec: HarnessSpec, dir: string) =>
   (spec.streams
     ? {
@@ -624,8 +625,9 @@ const outputOps = (spec: HarnessSpec, dir: string) =>
             try: () => streamIn(streamFileOf(dir, name, stream), lastBytes),
             catch: (cause) => new RunnerError({ verb: 'output', message: `${spec.name}: ${String(cause)}` }),
           }),
+        outputPage: outputPageOf(spec.name, (name, stream) => streamFileOf(dir, name, stream)),
       }
-    : {}) satisfies Pick<RunnerOps, 'output'>;
+    : {}) satisfies Pick<RunnerOps, 'output' | 'outputPage'>;
 
 /** The folders the sessions left their records in, as their run files keep them: a session with no run file names none. */
 const foldersOf = (spec: HarnessSpec, root: string, sessions: readonly { name: string }[]) =>

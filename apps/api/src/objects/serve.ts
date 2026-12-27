@@ -63,7 +63,8 @@ import { answeredWith, bodyOf, ServedNow } from './refused.ts';
 import { runsHandlers } from './runs.ts';
 import { filesHandlers } from '../files/files.ts';
 import { stepsHandlers } from '../steps/index.ts';
-import { type Listed, watchable } from '../watch/watch.ts';
+import { ListedNames } from '../watch/named.ts';
+import { type Listed, type NamedList, watchable } from '../watch/watch.ts';
 import { discoveryHandlers } from '../discovery/discovery.ts';
 import { eventsFollowed, eventsHandlers, subscriptionsHandlers } from '../feed-objects/index.ts';
 import { addOnsHandlers, factoryTemplateHandlers, templatesHandlers } from '../template-objects/index.ts';
@@ -162,13 +163,24 @@ const decodeRefused = HttpRouter.middleware(
 
 /**
  * An answer its handler measured past the app's bound (`AnswerPastBound`, `readHandled` in answer-bound.ts), never encoded: answered 422
- * with the words that say how to narrow the read (its keys in `READS`).
+ * with the words that say how to narrow the read (its keys in `READS`) and the cause `AnswerTooLong`, at `query.limit` where the read is a
+ * page, which a watch asks again shorter (`pagesOf`, watch/pages.ts).
  */
 const answerRefused = HttpRouter.middleware(
   (httpEffect) =>
     Effect.catchDefect(httpEffect, (defect) =>
       defect instanceof AnswerPastBound
-        ? Effect.succeed(HttpServerResponse.jsonUnsafe(bodyOf(new Invalid({ message: defect.message })), { status: 422 }))
+        ? Effect.succeed(
+            HttpServerResponse.jsonUnsafe(
+              bodyOf(
+                new Invalid({
+                  message: defect.message,
+                  details: { causes: [{ reason: 'AnswerTooLong', ...(defect.paged ? { field: 'query.limit' } : {}) }] },
+                }),
+              ),
+              { status: 422 },
+            ),
+          )
         : Effect.die(defect),
     ),
   { global: true },
@@ -310,19 +322,25 @@ const objectsHandler = (runtime: ApiRuntime) =>
 
 /**
  * The mount over the app's runtime: each request in `served`, handed to the `Api`'s web handler with the request's services
- * (`ServedNow`), its answer in the api's words (`inApiWords`); a GET of a list through `watchable`; a write asked
+ * (`ServedNow`), its answer in the api's words (`inApiWords`); a GET of a list through `watchable`, the
+ * runs' a change of which is read by its names (`ListedNames`); a write asked
  * `Prefer: return=minimal` answered without its files' content (`minimalAnswered`).
  * @param runtime The app's runtime, whose handler serves the Api.
  */
 export function mount(runtime: ApiRuntime) {
   const { handler } = objectsHandler(runtime);
-  const handed: Listed = (c, request = c.req.raw) =>
+  const answeredBy = (c: RequestContext<ApiEnv>, request: Request, names?: readonly string[]) =>
     served(c, async (s) => {
       const causes: Error[] = [];
-      const response = await handler(request, Context.make(ServedNow, s).pipe(Context.add(RequestCauses, causes)));
+      const response = await handler(
+        request,
+        Context.make(ServedNow, s).pipe(Context.add(RequestCauses, causes), Context.add(ListedNames, names)),
+      );
       if (response.status === 500) await s.inRequest(causesSaid(request, causes));
       return inApiWords(c, response);
     });
+  const handed: Listed = (c, request = c.req.raw) => answeredBy(c, request);
+  const named: NamedList = answeredBy;
   const stamped = revisioned(handed, (method, path) => endpointOf(method, path)?.kinds ?? []);
   const answered = minimalAnswered(stamped);
   const watched = {
@@ -334,6 +352,6 @@ export function mount(runtime: ApiRuntime) {
     if (kind === undefined) return answered(c);
     if (kind === 'EventList') return watched[kind](c);
     const of = kind.replace(/List$/, '');
-    return isWatchedKind(of) ? watchable(stamped, { kind: of })(c) : watched.plain(c);
+    return isWatchedKind(of) ? watchable(stamped, { kind: of, ...(of === 'Run' ? { named } : {}) })(c) : watched.plain(c);
   }) satisfies (c: RequestContext<ApiEnv>) => Promise<Response>;
 }

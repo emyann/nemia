@@ -545,7 +545,7 @@ the command line, `ae output <task> [stdout|stderr]`, which says on stderr when 
 A process kept running (`restartPolicy: 'Always'`) prints for as long as it lives, so its stream is read by the page:
 
 ```ts
-const last = yield* engine.outputPage(id, 'stdout', { lines: 200, bytes: 262144 });            // its last 200 lines
+const last = yield* engine.outputPage(id, 'stdout', { lines: 200, bytes: 262144 });            // its last lines
 yield* engine.outputPage(id, 'stdout', { lines: 200, bytes: 262144, before: last?.from });     // the 200 before them
 yield* engine.outputPage(id, 'stdout', { lines: 200, bytes: 262144, from: last?.to });         // what it printed since
 yield* engine.outputPage(id, 'stdout', { lines: 200, bytes: 262144, attempt: 1 });             // the last lines of its first start

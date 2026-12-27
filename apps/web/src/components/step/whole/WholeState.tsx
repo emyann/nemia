@@ -17,7 +17,7 @@ import { PartSaid } from '../part/PartSaid';
  * @param props.step The step.
  * @param props.part Its part.
  * @param props.title The page's title, which says the message already for a node that runs no session; null where it is its name.
- * @param props.headed Whether a head over this says the step's state now; where none does, or an earlier try is shown, the state is said here.
+ * @param props.headed Whether a head over this says the step's state now; where none does, or an earlier try is shown, it is said here.
  */
 export function WholeState({
   run,

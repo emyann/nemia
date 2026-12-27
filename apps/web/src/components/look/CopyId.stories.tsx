@@ -138,7 +138,7 @@ export const OfACard: StoryObj<typeof CopyId> = {
 
 /** A command longer than its room, with `wrap`: it breaks between its words, never at a hyphen inside a flag or a value. */
 export const CommandWraps: StoryObj<{ id: string }> = {
-  args: { id: 'nemia factory upgrade acme --add-on github-landing --to 18.0.0' },
+  args: { id: 'shop upgrade the-corner --add-on card-payments --to 18.0.0' },
   render: (args) => (
     <div data-box style={{ width: '14rem' }}>
       <CopyId id={args.id} of="command" wrap />
@@ -150,7 +150,7 @@ export const CommandWraps: StoryObj<{ id: string }> = {
     const line = parseFloat(getComputedStyle(id).lineHeight);
     await expect(id.getBoundingClientRect().height, 'it wraps').toBeGreaterThan(line * 1.5);
     for (const word of id.children) await expect(word.getBoundingClientRect().height, word.textContent).toBeLessThan(line * 1.5);
-    await expect(id).toHaveTextContent('nemia factory upgrade acme --add-on github-landing --to 18.0.0');
+    await expect(id).toHaveTextContent('shop upgrade the-corner --add-on card-payments --to 18.0.0');
   },
 };
 

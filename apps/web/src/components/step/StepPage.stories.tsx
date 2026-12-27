@@ -71,7 +71,10 @@ export const WithRounds: Story = {
 /** The same in a phone's column. */
 export const WithRoundsNarrow: Story = { ...WithRounds, args: { place: 'rounds', width: 360 } };
 
-/** A step at work: nothing handed out yet, its state said once, in its tag, the way to its session once and what the session last said beneath. */
+/**
+ * A step at work: nothing handed out yet, its state said once, in its tag, the way to its session once, and what the session last said
+ * beneath.
+ */
 export const Running: Story = {
   args: { place: 'running' },
   parameters: { at: stepAt('implement') },
@@ -103,7 +106,7 @@ export const AtItsGateNarrow: Story = {
   args: { place: 'gate', width: 360 },
   play: async ({ canvasElement }) => {
     const [asks, press] = ['[data-questions]', '[data-gate-press]'].map((at) => canvasElement.querySelector(at)!.getBoundingClientRect());
-    await expect(press!.top, 'the press comes after what it answers').toBeGreaterThan(asks!.bottom);
+    await expect(press.top, 'the press comes after what it answers').toBeGreaterThan(asks.bottom);
     await fits(canvasElement);
   },
 };

@@ -23,7 +23,8 @@ export const standOf = (step: StepView, head: Pick<PartHead, 'state' | 'word'>) 
 };
 
 /**
- * The message the try shown is served with, as a sentence; null where it only says its state again, as "skipped" and "running (working)" do.
+ * The message the try shown is served with, as a sentence; null where it only says its state again, as "skipped" and
+ * "running (working)" do.
  * @param step The step, as the run's view has it.
  * @param head Its part's head, for its state now.
  */

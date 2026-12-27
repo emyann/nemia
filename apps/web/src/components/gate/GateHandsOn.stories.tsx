@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { NAMED_VIEW, gateRun, viewedCloseout } from '../../../.storybook/fixtures/gate';
 import { NOW } from '../../../.storybook/fixtures/steps';
-import { settled, standing } from '../../../.storybook/play';
+import { cutting, settled, standing } from '../../../.storybook/play';
 import type { StepCloseout } from '@/lib/api/tries';
 import { stepPartOf } from '@/lib/stepPart';
 import { GateHandsOn } from './GateHandsOn';
@@ -98,16 +98,7 @@ export const ReadFocused: Story = {
     await expect(read).toHaveFocus();
     const ring = read.querySelector('[data-cut-ring]');
     await expect(ring, 'its ring is drawn').toBeVisible();
-    const at = ring!.getBoundingClientRect();
-    for (let box = read.parentElement; box !== null && box !== canvasElement; box = box.parentElement) {
-      const { overflowX, overflowY, clipPath } = getComputedStyle(box);
-      if (overflowX === 'visible' && overflowY === 'visible' && clipPath === 'none') continue;
-      const edge = box.getBoundingClientRect();
-      await expect(
-        at.left >= edge.left && at.right <= edge.right && at.top >= edge.top && at.bottom <= edge.bottom,
-        'none of it is cut',
-      ).toBe(true);
-    }
+    await expect(cutting(ring!, canvasElement), 'none of it is cut').toEqual([]);
     await settled(canvasElement);
   },
 };

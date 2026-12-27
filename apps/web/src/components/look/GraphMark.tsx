@@ -875,9 +875,9 @@ const fitted = (run: GraphRun, size: MarkSize, width: number) => {
  * or `m` (names, what is under each, what each lane hands on, rounds). Given a `workflow` alone it draws the shape in ink; given a `run`
  * it paints each node by its mark (`stepMark`, `markPaint`) on the same layout (`markLayout`, `lib/graphMark.ts`), whole and at its
  * natural width: nothing is folded, and a graph wider than its room scrolls inside its box, whose edges fade where more lies beyond them,
- * a name or a figure an edge would cut left out whole until it is scrolled to, and which starts at the step that waits on the person. Each kind has its outline (a step a diamond,
- * a condition a circle, a workflow two chevrons named by the workflow it starts, a card a tray, a command a cut square, a wait an
- * hourglass), a gate a tick, a node that runs once for each item stacked, a loop above the row with its count. At `m` a lane says its
+ * a name or a figure an edge would cut left out whole until it is scrolled to, and which starts at the step that waits on the person.
+ * Each kind has its outline (a step a diamond, a condition a circle, a workflow two chevrons named by the workflow it starts, a card a
+ * tray, a command a cut square, a wait an hourglass), a gate a tick, a node that runs once for each item stacked, a loop above the row with its count. At `m` a lane says its
  * route's word or the field it hands on, with the count of a list, and a node that acts on a list says under its name what it made; at
  * `s` and `xs` the count is a figure at the node's upper right. A node whose list was empty is drawn off, its lines still walked. A line
  * is solid where walked, dashed for a choice not made, dashed and faded for a lane not taken, solid violet for a loop gone round

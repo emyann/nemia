@@ -1,24 +1,24 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { RunTrail } from '../run/RunPage';
-import { Trail } from './Trail';
 import { FACTORY } from '../../../.storybook/fixtures/proposals';
 
 /** Where a deep page is, in a phone's column. */
-const meta: Meta<typeof Trail> = {
+const meta: Meta<typeof RunTrail> = {
   title: 'Frame/TrailNarrow',
-  component: Trail,
+  component: RunTrail,
+  args: { runId: 'r-k3p9q', name: 'board: a deep page says where it is', step: 'implement' },
   parameters: { at: `/factories/${FACTORY}/runs/r-k3p9q/steps/implement` },
-  render: () => (
+  render: (args) => (
     <div className="@container/page" style={{ width: 328 }}>
-      <RunTrail runId="r-k3p9q" name="board: a deep page says where it is" step="implement" />
+      <RunTrail {...args} />
     </div>
   ),
 };
 export default meta;
 
 /** A run's step: it wraps between its levels, each line after the first opening on the chevron that leads to it, none ending in one. */
-export const RunStep: StoryObj<typeof Trail> = {
+export const RunStep: StoryObj<typeof RunTrail> = {
   play: async ({ canvasElement }) => {
     const levels = [...canvasElement.querySelectorAll('[data-slot="breadcrumb"]')];
     await expect(new Set(levels.map((level) => level.getBoundingClientRect().top)).size, 'it wraps').toBeGreaterThan(1);

@@ -798,7 +798,7 @@ Its arguments:
     the port's alone: no `nemia` verb runs it at a shell
 ```
 
-Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory (artifacts, where `from` is not given) or from a folder step's own folder (folder), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or Gone where a prune removed it from the files directory.
+Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory (artifacts, where `from` is not given) or from a folder step's own folder (folder), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or a small WebP of a picture where as is thumbnail, or Gone where a prune removed it from the files directory.
 
 Calls `GET /api/runs/:runId/steps/:step/files/:file`.
 
@@ -808,6 +808,7 @@ Its arguments:
 - step (<step> at a shell): The step's name.
 - file: The file's path under the step's folder, encoded whole as one segment of the request's path, its `/` as `%2F` (`e2e%2Fbar.png`). One that climbs out (`..`), is absolute, or passes a link is refused.
 - from (--from at a shell): Where the file is read: artifacts, the step's files directory where not given, or folder, a folder step's own folder.
+- as: What to answer of a picture: thumbnail, a WebP of at most 320 by 200 pixels cut from its top; the file itself where not given, and where no thumbnail can be made of it (a text, an SVG, a picture that does not read).
 
 ## step_transcript
 

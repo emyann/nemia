@@ -12,7 +12,8 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { GRAIN_TAIL, ratio, type Rgb } from './e2e/contrast.ts';
+import { ratio, rgbOf, type Rgb } from 'test-kit/contrast';
+import { GRAIN_TAIL } from './e2e/contrast.ts';
 
 const WEB = path.resolve(import.meta.dirname, '..');
 
@@ -80,19 +81,6 @@ const nameOf = (meaning: string, role: (typeof ROLES)[number]) =>
 const hexRgb = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
   return [r, g, b] satisfies Rgb;
-};
-
-/** An `hsl(h s% l%)` the kit's generator writes, in sRGB's channels. */
-const hslRgb = (hsl: string) => {
-  const parts = /^hsl\(\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%\s*\)$/.exec(hsl.trim());
-  if (!parts) throw new Error(`${hsl} is no hsl(h s% l%): regenerate the theme, npm run theme:generate`);
-  const [h, s, l] = [Number(parts[1]), Number(parts[2]) / 100, Number(parts[3]) / 100];
-  const a = s * Math.min(l, 1 - l);
-  const channel = (n: number) => {
-    const k = (n + h / 30) % 12;
-    return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
-  };
-  return [channel(0), channel(8), channel(4)] satisfies Rgb;
 };
 
 /**
@@ -219,7 +207,7 @@ const colourOf = (value: string, roles: Map<string, Rgb>) => {
 const themeOf = (css: string) => {
   const at = css.indexOf(DARK);
   const roles = (part: string) =>
-    new Map([...part.matchAll(/--md-sys-color-([a-z-]+):\s*(hsl\([^)]*\))\s*;/g)].map((m) => [m[1], hslRgb(m[2])]));
+    new Map([...part.matchAll(/--md-sys-color-([a-z-]+):\s*(hsl\([^)]*\))\s*;/g)].map((m) => [m[1], rgbOf(m[2])]));
   return { light: roles(css.slice(0, at)), dark: roles(css.slice(at)) } satisfies Record<Scheme, Map<string, Rgb>>;
 };
 

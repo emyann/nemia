@@ -16,6 +16,7 @@
  * ground, and its row says `faded`.
  */
 import type { Locator, Page } from 'playwright';
+import { ratio, type Rgb } from 'test-kit/contrast';
 
 /** The least ratio a text has against its ground: WCAG's 4.5:1, asked of every text. */
 export const BAR = 4.5;
@@ -25,23 +26,6 @@ export const BAR = 4.5;
  * No eye reads the one strongest pixel of a tile.
  */
 export const GRAIN_TAIL = 0.02;
-
-/** A colour as sRGB: red, green and blue from 0 to 255. */
-export type Rgb = readonly [number, number, number];
-
-const linear = (channel: number) => {
-  const c = channel / 255;
-  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-};
-
-/** A colour's relative luminance, as WCAG 2 defines it. */
-const luminance = ([r, g, b]: Rgb) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-
-/** The contrast ratio of two colours, from 1 to 21, whichever is the lighter. */
-export function ratio(a: Rgb, b: Rgb) {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
-  return (light + 0.05) / (dark + 0.05);
-}
 
 /** A colour as the six digits a stylesheet writes. */
 export const hex = (rgb: Rgb) => `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;

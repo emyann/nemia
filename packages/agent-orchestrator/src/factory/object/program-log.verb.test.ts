@@ -80,6 +80,28 @@ test('a position kept across a restart reads on in the start it was given in', a
   assert.deepEqual([on.attempt, on.lines], [1, ['two']]);
 });
 
+test('a position whose lines are no longer kept answers the first lines kept, and says so; the page after them does not', async () => {
+  const { stand, beat, read } = await world();
+  const id = await beat();
+  stand.settle(id, 'working', { printed: { stdout: 'one\n' } });
+  const { next } = await read();
+  stand.settle(id, 'working', { printed: { stdout: 'one\ntwo\nthree\nfour\n', lost: 8 } });
+  const lost = await read({ from: next, limit: '1' });
+  assert.deepEqual([lost.lines, lost.gone, lost.before], [['three'], true, undefined]);
+  const on = await read({ from: lost.next });
+  assert.deepEqual([on.lines, on.gone], [['four'], undefined]);
+  const back = await read({ before: next });
+  assert.deepEqual([back.lines, back.gone, back.before], [[], true, undefined]);
+});
+
+test('a start too old to be kept answers no line, says so, and gives no position to read on from', async () => {
+  const { stand, beat, read } = await world();
+  const id = await beat();
+  stand.settle(id, 'working', { printed: { stdout: 'first start\n' } });
+  for (let started = 1; started <= 5; started++) stand.restart(id);
+  assert.deepEqual(await read({ attempt: '1' }), { attempt: 1, running: false, lines: [], gone: true });
+});
+
 describe('REFUSED', () => {
   test('a position of what the program printed before it was filed again', async () => {
     const { stand, declare, beat, read, refused } = await world();

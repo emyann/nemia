@@ -68,10 +68,22 @@ const refusedRead = (refused: 'places' | 'limit' | 'attempt', query: ProgramLogQ
 };
 
 /**
+ * The places beside `page`, each spelled by `at`: the lines before it, unless it starts at the first or those are `gone`, and those to
+ * come, unless nothing of the start is kept. A start with no page yet is read on from its first byte.
+ */
+const besideOf = (page: { from: number; to: number; size: number; gone?: true } | undefined, at: (byte: number) => string) => {
+  if (page === undefined) return { next: at(0) };
+  const next = { next: at(page.to) };
+  if (page.gone) return { ...(page.size === 0 ? {} : next), gone: true as const };
+  return page.from === 0 ? next : { before: at(page.from), ...next };
+};
+
+/**
  * A page of what the program `name` of the factory `namespace` printed (`ProgramLog`): the last lines of its latest start, of the start
  * `attempt`, the lines `before` a position or those on `from` one, `limit` of them or `PROGRAM_LOG_PAGE`'s default; no line and no attempt
- * for a program not started yet. Refused `NotFound` for a program the factory does not declare, and `Invalid` for a read that names two
- * places, a count that is none, a start the program has not, or a position of an earlier filing.
+ * for a program not started yet. Where the lines before the page are no longer kept it says `gone`, with no position before it, and with
+ * none to read on from where nothing of the start is. Refused `NotFound` for a program the factory does not declare, and `Invalid` for a
+ * read that names two places, a count that is none, a start the program has not, or a position of an earlier filing.
  * @param e The engine the program's output is read from.
  * @param home The store's root folder.
  * @param namespace The factory's name.
@@ -111,8 +123,7 @@ export const programLog = Effect.fn('programLog')(function* (
     attempt,
     running: attempts.some((a) => a.n === attempt && a.ended === null),
     lines: checkOutputLines(page?.text ?? '', undefined).map((line) => line.text),
-    ...(page === undefined || page.from === 0 ? {} : { before: at(page.from) }),
-    next: at(page?.to ?? 0),
+    ...besideOf(page, at),
   };
   return answered;
 });

@@ -330,8 +330,9 @@ export type EngineShape = {
   ) => Effect.Effect<Transcript, TranscriptRefused | JournalError | RunnerError>;
   /**
    * One stream of the task's latest attempt, `stdout` or `stderr`, as its harness kept it whole, or its last `lastBytes` bytes:
-   * read from that stream alone, never the log both are mixed in. `undefined` before an attempt, or when the harness kept none
-   * for it. Observes nothing. Refused — `OutputRefused` — for a `stream` that is neither, a
+   * read from that stream alone, never the log both are mixed in. Of a long-lived command (`restartPolicy: 'Always'`), what is still
+   * kept: its latest part, which `outputPage` says is no more than that and this does not. `undefined` before an attempt, or when the
+   * harness kept none for it. Observes nothing. Refused — `OutputRefused` — for a `stream` that is neither, a
    * `lastBytes` that is not a positive whole number, a task this engine has no record of, and a harness that keeps no whole
    * streams (any but a `HarnessSpec` with `streams`, or a `RunnerOps` with `output`).
    */
@@ -345,10 +346,12 @@ export type EngineShape = {
    * of at most `bytes` bytes, whatever the stream holds, so a process kept running is read without reading all it ever printed. The last
    * lines where the read names no place; those before the byte `before`, or on from the byte `from`, each a page's `from` or `to`. A page
    * holds whole lines, but for the stream's last while it is written and a line longer than the window, which it is given a part of; its
-   * ends never fall inside a character, and `size` is how many bytes the stream held. `undefined` before an attempt, or when the harness
-   * kept no stream for it. Observes nothing. Refused — `OutputRefused` — for a `stream` that is neither, `from` with `before`, a place
-   * that is no whole number from 0, a `lines` or a `bytes` that is none from 1, a task this engine has no record of, a harness that
-   * reads no page of its streams, and an `attempt` the task has not.
+   * ends never fall inside a character, and `size` is how many bytes the stream had printed. A long-lived command
+   * (`restartPolicy: 'Always'`) keeps the latest part of what it prints, and that of its last five attempts: a place whose bytes are gone
+   * is read as the first byte kept, and a page there, or of an attempt no longer kept, empty, says `gone`. `undefined` before an attempt,
+   * or when the harness kept no stream for it. Observes nothing. Refused — `OutputRefused` — for a `stream` that is neither, `from`
+   * with `before`, a place that is no whole number from 0, a `lines` or a `bytes` that is none from 1, a task this engine has no record
+   * of, a harness that reads no page of its streams, and an `attempt` the task has not.
    */
   readonly outputPage: (
     taskId: string,

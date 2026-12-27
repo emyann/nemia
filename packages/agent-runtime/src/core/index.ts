@@ -13,7 +13,7 @@ export { lifecycleGraph } from './lifecycle.ts';
 export type { LifecycleEdge, LifecycleGraph, LifecycleState, LifecycleVerb } from './lifecycle.ts';
 export { own } from './own.ts';
 export { firstPiece, unknownTask } from './text.ts';
-export { outputPageIn, outputPageRefusal, outputWindowOf } from './output-page.ts';
+export { outputKept, outputPageIn, outputPageRefusal, outputWindowOf, PAGE_GONE } from './output-page.ts';
 export type { OutputPage, OutputPageAsk } from './output-page.ts';
 export { pathOf } from './path.ts';
 export { firstRefusal, noneOf } from './event-schema.ts';

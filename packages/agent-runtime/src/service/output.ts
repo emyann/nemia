@@ -1,11 +1,21 @@
 /**
- * The engine's `output` and `outputPage` verbs, and what refuses them: one stream of a task's latest attempt, kept whole by its harness,
+ * The engine's `output` and `outputPage` verbs, and what refuses them: one stream of a task's latest attempt, as its harness keeps it,
  * and a bounded page of one stream of any of its attempts.
  */
 import { REFUSAL_REASONS, type RefusalReason } from '../core/refusal-reasons.ts';
 import type { Harnessed } from './harnessed.ts';
 import { Effect, Schema } from 'effect';
-import { fold, nameFor, outputPageRefusal, unknownTask, type Event, type OutputPageAsk, type State } from '../core/index.ts';
+import {
+  fold,
+  nameFor,
+  outputKept,
+  outputPageRefusal,
+  PAGE_GONE,
+  unknownTask,
+  type Event,
+  type OutputPageAsk,
+  type State,
+} from '../core/index.ts';
 import { attemptRefusal } from './attempt-asked.ts';
 import type { JournalError } from '../core/engine/index.ts';
 
@@ -67,7 +77,8 @@ export type OutputPageRead = OutputPageAsk & { readonly attempt?: number };
 /**
  * `outputPage` over the engine's journal and runners: refuses, in this order, a `stream` that is neither, a page no stream is
  * read by (`outputPageRefusal`), a task the journal has no record of, a harness without `outputPage`, and an attempt the task has not.
- * Then the page of the attempt's stream, by the name the engine chose for it, or `undefined` before an attempt. Observes nothing.
+ * Then the page of the attempt's stream, by the name the engine chose for it, or `undefined` before an attempt; for an attempt of a
+ * long-lived task whose output is no longer kept (`outputKept`), the page that says so, its harness asked nothing. Observes nothing.
  * @param read Reads a task's journal, by its id.
  * @param harnessOf The harness that answers for a task in a given state.
  */
@@ -92,6 +103,9 @@ export const outputPageVerbOf = (
       );
     const named = attemptRefusal(state.attempts, attempt);
     if (named !== undefined) return yield* refuse('BadArgument', named);
-    const n = attempt ?? state.attempts.at(-1)?.n;
-    return n === undefined ? undefined : yield* runner.outputPage(nameFor(taskId, n), stream, ask);
+    const latest = state.attempts.at(-1)?.n;
+    if (latest === undefined) return undefined;
+    const n = attempt ?? latest;
+    if (state.restartPolicy === 'Always' && !outputKept(n, latest)) return PAGE_GONE;
+    return yield* runner.outputPage(nameFor(taskId, n), stream, ask);
   });

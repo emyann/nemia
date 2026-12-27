@@ -31,11 +31,13 @@ export type End = {
 
 /**
  * One side of the contract: an engine, and `settle`, which leaves the task `id` in `moved` — on the real engine by moving its session
- * and running the passes that read it, on the stand-in by hand. `stopped` is asked after a `stop`.
+ * and running the passes that read it, on the stand-in by hand. `stopped` is asked after a `stop`. And `restart`, which ends the session
+ * of a long-lived task and leaves its next attempt at work.
  */
 export type Side = {
   readonly engine: EngineShape;
   readonly settle: (id: string, moved: Moved, end?: End) => Promise<void>;
+  readonly restart: (id: string) => Promise<void>;
 };
 
 /** One walk: what it shows, the sequence it asks of a side, and the one answer both sides give, as `told` tells it. */
@@ -436,6 +438,24 @@ const OUTPUT_PAGE: readonly Walk[] = [
       ];
     },
     says: [{ text: 'first\n', from: 0, to: 6, size: 6 }, { text: 'second\n', from: 0, to: 7, size: 7 }, { refused: 'OutputRefused' }],
+  },
+  {
+    name: 'a long-lived task keeps what its last five attempts printed, and says that of an earlier one is gone',
+    walk: async ({ engine, settle, restart }) => {
+      await asked(engine.file({ ...task('a'), restartPolicy: 'Always' }));
+      await settle('a', 'working', { printed: { stdout: 'first\n' } });
+      await restart('a');
+      await settle('a', 'working', { printed: { stdout: 'second\n' } });
+      for (let n = 3; n <= 6; n++) await restart('a');
+      return [
+        await asked(engine.outputPage('a', 'stdout', { ...PAGE, attempt: 1 })),
+        await asked(engine.outputPage('a', 'stdout', { ...PAGE, attempt: 2 })),
+      ];
+    },
+    says: [
+      { text: '', from: 0, to: 0, size: 0, gone: true },
+      { text: 'second\n', from: 0, to: 7, size: 7 },
+    ],
   },
 ];
 

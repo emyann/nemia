@@ -21,6 +21,7 @@ function standIn() {
   return {
     engine: builtEngine(made.layer),
     settle: async (id, moved, end) => void made.settle(id, phaseOf(id, moved), end),
+    restart: async (id) => void made.restart(id),
   } satisfies Side;
 }
 

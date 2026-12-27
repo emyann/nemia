@@ -3062,3 +3062,35 @@ describe('observe: a Claude Code run at work says what it has spent so far, by t
     );
   });
 });
+
+test('a long-lived command keeps the end of what it prints within its bounds, a lost place read as gone, and a job keeps it all', async (t) => {
+  const dir = root();
+  const spec: HarnessSpec = { ...sh(''), streams: true, command: (r) => ({ cmd: 'sh', args: ['-c', r.brief] }) };
+  const keep = { stream: { least: 2_000, most: 3_000 }, log: { least: 500, most: 1_000 } };
+  const ops = detachedOps(spec, dir, { ...QUICK, keep });
+  const run = async (name: string, brief: string, more: { restartPolicy?: 'Always' } = {}) => {
+    await Effect.runPromise(ops.spawn({ ...req(name, dir), brief, ...more }));
+    await settle(t, ops, name, 'completed');
+  };
+  const filesOf = (name: string) => fs.readdirSync(path.join(dir, 'runs', 'sh')).filter((f) => f.startsWith(`${name}.std`));
+  const printed = Array.from({ length: 3_000 }, (_, i) => `${i + 1}\n`).join('');
+  const page = (ask: { from?: number; before?: number }) =>
+    Effect.runPromise(ops.outputPage!('ae/long/1', 'stdout', { lines: 2, bytes: 100, ...ask }));
+
+  await run('ae/long/1', 'seq 1 3000', { restartPolicy: 'Always' });
+  assert.deepEqual(await page({}), { text: '2999\n3000\n', from: printed.length - 10, to: printed.length, size: printed.length });
+  const lost = await page({ from: 0 });
+  assert.deepEqual([lost?.gone, lost?.text], [true, printed.slice(lost?.from, lost?.to)], 'the first lines kept, at their own place');
+  assert.ok((lost?.from ?? 0) >= printed.length - 2 * keep.stream.most, 'no more than two parts are kept');
+  assert.equal(await Effect.runPromise(ops.output!('ae/long/1', 'stdout')), printed.slice(lost?.from));
+  const logged = await Effect.runPromise(ops.logs('ae/long/1'));
+  assert.ok(printed.endsWith(logged) && logged.length <= 2 * keep.log.most, 'the log ends as the stream does, within its own bounds');
+  const kept = (await Effect.runPromise(ops.kept!([{ name: 'ae/long/1' }])))['ae/long/1'];
+  assert.equal(kept?.output?.length, 5, 'two parts of the log, two of stdout and the empty stderr, each counted as output');
+
+  await run('ae/long/1', 'echo again', { restartPolicy: 'Always' });
+  assert.deepEqual([(await page({}))?.text, filesOf('ae_long_1')], ['again\n', ['ae_long_1.stderr', 'ae_long_1.stdout']]);
+
+  await run('ae/job/1', 'seq 1 3000');
+  assert.equal(await Effect.runPromise(ops.output!('ae/job/1', 'stdout')), printed);
+});

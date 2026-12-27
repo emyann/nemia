@@ -1,25 +1,32 @@
 /**
  * The runners of `nemia programs`: what a factory's program printed, asked of the api through the objects' client. Standard output holds
- * the lines alone, so they can be piped; standard error says which start printed them, whether it still runs, and the commands that read
- * the lines before and after them.
+ * the lines alone, so they can be piped; standard error says which start printed them, whether it still runs, the commands that read
+ * the lines before and after them, and where those before are no longer kept.
  */
 import type { Args, ProgramCommand, ProgramLog } from 'objects';
 import { asked } from '../../objects.ts';
 import { textArg } from '../requests.ts';
 import type { Runner } from '../runner.ts';
 
-/** The command that reads the same program's lines at the place `flag` names, as many as were asked. */
-const again = (args: Args, flag: '--before' | '--from', position: string) => {
+/** The command that reads the same program's lines at the `place` a flag names, or its last ones, as many as were asked. */
+const again = (args: Args, ...place: [] | [flag: '--before' | '--from', position: string]) => {
   const limit = textArg(args, 'limit');
-  const words = [textArg(args, 'factory') ?? '', textArg(args, 'program') ?? '', flag, position];
+  const words = [textArg(args, 'factory') ?? '', textArg(args, 'program') ?? '', ...place];
   return ['nemia programs log', ...words, ...(limit === undefined ? [] : ['--limit', limit])].join(' ');
 };
 
-/** What a page says beside its lines: the start they are of, and the commands of the pages beside it. */
-const beside = (args: Args, log: ProgramLog) => {
+/**
+ * What a page says beside its lines: the start they are of, the commands of the pages beside it, and what is no longer kept.
+ * @param args The command's arguments, which its commands repeat.
+ * @param log The page read.
+ */
+export const besideLines = (args: Args, log: ProgramLog) => {
   if (log.attempt === null) return ['the program has not started yet'];
+  if (log.gone && log.next === undefined)
+    return [`what start ${log.attempt} printed is no longer kept`, `the latest start: ${again(args)}`];
   return [
     `start ${log.attempt}, ${log.running ? 'still running' : 'ended'}`,
+    ...(log.gone ? ['earlier lines are no longer kept'] : []),
     ...(log.before === undefined ? [] : [`earlier: ${again(args, '--before', log.before)}`]),
     ...(log.next === undefined ? [] : [`later: ${again(args, '--from', log.next)}`]),
   ];
@@ -40,7 +47,7 @@ const log: Runner = async (args) => {
     }),
   );
   for (const line of read.lines) process.stdout.write(`${line}\n`);
-  for (const line of beside(args, read)) process.stderr.write(`${line}\n`);
+  for (const line of besideLines(args, read)) process.stderr.write(`${line}\n`);
   return 0;
 };
 

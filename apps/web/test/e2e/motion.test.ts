@@ -110,51 +110,87 @@ test("a trace's running title shimmers, and holds still where the person asked f
  */
 type Frame = { count: number; leaving: number; reached: number; opacity: number[]; height: number[]; box: number; transform: string[] };
 
+/** The time between two frames `pressed` reads, in milliseconds. */
+const FRAME_MS = 16;
+
 /**
  * Presses the button called `press` in the story, or what `press` selects where it opens with an attribute (`[…]`), and reads
- * `count` frames, the first one in the same turn as the press: the items `watch` names, and the height of the box `box` names.
+ * `count` frames, the first one in the same turn as the press: the items `watch` names, and the height of the box `box` names. The page
+ * is one `stepped` opened, and its time stands still but for `FRAME_MS` between two reads, so a slow machine misses no part of a move: its
+ * clock moves what Motion draws itself, and each animation the browser runs is moved with it, from its start: Motion starts one at the
+ * held clock's time, which is ahead of the browser's own. The clock is held at a time still to come, and runs until it is: that time is
+ * the test's whole timeout away, so no stall between the read and the hold can pass it before the runner ends the test.
  */
-const pressed = (page: Page, press: string, watch: string, box: string, count: number) =>
-  page.evaluate(
-    async ({ press, watch, box, count }) => {
-      const button = press.startsWith('[')
-        ? document.querySelector<HTMLElement>(press)
-        : [...document.querySelectorAll('button')].find((one) => one.textContent === press);
-      if (!button) throw new Error(`no button called ${press}`);
-      const frames: Frame[] = [];
-      button.click();
-      await new Promise<void>((done) => {
-        const read = () => {
-          const items = [...document.querySelectorAll(watch)];
-          frames.push({
-            count: items.length,
-            leaving: items.filter((one) => one.hasAttribute('data-leaving')).length,
-            reached: items.filter(
-              (one) => one.hasAttribute('data-leaving') && one.hasAttribute('inert') && one.getAttribute('aria-hidden') === 'true',
-            ).length,
-            opacity: items.map((one) => Number(getComputedStyle(one).opacity)),
-            height: items.map((one) => one.getBoundingClientRect().height),
-            box: document.querySelector(box)?.getBoundingClientRect().height ?? 0,
-            transform: items.map((one) => getComputedStyle(one).transform),
+async function pressed(page: Page, press: string, watch: string, box: string, count: number) {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Animation.enable');
+  await session.send('Animation.setPlaybackRate', { playbackRate: 0 });
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + WAITED.timeout);
+  const read = (press: string | null) =>
+    page.evaluate(
+      ({ press, watch, box }) => {
+        if (press !== null) {
+          const button = press.startsWith('[')
+            ? document.querySelector<HTMLElement>(press)
+            : [...document.querySelectorAll('button')].find((one) => one.textContent === press);
+          if (!button) throw new Error(`no button called ${press}`);
+          button.click();
+        }
+        const items = [...document.querySelectorAll(watch)];
+        return {
+          count: items.length,
+          leaving: items.filter((one) => one.hasAttribute('data-leaving')).length,
+          reached: items.filter(
+            (one) => one.hasAttribute('data-leaving') && one.hasAttribute('inert') && one.getAttribute('aria-hidden') === 'true',
+          ).length,
+          opacity: items.map((one) => Number(getComputedStyle(one).opacity)),
+          height: items.map((one) => one.getBoundingClientRect().height),
+          box: document.querySelector(box)?.getBoundingClientRect().height ?? 0,
+          transform: items.map((one) => getComputedStyle(one).transform),
+        } satisfies Frame;
+      },
+      { press, watch, box },
+    );
+  const step = async () => {
+    await page.clock.runFor(FRAME_MS);
+    await page.evaluate(async (ms) => {
+      const running = document.getAnimations().filter((one) => one.playState === 'running');
+      await Promise.all(
+        running.map(async (one) => {
+          const at = Math.max(0, Number(one.currentTime ?? 0)) + ms;
+          const ends = at >= Number(one.effect?.getComputedTiming().endTime ?? 0);
+          const over = new Promise((done) => {
+            one.addEventListener('finish', done, { once: true });
+            one.addEventListener('cancel', done, { once: true });
           });
-          if (frames.length < count) requestAnimationFrame(read);
-          else done();
-        };
-        read();
-      });
-      return frames;
-    },
-    { press, watch, box, count },
-  );
+          one.currentTime = at;
+          if (ends) await over;
+        }),
+      );
+    }, FRAME_MS);
+  };
+  const frames: Frame[] = [await read(press)];
+  while (frames.length < count) {
+    await step();
+    frames.push(await read(null));
+  }
+  await session.send('Animation.setPlaybackRate', { playbackRate: 1 });
+  await session.detach();
+  await page.clock.resume();
+  return frames;
+}
 
 /** How far right of its place, and how far below it, a computed `transform` (`matrix(a, b, c, d, x, y)`) draws a part, in pixels. */
 const offsetOf = (transform = 'none') => transform.slice(7, -1).split(', ').slice(4).map(Number);
 const slid = (transform?: string) => offsetOf(transform)[0] ?? 0;
 const risen = (transform?: string) => offsetOf(transform)[1] ?? 0;
 
-/** A story opened, as the browser draws motion or told nothing may move, given to `run` and closed after. */
-async function opened(id: string, still: boolean, run: (page: Page) => Promise<void>) {
-  const page = await openStory(browser, served.at, 'dark', id, { still });
+/**
+ * A story opened, as the browser draws motion or told nothing may move, given to `run` and closed after; `clock` where `run` holds the
+ * page's time.
+ */
+async function opened(id: string, still: boolean, run: (page: Page) => Promise<void>, clock = false) {
+  const page = await openStory(browser, served.at, 'dark', id, { still, clock });
   try {
     await page.waitForFunction(() =>
       [...document.querySelectorAll('[data-moving], [data-page-fade]')].every(
@@ -168,8 +204,11 @@ async function opened(id: string, still: boolean, run: (page: Page) => Promise<v
   }
 }
 
+/** A story opened on a clock `pressed` holds. */
+const stepped = (id: string, still: boolean, run: (page: Page) => Promise<void>) => opened(id, still, run, true);
+
 test('a card that leaves fades in place and is out of reach, the others closing the gap; a card that comes rises in', WAITED, async () => {
-  await opened('look-moving--cards', false, async (page) => {
+  await stepped('look-moving--cards', false, async (page) => {
     const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 40);
     assert.ok(
       left.some((frame) => frame.count === 4 && frame.leaving === 1),
@@ -201,7 +240,7 @@ test('a card that leaves fades in place and is out of reach, the others closing 
     assert.equal(came.at(-1)?.transform.at(-1), 'none', 'where it rests');
     assert.equal(came.at(-1)?.count, 4);
   });
-  await opened('look-moving--cards', true, async (page) => {
+  await stepped('look-moving--cards', true, async (page) => {
     const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 20);
     assert.ok(
       left.every((frame) => frame.leaving === 0) && left.at(-1)?.count === 3,
@@ -217,7 +256,7 @@ test('a card that leaves fades in place and is out of reach, the others closing 
 
 test('words sent rise in once, and do not move again when they are taken; under reduced motion they are drawn whole', WAITED, async () => {
   const story = 'run-talk--sent';
-  await opened(story, false, async (page) => {
+  await stepped(story, false, async (page) => {
     const came = await pressed(page, 'Send', '[data-chat-arriving]', '[data-chat-talk]', 40);
     assert.ok(
       came.some((frame) => frame.opacity.some((opacity) => opacity < 1) && risen(frame.transform.at(-1)) > 0),
@@ -228,7 +267,7 @@ test('words sent rise in once, and do not move again when they are taken; under 
     assert.equal(new Set(taken.map((frame) => frame.count)).size, 1, 'the words taken stand where they stood, drawn once throughout');
     assert.equal(await page.locator('[data-chat-arriving]').count(), 0, 'and nothing of them moves');
   });
-  await opened(story, true, async (page) => {
+  await stepped(story, true, async (page) => {
     const came = await pressed(page, 'Send', '[data-chat-arriving]', '[data-chat-talk]', 20);
     assert.ok(
       came.every((frame) => frame.opacity.every((opacity) => opacity === 1) && frame.transform.every((at) => at === 'none')),
@@ -238,7 +277,7 @@ test('words sent rise in once, and do not move again when they are taken; under 
 });
 
 test('a row that leaves fades and folds, and the frame follows; under reduced motion it is gone at once', WAITED, async () => {
-  await opened('look-moving--rows', false, async (page) => {
+  await stepped('look-moving--rows', false, async (page) => {
     const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 40);
     const first = left[0];
     const leaving = left.filter((frame) => frame.leaving === 1);
@@ -248,7 +287,7 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
     const last = left.at(-1);
     assert.ok(last && last.count === 2 && last.box < (first?.box ?? 0), 'the frame follows the fold');
   });
-  await opened('look-moving--rows', true, async (page) => {
+  await stepped('look-moving--rows', true, async (page) => {
     const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 20);
     assert.ok(left.every((frame) => frame.leaving === 0) && left.at(-1)?.count === 2, 'gone at once');
   });
@@ -256,7 +295,7 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
 
 test("a condition's line unfolds its message from its chevron's press, and at once under reduced motion", WAITED, async () => {
   const open = (page: Page) => pressed(page, '[data-waits-on] button', '[data-condition-message]', '[data-waits-on]', 40);
-  await opened('look-conditionline--every-state', false, async (page) => {
+  await stepped('look-conditionline--every-state', false, async (page) => {
     const boxes = (await open(page)).map((frame) => frame.box);
     const [first, last] = [boxes[0], boxes.at(-1)!];
     assert.ok(last > first, 'the message is open by the last frame');
@@ -265,7 +304,7 @@ test("a condition's line unfolds its message from its chevron's press, and at on
       `the line grows by degrees: ${boxes}`,
     );
   });
-  await opened('look-conditionline--every-state', true, async (page) => {
+  await stepped('look-conditionline--every-state', true, async (page) => {
     const boxes = (await open(page)).map((frame) => frame.box);
     assert.ok(new Set(boxes).size <= 2, `open at once: ${boxes}`);
   });
@@ -276,7 +315,7 @@ test(
   WAITED,
   async () => {
     const press = (page: Page) => pressed(page, '[data-item="A short one"] button', '[data-item-detail]', '[data-items]', 40);
-    await opened('run-items--long-text-narrow', false, async (page) => {
+    await stepped('run-items--long-text-narrow', false, async (page) => {
       const frames = await press(page);
       const both = frames.filter((frame) => frame.leaving === 1);
       assert.ok(both.length > 0 && both.every((frame) => frame.reached === 1), 'the one left folds, out of reach');
@@ -292,14 +331,14 @@ test(
       );
       assert.equal(frames.at(-1)?.count, 1);
     });
-    await opened('run-items--long-text', false, async (page) => {
+    await stepped('run-items--long-text', false, async (page) => {
       const frames = await press(page);
       const drawn = frames.map((frame) => frame.height.filter((height) => height > 0).length);
       assert.ok(Math.max(...drawn) === 1, `never two over each other: ${drawn}`);
       assert.equal(frames.at(-1)?.opacity[0], 1);
     });
     for (const id of ['run-items--long-text-narrow', 'run-items--long-text'])
-      await opened(id, true, async (page) => {
+      await stepped(id, true, async (page) => {
         const frames = await press(page);
         assert.ok(
           frames.every((frame) => frame.leaving === 0 && frame.opacity.every((opacity) => opacity === 1)),
@@ -323,7 +362,7 @@ test(
       ['store-inboxcard--list', '[data-lose-card]', 'tr[data-card]', 4],
     ] as const) {
       for (let time = 0; time < OPENED; time += 1)
-        await opened(id, false, async (page) => {
+        await stepped(id, false, async (page) => {
           for (let held = count; held > 1; held -= 1) {
             const left = await pressed(page, press, watch, 'table', 30);
             const fading = left.filter((frame) => frame.leaving === 1);
@@ -339,7 +378,7 @@ test(
             assert.deepEqual([left.at(-1)?.count, left.at(-1)?.leaving], [held - 1, 0], `${id}: it is gone by the last frame`);
           }
         });
-      await opened(id, true, async (page) => {
+      await stepped(id, true, async (page) => {
         const left = await pressed(page, press, watch, 'table', 20);
         assert.ok(left.every((frame) => frame.leaving === 0) && left.at(-1)?.count === count - 1, `${id}: gone at once`);
       });
@@ -394,7 +433,7 @@ test(
       await page.locator('[data-width="1280"] [data-skip-question]').waitFor();
       return pressed(page, 'Skip', '[data-width="360"] [data-owes]', '[data-width="360"] [data-run-owes]', count);
     };
-    await opened('run-runowes--asking', false, async (page) => {
+    await stepped('run-runowes--asking', false, async (page) => {
       const frames = await skipped(page, 90);
       const first = frames[0];
       const leaving = frames.filter((frame) => frame.leaving === 1);
@@ -404,7 +443,7 @@ test(
       const last = frames.at(-1);
       assert.ok(last && last.count === 2 && last.box < (first?.box ?? 0), 'the two others stay, and the box closes over the gap');
     });
-    await opened('run-runowes--asking', true, async (page) => {
+    await stepped('run-runowes--asking', true, async (page) => {
       const frames = await skipped(page, 60);
       assert.ok(frames.every((frame) => frame.leaving === 0) && frames.at(-1)?.count === 2, 'gone at once');
     });
@@ -414,7 +453,7 @@ test(
 test("the wall's row folds what a press on its switch brings and takes; under reduced motion each is at once", WAITED, async () => {
   const asked = (page: Page, count: number) => pressed(page, '[data-wall-switch] input', '[data-wall-folds="ask"]', '[data-wall]', count);
   const takenBack = (page: Page) => pressed(page, '[data-wall-switch] input', '[data-wall-folds="allowed"]', '[data-wall]', 40);
-  await opened('store-wallrow--missing', false, async (page) => {
+  await stepped('store-wallrow--missing', false, async (page) => {
     const frames = await asked(page, 40);
     const heights = frames.flatMap((frame) => frame.height);
     const whole = heights.at(-1) ?? 0;
@@ -424,11 +463,11 @@ test("the wall's row folds what a press on its switch brings and takes; under re
       `the ask folds open: ${heights}`,
     );
   });
-  await opened('store-wallrow--missing', true, async (page) => {
+  await stepped('store-wallrow--missing', true, async (page) => {
     const heights = (await asked(page, 20)).flatMap((frame) => frame.height);
     assert.ok(heights.length > 0 && heights.every((height) => height === heights.at(-1)), `open at once: ${heights}`);
   });
-  await opened('store-wallrow--bare', false, async (page) => {
+  await stepped('store-wallrow--bare', false, async (page) => {
     const frames = await takenBack(page);
     const boxes = frames.map((frame) => frame.box);
     const first = boxes[0];
@@ -440,7 +479,7 @@ test("the wall's row folds what a press on its switch brings and takes; under re
       `the row closes over it by degrees: ${boxes}`,
     );
   });
-  await opened('store-wallrow--bare', true, async (page) => {
+  await stepped('store-wallrow--bare', true, async (page) => {
     const frames = await takenBack(page);
     assert.ok(frames.at(-1)?.count === 0 && frames.every((frame) => frame.leaving === 0), 'gone at once');
     assert.equal(new Set(frames.map((frame) => frame.box)).size, 2, 'the row is one height, then the other');
@@ -474,7 +513,7 @@ test(
   "a page's content comes in under a head that does not move, rising or along its tabs, and under reduced motion is drawn at once",
   WAITED,
   async () => {
-    await opened('look-moving--page', false, async (page) => {
+    await stepped('look-moving--page', false, async (page) => {
       const frames = await pressed(page, 'Next page', '[data-page-fade], [data-page-head]', '[data-page-fade]', 40);
       const fades = frames.map((frame) => frame.opacity);
       assert.ok(
@@ -498,7 +537,7 @@ test(
       const back = await ways('Tab before');
       assert.ok(back.some((at) => slid(at) < 0) && back.every((at) => slid(at) <= 0 && risen(at) === 0), `from the left: ${back}`);
     });
-    await opened('look-moving--page', true, async (page) => {
+    await stepped('look-moving--page', true, async (page) => {
       const frames = await pressed(page, 'Next page', '[data-page-fade]', '[data-page-fade]', 20);
       assert.ok(
         frames.every((frame) => frame.opacity.every((opacity) => opacity === 1)),
@@ -518,7 +557,7 @@ test(
       await page.waitForFunction((view) => document.querySelector(view)?.getAnimations().length === 0, VIEW);
       return pressed(page, press, VIEW, VIEW, 40);
     };
-    await opened('look-moving--along', false, async (page) => {
+    await stepped('look-moving--along', false, async (page) => {
       const forward = (await ways(page, 'checks')).map((frame) => frame.transform[0]);
       assert.ok(
         forward.some((at) => slid(at) > 0) && forward.every((at) => slid(at) >= 0 && risen(at) === 0),
@@ -526,11 +565,11 @@ test(
       );
       assert.equal(slid(forward.at(-1)), 0, 'and it rests in its place');
     });
-    await opened('look-moving--along', false, async (page) => {
+    await stepped('look-moving--along', false, async (page) => {
       const back = (await ways(page, 'spec')).map((frame) => frame.transform[0]);
       assert.ok(back.some((at) => slid(at) < 0) && back.every((at) => slid(at) <= 0 && risen(at) === 0), `from the left: ${back}`);
     });
-    await opened('look-moving--along', true, async (page) => {
+    await stepped('look-moving--along', true, async (page) => {
       const frames = await ways(page, 'checks');
       assert.ok(
         frames.every((frame) => frame.opacity.every((opacity) => opacity === 1) && frame.transform.every((at) => slid(at) === 0)),
@@ -1145,14 +1184,14 @@ test("a refused command's words unfold under it from the press, and under reduce
     return pressed(page, '[data-fix-press]', '[data-fix-refused]', '[data-fix-commands]', 90);
   };
   const drawn = (frame: Frame) => frame.opacity.every((one) => one === 1) && frame.leaving === 0;
-  await opened('run-blocked--second-refused', false, async (page) => {
+  await stepped('run-blocked--second-refused', false, async (page) => {
     const frames = await again(page);
     assert.ok(
       frames.some((frame) => !drawn(frame)),
       'the words come by degrees',
     );
   });
-  await opened('run-blocked--second-refused', true, async (page) => {
+  await stepped('run-blocked--second-refused', true, async (page) => {
     const frames = await again(page);
     assert.ok(frames.at(-1)!.count > 0, 'refused again, the words are there');
     assert.ok(frames.every(drawn), 'and never half drawn');
@@ -1169,7 +1208,7 @@ test('a refused start opens under its press and folds once its way out went; und
     return pressed(page, 'Pick a workflow', '[data-refused]', '[data-width]', 60);
   };
   const drawn = (frame: Frame) => frame.opacity.every((one) => one === 1) && frame.leaving === 0;
-  await opened(story, false, async (page) => {
+  await stepped(story, false, async (page) => {
     const came = await start(page);
     assert.ok(!came.every(drawn), 'the refusal comes by degrees');
     assert.ok(drawn(came.at(-1)!), 'and rests whole');
@@ -1180,7 +1219,7 @@ test('a refused start opens under its press and folds once its way out went; und
     );
     assert.equal(went.at(-1)?.count, 0);
   });
-  await opened(story, true, async (page) => {
+  await stepped(story, true, async (page) => {
     const came = await start(page);
     assert.ok(came.at(-1)!.count === 1 && came.every(drawn), 'under reduced motion it is never half drawn');
     const went = await wayOut(page);

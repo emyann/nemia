@@ -7,7 +7,7 @@
 /** `nemia inbox add --help`: every form of the inbox, what a card is, and what is refused by name. */
 export const INBOX_MANUAL = `nemia get cards [--all] [--search <words>] [--phase <phase>] [--sort newest|oldest|name] [--limit <n>] [--continue <token>]
 nemia get cards -l <key>=<value>... [--all] [--show-labels] [-L <key>]...
-nemia inbox add "<idea>"|<file> [--workflow <name>] [--factory <name>] [--after <card>]... [--label <key=value>]...
+nemia inbox add "<idea>"|<file> [--workflow <name>] [--factory <name>] [--after <card>]... [--label <key=value>]... [--file <path>]...
 nemia inbox queue <name> [--workflow <w>] [--off]
 
 An inbox is cards before they are started: \${WF_ROOT:-~/.agent-workflows}/inbox/, one <name>.md per card, beside
@@ -47,7 +47,8 @@ needs you, with the fix: nemia inbox resend <card>, nemia release <run> for the 
   nemia inbox add   files an idea, text or a file, named with the slug a run id makes of its first line, suffix and
                  all; --workflow and --factory write the keys, over a file's own; --after <card> writes after:,
                  once per card it waits on; --label key=value (or
-                 key-) edits its labels:, over a file's own and what the runs of its from: agree on.
+                 key-) edits its labels:, over a file's own and what the runs of its from: agree on;
+                 --file <path> uploads a file the card then carries, once per file.
   nemia inbox queue marks a card to start on its own: each pass, once every run has been advanced and a run slot is
                  free (WF_MAX_RUNS; always, with no cap), the tick starts the oldest queued card, one per pass, on its
                  workflow:, in its factory:, on the repository its wiring names for the workflow (a card of no factory

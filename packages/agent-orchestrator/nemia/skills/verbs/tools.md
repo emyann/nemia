@@ -9,7 +9,7 @@ Generated from the command table and the Api, never edited by hand: from the rep
 ## start
 
 ```text
-  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--factory <name>] [--brief "<brief>"]
+  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
     start a run of a workflow from a brief, a text, or a card of the inbox
     --workflows <name>: the workflow, by its name, as its factory offers
     it (nemia workflows lists them); a card's own workflow: where it names
@@ -30,6 +30,8 @@ Generated from the command table and the Api, never edited by hand: from the rep
     per step, over an inbox card's model: for the same step. Refused, naming
     the models that keep it, where the step's harness refuses the model or
     its permission mode is dropped on it
+    --label <edit>: a label the run is created with, key=value to set one,
+    key- to drop one it would inherit; once per label
     a file that opens with a frontmatter block of workflow: and after: starts
     its body, on its workflow: unless --workflows is given; its after: needs
     an --after for each. Any other key is refused by its name, never taken
@@ -81,7 +83,7 @@ Its arguments:
 ## inbox_start
 
 ```text
-  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--factory <name>] [--brief "<brief>"]
+  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
     start a run of a workflow from a brief, a text, or a card of the inbox
     --workflows <name>: the workflow, by its name, as its factory offers
     it (nemia workflows lists them); a card's own workflow: where it names
@@ -102,6 +104,8 @@ Its arguments:
     per step, over an inbox card's model: for the same step. Refused, naming
     the models that keep it, where the step's harness refuses the model or
     its permission mode is dropped on it
+    --label <edit>: a label the run is created with, key=value to set one,
+    key- to drop one it would inherit; once per label
     a file that opens with a frontmatter block of workflow: and after: starts
     its body, on its workflow: unless --workflows is given; its after: needs
     an --after for each. Any other key is refused by its name, never taken
@@ -745,7 +749,7 @@ Its arguments:
 
 ```text
   nemia logs <runId> <step> [--tail <n>]
-    that step's session output, its last <n> lines with --tail
+    a step's session output, its last <n> lines with --tail
 ```
 
 Reads the end of a run's step's session output, its last lines as tail asks. Answers StepLog, with whether there were more.
@@ -857,7 +861,7 @@ Its arguments:
 
 ```text
   nemia agents card <name> [--repo .] [--from repo|user|builtin]
-    that agent in the shape of an A2A Agent Card, JSON on stdout and
+    an agent in the shape of an A2A Agent Card, JSON on stdout and
     nothing else — every field the protocol marks REQUIRED but
     supportedInterfaces, which is left out because nothing here serves an
     agent over A2A. The card describes; it is not an address
@@ -894,7 +898,7 @@ Its arguments:
 
 ```text
   nemia agents custom <name> [--file <path>|-] [--clear] [--repo .]
-    your custom instructions for that agent: words you add to it without
+    your custom instructions for an agent: words you add to it without
     rewriting it, kept in <store>/custom-instructions/<name>.md and told
     after its instructions. Bare, prints them; --file writes them (- for
     stdin); --clear removes them. Words only: a frontmatter block is
@@ -915,7 +919,7 @@ Its arguments:
 
 ```text
   nemia agents custom <name> [--file <path>|-] [--clear] [--repo .]
-    your custom instructions for that agent: words you add to it without
+    your custom instructions for an agent: words you add to it without
     rewriting it, kept in <store>/custom-instructions/<name>.md and told
     after its instructions. Bare, prints them; --file writes them (- for
     stdin); --clear removes them. Words only: a frontmatter block is
@@ -1078,7 +1082,7 @@ Its arguments:
 
 ```text
   nemia cancel <runId>
-    stop what it has in flight; file nothing more
+    cancel a run: stop what it has in flight, and file nothing more
 ```
 
 Calls the run off: asks every task it has in flight to stop, and files nothing more of it. Answers RunCancelled, the plan it followed, a run already over included.
@@ -2133,7 +2137,8 @@ Its arguments:
 
 ```text
   nemia server [--include <parts>] [--json]
-    the server: the release it runs and the newest it knows of (version),
+    the server's release, folders and progress: the release it runs and the
+    newest it knows of (version),
     the release going back goes to and its last upgrade (upgrades), the store's
     folders of definitions and the lines that file a factory and turn Nemia on
     (store), and how far the store is towards its first run that succeeded

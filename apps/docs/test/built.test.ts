@@ -18,8 +18,8 @@ const COUNTED = `<script defer src="${COUNTER.src}"></script>`;
 /** The map page's link to a file it cites, as the build writes it. */
 const LINKED = `<a href="${REPOSITORY}/blob/main/docs/architecture.md"><code>docs/architecture.md</code></a>`;
 
-/** The words two pages are asked for. */
-const WORDS: Record<string, string> = { database: 'effect_sql_migrations', map: LINKED };
+/** The words three pages are asked for. */
+const WORDS: Record<string, string> = { cli: '<h2 id="nemia-start">nemia start</h2>', database: 'effect_sql_migrations', map: LINKED };
 
 /** A built page holding `figures`, each the words of one SVG. */
 const page = (figures: string[], text = '') =>
@@ -71,6 +71,9 @@ test('REFUSED: a page not built, one whose visits are not counted, a figure prin
   const bare = built();
   fs.writeFileSync(path.join(bare, 'docs', 'database', 'index.html'), page([]));
   assert.equal(faultsOf(bare).length, 1, 'a database page with no tables is named');
+  const unlisted = built();
+  fs.writeFileSync(path.join(unlisted, 'docs', 'cli', 'index.html'), page([]));
+  assert.equal(faultsOf(unlisted).length, 1, 'a commands page with no command is named');
   const unlinked = built();
   fs.writeFileSync(path.join(unlinked, 'docs', 'map', 'index.html'), page([], '<code>docs/architecture.md</code>'));
   assert.equal(faultsOf(unlinked).length, 1, 'a map page whose paths are no links is named');

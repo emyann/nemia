@@ -105,7 +105,7 @@ export { APPLY_WORDS } from './commands-apply.ts';
 export { COPY_WORDS, DECIDE_WORDS, DELETE_WORDS, EXPLAIN_WORDS, LABEL_WORDS, PROPOSE_WORDS } from './commands-general.ts';
 export { objectTyped, objectUnnamed } from './commands-general-flags.ts';
 export { GET_WORDS } from './commands-general-get.ts';
-export { CLIENT_WORDS, type ClientCommand, EDIT_WORDS } from './commands-client.ts';
+export { CLIENT_WORDS, type ClientCommand, CONFIG_WORDS, EDIT_WORDS } from './commands-client.ts';
 export { FACTORY_HOME_WORDS } from './commands-factories-home.ts';
 export { FACTORY_MOVE_WORDS } from './commands-factories-move.ts';
 export { NO_TRUST, PRINTS } from './commands-flags.ts';

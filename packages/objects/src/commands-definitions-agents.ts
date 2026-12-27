@@ -64,7 +64,7 @@ export const AGENTS_CARD_WORDS = {
   served: [{ endpoint: 'agents.card' }],
   usage: '<name> [--repo .] [--from repo|user|builtin]',
   help: [
-    'that agent in the shape of an A2A Agent Card, JSON on stdout and',
+    'an agent in the shape of an A2A Agent Card, JSON on stdout and',
     'nothing else — every field the protocol marks REQUIRED but',
     'supportedInterfaces, which is left out because nothing here serves an',
     'agent over A2A. The card describes; it is not an address',
@@ -150,7 +150,7 @@ export const AGENTS_CUSTOM_WORDS = {
   served: [{ endpoint: 'agents.instructions' }, { endpoint: 'agents.putInstructions', as: 'agents_custom_put' }],
   usage: '<name> [--file <path>|-] [--clear] [--repo .]',
   help: [
-    'your custom instructions for that agent: words you add to it without',
+    'your custom instructions for an agent: words you add to it without',
     'rewriting it, kept in <store>/custom-instructions/<name>.md and told',
     'after its instructions. Bare, prints them; --file writes them (- for',
     'stdin); --clear removes them. Words only: a frontmatter block is',

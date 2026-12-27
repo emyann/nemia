@@ -10,7 +10,7 @@ export const LOGS_WORDS = {
   name: 'logs',
   served: [{ endpoint: 'steps.log' }],
   usage: '<runId> <step> [--tail <n>]',
-  help: ["that step's session output, its last <n> lines with --tail"],
+  help: ["a step's session output, its last <n> lines with --tail"],
   spec: {
     positionals: [
       { key: 'runId', takes: 'required', kind: 'name' },

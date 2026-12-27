@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { CONFIG_WORDS } from 'objects';
 import { parse, stringify } from 'yaml';
 import type { Chosen, ClientConfig, ContextOf } from '../contracts/context.contract.ts';
 import { LOCAL_CONTEXT } from './local-context.ts';
@@ -154,23 +155,11 @@ export const unheld = (name: string) =>
     `no context named ${name} in ${CONTEXT_VARIABLE} or the config: see the contexts there are with \`nemia config get-contexts\`, or add it with \`nemia config set-context ${name} --server <url> --token-file <file>\``,
   );
 
-/** What `nemia config` says of itself, on `--help` or no words. */
-const USAGE = [
-  'nemia config use-context <name>          use the context <name> (local: this machine’s store)',
-  'nemia config set-context <name> --server <url> --token-file <file>',
-  '                                         add or change a context: a remote daemon and a token of yours for it',
-  'nemia config set-context local --token-file <file>',
-  '                                         keep a token of yours for this machine’s own daemon, over the store’s credential',
-  'nemia config get-contexts                list the contexts, the one in use marked *',
-  'nemia config current-context             say the context a command uses now',
-  'nemia config headers [--context <name>]  print the Authorization header a harness sends (Claude Code’s headersHelper)',
-];
-
 /** The variable whose token `nemia config headers` prints over every context's, as a host's static header of the port read it before. */
 const TOKEN_VARIABLE = 'NEMIA_TOKEN';
 
 /** A `nemia config` typed otherwise than its usage: refused, naming it. */
-const misused = (said: string) => new Refused(`nemia config: ${said}. Type one of:\n${USAGE.join('\n')}`);
+const misused = (said: string) => new Refused(`nemia config: ${said}. Type one of:\n${CONFIG_WORDS.manual}`);
 
 /** The value after `flag` among `args`, if typed. */
 const flagOf = (args: readonly string[], flag: string) => {
@@ -309,7 +298,7 @@ function headers(args: readonly string[], env: NodeJS.ProcessEnv) {
 export async function config(args: readonly string[], env: NodeJS.ProcessEnv = process.env) {
   const [verb, ...rest] = args;
   if (verb === undefined || verb === '--help' || verb === '-h') {
-    process.stdout.write(`${USAGE.join('\n')}\n`);
+    process.stdout.write(`${CONFIG_WORDS.manual}\n`);
     return 0;
   }
   if (verb === 'set-context') return setContext(rest, env);

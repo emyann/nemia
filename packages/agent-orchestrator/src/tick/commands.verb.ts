@@ -18,7 +18,7 @@ export const TICK: Ran = {
   name: 'tick',
   usage: '[--stats]',
   help: [
-    'one pass: tick the engine, file what became ready — refused while a',
+    'run one pass of the tick: file what became ready — refused while a',
     'daemon (the api, or a nemia up) ticks the store, since it runs the same',
     'pass (daemon.json);',
     '--stats says after it what the pass cost, phase by phase',

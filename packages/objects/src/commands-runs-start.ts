@@ -103,7 +103,7 @@ const START_SPEC: Spec = {
 
 /** `nemia start`'s usage, as the help lists it. */
 const START_USAGE =
-  '<brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--factory <name>] [--brief "<brief>"]';
+  '<brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]';
 
 /** `nemia start`: a run of a workflow, by its name, from a brief, a file's text or an inbox card. */
 export const START_WORDS = {
@@ -131,6 +131,8 @@ export const START_WORDS = {
     "per step, over an inbox card's model: for the same step. Refused, naming",
     "the models that keep it, where the step's harness refuses the model or",
     'its permission mode is dropped on it',
+    '--label <edit>: a label the run is created with, key=value to set one,',
+    'key- to drop one it would inherit; once per label',
     'a file that opens with a frontmatter block of workflow: and after: starts',
     'its body, on its workflow: unless --workflows is given; its after: needs',
     'an --after for each. Any other key is refused by its name, never taken',

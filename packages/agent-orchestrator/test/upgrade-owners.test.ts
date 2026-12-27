@@ -1,8 +1,8 @@
 /**
  * An upgrade's conflicts in what an Agent, a Skill and a Hire hold, each resolved by a proposal of that object, beside a carried file's,
  * which stays the person's choice: proposed as the choices compose each, waited on by the status, approved in turn with a pass between,
- * then merged with each owner's files taken from the tree. And a choice that removes a Skill, which no proposal removes, refused with the
- * choice kept. The Factory's own conflict, its rules, is told in `upgrade-conflict.test.ts`'s story and in `upgrade.verb.test.ts`.
+ * then merged with each owner's files taken from the tree. And a choice that removes a Skill, which no proposal removes, refused with no
+ * choice recorded. The Factory's own conflict, its rules, is told in `upgrade-conflict.test.ts`'s story and in `upgrade.verb.test.ts`.
  */
 import { proposalHeld, proposalsHeld } from './proposal-walks.ts';
 import { describe, test, vi, type TestContext } from 'vitest';

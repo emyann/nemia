@@ -172,6 +172,23 @@ describe('a word of a text key that YAML reads as a boolean, a number or null is
     assert.match(written, /^retries: 2$/m);
     assert.match(written, /^remote: true$/m);
   });
+  const nested: [string, string, unknown][] = [
+    ['checks', '[ { name: "true", run: "1", after: [] }, { name: "null", condition: ready, after: ["true"] } ]', undefined],
+    ['gate', '{ role: "1", files: { paths: ["2", docs], changes: [modified] } }', undefined],
+    ['routes', '{ a: "1", b: ["2", "true"] }', undefined],
+    [
+      'checkFailurePolicy',
+      '{ rules: [ { action: FailStep, onExitCodes: { operator: In, values: [78] } } ] }',
+      { rules: [{ action: 'FailStep', onExitCodes: { operator: 'In', values: [78] } }] },
+    ],
+  ];
+  for (const [key, line, numbers] of nested)
+    test(`inside ${key}, ${numbers === undefined ? 'each word stays a string' : 'an exit code stays a number'}`, () => {
+      const [step] = workflowSpecOf([{ name: 'b.md', text: `---\n${key}: ${line}\n---\nDo it.\n` }]).nodes;
+      const written = renderStep({ name: 'b', body: '', ...step?.keys } as never);
+      const read = (block: string) => (frontmatterValues(block) as Record<string, unknown>)[key];
+      assert.deepEqual(read(splitFrontmatter('b', written).block ?? ''), numbers ?? read(`${key}: ${line}\n`));
+    });
   test('a key written with no value is unset', () => {
     const [step] = workflowSpecOf([{ name: 'b.md', text: '---\nkind: step\nmodel:\n---\nDo it.\n' }]).nodes;
     assert.equal(step?.keys.model, null);

@@ -132,7 +132,7 @@ type Reading = {
 };
 
 /** The events of the stream `body` read as they arrive, `gone` its request's abort. */
-function readingOf(body: ReadableStream<Uint8Array>, gone: AbortController): Reading {
+function readingOf(body: ReadableStream<Uint8Array>, gone: AbortController) {
   const counted = { bytes: 0, runs: 0 };
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -179,7 +179,7 @@ function readingOf(body: ReadableStream<Uint8Array>, gone: AbortController): Rea
       await reader.cancel().catch(() => undefined);
       await read;
     },
-  };
+  } satisfies Reading;
 }
 
 /** The label of the run `item` set to `value` through the api. */
@@ -217,7 +217,7 @@ async function costOf(s: Served, fence: Fence, items: readonly Item[], value: st
 }
 
 /** A watch of every run opened and read to its first BOOKMARK, or its refusal. */
-async function openedOn(s: Served): Promise<{ opened: WatchOpened; reading?: Reading }> {
+async function openedOn(s: Served) {
   const gone = new AbortController();
   let peak = process.memoryUsage().heapUsed;
   const sampled = setInterval(() => {
@@ -232,13 +232,14 @@ async function openedOn(s: Served): Promise<{ opened: WatchOpened; reading?: Rea
     });
     if (res.status !== 200 || res.body === null) {
       const { reason = '' } = (await res.json()) as { reason?: string };
-      return { opened: { refused: { status: res.status, reason } } };
+      return { opened: { refused: { status: res.status, reason } } satisfies WatchOpened, reading: undefined };
     }
     const reading = readingOf(res.body, gone);
     await reading.next((event) => event.type === 'BOOKMARK', 'the first BOOKMARK');
     peak = Math.max(peak, process.memoryUsage().heapUsed);
     const { bytes, runs } = reading.counted;
-    return { opened: { ms: performance.now() - t0, sent: runs, bytes, cpuMs: cpuSince(cpuWas), heapPeakMb: peak / 1e6 }, reading };
+    const opened: WatchOpened = { ms: performance.now() - t0, sent: runs, bytes, cpuMs: cpuSince(cpuWas), heapPeakMb: peak / 1e6 };
+    return { opened, reading };
   } finally {
     clearInterval(sampled);
   }
@@ -297,8 +298,11 @@ const said = (spread: Spread | undefined, unit: string, digits: number) =>
 const whenOpen = (m: WatchMeasure, of: (opened: Exclude<WatchOpened, { refused: unknown }>) => string) =>
   'refused' in m.opened ? '—' : of(m.opened);
 
+/** One row of the report's table: what it says, and how it is read off a measure. */
+type Row = readonly [string, (m: WatchMeasure) => string];
+
 /** The rows of the report's table: what each says, and how it is read off a measure. */
-const ROWS: readonly [string, (m: WatchMeasure) => string][] = [
+const ROWS: readonly Row[] = [
   ['finished runs, open runs', (m) => `${m.counts.finished}, ${m.counts.open}`],
   ['each run made longer by', (m) => `${m.longer} characters`],
   ['largest page of the list answered', (m) => String(m.listLimit)],
@@ -308,14 +312,17 @@ const ROWS: readonly [string, (m: WatchMeasure) => string][] = [
   ['open: runs sent', (m) => whenOpen(m, (o) => String(o.sent))],
   ['open: sent', (m) => whenOpen(m, (o) => `${(o.bytes / 1e6).toFixed(1)} MB`)],
   ['open: heap at its peak', (m) => whenOpen(m, (o) => `${o.heapPeakMb.toFixed(0)} MB`)],
-  ...(['finished', 'open'] as const).flatMap((of): [string, (m: WatchMeasure) => string][] => [
-    [`a write to a run ${of}, no watch: rows of runs read`, (m) => said(m.write[of]?.rows, '', 0)],
-    [`a write to a run ${of}, no watch: processor time`, (m) => said(m.write[of]?.cpuMs, ' ms', 1)],
-    [`the same, watched: rows of runs read`, (m) => said(m.change?.[of]?.rows, '', 0)],
-    [`the same, watched: processor time`, (m) => said(m.change?.[of]?.cpuMs, ' ms', 1)],
-    [`the same, watched: time to its event`, (m) => said(m.change?.[of]?.ms, ' ms', 0)],
-    [`the same, watched: sent`, (m) => said(m.change?.[of]?.bytes, ' bytes', 0)],
-  ]),
+  ...(['finished', 'open'] as const).flatMap(
+    (of) =>
+      [
+        [`a write to a run ${of}, no watch: rows of runs read`, (m) => said(m.write[of]?.rows, '', 0)],
+        [`a write to a run ${of}, no watch: processor time`, (m) => said(m.write[of]?.cpuMs, ' ms', 1)],
+        [`the same, watched: rows of runs read`, (m) => said(m.change?.[of]?.rows, '', 0)],
+        [`the same, watched: processor time`, (m) => said(m.change?.[of]?.cpuMs, ' ms', 1)],
+        [`the same, watched: time to its event`, (m) => said(m.change?.[of]?.ms, ' ms', 0)],
+        [`the same, watched: sent`, (m) => said(m.change?.[of]?.bytes, ' bytes', 0)],
+      ] satisfies Row[],
+  ),
 ];
 
 /**

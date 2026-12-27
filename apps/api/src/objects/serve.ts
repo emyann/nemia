@@ -163,7 +163,8 @@ const decodeRefused = HttpRouter.middleware(
 /**
  * An answer its handler measured past the app's bound (`AnswerPastBound`, `readHandled` in answer-bound.ts), never encoded: answered 422
  * with the words that say how to narrow the read (its keys in `READS`) and the cause `AnswerTooLong`, at `query.limit` where the read is a
- * page, which a watch asks again shorter (`pagesOf`, watch/pages.ts).
+ * page. Whoever reads a list whole knows that cause by `objects`' `pageRefusedAs` and asks the page again shorter: a watch (`pagesOf`,
+ * watch/pages.ts) and the client (`everyPage`, apps/cli).
  */
 const answerRefused = HttpRouter.middleware(
   (httpEffect) =>

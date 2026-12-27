@@ -128,8 +128,8 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   orchestrator's `src/list-watch/kind-watch.ts`) is served at its revisions (`src/objects/revisioned.ts`: each object's
   `resourceVersion` the highest revision of the records it is made of, the list's the keyspace head read before its items) and its watch
   replays the keyspace from a `resourceVersion` (`kindReplay`) and follows the head on `Beats.feed`, sending no state to a resume. A watch
-  asks a page past the answer bound (the cause `AnswerTooLong`) again at half (`pagesOf`, `src/watch/pages.ts`), sends its first state page
-  by page, and reads a change of the runs by the names it says (`ListedNames`, `src/watch/named.ts`), never the list whole; one object past
+  asks a page past the answer bound (the cause `AnswerTooLong`) again at half (`pagesOf`, `src/watch/pages.ts`, by `objects`' `pageJudged`),
+  sends its first state page by page, and reads a change of the runs by the names it says (`ListedNames`, `src/watch/named.ts`), never the list whole; one object past
   the bound by itself ends the stream, and the next watch of that list is refused 422 before one (`stillTooLong`). It answers 410
   where compaction removed the revision (the daemon keeps the last 5 minutes at least), 400 past the head or for no version
   (`watchStartOf`, proved by `contracts/watch-start.contract.ts`). Where a kind's status is judged by the informer from other records

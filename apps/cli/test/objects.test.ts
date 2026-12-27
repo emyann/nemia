@@ -3,7 +3,8 @@
  * bound is gone, refused with the exit code of a usage refusal and the reason `Timeout`. The shipped bound, `READ_BOUND_MS`, is not
  * waited out: the test shortens it at the seam `asked` gives for it, and floors the wait there. And the page follower (`everyPage`): a
  * list printed whole is asked for pages of `LIST_PAGE.most`, each `continue` sent back as answered, until a page answers none, its
- * objects (or its `Table`'s rows) read as one list in order; a page answering back the `continue` it was asked with is refused.
+ * objects (or its `Table`'s rows) read as one list in order; a page answering back the `continue` it was asked with is refused, a page
+ * refused for its length is asked again smaller from the same place, and any other refusal is the list's, asked once.
  */
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -12,8 +13,8 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { Effect, Schema } from 'effect';
-import { LIST_PAGE, Status } from 'objects';
+import { Effect, Result, Schema } from 'effect';
+import { Invalid, LIST_PAGE, Status } from 'objects';
 import { asked, everyPage, type PageAsked } from '../src/objects.ts';
 import { Refused, refusedAs, statusWords } from '../src/refused.ts';
 
@@ -114,9 +115,77 @@ test("everyPage reads a list asked for its Table as one table: the first page's 
   assert.equal(sent.length, 2);
 });
 
+test("everyPage keeps the runs each page could not judge, a later page's among them, and says none where no page has any", async () => {
+  const unjudged = (name: string) => ({ unjudged: [{ name }] });
+  const { read } = await followed([
+    runsPage(['a'], 1),
+    { ...runsPage(['b'], 2), ...unjudged('unread-1') },
+    { ...runsPage(['c']), ...unjudged('unread-2') },
+  ]);
+  assert.deepEqual('unjudged' in read && read.unjudged, [{ name: 'unread-1' }, { name: 'unread-2' }]);
+  assert.equal(read.items.length, 3);
+  const { read: whole } = await followed([runsPage(['a'], 1), runsPage(['b'])]);
+  assert.equal('unjudged' in whole, false);
+});
+
 test('REFUSED: a page answering back the `continue` it was asked with is refused, not asked again forever', async () => {
   const again = { kind: 'RunList', metadata: { continue: 'page-1' }, items: [] };
   await assert.rejects(followed([again, again]));
+});
+
+/**
+ * What `everyPage` asks of a list of `held` runs that refuses a page of more than `fitsAt(from)` of them with the cause `reason`, as
+ * `<from>+<limit>`, and how the read ended.
+ */
+async function refusing(held: number, fitsAt: (from: number) => number, reason: 'AnswerTooLong' | 'FieldValueNotSupported') {
+  const refusal = new Invalid({
+    kind: 'Status',
+    apiVersion: 'nemia/v1',
+    status: 'Failure',
+    code: 422,
+    reason: 'Invalid',
+    message: 'No.',
+    details: { causes: [{ reason, field: 'query.limit' }] },
+  });
+  const sent: string[] = [];
+  const read = await Effect.runPromise(
+    Effect.result(
+      everyPage((page: PageAsked) => {
+        const from = Number(page.continue?.slice('page-'.length) ?? 0);
+        const limit = Number(page.limit);
+        sent.push(`${from}+${limit}`);
+        if (limit > fitsAt(from)) return Effect.fail(refusal);
+        const names = Array.from({ length: Math.min(limit, held - from) }, (_, i) => `r-${from + i}`);
+        return Effect.succeed(runsPage(names, from + limit < held ? from + limit : undefined));
+      }),
+    ),
+  );
+  return { sent, read, refusal };
+}
+
+test('everyPage asks a page refused for its length again at half from the same place, and keeps the size that fitted', async () => {
+  const { sent, read } = await refusing(300, (from) => (from < 250 ? 250 : 125), 'AnswerTooLong');
+  assert.deepEqual(sent, ['0+500', '0+250', '250+250', '250+125']);
+  assert.ok(Result.isSuccess(read));
+  assert.deepEqual(
+    read.success.items.map((item) => item.metadata.name),
+    Array.from({ length: 300 }, (_, i) => `r-${i}`),
+    'every run once, in order',
+  );
+});
+
+test('REFUSED: a page refused for anything else is the refusal of the list, asked once', async () => {
+  const { sent, read, refusal } = await refusing(300, () => 0, 'FieldValueNotSupported');
+  assert.deepEqual(sent, ['0+500']);
+  assert.ok(Result.isFailure(read));
+  assert.equal(read.failure, refusal);
+});
+
+test('REFUSED: one object past the bound by itself is the refusal of the list', async () => {
+  const { sent, read, refusal } = await refusing(3, () => 0, 'AnswerTooLong');
+  assert.equal(sent.at(-1), '0+1');
+  assert.ok(Result.isFailure(read));
+  assert.equal(read.failure, refusal);
 });
 
 test("REFUSED: a refusal the daemon answers in the api's own error shape is said in its words, not as a release mismatch", async () => {

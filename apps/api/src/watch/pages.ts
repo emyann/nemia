@@ -1,24 +1,12 @@
 /**
  * How a watch reads its list (`watch.ts`): through every page of it, in turn, each asked with a `limit` and the `continue` the one before
  * answered (`pagesOf`). A page the api refuses for its length (`AnswerTooLong`, the app's bound on every answer) is asked again from the
- * same place at half as many objects (`pageJudged`, proved by `contracts/watch-page.contract.ts`), and the size that fitted is kept for the
- * pages after it: so a watch holds on a store whose longest page is past the bound, and the bound holds on every page it reads.
+ * same place at half as many objects (`objects`' `pageJudged`, the rule a client reads a whole list by too), and the size that fitted is
+ * kept for the pages after it: so a watch holds on a store whose longest page is past the bound, and the bound holds on every page it
+ * reads.
  */
 import { Schema } from 'effect';
-import { AnyObjectList, Status } from 'objects';
-import type { PageAnswered, PageJudgedOf } from '../../contracts/watch-page.contract.ts';
-
-/**
- * What a watch does with a page of its list: takes one answered, asks one refused for its length again at half the size, and refuses as the
- * list did for anything else, a page of one object past the bound alone among it (`watch-page.contract.ts`).
- * @param answered How the list answered the page.
- * @param limit How many objects the page asked at most.
- */
-export const pageJudged: PageJudgedOf = (answered, limit) => {
-  if (answered === 'answered') return { kind: 'take' };
-  if (answered === 'past-bound' && limit > 1) return { kind: 'smaller', limit: Math.floor(limit / 2) };
-  return { kind: 'refuse' };
-};
+import { AnyObjectList, type PageAnswered, pageJudged, pageRefusedAs, Status } from 'objects';
 
 /** A refusal of the api as a reader takes it. */
 const statusIn = Schema.decodeUnknownOption(Status);
@@ -28,8 +16,7 @@ const answeredAs = async (answer: Response) => {
   if (answer.ok) return 'answered' satisfies PageAnswered;
   if (answer.status !== 422) return 'refused' satisfies PageAnswered;
   const read = statusIn(await answer.clone().json());
-  const causes = read._tag === 'Some' ? (read.value.details?.causes ?? []) : [];
-  return (causes.some((cause) => cause.reason === 'AnswerTooLong') ? 'past-bound' : 'refused') satisfies PageAnswered;
+  return (read._tag === 'Some' ? pageRefusedAs(read.value) : 'refused') satisfies PageAnswered;
 };
 
 /** The `continue` of a list's answer, where more of it is left. */

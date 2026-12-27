@@ -87,7 +87,7 @@ import { readsBounded } from './answer-bound.ts';
 import { partsOf } from './included.ts';
 import { keysIn, partialOf } from './keys.ts';
 import { fittedTo } from './fitted.ts';
-import { ListedNames } from '../watch/named.ts';
+import { ListedNames } from '../watch/index.ts';
 
 /**
  * `program` over the app's informer of each run's judgement (`Informer`, the package's), which the store's daemon's pass fills: what the

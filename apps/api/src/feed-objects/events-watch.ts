@@ -6,7 +6,7 @@
 import type { Duration } from 'effect';
 import { Stream } from 'effect';
 import { eventKept, followFeed } from 'agent-orchestrator';
-import type { Follow } from '../watch/watch.ts';
+import type { Follow } from '../watch/index.ts';
 
 /**
  * The namespace a path of the Event lists names, `/api/namespaces/<ns>/events`, or none for `/api/events`: read off the path, which the

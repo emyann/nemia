@@ -3,6 +3,7 @@
  * size that fitted kept for the pages after it, and any other refusal the end of the pages, asked once. Which of the three an answer is
  * decided as, and the size asked again, are `pageJudged`'s, proved by its contract.
  */
+import '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { pagesOf } from './pages.ts';

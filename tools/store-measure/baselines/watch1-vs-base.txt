@@ -1,7 +1,7 @@
 What a watch of every run (/api/runs?watch=true) costs, before and after it reads a change by the runs the change names.
 
 Taken with `node tools/store-measure/watch.ts --from <dir>/wf --engine <dir>/ae --json <file>`, 10 writes of each kind, on seeds of
-`seed.ts --finished 1000 --open 10` and `--finished 0 --open 10`; before on e35a2ee5e39870b2540f3f2e1b595bdc6f67f0df, after on 22de6cf151a6f2dbdfe1b59337aa483816fdf2e6. 1,000 finished runs is
+`seed.ts --finished 1000 --open 10` and `--finished 0 --open 10`; before on e35a2ee5e3, after on 22de6cf151. 1,000 finished runs is
 the most the operator lets a measure take on the server (seed2.txt).
 
 1. The seed as it is: watch1-base.json, watch1.json, watch1-open-only.json. Its page of 500 runs is within the api's answer bound (8 MiB).

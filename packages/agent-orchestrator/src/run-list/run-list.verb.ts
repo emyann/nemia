@@ -124,14 +124,14 @@ type Answered = { readonly item: RunObject } | { readonly unjudged: RunUnjudged 
 /** The names the `owes` column holds. */
 const namesIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)));
 
-/** Whether a run's worktrees are on disk: as its status `recorded` it, until its `teardown` says Nemia's own duty of them is done. */
-const worktreesOnDisk = (recorded: boolean, teardown: RunObject['status']['teardown']) =>
-  recorded && !teardown?.duties.some((duty) => duty.name === 'worktree' && duty.holder === 'nemia' && duty.state === 'done');
+/** Whether a run's `teardown` says Nemia's own duty of its worktrees is done: none of them is on disk. */
+const worktreesGone = (teardown: RunObject['status']['teardown']) =>
+  teardown !== null && teardown.duties.some((duty) => duty.name === 'worktree' && duty.holder === 'nemia' && duty.state === 'done');
 
 /**
  * One run of a page answered off its row: a status decoded and served as the list says it (`servedStatus`, the frame laid where `asOf`
  * is given) with where its teardown stands, what it owes and what a person asked of its steps laid over it, or a run left unjudged named
- * with why. Its worktrees are off the disk once the teardown's duty of them is done (`worktreesOnDisk`), whatever the status recorded: a
+ * with why. Its worktrees are off the disk once the teardown's duty of them is done (`worktreesGone`), whatever the status recorded: a
  * teardown moves no stamp, so a run at rest is not judged again after it.
  * @param row The run's row.
  * @param asOf The instant a list asked by state is read at, in epoch ms, or undefined for a plain list.
@@ -168,7 +168,7 @@ const answeredOf = (row: PageRow, asOf: number | undefined, told: DutyTold) => {
       status: {
         ...status,
         ...(row.asks === null ? {} : { steps: [...stepsAsked(record.status.steps, row.asks)] }),
-        onDisk: { ...status.onDisk, worktrees: worktreesOnDisk(status.onDisk.worktrees, teardown) },
+        ...(worktreesGone(teardown) ? { onDisk: { ...status.onDisk, worktrees: false } } : {}),
         teardown,
         owes: [...namesIn(row.owes)],
       },

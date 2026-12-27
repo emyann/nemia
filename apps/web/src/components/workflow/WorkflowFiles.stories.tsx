@@ -4,6 +4,8 @@ import { http, HttpResponse } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
 import { agentQuery } from '@/lib/api/agents';
 import { keyFormQuery } from '@/lib/api/builder';
+import type { FileAsked } from '../../../contracts/workflow-files.contract.ts';
+import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
 import { HIRED, PAPER } from '../../../.storybook/fixtures/files';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { atRest } from '../../../.storybook/play';
@@ -14,18 +16,56 @@ import { WorkflowFiles } from './WorkflowFiles';
 
 const PLACE = { factory: FACTORY, repo: '/work/nemia' };
 
+/** The tab at `width` pixels, read in the stories' factory. */
+const shaped = (args: { workflow: WorkflowListing; place: PagePlace; asked: FileAsked }, width: number) => (
+  <QueryClientProvider client={seeded([...scales, [agentQuery('repo', 'reviewer', PLACE).queryKey, HIRED]])}>
+    <div className="@container/page" style={{ width }}>
+      <WorkflowFiles {...args} />
+    </div>
+  </QueryClientProvider>
+);
+
+/** A script that opens on a doc comment whose lines read as a list and inline code to a Markdown parser. */
+const SCRIPT = [
+  '/**',
+  ' * Counts the words of a draft, for the check that follows it:',
+  ' * - a word is what stands between two spaces, so `well-read` is one;',
+  ' * - an empty draft has none.',
+  ' */',
+  "import { readFileSync } from 'node:fs';",
+  '',
+  "const words = readFileSync('draft.txt', 'utf8').split(' ').filter((word) => word !== '');",
+  'console.log(words.length);',
+  '',
+].join('\n');
+
+/** A file of no extension the reader knows, whose lines a Markdown parser would draw as a heading and a list. */
+const PLAIN = ['# what the check leaves out', '* drafts', '* `old` notes', ''].join('\n');
+
+/** The paper workflow with a script and a plain file beside its steps. */
+const SCRIPTED = {
+  ...PAPER,
+  fileTexts: [...PAPER.fileTexts, { path: 'count.ts', text: SCRIPT }, { path: 'check.ignore', text: PLAIN }],
+} satisfies WorkflowListing;
+
+/** Checks that the open file is drawn as `text` was written, with nothing of it read as Markdown and no Read or Source to press. */
+async function asWritten(root: HTMLElement, name: string, text: string) {
+  const file = within(within(root).getByRole('region', { name }));
+  const source = file.getByRole('region', { name: `Source of ${name}` });
+  const lines = [...source.querySelectorAll('[data-line]')].map((line) => line.textContent);
+  await expect(lines.join('\n')).toBe(text.trimEnd());
+  await expect(source.querySelector('li, h1')).toBeNull();
+  await expect(file.queryByRole('button', { name: /^(Read|Source)$/ })).toBeNull();
+  await expect(file.getByText(new RegExp(`${lines.length} lines`))).toBeVisible();
+  return source;
+}
+
 /** A workflow's Files tab, one story a file that is open: the folder's tree beside it, read in the stories' factory. */
 const meta: Meta<typeof WorkflowFiles> = {
   title: 'Pages/WorkflowFiles',
   component: WorkflowFiles,
   args: { workflow: PAPER, place: PLACE, asked: {} },
-  render: (args) => (
-    <QueryClientProvider client={seeded([...scales, [agentQuery('repo', 'reviewer', PLACE).queryKey, HIRED]])}>
-      <div className="@container/page" style={{ width: 1100 }}>
-        <WorkflowFiles {...args} />
-      </div>
-    </QueryClientProvider>
-  ),
+  render: (args) => shaped(args, 1100),
 };
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -81,6 +121,40 @@ export const UsedTwice: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-file-row="check.md>check.schema.json"]')).toHaveAttribute('aria-selected', 'true');
     await expect(canvasElement.querySelector('[data-file-row="draft.md>check.schema.json"]')).not.toHaveAttribute('aria-selected', 'true');
+    atRest();
+  },
+};
+
+/** A script is read as code: its lines as written, coloured by its language, and nothing to switch. */
+export const Code: Story = {
+  args: { workflow: SCRIPTED, asked: { file: 'count.ts' } },
+  play: async ({ canvasElement }) => {
+    const source = await asWritten(canvasElement, 'count.ts', SCRIPT);
+    await waitFor(() => expect(source.querySelectorAll('[style*="--shiki-dark"]').length).toBeGreaterThan(0));
+    atRest();
+  },
+};
+
+/** The script at 360 pixels: the tree folds into its picker, a long line wraps in its box, and the page does not scroll sideways. */
+export const CodeNarrow: Story = {
+  args: Code.args,
+  render: (args) => shaped(args, 360),
+  play: async ({ canvasElement }) => {
+    const source = await asWritten(canvasElement, 'count.ts', SCRIPT);
+    await waitFor(() => expect(source.querySelectorAll('[style*="--shiki-dark"]').length).toBeGreaterThan(0));
+    await expect(source.scrollWidth).toBeLessThanOrEqual(source.clientWidth);
+    const page = canvasElement.querySelector<HTMLElement>('section[aria-label="Files"]')!;
+    await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth);
+    atRest();
+  },
+};
+
+/** A file whose extension the reader does not know is plain text, as written. */
+export const PlainText: Story = {
+  args: { workflow: SCRIPTED, asked: { file: 'check.ignore' } },
+  play: async ({ canvasElement }) => {
+    const source = await asWritten(canvasElement, 'check.ignore', PLAIN);
+    await expect(source).toHaveAttribute('data-language', 'text');
     atRest();
   },
 };

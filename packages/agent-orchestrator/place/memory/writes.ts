@@ -1,5 +1,5 @@
 /**
- * The verbs of the test place that change a repository or a directory: `follow`, `make`, `handoff`, `remove`, `export`,
+ * The verbs of the test place that change a repository or a directory: `follow`, `fetch`, `make`, `handoff`, `remove`, `export`,
  * `seal`, `clone` and `init`, each over what the place holds (`Held`) and answering as its twin of the git place does, refusing in its
  * own words.
  */
@@ -12,6 +12,29 @@ import { noRepository, refused, runBranch, type Reply } from './reads.ts';
 import { commitAt, commitOf, within, type Held, type Repository } from './world.ts';
 import type { Made, PlaceRequests } from '../../src/place/place.ts';
 import { worktreeMake, type BranchFound } from '../../src/place/worktree-make/worktree-make.ts';
+
+/**
+ * The branch `repo` follows read of its origin again: its commit, once `repo` holds it and every commit it needs; or why not, where the
+ * place no longer holds the origin, or its folder is gone.
+ */
+function originRead(held: Held, repo: Repository, { branch, origin: at, seen }: NonNullable<Repository['follows']>) {
+  const origin = isDirectory(at) ? held.repositories.get(at) : undefined;
+  const tip = origin?.branches.get(branch);
+  if (!origin || tip === undefined) return { message: `${at} is no repository this test place holds with ${branch}` };
+  for (const [id, commit] of origin.commits) if (!repo.commits.has(id)) repo.commits.set(id, commit);
+  seen.set(branch, tip);
+  return { tip };
+}
+
+/** `fetch`: the branch a clone's checkout follows read of its origin again (`originRead`), no checkout moved; else `no-upstream`. */
+export function fetch(held: Held, { repo: dir }: PlaceRequests['fetch']) {
+  const at = isDirectory(dir) ? checkoutAt(held, dir) : undefined;
+  if (!at) return refused(noRepository(dir)) satisfies Reply<'fetch'>;
+  const { follows } = at.repo;
+  if (follows?.branch !== at.checkout.branch) return { state: 'no-upstream' } satisfies Reply<'fetch'>;
+  const read = originRead(held, at.repo, follows);
+  return (read.message !== undefined ? { state: 'unfetched', message: read.message } : { state: 'fetched' }) satisfies Reply<'fetch'>;
+}
 
 /**
  * `follow`: a checkout of a repository the test place cloned brought up to the branch it follows in the repository it was cloned from,
@@ -27,15 +50,9 @@ export function follow(held: Held, { repo: dir }: PlaceRequests['follow']) {
   const { repo, checkout } = at;
   if (repo.follows?.branch !== checkout.branch) return { state: 'no-upstream' } satisfies Reply<'follow'>;
   const upstream = `origin/${checkout.branch}`;
-  const origin = held.repositories.get(repo.follows.origin);
-  const tip = origin?.branches.get(checkout.branch);
-  if (!origin || tip === undefined)
-    return {
-      state: 'unfetched',
-      upstream,
-      message: `${repo.follows.origin} is no repository this test place holds with ${checkout.branch}`,
-    } satisfies Reply<'follow'>;
-  for (const [id, commit] of origin.commits) if (!repo.commits.has(id)) repo.commits.set(id, commit);
+  const read = originRead(held, repo, repo.follows);
+  if (read.message !== undefined) return { state: 'unfetched', upstream, message: read.message } satisfies Reply<'follow'>;
+  const { tip } = read;
   const head = headOf(repo, checkout);
   if (within(repo, tip, head)) return { state: tip === head ? 'up-to-date' : 'ahead', upstream } satisfies Reply<'follow'>;
   const left = (why: string) => ({ state: 'left' as const, upstream, message: `${dir} is behind ${upstream} ${why}` });
@@ -271,7 +288,7 @@ export function cloned(held: Held, { url, into }: PlaceRequests['clone']) {
   const dir = real(into);
   held.repositories.set(dir, {
     root: dir,
-    follows: { branch: checkout.branch, origin: from.root },
+    follows: { branch: checkout.branch, origin: from.root, seen: new Map(from.branches) },
     commits: new Map(from.commits),
     branches: new Map([[checkout.branch, head.id]]),
     tags: new Map(from.tags),

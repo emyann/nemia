@@ -4,7 +4,7 @@
  * where the factory has none by the name, its mark and switches set where it has one) and taken off (`nemia delete`), each answered with
  * the file written (`written`). A folder is named by its whole path, or a git URL the machine clones; the name written is the one the
  * add stores it under, or the write is refused before anything is cloned or written; `?dryRun=All` runs every check and answers the Volume
- * the write would leave, with nothing cloned, written or trusted.
+ * the write would leave, with nothing cloned, written or trusted. The reads of the repository a volume is are `repository.ts`'s.
  */
 import { Effect } from 'effect';
 import {
@@ -23,6 +23,7 @@ import path from 'node:path';
 import { Api, type VolumeSpec } from 'objects';
 import type { Served } from '../../layer.ts';
 import { factoryNamed, previewedIf, queryOf } from './parts.ts';
+import { repositoryCommits, repositoryContent, repositoryFiles, repositoryLines, repositoryMatches } from './repository.ts';
 import { answered } from '../../objects/refused.ts';
 import { readsBounded } from '../../objects/answer-bound.ts';
 
@@ -90,6 +91,11 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
         return s.inRequest(volumeObject(s.e, howOf(s), namespace, name));
       }),
     )
+    .handle('files', ({ params, query }) => repositoryFiles({ ...params, ...query }))
+    .handle('lines', ({ params, query }) => repositoryLines({ ...params, ...query }))
+    .handle('content', ({ params, query }) => repositoryContent({ ...params, ...query }))
+    .handle('search', ({ params, query }) => repositoryMatches({ ...params, ...query }))
+    .handle('commits', ({ params, query }) => repositoryCommits({ ...params, ...query }))
     .handle('put', ({ params: { namespace, name }, query, payload: { spec } }) =>
       answered(async (s) => {
         const route = `PUT /api/namespaces/${namespace}/volumes/${name}`;

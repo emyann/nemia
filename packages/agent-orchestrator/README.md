@@ -4235,6 +4235,24 @@ mode writes outside its directory only by rule (`ownMounts`); any other step, an
 has it for the wall alone (`backendMounts`). A store whose path
 no permission rule can name refuses `wf start` of a workflow with such a later step, in the runtime's words, before anything is written.
 
+### Reading a factory's repository: `nemia repo`
+
+A client with no checkout and no shell on the daemon's machine reads the code a factory works on through the daemon: `nemia repo files`,
+`nemia repo lines`, `nemia repo search` and `nemia repo log`, the same on the api under
+`/api/namespaces/<factory>/volumes/<volume>/` and as tools of the MCP port. What is read is a volume that is a repository: a writable one,
+or a read-only one mounted from a git URL; a plain read-only folder is refused. The reads take a commit's objects, never a file on disk, so
+nothing uncommitted is served and no checkout moves (`src/repository/repository.verb.ts`, over the place's `locate`, `list`, `read`,
+`search` and `log`).
+
+- **Which commit.** The base branch by default, a branch, a tag or a commit by `--ref`, or a run's one branch by `--run`. Every answer
+  says the commit it read, and a later page stays at it whatever the branch does since (`repositoryAsked`,
+  `contracts/repository-asked.contract.ts`).
+- **How fresh.** A read of the base branch first fetches it from the remote it follows, at most once a minute for a repository
+  (`fetchMemo`, `src/repository/fetched.store.ts`), and moves no branch but its remote's mark. The answer says when it was last fetched, and
+  why it could not be where the remote did not answer: it is then read from the copy as it stands. No other ref is fetched.
+- **Who may.** Each read is a resource of its own beside the volume, `volumes/files`, `volumes/files/content`, `volumes/search` and
+  `volumes/commits`, all in the built-in `view`. A clone two factories share is one repository: a ref of either is read through both.
+
 ### A factory's home: where a session starts, and the folder it works on
 
 A factory made from a template may have a home: the `home/` folder of its tree, which the template's own `home/` renders into byte
@@ -5529,6 +5547,7 @@ holding a concurrency slot forever.
 | `src/resource/file-type.ts` | the type a file is served with and what the board does with it, by its extension — pure (`typeOf`) |
 | `src/branches/branches.ts` | a run's result branches — pure: the steps that are its result (`resultSteps`) and their branches (`resultBranchesOf`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`), the agent-facing, check-affecting and lesson lists, and the lesson line; `branches/branches.store.ts` reads git |
 | `src/base-file/base-file.ts` | what a read of a file at a run's base comes to — pure, proved by `contracts/base-file.contract.ts`: the file served, or the one reason it is not (`baseFileVerdict`) |
+| `src/repository/repository.ts` | which commit a read of a factory's repository takes, and which branch a run's work is on — pure, proved by `contracts/repository-asked.contract.ts` (`repositoryAsked`) and `contracts/run-branch-read.contract.ts` (`runBranchRead`) — with a page's token, a file's address and where a long line is cut |
 | `src/file-before/file-before.ts` | which file is the before of a picture a closeout named — pure, proved by `contracts/file-before.contract.ts`: what decides it (`beforeBy`), which claims are kept, one before for one after (`beforesTaken`), and the `x-before` name of an `x-after` (`beforeNameOf`) |
 | `src/say/say.ts` | words said to a running step (`wf say`) — pure: what the engine journalled (`Said`), who said them read back off the words (`saidBy`, `saidOf`, the frame's phrases `AGENT_OPENS` and `AGENT_WRITES`), what is refused before the engine is asked (`sayRefusal`), and how `wf get runs` and `wf decide` show them (`saidLines`) |
 | `src/daemon/daemon.ts` | who ticks the store — pure: `daemon.json` read, judged against both clocks and a liveness answer (`daemonStanding`: none, unreadable, stopped, gone, stalled, ticking), the silence measured with `elapsedMs` (the runtime's, copied for the daemon's lease), how stale is stale (`staleAfterMs`), and what a refusal, a takeover and `wf get runs` say of it, and whether the store is up or down as `nemia watch` says it (`livenessLine`) |
@@ -5569,6 +5588,8 @@ holding a concurrency slot forever.
 | `src/branches/changes.store.ts` | what a repository run's branches changed, as its place's `report` says on each read (`changesOf`): nothing kept between reads, and an answer the place does not give said as not known |
 | `src/gate-files/gate-file.verb.ts` | one file a gate asks a yes for, as it is at one of the two commits the gate compared, asked of the run's place (`GATE_FILE`), each reason it is not served refused in its own words: the api calls it by its name, and no command says it |
 | `src/base-file/base-file.verb.ts` | one file of a run's repository as it was at the run's recorded base, asked of its place (`BASE_FILE`, the place's `read`), each reason it is not served refused in its own words: the api calls it by its name, and no command says it |
+| `src/repository/repository.verb.ts` | the reads of a factory's repository at one commit: its files, a file's lines or bytes, the lines that match and the log, each asked of the place and refused by its cause (`REPOSITORY_FILES`, `REPOSITORY_LINES`, `REPOSITORY_CONTENT`, `REPOSITORY_SEARCH`, `REPOSITORY_COMMITS`) |
+| `src/repository/fetched.store.ts` | when each repository's base branch was last fetched, and the fetch asked for one not fetched in the last minute, once for the reads that come together (`fetchMemo`, `freshened`) |
 | `src/file-before/file-before.store.ts` | the files of a step's closeouts with their pairs laid on them (`filesPaired`), the facts read off the step's folder and asked of the run's place |
 | `src/file-before/file-before.verb.ts` | a step's tries with the pairs of the files their closeouts named (`pairedTries`): what the api's read of a step serves where its files are asked |
 | `src/artifacts/artifacts.store.ts` | the files a step hands over, copied out of its workspace (`collectArtifacts`), each it named that the run does not have, off the disk alone as the step signs off (`filesLacked`), those there for the step after (`filesHanded`), what its files directory holds (`artifactFiles`) and one file of that directory or of a step's folder, read by its name and never by a path (`artifactFile`, `fileIn`) |

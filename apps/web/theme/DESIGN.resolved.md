@@ -652,7 +652,7 @@ The patterns the factory's pages set, which the other areas copy:
 Three small rules hold for every page.
 
 - **A file name too long for its place is cut in its middle**, keeping its extension and the six characters before it, whole; the
-  head gives way first, with an ellipsis, and the full name is on hover (`FileName`, `nameCut`). A name with no extension keeps its last
+  head gives way first, with an ellipsis, and the full name is on hover (`FileName`, `nameCut`; on a chip with its size, `FileLabel`). A name with no extension keeps its last
   six characters; a dot file has no extension.
 - **A count beside a label sits on the label's line, in the label's face**, with tabular figures: not mono, and not the kit's badge.
   There is no count where there is nothing to count.
@@ -667,9 +667,13 @@ window tall. Under it stand, in mono, the file's place, its whole name and its
 size or its lines, then the step's sentence. A strip of plates follows, and a
 chip for each file that cannot be shown.
 
-The same frame stands in the step's panel, at its gate right after the head, and
-in the viewer's sheet, opened wide by the icon button at the end of the line
-under it. It stands too wherever a closeout's view or a gate's places the files,
+The same frame stands in the step's panel and at its gate right after the head.
+The icon button at the end of the line under it opens the viewer's sheet, where
+the step's files are listed in a tree, by folder, each with its size. There a
+picture or a pair keeps the frame, over a strip of the pictures alone, and any
+other file opens in the board's one file reader, as an agent's, a skill's and a
+workflow's does. Where the sheet is narrow, the tree is a picker above the file.
+The frame stands too wherever a closeout's view or a gate's places the files,
 under the title the view gives, as wide as the page's main view or the gate. A
 gate whose author wrote it a view shows what the view places: no frame where it
 places no files.
@@ -686,7 +690,7 @@ places no files.
 - **A pair is one thing**, compared by Wipe, Side or Blink. Two sizes are drawn
   at one scale from one top left corner, and both sizes are said.
 - **A text shows its first forty lines, a log its last forty**, and each says
-  how many are left out. Opened wide, either is whole and scrolls in the frame.
+  how many are left out. Opened wide, either is whole in the file reader.
 - **Pictures come first, then texts, then chips.** JSON is a chip in the panel and
   at a gate, and is read in the viewer.
 - **The files a step did not name are chips**, a name and a size each.

@@ -73,6 +73,10 @@ const fakeHarness = (sessions: Map<string, Sighting>, heard: string[], unreadabl
     async output(name, stream, lastBytes) {
       return `${stream} of ${name}${lastBytes === undefined ? '' : `, its last ${lastBytes} bytes`}`;
     },
+    async outputPage(name, stream, ask) {
+      const text = `${stream} of ${name}\n`;
+      return { text, from: 0, to: text.length, size: ask.bytes };
+    },
     async transcript() {
       return {
         events: heard.map((text, i) => ({
@@ -147,6 +151,7 @@ const VERBS = [
   'mcpState',
   'models',
   'output',
+  'outputPage',
   'path',
   'quota',
   'removeBody',
@@ -395,6 +400,17 @@ describe('each refusal is a tagged error, and refusalWords words it behind the v
           RefusalReason,
         ],
     ),
+    ['outputPage', 'OutputRefused', () => effect((e) => e.outputPage('ghost', 'stdout', { lines: 1, bytes: 1 })), 'UnknownTask'],
+    ['outputPage', 'OutputRefused', () => effect((e) => e.outputPage('one', 'both' as never, { lines: 1, bytes: 1 })), 'BadArgument'],
+    ...[{ attempt: 9 }, { from: 0, before: 0 }, { from: -1 }, { before: 1.5 }, { lines: 0 }, { bytes: 0 }].map(
+      (wrong) =>
+        [
+          'outputPage',
+          'OutputRefused',
+          () => effect((e) => e.outputPage('one', 'stdout', { lines: 1, bytes: 1, ...wrong })),
+          'BadArgument',
+        ] satisfies [string, string, () => Promise<unknown>, RefusalReason],
+    ),
     ['file', 'FileRefused', () => effect((e) => e.file({ brief: 'one two', briefParts: ['one', 'three'], cwd: '/r' })), 'BadArgument'],
     ['removeBody', 'BodyRefused', () => effect((e) => e.removeBody('f'.repeat(64))), 'UnknownBody'],
     ['sweep', 'BodyRefused', () => effect((e) => untyped(e.sweep)({ yes: 'please' })), 'BadArgument'],
@@ -472,6 +488,8 @@ describe('each refusal is a tagged error, and refusalWords words it behind the v
     const tagged = await failure(Effect.runPromise(own.output('mixed', 'stdout')));
     assert.equal(tagged._tag, 'OutputRefused');
     assert.equal(tagged.reason, 'Unsupported');
+    const paged = await failure(Effect.runPromise(own.outputPage('mixed', 'stdout', { lines: 1, bytes: 1 })));
+    assert.deepEqual([paged._tag, paged.reason], ['OutputRefused', 'Unsupported']);
   });
   test('nothing refused was journalled', async () => {
     assert.deepEqual(

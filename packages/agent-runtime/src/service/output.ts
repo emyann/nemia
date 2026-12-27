@@ -1,11 +1,18 @@
-/** The engine's `output` verb, and what refuses it: one stream of a task's latest attempt, kept whole by its harness. */
+/**
+ * The engine's `output` and `outputPage` verbs, and what refuses them: one stream of a task's latest attempt, kept whole by its harness,
+ * and a bounded page of one stream of any of its attempts.
+ */
 import { REFUSAL_REASONS, type RefusalReason } from '../core/refusal-reasons.ts';
 import type { Harnessed } from './harnessed.ts';
 import { Effect, Schema } from 'effect';
-import { fold, nameFor, unknownTask, type Event, type State } from '../core/index.ts';
+import { fold, nameFor, outputPageRefusal, unknownTask, type Event, type OutputPageAsk, type State } from '../core/index.ts';
+import { attemptRefusal } from './attempt-asked.ts';
 import type { JournalError } from '../core/engine/index.ts';
 
-/** A stream `output` will not read, and why: a stream that is neither, a count of bytes that is none, a task or harness without one. */
+/**
+ * A stream `output` or `outputPage` will not read, and why: a stream that is neither, a count or a place that is none, a task, an attempt
+ * or a harness without one.
+ */
 export class OutputRefused extends Schema.TaggedError<OutputRefused>()('OutputRefused', {
   reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
@@ -52,4 +59,39 @@ export const outputVerbOf = (
       );
     const last = state.attempts.at(-1);
     return last ? yield* output(nameFor(taskId, last.n), stream, lastBytes) : undefined;
+  });
+
+/** What `outputPage` is asked: a page of a stream (`OutputPageAsk`), and the attempt it is of, the latest where none is named. */
+export type OutputPageRead = OutputPageAsk & { readonly attempt?: number };
+
+/**
+ * `outputPage` over the engine's journal and runners: refuses, in this order, a `stream` that is neither, a page no stream is
+ * read by (`outputPageRefusal`), a task the journal has no record of, a harness without `outputPage`, and an attempt the
+ * task has not. Then the page of the attempt's stream, by the name the engine chose for it, or `undefined` before an attempt. Observes nothing.
+ * @param read Reads a task's journal, by its id.
+ * @param harnessOf The harness that answers for a task in a given state.
+ */
+export const outputPageVerbOf = (
+  read: (taskId: string) => Effect.Effect<readonly Event[], JournalError>,
+  harnessOf: (state: State) => Harnessed,
+) =>
+  Effect.fn('Engine.outputPage')(function* (taskId: string, stream: 'stdout' | 'stderr', asked: OutputPageRead) {
+    const refuse = (reason: RefusalReason, message: string) => Effect.fail(new OutputRefused({ reason, message }));
+    if (stream !== 'stdout' && stream !== 'stderr') return yield* refuse('BadArgument', notAStream(stream));
+    const wrong = outputPageRefusal(asked);
+    if (wrong !== undefined) return yield* refuse('BadArgument', wrong);
+    const events = yield* read(taskId);
+    if (!events.length) return yield* refuse('UnknownTask', unknownTask(taskId));
+    const state = fold(taskId, events);
+    const { name: harness, runner } = harnessOf(state);
+    const { attempt, ...ask } = asked;
+    if (!runner.outputPage)
+      return yield* refuse(
+        'Unsupported',
+        `the \`${harness}\` harness reads no page of its streams: \`logs\` gives what its session printed.`,
+      );
+    const named = attemptRefusal(state.attempts, attempt);
+    if (named !== undefined) return yield* refuse('BadArgument', named);
+    const n = attempt ?? state.attempts.at(-1)?.n;
+    return n === undefined ? undefined : yield* runner.outputPage(nameFor(taskId, n), stream, ask);
   });

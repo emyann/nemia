@@ -46,7 +46,19 @@ import {
 } from '@a2a-js/sdk/errors';
 import { randomUUID } from 'node:crypto';
 import type { ListedModel } from '../../contracts/listed-models.contract.ts';
-import { fold, isLive, lifecycleOf, nameParts, verbMove, type Event, type Sighting, type Usage } from '../core/index.ts';
+import {
+  fold,
+  isLive,
+  lifecycleOf,
+  nameParts,
+  outputPageRefusal,
+  verbMove,
+  type Event,
+  type OutputPage,
+  type OutputPageAsk,
+  type Sighting,
+  type Usage,
+} from '../core/index.ts';
 import {
   RunnerError,
   type ExpectedSession,
@@ -126,6 +138,7 @@ export const cardOf = (harness: string, ops: RunnerOps) => ({
             ...(ops.interrupt ? ['interruptSession' as const] : []),
             'sessionLogs' as const,
             ...(ops.output ? ['sessionOutput' as const] : []),
+            ...(ops.outputPage ? ['sessionOutputPage' as const] : []),
             ...(ops.inUse ? ['sessionInUse' as const] : []),
             ...(ops.release ? ['releaseSession' as const] : []),
             ...(ops.transcript ? ['sessionTranscript' as const] : []),
@@ -169,6 +182,9 @@ export type KeptRequest = { sessions: readonly { name: string; nativeId?: string
 /** A stream of a session asked for by the session's name: `stdout` or `stderr`, whole or its last `lastBytes` bytes. */
 export type OutputRequest = { name: string; stream: 'stdout' | 'stderr'; lastBytes?: number };
 
+/** A page of a stream of a session asked for by the session's name. */
+export type OutputPageRequest = { name: string; stream: 'stdout' | 'stderr'; ask: OutputPageAsk };
+
 export interface SessionMethods {
   /** The session running under a name, found without listing every other; `null` when none does. */
   findSession(params: { name: string }, context: ServerCallContext): Promise<{ sessionId: string } | null>;
@@ -181,6 +197,8 @@ export interface SessionMethods {
   sessionLogs(params: { sessionId: string }, context: ServerCallContext): Promise<{ logs: string }>;
   /** One stream of the session under a name, as the harness kept it whole, or its last bytes; `null` when it kept none. */
   sessionOutput(params: OutputRequest, context: ServerCallContext): Promise<{ output: string | null }>;
+  /** A page of one stream of the session under a name, read by its window alone; `null` when the harness kept none. */
+  sessionOutputPage(params: OutputPageRequest, context: ServerCallContext): Promise<{ page: OutputPage | null }>;
   /** What the session under a name holds of the machine now, read off its own scope; `null` when it runs in none or has ended. */
   sessionInUse(params: { name: string }, context: ServerCallContext): Promise<{ inUse: SessionInUse | null }>;
   /** Let go of a session whose end is on the record; what it consumed, when the harness reads that only as it exits. */
@@ -479,6 +497,23 @@ export class HarnessHandler implements A2ARequestHandler, SessionMethods {
       );
     }
     return { output: (await this.run(this.ops.output(params.name, params.stream, params.lastBytes))) ?? null };
+  }
+
+  async sessionOutputPage(params: OutputPageRequest, _context: ServerCallContext) {
+    if (!this.ops.outputPage) {
+      throw new UnsupportedOperationError(
+        `the \`${this.harness}\` harness reads no page of its streams: its session's logs are what it printed (sessionLogs).`,
+      );
+    }
+    if (typeof params.name !== 'string' || !nameParts(params.name)) {
+      throw new RequestMalformedError(`\`${params.name}\` is not a session name: a session is named \`ae/<task>/<n>\`, n from 1.`);
+    }
+    if (params.stream !== 'stdout' && params.stream !== 'stderr') {
+      throw new RequestMalformedError(`\`${String(params.stream)}\` is not a stream: ask for \`stdout\` or \`stderr\`.`);
+    }
+    const wrong = outputPageRefusal(params.ask);
+    if (wrong !== undefined) throw new RequestMalformedError(wrong);
+    return { page: (await this.run(this.ops.outputPage(params.name, params.stream, params.ask))) ?? null };
   }
 
   async sessionInUse(params: { name: string }, _context: ServerCallContext) {

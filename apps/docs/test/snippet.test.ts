@@ -44,15 +44,21 @@ test('a fence becomes the file it names, in its language and titled by its path'
 });
 
 test('REFUSED: a fence that names what it may not show, or asks for what the file has not, each naming the page', () => {
-  const refused = {
-    'another folder of the package': 'packages/agent-orchestrator/src/secret.md',
-    'a path that climbs back out': 'packages/templates/../agent-orchestrator/src/secret.md',
-    'a file that is not there': 'packages/templates/t/none.md',
-    'a second line of another word': 'packages/templates/t/step.md\nbody',
-    'a third line': 'packages/templates/t/step.md\nfrontmatter\nmore',
-    'no front matter to show': 'packages/agent-orchestrator/wf-examples/e/plan.schema.json\nfrontmatter',
-  };
-  for (const [why, value] of Object.entries(refused)) assert.throws(() => drawn(value), /^Error: apps\/docs\/page\.mdx: /, why);
+  const secret = 'packages/agent-orchestrator/src/secret.md';
+  const climbing = 'packages/templates/../agent-orchestrator/src/secret.md';
+  const gone = 'packages/templates/t/none.md';
+  const step = 'packages/templates/t/step.md';
+  const schema = 'packages/agent-orchestrator/wf-examples/e/plan.schema.json';
+  const table = [
+    { value: secret, named: secret, refused: 'folder' },
+    { value: climbing, named: climbing, refused: 'folder' },
+    { value: gone, named: gone, refused: 'missing' },
+    { value: `${step}\nbody`, named: step, refused: 'lines' },
+    { value: `${step}\nfrontmatter\nmore`, named: step, refused: 'lines' },
+    { value: `${schema}\nfrontmatter`, named: schema, refused: 'frontmatter' },
+  ];
+  for (const { value, named, refused } of table)
+    assert.throws(() => drawn(value), { cause: { page: 'apps/docs/page.mdx', named, refused } }, value);
 });
 
 test('the paths a page shows are read off its fences, and off no other', () => {

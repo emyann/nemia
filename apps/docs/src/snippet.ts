@@ -44,14 +44,23 @@ export const remarkSnippet = (options: { root: string }) => (tree: Root, file: {
     if (lang === undefined || path.posix.normalize(named) !== named)
       throw new Error(
         `${page}: a snippet fence cannot show "${named}": name a .md, .yaml or .json file under packages/templates/, packages/agent-orchestrator/workflows/ or packages/agent-orchestrator/wf-examples/, by its path from the root`,
+        { cause: { page, named, refused: 'folder' } },
       );
     if (more.length > 0 || (part !== undefined && part !== 'frontmatter'))
-      throw new Error(`${page}: the snippet fence of ${named} holds a path, then the word frontmatter or nothing: take the rest out`);
+      throw new Error(`${page}: the snippet fence of ${named} holds a path, then the word frontmatter or nothing: take the rest out`, {
+        cause: { page, named, refused: 'lines' },
+      });
     const source = path.join(root, named);
-    if (!fs.existsSync(source)) throw new Error(`${page}: ${named} is not there: name the file where it is now in the snippet fence`);
+    if (!fs.existsSync(source))
+      throw new Error(`${page}: ${named} is not there: name the file where it is now in the snippet fence`, {
+        cause: { page, named, refused: 'missing' },
+      });
     const text = fs.readFileSync(source, 'utf8').trimEnd();
     const shown = part === undefined ? text : FRONTMATTER.exec(text)?.[0];
-    if (shown === undefined) throw new Error(`${page}: ${named} has no front matter: take the word frontmatter out of its snippet fence`);
+    if (shown === undefined)
+      throw new Error(`${page}: ${named} has no front matter: take the word frontmatter out of its snippet fence`, {
+        cause: { page, named, refused: 'frontmatter' },
+      });
     fence.lang = lang;
     fence.meta = `title="${named}"`;
     fence.value = shown;

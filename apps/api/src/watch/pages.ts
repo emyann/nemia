@@ -7,14 +7,17 @@
  * its row, the metadata beside the cells being all a watch reads of an object (`Seen`).
  */
 import { Schema } from 'effect';
-import { AnyObjectList, type PageAnswered, pageJudged, pageRefusedAs, Status, Table, WatchedObject } from 'objects';
+import { AnyObjectList, type ObjectMeta, type PageAnswered, pageJudged, pageRefusedAs, Status, Table, WatchedObject } from 'objects';
 import { acceptsTable } from '../objects/table.ts';
 
 /** A row of a list's `Table`: its cells, and the columns they are in the order of. */
 export type RowSeen = { readonly columns: Table['columnDefinitions']; readonly cells: Table['rows'][number]['cells'] };
 
-/** An object as a watch reads it off its list; where the list was asked as a `Table`, its metadata alone and the row it prints as. */
-export type Seen = { readonly object: WatchedObject; readonly row?: RowSeen };
+/**
+ * An object as a watch reads it off its list: its metadata, which is all a watch reads of it, and the `object` it sends on as it is; where
+ * the list was asked as a `Table`, the object is its metadata's alone, and `row` what it prints as.
+ */
+export type Seen = { readonly metadata: ObjectMeta; readonly object: unknown; readonly row?: RowSeen };
 
 /** What a page of a list holds: its objects, and the rows of a `Table` that carry no object. */
 type PageSeen = { readonly items: readonly Seen[]; readonly unnamed: readonly RowSeen[] };
@@ -31,16 +34,24 @@ const answeredAs = async (answer: Response) => {
 };
 
 /**
+ * `object` as a watch reads it.
+ * @param object An object of a list, or one a line of the feed made.
+ */
+export const seenOf = (object: WatchedObject) => ({ metadata: object.metadata, object }) satisfies Seen;
+
+/**
  * What `table` holds: each row that carries an object as that object with its row, and the rows that carry none.
  * @param table A page of a list as a `Table`.
  */
-export const rowsSeen = ({ columnDefinitions: columns, rows }: Table) =>
-  ({
-    items: rows.flatMap(({ cells, object }) =>
-      object === undefined ? [] : [{ object: Schema.decodeUnknownSync(WatchedObject)(object), row: { columns, cells } }],
+export const rowsSeen = (table: Table) => {
+  const columns = table.columnDefinitions;
+  return {
+    items: table.rows.flatMap(({ cells, object }) =>
+      object === undefined ? [] : [{ ...seenOf(Schema.decodeUnknownSync(WatchedObject)(object)), row: { columns, cells } }],
     ),
-    unnamed: rows.flatMap(({ cells, object }) => (object === undefined ? [{ columns, cells }] : [])),
-  }) satisfies PageSeen;
+    unnamed: table.rows.flatMap(({ cells, object }) => (object === undefined ? [{ columns, cells }] : [])),
+  } satisfies PageSeen;
+};
 
 /** The page `body` holds, a `Table` where one was asked, and the `continue` it ends on. */
 const pageSeen = (body: unknown, table: boolean) => {
@@ -50,7 +61,7 @@ const pageSeen = (body: unknown, table: boolean) => {
   }
   const read = Schema.decodeUnknownSync(AnyObjectList)(body);
   return {
-    page: { items: read.items.map((object) => ({ object })), unnamed: [] } satisfies PageSeen as PageSeen,
+    page: { items: read.items.map(seenOf), unnamed: [] } satisfies PageSeen as PageSeen,
     after: continueOf(read.metadata),
   };
 };

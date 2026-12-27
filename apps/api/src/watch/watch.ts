@@ -52,7 +52,7 @@ import { answeredWith, declaredAs, type Refusal } from '../objects/refused.ts';
 import { acceptsTable } from '../objects/table.ts';
 import { type ApiEnv, Beats, ReadMemo } from '../layer.ts';
 import { bookmarkOf, feedBookmarkOf, type Framer, framer } from './frames.ts';
-import { pageAsked, pagesOf, type RowSeen, rowsSeen, type Seen } from './pages.ts';
+import { pageAsked, pagesOf, type RowSeen, rowsSeen, type Seen, seenOf } from './pages.ts';
 import { type SentKeys, sentKeys } from './sent.ts';
 import type { WatchStartOf } from '../../contracts/watch-start.contract.ts';
 
@@ -133,7 +133,7 @@ type Read = {
 };
 
 /** The key an object is watched by: its namespace and its name. */
-const keyOf = ({ object: { metadata } }: Seen) => `${metadata.namespace ?? ''}/${metadata.name}`;
+const keyOf = ({ metadata }: Seen) => `${metadata.namespace ?? ''}/${metadata.name}`;
 
 /**
  * How many objects each page a watch reads its list by asks (`limit`): the most a list answers (`LIST_PAGE`), unless the app's layer gives
@@ -192,9 +192,9 @@ export type Follow = (
 >;
 
 /** What a line of the feed made of the list, as the watch sends it: nothing, its object, or the row of its `Table` where one is asked. */
-const seenOf = (followed: Stream.Success<ReturnType<Follow>>['followed'], table: boolean) => {
+const followedSeen = (followed: Stream.Success<ReturnType<Follow>>['followed'], table: boolean) => {
   if (followed === undefined) return [];
-  return (table ? rowsSeen(followed.table()).items : [{ object: followed.object }]) satisfies readonly Seen[];
+  return (table ? rowsSeen(followed.table()).items : [seenOf(followed.object)]) satisfies readonly Seen[];
 };
 
 /** What a watch refused before anything is read answers in its `message`: what to send instead. */
@@ -284,7 +284,7 @@ const goneObject = (kind: WatchedKind, change: KindChange) =>
   }) satisfies WatchedObject;
 
 /** The revision an object is served at. */
-const revisionOf = ({ object }: Seen) => Number(object.metadata.resourceVersion);
+const revisionOf = ({ metadata }: Seen) => Number(metadata.resourceVersion);
 
 /**
  * The frames of `changes`, each object they name sent once as it stands in `read`, in the order of the changes: an object changed after
@@ -336,7 +336,7 @@ export const framesOfChanges = (
   return changes.flatMap((change) => {
     if (change.change === 'DELETED') return change.name === null ? [] : gone(change);
     const found = [...(read?.objects.values() ?? [])].filter(
-      ({ object: { metadata } }) =>
+      ({ metadata }) =>
         (change.name === null || metadata.name === change.name) && (change.namespace === null || metadata.namespace === change.namespace),
     );
     if (found.length === 0 && change.name !== null && change.change === 'MODIFIED' && (change.standing || known.of(change).length > 0))
@@ -658,7 +658,7 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, kind: str
               Stream.mapEffect(({ followed, at: after }) =>
                 Effect.gen(function* () {
                   state.at = after;
-                  for (const seen of seenOf(followed, table)) {
+                  for (const seen of followedSeen(followed, table)) {
                     if (sentKeys.has(keyOf(seen))) continue;
                     sentKeys.add(keyOf(seen));
                     yield* write(frames.changed('ADDED', seen));

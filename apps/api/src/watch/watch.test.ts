@@ -25,6 +25,7 @@ import { ENDPOINTS } from '../objects/endpoints.ts';
 import { Beats } from '../layer.ts';
 import { framesOfChanges, WatchPage } from './watch.ts';
 import { framer } from './frames.ts';
+import { seenOf } from './pages.ts';
 import { sentKeys } from './sent.ts';
 import { plantAppliedFactory } from '../../test/applied-factory.ts';
 import { until, type Waiter } from '../../test/waits.ts';
@@ -459,7 +460,7 @@ test('a MODIFIED of a run the watcher was never sent is sent ADDED by a watch op
     kind: 'Run',
     metadata: { name: 'r-entered', namespace: 'default', creationTimestamp: new Date(0).toISOString(), resourceVersion: '7' },
   } as unknown as WatchedObject;
-  const read = { versions: [], objects: new Map([['default/r-entered', { object }]]), unnamed: [], at: 7 };
+  const read = { versions: [], objects: new Map([['default/r-entered', seenOf(object)]]), unnamed: [], at: 7 };
   const change: KindChange = { namespace: 'default', name: 'r-entered', change: 'MODIFIED', revision: 7, standing: true, was: null };
   const filter = { whole: false, heldBefore: () => null };
   const sent = (known: string[], holdsAll: boolean) =>

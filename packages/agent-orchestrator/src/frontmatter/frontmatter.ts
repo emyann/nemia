@@ -14,7 +14,7 @@
  * YAML with every value the same, byte for byte. A block in neither form is refused, naming its line and the fix.
  */
 import { Document, isMap, isScalar, isSeq, LineCounter, parseDocument, Scalar, stringify, YAMLSeq, type Node, type Pair } from 'yaml';
-import { NODE_KEY_FORM } from 'objects';
+import type { NODE_KEY_FORM } from 'objects';
 import { firstPiece } from '../piece/piece.ts';
 import { LIST_KEYS, refuse, NODE_KEYS, splitFrontmatter, WorkflowError } from '../step/step.ts';
 
@@ -50,18 +50,30 @@ const FORMER_LINE = /^[A-Za-z_][\w.-]*[ \t]*:/;
  */
 export const MAP_KEYS: readonly string[] = ['routes', 'route', 'checkFailurePolicy', 'checks', 'gate'];
 
-/** The forms a Workflow's spec carries as a number, a flag or a map: a key of any other form is text, or names. */
-const VALUE_FORMS: readonly string[] = ['flag', 'count', 'dollars', 'tokens', 'gate'];
+/** The step keys a Workflow's spec carries as a number, a flag or a map, by their form in objects' `NODE_KEY_FORM`. */
+type ValueKey = {
+  [K in keyof typeof NODE_KEY_FORM]: (typeof NODE_KEY_FORM)[K] extends 'flag' | 'count' | 'dollars' | 'tokens' | 'gate' ? K : never;
+}[keyof typeof NODE_KEY_FORM];
+
+/** Each `ValueKey`, one left out or one too many not compiling: any other step key is text, or names. */
+const VALUE_KEYS: Readonly<Record<ValueKey, true>> = {
+  context: true,
+  codeMode: true,
+  tracing: true,
+  remote: true,
+  deadlineSeconds: true,
+  budget: true,
+  retries: true,
+  gate: true,
+  rounds: true,
+};
 
 /**
  * Whether `key` is a step's key whose value is text or a list of names (objects' `NODE_KEY_FORM`), so a word YAML's core schema reads as
  * a boolean, a number or null, `run: "true"`, is that word: written quoted (`writtenPair`), and read so into a spec (`workflowSpecOf`).
  * @param key The key, as a file writes it.
  */
-export const isTextKey = (key: string) => {
-  const form = (NODE_KEY_FORM as Readonly<Record<string, string>>)[key];
-  return form !== undefined && !VALUE_FORMS.includes(form);
-};
+export const isTextKey = (key: string) => (NODE_KEYS as readonly string[]).includes(key) && !Object.hasOwn(VALUE_KEYS, key);
 
 const ONE_VALUE: readonly string[] = NODE_KEYS.filter((key) => !LIST_KEYS.includes(key) && !MAP_KEYS.includes(key));
 

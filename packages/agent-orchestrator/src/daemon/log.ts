@@ -106,13 +106,13 @@ export type JournalWay = { readonly back: boolean; readonly cursor: string | nul
  * @param unit The unit the daemon runs in.
  * @param way Which way the entries are read, and from which.
  */
-export const journalArgs = (unit: LogUnit, { back, cursor }: JournalWay) => [
+export const journalArgs = (unit: LogUnit, way: JournalWay) => [
   '--quiet',
   '--no-pager',
   '--all',
   '--output=json',
   '--output-fields=MESSAGE',
   `${unit.user ? '--user-unit' : '--unit'}=${unit.name}`,
-  ...(back ? ['--reverse'] : []),
-  ...(cursor === null ? [] : [`--after-cursor=${cursor}`]),
+  ...(way.back ? ['--reverse'] : []),
+  ...(way.cursor === null ? [] : [`--after-cursor=${way.cursor}`]),
 ];

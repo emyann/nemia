@@ -11,7 +11,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import path from 'node:path';
 import { Effect } from 'effect';
 import type { Command } from '../command/entry.verb.ts';
-import type { LeaseRelease } from '../daemon/daemon.ts';
+import type { LeaseRelease } from '../daemon/index.ts';
 import { daemonStanding } from '../daemon/daemon.store.ts';
 import { DEFAULT_HARNESS, remoteNameOf } from '../harness/harness.ts';
 import { asked, EngineService, tried, type TaskView } from '../runtime-client.ts';

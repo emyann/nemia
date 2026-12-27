@@ -10,6 +10,7 @@ import { Context, Effect } from 'effect';
 import { DAEMON_LOG_PAGE, type DaemonLog } from 'objects';
 import type { LogFile, LogUnit } from '../../contracts/daemon-log-place.contract.ts';
 import { checkOutputLines } from '../check-output/check-output.ts';
+import { noLogFixes } from '../fixes/index.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { filePage, tried } from '../runtime-client.ts';
 import { launchdLogs } from '../service/index.ts';
@@ -58,9 +59,8 @@ const refusedFor = (field: keyof DaemonLogQuery, message: string) =>
 /** The refusal of a daemon whose output is kept nowhere. */
 const nowhere = () =>
   new NotFound({
-    details: { causes: [{ reason: 'FieldValueNotFound', field: 'daemon.log' }] },
-    message:
-      'this daemon keeps no log: it prints to a terminal or a pipe. Start it with `nemia service install`, or let a command that needs it start it, and its log is kept.',
+    details: { causes: [{ reason: 'FieldValueNotFound', field: 'daemon.log' }], remedies: noLogFixes() },
+    message: 'this daemon keeps no log: it prints to a terminal or a pipe',
   });
 
 /** The refusal of a read asked of a process that is not the daemon, naming where the daemon `file` is. */

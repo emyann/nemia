@@ -160,10 +160,17 @@ test('the skill lists no verb named by a refused word but those pending, and no 
   );
 });
 
-/** The lines `text` lists under the command `name`'s usage line, to the next usage line or the block's end. */
+/** Whether `line` is the usage line of the command `name`, or of one whose name begins with it. */
+const opens = (line: string, name: string) => line === `  nemia ${name}` || line.startsWith(`  nemia ${name} `);
+
+/**
+ * The lines `text` lists under the command `name`'s usage line, to the next usage line or the block's end; a line of a longer name
+ * (`daemon log` for `daemon`) is that command's.
+ */
 const blockOf = (text: string, name: string) => {
   const lines = text.split('\n');
-  const at = lines.findIndex((line) => line === `  nemia ${name}` || line.startsWith(`  nemia ${name} `));
+  const longer = [...TABLE, ...CLI_VERBS].map((c) => c.name).filter((other) => other.startsWith(`${name} `));
+  const at = lines.findIndex((line) => opens(line, name) && !longer.some((other) => opens(line, other)));
   assert.notEqual(at, -1, `${name} is listed`);
   const end = lines.findIndex((line, i) => i > at && !line.startsWith('    '));
   return lines.slice(at + 1, end).join('\n');

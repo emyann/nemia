@@ -286,8 +286,8 @@ export {
   livenessWords,
   staleAfterMs,
   takeoverLine,
-} from './daemon/daemon.ts';
-export type { DaemonFile, DaemonStanding, Identity, Liveness } from './daemon/daemon.ts';
+} from './daemon/index.ts';
+export type { DaemonFile, DaemonStanding, Identity, Liveness } from './daemon/index.ts';
 export { artifactsDir, inputsDir, runId } from './record/record.store.ts';
 export { stepsOf } from './steps/steps.verb.ts';
 export { inboxDir } from './record/files.store.ts';

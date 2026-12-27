@@ -3,7 +3,7 @@
  * runs (`demandPlan`), the environment a daemon it starts is given (`daemonEnv`), and the one line it says of what it did. The command
  * line alone starts one (`ensureDaemon` in `demand.verb.ts`): the api is the daemon, and Nemia runs under it with the start turned off.
  */
-import { START_WORDS, type DaemonStanding } from '../daemon/daemon.ts';
+import { START_WORDS, type DaemonStanding } from '../daemon/index.ts';
 import { OWN_KEYS, type ServiceSystem } from '../service/index.ts';
 
 /** The setting that turns the start off for a caller: `NEMIA_DAEMON_START=off`, in Nemia's settings and in every test's process. */

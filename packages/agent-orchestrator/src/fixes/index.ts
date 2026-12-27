@@ -14,6 +14,7 @@ export {
   noCardFixes,
   noFactoryFixes,
   noHandedCardFixes,
+  noLogFixes,
   noRunFixes,
   noWorkflowFixes,
   queueCall,

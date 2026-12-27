@@ -19,6 +19,7 @@ import {
   noCardFixes,
   noFactoryFixes,
   noHandedCardFixes,
+  noLogFixes,
   noRunFixes,
   noWorkflowFixes,
   unknownRunFixes,
@@ -143,6 +144,7 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
     [["nemia start '<brief>' --label '<team=core|team=board>'"], ["nemia start '<brief>' --label '<area=core|area=board>'"]],
   ],
   "labelFixes('dev', [TEAM])": [labelFixes('dev', [TEAM]), [[]]],
+  'noLogFixes()': [noLogFixes(), [[]]],
   'cardlessFixes()': [cardlessFixes(), [["nemia inbox add '<idea>'"]]],
   "rulesFixes('dev', START_CALL)": [rulesFixes('dev', START_CALL), [['nemia factory words dev --clear-rules', "nemia start '<brief>'"]]],
   "untrustedFixes('dev', cardStartCall('fix-it'))": [

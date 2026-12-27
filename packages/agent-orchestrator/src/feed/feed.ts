@@ -37,7 +37,7 @@ import { holdWord } from '../wait/wait.ts';
 import { SLOT_WAIT } from '../cap/cap.ts';
 import { runCodes, stepAtWork, type AnswerVia, type WaitOn } from '../phase/phase.ts';
 import { openJoins } from '../joined/index.ts';
-import { takeoverLine, type DaemonStanding } from '../daemon/daemon.ts';
+import { takeoverLine, type DaemonStanding } from '../daemon/index.ts';
 import {
   DAEMON_STARTED,
   isOnce,

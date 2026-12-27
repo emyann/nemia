@@ -51,7 +51,7 @@ import { saidBeforeWord, saidWord } from '../say/say.ts';
 import { askedQuestions } from '../question/index.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import { filesGoneWords } from '../forget/prune/prune.ts';
-import { staleAfterMs, type DaemonStanding } from '../daemon/daemon.ts';
+import { staleAfterMs, type DaemonStanding } from '../daemon/index.ts';
 import type { Paused } from '../pause/pause.ts';
 import type { ConditionByHand, QueuedFor } from 'objects';
 import { joinWords } from '../joined/index.ts';

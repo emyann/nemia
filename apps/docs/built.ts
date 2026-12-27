@@ -2,7 +2,7 @@
  * What the built site must hold, read from the build that `npm run build` writes, so nothing builds the site a second time to
  * assert it: every page of the sidebar is built, no figure prints its style as an attribute, how a run lives draws its sequence,
  * and each code-drawn diagram has one home — the lifecycle the runtime's page, Nemia's machine hers, and the two layers' models the
- * model's page. Every page carries the script that counts its visits. The home page is built too, its sample run at its gate,
+ * model's page. The map page links the paths it cites to the repository. Every page carries the script that counts its visits. The home page is built too, its sample run at its gate,
  * which a reader with no script answers nothing but reads whole.
  *
  * Run as `node built.ts [dist]` after `astro build`, it names each fault and exits 1; `faultsOf` is what
@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { COUNTER } from './src/analytics.ts';
+import { REPOSITORY } from './src/landing/copy.ts';
 import { SIDEBAR } from './src/sidebar.ts';
 
 /**
@@ -27,7 +28,7 @@ const said = (page: string) => page || '/docs/';
 
 /**
  * What the site built into `dist` is wrong about, each fault worded with its fix, or nothing: a page not built, a figure whose
- * style is printed as an attribute, a missing sequence, and a code-drawn diagram drawn on other than its one page.
+ * style is printed as an attribute, a missing sequence, a map with no link to the repository, and a code-drawn diagram drawn on other than its one page.
  */
 export const faultsOf = (dist: string) => {
   const unbuilt = PAGES.filter((page) => !fs.existsSync(path.join(dist, 'docs', page, 'index.html')));
@@ -59,6 +60,9 @@ export const faultsOf = (dist: string) => {
       : [
           'the database page lists no tables: write packages/agent-orchestrator/docs/database.md again with `node packages/agent-orchestrator/test/database-schema.ts`',
         ]),
+    ...((html.get('map') ?? '').includes(`href="${REPOSITORY}/blob/main/docs/architecture.md"`)
+      ? []
+      : ['the map page links no path of the repository: list remarkRepoPaths last in the remarkPlugins of astro.config.mjs']),
     ...(figures('how-a-run-lives').length > 0 ? [] : ['how a run lives draws no sequence']),
     ...homeOf('input-required', 'runtime', 'the lifecycle'),
     ...homeOf('untrusted', 'nemia', "Nemia's machine"),

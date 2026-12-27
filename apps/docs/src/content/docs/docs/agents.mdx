@@ -159,7 +159,7 @@ mode can be no wider than the agent's. From narrowest to widest, the modes are: 
 ## Skills
 
 A skill is a folder of instructions and files for one kind of work, with a SKILL.md file at its top (this repository's
-`.claude/skills/look/SKILL.md` is one). An agent lists the skills it has (`skills`). A step can add more for its own position, but can
+[`.claude/skills/look/SKILL.md`](https://github.com/emyann/nemia/blob/main/.claude/skills/look/SKILL.md) is one). An agent lists the skills it has (`skills`). A step can add more for its own position, but can
 never remove one of the agent's. Nemia looks for a skill in this order: a `skills` folder next to the agents, then each volume of the
 factory, then your store's library, then the skills built into Nemia. The repository a run works in comes first among the volumes, the
 others follow by name, and a volume is read by its own `.claude/skills/` and then by the skills its dependencies ship (see

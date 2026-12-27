@@ -7,7 +7,7 @@
  * else `<task>`, else `$TURBO_DEFAULT$`) and the folders of the workspaces its workspace depends on, followed through `dependencies`
  * and `devDependencies` as `^transit` and `^build` follow them. So turbo's cache and CI's filter are one list. Where a job runs no turbo
  * task (`check`, `e2e`, `e2e-look`, `e2e-stories`, `contracts <leg>`), its claims are written below (`LINT_SKIPS`, `LINT_CONFIGS`,
- * `LINT_READS`, `WRITTEN`), each held by `test/due.test.ts` to what it is read off. `check`, Vite+'s `vp check`, formats, lints and
+ * `LINT_READS`, `WRITTEN`, `PROVED`), each held by `test/due.test.ts` to what it is read off. `check`, Vite+'s `vp check`, formats, lints and
  * type-checks the whole repository in one pass, so it claims every file it reads, tests included.
  *
  * `jobDueOf` is the decision, pure, and `dueOf` the decision of one claim. It fails closed: a path in `EVERYWHERE`, or a path no
@@ -88,7 +88,7 @@ export const CONTRACTS_TOOL = '$TURBO_ROOT$/tools/contracts/**';
  * visits the board, served by the api it spawns (`apps/web/test/e2e/served.ts`), whose orchestrator finds the builtin templates by
  * path; `e2e-look` runs the look's browser tests over the board's stories, and `e2e-stories` draws every story; `design-system`
  * builds the board's Design System artifact with its producer; each contracts leg proves the files `tools/contracts/legs.ts` gives it,
- * which lie in these workspaces (`test/due.test.ts` holds it); `wall-macos` walls the runtime's processes, and a step's git.
+ * which lie in these workspaces or in `PROVED` (`test/due.test.ts` holds it); `wall-macos` walls the runtime's processes, and a step's git.
  */
 export const WRITTEN: Readonly<Record<string, readonly string[]>> = {
   e2e: ['web', 'api', 'templates'],
@@ -104,6 +104,14 @@ export const WRITTEN: Readonly<Record<string, readonly string[]>> = {
   'contracts orchestrator-4': ['agent-orchestrator'],
   'contracts orchestrator-5': ['agent-orchestrator'],
   'contracts rest': ['agent-runtime', 'objects', 'api', 'cli', 'web', 'templates', 'design-system'],
+};
+
+/**
+ * The files a contracts leg proves in a workspace it does not claim whole: the contract and the file typed by it, as inputs. The docs are
+ * claimed so, since their folder is mostly pages, and a change to a page proves nothing again.
+ */
+export const PROVED: Readonly<Record<string, readonly string[]>> = {
+  'contracts rest': ['$TURBO_ROOT$/apps/docs/contracts/**', '$TURBO_ROOT$/apps/docs/src/repo-paths.ts'],
 };
 
 type Pattern = { input: string; negated: boolean; matches: (file: string) => boolean };
@@ -359,7 +367,9 @@ const writtenClaims = (root: string, workspaces: Map<string, string>) =>
           );
         return [key, { inputs: ['$TURBO_DEFAULT$'], folder, folders: dependencyFolders(root, folder) }] satisfies [string, Claim];
       }),
-      ...(key.startsWith('contracts ') ? [[key, { inputs: [CONTRACTS_TOOL], folder: '.', folders: [] }] as [string, Claim]] : []),
+      ...(key.startsWith('contracts ')
+        ? [[key, { inputs: [CONTRACTS_TOOL, ...(PROVED[key] ?? [])], folder: '.', folders: [] }] as [string, Claim]]
+        : []),
     ]),
   ] satisfies [string, Claim][];
 

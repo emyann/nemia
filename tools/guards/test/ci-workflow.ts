@@ -98,6 +98,7 @@ export type Step = {
   with?: Record<string, unknown>;
   run?: string;
   env?: Record<string, string>;
+  'continue-on-error'?: unknown;
   'timeout-minutes'?: unknown;
   'working-directory'?: string;
 };
@@ -213,9 +214,11 @@ export function targetDrift(text: string, file: string = FILE) {
 
 /**
  * A run step that reaches the network: the lockfile's install, the browser's, a release fetched by hand, a call of GitHub's CLI, a
- * push or a fetch of git, and the release tool, whose verbs call both. Every action here reaches the network.
+ * push or a fetch of git, the release tool, whose verbs call both, and `due.ts`, whose git fetches an older commit's `turbo.json` when it
+ * reads one, since the checkout leaves it out. Every action here reaches the network.
  */
-const NETWORK = /\bnpm ci\b|playwright install|\bcurl\b|(?:^|[\s;&|(])gh\s|\bgit (?:push|fetch)\b|tools\/release\/release\.ts/;
+const NETWORK =
+  /\bnpm ci\b|playwright install|\bcurl\b|(?:^|[\s;&|(])gh\s|\bgit (?:push|fetch)\b|tools\/release\/release\.ts|tools\/guards\/due\.ts/;
 
 /** Whether a step reaches the network, and so must end at a bound of its own rather than at its job's. */
 const reachesNetwork = (step: Step) => step.uses !== undefined || NETWORK.test(step.run ?? '');

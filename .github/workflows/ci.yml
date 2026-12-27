@@ -45,11 +45,19 @@ concurrency:
 # tools/guards/due.ts decides from turbo's inputs and graph, or from its own table where a job runs no turbo task; a path every job runs
 # on (the lockfile, turbo.json, this file, due.ts), a path no job claims, a dispatch, a first push and a range git cannot resolve are
 # due everywhere. Measured on PR #1030 (2026-11-19): five docs files waited 44 minutes on three runs of every job. Each job checks out
-# the whole history (due.ts diffs from the commit before this push, the pull request's base, or the merge group's base sha to its head,
-# which the shallow default has not, and a range git cannot resolve runs everything), sets up node, and asks due.ts before npm ci, which a job that is not due never pays for.
+# the commit, sets up node, and asks due.ts before npm ci, which a job that is not due never pays for.
 # Every later step is conditioned on that answer, or runs on failure() alone: a skipped step leaves the job success, so the gate's
 # whitelist below stands, and due.ts writes a line to the run's summary saying which ran and why. A workflow-level paths: would skip
 # the whole of ci, the gate with it, and its required context would never report; a job-level if: cannot reach a matrix leg.
+#
+# A checkout fetches the commit under test and the commits it descends from, and no other branch or tag. due.ts diffs from the commit
+# before this push, the pull request's base or the merge group's base, each of which the commit descends from; the shallow default has
+# none of them, and a range git cannot resolve runs everything. fetch-depth: 0 would fetch every branch and every tag besides, and
+# 2147483647 is git's own word for a depth with no end. filter: blob:none leaves out the files of the older commits, which git fetches
+# if a step asks for one: 216 MB in place of 925 on 2026-12-27. Where a job reads those files, it takes them all and says why.
+# A checkout that fails, a stalled fetch cut at its bound included, is tried once more: on 2026-12-26 one fetch of the 31 of a run stalled
+# (Actions run 52025044654) and turned ci red for a cause no change had. The second try alone decides, and a job's bound leaves room
+# for both. ci-workflow.test.ts holds each job's fetch and its second try.
 jobs:
   test:
     # The shard is empty on every leg but the orchestrator's, where it reads ' 1/2' or ' 2/2': two shards of one workspace on one node
@@ -79,10 +87,22 @@ jobs:
             node: '26.15.1'
             shard: '2/2'
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the commit
+        id: checkout
+        uses: actions/checkout@v7
+        continue-on-error: true
         timeout-minutes: 5
         with:
-          fetch-depth: 0
+          fetch-depth: 2147483647
+          # Not the templates' leg: its tests read the files of old commits (git show, git archive).
+          filter: ${{ matrix.workspace != 'templates' && 'blob:none' || '' }}
+      - name: Check out the commit, a second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: ${{ matrix.workspace != 'templates' && 'blob:none' || '' }}
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         # No cache: npm — the lockfile's own install is part of what is under test, and a cache keyed across legs hides a broken one.
@@ -98,6 +118,7 @@ jobs:
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
           LEG: ${{ matrix.workspace }}
+        timeout-minutes: 5
         run: node tools/guards/due.ts test
       - name: Give the runner a git identity
         # A runner has none, and its git init would default to master. Much of the suite makes scratch repositories; the ones that pass
@@ -150,10 +171,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the commit
+        id: checkout
+        uses: actions/checkout@v7
+        continue-on-error: true
         timeout-minutes: 5
         with:
-          fetch-depth: 0
+          fetch-depth: 2147483647
+          filter: blob:none
+      - name: Check out the commit, a second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         with:
@@ -166,6 +198,7 @@ jobs:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
+        timeout-minutes: 5
         run: node tools/guards/due.ts check
       - run: npm ci
         if: steps.due.outputs.due == 'true'
@@ -197,10 +230,21 @@ jobs:
       matrix:
         leg: [rest, orchestrator-1, orchestrator-2, orchestrator-3, orchestrator-4, orchestrator-5, observe, approval-refusal]
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the commit
+        id: checkout
+        uses: actions/checkout@v7
+        continue-on-error: true
         timeout-minutes: 5
         with:
-          fetch-depth: 0
+          fetch-depth: 2147483647
+          filter: blob:none
+      - name: Check out the commit, a second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         with:
@@ -215,6 +259,7 @@ jobs:
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
           LEG: ${{ matrix.leg }}
+        timeout-minutes: 5
         run: node tools/guards/due.ts contracts
       - run: npm ci
         if: steps.due.outputs.due == 'true'
@@ -248,10 +293,21 @@ jobs:
         # runner refuses a shard outside 1..n. ci-workflow.test.ts refuses a list that is not 1..n in order.
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the commit
+        id: checkout
+        uses: actions/checkout@v7
+        continue-on-error: true
         timeout-minutes: 5
         with:
-          fetch-depth: 0
+          fetch-depth: 2147483647
+          filter: blob:none
+      - name: Check out the commit, a second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         # No cache: npm, as the legs above.
@@ -266,6 +322,7 @@ jobs:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
+        timeout-minutes: 5
         run: node tools/guards/due.ts e2e
       - run: npm ci
         if: steps.due.outputs.due == 'true'
@@ -335,10 +392,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the commit
+        id: checkout
+        uses: actions/checkout@v7
+        continue-on-error: true
         timeout-minutes: 5
         with:
-          fetch-depth: 0
+          fetch-depth: 2147483647
+          filter: blob:none
+      - name: Check out the commit, a second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         # No cache: npm, as the legs above.
@@ -352,6 +420,7 @@ jobs:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
+        timeout-minutes: 5
         run: node tools/guards/due.ts e2e-look
       - run: npm ci
         if: steps.due.outputs.due == 'true'
@@ -398,10 +467,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the commit
+        id: checkout
+        uses: actions/checkout@v7
+        continue-on-error: true
         timeout-minutes: 5
         with:
-          fetch-depth: 0
+          fetch-depth: 2147483647
+          filter: blob:none
+      - name: Check out the commit, a second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         # No cache: npm, as the legs above.
@@ -415,6 +495,7 @@ jobs:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
+        timeout-minutes: 5
         run: node tools/guards/due.ts e2e-stories
       - run: npm ci
         if: steps.due.outputs.due == 'true'
@@ -468,10 +549,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the commit
+        id: checkout
+        uses: actions/checkout@v7
+        continue-on-error: true
         timeout-minutes: 5
         with:
-          fetch-depth: 0
+          fetch-depth: 2147483647
+          filter: blob:none
+      - name: Check out the commit, a second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         with:
@@ -484,6 +576,7 @@ jobs:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
+        timeout-minutes: 5
         run: node tools/guards/due.ts build
       - run: npm ci
         if: steps.due.outputs.due == 'true'
@@ -522,14 +615,23 @@ jobs:
     # 2026-10-19 with this very version and held no secret (docs/plan-github-ci.md, "3. What the history exposes"), so what is left to
     # watch is what arrives — and a range keeps the scan a second long instead of minutes of false positives from the history.
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      # The commits' files too, with no filter: the scan reads every line the range below adds. The range names a commit before this push,
+      # which the shallow default has not, and git refuses a range whose first end it cannot resolve.
+      - name: Check out the commit
+        id: checkout
+        uses: actions/checkout@v7
+        continue-on-error: true
         timeout-minutes: 5
         with:
-          # The whole history: the range below names a commit before this push, which the shallow default has not, and git refuses a
-          # range whose first end it cannot resolve.
-          fetch-depth: 0
+          fetch-depth: 2147483647
+      - name: Check out the commit, a second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
       - name: Download gitleaks and check it against its release's sha256
         timeout-minutes: 5
         # A pinned download in a run step, never a third party's action: nothing of theirs runs with this token, and the version and
@@ -686,7 +788,7 @@ jobs:
           if [ "$found" -ne 0 ]; then
             echo "ci: gitleaks could not scan $range (exit $found), so this push's commits were not read for a secret - and no secret" >&2
             echo "ci: was found. Check that the range's first end resolves in this checkout: a force-push leaves a before that is gone," >&2
-            echo "ci: a root commit has no ~1, and the checkout above must keep fetch-depth: 0." >&2
+            echo "ci: a root commit has no ~1, and the checkout above must keep its fetch-depth." >&2
             exit 1
           fi
 
@@ -699,10 +801,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the commit
+        id: checkout
+        uses: actions/checkout@v7
+        continue-on-error: true
         timeout-minutes: 5
         with:
-          fetch-depth: 0
+          fetch-depth: 2147483647
+          filter: blob:none
+      - name: Check out the commit, a second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         # No cache: npm, as the legs above.
@@ -716,6 +829,7 @@ jobs:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
+        timeout-minutes: 5
         run: node tools/guards/due.ts design-system
       - run: npm ci
         if: steps.due.outputs.due == 'true'
@@ -766,10 +880,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the commit
+        id: checkout
+        uses: actions/checkout@v7
+        continue-on-error: true
         timeout-minutes: 5
         with:
-          fetch-depth: 0
+          fetch-depth: 2147483647
+          filter: blob:none
+      - name: Check out the commit, a second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         with:
@@ -784,6 +909,7 @@ jobs:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
+        timeout-minutes: 5
         run: node tools/guards/due.ts guards
       - run: npm ci
         if: steps.due.outputs.due == 'true'
@@ -802,10 +928,21 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the commit
+        id: checkout
+        uses: actions/checkout@v7
+        continue-on-error: true
         timeout-minutes: 5
         with:
-          fetch-depth: 0
+          fetch-depth: 2147483647
+          filter: blob:none
+      - name: Check out the commit, a second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
       - uses: actions/setup-node@v7
         timeout-minutes: 5
         with:
@@ -818,6 +955,7 @@ jobs:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
+        timeout-minutes: 5
         run: node tools/guards/due.ts wall-macos
       - run: npm ci
         if: steps.due.outputs.due == 'true'

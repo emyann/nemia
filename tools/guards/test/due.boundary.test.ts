@@ -145,6 +145,16 @@ test('a pull request touching only a web source is not due the guards, and one t
   assert.equal(guards(root, { GITHUB_EVENT_NAME: 'pull_request', BASE: first, HEAD_SHA: flow }).output, 'due=true\n');
 });
 
+test('a file moved out of a folder the guards read is due the guards', () => {
+  const { root } = planted();
+  const before = commit(root, 'workflows/moved.md');
+  fs.mkdirSync(path.join(root, 'apps/web/src'), { recursive: true });
+  git(root, 'mv', 'workflows/moved.md', 'apps/web/src/moved.md');
+  git(root, 'commit', '-q', '-m', 'move');
+  const after = git(root, 'rev-parse', 'HEAD');
+  assert.equal(guards(root, { GITHUB_EVENT_NAME: 'push', BEFORE: before, GITHUB_SHA: after }).output, 'due=true\n');
+});
+
 test("a branch's first push, whose before is all zeros, is due", () => {
   const { root } = planted();
   const after = commit(root, 'apps/web/src/x.tsx');

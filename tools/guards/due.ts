@@ -21,10 +21,13 @@
  *
  * - its first argument, the job, and `LEG`, the leg of a matrix job, when set: the key is `<job> <leg>`;
  * - `GITHUB_EVENT_NAME`: `pull_request`, `push` or `merge_group`; any other event is due;
- * - `BASE` and `HEAD_SHA` on a pull request: `git diff --name-only BASE...HEAD_SHA`;
- * - `GROUP_BASE` and `GROUP_HEAD` on a merge group: `git diff --name-only GROUP_BASE..GROUP_HEAD`;
- * - `BEFORE` and `GITHUB_SHA` on a push: `git diff --name-only BEFORE..GITHUB_SHA`;
+ * - `BASE` and `HEAD_SHA` on a pull request: `git diff --name-only --no-renames BASE...HEAD_SHA`;
+ * - `GROUP_BASE` and `GROUP_HEAD` on a merge group: `git diff --name-only --no-renames GROUP_BASE..GROUP_HEAD`;
+ * - `BEFORE` and `GITHUB_SHA` on a push: `git diff --name-only --no-renames BEFORE..GITHUB_SHA`;
  * - `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY`: the files the answer is appended to; unset, the answer is only printed.
+ *
+ * `--no-renames`, so a file moved out of a folder names the folder it left too, and git compares names alone: looking for a rename reads
+ * the files themselves, which the checkout of `ci.yml` leaves out for older commits.
  *
  * A missing or malformed sha, an all-zero `BEFORE` (a branch's first push) and a range git cannot resolve are due. No job, a key no
  * claim holds, and an input of a shape it does not read are refused, and the process exits 1 having appended nothing: it never guesses
@@ -424,7 +427,11 @@ const decide = (root: string, env: NodeJS.ProcessEnv, key: string) => {
   if ('none' in range) return { due: true, why: `${range.none}: running every job` };
   let out: string;
   try {
-    out = execFileSync('git', ['diff', '--name-only', range.range], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    out = execFileSync('git', ['diff', '--name-only', '--no-renames', range.range], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
   } catch {
     return {
       due: true,

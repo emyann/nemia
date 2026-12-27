@@ -165,7 +165,9 @@ and forgetting to wire it in:
   rather than by a fence a checkout could edit.
 - **Each job runs its work only when the change reaches what it checks.** Measured on PR #1030 (run nz52, 2026-11-19): five docs
   files waited 44 minutes on three runs of all 35 jobs, the long pole a cold `contracts rest` at 18.7 minutes for a change that touched
-  no contract and no source. So every job but the gate and gitleaks checks out the whole history, sets up node and asks
+  no contract and no source. So every job but the gate and gitleaks checks out the commit with the
+  commits it descends from (no other branch or tag, and the older commits' files only where a job reads them), tried once more where it
+  fails, sets up node and asks
   `node tools/guards/due.ts <job>` (a matrix leg's key `<job> <leg>`, its leg as env `LEG`) before `npm ci`, and every later step is
   conditioned on its answer: a job that is not due ends `success` having installed nothing, so the gate's whitelist stands unchanged and
   `ci` still reports on every event — a workflow-level `paths:` would skip the gate with the rest, and a job-level `if:` cannot reach a

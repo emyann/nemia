@@ -23,8 +23,8 @@ export const ANSWER_MODES: readonly AnswerMode[] = ['continue', 'fresh'];
 
 /** Each of them, as an answer offers it. */
 export const MODES: Record<AnswerMode, string> = {
-  continue: 'continue its session',
-  fresh: 'a new session',
+  continue: 'Continue its session',
+  fresh: 'A new session',
 };
 
 /**

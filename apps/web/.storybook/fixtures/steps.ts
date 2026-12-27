@@ -279,7 +279,7 @@ export const toldInLayers = (step: StepView) => ({
     custom: '### Mine\n\nBe terse.',
     factory: '# The rules\n\n## Git\n\nNever push.',
     agentSkills: [],
-    policy: '### true — on GitHub\n\nOpen the pull request.\n\n#### Either way\n\nMerge the base.',
+    policy: '### On GitHub\n\nOpen the pull request.\n\n#### Either way\n\nMerge the base.',
     addedSkills: [],
     fence: [],
     task: null,

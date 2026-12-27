@@ -19,7 +19,7 @@ export default {
   /**
    * One step, one head, at every size: a step of the first run in flight with a bar on Runs, read as the glance its bar shows (M),
    * in the panel beside the run and on its own page. Its word, its state's tag, is the same at all
-   * three, and its spend the same in each.
+   * three, and its spend the same in each, a tile's words opening on a capital.
    */
   name: 'step-sizes',
   route: '/runs',
@@ -54,7 +54,7 @@ export default {
       spend: await words(inBar, '[data-tile="spent"], [data-tile="cost"]', 'and its spend'),
     };
     const tags = [m.tag, ledger.tag, barred.tag];
-    const bare = (text: string) => text.replace(/\s+/g, '');
+    const bare = (text: string) => text.replace(/\s+/g, '').toLowerCase();
     const spends = [ledger.spend, barred.spend];
     if (new Set(tags).size !== 1 || new Set(spends).size !== 1 || !bare(ledger.spend).includes(bare(m.spend)))
       throw new Refused(

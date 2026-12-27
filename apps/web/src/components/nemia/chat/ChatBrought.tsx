@@ -38,7 +38,7 @@ export function ChatBrought({ run: id, step: name }: { run: string; step: string
       {step ? (
         <Part part={part} run={run} step={step} />
       ) : (
-        <p data-no-step className="text-body-medium text-yours">
+        <p data-no-step className="text-body-medium text-on-surface-variant">
           {titleOf(run)} has no step named {name}.
         </p>
       )}

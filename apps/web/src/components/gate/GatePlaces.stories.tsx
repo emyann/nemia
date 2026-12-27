@@ -86,7 +86,7 @@ export const BudgetsNotMeasured: Story = {
   },
 };
 
-export const BudgetsNotMeasuredNarrow: Story = narrow({ budgets: budgets(false) });
+export const BudgetsNotMeasuredNarrow: Story = { ...narrow({ budgets: budgets(false) }), play: BudgetsNotMeasured.play };
 
 /** Try 2, which a person's answer asked for: the answer is one line, and opens whole. */
 export const EarlierAnswer: Story = {

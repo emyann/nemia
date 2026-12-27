@@ -3,7 +3,7 @@
  * step's gate (`Gate`), which says itself what it asks; else headed `Waits on you` with its line, over the form that answers it — the
  * asking step's part at M, with its answer or its Continue, the one filled action — or, for a decision with no step, what there is to
  * decide. Any further ask follows as a line that shows its step in the frame's bar, one that is sent among them. Where every ask is sent
- * and the run has not picked them up, each one's button greyed (`SentAsk`), in a frame that waits on nobody. Nothing for a run that asks
+ * and the run has not picked them up, each says so (`SentAsk`), in a frame that waits on nobody. Nothing for a run that asks
  * nothing.
  */
 import { useQuery } from '@tanstack/react-query';
@@ -61,7 +61,7 @@ function Said({ view, ask, elsewhere }: { view: RunDetail; ask: ReturnType<typeo
   );
 }
 
-/** A run whose every ask is sent: each in its place, greyed, in a frame that waits on nobody. */
+/** A run whose every ask is sent: each in its place, in a frame that waits on nobody. */
 function Sents({ run }: { run: RunDetail }) {
   return (
     <section aria-label="Sent" data-run-ask="sent" className="space-y-2">

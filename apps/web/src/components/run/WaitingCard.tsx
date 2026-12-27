@@ -6,7 +6,7 @@ import { waitActionOf } from '@/lib/waitAction';
 import { waitOf } from '@/lib/runWords';
 import { sentOf } from '@/lib/sent';
 import { ANY_WAIT, OPENS } from '@/lib/words';
-import { SentPress } from '../gate/SentAsk';
+import { SentWord } from '../gate/SentAsk';
 import { WaitAction } from './ApproveModal';
 import { previewBar } from '../step/StepPreview';
 import { CopyId, CutButton, CutFrame, CutTag, Run, TextLink } from '../look';
@@ -75,11 +75,10 @@ function UnjudgedCard({ run }: { run: UnjudgedRun }) {
 
 /**
  * A waiting run judged: the run part at lg (`Run`), each node of its graph a button that opens its step's sheet. Where nothing of it waits
- * any more but an ask that is sent, that ask's button, greyed, stands where its action was.
+ * any more but an ask that is sent, that it is sent stands where its action was.
  */
 function JudgedCard({ run, among, asOf }: { run: WaitingRun; among: readonly ListedRun[]; asOf: Date }) {
   const wait = waitActionOf(waitOf(run));
-  const [sent] = sentOf(run);
-  const action = wait ? <WaitAction run={run} action={wait} /> : sent ? <SentPress sent={sent} /> : undefined;
+  const action = wait ? <WaitAction run={run} action={wait} /> : sentOf(run).length > 0 ? <SentWord /> : undefined;
   return <Run run={run} size="lg" asOf={asOf} among={among} wrap={previewBar(run, asOf)} action={action} className="h-full" />;
 }

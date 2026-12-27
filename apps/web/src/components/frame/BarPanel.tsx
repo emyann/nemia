@@ -132,13 +132,10 @@ export function BarPanel({
       data-bar={open ? barValue(open) : undefined}
       className={cn('flex min-w-0 flex-col text-body-medium text-on-surface outline-none', hue ? 'h-full' : FILLS)}
     >
-      <div className="flex items-start gap-2 border-b p-4">
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <h2 id={heading} className="font-heading text-title-medium text-on-surface">
-            {title}
-          </h2>
-          {description && <div className="text-on-surface-variant">{description}</div>}
-        </div>
+      <div className="flex flex-wrap items-start gap-x-2 gap-y-0.5 border-b p-4">
+        <h2 id={heading} className="min-w-0 flex-1 font-heading text-title-medium break-words text-on-surface">
+          {title}
+        </h2>
         {actions}
         {page && (
           <RouterLinkButton {...page} variant="outlined" size="xsmall" className="shrink-0">
@@ -146,6 +143,7 @@ export function BarPanel({
           </RouterLinkButton>
         )}
         <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={close} className="shrink-0" />
+        {description && <div className="w-full min-w-0 break-words text-on-surface-variant">{description}</div>}
       </div>
       <div data-bar-body className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
         {children}

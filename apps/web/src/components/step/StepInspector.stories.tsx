@@ -55,13 +55,15 @@ export const CutText: Story = {
   },
 };
 
-/** A step at work: nothing handed out yet, its state in a line, and the way to its session. */
+/** A step at work: nothing handed out yet, its state said once, in the bar's tag, and the way to its session once. */
 export const Running: Story = {
   args: { place: 'running', height: 1000 },
   parameters: { at: panelAt('implement') },
   play: async ({ canvas, canvasElement }) => {
     await expect(viewDrawn(canvasElement)).toBe('state');
     await expect(canvas.queryAllByRole('radio', { checked: true })).toHaveLength(0);
+    await expect(canvas.getAllByRole('link', { name: 'Open the session' })).toHaveLength(1);
+    await expect(canvas.getAllByText(canvasElement.querySelector('[data-step-tag]')!.textContent)).toHaveLength(1);
     await panelFits(canvasElement);
   },
 };
@@ -78,7 +80,7 @@ export const AtItsGate: Story = {
 /** The same over a phone's window. */
 export const AtItsGateNarrow: Story = { ...AtItsGate, args: { place: 'gate', width: 304, height: 2300 } };
 
-/** Its question answered in the view, which the gate's own row brings up, then sent by the panel's press. */
+/** Its question answered in the view, which the gate's own row brings up, then sent by the panel's press: the bar's word says so. */
 export const AnsweredAtItsGate: Story = {
   args: { place: 'gate', height: 800 },
   tags: ['network'],
@@ -96,6 +98,12 @@ export const AnsweredAtItsGate: Story = {
     await userEvent.click(optionIn(canvasElement, 'Everything'));
     await userEvent.click(press);
     await waitFor(() => expect(gateSent.approve).toMatchObject({ answers: [{ question: KEEP.title, chose: ['Everything'] }] }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-step-tag]'), 'nobody waits on you any more').toHaveTextContent('sent'));
+    await expect(canvasElement.querySelectorAll('[data-option]').length, 'what was asked is still read').toBeGreaterThan(0);
+    await expect(
+      [...canvasElement.querySelectorAll('[data-step-main] :is(input, textarea, [data-add-words])')],
+      'and nothing of it is left to answer',
+    ).toEqual([]);
     await settled(canvasElement);
     await panelFits(canvasElement);
   },
@@ -106,7 +114,7 @@ export const NoAgent: Story = {
   args: { place: 'command', height: 900 },
   parameters: { at: panelAt('land') },
   play: async ({ canvas, canvasElement }) => {
-    await expect(canvas.getByRole('heading', { name: 'exit 1: the branch does not hold its base' })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'Exit 1: the branch does not hold its base' })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: 'Open the session' })).toBeNull();
     await panelFits(canvasElement);
   },

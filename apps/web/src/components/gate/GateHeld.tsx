@@ -49,7 +49,10 @@ export function gateCounts(step: StepView) {
 /** What the person has answered of the gate's files. */
 export type FileAnswers = ReturnType<typeof useFileAnswers>;
 
-/** What hears a person's answers; none for a viewer who may not answer the gate, who reads what it asks. */
+/**
+ * What hears a person's answers; none for a viewer who may not answer the gate, and none once the api has taken an answer: what it asks
+ * is read then.
+ */
 export type Hears = {
   onChanges: (unchecked: Unchecked, accepted: Unchecked) => void;
   onAmounts: (next: Amounts) => void;
@@ -143,7 +146,7 @@ function useGate(run: RunDetail, step: StepView) {
     },
     owed,
     hears:
-      owed.may === 'yes'
+      owed.may === 'yes' && sending.taken === null
         ? {
             onChanges: (no, yes) => {
               setUnchecked(no);
@@ -164,6 +167,15 @@ export function useHeldGate() {
   const held = useContext(Held);
   if (held === null) throw new Error('Draw a gate inside GateHeld.');
   return held;
+}
+
+/**
+ * Whether the api has taken an answer to the gate of `step` that the run, as it was last read, does not say yet; no outside a gate held.
+ * @param step The step's name.
+ */
+export function useGateTaken(step: string) {
+  const held = useContext(Held);
+  return held !== null && held.step.name === step && held.sending.taken !== null;
 }
 
 /** The state of one step's gate, given to what is under it. */
@@ -312,6 +324,6 @@ export const takenOf = (
   taken: { approved: number } | { asked: { try: number; stopFirst: boolean }; step: string } | { try: number; step: string },
   step: string,
 ) => {
-  if ('approved' in taken) return { named: step, said: `approved try ${taken.approved}` };
+  if ('approved' in taken) return { named: step, said: `is approved, try ${taken.approved}. The run picks it up next.` };
   return { named: taken.step, said: askedSaid('asked' in taken ? taken.asked : { try: taken.try, stopFirst: false }) };
 };

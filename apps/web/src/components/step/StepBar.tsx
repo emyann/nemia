@@ -8,7 +8,9 @@ import { titleOf } from '@/lib/factory';
 import { hueOfStep } from '@/lib/stepPart';
 import { BarPanel } from '../frame/BarPanel';
 import { RunGone } from '../run/RunGone';
+import { Answered } from '../gate/Ask';
 import { StepInspector } from './StepInspector';
+import { useAnswered } from './useAnswered';
 import { StateTag } from './part/PartHead';
 import { headOf } from '@/lib/stepPart';
 import { useNow } from '@/lib/useNow';
@@ -30,7 +32,8 @@ export function StepBar({ run: id, step: name }: { run: string; step: string }) 
 /**
  * The bar of the step `name` of the run `id`, as `run` was last read and `error` its read's failure, if any: the whole bar is a cut frame
  * in the step's hue, its state word and Open beside Close, and its body the step. It is mounted by its run and step, so a bar moved to
- * another step, or back, shows that step's first view from its top, and takes the focus as it does when it opens.
+ * another step, or back, shows that step's first view from its top, and takes the focus as it does when it opens. Its hue and its state
+ * word say an answer sent from it at once (`useAnswered`).
  * @param props.id The run's id.
  * @param props.name The step's name.
  * @param props.run The run, as it was last read; undefined while it is read.
@@ -52,15 +55,18 @@ export function StepPanel({
 }) {
   const ticking = useNow(30_000);
   const step = run?.steps.find((s) => s.name === name);
+  const { shown, onAnswered } = useAnswered(run, name);
   return (
     <BarPanel
       key={`${id}/${name}`}
       title={name}
       description={run ? titleOf(run) : id}
-      hue={run && step ? hueOfStep(run, name) : 'none'}
-      actions={run && step ? <StateTag head={headOf({ run, step: name, now: now ?? new Date(ticking) })} /> : undefined}
+      hue={shown && step ? hueOfStep(shown, name) : 'none'}
+      actions={shown && step ? <StateTag head={headOf({ run: shown, step: name, now: now ?? new Date(ticking) })} /> : undefined}
     >
-      <StepBody id={id} name={name} run={run} error={error} now={now} />
+      <Answered.Provider value={onAnswered}>
+        <StepBody id={id} name={name} run={run} error={error} now={now} />
+      </Answered.Provider>
     </BarPanel>
   );
 }
@@ -74,7 +80,7 @@ function StepBody({ id, name, run, error, now }: { id: string; name: string; run
   const step = run.steps.find((s) => s.name === name);
   if (!step) {
     return (
-      <p data-no-step className="text-body-medium text-yours">
+      <p data-no-step className="text-body-medium text-on-surface-variant">
         {titleOf(run)} has no step named {name}.
       </p>
     );

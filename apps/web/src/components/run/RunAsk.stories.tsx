@@ -117,24 +117,21 @@ export const AskedForAgain: Story = {
   render: ({ width }) => <ReadAgain width={width} />,
 };
 
-/** The gate's place once its approval is sent: the step, its one word, and Approve greyed with the look's wait, which takes no press. */
+/** The gate's place once its approval is sent: the step, its one word and what happens next, and nothing to press. */
 export const Sent: Story = {
   args: { run: APPROVED, width: 640 },
   play: async ({ canvas, canvasElement }) => {
-    const button = canvas.getByRole('button', { name: /^Approve .*, sent$/ });
-    await expect(button).toBeDisabled();
-    await expect(button.querySelector('[data-pending]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-sent-ask]')).toBeVisible();
     await expect(canvasElement.querySelector('[data-gate-place]'), 'no gate left to press').toBeNull();
-    await expect(canvas.getAllByRole('button')).toHaveLength(1);
+    await expect(canvas.queryByRole('button')).toBeNull();
   },
 };
 
-/** The same in a narrow column: its button under its words. */
+/** The same in a narrow column. */
 export const SentNarrow: Story = {
   args: { run: APPROVED, width: 328 },
   play: async ({ canvas, canvasElement }) => {
-    const button = canvas.getByRole('button', { name: /^Approve .*, sent$/ });
-    await expect(button).toBeDisabled();
+    await expect(canvas.queryByRole('button')).toBeNull();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };

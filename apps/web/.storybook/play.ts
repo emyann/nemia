@@ -230,3 +230,21 @@ export async function waitingStepSeen(root: HTMLElement, step: string) {
     await expect(at.right, `${part} ends clear of the edge`).toBeLessThanOrEqual(right);
   }
 }
+
+/**
+ * The boxes around `part`, up to `root`, that cut some of it off: each that hides what overflows it, or is clipped, and ends before the
+ * part does.
+ * @param part What is to stand whole.
+ * @param root Where to stop, itself not read.
+ */
+export const cutting = (part: Element, root: Element) => {
+  const at = part.getBoundingClientRect();
+  const found: Element[] = [];
+  for (let box = part.parentElement; box !== null && box !== root; box = box.parentElement) {
+    const { overflowX, overflowY, clipPath } = getComputedStyle(box);
+    if (overflowX === 'visible' && overflowY === 'visible' && clipPath === 'none') continue;
+    const edge = box.getBoundingClientRect();
+    if (at.left < edge.left || at.right > edge.right || at.top < edge.top || at.bottom > edge.bottom) found.push(box);
+  }
+  return found;
+};

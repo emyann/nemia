@@ -83,7 +83,7 @@ export default {
       `an answer box for ${FAKE.blocked}, which asks, in what its part asks of you`,
     );
     await expectVisible(answer.getByRole('button', { name: 'Answer and continue' }), 'and its button');
-    await expectVisible(answer.getByRole('radio', { name: /^a new session/ }), 'a new session as an option to the nudge');
+    await expectVisible(answer.getByRole('radio', { name: /^A new session/ }), 'a new session as an option to the nudge');
     const fixes = (await openedPart(page, FAKE.refused)).locator(`[data-part-asks] [data-fixes="${FAKE.refused}"]`);
     await expectVisible(fixes.locator('[data-fix-press]').first(), `a fix to press for ${FAKE.refused}, whose check refused`);
     await expectCount(fixes.locator('[data-offer]'), 0, 'and no form of the page beside the fixes');

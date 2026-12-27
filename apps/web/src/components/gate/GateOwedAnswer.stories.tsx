@@ -131,7 +131,7 @@ export const AcceptAllSent: Story = {
     await left(canvasElement, 0);
     await saysPress(canvasElement, 'Approve');
     await userEvent.click(pressIn(canvasElement));
-    await taken(canvasElement, /approved try 1/);
+    await taken(canvasElement, /approved, try 1/);
     await expect(gateSent.approve).toEqual({
       files: [OWED.home, OWED.font].map(({ path, content }) => ({ path, content, answer: 'accept' })),
     });
@@ -158,7 +158,7 @@ export const SentBackWhole: Story = {
     const gate = gateIn(canvasElement);
     await userEvent.click(gate.getByRole('button', { name: 'Send back' }));
     await userEvent.type(await gate.findByRole('textbox', { name: 'What to change' }), 'Draw them again.');
-    await expect(gate.queryByRole('radio', { name: 'a new session' })).toBeNull();
+    await expect(gate.queryByRole('radio', { name: 'A new session' })).toBeNull();
     await userEvent.click(gate.getByRole('button', { name: 'Send it back' }));
     await taken(canvasElement, /try 2 asked/);
     await expect(gateSent.approve).toEqual({

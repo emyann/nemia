@@ -779,7 +779,9 @@ test("a step's detail says what a step used and what it cost beside its sessions
   );
   const html = await detailOf(run, unfiledStep);
   assert.match(html, /<p [^>]*data-unfiled="true"[^>]*>not filed yet<\/p>/, 'said once');
-  assert.match(html, /<p[^>]*>No spec:/, 'and what its spec says still below: none, on this fixture');
+  assert.doesNotMatch(html, /No spec:/, 'and its own words below, never that it has none beside them');
+  const wordless = await detailOf(run, { ...unfiledStep, body: null });
+  assert.match(wordless, /<p[^>]*>No spec:/, 'with no words either, it says there is no spec');
   const gated = await detailOf({ ...run, waitingOnYou: [] }, { ...unfiledStep, approve: 'approve implement' });
   assert.match(gated, /<p [^>]*data-unfiled="true"[^>]*>not filed yet: it waits at its gate<\/p>/, 'at its gate, it says so');
 });
@@ -1738,7 +1740,7 @@ const LAYERS: StepLayers = {
 
 /** `Told` drawn as a server draws it, the fold open as a person opens it. */
 const toldMarkup = (props: { told: string | null; layers: StepLayers | null; filed: boolean }) =>
-  renderToStaticMarkup(createElement(Told, props));
+  renderToStaticMarkup(createElement(Told, { ...props, open: true }));
 
 test('what a step was told is drawn by layer, in the order it reads them, each skill under the layer that gives it, and the brief whole never', () => {
   const html = toldMarkup({ told: 'Write the note.\n\n## What was asked for\n\nA note.', layers: LAYERS, filed: true });
@@ -1816,7 +1818,7 @@ test('the task is drawn in its parts: its text, and each run it was handed a blo
     { kind: 'from', run: 'probe-b2', asked: 'Measure the cache.', body: 'Not landed, not judged.', how: 'read' },
     { kind: 'from', run: 'old-c3', asked: '', body: 'An older section.' },
   ];
-  const html = await routedWith(createElement(Told, { told: null, layers: LAYERS, parts, filed: true }));
+  const html = await routedWith(createElement(Told, { told: null, layers: LAYERS, parts, filed: true, open: true }));
   const task = html.slice(html.indexOf('data-layer="task"'));
   assert.ok(task.indexOf('Do the work.') < task.indexOf('data-from-run="cache-a1"'), 'in the order the task has them');
   const block = (run: string) => new RegExp(`<section data-from-run="${run}"[\\s\\S]*?</section>`).exec(task)?.[0] ?? '';
@@ -1870,7 +1872,7 @@ const HEADED: StepLayers = {
   instructions: '## Your role\n\nYou are the writer.\n\n### Its traps\n\nNone.',
   custom: '### Mine\n\nBe terse.',
   factory: '# The rules\n\n## Git\n\nNo push.',
-  policy: '### true — on GitHub\n\nOpen the pull request.',
+  policy: '### On GitHub\n\nOpen the pull request.',
 };
 
 test('what a step was told keeps its headings in order under the heading it sits beneath, whatever depth each layer writes its own at', async () => {
@@ -1879,7 +1881,7 @@ test('what a step was told keeps its headings in order under the heading it sits
     { kind: 'from', run: 'cache-a1', asked: 'Build the cache.', body: '### Its work\n\nIt built the cache.', how: 'waited' },
     { kind: 'from', run: 'old-c3', asked: '', body: 'An older section.' },
   ];
-  const run = await routedWith(createElement(Told, { told: null, layers: HEADED, parts, filed: true }));
+  const run = await routedWith(createElement(Told, { told: null, layers: HEADED, parts, filed: true, open: true }));
   const levels = headingLevels(run);
   assert.equal(levels[0], 4, "on a run's part, under its h3s, each layer is an h4");
   assert.deepEqual(skipped([3, ...levels]), [], 'no level skipped under the part');

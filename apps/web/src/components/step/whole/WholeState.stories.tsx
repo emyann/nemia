@@ -8,12 +8,12 @@ import { WholeState } from './WholeState';
 /** What a story draws: the place the step stands in, and the width of the region. */
 type Args = { place: keyof typeof PAGES; width: number };
 
-/** Where a step stands, in place of a closeout it has not given. */
+/** What there is to say of a step beside its state, in place of a closeout it has not given. */
 const meta: Meta<Args> = {
   title: 'Run/StepState',
   args: { place: 'checking', width: 784 },
   parameters: { at: stepAt('land') },
-  render: (args) => <Region {...args} draw={(at) => <WholeState {...at} title={null} />} />,
+  render: (args) => <Region {...args} draw={(at) => <WholeState {...at} title={null} headed />} />,
 };
 export default meta;
 
@@ -26,6 +26,8 @@ export const NoCloseout: Story = {
   parameters: { at: stepAt('implement') },
   play: async ({ canvas, canvasElement, userEvent }) => {
     await expect(viewDrawn(canvasElement)).toBe('state');
+    await expect(canvasElement.querySelector('[data-step-main]'), 'nothing to say takes no room').not.toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'Open the session' }), 'no session is filed yet').toBeNull();
     await expect(canvasElement.querySelector('[data-plate-side="out"] [data-chip]')).toBeNull();
     await userEvent.click(canvas.getByRole('radio', { name: /spec/ }));
     await waitFor(() => expect(lineOver(canvasElement)).toContain('from design'));
@@ -52,8 +54,9 @@ export const EarlierTry: Story = {
   args: { place: 'doneAgain', width: 1152 },
   render: (args) => <WholePage {...args} viewer="owner" />,
   play: async ({ canvas, canvasElement }) => {
-    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('exit 1: the branch does not hold its base');
+    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Exit 1: the branch does not hold its base');
     await expect(canvasElement.querySelector('[data-step-state]')).toHaveAttribute('data-step-state', 'failed');
-    await expect(canvasElement).not.toHaveTextContent('exit 0: merged');
+    await expect(canvasElement.querySelector('[data-state-word]')).toHaveTextContent('Try 1: failed');
+    await expect(canvasElement).not.toHaveTextContent(/exit 0: merged/i);
   },
 };

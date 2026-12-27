@@ -176,8 +176,7 @@ const PHONE = { width: 390, height: 844 };
 async function expectRules(page: Page) {
   await goto(page, `/runs/${LAYERED.ruled}`);
   const write = await sectionOf(page, 'write');
-  const fold = write.locator('details[data-told]');
-  await fold.locator('summary').click();
+  const fold = await openFold(write, 'told');
   const layers = ['instructions', 'custom', 'folder', 'factory', 'policy', 'task'];
   await expectCount(fold.locator('[data-layer]'), layers.length, 'six layers, in a factory that kept rules');
   const drawn = await fold.locator('[data-layer]').evaluateAll((all) => all.map((el) => el.getAttribute('data-layer')));
@@ -192,8 +191,7 @@ async function expectRules(page: Page) {
     ['the custom instructions', LAYERED.custom],
     ['the policy', LAYERED.policySays],
   ]);
-  const review = (await sectionOf(page, 'review')).locator('details[data-told]');
-  await review.locator('summary').click();
+  const review = await openFold(await sectionOf(page, 'review'), 'told');
   await expectCount(review.locator('[data-layer="factory"]'), 0, 'a step with no agent froze no rules of its own');
   await expectCount(review.locator('[data-layer="folder"]'), 1, "and is told the folder's files all the same");
   await settled(page);
@@ -224,11 +222,11 @@ export default {
       records.push(written(LAYERED.ruled, LAYERED.rules));
       await goto(page, `/runs/${LAYERED.id}`);
       const write = await sectionOf(page, 'write');
-      const fold = write.locator('details[data-told]');
-      await expectVisible(fold.locator('summary', { hasText: 'Would be told' }), "write's fold: a step not filed yet");
+      const fold = write.locator('[data-told]');
+      await expectVisible(fold.getByRole('button', { name: 'Would be told' }), "write's fold: a step not filed yet");
       await settled(page);
       await photograph(write, path.join(OUT, `told-layers-closed-${await themeOf(page)}.png`));
-      await fold.locator('summary').click();
+      await openFold(write, 'told');
       const layers = ['instructions', 'custom', 'folder', 'policy', 'task'];
       await expectCount(fold.locator('[data-layer]'), layers.length, "five layers: the run froze no factory's rules, and none is drawn");
       const drawn = await fold.locator('[data-layer]').evaluateAll((all) => all.map((el) => el.getAttribute('data-layer')));
@@ -276,8 +274,7 @@ export default {
         ['the policy', LAYERED.policySays],
       ]);
 
-      const review = (await sectionOf(page, 'review')).locator('details[data-told]');
-      await review.locator('summary').click();
+      const review = await openFold(await sectionOf(page, 'review'), 'told');
       await expectVisible(review.getByText('No agent; its own words only.', { exact: false }), 'review has no agent');
       await expectCount(review.locator('[data-layer="instructions"], [data-layer="custom"]'), 0, "and so no agent's layer");
       await expectCount(
@@ -294,9 +291,10 @@ export default {
 
       await goto(page, `/runs/${LAYERED.unfrozen}`);
       const whole = await sectionOf(page, 'write');
+      const spec = await openFold(whole, 'spec');
       await expectVisible(
-        whole.locator('[data-markdown]:not([data-told] *)', { hasText: LAYERED.folderSays }),
-        'a record that froze no layers still draws its body',
+        spec.locator('[data-markdown]:not([data-told] *)', { hasText: LAYERED.folderSays }),
+        'a record that froze no layers still draws its body, in its spec',
       );
       await expectCount(whole.locator('[data-layer]'), 0, 'and no layer, since none was frozen');
       await settled(page);

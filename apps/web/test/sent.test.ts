@@ -1,6 +1,6 @@
 /**
- * A step whose answer is sent and not picked up (`pendingAsk`), read by each place that offered its act: its state, the verb its greyed
- * button keeps, what the row and the waiting bar say, and that nothing is offered of it any more. That it is served, and until when, is
+ * A step whose answer is sent and not picked up (`pendingAsk`), read by each place that offered its act: its state, what the
+ * row and the waiting bar say, and that nothing is offered of it any more. That it is served, and until when, is
  * the api's (`apps/api/src/asks/pending.test.ts`).
  */
 import { describe, test } from 'vitest';
@@ -30,21 +30,6 @@ const sentTo = (word: Word, act: PendingAsk['act'], extra: Partial<RunView> = {}
   }) satisfies RunView;
 
 describe('a step whose answer is sent', () => {
-  test.each<[Word, PendingAsk['act'], string]>([
-    ['awaiting approval', 'approve', 'Approve'],
-    ['awaiting approval', 'retry', 'Send back'],
-    ['succeeded · BLOCKED', 'retry', 'Answer'],
-    ['unsigned', 'retry', 'Fix it'],
-    ['rounds exhausted', 'approve', 'Approve'],
-    ['rounds exhausted', 'round', 'Fix it'],
-    ['awaiting approval', 'merge', 'Send back'],
-  ])('at %s, %s sent: its button says %s', (word, act, face) => {
-    assert.deepEqual(
-      sentOf(sentTo(word, act)).map((sent) => [sent.step, sent.face]),
-      [['build', face]],
-    );
-  });
-
   test('its row waits on nobody, and says sent at rest on that step', () => {
     const run = sentTo('awaiting approval', 'approve');
     assert.equal(waitOf(run), null, 'no action to press');
@@ -70,7 +55,7 @@ describe('a step whose answer is sent', () => {
     assert.equal(runPlace(status(['build', 'ship'])), 'waits on you at ship');
   });
 
-  test('a run called off or held picks nothing up: its step keeps the state it had, and no button says sent', () => {
+  test('a run called off or held picks nothing up: its step keeps the state it had, and nothing says sent', () => {
     const [, build] = sentTo('awaiting approval', 'approve').steps;
     assert.ok(build !== undefined);
     assert.equal(stepState(build, false, false), 'answer-sent');

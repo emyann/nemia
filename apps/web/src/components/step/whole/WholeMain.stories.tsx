@@ -30,7 +30,7 @@ export const FullReport: Story = {
 /** What the step was told, from the head's own link. */
 export const Instructions: Story = { args: { place: 'closeout' }, parameters: { at: `${stepAt('design')}?chip=told` } };
 
-/** A thing asked for by its name, as a link to it does: the chip that holds it is shown, though the first chip wears its name too. */
+/** A thing asked for by its name, as a link to it does: the chip that holds it is shown, and the first is called report beside it. */
 export const AskedByItsThing: Story = {
   args: { place: 'findings' },
   parameters: { at: `${stepAt('review')}?chip=thing:findings` },

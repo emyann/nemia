@@ -295,9 +295,12 @@ function Figure({ facts, name, size }: { facts: Facts; name: string; size: MarkS
   );
 }
 
-/** Where a name at its node's side starts, right of the node's centre: past the glyph, and past its figure where it has one. */
-const sideLeft = (h: number, size: MarkSize, figure: string | number | null, each: boolean) =>
-  figure === null ? h + 6 : Math.max(h + 6, countLeft(each, size) + String(figure).length * DIGIT + 4);
+/** How far right of a node's centre its gate's tick stands, at scale 1. */
+const TICK = 11.5;
+
+/** Where a name at its node's side starts, right of the node's centre: past the glyph, its gate's tick and its figure where it has them. */
+const sideLeft = (h: number, size: MarkSize, figure: string | number | null, each: boolean, gated: boolean) =>
+  Math.max(h + 6, gated ? TICK * GEOMETRY[size].k + 7 : 0, figure === null ? 0 : countLeft(each, size) + String(figure).length * DIGIT + 4);
 
 /** A name written under its node, centred on `x`, or at its side; a workflow's word is mono and underlined, as a link is. */
 function Written({
@@ -309,6 +312,7 @@ function Written({
   side,
   pitch,
   figure,
+  gated,
   ink,
   under,
   join,
@@ -321,13 +325,14 @@ function Written({
   side: boolean;
   pitch: number;
   figure: string | number | null;
+  gated: boolean;
   ink?: string;
   under: ReadonlyArray<{ text: string; quiet?: boolean }>;
   join?: JoinRead;
 }) {
   const link = node.kind === 'workflow';
   const style: CSSProperties = side
-    ? { left: x + sideLeft(h, size, figure, node.forEach !== undefined), top: y - (link ? 7 : 6) }
+    ? { left: x + sideLeft(h, size, figure, node.forEach !== undefined, gated), top: y - (link ? 7 : 6) }
     : { left: x - pitch / 2, top: y + h + 4, width: pitch, textAlign: 'center' };
   return (
     <span
@@ -571,7 +576,7 @@ function Gate({ facts, run, step, k }: { facts: Facts; run: boolean; step: strin
   if (!one) return null;
   const ink = markOf(facts, run, step) === 'yours' ? paint.yours : run ? GONE : INK;
   return (
-    <line data-gate={step} x1={one.x + 11.5 * k} x2={one.x + 11.5 * k} y1={one.y - 6 * k} y2={one.y + 6 * k} strokeWidth={2} stroke={ink} />
+    <line data-gate={step} x1={one.x + TICK * k} x2={one.x + TICK * k} y1={one.y - 6 * k} y2={one.y + 6 * k} strokeWidth={2} stroke={ink} />
   );
 }
 
@@ -762,7 +767,7 @@ export function MarkOutline(props: { kind: NodeKind; gate?: boolean; each?: bool
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-visible"
         >
-          <line x1={11.5} x2={11.5} y1={-6} y2={6} strokeWidth={2} stroke="currentColor" />
+          <line x1={TICK} x2={TICK} y1={-6} y2={6} strokeWidth={2} stroke="currentColor" />
         </svg>
       )}
     </span>
@@ -869,16 +874,16 @@ const fitted = (run: GraphRun, size: MarkSize, width: number) => {
  * A small graph drawn one way everywhere, at `size` `xs` (no names), `s` (names in small caps, an end of the graph named at its side)
  * or `m` (names, what is under each, what each lane hands on, rounds). Given a `workflow` alone it draws the shape in ink; given a `run`
  * it paints each node by its mark (`stepMark`, `markPaint`) on the same layout (`markLayout`, `lib/graphMark.ts`), whole and at its
- * natural width: nothing is folded, and a graph wider than its room scrolls inside its box, whose edges fade where more lies beyond them
- * and which starts at the step that waits on the person. Each kind has its outline (a step a diamond,
- * a condition a circle, a workflow two chevrons named by the workflow it starts, a card a tray, a command a cut square, a wait an
- * hourglass), a gate a tick, a node that runs once for each item stacked, a loop above the row with its count. At `m` a lane says its
- * route's word or the field it hands on, with the count of a list, and a node that acts on a list says under its name what it made; at
- * `s` and `xs` the count is a figure at the node's upper right. A node whose list was empty is drawn off, its lines still walked. A line
- * is solid where walked, dashed for a choice not made, dashed and faded for a lane not taken, solid violet for a loop gone round
- * (`markLine`). A run's graph is read aloud as one group (`railSaid`). With `wrap`, each run node is put inside what it gives (a button
- * that opens the step); without, each says its name and word in the kit's tooltip. A run listed without its graph says what to do
- * (`UNGRAPHED`).
+ * natural width: nothing is folded, and a graph wider than its room scrolls inside its box, whose edges fade where more lies beyond them,
+ * a name or a figure an edge would cut left out whole until it is scrolled to, and which starts at the step that waits on the person.
+ * Each kind has its outline (a step a diamond, a condition a circle, a workflow two chevrons named by the workflow it starts, a card a
+ * tray, a command a cut square, a wait an hourglass), a gate a tick, a node that runs once for each item stacked, a loop above the row
+ * with its count. At `m` a lane says its route's word or the field it hands on, with the count of a list, and a node that acts on a list
+ * says under its name what it made; at `s` and `xs` the count is a figure at the node's upper right. A node whose list was empty is
+ * drawn off, its lines still walked. A line is solid where walked, dashed for a choice not made, dashed and faded for a lane not taken,
+ * solid violet for a loop gone round (`markLine`). A run's graph is read aloud as one group (`railSaid`). With `wrap`, each run node is
+ * put inside what it gives (a button that opens the step); without, each says its name and word in the kit's tooltip. A run listed
+ * without its graph says what to do (`UNGRAPHED`).
  * @param props `size` how large it is drawn and `className` the box's class (`nodrag` on a canvas); then either `run` (a run to paint, with
  * `wrap` for what wraps its nodes, at M `named` for each step's agent and the line of its own, `picked` for the step whose handoffs are
  * drawn as arcs with a chip of the thing's name each, solid where declared and handed, dashed where the loop handed, dotted where not
@@ -912,6 +917,7 @@ function GraphMarkAt({ props }: { props: GraphMarkProps }) {
   const startsDrawn = (props.starts?.length ?? 0) > 0 && size !== 'xs';
   const { box, scrolls, more } = useScrolls(layout.width + (startsDrawn ? START_ROOM[size] : 0), yoursAt(facts, size));
   const root = rootOf(props.workflow, layout);
+  const gates = run ? run.gates : props.workflow.gates;
   return (
     <div className={cn('flex min-w-0 max-w-full flex-col gap-1', className)}>
       <div
@@ -919,7 +925,7 @@ function GraphMarkAt({ props }: { props: GraphMarkProps }) {
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls sideways is reached by the keyboard
         tabIndex={scrolls ? 0 : undefined}
         data-scrolls={scrolls ? '' : undefined}
-        className={cn('-my-3 max-w-full overflow-x-auto py-3', startsDrawn && 'flex', scrolls && focusRing())}
+        className={cn('-my-3 max-w-full overflow-x-auto py-3 [&_[data-cut]]:opacity-0', startsDrawn && 'flex', scrolls && focusRing())}
         style={boxStyle(more, props.rowAt, root.y)}
       >
         {props.starts && props.starts.length > 0 && size !== 'xs' && (
@@ -935,7 +941,7 @@ function GraphMarkAt({ props }: { props: GraphMarkProps }) {
           className="relative shrink-0 text-on-surface"
           style={{ width: layout.width, height: layout.height }}
         >
-          <Lines facts={facts} run={run !== undefined} gates={run ? run.gates : props.workflow.gates} k={g.k} />
+          <Lines facts={facts} run={run !== undefined} gates={gates} k={g.k} />
           {layout.points.map((one) => (
             <Node key={one.name} facts={facts} name={one.name} props={props} />
           ))}
@@ -955,6 +961,7 @@ function GraphMarkAt({ props }: { props: GraphMarkProps }) {
                   side={one.label === 'side'}
                   pitch={g.px - 8}
                   figure={figureOf(facts, one.name, size)}
+                  gated={gates.some((gate) => gate.step === one.name)}
                   ink={own ? NAME_INK[own.mark] : undefined}
                   join={size === 'm' ? own?.join : undefined}
                   under={size === 'm' ? underOf(facts, run !== undefined, one.name, props.named?.get(one.name)) : []}

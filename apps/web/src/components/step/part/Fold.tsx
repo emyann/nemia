@@ -41,7 +41,7 @@ export function Fold({
         </Label>
       </DisclosureTrigger>
       <DisclosurePanel isUnstyled className={UNCLIPPED}>
-        {isExpanded && <div className="space-y-3 pt-2 pb-1">{children}</div>}
+        {isExpanded && <div className="flex min-w-0 flex-col gap-4 pt-2 pb-3">{children}</div>}
       </DisclosurePanel>
     </Disclosure>
   );

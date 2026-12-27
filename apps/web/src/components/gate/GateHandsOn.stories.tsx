@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { NAMED_VIEW, gateRun, viewedCloseout } from '../../../.storybook/fixtures/gate';
 import { NOW } from '../../../.storybook/fixtures/steps';
-import { settled, standing } from '../../../.storybook/play';
+import { cutting, settled, standing } from '../../../.storybook/play';
 import type { StepCloseout } from '@/lib/api/tries';
 import { stepPartOf } from '@/lib/stepPart';
 import { GateHandsOn } from './GateHandsOn';
@@ -86,6 +86,19 @@ export const GateView: Story = {
       '/runs/r-1/steps/design?chip=thing%3Aspec',
     );
     await settled(canvasElement);
+  },
+};
+
+/** The way to the whole of what the step made, reached by the keyboard: ringed all round, and nothing around it clips the ring. */
+export const ReadFocused: Story = {
+  args: { width: 640, closeout: viewedCloseout() },
+  play: async ({ canvas, canvasElement }) => {
+    const read = canvas.getByRole('link', { name: 'Read the spec' });
+    for (let left = 20; document.activeElement !== read && left > 0; left -= 1) await userEvent.tab();
+    await expect(read).toHaveFocus();
+    const ring = read.querySelector('[data-cut-ring]');
+    await expect(ring, 'its ring is drawn').toBeVisible();
+    await expect(cutting(ring!, canvasElement), 'none of it is cut').toEqual([]);
   },
 };
 

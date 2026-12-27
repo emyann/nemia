@@ -259,13 +259,13 @@ export function PartDetail({ run, step, detail, open = false }: { run: RunDetail
         {run.place === 'folder' && step.taskId !== null && <FolderFiles step={step} />}
         {step.check && <Checks check={step.check} checks={step.checks} read={checkRead(run, step)} />}
         <Fold name="spec" title="Its spec" open={open}>
-          {detail.spec ? (
-            <Facts rows={specRows(detail.spec, step.filed)} />
-          ) : (
-            <Body size="small">No spec: the run's workflow has no such step.</Body>
-          )}
+          {detail.spec && <Facts rows={specRows(detail.spec, step.filed)} />}
+          <StepBody
+            body={detail.body}
+            layers={detail.layers}
+            none={detail.spec ? null : <Body size="small">No spec: the run's workflow has no such step.</Body>}
+          />
         </Fold>
-        <StepBody body={detail.body} layers={detail.layers} />
         <Told told={detail.told} layers={detail.layers} parts={detail.task} filed={step.taskId !== null} />
         <Fold name="timeline" title="Its time" open={open}>
           <StepTimeline step={step} />

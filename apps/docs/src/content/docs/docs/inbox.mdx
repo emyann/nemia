@@ -1,0 +1,61 @@
+---
+title: The inbox
+description: Where your cards wait. The states a card goes through, and how to find, start, queue and send one on.
+---
+
+The inbox holds your cards: the ones nobody has started yet, and the ones a run is working on.
+
+<div class="board">
+
+![The inbox on the board, with sample data: four cards with their state, factory and workflow, above them a search field and a filter for each state](../../../../../web/test/approved/pages-inbox--open-list.png)
+
+</div>
+
+There is one inbox for the whole store, whatever repository a card is about. On the board, each factory shows its own cards.
+
+## Find a card
+
+```sh
+nemia get cards                          # the cards still open
+nemia get cards --phase waiting          # those that wait on you
+nemia get cards --search "runs page"     # those whose title or name holds every word
+nemia get cards --all                    # with those whose run has ended
+```
+
+## The states of a card
+
+| On the board | What it means                                               |
+| ------------ | ----------------------------------------------------------- |
+| Not started  | filed, and no run has begun                                 |
+| Blocked      | it waits on other cards                                     |
+| Working      | a run is on it                                              |
+| Waiting      | a run needs you: a gate, a question, or a step that stopped |
+| Done         | its work has succeeded                                      |
+| Failed       | its run ended without succeeding                            |
+| Cancelled    | you called its run off                                      |
+
+The first four are under **Open**, the last three under **Closed**. A card stays in the inbox once it is started, and shows its run's state.
+
+## Start a card, or queue it
+
+```sh
+nemia start <card>                             # start it now
+nemia inbox queue <card> --workflow quick      # start it once there is room
+nemia inbox queue <card> --off                 # take it out of the queue
+nemia delete cards/<card>                      # drop it without starting it
+```
+
+Queued cards start one by one, the oldest first. On the board, press **Start** on the card's row or page.
+
+A card can wait on others: `nemia inbox add "…" --after <card>`. It starts once they have all succeeded
+([the rules](/docs/how-a-run-lives/#a-card-that-waits-on-others)).
+
+## Send a card on
+
+If a card went to the wrong workflow, send it on:
+
+```sh
+nemia inbox resend <card> --workflow build
+```
+
+Nemia files it again under a new name, hands the new run what the first one found, and calls the first run off if it was waiting on you.

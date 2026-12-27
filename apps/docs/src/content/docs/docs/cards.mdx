@@ -1,0 +1,80 @@
+---
+title: Cards
+description: A card says what you want done. What it holds, how to file one, its labels, and what can start it for you.
+---
+
+A card is a short note that says what you want done. You file it, and a [workflow](/docs/workflows/) works on it when you start it.
+
+```sh
+nemia inbox add "Fix the typo on the runs page" --factory pipao --workflow quick
+nemia inbox add ./idea.md --factory pipao --label area=board --file ./shot.png
+nemia start fix-the-typo-on-the-runs-page-k2q9
+```
+
+It is named from its first line, with four random letters or digits. It waits in [the inbox](/docs/inbox/) until something starts it.
+
+<div class="board">
+
+![A card on the board, with sample data: its title, its state, its labels, the workflow it goes to, its text, and the run it started](../../../../../web/test/approved/pages-card--waiting.png)
+
+</div>
+
+## What it holds
+
+A card is one Markdown file. The text is what you want: say what is true today, and how you will know it is done. The keys above it are
+all optional:
+
+```md
+---
+factory: pipao
+workflow: quick
+labels: { area: board, work: fix }
+---
+
+The heading of the runs page says "Runs" twice. It should say it once.
+```
+
+| Key        | What it says                                                                |
+| ---------- | --------------------------------------------------------------------------- |
+| `factory`  | the factory that runs it. It has to have one to start                       |
+| `workflow` | the workflow that works on it, chosen at the start if you leave it out      |
+| `gate`     | a step of that workflow that waits for your approval in this run            |
+| `model`    | the model a step runs on, in this run alone, such as `review=opus`          |
+| `after`    | the cards it [waits on](/docs/how-a-run-lives/#a-card-that-waits-on-others) |
+| `from`     | earlier runs its run may read                                               |
+| `labels`   | your own `key=value` words                                                  |
+| `files`    | the files it carries, which every run of it gets                            |
+
+A card names its factory and its workflow, never a repository: the factory [says which repository](/docs/factories/#attached-workflows)
+the workflow works on.
+
+Change a card that hasn't started with `nemia edit cards/<card>`, and add files with `nemia inbox attach <card> <file>`. The board does both
+on the card's page.
+
+## Label it
+
+```sh
+nemia label cards/<card> area=board work=fix     # set labels
+nemia label cards/<card> work-                   # take one off
+nemia get cards -l area=board                    # the cards that carry one
+```
+
+Labels are yours, to sort and to select. The run a card starts takes them too. A factory can say which values a label takes: filing a card with
+another value is refused, and the message names the values.
+
+## Let something else start it
+
+You don't have to start a card by hand. A factory's **card trigger** picks up the cards that carry the labels you choose, and queues each
+one on its workflow. sdlc comes with one: a card labelled `sdlc/stage=sprint` and `sdlc/state=ready-to-work` starts by itself.
+
+```yaml
+apiVersion: nemia/v1
+kind: Trigger
+metadata: { name: ready-cards }
+spec:
+  when: { kind: cards, labelSelector: 'state=ready' }
+  target: { kind: Workflow, name: quick }
+```
+
+Apply it with `nemia apply -f trigger.yaml -n <factory>`, or press **Add a trigger** on the Automation tab of the factory's settings.
+[Triggers](/docs/triggers/) has the exact rules, and what a workflow can do with cards of its own.

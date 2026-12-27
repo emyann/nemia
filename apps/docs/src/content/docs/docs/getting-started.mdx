@@ -27,8 +27,14 @@ your factories. Nemia doesn't ship one. Click _Activate_, and the page installs 
 its version. Once the harness is signed in (the page tells you how if it isn't), click _Run the check_. It sends one real turn
 through the harness, at a capped cost. Your plan's quota appears once that turn passes.
 
+<div class="board">
+
+![The welcome page: pick a harness, Claude Code or Codex, then Activate](../../../../../web/test/approved/pages-welcome--fresh.png)
+
+</div>
+
 In a terminal, `nemia doctor fix claude` does the same install. The board's _Setup_ page lists every harness and everything else the
-machine needs ([Activate a harness](/docs/install/#activate-a-harness)). Once both checks pass, _Next_ takes you to the next unfinished
+machine needs ([Activate a harness](/docs/machine/#activate-a-harness)). Once both checks pass, _Next_ takes you to the next unfinished
 milestone.
 
 ## A first factory
@@ -41,6 +47,12 @@ A factory is where your workflows run, with the agents it hires ([Factories](/do
   lists. Fill in anything the template asks for. Its other settings sit under More settings, each at its default, and you can change
   them or leave them. Pick _No template_ for an empty factory, with a short guide to what goes in it: a workflow, an agent, and a hire.
 
+<div class="board">
+
+![The first factory: Talk to Nemia, recommended, or Use a form](../../../../../web/test/approved/pages-welcome-factory--choose.png)
+
+</div>
+
 A factory can start without a volume: that's the next milestone. In a terminal, `nemia factory add <name> --template <template>`
 creates a factory from a template, and `nemia factory add <name>` creates an empty one.
 
@@ -51,7 +63,7 @@ _Where is the work?_ A factory's runs work in a git repository, called its volum
 - **A folder on this machine.** Type its path, and the page suggests folders as you type. If the folder isn't a git repository yet,
   the page offers `git init`: Nemia turns it into one with a single empty commit, and commits none of your files.
 - **A repository by its URL**, on GitHub, GitLab, or any git host. Nemia clones it with this machine's own git credentials
-  ([A repository by its URL](/docs/install/#a-repository-by-its-url)).
+  ([A repository by its URL](/docs/machine/#a-repository-by-its-url)).
 - **A new repository.** Give it a name, and Nemia creates an empty one in its store.
 
 The volume is added as writable. The page then asks you to trust it: no run starts in a folder until a harness trusts it. Click _Not
@@ -66,6 +78,12 @@ _What first?_ A card describes what you want. A workflow does it in steps, and a
 three small changes (describe the repository in its README, ignore editor files, fix a typo), or write your own. The card runs in the
 factory's quick workflow if it has one. Otherwise, you pick one of the factory's workflows. Above _Start_, the page shows what a small
 run costs and how long it takes: the real figures once a run has succeeded on this machine, an estimate before that.
+
+<div class="board">
+
+![What first? Three small changes to pick from, with what a small run costs and how long it takes](../../../../../web/test/approved/pages-welcome-first-card--measured.png)
+
+</div>
 
 _Start, gated before it lands_ creates the card, starts its run, and opens the run's page. A hint there shows where the run stands:
 the card created, each step's agent at work, then the gate, which waits for you. Read the work, then approve it to land, or send it

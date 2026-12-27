@@ -1,0 +1,264 @@
+---
+title: sdlc upgrades
+description: What each version of the built-in template sdlc changes, newest first, and how to move a factory onto it.
+---
+
+What each version of [sdlc](/docs/sdlc/) asks of you, newest first. An upgrade is always previewed first, then filed with the command the
+preview prints:
+
+```bash
+nemia factory upgrade myapp --to <version> --dry-run
+```
+
+A version that isn't listed asks nothing special.
+
+## Upgrading to 21.0.1
+
+In version 21.0.1, a landing that conflicts with the base goes back to implement even where your `landingRefresh` or `landingInstall`
+command fails on the conflict. Before, it waited for you. A command that fails with no conflict still does.
+
+github-landing moves to 3.0.1 and needs it. Upgrade both together:
+
+```bash
+nemia factory upgrade myapp --to 21.0.1 --add-on github-landing --dry-run
+```
+
+Then run the command the preview prints.
+
+## Upgrading to 21.0.0
+
+In version 21.0.0, a landing that stops lists its ways out. `nemia decide` and the board show each one: the commands to run, in order,
+or what to do elsewhere and where. A run whose labels match none of your rules is given the label to choose and the check to run again.
+
+github-landing and local-landing move to 3.0.0. They need sdlc 21 and Nemia 1.108 or later, and an older Nemia refuses the upgrade.
+
+1. Update Nemia to 1.108 or later.
+2. Upgrade the factory and its add-ons together, github-landing here:
+
+```bash
+nemia factory upgrade myapp --to 21.0.0 --add-on github-landing --dry-run
+```
+
+Then run the command the preview prints. Name accept-files and security-review in the same command if your factory has them. Runs already
+started keep the landing scripts they began with. The landing programs move at once.
+
+A rule of `pullRequestLabels` that no run can match is now refused, such as one on `kind`, a label key Nemia keeps for itself. Rename that
+key first.
+
+## Upgrading to 20.12.0
+
+In version 20.12.0, a landing merges only a commit whose files you accepted, wherever a step before it asks about files.
+github-landing moves to 2.7.0 and local-landing to 2.4.0, and each needs it.
+
+Nemia no longer ships approve-candidates. accept-files replaces it: a run changes a file in place, and you accept it before it lands.
+There are no candidates. A factory that has approve-candidates keeps it, and its runs go on, until you cross in one upgrade.
+Name your landing first, github-landing here:
+
+```bash
+nemia factory upgrade myapp --to 20.12.0 --detach approve-candidates \
+  --add-on github-landing --add-on accept-files --set "acceptPaths=assets/**" --dry-run
+```
+
+Then run the command the preview prints. It lists approveCommand and approveCommandMemoryRequest as `dropped:`.
+
+- **Runs already started** keep the step they began with: they still draw candidates and run your approveCommand. Keep that command, and
+  the check that reads candidates, in your repository until those runs have landed or you have cancelled them.
+- **Your own instructions** may still tell an agent to draw candidates. Change them to write the file in place.
+
+A factory without approve-candidates upgrades as usual:
+
+```bash
+nemia factory upgrade myapp --to 20.12.0 --dry-run
+```
+
+## Upgrading to 20.4.0
+
+In version 20.4.0, implement's small checks ask for 256Mi of memory, so they no longer wait for room they don't use. Before, a check
+with no amount asked for as much as a whole session. The checks that run localCheck and roundCheck ask for 2560Mi.
+
+Install the Nemia release that includes 20.4.0 first: an older one refuses the new settings. github-landing moves to 2.3.0. Then check
+two settings:
+
+- **Your implementCheck builds, typechecks or runs tests.** Set its amount, for example `--set implementCheckMemoryRequest=2560Mi`.
+  Otherwise, it asks for 256Mi and may start on a machine that has no room for it.
+- **Your repository declares CI on GitHub.** The check `local` then prints one line and runs nothing. Add
+  `--set localCheckMemoryRequest=` so it asks for the small amount too.
+
+```bash
+nemia factory upgrade myapp --to 20.4.0 --dry-run
+```
+
+Then run the command the preview prints. Runs already started keep the amounts they began with.
+
+## Upgrading to 20.3.0
+
+In version 20.3.0, a landing whose CI fails goes back to implement by itself, at most twice for a run, conflicts included. Before, it
+waited for you. Install the Nemia release that includes 20.3.0 first: with an older one, each failure still waits for you.
+github-landing moves to 2.2.0 and needs it.
+
+```bash
+nemia factory upgrade myapp --to 20.3.0 --dry-run
+```
+
+Then run the command the preview prints.
+
+## Upgrading to 20.1.0
+
+In version 20.1.0, build's design step says what it needs from you as data, not in its text:
+
+- **Cards to file.** Seldon lists follow-up cards, and you can decline any of them at the gate. A new step, `file-cards`, files the rest as
+  soon as you approve, whether design hands on a spec or splits the work into parts. It starts none of them.
+- **Waits and things to do.** A wait holds the next step until the run or card it names succeeds. A thing to do is yours to tick off.
+- **A shorter gate.** It shows the approach, how many files, steps and tests the spec lists, and the first three risks, or the parts of a
+  split.
+
+Runs already started keep the steps and fields they began with. If you replaced Seldon's output schema with your own, add the two
+required fields `asks` (`"x-shape": "asks"`) and `cards` (`"x-shape": "changes"`) to it: `file-cards` reads `cards`.
+
+```bash
+nemia factory upgrade myapp --to 20.1.0 --dry-run
+```
+
+Then run the command the preview prints.
+
+## Upgrading to 20.0.0
+
+Wall the machine first, then upgrade the factory:
+
+1. Run `nemia bare` on the server. It says whether sessions run behind a wall.
+2. If they run without one, install the wall it names ([the wall](/docs/machine/#the-wall-around-each-session)), then run `nemia bare` again.
+3. Only when it says sessions run behind a wall, upgrade the factory.
+
+Without a wall, nothing keeps a session from your store and your tokens once the factory is on version 20. From
+20.7.0, an upgrade from an older major warns you when the machine can't make a wall, and lists the commands that install it. It only warns:
+the upgrade goes on if you file it.
+
+In version 20.0.0, the agents no longer carry the deny rules the wall replaces: the `nemia` commands that change the machine, your
+store's credential and definitions, the `nemia` client's config, and the browser tool `browser_run_code_unsafe`. They still refuse a push, `gh`, killing processes by name, starting
+a session by hand, and changing Claude Code's settings, because the wall doesn't stop those on every machine.
+
+- The storeRoot setting is gone. If you set it, the preview lists it as `removed:`. If a rule you wrote reads `${{ settings.storeRoot }}`, replace it
+  with the path.
+- If you changed an agent's deny rules, the upgrade asks which side to keep. Keeping your own rules breaks nothing.
+- github-landing and local-landing move to 2.1.0 and security-review to 2.3.0. Each needs sdlc 20.
+- Runs already started keep the rules they began with.
+
+```bash
+nemia factory upgrade myapp --to 20.0.0 --dry-run
+```
+
+Then run the command the preview prints.
+
+## Upgrading to 19.0.0
+
+In version 19.0.0, no agent pushes or opens a pull request. github-landing's `ci-watch` program does both, on the machine the daemon
+runs on, as the account `gh` is signed in with there. Implement signs off with a `title` and a `description`, and no longer with
+`pullRequest`. github-landing and local-landing move to 2.0.0 and security-review to 2.2.0; each needs
+sdlc 19.
+
+If a file you changed in build or quick still names `pullRequest`, the preview lists it under `breaks:` and the upgrade waits until you
+correct it. A review step that read the address from implement can find the pull request by the run's branch instead. Runs already
+started finish the way they began.
+
+```bash
+nemia factory upgrade myapp --to 19.0.0 --dry-run
+```
+
+Then run the command the preview prints.
+
+## Upgrading to 18.0.0
+
+Version 18.0.0 moves landing out of sdlc into two add-ons that clash, so a factory has one: github-landing (the pull request, CI and the
+landing program, with ciCheck, roundCheck, landingRefresh, landingDerives, landingInstall, landingParallel, landingWaitsOnCi and
+pullRequestLabels) and local-landing (the checkout). The upgrade attaches github-landing to a factory that held `github=true` and
+local-landing to one that held `github=false` or never set it, carries each landing setting over, and says `github` is removed.
+security-review moves to 2.0.0 and needs sdlc 18.
+
+Two things differ from 17 that you may notice. On a GitHub factory the implement checks now run own, local, push, round, ci: an add-on can only
+add checks after a template's, so push follows local instead of preceding it. Where the repository declares CI, `local` runs nothing, so
+nothing changes; where it declares none, localCheck runs before the push. And an add-on that goes before `land`, such as accept-files,
+needs a landing attached before it: list github-landing or local-landing ahead of it, or the attach is refused naming the missing step.
+
+```bash
+nemia factory upgrade myapp --to 18.0.0 --dry-run
+```
+
+Then run the command the preview prints.
+
+## Upgrading to 17.0.0
+
+Version 17.0.0 takes the step that approves candidates out of sdlc. If your factory is older than 17 and uses that step, attach
+[accept-files](/docs/sdlc/#accept-files-before-they-land) as you upgrade. The preview lists approveCommand as `dropped:`.
+
+## Upgrading to 11.0.0
+
+Version 11.0.0 moves each setting to the place that reads it. A workflow's page lists the settings its steps read (`settings:` in its
+page), and the template's manifest lists the settings its other files read. A workflow no longer has its settings written into it
+when the factory is applied: it is read with the factory's values each time it loads, and a run keeps the values it started with. In build
+and quick, a note that differed by where the work lands now keeps only the passage that applies to your factory.
+
+A factory keeps its values in its own file, as `settings`, whether it came from a template or not. A file that still holds them under
+`template.params` is read as it was, and written the new way the next time it changes. Upgrade it onto 11.0.0 as any other:
+`nemia factory upgrade <factory> --to 11.0.0 --dry-run`, then the command it prints.
+
+## Upgrading to 10.1.0
+
+Nemia no longer has a `git` skill. Each step is now told what its workspace is in its own task, under "Your workspace", whatever its agent
+names. An agent that still lists `git` under `skills:` is refused when a run starts, with a message that names the skill. So a factory
+on an older sdlc stops starting runs until you move it.
+
+1. Upgrade the factory onto 10.1.0: `nemia factory upgrade <factory> --to 10.1.0`.
+2. A factory with an agent of its own that lists `git`, or an overlay that adds it, takes `git` off that agent's `skills:`. Whether an
+   agent may run git is still set by its fence.
+
+Runs already going finish as they started.
+
+## Upgrading to 9.0.0
+
+Version 9.0.0 moves what a workflow says of itself from a `README.md` to a WORKFLOW.md page: a one-line `description`, its `needs`, and a
+short body. A factory still on an older version has folders with a README and no page, so it starts no run until you upgrade it. Runs
+already going finish on the folder they started with.
+
+1. Upgrade the server to the release that reads WORKFLOW.md. Each factory then lists its workflows with an error naming the fix.
+2. Upgrade each factory onto 9.0.0: `nemia factory upgrade <factory> --to 9.0.0`.
+3. A factory whose record still sets a setting 9.0.0 no longer declares (`landingCheckMemory`) does not render: remove it from the
+   factory's `spec.settings` first, then upgrade.
+
+## Upgrading to 5.0.0
+
+sdlc 5.0.0 removes the frontDoorLabel setting, with no alias, and adds the `front-door` trigger based on [its labels](/docs/sdlc-settings/#its-labels).
+Preview the upgrade with `nemia factory upgrade <name> --to 5.0.0 --dry-run`, which lists frontDoorLabel as `dropped:`, then run the upgrade
+command it prints. A card with the old key is no longer queued: label it `sdlc/stage=sprint` and `sdlc/state=ready-to-work` so the
+front door routes it.
+
+## Upgrading from 1.0.0
+
+sdlc 1.0.0 landed on GitHub, and had no github setting. From 2.0.0, the default is your checkout. So a factory applied at 1.0.0
+that should stay on GitHub needs `github: true` when it upgrades. Preview the upgrade with
+`nemia factory upgrade <name> --to 2.0.0 --dry-run --set github=true`, which lists each setting the factory has that 2.0.0 doesn't declare
+(`dropped:`). Then run the upgrade command it prints (`… files it`), which includes the same `--set` and the plan's `--plan`. A new
+factory sets it when you apply the template, with `--set github=true`.
+
+## Moving onto it from another template
+
+A factory applied from a different template, such as one you made by hand, can switch to sdlc through an upgrade. Because the two
+templates share no common base, nothing can tell your own changes apart from the old template's text. Preview the switch with
+`nemia factory upgrade <name> --to <version> --dry-run --template sdlc`. Its first line names both templates, and its `switch:` line says there
+is no common base.
+
+- A file both have, identical, is clean.
+- A file only sdlc has is added from the template.
+- A file only your factory has is a conflict with no template side.
+- A file both have, but different, is a conflict for each block of lines that differs, even a block only sdlc has, so you see every
+  line it would add. The factory's file and each step's frontmatter are compared key by key.
+
+First, run the upgrade command the diff printed (`… files it`). A switch is always filed with its `--plan`, and a conflict can only be
+resolved once its upgrade is filed. Then answer each conflict with the `nemia factory resolve` command the diff printed after it. To
+keep your factory's own text, choose `--ours` for its rules and step files. To drop a file from the old template, choose `--theirs`.
+
+Once merged, the factory's base is sdlc. Later sdlc upgrades use a three-way merge, and keep the text you kept as your own edits.
+
+## Sources
+
+This page is based on `packages/templates/CLAUDE.md`, `packages/templates/sdlc/nemia.yaml` and
+`packages/agent-orchestrator/src/factory/upgrade/merge.ts`.

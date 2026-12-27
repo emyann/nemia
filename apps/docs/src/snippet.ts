@@ -1,8 +1,8 @@
 /**
  * A file of the repository shown as code on a page, read at build. A fence `snippet` holds the file's path from the repository's root, and
  * on a second line, where the page shows its front matter alone, the word `frontmatter`. The plugin replaces it by an ordinary block of
- * code: the file's text, titled by its path, which Starlight draws as any other. A path outside the folders below, a file that is not there,
- * another second line and a file with no front matter to show each fail the page's build, naming the page and the fix.
+ * code: the file's text, titled by its path, which Starlight draws as any other. A path outside the folders below, a file that is not
+ * there, another second line and a file with no front matter to show each fail the page's build, naming the page and the fix.
  */
 import fs from 'node:fs';
 import path from 'node:path';

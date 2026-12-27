@@ -1,30 +1,10 @@
 ---
 title: How a run lives
-description: From a card to a branch. On every pass, the orchestrator's tick and the runtime's engine each compare what was asked for with what is actually happening.
+description: From a card to a branch. On every pass, the orchestrator’s tick and the runtime’s engine each compare what was asked for with what is actually happening.
 ---
 
 A run is one execution of a workflow for a card. This page follows a run from the moment it starts to the moment its work is merged,
-and shows what moves it forward at each point. Two loops do this work, one in each package, and both work the same way.
-
-## Two loops, both level-triggered
-
-- **The tick** is the orchestrator's loop. It works on one run at a time: a change to a run's files, or one of its tasks moving on the
-  runtime, puts that run on a queue, and the tick reads that run's record and what the runtime reports about its tasks. It asks one pure
-  function what should happen to the run now (`assess`, in `packages/agent-orchestrator/src/tick/assess.ts`), and does it: start a step,
-  start a check, or end a run. Its step is `tickStep` (`packages/agent-orchestrator/src/tick/tick.verb.ts`). A run that has ended and
-  has nothing more to settle is left alone until something names it again.
-- **The engine** is the runtime's loop. On each pass, it reads each task's journal and what the harness reports about its session. It
-  asks `decide` (`packages/agent-runtime/src/core/domain.ts`) for the one thing to do, and does it: admit, spawn, stop, or record an
-  end.
-
-Both loops run in one process, the store's daemon. A change made through the board or the API wakes the daemon at once, and with none it still looks at every run that has not ended every thirty seconds. Each daemon pass runs the runtime's pass first, then the
-orchestrator's, which judges the runs that moved on what the runtime just reported. There is one daemon per store
-(`~/.agent-workflows/daemon.json`, `WF_ROOT`): the API's process, or `nemia up` on a machine without the board.
-
-**Level-triggered** means each pass reads the run again and carries nothing over to the next pass. Nothing is remembered as
-"I just did this": everything that happened is on disk, in a record or a journal, and is read again. So if you stop the daemon
-mid-run and start it an hour later, it picks up exactly where things stand. A session that kept running while no daemon was ticking
-is found and judged.
+and shows what moves it forward at each point.
 
 ## From a card to a branch
 
@@ -58,82 +38,42 @@ sequenceDiagram
    runtime, queued, with the run's momentum as its priority. Only the tick writes the run's record.
 4. **The engine runs it.** On its own pass, the engine admits the queued task when its pool has room and spawns its session on the
    harness. From then on, it compares the journal with the harness on every pass, until the session ends.
-5. **The closeout and the check.** The session signs off with its [closeout](/docs/workflows/#the-closeout). The tick sees the task
+5. **The closeout and the check.** The session signs off with its [closeout](/docs/closeouts/). The tick sees the task
    settle, commits what the step left, and starts its check. The engine runs the check like any other task, and its exit code is the
    verdict.
 6. **What comes next.** The tick asks `assess` again. The answer is the next step, a retry if the check failed, a new round if a
-   reviewer asked for one, or nothing while a [gate](/docs/workflows/#a-gate) waits for a person.
+   reviewer asked for one, or nothing while a [gate](/docs/gates/) waits for a person.
 7. **The end.** When the last step has passed, the run ends with its branch. `nemia decide <run>` says where the branch stands and
    how to merge it. Merging it is up to the person or the workflow's own steps.
 
-### A card a trigger starts
+At any time, you can ask where a run stands:
 
-You don't have to start a card by hand. A factory's **card trigger** selects cards by their labels
-(`nemia apply -f trigger.yaml -n <factory>`, **Add a trigger** on the Automation tab of the factory's settings, or its template's `triggers`). Each matching card in
-the factory that isn't already queued by hand or started gets queued. It goes to the workflow the card names, or to the trigger's
-target if the card names none. It is ordered with the hand-queued cards by when it was created. Nothing is written on the card: each
-pass reads it again, so removing its label takes it out of the queue.
+```sh
+nemia get runs           # every run, and the state it is in
+nemia decide <run>       # what one made, and what it leaves you
+nemia watch              # each thing that happens, as it happens
+```
 
-If two triggers would send a card that names no workflow to two different workflows, the card **clashes**. It waits, and the inbox
-and the factory's settings name the triggers, until a selector or the card's labels change.
+## What a trigger, a route or a join adds
 
-A trigger spends quota only if its target can reach something that runs an agent: a session or a judge, in the target itself or in a
-workflow that one of its workflow nodes starts a run of. A target that reaches only scripts, table or script conditions, and card nodes
-costs nothing, however many cards the trigger queues. The factory's settings show which kind each trigger is, separately from what it
-is queueing right now.
+A factory can start cards by itself, by their labels ([Cards](/docs/cards/#let-something-else-start-it)). A workflow can pass its work on to
+another, start a run for each part of it, wait for them all, and file cards. [Triggers](/docs/triggers/) has the rules of each.
 
-A routing workflow passes work on with a **workflow node** (`workflow: build`). The node starts a run of the workflow it names, right
-away and without filing a card. The new run is handed the run that started it as context, and its brief is the title the node's
-condition gave. With `brief: card`, its brief is the run's own card as it was given (its body, labels and files), along with the route
-taken and the reason its condition gave. The run that started it ends on its own, and its time and cost never include the new run's. A run page links the two.
+## A card that waits on others
 
-A workflow node can also start one run for each item of a list that an earlier step handed on (`forEach: spec.parts`). The runs start
-in the order of the list, with no card for any of them, and each one waits for the runs of the items it needs. The run that started them ends
-once every one is started, unless a join waits for them. If one of them fails or is called off, only the runs that need it wait for you, and the others go on.
+A card can list the cards it **waits on** in its `after:`:
 
-A **join** (`kind: join`, with `after` naming that workflow node) waits for all of those runs, then hands what each one concluded to the
-next step, which can judge the whole. While it waits, the run stays open and costs nothing: no session, no slot. It says how far it is, as in
-`3 of 5 done`. A run that needs your approval or an answer asks you itself, and the join only names it. The join asks you when a run is over
-without succeeding. If it failed, try that run again; if it failed or was called off, `nemia release <run>` goes on without it. The next step is then told that part was released,
-and the count reads `4 of 5 done, 1 released`. The board lists such a run under **Joining**, and names a part that needs you, with a link to its run. Calling off the run that waits leaves the runs it started going.
+```md
+---
+factory: pipao
+workflow: quick
+after: add-the-setting-k2q9, read-it-at-start-1x2y
+---
 
-A card follows its work from run to run: its runs, its state and the cards that wait on it all cover the run it started and every run
-that run's nodes started. A card is done, and the cards that wait on it are released, only when every one of those runs has succeeded. If a run went to the wrong
-workflow, `nemia inbox resend <card>` sends the card on again from its latest run, and `nemia resend <run>` does the same for a run
-that has no card behind it.
+Show the setting on the settings page.
+```
 
-A **card node** acts on cards and runs no agent. The board calls it "applies changes", or "sends its card back" where it has no list.
-With no list, it sends the run's own card back to the inbox. It edits the card's labels as its `relabel:` lists, then lets go of the card. The edits use kubectl's syntax:
-`key=value` sets a key, and `key-` removes one. A label key can have a prefix, as in Kubernetes, such as sdlc/stage. The card keeps its
-name and its text, and reads not started again: a trigger may queue it and `nemia start` may start it again. Its page says which run sent
-it back, and the run stays in its history and ends succeeded. A run that has no card of its own cannot reach this node, so `nemia start`
-refuses such a workflow unless the run starts from a card.
-
-With `forEach: cleanup.changes`, a card node carries out each change of a list that an earlier step handed on, and the gate in front of it
-lists them, each as a yes that a person may turn into a no (`nemia approve --decline <node>/<name>`, or a row unchecked on the board). A declined
-change is not done, and the run's page says it was declined at the gate. Declining all of them still approves the step. Each item has a kind
-(`Card`, or `Proposal`, below), an action (`create`, `patch` or `delete`), a name, the
-`resourceVersion` the step read, a body, its label edits and `files`: the names of files that the run's own card carries, as
-`nemia get cards` lists them. An item with the action `create` files a card under a name made from the run, the node and the item, so a retry files nothing
-twice; two cards may share a title. A card it files carries each named file under the same name and the same File, with no bytes
-copied. One with `patch` writes the whole body and the label edits of the card, at the version the step read. A `patch` that names files
-replaces the card's files with them, and one with empty `files` keeps the card's own. A name that the run's card does not carry, or any
-name in a run started from no card, is refused when the step signs off, and so is a label value that the factory does not take: the step is asked
-to correct its list before you see the gate. If the factory stops taking a value after that, the card is marked refused with the reason, the
-other cards are filed, and the run goes on. You then file the refused card yourself. One with `delete` removes a card that is not started, and never the run's own card. A card that is gone, started, written since the
-step read it, or the run's own is skipped with a line, never failed. The node's record says one line for each card.
-
-An item of kind `Proposal` is a change to definitions (agents, workflows, skills, settings), said as the objects `nemia propose` takes, with a
-title and a body. The gate lists it with the definitions it changes and what it widens in access. A yes is the approval of its proposal, with no
-second approval asked: the node files it as the step's agent and approves it as the person who approved the gate, and it applies, is marked stale where
-an object moved since the step read it, and can be undone as any proposal can. A no files nothing. An item that widens access starts unanswered, and a
-bare approve is refused, on the board, in the CLI and over the MCP port alike, until you answer it (`nemia approve --accept <node>/<name>`, or `--decline`);
-only a person's approval can accept it. Proposals stay for changes made outside a gate.
-sdlc's [front door](/docs/sdlc/#its-workflows) is a routing workflow.
-
-### A card that waits on others
-
-A card can list the cards it **waits on** in its `after:`, by name and comma-separated, or when it is created, with one
+You name them there, comma-separated, or when it is created, with one
 `--after <card>` per card. Until all of them have succeeded, no trigger queues the card and the tick doesn't start it, even if it was
 queued by hand. A listed card has succeeded when a run started from it has (as `nemia get runs` says its status), when a person ran `nemia release`
 on that run, or when the work of the card has: a run a workflow node started from it counts, and every run of its work has to be done, as does the card its run passed the work on to or the card it was sent on as. When
@@ -145,6 +85,28 @@ and that card's state. This is read on every pass, and nothing is written on the
 **stalled**. That happens when a name is unknown to the store, when `after:` lines form a cycle, or when a card's run failed or was cancelled and was not released, or its start was refused. The inbox line says so and gives the fix, and the feed says so once when the stall begins and once
 when it clears. To fix it, send the card on, change this card's `after:`, release the run with `nemia release`, or start this card by hand. You can still start a waiting card
 by hand: the wait doesn't block it, and the start lists the cards that have not succeeded yet.
+
+## Two loops, both level-triggered
+
+Two loops do this work, one in each package, and both work the same way.
+
+- **The tick** is the orchestrator's loop. It works on one run at a time: a change to a run's files, or one of its tasks moving on the
+  runtime, puts that run on a queue, and the tick reads that run's record and what the runtime reports about its tasks. It asks one pure
+  function what should happen to the run now (`assess`, in `packages/agent-orchestrator/src/tick/assess.ts`), and does it: start a step,
+  start a check, or end a run. Its step is `tickStep` (`packages/agent-orchestrator/src/tick/tick.verb.ts`). A run that has ended and
+  has nothing more to settle is left alone until something names it again.
+- **The engine** is the runtime's loop. On each pass, it reads each task's journal and what the harness reports about its session. It
+  asks `decide` (`packages/agent-runtime/src/core/domain.ts`) for the one thing to do, and does it: admit, spawn, stop, or record an
+  end.
+
+Both loops run in one process, the store's daemon. A change made through the board or the API wakes the daemon at once, and with none it still looks at every run that has not ended every thirty seconds. Each daemon pass runs the runtime's pass first, then the
+orchestrator's, which judges the runs that moved on what the runtime just reported. There is one daemon per store
+(`~/.agent-workflows/daemon.json`, `WF_ROOT`): the API's process, or `nemia up` on a machine without the board.
+
+**Level-triggered** means each pass reads the run again and carries nothing over to the next pass. Nothing is remembered as
+"I just did this": everything that happened is on disk, in a record or a journal, and is read again. So if you stop the daemon
+mid-run and start it an hour later, it picks up exactly where things stand. A session that kept running while no daemon was ticking
+is found and judged.
 
 ## Who writes what
 

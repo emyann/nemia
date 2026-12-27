@@ -4,8 +4,8 @@ description: List the add-ons Nemia ships, read one, preview its attach, attach 
 ---
 
 An add-on extends a factory: it inserts a step into a workflow, or adds to a step that is already there
-([Templates and add-ons](/docs/packages/)). This page attaches one to a factory made from [sdlc](/docs/sdlc/), with the commands as
-they are today. The board's Library shows the add-ons but doesn't attach them yet: use the command line, or the API.
+([Templates and add-ons](/docs/packages/)). This page attaches one to a factory made from [sdlc](/docs/sdlc/), from the
+command line. The board's Library does the same with a press, and so does the API.
 
 ## Find one
 
@@ -47,6 +47,12 @@ step it names that the workflow doesn't have, a setting or a block another packa
 
 On the board, Add and Remove on an add-on's page show the same preview, and file it with its plan once you press.
 
+<div class="board">
+
+![The board’s sheet to add an add-on to a factory: the template version it moves to, the add-on it attaches, the files that merge cleanly, and the Add button](../../../../../web/test/approved/pages-addonpage--add-sheet.png)
+
+</div>
+
 ## Attach it
 
 Run the command the preview printed last. It carries the plan's digest:
@@ -56,7 +62,7 @@ nemia factory upgrade myapp --add-on security-review --plan sha256:…
 ```
 
 The daemon merges on its next pass. Where your own edits and the add-on changed the same lines, it waits for your choice,
-`nemia factory resolve`, as any upgrade does ([change a setting](/docs/factories/#change-a-setting)). Runs started after the merge
+`nemia factory resolve`, as any upgrade does ([change a setting](/docs/factory-file/#change-a-setting)). Runs started after the merge
 take the new step. A run already started finishes on its own files.
 
 - **Attach several at once** with one `--add-on` for each. Two that insert at the same place run in the order you give them.
@@ -170,7 +176,7 @@ nemia factory upgrade myapp --add-on ./changelog --dry-run
 
 ## From a catalog
 
-An add-on someone else keeps in a git repository is attached from a [catalog](/docs/agents/#catalogs) of it, by
+An add-on someone else keeps in a git repository is attached from a [catalog](/docs/skills/#catalogs) of it, by
 `<name>@<catalog>`:
 
 ```bash

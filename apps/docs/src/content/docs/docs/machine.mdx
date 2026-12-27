@@ -1,0 +1,196 @@
+---
+title: This machine
+description: What Nemia keeps in place on the machine it runs on – the check, the harnesses and their sign-ins, the wall, clones, and upgrades.
+---
+
+What Nemia needs on the machine it runs on, and how to put each piece in place. One command lists the pieces, with the fix for each one missing:
+
+```bash
+nemia doctor
+```
+
+## What is in place
+
+```bash
+nemia doctor
+nemia doctor fix <need>
+```
+
+A single check lists every piece a server needs to run its factories. Each piece is in place, missing, unknown, or not activated,
+with the command or fix that sets it up. The pieces are: each harness, installed and signed in; the service and its linger; the bind;
+cgroup v2 and `systemd --user`; the git identity; mise and each factory's repository toolchain; the needs each factory's workflows
+declare; a factory; and a newer release. On a laptop, it also checks whether the context reaches the server and its token is
+accepted. The board's Setup page shows the same check, and a banner appears on every page while a run waits on a missing piece.
+
+Each missing piece says what happens without it. A run waits on the harness, a need, the tools folder, and a factory, and on cgroup v2 and
+`systemd --user` where sessions run under a memory limit. While one of these is missing, the server isn't ready, and the banner says
+"before a factory's first run" only until one has started. Linger, the service, the bind, and a newer release keep the server up or
+reachable. They are recommended, listed on Setup with their fix, and `nemia doctor` still exits 0 without them.
+
+A workflow declares the machine needs it has, with a fix for each. For example, sdlc's `build` and `quick`, when the factory lands on
+GitHub, need the GitHub CLI signed in with the `workflow` scope. A run of such a workflow waits before its first session while a need
+is missing, showing it and its fix, and starts on its own once the need is met. `nemia doctor fix <need>` (or its button on Setup)
+runs the fix on the server and streams its output. A sign-in's device code is shown separately: open the link it shows on any device
+and type the code. A fix installs tools into `~/.agent-workflows/tools`, never as root, and the daemon puts its `bin` first on its
+PATH. A factory's fix, and its check, only run once you trust its locations (`nemia factory trust <factory>`). Until then, an untrusted
+factory's needs show as unknown, with that command.
+
+A repository lists the tools it builds with in mise's own file, `.tool-versions` (or `mise.toml`), as in `node 26.15.1`. The git
+place needs [mise](https://mise.jdx.dev), which its fix installs into the tools folder, and checks each factory's repository. If mise
+finds a tool that isn't installed, the piece is missing, and `nemia doctor fix repository-toolchain --factory <factory>` runs
+`mise install` there. If mise finds no version file, the piece is in place and suggests adding `.tool-versions` if the repository
+needs a toolchain. Nemia doesn't assume any language.
+
+## The wall around each session
+
+Each session runs inside a wall that keeps it to the folders it was given. macOS has what it needs. Linux and WSL need bubblewrap:
+
+```bash
+sudo apt-get install bubblewrap
+```
+
+Use `dnf` or `pacman` where that is your package manager. Ubuntu 23.10 and later also restrict user namespaces, which bubblewrap needs.
+`nemia doctor` shows the exact commands for your machine. If it shows two ways to allow them, prefer the first: it opens them to
+bubblewrap alone, the second to every program. Until the wall works, no session starts, and each run says what it waits on.
+
+If you can't install it, you can let sessions run without a wall. Every session on this server can then read and write everything your
+user can.
+
+```bash
+nemia bare
+nemia bare allow
+nemia bare off
+```
+
+`nemia bare` shows where the server stands, and `off` takes your word back. Only a person can change it, never an agent. The board's
+Setup page shows the same and has the switch. While sessions run without a wall, every page shows **Bare** at its foot.
+
+## Activate a harness
+
+A session runs on a harness, Claude Code or Codex, and a release installs neither. Each harness is two pieces of the check: its
+install, under its own name (`claude`, `codex`), and its sign-in, under that name followed by -sign-in. On a first visit, the
+board's Setup page asks which one to activate, and you can skip it. Or, on the server:
+
+```bash
+nemia doctor fix claude
+```
+
+The server keeps track of the install, so Setup shows one that is still running after you reload the page, and shows one that failed
+with its output and an Activate again button. Running `nemia doctor fix` for a harness whose install is already running follows that
+install instead of starting a second one.
+
+This installs the version this release was tested with into `~/.agent-workflows/tools/harnesses/<harness>/<version>`, without root,
+and links its program into the tools folder's `bin`, which sessions find first. Then sign it in, as the user the daemon runs as. The
+check lists each way to do it. For Claude Code, press Sign in with Claude on the Setup page: it signs in your Claude subscription (Pro or Max,
+not an API key). Open the address it shows, approve with your account, then paste back the short code claude.ai shows. Sessions that start
+afterwards use the new sign-in, with no restart; a token kept with `nemia claude-token set` is taken away, so revoke it on your Claude
+account. On a server that cannot sign in this way, make a token with `claude setup-token` on a machine with a browser and keep it with
+`nemia claude-token set`. Codex's device sign-in runs from the board and shows its code separately. A run that hasn't started anything waits on
+whichever harness its steps run on, and starts on its own once it is installed and signed in. A harness at a different version shows
+as untested, but still runs. A harness you never activated, and that no factory's workflow runs on, shows as not activated, with how
+to activate it. It doesn't keep the server from being ready, any more than a piece in place does.
+
+To remove an activated harness, use its second fix (`nemia doctor fix claude --index 1`, or Deactivate on Setup). This is rejected
+while an unfinished run needs it, with a `nemia cancel <run>` for each. `nemia upgrade` installs each activated harness at the new
+release's version before switching, and a new release's daemon adopts the Claude Code an older release included, so nothing running
+stops. A harness you deactivate stays deactivated: neither an upgrade nor a daemon restart brings it back until you activate it again.
+
+## Your Claude token
+
+Sessions run Claude Code on your Claude subscription. On a server without a browser, create a long-lived token on any machine where
+you are signed in, and give it to the server:
+
+```bash
+claude setup-token
+nemia claude-token set
+```
+
+`claude setup-token` opens the browser sign-in and prints a token valid for one year. Paste it into `nemia claude-token set`, which
+reads it from standard input. The token is stored in `~/.agent-workflows/claude-token`, readable only by you, and the daemon loads it
+when it starts, however it was started. `nemia claude-token status` tells you whether a token is set, never the token itself, and
+`nemia claude-token rm` removes it. Nemia never sends, logs, or serves it, and the board never asks for it.
+
+Without a token, and without Claude Code's own sign-in, a Claude session doesn't start. It ends saying that nothing started, and
+points to `claude setup-token`. The daemon reads the token at startup, so restart it after `nemia claude-token set`, then retry the
+step. The check only sees that a token is present: an expired or revoked token only shows up at the session's first request.
+
+Each person uses their own token, on their own machine. If others use a server that runs on one person's token, that person's
+account is shared with them, which Anthropic's [Consumer Terms of Service](https://www.anthropic.com/legal/consumer-terms), section
+2, _Account creation and access_, forbid: "You also may not make your Account available to anyone else."
+
+A token made by `claude setup-token` can only make model requests. It can't open Remote Control sessions or reach claude.ai's
+connectors. Sessions on a server signed in this way run without Remote Control, and say so. MCP servers a factory configures itself
+still work. The token also can't read the plan's usage, so the board's quota shows no limits on such a server, and explains why. To
+see the quota, sign in on the server with the Claude Code the sessions run (the board shows its path; once activated, it is
+`~/.agent-workflows/tools/bin/claude`), run `/login`, and remove the token (`nemia claude-token rm`).
+
+## Signing Codex in
+
+A Codex step doesn't start while Codex is signed out on the machine, and its error says so. On a server without a browser, sign in
+with a code you enter on any device, as the user the daemon runs as, then retry the step:
+
+```bash
+codex login --device-auth
+codex login status
+```
+
+## A repository by its URL
+
+A factory's volume can be a repository's git URL instead of a folder on the machine:
+
+```bash
+nemia factory add mill --volume git@github.com:you/mill.git:rw
+```
+
+Nemia clones it into `~/.agent-workflows/clones/<host>/<path>` before creating the factory, and the daemon clones it again if that
+folder disappears. The clone uses the machine's own git credentials, and Nemia stores none. For an SSH URL, you need an SSH key the
+host accepts, with the host's key in `~/.ssh/known_hosts`. For an HTTPS URL, you need a git credential helper for the host. On
+GitHub, `gh auth login` sets one up. A URL that contains a password is rejected. If the clone fails, the command is rejected with
+git's own message and the setup to do, and no factory is created.
+
+The daemon installs the clone's npm dependencies the first time a run creates a worktree from it, and again whenever its
+`package-lock.json` is newer than its `node_modules`, using `npm install --no-save`. You never run `npm ci` by hand, and each
+worktree gets its own copy of the clone's packages, so what a step changes there reaches no other run. This adds about a minute to the
+first worktree after each lockfile change. Each worktree in use takes the disk of one `node_modules`, or almost none on a filesystem
+that clones files, such as APFS or Btrfs. A failed install is retried at the next worktree, and meanwhile the step is
+told to run `npm ci`. If a repository's install needs an environment variable (for an install script), set it in the daemon's
+environment. An install runs inside the wall, as a step's checks do: it writes only the folder it installs and a cache of its own, and
+doesn't see your home, so an `~/.npmrc` isn't read. Put a private registry's settings in the repository, or list the file in
+`.worktreeinclude`. A repository without a `package-lock.json` gets nothing installed.
+
+From a laptop with a remote context, the same command (and `nemia factory add --template … --volume <url>:rw`, or `nemia apply -f volume.yaml -n <factory>`)
+creates the factory on the server. The server clones the repository with its own credentials, so set up the SSH key or credential
+helper there, not on your laptop.
+
+## Upgrade, and going back
+
+```bash
+nemia upgrade
+nemia upgrade v1.3.0
+```
+
+`nemia upgrade` installs the latest release, or the one you name, next to the current one, checks that it starts, and switches the
+`current` link to it. Moving forward, the store is read as it is and never rewritten. You can't go back past the oldest release that
+can read the store as it is now, and the error names that release.
+
+If the new release can't wall sessions on this machine, the upgrade stops once and lists what to type. Type the upgrade again to go on.
+
+`nemia version` shows the release you're running and, if there is one, the newer release. The board shows it too. To know about new
+releases, an installed daemon reads the newest entry of the release list every six hours, sending nothing about you or your store.
+Set `NEMIA_RELEASE_CHECK=off` in its environment to turn this off. A checkout of the repository never checks.
+
+### From the board
+
+The board's _Settings_ page opens on the server's release: the one it runs and, once the daemon has found a newer one, that release
+with a link to its notes and an _Upgrade_ button. Clicking it asks for confirmation, then runs `nemia upgrade <tag>` on the server,
+exactly as if you typed it there. It runs while the server is paused too, and the pause stays on. Its output streams as it runs. Partway through, the daemon restarts on the new release. The page
+says so, and reads the output again once the daemon is back. It then shows the release the server now runs, or the upgrade's error
+and its log, with the server still on its previous release. Anything the new release needs before runs can start is shown next to
+it, with its fix.
+
+_Back_ switches to the newest installed release older than the current one, under the same rule as `nemia upgrade`. If the store's
+oldest readable release is newer, Back is shown as unavailable and names that release. Only a person can click either button. A
+session's token is rejected, just as for a fix on _Setup_. The MCP port offers the same upgrade as its `upgrade` tool, behind the
+person's token.
+
+To upgrade a server from your laptop, read [From another machine](/docs/server/#from-another-machine).

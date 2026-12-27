@@ -1,0 +1,131 @@
+---
+title: Server
+description: Install Nemia on a server, bind it to a private network, reach it from another machine, and upgrade it from there.
+---
+
+Every option of a Nemia that runs on a server. [Host Nemia on a server](/docs/self-hosting/) is the guide that takes them in order. It starts with
+one line, typed on the server:
+
+```bash
+curl -fsSL https://github.com/emyann/nemia/releases/latest/download/install.sh | sh -s -- --serve
+```
+
+## On a server
+
+On a dedicated machine, such as a small VPS running Ubuntu 24.04, tell the installer with `--serve` or `--bind <address>`. Instead of
+opening a browser, it then asks two questions. You can also answer each with a flag plus `--yes`, to set up a machine by script:
+
+- **Start at login?** Yes runs `nemia service install --size auto`: a systemd user unit on Linux, or a launchd agent on macOS, with as
+  many concurrent sessions and as much memory per session as the machine's size allows. On Linux, it also runs
+  `loginctl enable-linger`, so Nemia keeps running after you log out. `--no-service` skips this, and `nemia up` runs the daemon by
+  hand.
+- **Which address to bind?** ([Bind it to a private network](#bind-it-to-a-private-network).) Pick one by number from this machine's private addresses (`nemia service addresses` lists
+  them with their type), or type one. If you keep the default, the daemon listens only on this machine.
+
+A server install ends with [`nemia doctor`](/docs/machine/#what-is-in-place).
+
+## Bind it to a private network
+
+By default, the daemon listens on 127.0.0.1, so the board and the API are only available on this machine. To use them from your
+laptop, bind the daemon to an address on a private network you trust, such as your Tailscale address:
+
+```bash
+curl -fsSL https://github.com/emyann/nemia/releases/latest/download/install.sh | sh -s -- --bind 100.64.0.1
+```
+
+Or pick that address when the installer asks, with `--serve`. A public address, or every interface (`0.0.0.0`), is rejected unless
+you confirm it with `--public`. That writes `NEMIA_BIND_PUBLIC=1` into the service: without it, the daemon refuses to start on such an
+address.
+
+A store bound beyond this machine is marked as exposed. Every caller then needs a personal token, including the board and the server's
+own `nemia`. The installer creates the server's own token directly in its local context, without printing it, so `nemia get runs` and the
+other commands still work there. Instead of a token, it prints a first-visit link: open it within ten minutes, and that browser is
+signed in to the board. It works once. `nemia open --no-browser` creates another. Use `--base <url>` to print it with the name your browser
+uses, such as a Tailscale name or a proxy's, since a browser keeps one cookie per host name. If you bound the daemon by hand, keep a
+token for the server's own `nemia` in a file:
+
+```bash
+nemia token add server --user owner
+nemia config set-context local --token-file ~/.nemia-token
+```
+
+The board signs in with a first-visit link, by pairing (_Pair this browser_ on its sign-in page shows a code you approve on the
+server), or with a pasted token. It keeps the session in a cookie sent only to the board's own origin.
+
+Nemia speaks plain HTTP. TLS is handled outside it: by a private network such as Tailscale, which encrypts traffic between your
+machines, or by your own reverse proxy in front of it.
+
+## A client of another machine
+
+On your laptop, Nemia can be just the command that talks to your server's daemon:
+
+```bash
+curl -fsSL https://github.com/emyann/nemia/releases/latest/download/install.sh | sh -s -- --client --server http://100.64.0.1:8787
+```
+
+A client install starts no service. Instead, it pairs with the server. `nemia pair <url>` shows a short code, and you approve it on
+the server (`nemia pairings approve <code>`, or the board's Setup page). A personal token named after your laptop is then saved in a
+context: a name for that server in `~/.config/nemia/config.yaml` (readable only by you), which becomes the current context. No token
+is shown or copied. `nemia token rm <name>` on the server revokes it. `--token-file <file>` still accepts a token you created by hand.
+A context works the same way as in kubectl:
+
+```bash
+nemia config set-context vps --server http://100.64.0.1:8787 --token-file ~/.nemia-token
+nemia config use-context vps
+nemia config get-contexts
+nemia config current-context
+```
+
+Set `NEMIA_CONTEXT=<name>` to use another context for a single command. With a remote context, reads and client commands (runs,
+proposals, the inbox, decisions) go to the server, and so does every other command about the store. `nemia` parses the command,
+checks it, and prints the answer on your laptop as usual, while the server does the work. Files a command names on your laptop travel
+with the request: a card for `nemia inbox add -f`, a template folder or archive for `nemia factory add --template --template`, or a file for
+`nemia factory resolve --file`. A volume's path (`--volume`) refers to a folder on the server, not on your laptop. A volume's git URL
+is cloned on the server, with the server's own git credentials. A command the server doesn't support yet is rejected, with the
+context to switch to (`NEMIA_CONTEXT=local`) or the machine to run it on.
+
+Commands about the machine itself always act on the machine you type them on: the service, upgrade, the daemon (`nemia up`,
+`nemia tick`), the version, tokens and the Claude token, and the commands that read and write files without a store
+(`nemia template`, `nemia frontmatter`, `nemia admit`). `nemia template export --factory` reads a factory from this machine's store,
+so it is rejected with a remote context: run it on the server. With a remote context, `nemia upgrade` still upgrades your laptop's
+install. You upgrade the server from your laptop with a different command (see [From another machine](#from-another-machine)).
+
+## Signing in from a remote browser
+
+Some sign-ins open a page in a browser that then calls back an address on the machine that asked, such as when a factory's MCP server
+signs in. On a server, that address is the server's own 127.0.0.1, which your laptop's browser can't reach.
+
+A factory's MCP server can sign in from your own browser wherever the daemon runs. Click _Sign in_ on the server's row in the board,
+open the page it gives you, and approve. Your browser is then sent to an address like
+`http://localhost:8791/callback?code=…&state=…`, which doesn't load, since nothing on your laptop is listening for it. Copy that
+address from the browser's address bar, paste it into the field the board shows under the waiting sign-in, _the address your browser
+was sent to_, and click _Complete_. The daemon passes it to the waiting sign-in, and the server shows `connected`. The address contains
+a one-time code, and Nemia never logs or stores it.
+
+Alternatively, forward the port over SSH and open the page on your laptop, so the callback reaches the server itself:
+
+```bash
+ssh -L 8787:127.0.0.1:8787 you@your-server
+```
+
+If the sign-in's address uses a port other than 8787, put that port in its place. With the tunnel open, the page's callback reaches
+the server.
+
+## From another machine
+
+```bash
+nemia server upgrade
+nemia server upgrade v1.3.0
+nemia server upgrade --back
+```
+
+With a context that names a remote server, `nemia server upgrade` asks that server's API for the same upgrade the board's _Upgrade_
+button starts: to the release you name, or to the newer one the server has found. `--back` does what the board's _Back_ does, under
+the same rule. Its output streams as it runs. When the daemon restarts on the new release, the command waits for it to respond, then
+prints the rest. It ends with the release the server now runs, or the upgrade's error (with its log named in the output) and the
+server still on its previous release. Anything the new release needs before runs can start appears in that output, with its fix.
+
+Your laptop and the server must then run the same release for the other commands to work. So when they differ, the command ends with
+the `nemia upgrade <tag>` that brings your laptop up to date. `server` is the daemon a context names, and `nemia service` is your own
+machine's login unit. A plain `nemia upgrade` with a remote context still upgrades your laptop, and then suggests
+`nemia server upgrade`.

@@ -121,7 +121,7 @@
       "meaning": "a try's `cause` on a step's tries (`StepTry.cause`): why the try was moved behind, one of the run core's `TryCause`, and null on the current try.",
       "see": {
         "label": "Trying again",
-        "href": "/workflows/#trying-again"
+        "href": "/checks/#try-again"
       }
     },
     {

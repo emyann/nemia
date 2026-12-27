@@ -1,0 +1,84 @@
+---
+title: Operate through MCP
+description: Connect Claude Code or Codex to Nemia, so your coding agent can file cards, start runs and answer gates for you.
+---
+
+Your coding agent can operate Nemia for you: file a card, start a run, read what it made, and answer a gate. It does so through Nemia's
+MCP port, `/mcp`. What you do from the command line, it does with the port's tools.
+
+## Connect Claude Code
+
+`nemia pair` prints the command that connects Claude Code, once for all projects:
+
+```bash
+claude mcp add-json --scope user nemia \
+  '{"type":"http","url":"http://<address>:8787/mcp","headersHelper":"nemia config headers"}'
+```
+
+Claude Code runs `nemia config headers` on each connection to get the current context's token. So no token is stored in its
+settings, and a re-paired token is picked up at the next connection.
+
+## Connect Codex
+
+Codex connects to the same port as a server in its config, with the port's URL and your bearer token, and gets its tools and
+instructions:
+
+```toml
+[mcp_servers.nemia]
+url = "http://<address>:8787/mcp"
+```
+
+## Then ask
+
+Say what you want in your own words. For example:
+
+```text
+What is waiting for me in Nemia?
+File a card in pipao: the export command needs a --quiet flag. Start it on quick.
+Show me what the review of that run found, then approve it.
+```
+
+What it files and starts is on the board as if you had done it yourself:
+
+<div class="board">
+
+![A card on the board, started by a run that now waits on a person: what it asks for, and a link to its run](../../../../../web/test/approved/pages-card--waiting.png)
+
+</div>
+
+These are the first tools it uses:
+
+| Tool          | What it does                                                                        |
+| ------------- | ----------------------------------------------------------------------------------- |
+| `get`         | reads runs, cards, factories and the rest: a list, or one of them whole             |
+| `decide`      | says what a run produced, and the choice it leaves you                              |
+| `step`        | reads what a step signed off with                                                   |
+| `approve`     | lets a step that waits at its [gate](/docs/gates/) hand on                          |
+| `retry`       | tries a step again, with your words                                                 |
+| `inbox_add`   | files a [card](/docs/cards/)                                                        |
+| `inbox_start` | starts a run from a card                                                            |
+| `apply`       | changes an object: the agent reads it with `get`, edits it, and sends it back whole |
+
+It has your access, or that of the token you gave it. Commands for the machine itself, such as the service's, stay in your shell.
+
+## Its skills
+
+The port also provides instructions and Nemia's skills, which explain how to operate the store. The skills appear as the server's own, each named `nemia:<skill>`, and Claude Code loads one when it needs it. Start with
+`nemia:operate`, the store operator's role, as the port's instructions suggest. `nemia:write-a-card` explains how to write and label
+a card. A host loads an MCP server's skills only if it supports the Skills extension. Claude Code supports it from 2.1.331, in
+interactive sessions (not in `claude -p`, the Agent SDK, cloud sessions, or GitHub Actions). It is on by default when you sign in on
+a Pro, Max, or Ultra plan, off on a Team or Enterprise plan until the organization turns it on, and off for now with an API key. When
+skills are off, the tools and instructions are still available.
+
+## Send it files
+
+An agent can attach files to a card or give them to a run. Up to 1 MiB, a file goes in the call itself. For a larger one, up to
+64 MiB, the agent asks for a link with the `upload_link` tool and sends the file to it. Each link takes one file and expires after ten
+minutes. An agent reads a file a card carries the same way, from a link instead of in the call.
+
+## What else it can do
+
+- Install skills, catalogs, and plugins.
+- Read the audit record, if its role allows it.
+- [Move a factory to another store](/docs/move-a-factory/#from-an-agent).
+- [Follow the feed](/docs/channel/), to hear of each thing as it happens.

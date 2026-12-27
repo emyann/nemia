@@ -1,0 +1,55 @@
+---
+title: Landing
+description: How a run’s work reaches your main branch. A run ends with its branch, and landing is a node of the workflow.
+---
+
+A run ends with a branch that holds its work. Nemia merges nothing by itself: a workflow that wants a merge makes landing one of its nodes.
+
+This is the whole of one, from an add-on Nemia ships:
+
+```snippet
+packages/templates/add-ons/local-landing/steps/land.md
+```
+
+It waits until the condition `landed` is true. A [program](/docs/write-a-program/) of the add-on merges the work, then writes that condition.
+
+<div class="board-top" style="--height: 335">
+
+![A finished run on the board, with sample data: its conditions met, a link to the pull request that was merged, how long it took and what it cost](../../../../../web/test/approved/pages-run--merged.png)
+
+</div>
+
+## Two ways to land
+
+sdlc lands by one of two add-ons. A factory has one of them:
+
+| Add-on           | Where the work lands                   | What judges it                     |
+| ---------------- | -------------------------------------- | ---------------------------------- |
+| `local-landing`  | your own checkout, with nothing pushed | your check, run on the merged code |
+| `github-landing` | a pull request on GitHub               | your CI, on the pull request       |
+
+A repository cloned from github.com starts with `github-landing`, and any other with `local-landing`. sdlc says
+[how each one works](/docs/sdlc/#in-your-checkout-the-default) and [what GitHub needs first](/docs/sdlc/#before-you-apply-it-on-github).
+
+## Land it yourself
+
+A workflow without a landing leaves you the branch:
+
+```sh
+nemia get runs            # the runs, and where each stands
+nemia decide <run>        # where its branch stands, and how to merge it
+```
+
+## Approve before it lands
+
+In sdlc's build and quick, the work lands as soon as the review passes. To read it first, gate the review when you start the run:
+
+```sh
+nemia start "add a --quiet flag" --workflows quick --factory pipao --gate review
+```
+
+## Another ending
+
+Nemia doesn’t assume what shipping means. Another workflow's last step might open a pull request, or be a study that a
+person accepts.
+A workflow that wants a release makes it a step of its own too.

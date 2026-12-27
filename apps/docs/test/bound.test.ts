@@ -1,7 +1,8 @@
 /**
  * A page shows more than it says. Every page of the sidebar but those of the groups in `OUTSIDE` holds at most `OPENING` words before the
- * first thing to look at (a block of code, a picture or a diagram), one such visual for every `PER_VISUAL` words, and `WHOLE` words in all. A block of code of one or two lines ends the
- * opening and counts for no visual, and a table is words. A page is read as its reader sees it, once its fences are filled.
+ * first thing to look at (a block of code, a picture or a diagram), one such visual for every `PER_VISUAL` words, and `WHOLE` words in
+ * all. A block of code of one or two lines ends the opening and counts for no visual, and a table is words. A page is read as its reader
+ * sees it, once its fences are filled.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -23,7 +24,7 @@ const OPENING = 120;
 const PER_VISUAL = 400;
 const WHOLE = 2500;
 
-/** The sidebar's entries the bound leaves out: what is looked up, and what is read by whoever works on Nemia. A group added later is held. */
+/** The sidebar's entries the bound leaves out: what is looked up, and what whoever works on Nemia reads. A group added later is held. */
 const OUTSIDE = ['Reference', 'How it works inside', 'Glossary'];
 
 /** The words of a text: what stands between spaces and holds a letter or a digit. */
@@ -95,26 +96,10 @@ test('REFUSED: a page past each limit, and none at it', () => {
 
 test('every page a reader learns from keeps the bound', () => {
   const pages = held();
-  for (const page of ['index', 'factories', 'sdlc']) assert.ok(pages.includes(`${page}.mdx`), `${page} is not read`);
-  const over = pages.filter((page) => overOf(page, fs.readFileSync(path.join(PAGES, page), 'utf8')).length > 0);
-  assert.deepEqual(over, OVER, 'bring a page newly over under the bound, and take one that keeps it off OVER');
+  const days = 'nodes gates checks conditions closeouts cards inbox landing budgets roles'.split(' ');
+  for (const page of ['index', ...days, 'factories', 'sdlc']) assert.ok(pages.includes(`${page}.mdx`), `${page} is not read`);
+  assert.deepEqual(
+    pages.flatMap((page) => overOf(page, fs.readFileSync(path.join(PAGES, page), 'utf8'))),
+    [],
+  );
 });
-
-/** The pages still over the bound while the docs are split. It only shrinks. */
-const OVER: string[] = [
-  'getting-started.mdx',
-  'install.mdx',
-  'factories.mdx',
-  'packages.mdx',
-  'catalog.mdx',
-  'workflows.mdx',
-  'closeout-views.mdx',
-  'agents.mdx',
-  'how-a-run-lives.mdx',
-  'proposals.mdx',
-  'nemia.mdx',
-  'sdlc.mdx',
-  'attach-an-add-on.mdx',
-  'self-hosting.mdx',
-  'channel.mdx',
-];

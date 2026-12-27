@@ -1,30 +1,47 @@
 ---
 title: Install
-description: Install Nemia with one line on a Mac, on Linux, or on Windows through WSL, as a laptop install, a server, or a client of a server, and keep it up to date.
+description: Install Nemia with one line on a Mac, on Linux, or on Windows through WSL, and keep it up to date.
 ---
 
-Install Nemia with one line, on:
+Install Nemia with one line:
+
+```bash
+curl -fsSL https://github.com/emyann/nemia/releases/latest/download/install.sh | sh
+```
+
+It works on:
 
 - **macOS** on Apple silicon or Intel, version 13.5 or later;
 - **Linux** on x64 or arm64, with the `libatomic` library, which a small server may not have (`sudo apt-get install libatomic1`, or
   `sudo dnf install libatomic`);
 - **Windows through WSL**: run the line in a WSL terminal, which installs the Linux archive for that machine.
 
-Each Nemia release is one archive per platform. It includes its own Node, the code, the production dependencies, the board's built
-pages, and the templates. It doesn't include a harness: you activate one afterwards ([Activate a harness](#activate-a-harness)).
-Nothing is installed system-wide, and the installer doesn't need root. [Getting started](/docs/getting-started/) takes a first laptop install
-through to a first run that succeeded. [On a server](#on-a-server) explains what changes on a dedicated machine, and
-[Self-hosting](/docs/self-hosting/) takes such a machine from fresh to a factory's first run, GitHub included.
+On a laptop, the installer asks no questions. It starts Nemia right away and opens the board's welcome page, which takes you to your first run:
 
-## Install
+<div class="board">
 
-```bash
-curl -fsSL https://github.com/emyann/nemia/releases/latest/download/install.sh | sh
-```
+![The first page the board opens after the install: it asks you to pick a harness, the coding agent every session runs on, and has an Activate button](../../../../../web/test/approved/pages-welcome--fresh.png)
+
+</div>
+
+[Getting started](/docs/getting-started/) follows that page step by step. To install on a server, read [Host Nemia on a
+server](/docs/self-hosting/).
+
+## What it needs
 
 The installer checks the machine first. It needs git, tar, curl or wget, and sha256sum or shasum. On Linux, it also looks for
 systemd's user manager and cgroup v2, which the service and per-session memory limits need. If one is missing, it warns you instead
-of stopping. It then downloads the archive for this machine and the release's checksums, rejects an archive whose checksum doesn't
+of stopping.
+
+It doesn't need root, and nothing is installed system-wide. On Linux and WSL, sessions also need bubblewrap, for the
+[wall](/docs/machine/#the-wall-around-each-session) around each one: `sudo apt-get install bubblewrap`.
+
+## What it installs
+
+Each Nemia release is one archive per platform. It includes its own Node, the code, the production dependencies, the board's built
+pages, and the templates.
+
+It downloads the archive for this machine and the release's checksums, rejects an archive whose checksum doesn't
 match, and installs the release:
 
 - the release folder, in `~/.agent-workflows/releases/<tag>` (or in your store, if you set `WF_ROOT`). It is unpacked next to that
@@ -35,366 +52,55 @@ match, and installs the release:
 - the same link in the store's tools folder, `~/.agent-workflows/tools/bin/nemia`, which every session finds first on its PATH. This
   way a step runs the `nemia` its settings allow. Both links go through `current`, so they follow every upgrade.
 
-On a laptop, the installer asks no questions. It starts Nemia right away, listening only on this machine (127.0.0.1), without a
+```text
+~/.agent-workflows/
+  releases/v1.3.0/     a release, whole
+  releases/current     a link to the active one
+  tools/bin/           what every session finds first on its PATH
+~/.local/bin/nemia     the command
+```
+
+It doesn't include a harness. The installer prints no token, installs no harness, and asks for no harness credentials: a release includes neither Claude Code nor
+Codex. You activate the harness your factories run on when you need it ([Activate a harness](/docs/machine/#activate-a-harness)). On a laptop, the
+welcome page asks for it first.
+
+## After the install
+
+It starts Nemia right away, listening only on this machine (127.0.0.1), without a
 service that starts it at login. It opens the board's welcome page in your browser and prints a short summary of what it did. The
 summary ends with a link to that page at `http://localhost:8787/welcome`. This first-visit link signs that browser in to the board.
 It works once, within ten minutes. The installer opens the browser with `open` on macOS, and with `xdg-open` on Linux when a display
 is set. If no browser opens, open the printed link yourself (under WSL, in your Windows browser).
 `nemia open --no-browser --base http://localhost:8787/welcome` creates a new link. `--no-open` opens nothing. To start Nemia at login later,
 run `nemia service install`. The summary is plain text when the output isn't a terminal or `NO_COLOR` is set.
+It also points to `nemia doctor`, which shows what is in place and the command that fixes each missing piece.
+
+```bash
+nemia open                 # open the board, signed in
+nemia service install      # start Nemia at login
+nemia doctor               # what is in place, and the fix for what is missing
+```
 
 After that, `nemia open` opens the board in your browser, signed in, at any time, with no token to copy. It creates a first-visit
 link and opens it on `localhost`, or prints it if no browser can be opened. The board stays signed in while you use it, until thirty
 days after your last visit or until you sign the browser out in Settings. `nemia open --no-browser` still prints a link without opening it.
 
-Other options:
+## Options
 
 - `--version <tag>` installs that release instead of the latest.
 - `--base <url>` downloads from another location, laid out the way GitHub lays out a release.
 - `--no-open` opens no browser on a laptop.
-- `--board-base <url>` sets the address the first-visit link is printed with (see below).
+- `--board-base <url>` sets the address the first-visit link is printed with ([Server](/docs/server/#bind-it-to-a-private-network)).
 
-The installer prints no token, installs no harness, and asks for no harness credentials: a release includes neither Claude Code nor
-Codex. A laptop's summary points to `nemia doctor` (see below), which shows what is in place and the command that fixes each missing
-piece. You activate the harness your factories run on when you need it ([Activate a harness](#activate-a-harness)). On a laptop, the
-welcome page asks for it first.
+Add them after `sh -s --`, as in `curl … | sh -s -- --version v1.3.0`. [Server](/docs/server/) lists those for a server and for a client.
 
-## On a server
-
-On a dedicated machine, such as a small VPS running Ubuntu 24.04, tell the installer with `--serve` or `--bind <address>`. Instead of
-opening a browser, it then asks two questions. You can also answer each with a flag plus `--yes`, to set up a machine by script:
-
-- **Start at login?** Yes runs `nemia service install --size auto`: a systemd user unit on Linux, or a launchd agent on macOS, with as
-  many concurrent sessions and as much memory per session as the machine's size allows. On Linux, it also runs
-  `loginctl enable-linger`, so Nemia keeps running after you log out. `--no-service` skips this, and `nemia up` runs the daemon by
-  hand.
-- **Which address to bind?** (See below.) Pick one by number from this machine's private addresses (`nemia service addresses` lists
-  them with their type), or type one. If you keep the default, the daemon listens only on this machine.
-
-A server install ends with `nemia doctor` (see below).
-
-## Bind it to a private network
-
-By default, the daemon listens on 127.0.0.1, so the board and the API are only available on this machine. To use them from your
-laptop, bind the daemon to an address on a private network you trust, such as your Tailscale address:
+## Upgrade
 
 ```bash
-curl -fsSL https://github.com/emyann/nemia/releases/latest/download/install.sh | sh -s -- --bind 100.64.0.1
+nemia version              # the release you run, and the newer one if there is one
+nemia upgrade              # take the latest
+nemia upgrade v1.3.0       # or the one you name
 ```
 
-Or pick that address when the installer asks, with `--serve`. A public address, or every interface (`0.0.0.0`), is rejected unless
-you confirm it with `--public`. That writes `NEMIA_BIND_PUBLIC=1` into the service: without it, the daemon refuses to start on such an
-address.
-
-A store bound beyond this machine is marked as exposed. Every caller then needs a personal token, including the board and the server's
-own `nemia`. The installer creates the server's own token directly in its local context, without printing it, so `nemia get runs` and the
-other commands still work there. Instead of a token, it prints a first-visit link: open it within ten minutes, and that browser is
-signed in to the board. It works once. `nemia open --no-browser` creates another. Use `--base <url>` to print it with the name your browser
-uses, such as a Tailscale name or a proxy's, since a browser keeps one cookie per host name. If you bound the daemon by hand, keep a
-token for the server's own `nemia` in a file:
-
-```bash
-nemia token add server --user owner
-nemia config set-context local --token-file ~/.nemia-token
-```
-
-The board signs in with a first-visit link, by pairing (_Pair this browser_ on its sign-in page shows a code you approve on the
-server), or with a pasted token. It keeps the session in a cookie sent only to the board's own origin.
-
-Nemia speaks plain HTTP. TLS is handled outside it: by a private network such as Tailscale, which encrypts traffic between your
-machines, or by your own reverse proxy in front of it.
-
-## A client of another machine
-
-On your laptop, Nemia can be just the command that talks to your server's daemon:
-
-```bash
-curl -fsSL https://github.com/emyann/nemia/releases/latest/download/install.sh | sh -s -- --client --server http://100.64.0.1:8787
-```
-
-A client install starts no service. Instead, it pairs with the server. `nemia pair <url>` shows a short code, and you approve it on
-the server (`nemia pairings approve <code>`, or the board's Setup page). A personal token named after your laptop is then saved in a
-context: a name for that server in `~/.config/nemia/config.yaml` (readable only by you), which becomes the current context. No token
-is shown or copied. `nemia token rm <name>` on the server revokes it. `--token-file <file>` still accepts a token you created by hand.
-A context works the same way as in kubectl:
-
-```bash
-nemia config set-context vps --server http://100.64.0.1:8787 --token-file ~/.nemia-token
-nemia config use-context vps
-nemia config get-contexts
-nemia config current-context
-```
-
-Set `NEMIA_CONTEXT=<name>` to use another context for a single command. With a remote context, reads and client commands (runs,
-proposals, the inbox, decisions) go to the server, and so does every other command about the store. `nemia` parses the command,
-checks it, and prints the answer on your laptop as usual, while the server does the work. Files a command names on your laptop travel
-with the request: a card for `nemia inbox add -f`, a template folder or archive for `nemia factory add --template --template`, or a file for
-`nemia factory resolve --file`. A volume's path (`--volume`) refers to a folder on the server, not on your laptop. A volume's git URL
-is cloned on the server, with the server's own git credentials. A command the server doesn't support yet is rejected, with the
-context to switch to (`NEMIA_CONTEXT=local`) or the machine to run it on.
-
-Commands about the machine itself always act on the machine you type them on: the service, upgrade, the daemon (`nemia up`,
-`nemia tick`), the version, tokens and the Claude token, and the commands that read and write files without a store
-(`nemia template`, `nemia frontmatter`, `nemia admit`). `nemia template export --factory` reads a factory from this machine's store,
-so it is rejected with a remote context: run it on the server. With a remote context, `nemia upgrade` still upgrades your laptop's
-install. You upgrade the server from your laptop with a different command (see [From another machine](#from-another-machine)).
-
-## Connect a coding agent
-
-A coding agent on your laptop can operate the store through its MCP port, `/mcp`. What you do to the store from the command line, it does
-with the port's tools. Commands for the machine itself, such as the service's, stay in your shell. The port also provides
-instructions and Nemia's skills, which explain how to operate the store. `nemia pair` prints the command that connects Claude Code to it,
-once for all projects:
-
-```bash
-claude mcp add-json --scope user nemia '{"type":"http","url":"http://<address>:8787/mcp","headersHelper":"nemia config headers"}'
-```
-
-Claude Code runs `nemia config headers` on each connection to get the current context's token. So no token is stored in its
-settings, and a re-paired token is picked up at the next connection.
-
-The skills appear as the server's own, each named `nemia:<skill>`, and Claude Code loads one when it needs it. Start with
-`nemia:operate`, the store operator's role, as the port's instructions suggest. `nemia:write-a-card` explains how to write and label
-a card. A host loads an MCP server's skills only if it supports the Skills extension. Claude Code supports it from 2.1.331, in
-interactive sessions (not in `claude -p`, the Agent SDK, cloud sessions, or GitHub Actions). It is on by default when you sign in on
-a Pro, Max, or Ultra plan, off on a Team or Enterprise plan until the organization turns it on, and off for now with an API key. When
-skills are off, the tools and instructions are still available.
-
-Codex connects to the same port as a server in its config, with the port's URL and your bearer token, and gets its tools and
-instructions:
-
-```toml
-[mcp_servers.nemia]
-url = "http://<address>:8787/mcp"
-```
-
-An agent can attach files to a card or give them to a run. Up to 1 MiB, a file goes in the call itself. For a larger one, up to
-64 MiB, the agent asks for a link with the `upload_link` tool and sends the file to it. Each link takes one file and expires after ten
-minutes. An agent reads a file a card carries the same way, from a link instead of in the call.
-
-An agent can also install skills, catalogs, and plugins, read the audit record if its role allows it, and
-[move a factory to another store](/docs/factories/#from-an-agent).
-
-## What is in place
-
-```bash
-nemia doctor
-nemia doctor fix <need>
-```
-
-A single check lists every piece a server needs to run its factories. Each piece is in place, missing, unknown, or not activated,
-with the command or fix that sets it up. The pieces are: each harness, installed and signed in; the service and its linger; the bind;
-cgroup v2 and `systemd --user`; the git identity; mise and each factory's repository toolchain; the needs each factory's workflows
-declare; a factory; and a newer release. On a laptop, it also checks whether the context reaches the server and its token is
-accepted. The board's Setup page shows the same check, and a banner appears on every page while a run waits on a missing piece.
-
-Each missing piece says what happens without it. A run waits on the harness, a need, the tools folder, and a factory, and on cgroup v2 and
-`systemd --user` where sessions run under a memory limit. While one of these is missing, the server isn't ready, and the banner says
-"before a factory's first run" only until one has started. Linger, the service, the bind, and a newer release keep the server up or
-reachable. They are recommended, listed on Setup with their fix, and `nemia doctor` still exits 0 without them.
-
-A workflow declares the machine needs it has, with a fix for each. For example, sdlc's `build` and `quick`, when the factory lands on
-GitHub, need the GitHub CLI signed in with the `workflow` scope. A run of such a workflow waits before its first session while a need
-is missing, showing it and its fix, and starts on its own once the need is met. `nemia doctor fix <need>` (or its button on Setup)
-runs the fix on the server and streams its output. A sign-in's device code is shown separately: open the link it shows on any device
-and type the code. A fix installs tools into `~/.agent-workflows/tools`, never as root, and the daemon puts its `bin` first on its
-PATH. A factory's fix, and its check, only run once you trust its locations (`nemia factory trust <factory>`). Until then, an untrusted
-factory's needs show as unknown, with that command.
-
-A repository lists the tools it builds with in mise's own file, `.tool-versions` (or `mise.toml`), as in `node 26.15.1`. The git
-place needs [mise](https://mise.jdx.dev), which its fix installs into the tools folder, and checks each factory's repository. If mise
-finds a tool that isn't installed, the piece is missing, and `nemia doctor fix repository-toolchain --factory <factory>` runs
-`mise install` there. If mise finds no version file, the piece is in place and suggests adding `.tool-versions` if the repository
-needs a toolchain. Nemia doesn't assume any language.
-
-## The wall around each session
-
-Each session runs inside a wall that keeps it to the folders it was given. macOS has what it needs. Linux and WSL need bubblewrap:
-
-```bash
-sudo apt-get install bubblewrap
-```
-
-Use `dnf` or `pacman` where that is your package manager. Ubuntu 23.10 and later also restrict user namespaces, which bubblewrap needs.
-`nemia doctor` shows the exact commands for your machine. If it shows two ways to allow them, prefer the first: it opens them to
-bubblewrap alone, the second to every program. Until the wall works, no session starts, and each run says what it waits on.
-
-If you can't install it, you can let sessions run without a wall. Every session on this server can then read and write everything your
-user can.
-
-```bash
-nemia bare
-nemia bare allow
-nemia bare off
-```
-
-`nemia bare` shows where the server stands, and `off` takes your word back. Only a person can change it, never an agent. The board's
-Setup page shows the same and has the switch. While sessions run without a wall, every page shows **Bare** at its foot.
-
-## Activate a harness
-
-A session runs on a harness, Claude Code or Codex, and a release installs neither. Each harness is two pieces of the check: its
-install, under its own name (`claude`, `codex`), and its sign-in, under that name followed by -sign-in. On a first visit, the
-board's Setup page asks which one to activate, and you can skip it. Or, on the server:
-
-```bash
-nemia doctor fix claude
-```
-
-The server keeps track of the install, so Setup shows one that is still running after you reload the page, and shows one that failed
-with its output and an Activate again button. Running `nemia doctor fix` for a harness whose install is already running follows that
-install instead of starting a second one.
-
-This installs the version this release was tested with into `~/.agent-workflows/tools/harnesses/<harness>/<version>`, without root,
-and links its program into the tools folder's `bin`, which sessions find first. Then sign it in, as the user the daemon runs as. The
-check lists each way to do it. For Claude Code, press Sign in with Claude on the Setup page: it signs in your Claude subscription (Pro or Max,
-not an API key). Open the address it shows, approve with your account, then paste back the short code claude.ai shows. Sessions that start
-afterwards use the new sign-in, with no restart; a token kept with `nemia claude-token set` is taken away, so revoke it on your Claude
-account. On a server that cannot sign in this way, make a token with `claude setup-token` on a machine with a browser and keep it with
-`nemia claude-token set`. Codex's device sign-in runs from the board and shows its code separately. A run that hasn't started anything waits on
-whichever harness its steps run on, and starts on its own once it is installed and signed in. A harness at a different version shows
-as untested, but still runs. A harness you never activated, and that no factory's workflow runs on, shows as not activated, with how
-to activate it. It doesn't keep the server from being ready, any more than a piece in place does.
-
-To remove an activated harness, use its second fix (`nemia doctor fix claude --index 1`, or Deactivate on Setup). This is rejected
-while an unfinished run needs it, with a `nemia cancel <run>` for each. `nemia upgrade` installs each activated harness at the new
-release's version before switching, and a new release's daemon adopts the Claude Code an older release included, so nothing running
-stops. A harness you deactivate stays deactivated: neither an upgrade nor a daemon restart brings it back until you activate it again.
-
-## Your Claude token
-
-Sessions run Claude Code on your Claude subscription. On a server without a browser, create a long-lived token on any machine where
-you are signed in, and give it to the server:
-
-```bash
-claude setup-token
-nemia claude-token set
-```
-
-`claude setup-token` opens the browser sign-in and prints a token valid for one year. Paste it into `nemia claude-token set`, which
-reads it from standard input. The token is stored in `~/.agent-workflows/claude-token`, readable only by you, and the daemon loads it
-when it starts, however it was started. `nemia claude-token status` tells you whether a token is set, never the token itself, and
-`nemia claude-token rm` removes it. Nemia never sends, logs, or serves it, and the board never asks for it.
-
-Without a token, and without Claude Code's own sign-in, a Claude session doesn't start. It ends saying that nothing started, and
-points to `claude setup-token`. The daemon reads the token at startup, so restart it after `nemia claude-token set`, then retry the
-step. The check only sees that a token is present: an expired or revoked token only shows up at the session's first request.
-
-Each person uses their own token, on their own machine. If others use a server that runs on one person's token, that person's
-account is shared with them, which Anthropic's [Consumer Terms of Service](https://www.anthropic.com/legal/consumer-terms), section
-2, _Account creation and access_, forbid: "You also may not make your Account available to anyone else."
-
-A token made by `claude setup-token` can only make model requests. It can't open Remote Control sessions or reach claude.ai's
-connectors. Sessions on a server signed in this way run without Remote Control, and say so. MCP servers a factory configures itself
-still work. The token also can't read the plan's usage, so the board's quota shows no limits on such a server, and explains why. To
-see the quota, sign in on the server with the Claude Code the sessions run (the board shows its path; once activated, it is
-`~/.agent-workflows/tools/bin/claude`), run `/login`, and remove the token (`nemia claude-token rm`).
-
-## A repository by its URL
-
-A factory's volume can be a repository's git URL instead of a folder on the machine:
-
-```bash
-nemia factory add mill --volume git@github.com:you/mill.git:rw
-```
-
-Nemia clones it into `~/.agent-workflows/clones/<host>/<path>` before creating the factory, and the daemon clones it again if that
-folder disappears. The clone uses the machine's own git credentials, and Nemia stores none. For an SSH URL, you need an SSH key the
-host accepts, with the host's key in `~/.ssh/known_hosts`. For an HTTPS URL, you need a git credential helper for the host. On
-GitHub, `gh auth login` sets one up. A URL that contains a password is rejected. If the clone fails, the command is rejected with
-git's own message and the setup to do, and no factory is created.
-
-The daemon installs the clone's npm dependencies the first time a run creates a worktree from it, and again whenever its
-`package-lock.json` is newer than its `node_modules`, using `npm install --no-save`. You never run `npm ci` by hand, and each
-worktree gets its own copy of the clone's packages, so what a step changes there reaches no other run. This adds about a minute to the
-first worktree after each lockfile change. Each worktree in use takes the disk of one `node_modules`, or almost none on a filesystem
-that clones files, such as APFS or Btrfs. A failed install is retried at the next worktree, and meanwhile the step is
-told to run `npm ci`. If a repository's install needs an environment variable (for an install script), set it in the daemon's
-environment. An install runs inside the wall, as a step's checks do: it writes only the folder it installs and a cache of its own, and
-doesn't see your home, so an `~/.npmrc` isn't read. Put a private registry's settings in the repository, or list the file in
-`.worktreeinclude`. A repository without a `package-lock.json` gets nothing installed.
-
-From a laptop with a remote context, the same command (and `nemia factory add --template … --volume <url>:rw`, or `nemia apply -f volume.yaml -n <factory>`)
-creates the factory on the server. The server clones the repository with its own credentials, so set up the SSH key or credential
-helper there, not on your laptop.
-
-## Signing Codex in
-
-A Codex step doesn't start while Codex is signed out on the machine, and its error says so. On a server without a browser, sign in
-with a code you enter on any device, as the user the daemon runs as, then retry the step:
-
-```bash
-codex login --device-auth
-codex login status
-```
-
-## Upgrade, and going back
-
-```bash
-nemia upgrade
-nemia upgrade v1.3.0
-```
-
-`nemia upgrade` installs the latest release, or the one you name, next to the current one, checks that it starts, and switches the
-`current` link to it. Moving forward, the store is read as it is and never rewritten. You can't go back past the oldest release that
-can read the store as it is now, and the error names that release.
-
-If the new release can't wall sessions on this machine, the upgrade stops once and lists what to type. Type the upgrade again to go on.
-
-`nemia version` shows the release you're running and, if there is one, the newer release. The board shows it too. To know about new
-releases, an installed daemon reads the newest entry of the release list every six hours, sending nothing about you or your store.
-Set `NEMIA_RELEASE_CHECK=off` in its environment to turn this off. A checkout of the repository never checks.
-
-### From the board
-
-The board's _Settings_ page opens on the server's release: the one it runs and, once the daemon has found a newer one, that release
-with a link to its notes and an _Upgrade_ button. Clicking it asks for confirmation, then runs `nemia upgrade <tag>` on the server,
-exactly as if you typed it there. It runs while the server is paused too, and the pause stays on. Its output streams as it runs. Partway through, the daemon restarts on the new release. The page
-says so, and reads the output again once the daemon is back. It then shows the release the server now runs, or the upgrade's error
-and its log, with the server still on its previous release. Anything the new release needs before runs can start is shown next to
-it, with its fix.
-
-_Back_ switches to the newest installed release older than the current one, under the same rule as `nemia upgrade`. If the store's
-oldest readable release is newer, Back is shown as unavailable and names that release. Only a person can click either button. A
-session's token is rejected, just as for a fix on _Setup_. The MCP port offers the same upgrade as its `upgrade` tool, behind the
-person's token.
-
-### From another machine
-
-```bash
-nemia server upgrade
-nemia server upgrade v1.3.0
-nemia server upgrade --back
-```
-
-With a context that names a remote server, `nemia server upgrade` asks that server's API for the same upgrade the board's _Upgrade_
-button starts: to the release you name, or to the newer one the server has found. `--back` does what the board's _Back_ does, under
-the same rule. Its output streams as it runs. When the daemon restarts on the new release, the command waits for it to respond, then
-prints the rest. It ends with the release the server now runs, or the upgrade's error (with its log named in the output) and the
-server still on its previous release. Anything the new release needs before runs can start appears in that output, with its fix.
-
-Your laptop and the server must then run the same release for the other commands to work. So when they differ, the command ends with
-the `nemia upgrade <tag>` that brings your laptop up to date. `server` is the daemon a context names, and `nemia service` is your own
-machine's login unit. A plain `nemia upgrade` with a remote context still upgrades your laptop, and then suggests
-`nemia server upgrade`.
-
-## Signing in from a remote browser
-
-Some sign-ins open a page in a browser that then calls back an address on the machine that asked, such as when a factory's MCP server
-signs in. On a server, that address is the server's own 127.0.0.1, which your laptop's browser can't reach.
-
-A factory's MCP server can sign in from your own browser wherever the daemon runs. Click _Sign in_ on the server's row in the board,
-open the page it gives you, and approve. Your browser is then sent to an address like
-`http://localhost:8791/callback?code=…&state=…`, which doesn't load, since nothing on your laptop is listening for it. Copy that
-address from the browser's address bar, paste it into the field the board shows under the waiting sign-in, _the address your browser
-was sent to_, and click _Complete_. The daemon passes it to the waiting sign-in, and the server shows `connected`. The address contains
-a one-time code, and Nemia never logs or stores it.
-
-Alternatively, forward the port over SSH and open the page on your laptop, so the callback reaches the server itself:
-
-```bash
-ssh -L 8787:127.0.0.1:8787 you@your-server
-```
-
-If the sign-in's address uses a port other than 8787, put that port in its place. With the tunnel open, the page's callback reaches
-the server.
+The board's Settings page has the same as a button. The store is read as it is. [Upgrade, and going
+back](/docs/machine/#upgrade-and-going-back) says how far back you can go.

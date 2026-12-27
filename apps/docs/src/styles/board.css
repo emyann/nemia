@@ -126,17 +126,26 @@ h1,
   font-size: 1.0625rem;
 }
 
-/* A picture of the board, as wide as the column and cut under its first two lists. */
-.sl-markdown-content .board-top p {
+/* A picture of the board, as wide as the column, and scrolled in its own box where the column is too narrow to read it. */
+.sl-markdown-content :is(.board, .board-top) p {
   max-width: none;
 }
 
-.board-top img {
+:is(.board, .board-top) {
+  overflow-x: auto;
+  border: 1px solid var(--hairline);
+}
+
+:is(.board, .board-top) img {
   width: 100%;
-  aspect-ratio: 1200 / 945;
+  min-width: 40rem;
+}
+
+/* One cut at the height a page gives it, in pixels of the picture: under the first two lists of the run list where it gives none. */
+.board-top img {
+  aspect-ratio: 1200 / var(--height, 945);
   object-fit: cover;
   object-position: top;
-  border: 1px solid var(--hairline);
 }
 
 /* The labels: what is short, in the squared face and in capitals. */

@@ -66,8 +66,8 @@ export type OutputPageRead = OutputPageAsk & { readonly attempt?: number };
 
 /**
  * `outputPage` over the engine's journal and runners: refuses, in this order, a `stream` that is neither, a page no stream is
- * read by (`outputPageRefusal`), a task the journal has no record of, a harness without `outputPage`, and an attempt the
- * task has not. Then the page of the attempt's stream, by the name the engine chose for it, or `undefined` before an attempt. Observes nothing.
+ * read by (`outputPageRefusal`), a task the journal has no record of, a harness without `outputPage`, and an attempt the task has not.
+ * Then the page of the attempt's stream, by the name the engine chose for it, or `undefined` before an attempt. Observes nothing.
  * @param read Reads a task's journal, by its id.
  * @param harnessOf The harness that answers for a task in a given state.
  */

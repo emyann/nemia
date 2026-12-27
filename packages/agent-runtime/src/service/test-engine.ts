@@ -2,20 +2,20 @@
  * The engine's stand-in, `testEngine()`: the `Engine` service kept by hand in a layer (`layer`), with no journal, no harness and no pass,
  * for a test of a layer above the runtime. A test settles a task itself (`settle`), leaving with its end the text its session printed
  * (`printed`), which `output` and `outputPage` then answer stream by stream, and reads back what the engine was asked: each task
- * (`tasks`), every filing by id (`filings`) and by what it was filed with (`specs`), each stop taken (`stopped`), each word said (`said`), each interrupt asked
- * (`interrupts`), each drain and sessions' drain put or lifted (`drains`, `sessionDrains`) and each `forget` call by call (`forgets`);
- * `refuseSay(n)` refuses the next `n` says as the runtime refuses a session not running; `keeps(id, sizes)` plants what `kept` answers of
- * a task, and `failKept(n)` fails the next `n` as a store that does not list fails one; `plantTranscript(id, n, events)` plants what
- * `transcript` reads of an attempt, `plantWait(id, wait)` why a queued task waits to be admitted, and `restart(id)` starts a task's
- * next; `plantMcpState(name, state)` plants the state a server reads as, `failMcpState(why)` makes the next read a look that failed,
- * and `mcpReads` counts the reads asked, which is how a test proves a pass read a record's states once rather than once per task.
+ * (`tasks`), every filing by id (`filings`) and by what it was filed with (`specs`), each stop taken (`stopped`), each word said
+ * (`said`), each interrupt asked (`interrupts`), each drain and sessions' drain put or lifted (`drains`, `sessionDrains`) and each
+ * `forget` call by call (`forgets`); `refuseSay(n)` refuses the next `n` says as the runtime refuses a session not running; `keeps(id,
+ * sizes)` plants what `kept` answers of a task, and `failKept(n)` fails the next `n` as a store that does not list fails one;
+ * `plantTranscript(id, n, events)` plants what `transcript` reads of an attempt, `plantWait(id, wait)` why a queued task waits to be
+ * admitted, and `restart(id)` starts a task's next; `plantMcpState(name, state)` plants the state a server reads as, `failMcpState(why)`
+ * makes the next read a look that failed, and `mcpReads` counts the reads asked, which is how a test proves a pass read a record's states
+ * once rather than once per task.
  *
  * It keeps `file`, `view`, `list`, `unfinished`, `stop`, `logs`, `feed`, `output`, `outputPage`, `inUse`, `say`, `interrupt`, `answer`,
- * `transcript`, `forget`, `kept`, `mcpState`, the four sign-in verbs (`signIns`, `signOuts`, `callbacks` and `settleSignIn` read and move them), the
- * four account sign-in verbs (`accountSignIns`, `accountCodes`) and `io`, each answering what the real engine answers over a harness
- * that costs nothing: `test/engine-walks.ts` holds the walks both run, and `APART`
- * there what this one cannot say. Every other verb dies naming itself. Reached from another package through `agent-runtime/testing`
- * alone, and by no file of a `src`.
+ * `transcript`, `forget`, `kept`, `mcpState`, the four sign-in verbs (`signIns`, `signOuts`, `callbacks` and `settleSignIn` read and move
+ * them), the four account sign-in verbs (`accountSignIns`, `accountCodes`) and `io`, each answering what the real engine answers over a
+ * harness that costs nothing: `test/engine-walks.ts` holds the walks both run, and `APART` there what this one cannot say. Every other
+ * verb dies naming itself. Reached from another package through `agent-runtime/testing` alone, and by no file of a `src`.
  */
 import type { RefusalReason } from '../core/refusal-reasons.ts';
 import { Effect, Layer } from 'effect';

@@ -3,10 +3,10 @@
  * closeout's `output` to answer. A name no closeout of the answer knows is refused, naming what they hold, so an empty `output` never
  * stands for a name written wrong: a question read under a field that does not exist once read as "it asks none".
  *
- * A closeout knows a field its step declares, given or not, and any it gave: a declared field it left out is answered as left out (the
- * closeout's `missing`), which is a fact about the closeout and no mistake of the reader. A read of several tries is refused only for a
- * name none of them knows, since a step's fields may have changed between two tries. Where no try has signed off there is nothing to
- * judge a name by: the answer says that there is no closeout.
+ * A closeout knows a field it gave, and one it says it did not (its `missing`): a declared field it left out is answered as left out,
+ * which is a fact about the closeout and no mistake of the reader. One its step declares only since the try was filed is neither. A
+ * read of several tries is refused only for a name none of them knows, since a step's fields may have changed between two tries. Where
+ * no try has signed off there is nothing to judge a name by: the answer says that there is no closeout.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 

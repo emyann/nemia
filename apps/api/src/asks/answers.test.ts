@@ -16,14 +16,14 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { askNames, askText, keepSteps, plantRun, retryAsk, testPlace } from 'agent-orchestrator/testing';
+import { approvalAsk, askNames, askText, keepSteps, plantAsk, plantRun, retryAsk, testPlace } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 import { story } from 'test-kit/checkpoints';
 import { closeoutOf, objectOf, stepOf } from '../../test/run-reads.ts';
 
 import { answerText, type Question } from 'agent-orchestrator/run';
 import { parseWorkflow } from 'agent-orchestrator/workflow';
-import { actorWords, type Status } from 'objects';
+import { actorWords, type RunAsked, type Status } from 'objects';
 
 const T0 = Date.parse('2026-09-30T06:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
@@ -213,4 +213,49 @@ describe('a person reads the questions a closeout asks on the run’s detail and
       assert.equal(twice.status, 409, 'questions that do not read are refused back to the session first: the run asks it to mend them');
     },
   );
+});
+
+test('a retry names each question it leaves, but a recheck, and a retry of a step whose approval stands, name none', async () => {
+  const left = 'r-answers-left';
+  const checked = (name: string) => ({ ...declaring(name, QUESTIONS), check: 'npm test' });
+  const tasks = (name: string) => ({ taskId: `t-l-${name}`, check: { taskId: `t-l-${name}-check` } });
+  plantRun(
+    root,
+    left,
+    JSON.stringify({
+      id: left,
+      repo: '/code/app',
+      workspace: '/code/app',
+      baseRef: 'abc123',
+      branch: 'main',
+      isolate: true,
+      brief: 'Ask, then fail a check',
+      workflowDir: path.join(root, 'no-such-workflow'),
+      createdAt: at(0),
+      gates: ['approved'],
+      stepsFiles: keepSteps(root, [checked('worded'), checked('rechecked'), checked('approved')]),
+      steps: { worded: tasks('worded'), rechecked: tasks('rechecked'), approved: tasks('approved') },
+    }),
+  );
+  for (const name of ['worded', 'rechecked', 'approved']) {
+    signedOff(`t-l-${name}`, closeout('done', [cut]));
+    Effect.runSync(engineFor(standIn()).file({ id: `t-l-${name}-check`, brief: 'Check it.', cwd: '/code/app', harness: 'command' }));
+    standIn().settle(`t-l-${name}-check`, 'failed', { exitCode: 1 });
+  }
+  plantAsk(root, left, approvalAsk('approved', 1), JSON.stringify({ step: 'approved', try: 1, at: at(60), message: 'Cut it as a.' }));
+  const post = (step: string, body: object) =>
+    app().request(`/api/namespaces/default/runs/${left}/steps/${step}/retry`, {
+      method: 'POST',
+      headers: BOARD,
+      body: JSON.stringify(body),
+    });
+  for (const [step, body, unanswered] of [
+    ['worded', { mode: 'continue', message: 'Again.' }, [cut.title]],
+    ['rechecked', { mode: 'recheck' }, undefined],
+    ['approved', { mode: 'continue', message: 'Again.' }, undefined],
+  ] as const) {
+    const res = await post(step, body);
+    assert.equal(res.status, 202, `${step}: ${await res.clone().text()}`);
+    assert.deepEqual(((await res.json()) as RunAsked).unanswered, unanswered, step);
+  }
 });

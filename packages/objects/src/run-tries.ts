@@ -191,7 +191,7 @@ export const fieldsNamed = (fields: string) =>
  * by. Pure.
  *
  * @param asked The names `?fields=` lists (`fieldsNamed`).
- * @param known The fields each closeout of the answer knows: those its step declares, given or not, and any it gave.
+ * @param known The fields each closeout of the answer knows: those it gave, and those it says it did not (`missing`).
  */
 export const fieldUnheld: FieldUnheld = (asked, known) =>
   known.length === 0 ? null : (asked.find((name) => name !== '*' && !known.some((names) => names.includes(name))) ?? null);

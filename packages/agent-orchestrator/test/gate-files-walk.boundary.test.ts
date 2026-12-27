@@ -255,7 +255,10 @@ test('a loop ended over a question its last round asked names it', async () => {
   });
   await run.done('implement');
   await run.done('review', { ...SIGNED, again: true, open: [WHERE] });
-  const ended = await run.approve({ step: 'review', message: 'good enough' });
+  const accepted = () => askNames(ROOT, run.id).some((name) => name.startsWith('accept-'));
+  const gone = { ...run.e, view: (id: string) => (accepted() ? Effect.die(new Error('the engine is gone')) : run.e.view(id)) };
+  const ended = await runWith(gone, APPROVE.handler({ runId: run.id, step: 'review', message: 'good enough' }));
+  assert.ok(accepted(), 'the acceptance is written, and nothing asked of the engine after it can fail the answer');
   assert.deepEqual([ended.loop, ended.unanswered], [true, ['Where?']]);
 });
 

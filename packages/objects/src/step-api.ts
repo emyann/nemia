@@ -202,7 +202,7 @@ const closeoutQuery = {
   fields: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        "The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short. A name no closeout of the answer knows is refused, naming those they do.",
+        "The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short. A name no closeout of the answer knows is refused, naming those they do, and so is any on a read that asks no tries.",
     }),
   ),
   bodyFrom: Schema.optionalKey(Schema.String.annotate({ description: 'The character the closeout body starts at; 0 where not given.' })),

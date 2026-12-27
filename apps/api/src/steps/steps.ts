@@ -91,15 +91,28 @@ const STEP_ROWS = [
   'tries.closeout.missing',
 ];
 
-/** `Invalid` where `fields` names one no closeout of `tries` knows (`fieldUnheld`): declared by its step, or given. */
+/**
+ * `Invalid` where `fields` names one no closeout of `tries` knows (`fieldUnheld`): one it gave, or says it did not (`missing`). A field its
+ * step declares since a revision the run followed after the try was filed is in neither, so it is refused as a key under `output` is.
+ */
 const fieldsJudged = (fields: string | undefined, tries: readonly { readonly closeout: StepCloseout | null }[]) => {
-  const known = tries.flatMap(({ closeout }) => (closeout === null ? [] : [Object.keys({ ...closeout.schema, ...closeout.output })]));
+  const known = tries.flatMap(({ closeout }) => (closeout === null ? [] : [[...Object.keys(closeout.output), ...closeout.missing]]));
   const unheld = fieldUnheld(fieldsNamed(fields ?? ''), known);
   if (unheld === null) return;
   const held = [...new Set(known.flat())].sort();
   throw new Invalid({
     details: { causes: [{ reason: 'FieldValueNotSupported', field: 'query.fields' }] },
     message: `${unheld} is no field of this step's closeout, which ${held.length ? `holds ${held.join(', ')}` : 'declares none'}.`,
+  });
+};
+
+/** `Invalid` where `fields` names any on a read that answers no try, whose closeouts alone it narrows. */
+const fieldsUnread = (fields: string | undefined) => {
+  const [named] = fieldsNamed(fields ?? '');
+  if (named === undefined) return;
+  throw new Invalid({
+    details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.fields' }] },
+    message: `fields names ${named}, a field of a try's closeout, and this read asks no tries: ask them in include or keys, or leave fields out.`,
   });
 };
 
@@ -683,6 +696,8 @@ export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
         const keys = keysIn(query.keys, StepRead);
         const parts = partsAsked(query.include, keys);
         const narrowed = closeoutsNarrowed(query, parts.includes('artifacts'), keys !== undefined);
+        const asksTries = parts.includes('tries') || parts.includes('artifacts');
+        if (!asksTries) fieldsUnread(query.fields);
         const triesRead = async () => {
           const tries =
             query.try === undefined
@@ -693,7 +708,7 @@ export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
           return files.map((read) => ({ ...read, closeout: narrowed(read.closeout) }));
         };
         const read = {
-          ...(parts.includes('tries') || parts.includes('artifacts') ? { tries: await triesRead() } : {}),
+          ...(asksTries ? { tries: await triesRead() } : {}),
           ...(parts.includes('told') ? { told: await s.inRequest(stepTold(runId, step)) } : {}),
           ...(parts.includes('path') ? { path: await pathRead(s, runId, step, query.try) } : {}),
         };

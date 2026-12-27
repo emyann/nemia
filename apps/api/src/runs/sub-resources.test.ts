@@ -91,11 +91,12 @@ plantRun(
     brief: 'Ask under a name of its own',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: '2026-11-02T06:00:00.000Z',
-    stepsFiles: keepSteps(root, [asking('design'), asking('broken'), asking('unsigned')]),
+    stepsFiles: keepSteps(root, [asking('design'), asking('broken'), asking('unsigned'), asking('followed')]),
     steps: {
       design: { taskId: 't-asks-2', tries: [{ taskId: 't-asks-1', cause: 'retries' }] },
       broken: { taskId: 't-asks-broken' },
       unsigned: { taskId: null },
+      followed: { taskId: 't-asks-followed', declared: ['goal', 'open', 'around'] },
     },
   }),
 );
@@ -113,6 +114,7 @@ beforeEachTest(() => {
   for (const [id, asked] of [
     ['t-asks-1', { open: [question('How?')], around: [] }],
     ['t-asks-2', { open: [question('How?'), question('Where?')], around }],
+    ['t-asks-followed', { open: [], around: [] }],
     ['t-asks-broken', { open: [{ title: 'How?' }], around: [] }],
   ] as const) {
     Effect.runSync(engine().file({ id, brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
@@ -242,6 +244,23 @@ describe("a run's step answers its tries, one try with its closeout and what it 
       const { message, details } = body as { message: string; details: { causes: unknown } };
       assert.deepEqual(details.causes, [{ reason: 'FieldValueNotSupported', field }]);
       for (const held of ['goal', 'open', 'around']) assert.ok(message.includes(held), `${query} names ${held}: ${message}`);
+    }
+  });
+  test('REFUSED: a field the step declares only since its try was filed is one the closeout neither gave nor missed, by `fields` as by `keys`', async () => {
+    const step = `/api/runs/${ASKS}/steps/followed`;
+    for (const query of ['?try=1&fields=later', '?fields=later', '?keys=tries.closeout.output.later']) {
+      const { status, body } = await get(`${step}${query}`);
+      assert.equal(status, 422, `${query}: ${JSON.stringify(body)}`);
+    }
+    assert.equal((await get(`${step}?fields=goal`)).status, 200);
+  });
+  test('REFUSED: `fields` on a read that asks no tries, which has no closeout to narrow; one naming none is taken', async () => {
+    const step = `/api/runs/${ASKS}/steps/design`;
+    for (const query of ['?include=told', '?keys=told']) {
+      const { status, body } = await get(`${step}${query}&fields=goal`);
+      assert.equal(status, 422, `${query}: ${JSON.stringify(body)}`);
+      assert.deepEqual((body as { details: { causes: unknown } }).details.causes, [{ reason: 'FieldValueInvalid', field: 'query.fields' }]);
+      assert.equal((await get(`${step}${query}&fields=`)).status, 200, query);
     }
   });
   test('REFUSED: a part the read does not have is a 400 naming the first of them', async () => {

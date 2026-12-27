@@ -201,7 +201,8 @@ rm "$S"/node_modules; git worktree remove "$S"
 
 ## Carrying an answer back
 
-- **Approve:** `nemia approve <run> <step> --message "…"`. The words reach every later step under *Approved* as data, not
+- **Approve:** `nemia approve <run> <step> --message "…"`, with `--answer <n>=<letter>` for each question its gate asks, as `nemia
+  decide` numbers them: it is refused while one is open. The words reach every later step under *Approved* as data, not
   instructions: never relay procedure there.
 - **Answer a round:** `nemia retry <run> <step> --message "…"`. Say who answered, and mark each answer as the person's words or the
   operator's reading of them.

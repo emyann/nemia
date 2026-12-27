@@ -8,6 +8,7 @@ import { Effect } from 'effect';
 import { actorWords, OWNER_USER, type Actor } from 'objects';
 import type { Args } from '../command/command.ts';
 import { EngineService, asked, type TaskView } from '../runtime-client.ts';
+import type { StepSpec } from '../step/step.ts';
 import type { Run } from '../record/record.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { judgedSteps, stepsJudged, workflowsOf } from '../summary/reads.verb.ts';
@@ -49,28 +50,51 @@ const askedNow = Effect.fn('askedNow')(function* (home: string, run: Run, step: 
   return askedQuestions(frozen, closeoutOf(views, run, step));
 });
 
+/** What an act on a step that asks `asked` leaves without an answer (`leftUnanswered`), as the act answers it: absent where none. */
+const leftOf = (run: Run, step: string, act: Exclude<StepAct, 'approve'>, asked: ReturnType<typeof askedQuestions>) => {
+  const titles = asked.flatMap((one) => one.questions.map((q) => q.title));
+  const left = leftUnanswered(act, titles, approvalOf(run, step) !== undefined);
+  return left.kind === 'none' ? {} : { unanswered: left.titles };
+};
+
+/**
+ * The titles of the questions a loop ended as it stands leaves without an answer, in the order asked, off what ending it has already read.
+ * @param run The run.
+ * @param step The loop's step.
+ * @param steps The run's steps, as they were read.
+ * @param views The engine's views of the run's tasks, by task id.
+ */
+export const unansweredAtEnd = (run: Run, step: string, steps: readonly StepSpec[], views: ReadonlyMap<string, TaskView>) =>
+  leftOf(
+    run,
+    step,
+    'endLoop',
+    askedQuestions(
+      steps.find((s) => s.name === step),
+      closeoutOf(views, run, step),
+    ),
+  );
+
 /**
  * The titles of the questions a step asks now that an act on it leaves without an answer (`leftUnanswered`), in the order asked: none
  * where answers came with it, where an approval of its current try stands, and of a run or a step that is not there, which the act
- * refuses itself. Read before an act that files another try is written, since the next pass may move the step past the try that asked.
+ * refuses itself. Read before the act is written, since the next pass may move the step past the try that asked.
  * @param runId The run's id.
  * @param step The step acted on.
- * @param act What is done with it: another try, its work sent back, its loop ended, or its check run again.
+ * @param act What is done with it: another try, its work sent back, or its check run again.
  * @param answered Whether answers came with the act.
  */
 export const unansweredBy = Effect.fn('unansweredBy')(function* (
   runId: string,
   step: string,
-  act: Exclude<StepAct, 'approve'>,
+  act: Exclude<StepAct, 'approve' | 'endLoop'>,
   answered = false,
 ) {
   const { runs } = yield* RunDoor;
   if (answered || !(yield* runs.exists(RunId.read(runId)))) return {};
   const run = yield* runs.read(RunId.read(runId));
   if (run.steps[step] === undefined) return {};
-  const titles = (yield* askedNow(yield* StoreRoot, run, step)).flatMap((asked) => asked.questions.map((q) => q.title));
-  const left = leftUnanswered(act, titles, approvalOf(run, step) !== undefined);
-  return left.kind === 'none' ? {} : { unanswered: left.titles };
+  return leftOf(run, step, act, yield* askedNow(yield* StoreRoot, run, step));
 });
 
 /** What a person's answers come to: the words a session or the steps after a gate read, and the answers and the note as data. */

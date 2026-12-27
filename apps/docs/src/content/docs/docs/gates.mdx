@@ -24,8 +24,11 @@ On the board, the step's page shows what it made, what it asks you, and the two 
 ```sh
 nemia decide <run>                               # what the run made, and what it asks you
 nemia approve <run> <step> --message "…"         # let the run go on
+nemia approve <run> <step> --answer 1=a          # the same, answering its first question with choice a
 nemia retry <run> <step> --message "…"           # send the step back
 ```
+
+A gate that asks questions is approved only once each has its `--answer <n>=<letter>`, as `nemia decide` numbers them.
 
 The message of an approval reaches the next step as data. A step you send back works on your objection, and waits at its gate again.
 

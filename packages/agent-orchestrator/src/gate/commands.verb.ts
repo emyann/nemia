@@ -175,12 +175,11 @@ const loopAccepted = Effect.fnUntraced(function* (input: ApproveInput) {
   const door = (yield* RunDoor).runs;
   const refused = (yield* door.exists(RunId.read(runId))) ? (budgetsLoopRefusal(input) ?? loopRefusal(input)) : null;
   if (refused) return yield* Effect.fail(commandRefused(runId, refused));
-  const { acceptance, file } = yield* acceptRun(runId, step, words, whoActs(caller));
+  const { run: _, acceptance, file, ...left } = yield* acceptRun(runId, step, words, whoActs(caller));
   const waited = (yield* stepsOf(yield* door.read(RunId.read(runId)))).some((s) => s.after.includes(acceptance.step));
   const { step: looping, try: tryNo, at, message } = acceptance;
   const by = acceptance.actor ? { actor: acceptance.actor } : {};
   const next: Next = waited ? 'waiting' : 'nothing';
-  const left = yield* unansweredBy(runId, looping, 'endLoop');
   return { step: looping, try: tryNo, at, message, file, ...by, next, loop: true, caps: [], ...left };
 });
 

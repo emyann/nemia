@@ -1,8 +1,8 @@
 /**
  * The questions a step asks now, read off its current closeout and its frozen step (`askedNow`), for the board's answers and the
  * terminal's alike, and those an act on it leaves (`unansweredBy`); and the words a person's `--answer`s at the terminal become
- * (`typedAnswers`), through the same refusal and the same words the board's answers go through. Programs over `EngineService`, run by a caller with `runWith`. Beside them, the values
- * `nemia retry` and `nemia approve` were typed as `--answer` (`typedOf`).
+ * (`typedAnswers`), through the same refusal and the same words the board's answers go through. Programs over `EngineService`, run by a
+ * caller with `runWith`. Beside them, the values `nemia retry` and `nemia approve` were typed as `--answer` (`typedOf`).
  */
 import { Effect } from 'effect';
 import { actorWords, OWNER_USER, type Actor } from 'objects';
@@ -52,7 +52,7 @@ const askedNow = Effect.fn('askedNow')(function* (home: string, run: Run, step: 
 /**
  * The titles of the questions a step asks now that an act on it leaves without an answer (`leftUnanswered`), in the order asked: none
  * where answers came with it, where an approval of its current try stands, and of a run or a step that is not there, which the act
- * refuses itself. Read before the act is written, since the next pass may move the step past the try that asked.
+ * refuses itself. Read before an act that files another try is written, since the next pass may move the step past the try that asked.
  * @param runId The run's id.
  * @param step The step acted on.
  * @param act What is done with it: another try, its work sent back, its loop ended, or its check run again.

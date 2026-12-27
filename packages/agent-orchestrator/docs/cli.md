@@ -116,7 +116,10 @@ Flags: `--answer`, `--budget`, `--accept`, `--decline`, `--accept-file`, `--decl
 nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] | <runId> <step> --off
   let a step waiting at its gate hand on: what waits on it is filed on
   the next tick, and every step after the gate is handed your words
-  under ## Approved. To send it back instead, with what to change:
+  under ## Approved. A step that asks questions is not approved until each
+  has its --answer, whatever --message says, and nothing recommended is
+  taken for you: nemia decide <runId> prints what it asks.
+  To send it back instead, with what to change:
   nemia retry <runId> <step> --message "<objection>"
   Of a loop out of rounds — the step that closes it, or the run alone
   where it has one loop — enough: the loop ends on your words, with its
@@ -1519,6 +1522,7 @@ nemia retry <runId> [<step>] [--continue | --fresh | --model <m> | --recheck [--
   for a step that signed off blocked, the answer to its needs — or
   what you have to say to any step you try again; not with --recheck
   or --round. The next argument is the answer, whatever it starts with;
+  where the step asks questions, those you leave unanswered are named;
   an answer that is only one of these flags' names goes as --message=<answer>;
   --budget <amount>: for a step with a budget that waits on you, its
   cap raised to that many dollars, above its cap and what it has cost;
@@ -1883,7 +1887,9 @@ nemia step <runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fi
   * for all, where a long one is left out otherwise; --body-from <n> and
   --body-limit <n>: the characters of its body to answer;
   --keys <names>, comma-separated: those keys of the answer alone, as
-  tries.check or tries.closeout.summary, as YAML, or JSON with --json
+  tries.check or tries.closeout.summary, as YAML, or JSON with --json;
+  a name --fields or --keys gives that the answer does not hold is refused,
+  naming those it does, and each try says how much it asks of you (asked)
 ```
 
 ## nemia template export

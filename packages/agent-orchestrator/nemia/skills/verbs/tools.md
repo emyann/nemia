@@ -476,6 +476,7 @@ Its arguments:
     for a step that signed off blocked, the answer to its needs — or
     what you have to say to any step you try again; not with --recheck
     or --round. The next argument is the answer, whatever it starts with;
+    where the step asks questions, those you leave unanswered are named;
     an answer that is only one of these flags' names goes as --message=<answer>;
     --budget <amount>: for a step with a budget that waits on you, its
     cap raised to that many dollars, above its cap and what it has cost;
@@ -515,7 +516,10 @@ Its arguments:
   nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] | <runId> <step> --off
     let a step waiting at its gate hand on: what waits on it is filed on
     the next tick, and every step after the gate is handed your words
-    under ## Approved. To send it back instead, with what to change:
+    under ## Approved. A step that asks questions is not approved until each
+    has its --answer, whatever --message says, and nothing recommended is
+    taken for you: nemia decide <runId> prints what it asks.
+    To send it back instead, with what to change:
     nemia retry <runId> <step> --message "<objection>"
     Of a loop out of rounds — the step that closes it, or the run alone
     where it has one loop — enough: the loop ends on your words, with its
@@ -572,7 +576,7 @@ Its arguments:
 - step (<step> at a shell): The step's name.
 - off (--off at a shell): Takes back the approval of a step that stands approved while nothing it approved has been filed (--off), with none of the keys below.
 - message (--message at a shell): The words given with the approval, which the steps after it are told.
-- answers (--answer at a shell): One answer to each question the step asks now, as the run's decision lists them under questions (GET /api/runs/:runId/decision): question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its options fits, with chose empty and own, if given, saying why.
+- answers (--answer at a shell): One answer to each question the step asks now, without which its approval is refused, whatever its message says: no option is taken for you, not even the recommended one. The run's decision lists them under questions (GET /api/runs/:runId/decision): question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its options fits, with chose empty and own, if given, saying why.
 - budgets (--budget at a shell): The caps the approval sets on the steps after it, each a step and its dollars.
 - declined (--decline at a shell): The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.
 - accepted (--accept at a shell): The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.
@@ -2009,7 +2013,9 @@ Its arguments:
     * for all, where a long one is left out otherwise; --body-from <n> and
     --body-limit <n>: the characters of its body to answer;
     --keys <names>, comma-separated: those keys of the answer alone, as
-    tries.check or tries.closeout.summary, as YAML, or JSON with --json
+    tries.check or tries.closeout.summary, as YAML, or JSON with --json;
+    a name --fields or --keys gives that the answer does not hold is refused,
+    naming those it does, and each try says how much it asks of you (asked)
 ```
 
 Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked, its body a page at a time, and its files counted unless include names artifacts) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead, or the keys of it ?keys= names alone as a PartialAnswer.
@@ -2022,8 +2028,8 @@ Its arguments:
 - step (<step> at a shell): The step's name.
 - try (--try at a shell): The try's number, from 1: its tries part holds that one try, and its path part is that try's; every try and the latest try's path where not given.
 - include (--include at a shell): The parts the read answers, comma-separated: tries, artifacts (the tries, each closeout with the files it handed on), told, path; tries where none is named, each closeout saying how many files it left out.
-- keys (--keys at a shell): The keys of the answer to give alone, comma-separated, each a dotted path from its root, a list read through to each item: tries.check, tries.checks (a step with several), tries.closeout.artifacts. Each try answers its number beside them. It alone says which parts are read, include aside, and a closeout's output is whole unless fields names some. Every key of the parts asked where not given.
-- fields (--fields at a shell): The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
+- keys (--keys at a shell): The keys of the answer to give alone, comma-separated, each a dotted path from its root, a list read through to each item: tries.check, tries.checks (a step with several), tries.closeout.artifacts. Each try answers beside them its number and what it asked of a person (asked), and a closeout read in part the fields it left out (outputLeftOut, missing). A key the answer does not hold is refused, naming those it does. It alone says which parts are read, include aside, and a closeout's output is whole unless fields names some. Every key of the parts asked where not given.
+- fields (--fields at a shell): The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short. A name no closeout of the answer knows is refused, naming those they do.
 - bodyFrom (--body-from at a shell): The character the closeout body starts at; 0 where not given.
 - bodyLimit (--body-limit at a shell): How many characters of the closeout body to answer.
 

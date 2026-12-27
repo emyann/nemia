@@ -153,6 +153,24 @@ const gatedFolder = (other: Files = {}) => {
   return dir;
 };
 
+/** The schema of a step whose closeout asks questions, and one it asks. */
+const ASKING = JSON.stringify({
+  type: 'object',
+  properties: { open: { 'x-shape': 'questions', description: 'What is undecided.' } },
+  required: ['open'],
+  additionalProperties: false,
+});
+const WHERE = {
+  title: 'Where?',
+  body: 'Either.',
+  options: [
+    { label: 'here', meaning: 'This one.' },
+    { label: 'there', meaning: 'The other.' },
+  ],
+  recommended: null,
+  multiple: false,
+};
+
 const SIGNED = { outcome: 'done', summary: 'did the work', artifacts: [], needs: null };
 
 /** A run of `gatedFolder(other)` with its first step filed, and what a walk does to it. */
@@ -208,6 +226,36 @@ test('a modified file stops the run though no closeout names it, and once accept
   assert.deepEqual(await run.listed(), ['modified docs/a.md'], 'neither a path nor a change the gate does not name');
   await run.approve({ files: [{ path: 'docs/a.md', answer: 'accept' }] });
   assert.deepEqual((await run.tick()).filed, ['land']);
+});
+
+test('work sent back over a question names it, and an approval says its answer first', async () => {
+  const run = await started({
+    'publish.md': '---\nkind: step\nplace: git\nafter: review\noutput: publish.schema.json\n' + GATE + '\n---\npublish\n',
+    'publish.schema.json': ASKING,
+  });
+  commit(run.work().workspace!, { 'docs/a.md': 'a2\n' });
+  await run.done('implement');
+  await run.done('review', { ...SIGNED, again: false });
+  await run.done('publish', { ...SIGNED, open: [WHERE] });
+  await assert.rejects(run.approve(), { _tag: 'Invalid' }, 'an approval over an open question is refused');
+  const back = await run.approve({ declineFile: ['docs/a.md=say it plainly'] });
+  assert.deepEqual([back.sentBack, back.unanswered], [{ step: 'implement', try: 2 }, ['Where?']]);
+});
+
+test('a loop ended over a question its last round asked names it', async () => {
+  const run = await started({
+    'review.md': '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\nrounds: 1\n---\nreview it\n',
+    'review.schema.json': JSON.stringify({
+      type: 'object',
+      properties: { again: { type: 'boolean' }, open: { 'x-shape': 'questions', description: 'What is undecided.' } },
+      required: ['again', 'open'],
+      additionalProperties: false,
+    }),
+  });
+  await run.done('implement');
+  await run.done('review', { ...SIGNED, again: true, open: [WHERE] });
+  const ended = await run.approve({ step: 'review', message: 'good enough' });
+  assert.deepEqual([ended.loop, ended.unanswered], [true, ['Where?']]);
 });
 
 test('a branch that changes no file the gate names meets no stop', async () => {

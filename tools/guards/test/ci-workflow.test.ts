@@ -1099,7 +1099,7 @@ const CHECKOUT_STEP = 'checkout';
 const CHECKOUT_FAILED = `steps.${CHECKOUT_STEP}.outcome == 'failure'`;
 
 /**
- * Git's depth with no end (`INFINITE_DEPTH`): the action then fetches the commit under test and what it descends from, where `0` asks it
+ * Git's depth with no end: the action then fetches the commit under test and what it descends from, where `0` asks it
  * for every branch and tag and its default for the commit alone, in which no range's first end resolves.
  */
 const ANCESTRY = 2147483647;

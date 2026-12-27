@@ -79,6 +79,9 @@ of its kind, never from an older file that looks alike:
 
 ## Keys, agents and folders
 
+- **After a verb, a flag or a help line changes**, in `objects` or here, write `docs/cli.md` again
+  (`node packages/agent-orchestrator/test/cli-reference.ts`, from the repository's root) and Nemia's verbs skill (`REGENERATE`,
+  `src/nemia/verbs.verb.ts`), or CI refuses the stale one.
 - **A key is added to objects' `NODE_KEYS` first** (`packages/objects/src/workflow.ts`), with its Schema in `NodeKeys` and its form in
   `NODE_KEY_FORM`, each typed so that one left out does not compile; then to `NODE_KEYS` in `src/step/step.ts`, the parser's copy, typed
   `typeof` objects' list, and the tables typed by its `NodeKey` (`NODE_KEY_MEANINGS`, `frozenStepFields`, `COUNTS` for a count). The api

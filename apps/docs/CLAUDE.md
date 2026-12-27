@@ -32,7 +32,7 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
   what is looked up to a Reference page.
 - **A file of the repository is shown by a ```` ```snippet ```` fence** holding its path, and `frontmatter` on a second line to show that alone
   (`src/snippet.ts`, which lists the folders it reads): a node or a gate is shown as a file Nemia loads, never a copy that drifts.
-- **A package's generated document is shown by a ```` ```generated ```` fence** holding its path (`src/generated.ts`): the database page shows `packages/agent-orchestrator/docs/database.md`, written from the migrations.
+- **A package's generated document is shown by a ```` ```generated ```` fence** holding its path (`src/generated.ts`): the database page shows `packages/agent-orchestrator/docs/database.md`, written from the migrations, and the commands page `packages/agent-orchestrator/docs/cli.md`, written from the CLI's help.
 
 - **A state machine's diagram is its code's**, and so is a layer's model (an `erDiagram`, the model page's two): a page names it with
   an empty fence, ```` ```mermaid diagram=<name> ````, and `src/mermaid.ts` reads it at build from between its `diagram:<name>`

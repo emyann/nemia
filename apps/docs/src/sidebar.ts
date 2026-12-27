@@ -58,6 +58,7 @@ export const SIDEBAR = [
   {
     label: 'Reference',
     items: [
+      { label: 'Commands', link: '/docs/cli/' },
       { label: 'Workflow files', link: '/docs/workflow-files/' },
       { label: 'Agent files', link: '/docs/agent-files/' },
       { label: 'Skills', link: '/docs/skills/' },

@@ -2,9 +2,9 @@
  * What the built site must hold, read from the build that `npm run build` writes, so nothing builds the site a second time to
  * assert it: every page of the sidebar is built, no figure prints its style as an attribute, how a run lives draws its sequence,
  * and each code-drawn diagram has one home — the lifecycle the runtime's page, Nemia's machine hers, and the two layers' models the
- * model's page. The map page links the paths it cites to the repository. Every page carries the script
- * that counts its visits. The home page is built too, its sample run at its gate, which a reader with no script answers nothing but
- * reads whole.
+ * model's page. The commands page lists the CLI's verbs. The map page links the paths it cites to the repository. Every page carries
+ * the script that counts its visits. The home page is built too, its sample run at its gate, which a reader with no script answers
+ * nothing but reads whole.
  *
  * Run as `node built.ts [dist]` after `astro build`, it names each fault and exits 1; `faultsOf` is what
  * `test/built.test.ts` makes refuse.
@@ -61,6 +61,11 @@ export const faultsOf = (dist: string) => {
       ? []
       : [
           'the database page lists no tables: write packages/agent-orchestrator/docs/database.md again with `node packages/agent-orchestrator/test/database-schema.ts`',
+        ]),
+    ...((html.get('cli') ?? '').includes('id="nemia-start"')
+      ? []
+      : [
+          'the commands page lists no commands: write packages/agent-orchestrator/docs/cli.md again with `node packages/agent-orchestrator/test/cli-reference.ts`',
         ]),
     ...((html.get('map') ?? '').includes(`href="${REPOSITORY}/blob/main/docs/architecture.md"`)
       ? []

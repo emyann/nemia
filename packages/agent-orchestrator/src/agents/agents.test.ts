@@ -433,22 +433,22 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
     [
       'F11: skills given with no `Skill` in its tools',
       () => agent('builder', '---\nskills: write-a-note\ntools: Read, Write\n---\nx\n'),
-      { reason: 'FieldValueInvalid' },
+      { reason: 'FieldValueInvalid', field: 'skills' },
     ],
     [
       'F11: skills given with `Skill` denied',
       () => agent('builder', '---\nskills: write-a-note\ndisallowedTools: Skill\n---\nx\n'),
-      { reason: 'FieldValueInvalid' },
+      { reason: 'FieldValueInvalid', field: 'skills' },
     ],
     [
       'a codex agent with skills, which codex loads none of',
       () => agent('builder', '---\nharness: codex\nskills: write-a-note\n---\nx\n'),
-      { reason: 'FieldValueInvalid' },
+      { reason: 'FieldValueInvalid', field: 'skills' },
     ],
     [
       'a codex agent with a harness prompt',
       () => agent('builder', '---\nharness: codex\nharnessPrompt: no-coding\n---\nx\n'),
-      { reason: 'FieldValueInvalid' },
+      { reason: 'FieldValueInvalid', field: 'harnessPrompt' },
     ],
     [
       'an mcp: line with an empty name',
@@ -468,7 +468,7 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
     [
       'an mcp: line on a remote agent, which loads no server',
       () => agent('scout', '---\ndescription: Looks.\nharness: a2a:helper\nmcp: playwright\n---\nYou look.\n'),
-      { reason: 'FieldValueInvalid' },
+      { reason: 'FieldValueInvalid', field: 'mcp' },
     ],
     [
       '`sandbox:` on an agent that runs on Claude Code',
@@ -478,7 +478,7 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
     [
       '`permissionMode:` and `sandbox:` both on a codex agent',
       () => agent('reviewer', '---\nharness: codex\npermissionMode: read-only\nsandbox: read-only\n---\nReview.\n'),
-      { reason: 'FieldValueDuplicate' },
+      { reason: 'FieldValueDuplicate', field: 'permissionMode' },
     ],
   ]);
 });
@@ -925,7 +925,7 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
           undefined,
           agentsOf({ quiet: '---\nmodel: opus\n---\n' }),
         ),
-      { reason: 'FieldValueRequired' },
+      { reason: 'FieldValueRequired', field: 'body' },
     ],
     [
       'its own agent, hired another, naming the fire that takes the hire back',
@@ -992,7 +992,7 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
           undefined,
           fenced,
         ),
-      { reason: 'FieldValueDuplicate' },
+      { reason: 'FieldValueDuplicate', field: 'permissionMode' },
     ],
     ...['permissionMode: read-only', 'sandbox: read-only'].map(
       (line) =>
@@ -1028,12 +1028,12 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
     [
       "F11: a step's own `tools:` that takes `Skill` from an agent that gives skills",
       () => loadWorkflows(team(skilled, skills, '---\nkind: step\nagent: builder\ntools: Read\n---\n')),
-      { reason: 'FieldValueInvalid', field: 'steps[build]' },
+      { reason: 'FieldValueInvalid', field: 'steps[build].skills' },
     ],
     [
       "F11: a step's own deny list that takes `Skill`",
       () => loadWorkflows(team(skilled, skills, '---\nkind: step\nagent: builder\ndisallowedTools: Skill\n---\n')),
-      { reason: 'FieldValueInvalid', field: 'steps[build]' },
+      { reason: 'FieldValueInvalid', field: 'steps[build].skills' },
     ],
     [
       'a Claude Code agent with skills, run on codex by its step',
@@ -1041,18 +1041,18 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
         loadWorkflows(
           team('---\nskills: write-a-note\n---\nYou build.\n', skills, '---\nkind: step\nagent: builder\nharness: codex\n---\n'),
         ),
-      { reason: 'FieldValueInvalid', field: 'steps[build]' },
+      { reason: 'FieldValueInvalid', field: 'steps[build].skills' },
     ],
     [
       'a Claude Code agent with a harness prompt, run on codex by its step',
       () =>
         loadWorkflows(team('---\nharnessPrompt: replace\n---\nYou build.\n', {}, '---\nkind: step\nagent: builder\nharness: codex\n---\n')),
-      { reason: 'FieldValueInvalid', field: 'steps[build]' },
+      { reason: 'FieldValueInvalid', field: 'steps[build].harnessPrompt' },
     ],
     [
       'the former `systemPrompt: own` judged as the word it is now, run on codex',
       () => loadWorkflows(team('---\nsystemPrompt: own\n---\nYou build.\n', {}, '---\nkind: step\nagent: builder\nharness: codex\n---\n')),
-      { reason: 'FieldValueInvalid', field: 'steps[build]' },
+      { reason: 'FieldValueInvalid', field: 'steps[build].harnessPrompt' },
     ],
     [
       'F13: a harness prompt on a step that continues another session, which keeps its own',
@@ -1064,7 +1064,12 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
             '---\nkind: step\nagent: builder\nafter: plan\nresume: plan\n---\n',
           ),
         ),
-      { reason: 'FieldValueInvalid', field: 'steps[build]' },
+      { reason: 'FieldValueInvalid', field: 'steps[build].harnessPrompt' },
+    ],
+    [
+      "an agent's skills on a step that continues another session, which keeps the plugins it has",
+      () => loadWorkflows(team(skilled, { ...skills, ...plan }, '---\nkind: step\nagent: builder\nafter: plan\nresume: plan\n---\n')),
+      { reason: 'FieldValueInvalid', field: 'steps[build].skills' },
     ],
     [
       "a step's mcp: line with an empty name, under the step's name",
@@ -1085,12 +1090,12 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
     [
       'an mcp: line on a step a remote agent runs',
       () => lookOf(scoutWith(''), 'harness: a2a:helper\nmcp: playwright\n'),
-      { reason: 'FieldValueInvalid' },
+      { reason: 'FieldValueInvalid', field: 'mcp' },
     ],
     [
       'an agent that names a server, filling a step a remote agent runs',
       () => lookOf(scoutWith('mcp: playwright\n'), 'harness: a2a:helper\n'),
-      { reason: 'FieldValueInvalid' },
+      { reason: 'FieldValueInvalid', field: 'mcp' },
     ],
   ]);
   test("REFUSED: a hired agent there is not, in the factory's words, never an `agent:` line", () => {
@@ -1299,10 +1304,10 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         ];
         assert.deepEqual(
           refusal(() => writeWorkflow(ROOT, folder, draft({ permissionMode: 'read-only' }), undefined, { anywhere: true })),
-          { reason: 'FieldValueNotSupported', field: 'steps[review]' },
+          { reason: 'FieldValueNotSupported', field: 'steps[review].permissionMode' },
         );
         const kept = refusal(() => writeWorkflow(ROOT, folder, draft({ permissionMode: 'dontAsk' }), undefined, { anywhere: true }));
-        assert.deepEqual(kept, { reason: 'FieldValueNotSupported', field: 'steps[review]' });
+        assert.deepEqual(kept, { reason: 'FieldValueNotSupported', field: 'steps[review].permissionMode' });
         assert.equal(
           fs.readFileSync(path.join(folder, 'review.md'), 'utf8'),
           '---\nkind: step\nplace: git\nagent: reviewer\n---\n',

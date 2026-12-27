@@ -224,6 +224,7 @@ function readStep(
     throw new WorkflowError([
       {
         reason: 'FieldValueRequired',
+        field: 'body',
         message: `${name}: the body is empty, and so is ${AGENTS_FOLDER}/${agent.name}.md's — a step with nothing to say is not a step. Write what the agent is told in its file, or this step's own note below its frontmatter.`,
       },
     ]);
@@ -378,6 +379,7 @@ function oneBareName(name: string, agent: Agent, skills: readonly string[]) {
   );
   refuse({
     reason: 'FieldValueInvalid',
+    field: 'skills',
     message: `${name}: its session would be given ${first}, and ${second}: two skills named \`${bareSkillOf(same[1])}\`. ${ONE_BARE_NAME} Keep one of them here, and give the other to another step.`,
   });
 }
@@ -413,13 +415,13 @@ function agentStepRefusal(
     composedRefusal(by, agent.skills, agent.harnessPrompt, step) ??
     serversRefusal(by, agent.mcp, step) ??
     serversRefusal(name, step.mcp, step);
-  if (composed !== undefined) refuse({ reason: 'FieldValueInvalid', message: composed });
+  if (composed !== undefined) refuse({ reason: 'FieldValueInvalid', field: composed.key, message: composed.message });
   if (skills) for (const skill of agent.skills ?? []) skillAt(name, agent.name, skill, skills);
   if (own.skills === undefined || !step.skills) return;
   const unloadable = addedSkillsRefusal(name, agent, own.skills, step.skills, step);
   if (unloadable !== undefined) refuse({ reason: 'FieldValueInvalid', field: 'skills', message: unloadable });
   const added = composedRefusal(name, step.skills, undefined, step);
-  if (added !== undefined) refuse({ reason: 'FieldValueInvalid', field: 'skills', message: added });
+  if (added !== undefined) refuse({ reason: 'FieldValueInvalid', field: added.key, message: added.message });
   const line = `${name}: \`skills: ${own.skills}\``;
   if (skills) for (const skill of step.skills) foundSkill(`${line} adds the skill \`${skill}\``, "this step's", skill, skills);
 }
@@ -578,7 +580,7 @@ function placedOrWaits(name: string, meta: Partial<Record<NodeKey, string>>) {
 function bodiedOrSessionless(name: string, own: string, meta: Partial<Record<NodeKey, string>>) {
   if (!own && meta.kind !== 'wait' && meta.kind !== 'join' && meta.kind !== 'command')
     throw new WorkflowError([
-      { reason: 'FieldValueRequired', message: `${name}: the body is empty — a step with nothing to say is not a step` },
+      { reason: 'FieldValueRequired', field: 'body', message: `${name}: the body is empty — a step with nothing to say is not a step` },
     ]);
 }
 
@@ -787,7 +789,7 @@ export function renderStep(step: StepDraft) {
       message: Object.hasOwn(FORMER_KEYS, unknown) ? formerKeyWritten(step.name, unknown) : unknownKey(step.name, unknown),
     });
   if (fenceKeyOf(step.harness) === 'sandbox' && step.permissionMode != null)
-    refuse({ reason: 'FieldValueNotSupported', message: codexModeWritten(step.name, step.permissionMode) });
+    refuse({ reason: 'FieldValueNotSupported', field: 'permissionMode', message: codexModeWritten(step.name, step.permissionMode) });
   const provenance = step.agent != null && typeof step.agent === 'object' ? step.agent : undefined;
   const pairs = NODE_KEYS.flatMap((key) => {
     const mapped = mapPairOf(step, key);

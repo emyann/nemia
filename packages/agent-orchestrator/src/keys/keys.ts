@@ -785,8 +785,8 @@ const takesNoFlags = (harness: string | undefined) => {
 
 /**
  * Why an agent's skills or harness prompt (`harnessPrompt:`) cannot reach the sessions of a step that runs as `step` does — its harness,
- * tools and deny list — or `undefined`. `named` says whose: the agent's file, or a step that names it. Asked of the agent as its file sets
- * them (`parseAgent`), and again of each step that names it once its own keys are merged (`parseWorkflow`), since a step's `tools:`,
+ * tools and deny list — and the key at fault, `skills` or `harnessPrompt`, or `undefined`. `named` says whose: the agent's file, or a
+ * step that names it. Asked of the agent as its file sets them (`parseAgent`), and again of each step that names it once its own keys are merged (`parseWorkflow`), since a step's `tools:`,
  * `disallowedTools:` or `harness:` can take away what the agent's allowed. On a step that continues a session (`resume:`), skills and a
  * harness prompt other than `keep` are refused: a session continued keeps the prompt it was started with, and the plugins with it.
  * @param named Whose the skills and prompt are, as a refusal starts with: the agent's file, or a step that names it.
@@ -802,45 +802,68 @@ export function composedRefusal(
 ) {
   const listed = skills?.length ? `\`skills: ${skills.join(', ')}\`` : undefined;
   if (step.resume && (listed || (harnessPrompt ?? 'keep') !== 'keep')) {
-    return `${named}: ${listed ?? `\`harnessPrompt: ${harnessPrompt}\``} shapes the prompt of a session the step starts, and \`resume: ${step.resume}\` continues ${step.resume}'s, which keeps the prompt it was started with: it would reach nothing. Name an agent without it, or delete \`resume:\`.`;
+    const key = listed ? ('skills' as const) : ('harnessPrompt' as const);
+    const message = `${named}: ${listed ?? `\`harnessPrompt: ${harnessPrompt}\``} shapes the prompt of a session the step starts, and \`resume: ${step.resume}\` continues ${step.resume}'s, which keeps the prompt it was started with: it would reach nothing. Name an agent without it, or delete \`resume:\`.`;
+    return { key, message };
   }
   if (isRemoteHarness(step.harness)) {
     if (listed)
-      return `${named}: ${listed} gives Claude Code skills from a plugin directory of the step's own, and \`harness: ${step.harness}\` is a remote A2A agent, which has the skills its operator gave it — its card says which — and loads none of ours. Delete the line, or run the step on claude.`;
+      return {
+        key: 'skills' as const,
+        message: `${named}: ${listed} gives Claude Code skills from a plugin directory of the step's own, and \`harness: ${step.harness}\` is a remote A2A agent, which has the skills its operator gave it — its card says which — and loads none of ours. Delete the line, or run the step on claude.`,
+      };
     if (harnessPrompt !== undefined)
-      return `${named}: \`harnessPrompt: ${harnessPrompt}\` shapes Claude Code's own prompt, and \`harness: ${step.harness}\` is a remote A2A agent, which keeps its own: the agent's instructions are sent in the brief. Delete the line, or run the step on claude.`;
+      return {
+        key: 'harnessPrompt' as const,
+        message: `${named}: \`harnessPrompt: ${harnessPrompt}\` shapes Claude Code's own prompt, and \`harness: ${step.harness}\` is a remote A2A agent, which keeps its own: the agent's instructions are sent in the brief. Delete the line, or run the step on claude.`,
+      };
     return undefined;
   }
   if (takesNoFlags(step.harness)) {
     if (listed)
-      return `${named}: ${listed} gives Claude Code skills from a plugin directory of the step's own, and codex loads none: it is handed its instructions in the brief. Run it on claude, or delete the line.`;
+      return {
+        key: 'skills' as const,
+        message: `${named}: ${listed} gives Claude Code skills from a plugin directory of the step's own, and codex loads none: it is handed its instructions in the brief. Run it on claude, or delete the line.`,
+      };
     if (harnessPrompt !== undefined && harnessPrompt !== 'keep')
-      return `${named}: \`harnessPrompt: ${harnessPrompt}\` shapes Claude Code's own prompt, and codex is handed its instructions in the brief, beside its own. Run it on claude, or delete the line.`;
+      return {
+        key: 'harnessPrompt' as const,
+        message: `${named}: \`harnessPrompt: ${harnessPrompt}\` shapes Claude Code's own prompt, and codex is handed its instructions in the brief, beside its own. Run it on claude, or delete the line.`,
+      };
     return undefined;
   }
   if (!listed) return undefined;
   const why =
     'the tool a session loads a skill with: Claude Code gives a session only what its tools allow, and a skill it cannot load is a name in its prompt and nothing more';
   if (step.tools !== undefined && !step.tools.includes('Skill')) {
-    return `${named}: ${listed} gives the agent skills, and \`tools: ${step.tools.join(', ')}\` has no \`Skill\`, ${why}. Add \`Skill\` to \`tools:\`, or delete \`skills:\`.`;
+    return {
+      key: 'skills' as const,
+      message: `${named}: ${listed} gives the agent skills, and \`tools: ${step.tools.join(', ')}\` has no \`Skill\`, ${why}. Add \`Skill\` to \`tools:\`, or delete \`skills:\`.`,
+    };
   }
   if (step.disallowedTools?.includes('Skill')) {
-    return `${named}: ${listed} gives the agent skills, and \`disallowedTools: ${step.disallowedTools.join(', ')}\` denies \`Skill\`, ${why}. Take \`Skill\` off the deny list, or delete \`skills:\`.`;
+    return {
+      key: 'skills' as const,
+      message: `${named}: ${listed} gives the agent skills, and \`disallowedTools: ${step.disallowedTools.join(', ')}\` denies \`Skill\`, ${why}. Take \`Skill\` off the deny list, or delete \`skills:\`.`,
+    };
   }
   return undefined;
 }
 
 /**
- * Why the MCP servers an agent or a step names (`mcp:`) cannot reach the sessions of a step that runs as `step` does, or `undefined`:
- * a step run by a remote agent, which is filed no configuration and loads what its operator gave it. `named` says whose, as
- * `composedRefusal`'s.
+ * Why the MCP servers an agent or a step names (`mcp:`) cannot reach the sessions of a step that runs as `step` does, and
+ * that key, or `undefined`: a step run by a remote agent, which is filed no configuration and loads what its operator gave it. `named`
+ * says whose, as `composedRefusal`'s.
  * @param named Whose the servers are, as a refusal starts with: the agent's file, or a step that names it.
  * @param mcp The server names the `mcp:` line lists, undefined where there is none.
  * @param step The step's harness, which may be a remote agent.
  */
 export function serversRefusal(named: string, mcp: readonly string[] | undefined, step: Pick<StepSpec, 'harness'>) {
   if (!mcp?.length || !isRemoteHarness(step.harness)) return undefined;
-  return `${named}: \`mcp: ${mcp.join(', ')}\` names servers of the checkout's \`.mcp.json\` for the sessions a run starts here, and \`harness: ${step.harness}\` is a remote A2A agent, which loads the servers its operator configured and none of ours. Delete the line, or run the step on a harness of this machine.`;
+  return {
+    key: 'mcp' as const,
+    message: `${named}: \`mcp: ${mcp.join(', ')}\` names servers of the checkout's \`.mcp.json\` for the sessions a run starts here, and \`harness: ${step.harness}\` is a remote A2A agent, which loads the servers its operator configured and none of ours. Delete the line, or run the step on a harness of this machine.`,
+  };
 }
 
 /** An MCP server's name, as a `.mcp.json` keys one: letters, digits, `-` and `_`. */

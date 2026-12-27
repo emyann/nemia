@@ -51,7 +51,7 @@ test('causes about a whole step, with no key, are each answered by a gatherer, a
 test('a step name with a dot is kept whole in its field, and a key needed and left out is FieldValueRequired', () => {
   assert.deepEqual(
     causesOf(() => parseFolder([['review.v2', '---\nkind: step\nplace: git\n---\n']])),
-    [{ reason: 'FieldValueRequired', field: 'steps[review.v2]' }],
+    [{ reason: 'FieldValueRequired', field: 'steps[review.v2].body' }],
   );
 });
 

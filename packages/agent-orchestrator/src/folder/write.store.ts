@@ -152,7 +152,7 @@ export function writeWorkflowAt(
     steps.filter((step): step is StepDraft => !isStepText(step)),
     agents,
   );
-  if (drafted) refuse(drafted.message, { reason: 'FieldValueNotSupported', field: stepField(drafted.step, undefined) });
+  if (drafted) refuse(drafted.message, { reason: 'FieldValueNotSupported', field: stepField(drafted.step, 'permissionMode') });
   const texts = stepFilesOf(steps, agents, fills);
   const there = (file: string) => {
     try {

@@ -1131,7 +1131,7 @@ describe('a former key on the board: listed and saved under the name it has now,
     const stale = await put('fenced', { steps: [{ ...step, spec: { ...rest, permissionMode: sandbox } }] });
     const refusal = await refusalOf(stale);
     assert.equal(stale.status, 422, JSON.stringify(refusal));
-    assert.deepEqual(refusal.shape, [['FieldValueNotSupported', 'steps[review]']]);
+    assert.deepEqual(refusal.shape, [['FieldValueNotSupported', 'steps[review].permissionMode']]);
     assert.deepEqual(refusal.steps, ['review']);
     assert.deepEqual(snapshot(dir), before, 'nothing written');
 

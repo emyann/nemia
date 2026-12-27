@@ -8,7 +8,7 @@
  * read and written whole here (`readTreeWiring`, `writeTreeWiring`) for the factory's verbs; a folder is staged whole beside its place
  * and renamed onto it, so no reader sees half of one (`stageFolder`), and swapped whole for an upgrade (`swapTree`, `replaceBase`); the
  * person's choices for an upgrade's conflicts, and the proposals that resolve a workflow's, are `resolutions.json` (`readResolutions`,
- * `writeResolutions`). */
+ * `writeResolutions`, `resolutionsPutBack`). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
@@ -565,6 +565,15 @@ export const proposalsFor = (resolutions: Resolutions | undefined, merge: MergeA
  */
 export const writeResolutions = (home: string, name: string, resolutions: Resolutions) =>
   writeWhole(resolutionsFile(home, name), `${JSON.stringify(resolutions, null, 2)}\n`);
+
+/**
+ * The choices for the factory `name`'s upgrade put back as they were read before a resolve that was refused: `was`, or no file for none.
+ * @param home The store's root.
+ * @param name The factory's name.
+ * @param was The choices as read before the resolve wrote its own, or undefined where there were none.
+ */
+export const resolutionsPutBack = (home: string, name: string, was: Resolutions | undefined) =>
+  was === undefined ? fs.rmSync(resolutionsFile(home, name), { force: true }) : writeResolutions(home, name, was);
 
 /**
  * The schedules of `factory`: the time starts it accepted, from its tree's wiring where it reads, each from when the filing accepted it

@@ -6,7 +6,7 @@ import { Schema } from 'effect';
 import { NodeKeys } from 'objects';
 import { parseWorkflow, renderStep } from '../workflow/index.ts';
 import { readKeys } from '../former/former.ts';
-import { MAP_KEYS } from '../frontmatter/frontmatter.ts';
+import { frontmatterValues, MAP_KEYS } from '../frontmatter/frontmatter.ts';
 import { splitFrontmatter } from '../step/step.ts';
 
 test("a folder's files as a spec: its steps by name, its page's parts, and its other text files sorted, none of them markdown", () => {
@@ -140,4 +140,57 @@ test("a harness's block is read into its fence keys as the parser reads it, writ
   const [misspelled] = workflowSpecOf([{ name: 'design.md', text: text.replace('claude:', 'claud:') }]).nodes;
   assert.ok(misspelled !== undefined && 'claud' in misspelled.keys, 'a key no step has is carried, for the write to refuse');
   assert.throws(() => renderStep({ name: 'design', body: misspelled.body, ...misspelled.keys } as never));
+});
+
+describe('a word of a text key that YAML reads as a boolean, a number or null is that word in the spec, quoted or plain, and a step written keeps it a string', () => {
+  for (const word of ['true', 'false', '1', '1.50', 'null', '~'])
+    test(word, () => {
+      for (const run of [word, JSON.stringify(word)]) {
+        const [step] = workflowSpecOf([{ name: 'accept.md', text: `---\nkind: command\nplace: git\nrun: ${run}\n---\n` }]).nodes;
+        assert.equal(step?.keys.run, word);
+        assert.ok(Schema.is(NodeKeys)(step?.keys), "objects' NodeKeys, as it stands");
+        const written = renderStep({ name: 'accept', body: '', ...step?.keys } as never);
+        assert.equal((frontmatterValues(splitFrontmatter('accept', written).block ?? '') as { run?: unknown }).run, word);
+        assert.equal(parseWorkflow('accept', written).run, word);
+      }
+    });
+  test('a list of names holds words too, a harness block its fence, and a count and a flag stay what they are', () => {
+    const text =
+      '---\nkind: step\nplace: git\nafter: 1\nskills: [2, true]\nclaude:\n  fence:\n    disallowedTools: 3\nretries: 2\nremote: true\n---\nDo it.\n';
+    const [step] = workflowSpecOf([{ name: 'b.md', text }]).nodes;
+    assert.deepEqual(step?.keys, {
+      kind: 'step',
+      place: 'git',
+      after: ['1'],
+      skills: ['2', 'true'],
+      disallowedTools: ['3'],
+      retries: 2,
+      remote: true,
+    });
+    const written = renderStep({ name: 'b', body: '', ...step.keys } as never);
+    assert.match(written, /^after: "1"$/m);
+    assert.match(written, /^retries: 2$/m);
+    assert.match(written, /^remote: true$/m);
+  });
+  const nested: [string, string, unknown][] = [
+    ['checks', '[ { name: "true", run: "1", after: [] }, { name: "null", condition: ready, after: ["true"] } ]', undefined],
+    ['gate', '{ role: "1", files: { paths: ["2", docs], changes: [modified] } }', undefined],
+    ['routes', '{ a: "1", b: ["2", "true"] }', undefined],
+    [
+      'checkFailurePolicy',
+      '{ rules: [ { action: FailStep, onExitCodes: { operator: In, values: [78] } } ] }',
+      { rules: [{ action: 'FailStep', onExitCodes: { operator: 'In', values: [78] } }] },
+    ],
+  ];
+  for (const [key, line, numbers] of nested)
+    test(`inside ${key}, ${numbers === undefined ? 'each word stays a string' : 'an exit code stays a number'}`, () => {
+      const [step] = workflowSpecOf([{ name: 'b.md', text: `---\n${key}: ${line}\n---\nDo it.\n` }]).nodes;
+      const written = renderStep({ name: 'b', body: '', ...step?.keys } as never);
+      const read = (block: string) => (frontmatterValues(block) as Record<string, unknown>)[key];
+      assert.deepEqual(read(splitFrontmatter('b', written).block ?? ''), numbers ?? read(`${key}: ${line}\n`));
+    });
+  test('a key written with no value is unset', () => {
+    const [step] = workflowSpecOf([{ name: 'b.md', text: '---\nkind: step\nmodel:\n---\nDo it.\n' }]).nodes;
+    assert.equal(step?.keys.model, null);
+  });
 });

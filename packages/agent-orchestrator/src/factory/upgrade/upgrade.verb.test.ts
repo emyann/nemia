@@ -503,12 +503,16 @@ test('choices made for another version are not merged, and the next resolve drop
   );
 });
 
-test("REFUSED Invalid, nothing proposed: a workflow's conflict resolved with text its step does not read; the choice stays a draft", async () => {
+test("REFUSED Invalid, nothing proposed: a workflow's conflict resolved with text its step does not read; it is not recorded, and the choice made before it stays", async () => {
   vi.spyOn(console, 'log');
   const { dir } = await applied('unread');
   rewrite(treeDir(ROOT, 'unread'), REVIEW, 'rounds: 3', 'rounds: 4');
+  rewrite(treeDir(ROOT, 'unread'), README, '# dev\n', '# dev, ours\n');
   released(dir, '0.2.0', 5);
+  rewrite(dir, README, '# dev\n', '# dev, theirs\n');
   await main(['factory', 'upgrade', 'unread', '--to', '0.2.0'], noEngine());
+  await main(['factory', 'resolve', 'unread', `${README}:5-5`, '--ours'], noEngine());
+  const before = fs.readFileSync(resolutionsFile(ROOT, 'unread'), 'utf8');
   const broken = path.join(scratch('wf-upgrade-unread-'), 'rounds.md');
   fs.writeFileSync(broken, 'rounds: [5\n');
   await assert.rejects(
@@ -516,8 +520,7 @@ test("REFUSED Invalid, nothing proposed: a workflow's conflict resolved with tex
     refusedWith('Invalid', 'unread'),
   );
   assert.deepEqual(await proposalsHeld(ROOT, 'unread'), [], 'nothing is proposed');
-  const kept = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'unread'), 'utf8'));
-  assert.deepEqual([kept.choices, kept.proposals], [{ [`${REVIEW}#rounds`]: { text: 'rounds: [5\n' } }, undefined]);
+  assert.equal(fs.readFileSync(resolutionsFile(ROOT, 'unread'), 'utf8'), before, 'the file is as it was');
 });
 
 /** The plan's digest `nemia factory upgrade --dry-run` previewed in `preview`, and the line that files it. */

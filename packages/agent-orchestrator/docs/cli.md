@@ -409,9 +409,9 @@ Flags: `--server`, `--token-file`, `--context`
 ```text wrap
 nemia config use-context <name>          use the context <name> (local: this machine’s store)
 nemia config set-context <name> --server <url> --token-file <file>
-                                         add or change a context: a remote daemon and a token of yours for it
+                                         add or change a context: a remote daemon and your token for it
 nemia config set-context local --token-file <file>
-                                         keep a token of yours for this machine’s own daemon, over the store’s credential
+                                         keep your token for this machine’s own daemon, over the store’s credential
 nemia config get-contexts                list the contexts, the one in use marked *
 nemia config current-context             say the context a command uses now
 nemia config headers [--context <name>]  print the Authorization header a harness sends (Claude Code’s headersHelper)

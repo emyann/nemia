@@ -124,10 +124,15 @@ type Answered = { readonly item: RunObject } | { readonly unjudged: RunUnjudged 
 /** The names the `owes` column holds. */
 const namesIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)));
 
+/** Whether a run's `teardown` says Nemia's own duty of its worktrees is done: none of them is on disk. */
+const worktreesGone = (teardown: RunObject['status']['teardown']) =>
+  teardown !== null && teardown.duties.some((duty) => duty.name === 'worktree' && duty.holder === 'nemia' && duty.state === 'done');
+
 /**
  * One run of a page answered off its row: a status decoded and served as the list says it (`servedStatus`, the frame laid where `asOf`
  * is given) with where its teardown stands, what it owes and what a person asked of its steps laid over it, or a run left unjudged named
- * with why.
+ * with why. Its worktrees are off the disk once the teardown's duty of them is done (`worktreesGone`), whatever the status recorded: a
+ * teardown moves no stamp, so a run at rest is not judged again after it.
  * @param row The run's row.
  * @param asOf The instant a list asked by state is read at, in epoch ms, or undefined for a plain list.
  * @param told What the duties of its factory's programs are told against.
@@ -144,6 +149,16 @@ const answeredOf = (row: PageRow, asOf: number | undefined, told: DutyTold) => {
         ...(asOf === undefined ? {} : { state: row.state }),
       },
     } satisfies Answered;
+  const status = servedStatus(record, asOf);
+  const teardown = teardownOf(
+    {
+      ended: row.ended === 1,
+      cuts: record.spec.isolate === true,
+      found: teardownIn(row.teardown),
+      duties: dutiesFrom(row.duties),
+    },
+    told,
+  );
   return {
     item: {
       apiVersion: 'nemia/v1',
@@ -151,17 +166,10 @@ const answeredOf = (row: PageRow, asOf: number | undefined, told: DutyTold) => {
       metadata: { ...record.metadata, resourceVersion: String(row.revision) },
       spec: record.spec,
       status: {
-        ...servedStatus(record, asOf),
+        ...status,
         ...(row.asks === null ? {} : { steps: [...stepsAsked(record.status.steps, row.asks)] }),
-        teardown: teardownOf(
-          {
-            ended: row.ended === 1,
-            cuts: record.spec.isolate === true,
-            found: teardownIn(row.teardown),
-            duties: dutiesFrom(row.duties),
-          },
-          told,
-        ),
+        ...(worktreesGone(teardown) ? { onDisk: { ...status.onDisk, worktrees: false } } : {}),
+        teardown,
         owes: [...namesIn(row.owes)],
       },
     },

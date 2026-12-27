@@ -7,6 +7,7 @@ import { runLinesQuery, runObjectQuery, runTimelineQuery, stepToldQuery, stepTri
 import { stepsStamp, stepStamp } from '@/lib/lifecyclePath';
 import { mayAll, SEVERAL } from '../../../.storybook/fixtures/remedies';
 import { seeded } from '../../../.storybook/fixtures/proposals';
+import { onceDrawn } from '../../../.storybook/play';
 import { scales } from '../../../.storybook/scales';
 import { linesOf, NO_TIME, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { CODES, PLAN, tryOf } from '../../../.storybook/fixtures/steps';
@@ -198,15 +199,20 @@ export const AnswerOpen: StoryObj<{ step: string }> = {
   },
 };
 
-/** Fix it, at a step a check stopped: a press opens the modal on what stopped it and its fixes, the first to press. */
+/**
+ * Fix it, at a step a check stopped: a press opens the modal on what stopped it and its fixes, the first to press. The fixes load once
+ * they are drawn (`LazyBlocked`), so each part is waited for by what the page draws, never by a clock.
+ */
 export const FixOpen: StoryObj<{ step: string }> = {
   args: { step: 'design' },
   render: ({ step }) => pressed(STOPPED, { verb: 'fix', step }),
   play: async ({ canvasElement, args }) => {
     const name = `Fix it ${args.step}`;
     await userEvent.click(within(canvasElement).getByRole('button', { name }));
-    const dialog = await waitFor(() => within(document.body).getByRole('dialog', { name }));
-    await waitFor(() => expect(within(dialog).getByText(SEVERAL.message)).toBeVisible());
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Check again' })).toBeEnabled());
+    const dialog = await onceDrawn(canvasElement, () => document.querySelector<HTMLElement>('[role="dialog"]'));
+    await expect(dialog).toHaveAccessibleName(name);
+    await expect(await onceDrawn(canvasElement, () => within(dialog).queryByText(SEVERAL.message))).toBeVisible();
+    const again = await onceDrawn(canvasElement, () => within(dialog).queryByRole('button', { name: 'Check again' }));
+    await onceDrawn(canvasElement, () => (again.matches(':enabled') ? again : null));
   },
 };

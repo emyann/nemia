@@ -13,7 +13,7 @@
  */
 import { feedCursorText, feedLineWords, type FeedLine } from '../feed/index.ts';
 import { selectorsRefusal, selects, type Selectors } from '../watch/selector.ts';
-import { elapsedMs, type Instant } from '../daemon/daemon.ts';
+import { elapsedMs, type Instant } from '../daemon/index.ts';
 import { agentNameRefusal } from '../agents/agents.ts';
 
 /**

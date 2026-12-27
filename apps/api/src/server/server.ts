@@ -20,6 +20,9 @@
  *   runs in flight and the runs it counts and holds, `ceilingsOf`: 422 for a `WF_MAX_RUNS` that is not a count) and
  *   `passes` (the recent passes of the tick, `passesNow`; `?last=<n>` keeps the last n, 422 for
  *   one that is not a whole number from 1). `daemon` alone where none is named; 400 for a name that is no part.
+ * - `GET /api/daemon/log?from=&before=&limit=` — a page of what this daemon printed, off the file or the journal its own output goes to
+ *   (`daemonLog`): 404 where it is kept nowhere, 409 where another process is the daemon, 422 for a read asked wrong. Its access is a
+ *   resource of its own, `daemon/log`, which no built-in role but `admin` grants.
  * - `GET /api/models` — the models each harness lists, as the daemon last recorded them (`modelsOf`).
  * - `GET /api/stats` — the flow numbers of every run in the store, as `nemia stats --json` prints them (`statsOf`, stats/stats.ts).
  * - `GET /api/pause?include=` — the store's pause, what still finishes under it, each session it parked and each check it holds (`paused`,
@@ -52,6 +55,7 @@ import type { HttpServerRequest } from 'effect/http';
 import {
   actorOf,
   allowBare,
+  daemonLog,
   disallowBare,
   eventKept,
   feedCursorText,
@@ -203,6 +207,7 @@ export const serverHandlers = readsBounded(Api, 'server', (handlers) =>
     )
     .handle('metrics', () => answered(async (s) => metricsOf(await s.inRequest(Metric.snapshot))))
     .handle('daemon', ({ query: { include, last } }) => daemonRead(include, last))
+    .handle('daemonLog', ({ query }) => answeredWrite((s) => s.inRequest(daemonLog(s.home, query))))
     .handle('models', () => answered(async ({ home }) => modelsOf(home)))
     .handle('stats', ({ query: { labelSelector, ...query }, request }) =>
       answered((s) => statsOf({ ...query, selector: [...[labelSelector ?? []].flat(), ...selectorsOf(request)] }, s)),

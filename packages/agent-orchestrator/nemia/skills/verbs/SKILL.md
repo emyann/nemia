@@ -282,6 +282,12 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                --attempt <n>: the last lines of an earlier start; --limit <n>: that many
                                each tool's words: tools.md#programs_log
                                on the port: programs_log
+  nemia daemon log [--before <position> | --from <position>] [--limit <n>]
+                               the daemon's log, its last lines by default, wherever it is kept; --before or
+                               --from <position>: the lines before or after a page, as that page says it;
+                               --limit <n>: that many
+                               each tool's words: tools.md#daemon_log
+                               on the port: daemon_log
   nemia watch [cursor] [--once] [-l <key>=<value>]... [--cursor-file <path>] [--json]
                                the feed's lines, followed as the tick writes them, until ^C, and a
                                daemon down line when nothing ticks the store, daemon up when it does

@@ -69,6 +69,12 @@ test('only admin reaches the roles and bindings', () => {
   assert.deepEqual([reaches(view), reaches(edit), reaches(admin)], [false, false, true]);
 });
 
+test("the daemon's log, which shows every factory's work, is read by admin alone, while view and edit still read the daemon", () => {
+  const [view, edit, admin] = builtinClusterRoles('2026-01-01T00:00:00.000Z');
+  const reads = (role: typeof view) => ['daemon get', 'daemon/log get'].filter((pair) => pairsOf(role?.spec.rules ?? []).includes(pair));
+  assert.deepEqual([reads(view), reads(edit), reads(admin)], [['daemon get'], ['daemon get'], ['daemon get', 'daemon/log get']]);
+});
+
 test('edit writes no machine resource and view lists no folder, while both still read the machine', () => {
   const [view, edit] = builtinClusterRoles('2026-01-01T00:00:00.000Z');
   const pairs = (role: typeof view) => pairsOf(role?.spec.rules ?? []);

@@ -14,7 +14,7 @@ import type { ProposalPlace } from '../propose/current.verb.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { CLAIM_LAPSED, PROPOSAL_PASS } from '../proposal/index.ts';
 import { identify } from '../daemon/daemon.store.ts';
-import type { Identity } from '../daemon/daemon.ts';
+import type { Identity } from '../daemon/index.ts';
 
 /** The phases a pass acts on or settles: the others are left, so their records are not decoded (`inPhases`). */
 const ACTING_PHASES = PROPOSAL_PHASES.filter((phase) => PROPOSAL_PASS[phase] !== 'leave');

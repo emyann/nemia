@@ -6,7 +6,7 @@
  * `resourceVersion` (the last event's, a BOOKMARK's, or a list's `metadata`) is sent no state, only each change after it, so a reader
  * resumes where it stopped and loses no change: of a list of a kind the store watches, the objects that changed after that revision,
  * refused 410 where compaction removed it and 400 past the latest or for no version; of the Event lists, each line after that byte of
- * the feed. The runs' list keeps no old versions yet, and is sent its state whole.
+ * the feed.
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta } from './meta.ts';

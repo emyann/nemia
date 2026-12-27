@@ -26,6 +26,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { claimsOf } from '../due.ts';
 import {
   ALWAYS,
@@ -63,6 +64,7 @@ import {
   VERDICT,
   STALE_STEP,
   targetDrift,
+  type Job,
   type Step,
   type Workflow,
   workflowText,
@@ -1010,9 +1012,8 @@ const SCAN_FLAGS = ['--log-opts', '--redact', '--exit-code 2', `--config ${SCAN_
 const PINNED = /gitleaks\/releases\/download\/v\$\{VERSION\}\//;
 
 /**
- * A scan job that is not there, takes its binary unpinned or unchecked, scans without its allowlist or over the whole history, or whose
- * checkout is shallow. The last reads as a scan and is none: the range names the commit before this push, which the shallow default has
- * not, so git refuses the range and the job that was to find a secret finds nothing.
+ * A scan job that is not there, takes its binary unpinned or unchecked, or scans without its allowlist or over the whole history. The
+ * history its range needs is `checkoutDrift`'s.
  */
 function scanDrift(workflow: Workflow, config: string) {
   const job = workflow.jobs[SCAN];
@@ -1050,19 +1051,14 @@ function scanDrift(workflow: Workflow, config: string) {
         `the ${SCAN} job's scan in ${FILE} does not pass ${flag}: add it to the gitleaks command, or the scan reads the whole history instead of this push's commits, allows what ${SCAN_CONFIG} says it allows, or prints a found secret into a public run's log`,
     ),
   );
-  if ((job.steps ?? []).find((step) => step.uses?.startsWith('actions/checkout') === true)?.with?.['fetch-depth'] !== 0)
-    sentences.push(
-      `the ${SCAN} job's checkout in ${FILE} does not pass fetch-depth: 0: the range names the commit before this push, which the shallow default has not, so git refuses the range and the job fails having scanned nothing`,
-    );
   return sentences satisfies string[];
 }
 
 /**
  * A guards job that would not run the guards' suite when it is due, or would skip the whole of CI when it is not. The job runs every
  * event and its suite step alone is conditioned on the due step's answer: a skipped step leaves the job `success`, so the gate's
- * whitelist stands, where a workflow-level `paths:` skips every job and the gate's required context never reports. The due step reads
- * the range a push or a pull request changed, so the checkout must hold the history the range's first end is in. Its absence from the
- * gate's needs is `gateDrift`'s, which refuses any job the gate does not need.
+ * whitelist stands, where a workflow-level `paths:` skips every job and the gate's required context never reports. Its absence from the
+ * gate's needs is `gateDrift`'s, which refuses any job the gate does not need, and its checkout `checkoutDrift`'s.
  */
 function guardsDrift(workflow: Workflow) {
   const job = workflow.jobs[OWN_JOB.job];
@@ -1093,11 +1089,66 @@ function guardsDrift(workflow: Workflow) {
     sentences.push(
       `the ${OWN_JOB.job} job's suite step in ${FILE} is conditioned on ${suite.if === undefined ? 'nothing' : `if: ${suite.if}`}: write if: ${DUE_IF}, so the suite runs exactly when ${dueCommand(OWN_JOB.job)} says the event touched what the guards read`,
     );
-  if (steps.find((step) => step.uses?.startsWith('actions/checkout') === true)?.with?.['fetch-depth'] !== 0)
-    sentences.push(
-      `the ${OWN_JOB.job} job's checkout in ${FILE} does not pass fetch-depth: 0: the due step diffs the commit before this push, which the shallow default has not, so give the checkout fetch-depth: 0 or the suite runs on every event`,
-    );
   return sentences satisfies string[];
+}
+
+/** The id of a job's first checkout, whose outcome the second try reads. */
+const CHECKOUT_STEP = 'checkout';
+
+/** The condition the second try runs under: the first failed, or was cut at its bound. */
+const CHECKOUT_FAILED = `steps.${CHECKOUT_STEP}.outcome == 'failure'`;
+
+/**
+ * Git's depth with no end (`INFINITE_DEPTH`): the action then fetches the commit under test and what it descends from, where `0` asks it
+ * for every branch and tag and its default for the commit alone, in which no range's first end resolves.
+ */
+const ANCESTRY = 2147483647;
+
+/** The filter that leaves out the files of older commits, which git fetches where a step asks for one. */
+const NO_OLD_FILES = 'blob:none';
+
+/** The jobs that read the files of older commits, each with the filter it takes: the scan none, the legs one on all but the templates'. */
+const READS_OLD_FILES: Readonly<Record<string, string | undefined>> = {
+  [SCAN]: undefined,
+  [LEGS]: `\${{ matrix.workspace != 'templates' && '${NO_OLD_FILES}' || '' }}`,
+};
+
+/**
+ * A job but the gate that does not begin by checking out the commit under test with what it descends from alone, or does not try a second
+ * time where the first try failed. The first try is allowed to fail and the second is not, so the second alone decides; both fetch the
+ * same, and both bounds fit in the job's, or a stall in the first leaves the second no time.
+ */
+function checkoutDrift(workflow: Workflow) {
+  return Object.entries(workflow.jobs).flatMap(([name, job]) => {
+    if (name === GATE) return [];
+    const [first, second] = job.steps ?? [];
+    const isCheckout = (step: Step | undefined) => step?.uses?.startsWith('actions/checkout@') === true;
+    const sentences: string[] = [];
+    if (!isCheckout(first) || first.id !== CHECKOUT_STEP || first.if !== undefined || first['continue-on-error'] !== true)
+      sentences.push(
+        `the ${name} job's first step in ${FILE} is not a checkout with id: ${CHECKOUT_STEP} and continue-on-error: true: write it so, or a fetch that stalls fails the job with no second try`,
+      );
+    if (!isCheckout(second) || second.if !== CHECKOUT_FAILED || second['continue-on-error'] !== undefined)
+      sentences.push(
+        `the ${name} job's second step in ${FILE} is not a checkout under if: ${CHECKOUT_FAILED} with no continue-on-error: add it, so a failed checkout is tried once more and the job fails where that fails too`,
+      );
+    const filter = name in READS_OLD_FILES ? READS_OLD_FILES[name] : NO_OLD_FILES;
+    const wanted = { 'fetch-depth': ANCESTRY, ...(filter === undefined ? {} : { filter }) };
+    for (const [nth, step] of [
+      ['first', first],
+      ['second', second],
+    ] as const)
+      if (isCheckout(step) && !isDeepStrictEqual(step.with, wanted))
+        sentences.push(
+          `the ${name} job's ${nth} checkout in ${FILE} is given ${JSON.stringify(step.with ?? {})}: give it ${JSON.stringify(wanted)}, so it fetches the commit and what it descends from, which the job's range needs, and no other branch or tag`,
+        );
+    const both = Number(first?.['timeout-minutes']) + Number(second?.['timeout-minutes']);
+    if (both >= Number(job['timeout-minutes']))
+      sentences.push(
+        `the ${name} job's two checkouts in ${FILE} are bounded at ${both} minutes together, not under its job's ${String(job['timeout-minutes'])}: raise the job's bound, or a first try that stalls leaves the second no time`,
+      );
+    return sentences;
+  }) satisfies string[];
 }
 
 /** What the due step's env reads each sha from, as the gitleaks scan reads them: through env, never interpolated into a command. */
@@ -1155,7 +1206,7 @@ const askedKeys = (workflow: Workflow) =>
 /**
  * A job of work that does not ask `due.ts` before it works, or asks it so that a step can run where the job is not due, and a key the
  * workflow asks that `due.ts`'s claims do not hold, or one they hold that no job asks. Every job but the gate and `ALWAYS` checks out
- * the whole history (the due step diffs from the commit before the push), sets up node, and asks `dueCommand(<its key>)`, with its leg
+ * the commit (`checkoutDrift`), sets up node, and asks `dueCommand(<its key>)`, with its leg
  * as env `LEG` read off its axis alone, before anything else, `npm ci` included; every step after it is `dueConditioned`. A skipped step
  * leaves the job `success`, so the gate's whitelist stands. `keys` is what `claimsOf` reads off the repository.
  */
@@ -1173,10 +1224,6 @@ function dueDrift(workflow: Workflow, keys: readonly string[]) {
       );
       continue;
     }
-    if (steps[0]?.uses?.startsWith('actions/checkout') !== true || steps[0].with?.['fetch-depth'] !== 0)
-      sentences.push(
-        `the ${name} job's first step in ${FILE} is not a checkout with fetch-depth: 0: the due step diffs from the commit before this push, which the shallow default has not, and a range git cannot resolve runs every job on every event`,
-      );
     if (steps.slice(0, at).some((step) => !/^actions\/(checkout|setup-node)@/.test(step.uses ?? '')))
       sentences.push(
         `the ${name} job in ${FILE} runs a step before its due step other than checkout and setup-node: move the due step up, so a job that is not due pays for nothing, npm ci included`,
@@ -1237,6 +1284,7 @@ const drift = (
     ...gateDrift(workflow),
     ...guardsDrift(workflow),
     ...dueDrift(workflow, Object.keys(claimsOf(ROOT))),
+    ...checkoutDrift(workflow),
     ...stallDrift(workflow),
     ...actionDrift(workflow),
     ...zoneDrift(workflow),
@@ -1899,11 +1947,11 @@ test('REFUSED: a ci.yml whose step a guard reads by its id has that id renamed, 
   }
 });
 
-test('REFUSED: no scan job, a download unpinned or unchecked, a scan without its flags, a shallow checkout, a self-check dropped, and an allowlist global, unnested or adrift', () => {
+test('REFUSED: no scan job, a download unpinned or unchecked, a scan without its flags, a self-check dropped, and an allowlist global, unnested or adrift', () => {
   const shipped = readWorkflow();
   const config = readConfig();
   const stubs = stubSecrets();
-  assert.deepEqual(scanDrift(shipped, config), [], 'the scan job is pinned, checked, flagged and deep today');
+  assert.deepEqual(scanDrift(shipped, config), [], 'the scan job is pinned, checked and flagged today');
   assert.deepEqual(allowDrift(config, stubs), [], "the allowlist matches each of the file's stub secrets today");
 
   const unscanned = structuredClone(shipped);
@@ -1951,15 +1999,6 @@ test('REFUSED: no scan job, a download unpinned or unchecked, a scan without its
         "public run's log",
     ]);
   }
-
-  const shallow = structuredClone(shipped);
-  const checkout = (shallow.jobs[SCAN].steps ?? []).find((step) => step.uses?.startsWith('actions/checkout') === true);
-  assert.equal(checkout?.with?.['fetch-depth'], 0, 'the scan checks the whole history out today');
-  delete checkout.with;
-  assert.deepEqual(scanDrift(shallow, config), [
-    "the gitleaks job's checkout in .github/workflows/ci.yml does not pass fetch-depth: 0: the range names the commit before this push, " +
-      'which the shallow default has not, so git refuses the range and the job fails having scanned nothing',
-  ]);
 
   const wide = config.replace("paths = ['packages", "paths = ['packages/agent-runtime/test/', 'packages");
   assert.deepEqual(allowDrift(wide, stubs), [
@@ -2037,7 +2076,7 @@ test('REFUSED: no scan job, a download unpinned or unchecked, a scan without its
   ]);
 });
 
-test('REFUSED: the guards workspace with neither a leg nor a job of its own, a guards job outside the gate, its suite unconditioned, its checkout shallow, a workflow-level paths:, and its due step swapped', () => {
+test('REFUSED: the guards workspace with neither a leg nor a job of its own, a guards job outside the gate, its suite unconditioned, a workflow-level paths:, and its due step swapped', () => {
   const shipped = readWorkflow();
   const workspaces = readWorkspaces();
   assert.ok(
@@ -2067,12 +2106,6 @@ test('REFUSED: the guards workspace with neither a leg nor a job of its own, a g
   delete suiteOf(always).if;
   refused(guardsDrift(always), DUE_IF, 'the suite step unconditioned');
 
-  const shallow = structuredClone(shipped);
-  const checkout = (shallow.jobs[OWN_JOB.job].steps ?? []).find((step) => step.uses?.startsWith('actions/checkout') === true);
-  assert.equal(checkout?.with?.['fetch-depth'], 0, 'the guards job checks the whole history out today');
-  delete checkout.with;
-  refused(guardsDrift(shallow), 'fetch-depth: 0', 'the checkout shallow');
-
   const filtered = structuredClone(shipped);
   filtered.on = { ...filtered.on, pull_request: { paths: ['tools/guards/**'] } };
   refused(guardsDrift(filtered), 'pull_request', 'a workflow-level paths:');
@@ -2084,7 +2117,7 @@ test('REFUSED: the guards workspace with neither a leg nor a job of its own, a g
   refused(guardsDrift(swapped), dueCommand(OWN_JOB.job), 'the due step swapped');
 });
 
-test('REFUSED: a job that works without asking due.ts, asks it late or shallow, asks the wrong key, or lets a step run where it is not due', () => {
+test('REFUSED: a job that works without asking due.ts, asks it late, asks the wrong key, or lets a step run where it is not due', () => {
   const shipped = readWorkflow();
   const keys = Object.keys(claimsOf(ROOT));
   assert.deepEqual(dueDrift(shipped, keys), [], 'every job of work asks due.ts first today, and each key it asks is one due.ts holds');
@@ -2135,10 +2168,6 @@ test('REFUSED: a job that works without asking due.ts, asks it late or shallow, 
     'npm ci before the due step: a job that is not due pays for the install',
   );
 
-  const shallow = structuredClone(shipped);
-  delete stepsOf(shallow, 'contracts')[0]?.with;
-  refused(dueDrift(shallow, keys), 'fetch-depth: 0', 'the checkout shallow');
-
   const legless = structuredClone(shipped);
   delete dueOf(legless, LEGS).env?.LEG;
   refused(dueDrift(legless, keys), 'LEG', 'the test job asking with no leg');
@@ -2160,6 +2189,33 @@ test('REFUSED: a job that works without asking due.ts, asks it late or shallow, 
   refused(dueDrift(extra, keys), 'contracts nowhere', 'a leg asking a key due.ts holds not');
 
   refused(dueDrift(shipped, [...keys, 'contracts lost']), 'contracts lost', 'a key due.ts holds that no job asks');
+});
+
+test('REFUSED: a checkout that is shallow, fetches every branch or the old files a job never reads, or is not tried a second time', () => {
+  const shipped = readWorkflow();
+  assert.deepEqual(checkoutDrift(shipped), [], 'every job fetches what it reads and tries twice today');
+  const cases: [why: string, job: string, change: (steps: Step[], job: Job) => void][] = [
+    ['the first checkout at the shallow default', 'contracts', (steps) => delete steps[0].with],
+    ['every branch and tag', 'guards', (steps) => (steps[0].with = { ...steps[0].with, 'fetch-depth': 0 })],
+    ['old files a job never reads', 'check', (steps) => delete steps[0].with?.filter],
+    ['the scan without the files it scans', SCAN, (steps) => (steps[0].with = { ...steps[0].with, filter: 'blob:none' })],
+    ['a second try that fetches otherwise', 'build', (steps) => delete steps[1].with],
+    ['no second try', E2E, (steps) => steps.splice(1, 1)],
+    ['a second try that always runs', E2E, (steps) => delete steps[1].if],
+    ['a second try that may fail', E2E, (steps) => (steps[1]['continue-on-error'] = true)],
+    ['a first try that fails the job', E2E, (steps) => delete steps[0]['continue-on-error']],
+    ['a first try the second cannot read', E2E, (steps) => delete steps[0].id],
+    ['no room in the job for both', E2E, (_, job) => (job['timeout-minutes'] = 10)],
+  ];
+  for (const [why, name, change] of cases) {
+    const planted = structuredClone(shipped);
+    const job = planted.jobs[name];
+    assert.ok(job.steps !== undefined, `the ${name} job has steps today`);
+    change(job.steps, job);
+    const drift = checkoutDrift(planted);
+    assert.equal(drift.length, 1, `${why}: ${drift.join(' | ')}`);
+    assert.ok(drift[0].startsWith(`the ${name} job's`), why);
+  }
 });
 
 test("REFUSED: a job with no bound, a step that reaches the network with none, and a step bounded at its job's bound", () => {

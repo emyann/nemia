@@ -3,7 +3,7 @@
  * the reason held of one call once one more line of the session's stream names it as refused. Claude Code's `permission_denied` event
  * names a refused call and never says whether auto mode's safety check judged it; its `result` lists every refused call and says, on
  * those the check gave no verdict on, `auto_mode_unchecked` (`SDKPermissionDenial`, `sdk.d.ts` of `@anthropic-ai/claude-agent-sdk`
- * 0.3.354), absent once a retry has run or been judged. So the last result that names the call is the word on it, and an event is none.
+ * 0.3.358), absent once a retry has run or been judged. So the last result that names the call is the word on it, and an event is none.
  * A word the SDK adds later is still a call nobody judged: `Unknown`, never a call read as judged.
  */
 import { type Implementation, spec } from '@emyann/tsverify';

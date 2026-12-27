@@ -46,8 +46,8 @@ of a held session on its `system`/`init` message, and `bin/ae-claude-job.ts`, wh
 file of the run's own folder (`bridgeDue`).
 
 **What is known.** `@anthropic-ai/claude-agent-sdk` declares no `enableRemoteControl` on its `Query` type — not on 0.3.270, and not
-on 0.3.316, 0.3.322, 0.3.323, 0.3.325, 0.3.333, 0.3.336, 0.3.337, 0.3.353 nor 0.3.354 (2026-12-22), where `sdk.d.ts` still has no such name and `sdk.mjs` still carries the method, its body
-unchanged (re-read 2026-11-01, 2026-11-11, 2026-11-13, 2026-11-14, 2026-12-01, 2026-12-05, 2026-12-20 and 2026-12-22 at the bumps) — yet the object
+on 0.3.316, 0.3.322, 0.3.323, 0.3.325, 0.3.333, 0.3.336, 0.3.337, 0.3.353, 0.3.354 nor 0.3.358 (2026-12-27), where `sdk.d.ts` still has no such name and `sdk.mjs` still carries the method, its body
+unchanged (re-read 2026-11-01, 2026-11-11, 2026-11-13, 2026-11-14, 2026-12-01, 2026-12-05, 2026-12-20, 2026-12-22 and 2026-12-27 at the bumps) — yet the object
 `query()` answers carries it: `enableRemoteControl(enabled, name?, { reattachSessionId?, keepSessionOnExit?, workSecret? })`, which
 sends a `remote_control` control request with `reattach_session_id` and `keep_session_on_exit` at its top level, answers the bridge's
 facts (`session_url`, `connect_url`, `environment_id`, `bridge_epoch`, `bridge_session_id`), and drives `system`/`bridge_state`

@@ -163,7 +163,7 @@ const pass = (said: Partial<TickReport> = {}) => ({
   tasks: 0,
   actions: 0,
   running: {},
-  views: [{ id: 'task-1', phase: 'running' }] as unknown as TickReport['views'],
+  views: [{ id: 'task-1', phase: 'running', state: { attempts: [] } }] as unknown as TickReport['views'],
   ms: 0,
   observed: {},
   refused: [],

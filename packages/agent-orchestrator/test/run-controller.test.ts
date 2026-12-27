@@ -51,7 +51,7 @@ const QUIET: { dueInMs?: number } & Record<string, unknown> = {
 };
 
 /** A task the engine's pass reports admitted and not yet started: the move that holds the loop at its floor. */
-const ADMITTED = { id: 'task-1', admission: 'admitted' };
+const ADMITTED = { id: 'task-1', admission: 'admitted', state: { attempts: [] } };
 /** The runtime's move for that task, refused: it can never start, so it holds nothing. */
 const REFUSED = { taskId: 'task-1', reason: 'refused' };
 

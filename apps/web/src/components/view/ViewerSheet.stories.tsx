@@ -23,21 +23,35 @@ type Story = StoryObj<typeof ViewerSheet>;
 const address = (canvasElement: HTMLElement) => decodeURIComponent(standing(canvasElement.querySelector('[data-artifacts]')!) ?? '');
 
 /**
- * Opened by the address of a pair's before: the pair, at the window's width. An arrow, with no press before it, shows the next file and
- * the address follows.
+ * Opened by the address of a pair's before: the pair beside the tree of the step's files. An arrow, with no press before it, shows the
+ * next picture and the address follows.
  */
 export const OpenedWide: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const sheet = await sheetOpen();
     await compared(sheet);
-    await expect(lineOf(sheet)).toHaveTextContent('01/05 page-at-rest 1440 × 900');
+    await expect(lineOf(sheet)).toHaveTextContent('01/04 page-at-rest 1440 × 900');
     await expect(within(sheet).getByText('blink')).toBeVisible();
     await userEvent.keyboard('{ArrowRight}');
     await waitFor(() => expect(address(canvasElement)).toContain(`view=${STEP.name}/inbox-narrow.png`));
-    await waitFor(() => expect(lineOf(sheet)).toHaveTextContent('02/05 inbox-narrow.png'));
+    await waitFor(() => expect(lineOf(sheet)).toHaveTextContent('02/04 inbox-narrow.png'));
     await userEvent.keyboard('{ArrowLeft}');
     await compared(sheet);
     await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
+    atRest();
+  },
+};
+
+/** A file chosen in the tree: a text takes the picture's place in the reader, the address follows, and the tree marks it. */
+export const Chosen: Story = {
+  play: async ({ canvasElement, userEvent }) => {
+    const sheet = await sheetOpen();
+    await compared(sheet);
+    await userEvent.click(within(sheet).getByRole('row', { name: /^notes\.md/ }));
+    await expect(await within(sheet).findByRole('region', { name: 'notes.md' })).toBeVisible();
+    await waitFor(() => expect(address(canvasElement)).toContain(`view=${STEP.name}/notes.md`));
+    await expect(sheet.querySelector('[data-files-frame]')).toBeNull();
+    await expect(sheet.querySelector('[data-file-row="notes.md"]')).toHaveAttribute('aria-selected', 'true');
     atRest();
   },
 };
@@ -64,24 +78,36 @@ export const FromItsPress: Story = {
   },
 };
 
-/** A markdown file, drawn to its last line at a reading width. */
+/** A markdown file in the reader: read at a reading width, or as written. */
 export const Markdown: Story = {
   parameters: { at: openOn('notes.md') },
-  play: async () => {
+  play: async ({ userEvent }) => {
     const sheet = await sheetOpen();
     await waitFor(() => expect(within(sheet).getByRole('heading', { name: 'The empty inbox' })).toBeVisible());
-    await expect(lineOf(sheet)).toHaveTextContent('notes.md 214 lines');
-    await expect(within(sheet).queryByText(/lines below/)).toBeNull();
+    await expect(sheet.querySelector('[data-file-view] header')).toHaveTextContent('8.9 KB · 214 lines');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Source' }));
+    await expect(within(sheet).getByRole('region', { name: 'Source of notes.md' })).toBeVisible();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Read' }));
     atRest();
   },
 };
 
-/** JSON, a chip in the panel: read here, laid out, the last of the files. */
+/** A long log, whole, its lines numbered. */
+export const Log: Story = {
+  parameters: { at: openOn('check.log') },
+  play: async () => {
+    const sheet = await sheetOpen();
+    await waitFor(() => expect(sheet.querySelectorAll('[data-line]')).toHaveLength(1208));
+    atRest();
+  },
+};
+
+/** JSON: read here, laid out. */
 export const Json: Story = {
   parameters: { at: openOn('findings.json') },
   play: async () => {
     const sheet = await sheetOpen();
-    await waitFor(() => expect(lineOf(sheet)).toHaveTextContent('05/05 findings.json 4 lines'));
+    await waitFor(() => expect(sheet.querySelectorAll('[data-line]')).toHaveLength(4));
     atRest();
   },
 };

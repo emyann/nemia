@@ -123,8 +123,8 @@ export default {
   /**
    * A factory's own agent, read in its factory, is drawn read only: the frame's head names the agent as a person is named, its ring is lit
    * while a session of it is at work, and the line under its description names the run it works on, linked, with no Working section for
-   * one session. A "Read only" tag says the factory owns it, the step it is hired into is a link, and Show all opens its instructions
-   * in a dialog named for it. Its stats are drawn under a Stats heading, and Month keeps `?range=30` in the address and asks the
+   * one session. A "Read only" tag says the factory owns it, the step it is hired into is a link, and its file is read on the page,
+   * then as written. Its stats are drawn under a Stats heading, and Month keeps `?range=30` in the address and asks the
    * agents view for this agent over thirty days. The runner photographs it in both themes.
    */
   name: 'factory-agent',
@@ -142,10 +142,10 @@ export default {
       await expectVisible(page.getByRole('link', { name: RUN.title, exact: true }), 'and the run it works on is a link');
       await expectCount(page.locator('section[aria-label="Working"]'), 0, 'one session lists no Working section');
       await expectVisible(page.locator(`a[data-node="${WORKFLOW.name}/${WORKFLOW.step}"]`), 'the step it is hired into is a link');
-      await page.getByRole('button', { name: 'Show all', exact: true }).click();
-      await expectVisible(page.getByRole('dialog', { name: "Sentinel's instructions" }), 'Show all opens its instructions in a dialog');
-      await page.keyboard.press('Escape');
-      await expectCount(page.getByRole('dialog'), 0, 'which Escape closes');
+      const file = page.getByRole('region', { name: `${AGENT.name}.md`, exact: true });
+      await expectVisible(file.locator('[data-markdown]', { hasText: 'You watch the gate.' }), 'its file is read on the page');
+      await file.getByRole('button', { name: 'Source', exact: true }).click();
+      await expectVisible(file.locator('[data-source]', { hasText: `role: ${AGENT.role}` }), 'and Source shows it as written');
       await expectVisible(page.locator(`[data-agent-stats="${AGENT.name}"]`), 'its stats are drawn under the Stats heading');
       const month = page.waitForResponse(
         (response) => {

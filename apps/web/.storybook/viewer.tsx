@@ -8,14 +8,17 @@ import { ViewerSheet } from '@/components/view/ViewerSheet';
 import { runLinesQuery, runObjectQuery, runTimelineQuery, stepToldQuery, stepTriesQuery } from '@/lib/api/run';
 import { barValue } from '@/lib/bar';
 import { stepsStamp, stepStamp } from '@/lib/lifecyclePath';
-import { EVERY_KIND, HANDED_TEXTS } from './fixtures/handed';
+import { EVERY_KIND, HANDED_TEXTS, IN_FOLDERS } from './fixtures/handed';
 import { seeded } from './fixtures/proposals';
 import { linesOf, NO_TIME, onTheFloor } from './fixtures/runs';
 
 const FLOOR_RUN = onTheFloor.items[0];
 
-/** The step whose files are viewed: the first of a run at work. */
-export const STEP = { ...FLOOR_RUN.status.steps[0], files: EVERY_KIND.filter((file) => file.relativePath !== undefined) };
+/** The step whose files are viewed, some in folders of its own: the first of a run at work. */
+export const STEP = {
+  ...FLOOR_RUN.status.steps[0],
+  files: [...EVERY_KIND.filter((file) => file.relativePath !== undefined), ...IN_FOLDERS],
+};
 
 /** The run, that step alone in it. */
 export const RUN: Run = { ...FLOOR_RUN, status: { ...FLOOR_RUN.status, steps: [STEP] } };

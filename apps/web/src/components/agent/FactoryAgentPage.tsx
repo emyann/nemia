@@ -34,7 +34,7 @@ import type { Activity } from '@/lib/atWork';
 import { AgentStatsSection } from '@/components/stats/AgentStats';
 import type { StatsRange } from '@/lib/stats';
 import { ActivityLine, useAgentActivity, WorkingSection } from './AgentActivity';
-import { AgentInstructions } from './AgentInstructions';
+import { AgentFile } from './AgentFile';
 import { AgentFace, nodesOf, RouteLink } from './AgentParts';
 import { usePagePlace } from '../nav/useSeat';
 import { workflowLink } from '@/lib/factoryAddress';
@@ -438,14 +438,15 @@ function Skills({ agent, factory, reads }: { agent: Listing; factory: string; re
 /**
  * A factory's agent, as its board draws it (B5): who it is, with its face in a ring that shows whether it is at work, its role, its
  * description and what it is working on; then two columns that stack on a narrow page. The left holds its spec, its permissions, the
- * steps it is hired into, its instructions and its history; the right, what it is working on where there are several sessions, its skills
- * and its MCP servers, each by where it comes from. Nothing here is written: the factory owns the agent.
+ * steps it is hired into and its history; the right, what it is working on where there are several sessions, its skills and its MCP
+ * servers, each by where it comes from, then its file in the board's one reader. Nothing here is written: the factory owns the agent.
  * @param props.name The agent's name.
  * @param props.factory The factory the agent is read in.
  * @param props.range The days its stats cover, from the address.
  */
 export function FactoryAgentPage({ name, factory, range }: { name: string; factory: string; range: StatsRange }) {
   const { data: agent } = useSuspenseQuery(agentQuery('factory', name, { factory }));
+  const { data: keyForm } = useQuery(keyFormQuery);
   const now = useNow(30_000);
   const activity = useAgentActivity(name, factory);
   const reads = useAgentReads(agent, factory, activity.kind === 'none');
@@ -462,7 +463,6 @@ export function FactoryAgentPage({ name, factory, range }: { name: string; facto
         <div data-column="left" className="flex min-w-0 flex-col gap-7">
           <Spec agent={agent} />
           <Steps agent={agent} factory={factory} />
-          <AgentInstructions name={name} file={`agents/${name}.md`} body={agent.body} />
           <History reads={reads} />
         </div>
         <div data-column="right" className="flex min-w-0 flex-col gap-9">
@@ -470,6 +470,7 @@ export function FactoryAgentPage({ name, factory, range }: { name: string; facto
           <AgentStatsSection agent={name} factory={factory} range={range} />
           <Skills agent={agent} factory={factory} reads={reads} />
           <ServersSection mcp={agent.mcp} gives={reads.gives} read={reads.stepsRead} failed={reads.stepsFailed != null} />
+          <AgentFile agent={agent} keyForm={keyForm} />
         </div>
       </div>
     </article>

@@ -33,11 +33,12 @@ async function comparedIn(holder: Locator, where: string) {
 
 export default {
   /**
-   * A step's files are looked at in one frame, in its panel, wide and at its gate: SHAPED's `build`, waiting at a gate, named two
-   * changes, a picture and a note. Its files chip compares the first change; Open wide sets `?view=build/<name>`, the after's path from
-   * the step's folder, and the sheet compares it at the window's width. The right arrow, with no press first, shows the next file and the
-   * address follows; one Back closes the sheet and leaves the page, no file in its address. And on the run's page the gate shows the same
-   * frame before its questions. SHAPED is written for the visit and taken back.
+   * A step's files are looked at in one frame, in its panel, wide and at its gate: SHAPED's `build`, waiting at a gate, named two changes,
+   * a picture and a note. Its files chip compares the first change; Open wide sets `?view=build/<name>`, the after's path from the step's
+   * folder, and the sheet compares it at the window's width. The right arrow, with no press first, shows the next picture and the address
+   * follows; the note chosen in the tree of its files is read in the file reader, the address with it; one Back closes the sheet and leaves
+   * the page, no file in its address. And on the run's page the gate shows the same frame before its questions. SHAPED is written for the
+   * visit and taken back.
    */
   name: 'viewer-sheet',
   route: '/runs',
@@ -72,6 +73,15 @@ export default {
       await comparedIn(next, 'the right arrow shows the next change, which');
       await expectVisible(next.locator('[data-file-line]', { hasText: SECOND.name }), 'and says its name');
       viewing(page, step, SECOND.path);
+
+      const note = next.locator('[data-file-tree] [data-file-row$=".md"]');
+      const noted = (await note.getAttribute('data-file-row'))!;
+      await note.click();
+      const read = sheetOn(page, step, noted);
+      await expectVisible(read.locator('[data-file-view] [data-markdown]'), `${noted}, chosen in the tree, is drawn in the reader`);
+      viewing(page, step, noted);
+      await settled(page);
+      await photograph(page, path.join(OUT, `viewer-sheet-note-${await themeOf(page)}.png`));
 
       await page.goBack();
       await expectCount(page.locator('[data-viewer-sheet]'), 0, 'one Back closes the sheet');

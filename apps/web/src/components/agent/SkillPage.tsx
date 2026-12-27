@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { Button } from '@/components/ui/ds';
-import { PendingSwitch } from '@/components/look';
+import { Body, Button } from '@/components/ui/ds';
+import { FileView, Glyph, PendingSwitch } from '@/components/look';
+import { Instructions } from './AgentFile';
 import { DefinitionTrail, AgentLink, SkillRefused, SkillSourceBadge } from './AgentParts';
 import { LibraryUse } from './LibraryUse';
 import { SkillForm } from './SkillForm';
 import { TrustTag } from '@/components/library/TrustTag';
 import { saveSkill, SkillRefusal, skillQuery, switchPreload, type SkillDetail, type SkillDraft, type SkillSaved } from '@/lib/api/skills';
 import { costWords, drawnSkill, preloadWords, reachWords } from '@/lib/skills';
+import { skillFileKeys } from '@/lib/fileKeys';
 import { invalidateSkills } from '@/lib/agentWrites';
 import { FACTORY_WAY } from '@/lib/factories';
 import type { PagePlace } from '@/lib/api/workflows';
@@ -20,14 +22,9 @@ const code = (text: string) => <code className="font-mono text-body-small break-
 const SKILL_FILE = 'border-b border-outline-variant pb-2 font-mono text-body-small break-all text-on-surface-variant';
 
 /**
- * One skill: the agents that give it, each linked; what it costs a turn and the switch that loads it every turn; and its form — to edit,
- * when it is yours; to read, when it is the repository's or a builtin one, which the board does not write. Save and the switch each write
+ * One skill: the agents that give it, each linked; what it costs a turn and the switch that loads it every turn; and, when it is yours, its
+ * form to edit; for the repository's or a builtin one, which the board does not write, its SKILL.md to read. Save and the switch each write
  * it back against the version it was read at, and each changes every agent that gives it.
- *
- * The form is drawn from the skill as read, but for a file that moved under unsaved words (`drawnSkill`), and drawn anew under each new
- * version a save or the switch brings. A write of the page is read back at once as the form's own, so its words do not read as unsaved. A
- * write refused as stale reads the skill again: a form with unsaved words keeps them and says the file moved; one without shows the file as
- * it now reads, and says beside the refusal that it has been read again since.
  *
  * Outside a factory, a skill of the library says which factories use it, and yours is removed once none does (`LibraryUse`).
  *
@@ -52,31 +49,6 @@ export function SkillPage({
   onRemoved?: () => Promise<void> | void;
 }) {
   const { data: detail } = useSuspenseQuery(skillQuery(from, name, place));
-  const queryClient = useQueryClient();
-  const mine = detail.skill.from === 'user';
-  const [changed, setChanged] = useState(false);
-  const [drawn, setDrawn] = useState(detail);
-  const shown = drawnSkill(drawn, detail, changed);
-  if (shown !== drawn) setDrawn(shown);
-  const moved = shown.version !== detail.version;
-  const wroteIt = async (now: SkillSaved) => {
-    queryClient.setQueryData(skillQuery(from, name, place).queryKey, now);
-    setDrawn(now);
-    await invalidateSkills(queryClient);
-  };
-  const readAgainIfStale = (err: Error) => (err instanceof SkillRefusal && err.status === 409 ? invalidateSkills(queryClient) : undefined);
-  const save = useMutation({
-    mutationFn: ({ draft, version }: { draft: SkillDraft; version: string }) => saveSkill(name, version, draft),
-    onSuccess: wroteIt,
-    onError: readAgainIfStale,
-  });
-  const toggle = useMutation({
-    mutationFn: ({ on, version }: { on: boolean; version: string }) => switchPreload(name, version, on),
-    onSuccess: wroteIt,
-    onError: readAgainIfStale,
-  });
-  const [error, refusedAt] = save.error ? [save.error, save.variables?.version] : [toggle.error, toggle.variables?.version];
-  const readPast = error instanceof SkillRefusal && error.status === 409 && !moved && refusedAt !== detail.version;
   const { skill } = detail;
 
   return (
@@ -93,11 +65,50 @@ export function SkillPage({
       <StatsUnder skill={name} place={place} range={range} />
       {skill.error !== null && <Unreadable error={skill.error} />}
 
-      <p className={SKILL_FILE}>{skill.dir}/SKILL.md</p>
+      {skill.from === 'user' ? <SkillEdited name={name} place={place} detail={detail} /> : <SkillRead detail={detail} />}
+    </article>
+  );
+}
+
+/**
+ * A skill of yours: its file, its form and, between its fields and its instructions, the switch that loads it every turn.
+ *
+ * The form is drawn from the skill as read, but for a file that moved under unsaved words (`drawnSkill`), and drawn anew under each new
+ * version a save or the switch brings. A write of the page is read back at once as the form's own, so its words do not read as unsaved. A
+ * write refused as stale reads the skill again: a form with unsaved words keeps them and says the file moved; one without shows the file as
+ * it now reads, and says beside the refusal that it has been read again since.
+ */
+function SkillEdited({ name, place, detail }: { name: string; place: PagePlace; detail: SkillDetail }) {
+  const queryClient = useQueryClient();
+  const [changed, setChanged] = useState(false);
+  const [drawn, setDrawn] = useState(detail);
+  const shown = drawnSkill(drawn, detail, changed);
+  if (shown !== drawn) setDrawn(shown);
+  const moved = shown.version !== detail.version;
+  const wroteIt = async (now: SkillSaved) => {
+    queryClient.setQueryData(skillQuery(detail.skill.from, name, place).queryKey, now);
+    setDrawn(now);
+    await invalidateSkills(queryClient);
+  };
+  const readAgainIfStale = (err: Error) => (err instanceof SkillRefusal && err.status === 409 ? invalidateSkills(queryClient) : undefined);
+  const save = useMutation({
+    mutationFn: ({ draft, version }: { draft: SkillDraft; version: string }) => saveSkill(name, version, draft),
+    onSuccess: wroteIt,
+    onError: readAgainIfStale,
+  });
+  const toggle = useMutation({
+    mutationFn: ({ on, version }: { on: boolean; version: string }) => switchPreload(name, version, on),
+    onSuccess: wroteIt,
+    onError: readAgainIfStale,
+  });
+  const [error, refusedAt] = save.error ? [save.error, save.variables?.version] : [toggle.error, toggle.variables?.version];
+  const readPast = error instanceof SkillRefusal && error.status === 409 && !moved && refusedAt !== detail.version;
+  return (
+    <>
+      <p className={SKILL_FILE}>{detail.skill.dir}/SKILL.md</p>
       <SkillForm
         key={shown.version}
         detail={shown}
-        readOnly={!mine}
         saving={save.isPending}
         held={toggle.isPending}
         onChanged={setChanged}
@@ -107,7 +118,7 @@ export function SkillPage({
               {error && <SkillRefused message={error.message} />}
               {moved ? (
                 <Moved
-                  file={`skills/${skill.name}/SKILL.md`}
+                  file={`skills/${name}/SKILL.md`}
                   onReadAgain={() => {
                     save.reset();
                     toggle.reset();
@@ -137,7 +148,31 @@ export function SkillPage({
           />
         )}
       />
-    </article>
+    </>
+  );
+}
+
+/**
+ * A skill the board does not write, the repository's, a factory's or a builtin one: its SKILL.md in the file reader (`FileView`), the keys
+ * it sets, then its instructions, or the file as written; then its Loading, which it shows and does not switch.
+ */
+function SkillRead({ detail }: { detail: SkillDetail }) {
+  const file = `${detail.skill.dir}/SKILL.md`;
+  return (
+    <>
+      <FileView
+        glyph={<Glyph name="skills" size={20} />}
+        name="SKILL.md"
+        kind="skill"
+        about={[file]}
+        content={
+          detail.source === null
+            ? { form: 'unread', trouble: <Body size="medium">{file} could not be read.</Body> }
+            : { form: 'markdown', source: detail.source, keys: skillFileKeys(detail.draft), read: <Instructions body={detail.body} /> }
+        }
+      />
+      <Preload detail={detail} asked={null} held={false} changed={false} onSwitch={() => {}} />
+    </>
   );
 }
 

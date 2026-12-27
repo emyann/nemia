@@ -24,6 +24,7 @@ import {
   reviewStep,
   skillPlaces,
 } from '../../../.storybook/fixtures/reviewer';
+import { atRest } from '../../../.storybook/play';
 import { scales } from '../../../.storybook/scales';
 import { AsksHer } from '../../../.storybook/asksHer';
 import { seeded } from '../../../.storybook/fixtures/proposals';
@@ -90,9 +91,9 @@ function Seeded({ runs, width, late = false }: { runs: OpenRuns; width?: number;
 }
 
 /**
- * A factory's agent, read only (B5): who it is in a ring that shows whether it is at work, its spec and permissions on the plate, the
- * steps it is hired into, its instructions with Show all, its history, and its skills and servers in tiles of one height, each saying
- * where it comes from. The reviewer of a factory, its reads seeded.
+ * A factory's agent, read only (B5): who it is in a ring that shows whether it is at work, its spec and permissions on the plate, the steps
+ * it is hired into, its history, its skills and servers in tiles of one height, each saying where it comes from, and its file. The reviewer
+ * of a factory, its reads seeded.
  */
 const meta: Meta<typeof Seeded> = {
   title: 'Pages/Factory agent',
@@ -203,22 +204,15 @@ export const WorkingFour: Story = {
   },
 };
 
-/** Show all opens the instructions in a dialog: named for the agent, holding its file, the focus kept inside, closed by Escape. */
+/** Its file, last on the page, in the reader: the keys it sets and its instructions, then the file as written. */
 export const Instructions: Story = {
   play: async ({ canvasElement }) => {
-    const page = within(canvasElement);
-    const show = await page.findByRole('button', { name: 'Show all' });
-    await userEvent.click(show);
-    const dialog = await within(document.body).findByRole('dialog', { name: "Reviewer's instructions" });
-    await waitFor(() => expect(within(dialog).getByText(/agents\/reviewer\.md · \d+ words/)).toBeVisible());
-    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
-    await userEvent.tab();
-    await userEvent.tab();
-    await expect(dialog.contains(document.activeElement)).toBe(true);
-    await expect(dialog.querySelectorAll('br')).toHaveLength(0);
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(show));
+    const file = within(await within(canvasElement).findByRole('region', { name: 'reviewer.md' }));
+    await expect(file.getByRole('region', { name: 'Instructions' })).toBeVisible();
+    await expect(file.getByRole('table', { name: 'Keys' })).toBeVisible();
+    await userEvent.click(file.getByRole('button', { name: 'Source' }));
+    await expect(file.getByRole('region', { name: 'Source of reviewer.md' })).toHaveTextContent(/name: reviewer/);
+    atRest();
   },
 };
 

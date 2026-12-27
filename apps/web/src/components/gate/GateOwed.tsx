@@ -5,7 +5,7 @@
  * and the words of a decline unfold. The pictures never do.
  */
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Choice, ChoiceGroup, FilesFrame, RollingCount } from '@/components/look';
+import { Choice, ChoiceGroup, FileName, FilesFrame, RollingCount } from '@/components/look';
 import { Body, Button, Chip, Disclosure, DisclosurePanel, TextField } from '@/components/ui/ds';
 import { filesShown } from '@/lib/filesShown';
 import { answersStanding, draftOf, type FileAnswers, type FileDraft, fileNext, filesLeft, type OwedFiles, owedFiles } from '@/lib/gateOwed';
@@ -213,9 +213,10 @@ function OwedRow({ path, url, says, children }: { path: string; url: string; say
           target="_blank"
           rel="noreferrer"
           className="max-w-full"
-          classNames={{ label: 'truncate font-mono tracking-normal normal-case' }}
+          aria-label={path}
+          classNames={{ label: 'flex min-w-0 font-mono tracking-normal normal-case' }}
         >
-          {path}
+          <FileName name={path} />
         </Chip>
         {says !== undefined && (
           <Body size="small" component="span" colorRole="on-surface-variant">

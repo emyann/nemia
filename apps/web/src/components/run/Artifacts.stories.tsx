@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { barValue } from '@/lib/bar';
 import { compared, holds, lineOf } from '../../../.storybook/filesFrame';
-import { CHANGES, EVERY_KIND, HANDED_BY, HANDED_TEXTS } from '../../../.storybook/fixtures/handed';
+import { CHANGES, EVERY_KIND, HANDED_BY, HANDED_TEXTS, LONG_NAMED } from '../../../.storybook/fixtures/handed';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { atRest, standing } from '../../../.storybook/play';
 import { Artifacts, FileChips } from './Artifacts';
@@ -86,6 +86,18 @@ export const Chips: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: 'notes.md · 8.9 KB' })).toHaveAttribute('href', '/?bar=run%3Ar-1&view=design%2Fnotes.md');
     await expect(canvas.getAllByRole('link')).toHaveLength(EVERY_KIND.length - 2);
+    await holds(placeOf(canvasElement));
+  },
+};
+
+/** A name longer than its chip, cut in its middle: its ending and its size stand whole. */
+export const LongChip: Story = {
+  args: { width: 360, artifacts: [LONG_NAMED] },
+  render: Chips.render!,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('link', { name: `${LONG_NAMED.name} · 178.2 KB` })).toHaveTextContent(
+      /s-dark\.png · 178\.2 KB$/,
+    );
     await holds(placeOf(canvasElement));
   },
 };

@@ -308,12 +308,6 @@ export function serversOf(mcp: string | null, steps: readonly StepGives[]) {
 }
 
 /**
- * How many words a body has: its runs of non-space characters.
- * @param body The instructions as written.
- */
-export const wordsOf = (body: string) => body.split(/\s+/).filter(Boolean).length;
-
-/**
  * The label selector of the runs of the workflows the agent is in (`workflow in (build,quick)`), named by a node or filled in the factory,
  * so the finished runs read for when its last session ended are of those, never crowded out by the runs of workflows it has no step in;
  * undefined where it is in none.

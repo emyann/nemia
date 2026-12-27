@@ -27,7 +27,7 @@ import { StepFixes } from './StepFixes';
 import { container, dotted, ringed } from '../../lib/meaning';
 import { OFFERS } from '../../lib/words';
 import { Body, Tag, TextField } from '@/components/ui/ds';
-import { DiffBar, DiffCount, DiffLines, Reading, ReadingLines, Rereading, PendingButton } from '@/components/look';
+import { DiffBar, DiffCount, DiffLines, FileName, Reading, ReadingLines, Rereading, PendingButton } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
@@ -466,8 +466,8 @@ export function DiffFileView({ file, counts }: { file: DiffFile; counts?: { adde
     <details data-diff={file.path} className="group border border-outline-variant">
       <Body size="small" component="summary" className="flex cursor-pointer items-center gap-2 px-2 py-1 hover:bg-surface-container-high">
         <ChevronRight aria-hidden className="size-3.5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-90" />
-        <span className="min-w-0 flex-1 truncate font-mono" title={file.path}>
-          {file.path}
+        <span className="flex min-w-0 flex-1 font-mono">
+          <FileName name={file.path} />
         </span>
         {counts &&
           (counts.added === null ? (

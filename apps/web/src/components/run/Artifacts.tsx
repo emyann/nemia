@@ -4,27 +4,14 @@ import { Maximize2 } from 'lucide-react';
 import type { StepArtifact, StepValue } from '../../lib/api/tries.ts';
 import { countsSaid, filesShown, type ServedFile } from '../../lib/filesShown';
 import { fileKey } from '../../lib/stepPart';
+import { bytesWord } from '../../lib/runFiles';
 import { useFileRead } from '../../lib/useFileRead';
 import { useViewedRun } from '../../lib/useViewedRun';
 import { viewOpened, viewValue } from '../../lib/viewAddress';
-import { Body, Chip as KitChip, IconButton, Label, Tooltip, TooltipTrigger } from '../ui/ds';
+import { Body, Button, Chip as KitChip, IconButton, Label, Tooltip, TooltipTrigger } from '../ui/ds';
 import { Markdown } from '../markdown/Markdown';
 import { when } from '../step/Facts';
-import { FilesFrame } from '@/components/look';
-
-/**
- * Bytes as a person reads them, as the CLI's `prune` prints a worktree's size (`sizeOf`).
- *
- * @param bytes the size, in bytes
- */
-export const bytesWord = (bytes: number) =>
-  bytes < 1024
-    ? `${bytes} B`
-    : bytes < 1024 ** 2
-      ? `${(bytes / 1024).toFixed(1)} KB`
-      : bytes < 1024 ** 3
-        ? `${(bytes / 1024 ** 2).toFixed(1)} MB`
-        : `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+import { FileName, FilesFrame } from '@/components/look';
 
 /** The step whose files are drawn, and its run. */
 type Of = { run: string; step: string };
@@ -126,7 +113,7 @@ function Unserved({ files }: { files: readonly StepArtifact[] }) {
 
 /**
  * The files of a step its closeout did not name: each a chip with its name and its size that opens the viewer's sheet at it, and a line
- * for each the api does not serve. A name longer than the room is cut, whole in its title.
+ * for each the api does not serve. A name longer than the room is cut in its middle, whole in its title.
  * @param props.files The files.
  * @param props.run The run's id.
  * @param props.step The step's name.
@@ -147,11 +134,13 @@ export function FileChips({ files, run, step }: { files: readonly StepArtifact[]
               className="inline-flex max-w-full min-w-0"
             >
               <KitChip
+                aria-label={`${file.name} · ${bytesWord(file.size)}`}
                 {...linked(viewer(fileKey(file)))}
                 className="max-w-full"
-                classNames={{ label: 'truncate font-mono tracking-normal normal-case' }}
+                classNames={{ label: 'flex min-w-0 font-mono tracking-normal whitespace-pre normal-case' }}
               >
-                {file.name} · {bytesWord(file.size)}
+                <FileName name={file.name} />
+                <span className="shrink-0"> · {bytesWord(file.size)}</span>
               </KitChip>
             </li>
           ))}
@@ -159,6 +148,30 @@ export function FileChips({ files, run, step }: { files: readonly StepArtifact[]
       )}
       <Unserved files={files.filter((file) => !('url' in file))} />
     </div>
+  );
+}
+
+/**
+ * How much a step's folder holds, in one line: how many files, their size, and a link that opens the first served in the viewer's sheet,
+ * whose tree lists them all; an empty folder said so.
+ * @param props.files The files of the folder.
+ * @param props.run The run's id.
+ * @param props.step The step's name.
+ */
+export function FolderLine({ files, run, step }: { files: readonly StepArtifact[] } & Of) {
+  const viewer = useViewer({ run, step });
+  const served = files.filter((file): file is ServedFile => 'url' in file);
+  if (files.length === 0) return <>Its folder is empty.</>;
+  return (
+    <span className="flex flex-wrap items-center gap-x-1">
+      Its folder: {files.length} {files.length === 1 ? 'file' : 'files'}
+      {served.length > 0 && <> · {bytesWord(served.reduce((sum, file) => sum + file.size, 0))}</>}
+      {served[0] && (
+        <Button variant="text" size="xsmall" data-opens-view={fileKey(served[0])} {...linked(viewer(fileKey(served[0])))}>
+          Open
+        </Button>
+      )}
+    </span>
   );
 }
 

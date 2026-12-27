@@ -2,11 +2,11 @@ import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Button, Title } from '@/components/ui/ds';
+import { AgentFile } from './AgentFile';
 import { AgentForm, GeneratedCard } from './AgentForm';
 import { DefinitionTrail, AgentFace, AgentRefused, FromBadge, GivenSkills, UsedBy } from './AgentParts';
 import { personOf } from '@/lib/agentName';
 import { CustomInstructions } from '../step/CustomInstructions';
-import { Markdown } from '../markdown/Markdown';
 import { TryAgent, TryYours } from './TryAgent';
 import { agentQuery, AgentRefusal, readAgent, removeAgent, saveAgent, type AgentDraft, type AgentListing } from '@/lib/api/agents';
 import { keyFormQuery } from '@/lib/api/builder';
@@ -15,8 +15,7 @@ import { formKeyOf, keptAfterCopy, keptAfterSave, settleSave, type KeptForm } fr
 import { invalidateAgents } from '@/lib/agentWrites';
 import type { PagePlace } from '@/lib/api/workflows';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
-import { FileView, Glyph, PendingButton } from '@/components/look';
-import { agentFileKeys } from '@/lib/fileKeys';
+import { PendingButton } from '@/components/look';
 
 const code = (text: string) => <code className="font-mono text-body-small wrap-anywhere">{text}</code>;
 
@@ -113,35 +112,13 @@ export function AgentPage({ from, name, place }: { from: string; name: string; p
 }
 
 /**
- * The repository's agent: its file in the file reader (`FileView`) — the keys it sets, then its instructions — and under it what the file
+ * The repository's agent: its file in the file reader (`AgentFile`), and under it what the file
  * does not say: what the agent can do (its generated card) and the skills it gives, each with its cost.
  */
-function RepoAgentFile({ agent, keyForm }: { agent: AgentListing; keyForm: Parameters<typeof agentFileKeys>[1] }) {
+function RepoAgentFile({ agent, keyForm }: { agent: AgentListing; keyForm: Parameters<typeof AgentFile>[0]['keyForm'] }) {
   return (
     <div className="space-y-6">
-      <FileView
-        glyph={<Glyph name="agents" size={20} />}
-        name={agent.file.split('/').at(-1) ?? agent.file}
-        kind="agent"
-        about={[agent.file]}
-        content={{
-          form: 'markdown',
-          source: agent.source,
-          keys: agentFileKeys(agent, keyForm),
-          read: (
-            <>
-              {agent.body.trim() !== '' && (
-                <section aria-label="Instructions" className="space-y-2">
-                  <Title size="small" component="h3">
-                    Instructions
-                  </Title>
-                  <Markdown>{agent.body}</Markdown>
-                </section>
-              )}
-            </>
-          ),
-        }}
-      />
+      <AgentFile agent={agent} keyForm={keyForm} />
       <section aria-label="Capabilities" className="space-y-2">
         <Title size="small" component="h2">
           Capabilities

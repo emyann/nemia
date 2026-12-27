@@ -10,9 +10,9 @@ export default {
   /**
    * A run that worked in folders, with no repository: its facts say where its work is, copyable; the Decide section says what `wf decide`
    * says of such a run, and offers the one command it offers; every step says the mode it ran in, unmarked, since every step of a folder
-   * team runs in dontAsk; each step lists every file its folder holds, each with its size, served as text and never
-   * cached, and says its place (`place: folder`). Nowhere on the page is there a word about git: the run's brief, summaries and verdict say
-   * none either (`seedFolder`), so a word found there comes from the board.
+   * team runs in dontAsk; each step says how many files its folder holds, and its link opens the sheet, whose tree lists each with its
+   * size, served as text and never cached; and it says its place (`place: folder`). Nowhere on the page is there a word about git: the
+   * run's brief, summaries and verdict say none either (`seedFolder`), so a word found there comes from the board.
    */
   name: 'folder',
   route: `/runs/${FOLDER.id}`,
@@ -55,20 +55,18 @@ export default {
         `${step}'s facts say place: folder — the seed froze its former spelling, workspace: folder, which reads as the key`,
       );
       const files = section.locator('[aria-label="Files"]');
-      await expectVisible(
-        files.locator('[data-opens-view]', { hasText: FOLDER.note }),
-        `${step} lists ${FOLDER.note}, which the folder holds, opening its viewer`,
-      );
-      await expectVisible(
-        files.locator('[data-opens-view]', { hasText: FOLDER.outline }),
-        `${step} lists ${FOLDER.outline}, which no closeout named`,
-      );
-      await expectCount(files.locator('[data-artifact="text"]'), 2, `${step}'s folder holds two files, and the page lists both`);
-      await expectVisible(files.getByText(/· \d+ B$/).first(), `${step}'s files carry their sizes`);
+      await expectVisible(files.getByText(/2 files · \d+ B/), `${step}'s folder holds two files, and the page says so with their size`);
     }
 
     const noted = await openFold(await openedPart(page, FOLDER.steps[0]), 'detail');
-    const note = noted.locator(`[aria-label="Files"] [data-opens-view]`, { hasText: FOLDER.note }).first();
+    await noted.locator('[aria-label="Files"] [data-opens-view]').click();
+    const tree = page.locator('[data-viewer-sheet] [data-file-tree]');
+    const rowOf = (file: string) => tree.locator(`[data-file-row="${file}"]`);
+    for (const file of [FOLDER.note, FOLDER.outline])
+      await expectVisible(rowOf(file).locator('[data-file-word]', { hasText: /^\d+ B$/ }), `the sheet's tree lists ${file} with its size`);
+    await rowOf(FOLDER.outline).click();
+    await expectVisible(page.locator(`[data-viewer-sheet$="/${FOLDER.outline}"]`), `a press on ${FOLDER.outline} opens it`);
+    await page.reload({ waitUntil: 'load' });
     const [served] = await Promise.all([
       page.waitForResponse(
         (r) => r.request().method() === 'GET' && decodeURIComponent(new URL(r.url()).pathname).endsWith(`/${FOLDER.note}`),
@@ -76,10 +74,10 @@ export default {
           timeout: WAIT_MS,
         },
       ),
-      note.click(),
+      rowOf(FOLDER.note).click(),
     ]);
     await expectVisible(
-      page.locator('[data-viewer-sheet] [data-viewer="markdown"]', { hasText: FOLDER.line }),
+      page.locator('[data-viewer-sheet] [data-file-view] [data-markdown]', { hasText: FOLDER.line }),
       `a press on ${FOLDER.note} opens it in the viewer's sheet, drawn as markdown`,
     );
     const headers = served.headers();

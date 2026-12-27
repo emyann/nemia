@@ -27,7 +27,7 @@ export { CutFrame, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, TableAtCut, type FrameH
 export { CountBadge } from './CountBadge';
 export { CutTag } from './CutTag';
 export { AtWorkSign, FactoryMark } from './FactoryMark';
-export { FileName } from './FileName';
+export { FileLabel, FileName } from './FileName';
 export { FileStrip, type FrameFile } from './FileStrip';
 export { FilesFrame, type FileRead, type OtherFile } from './FilesFrame';
 export { FileTree, type FileTreeRow } from './FileTree';

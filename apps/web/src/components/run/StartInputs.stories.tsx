@@ -49,6 +49,20 @@ export const PastLimit: Story = {
   },
 };
 
+/** A long name in a narrow form (360 px), cut in its middle: its ending stands whole beside its size. */
+export const LongName: Story = {
+  args: { files: [fileOf('target-run-runsnow--waiting-on-the-person-at-1440-pixels-light.png', 1_802_240)] },
+  render: (args) => (
+    <div style={{ width: 360, padding: 16 }}>
+      <StartInputs {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('-light.png')).toBeVisible();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};
+
 /** The start uploading three files, one after another: the first sent, the second on its way, the third waiting; nothing removable. */
 export const Uploading: Story = {
   args: {

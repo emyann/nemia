@@ -8,13 +8,12 @@ import { CutPress } from '@/components/look';
 /**
  * A skill's form: its name — its folder, set once — a title, what it does, its card's tags and examples, and its instructions, the body of
  * its SKILL.md. Nothing is judged here that the package judges on save; a refusal of the last save is shown above the fields in the
- * package's words. `readOnly` draws a skill the board does not write: the repository's, or a builtin one. `between` draws what sits
+ * package's words. `between` draws what sits
  * between the card and the instructions — the page's switch — told whether the form holds unsaved words, and `onChanged` tells the page the
  * same.
  */
 export function SkillForm({
   detail,
-  readOnly = false,
   saving,
   held = false,
   refusal,
@@ -23,7 +22,6 @@ export function SkillForm({
   onChanged,
 }: {
   detail: SkillDetail | null;
-  readOnly?: boolean;
   saving: boolean;
   /** Whether another write of the page is out, its switch: Save and Discard are off until it is done. */
   held?: boolean;
@@ -45,7 +43,7 @@ export function SkillForm({
       className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!readOnly) onSave(draftOfForm(form));
+        onSave(draftOfForm(form));
       }}
     >
       {refusal}
@@ -56,7 +54,7 @@ export function SkillForm({
           hint={detail ? 'skills/<name>/. Not renamed here.' : 'skills/<name>/. Lowercase, dashes, 64 characters at most.'}
           value={form.name}
           onChange={set('name')}
-          readOnly={readOnly || detail !== null}
+          readOnly={detail !== null}
           mono
           placeholder={detail ? undefined : 'write-a-note'}
         />
@@ -65,7 +63,6 @@ export function SkillForm({
           hint="Defaults to the name."
           value={form.title}
           onChange={set('title')}
-          readOnly={readOnly}
           placeholder={detail ? undefined : 'Write a note'}
         />
         <Field
@@ -74,11 +71,10 @@ export function SkillForm({
           hint="One line: what it does and when."
           value={form.description}
           onChange={set('description')}
-          readOnly={readOnly}
           placeholder={detail ? undefined : 'Writes change notes. Use when a change is done.'}
         />
-        <Field label="Tags" hint="One a line." value={form.tags} onChange={set('tags')} readOnly={readOnly} mono area="min-h-16" />
-        <Field label="Examples" hint="One a line." value={form.examples} onChange={set('examples')} readOnly={readOnly} area="min-h-16" />
+        <Field label="Tags" hint="One a line." value={form.tags} onChange={set('tags')} mono area="min-h-16" />
+        <Field label="Examples" hint="One a line." value={form.examples} onChange={set('examples')} area="min-h-16" />
       </div>
 
       {between?.(changed)}
@@ -88,13 +84,12 @@ export function SkillForm({
         hint="Markdown."
         value={form.body}
         onChange={set('body')}
-        readOnly={readOnly}
         markdown
         area="min-h-72"
         placeholder={detail ? undefined : 'When a change is done, write its notes…'}
       />
 
-      {!readOnly && <SaveRow saving={saving} held={held} isNew={detail === null} changed={changed} onDiscard={() => setForm(was)} />}
+      <SaveRow saving={saving} held={held} isNew={detail === null} changed={changed} onDiscard={() => setForm(was)} />
     </form>
   );
 }

@@ -1,17 +1,21 @@
 import { useState } from 'react';
-import { Glyph } from '@/components/look';
+import { FileName, Glyph } from '@/components/look';
 import { Body, Tree, TreeItem } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { pathTo, type TreeNode } from './model';
 
-/** A node's name with its glyph; dimmed where the template brings none of it. */
+/** A node's name with its glyph, a file's cut in its middle; dimmed where the template brings none of it. */
 function Name({ node }: { node: TreeNode }) {
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-2', node.empty && 'text-on-surface-variant')}>
       <Glyph name={node.glyph} size={16} className="text-on-surface-variant" />
-      <span title={node.name} className="truncate">
-        {node.name}
-      </span>
+      {node.id.startsWith('file:') ? (
+        <FileName name={node.name} />
+      ) : (
+        <span title={node.name} className="truncate">
+          {node.name}
+        </span>
+      )}
     </span>
   );
 }

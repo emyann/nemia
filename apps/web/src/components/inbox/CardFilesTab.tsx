@@ -3,7 +3,17 @@ import { PaperclipIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, type CardFileStatus } from 'objects';
 import { Body, DropZone, FileTrigger } from '@/components/ui/ds';
-import { FileTree, FileView, Glyph, PendingButton, Reading, ReadingLines, type FileContent, type FileTreeRow } from '@/components/look';
+import {
+  FileName,
+  FileTree,
+  FileView,
+  Glyph,
+  PendingButton,
+  Reading,
+  ReadingLines,
+  type FileContent,
+  type FileTreeRow,
+} from '@/components/look';
 import { attachToCard, cardFileUrl, detachFromCard, type InboxCardPage } from '@/lib/api/inbox';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { extensionOf, fileFormOf, languageOf, READ_MOST, treeWordOf } from '@/lib/fileForms';
@@ -93,7 +103,7 @@ function AttachZone({
 const rowsOf = (card: InboxCardPage) => {
   const rows: FileTreeRow[] = [{ id: CARD_ROW, name: card.file.split('/').at(-1) ?? card.file, glyph: 'inbox', word: 'card', depth: 0 }];
   if (card.files.length === 0) return rows;
-  rows.push({ id: FOLDER_ROW, name: 'files', glyph: 'folder', word: String(card.files.length), depth: 0 });
+  rows.push({ id: FOLDER_ROW, name: 'files', glyph: 'folder', word: String(card.files.length), depth: 0, opens: false });
   for (const file of card.files) {
     const { glyph, word } = treeWordOf(file.name, file.mediaType ?? null);
     rows.push({ id: rowOf(file.name), name: file.name, glyph, word: file.kept ? word : 'let go of', depth: 1 });
@@ -120,8 +130,8 @@ function NotKept({ name, remove }: { name: string; remove: React.ReactNode }) {
   return (
     <div data-not-kept className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Body size="large" component="p" className="min-w-0 font-mono wrap-anywhere">
-          {name}
+        <Body size="large" component="p" className="min-w-0 font-mono">
+          <FileName name={name} />
         </Body>
         {remove}
       </div>
@@ -205,8 +215,7 @@ export function CardFilesTab({
         rows={rows}
         selected={opened === undefined ? CARD_ROW : rowOf(opened.name)}
         onOpen={(id) => {
-          if (id === CARD_ROW) onOpen(undefined);
-          else if (id !== FOLDER_ROW) onOpen(id.slice('file:'.length));
+          onOpen(id === CARD_ROW ? undefined : id.slice('file:'.length));
         }}
         foot={
           canChange ? (

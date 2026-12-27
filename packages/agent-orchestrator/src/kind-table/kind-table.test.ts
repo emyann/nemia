@@ -73,6 +73,7 @@ const skillOf = (name: string, more: { spec?: Partial<Skill['spec']>; status?: P
     status: {
       origin: 'user',
       dir: '/s',
+      source: '',
       entry: null,
       error: null,
       preload: false,

@@ -29,14 +29,23 @@ export default meta;
 
 type Story = StoryObj<typeof Body>;
 
-/** A text whose read is refused: said in the frame, and no longer that it is being read. */
+/** A text whose read is refused: said in the reader, and no longer that it is being read. */
 export const Refused: Story = {
   args: { path: 'notes.md' },
   tags: ['network'],
   parameters: { msw: [http.get('/api/*', () => HttpResponse.json(refusal(500, 'the file could not be opened'), { status: 500 }))] },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('[data-ticked-frame]')).toHaveTextContent(/Could not read notes\.md/));
+    await waitFor(() => expect(canvasElement.querySelector('[data-file-view]')).toHaveTextContent(/Could not read notes\.md/));
     await expect(within(canvasElement).queryByRole('status')).toBeNull();
+  },
+};
+
+/** A file no viewer draws: its size and its download. */
+export const Download: Story = {
+  args: { path: 'trace.zip' },
+  play: async ({ canvasElement }) => {
+    const link = await within(canvasElement).findByRole('link', { name: 'Download' });
+    await expect(link).toHaveAttribute('href', '/api/runs/r-1/steps/design/files/trace.zip');
   },
 };
 
@@ -44,7 +53,7 @@ export const Refused: Story = {
 export const Pruned: Story = {
   args: { path: 'old/shot.png' },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('[data-viewer="none"]')).toHaveTextContent(/removed by a prune/));
+    await waitFor(() => expect(canvasElement.querySelector('[data-file-view]')).toHaveTextContent(/removed by a prune/));
     await expect(canvasElement.querySelector('[data-files-frame]')).toBeNull();
   },
 };

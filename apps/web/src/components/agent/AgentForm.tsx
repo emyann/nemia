@@ -1,7 +1,6 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { CHOICE } from '@/lib/classes';
 import {
-  Body,
   Button,
   Disclosure,
   DisclosurePanel,
@@ -16,7 +15,6 @@ import type { AgentListing, AgentRoleKey } from '../../lib/api/agents.ts';
 import type { KeyForm } from '../../lib/api/builder.ts';
 import type { HarnessModels } from '../../lib/api/models.ts';
 import { Skills } from './AgentParts';
-import { Markdown } from '../markdown/Markdown';
 import { cn } from '../../lib/utils';
 import { SkillPicker } from './SkillPicker';
 import {
@@ -348,8 +346,7 @@ function Identity({ form, setForm, listing }: { form: Form; setForm: Dispatch<Se
 
 /**
  * A text field, the kit's: a line, or a growing box of several at `area`'s least height, its hint beneath it. Read-only, it takes no
- * words. The skill's form draws its fields with it too. `markdown` says its words are written in markdown: typed in as written in mono,
- * and read as the markdown they are (`MarkdownField`).
+ * words. The skill's form draws its fields with it too. `markdown` says its words are written in markdown, typed in as written, in mono.
  */
 export function Field({
   label,
@@ -374,7 +371,6 @@ export function Field({
   placeholder?: string;
   className?: string;
 }) {
-  if (markdown && readOnly) return <MarkdownField label={label} hint={hint} value={value} className={className} />;
   const font = mono || markdown ? 'font-mono text-body-small' : '';
   return (
     <TextField
@@ -388,37 +384,6 @@ export function Field({
       inputClassName={cn(font, area)}
       className={className}
     />
-  );
-}
-
-const READ_ONLY = 'border-dashed bg-surface-container';
-
-/** A field written in markdown, read and not edited: its label, its words drawn as markdown on a read-only field's ground, its hint. */
-function MarkdownField({
-  label,
-  hint,
-  value,
-  className,
-}: {
-  label: string;
-  hint: string | null | undefined;
-  value: string;
-  className?: string;
-}) {
-  return (
-    <section aria-label={label} data-field-markdown className={`space-y-1.5 ${className ?? ''}`}>
-      <p className="text-body-small leading-none font-medium">{label}</p>
-      {value.trim() ? (
-        <Markdown className={`border px-3 py-2 text-body-medium ${READ_ONLY}`}>{value}</Markdown>
-      ) : (
-        <p className={`border px-3 py-2 text-body-medium text-on-surface-variant italic ${READ_ONLY}`}>Nothing written</p>
-      )}
-      {hint && (
-        <Body size="small" className="leading-snug text-on-surface-variant">
-          {hint}
-        </Body>
-      )}
-    </section>
   );
 }
 

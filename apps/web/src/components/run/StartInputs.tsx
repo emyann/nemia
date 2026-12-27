@@ -1,7 +1,7 @@
 import { ByteSize } from 'effect';
 import { UploadIcon, XIcon } from 'lucide-react';
 import { FILE_KEPT_FOR, FILE_LIMIT } from 'objects';
-import { Pending } from '@/components/look';
+import { FileName, Pending } from '@/components/look';
 import { Body, Button, DropZone, FileTrigger, IconButton } from '@/components/ui/ds';
 import { inputsAdded } from '@/lib/startInputs';
 
@@ -99,8 +99,8 @@ export function StartInputs({
                 data-upload={mark ?? undefined}
                 className="flex min-w-0 items-center gap-2 py-1 ps-3 pe-1"
               >
-                <Body size="medium" component="span" className="min-w-0 flex-1 truncate font-mono" title={file.name}>
-                  {file.name}
+                <Body size="medium" component="span" className="flex min-w-0 flex-1 font-mono">
+                  <FileName name={file.name} />
                 </Body>
                 <Body size="small" component="span" className={past ? 'shrink-0 text-failure' : 'shrink-0 text-on-surface-variant'}>
                   {past ? `${sizeWords(file.size)}, past the ${MOST_WORDS} a file may be` : sizeWords(file.size)}

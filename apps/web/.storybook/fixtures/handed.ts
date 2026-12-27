@@ -54,6 +54,19 @@ const REST: StepArtifact[] = [
   { path: 'RESPONSE.md' },
 ];
 
+/** Files in folders of the step's own, among them a name longer than any chip. */
+export const LONG_NAMED = served(
+  'shots/wide/the-files-of-a-step-opened-from-its-panel-at-1440-pixels-dark.png',
+  'image',
+  182_440,
+  PAGE_GROWN,
+) satisfies StepArtifact;
+export const IN_FOLDERS: StepArtifact[] = [
+  LONG_NAMED,
+  served('shots/a-phone.png', 'image', 20_114, PHONE_PICTURE),
+  ...Array.from({ length: 24 }, (_, at) => served(`logs/try-1/part-${String(at + 1).padStart(2, '0')}.log`, 'text', 1_000 + at * 731)),
+];
+
 /** One file of every kind, a text named before the pictures. */
 export const EVERY_KIND: StepArtifact[] = [
   NOTE,

@@ -308,7 +308,7 @@ test("a new skill's form takes its name, title, description, tags, examples and 
   assert.match(html, />Create skill</);
 });
 
-test("a skill of yours is filled from its file, its name set once, and saved; the repository's or Nemia's is read, not saved", async () => {
+test('a skill of yours is filled from its file, its name set once, and saved', async () => {
   const between = (changed: boolean) => createElement('p', { 'data-between': String(changed) });
   const mine = await skillForm({ detail: SKILL_DETAIL, between });
   assert.match(mine, /readOnly=""[^>]*value="write-a-note"/, 'the name is its folder, and an agent names it by it');
@@ -316,15 +316,7 @@ test("a skill of yours is filled from its file, its name set once, and saved; th
   assert.match(mine, />Write them\.\n<\/textarea>/);
   assert.match(mine, /data-between="false"/, 'the switch is told the form holds nothing unsaved');
   assert.match(mine, />Save</);
-  const theirs = await skillForm({ detail: { ...SKILL_DETAIL, skill: { ...SKILL_DETAIL.skill, from: 'repo' } }, readOnly: true });
-  assert.doesNotMatch(theirs, />Save<|>Create skill</);
-  assert.equal([...theirs.matchAll(/readOnly=""/g)].length, 5, 'every field read-only, and its instructions read as markdown');
-  assert.match(
-    theirs,
-    /<section aria-label="Instructions" data-field-markdown="true"[^>]*>[^]*<div data-markdown="true"[^>]*><p[^>]*>Write them\.<\/p>/,
-  );
   assert.equal([...mine.matchAll(/readOnly=""/g)].length, 1, 'of yours, only the name');
-  assert.doesNotMatch(mine, /data-field-markdown/, 'of yours, the instructions are typed in');
 });
 
 const tried = (id: string, fields: Record<string, unknown> = {}) => ({

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { compared, holds } from '../../../.storybook/filesFrame';
 import { phone } from '../../../.storybook/phone';
 import { atRest } from '../../../.storybook/play';
@@ -25,6 +25,20 @@ export const Pair: StoryObj<typeof ViewerSheet> = {
     await compared(sheet);
     await holds(sheet);
     await expect(sheet.getBoundingClientRect().width).toBe(360);
+    await expect(sheet.querySelector('[data-file-picker]')).toBeVisible();
+    await expect(sheet.querySelector('[data-file-tree]')).not.toBeVisible();
+    atRest();
+  },
+};
+
+/** A text under the picker of the step's files. */
+export const Text: StoryObj<typeof ViewerSheet> = {
+  parameters: { at: openOn('notes.md') },
+  play: async () => {
+    const sheet = await sheetOpen();
+    await waitFor(() => expect(sheet.querySelector('[data-markdown]')).toBeVisible());
+    await expect(sheet.querySelector('[data-file-picker]')).toBeVisible();
+    await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
     atRest();
   },
 };

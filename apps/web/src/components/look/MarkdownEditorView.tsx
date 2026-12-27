@@ -19,6 +19,7 @@ import { tags } from '@lezer/highlight';
 import { parser } from '@lezer/markdown';
 import { Body } from '@/components/ui/ds';
 import { Choice, ChoiceGroup } from './ChoiceGroup';
+import { FileName } from './FileName';
 import { cn } from '@/components/ui/ds/utils';
 
 /** One problem to mark: the line it is on and its place in it, and its words; the editor puts it on that line and keeps it in its list. */
@@ -326,8 +327,8 @@ function EditorHead({
         <span aria-hidden className="shrink-0">
           {glyph}
         </span>
-        <span className="min-w-0 truncate" data-editor-name>
-          {name}
+        <span className="flex min-w-0" data-editor-name>
+          <FileName name={name} />
         </span>
         {dirty && <span aria-label="Changed" role="img" className="size-1.5 shrink-0 rounded-full bg-on-surface" data-dirty />}
       </Body>

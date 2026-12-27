@@ -256,7 +256,7 @@ export const FilesRead: Story = {
     const page = within(canvasElement);
     await page.findByRole('tab', { name: 'Files', selected: true });
     await expect(page.getByText('Press a node to open its file.')).toBeVisible();
-    const names = [...canvasElement.querySelectorAll('[data-file-tree] [data-file-name]')].map((name) => name.textContent);
+    const names = [...canvasElement.querySelectorAll('[data-file-tree] [data-file-name]')].map((name) => name.getAttribute('title'));
     await expect(names).toEqual([
       'WORKFLOW.md',
       'draft.md',

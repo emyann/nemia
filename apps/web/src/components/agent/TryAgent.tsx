@@ -9,7 +9,7 @@ import { pace } from '../../lib/feed.ts';
 import { latestTryOf, TRY_FENCE, TRY_TERMS, tryHeld } from '../../lib/agents';
 import { costText } from '../../lib/cost';
 import { AgentRefused, RouteLink } from './AgentParts';
-import { FolderTree } from '../run/FolderTree';
+import { FileChips } from '../run/Artifacts';
 import { CopyButton } from '../command/CopyButton';
 import { StatusChip } from '../step/StatusChip';
 import { runsMoved } from '@/lib/runWrites';
@@ -139,13 +139,15 @@ export function TryRun({ id }: { id: string }) {
       </p>
       {step && step.taskId !== null ? (
         <div data-try-files className="text-body-small text-on-surface-variant">
-          {step.filesError === null ? (
-            <>
-              Files it wrote:
-              <FolderTree files={step.files} label="Files it wrote" />
-            </>
-          ) : (
+          {step.filesError !== null ? (
             <span data-files-error>{step.filesError}</span>
+          ) : step.files.length === 0 ? (
+            'Its folder is empty.'
+          ) : (
+            <div className="space-y-1">
+              <p>Files it wrote:</p>
+              <FileChips files={step.files} run={id} step={step.name} />
+            </div>
           )}
         </div>
       ) : (

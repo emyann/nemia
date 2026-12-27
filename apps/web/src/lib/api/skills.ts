@@ -324,6 +324,8 @@ export type SkillDetail = {
   version: string;
   draft: SkillDraft | null;
   body: string;
+  /** Its SKILL.md as written, frontmatter and all; null where it could not be read. */
+  source: string | null;
   users: SkillUser[];
   copyHint: string | null;
   /** Where it was installed from and what it is pinned to, where it was installed from a source; null where it was not. */
@@ -358,6 +360,7 @@ const skillDetailOf = (skill: Skill) =>
     version: skill.metadata.resourceVersion,
     draft: draftOf(skill),
     body: skill.spec.body,
+    source: skill.status.source,
     users: skill.status.usedBy.map((u) => ({ ...u })),
     copyHint: skill.status.copyHint,
     installed: skill.status.installed ?? null,

@@ -147,13 +147,12 @@ export const Pair: Story = {
 };
 
 /**
- * Opened wide, in a dialog: the dialog's focus is taken, so an arrow changes the file with no press first; a text is drawn to its last
- * line, a log from its first; and the caller's control stands at the end of the line.
+ * Opened wide, in a dialog: the dialog's focus is taken, so an arrow changes the file with no press first, and the caller's control stands
+ * at the end of the line.
  */
 export const OpenedWide: Story = {
   args: {
-    files: [PAIR, GROWN, NOTE, LOG],
-    whole: true,
+    files: [PAIR, GROWN, PHONE],
     takesFocus: true,
     action: <IconButton size="small" variant="standard" icon={Copy} aria-label="Copy its address" />,
   },
@@ -167,15 +166,11 @@ export const OpenedWide: Story = {
     await compared(canvasElement);
     canvas.getByRole('dialog').focus();
     await userEvent.keyboard('{ArrowRight}');
-    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('02/04 catalogs-page-open'));
+    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('02/03 catalogs-page-open'));
     await expect(canvas.getByRole('button', { name: 'Copy its address' })).toBeVisible();
     await userEvent.keyboard('{ArrowRight}');
-    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('03/04 notes.md 214 lines'));
-    await expect(canvas.queryByText(/lines below/)).toBeNull();
-    await userEvent.keyboard('{ArrowRight}');
-    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent(/^04\/04 check\.log 1,208 lines$/));
-    await expect(canvasElement.querySelector('[data-viewer="log"]')!.textContent).toMatch(/^ok 0001/);
-    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}');
+    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('03/03 inbox-narrow.png 390 × 844'));
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
     await compared(canvasElement);
     atRest();
   },

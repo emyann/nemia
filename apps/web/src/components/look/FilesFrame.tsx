@@ -6,6 +6,7 @@ import { blinked, fileAfter, linesDrawn, type Compared, type CompareMode, type P
 import { markScrolls } from '@/lib/useScrollMark';
 import { extensionOf, viewerOf } from '@/lib/viewers';
 import { Choice, ChoiceGroup } from './ChoiceGroup';
+import { FileLabel } from './FileName';
 import { FileStrip, modified, placeOf, STAYS_MS, stepOf, type FrameFile } from './FileStrip';
 import { Awaited, PairCompare, WholePicture, type PairRead } from './PairCompare';
 import { Reading, ReadingLines } from './Reading';
@@ -39,8 +40,6 @@ type FilesFrameProps = {
   head?: ReactNode;
   /** What stands at the end of the line under the frame: a control for the file shown. */
   action?: ReactNode;
-  /** Draws every line of a text, in place of its first or its last forty. */
-  whole?: boolean;
   /** Takes the focus from the dialog it is drawn in, once, as it is first drawn, so its keys work with no press before them. */
   takesFocus?: boolean;
 };
@@ -60,10 +59,10 @@ const textViewer = (name: string) => {
   return viewer === 'markdown' || viewer === 'log' ? viewer : 'text';
 };
 
-/** The lines of a text the frame draws, all of them where it is `whole`, and how many it has. */
-const linesOf = (name: string, source: string, whole: boolean) => {
+/** The lines of a text the frame draws, and how many it has. */
+const linesOf = (name: string, source: string) => {
   const lines = fileLines(source);
-  const { from, to } = whole ? { from: 0, to: lines.length } : linesDrawn(lines.length, textViewer(name) === 'log' ? 'last' : 'first');
+  const { from, to } = linesDrawn(lines.length, textViewer(name) === 'log' ? 'last' : 'first');
   return { lines: lines.slice(from, to), above: from, below: lines.length - to, count: lines.length };
 };
 
@@ -74,9 +73,9 @@ const pairWord = ({ before, after }: PairRead) => {
 };
 
 /** What the line under the frame says of a text: how long it is, or how much of a long log is drawn. */
-const textWord = (name: string, read: FileRead | null, whole: boolean) => {
+const textWord = (name: string, read: FileRead | null) => {
   if (read?.state !== 'in') return null;
-  const { above, count, lines } = linesOf(name, read.source, whole);
+  const { above, count, lines } = linesOf(name, read.source);
   return above > 0 ? `last ${lines.length} of ${linesWord(count)}` : linesWord(count);
 };
 
@@ -90,15 +89,15 @@ function Beyond({ count, way }: { count: number; way: 'above' | 'below' }) {
   );
 }
 
-/** How a text is drawn: its markdown by its caller, and all its lines or forty. */
-type TextDrawn = { markdown: (source: string) => ReactNode; whole: boolean };
+/** How a text is drawn: its markdown by its caller. */
+type TextDrawn = Pick<FilesFrameProps, 'markdown'>;
 
 /** A text in the frame, in a box that scrolls: markdown drawn, any other text as written, a log from its end. */
-function TextShown({ name, source, markdown, whole }: { name: string; source: string } & TextDrawn) {
+function TextShown({ name, source, markdown }: { name: string; source: string } & TextDrawn) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => (box.current ? markScrolls(box.current) : undefined), []);
   const viewer = textViewer(name);
-  const { lines, above, below, count } = linesOf(name, source, whole);
+  const { lines, above, below, count } = linesOf(name, source);
   const text = lines.join('\n');
   return (
     <div
@@ -110,7 +109,7 @@ function TextShown({ name, source, markdown, whole }: { name: string; source: st
       data-viewer={viewer}
       className={cn('absolute inset-0 overflow-auto px-3 py-1', viewer === 'log' && 'flex flex-col-reverse', focusRing())}
     >
-      <div className={cn(viewer === 'log' && 'mb-auto', whole && viewer === 'markdown' && 'mx-auto max-w-(--frame-measure)')}>
+      <div className={cn(viewer === 'log' && 'mb-auto')}>
         <Beyond count={above} way="above" />
         {count === 0 ? (
           <Body size="medium" colorRole="on-surface-variant">
@@ -164,14 +163,8 @@ function Others({ others }: { others: readonly OtherFile[] }) {
       </Title>
       <div className="flex flex-wrap gap-2">
         {others.map((file) => (
-          <Chip
-            key={file.href}
-            href={file.href}
-            {...OPENS[file.opens]}
-            className="max-w-full"
-            classNames={{ label: 'truncate font-mono tracking-normal normal-case' }}
-          >
-            {file.name} · {file.size}
+          <Chip key={file.href} href={file.href} {...OPENS[file.opens]} className="max-w-full" classNames={{ label: 'min-w-0' }}>
+            <FileLabel name={file.name} size={file.size} />
           </Chip>
         ))}
       </div>
@@ -188,7 +181,7 @@ const MODES: readonly (readonly [CompareMode, string])[] = [
 
 /**
  * A list of files in one frame, one shown at a time over a strip of them all: a picture whole, a pair compared (`PairCompare`), a text by
- * its first lines and a log by its last, or either whole. Under the frame, the file's place in the list, its whole name and its size,
+ * its first lines and a log by its last. Under the frame, the file's place in the list, its whole name and its size,
  * then the step's sentence for it. Files that cannot be shown are chips under it all. One file alone has no strip and no number, and no
  * file draws nothing.
  *
@@ -273,8 +266,8 @@ const hasEnded = (file: FrameFile, read: FileRead | null, pictures: PicturesRead
 };
 
 /** What the line under the frame says of a file beside its name, null while there is nothing to say. */
-const factOf = (file: FrameFile, read: FileRead | null, pictures: PicturesRead | undefined, whole: boolean) => {
-  if (file.kind === 'text') return textWord(file.name, read, whole);
+const factOf = (file: FrameFile, read: FileRead | null, pictures: PicturesRead | undefined) => {
+  if (file.kind === 'text') return textWord(file.name, read);
   if (pictures === undefined) return null;
   return 'pair' in pictures ? pairWord(pictures.pair) : pictures.size && sizeWord(pictures.size);
 };
@@ -324,7 +317,7 @@ function useReads(file: FrameFile | undefined, next: FrameFile | undefined, read
 }
 
 /** What a file is drawn by, its pictures asked for first or after the page's others, and told how they are read. */
-type FileDrawnProps = Required<Pick<FilesFrameProps, 'read' | 'markdown' | 'whole'>> & {
+type FileDrawnProps = Pick<FilesFrameProps, 'read' | 'markdown'> & {
   file: FrameFile;
   first: boolean;
   compared: Compared;
@@ -333,8 +326,8 @@ type FileDrawnProps = Required<Pick<FilesFrameProps, 'read' | 'markdown' | 'whol
 };
 
 /** One file by its kind: a picture whole, a pair compared, or a text. */
-function FileDrawn({ file, first, read, markdown, whole, compared, onCompared, onRead }: FileDrawnProps) {
-  if (file.kind === 'text') return <TextFile name={file.name} read={read} markdown={markdown} whole={whole} />;
+function FileDrawn({ file, first, read, markdown, compared, onCompared, onRead }: FileDrawnProps) {
+  if (file.kind === 'text') return <TextFile name={file.name} read={read} markdown={markdown} />;
   const fetchPriority = first ? 'high' : 'low';
   if (file.kind === 'picture')
     return <WholePicture name={file.name} src={file.src} fetchPriority={fetchPriority} onEnd={(size) => onRead({ size })} />;
@@ -352,18 +345,7 @@ function FileDrawn({ file, first, read, markdown, whole, compared, onCompared, o
 }
 
 /** The file shown in its frame, what is said of it, and the strip. */
-function Shown({
-  files,
-  shown,
-  onShow,
-  onward,
-  read,
-  markdown,
-  head,
-  action,
-  whole = false,
-  takesFocus = false,
-}: Omit<FilesFrameProps, 'others'>) {
+function Shown({ files, shown, onShow, onward, read, markdown, head, action, takesFocus = false }: Omit<FilesFrameProps, 'others'>) {
   const keys = useRef<HTMLDivElement>(null);
   useTakenFocus(keys, takesFocus);
   const [compared, setCompared] = useState<Compared>({ mode: 'wipe', side: 'before' });
@@ -377,10 +359,10 @@ function Shown({
   if (!file) return null;
   const comparing = drawn && pictures !== undefined && 'pair' in pictures && pictures.pair.state === 'compared';
   const pairs = files.some((one) => one.kind === 'pair');
-  const fact = factOf(file, read, pictures, whole);
+  const fact = factOf(file, read, pictures);
   const place = files.length === 1 ? null : `${placeOf(at, files.length)}/${placeOf(files.length - 1, files.length)}`;
 
-  const drawing = { read, markdown, whole, compared, onCompared: setCompared };
+  const drawing = { read, markdown, compared, onCompared: setCompared };
 
   const keyed = (event: KeyboardEvent<HTMLElement>) => {
     if (event.defaultPrevented || modified(event)) return;
@@ -401,7 +383,8 @@ function Shown({
       ref={keys}
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- no stop of the Tab key: a dialog's focus is put here, for its keys
       tabIndex={takesFocus ? -1 : undefined}
-      className="flex flex-col gap-3 outline-hidden"
+      data-hears-keys
+      className="group/keys flex flex-col gap-3 outline-hidden"
       onKeyDown={keyed}
     >
       {(head !== undefined || pairs) && (

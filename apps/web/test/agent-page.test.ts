@@ -22,7 +22,6 @@ import {
   serversOf,
   skillGroupsOf,
   whereOf,
-  wordsOf,
   workflowsSelector,
   type Mark,
   type StepGives,
@@ -302,11 +301,6 @@ describe('where a skill on an agent page comes from', () => {
 });
 
 describe("an agent page's small counts", () => {
-  test('words are the runs of characters between spaces and lines', () => {
-    assert.equal(wordsOf('one two\n\nthree   four\n'), 4);
-    assert.equal(wordsOf(''), 0);
-  });
-
   test('the finished runs read for its last session are those of the workflows it is in, once each', () => {
     const fill = (workflow: string) => ({ from: 'factory' as const, workflow, step: 'review', hired: true });
     assert.equal(workflowsSelector({ usedBy: [], fills: [fill('quick'), fill('build'), fill('quick')] }), 'workflow in (build,quick)');

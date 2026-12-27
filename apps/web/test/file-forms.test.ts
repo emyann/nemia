@@ -31,6 +31,12 @@ describe('extensionOf and dottedExtensionOf: from the last dot, none for a dot f
     assert.equal(extensionOf('.env'), '');
     assert.equal(dottedExtensionOf('Makefile'), '');
   });
+  test("a path's is its last part's: a dot in a folder's name, or first in the file's, is none", () => {
+    assert.equal(dottedExtensionOf('packages/web/v1.2/fixtures/Makefile'), '');
+    assert.equal(extensionOf('packages/web/v1.2/fixtures/Makefile'), '');
+    assert.equal(dottedExtensionOf('apps/web/.env'), '');
+    assert.equal(dottedExtensionOf('packages/v1.2/notes.md'), '.md');
+  });
 });
 
 describe('treeWordOf: the glyph and word of a file in a tree, from its name and stored type', () => {

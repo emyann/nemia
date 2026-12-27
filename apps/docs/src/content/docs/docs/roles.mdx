@@ -16,6 +16,9 @@ And this binding gives it to three agents:
 packages/templates/sdlc/rolebindings/proposers/rolebinding.yaml
 ```
 
+These two are files of a [template](/docs/packages/). One you apply yourself starts with `apiVersion: nemia/v1`, as in
+[the last example](#let-an-agent-approve).
+
 A subject can also be a program, a step, or a user. Rules only add: none of them denies. Three roles are built in: `view`, `edit` and `admin`.
 
 <div class="board">
@@ -36,8 +39,8 @@ A [gate](/docs/gates/#choose-who-may-answer) can name the role that answers it. 
 
 ## Roles are approved by you alone
 
-A proposal that changes a Role or a RoleBinding grants access, so only you approve it. An agent never does, whatever its roles, its
-rules. Only you change roles and bindings, whatever a role says.
+A proposal that changes a Role or a RoleBinding grants access, so only you approve it. An agent never does, whatever its roles
+or its rules. Only you change roles and bindings, whatever a role says.
 
 ## Calls no role grants are recorded
 

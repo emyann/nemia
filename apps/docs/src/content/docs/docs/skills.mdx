@@ -18,7 +18,7 @@ A skill is a folder of instructions and files for one kind of work, with a SKILL
 never remove one of the agent's. Nemia looks for a skill in this order: a `skills` folder next to the agents, then each volume of the
 factory, then your store's library, then the skills built into Nemia. The repository a run works in comes first among the volumes, the
 others follow by name, and a volume is read by its own `.claude/skills/` and then by the skills its dependencies ship (see
-`dependencySkills` in [Factories](/docs/factories/)). The first place that has the name wins, with one exception: a name that two volumes
+`dependencySkills` in [Factory file](/docs/factory-file/#volumes)). The first place that has the name wins, with one exception: a name that two volumes
 hold is refused, never chosen silently. Write `<name>@<volume>` on the `skills` line to pick one, as `ds-build@web`.
 
 On Claude Code, each step's agent is rendered when the run starts. Its instructions, your custom instructions, and the factory's rules

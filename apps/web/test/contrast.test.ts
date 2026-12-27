@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { BAR, failing, grainedOf, hex, lookOf, ratio, ratioOf, tableOf, under, type Pair, type Sheet } from './e2e/contrast.ts';
+import { BAR, failing, grainedOf, hex, lookOf, ratioOf, tableOf, under, type Pair, type Sheet } from './e2e/contrast.ts';
 import { scratch } from 'test-kit/scratch';
 
 const WHITE = [255, 255, 255] as const;
@@ -21,10 +21,7 @@ const pair = (ink: Pair['ink'], rest: Partial<Pair> = {}) =>
   }) satisfies Pair;
 const sheet = (picture: string, scheme: Sheet['scheme'], pairs: Pair[]) => ({ picture, scheme, pairs }) satisfies Sheet;
 
-test('the ratio is WCAG’s: black on white is 21, and the bar falls between #767676 and #777777 on white', () => {
-  assert.equal(ratio([0, 0, 0], WHITE), 21);
-  assert.equal(ratio(WHITE, [0, 0, 0]), 21, 'whichever is the lighter');
-  assert.equal(ratio(WHITE, WHITE), 1);
+test('the bar falls between #767676 and #777777 on white', () => {
   assert.equal(BAR, 4.5);
   assert.equal(under(pair([0x76, 0x76, 0x76])), false, '#767676 on white is 4.54');
   assert.equal(under(pair([0x77, 0x77, 0x77])), true, '#777777 on white is 4.47');

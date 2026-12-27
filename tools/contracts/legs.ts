@@ -57,6 +57,7 @@ export const ROOTS = [
   'apps/api/src/server/renewal.ts',
   'apps/api/src/watch/watch.ts',
   'apps/cli/src',
+  'apps/docs/src/repo-paths.ts',
   'apps/web/src/lib',
   'apps/web/test/e2e/stories/touched.ts',
   'apps/web/test/e2e/stories/storiesRun.ts',

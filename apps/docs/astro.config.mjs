@@ -8,6 +8,7 @@ import { remarkCatalog } from './src/catalog.ts';
 import { remarkGenerated } from './src/generated.ts';
 import { remarkGlossary } from './src/glossary.ts';
 import { remarkMermaid } from './src/mermaid.ts';
+import { remarkRepoPaths } from './src/repo-paths.ts';
 import { SIDEBAR } from './src/sidebar.ts';
 import { boardColours } from './src/theme.ts';
 
@@ -72,6 +73,7 @@ export default defineConfig({
         [remarkCatalog, { root }],
         [remarkGenerated, { root }],
         [remarkMermaid, { root }],
+        [remarkRepoPaths, { root }],
       ],
     }),
   },

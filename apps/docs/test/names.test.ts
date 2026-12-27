@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { tablesIn } from '../src/glossary.ts';
+import { CITED_PATH } from '../src/repo-paths.ts';
 import { scratch } from 'test-kit/scratch';
 import { parsed } from 'test-kit/compiler';
 import { namesOf } from 'test-kit/words';
@@ -28,9 +29,6 @@ const HYPHENED = /^[a-z][a-z\d]*(?:-[a-z\d]+)+$/;
 
 /** The extensions that make a cited `name.ext` a file's name, not a path of names. */
 const FILE_EXTENSIONS = /\.(?:ts|tsx|js|mjs|cjs|json|jsonc|md|mdx|yaml|yml|html|css|sh|txt|log|png|lock)$/;
-
-/** A cited path, as a page writes it: segments of a file's or a folder's name, a `:line` after it at most. */
-const PATH = /^[\w.@-]+(?:\/[\w.@*-]+)*\/?(?::\d+)?$/;
 
 /**
  * Other programs' words a page may cite though the code never spells them, kept short: a word the code comes to have is taken off
@@ -59,7 +57,7 @@ type Known = { names: Set<string>; entries: Set<string>; exists: (file: string) 
 
 /** What a cited span is wrong about, or undefined: a path that is not there, or a name the code does not have. */
 const staleOf = (span: string, known: Known) => {
-  if (PATH.test(span) && (span.includes('/') || FILE_EXTENSIONS.test(span))) {
+  if (CITED_PATH.test(span) && (span.includes('/') || FILE_EXTENSIONS.test(span))) {
     const file = span.replace(/:\d+$/, '');
     return known.entries.has(file) || known.exists(file) ? undefined : 'a path that does not exist';
   }

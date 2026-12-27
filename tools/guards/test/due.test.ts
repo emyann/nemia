@@ -157,6 +157,11 @@ test("on the repository's own claims, a change reaches the jobs that read it and
       due: ['build', 'test docs', 'check'],
       not: ['test agent-runtime', 'test agent-orchestrator', 'test api', 'e2e', 'e2e-look', 'e2e-stories', 'contracts rest'],
     },
+    { file: 'apps/docs/src/repo-paths.ts', due: ['contracts rest', 'test docs', 'build'], not: ['contracts observe', 'e2e'] },
+    { file: 'apps/docs/contracts/repo-path.contract.ts', due: ['contracts rest', 'test docs'], not: ['contracts observe', 'e2e'] },
+    { file: 'apps/docs/src/sidebar.ts', due: ['test docs', 'build'], not: ['contracts rest'] },
+    { file: 'apps/web/contracts/first-card.contract.ts', due: ['test docs', 'contracts rest'], not: ['contracts observe'] },
+    { file: 'tools/release/install.sh', due: ['test docs'], not: ['build', 'contracts rest'] },
     { file: 'apps/docs/CLAUDE.md', due: ['test docs', 'guards'], not: ['test agent-runtime', 'test agent-orchestrator', 'e2e'] },
     { file: 'apps/api/CLAUDE.md', due: ['test agent-orchestrator'], not: ['test agent-runtime'] },
     { file: 'README.md', due: ['test docs'], not: ['contracts rest', 'e2e', 'check', 'build', 'guards'] },
@@ -212,11 +217,11 @@ const writtenFolders = (key: string) => (ROOT_CLAIMS[key] ?? []).map((each) => e
 /** Whether `file` lies at or under one of `folders`. */
 const under = (file: string, folders: readonly string[]) => folders.some((folder) => file === folder || file.startsWith(`${folder}/`));
 
-test('each contracts leg claims the workspaces of the files tools/contracts/legs.ts gives it', () => {
+test('each contracts leg claims the files tools/contracts/legs.ts gives it, by their workspaces or by name', () => {
   for (const [leg, alone] of Object.entries(ALONE))
     assert.ok(under(alone.file, writtenFolders(`contracts ${leg}`)), `contracts ${leg} claims the workspace of ${alone.file}`);
   for (const file of ROOTS.flatMap((root) => contractFilesUnder(path.join(ROOT, root))).map((f) => path.relative(ROOT, f)))
-    assert.ok(under(file, writtenFolders(`contracts ${legOf(file)}`)), `contracts ${legOf(file)} claims the workspace of ${file}`);
+    assert.ok(reached(file).includes(`contracts ${legOf(file)}`), `contracts ${legOf(file)} claims ${file}`);
   assert.equal(under(ALONE.observe.file, ['apps/web']), false, 'a leg whose workspaces miss its file is refused');
   for (const key of Object.keys(WRITTEN)) assert.ok(writtenFolders(key).length > 0, `${key} names a workspace`);
 });

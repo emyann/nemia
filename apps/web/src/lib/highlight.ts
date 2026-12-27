@@ -41,6 +41,18 @@ export const highlighterOf = () =>
       }),
   ));
 
+/**
+ * A theme's grey for a comment, replaced by the board's muted ink: neither theme's grey reads at 4.5 to 1 on the reader's ground. The
+ * grey is read from the theme, so the board names no colour of its own.
+ */
+const mutedOf = (shiki: HighlighterCore, theme: string) => {
+  const comment = shiki
+    .getTheme(theme)
+    .settings.find(({ scope }) => [scope ?? []].flat().some((one) => one.split(',').includes('comment')));
+  const grey = comment?.settings.foreground?.toLowerCase();
+  return grey === undefined ? {} : { [grey]: 'var(--md-sys-color-on-surface-variant)' };
+};
+
 /** A token of a highlighted line: its text and the style that colours it in each theme (`--shiki-light`, `--shiki-dark`). */
 export type SourceToken = { content: string; style: Record<string, string> };
 
@@ -52,6 +64,11 @@ export type SourceToken = { content: string; style: Record<string, string> };
  */
 export async function sourceTokens(text: string, language: Exclude<SourceLanguage, 'text'>) {
   const shiki = await highlighterOf();
-  const { tokens } = shiki.codeToTokens(text, { lang: grammarOf(language), themes: { light: LIGHT, dark: DARK }, defaultColor: false });
+  const { tokens } = shiki.codeToTokens(text, {
+    lang: grammarOf(language),
+    themes: { light: LIGHT, dark: DARK },
+    defaultColor: false,
+    colorReplacements: { [LIGHT]: mutedOf(shiki, LIGHT), [DARK]: mutedOf(shiki, DARK) },
+  });
   return tokens.map((line) => line.map((token) => ({ content: token.content, style: { ...token.htmlStyle } }) satisfies SourceToken));
 }

@@ -2831,6 +2831,13 @@ spec:
   `programObject`): its phase (`Pending`, `Waiting` with why the runtime has not admitted it, `Running`, `Down`), the times the runtime started it again and since when, read off the engine's
   task (`programStatus`), and, where it is `Down`, what to type. The factory's settings page draws a row of it. A step that waits on a
   condition whose program is down, not started or absent is served with the command that writes it by hand (`writerOfIn`, `byHandOffers`); the daemon's log says a settled task too.
+- **What a program printed is read by the page** (`nemia programs log <factory> <program>`, the port's `programs_log`, `GET
+  /api/namespaces/<factory>/programs/<name>/log`; `programLog`, `src/factory/object/program-log.verb.ts`): the last lines of its latest start, both
+  streams as one, 200 unless `limit` says otherwise and 2,000 at most (`PROGRAM_LOG_PAGE`), out of 256 KiB at most, off the engine's `outputPage`. A
+  page gives the position of the lines before it and of those to come, spelled with the filing, the start and the byte
+  (`programPositionText`, `src/program/log.ts`): one kept across a restart reads on in its own start, and one of an earlier filing is refused. `attempt`
+  reads an earlier start. Which start and how many lines is `programLogAsked`, proved by `contracts/program-log-asked.contract.ts`. A role grants it as
+  `programs/log`, apart from `programs`: what a program prints is whatever its author printed.
 - **A program may declare the states it writes**, in `states:`: for a condition of its `writes:`, the reasons it gives it, each a
   CamelCase code. Every write the program makes of that condition must then give one of them, its answer to a duty of that name included:
   a write with none, or with another, is refused `Invalid` on `payload.reason`, naming the declared ones, and writes nothing. A

@@ -354,7 +354,7 @@ rm "$S"/node_modules; git worktree remove "$S"
   timeout), or land a fix; then `nemia retry <run> land --recheck`, and the program writes `True` once main's tip holding the merge is green. A
   message that no `ci` was reported at the merge means CI does not run on pushes to main for that factory: apply it with `--set
   landingWaitsOnCi=false`. A condition that stays `Unknown` with no change in its message means the program is not running or cannot read
-  GitHub: `nemia get programs -n <factory>` says whether it runs, and `gh auth status` on the daemon's machine whether its sign-in holds.
+  GitHub: `nemia get programs -n <factory>` says whether it runs, `nemia programs log <factory> ci-watch` what it printed last, and `gh auth status` on the daemon's machine whether its sign-in holds.
 - **Upgrading a factory onto sdlc 8.0.0 retires Otto's land step.** From 8.0.0 the land steps of `build` and `quick` have no session and no agent: the
   `land` program lands each run, and Otto, his skill and his fence lines are gone. A run started on an earlier sdlc keeps Otto's land step in its frozen
   files, and after the upgrade his hire is gone: let every such run finish, or cancel it, **before** `nemia factory upgrade <factory> --to 8.0.0`

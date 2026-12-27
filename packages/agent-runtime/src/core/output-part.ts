@@ -14,8 +14,8 @@ const KIB = 1024;
 const MIB = 1024 * KIB;
 
 /**
- * The shipped bounds, in the order of a kubelet's defaults (`containerLogMaxSize`, 10Mi): with two parts kept, a stream keeps its last 4
- * to 10 MiB. The log's are small, since it repeats the streams and only its end is read.
+ * The shipped bounds, near a kubelet's default size of a container's log file, 10Mi: with two parts kept, a stream keeps its last 4 to
+ * 10 MiB. The log's are small, since it repeats the streams and only its end is read.
  */
 export const OUTPUT_BOUNDS: OutputBounds = {
   stream: { least: 4 * MIB, most: 5 * MIB },
@@ -31,8 +31,9 @@ const LINE_END = 0x0a;
  * @param waiting What the part holds, how many bytes wait, and up to where a line's end may close it (`lineEndIn`).
  * @param bounds The size of a part.
  */
-export const outputPartCut: OutputPartCutOf = ({ held, length, lineEnd }, { most }) => {
-  const room = most - held;
+export const outputPartCut: OutputPartCutOf = (waiting, bounds) => {
+  const { held, length, lineEnd } = waiting;
+  const room = bounds.most - held;
   if (lineEnd !== null && lineEnd <= room) return { take: lineEnd, close: true };
   return length < room ? { take: length, close: false } : { take: room, close: true };
 };

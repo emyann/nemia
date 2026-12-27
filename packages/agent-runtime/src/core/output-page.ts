@@ -65,7 +65,9 @@ export const outputPageCut: OutputPageCutOf = (window, limit) => {
  * @param kept The position of the first byte the stream still keeps, and of its end.
  * @param ask What the read asks.
  */
-export const outputWindowOf: OutputWindowOf = ({ first, size }, { from, before, bytes }) => {
+export const outputWindowOf: OutputWindowOf = (kept, ask) => {
+  const { first, size } = kept;
+  const { from, before, bytes } = ask;
   const asked = from ?? before ?? size;
   const place = asked < first ? first : asked > size ? size : asked;
   const there = from === undefined ? place - first : size - place;
@@ -117,7 +119,8 @@ const bytesOf = (window: Uint8Array, edges: readonly number[], cut: OutputPageCu
  * @param kept The position of the first byte the stream still kept when it was read, and of its end.
  * @param ask What the read asks.
  */
-export const outputPageIn = (window: Uint8Array, at: number, { first, size }: OutputKept, ask: OutputPageAsk) => {
+export const outputPageIn = (window: Uint8Array, at: number, kept: OutputKept, ask: OutputPageAsk) => {
+  const { first, size } = kept;
   const back = ask.from === undefined;
   const edges = edgesOf(window);
   const cutTail = at + window.length < size && window.at(-1) !== LINE_END;

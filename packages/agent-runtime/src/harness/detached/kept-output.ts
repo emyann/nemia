@@ -173,9 +173,10 @@ const bytesAt = (open: readonly OpenPart[], at: number, length: number) => {
  * @param read What to read of it.
  */
 export const keptRead = <A>(
-  { file, bounded }: KeptAt,
+  kept: KeptAt,
   read: (held: { first: number; size: number }, bytes: (at: number, length: number) => Uint8Array) => A,
 ) => {
+  const { file, bounded } = kept;
   for (;;) {
     const parts = bounded ? partsListed(file) : [{ file, at: 0 }];
     const open = partsOpened(parts);

@@ -1,10 +1,11 @@
 /**
  * A read narrowed to some of its keys (`src/keys-asked.ts`), past what `contracts/key-standing.contract.ts` proves of one key: the walk
- * of an answer through its lists, the names kept beside a row, and a key judged against the Schemas of a run and of a step.
+ * of an answer through its lists, the names kept beside a row, a key judged against the Schemas of a run and of a step, and one judged
+ * against the answer where its names are their writer's.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { keysPicked, keysWith, keyUnknown } from '../src/keys-asked.ts';
+import { keysPicked, keysWith, keyUnheld, keyUnknown } from '../src/keys-asked.ts';
 import { Run } from '../src/run.ts';
 import { StepRead } from '../src/step-api.ts';
 
@@ -48,5 +49,30 @@ describe('a key judged against the Schema of its answer', () => {
     assert.deepEqual(keyUnknown(Run, 'metadata.name.first'), { above: 'metadata.name', takes: [] });
     assert.equal(keyUnknown(StepRead, 'tries..check')?.above, 'tries');
     assert.equal(keyUnknown(StepRead, 'constructor')?.above, '');
+  });
+});
+
+describe('a key judged against the answer, under a record whose names are its writer’s', () => {
+  const read = {
+    tries: [
+      { closeout: null },
+      { closeout: { output: { goal: 'Ask.', open: [{ title: 'How?' }], parts: [] } } },
+      { closeout: { output: { plan: null } } },
+    ],
+  };
+  const run = { metadata: { name: 'r-1', labels: { 'team.example/stage': 'build' } } };
+  test('taken: a name one of the tries holds, a path through a list, under an empty list or under null, a name with dots, and a key the Schema says', () => {
+    for (const key of ['goal', 'plan', 'open.title', 'parts.name', 'plan.step'])
+      assert.equal(keyUnheld(StepRead, read, `tries.closeout.output.${key}`), undefined, key);
+    for (const key of ['metadata.labels.team.example/stage', 'metadata.labels', 'status.reason'])
+      assert.equal(keyUnheld(Run, run, key), undefined, key);
+    assert.equal(keyUnheld(StepRead, { tries: [{ closeout: null }] }, 'tries.closeout.output.goal'), undefined, 'no closeout to judge by');
+  });
+  test('REFUSED: a name none of the tries holds, one beneath a name they do, one under a text, and an absent label, each naming those held', () => {
+    const output = 'tries.closeout.output';
+    assert.deepEqual(keyUnheld(StepRead, read, `${output}.questions`), { above: output, takes: ['goal', 'open', 'parts', 'plan'] });
+    assert.deepEqual(keyUnheld(StepRead, read, `${output}.open.name`), { above: `${output}.open`, takes: ['title'] });
+    assert.deepEqual(keyUnheld(StepRead, read, `${output}.goal.first`), { above: `${output}.goal`, takes: [] });
+    assert.deepEqual(keyUnheld(Run, run, 'metadata.labels.team'), { above: 'metadata.labels', takes: ['team.example/stage'] });
   });
 });

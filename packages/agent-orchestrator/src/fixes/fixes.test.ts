@@ -34,6 +34,7 @@ import {
   START_CALL,
   startCallOf,
   startedFixes,
+  unansweredFixes,
   unfilledFixes,
   unofferedFixes,
   untrustedFixes,
@@ -161,6 +162,14 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
   "cardRepoFixes('dev')": [cardRepoFixes('dev'), [['nemia edit factories/dev']]],
   'cardRepoFixes(undefined)': [cardRepoFixes(undefined), [[]]],
   "resendCardFixes('fix-it', 'build')": [resendCardFixes('fix-it', 'build'), [['nemia inbox resend fix-it --workflow build']]],
+  "unansweredFixes('r-1', 'plan', 1, 'dev')": [
+    unansweredFixes('r-1', 'plan', 1, 'dev'),
+    [['nemia decide r-1', "nemia approve r-1 plan --answer '<1=letter>'"]],
+  ],
+  "unansweredFixes('r-1', 'plan', 2)": [
+    unansweredFixes('r-1', 'plan', 2),
+    [['nemia decide r-1', "nemia approve r-1 plan --answer '<n=letter, once for each question>'"]],
+  ],
   'a start no person made has the commands alone': [
     rulesFixes('dev', startCallOf({ startedBy: {} })),
     [['nemia factory words dev --clear-rules']],

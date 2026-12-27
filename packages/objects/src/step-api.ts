@@ -202,7 +202,7 @@ const closeoutQuery = {
   fields: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        "The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.",
+        "The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short. A name no closeout of the answer knows is refused, naming those they do.",
     }),
   ),
   bodyFrom: Schema.optionalKey(Schema.String.annotate({ description: 'The character the closeout body starts at; 0 where not given.' })),
@@ -323,7 +323,7 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
       keys: Schema.optionalKey(
         Schema.String.annotate({
           description:
-            "The keys of the answer to give alone, comma-separated, each a dotted path from its root, a list read through to each item: tries.check, tries.checks (a step with several), tries.closeout.artifacts. Each try answers its number beside them. It alone says which parts are read, include aside, and a closeout's output is whole unless fields names some. Every key of the parts asked where not given.",
+            "The keys of the answer to give alone, comma-separated, each a dotted path from its root, a list read through to each item: tries.check, tries.checks (a step with several), tries.closeout.artifacts. Each try answers beside them its number and what it asked of a person (asked), and a closeout read in part the fields it left out (outputLeftOut, missing). A key the answer does not hold is refused, naming those it does. It alone says which parts are read, include aside, and a closeout's output is whole unless fields names some. Every key of the parts asked where not given.",
         }),
       ),
       ...closeoutQuery,

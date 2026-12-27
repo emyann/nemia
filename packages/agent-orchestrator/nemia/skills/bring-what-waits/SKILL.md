@@ -37,6 +37,8 @@ A step whose workflow gives it a `gate:` has signed off and waits, at its gate, 
 Read it with `nemia decide <run>`: the step's closeout, what it changed, its checks and what they said, its cost. `nemia get runs/<run>` gives
 the steps around it, `nemia step <run> <step> [--try <n>]` a try's closeout whole, `nemia logs <run> <step>` a check's words.
 
+Never judge a gate from the step read alone: `nemia decide <run>` says every question it asks.
+
 Bring it, a short part each:
 
 - **Run and step**: the run's id, the workflow, the step that waits, and since when.

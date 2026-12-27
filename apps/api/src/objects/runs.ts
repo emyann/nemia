@@ -235,7 +235,7 @@ const oneRead = (name: string, keys: string | undefined, namespace?: string) =>
   Effect.gen(function* () {
     const asked = yield* answered(async () => keysIn(keys, Run));
     const run = yield* one(name, namespace);
-    return asked === undefined ? run : partialOf(run, asked, RUN_ROWS);
+    return asked === undefined ? run : partialOf(Run, run, asked, RUN_ROWS);
   });
 
 /** The run `name` the store at `home` has, or `NotFound` in the store's words. */
@@ -364,6 +364,7 @@ const retried = (at: At & { readonly step: string }, payload: RunRetry) =>
       ...given('step', asked.step),
       ...given('round', asked.round),
       ...given('budget', asked.budget),
+      ...given('unanswered', asked.unanswered),
       ...given('hint', asked.hint),
       ...given('takenBack', asked.takenBack),
       ...given('stray', asked.stray),
@@ -377,7 +378,7 @@ const retried = (at: At & { readonly step: string }, payload: RunRetry) =>
 const approved = (at: At & { readonly step: string }, payload: RunApprove) =>
   acted(at, async (s) => {
     const done = await s.inRequest(APPROVE.handler({ runId: at.name, step: at.step, ...payload, caller: s.caller }));
-    const { step, try: tried, at: when, message, file, actor, loop, next, caps, takenBack, stray, hold, sentBack } = done;
+    const { step, try: tried, at: when, message, file, actor, loop, next, caps, takenBack, stray, hold, sentBack, unanswered } = done;
     return {
       step,
       try: tried,
@@ -390,6 +391,7 @@ const approved = (at: At & { readonly step: string }, payload: RunApprove) =>
       caps,
       ...given('hold', hold ?? undefined),
       ...given('sentBack', sentBack),
+      ...given('unanswered', unanswered),
       ...given('takenBack', takenBack),
       ...given('stray', stray),
     };

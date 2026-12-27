@@ -205,6 +205,7 @@ describe('a person reads the questions a closeout asks on the run’s detail and
       assert.equal(written.message, answerText([cut, where], answers, 'Thanks.', actorWords(SEATED)));
       assert.ok(written.message.endsWith('Answered by: owner, on harness'), written.message);
 
+      assert.ok(!('unanswered' in ((await res.json()) as object)), 'answered, so none is left');
       const plain = await ask('plain', { mode: 'continue', message: 'Postgres.' });
       assert.equal(plain.status, 202, await plain.clone().text());
       assert.equal((JSON.parse(askText(root, R, retryAsk('plain', 2)) ?? '') as { message: string }).message, 'Postgres.');

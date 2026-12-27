@@ -34,6 +34,7 @@ import {
   BODY_PAGE,
   closeoutNarrowed,
   fieldsNamed,
+  fieldUnheld,
   Gone,
   Invalid,
   LOG_TAIL,
@@ -77,8 +78,36 @@ const countOf = (key: string, given: string | undefined, least: 0 | 1, bounds: P
 /** What a read of a closeout asks of it: its output's fields by name, and the page of its body. */
 type CloseoutQuery = { readonly fields?: string; readonly bodyFrom?: string; readonly bodyLimit?: string };
 
-/** The keys of a step's read that say which try or check a row is of, or where a body reads on, answered beside those asked under them. */
-const STEP_ROWS = ['tries.try', 'tries.checks.name', 'tries.closeout.bodyNext'];
+/**
+ * The keys of a step's read answered beside those asked under them: which try or check a row is of, where a body reads on, what the try
+ * asked of a person, and the fields of its closeout left out, so what a narrow read does not hold is never read as none.
+ */
+const STEP_ROWS = [
+  'tries.try',
+  'tries.asked',
+  'tries.checks.name',
+  'tries.closeout.bodyNext',
+  'tries.closeout.outputLeftOut',
+  'tries.closeout.missing',
+];
+
+/** `Invalid` where `fields` names one no closeout of `tries` knows (`fieldUnheld`): declared by its step, or given. */
+const fieldsJudged = (fields: string | undefined, tries: readonly { readonly closeout: StepCloseout | null }[]) => {
+  const known = tries.flatMap(({ closeout }) => (closeout === null ? [] : [Object.keys({ ...closeout.schema, ...closeout.output })]));
+  const unheld = fieldUnheld(fieldsNamed(fields ?? ''), known);
+  if (unheld === null) return;
+  const held = [...new Set(known.flat())].sort();
+  throw new Invalid({
+    details: { causes: [{ reason: 'FieldValueNotSupported', field: 'query.fields' }] },
+    message: `${unheld} is no field of this step's closeout, which ${held.length ? `holds ${held.join(', ')}` : 'declares none'}.`,
+  });
+};
+
+/** The paths of the fields each closeout of `tries` says it left out: those its step declares and it did not give, and those not asked. */
+const fieldsLeftOut = (tries: readonly { readonly closeout: StepCloseout | null }[]) =>
+  tries.flatMap(({ closeout }) =>
+    [...(closeout?.missing ?? []), ...(closeout?.outputLeftOut ?? [])].map((name) => `tries.closeout.output.${name}`),
+  );
 
 /** The key of a step's read that holds the files a closeout handed on. */
 const ARTIFACTS_KEY = 'tries.closeout.artifacts';
@@ -607,7 +636,8 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
  * - `tries`, `try`, `closeout`, `told` — the run object's sub-resources: the entries of the same names, off the app's informer; each
  *   closeout of a try answered narrowly (`objects`' `closeoutNarrowed`): the fields `?fields=` names, the short ones where it names none,
  *   the page of its body `?bodyFrom=` and `?bodyLimit=` ask, and its files where `?include=artifacts` asks them (`closeoutsNarrowed`).
- *   `?keys=` answers those keys of the read alone, as a `PartialAnswer`, from the parts they are of (`partsAsked`).
+ *   `?keys=` answers those keys of the read alone, as a `PartialAnswer`, from the parts they are of (`partsAsked`),
+ *   with what each try asked and left out beside them (`STEP_ROWS`). A name `fields` or `keys` gives that no closeout holds is `Invalid`.
  * - `log` — the end of the step's session output as text, its last `?tail=` lines (`LOG_TAIL`), read by `nemia logs`' entry (`LOGS`),
  *   which reads it whole; empty for a step not filed yet; `ReadFailed` (502) when the engine could not read it. The board reads the
  *   conversation from the transcript.
@@ -658,6 +688,7 @@ export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
             query.try === undefined
               ? (await s.inRequest(stepTries(runId, step))).tries
               : [await s.inRequest(stepTry(runId, step, query.try))];
+          fieldsJudged(query.fields, tries);
           const files = parts.includes('artifacts') ? await s.inRequest(pairedTries(runId, step, tries)) : tries;
           return files.map((read) => ({ ...read, closeout: narrowed(read.closeout) }));
         };
@@ -666,7 +697,7 @@ export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
           ...(parts.includes('told') ? { told: await s.inRequest(stepTold(runId, step)) } : {}),
           ...(parts.includes('path') ? { path: await pathRead(s, runId, step, query.try) } : {}),
         };
-        return keys === undefined ? read : partialOf(read, keys, STEP_ROWS);
+        return keys === undefined ? read : partialOf(StepRead, read, keys, STEP_ROWS, fieldsLeftOut(read.tries ?? []));
       });
     })
     .handle('checkOutput', ({ params: { runId, step, try: tryNo }, query }) => checkOutputOf(runId, step, tryNo, query))

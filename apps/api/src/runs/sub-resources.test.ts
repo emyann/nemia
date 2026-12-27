@@ -49,6 +49,57 @@ plantRun(
     steps: { implement: { taskId: 't-sub', check: { taskId: 't-sub-unit', tasks: { unit: 't-sub-unit', lint: 't-sub-lint' } } } },
   }),
 );
+/** A question any step may ask, by its title. */
+const question = (title: string) => ({
+  title,
+  body: 'Either.',
+  options: [
+    { label: 'one', meaning: 'One way.' },
+    { label: 'two', meaning: 'Another.' },
+  ],
+  recommended: null,
+  multiple: false,
+});
+/** A step that asks its questions under `open` and what only a person can do under `around`, beside a `goal` and a `later`. */
+const asking = (name: string) => ({
+  ...parseWorkflow(name, '---\nkind: step\nplace: git\nharness: claude\noutput: spec.schema.json\n---\nDesign it.\n', () =>
+    JSON.stringify({
+      type: 'object',
+      properties: {
+        goal: { type: 'string' },
+        open: { 'x-shape': 'questions', description: 'What is undecided.' },
+        around: { 'x-shape': 'asks', description: 'What is asked around the gate.' },
+        later: { type: 'string' },
+      },
+      required: ['goal', 'open', 'around', 'later'],
+      additionalProperties: false,
+    }),
+  ),
+  after: [],
+});
+const ASKS = 'r-sub-asks';
+plantRun(
+  root,
+  ASKS,
+  JSON.stringify({
+    id: ASKS,
+    repo: '/code/app',
+    workspace: '/code/app',
+    baseRef: 'abc123',
+    branch: 'main',
+    isolate: true,
+    brief: 'Ask under a name of its own',
+    workflowDir: path.join(root, 'no-such-workflow'),
+    createdAt: '2026-11-02T06:00:00.000Z',
+    stepsFiles: keepSteps(root, [asking('design'), asking('broken'), asking('unsigned')]),
+    steps: {
+      design: { taskId: 't-asks-2', tries: [{ taskId: 't-asks-1', cause: 'retries' }] },
+      broken: { taskId: 't-asks-broken' },
+      unsigned: { taskId: null },
+    },
+  }),
+);
+
 /** An output field too long for a read that names no field. */
 const LONG = 'y'.repeat(SHORT_FIELD + 1);
 
@@ -58,6 +109,18 @@ beforeEachTest(() => {
     exitCode: 0,
     closeout: { outcome: 'done', summary: 'Built it.', needs: null, artifacts: ['NOTES.md'], outline: LONG },
   });
+  const around = [{ kind: 'do', name: 'sign-in', what: 'Sign in to the registry.', why: 'It asks a person.' }];
+  for (const [id, asked] of [
+    ['t-asks-1', { open: [question('How?')], around: [] }],
+    ['t-asks-2', { open: [question('How?'), question('Where?')], around }],
+    ['t-asks-broken', { open: [{ title: 'How?' }], around: [] }],
+  ] as const) {
+    Effect.runSync(engine().file({ id, brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
+    standIn().settle(id, 'succeeded', {
+      exitCode: 0,
+      closeout: { outcome: 'done', summary: 'Designed it.', needs: null, artifacts: [], goal: 'Ask.', ...asked },
+    });
+  }
   for (const id of ['t-sub-unit', 't-sub-lint']) {
     Effect.runSync(engine().file({ id, brief: 'npm test', cwd: '/code/app', harness: 'command' }));
     standIn().settle(id, 'succeeded', { exitCode: 0 });
@@ -124,6 +187,7 @@ describe("a run's step answers its tries, one try with its closeout and what it 
         tries: [
           {
             try: 1,
+            asked: { questions: 0, toDo: 0 },
             checks: [
               { name: 'unit', verdict: { result: 'passed' } },
               { name: 'lint', verdict: { result: 'passed' } },
@@ -134,7 +198,51 @@ describe("a run's step answers its tries, one try with its closeout and what it 
     });
     const output = await get(`${at}?fields=&keys=tries.closeout.output`);
     assert.equal(triesIn(output.body)[0]?.closeout?.output?.outline, LONG);
-    assert.deepEqual(Object.keys(triesIn(output.body)[0]?.closeout ?? {}), ['output']);
+    assert.deepEqual(Object.keys(triesIn(output.body)[0]?.closeout ?? {}).sort(), ['missing', 'output', 'outputLeftOut']);
+  });
+  test('the narrowest read of a step that asks under a field of its own name says how much each try asked, and which fields it left out', async () => {
+    const { status, body } = await get(`/api/runs/${ASKS}/steps/design?keys=tries.closeout.output&fields=goal`);
+    assert.equal(status, 200, JSON.stringify(body));
+    const left = { output: { goal: 'Ask.' }, outputLeftOut: ['open', 'around'], missing: ['later'] };
+    assert.deepEqual(body.answer, {
+      tries: [
+        { try: 1, asked: { questions: 1, toDo: 0 }, closeout: left },
+        { try: 2, asked: { questions: 2, toDo: 1 }, closeout: left },
+      ],
+    });
+  });
+  test('a try that has not signed off, and one whose questions do not read, say that what they asked is not known, never none', async () => {
+    for (const step of ['unsigned', 'broken']) {
+      const { body } = await get(`/api/runs/${ASKS}/steps/${step}`);
+      assert.deepEqual(
+        (body as { tries: { asked: unknown }[] }).tries.map((one) => one.asked),
+        [null],
+        step,
+      );
+    }
+  });
+  test('a field its step declares and the closeout left out is answered as left out, by its name in `fields` or in `keys`; every field and none are names too', async () => {
+    const step = `/api/runs/${ASKS}/steps/design`;
+    for (const query of ['?fields=goal,later', '?fields=later', '?keys=tries.closeout.output.later', '?fields=*', '?fields=']) {
+      const { status, body } = await get(`${step}${query}`);
+      assert.equal(status, 200, `${query}: ${JSON.stringify(body)}`);
+      assert.deepEqual(triesIn(body)[1]?.closeout?.missing, ['later'], query);
+    }
+    assert.equal((await get(`/api/runs/${ASKS}/steps/unsigned?fields=goal`)).status, 200, 'no closeout to judge a name by');
+  });
+  test('REFUSED: a field no closeout knows, and a key under one it has not, are 422s naming those it holds', async () => {
+    const step = `/api/runs/${ASKS}/steps/design`;
+    for (const [query, field] of [
+      ['?fields=questions,nonexistent_field', 'query.fields'],
+      ['?keys=tries.closeout.output&fields=questions', 'query.fields'],
+      ['?keys=tries.closeout.output.nonexistent', 'query.keys'],
+    ] as const) {
+      const { status, body } = await get(`${step}${query}`);
+      assert.equal(status, 422, `${query}: ${JSON.stringify(body)}`);
+      const { message, details } = body as { message: string; details: { causes: unknown } };
+      assert.deepEqual(details.causes, [{ reason: 'FieldValueNotSupported', field }]);
+      for (const held of ['goal', 'open', 'around']) assert.ok(message.includes(held), `${query} names ${held}: ${message}`);
+    }
   });
   test('REFUSED: a part the read does not have is a 400 naming the first of them', async () => {
     const { status, body } = await get(`${at}?include=tries,nonesuch`);

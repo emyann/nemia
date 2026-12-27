@@ -57,9 +57,8 @@ export const answerError: ErrorHandler = (err, c) => {
  * setting), a quota asker with nothing asked yet
  * (`QuotaAsker`), reads that have kept nothing yet (`ReadMemo`), the one permit an upgrade's start is filed under
  * (`UpgradeStarts`), the two turns the thumbnails of pictures are made in (`Thumbnails`), an informer of each run's judgement holding
- * none, which the daemon's passes fill and every request reads (`informerLayer`: one per app, so the store's daemon and the board's reads judge a run
- * once),
- * a memo of each listed proposal's line counts (`proposalLinesLayer`), the steps followed live,
+ * none, which the daemon's passes fill and every request reads (`informerLayer`: one per app, so the store's daemon and the board's
+ * reads judge a run once), a memo of each listed proposal's line counts (`proposalLinesLayer`), the steps followed live,
  * none yet (`Followings`), the tokens Forget cleared from a browser, none yet (`Forgotten`), the hub the feed's lines are published to as
  * the process's daemon writes them (`feedHubLayer`), the hub the store's writes are published to, which wakes the daemon's loops as the
  * handlers write (`storeWritesLayer`), the git place (`gitPlaceLayer`), and the memory of the store's machine needs

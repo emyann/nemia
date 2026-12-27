@@ -6,6 +6,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { StepArtifact } from '../src/lib/api/tries.ts';
 import { owedFiles, type OwedFile } from '../src/lib/gateOwed.ts';
+import { thumbnailOf } from '../src/lib/thumbnail.ts';
 import { countsSaid, fileNamed, filesShown, pairNameOf } from '../src/lib/filesShown.ts';
 
 /** A file of the step's folder, served; `more` is what its closeout said of it. */
@@ -53,8 +54,24 @@ test('a pair is handed both its pictures, its shared name and the sentence of it
       kind: 'pair',
       before: '/api/e2e/rest-before.png',
       after: '/api/e2e/rest-after.png',
+      thumb: '/api/e2e/rest-after.png',
     },
   ]);
+});
+
+test("a plate reads the thumbnail of a picture, and of a pair's after, where the api makes one", () => {
+  const file = '/api/runs/r-1/steps/shoot/files/a%2Fb.png';
+  const gate = '/api/runs/r-1/steps/shoot/gate/files/a%2Fb.png?at=';
+  const rows: Array<[string, string]> = [
+    [file, `${file}?as=thumbnail`],
+    [`${file}?from=folder`, `${file}?from=folder&as=thumbnail`],
+    [`${gate}b2c3`, `${gate}b2c3&as=thumbnail`],
+    ['/api/runs/r-1/base/files/b.png', '/api/runs/r-1/base/files/b.png'],
+    ['data:image/png;base64,AAAA', 'data:image/png;base64,AAAA'],
+  ];
+  for (const [url, thumb] of rows) assert.equal(thumbnailOf(url), thumb);
+  const [pairShown] = filesShown(owedFiles([owed('b.png', 'image', { before: `${gate}a1b2`, after: `${gate}b2c3` })]), 'viewer').framed;
+  assert.equal(pairShown?.kind === 'pair' && pairShown.thumb, `${gate}b2c3&as=thumbnail`);
 });
 
 test('a before the api does not serve makes no pair, and one whose after is not among the files is shown alone', () => {

@@ -5,9 +5,9 @@ import { FileStrip, type FrameFile } from './FileStrip';
 import { NO_PICTURE, ON_CARD, PAGE_BEFORE, PAGE_PICTURE, PHONE_PICTURE } from './stories.fixture';
 
 const KINDS: FrameFile[] = [
-  { id: 'page', kind: 'picture', name: 'page.png', src: PAGE_PICTURE, says: null },
-  { id: 'pair', kind: 'pair', name: 'page at rest', before: PAGE_BEFORE, after: PAGE_PICTURE, says: null },
-  { id: 'phone', kind: 'picture', name: 'phone.png', src: PHONE_PICTURE, says: null },
+  { id: 'page', kind: 'picture', name: 'page.png', src: PAGE_PICTURE, thumb: PAGE_PICTURE, says: null },
+  { id: 'pair', kind: 'pair', name: 'page at rest', before: PAGE_BEFORE, after: PAGE_PICTURE, thumb: PAGE_PICTURE, says: null },
+  { id: 'phone', kind: 'picture', name: 'phone.png', src: PHONE_PICTURE, thumb: PHONE_PICTURE, says: null },
   { id: 'notes', kind: 'text', name: 'notes.md', says: null },
   { id: 'check', kind: 'text', name: 'check.stdout', says: null },
 ];
@@ -18,6 +18,7 @@ const FIFTY: FrameFile[] = Array.from({ length: 50 }, (_, i) => ({
   kind: 'picture',
   name: `page-${i + 1}.png`,
   src: `${PAGE_PICTURE}#${i + 1}`,
+  thumb: `${PAGE_PICTURE}#${i + 1}`,
   says: null,
 }));
 
@@ -84,18 +85,41 @@ export const EachKind: Story = {
   },
 };
 
-/** Fifty files: only the plates near the ones in view have their pictures, and the last one shown is brought into view with its own. */
+/** Scrolls `plate` into the strip's view, and on to the strip's end as soon as the browser has seen it there. */
+const scrolledPast = async (scroller: HTMLElement, plate: HTMLElement) => {
+  await new Promise<void>((resolve) => {
+    const seen = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        seen.disconnect();
+        resolve();
+      },
+      { root: scroller },
+    );
+    seen.observe(plate);
+    scroller.scrollLeft += plate.getBoundingClientRect().left - scroller.getBoundingClientRect().left;
+  });
+  scroller.scrollLeft = scroller.scrollWidth;
+};
+
+/**
+ * Fifty files: only the plates near the ones in view have their pictures, and the last one shown is brought into view with its own, those
+ * the strip scrolled past having none.
+ */
 export const Fifty: Story = {
   args: { files: FIFTY, shown: 'p1' },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('img')).not.toBeNull());
     await expect(canvasElement.querySelectorAll('img').length).toBeLessThan(20);
-    const [first, last] = [platesOf(canvasElement)[0], platesOf(canvasElement)[49]];
+    const [first, middle, last] = [0, 25, 49].map((at) => platesOf(canvasElement)[at]);
     await expect(last.querySelector('img')).toBeNull();
+    const scroller = canvasElement.querySelector<HTMLElement>('[data-slot="carousel-scroller"]')!;
+    await scrolledPast(scroller, middle);
     last.querySelector('button')!.click();
-    const strip = canvasElement.querySelector('[data-slot="carousel-scroller"]')!.getBoundingClientRect();
+    const strip = scroller.getBoundingClientRect();
     await waitFor(() => expect(last.getBoundingClientRect().right).toBeLessThanOrEqual(strip.right));
     await waitFor(() => expect(last.querySelector('img')).not.toBeNull());
+    await expect(middle.querySelector('img')).toBeNull();
     await expect(canvasElement.querySelectorAll('img').length).toBeLessThan(50);
     await expect(first.getBoundingClientRect().right).toBeLessThan(strip.left);
   },
@@ -114,7 +138,7 @@ export const Answered: Story = {
 
 /** A picture that could not be read: its extension in its place. */
 export const PlateFailed: Story = {
-  args: { files: [KINDS[0], { id: 'gone', kind: 'picture', name: 'gone.png', src: NO_PICTURE, says: null }] },
+  args: { files: [KINDS[0], { id: 'gone', kind: 'picture', name: 'gone.png', src: NO_PICTURE, thumb: NO_PICTURE, says: null }] },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(wordsOf(canvasElement)).toEqual(['01', '02 png']));
   },

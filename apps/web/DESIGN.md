@@ -602,6 +602,10 @@ places no files.
   A pair's line and its two tags are the only things that lie on one.
 - **A picture is whole**, never cropped and never enlarged. A plate is a
   thumbnail and may crop.
+- **The picture shown is read first**, then the next one, so a step on waits
+  for nothing; no other is read whole. A plate reads a small picture of its
+  own, once it has stayed near view. A picture still read holds the frame with
+  a block that says "Reading picture…" in its middle.
 - **A pair is one thing**, compared by Wipe, Side or Blink. Two sizes are drawn
   at one scale from one top left corner, and both sizes are said.
 - **A text shows its first forty lines, a log its last forty**, and each says

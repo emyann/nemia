@@ -24,7 +24,22 @@ type Story = StoryObj<GateArgs>;
 const pairsOf = (...numbers: string[]) => numbers.flatMap((n) => [`page-${n}.png after`, `page-${n}.png before`]);
 const wholeAsked = () => [...picturesAsked.whole].map((asked) => asked.slice(asked.indexOf('/') + 1)).sort();
 
-/** Hundreds of pairs: four whole pictures at open, a few thumbnails, and one pair more once the first is accepted. */
+/** Presses an arrow in the frame so many times, faster than any file it passes stays: no timer runs between two of them. */
+const burst = async (root: HTMLElement, key: 'ArrowLeft' | 'ArrowRight', times: number) => {
+  for (let pressed = 0; pressed < times; pressed += 1) {
+    lineOf(root).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    // oxlint-disable-next-line no-await-in-loop -- one press at a time, each drawn before the next
+    await Promise.resolve();
+  }
+};
+
+/** The name of the file held ahead of the one shown. */
+const heldAhead = (root: HTMLElement) => root.querySelector('[data-ahead] img')?.getAttribute('alt');
+
+/**
+ * Hundreds of pairs: four whole pictures at open, a few thumbnails, and one pair more once the first is accepted. An arrow held down asks
+ * for none of the pairs it passes, and the one held ahead is the one an answer goes on to, past those answered.
+ */
 export const Hundreds: Story = {
   play: async ({ canvasElement, userEvent }) => {
     await compared(canvasElement);
@@ -37,6 +52,17 @@ export const Hundreds: Story = {
     await compared(canvasElement);
     await waitFor(() => expect(wholeAsked()).toEqual(pairsOf('001', '002', '003')));
     await expect(picturesAsked.thumbnails.size).toBeLessThanOrEqual(40);
+    await burst(canvasElement, 'ArrowRight', 30);
+    await expect(lineOf(canvasElement)).toHaveTextContent('032/160');
+    await compared(canvasElement);
+    await waitFor(() => expect(wholeAsked()).toEqual(pairsOf('001', '002', '003', '032', '033')));
+    await userEvent.click(within(canvasElement).getByRole('radio', { name: 'Accept' }));
+    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('033/160'));
+    await waitFor(() => expect(heldAhead(canvasElement)).toContain('page-034'));
+    await burst(canvasElement, 'ArrowLeft', 2);
+    await expect(lineOf(canvasElement)).toHaveTextContent('031/160');
+    await waitFor(() => expect(heldAhead(canvasElement)).toContain('page-033'));
+    await expect(wholeAsked()).toEqual(pairsOf('001', '002', '003', '031', '032', '033', '034'));
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   },
 };

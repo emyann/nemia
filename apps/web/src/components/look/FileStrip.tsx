@@ -38,8 +38,11 @@ const INNER_CUT = CUT - (2 - Math.SQRT2);
 /** The time a plate takes to be chosen or left, once, and none of it under reduced motion. */
 const MOVES = 'duration-short-4 ease-standard motion-reduce:transition-none';
 
-/** How long a plate stays near view before its picture is asked for, in milliseconds: one that a scroll takes past is never asked for. */
-const STAYS_MS = 100;
+/**
+ * How long a file stays before its picture is asked for, in milliseconds, a plate's near view and the frame's shown: one that a scroll or
+ * a held arrow takes past is never asked for.
+ */
+export const STAYS_MS = 100;
 
 /** The word a plate draws where it has no picture: a log's, else the name's extension, else what the file is. */
 const wordOf = ({ kind, name }: FrameFile) => {

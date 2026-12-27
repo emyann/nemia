@@ -4,8 +4,9 @@ import { expect, waitFor } from 'storybook/test';
 /** The line under the frame. */
 export const lineOf = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-file-line]')!;
 
-/** Waits until the pair shown is compared. */
-export const compared = (root: HTMLElement) => waitFor(() => expect(root.querySelector('[data-pair-state="compared"]')).not.toBeNull());
+/** Waits until the pair shown is compared, not the one held ahead. */
+export const compared = (root: HTMLElement) =>
+  waitFor(() => expect(root.querySelector(':not([data-ahead]) > [data-pair-state="compared"]')).not.toBeNull());
 
 /** Refuses what stands past the sides of `place`, but the frame's ticks and what the strip scrolls. */
 export const holds = async (place: HTMLElement) => {

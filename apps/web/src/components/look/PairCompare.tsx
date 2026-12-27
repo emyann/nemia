@@ -43,8 +43,11 @@ const fitted = ({ width, height }: PictureSize) =>
 /** When a picture is asked for among the page's others: the one shown first, one still to come after them. */
 type FetchPriority = 'high' | 'low';
 
-/** The shape held in the frame while what it shows is read, which says so in words, since a person may look at it for seconds. */
-function Awaited({ name }: { name: string }) {
+/**
+ * The shape held in the frame while what it shows is read, which says so in words, since a person may look at it for seconds.
+ * @param props.name The name of the file awaited.
+ */
+export function Awaited({ name }: { name: string }) {
   return (
     <Reading label={`Reading ${name}…`} className="absolute inset-0">
       <Skeleton className="my-0 h-full w-full" />

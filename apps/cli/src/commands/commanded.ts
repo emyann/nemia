@@ -7,6 +7,7 @@
  */
 import { type Args, COMMAND_WORDS, CommandRefused, helpOf, type MovedCommand, parseArgv } from 'objects';
 import { Refused, refusedAsTyped } from '../refused.ts';
+import { DAEMON_RUNNERS } from './daemon/runners.ts';
 import { DEFINITION_RUNNERS } from './definitions/runners.ts';
 import { LIBRARY_RUNNERS } from './library/runners.ts';
 import { FACTORY_RUNNERS } from './factories/runners.ts';
@@ -28,6 +29,7 @@ const RUNNERS: Readonly<Record<MovedCommand, Runner>> = {
   ...READ_RUNNERS,
   ...REPO_RUNNERS,
   ...PROGRAM_RUNNERS,
+  ...DAEMON_RUNNERS,
   ...REST_RUNNERS,
 };
 

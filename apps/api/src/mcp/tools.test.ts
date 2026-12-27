@@ -41,9 +41,10 @@ const streams = (schema: unknown) => {
  * asked for as tools of the port so its code is read with no checkout: the four of `nemia repo` answer a listing, a page of lines, a
  * search and a log at one commit, none of them an object of a kind, so no general tool serves them. And from 97 to 98 once, for
  * `programs_log`: an operator with the port alone reads what a factory's program printed, lines of text a page at a time, where `get`
- * answers the Program and its status.
+ * answers the Program and its status. And from 98 to 99 once, for `daemon_log`: an operator with the port alone reads the daemon's log,
+ * lines of text that are no object of a kind, and granted apart from what the tool `daemon` reads, so no key of that tool serves them.
  */
-const TOOL_CEILING = 98;
+const TOOL_CEILING = 99;
 
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);

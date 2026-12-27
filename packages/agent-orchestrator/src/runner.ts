@@ -534,6 +534,7 @@ export { templatedKeys } from './template/templated.store.ts';
 export { volumeList, volumeObject } from './factory/object/volume.verb.ts';
 export { programList, programObject } from './factory/object/program.verb.ts';
 export { programLog } from './factory/object/program-log.verb.ts';
+export { daemonLog, DaemonLogHost } from './daemon/log.verb.ts';
 export { eventKept, eventList, eventObject } from './event-object/event.verb.ts';
 export { subscriptionList, subscriptionObject } from './subscription-object/subscription.verb.ts';
 export {

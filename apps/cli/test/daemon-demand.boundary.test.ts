@@ -125,6 +125,10 @@ test.skipIf(skip)(
     assert.ok(stderr.includes(`kill ${String(held?.pid)}`), stderr);
     const credential = path.join(ROOT, 'credential');
     assert.equal(fs.statSync(credential).mode & 0o777, 0o600, "the daemon's start put the person's credential in place, read by ls");
+    const log = await nemia(['daemon', 'log']);
+    assert.equal(log.code, 0, log.stderr);
+    assert.ok(log.stdout.includes(`http://127.0.0.1:${DAEMON_PORT}`), `the daemon's lines say where it listens: ${log.stdout}`);
+    assert.ok(log.stderr.includes(path.join(ROOT, 'daemon.log')), log.stderr);
     await stopStarted();
     assert.equal(alive(held?.pid as number), false);
   },

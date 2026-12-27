@@ -451,6 +451,19 @@ nemia daemon [--include <parts>] [--last <n>] [--json]
   comma-separated; --last <n>: the last n passes. --json: the whole answer
 ```
 
+## nemia daemon log
+
+The daemon's log, its last lines by default, wherever it is kept.
+
+Flags: `--before`, `--from`, `--limit`
+
+```text wrap
+nemia daemon log [--before <position> | --from <position>] [--limit <n>]
+  the daemon's log, its last lines by default, wherever it is kept; --before or
+  --from <position>: the lines before or after a page, as that page says it;
+  --limit <n>: that many
+```
+
 ## nemia decide
 
 What the run produced, and the choice it leaves you.

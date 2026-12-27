@@ -2,7 +2,8 @@
  * The server group over HTTP: `GET /api/feed/wait`, `nemia wait` as a long poll — the feed read from a cursor until a line a selector
  * takes, answered as Events with the cursor to wait again from, or refused before anything is read; and the store's pause timeout, read
  * (`GET /api/pause?include=timeout`) and set (`PUT`) as `nemia pause-timeout` reads and sets it, a timeout out of its form refused
- * unwritten.
+ * unwritten. And the daemon's log (`GET /api/daemon/log`), on a host that sees a file of the test's, under the caller's roles; what a page
+ * holds is the package's (`log.verb.boundary.test.ts`).
  *
  * The store is the harness's scratch one (`root`, test/harness.ts); its feed is written by the package's own writer (`emitFeed`) on the
  * app's runtime, as the daemon in the api's process writes it, so a wait open on the app is handed the line from the app's hub.
@@ -14,12 +15,13 @@ import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Logger, Metric } from 'effect';
-import { emitFeed, FEED_FOLLOWERS, feedCursorText } from 'agent-orchestrator';
-import { feedEnd, freshMemo } from 'agent-orchestrator/testing';
-import type { FeedWait, PauseTimeoutAnswer } from 'objects';
-import { app, runtime } from '../app.ts';
-import { root } from '../../test/harness.ts';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { Effect, Layer, Logger, Metric, Schema } from 'effect';
+import { DaemonLogHost, emitFeed, FEED_FOLLOWERS, feedCursorText, RoleDoor, StoreRoot } from 'agent-orchestrator';
+import { addFactory, feedEnd, freshMemo } from 'agent-orchestrator/testing';
+import { DaemonLog, type FeedWait, type PauseTimeoutAnswer } from 'objects';
+import { app, appOf, liveOf, runtime } from '../app.ts';
+import { PERSON_TOKEN, root, userToken } from '../../test/harness.ts';
 
 /** The feed's live readers in this process, as the package counts them: a wait is counted once it holds its cursor. */
 const followers = () => Effect.runSync(Metric.value(FEED_FOLLOWERS)).value;
@@ -155,4 +157,71 @@ describe('the fuller reads of the server answer each part asked, and refuse a pa
       });
     });
   }
+});
+
+describe("the daemon's log, by its route and by the port's daemon_log, under the caller's roles", () => {
+  const log = path.join(root, 'printed.log');
+  fs.writeFileSync(log, 'one\ntwo\nthree\n');
+  const id = 'the-log';
+  const seen = () => ({ stdout: id, stderr: id, journal: null, unit: null, files: [{ path: log, id }] });
+  const { app: logged } = appOf(Layer.merge(liveOf(), Layer.succeed(DaemonLogHost, { seen, journalctl: 'journalctl' })));
+
+  const granted = (() => {
+    const at = { namespace: null, name: 'log-reader', since: '2026-12-01T00:00:00.000Z' };
+    Effect.runSync(
+      Effect.gen(function* () {
+        const door = yield* RoleDoor;
+        yield* door.clusterRoles.write({ ...at, spec: { rules: [{ resources: ['daemon/log'], resourceNames: [], verbs: ['get'] }] } });
+        const roleRef = { kind: 'ClusterRole', name: at.name } as const;
+        yield* door.clusterBindings.write({ ...at, spec: { roleRef, subjects: [{ kind: 'User', name: at.name }] } });
+      }).pipe(Effect.provideService(StoreRoot, root)),
+    );
+    return userToken('token-log-reader', at.name);
+  })();
+
+  const factoryViewer = (() => {
+    addFactory({ name: 'mill', volumes: [] });
+    const at = { namespace: 'mill', name: 'mill-viewer', since: '2026-12-01T00:00:00.000Z' };
+    const spec = { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'User', name: at.name }] } as const;
+    Effect.runSync(Effect.flatMap(RoleDoor, (door) => door.bindings.write({ ...at, spec })).pipe(Effect.provideService(StoreRoot, root)));
+    return userToken('token-mill-viewer', at.name);
+  })();
+  const viewer = userToken('token-viewer', 'viewer', 'view');
+
+  const routed = (token: string, query = '') =>
+    logged.request(`/api/daemon/log${query}`, { headers: { authorization: `Bearer ${token}` } });
+
+  const tool = async (token: string) => {
+    const client = new Client({ name: 'daemon-log-test', version: '0.0.0' });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL('http://127.0.0.1:8787/mcp'), {
+        fetch: async (to, init) => logged.request(to, init),
+        requestInit: { headers: { authorization: `Bearer ${token}` } },
+      }),
+    );
+    const answer = await client.callTool({ name: 'daemon_log', arguments: { limit: '2' } });
+    await client.close();
+    const [first] = answer.content as { text?: string }[];
+    return { refused: answer.isError === true, text: first?.text ?? '' };
+  };
+
+  test('the owner reads its last lines, and those before them by the position the page gave', async () => {
+    const last = Schema.decodeUnknownSync(DaemonLog)(await (await routed(PERSON_TOKEN, '?limit=2')).json());
+    assert.deepEqual(last.lines, ['two', 'three']);
+    const earlier = await routed(PERSON_TOKEN, `?before=${last.before}`);
+    assert.deepEqual(Schema.decodeUnknownSync(DaemonLog)(await earlier.json()).lines, ['one']);
+  });
+
+  test('on the port, a user a ClusterRole grants the log is told its last lines', async () => {
+    const { refused, text } = await tool(granted);
+    assert.equal(refused, false, text);
+    assert.deepEqual(Schema.decodeUnknownSync(DaemonLog)(JSON.parse(text)).lines, ['two', 'three']);
+  });
+
+  test('REFUSED: a viewer of one factory and a viewer of the whole store, by the route and on the port', async () => {
+    for (const token of [factoryViewer, viewer]) {
+      assert.equal((await routed(token)).status, 403);
+      assert.equal((await tool(token)).refused, true);
+    }
+  });
 });

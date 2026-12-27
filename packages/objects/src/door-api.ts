@@ -69,7 +69,16 @@ export {
 export { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, PICTURE_TYPES, type PictureMediaType } from './file.ts';
 export { UploadLink, UploadLinkRequest } from './file-api.ts';
 export { FILE_DIGEST, FILE_ID_PREFIX, FILE_KEPT_FOR, FILE_LIMIT, FileObject, FilePointer } from './file.ts';
-export { ANSWER_MOST, BODY_PAGE, CHECK_OUTPUT_PAGE, LIST_PAGE, LOG_TAIL, PROGRAM_LOG_PAGE, type PageBounds } from './reads.ts';
+export {
+  ANSWER_MOST,
+  BODY_PAGE,
+  CHECK_OUTPUT_PAGE,
+  DAEMON_LOG_PAGE,
+  LIST_PAGE,
+  LOG_TAIL,
+  PROGRAM_LOG_PAGE,
+  type PageBounds,
+} from './reads.ts';
 export { READS, type ReadBound, type ReadShape, readsUnbounded, SHORT_FIELD, TRANSCRIPT_PAGE } from './reads.ts';
 export { REPOSITORY_COMMITS_PAGE, REPOSITORY_FILES_PAGE, REPOSITORY_LINES_PAGE, REPOSITORY_MATCHES_PAGE } from './reads.ts';
 export { includedOf } from './included.ts';

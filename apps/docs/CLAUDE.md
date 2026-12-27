@@ -45,6 +45,9 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
   ground. A role the stylesheet starts to read is added to `ROLES`, which `test/theme.test.ts` holds equal to what it reads.
 - **The board is shown by its own approved pictures** (`apps/web/test/approved/`), on the docs' first page and on the home page, so they follow
   the board: a story renamed there fails this build. Its path is an input of `docs#build` and of `pages.yml`, as any new picture's is.
+- **The section being read is drawn as the sidebar's open page is**, plain ink on the selection's fill, with a rule of ink at its start: the
+  fill alone is too close to the ground to be a sign. One rule of `board.css` draws it in the wide list and in the folded one, it does
+  not move, and `test/current-section.test.ts` holds its contrasts in both themes.
 - **What is read is Barlow at 17 pixels, in lines of about 75 characters** (`--measure`): at 16 its stops fall below the line. A table, a
   diagram and a block of code keep the whole column.
 - A backticked span with a space in it, or a colon that no digits follow, is read by no check of a page's citations: a command
@@ -52,6 +55,12 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
 - **The sidebar is `src/sidebar.ts`**, the one list of the pages, and `built.ts` fails the build on a page it names that is not built: a
   new page is added there, in the group a reader would look for it in.
 - **A page links to another by its path from the site's root** (`/docs/install/`).
+- **A path of the repository is written in backticks and nothing more**: one from `apps/`, `packages/`, `docs/` or `tools/` is linked at
+  build to its file on main, a folder to its listing (`src/repo-paths.ts`, the last of the site's plugins, so a glossary table's too),
+  and one that names nothing fails the build, naming the page and the path. A file of the root or of a dotted folder (`CLAUDE.md`,
+  `.claude/settings.json`) is left as text, since it is as often the reader's own: a page that means Nemia's writes the link to
+  `blob/main/` by hand, and the build checks that too. `test/names.test.ts` refuses a cited path that is moved or removed, in the change
+  that moves it, so `docs#build`'s inputs and `pages.yml`'s `paths` do not list every place a page cites; `docs#test`'s inputs do.
 - **A link is to a page or an anchor that is there**: `starlight-links-validator` fails the build on one that is not, its heading's slug
   included.
 

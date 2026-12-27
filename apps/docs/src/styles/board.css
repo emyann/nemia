@@ -179,6 +179,19 @@ starlight-theme-select select {
   clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
 }
 
+/* The section being read, in the wide list and the folded one: the same fill, and a rule of ink at its start, since the fill alone is too
+   close to the ground to tell it by. It changes with the scroll, so it does not move. */
+starlight-toc a[aria-current='true'],
+mobile-starlight-toc a[aria-current='true'] {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--ink);
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+
+starlight-toc a {
+  border-radius: 0;
+}
+
 /* What is typed into or pressed to go on is square. */
 site-search button[data-open-modal],
 site-search kbd,

@@ -1343,7 +1343,7 @@
     },
     {
       "term": "Cause code",
-      "meaning": "what a cause says, a closed word (`CAUSE_CODES`, `packages/objects/src/words.ts`): Kubernetes' cause types (`FieldValueRequired`, `FieldValueInvalid`, `FieldValueNotSupported`, `FieldValueDuplicate`, `FieldValueNotFound`), then Nemia's where those cannot tell two refusals a caller handles differently apart.",
+      "meaning": "what a cause says, a closed word (`CAUSE_CODES`, `packages/objects/src/words.ts`): Kubernetes' cause types (`FieldValueRequired`, `FieldValueInvalid`, `FieldValueNotSupported`, `FieldValueDuplicate`, `FieldValueNotFound`), then Nemia's where those cannot tell two refusals a caller handles differently apart, as `AnswerTooLong`: the answer is longer than the api sends, so ask a smaller page or fewer keys.",
       "type": "CauseCode"
     },
     {

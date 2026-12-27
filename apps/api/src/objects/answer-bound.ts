@@ -115,6 +115,8 @@ export const jsonLengthPast = (value: unknown, most: number) => {
  */
 export class AnswerPastBound extends Error {
   readonly endpoint: ApiGetName;
+  /** Whether the read is a page of a list, which a smaller `limit` shortens. */
+  readonly paged: boolean;
   constructor(endpoint: ApiGetName, most: number) {
     const { shape, narrow = [] } = READS[endpoint];
     const keys = narrow.map((key) => `\`${key}\``).join(', ');
@@ -127,6 +129,7 @@ export class AnswerPastBound extends Error {
     super(`The answer to ${endpoint} is longer than the api answers (${most} characters of JSON): ${how}.`);
     this.name = 'AnswerPastBound';
     this.endpoint = endpoint;
+    this.paged = shape === 'page';
   }
 }
 

@@ -21,7 +21,7 @@ import { Option, Result, Schema } from 'effect';
 import { Actor } from 'objects';
 import { oneLine } from '../record/record.ts';
 import { Conflict, NotFound } from '../refusal/refusal.ts';
-import type { Identity } from '../daemon/daemon.ts';
+import type { Identity } from '../daemon/index.ts';
 import { pauseModeOf, pauseMove, putEvent, type PauseEvent } from '../pause-machine/pause-machine.ts';
 import { pauseLapsed, RESUME_LINE, type Pause, type PauseHolder } from './pause.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';

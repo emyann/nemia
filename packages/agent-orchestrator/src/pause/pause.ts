@@ -8,7 +8,7 @@
  */
 import type { PauseLapsed } from '../../contracts/pause-lapse.contract.ts';
 import type { Flag } from '../command/command.ts';
-import type { Identity } from '../daemon/daemon.ts';
+import type { Identity } from '../daemon/index.ts';
 import type { Run } from '../record/record.ts';
 import type { RecordMemo } from '../rest/index.ts';
 import type { RetryAsk } from '../retry/index.ts';

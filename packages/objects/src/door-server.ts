@@ -2,6 +2,7 @@
 export {
   Ceilings,
   Daemon,
+  DaemonLog,
   FeedQuery,
   FeedStreamEvent,
   FeedStreamHint,

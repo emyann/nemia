@@ -235,6 +235,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'server.metrics': at('get', 'metrics', null, null),
   'server.server': at('get', 'server', null, 'server'),
   'server.daemon': at('get', 'daemon', null, 'daemon'),
+  'server.daemonLog': at('get', 'daemon', 'log', 'daemon log'),
   'server.models': at('get', 'models', null, null),
   'server.stats': at('get', 'stats', null, 'stats'),
   'server.paused': at('get', 'pause', null, 'paused'),
@@ -362,8 +363,9 @@ export const ANSWER_RESOURCES: readonly string[] = ['runs/approve', 'runs/retry'
 /**
  * What grants or reveals access, each a plural, which covers its sub-resources too: the roles and their bindings, the tokens, the
  * pairings and links, the session, the policy and a factory's access mode (`factories/access`), the audit record (`auditevents`,
- * which names every caller's token and what each wrote) and the folders of the machine's disk, which show what lies outside every
- * factory. Only the built-in `admin` role reaches them.
+ * which names every caller's token and what each wrote), the daemon's log (`daemon/log`, which shows the work of every factory, and
+ * whatever an error prints) and the folders of the machine's disk, which show what lies outside every factory. Only the built-in
+ * `admin` role reaches them.
  */
 export const ACCESS_RESOURCES: readonly string[] = [
   'roles',
@@ -379,6 +381,7 @@ export const ACCESS_RESOURCES: readonly string[] = [
   'policy',
   'factories/access',
   'auditevents',
+  'daemon/log',
   'folders',
 ];
 

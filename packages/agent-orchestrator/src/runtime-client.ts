@@ -2,8 +2,8 @@
  * The runtime client: the one file of the package that imports `agent-runtime`, a type included (`test/boundary.test.ts`), as a Go agent
  * SDK reaches its sandbox runtime through one file of its own. It creates the runtime — the harnesses and `engine()` — and names the
  * runtime's types the verbs use (`Engine`, `TaskView`, `TranscriptEvent`, `Usage`, `Denial`, `RefusedMove`, `HarnessQuota`,
- * `HeardQuota`, `QuotaLimit`, `nameFor`, `denialText`, `refusedText` and `lifecycleGraph`), which they import from here and never from
- * the runtime.
+ * `HeardQuota`, `QuotaLimit`, `nameFor`, `denialText`, `refusedText` and `lifecycleGraph`) and its bounded read of a file
+ * that grows (`filePage`), which they import from here and never from the runtime.
  *
  * It builds the runtime's `Engine` service (`agent-runtime`) once, changed in one verb: `file`, so that every task the orchestrator
  * files is `queued` and starts only once the runtime admits it under the ceiling `engine()` gives it. What the verbs do with the
@@ -209,6 +209,8 @@ export type { HarnessSignInState } from 'agent-runtime';
  * will not start a step whose server needs one. A harness it answers false for is shown its servers and never refused them.
  */
 export { signsInMcp } from 'agent-runtime';
+/** A bounded page of a file that keeps growing, by the lines and bytes asked: what the daemon's own log is read by (`daemonLog`). */
+export { filePage } from 'agent-runtime';
 
 /**
  * The allow rules the repository's own harness configuration grants a session started in it, as the harness reads them

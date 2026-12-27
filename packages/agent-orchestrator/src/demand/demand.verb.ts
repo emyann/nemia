@@ -6,7 +6,7 @@
  */
 import path from 'node:path';
 import { Effect, Schedule } from 'effect';
-import type { Standing } from '../daemon/daemon.ts';
+import type { Standing } from '../daemon/index.ts';
 import { tried } from '../runtime-client.ts';
 import {
   DAEMON_LOG,

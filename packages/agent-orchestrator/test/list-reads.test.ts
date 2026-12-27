@@ -113,6 +113,24 @@ test('a runs list is answered by queries of the runs table, and the page alone i
   assert.equal(plain.metadata.resourceVersion, String(await runtime.runPromise(keyspace.head)), "a list stands at the store's head");
 });
 
+test('a runs list among names answers those runs alone, with whatever else it is asked', async () => {
+  const among = async (names: readonly string[], query: Parameters<typeof runList>[0] = {}) =>
+    namesOf(await runtime.runPromise(runList({ ...query, names })));
+  const read = await runtime.runPromise(runList({ names: ['cccc', 'aaaa', 'dddd', 'none'] }));
+  assert.deepEqual(namesOf(read), ['aaaa', 'cccc'], 'a name no run has is left out');
+  assert.deepEqual(
+    read.unjudged?.map((one) => one.name),
+    ['dddd'],
+    'a run among them that does not read is named',
+  );
+  assert.deepEqual(await among([]), [], 'no name, no run');
+  assert.deepEqual(await among(['aaaa', 'bbbb'], { namespace: 'acme' }), ['bbbb']);
+  assert.deepEqual(await among(['aaaa', 'bbbb'], { labelSelector: ['factory=default'] }), ['aaaa']);
+  assert.deepEqual(await among(['aaaa', 'bbbb'], { fieldSelector: 'status.state=finished' }), ['aaaa']);
+  const paged = await runtime.runPromise(runList({ names: ['aaaa', 'cccc'], limit: 1 }));
+  assert.equal(paged.metadata.remainingItemCount, 1, 'what is left is counted among the names');
+});
+
 test("the watch of the runs is the runs table's: a status written is a change of the Run kind", async () => {
   const keyspace = await stored();
   const head = await runtime.runPromise(keyspace.head);

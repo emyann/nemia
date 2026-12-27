@@ -51,6 +51,7 @@ import { tasksIn } from '../../store-measure/served.ts';
 import { entriesIn, taskEntriesWritten, taskIdsIn, taskStoreOps } from '../../store-measure/test/store.ts';
 import { roundsRefusal } from '../../store-measure/rounds.ts';
 import { pageArgsOf } from '../../store-measure/page.ts';
+import { watchArgsOf, type WatchMeasure } from '../../store-measure/watch.ts';
 import {
   classOf,
   comparedWith,
@@ -73,6 +74,7 @@ const SERVED = path.join(import.meta.dirname, '..', '..', 'store-measure', 'serv
 const START = path.join(import.meta.dirname, '..', '..', 'store-measure', 'start.ts');
 const WARM = path.join(import.meta.dirname, '..', '..', 'store-measure', 'warm.ts');
 const SEED = path.join(import.meta.dirname, '..', '..', 'store-measure', 'seed.ts');
+const WATCH = path.join(import.meta.dirname, '..', '..', 'store-measure', 'watch.ts');
 const PAGE = path.join(import.meta.dirname, '..', '..', 'store-measure', 'page.ts');
 const PAGE_BASELINE = path.join(import.meta.dirname, '..', '..', 'store-measure', 'baselines', 'page1.json');
 const DAEMON = path.join(import.meta.dirname, '..', '..', 'store-measure', 'daemon.ts');
@@ -1262,6 +1264,45 @@ test("on a small seed the warm measure's daemon idles, starts probes and answers
     });
   assert.deepEqual(alive, [], 'no process of the copy is left running');
   assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
+});
+
+test('the watch measure refuses what it cannot be called with, exit 2, before it copies anything, and takes its defaults', () => {
+  const from = scratch('store-measure-watch-from-');
+  const stores = ['--from', from, '--engine', from];
+  for (const args of [
+    ['--bogus', 'x'],
+    [...stores, '--changes'],
+    [...stores, '--changes', '0'],
+    [...stores, '--longer', 'x'],
+    ['--from', path.join(from, 'not-there'), '--engine', from],
+  ])
+    assert.equal(typeof watchArgsOf(args, {}), 'string', `refused: ${args.join(' ')}`);
+  assert.deepEqual(watchArgsOf(stores, {}), { from, engine: from, changes: 10, longer: 0, json: undefined, compare: undefined });
+  const planted = path.join(scratch('store-measure-watch-planted-'), 'watch.json');
+  fs.writeFileSync(planted, '{}');
+  assert.equal(report([...stores, '--compare', planted], {}, false, WATCH).status, 2, 'a file that is no watch report');
+});
+
+test('on a small seed a change a watch of every run sends reads as many rows of runs as on a store with no finished run', () => {
+  const measured = (finished: number) => {
+    const { out } = seeded(finished, 2);
+    const tmp = scratch('store-measure-watch-tmp-');
+    const json = path.join(scratch('store-measure-watch-json-'), 'watch.json');
+    const stores = ['--from', path.join(out, 'wf'), '--engine', path.join(out, 'ae')];
+    const ran = report([...stores, '--changes', '2', '--json', json], { TMPDIR: tmp }, false, WATCH);
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
+    return JSON.parse(fs.readFileSync(json, 'utf8')) as WatchMeasure;
+  };
+  const many = measured(12);
+  const none = measured(0);
+  assert.deepEqual(many.counts, { finished: 12, open: 2 });
+  assert.ok('sent' in many.opened && many.opened.sent === 14, 'every run is sent as the watch opens');
+  assert.deepEqual(many.refusals, []);
+  assert.equal(none.change?.finished, null, 'no finished run to write to');
+  assert.ok((many.write.open?.rows.max ?? 0) > 0, 'the rows a write reads are counted');
+  assert.equal(many.change?.open?.rows.max, none.change?.open?.rows.max);
+  assert.equal(many.change?.finished?.rows.max, many.change?.open?.rows.max);
 });
 
 test('the page measure refuses what it cannot be called with, exit 2, before it seeds or builds anything, and takes its defaults', () => {

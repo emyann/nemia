@@ -12,7 +12,7 @@
  */
 import type { PlaceService } from '../place/place.store.ts';
 import { Clock, Effect, Schedule } from 'effect';
-import { daemonLine, type DaemonStanding } from '../daemon/daemon.ts';
+import { daemonLine, type DaemonStanding } from '../daemon/index.ts';
 import { timeoutWords, pausingWords, type Finishing, type Pause } from '../pause/pause.ts';
 import { Conflict, type Refusal } from '../refusal/refusal.ts';
 import { tried, type EngineService } from '../runtime-client.ts';

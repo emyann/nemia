@@ -6,7 +6,7 @@
  */
 import { Option, Schema } from 'effect';
 import { asListed, prefersMinimal, RETURN_MINIMAL } from 'objects';
-import type { Listed } from '../watch/watch.ts';
+import type { Listed } from '../watch/index.ts';
 
 /** Whether `json` is an object of a kind, which names its `kind` and its `metadata`. */
 const isObjectOfKind = (json: unknown) =>

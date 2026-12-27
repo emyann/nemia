@@ -9,8 +9,13 @@ import { outputPageIn, outputWindowOf, type OutputPageAsk } from '../../core/ind
 import { RunnerError } from '../error.ts';
 import type { RunnerOps } from '../seam.ts';
 
-/** The page `ask` asks of what `file` holds, its bytes read counted; `undefined` when there is no such file. */
-const pageIn = (file: string, ask: OutputPageAsk) => {
+/**
+ * The page `ask` asks of what `file` holds, its bytes read counted; `undefined` when there is no such file. Any file that keeps growing is
+ * read by it, a caller's own among them (`filePage`, the package's entry).
+ * @param file The path of the file.
+ * @param ask What the read asks: where from, and the most lines and bytes.
+ */
+export const filePage = (file: string, ask: OutputPageAsk) => {
   let fd: number;
   try {
     fd = fs.openSync(file, 'r');
@@ -38,6 +43,6 @@ const pageIn = (file: string, ask: OutputPageAsk) => {
 export const outputPageOf = (harness: string, fileOf: (name: string, stream: 'stdout' | 'stderr') => string) =>
   ((name, stream, ask) =>
     Effect.try({
-      try: () => pageIn(fileOf(name, stream), ask),
+      try: () => filePage(fileOf(name, stream), ask),
       catch: (cause) => new RunnerError({ verb: 'outputPage', message: `${harness}: ${String(cause)}` }),
     })) satisfies NonNullable<RunnerOps['outputPage']>;

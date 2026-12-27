@@ -5,6 +5,7 @@
  * orchestrator's CLI, and its old path's words and runner are deleted with the move. Pure.
  */
 import type { CommandWords } from './command.ts';
+import { DAEMON_WORDS } from './commands-daemon.ts';
 import { DEFINITION_WORDS } from './commands-definitions.ts';
 import { FACTORY_WORDS } from './commands-factories.ts';
 import { INBOX_WORDS } from './commands-inbox.ts';
@@ -25,6 +26,7 @@ const WORDS = [
   ...READ_WORDS,
   ...REPO_WORDS,
   ...PROGRAM_WORDS,
+  ...DAEMON_WORDS,
   ...REST_WORDS,
 ] as const;
 
@@ -44,5 +46,6 @@ export type FactoryCommand = (typeof FACTORY_WORDS)[number]['name'];
 export type DefinitionCommand = (typeof DEFINITION_WORDS)[number]['name'];
 export type ReadCommand = (typeof READ_WORDS)[number]['name'];
 export type RepoCommand = (typeof REPO_WORDS)[number]['name'];
+export type DaemonCommand = (typeof DAEMON_WORDS)[number]['name'];
 export type ProgramCommand = (typeof PROGRAM_WORDS)[number]['name'];
 export type RestCommand = (typeof REST_WORDS)[number]['name'];

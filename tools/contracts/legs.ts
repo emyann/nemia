@@ -55,6 +55,7 @@ export const ROOTS = [
   'apps/api/src/mcp',
   'apps/api/src/port.ts',
   'apps/api/src/server/renewal.ts',
+  'apps/api/src/watch/pages.ts',
   'apps/api/src/watch/watch.ts',
   'apps/cli/src',
   'apps/docs/src/repo-paths.ts',

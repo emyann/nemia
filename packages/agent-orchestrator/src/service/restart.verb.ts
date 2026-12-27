@@ -13,7 +13,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { Effect } from 'effect';
 import type { Args } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
-import { daemonLine } from '../daemon/daemon.ts';
+import { daemonLine } from '../daemon/index.ts';
 import { readPause } from '../pause/pause.store.ts';
 import { Conflict, NotFound } from '../refusal/refusal.ts';
 import { tried } from '../runtime-client.ts';

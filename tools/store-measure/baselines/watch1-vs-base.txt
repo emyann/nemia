@@ -1,0 +1,63 @@
+What a watch of every run (/api/runs?watch=true) costs, before and after it reads a change by the runs the change names.
+
+Taken with `node tools/store-measure/watch.ts --from <dir>/wf --engine <dir>/ae --json <file>`, 10 writes of each kind, on seeds of
+`seed.ts --finished 1000 --open 10` and `--finished 0 --open 10`; before on e35a2ee5e3, after on 22de6cf151. 1,000 finished runs is
+the most the operator lets a measure take on the server (seed2.txt).
+
+1. The seed as it is: watch1-base.json, watch1.json, watch1-open-only.json. Its page of 500 runs is within the api's answer bound (8 MiB).
+
+| | before | after | after, no finished run |
+|---|---|---|---|
+| finished runs, open runs | 1000, 10 | 1000, 10 | 0, 10 |
+| each run made longer by | 0 characters | 0 characters | 0 characters |
+| largest page of the list answered | 500 | 500 | 500 |
+| watch of every run | opened | opened | opened |
+| open: time to the BOOKMARK | 640 ms | 460 ms | 11 ms |
+| open: processor time | 675 ms | 580 ms | 29 ms |
+| open: runs sent | 1010 | 1010 | 10 |
+| open: sent | 7.6 MB | 7.6 MB | 0.0 MB |
+| open: heap at its peak | 261 MB | 227 MB | 152 MB |
+| a write to a run finished, no watch: rows of runs read | p50 1, max 1 | p50 1, max 1 | — |
+| a write to a run finished, no watch: processor time | p50 3.5 ms, max 4.4 ms | p50 4.3 ms, max 4.7 ms | — |
+| the same, watched: rows of runs read | p50 2024, max 2024 | p50 4, max 4 | — |
+| the same, watched: processor time | p50 692.4 ms, max 953.0 ms | p50 11.9 ms, max 194.1 ms | — |
+| the same, watched: time to its event | p50 1491 ms, max 1675 ms | p50 1011 ms, max 1032 ms | — |
+| the same, watched: sent | p50 7608 bytes, max 7608 bytes | p50 7608 bytes, max 7608 bytes | — |
+| a write to a run open, no watch: rows of runs read | p50 1, max 1 | p50 1, max 1 | p50 1, max 1 |
+| a write to a run open, no watch: processor time | p50 6.1 ms, max 18.0 ms | p50 5.4 ms, max 15.2 ms | p50 3.9 ms, max 6.2 ms |
+| the same, watched: rows of runs read | p50 2024, max 2024 | p50 4, max 4 | p50 4, max 4 |
+| the same, watched: processor time | p50 675.5 ms, max 726.6 ms | p50 8.7 ms, max 13.7 ms | p50 13.9 ms, max 20.2 ms |
+| the same, watched: time to its event | p50 1453 ms, max 1520 ms | p50 1009 ms, max 1041 ms | p50 1009 ms, max 1014 ms |
+| the same, watched: sent | p50 2363 bytes, max 2363 bytes | p50 2363 bytes, max 2363 bytes | p50 2358 bytes, max 2358 bytes |
+
+One change read 2024 rows of runs before, two for each run the store holds; it reads 4 after, with 1,000 finished runs or none. The write
+itself is in every figure. The time to an event is mostly the watch's beat of one second.
+
+2. The same seed, each run's brief 12,000 characters longer (`--longer 12000`), so a page of 500 is past the bound as on the server:
+watch1-long-base.json, watch1-long.json.
+
+| | before | after |
+|---|---|---|
+| finished runs, open runs | 1000, 10 | 1000, 10 |
+| each run made longer by | 12000 characters | 12000 characters |
+| largest page of the list answered | 200 | 200 |
+| watch of every run | refused 422 Invalid | opened |
+| open: time to the BOOKMARK | — | 721 ms |
+| open: processor time | — | 1021 ms |
+| open: runs sent | — | 1010 |
+| open: sent | — | 19.6 MB |
+| open: heap at its peak | — | 279 MB |
+| a write to a run finished, no watch: rows of runs read | p50 1, max 1 | p50 1, max 1 |
+| a write to a run finished, no watch: processor time | p50 4.2 ms, max 11.9 ms | p50 3.5 ms, max 10.2 ms |
+| the same, watched: rows of runs read | — | p50 4, max 4 |
+| the same, watched: processor time | — | p50 11.6 ms, max 186.6 ms |
+| the same, watched: time to its event | — | p50 1009 ms, max 1014 ms |
+| the same, watched: sent | — | p50 19608 bytes, max 19608 bytes |
+| a write to a run open, no watch: rows of runs read | p50 1, max 1 | p50 1, max 1 |
+| a write to a run open, no watch: processor time | p50 3.9 ms, max 8.2 ms | p50 3.4 ms, max 6.2 ms |
+| the same, watched: rows of runs read | — | p50 4, max 4 |
+| the same, watched: processor time | — | p50 9.0 ms, max 11.8 ms |
+| the same, watched: time to its event | — | p50 1009 ms, max 1010 ms |
+| the same, watched: sent | — | p50 2363 bytes, max 2363 bytes |
+
+The open costs one refused read of 500 runs before the page of 250 that fits, kept for the pages after it.

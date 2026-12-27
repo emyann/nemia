@@ -9,7 +9,7 @@
 import type { Context as RequestContext } from 'hono';
 import { isWatchedKind, kindRevisions, type WatchedKind } from 'agent-orchestrator';
 import type { ApiEnv } from '../layer.ts';
-import type { Listed } from '../watch/watch.ts';
+import type { Listed } from '../watch/index.ts';
 
 /** The kind a `<Kind>List` is of, where the keyspace watches it. */
 const watchedListOf = (kind: string | undefined) => {

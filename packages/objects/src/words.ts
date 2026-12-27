@@ -1273,6 +1273,7 @@ export const CAUSE_CODES = [
   'PersonOnly',
   'LinkLeaves',
   'AddOnMoved',
+  'AnswerTooLong',
 ] as const;
 
 /** One of `CAUSE_CODES`. */
@@ -1375,6 +1376,9 @@ export const WALL_NEED = 'wall';
 /** Whether the machine walls its sessions, or cannot (`missing`). */
 export const WALL_STATES = ['walls', 'missing'] as const;
 export type WallState = (typeof WALL_STATES)[number];
+
+/** Where the daemon's log is kept: systemd's journal, or a file. */
+export const DAEMON_LOG_SOURCES = ['journal', 'file'] as const;
 
 /** What a pause at once cuts: a step's session or its check. */
 export const INTERRUPT_KINDS = ['session', 'check'] as const;

@@ -9,7 +9,7 @@
  * 0.3.316 to 0.3.322 all but the first two, 0.3.322 to 0.3.323 all but the first three, and 0.3.323 to 0.3.325 every one again, and
  * 0.3.325 to 0.3.333 every one again, and 0.3.333 to 0.3.336 all but the first two (the earliest, 246-257 and 246, did not move),
  * and 0.3.336 to 0.3.337 all but the first three (246, 246-257 and 341 did not move), and 0.3.337 to 0.3.353 every one again,
- * and 0.3.353 to 0.3.354 all but the first three (259, 259-270 and 365 did not move).
+ * and 0.3.353 to 0.3.354 all but the first three (259, 259-270 and 365 did not move). 0.3.354 to 0.3.358 moved none.
  * A citation nobody can check rots into a line that says something else, and a reader who follows it is misled with no warning,
  * which is the same class of fault as a lock that fell behind a range. So each citation is named here with the identifier it stands
  * for, and the cited line — or, for a range, some line of it — must hold that identifier in the installed `sdk.d.ts`. A citation this

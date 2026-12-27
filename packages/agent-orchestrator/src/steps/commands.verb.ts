@@ -115,12 +115,11 @@ export type ConversationEvent = Effect.Success<ReturnType<Engine['transcript']>>
  * One read of the conversation of the task `task` — the current one of the step `step` of the run `id`, as the api resolved it — from
  * the cursor `after`, none for the start: the engine's events, and the cursor to read on from. Asked a `page`, the engine reads from the
  * engine's cursor `after` carries, and the page is cut of its read (`transcriptPaged`): `more` says events already said are left after it;
- * `Invalid` for a cursor, a count or a kind the page refuses, before the engine is asked. The port's tool reads the last 50 events where
- * its call asks neither `limit` nor `last`: an agent reads where a conversation is.
+ * `Invalid` for a cursor, a count or a kind the page refuses, before the engine is asked.
  */
 export const STEP_TRANSCRIPT: Command<{ events: ConversationEvent[]; cursor: string; more?: boolean }, StepTranscriptInput> = {
   name: 'step transcript',
-  served: [{ endpoint: 'steps.transcript', query: { last: '50' } }],
+  served: [{ endpoint: 'steps.transcript' }],
   usage: '<runId> <step>',
   help: ["a read of a step's conversation"],
   spec: stepSpec([], ['task', 'after', 'limit', 'last', 'kinds']),

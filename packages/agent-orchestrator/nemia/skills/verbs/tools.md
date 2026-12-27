@@ -836,7 +836,6 @@ Its arguments:
 - kinds (--kinds at a shell): The kinds of event to answer, comma-separated; every one where not given.
 
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-- On the port: Sends last=50 where the call gives no last: give it to ask otherwise.
 
 ## series
 

@@ -5348,7 +5348,8 @@ end, a retry, an approval, a condition. What a prune or the teardown writes is n
   force and no branch is deleted. What git ignores in it does not come back. `nemia doctor` counts the worktrees kept for unsaved work and their disk.
 - **Files left beside a worktree are kept.** What is in `worktrees/<id>` and in no worktree moves to `runs/<id>/artifacts/.beside-worktree/<time>/`
   once the place says no worktree is left there and no process works there (`keepBeside`, `src/record/files.store.ts`), and the message says so.
-  `nemia prune <id> --artifacts` removes them with the run's files.
+  `nemia prune <id> --artifacts` removes them with the run's files. Such a teardown marks nothing on the run, so a list reads that its folder is
+  gone (`onDisk.worktrees`) off the teardown, never off the status recorded before it.
 - **A run that waits is not in the daemon's memory.** Its row holds its last activity, what the last look found and when to look again, so it
   comes due by the clock. A look that finds a worktree kept is repeated after 10 minutes, or at once when the run is written: a merge on the base
   or a worktree a person cleaned writes nothing to the store.

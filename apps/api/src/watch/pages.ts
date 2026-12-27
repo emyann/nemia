@@ -3,10 +3,21 @@
  * answered (`pagesOf`). A page the api refuses for its length (`AnswerTooLong`, the app's bound on every answer) is asked again from the
  * same place at half as many objects (`objects`' `pageJudged`, the rule a client reads a whole list by too), and the size that fitted is
  * kept for the pages after it: so a watch holds on a store whose longest page is past the bound, and the bound holds on every page it
- * reads.
+ * reads. The watch's own headers go with each page, so one asked as a `Table` is answered the list's own table: each object is then read as
+ * its row, the metadata beside the cells being all a watch reads of an object (`Seen`).
  */
 import { Schema } from 'effect';
-import { AnyObjectList, type PageAnswered, pageJudged, pageRefusedAs, Status } from 'objects';
+import { AnyObjectList, type PageAnswered, pageJudged, pageRefusedAs, Status, Table, WatchedObject } from 'objects';
+import { acceptsTable } from '../objects/table.ts';
+
+/** A row of a list's `Table`: its cells, and the columns they are in the order of. */
+export type RowSeen = { readonly columns: Table['columnDefinitions']; readonly cells: Table['rows'][number]['cells'] };
+
+/** An object as a watch reads it off its list; where the list was asked as a `Table`, its metadata alone and the row it prints as. */
+export type Seen = { readonly object: WatchedObject; readonly row?: RowSeen };
+
+/** What a page of a list holds: its objects, and the rows of a `Table` that carry no object. */
+type PageSeen = { readonly items: readonly Seen[]; readonly unnamed: readonly RowSeen[] };
 
 /** A refusal of the api as a reader takes it. */
 const statusIn = Schema.decodeUnknownOption(Status);
@@ -19,9 +30,33 @@ const answeredAs = async (answer: Response) => {
   return (read._tag === 'Some' ? pageRefusedAs(read.value) : 'refused') satisfies PageAnswered;
 };
 
+/**
+ * What `table` holds: each row that carries an object as that object with its row, and the rows that carry none.
+ * @param table A page of a list as a `Table`.
+ */
+export const rowsSeen = ({ columnDefinitions: columns, rows }: Table) =>
+  ({
+    items: rows.flatMap(({ cells, object }) =>
+      object === undefined ? [] : [{ object: Schema.decodeUnknownSync(WatchedObject)(object), row: { columns, cells } }],
+    ),
+    unnamed: rows.flatMap(({ cells, object }) => (object === undefined ? [{ columns, cells }] : [])),
+  }) satisfies PageSeen;
+
+/** The page `body` holds, a `Table` where one was asked, and the `continue` it ends on. */
+const pageSeen = (body: unknown, table: boolean) => {
+  if (table) {
+    const read = Schema.decodeUnknownSync(Table)(body);
+    return { page: rowsSeen(read) satisfies PageSeen as PageSeen, after: continueOf(read.metadata) };
+  }
+  const read = Schema.decodeUnknownSync(AnyObjectList)(body);
+  return {
+    page: { items: read.items.map((object) => ({ object })), unnamed: [] } satisfies PageSeen as PageSeen,
+    after: continueOf(read.metadata),
+  };
+};
+
 /** The `continue` of a list's answer, where more of it is left. */
-const continueOf = (list: AnyObjectList) => {
-  const metadata = list.metadata;
+const continueOf = (metadata: unknown) => {
   if (typeof metadata !== 'object' || metadata === null || !('continue' in metadata)) return undefined;
   return typeof metadata.continue === 'string' && metadata.continue !== '' ? metadata.continue : undefined;
 };
@@ -47,9 +82,10 @@ export const pageAsked = (url: URL, limit: number, after: string | undefined, he
  * @param list What answers a page's request.
  * @param url The list's URL, its selectors in it.
  * @param most How many objects the first page asks.
- * @param headers The headers of the watch's own request, its token among them.
+ * @param headers The headers of the watch's own request, its token among them, and whether it asks a `Table`.
  */
 export async function* pagesOf(list: (request: Request) => Response | Promise<Response>, url: URL, most: number, headers: Headers) {
+  const table = acceptsTable(headers.get('accept') ?? undefined);
   let limit = most;
   let after: string | undefined;
   for (;;) {
@@ -61,9 +97,9 @@ export async function* pagesOf(list: (request: Request) => Response | Promise<Re
       limit = judged.limit;
       continue;
     }
-    const read = Schema.decodeUnknownSync(AnyObjectList)(await answer.json());
-    yield { kind: read.kind, items: read.items };
-    after = continueOf(read);
+    const seen = pageSeen(await answer.json(), table);
+    yield seen.page;
+    after = seen.after;
     if (after === undefined) return undefined;
   }
 }

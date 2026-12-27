@@ -1,7 +1,7 @@
 /**
  * The durable half of the measurement of SSE under HttpApi (its numbers and verdict in docs/, named in apps/api/CLAUDE.md): the
  * watch's events served by an HttpApi endpoint whose success is `HttpApiSchema.StreamSse({ data: watchEventOf(WatchedObject) })`
- * frame byte for byte as the Hono route writes them (`frameOf`, watch.ts), so moving the watch under HttpApi changes no client; an
+ * frame byte for byte as the Hono route writes them (`frameOf`, frames.ts), so moving the watch under HttpApi changes no client; an
  * abort of the HttpApi stream ends its fiber; and `OpenApi.fromApi` documents the endpoint's answer as `text/event-stream`.
  */
 import '../../test/harness.ts';
@@ -13,7 +13,7 @@ import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, 
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { API_VERSION, WatchedObject, watchEventOf } from 'objects';
-import { frameOf } from './watch.ts';
+import { frameOf } from './frames.ts';
 
 const WatchEvent = watchEventOf(WatchedObject);
 

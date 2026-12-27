@@ -57,9 +57,9 @@ export class ApiConfig extends Context.Service<ApiConfig, { readonly env: NodeJS
  * last read (`said`), the series' days read (`series`, the package's `SeriesMemo`), and `records`, one memo per read that wants a little
  * of every run (the package's `RecordMemo`, keyed by the run's stamp alone): the factories' schedules, the pause's current tasks and a
  * step's recent runs (a summary of each run, not the run); and when each repository's base branch was last fetched (`fetches`, the
- * package's `FetchMemo`); and where a watch last ended at an object too long to answer (`tooLong`, by its list's path and query the
- * `continue` the object stands after, `stillTooLong` in watch/watch.ts). One for an app, built with its runtime (`live`), so an app over
- * another engine starts with none. A cache: nothing is decided by it.
+ * package's `FetchMemo`); and where a watch last ended at an object too long to answer (`tooLong`, by its list's path and query, and
+ * whether a `Table` was asked, the `continue` the object stands after, `stillTooLong` in watch/watch.ts). One for an app, built with its
+ * runtime (`live`), so an app over another engine starts with none. A cache: nothing is decided by it.
  */
 export class ReadMemo extends Context.Service<
   ReadMemo,

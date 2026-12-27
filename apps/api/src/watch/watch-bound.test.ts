@@ -2,8 +2,8 @@
  * The watches of the runs on a store whose full list is past the app's answer bound (`AnswerBound`), which refuses the list 422. A watch
  * of every run answers all the same, reading shorter pages, and reads a change by the runs it names; one run longer than the bound by
  * itself refuses the watch, before a stream or, where only the stream could meet it, on the next watch. And the watch narrowed to the
- * runs not finished (`?watch=true&fieldSelector=status.state!%3Dfinished`), which a run that finishes leaves DELETED. Each bound is
- * measured from the store's own answers.
+ * runs not finished (`?watch=true&fieldSelector=status.state!%3Dfinished`), which a run that finishes leaves DELETED. Asked as a
+ * `Table`, the same watch sends a row for each object, read at the same cost. Each bound is measured from the store's own answers.
  */
 import { root } from '../../test/harness.ts';
 import { test, vi, type TestContext } from 'vitest';
@@ -14,7 +14,7 @@ import { StatementSync } from 'node:sqlite';
 import { Effect, Layer, Schema } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { dropRun, dropRunStatus, keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
-import { Status, WatchedObject, watchEventOf } from 'objects';
+import { PartialObjectMetadata, Status, Table, TABLE_ACCEPT, WatchedObject, watchEventOf } from 'objects';
 import { AnswerBound, Beats } from '../layer.ts';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 import { until, type Waiter } from '../../test/waits.ts';
@@ -25,6 +25,8 @@ const standIn = eachTest(testEngine);
 const engine = () => engineFor(standIn());
 const WatchEvent = watchEventOf(WatchedObject);
 type WatchEvent = typeof WatchEvent.Type;
+const TableEvent = watchEventOf(Table);
+type TableEvent = typeof TableEvent.Type;
 
 /** An instant `m` minutes into the fixtures' hour. */
 const at = (m: number) => new Date(Date.UTC(2026, 9, 4, 10, m)).toISOString();
@@ -46,8 +48,8 @@ function journalled(taskId: string, from: string, end?: { to: string; closeout: 
     });
 }
 
-/** A folder run of one step, created at `created`, briefed `brief`. */
-function aRun(id: string, created: string, brief = `List ${id}.`) {
+/** A folder run of one step, created at `created`, briefed `brief`, its steps kept under `stepsFiles` where given. */
+function aRun(id: string, created: string, brief = `List ${id}.`, stepsFiles?: Record<string, string>) {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
   plantRun(
     root,
@@ -59,7 +61,7 @@ function aRun(id: string, created: string, brief = `List ${id}.`) {
       brief,
       createdAt: created,
       workflowDir: path.join(root, 'no-such-workflow'),
-      stepsFiles: keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'codex', workspace: 'folder' }]),
+      stepsFiles: stepsFiles ?? keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'codex', workspace: 'folder' }]),
       steps: { write: { taskId: `${id}-write` } },
     }),
   );
@@ -91,12 +93,18 @@ const measured = async (app: ReturnType<typeof appOver>, address: string) => {
   return (await res.text()).length;
 };
 
-/** A watch opened on `url`: each event as it arrives, and the abort that ends it. */
-async function watch(t: Waiter, app: ReturnType<typeof appOver>, url: string) {
+/** A watch opened on `url` with `headers`: each event as it arrives, read by `decoded`, and the abort that ends it. */
+async function watchedAs<E>(
+  t: Waiter,
+  app: ReturnType<typeof appOver>,
+  url: string,
+  headers: Record<string, string>,
+  decoded: (data: unknown) => E,
+) {
   const gone = new AbortController();
-  const res = await app.request(url, { signal: gone.signal });
+  const res = await app.request(url, { signal: gone.signal, headers });
   assert.equal(res.status, 200, url);
-  const events: WatchEvent[] = [];
+  const events: E[] = [];
   const reader = res.body?.getReader();
   assert.ok(reader, 'the stream has a body');
   const decoder = new TextDecoder();
@@ -115,7 +123,7 @@ async function watch(t: Waiter, app: ReturnType<typeof appOver>, url: string) {
           .filter((l) => l.startsWith('data:'))
           .map((l) => l.slice(5).trimStart())
           .join('\n');
-        if (data !== '') events.push(Schema.decodeUnknownSync(WatchEvent)(JSON.parse(data)));
+        if (data !== '') events.push(decoded(JSON.parse(data)));
       }
     }
   })();
@@ -127,8 +135,29 @@ async function watch(t: Waiter, app: ReturnType<typeof appOver>, url: string) {
   return { events, stop, read, wait: (ok: () => boolean, what: string) => until(t, ok, what, { everyMs: 20 }) };
 }
 
+/** A watch of the objects of `url`. */
+const watch = (t: Waiter, app: ReturnType<typeof appOver>, url: string) => watchedAs(t, app, url, {}, Schema.decodeUnknownSync(WatchEvent));
+
+/** A watch of `url` asked as a `Table`. */
+const watchTable = (t: Waiter, app: ReturnType<typeof appOver>, url: string) =>
+  watchedAs(t, app, url, { accept: TABLE_ACCEPT }, Schema.decodeUnknownSync(TableEvent));
+
+/** What an event of a `Table` watch says: its type, and the name its one row's object carries, `—` for a row of no object. */
+const rowSaid = (e: TableEvent) => {
+  if (e.type === 'BOOKMARK') return `BOOKMARK ${e.object.kind}`;
+  assert.equal(e.object.rows.length, 1, 'one row an event');
+  const object = e.object.rows[0]?.object;
+  return `${e.type} ${object === undefined ? '—' : Schema.decodeUnknownSync(PartialObjectMetadata)(object).metadata.name}`;
+};
+
+/** The cells of the row of the event that says `said` (`rowSaid`), or undefined where none came yet. */
+const cellsOf = (events: readonly TableEvent[], said: string) => {
+  const event = events.find((e) => rowSaid(e) === said);
+  return event === undefined || event.type === 'BOOKMARK' ? undefined : event.object.rows[0]?.cells;
+};
+
 /** The events a watch sent before its first BOOKMARK. */
-const stateOf = (events: readonly WatchEvent[]) =>
+const stateOf = <E extends { readonly type: string }>(events: readonly E[]) =>
   events.slice(
     0,
     events.findIndex((e) => e.type === 'BOOKMARK'),
@@ -215,17 +244,20 @@ test('a watch of every run from a revision answers on a store past the bound, an
   }
 });
 
+/** Writes a label of the run `id` through the api. */
+const labels = (app: ReturnType<typeof appOver>, id: string) => async (edit: string) => {
+  const res = await app.request(`/api/namespaces/default/runs/${id}/labels`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ labels: [edit] }),
+  });
+  assert.equal(res.status, 200, await res.text());
+};
+
 test('a run relabelled out of the selector of a watch is read by its name, kept out by the selector, and arrives DELETED', async (t: TestContext &
   Waiter) => {
   const app = bounded(await twoRuns());
-  const label = async (edit: string) => {
-    const res = await app.request('/api/namespaces/default/runs/b-asks/labels', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ labels: [edit] }),
-    });
-    assert.equal(res.status, 200, await res.text());
-  };
+  const label = labels(app, 'b-asks');
   await label('team=core');
   const w = await watch(t, app, '/api/runs?watch=true&labelSelector=team%3Dcore');
   try {
@@ -337,4 +369,87 @@ test('a watch of the runs not finished answers on a store whose full list is pas
   } finally {
     await w.stop();
   }
+});
+
+test('a watch of every run asked as a Table sends each run ADDED as its row, the columns once, then a run that finishes MODIFIED, read by its name', async (t: TestContext &
+  Waiter) => {
+  const app = bounded(await twoRuns());
+  const w = await watchTable(t, app, '/api/runs?watch=true');
+  try {
+    await w.wait(() => w.events.some((e) => e.type === 'BOOKMARK'), 'the first BOOKMARK');
+    assert.deepEqual(w.events.map(rowSaid), [...EVERY.map((id) => `ADDED ${id}`), 'BOOKMARK Run']);
+    const before = cellsOf(w.events, 'ADDED b-moves');
+    const read = statusesRead(t);
+    await finishes(app, 'b-moves');
+    await w.wait(() => w.events.some((e) => rowSaid(e) === 'MODIFIED b-moves'), 'b-moves MODIFIED');
+    assert.deepEqual([...new Set(read())], ['b-moves'], 'the change is read by the run it names, no other status decoded');
+    const columns = w.events.map((e) => (e.type === 'BOOKMARK' ? 0 : e.object.columnDefinitions.length));
+    const after = cellsOf(w.events, 'MODIFIED b-moves');
+    assert.equal(before?.length, columns[0], 'a cell for each column of the first event');
+    assert.equal(after?.length, columns[0]);
+    assert.notDeepEqual(after, before, 'its row says it finished');
+    assert.ok((columns[0] ?? 0) > 0, 'the first event says the columns');
+    assert.ok(
+      columns.slice(1).every((n) => n === 0),
+      'and no event after it',
+    );
+  } finally {
+    await w.stop();
+  }
+});
+
+test('a run relabelled out of the selector of a watch asked as a Table arrives DELETED, its metadata with no cells', async (t: TestContext &
+  Waiter) => {
+  const app = bounded(await twoRuns());
+  const label = labels(app, 'b-asks');
+  await label('team=core');
+  const w = await watchTable(t, app, '/api/runs?watch=true&labelSelector=team%3Dcore');
+  try {
+    await w.wait(() => w.events.some((e) => e.type === 'BOOKMARK'), 'the first BOOKMARK');
+    assert.deepEqual(stateOf(w.events).map(rowSaid), ['ADDED b-asks']);
+    await label('team-');
+    await finishes(app, 'b-moves');
+    await w.wait(() => w.events.some((e) => rowSaid(e) === 'DELETED b-asks'), 'b-asks DELETED');
+    assert.deepEqual(cellsOf(w.events, 'DELETED b-asks'), []);
+  } finally {
+    await w.stop();
+  }
+});
+
+test('a run that could not be judged is a row of no object in the first state of a watch asked as a Table, and nothing in a watch of the runs', async (t: TestContext &
+  Waiter) => {
+  aRun('b-lost', at(1), 'Lose it.', { write: 'f'.repeat(64) });
+  t.onTestFinished(() => {
+    dropRun(root, 'b-lost');
+    dropRunStatus(root, 'b-lost');
+  });
+  const app = bounded(Number.MAX_SAFE_INTEGER);
+  const rows = await watchTable(t, app, '/api/runs?watch=true');
+  const runs = await watch(t, app, '/api/runs?watch=true');
+  try {
+    await rows.wait(() => rows.events.some((e) => e.type === 'BOOKMARK'), 'the first BOOKMARK of the rows');
+    await runs.wait(() => runs.events.some((e) => e.type === 'BOOKMARK'), 'the first BOOKMARK of the runs');
+    assert.deepEqual(stateOf(rows.events).map(rowSaid), [...EVERY.map((id) => `ADDED ${id}`), 'ADDED —']);
+    assert.equal(cellsOf(rows.events, 'ADDED —')?.[0], 'b-lost', 'its row names it');
+    assert.deepEqual(stateOf(runs.events).map(name), EVERY);
+  } finally {
+    await rows.stop();
+    await runs.stop();
+  }
+});
+
+test('a watch asked as a Table leaves where a watch of the runs ended at a run too long, which is refused 422 still', async (t: TestContext &
+  Waiter) => {
+  const bound = await twoRuns();
+  longRun(t, 'b-long', bound);
+  const app = bounded(bound);
+  const ended = await watch(t, app, '/api/runs?watch=true');
+  await ended.read;
+  const rows = await watchTable(t, app, '/api/runs?watch=true');
+  try {
+    await rows.wait(() => rows.events.some((e) => e.type === 'BOOKMARK'), 'the first BOOKMARK of the rows, short enough each');
+  } finally {
+    await rows.stop();
+  }
+  assert.equal((await app.request('/api/runs?watch=true')).status, 422);
 });

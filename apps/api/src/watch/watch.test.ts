@@ -6,9 +6,9 @@
  * DELETED; the runs of a store holding one watched, plain and namespaced, from a revision as any other kind (its status record moved
  * sends the run once, MODIFIED); a fieldSelector
  * of the runs' state kept on every read, a run waiting sent no MODIFIED for its clock alone and approved out of waiting DELETED; every
- * GET list of the `Api` watchable; the watch's query refused before any stream; the feed's reader let go when the request is aborted; and
- * the Event list's watch resumed from a `resourceVersion` (a page's, or the last event's), sent no state, its refusals 400, 410 and 422.
- * The beats are shortened (`Beats.feed`, `Beats.watch`), never waited out.
+ * GET list of the `Api` watchable, and as a `Table` where it answers one; the watch's query refused before any
+ * stream; the feed's reader let go when the request is aborted; and the Event list's watch resumed from a `resourceVersion` (a page's, or
+ * the last event's), sent no state, its refusals 400, 410 and 422. The beats are shortened (`Beats.feed`, `Beats.watch`), never waited out.
  */
 import { root } from '../../test/harness.ts';
 import { passed, passing } from '../../test/passed.ts';
@@ -19,11 +19,12 @@ import path from 'node:path';
 import { Effect, Layer, Metric, Schema } from 'effect';
 import { FEED_FOLLOWERS, feedCursorText, type KindChange } from 'agent-orchestrator';
 import { feedEnd, taskJournalWritten } from 'agent-orchestrator/testing';
-import { TABLE_ACCEPT, WatchedObject, watchEventOf, type Status } from 'objects';
+import { Table, TABLE_ACCEPT, WatchedObject, watchEventOf, type Status } from 'objects';
 import { appOf, liveOf } from '../app.ts';
 import { ENDPOINTS } from '../objects/endpoints.ts';
 import { Beats } from '../layer.ts';
 import { framesOfChanges, WatchPage } from './watch.ts';
+import { framer } from './frames.ts';
 import { sentKeys } from './sent.ts';
 import { plantAppliedFactory } from '../../test/applied-factory.ts';
 import { until, type Waiter } from '../../test/waits.ts';
@@ -65,13 +66,19 @@ const card = (name: string, labels: Record<string, string> = {}) => {
 card('w-1', { team: 'core' });
 card('w-2', { team: 'infra' });
 
-/** A watch opened on `url`: each event as it arrives, read off the stream, and the abort that ends it. */
-async function watch(t: Waiter, url: string, over: { request: typeof app.request } = app) {
+/** A watch opened on `url` with `headers`: each event as it arrives, read off the stream by `decoded`, and the abort that ends it. */
+async function watchedAs<E extends { readonly type: string }>(
+  t: Waiter,
+  url: string,
+  over: { request: typeof app.request },
+  headers: Record<string, string>,
+  decoded: (data: unknown) => E,
+) {
   const gone = new AbortController();
-  const res = await over.request(url, { signal: gone.signal });
+  const res = await over.request(url, { signal: gone.signal, headers });
   assert.equal(res.status, 200, url);
   assert.match(res.headers.get('content-type') ?? '', /text\/event-stream/, `${url} answers a stream`);
-  const events: WatchEvent[] = [];
+  const events: E[] = [];
   const reader = res.body?.getReader();
   assert.ok(reader, 'the stream has a body');
   const decoder = new TextDecoder();
@@ -90,7 +97,7 @@ async function watch(t: Waiter, url: string, over: { request: typeof app.request
           .filter((l) => l.startsWith('data:'))
           .map((l) => l.slice(5).trimStart())
           .join('\n');
-        if (data !== '') events.push(Schema.decodeUnknownSync(WatchEvent)(JSON.parse(data)));
+        if (data !== '') events.push(decoded(JSON.parse(data)));
       }
     }
   })();
@@ -108,6 +115,18 @@ async function watch(t: Waiter, url: string, over: { request: typeof app.request
   };
   return { events, initial, stop };
 }
+
+/** A watch of the objects of `url`. */
+const watch = (t: Waiter, url: string, over: { request: typeof app.request } = app) =>
+  watchedAs(t, url, over, {}, Schema.decodeUnknownSync(WatchEvent));
+
+/** A watch of `url` asked as a `Table`. */
+const watchTable = (t: Waiter, url: string) =>
+  watchedAs(t, url, app, { accept: TABLE_ACCEPT }, Schema.decodeUnknownSync(watchEventOf(Table)));
+
+/** The objects the rows of a `Table` watch's `events` carry. */
+const rowObjects = (events: Awaited<ReturnType<typeof watchTable>>['events']) =>
+  events.flatMap((e) => (e.type === 'BOOKMARK' ? [] : e.object.rows.map((row) => Schema.decodeUnknownSync(WatchedObject)(row.object))));
 
 const named = (e: WatchEvent) => (e.type === 'BOOKMARK' ? '' : e.object.metadata.name);
 const changes = (events: readonly WatchEvent[], name: string) => events.filter((e) => named(e) === name).map((e) => e.type);
@@ -435,16 +454,18 @@ test('a watch of the runs that owe a duty sends a run ADDED when it is asked, an
 });
 
 test('a MODIFIED of a run the watcher was never sent is sent ADDED by a watch opened from its state, and MODIFIED by one resumed from a revision or for a run it was sent', () => {
-  const run = {
+  const object = {
     apiVersion: 'nemia/v1',
     kind: 'Run',
     metadata: { name: 'r-entered', namespace: 'default', creationTimestamp: new Date(0).toISOString(), resourceVersion: '7' },
   } as unknown as WatchedObject;
-  const read = { kind: 'Run', versions: [], objects: new Map([['default/r-entered', run]]), at: 7 };
+  const read = { versions: [], objects: new Map([['default/r-entered', { object }]]), unnamed: [], at: 7 };
   const change: KindChange = { namespace: 'default', name: 'r-entered', change: 'MODIFIED', revision: 7, standing: true, was: null };
   const filter = { whole: false, heldBefore: () => null };
   const sent = (known: string[], holdsAll: boolean) =>
-    framesOfChanges('Run', 5, [change], read, sentKeys(known), holdsAll, filter).map((f) => (JSON.parse(f.data) as { type: string }).type);
+    framesOfChanges('Run', 5, [change], read, sentKeys(known), holdsAll, filter, framer(false)).map(
+      (f) => (JSON.parse(f.data) as { type: string }).type,
+    );
   assert.deepEqual(sent([], true), ['ADDED'], 'the run comes into the selection of a watch that holds all it was sent');
   assert.deepEqual(sent([], false), ['MODIFIED'], 'a watch resumed from a revision cannot say its watcher never held it');
   assert.deepEqual(sent(['default/r-entered'], true), ['MODIFIED'], 'a run the watcher was sent is modified');
@@ -493,7 +514,7 @@ test('a watch of the runs from a revision past the head is refused 400, and one 
   assert.equal(expired.status, 410);
 });
 
-test('the watch refuses watch=yes, and limit or continue beside watch=true, with 400 before any stream, a Table asked with 406; an unknown namespace is the list own refusal', async () => {
+test('the watch refuses watch=yes, and limit or continue beside watch=true, with 400 before any stream, a Table asked of a list that answers none with 406; an unknown namespace is the list own refusal', async () => {
   const causes = (body: unknown) => body as { reason: string; details?: { causes?: unknown } };
   for (const [query, field] of [
     ['watch=yes', 'query.watch'],
@@ -511,11 +532,9 @@ test('the watch refuses watch=yes, and limit or continue beside watch=true, with
       query,
     );
   }
-  for (const url of ['/api/cards?watch=true', '/api/runs?watch=true']) {
-    const res = await app.request(url, { headers: { accept: TABLE_ACCEPT } });
-    assert.equal(res.status, 406, `${url} asked as a Table: refused, never a stream of rows`);
-    assert.equal(causes(await res.json()).reason, 'NotAcceptable', url);
-  }
+  const rows = await app.request('/api/auditevents?watch=true', { headers: { accept: TABLE_ACCEPT } });
+  assert.equal(rows.status, 406);
+  assert.equal(causes(await rows.json()).reason, 'NotAcceptable');
   const plain = await app.request('/api/namespaces/nowhere/hires');
   const watched = await app.request('/api/namespaces/nowhere/hires?watch=true');
   assert.notEqual(plain.status, 200);
@@ -544,11 +563,11 @@ test('aborting a watch lets its feed reader go', async (t) => {
  */
 const collections = ENDPOINTS.filter(
   (e) => e.method === 'GET' && e.path !== '/api' && e.path !== '/api/auditevents' && e.kinds.some((k) => k.endsWith('List')),
-).map((e) => e.path.replace(':namespace', 'default').replace(':name', 'sdlc'));
+).map((e) => ({ url: e.path.replace(':namespace', 'default').replace(':name', 'sdlc'), table: e.kinds.includes('Table') }));
 
 test('every list the Api serves answers ?watch=true with its objects ADDED, then a BOOKMARK of its kind', async (t) => {
   assert.ok(collections.length >= 15, `${collections.length} lists found`);
-  for (const url of collections) {
+  for (const { url } of collections) {
     const plain = await app.request(url);
     assert.equal(plain.status, 200, `${url} lists`);
     const list = (await plain.json()) as { kind: string };
@@ -564,6 +583,33 @@ test('every list the Api serves answers ?watch=true with its objects ADDED, then
       assert.equal(bookmark?.object.kind, kind, `${url}: the BOOKMARK names ${kind}`);
     } finally {
       await w.stop();
+    }
+  }
+});
+
+test('every list that answers a Table sends, watched as one, a row for each object its watch sends, then a BOOKMARK of its kind', async (t) => {
+  const tables = collections.filter(({ table }) => table);
+  assert.ok(tables.length >= 15, `${tables.length} lists that answer a Table found`);
+  for (const { url } of tables) {
+    const objects = await watch(t, `${url}?watch=true`);
+    const rows = await watchTable(t, `${url}?watch=true`);
+    try {
+      const sent = (await objects.initial()).flatMap((e) => (e.type === 'BOOKMARK' ? [] : [e.object.metadata]));
+      const initial = await rows.initial();
+      assert.deepEqual(
+        rowObjects(initial).map(({ metadata }) => `${metadata.namespace ?? ''}/${metadata.name}`),
+        sent.map(({ namespace, name }) => `${namespace ?? ''}/${name}`),
+        `${url}: a row for each object`,
+      );
+      const [first] = initial;
+      if (first !== undefined && first.type !== 'BOOKMARK')
+        assert.equal(first.object.rows[0]?.cells.length, first.object.columnDefinitions.length, `${url}: a cell for each column`);
+      const kindOf = (events: readonly { type: string; object: { kind: string } }[]) =>
+        events.find((e) => e.type === 'BOOKMARK')?.object.kind;
+      assert.equal(kindOf(rows.events), kindOf(objects.events), `${url}: the BOOKMARK of an object watch`);
+    } finally {
+      await objects.stop();
+      await rows.stop();
     }
   }
 });
@@ -595,6 +641,19 @@ test('a watch of the events sends each as ADDED, then a BOOKMARK, then each line
       ['ADDED ev-1', 'ADDED ev-2', 'ADDED ev-3', 'ADDED ev-4'],
       'each line once, in the order written',
     );
+  } finally {
+    await w.stop();
+  }
+});
+
+test('a watch of the events asked as a Table sends each line the tick writes as the row a page prints of it', async (t) => {
+  const w = await watchTable(t, '/api/events?watch=true');
+  try {
+    await w.initial();
+    const before = w.events.length;
+    fs.appendFileSync(feed, runLine('tb-1', 'mill'));
+    const rows = () => w.events.slice(before).flatMap((e) => (e.type === 'BOOKMARK' ? [] : e.object.rows));
+    await waitFor(t, () => rows().some(({ cells }) => cells.some((cell) => String(cell).endsWith('/tb-1'))), 'the row of tb-1');
   } finally {
     await w.stop();
   }

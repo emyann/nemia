@@ -106,7 +106,6 @@ type ListQuery = {
   readonly labelSelector?: string | readonly string[];
   readonly selector?: string | readonly string[];
   readonly fieldSelector?: string;
-  readonly watch?: string;
 };
 
 /**
@@ -173,9 +172,9 @@ const workflowsPaged = async (s: Served, items: RunList['items']) => {
  * A page of the runs of `namespace` (every run for none) the query asks for, `?selector=` read as `?labelSelector=`: a limit, a token or a
  * selector the package refuses is its `Invalid`, a 422. `?fieldSelector=status.state…` or `status.outcome…` asks the board's list by a
  * field (`runList`). A watch reading what changed keeps the page to the runs it names (`ListedNames`). Each run is served fitted to the
- * `Run` (`fittedList`). Asked for a `Table` (`wantsTable`), the page's table (`runTable`), the orchestrator's columns and cells; never on
- * a watch, whose events carry the runs themselves. Else each run says what its sessions at work hold of the machine now (`runInUse`), and
- * a finished run of a list asked by a field where its workflow's page is (`workflowsPaged`), which neither a table nor a watch carries.
+ * `Run` (`fittedList`). Asked for a `Table` (`wantsTable`), the page's table (`runTable`), the orchestrator's columns and cells, which
+ * a watch asked as one reads its rows off. Else each run says what its sessions at work hold of the machine now (`runInUse`), and
+ * a finished run of a list asked by a field where its workflow's page is (`workflowsPaged`), which a table does not carry.
  */
 const page = (namespace: string | undefined, query: ListQuery) =>
   Effect.gen(function* () {
@@ -193,7 +192,6 @@ const page = (namespace: string | undefined, query: ListQuery) =>
       ),
     );
     const listed = fittedList(read);
-    if (query.watch === 'true') return listed;
     if (yield* wantsTable) return runTable(listed);
     const items = yield* answered((s) => s.inRequest(Effect.forEach(listed.items, (run) => runInUse(run))));
     return { ...listed, items: yield* answered((s) => workflowsPaged(s, items)) } satisfies RunList;

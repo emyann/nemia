@@ -291,9 +291,10 @@ export default {
 
       await goto(page, `/runs/${LAYERED.unfrozen}`);
       const whole = await sectionOf(page, 'write');
+      const spec = await openFold(whole, 'spec');
       await expectVisible(
-        whole.locator('[data-markdown]:not([data-told] *)', { hasText: LAYERED.folderSays }),
-        'a record that froze no layers still draws its body',
+        spec.locator('[data-markdown]:not([data-told] *)', { hasText: LAYERED.folderSays }),
+        'a record that froze no layers still draws its body, in its spec',
       );
       await expectCount(whole.locator('[data-layer]'), 0, 'and no layer, since none was frozen');
       await settled(page);

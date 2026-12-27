@@ -383,7 +383,8 @@ function Shown({ files, shown, onShow, onward, read, markdown, head, action, tak
       ref={keys}
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- no stop of the Tab key: a dialog's focus is put here, for its keys
       tabIndex={takesFocus ? -1 : undefined}
-      className="flex flex-col gap-3 outline-hidden"
+      data-hears-keys
+      className="group/keys flex flex-col gap-3 outline-hidden"
       onKeyDown={keyed}
     >
       {(head !== undefined || pairs) && (

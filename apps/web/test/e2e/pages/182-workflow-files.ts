@@ -68,11 +68,19 @@ export default {
       await expectVisible(dev.getByText('Press a node to open its file.'), 'and the map caption');
       await expectVisible(dev.locator('section[aria-label="WORKFLOW.md"]'), 'WORKFLOW.md is open first');
       await expectCount(dev.locator('[data-graph-mark] [data-tile][aria-pressed="true"]'), 0, 'the map marks no node for WORKFLOW.md');
-      await expectTexts(
-        tree.locator('[data-file-row] [data-file-name]'),
-        ['WORKFLOW.md', 'implement.md', 'implementer.md', 'review.md', 'review.schema.json', `${FILER}.md`, `${FILER}.schema.json`],
-        'the tree lists WORKFLOW.md, then each node with the files it uses',
-      );
+      const listed = [
+        'WORKFLOW.md',
+        'implement.md',
+        'implementer.md',
+        'review.md',
+        'review.schema.json',
+        `${FILER}.md`,
+        `${FILER}.schema.json`,
+      ];
+      const names = tree.locator('[data-file-row] [data-file-name]');
+      await expectCount(names, listed.length, 'the tree lists WORKFLOW.md, then each node with the files it uses');
+      const titles = await names.evaluateAll((all) => all.map((one) => one.getAttribute('title')));
+      if (titles.join() !== listed.join()) throw new Refused(`the tree lists ${listed.join()} in that order: it lists ${titles.join()}`);
 
       await tree.locator('[data-file-row="review.md"]').click();
       await addressHas(page, 'file', 'review.md');

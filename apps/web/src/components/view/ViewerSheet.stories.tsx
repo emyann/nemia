@@ -42,11 +42,30 @@ export const OpenedWide: Story = {
   },
 };
 
-/** A file chosen in the tree: a text takes the picture's place in the reader, the address follows, and the tree marks it. */
+/**
+ * A file chosen in the tree: the address follows, and the tree marks it. A picture or a pair takes the focus into its frame, so the
+ * arrows and B work at once, and the keys are said only while it has it; a text takes the picture's place in the reader.
+ */
 export const Chosen: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const sheet = await sheetOpen();
     await compared(sheet);
+    await userEvent.click(within(sheet).getByRole('row', { name: /^inbox-narrow\.png/ }));
+    await waitFor(() => expect(lineOf(sheet)).toHaveTextContent('02/04 inbox-narrow.png'));
+    await waitFor(() => expect(sheet.querySelector('[data-files-frame]')).toContainElement(document.activeElement as HTMLElement));
+    await expect(within(sheet).getByText('change')).toBeVisible();
+    await userEvent.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(lineOf(sheet)).toHaveTextContent('01/04 page-at-rest'));
+    await userEvent.click(within(sheet).getByRole('row', { name: /^page-at-rest-after\.png/ }));
+    await waitFor(() => expect(address(canvasElement)).toContain('page-at-rest-after.png'));
+    await compared(sheet);
+    await waitFor(() => expect(sheet.querySelector('[data-files-frame]')).toContainElement(document.activeElement as HTMLElement));
+    await userEvent.keyboard('b');
+    await waitFor(() => expect(within(sheet).getByRole('radio', { name: 'Blink' })).toBeChecked());
+    within(sheet)
+      .getByRole('row', { name: /^page-at-rest-after\.png/ })
+      .focus();
+    await waitFor(() => expect(within(sheet).getByText('change')).not.toBeVisible());
     await userEvent.click(within(sheet).getByRole('row', { name: /^notes\.md/ }));
     await waitFor(() => expect(within(sheet).getByRole('region', { name: 'notes.md' })).toBeVisible());
     await waitFor(() => expect(address(canvasElement)).toContain(`view=${STEP.name}/notes.md`));

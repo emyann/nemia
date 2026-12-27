@@ -125,7 +125,7 @@ export const Idle: Story = {
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     await waitFor(() => expect(canvasElement.querySelector('[data-plate-head]')).not.toBeNull());
-    await expect(canvasElement.querySelector('[data-plate-head]')?.textContent).toBe(`Specagents/${AGENT}.md`);
+    await expect(canvasElement.querySelector('[data-plate-head] [data-file-name]')).toHaveAttribute('title', `agents/${AGENT}.md`);
     await expect(page.getByText('Opus 5.5')).toBeVisible();
     await expect(page.getByText('How hard it thinks per turn')).toHaveAttribute('title', 'How hard it thinks per turn');
     const levelAt = (row: string) => canvasElement.querySelector(`[data-plate-row="${row}"] [data-level]`)?.getAttribute('aria-label');

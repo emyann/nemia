@@ -8,6 +8,7 @@ import { fileKey, stepFilesOf, type PartGave as Gave, type PartSize } from '@/li
 import { Artifacts, FileChips } from '../../run/Artifacts';
 import { CloseoutDigest } from '../../closeout/CloseoutDigest';
 import { Fold } from './Fold';
+import { FileName } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
 
 /** A value on one line: a string as it is, anything else as its JSON. */
@@ -18,18 +19,24 @@ function First({ gave }: { gave: Gave }) {
   const field = gave.fields.find((f) => f.given);
   const file = gave.files[0];
   const value = gave.values[0];
-  const said = field
-    ? `${field.name}: ${lineOf(field.value)}`
-    : file
-      ? fileKey(file)
-      : value
-        ? `${value.name}: ${value.value}`
-        : gave.fields[0]
-          ? `${gave.fields[0].name}: —`
-          : null;
+  const said = field ? (
+    `${field.name}: ${lineOf(field.value)}`
+  ) : file ? (
+    <FileName name={fileKey(file)} />
+  ) : value ? (
+    `${value.name}: ${value.value}`
+  ) : gave.fields[0] ? (
+    `${gave.fields[0].name}: —`
+  ) : null;
   if (said === null) return null;
   return (
-    <Body size="small" colorRole="on-surface-variant" data-part-gave="S" title={said} className="truncate font-mono">
+    <Body
+      size="small"
+      colorRole="on-surface-variant"
+      data-part-gave="S"
+      title={typeof said === 'string' ? said : undefined}
+      className="truncate font-mono"
+    >
       {said}
     </Body>
   );

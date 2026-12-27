@@ -20,6 +20,9 @@ type Story = StoryObj<typeof TryAgent>;
 const FILED = { ...RUN, status: { ...RUN.status, steps: RUN.status.steps.map((step) => ({ ...step, taskId: 't-1' })) } };
 const TRY_READS = [...RUN_READS.slice(1), [runObjectQuery(RUN.metadata.name).queryKey, FILED]] as const;
 
+/** The same, the step having written nothing. */
+const EMPTY = { ...FILED, status: { ...FILED.status, steps: FILED.status.steps.map((step) => ({ ...step, files: [] })) } };
+
 /** Never tried: Try it held until a brief is written, no run of it read. */
 export const NoBrief: Story = {
   tags: ['network'],
@@ -48,6 +51,21 @@ export const Files: Story = {
     const files = await onceDrawn(canvasElement, () => canvasElement.querySelector<HTMLElement>('[data-try-files]'));
     await expect(within(files).getByRole('link', { name: 'notes.md · 8.9 KB' })).toBeVisible();
     await expect(files.querySelector('[data-opens-view="notes.md"]')).not.toBeNull();
+  },
+};
+
+/** A try that has written no file: its folder said empty. */
+export const EmptyFolder: Story = {
+  render: () => (
+    <QueryClientProvider client={seeded([...RUN_READS.slice(1), [runObjectQuery(RUN.metadata.name).queryKey, EMPTY]])}>
+      <div style={{ width: 480 }}>
+        <TryRun id={RUN.metadata.name} />
+      </div>
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const files = await onceDrawn(canvasElement, () => canvasElement.querySelector<HTMLElement>('[data-try-files]'));
+    await expect(files).toHaveTextContent('Its folder is empty.');
   },
 };
 

@@ -54,10 +54,11 @@ export const Wide: Story = {
     const tree = canvasElement.querySelector<HTMLElement>('[data-file-tree]')!;
     await expect(tree).toBeVisible();
     await expect(canvasElement.querySelector('[data-file-picker]')).not.toBeVisible();
-    const names = [...tree.querySelectorAll('[data-file-name]')].map((name) => name.textContent);
+    const names = [...tree.querySelectorAll('[data-file-name]')].map((name) => name.getAttribute('title'));
     await expect(names).toEqual(ROWS.map((row) => row.name));
     const words = [...tree.querySelectorAll('[data-file-word]')].map((word) => word.textContent);
     await expect(words).toEqual(['step', 'output', 'hired', 'output', 'step', 'output']);
+    await expect(within(tree).getAllByRole('row', { name: /draft\.schema\.json/ })).toHaveLength(2);
     await userEvent.click(within(tree).getByRole('row', { name: /review\.md/ }));
     await expect(args.onOpen).toHaveBeenCalledWith('review.md');
     await expect(tree.querySelector('[data-file-row="review.md"]')).toHaveAttribute('aria-selected', 'true');
@@ -189,6 +190,7 @@ export const FoldersNarrow: Story = {
     const options = await within(document.body).findAllByRole('option');
     await expect(options).toHaveLength(5);
     await expect(options[2]).toHaveTextContent('shots/narrow · 20 KB');
+    await expect(options[1]).toHaveAccessibleName(/the-files-of-a-step-opened-wide-dark\.png/);
     const long = options[1].querySelector('[data-file-name]')!.lastElementChild!;
     await expect(long).toHaveTextContent('e-dark.png');
     await expect(long.getBoundingClientRect().right).toBeLessThanOrEqual(options[1].getBoundingClientRect().right);

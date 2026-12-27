@@ -4,7 +4,7 @@
  * as `runFileOpens` says. Another file chosen, in the tree, by the strip or by an arrow, takes the address's place, so Back still closes
  * the sheet. Loaded when a file is opened, so no page's first load holds it; the sheet around it is `ViewerSheet`.
  */
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { StepArtifact } from '@/lib/api/tries';
 import { extensionOf, languageOf, treeWordOf } from '@/lib/fileForms';
@@ -48,10 +48,17 @@ export function ViewedFile({ run, step: name, path }: { run: string; step: strin
 
 /**
  * The tree of the step's files and the file that is open, side by side, the tree in a box of its own that scrolls; one over the other
- * where the sheet is narrow, and one file alone with no tree.
+ * where the sheet is narrow, and one file alone with no tree. A picture chosen in the tree gives its frame the focus, so the frame's keys
+ * work at once: as it is drawn, and again as the press ends, since a row is chosen as it is pressed and takes the focus after that.
  */
 function Opened({ step, files, path, file }: { step: string; files: readonly StepArtifact[]; path: string; file: StepArtifact }) {
   const navigate = useNavigate();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const place = useRef<HTMLDivElement>(null);
+  const hear = () => place.current?.querySelector<HTMLElement>('[data-hears-keys]')?.focus({ preventScroll: true });
+  useEffect(() => {
+    if (chosen === path) hear();
+  }, [chosen, path]);
   const show = (to: string) =>
     void navigate({
       to: '.',
@@ -68,13 +75,27 @@ function Opened({ step, files, path, file }: { step: string; files: readonly Ste
   if (files.length < 2) return opened;
   return (
     <div className="grid gap-6 @3xl/viewer:grid-cols-[20rem_minmax(0,1fr)] @5xl/viewer:grid-cols-[22rem_minmax(0,1fr)]">
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a row's press end */}
       <div
         data-viewer-files
+        onClickCapture={(event) => {
+          if (event.target instanceof Element && event.target.closest('[data-file-row]')?.getAttribute('data-file-row') === path) hear();
+        }}
         className="min-w-0 @3xl/viewer:sticky @3xl/viewer:top-0 @3xl/viewer:max-h-[calc(100dvh-7rem)] @3xl/viewer:self-start @3xl/viewer:overflow-y-auto"
       >
-        <FileTree label={`Files of ${step}`} rows={runFileRows(files)} selected={path} onOpen={show} />
+        <FileTree
+          label={`Files of ${step}`}
+          rows={runFileRows(files)}
+          selected={path}
+          onOpen={(to) => {
+            setChosen(to);
+            show(to);
+          }}
+        />
       </div>
-      <div className="min-w-0">{opened}</div>
+      <div ref={place} className="min-w-0">
+        {opened}
+      </div>
     </div>
   );
 }
@@ -163,10 +184,19 @@ function Key({ children }: { children: ReactNode }) {
   );
 }
 
-/** What the keys do, where there is room to say it: the arrows with `several` files, B on a `pair`, and Escape. */
+/**
+ * What the keys do, where there is room to say it and while the frame has the focus, so hears them: the arrows with `several` files, B on
+ * a `pair`, and Escape.
+ */
 function Hints({ several, pair }: { several: boolean; pair: boolean }) {
   return (
-    <Body size="medium" component="div" colorRole="on-surface-variant" data-key-hints className="hidden items-center gap-4 @xl/files:flex">
+    <Body
+      size="medium"
+      component="div"
+      colorRole="on-surface-variant"
+      data-key-hints
+      className="invisible hidden items-center gap-4 group-focus-within/keys:visible @xl/files:flex"
+    >
       {several && (
         <span className="flex items-center gap-1.5">
           <Key>←</Key>

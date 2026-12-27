@@ -6,7 +6,8 @@ import { compared, holds, lineOf } from '../../../.storybook/filesFrame';
 import { CHANGES, EVERY_KIND, HANDED_BY, HANDED_TEXTS, LONG_NAMED } from '../../../.storybook/fixtures/handed';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { atRest, standing } from '../../../.storybook/play';
-import { Artifacts, FileChips } from './Artifacts';
+import { Body } from '@/components/ui/ds';
+import { Artifacts, FileChips, FolderLine } from './Artifacts';
 
 type Args = Parameters<typeof Artifacts>[0] & { width: number };
 
@@ -99,6 +100,27 @@ export const LongChip: Story = {
       /s-dark\.png · 178\.2 KB$/,
     );
     await holds(placeOf(canvasElement));
+  },
+};
+
+/** A step's folder on one line: how many files it has and their size, with Open, which opens the viewer; and an empty one, said so. */
+export const Folder: Story = {
+  args: { width: 360 },
+  render: ({ width, artifacts, ...of }) => (
+    <Body size="medium" component="div" style={{ width, padding: 16 }} data-place className="space-y-4">
+      <div data-folder="files">
+        <FolderLine files={artifacts} {...of} />
+      </div>
+      <div data-folder="empty">
+        <FolderLine files={[]} {...of} />
+      </div>
+    </Body>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-folder="files"]')).toHaveTextContent(`Its folder: ${EVERY_KIND.length} files`);
+    await expect(within(canvasElement).getByRole('link', { name: 'Open' })).toHaveAttribute('href', expect.stringContaining('view=design'));
+    await expect(canvasElement.querySelector('[data-folder="empty"]')).toHaveTextContent('Its folder is empty.');
+    atRest();
   },
 };
 

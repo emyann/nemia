@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { NetworkIcon } from 'lucide-react';
 import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Body, Button, Label, Skeleton, Tag, Title } from '@/components/ui/ds';
-import { CopyId, CutFrame, CutTag, Level, Reading, SectionHead, Sticker } from '@/components/look';
+import { CopyId, CutFrame, CutTag, FileName, Level, Reading, SectionHead, Sticker } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { agentQuery, readAgent } from '@/lib/api/agents';
 import { openRows } from '@/lib/factory';
@@ -269,8 +269,8 @@ function Spec({ agent }: { agent: Listing }) {
             <Label size="medium" component="h2" className="m-0 uppercase">
               Spec
             </Label>
-            <Body size="small" component="span" className="truncate font-mono">
-              agents/{agent.name}.md
+            <Body size="small" component="span" className="flex min-w-0 font-mono">
+              <FileName name={`agents/${agent.name}.md`} />
             </Body>
           </div>
           <dl data-plate className="m-0">

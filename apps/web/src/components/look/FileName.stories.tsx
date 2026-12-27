@@ -35,7 +35,8 @@ export const Cut: Story = {
   play: async ({ canvasElement }) => {
     const name = canvasElement.querySelector<HTMLElement>('[data-file-name]')!;
     await expect(name).toHaveAttribute('title', '1-files-tab-intake-read.png');
-    const head = name.firstElementChild!;
+    await expect(name.firstElementChild).toHaveTextContent(/^1-files-tab-intake-read\.png$/);
+    const head = name.children[1];
     await expect(head.scrollWidth).toBeGreaterThan(head.clientWidth);
     const tail = name.lastElementChild as HTMLElement;
     await expect(tail).toHaveTextContent('e-read.png');
@@ -67,6 +68,19 @@ export const OnAChip: Story = {
     const chip = within(canvasElement).getByRole('link', { name: 'the-files-of-a-step-dark.png · 48 KB' });
     await expect(chip.getBoundingClientRect().width).toBeLessThanOrEqual(200);
     await expect(within(chip).getByText('· 48 KB').getBoundingClientRect().right).toBeLessThanOrEqual(chip.getBoundingClientRect().right);
+    await settled(canvasElement);
+  },
+};
+
+/** A path whose folder has a dot in its name: that dot starts no extension, so the head still gives way and nothing leaves the box. */
+export const APath: Story = {
+  args: { name: 'packages/web/v1.2/generated/fixtures/Makefile' },
+  play: async ({ canvasElement }) => {
+    const name = canvasElement.querySelector<HTMLElement>('[data-file-name]')!;
+    await expect(name.lastElementChild).toHaveTextContent('kefile');
+    await expect(name.lastElementChild!.getBoundingClientRect().right).toBeLessThanOrEqual(
+      name.parentElement!.getBoundingClientRect().right,
+    );
     await settled(canvasElement);
   },
 };

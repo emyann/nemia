@@ -2288,6 +2288,15 @@ test("a step's part draws its slots by its size: on the node its head, what it a
   assert.match(card, /data-step-card="true"/, "the modal's card keeps its mark");
 });
 
+test('on the node, a file a step gave first is cut in its middle and said whole', async () => {
+  const { PartGave } = await import('../src/components/step/part/PartGave.tsx');
+  const run = atItsGate(planCloseout);
+  const path = 'shots/the-files-of-a-step-opened-wide-dark.png';
+  const gave = { thing: null, consumers: [], fields: [], files: [{ path }], values: [], unnamed: 0 };
+  const html = await routedWith(createElement(PartGave, { run, step: run.steps[0], gave, size: 'S' }));
+  assert.match(html, new RegExp(`<span data-file-name="true" title="${path}"`));
+});
+
 test('Check offers a fold that reads all its check printed where the check was filed, and none where it was not', async () => {
   const { Check } = await import('../src/components/step/Facts.tsx');
   const check = {

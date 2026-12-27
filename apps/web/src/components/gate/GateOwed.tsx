@@ -164,16 +164,19 @@ function useJudging({ files: { items }, answers, onAnswers }: Owed) {
     onAnswers({ drafts, writing: [...others(writing, path), ...open] });
   };
 
+  const onwardFrom = (path: string) => {
+    const to = fileNext(
+      order.map((one) => one !== path && said(one) === undefined),
+      order.indexOf(path),
+    );
+    return to === null ? undefined : order[to];
+  };
+
   const say = (path: string, answer: Answer, words: string) => {
     const file = items.find((one) => one.path === path);
     if (!file || !onAnswers) return;
-    const next = { drafts: [...others(drafts, path), { path, content: file.content, answer, words }], writing: others(writing, path) };
-    onAnswers(next);
-    const to = fileNext(
-      order.map((one) => said(one, answersStanding(next)) === undefined),
-      order.indexOf(path),
-    );
-    const goes = (to === null ? undefined : order[to]) ?? path;
+    onAnswers({ drafts: [...others(drafts, path), { path, content: file.content, answer, words }], writing: others(writing, path) });
+    const goes = onwardFrom(path) ?? path;
     if (placeOf(goes) === IN_FRAME) setPicked(goes);
     focusOn(placeOf(goes), placeOf(goes) === placeOf(path) ? answer : 'accept');
   };
@@ -193,7 +196,8 @@ function useJudging({ files: { items }, answers, onAnswers }: Owed) {
     onWords: (words: string | null) => write(path, words),
     onSay: (answer: Answer, words: string) => say(path, answer, words),
   });
-  return { section, framed, chips, left, free, shown, show: setPicked, said, answering, acceptAll };
+  const onward = shown && onAnswers ? onwardFrom(shown.id) : undefined;
+  return { section, framed, chips, left, free, shown, onward, show: setPicked, said, answering, acceptAll };
 }
 
 /** What a plate says of an answer. */
@@ -231,7 +235,7 @@ function OwedRow({ path, url, says, children }: { path: string; url: string; say
  * @param props.onAnswers Told both each time one changes; null for a viewer who may not answer, who sees the files alone.
  */
 export function GateOwed({ files, answers, onAnswers }: Owed) {
-  const { section, framed, chips, left, free, shown, show, said, answering, acceptAll } = useJudging({ files, answers, onAnswers });
+  const { section, framed, chips, left, free, shown, onward, show, said, answering, acceptAll } = useJudging({ files, answers, onAnswers });
   const read = useFileRead(shown);
   const marked = framed.map((file) => {
     const draft = said(file.id);
@@ -264,6 +268,7 @@ export function GateOwed({ files, answers, onAnswers }: Owed) {
             files={marked}
             shown={shown.id}
             onShow={show}
+            onward={onward}
             read={read}
             markdown={(source) => <Markdown>{source}</Markdown>}
             others={[]}

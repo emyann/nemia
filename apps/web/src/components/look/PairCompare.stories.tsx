@@ -33,6 +33,7 @@ const meta: Meta<typeof PairCompare> = {
     name: 'inbox',
     before: PAGE_BEFORE,
     after: PAGE_PICTURE,
+    fetchPriority: 'high',
     compared: { mode: 'wipe', side: 'before' },
     onCompared: fn(),
     onRead: fn(),

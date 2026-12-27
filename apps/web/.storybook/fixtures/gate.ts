@@ -365,6 +365,39 @@ export const OWED = {
   }),
 };
 
+/** Where the api serves the `n`th of many changed pictures, at one of the gate's two commits. */
+const manyAt = (path: string, at: 'a1b2' | 'b2c3') => `/api/runs/r-1/steps/design/gate/files/${encodeURIComponent(path)}?at=${at}`;
+
+/**
+ * `count` modified pictures in `folder`, each at addresses of its own: a folder a story, since a picture the page has drawn once is not
+ * asked for again.
+ */
+export const owedMany = (count: number, folder: string) =>
+  owed(
+    ...Array.from({ length: count }, (_, i) => {
+      const path = `${folder}/page-${String(i + 1).padStart(3, '0')}.png`;
+      return owedFile(path, { before: manyAt(path, 'a1b2'), after: manyAt(path, 'b2c3') });
+    }),
+  );
+
+/** The pictures a story asked of its gate since it began: those asked whole and those asked as thumbnails, each by its file's name. */
+export const picturesAsked = { whole: new Set<string>(), thumbnails: new Set<string>() };
+
+/** Forgets what a story before asked. */
+export const forgetPictures = () => {
+  picturesAsked.whole.clear();
+  picturesAsked.thumbnails.clear();
+};
+
+/** The api's answer to each picture of `owedMany`, which `picturesAsked` keeps: a before without its last card, an after with it. */
+export const picturesHandler = http.get<{ file: string }>('/api/runs/r-1/steps/design/gate/files/:file', ({ params: { file }, request }) => {
+  const asked = new URL(request.url).searchParams;
+  const before = asked.get('at') === 'a1b2';
+  (asked.get('as') === 'thumbnail' ? picturesAsked.thumbnails : picturesAsked.whole).add(`${file} ${before ? 'before' : 'after'}`);
+  const picture = before ? PAGE_BEFORE : PAGE_PICTURE;
+  return new HttpResponse(decodeURIComponent(picture.slice(picture.indexOf(',') + 1)), { headers: { 'content-type': 'image/svg+xml' } });
+});
+
 /** What a story's gate asks: each is none unless it is given, and its step's closeout is the plain one. */
 export type GateAsks = {
   closeout?: StepCloseout;

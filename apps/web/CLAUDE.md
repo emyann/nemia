@@ -530,6 +530,10 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   left, which file comes next, what the press waits on and sends, and whether the viewer may answer are `lib/gateOwed.ts`, proved by
   `contracts/gate-owed.contract.ts`. The answers are drafts in the page (`lib/useFileAnswers.ts`), each held to the content it was given
   for, and only the gate's press sends them, whole: a decline whose words are still being written leaves its file unanswered; a viewer who may not answer is drawn the files with no answer, press or words.
+- A plate of the files strip reads `thumb`, the small picture the api makes of a file (`?as=thumbnail`, `lib/thumbnail.ts`), and only once
+  it has stayed near view. `FilesFrame` reads the picture shown once it has stayed too, then holds that of the file to come hidden
+  (`data-ahead`; the gate says which by `onward`): a test that finds a pair or
+  a picture in the frame means the one outside it.
 - A step her message links to (`/runs/<run>?step=<step>`, read by `broughtOf` in `lib/stepLink.ts`) is drawn under her words by
   `components/nemia/chat/ChatBrought.tsx` from the run's page's own parts, never a copy: `Gate`, Decide's `AnswerRow`, `Continue`,
   `SentAsk`. Which one is `broughtPart` (`lib/brought.ts`, proved by `contracts/brought.contract.ts`), off the run's page's own reads.

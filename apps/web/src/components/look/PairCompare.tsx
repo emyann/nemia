@@ -40,11 +40,22 @@ const fitted = ({ width, height }: PictureSize) =>
     aspectRatio: `${width} / ${height}`,
   }) satisfies CSSProperties;
 
-/** The shape held in the frame while what it shows is read. */
-function Awaited({ name }: { name: string }) {
+/** When a picture is asked for among the page's others: the one shown first, one still to come after them. */
+type FetchPriority = 'high' | 'low';
+
+/**
+ * The shape held in the frame while what it shows is read, which says so in words, since a person may look at it for seconds.
+ * @param props.name The name of the file awaited.
+ */
+export function Awaited({ name }: { name: string }) {
   return (
     <Reading label={`Reading ${name}…`} className="absolute inset-0">
       <Skeleton className="my-0 h-full w-full" />
+      <span aria-hidden="true" className="absolute inset-0 grid place-items-center p-2">
+        <Body size="medium" component="span" className="text-center">
+          Reading picture…
+        </Body>
+      </span>
     </Reading>
   );
 }
@@ -64,9 +75,20 @@ function Unread({ children }: { children: string }) {
  * One picture, whole.
  * @param props.name The file's name, which the picture is called by.
  * @param props.src Where it is read from.
+ * @param props.fetchPriority When it is asked for among the page's other pictures.
  * @param props.onEnd Told its own size once it is read, or null where it could not be.
  */
-export function WholePicture({ name, src, onEnd }: { name: string; src: string; onEnd: (size: PictureSize | null) => void }) {
+export function WholePicture({
+  name,
+  src,
+  fetchPriority,
+  onEnd,
+}: {
+  name: string;
+  src: string;
+  fetchPriority: FetchPriority;
+  onEnd: (size: PictureSize | null) => void;
+}) {
   const [ended, setEnded] = useState<{ src: string; size: PictureSize | null } | null>(null);
   const read = ended?.src === src ? ended : null;
   if (read?.size === null) return <Unread>This picture could not be read.</Unread>;
@@ -78,6 +100,7 @@ export function WholePicture({ name, src, onEnd }: { name: string; src: string; 
           <Picture
             src={src}
             alt={name}
+            fetchPriority={fetchPriority}
             className="w-full"
             onEnd={(size) => {
               setEnded({ src, size });
@@ -100,6 +123,8 @@ type PairCompareProps = {
   before: string;
   /** Where the after is read from. */
   after: string;
+  /** When the two are asked for among the page's other pictures: the pair shown first, one still to come after them. */
+  fetchPriority: FetchPriority;
   /** How the two are compared: by the line that wipes, side by side, or one in the other's place. */
   compared: Compared;
   /** Told how they are compared after a press on the picture Blink shows. */
@@ -181,6 +206,7 @@ function PairPicture({
   side,
   name,
   src,
+  fetchPriority,
   own,
   box,
   apart,
@@ -191,6 +217,7 @@ function PairPicture({
   side: PairSide;
   name: string;
   src: string;
+  fetchPriority: FetchPriority;
   /** Its own size, once read. */
   own: PictureSize | null | undefined;
   /** The box the two share. */
@@ -206,7 +233,7 @@ function PairPicture({
     <div className={cn(CELL, apart ? APART[side] : 'inset-0', hidden && 'invisible')}>
       <div style={{ ...(box && fitted(box)), clipPath: clip }}>
         <div data-pair-side={side} style={{ width: own && box ? `${(100 * own.width) / box.width}%` : undefined }}>
-          <Picture src={src} alt={`${name}, ${side}`} className="w-full" onEnd={onEnd} />
+          <Picture src={src} alt={`${name}, ${side}`} fetchPriority={fetchPriority} className="w-full" onEnd={onEnd} />
         </div>
       </div>
     </div>
@@ -293,7 +320,7 @@ function BlinkPress({
 }
 
 /** One pair, whose reads and line start again with another. */
-function Pair({ name, before, after, compared, onCompared, onRead }: PairCompareProps) {
+function Pair({ name, before, after, fetchPriority, compared, onCompared, onRead }: PairCompareProps) {
   const [sizes, setSizes] = useState<Partial<Record<PairSide, PictureSize | null>>>({});
   const [line, setLine] = useState(MIDDLE);
   const [held, setHeld] = useState(false);
@@ -324,6 +351,7 @@ function Pair({ name, before, after, compared, onCompared, onRead }: PairCompare
             side={side}
             name={name}
             src={side === 'before' ? before : after}
+            fetchPriority={fetchPriority}
             own={sizes[side]}
             box={box}
             apart={mode === 'side'}

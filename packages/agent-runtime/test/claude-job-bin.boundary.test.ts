@@ -18,7 +18,7 @@
  *   result, so only the bin's own end of it leaves), and goes on where Claude Code says a continued session runs without it, with no
  *   reason word, its words on stderr;
  * - a session Claude Code refuses to start for the updated Consumer Terms leaves 1 with the reason in words that say what to do (a
- *   stand-in that, as Claude Code 2.1.354 does, writes the startup result only under `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`, then exits 1).
+ *   stand-in that, as Claude Code 2.1.358 does, writes the startup result only under `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`, then exits 1).
  *
  * A boundary test: real processes, the bin's and the Claude Code the SDK spawns for it, and nothing of either stood in for.
  */

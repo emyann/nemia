@@ -112,9 +112,9 @@ the orchestrator's code holds a fact today, it is named beside it.
   a task's `env` laid under it and the telemetry, never over (`test/telemetry.test.ts`):
   measured on 2.1.289, `run_in_background` is ignored and the call runs in the foreground, a bare 130 s call completes (cut at 120 s
   with background tasks off alone, moved to the background with neither), and a shell `&` still detaches, its `$!` alive to `kill -0`.
-- **An action auto mode could not check ends the run in error from SDK 0.3.337** (its changelog; `CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR` read in `sdk.mjs` and the bundle): `query()` then throws. `CLAUDE_JOB_ENV` sets the opt-out, so a session whose check never ran or gave no verdict has the call refused and goes on, as on 0.3.336, and a task cannot unset it. The result's `permission_denials` entry of such a call carries `auto_mode_unchecked`, which the runtime reads as `Denial.unchecked` (`src/harness/claude/unchecked.ts`); the live `permission_denied` event has no such field (`sdk.d.ts` of 0.3.354), so a refusal seen while a session works reads as judged until its result. Not measured: a step's session is not signed in.
+- **An action auto mode could not check ends the run in error from SDK 0.3.337** (its changelog; `CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR` read in `sdk.mjs` and the bundle): `query()` then throws. `CLAUDE_JOB_ENV` sets the opt-out, so a session whose check never ran or gave no verdict has the call refused and goes on, as on 0.3.336, and a task cannot unset it. The result's `permission_denials` entry of such a call carries `auto_mode_unchecked`, which the runtime reads as `Denial.unchecked` (`src/harness/claude/unchecked.ts`); the live `permission_denied` event has no such field (`sdk.d.ts` of 0.3.358), so a refusal seen while a session works reads as judged until its result. Not measured: a step's session is not signed in.
 - **A session Claude Code refuses to start says why on a result of its own only where the host sets
-  `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`** (2.1.337, read in its bundle again on 2.1.353 and 2.1.354): without it, every reason but `org_config_required_unavailable`,
+  `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`** (2.1.337, read in its bundle again on 2.1.353, 2.1.354 and 2.1.358): without it, every reason but `org_config_required_unavailable`,
   `org_config_refused`, `config_file_invalid` and `org_signin_ended` ends on stderr alone, which the SDK does not hand on. `CLAUDE_JOB_ENV`
   sets it, and a job ends with the reason in words on stderr (`startupRefusalOf`, `src/harness/claude/startup-failure.ts`). The updated
   Consumer Terms unanswered (`consumer_terms_review_in_terminal`, `consumer_terms_accept_on_web`, SDK 0.3.334) refuse every start of the
@@ -179,6 +179,12 @@ the orchestrator's code holds a fact today, it is named beside it.
   `claude-opus-5-5` or `claude-sonnet-5-5` is unlisted on this harness. 0.3.354 is the first SDK whose Claude Code knows the two 5.6
   ids; 0.3.353's bundle names neither. The `init` line of a signed-in session and the owner's own CLI on 2.1.354 are the operator's to
   record.
+  Measured again on **SDK 0.3.358, Claude Code 2.1.358, 2026-12-27**, by `bin/ae-claude-job.ts` on the SDK's own binary, with an empty
+  `CLAUDE_CONFIG_DIR` and none of the session's `CLAUDE_*` and `AE_*` variables: still `claude-opus-5-6` (`sdk-0.3.358-init.json`,
+  `claude_code_version` 2.1.358, printed unsigned, the job then ended on "Not logged in"), and `claudeStreamOutput` read that stdout as
+  `ranOn` `claude-opus-5-6` and `harnessVersion` 2.1.358 (`sdk-0.3.358-recorded.json`). The models it lists and their aliases are those of
+  0.3.354 (`sdk-0.3.358-models.json`). The type files are byte for byte 0.3.354's, and `sdk.mjs` differs in its version alone. A signed-in
+  session and the owner's own CLI on 2.1.358 are the operator's to record.
 - **Auto-compact's default window changed in Claude Code 2.1.334** (SDK 0.3.334, from its changelog, not measured here): per model, it is
   near 400K on most current 1M models (rolling out), where it was the model's whole window. A task that carries `contextTokens` is
   unaffected, since the runtime always sets `autoCompactWindow`; a task with none gets the new default. A
@@ -246,13 +252,13 @@ the orchestrator's code holds a fact today, it is named beside it.
   (`harness/claude/job-hooks.ts`): a hold is not a fence, and a failed read of the drain must not stop every call of a step. A
   callback that returns nothing counts as failing, so each returns on every path.
 - **A job resumed on the bundled Claude Code is started with `--await-initialize`** (SDK 0.3.321, read off `sdk.mjs` on 0.3.322,
-  2026-11-11, on 0.3.323, 2026-11-13, on 0.3.325, 2026-11-14, on 0.3.333, 2026-12-01, on 0.3.336, 2026-12-04, on 0.3.337, 2026-12-05, on 0.3.353, 2026-12-20, and on 0.3.354, 2026-12-22, unchanged): the SDK adds it where a resume or a continue runs the bundled binary with no `pathToClaudeCodeExecutable` and no
+  2026-11-11, on 0.3.323, 2026-11-13, on 0.3.325, 2026-11-14, on 0.3.333, 2026-12-01, on 0.3.336, 2026-12-04, on 0.3.337, 2026-12-05, on 0.3.353, 2026-12-20, on 0.3.354, 2026-12-22, and on 0.3.358, 2026-12-27, unchanged): the SDK adds it where a resume or a continue runs the bundled binary with no `pathToClaudeCodeExecutable` and no
   `spawnClaudeCodeProcess`, so a job on the stand-in (`AE_CLAUDE_EXECUTABLE`) and an attached session, which spawns its own child,
   never see it. On 0.3.323 the SDK also adds it for a new option, `managedSettingsViaInitialize`, which nothing here sets.
-- **A session's inline settings ride the `initialize` request, never Claude Code's command line** (`settingsDelivery: 'initialize'`, `attachedOptions`; SDK 0.3.345 deprecated leaving it unset, with one `DeprecationWarning` per process for a host that sets `pathToClaudeCodeExecutable` or `spawnClaudeCodeProcess`, and a later release defaults to it; read in `sdk.d.ts` and `sdk.mjs` 0.3.353 and again in 0.3.354, and run against the bundled 2.1.353: `init` came back the same under both deliveries). A task's `config.claude.env`, laid in the settings, is thus off the process list. The SDK then starts Claude Code with `--await-initialize --initialize-fields=settings`, and holds the first prompt until Claude Code answers `settings_applied`, so a stand-in must answer it (both do). It applies only to an inline settings object: a settings file's path (`config.claude.settings`) stays `--settings`. `extraArgs` carries no `settings`, which `'initialize'` would refuse.
+- **A session's inline settings ride the `initialize` request, never Claude Code's command line** (`settingsDelivery: 'initialize'`, `attachedOptions`; SDK 0.3.345 deprecated leaving it unset, with one `DeprecationWarning` per process for a host that sets `pathToClaudeCodeExecutable` or `spawnClaudeCodeProcess`, and a later release defaults to it; read in `sdk.d.ts` and `sdk.mjs` 0.3.353 and again in 0.3.354 and 0.3.358, and run against the bundled 2.1.353: `init` came back the same under both deliveries). A task's `config.claude.env`, laid in the settings, is thus off the process list. The SDK then starts Claude Code with `--await-initialize --initialize-fields=settings`, and holds the first prompt until Claude Code answers `settings_applied`, so a stand-in must answer it (both do). It applies only to an inline settings object: a settings file's path (`config.claude.settings`) stays `--settings`. `extraArgs` carries no `settings`, which `'initialize'` would refuse.
 - **0.3.347 (breaking): a read-only or `acceptEdits` Bash command with `$`, brackets, a comment, an assignment, a newline or a non-ASCII letter goes to `canUseTool`**, and a `dontAsk` session, or one with no callback, denies it. A job runs `permissionPrompts: 'none'`, and the stats review (`dontAsk`) may see new denials: read its first run after the release. 0.3.340 took `mv` out of `acceptEdits`: it goes to `canUseTool` unless a rule such as `Bash(mv *)` allows it (sdlc's agents run `auto`). 0.3.347 also ignores a last line of Claude Code's output with no newline: both stand-ins end every line with one. 0.3.346 refuses control messages on a prompt stream: the runtime pushes only user messages.
 - **The SDK joins most of the flags it builds for Claude Code as `--flag=value`, and a few as two arguments** (0.3.308, read off
-  `sdk.mjs`, 2026-10-22, and re-read on 0.3.316, 2026-11-01, and on 0.3.322, 2026-11-11, on 0.3.323, 2026-11-13, on 0.3.325, 2026-11-14, on 0.3.333, 2026-12-01, on 0.3.336, 2026-12-04, on 0.3.337, 2026-12-05, on 0.3.353, 2026-12-20, and on 0.3.354, 2026-12-22, unchanged; the change landed in 0.3.295): joined for the mode,
+  `sdk.mjs`, 2026-10-22, and re-read on 0.3.316, 2026-11-01, and on 0.3.322, 2026-11-11, on 0.3.323, 2026-11-13, on 0.3.325, 2026-11-14, on 0.3.333, 2026-12-01, on 0.3.336, 2026-12-04, on 0.3.337, 2026-12-05, on 0.3.353, 2026-12-20, on 0.3.354, 2026-12-22, and on 0.3.358, 2026-12-27, unchanged; the change landed in 0.3.295): joined for the mode,
   the prompts, the tool lists, the setting sources,
   `--add-dir`, `--plugin-dir`, `--resume`, `--model`, `--effort`; two arguments for `--managed-settings` and every
   `extraArgs` key, `--settings` among them — those it joins only where the value itself opens with a dash — beside the four it opens
@@ -555,7 +561,7 @@ orchestrator reads an agent's `env` and `options` and hands them on.
   by name and the `OTEL_` family — and `env` beside settings given as a file, which the runtime rewrites in none.
 - **Flags.** Any flag of `config.claude` but `CLAUDE_OWNED_FLAGS` is taken, and `CLAUDE_FENCED_FLAGS` are refused by the layer above: settings,
   plugins, subagents and the modes and places that would widen the fence or load what the session runs, measured from `claude --help` on
-  **2.1.354**, whose `--help` is the same as 2.1.353's, whose one new flag, `--allow-account-switch` (a resume continues under the current sign-in), widens no fence. A flag a later Claude Code adds that does this passes until it is added there, which the SDK bump's card checks again, as it
+  **2.1.358**, whose `--help` is the same as 2.1.354's; `--allow-account-switch`, new in 2.1.353 (a resume continues under the current sign-in), widens no fence. A flag a later Claude Code adds that does this passes until it is added there, which the SDK bump's card checks again, as it
   checks the tool list. Codex reads `trustFrom` alone, which a caller does not pass through.
 - **Tracing.** `config.claude.tracing: false` leaves `CLAUDE_CODE_ENHANCED_TELEMETRY_BETA` and `OTEL_TRACES_EXPORTER` out of a session's
   telemetry (`claudeTelemetryEnv`), keeping its metrics and events, so its cost and token figures stay; `TRACEPARENT` is still handed on. Left
@@ -754,7 +760,7 @@ given to a session, which has none to read. A run started before this has no `se
 `harnessFolder` to its end; a held one taken up is given a folder of its own then. A plugin installed in the factory's folder is found by no
 walled session: the task names it (`config.claude.pluginDir`).
 
-The credentials folder follows the SDK's own order (read in `sdk.mjs` 0.3.354): `CLAUDE_SECURESTORAGE_CONFIG_DIR`, else
+The credentials folder follows the SDK's own order (read in `sdk.mjs` 0.3.358): `CLAUDE_SECURESTORAGE_CONFIG_DIR`, else
 `CLAUDE_CONFIG_DIR`, else empty, which alone names the default Keychain item on macOS, any path giving one of another name. Not measured on a
 Mac: a server signed in through a browser under a named factory may ask for its sign-in once more there.
 
@@ -853,7 +859,7 @@ The CLI reference documents it (<https://code.claude.com/docs/en/cli-reference>,
 
 ## An account sign-in through the SDK
 
-How the board signs Claude Code in to a person's subscription (`harness/claude/login.ts`). Read off `sdk.mjs` 0.3.354 (the three methods still there) and the bundled Claude Code
+How the board signs Claude Code in to a person's subscription (`harness/claude/login.ts`). Read off `sdk.mjs` 0.3.358 (the three methods still there) and the bundled Claude Code
 2.1.353, **not measured with a real account**: the first real sign-in on a server is the measurement.
 
 - `query()`'s object has three methods `sdk.d.ts` does not declare: `claudeAuthenticate(loginWithClaudeAi)`, answering `{ manualUrl, automaticUrl }`;

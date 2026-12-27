@@ -14,7 +14,7 @@ import { acceptWordsRefusal } from '../round/round.ts';
 import { acceptRun } from '../round/round.verb.ts';
 import { approveForm } from './form.verb.ts';
 import { checked, type Served } from '../command/entry.verb.ts';
-import { givenAnswers, typedAnswers } from '../question/asked.verb.ts';
+import { givenAnswers, typedAnswers, unansweredBy } from '../question/asked.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { approveRun, takeBackRun } from './gate.verb.ts';
@@ -175,12 +175,12 @@ const loopAccepted = Effect.fnUntraced(function* (input: ApproveInput) {
   const door = (yield* RunDoor).runs;
   const refused = (yield* door.exists(RunId.read(runId))) ? (budgetsLoopRefusal(input) ?? loopRefusal(input)) : null;
   if (refused) return yield* Effect.fail(commandRefused(runId, refused));
-  const { acceptance, file } = yield* acceptRun(runId, step, words, whoActs(caller));
+  const { run: _, acceptance, file, ...left } = yield* acceptRun(runId, step, words, whoActs(caller));
   const waited = (yield* stepsOf(yield* door.read(RunId.read(runId)))).some((s) => s.after.includes(acceptance.step));
   const { step: looping, try: tryNo, at, message } = acceptance;
   const by = acceptance.actor ? { actor: acceptance.actor } : {};
   const next: Next = waited ? 'waiting' : 'nothing';
-  return { step: looping, try: tryNo, at, message, file, ...by, next, loop: true, caps: [] };
+  return { step: looping, try: tryNo, at, message, file, ...by, next, loop: true, caps: [], ...left };
 });
 
 /** The field of the first thing a take-back was given that it takes none of, or null: its message, answers, declines or budgets. */
@@ -307,9 +307,10 @@ const filesGiven = Effect.fnUntraced(function* (input: ApproveInput, gated: stri
 const workSentBack = Effect.fnUntraced(function* (input: ApproveInput, gated: string, files: readonly FileSaid[]) {
   const alone = declineAlone(input);
   if (alone !== null) return yield* Effect.fail(commandRefused(input.runId, alone));
+  const left = yield* unansweredBy(input.runId, gated, 'sendBack');
   const { run, to, at, message, file, actor } = yield* declineAtGate(input.runId, gated, files, input.message, input.caller);
   const by = actor === undefined ? {} : { actor };
-  return { step: gated, try: tryOf(run, gated), at, message, file, ...by, loop: false, caps: [], sentBack: to };
+  return { step: gated, try: tryOf(run, gated), at, message, file, ...by, loop: false, caps: [], sentBack: to, ...left };
 });
 
 /** A step approved at its gate (`approveRun`), with the words, answers, caps, changes and files given; and what the next tick files. */
@@ -388,6 +389,7 @@ export const APPROVE: Served<
     takenBack?: { at: string; actor?: Actor };
     stray?: true;
     sentBack?: { step: string; try: number };
+    unanswered?: readonly string[];
   },
   ApproveInput
 > = {

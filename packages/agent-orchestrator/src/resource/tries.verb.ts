@@ -29,7 +29,10 @@ import {
 } from '../run.ts';
 import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';
 import type { StepOutput, StepView } from '../step/step.ts';
-import { closeoutRefusals } from '../question/index.ts';
+import { closeoutRefusals, questionRefusals } from '../question/index.ts';
+import { asksRefusals, stepAsksOf } from '../step-asks/step-asks.ts';
+import type { TryAsked } from '../../contracts/try-asked.contract.ts';
+import { tryAskedOf } from './try-asked.ts';
 import { viewServed, withHeld } from '../view/index.ts';
 import type { StepCost } from '../costs/index.ts';
 import { gateBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
@@ -188,6 +191,8 @@ export type StepTry = {
   /** Every check of the try, in the step's order (`checksIn`); `check` is the one it is judged by (`decidingCheck`). */
   checks?: readonly StepCheck[];
   closeout: StepCloseout | null;
+  /** What it asked of a person, as counts (`tryAskedOf`): null where that is not known, never for a try that asked nothing. */
+  asked: TryAsked | null;
   /**
    * A statement the try gave that could not be read — why, and the statement as the engine recorded it — or null. `closeout` is null
    * then, and this is the only place what the agent said reaches the board.
@@ -312,6 +317,18 @@ function signedOffIn(step: StepSpec, taskId: string | null, attempt: ReturnType<
   const c = taskId ? commandSignedOff(taskId, attempt, commandAnswer(step), printed.get(taskId)) : undefined;
   return { said: attempt?.terminationMessage ?? null, c };
 }
+
+/**
+ * What a try asked of a person (`tryAskedOf`), off its closeout as `closeoutIn` reads it: its questions (`askedQuestions`), and the things
+ * only a person can do (`stepAsksOf`), not known where the run refuses the fields either is in.
+ */
+const askedIn = (step: StepSpec, { c }: ReturnType<typeof signedOffIn>) =>
+  tryAskedOf({
+    read: c !== undefined && !('error' in c),
+    refused: questionRefusals(step, c).length > 0 || asksRefusals(step, c).length > 0,
+    questions: askedQuestions(step, c).flatMap((asked) => asked.questions).length,
+    toDo: stepAsksOf(step, c).filter((ask) => ask.kind === 'do').length,
+  });
 
 const lastAttempt = (state: TaskView['state'] | undefined, turn?: number) => attemptsOn(state, turn).at(-1);
 
@@ -465,6 +482,7 @@ const sentBackIn = ({ sentBack }: EarlierTry) => {
  * @param stderr What each refused check printed on stderr, by its task (`refusedStderr`).
  * @param printed What each ended command try printed last (`commandPrinted`).
  * @param releases The store's real releases folder.
+ * @param defined Whether the run's steps read: where they do not, no field of a closeout is known to ask, and so nothing of what it asked.
  */
 export function triesOf(
   home: string,
@@ -479,6 +497,7 @@ export function triesOf(
   stderr: CheckStderr,
   printed: CommandPrintedRead,
   releases: string,
+  defined: boolean,
 ) {
   const { verdict: _stepVerdict, ...now } = current;
   const step = steps.find((s) => s.name === name) ?? bare(name);
@@ -490,6 +509,8 @@ export function triesOf(
     return { check: decidingCheck(checks), ...severalChecks(checks) };
   };
   const turnAt = (t: EarlierTry, i: number) => turnOfTry(earlier.slice(0, i), t);
+  const askedAt = (taskId: string | null, turn?: number) =>
+    defined ? askedIn(step, signedOffIn(step, taskId, taskId ? lastAttempt(views.get(taskId)?.state, turn) : undefined, printed)) : null;
   const recordAt = (n: number) => ({ taskId: null, tries: earlier.slice(0, n - 1) });
   const askAt = (n: number) => answerOf({ ...run, steps: { ...run.steps, [name]: recordAt(n) } }, name, answers);
   const answerAt = (n: number) => (askAt(n)?.message ?? null) satisfies string | null;
@@ -522,6 +543,7 @@ export function triesOf(
           attempts: attemptsIn(t.taskId, views, releases, turnAt(t, i)),
           ...checksAt(t, i + 1),
           closeout: closeoutIn(home, run, name, step, t.taskId, views, steps, printed, turnAt(t, i)),
+          asked: askedAt(t.taskId, turnAt(t, i)),
           unreadable: unreadableIn(t.taskId, views, turnAt(t, i)),
           answer: answerAt(i + 1),
           ...answeredBy(i + 1),
@@ -535,6 +557,7 @@ export function triesOf(
       taskId: record?.taskId ?? null,
       note: noteOf(earlier.length + 1),
       ...now,
+      asked: askedAt(record?.taskId ?? null),
       answer: answerAt(earlier.length + 1),
       ...answeredBy(earlier.length + 1),
     },

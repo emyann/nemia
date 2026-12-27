@@ -52,9 +52,20 @@ const takesGiven = (tool: CalledTool, key: string) => {
 /** A package's source as the object a tool takes: a whole path of the api's machine by its path, any other by its name. */
 const givenAs = (source: ActValue) => (typeof source === 'string' && source.startsWith('/') ? { path: source } : { name: source });
 
+/** The list of objects a key takes, by the fields each owes; nothing of a key that takes anything else. */
+const ListOf = Schema.Struct({
+  items: Schema.Struct({ properties: Schema.Record(Schema.String, Schema.Unknown), required: Schema.NonEmptyArray(Schema.String) }),
+});
+
+/** An open argument of `key` as the list of objects `tool` takes there, each field an object owes named; undefined where it takes none. */
+const listWords = (tool: CalledTool, key: string) => {
+  const list = Option.getOrUndefined(Schema.decodeUnknownOption(ListOf)(tool.inputSchema.properties[key]));
+  return list && `${key} [{${list.items.required.map((field) => `"${field}": <${field}>`).join(', ')}}, …]`;
+};
+
 /** What `key` of `tool` is given, in the words of `givenWords`, each word the object it takes there where it takes one. */
 const keyWords = (tool: CalledTool, key: string, argument: ActArgument) => {
-  if (!takesGiven(tool, key)) return givenWords(key, argument);
+  if (!takesGiven(tool, key)) return ('open' in argument ? listWords(tool, key) : undefined) ?? givenWords(key, argument);
   if ('open' in argument) return `${key} {"name": <${argument.open}>}`;
   if ('choice' in argument) return `${key} one of ${argument.choice.map((one) => JSON.stringify(givenAs(one))).join(', ')}`;
   const { value } = argument;

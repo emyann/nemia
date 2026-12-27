@@ -263,10 +263,14 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * It is one more for `check/check-remedies.ts`, the ways out Nemia gives a check that did not pass, which the check's face re-exports:
  * pure, importing nothing but types and touching no disk. `agent-orchestrator/workflow`, which reads that face too, is one more.
+ *
+ * It is one more for `question/left-unanswered.ts`, the questions an act on a step leaves with no answer, which the question's face
+ * re-exports: pure, importing nothing but types and touching no disk. `agent-orchestrator/workflow`, which reads that
+ * face too, is one more.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 372, effect: 15 },
-  'agent-orchestrator/workflow': { all: 297, effect: 15 },
+  'agent-orchestrator/run': { all: 373, effect: 15 },
+  'agent-orchestrator/workflow': { all: 298, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

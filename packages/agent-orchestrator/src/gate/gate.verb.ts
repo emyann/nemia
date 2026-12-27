@@ -30,6 +30,8 @@ import { appliesChanges, gateChanges, widensOf } from '../gate-changes/gate-chan
 import { proposalsJudged } from '../gate-changes/judged.verb.ts';
 import { WaitPoint, type GateResult } from '../wait-point/wait-point.store.ts';
 import type { AnswersSaid } from '../question/asked.verb.ts';
+import { askedQuestions, leftUnanswered } from '../question/index.ts';
+import { unansweredFixes } from '../fixes/index.ts';
 
 /**
  * The refusal an approval's decider gave, as the run's: its cause and the field it is about, and the words.
@@ -125,6 +127,29 @@ type ChangeAnswer = { readonly node: string; readonly name: string };
 /** The answers a person gave the step's questions and their note, as the approval keeps them; nothing of an approval in words alone. */
 const answersKept = (said: Pick<AnswersSaid, 'answers' | 'note'> | undefined) =>
   said === undefined ? {} : { answers: said.answers, ...(said.note === undefined ? {} : { note: said.note }) };
+
+/**
+ * Refuses an approval that leaves questions of the step unanswered, naming each by its number and title: an approval hands the work on,
+ * and nothing after it asks them again (`leftUnanswered`).
+ */
+const answersOwed = Effect.fnUntraced(function* (run: Run, gated: StepSpec | undefined, closeout: Closeout | undefined, answered: boolean) {
+  const asked = askedQuestions(gated, closeout).flatMap(({ questions }) => questions.map((q) => q.title));
+  const left = leftUnanswered('approve', asked, answered);
+  if (gated === undefined || left.kind === 'none') return;
+  const { titles } = left;
+  const named = titles.map((title, i) => `${i + 1}. ${title}`).join('\n');
+  return yield* Effect.fail(
+    new Invalid({
+      message: `${gated.name} asks ${titles.length === 1 ? 'a question' : `${titles.length} questions`} this approval does not answer, so nothing was approved:\n${named}`,
+      details: {
+        kind: 'Run',
+        name: run.id,
+        causes: [{ reason: 'FieldValueRequired', field: 'payload.answers' }],
+        remedies: unansweredFixes(run.id, gated.name, titles.length, run.factory),
+      },
+    }),
+  );
+});
 
 /** What `answersRefused` says of the answers given at `stepName`'s gate, over the changes listed there as the machinery judges them now. */
 const answersJudged = Effect.fnUntraced(function* (
@@ -222,7 +247,8 @@ const runToApprove = Effect.fnUntraced(function* (id: string) {
  * an agent accepts. Every item not named and widening nothing stands as a yes, and declining all of them still approves the step.
  *
  * The approval carries the person's answers to the questions the step asked, and the note beside them, as data (`answers.said`), where
- * `message` is the words they became; an approval given in words alone, or in none, carries neither.
+ * `message` is the words they became. Where the step asks questions an approval that answers none of them is refused `Invalid`, in words or
+ * in none: nothing after the gate asks them again.
  *
  * At a gate that asks a yes for files (`gate: { files }`) the approval carries each file it accepts at its content: every one listed where
  * `files` names none. Refused while the files are not read, or for an answer `fileAnswersRefused` refuses. A file declined is no approval:
@@ -275,6 +301,7 @@ export const approveRun = Effect.fn('approve')(function* (
   const asksThen = yield* asksNow();
   const refused = yield* tried(() => refusal(run, asksThen));
   if (refused) return yield* Effect.fail(approvalRefused(id, refused));
+  yield* answersOwed(run, gated, closeoutReader(views, run, steps)(stepName), said !== undefined);
   const filesSaid = yield* filesAnsweredAt(run, steps, gated, files, message);
   const proposed = proposedBudgets(gated, closeoutReader(views, run, steps)(stepName)).map((p) => ({ step: p.step, usd: p.usd }));
   const set = approvedCaps(proposed, given, laterSteps(steps, stepName));

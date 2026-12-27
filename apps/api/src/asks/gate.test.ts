@@ -15,7 +15,7 @@
  * stories write beside the runs, and what they write stays.
  */
 import { root, SEATED } from '../../test/harness.ts';
-import { actorWords, type Decidable, type RunApproved, type Status } from 'objects';
+import { actorWords, type Decidable, type RunApproved, type RunAsked, type Status } from 'objects';
 import { closeoutOf, listedOf, objectOf, stepOf } from '../../test/run-reads.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -311,7 +311,7 @@ describe('POST …/approve: what it refuses — a body, a run or step not there,
     nothingWritten('a step the package will not approve');
     nothingWritten('a step of a run called off', CANCELLED);
   });
-  test("REFUSED at shipped defaults: an approval's answers that do not fit the questions the gated step asks now, and answers to a step that asks none, are 422s in `answerRefusal`'s words, answers that are no list a 400 — and no approval is written", async () => {
+  test("REFUSED at shipped defaults: an approval's answers that do not fit the questions the gated step asks now, and answers to a step that asks none, are 422s in `answerRefusal`'s words, answers that are no list a 400, and an approval that answers none of them names them — and no approval is written", async () => {
     const id = 'r-gate-asks-refused';
     askingRun(id);
     const misfit = [
@@ -329,6 +329,16 @@ describe('POST …/approve: what it refuses — a body, a run or step not there,
       ).details?.causes?.[0]?.field?.startsWith('payload.answers'),
     );
     assert.deepEqual(asked(id), [], 'nothing written');
+
+    for (const bare of [{}, { message: 'Approved as written.' }]) {
+      const { message, details } = await refused422(await approveOver('design', bare, BOARD, id), id);
+      assert.deepEqual(details?.causes, [{ reason: 'FieldValueRequired', field: 'payload.answers' }]);
+      for (const { title } of [cut, where]) assert.ok(message.includes(title), `it names ${title}: ${message}`);
+      const [remedy] = details?.remedies ?? [];
+      assert.ok(remedy !== undefined && 'acts' in remedy);
+      assert.deepEqual([...remedy.acts.map((act) => act.command), remedy.again?.command], ['decide', 'approve']);
+    }
+    await refusedWith(await approveOver('implement', {}, BOARD, id), 409, 'a step not at its gate keeps its own refusal');
 
     const none = 'r-gate-asks-none';
     gatedRun(none);
@@ -605,8 +615,16 @@ describe('a person sends a step back from its gate: refused without words, asked
       const written = JSON.parse(askText(root, asks, retryAsk('design', 2)) ?? '') as { message: string };
       assert.equal(written.message, answerText([cut, where], answers, 'Cut it smaller.', actorWords(SEATED)));
       assert.deepEqual(asked(asks), ['retry-design-2']);
+      assert.ok(!('unanswered' in ((await back.json()) as object)), 'answered, so none is left');
     },
   );
+  s.test('a send-back in words alone is taken, and names each question it leaves without an answer', async () => {
+    const words = 'r-gate-asks-words';
+    askingRun(words);
+    const back = await ask('design', { mode: 'continue', message: 'Cut it smaller.' }, words);
+    assert.equal(back.status, 202, await back.clone().text());
+    assert.deepEqual(((await back.json()) as RunAsked).unanswered, [cut.title, where.title]);
+  });
 });
 
 test('an approval with open waits answers the hold it put, its runs and its cards, and the run object the same', async () => {

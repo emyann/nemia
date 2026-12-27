@@ -7,8 +7,10 @@ export {
   askedQuestions,
   closeoutRefusals,
   expandShapes,
+  questionRefusals,
   questionsOf,
   SHAPE_KEY,
 } from './question.ts';
 export type { Answer, Asked, Question } from './question.ts';
+export { leftUnanswered } from './left-unanswered.ts';
 export { answersOr, numberedAnswers, numberedQuestions, questionLines } from './numbered.ts';

@@ -43,6 +43,7 @@ const aTry = (n: number, round = 1) =>
     attempts: { count: 1, latest: null },
     check: null,
     closeout: null,
+    asked: null,
     unreadable: null,
     answer: null,
   }) satisfies Step['tries'][number];

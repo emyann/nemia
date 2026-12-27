@@ -162,8 +162,9 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   the read's narrowing keys (`objects`' `READS`). `test/bounded.test.ts` reads every GET of the `Api` at a bound of 1 and names one that
   answers; `test/paged.test.ts` holds every `page` read to `LIST_PAGE`.
 - **`keys` narrows a run's and a step's read** (`src/objects/keys.ts`, over `objects`' `keysPicked`): a key the answer's Schema lacks is a
-  422 at `query.keys` naming the keys beside it. The port's `get` refuses it, asking the app nothing, on a list or a kind whose read
-  takes none (`src/mcp/general.ts`).
+  422 at `query.keys` naming the keys beside it, and so is a key this answer does not hold (`keyUnheld`), as a name of a step's `fields`
+  no closeout knows is at `query.fields` (`fieldUnheld`). A step's try keeps what it asks a person (`asked`) beside any key.
+  The port's `get` refuses `keys`, asking the app nothing, on a list or a kind whose read takes none (`src/mcp/general.ts`).
 - **A 500 says its cause beside its request line** (`causesKept` and `causesSaid`, `src/objects/serve.ts`): the `Api`'s handler is
   built with an Effect `ErrorReporter` that keeps what each request failed or died of, and the mount logs it at Error, its stack whole,
   where the answer is a 500. Effect reports a refusal too, so a 4xx says nothing more. The handler's own logger stays off

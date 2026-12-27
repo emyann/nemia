@@ -54,13 +54,17 @@ async function stepOf(command: string, args: Args, namespace: string, typed: str
 /** The way a retry was asked, as its line says it: `--model m`, else `--continue`, `--fresh` or `--recheck`. */
 const modeWord = (mode: string, model: string | undefined) => (model !== undefined ? `--model ${model}` : `--${mode}`);
 
+/** The questions an act left without an answer, named on one line; none where it left none. */
+const unansweredLines = (titles: readonly string[] | undefined) =>
+  titles?.length ? [`   not answered: ${titles.map((title) => JSON.stringify(title)).join(', ')}`] : [];
+
 /**
  * What `nemia retry` printed of the ask it wrote: the round asked for, or the try, how, with what, and when it is filed.
  * @param typed What was typed: the run and step, whether a round was asked, the mode and model, the budget in dollars, the message, and
  * whether answers were given.
  */
 export const retryLines = (
-  { try: tryNo, file, stopFirst, step: looping, round: n, budget, takenBack, stray }: RunAsked,
+  { try: tryNo, file, stopFirst, step: looping, round: n, budget, takenBack, stray, unanswered }: RunAsked,
   typed: {
     runId: string;
     step: string;
@@ -91,9 +95,14 @@ export const retryLines = (
   if (looping !== undefined)
     return [
       `${typed.runId}  sent back: the next tick files try ${tryNo ?? ''} of ${looping}${words}, then ${typed.step} again`,
+      ...unansweredLines(unanswered),
       `   ${file}`,
     ];
-  return [`${typed.runId}  asked: try ${tryNo ?? ''} of ${typed.step} (${how})${words} — ${then}`, `   ${file}`];
+  return [
+    `${typed.runId}  asked: try ${tryNo ?? ''} of ${typed.step} (${how})${words} — ${then}`,
+    ...unansweredLines(unanswered),
+    `   ${file}`,
+  ];
 };
 
 /** That a retry carries answers, or words of the person's, said after what it filed. */
@@ -230,7 +239,7 @@ const thenWords = ({ step, next, hold }: RunApproved) =>
  * @param answered Whether answers were given with the approval.
  */
 export const approveLines = (approved: RunApproved, runId: string, answered: boolean) => {
-  const { step, try: tryNo, message, file, loop, caps, takenBack, stray, declined, accepted, hold, sentBack } = approved;
+  const { step, try: tryNo, message, file, loop, caps, takenBack, stray, declined, accepted, hold, sentBack, unanswered } = approved;
   if (takenBack && stray)
     return [
       `${runId}  taken back: a record at the approval of try ${tryNo} of ${step} that read as no approval, set aside as it was — ${loop ? `${step}'s loop waits on you again` : `${step} waits at its gate again`}: nemia approve ${runId} ${step}`,
@@ -249,6 +258,7 @@ export const approveLines = (approved: RunApproved, runId: string, answered: boo
   if (sentBack)
     return [
       `${runId}  sent back: the next tick files try ${sentBack.try} of ${sentBack.step} with your words, then ${step} again`,
+      ...unansweredLines(unanswered),
       `   ${file}`,
     ];
   if (takenBack)
@@ -256,7 +266,12 @@ export const approveLines = (approved: RunApproved, runId: string, answered: boo
       `${runId}  taken back: the approval of try ${tryNo} of ${step}, given at ${approved.at} — ${step} waits at its gate again: nemia approve ${runId} ${step}`,
       `   ${file}`,
     ];
-  if (loop) return [`${runId}  accepted: try ${tryNo} of ${step} as it stands, its findings open — ${thenWords(approved)}`, `   ${file}`];
+  if (loop)
+    return [
+      `${runId}  accepted: try ${tryNo} of ${step} as it stands, its findings open — ${thenWords(approved)}`,
+      ...unansweredLines(unanswered),
+      `   ${file}`,
+    ];
   const words = answered ? ', with your answers' : message !== null ? ', with your words' : '';
   return [
     `${runId}  approved: try ${tryNo} of ${step}${words} — ${thenWords(approved)}`,

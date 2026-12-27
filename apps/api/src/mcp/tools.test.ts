@@ -38,8 +38,8 @@ const streams = (schema: unknown) => {
  * repository, where `apply` writes the object it is sent; `auth_can-i` and `audit` read what is no kind of the general tools;
  * `inbox_files` answers a file's bytes as a link, where `get` answers an object; and `factory_export` and `factory_import` are the two
  * halves of a move, a link asked for and a factory filed from a File. And from 93 to 97 once, for the reads of a factory's repository,
- * asked for as tools of the port so its code is read with no checkout: `repo_files`, `repo_lines`, `repo_search` and `repo_log` answer a
- * listing, a page of lines, a search and a log at one commit, none of them an object of a kind, so no general tool serves them.
+ * asked for as tools of the port so its code is read with no checkout: the four of `nemia repo` answer a listing, a page of lines, a
+ * search and a log at one commit, none of them an object of a kind, so no general tool serves them.
  */
 const TOOL_CEILING = 97;
 

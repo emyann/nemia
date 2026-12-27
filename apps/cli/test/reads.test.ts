@@ -431,14 +431,11 @@ test('`nemia get runs -A -o json` and `-o yaml` list every run past the answer b
   const whole = await nemia(['get', 'runs', '-A', '-o', 'name']);
   assert.equal(whole.code, 0, whole.err);
   const asks = await pagedRuns(t, LIST_PAGE.most, 4);
-  for (const [output, read] of [
-    ['json', (text: string): unknown => JSON.parse(text)],
-    ['yaml', (text: string): unknown => parse(text)],
-  ] as const) {
+  for (const output of ['json', 'yaml']) {
     asks.length = 0;
     const listed = await nemia(['get', 'runs', '-A', '-o', output]);
     assert.equal(listed.code, 0, listed.err);
-    const { items } = read(listed.out) as { items: Array<{ metadata: { name: string } }> };
+    const { items } = (output === 'json' ? JSON.parse(listed.out) : parse(listed.out)) as { items: Array<{ metadata: { name: string } }> };
     assert.deepEqual(
       items.map((run) => `runs/${run.metadata.name}`),
       whole.out.trim().split('\n'),

@@ -2,7 +2,8 @@
  * How a watch reads its list (`watch.ts`): through every page of it, in turn, each asked with a `limit` and the `continue` the one before
  * answered (`pagesOf`). A page the api refuses for its length (`AnswerTooLong`, the app's bound on every answer) is asked again from the
  * same place at half as many objects (`objects`' `pageJudged`, the rule a client reads a whole list by too), and the size that fitted is
- * kept for the pages after it: so a watch holds on a store whose longest page is past the bound, and the bound holds on every page it reads.
+ * kept for the pages after it: so a watch holds on a store whose longest page is past the bound, and the bound holds on every page it
+ * reads.
  */
 import { Schema } from 'effect';
 import { AnyObjectList, type PageAnswered, pageJudged, pageRefusedAs, Status } from 'objects';

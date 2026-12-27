@@ -18,7 +18,7 @@ export type Printed = { readonly stdout?: string; readonly stderr?: string; read
 /** What of the text `printed` holds is still kept, for a stream of `size` bytes. */
 const keptOf = (printed: Printed | undefined, size: number) => ({ first: Math.min(printed?.lost ?? 0, size), size });
 
-/** What these verbs read of a task a stand-in holds: whether it is long-lived, its attempts, and what each one's session printed, by its `n`. */
+/** What these verbs read of a task a stand-in holds: whether it is long-lived, its attempts, and what each one printed, by its `n`. */
 type PrintedBy = {
   readonly spec: { readonly restartPolicy?: 'Always' };
   readonly attempt: { readonly n: number } | null;

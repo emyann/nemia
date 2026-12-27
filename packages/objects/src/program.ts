@@ -92,13 +92,20 @@ export const ProgramLog = Schema.Struct({
   }),
   before: Schema.optionalKey(
     Schema.String.annotate({
-      description: 'The position to read the lines before this page from, as before; absent where the page starts at the first line.',
+      description:
+        'The position to read the lines before this page from, as before; absent where the page starts at the first line, and where those before it are gone.',
     }),
   ),
   next: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        'The position to read on from, as from, for what is printed after this page; a read there answers no line where there is none yet. Absent where the program has not started yet.',
+        'The position to read on from, as from, for what is printed after this page; a read there answers no line where there is none yet. Absent where the program has not started yet, and where the start is too old to be kept.',
+    }),
+  ),
+  gone: Schema.optionalKey(
+    Schema.Literal(true).annotate({
+      description:
+        'What the program printed before these lines is no longer kept: its latest output is, a few MiB of it, and that of its last five starts. With no line and no next, nothing of the start is. Absent where nothing before the page is lost.',
     }),
   ),
 }).annotate({

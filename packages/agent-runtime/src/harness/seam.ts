@@ -313,8 +313,8 @@ export type RunnerOps = {
   readonly output?: (name: string, stream: 'stdout' | 'stderr', lastBytes?: number) => Effect.Effect<string | undefined, RunnerError>;
   /**
    * A page of one stream of the session under `name` (`OutputPageAsk`), read by a window of the bytes asked and never whole
-   * (`outputWindowOf`, `outputPageIn`), `gone` where what was before it is no longer kept; `undefined` when it kept none under the name. Optional: a harness that keeps no stream apart has
-   * no page of one.
+   * (`outputWindowOf`, `outputPageIn`), `gone` where what was before it is no longer kept; `undefined` when it kept none under the name.
+   * Optional: a harness that keeps no stream apart has no page of one.
    */
   readonly outputPage?: (
     name: string,
@@ -452,7 +452,7 @@ export type SessionForgotten = { files: string[]; left: string[] };
 /**
  * Where a harness keeps what it has of a session (`RunnerOps.kept`), by path: `files`, what its `forget` would remove, and
  * `records`, its own record of the session, which `forget` leaves, a file or a folder found by the session's id; and `output`, the
- * session's streams the runtime keeps whole, which its `forget` removes too and which are in no `files`, absent from a harness that
+ * session's streams as the runtime keeps them, which its `forget` removes too and which are in no `files`, absent from a harness that
  * keeps none apart.
  */
 export type SessionKept = { files: string[]; records: string[]; output?: string[] };

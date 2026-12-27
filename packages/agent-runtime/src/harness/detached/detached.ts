@@ -1033,9 +1033,11 @@ const statementOf = (spec: HarnessSpec, root: string, name: string) => {
   return { payload: Option.getOrElse(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text), () => text) };
 };
 
+/** What a runner's workers are bounded by: the options' bounds, and the socket each wakes the engine on. */
+type RunnerBounds = ReturnType<typeof workerBoundsOf> & { wake: string };
+
 /** `detachedOps`, its workers' bounds read. */
-const runnerOf = (spec: HarnessSpec, root: string, given: ReturnType<typeof workerBoundsOf> & { wake: string }, backend: Backend) => {
-  const { keep, ...bounds } = given;
+const runnerOf = (spec: HarnessSpec, root: string, { keep, ...bounds }: RunnerBounds, backend: Backend) => {
   const dir = path.join(root, 'runs', spec.name);
   const runFile = (name: string) => runFileOf(spec, root, name);
   const logFile = (name: string) => path.join(dir, `${safe(name)}.log`);
@@ -1108,7 +1110,10 @@ const runnerOf = (spec: HarnessSpec, root: string, given: ReturnType<typeof work
             ...resumedOf(spec, r, (from) => carriedBy(readAll(), from, Date.now(), r.name)),
             ...(input ? { input } : {}),
           };
-          fs.writeFileSync(runFile(r.name), firstRunFile({ ...plan, ...askedOf(spec, r), ...bounds, ...boundedOutput(spec, dir, r, keep), ...limit, ranIn }));
+          fs.writeFileSync(
+            runFile(r.name),
+            firstRunFile({ ...plan, ...askedOf(spec, r), ...bounds, ...boundedOutput(spec, dir, r, keep), ...limit, ranIn }),
+          );
           const pid = startWorker(runFile(r.name), r.cwd, argv, workerFor(r, logFile(r.name), limit.memoryLimit === undefined));
           if (pid !== undefined) writeLaunched(launchedFile(r.name), pid);
         },

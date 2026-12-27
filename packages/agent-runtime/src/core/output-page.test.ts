@@ -70,8 +70,16 @@ describe('where a page is read', () => {
 describe('a stream whose first bytes are gone', () => {
   const stream = new TextEncoder().encode('one\ntwo\nthree\n');
   for (const [name, ask, page] of [
-    ['read on from a lost place: the first line kept', { from: 0, lines: 1, bytes: 9 }, { text: 'two\n', from: 4, to: 8, size: 14, gone: true }],
-    ['read back to the first byte kept: its line is whole', { lines: 9, bytes: 10 }, { text: 'two\nthree\n', from: 4, to: 14, size: 14, gone: true }],
+    [
+      'read on from a lost place: the first line kept',
+      { from: 0, lines: 1, bytes: 9 },
+      { text: 'two\n', from: 4, to: 8, size: 14, gone: true },
+    ],
+    [
+      'read back to the first byte kept: its line is whole',
+      { lines: 9, bytes: 10 },
+      { text: 'two\nthree\n', from: 4, to: 14, size: 14, gone: true },
+    ],
     ['read back before a lost place: no line', { before: 2, lines: 9, bytes: 9 }, { text: '', from: 4, to: 4, size: 14, gone: true }],
     ['a page after the first line kept loses nothing', { lines: 1, bytes: 99 }, { text: 'three\n', from: 8, to: 14, size: 14 }],
   ] satisfies [string, OutputPageAsk, OutputPage][])

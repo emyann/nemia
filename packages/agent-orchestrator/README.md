@@ -2837,7 +2837,8 @@ spec:
   streams as one, 200 unless `limit` says otherwise and 2,000 at most (`PROGRAM_LOG_PAGE`), out of 256 KiB at most, off the engine's `outputPage`. A
   page gives the position of the lines before it and of those to come, spelled with the filing, the start and the byte
   (`programPositionText`, `src/program/log.ts`): one kept across a restart reads on in its own start, and one of an earlier filing is refused. `attempt`
-  reads an earlier start. Which start and how many lines is `programLogAsked`, proved by `contracts/program-log-asked.contract.ts`. A role grants it as
+  reads an earlier start. The runtime keeps the last 4 to 10 MiB of a start, and the last five starts: a read of a place whose lines are gone
+  answers the first ones kept, or none for a start no longer kept, and says `gone`. Which start and how many lines is `programLogAsked`, proved by `contracts/program-log-asked.contract.ts`. A role grants it as
   `programs/log`, apart from `programs`: what a program prints is whatever its author printed.
 - **A program may declare the states it writes**, in `states:`: for a condition of its `writes:`, the reasons it gives it, each a
   CamelCase code. Every write the program makes of that condition must then give one of them, its answer to a duty of that name included:

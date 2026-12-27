@@ -31,6 +31,8 @@ Start with:
 - `nemia apply -f` to change an object: `nemia get <resource> <name> -o yaml`, edit it, and apply the file whole.
 - `nemia say` to tell a running step's session something.
 - `nemia step <runId> <step>` for what a step's try signed off with, `--try <n>` for an earlier one.
+- `nemia repo search <factory> <volume> <pattern>` and `nemia repo read` for the code of a factory's repository, at its base branch,
+  `--ref` or `--run`; `nemia get volumes -n <factory>` names its repositories.
 
 How you are told of the feed without polling: inside, while some factory is above `manual`, your subscription to the feed wakes you
 with each line that waits on a person, the rest folded into a digest. At a shell, `nemia watch` follows the feed, and
@@ -249,6 +251,29 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                tries.check or tries.closeout.summary, as YAML, or JSON with --json
                                each tool's words: tools.md#step
                                on the port: step
+  nemia repo files <factory> <volume> [<path>] [--match <glob>] [--ref <ref> | --run <runId>] [--limit <n>] [--continue <token>]
+                               the files of a factory's repository: one folder's, the root's by default, or
+                               with --match <glob> every file it names (src/**/*.ts); at the base branch, or
+                               at --ref <branch, tag or commit> or --run <runId>, a run's branch
+                               each tool's words: tools.md#repo_files
+                               on the port: repo_files
+  nemia repo read <factory> <volume> <file> [--ref <ref> | --run <runId>] [--from <n>] [--limit <n>]
+                               the lines of one file of a factory's repository, at the base branch, --ref or
+                               --run; --from <n>: from that line; --limit <n>: that many
+                               each tool's words: tools.md#repo_read
+                               on the port: repo_read
+  nemia repo search <factory> <volume> <pattern> [--fixed] [--ignore-case] [--match <glob>] [--ref <ref> | --run <runId>] [--limit <n>] [--continue <token>]
+                               the lines of a factory's repository that match <pattern>, as path:line:text, at
+                               the base branch, --ref or --run; the pattern is git's extended regular
+                               expression (no \d, no lookaround), or with --fixed the text itself;
+                               --ignore-case: any case; --match <glob>: only the files it names
+                               each tool's words: tools.md#repo_search
+                               on the port: repo_search
+  nemia repo log <factory> <volume> [<path>] [--ref <ref> | --run <runId>] [--limit <n>] [--continue <token>]
+                               the commits of a factory's repository, the latest first, those that touched
+                               <path> alone where one is given; back from the base branch, --ref or --run
+                               each tool's words: tools.md#repo_log
+                               on the port: repo_log
   nemia watch [cursor] [--once] [-l <key>=<value>]... [--cursor-file <path>] [--json]
                                the feed's lines, followed as the tick writes them, until ^C, and a
                                daemon down line when nothing ticks the store, daemon up when it does

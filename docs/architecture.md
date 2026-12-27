@@ -483,6 +483,14 @@ answer is `no-store` and nothing keeps it. The orchestrator's `BASE_FILE` (`src/
 `FILE_LIMIT` (64 MiB, a 422 past it); a 404 whose cause tells a run in folders, a base that can no longer be read, and a path with no
 file there, a directory or a link; or a 502 where the place was not heard.
 
+**A factory's repository is read at one commit** under `/api/namespaces/:namespace/volumes/:name/`: `files`, `files/:file`,
+`files/:file/content`, `search` and `commits` (`apps/api/src/factory/parts/repository.ts`), each a resource of its own a role grants. The
+Schemas and the words of `nemia repo` are `objects`'; which commit a read takes and which branch is a run's are the orchestrator's, proved by
+`contracts/repository-asked.contract.ts` and `contracts/run-branch-read.contract.ts`; git's own words stay in the git place (`locate`,
+`fetch`, `list`, `search`, `log`). The app keeps when each base branch was last fetched (`ReadMemo.fetches`), so reads that come together
+fetch once a minute, and a remote that does not answer is said in the answer, never a refusal. A resource read of a file on the MCP port
+opens with a note of its commit, since a host reads no header (`commitNote`, `apps/api/src/mcp/links.ts`).
+
 **A file a gate asks a yes for is read before and after** at `GET /api/runs/:runId/steps/:step/gate/files/:file?at=<commit>`
 (`apps/api/src/steps/gate-file.ts`), the addresses the gate's own list gives as `before` and `after`. It reads only a file the gate
 lists, and only at the two commits its list was read at (`gateFileAsked`, `contracts/gate-file-asked.contract.ts`), the base the branch

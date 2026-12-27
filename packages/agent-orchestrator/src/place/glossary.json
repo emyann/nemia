@@ -7,6 +7,14 @@
   ],
   "terms": [
     {
+      "term": "Locate",
+      "meaning": "the place's verb that says which commit a name stands for in a repository (a branch, a tag, a commit, or the base branch where none is given), whether it is the base branch's, and whether that branch follows a remote; it moves nothing."
+    },
+    {
+      "term": "Fetch",
+      "meaning": "the place's verb that brings what a repository knows of its base branch's remote up to date, and moves no branch and no file of it; a remote that does not answer is said (`unfetched`), never refused."
+    },
+    {
       "term": "Snapshot",
       "meaning": "the tree of one commit of a remote written into an empty folder with no history (the place's `snapshot` verb), fetched with the machine's own credentials: what a skill is installed from."
     },

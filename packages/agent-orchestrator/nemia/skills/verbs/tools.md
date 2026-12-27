@@ -2024,6 +2024,107 @@ Its arguments:
 
 - On the port: Sends fields= where the call gives no fields: give it to ask otherwise.
 
+## repo_files
+
+```text
+  nemia repo files <factory> <volume> [<path>] [--match <glob>] [--ref <ref> | --run <runId>] [--limit <n>] [--continue <token>]
+    the files of a factory's repository: one folder's, the root's by default, or
+    with --match <glob> every file it names (src/**/*.ts); at the base branch, or
+    at --ref <branch, tag or commit> or --run <runId>, a run's branch
+```
+
+Lists the files of a factory's repository at one commit, a page at a time: the entries of one folder, folders among them, or, by match, every file a pattern names. It reads what is committed, never a file changed and not committed: the base branch, fetched first, or the ref or the run asked, and the answer says the commit and when the base branch was last fetched. The factory's writable volumes are read, and its read-only ones that have an origin. Answers RepositoryFiles, each entry with its kind and a file's size.
+
+Calls `GET /api/namespaces/:namespace/volumes/:name/files`.
+
+Its arguments:
+
+- namespace (<factory> at a shell): The namespace the object is in: the name of its factory, default for one that names none.
+- name (<volume> at a shell): The object's name, unique in its namespace for its kind.
+- path (<path> at a shell): The folder to list, by its path from the repository's root; absent, the root. Not taken with match.
+- match (--match at a shell): Lists, across every folder, the files whose path this pattern names, from the repository's root: * and ? stay within one folder, and ** crosses them (src/**/*.ts).
+- ref (--ref at a shell): The branch, tag or commit to read, any the machine's copy holds; absent, the base branch, fetched first where it was not in the last minute. Not taken with run.
+- run (--run at a shell): A run of this factory on this repository, to read its work at its one branch, by the run's id. Not taken with ref.
+- limit (--limit at a shell): The most items a page holds, a whole number from 1.
+- continue (--continue at a shell): The token the page before answered, to read the page after it, at the same commit; absent, the first page.
+
+- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+
+## repo_read
+
+```text
+  nemia repo read <factory> <volume> <file> [--ref <ref> | --run <runId>] [--from <n>] [--limit <n>]
+    the lines of one file of a factory's repository, at the base branch, --ref or
+    --run; --from <n>: from that line; --limit <n>: that many
+```
+
+Reads the lines of one text file of a factory's repository at one commit, a page at a time, each under its number. It reads what is committed, never a file changed and not committed: the base branch, fetched first, or the ref or the run asked, and the answer says the commit and when the base branch was last fetched. The factory's writable volumes are read, and its read-only ones that have an origin. Answers RepositoryLines, with the line to read on from. NotFound where the commit has no file at the path; Invalid for a binary file, whose bytes its content address serves, and for one past 64 MiB.
+
+Calls `GET /api/namespaces/:namespace/volumes/:name/files/:file`.
+
+Its arguments:
+
+- namespace (<factory> at a shell): The namespace the object is in: the name of its factory, default for one that names none.
+- name (<volume> at a shell): The object's name, unique in its namespace for its kind.
+- file (<file> at a shell): The file's path from the repository's root, encoded whole as one segment of the request's path, its `/` as `%2F` (`docs%2Fbar.md`). One that climbs out (`..`) or is absolute is refused, and a link is never followed.
+- from (--from at a shell): The line to read from, counted from 1; absent, the first.
+- limit (--limit at a shell): The most items a page holds, a whole number from 1.
+- ref (--ref at a shell): The branch, tag or commit to read, any the machine's copy holds; absent, the base branch, fetched first where it was not in the last minute. Not taken with run.
+- run (--run at a shell): A run of this factory on this repository, to read its work at its one branch, by the run's id. Not taken with ref.
+
+## repo_search
+
+```text
+  nemia repo search <factory> <volume> <pattern> [--fixed] [--ignore-case] [--match <glob>] [--ref <ref> | --run <runId>] [--limit <n>] [--continue <token>]
+    the lines of a factory's repository that match <pattern>, as path:line:text, at
+    the base branch, --ref or --run; the pattern is git's extended regular
+    expression (no \d, no lookaround), or with --fixed the text itself;
+    --ignore-case: any case; --match <glob>: only the files it names
+```
+
+Searches the text files of a factory's repository at one commit for the lines that match, a page at a time, binary files and links left out. The regular expressions are git's extended ones: \d and lookarounds do not work. It reads what is committed, never a file changed and not committed: the base branch, fetched first, or the ref or the run asked, and the answer says the commit and when the base branch was last fetched. The factory's writable volumes are read, and its read-only ones that have an origin. Answers RepositoryMatches, each line with its path and number, a long one cut, and how many match in all.
+
+Calls `GET /api/namespaces/:namespace/volumes/:name/search`.
+
+Its arguments:
+
+- namespace (<factory> at a shell): The namespace the object is in: the name of its factory, default for one that names none.
+- name (<volume> at a shell): The object's name, unique in its namespace for its kind.
+- pattern (<pattern> at a shell): What a line holds to match: an extended regular expression as git's grep -E reads it, where \d, \b and lookarounds do not work as elsewhere ([0-9] for a digit); or the text itself with fixed.
+- fixed (--fixed at a shell): true to read pattern as the text itself, no character special.
+- ignoreCase (--ignore-case at a shell): true to match upper and lower case alike.
+- match (--match at a shell): Searches only the files whose path this pattern names, from the repository's root: * and ? stay within one folder, and ** crosses them (src/**/*.ts).
+- ref (--ref at a shell): The branch, tag or commit to read, any the machine's copy holds; absent, the base branch, fetched first where it was not in the last minute. Not taken with run.
+- run (--run at a shell): A run of this factory on this repository, to read its work at its one branch, by the run's id. Not taken with ref.
+- limit (--limit at a shell): The most items a page holds, a whole number from 1.
+- continue (--continue at a shell): The token the page before answered, to read the page after it, at the same commit; absent, the first page.
+
+- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+
+## repo_log
+
+```text
+  nemia repo log <factory> <volume> [<path>] [--ref <ref> | --run <runId>] [--limit <n>] [--continue <token>]
+    the commits of a factory's repository, the latest first, those that touched
+    <path> alone where one is given; back from the base branch, --ref or --run
+```
+
+Reads the history of a factory's repository back from one commit, the latest first, a page at a time. It reads what is committed, never a file changed and not committed: the base branch, fetched first, or the ref or the run asked, and the answer says the commit and when the base branch was last fetched. The factory's writable volumes are read, and its read-only ones that have an origin. Answers RepositoryCommits, each with its author's name, its date and its message, and no email address.
+
+Calls `GET /api/namespaces/:namespace/volumes/:name/commits`.
+
+Its arguments:
+
+- namespace (<factory> at a shell): The namespace the object is in: the name of its factory, default for one that names none.
+- name (<volume> at a shell): The object's name, unique in its namespace for its kind.
+- path (<path> at a shell): Answers only the commits that touched this file or folder; absent, every commit.
+- ref (--ref at a shell): The branch, tag or commit to read, any the machine's copy holds; absent, the base branch, fetched first where it was not in the last minute. Not taken with run.
+- run (--run at a shell): A run of this factory on this repository, to read its work at its one branch, by the run's id. Not taken with ref.
+- limit (--limit at a shell): The most items a page holds, a whole number from 1.
+- continue (--continue at a shell): The token the page before answered, to read the page after it, at the same commit; absent, the first page.
+
+- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+
 ## server
 
 ```text

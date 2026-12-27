@@ -7,7 +7,8 @@
     "packages/agent-orchestrator/src/template",
     "packages/agent-orchestrator/src/adopt",
     "packages/agent-orchestrator/src/harness-settings",
-    "packages/agent-orchestrator/src/setting"
+    "packages/agent-orchestrator/src/setting",
+    "packages/agent-orchestrator/src/repository"
   ],
   "terms": [
     {
@@ -414,6 +415,15 @@
           "card": "board: The welcome says settings"
         }
       ]
+    },
+    {
+      "term": "Repository read",
+      "meaning": "a read of a factory's volume that is a repository, a writable one or a read-only one with an origin, at one commit: its files, a file's lines or bytes, the lines that match, or its commits. It takes the base branch, a ref, or a run's one branch, and answers the commit it read, never a file not committed (`nemia repo`, `packages/agent-orchestrator/src/repository/repository.verb.ts`, which commit proved by `packages/agent-orchestrator/contracts/repository-asked.contract.ts`).",
+      "type": "RepositoryAsked"
+    },
+    {
+      "term": "Freshness",
+      "meaning": "how recent a machine's copy of a repository is, said with every repository read: when its base branch was last fetched by this daemon (`fetchedAt`), and why it could not be just now (`unfetched`), served as `objects`' `RepositoryAt` (`packages/objects/src/repository.ts`)."
     },
     {
       "term": "Asked setting",

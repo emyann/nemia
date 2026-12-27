@@ -306,14 +306,14 @@ export type RunnerOps = {
   readonly stop: (sessionId: string) => Effect.Effect<void, RunnerError>;
   readonly logs: (sessionId: string) => Effect.Effect<string, RunnerError>;
   /**
-   * One stream of the session under `name`, `stdout` or `stderr`, as the harness kept it whole — or its last `lastBytes` bytes —
+   * One stream of the session under `name`, `stdout` or `stderr`, all that the harness keeps of it — or its last `lastBytes` bytes —
    * read from that stream alone; `undefined` when it kept none under the name. Optional: a harness that keeps no stream apart
    * from the other has `logs`, and that is all.
    */
   readonly output?: (name: string, stream: 'stdout' | 'stderr', lastBytes?: number) => Effect.Effect<string | undefined, RunnerError>;
   /**
    * A page of one stream of the session under `name` (`OutputPageAsk`), read by a window of the bytes asked and never whole
-   * (`outputWindowOf`, `outputPageIn`); `undefined` when it kept none under the name. Optional: a harness that keeps no stream apart has
+   * (`outputWindowOf`, `outputPageIn`), `gone` where what was before it is no longer kept; `undefined` when it kept none under the name. Optional: a harness that keeps no stream apart has
    * no page of one.
    */
   readonly outputPage?: (

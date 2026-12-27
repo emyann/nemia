@@ -5,12 +5,14 @@
  * Then that the lists are whole: every verb of the engine is walked or named unkept, each unkept verb is one the engine has, and each
  * difference `APART` declares is one.
  */
-import { test } from 'vitest';
+import { onTestFinished, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import { Engine, nameFor, testOps, type RunnerOps, type Sighting } from '../src/index.ts';
 import { outputPageIn, outputWindowOf } from '../src/core/index.ts';
+import { RESTART_BACKOFF } from '../src/core/domain.ts';
 import { noTranscript } from '../src/harness/transcript.ts';
+import { stepMono } from './clock.ts';
 import { builtEngine } from './engine.ts';
 import { APART, apartOn, UNKEPT, unwalked, walksOn, type End, type Moved } from './engine-walks.ts';
 import { scratch } from 'test-kit/scratch';
@@ -22,7 +24,8 @@ const tailOf = (text: string | undefined, lastBytes?: number) =>
 /**
  * A real engine over a store of its own and one harness, `test`, whose sessions `settle` moves: at work after the pass that starts it
  * — a task's first attempt, or the next turn of one a person answered — ended as asked and read by the pass after, and stopped by the
- * two passes that stop a session and record its end.
+ * two passes that stop a session and record its end. A long-lived task's ended session is started again past its back-off, the
+ * monotonic clock stepped over it for that pass alone.
  */
 function realSide() {
   const sessions = new Map<string, Sighting>();
@@ -37,8 +40,9 @@ function realSide() {
       const text = printed.get(name)?.[stream];
       if (text === undefined) return Effect.succeed(undefined);
       const bytes = Buffer.from(text);
-      const { at, length } = outputWindowOf(bytes.length, ask);
-      return Effect.succeed(outputPageIn(bytes.subarray(at, at + length), at, bytes.length, ask));
+      const kept = { first: 0, size: bytes.length };
+      const { at, length } = outputWindowOf(kept, ask);
+      return Effect.succeed(outputPageIn(bytes.subarray(at, at + length), at, kept, ask));
     },
     inUse: (name) => Effect.succeed(inUse.get(name)),
   };
@@ -65,7 +69,13 @@ function realSide() {
     });
     await pass();
   };
-  return { engine, settle };
+  const restart = async (id: string) => {
+    await settle(id, 'failed', { exitCode: 1 });
+    const undo = stepMono({ onTestFinished }, RESTART_BACKOFF.maxMs + 1_000);
+    await pass();
+    undo();
+  };
+  return { engine, settle, restart };
 }
 
 for (const [name, walk] of walksOn(realSide)) test(name, walk);

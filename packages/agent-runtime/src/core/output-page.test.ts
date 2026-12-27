@@ -1,12 +1,13 @@
 /** The bytes of a page of a stream (`output-page.ts`), which its contract leaves to a test: pages joined are the stream, byte for byte. */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { outputPageIn, outputWindowOf, type OutputPageAsk } from './output-page.ts';
+import { outputPageIn, outputWindowOf, type OutputPage, type OutputPageAsk } from './output-page.ts';
 
-/** What a read of `stream` asking `ask` answers, as a runner reads it: its window alone. */
-const read = (stream: Uint8Array, ask: OutputPageAsk) => {
-  const { at, length } = outputWindowOf(stream.length, ask);
-  return outputPageIn(stream.subarray(at, at + length), at, stream.length, ask);
+/** What a read of `stream` asking `ask` answers, as a runner reads it: its window alone, its bytes before `first` gone. */
+const read = (stream: Uint8Array, ask: OutputPageAsk, first = 0) => {
+  const kept = { first, size: stream.length };
+  const { at, length } = outputWindowOf(kept, ask);
+  return outputPageIn(stream.subarray(at, at + length), at, kept, ask);
 };
 
 /** The text of every page of `stream` read back from its end, in the stream's order. */
@@ -57,14 +58,43 @@ describe('where a page is read', () => {
   for (const [name, ask, page] of [
     ['the last lines where no place is named', { lines: 2, bytes: 100 }, { text: 'two\nthree\n', from: 4, to: 14, size: 14 }],
     ['whole lines alone, where the window starts inside one', { lines: 9, bytes: 8 }, { text: 'three\n', from: 8, to: 14, size: 14 }],
-    ['a place past the end is the end, read on', { from: 99, lines: 1, bytes: 9 }, { text: '', from: 14, to: 14, size: 14 }],
-    ['a place past the end is the end, read back', { before: 99, lines: 1, bytes: 9 }, { text: 'three\n', from: 8, to: 14, size: 14 }],
-    ['nothing before the start', { before: 0, lines: 1, bytes: 9 }, { text: '', from: 0, to: 0, size: 14 }],
   ] as const)
     test(name, () => assert.deepEqual(read(stream, ask), page));
 
   test('a character still being written is left for the next read, where the page holds anything else', () => {
     const torn = new TextEncoder().encode('ok €').subarray(0, 5);
     assert.deepEqual(read(torn, { lines: 1, bytes: 100 }), { text: 'ok ', from: 0, to: 3, size: 5 });
+  });
+});
+
+describe('a stream whose first bytes are gone', () => {
+  const stream = new TextEncoder().encode('one\ntwo\nthree\n');
+  for (const [name, ask, page] of [
+    ['read on from a lost place: the first line kept', { from: 0, lines: 1, bytes: 9 }, { text: 'two\n', from: 4, to: 8, size: 14, gone: true }],
+    ['read back to the first byte kept: its line is whole', { lines: 9, bytes: 10 }, { text: 'two\nthree\n', from: 4, to: 14, size: 14, gone: true }],
+    ['read back before a lost place: no line', { before: 2, lines: 9, bytes: 9 }, { text: '', from: 4, to: 4, size: 14, gone: true }],
+    ['a page after the first line kept loses nothing', { lines: 1, bytes: 99 }, { text: 'three\n', from: 8, to: 14, size: 14 }],
+  ] satisfies [string, OutputPageAsk, OutputPage][])
+    test(name, () => assert.deepEqual(read(stream, ask, 4), page));
+
+  test('the pages read back from the end join into the bytes kept, and the last alone says the rest is gone', () => {
+    for (const bytes of [6, 7, 10, 1000])
+      for (const lines of [1, 2, 50]) {
+        const pages: OutputPage[] = [];
+        for (let before = stream.length; before > 4; before = pages.at(-1)?.from ?? 0)
+          pages.push(read(stream, { before, lines, bytes }, 4));
+        assert.deepEqual(
+          pages.map((page) => page.gone),
+          pages.map((_, i) => (i === pages.length - 1 ? true : undefined)),
+        );
+        const text = pages.reduceRight((read, page) => read + page.text, '');
+        assert.equal(text, 'two\nthree\n', `${lines} lines of ${bytes} bytes`);
+      }
+  });
+
+  test('a character cut at the first byte kept is passed over, read on or back', () => {
+    const cut = new TextEncoder().encode('€uro\n');
+    for (const ask of [{ from: 0 }, {}])
+      assert.deepEqual(read(cut, { ...ask, lines: 1, bytes: 99 }, 1), { text: 'uro\n', from: 3, to: 7, size: 7, gone: true });
   });
 });

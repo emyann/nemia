@@ -2,9 +2,11 @@
  * A page of a session's stream, cut from one window of its bytes: a stream of a process kept running has no end, so a read of it takes a
  * bounded window (`outputWindowOf`), and answers whole lines of it with the exact bytes they are at (`outputPageIn`), so that the next
  * read, back or on, starts where this one stopped and loses nothing between. Which lines a page holds is `outputPageCut`'s, proved by its
- * contract. Pure.
+ * contract. The oldest of what such a process printed is let go (`output-part.ts`), and the output of its oldest starts (`outputKept`): a
+ * byte keeps its place in all the stream ever held, and a page says where what was before it is `gone`. Pure.
  */
 import type { OutputPageCut, OutputPageCutOf } from '../../contracts/output-page.contract.ts';
+import type { OutputKept, OutputWindowOf } from '../../contracts/output-window.contract.ts';
 
 /**
  * What a read of a page asks: at most `lines` lines out of at most `bytes` bytes, read on from the byte `from`, or back before the byte
@@ -12,8 +14,31 @@ import type { OutputPageCut, OutputPageCutOf } from '../../contracts/output-page
  */
 export type OutputPageAsk = { readonly from?: number; readonly before?: number; readonly lines: number; readonly bytes: number };
 
-/** A page of a stream: its text, the bytes `[from, to)` it is at, and how many bytes the stream held when it was read. */
-export type OutputPage = { readonly text: string; readonly from: number; readonly to: number; readonly size: number };
+/**
+ * A page of a stream: its text, the bytes `[from, to)` it is at, and how many bytes the stream had printed when it was read. `gone` where
+ * the page starts at the first byte still kept and the bytes before it are not; absent otherwise.
+ */
+export type OutputPage = {
+  readonly text: string;
+  readonly from: number;
+  readonly to: number;
+  readonly size: number;
+  readonly gone?: true;
+};
+
+/** How many of a task's latest attempts keep what they printed, where the runtime starts it again each time it ends. */
+const ATTEMPTS_KEPT = 5;
+
+/**
+ * Whether an attempt of a task the runtime starts again each time it ends keeps its output, for the runner that removes it and the verb
+ * that answers for it to agree.
+ * @param attempt The attempt, by its number from 1.
+ * @param latest The number of the task's latest attempt.
+ */
+export const outputKept = (attempt: number, latest: number) => attempt > latest - ATTEMPTS_KEPT;
+
+/** The page of an attempt whose output is no longer kept (`outputKept`), whatever the read asks. */
+export const PAGE_GONE: OutputPage = { text: '', from: 0, to: 0, size: 0, gone: true };
 
 /** The byte that ends a line. */
 const LINE_END = 0x0a;
@@ -35,18 +60,17 @@ export const outputPageCut: OutputPageCutOf = (window, limit) => {
 };
 
 /**
- * The bytes of the stream a read takes, `length` of them from `at`: never more than it asks, and a place past the end read as the end.
- * @param size How many bytes the stream holds now.
+ * The bytes of the stream a read takes, `length` of them from `at`: never more than it asks, out of those still kept, a place whose bytes
+ * are gone read as the first byte kept and one past the end as the end.
+ * @param kept The position of the first byte the stream still keeps, and of its end.
  * @param ask What the read asks.
  */
-export const outputWindowOf = (size: number, ask: OutputPageAsk) => {
-  if (ask.from !== undefined) {
-    const at = Math.min(ask.from, size);
-    return { at, length: Math.min(ask.bytes, size - at) };
-  }
-  const end = Math.min(ask.before ?? size, size);
-  const at = Math.max(0, end - ask.bytes);
-  return { at, length: end - at };
+export const outputWindowOf: OutputWindowOf = ({ first, size }, { from, before, bytes }) => {
+  const asked = from ?? before ?? size;
+  const place = asked < first ? first : asked > size ? size : asked;
+  const there = from === undefined ? place - first : size - place;
+  const length = there < bytes ? there : bytes;
+  return { at: from === undefined ? place - length : place, length };
 };
 
 /** Where each line of `window` starts, and where the last one ends: one more offset than it holds lines. */
@@ -90,17 +114,19 @@ const bytesOf = (window: Uint8Array, edges: readonly number[], cut: OutputPageCu
  * The page a read answers out of the window of bytes it took (`outputWindowOf`).
  * @param window The bytes read.
  * @param at Where in the stream the window starts.
- * @param size How many bytes the stream held when it was read.
+ * @param kept The position of the first byte the stream still kept when it was read, and of its end.
  * @param ask What the read asks.
  */
-export const outputPageIn = (window: Uint8Array, at: number, size: number, ask: OutputPageAsk) => {
+export const outputPageIn = (window: Uint8Array, at: number, { first, size }: OutputKept, ask: OutputPageAsk) => {
   const back = ask.from === undefined;
   const edges = edgesOf(window);
   const cutTail = at + window.length < size && window.at(-1) !== LINE_END;
-  const cut = outputPageCut({ held: edges.length - 1, back, cutHead: at > 0, cutTail }, ask.lines);
-  const { start, end } = bytesOf(window, edges, cut, back && at > 0);
+  const atFirst = at === first;
+  const cut = outputPageCut({ held: edges.length - 1, back, cutHead: !atFirst, cutTail }, ask.lines);
+  const { start, end } = bytesOf(window, edges, cut, atFirst ? first > 0 : back);
   const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(window.subarray(start, end));
-  return { text, from: at + start, to: at + end, size } satisfies OutputPage;
+  const gone = first > 0 && atFirst && cut.from === 0;
+  return { text, from: at + start, to: at + end, size, ...(gone ? { gone } : {}) } satisfies OutputPage;
 };
 
 /** Whether `n` is a whole number from `least`. */

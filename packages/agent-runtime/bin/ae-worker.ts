@@ -61,6 +61,10 @@
  * The harness's environment is the worker's, with the plan's `env` over it. Its stdout and stderr both go to the log, in the order
  * they arrive; with `streams`, each also goes whole to a file of its own, the one place a reader finds one apart from the other.
  *
+ * A plan with `keep` is of a run kept running for as long as it is wanted, whose output has no end: its log and its streams are written
+ * in parts within those bounds, the oldest removed (`keptWriter`, `harness/detached/kept-output.ts`), and each write is on disk before
+ * the harness's next output is read. A worker started again on the run file goes on from the newest part.
+ *
  * A plan with `terminationMessagePath` has that file read once, at the harness's exit, and what it held written as `terminationMessage`
  * beside the exit code (`terminationMessageAt`).
  *
@@ -89,7 +93,7 @@
  * `wake` sends nothing.
  *
  * argv: <runFile> [--scope-by <scope argv> --]  — JSON: { cmd, args, cwd, logFile, env?, streams?, stopFile?, start?, input?,
- * inputAt?, stopGraceMs?, beatMs?, terminationMessagePath?, memoryLimit?, scoped? }
+ * inputAt?, stopGraceMs?, beatMs?, keep?, terminationMessagePath?, memoryLimit?, scoped? }
  */
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -100,6 +104,8 @@ import { cgroupMemoryOf, cgroupNow, memoryKept, type CgroupMemory } from '../src
 import { monoNow } from '../src/core/engine/now.ts';
 import { processStart } from '../src/process/alive.ts';
 import { sendWake } from '../src/harness/detached/wake.ts';
+import { keptWriter } from '../src/harness/detached/kept-output.ts';
+import type { OutputBounds, OutputPartBounds } from '../src/core/output-part.ts';
 
 /** The run file the worker is started on, its one argument; a worker started without one says how to start it, and exits 2. */
 const runFile = ((given: string | undefined) => {
@@ -125,6 +131,7 @@ const plan = JSON.parse(handed) as {
   inputAt?: number;
   stopGraceMs?: number;
   beatMs?: number;
+  keep?: OutputBounds;
   terminationMessagePath?: string;
   memoryLimit?: number;
   scoped?: true;
@@ -377,17 +384,31 @@ weighHarness(child.pid);
 const { stdout, stderr } = child;
 if (stdout === null || stderr === null) throw new Error('ae-worker: the harness was spawned with stdout and stderr piped, and has none');
 /**
- * The run's log, which takes the harness's stdout and stderr. Its error — output that arrives after it is closed, from a child
- * still holding a pipe — is heard and dropped: it must not crash the one process that says how the run ended.
+ * What writes the output kept at `file`: in parts within `bounds` where the plan keeps it so, else whole, on from what is there (`a`) or
+ * anew (`w`). Its error — output that arrives after it is closed, from a child still holding a pipe — is heard and dropped: it must not
+ * crash the one process that says how the run ended.
  */
-const log = fs.createWriteStream(plan.logFile, { flags: 'a' });
-log.on('error', () => {});
-/** Each stream's own file, for a plan with `streams`: written as the log is, and its error heard and dropped as the log's. */
-const whole = plan.streams && { stdout: fs.createWriteStream(plan.streams.stdout), stderr: fs.createWriteStream(plan.streams.stderr) };
-for (const file of Object.values(whole ?? {})) file.on('error', () => {});
+const writerOf = (file: string, bounds: OutputPartBounds | undefined, flags: 'a' | 'w') => {
+  if (bounds !== undefined) return keptWriter(file, bounds);
+  const stream = fs.createWriteStream(file, { flags });
+  stream.on('error', () => {});
+  return {
+    write: (chunk: Buffer | string) => {
+      if (!stream.writableEnded) stream.write(chunk);
+    },
+    end: (done: () => void) => void stream.end(done),
+  };
+};
+/** The run's log, which takes the harness's stdout and stderr. */
+const log = writerOf(plan.logFile, plan.keep?.log, 'a');
+/** What writes each stream apart, for a plan with `streams`. */
+const apart = plan.streams && {
+  stdout: writerOf(plan.streams.stdout, plan.keep?.stream, 'w'),
+  stderr: writerOf(plan.streams.stderr, plan.keep?.stream, 'w'),
+};
 /** Ends the log and each stream's file, and calls `done` once every one of them is on disk. */
 const endFiles = (done: () => void) => {
-  const files = [log, ...Object.values(whole ?? {})];
+  const files = [log, ...Object.values(apart ?? {})];
   let left = files.length;
   for (const file of files) file.end(() => --left === 0 && done());
 };
@@ -446,16 +467,12 @@ if (start) {
     return false;
   });
 }
-const toLog = (chunk: Buffer) => {
-  if (!log.writableEnded) log.write(chunk);
-};
-const keep = (file: fs.WriteStream | undefined) => (chunk: Buffer) => {
-  if (file && !file.writableEnded) file.write(chunk);
-};
-stdout.on('data', toLog);
-stderr.on('data', toLog);
-stdout.on('data', keep(whole?.stdout));
-stderr.on('data', keep(whole?.stderr));
+stdout.on('data', log.write);
+stderr.on('data', log.write);
+if (apart) {
+  stdout.on('data', apart.stdout.write);
+  stderr.on('data', apart.stderr.write);
+}
 
 /** How much of the end of the harness's stderr is kept in memory, in bytes, for the line `startErrorNow` takes from it. */
 const SAID_LAST_BYTES = 4_096;

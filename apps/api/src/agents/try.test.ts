@@ -368,7 +368,11 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
   });
   test('an agent not there, one named as a try folder cannot be, and one giving a skill only the repository has, are refused', async () => {
     await refused(tryIt('nobody', { brief: 'Do it.' }), 404, 'NotFound');
-    await refused(tryIt('agents', { brief: 'Do it.' }), 422, 'Invalid');
+    const reserved = await refused(tryIt('agents', { brief: 'Do it.' }), 422, 'Invalid');
+    assert.deepEqual(
+      reserved.details?.causes?.map(({ reason, field }) => [reason, field]),
+      [['Reserved', 'name']],
+    );
     await refused(tryIt('skills', { brief: 'Do it.' }), 422, 'Invalid');
     await refused(tryIt('borrower', { brief: 'Borrow it.' }), 422, 'Invalid');
   });

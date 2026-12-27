@@ -4,7 +4,8 @@
  *
  * `causesAnswered` judges which of the causes a reader gathered are answered. A step file is read key by key and every problem found is
  * gathered, but a key refused once can make a later judgement refuse it again for the same fault (a value left out, then missed), so
- * a key keeps the first cause found on it. A cause about no one key (the step as a whole, a body that is empty) is always kept. Nothing
+ * a key keeps the first cause found on it: two faults mended on one line are said one load after the other. A cause about no one key (the
+ * step or the workflow as a whole, a frontmatter that does not read) is always kept; an empty body is about `body`. Nothing
  * is reordered: the reader finds the lines in the file's order, and a client sorts by line where it shows them so.
  *
  * `causePlaced` puts a cause on the file: where the reader already said its line (a line YAML refuses, a key no step has, a key set

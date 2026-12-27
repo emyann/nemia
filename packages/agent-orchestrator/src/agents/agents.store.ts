@@ -25,6 +25,7 @@ import {
   type StepSpec,
 } from '../step/step.ts';
 import {
+  agentNameReason,
   agentNameRefusal,
   parseAgent,
   renderAgent,
@@ -299,6 +300,12 @@ function refuse(
   throw new WorkflowError([{ reason: 'FieldValueInvalid', message: words }]);
 }
 
+/** Refuse `name` where it is no agent's (`agentNameRefusal`), at `name`, by its code (`agentNameReason`). */
+function refuseName(name: string) {
+  const words = agentNameRefusal(name);
+  if (words !== undefined) throw new WorkflowError([{ reason: agentNameReason(name), field: 'name', message: words }]);
+}
+
 /**
  * What `writeAgent` did: the agent as it now reads and its file's text, its version, and its files by name — written, and removed; under
  * `dryRun`, what it would.
@@ -493,9 +500,9 @@ function agentWriteJudged(
   if (Object.hasOwn(rest, 'card'))
     refuse(name, '`card` is not written with an agent: its card is generated from its skills. Send the agent without it.');
   refuse(name, agentPlaceRefusal(home, at, anywhere, repo, known));
-  refuse(name, agentNameRefusal(name));
+  refuseName(name);
   const old = from ?? name;
-  if (from !== undefined) refuse(name, agentNameRefusal(from));
+  if (from !== undefined) refuseName(from);
   if (from !== undefined && version === null)
     refuse(name, `a new agent is not renamed from another: to rename ${AGENTS_FOLDER}/${from}.md, give the version it was read at.`);
   const file = (n: string) => path.join(at, `${n}.md`);
@@ -650,7 +657,7 @@ export function removeAgent(
 ) {
   const at = path.resolve(dir);
   refuse(name, agentPlaceRefusal(home, at, anywhere, repo, known));
-  refuse(name, agentNameRefusal(name));
+  refuseName(name);
   const file = path.join(at, `${name}.md`);
   if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink())
     refuse(name, linkRefusal(file, "an agent's file is its own, and this one is not a file in the folder. Remove the link by hand."));

@@ -227,10 +227,10 @@ test("REFUSED: a repository's workflow is not removed here, nor a folder nested 
   assert.equal(fs.existsSync(path.join(yours, 'shared')), false);
 });
 
-test('REFUSED: the folders of agents and of skills are no workflow, and both are kept', async () => {
-  for (const name of ['agents', 'skills']) {
+test('REFUSED: the folders of agents, of skills and of carried files are no workflow, and each is kept', async () => {
+  for (const name of ['agents', 'skills', 'carried']) {
     const dir = folder(name, { 'one.md': 'An agent.\n' });
-    await refused(dir, 'Invalid', 'FieldValueInvalid', 'name');
+    await refused(dir, 'Invalid', 'Reserved', 'name');
     assert.ok(fs.existsSync(path.join(dir, 'one.md')));
   }
 });

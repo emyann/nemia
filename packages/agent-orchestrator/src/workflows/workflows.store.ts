@@ -27,14 +27,16 @@ import path from 'node:path';
 import { Context, Effect, Layer, Schema } from 'effect';
 import { brokenBy, doorOf, fromThrow, rootedDoor, type DoorOf } from '../door/door.store.ts';
 import { Invalid, refusalOf, type Refusal } from '../refusal/refusal.ts';
-import { WorkflowError, type StepSpec as Step } from '../step/step.ts';
+import { WorkflowError, type FileCause, type StepSpec as Step } from '../step/step.ts';
 import { stepField } from '../step/step.ts';
 import { cycleRefusal, cycleSteps, waitCauses, type StepDraft } from '../workflow/index.ts';
 import type { Places } from '../skills/read.store.ts';
 import {
+  folderCause,
   isMarkdown,
   textIn,
   twiceRefusal,
+  workflowNameReason,
   workflowPageParts,
   workflowPageRefusal,
   workflowPageRefusalMessage,
@@ -148,22 +150,29 @@ export type WorkflowDoorShape = {
  * `WorkflowError` naming the steps of its words.
  */
 const inWritersWords =
-  <S extends Schema.Top>(schema: S, fieldOf?: (value: S['Type']) => string) =>
+  <S extends Schema.Top>(schema: S, causeOf: (value: S['Type'], message: string) => FileCause) =>
   <A>(value: A) => {
     const broken = brokenBy(schema, value);
     if (broken === null) return Effect.succeed(value);
-    const field = fieldOf?.(value);
-    return Effect.fail(new WorkflowError([{ reason: 'FieldValueInvalid', ...(field === undefined ? {} : { field }), message: broken }]));
+    return Effect.fail(new WorkflowError([causeOf(value, broken)]));
   };
 
 /** A folder a method is given, as `WorkflowDir.OnCreate` checks it. */
-const dirChecked = inWritersWords(WorkflowDir.OnCreate);
+const dirChecked = inWritersWords(WorkflowDir.OnCreate, (dir, message) => folderCause(String(dir), message));
 
 /** A workflow's name, its folder's, as `WorkflowName.OnCreate` checks it. */
-const nameChecked = inWritersWords(WorkflowName.OnCreate);
+const nameChecked = inWritersWords(WorkflowName.OnCreate, (name, message) => ({
+  reason: workflowNameReason(String(name)),
+  field: 'name',
+  message,
+}));
 
 /** A step's name, as `StepName.OnCreate` checks it. */
-const stepChecked = inWritersWords(StepName.OnCreate, (name) => stepField(String(name), undefined));
+const stepChecked = inWritersWords(StepName.OnCreate, (name, message) => ({
+  reason: 'FieldValueInvalid',
+  field: stepField(String(name), undefined),
+  message,
+}));
 
 /**
  * Why a draft may not carry the file named `name`, or undefined where it may: a name in the folder, never a path, and no markdown, which
@@ -246,7 +255,9 @@ const workflowChecked = <A extends { readonly steps: readonly { readonly name: s
       message: cycleRefusal(workflow.steps) ?? '',
     })),
   ];
-  return first === undefined ? inWritersWords(Workflow)(workflow) : Effect.fail(new WorkflowError([first, ...rest]));
+  return first === undefined
+    ? inWritersWords(Workflow, (_, message) => ({ reason: 'FieldValueInvalid', message }))(workflow)
+    : Effect.fail(new WorkflowError([first, ...rest]));
 };
 
 /**

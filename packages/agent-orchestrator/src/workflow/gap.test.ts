@@ -1,5 +1,5 @@
 /**
- * A workflow with a gap is refused at load, naming the line to write or delete: each gap one fixture (`gapRefusal`), each handing of a
+ * A workflow with a gap is refused at load, at the key to mend: each gap one fixture (`gapRefusal`), each handing of a
  * workflow node against the started workflow's page one fixture (`handingRefusal`), and a workflow that leaves none loads.
  */
 import { describe, test } from 'vitest';
@@ -46,13 +46,16 @@ const load = (steps: Record<string, string>, own: string, beside: Record<string,
     (workflow) => beside[workflow],
   );
 
-/** That loading `steps` is refused as a workflow, and what the refusal names. */
-const refused = (run: () => unknown, ...named: string[]) =>
-  assert.throws(
-    run,
-    (e: unknown) => e instanceof WorkflowError && named.every((n) => e.message.includes(n)),
-    `refused naming ${named.join(', ')}`,
-  );
+/** That `run` is refused as a workflow for one cause, an invalid value at `field`: none where the workflow as a whole is refused. */
+const refused = (run: () => unknown, field: string | undefined) =>
+  assert.throws(run, (e: unknown) => {
+    assert.ok(e instanceof WorkflowError);
+    assert.deepEqual(
+      e.causes.map((cause) => [cause.reason, cause.field]),
+      [['FieldValueInvalid', field]],
+    );
+    return true;
+  });
 
 const ROUTED = {
   first: makes('d'),
@@ -63,22 +66,27 @@ const ROUTED = {
 
 describe('a gap in what a workflow hands on is refused at load', () => {
   test('what the page hands back, a node produces', () => {
-    refused(() => load({ one: makes('x') }, page('handsBack: [ghost]\n')), 'ghost');
+    refused(() => load({ one: makes('x') }, page('handsBack: [ghost]\n')), 'page.handsBack');
     load({ one: makes('x') }, page('handsBack: [x]\n'));
   });
 
   test('a field of a taken thing is no one schema', () => {
-    refused(() => load({ one: reads(['x'], 'y'), fork: routing('x', 'one', 'one') }, page('takes:\n  x: {}\nhandsBack: [y]\n')), 'x');
+    refused(
+      () => load({ one: reads(['x'], 'y'), fork: routing('x', 'one', 'one') }, page('takes:\n  x: {}\nhandsBack: [y]\n')),
+      'steps[fork].route',
+    );
+    const each = `---\nkind: workflow\nplace: git\nworkflow: next\nforEach: x.items\n---\nStart.\n`;
+    refused(() => load({ go: each }, page('takes:\n  x: {}\n')), 'steps[go].forEach');
   });
 
   test('a node reads what a route can skip the producer of', () => {
     const steps = { ...ROUTED, join: reads(['t'], 'v', 'after: [right]\n') };
-    refused(() => load(steps, page('handsBack: [u, v]\n')), 'join', 't', 'left');
+    refused(() => load(steps, page('handsBack: [u, v]\n')), 'steps[join].consumes');
     load({ ...ROUTED, join: reads(['t'], 'v') }, page('handsBack: [u, v]\n'));
   });
 
   test('what a node produces, someone reads or the page hands back', () => {
-    refused(() => load({ one: makes('x') }, page('')), 'one', 'x');
+    refused(() => load({ one: makes('x') }, page('')), 'steps[one].produces');
     load({ one: makes('x') }, page('handsBack: [x]\n'));
     load({ one: makes('x'), two: reads(['x'], 'y') }, page('handsBack: [y]\n'));
   });
@@ -98,12 +106,12 @@ describe('a gap in what a workflow hands on is refused at load', () => {
   });
 
   test('what the page takes, a node reads', () => {
-    refused(() => load({ one: makes('y') }, page('takes:\n  x: {}\nhandsBack: [y]\n')), 'x');
+    refused(() => load({ one: makes('y') }, page('takes:\n  x: {}\nhandsBack: [y]\n')), 'page.takes');
     load({ one: reads(['x'], 'y') }, page('takes:\n  x: {}\nhandsBack: [y]\n'));
   });
 
   test('a node cannot produce what the page takes', () => {
-    refused(() => load({ one: reads(['x'], 'x') }, page('takes:\n  x: {}\n')), 'takes:', 'x');
+    refused(() => load({ one: reads(['x'], 'x') }, page('takes:\n  x: {}\n')), 'steps[one].produces');
   });
 });
 
@@ -113,17 +121,7 @@ test('a workflow whose conditions answer in more combinations than a load can ju
     after: [],
     routes: { a: [], b: [] },
   }));
-  assert.throws(
-    () => gapWorkflow(conditions, { takes: [], handsBack: [] }),
-    (e: unknown) => {
-      assert.ok(e instanceof WorkflowError);
-      assert.deepEqual(
-        e.causes.map(({ reason, field }) => [reason, field]),
-        [['FieldValueInvalid', undefined]],
-      );
-      return true;
-    },
-  );
+  refused(() => gapWorkflow(conditions, { takes: [], handsBack: [] }), undefined);
 });
 
 describe('a workflow node hands the workflow it starts what its page takes', () => {
@@ -132,16 +130,16 @@ describe('a workflow node hands the workflow it starts what its page takes', () 
     load({ ...made, go: starts('next', hands, more) }, own, { next: beside });
 
   test('a thing the started workflow takes is handed', () => {
-    refused(() => handed([], page('takes:\n  y: {}\n')), 'go', 'y');
+    refused(() => handed([], page('takes:\n  y: {}\n')), 'steps[go].consumes');
     handed(['y'], page('takes:\n  y: {}\n'));
   });
 
   test('a thing the started workflow does not take is not handed', () => {
-    refused(() => handed(['y'], page('')), 'go', 'y');
+    refused(() => handed(['y'], page('')), 'steps[go].consumes');
   });
 
   test('an optional thing this workflow has is handed', () => {
-    refused(() => handed([], page('takes:\n  y:\n    optional: true\n'), 'after: [one]\n'), 'go', 'y');
+    refused(() => handed([], page('takes:\n  y:\n    optional: true\n'), 'after: [one]\n'), 'steps[go].consumes');
     handed(['y'], page('takes:\n  y:\n    optional: true\n'));
   });
 
@@ -152,7 +150,7 @@ describe('a workflow node hands the workflow it starts what its page takes', () 
 
   test('each item of a forEach node is handed the same', () => {
     const list = `---\nkind: workflow\nplace: git\nworkflow: next\nforEach: y.items\n---\nStart.\n`;
-    refused(() => load({ ...made, go: list }, page(''), { next: page('takes:\n  z: {}\n') }), 'go', 'z');
+    refused(() => load({ ...made, go: list }, page(''), { next: page('takes:\n  z: {}\n') }), 'steps[go].consumes');
   });
 
   test('a workflow not found beside this one is judged where it starts', () => {

@@ -10,7 +10,8 @@ import path from 'node:path';
 import { fenceListsOf, HARNESSES, isRemoteHarness } from '../harness/harness.ts';
 import { renderFrontmatter } from '../frontmatter/frontmatter.ts';
 import { fencedPairs, frontmatterKey } from '../former/former.ts';
-import { AGENTS_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
+import { workflowNameReason } from '../folder/folder.ts';
+import { AGENTS_FOLDER } from '../step/step.ts';
 import { directoryFence } from '../workflow/index.ts';
 
 /** The cap on a try, in dollars: what its step's `budget:` says. */
@@ -91,13 +92,13 @@ export const tryText = (name: string, version: string, fence: TryFence) =>
 
 /**
  * Why an agent's try cannot be started from `tries/<name>`, or null. A try's folder is one level under `tries/`, so `tries/` is its root,
- * where a start looks for `agents/` and `skills/` before the store's (`lookupRoots`): a folder named either is no workflow
- * (`agentsFolderRefusal`), and one agent's try would stand where every other try looks for agents or skills.
+ * where a start looks for `agents/` and `skills/` before the store's (`lookupRoots`), and for `carried/`: a folder of such a name is no
+ * workflow (`workflowNameReason`), and one agent's try would stand where every other try looks for its agents, skills or carried files.
  * @param name The agent's name.
  * @param home The store's root folder.
  */
 function tryNameRefusal(name: string, home: string) {
-  if (name !== AGENTS_FOLDER && name !== SKILLS_FOLDER) return null;
+  if (workflowNameReason(name) !== 'Reserved') return null;
   return `An agent named \`${name}\` cannot be tried: its try's folder would be ${tryDir(name, home)}, where every try looks for its ${name} first, and a folder named \`${name}\` is not a workflow. Rename the agent to try it.`;
 }
 

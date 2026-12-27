@@ -3,7 +3,7 @@
  * `workflows/`, and a schema's, a `.json` file directly in that folder, each refusal a sentence naming the fix (400). And the words a
  * key of a fixed list may be set to (`WORDS`); how each key is set is objects' (`NODE_KEY_FORM`).
  */
-import { AGENTS_FOLDER, DENIALS, NODE_BRIEFS, SLOTS, type NodeKey } from 'agent-orchestrator/workflow';
+import { AGENTS_FOLDER, DENIALS, NODE_BRIEFS, SKILLS_FOLDER, SLOTS, workflowNameReason, type NodeKey } from 'agent-orchestrator/workflow';
 import { NODE_KINDS, PLACE_KINDS, type NodeKeyForm } from 'objects';
 
 /**
@@ -22,8 +22,10 @@ export function workflowNameRefusal(name: unknown) {
     return `${as} a folder whose name starts with a dot is hidden, and the board lists no hidden folder as a workflow. ${fix}`;
   if (name !== name.trim()) return `${as} a name with spaces around it is a folder nobody can type. Write it without them.`;
   if (new TextEncoder().encode(name).length > 255) return `${as} it is longer than a folder's name may be, 255 bytes. ${fix}`;
-  if (name === AGENTS_FOLDER)
-    return `${as} ${AGENTS_FOLDER}/ is the folder of the agents the workflows beside it name, and its files are agents, not steps. ${fix}`;
+  if (workflowNameReason(name) === 'Reserved') {
+    const files = name === AGENTS_FOLDER || name === SKILLS_FOLDER ? name : 'shared files';
+    return `${as} ${name}/ is the folder of the ${files} the workflows beside it name, and its files are ${files}, not steps. ${fix}`;
+  }
   return undefined;
 }
 

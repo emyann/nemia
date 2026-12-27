@@ -817,7 +817,12 @@ describe('REFUSED at `nemia start`, before a run is written — exit 2, by kind 
       stage.main(['start', 'a run with files', '--workflows', twoSteps(), '--repo', repo, '--no-worktree', ...flags]);
   const rows: Array<[string, () => Promise<unknown>, reason?: string, field?: string]> = [
     ['an `output:` file that is not there', starting(noSchema), 'FieldValueNotFound', 'steps[review].output'],
-    ['a `consumes:` of a thing no node produces', starting(declaring('consumes: nothing-here')), 'FieldValueInvalid', 'steps[respond]'],
+    [
+      'a `consumes:` of a thing no node produces',
+      starting(declaring('consumes: nothing-here')),
+      'FieldValueInvalid',
+      'steps[respond].consumes',
+    ],
     ['an --input that is not there', starting(twoSteps(), a, path.join(given, 'nope.png')), 'FieldValueInvalid', 'payload.inputs'],
     ['an --input that is a directory', starting(twoSteps(), path.join(given, 'a')), 'FieldValueInvalid', 'payload.inputs'],
     ['two --input of one name', starting(twoSteps(), a, path.join(given, 'b', 'notes.md')), 'FieldValueInvalid', 'payload.inputs'],

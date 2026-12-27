@@ -15,7 +15,7 @@
  * `effect/Data`. The client builds `tried` on `fromThrow`, so a verb's read and a door's act fail and die alike.
  */
 import { Effect, Option, Result, Schema } from 'effect';
-import { refusedIn, type KINDS, type RefusedPlace } from 'objects';
+import { refusedIn, type KINDS, type RefusedPlace, type StatusCause } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { Invalid, isRefusal, type Refusal } from '../refusal/refusal.ts';
 
@@ -100,14 +100,15 @@ function brokenAt(schema: Schema.Top, value: unknown) {
 
 /**
  * What a door's write check says of what is written, for its refusal: the `words` naming it, the served object it is (`kind`, `name`)
- * where one holds it, and the `field` its keys are under, which the refused key's path is joined to.
+ * where one holds it, the `field` its keys are under, which the refused key's path is joined to, and the `reason` a value there is
+ * wrong where it is another than `FieldValueInvalid`: a name Nemia keeps, say.
  */
-export type Subject = { words: string; kind?: (typeof KINDS)[number]; name?: string; field?: string };
+export type Subject = { words: string; kind?: (typeof KINDS)[number]; name?: string; field?: string; reason?: StatusCause['reason'] };
 
 /**
  * The write check of a door: `value` as given, or `Invalid` naming what of `subject` it breaks (`brokenBy`), before any layer writes it.
- * Its cause is `FieldValueRequired` where the first refused key is missing, else `FieldValueInvalid`, on the subject's `field` joined to
- * that key's path.
+ * Its cause is `FieldValueRequired` where the first refused key is missing, else the subject's `reason` or `FieldValueInvalid`, on the
+ * subject's `field` joined to that key's path.
  * @param schema The aggregate's schema the write is checked by.
  * @param subject Names what is written, for the refusal, from the value.
  */
@@ -116,7 +117,7 @@ export const checked =
   <A>(value: A) => {
     const broken = brokenAt(schema, value);
     if (broken === null) return Effect.succeed(value);
-    const { words, kind, name, field } = subject(value as never);
+    const { words, kind, name, field, reason = 'FieldValueInvalid' } = subject(value as never);
     const where = [field, broken.at].filter((part) => part !== undefined && part !== '').join('.');
     return Effect.fail(
       new Invalid({
@@ -124,7 +125,7 @@ export const checked =
         details: {
           ...(kind === undefined ? {} : { kind }),
           ...(name === undefined ? {} : { name }),
-          causes: [{ reason: broken.missing ? 'FieldValueRequired' : 'FieldValueInvalid', ...(where === '' ? {} : { field: where }) }],
+          causes: [{ reason: broken.missing ? 'FieldValueRequired' : reason, ...(where === '' ? {} : { field: where }) }],
         },
       }),
     );

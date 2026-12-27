@@ -70,15 +70,14 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
  * `rest/informer.verb.test.ts` (1) and `rest/kept.test.ts` (1) the defect `WF_VERIFY_REST` dies with, which names the run that
  * differs and is no refusal; `tick/working-set.test.ts` (1) the same verify defect, naming the run; and
  * `summary/reads.verb.test.ts` (1) the loader's words, passed into a warning a person reads.
- * The workflows, step files, starts, routes, decisions and checks of the orchestrator are down to 10 lines in 4 files, each one whose
+ * The workflows, step files, starts, routes, decisions and checks of the orchestrator are down to 9 lines in 3 files, each one whose
  * subject is the words and not the refusal: `workflow.test.ts` keeps the sentence that names the workflows a folder holds (line
  * 280), the sentence that says which key a node kind takes (`NODE_KEY_MEANINGS`, 461), the rows of `workflowFolder` told apart only
  * by where they say they looked (762), the agent file's own line a refusal says, which its cause cannot (the cause stands on the
  * step's `agent:` line, 790), the words a person reads, kept free of a date, a card or a version (910), and the three
  * `rules.json` refusals of one cause at `skills` (952); `start-place.boundary.test.ts` keeps a place's own words passed through
- * unchanged (135), as the runtime's kept lines are;
- * `gap.test.ts`' helper (53) tells the gap's kinds apart by their words, since the gap's cause names no field and a later card gives
- * it one; and `factory-start.test.ts`' `refusedBy` (87, 88) still names the fix of the fifteen refusals that carry no cause
+ * unchanged (135), as the runtime's kept lines are; and
+ * `factory-start.test.ts`' `refusedBy` (87, 88) still names the fix of the fifteen refusals that carry no cause
  * (`Schedule`, `Volume`, `Factory` details only) and hands the sentence on to the three callers that assert what it does not say.
  *
  * The operations part (daemon, service, store, place, folders, forgetting, pruning) keeps five lines, each said: `daemon.store.test.ts`
@@ -117,7 +116,6 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/src/steps/steps.verb.test.ts': 2,
   'packages/agent-orchestrator/src/summary/reads.verb.test.ts': 1,
   'packages/agent-orchestrator/src/tick/working-set.test.ts': 1,
-  'packages/agent-orchestrator/src/workflow/gap.test.ts': 1,
   'packages/agent-orchestrator/test/broken-runs.test.ts': 1,
   'packages/agent-orchestrator/test/child.boundary.test.ts': 1,
   'packages/agent-orchestrator/test/faces.test.ts': 6,

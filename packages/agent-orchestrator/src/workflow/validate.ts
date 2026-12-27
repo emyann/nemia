@@ -20,8 +20,8 @@ import { isRemoteHarness } from '../harness/harness.ts';
 import { contextText, sessionContext } from '../keys/index.ts';
 import { isJoin, joinSource, joinSourceRefusal } from '../joined/index.ts';
 import { LINE_NAME } from '../workspace/index.ts';
-import { flowGraph, flowNodes, flowOrdered, flowRefusal, TAKEN } from './flow.ts';
-import { gapRefusal, gapWords, gapWorkflow, handings, handingWords, type PageHanding, type StartedTakes } from './gap.ts';
+import { flowGraph, flowNodes, flowOrdered, flowRefusal, readKey, TAKEN } from './flow.ts';
+import { gapAt, gapRefusal, gapWords, gapWorkflow, handings, handingWords, type PageHanding, type StartedTakes } from './gap.ts';
 import { judgeRefusal, routeRefusal, startsRefusal, type JudgeFence } from '../route/index.ts';
 import { fencedItself, writesNothing } from './fence.ts';
 import { loopBefore } from '../gate-files/gate-files.ts';
@@ -129,7 +129,7 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
     throw new WorkflowError([
       {
         reason: 'FieldValueInvalid',
-        field: stepField(flow.kind === 'twoProducers' ? flow.later : flow.node, flowKey(flow)),
+        field: stepField(flow.kind === 'twoProducers' ? flow.later : flow.node, flowKey(flow, written)),
         message: flowWords(flow),
       },
     ]);
@@ -182,17 +182,14 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
   gather.run(() => validateGateFiles(steps));
 
   const ordered = orderSteps(steps);
-  gather.run(() => {
-    const gap = gapRefusal(gapWorkflow(ordered, page));
-    if (gap.kind !== 'closed') throw new WorkflowError([{ reason: 'FieldValueInvalid', message: gapWords(gap) }]);
-  });
+  gather.run(() => refuseGap(ordered, page));
   const handed = started === undefined ? undefined : handings(ordered, page, started);
   if (handed !== undefined)
     gather.run(() => {
       throw new WorkflowError([
         {
           reason: 'FieldValueInvalid',
-          field: stepField(handed.node.name, undefined),
+          field: stepField(handed.node.name, 'consumes'),
           message: handingWords(handed.node.name, handed.workflow, handed.refused),
         },
       ]);
@@ -200,11 +197,22 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
   gather.refused();
 }
 
+/** Refuse a workflow whose handing on leaves a gap (`gapRefusal`), at the key of the page or of the node that mends it (`gapAt`). */
+function refuseGap(ordered: readonly StepSpec[], page: PageHanding) {
+  const gap = gapRefusal(gapWorkflow(ordered, page));
+  if (gap.kind === 'closed') return;
+  const at = gapAt(gap);
+  const field = at.on === 'page' ? `page.${at.key}` : stepField(at.node, at.key);
+  throw new WorkflowError([{ reason: 'FieldValueInvalid', field, message: gapWords(gap) }]);
+}
+
 /**
- * The key of the node's file a fault of the handing on is about (`output`, `produces`, `after`), or none.
+ * The key of the node's file a fault of the handing on is about: `output`, `produces`, `after`, or the key a thing no node produces is
+ * read by (`readKey`).
  * @param refused The fault, with the node and the thing it names.
+ * @param written The workflow's steps, as their files wrote them.
  */
-function flowKey(refused: Exclude<ReturnType<typeof flowRefusal>, { kind: 'flows' }>) {
+function flowKey(refused: Exclude<ReturnType<typeof flowRefusal>, { kind: 'flows' }>, written: readonly StepSpec[]) {
   switch (refused.kind) {
     case 'unschemed':
       return 'output';
@@ -213,7 +221,7 @@ function flowKey(refused: Exclude<ReturnType<typeof flowRefusal>, { kind: 'flows
     case 'coveredAfter':
       return 'after';
     case 'unproduced':
-      return undefined;
+      return readKey(written.find((s) => s.name === refused.node) ?? {}, refused.thing);
   }
 }
 

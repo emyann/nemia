@@ -154,7 +154,7 @@ export function rulesOf(step: string, key: 'disallowedTools' | 'allowedTools', w
     });
   }
   const inert = rules.find((r) => FILE_TOOLS.some((tool) => r.startsWith(`${tool}(`)));
-  if (inert) refuse({ reason: 'FieldValueInvalid', message: fileRuleRefusal(named, inert, key) });
+  if (inert) refuse({ reason: 'FieldValueInvalid', field: key, message: fileRuleRefusal(named, inert, key) });
   return rules;
 }
 

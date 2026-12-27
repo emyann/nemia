@@ -355,7 +355,7 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
         new Map([['look', { dir: ROOT }]]) as never,
       ),
     );
-    invalidAs(skilled, 'FieldValueInvalid');
+    invalidAs(skilled, 'FieldValueInvalid', 'skills');
     const prompted = loadRefusal(() =>
       parseWorkflow(
         'ask',
@@ -364,7 +364,7 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
         agentsOf({ critic: '---\nharnessPrompt: keep\n---\nCriticise.\n' }),
       ),
     );
-    invalidAs(prompted, 'FieldValueInvalid');
+    invalidAs(prompted, 'FieldValueInvalid', 'harnessPrompt');
     const told = parseWorkflow(
       'ask',
       '---\nkind: step\nplace: git\nagent: critic\nharness: a2a:reviewer\n---\nThe plan.\n',

@@ -934,7 +934,7 @@ test('REFUSED: a date, a card, a finding or a measured version in the words a pe
     formerKeyLine('w/write.md', 'allow'),
     harnessPromptLine('w/agents/builder.md', 'own'),
     codexModeLine('w/review.md', 'read-only'),
-    codexModeWritten('w/review.md', 'read-only'),
+    codexModeWritten('w/review.md', 'read-only').message,
     cardRetired('agents/builder.md', 'card'),
     said(() =>
       renderStep({ name: 'write', kind: 'step' as const, after: [], body: 'Write.', disallow: ['SendMessage'] } as unknown as StepDraft),

@@ -11,7 +11,7 @@ import { frontmatterKey } from '../former/former.ts';
 import { linkRefusal } from '../folder/folder.ts';
 import { givenSkillOf } from '../keys/index.ts';
 import { yourSkillsDir, yoursOf } from '../yours/yours.ts';
-import { agentDraftOf, agentNameRefusal, renderAgent, type AgentDraft, type DefinitionThere } from '../agents/agents.ts';
+import { agentDraftOf, agentNameReason, agentNameRefusal, renderAgent, type AgentDraft, type DefinitionThere } from '../agents/agents.ts';
 import { copyRecordFile, readCopyRecord, sourceSkills, sourceVersion, type CopyRecord } from '../agents/read.store.ts';
 import { isBuiltinSkill } from '../skills/read.store.ts';
 
@@ -93,7 +93,7 @@ export function readSource(file: string, as: string | undefined) {
   if (as !== undefined && named)
     throw new Invalid({
       message: `--as ${as}: ${named}`,
-      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: 'name' }] },
+      details: { kind: 'Agent', name: agent, causes: [{ reason: agentNameReason(as), field: 'name' }] },
     });
   const renamed = { ...draft, name: as ?? draft.name };
   const text = renderAgent(renamed);

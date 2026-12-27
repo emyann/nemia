@@ -783,23 +783,11 @@ const takesNoFlags = (harness: string | undefined) => {
   return declared !== undefined && !declared.can.includes('claudeFlags');
 };
 
-/**
- * Why an agent's skills or harness prompt (`harnessPrompt:`) cannot reach the sessions of a step that runs as `step` does — its harness,
- * tools and deny list — or `undefined`. `named` says whose: the agent's file, or a step that names it. Asked of the agent as its file sets
- * them (`parseAgent`), and again of each step that names it once its own keys are merged (`parseWorkflow`), since a step's `tools:`,
- * `disallowedTools:` or `harness:` can take away what the agent's allowed. On a step that continues a session (`resume:`), skills and a
- * harness prompt other than `keep` are refused: a session continued keeps the prompt it was started with, and the plugins with it.
- * @param named Whose the skills and prompt are, as a refusal starts with: the agent's file, or a step that names it.
- * @param skills The skills the agent gives, undefined where it gives none.
- * @param harnessPrompt The agent's `harnessPrompt:`, undefined where it sets none.
- * @param step The step's keys its sessions run with: harness, tools, deny list and `resume:`.
- */
-export function composedRefusal(
-  named: string,
-  skills: readonly string[] | undefined,
-  harnessPrompt: HarnessPrompt | undefined,
-  step: Pick<StepSpec, 'harness' | 'tools' | 'disallowedTools' | 'resume'>,
-) {
+/** The step's keys that say whether its sessions can be given what an agent composes. */
+type ComposedFor = Pick<StepSpec, 'harness' | 'tools' | 'disallowedTools' | 'resume'>;
+
+/** The words of `composedRefusal`: each asks of the skills first, so where there are any they are what it refuses. */
+function composedWords(named: string, skills: readonly string[] | undefined, harnessPrompt: HarnessPrompt | undefined, step: ComposedFor) {
   const listed = skills?.length ? `\`skills: ${skills.join(', ')}\`` : undefined;
   if (step.resume && (listed || (harnessPrompt ?? 'keep') !== 'keep')) {
     return `${named}: ${listed ?? `\`harnessPrompt: ${harnessPrompt}\``} shapes the prompt of a session the step starts, and \`resume: ${step.resume}\` continues ${step.resume}'s, which keeps the prompt it was started with: it would reach nothing. Name an agent without it, or delete \`resume:\`.`;
@@ -831,16 +819,41 @@ export function composedRefusal(
 }
 
 /**
- * Why the MCP servers an agent or a step names (`mcp:`) cannot reach the sessions of a step that runs as `step` does, or `undefined`:
- * a step run by a remote agent, which is filed no configuration and loads what its operator gave it. `named` says whose, as
- * `composedRefusal`'s.
+ * Why an agent's skills or harness prompt (`harnessPrompt:`) cannot reach the sessions of a step that runs as `step` does — its harness,
+ * tools and deny list — and the line it is about, its skills' where it gives any, or `undefined`. `named` says whose: the agent's file,
+ * or a step that names it. Asked of the agent as its file sets them (`parseAgent`), and again of each step that names it once its own
+ * keys are merged (`parseWorkflow`), since a step's `tools:`, `disallowedTools:` or `harness:` can take away what the agent's allowed.
+ * On a step that continues a session (`resume:`), skills and a harness prompt other than `keep` are refused: a session continued keeps
+ * the prompt it was started with, and the plugins with it.
+ * @param named Whose the skills and prompt are, as a refusal starts with: the agent's file, or a step that names it.
+ * @param skills The skills the agent gives, undefined where it gives none.
+ * @param harnessPrompt The agent's `harnessPrompt:`, undefined where it sets none.
+ * @param step The step's keys its sessions run with: harness, tools, deny list and `resume:`.
+ */
+export function composedRefusal(
+  named: string,
+  skills: readonly string[] | undefined,
+  harnessPrompt: HarnessPrompt | undefined,
+  step: ComposedFor,
+) {
+  const message = composedWords(named, skills, harnessPrompt, step);
+  return message === undefined ? undefined : { key: skills?.length ? ('skills' as const) : ('harnessPrompt' as const), message };
+}
+
+/**
+ * Why the MCP servers an agent or a step names (`mcp:`) cannot reach the sessions of a step that runs as `step` does, and
+ * that key, or `undefined`: a step run by a remote agent, which is filed no configuration and loads what its operator gave it. `named`
+ * says whose, as `composedRefusal`'s.
  * @param named Whose the servers are, as a refusal starts with: the agent's file, or a step that names it.
  * @param mcp The server names the `mcp:` line lists, undefined where there is none.
  * @param step The step's harness, which may be a remote agent.
  */
 export function serversRefusal(named: string, mcp: readonly string[] | undefined, step: Pick<StepSpec, 'harness'>) {
   if (!mcp?.length || !isRemoteHarness(step.harness)) return undefined;
-  return `${named}: \`mcp: ${mcp.join(', ')}\` names servers of the checkout's \`.mcp.json\` for the sessions a run starts here, and \`harness: ${step.harness}\` is a remote A2A agent, which loads the servers its operator configured and none of ours. Delete the line, or run the step on a harness of this machine.`;
+  return {
+    key: 'mcp' as const,
+    message: `${named}: \`mcp: ${mcp.join(', ')}\` names servers of the checkout's \`.mcp.json\` for the sessions a run starts here, and \`harness: ${step.harness}\` is a remote A2A agent, which loads the servers its operator configured and none of ours. Delete the line, or run the step on a harness of this machine.`,
+  };
 }
 
 /** An MCP server's name, as a `.mcp.json` keys one: letters, digits, `-` and `_`. */

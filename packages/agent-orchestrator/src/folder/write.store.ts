@@ -26,6 +26,7 @@ import { agentDeniesOf, parseWorkflow, renderStep, type StepDraft } from '../wor
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import {
   agentsFolderRefusal,
+  folderCause,
   hiredLineOut,
   hireOf,
   linkRefusal,
@@ -134,10 +135,11 @@ export function writeWorkflowAt(
   { anywhere = false, places, known, found, files = [], whole = false, fills, dryRun = false }: WorkflowWriteOptions,
 ) {
   const at = path.resolve(dir);
-  const refuse = (why: string | undefined, cause: Omit<FileCause, 'message'> = { reason: 'FieldValueInvalid' }) => {
-    if (why) throw new WorkflowError([{ ...cause, message: why }]);
+  const refuse = (why: string | undefined) => {
+    if (why) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: why }]);
   };
-  refuse(agentsFolderRefusal(at));
+  const reserved = agentsFolderRefusal(at);
+  if (reserved !== undefined) throw new WorkflowError([folderCause(at, reserved)]);
   if (!anywhere) refuse(workflowPlaceRefusal(home, at, places?.repo, known));
   if (fs.existsSync(at) && !isDirectory(at))
     refuse(`${at} is a file, and a workflow is a folder of steps. Name a folder — one that is not there yet is made.`);
@@ -152,7 +154,7 @@ export function writeWorkflowAt(
     steps.filter((step): step is StepDraft => !isStepText(step)),
     agents,
   );
-  if (drafted) refuse(drafted.message, { reason: 'FieldValueNotSupported', field: stepField(drafted.step, undefined) });
+  if (drafted) throw new WorkflowError([drafted]);
   const texts = stepFilesOf(steps, agents, fills);
   const there = (file: string) => {
     try {
@@ -242,13 +244,15 @@ function linkedRefusal(at: string, entries: readonly fs.Dirent[], withPage: bool
 }
 
 /**
- * The refusal of the first draft of `steps` that sends a sandbox under the former name, as `codexModeWritten` words it, or undefined
- * where none does.
+ * The refusal of the first draft of `steps` that sends a sandbox under the former name, `codexModeWritten`'s under the step's own field,
+ * or undefined where none does.
  */
 function codexModeRefusal(steps: readonly StepDraft[], agents: Agents) {
   for (const step of steps)
-    if (step.permissionMode != null && fenceKeyOf(harnessOfDraft(step, agents)) === 'sandbox')
-      return { step: step.name, message: codexModeWritten(step.name, step.permissionMode) };
+    if (step.permissionMode != null && fenceKeyOf(harnessOfDraft(step, agents)) === 'sandbox') {
+      const cause = codexModeWritten(step.name, step.permissionMode);
+      return { ...cause, field: stepField(step.name, cause.field) };
+    }
   return undefined;
 }
 

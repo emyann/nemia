@@ -14,6 +14,7 @@
  * YAML with every value the same, byte for byte. A block in neither form is refused, naming its line and the fix.
  */
 import { Document, isMap, isScalar, isSeq, LineCounter, parseDocument, Scalar, stringify, YAMLSeq, type Node, type Pair } from 'yaml';
+import type { NODE_KEY_FORM } from 'objects';
 import { firstPiece } from '../piece/piece.ts';
 import { LIST_KEYS, refuse, NODE_KEYS, splitFrontmatter, WorkflowError } from '../step/step.ts';
 
@@ -48,6 +49,31 @@ const FORMER_LINE = /^[A-Za-z_][\w.-]*[ \t]*:/;
  * role that answers it (`gate: true` stays the text).
  */
 export const MAP_KEYS: readonly string[] = ['routes', 'route', 'checkFailurePolicy', 'checks', 'gate'];
+
+/** The step keys a Workflow's spec carries as a number, a flag or a map, by their form in objects' `NODE_KEY_FORM`. */
+type ValueKey = {
+  [K in keyof typeof NODE_KEY_FORM]: (typeof NODE_KEY_FORM)[K] extends 'flag' | 'count' | 'dollars' | 'tokens' | 'gate' ? K : never;
+}[keyof typeof NODE_KEY_FORM];
+
+/** Each `ValueKey`, one left out or one too many not compiling: any other step key is text, or names. */
+const VALUE_KEYS: Readonly<Record<ValueKey, true>> = {
+  context: true,
+  codeMode: true,
+  tracing: true,
+  remote: true,
+  deadlineSeconds: true,
+  budget: true,
+  retries: true,
+  gate: true,
+  rounds: true,
+};
+
+/**
+ * Whether `key` is a step's key whose value is text or a list of names (objects' `NODE_KEY_FORM`), so a word YAML's core schema reads as
+ * a boolean, a number or null, `run: "true"`, is that word: written quoted (`quoteWords`), and read so into a spec (`workflowSpecOf`).
+ * @param key The key, as a file writes it.
+ */
+export const isTextKey = (key: string) => (NODE_KEYS as readonly string[]).includes(key) && !Object.hasOwn(VALUE_KEYS, key);
 
 const ONE_VALUE: readonly string[] = NODE_KEYS.filter((key) => !LIST_KEYS.includes(key) && !MAP_KEYS.includes(key));
 
@@ -317,10 +343,39 @@ function nodeOf(doc: Document, value: FrontmatterValue, type?: Scalar.Type) {
   return doc.createNode(value) as unknown;
 }
 
-/** One `key: value` written in `type`, as lines. */
+/** Whether YAML's core schema reads `scalar`, written plain, as a boolean, a number or null. */
+const isCoreWord = (scalar: string) => {
+  if (!/^\S+$/.test(scalar)) return false;
+  const read = parseDocument(scalar).contents;
+  return isScalar(read) && typeof read.value !== 'string';
+};
+
+/** The key inside a text key's map that holds a flag or numbers, which stay plain: a named check's switch, a policy's exit codes. */
+const PLAIN_INSIDE: Readonly<Record<string, string>> = { checks: 'enabled', checkFailurePolicy: 'values' };
+
+/**
+ * Quote each core word (`isCoreWord`) of the text `key` holds in `node`: all of a text key's (`isTextKey`) or of a gate's map, at any
+ * depth but under its `PLAIN_INSIDE`; and, in a map of any other key, a text key's, as a harness's fence holds them.
+ */
+function quoteWords(key: string, node: unknown) {
+  if (isTextKey(key) || (key === 'gate' && isMap(node))) quoteText(node, PLAIN_INSIDE[key]);
+  else if (isMap(node)) for (const pair of node.items) quoteWords(String(isScalar(pair.key) ? pair.key.value : pair.key), pair.value);
+}
+
+/** Quote each core word of `node`, at any depth but under the key `plain`. */
+function quoteText(node: unknown, plain: string | undefined) {
+  if (isScalar(node)) {
+    if (typeof node.value === 'string' && isCoreWord(node.value)) node.type = 'QUOTE_DOUBLE';
+  } else if (isSeq(node)) for (const item of node.items) quoteText(item, plain);
+  else if (isMap(node)) for (const { key, value } of node.items) if (!isScalar(key) || key.value !== plain) quoteText(value, plain);
+}
+
+/** One `key: value` written in `type`, or, with none, plain with each core word of its text quoted (`quoteWords`), as lines. */
 function pairText(key: string, value: FrontmatterValue, type?: Scalar.Type) {
   const doc = new Document({}, { schema: 'failsafe', version: '1.2' });
-  doc.set(scalarOf(key), nodeOf(doc, value, type));
+  const node = nodeOf(doc, value, type);
+  if (type === undefined) quoteWords(key, node);
+  doc.set(scalarOf(key), node);
   return doc.toString({ lineWidth: 0, minContentWidth: 0 });
 }
 
@@ -342,7 +397,8 @@ const same = (a: FrontmatterValue, b: FrontmatterValue) => JSON.stringify(a) ===
 /**
  * `key: value` as YAML, the lines it takes: plain where a plain value reads back the same, quoted where it would not, and a literal block
  * (`|-`) for a value with a line break, or one longer than `BLOCK_PAST` that cannot be plain. Each is read back, and written in double
- * quotes, which hold anything, where the first form would read otherwise.
+ * quotes, which hold anything, where the first form would read otherwise, and so is a word of a text key, at any depth of a list or a
+ * map, that YAML's core schema reads as no string (`quoteWords`).
  */
 function writtenPair(key: string, value: FrontmatterValue) {
   const first = pairText(key, value);

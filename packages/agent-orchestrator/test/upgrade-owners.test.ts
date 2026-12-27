@@ -1,8 +1,8 @@
 /**
  * An upgrade's conflicts in what an Agent, a Skill and a Hire hold, each resolved by a proposal of that object, beside a carried file's,
  * which stays the person's choice: proposed as the choices compose each, waited on by the status, approved in turn with a pass between,
- * then merged with each owner's files taken from the tree. And a choice that removes a Skill, which no proposal removes, refused with the
- * choice kept. The Factory's own conflict, its rules, is told in `upgrade-conflict.test.ts`'s story and in `upgrade.verb.test.ts`.
+ * then merged with each owner's files taken from the tree. And a choice that removes a Skill, which no proposal removes, refused with no
+ * choice recorded. The Factory's own conflict, its rules, is told in `upgrade-conflict.test.ts`'s story and in `upgrade.verb.test.ts`.
  */
 import { proposalHeld, proposalsHeld } from './proposal-walks.ts';
 import { describe, test, vi, type TestContext } from 'vitest';
@@ -189,7 +189,7 @@ describe("an upgrade's conflicts in an Agent, a Skill and a Hire, each resolved 
   });
 });
 
-describe('a choice that removes a Skill, which no proposal removes, is refused Invalid, nothing proposed, and the choice kept', () => {
+describe('a choice that removes a Skill, which no proposal removes, is refused Invalid, nothing proposed, and no choice recorded', () => {
   const s = story(test);
   let conflicts: string[] = [];
   s.test('the person changes a line of the skill the template drops', async (t) => {
@@ -212,7 +212,7 @@ describe('a choice that removes a Skill, which no proposal removes, is refused I
       (err: { _tag?: string }) => err._tag === 'Invalid',
     );
     assert.deepEqual(await proposalsOf('dropped'), []);
-    assert.equal(readResolutions(ROOT, 'dropped')?.choices[removal], 'theirs', 'the choice is kept');
+    assert.equal(readResolutions(ROOT, 'dropped')?.choices[removal], undefined, 'no choice is recorded');
     await printedBy(t, 'factory', 'resolve', 'dropped', removal, '--ours');
     assert.equal((await proposalIn('dropped', recordedFor('dropped', 'Skill/review-a-change'))).spec.objects[0].kind, 'Skill');
     assert.ok(fs.existsSync(resolutionsFile(ROOT, 'dropped')));

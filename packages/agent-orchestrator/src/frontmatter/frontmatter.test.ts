@@ -75,6 +75,16 @@ describe('a value written reads back the same, to this reader and to js-yaml (bu
       if (typeof read.check === 'string' || !coreWord) assert.equal(String(read.check), value, 'js-yaml reads the same text');
     });
   }
+  test("a check's switch and a policy's exit codes stay plain beside its text", () => {
+    const block = renderFrontmatter([
+      ['checks', [{ name: 'a', run: 'true', enabled: 'false' }]],
+      ['checkFailurePolicy', { rules: [{ onExitCodes: { values: ['78'] } }] }],
+    ]);
+    assert.match(block, /run: "true", enabled: false/);
+    assert.deepEqual((jsyaml.load(block) as { checkFailurePolicy: unknown }).checkFailurePolicy, {
+      rules: [{ onExitCodes: { values: [78] } }],
+    });
+  });
   test('plain where it can be', () => {
     assert.equal(
       renderFrontmatter([

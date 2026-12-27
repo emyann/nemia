@@ -86,6 +86,7 @@ import {
   resolutionsFile,
   treeDir,
   programsOf,
+  resolutionsPutBack,
   writeResolutions,
   type Entry,
 } from '../applied/applied.store.ts';
@@ -906,11 +907,10 @@ const noSuchConflict = (refused: UpgradeAsked, to: string, at: string, conflicts
  * The choice `args` give for one conflict of `read`'s merge, the upgrade of `factory` named by `merging` — its versions, its template and
  * the digest of its base — written (`resolved`), beside the choices already made for that merge (`choicesFor`); where an owner's
  * proposal resolves the conflict (`read.owners`) and each conflict of that owner then has a choice, the owner proposed as the choices
- * compose it (`proposedResolution`) against the tree's files `ours`, and recorded by its key beside them. Refused before anything is
- * written: an address that is no conflict of the merge (`NotFound`); a `--file` not there (`Invalid`); and a conflict of an owner whose
- * proposal still waits
- * (`Conflict`, naming the lines that approve and decline it). Refused after the choice is written, which stays a draft: as
- * `proposedResolution` refuses.
+ * compose it (`proposedResolution`) against the tree's files `ours`, and recorded by its key beside them. Refused, no choice
+ * recorded: an address that is no conflict of the merge (`NotFound`); a `--file` not there (`Invalid`); and a conflict of an owner whose
+ * proposal still waits (`Conflict`, naming the lines that approve and decline it); and as `proposedResolution` refuses, whose judgement
+ * reads the choices from the file, so they are written before it and what was there is put back (`resolutionsPutBack`).
  */
 const resolvedWith = Effect.fn('resolvedWith')(function* (
   home: string,
@@ -959,7 +959,9 @@ const resolvedWith = Effect.fn('resolvedWith')(function* (
   let proposed: Resolved['proposed'];
   const own = conflicts.filter((one) => read.owners.get(one) === owner);
   if (owner !== undefined && own.every((one) => Object.hasOwn(choices, one))) {
-    const proposal = yield* proposedResolution(factory, to, owner, merge, choices, ours, own);
+    const proposal = yield* proposedResolution(factory, to, owner, merge, choices, ours, own).pipe(
+      Effect.onError(() => Effect.sync(() => resolutionsPutBack(home, factory.name, kept))),
+    );
     proposals[owner] = proposal;
     yield* tried(written);
     proposed = { ...ownerOfKey(owner), proposal };

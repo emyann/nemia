@@ -524,7 +524,7 @@ describe("a workflow's resolution made from a session: its agent's in its own fa
       ...ENV,
       WF_SESSION_TOKEN: token,
     });
-  s.test('from a session of another factory, refused Forbidden: no proposal, and the choice stays a draft', async (t) => {
+  s.test('from a session of another factory, refused Forbidden: no proposal, and no choice recorded', async (t) => {
     await scripted(t, 'theirs');
     const token = await liveToken('elsewhere', 'elsewhere-session');
     vi.spyOn(console, 'log');
@@ -534,8 +534,7 @@ describe("a workflow's resolution made from a session: its agent's in its own fa
         err._tag === 'Forbidden' && err.details?.causes?.[0]?.reason === 'OtherFactory' && err.exitCode === 2,
     );
     assert.deepEqual(await proposalsOf('theirs'), []);
-    const record = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'theirs'), 'utf8'));
-    assert.deepEqual([record.choices, record.proposals], [{ [SCRIPT_LINE]: 'theirs' }, undefined]);
+    assert.equal(fs.existsSync(resolutionsFile(ROOT, 'theirs')), false);
   });
   s.test("from a live session of the factory, the proposal is its agent's", async () => {
     const token = await liveToken('theirs', 'theirs-session');

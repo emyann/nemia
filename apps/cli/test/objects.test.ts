@@ -115,6 +115,19 @@ test("everyPage reads a list asked for its Table as one table: the first page's 
   assert.equal(sent.length, 2);
 });
 
+test("everyPage keeps the runs each page could not judge, a later page's among them, and says none where no page has any", async () => {
+  const unjudged = (name: string) => ({ unjudged: [{ name }] });
+  const { read } = await followed([
+    runsPage(['a'], 1),
+    { ...runsPage(['b'], 2), ...unjudged('unread-1') },
+    { ...runsPage(['c']), ...unjudged('unread-2') },
+  ]);
+  assert.deepEqual('unjudged' in read && read.unjudged, [{ name: 'unread-1' }, { name: 'unread-2' }]);
+  assert.equal(read.items.length, 3);
+  const { read: whole } = await followed([runsPage(['a'], 1), runsPage(['b'])]);
+  assert.equal('unjudged' in whole, false);
+});
+
 test('REFUSED: a page answering back the `continue` it was asked with is refused, not asked again forever', async () => {
   const again = { kind: 'RunList', metadata: { continue: 'page-1' }, items: [] };
   await assert.rejects(followed([again, again]));

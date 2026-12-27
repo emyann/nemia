@@ -231,18 +231,29 @@ export const pageOf = <L extends { readonly items: readonly unknown[] }, E>(list
 /** The page of a list asked: `limit`, and past the first page the `continue` the page before answered, sent back as it is. */
 export type PageAsked = { readonly limit: string; readonly continue?: string };
 
-/** A page of a list as the api answers one: its objects (`items`) or its `Table`'s rows, and where the page stands. */
+/**
+ * A page of a list as the api answers one: its objects (`items`), and for the runs each it could not judge (`unjudged`), or its `Table`'s
+ * rows, and where the page stands.
+ */
 type Paged = { readonly metadata: { readonly continue?: string } } & (
-  | { readonly items: readonly unknown[] }
+  | { readonly items: readonly unknown[]; readonly unjudged?: readonly unknown[] }
   | { readonly rows: readonly unknown[] }
 );
 
-/** The pages of one list read as one: the first page's shape, every page's objects or rows in order, the last page's metadata. */
+/**
+ * The pages of one list read as one: the first page's shape, every page's objects (and runs not judged, absent where no page has any) or
+ * rows in order, the last page's metadata.
+ */
 const joined = <P extends Paged>(first: P, pages: readonly P[]) => {
   const { metadata } = pages.at(-1) ?? first;
-  return 'rows' in first
-    ? Object.assign({}, first, { metadata, rows: pages.flatMap((page) => ('rows' in page ? page.rows : [])) })
-    : Object.assign({}, first, { metadata, items: pages.flatMap((page) => ('items' in page ? page.items : [])) });
+  if ('rows' in first) return Object.assign({}, first, { metadata, rows: pages.flatMap((page) => ('rows' in page ? page.rows : [])) });
+  const unjudged = pages.flatMap((page) => ('items' in page ? (page.unjudged ?? []) : []));
+  return Object.assign(
+    {},
+    first,
+    { metadata, items: pages.flatMap((page) => ('items' in page ? page.items : [])) },
+    unjudged.length === 0 ? {} : { unjudged },
+  );
 };
 
 /**

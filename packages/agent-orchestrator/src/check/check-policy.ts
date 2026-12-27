@@ -38,7 +38,7 @@ const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 
 /**
  * A step's `checkFailurePolicy:` from the JSON text `readKeys` kept of its map; each shape it cannot take is refused with the line to
- * write.
+ * write, at `checkFailurePolicy`: the one key of it a step's file has a line for, whatever part of the map is at fault.
  * @param step The step's name, which each refusal opens with.
  * @param text The JSON text kept of the step's map, or undefined where it has no `checkFailurePolicy:`.
  */
@@ -79,54 +79,55 @@ function ruleOf(step: string, n: number, rule: unknown) {
   if (!isMap(rule))
     refuse({
       reason: 'FieldValueNotSupported',
+      field: 'checkFailurePolicy',
       message: `${at} is no map. Write \`{ action: FailStep, onExitCodes: { operator: In, values: [78] } }\`.`,
     });
   const other = Object.keys(rule).find((key) => key !== 'action' && key !== 'onExitCodes');
   if (other !== undefined)
     refuse({
       reason: 'FieldValueInvalid',
-      field: 'action',
+      field: 'checkFailurePolicy',
       message: `${at} holds \`${other}\`, and a rule holds \`action\` and \`onExitCodes\`. Delete it.`,
     });
   const action = rule.action;
   if (action === 'Ignore')
     refuse({
       reason: 'FieldValueInvalid',
-      field: 'action',
+      field: 'checkFailurePolicy',
       message: `${at} says \`action: Ignore\`, a try counted against nothing, which would have no bound but the budget. Write \`action: Count\`, which \`retries:\` bounds, or \`action: FailStep\`.`,
     });
   if (!ACTIONS.some((a) => a === action))
     refuse({
       reason: 'FieldValueInvalid',
-      field: 'action',
+      field: 'checkFailurePolicy',
       message: `${at} says \`action: ${String(action)}\`. Write \`action: FailStep\` (a person answers it) or \`action: Count\`.`,
     });
   const codes = rule.onExitCodes;
   if (!isMap(codes))
     refuse({
       reason: 'FieldValueRequired',
-      field: 'onExitCodes',
+      field: 'checkFailurePolicy',
       message: `${at} reads no exit codes. Add \`onExitCodes: { operator: In, values: [<code>] }\`.`,
     });
   const other2 = Object.keys(codes).find((key) => key !== 'operator' && key !== 'values');
   if (other2 !== undefined)
     refuse({
       reason: 'FieldValueInvalid',
-      field: 'onExitCodes',
+      field: 'checkFailurePolicy',
       message: `${at}: \`onExitCodes\` holds \`${other2}\`, and it holds \`operator\` and \`values\`, a check being one command. Delete it.`,
     });
   const operator = OPERATORS.find((o) => o === codes.operator);
   if (operator === undefined)
     refuse({
       reason: 'FieldValueNotSupported',
-      field: 'operator',
+      field: 'checkFailurePolicy',
       message: `${at}: \`operator: ${String(codes.operator)}\` is none. Write \`operator: In\` or \`operator: NotIn\`.`,
     });
   const written = codes.values;
   if (!Array.isArray(written) || !written.length)
     refuse({
       reason: 'FieldValueRequired',
-      field: 'values',
+      field: 'checkFailurePolicy',
       message: `${at} lists no exit code. Write \`values: [<code>]\`, each a whole number from 1 to 255.`,
     });
   const values = written.map((value) => {
@@ -134,12 +135,14 @@ function ruleOf(step: string, n: number, rule: unknown) {
     if (!Number.isInteger(code) || code < 1 || code > 255)
       refuse({
         reason: 'FieldValueInvalid',
+        field: 'checkFailurePolicy',
         message: `${at} lists \`${String(value)}\`, and an exit code it reads is a whole number from 1 to 255 (0 is a check that passed). Write one.`,
       });
     return code;
   });
   const twice = values.find((v, i) => values.indexOf(v) !== i);
-  if (twice !== undefined) refuse({ reason: 'FieldValueDuplicate', message: `${at} lists \`${twice}\` twice. Delete one.` });
+  if (twice !== undefined)
+    refuse({ reason: 'FieldValueDuplicate', field: 'checkFailurePolicy', message: `${at} lists \`${twice}\` twice. Delete one.` });
   return { action: action as CheckFailureRule['action'], onExitCodes: { operator, values } };
 }
 

@@ -174,7 +174,7 @@ const keyNamed = (written: string) => (Object.hasOwn(FORMER_KEYS, written) ? FOR
  *
  * The block also holds `env:`, a map of variables of the harness's environment, and `options:`, a map of flags of the harness's own,
  * handed back in `block.passed` (`blockPassed`): neither is a key of a step, so no word of them is Nemia's, and the runtime says which it
- * refuses (`passRefusal`).
+ * refuses (`passRefusal`). What is wrong inside a block is refused at the block's own key, `<harness>`, the line of the file it is under.
  *
  * A key in `maps` may hold a map, kept as its JSON text for its own reader (`route:`, `routeOf` in `step-file.ts`).
  * @param step The file the block is read from, as a refusal names it.
@@ -235,7 +235,13 @@ export function readKeys<K extends string>(
     }
     if (fenced !== undefined) {
       const twice = () =>
-        refuse({ reason: 'FieldValueDuplicate', line: entry.line, column: 1, message: twoBlocks(step, fenced?.harness ?? '', entry.key) });
+        refuse({
+          reason: 'FieldValueDuplicate',
+          field: entry.key,
+          line: entry.line,
+          column: 1,
+          message: twoBlocks(step, fenced?.harness ?? '', entry.key),
+        });
       if (gather === undefined) twice();
       gather?.run(twice);
       continue;
@@ -280,20 +286,22 @@ function blockFence(step: string, entry: FrontmatterEntry) {
   const harness = entry.key;
   const map = entry.value as Readonly<Record<string, FrontmatterValue>>;
   const other = Object.keys(map).find((key) => key !== 'fence' && key !== 'env' && key !== 'options');
-  if (other !== undefined) refuse({ reason: 'FieldValueNotSupported', field: other, message: blockKeyRefused(step, harness, other) });
+  if (other !== undefined) refuse({ reason: 'FieldValueNotSupported', field: harness, message: blockKeyRefused(step, harness, other) });
   const fence = map.fence;
   if (fence === undefined) return [];
   const takes = fenceKeysOf(harness);
   if (takes === undefined)
     refuse({
       reason: 'FieldValueRequired',
+      field: harness,
       message: `${step}: \`${harness}:\` names no harness, so its block holds no fence: delete the block, or name a harness`,
     });
   if (typeof fence !== 'object' || Array.isArray(fence))
     refuse({ reason: 'FieldValueInvalid', field: harness, message: fenceNotMap(step, harness, takes) });
   const keys = Object.entries(fence as Readonly<Record<string, FrontmatterValue>>);
   const untaken = keys.find(([key]) => !takes.includes(key));
-  if (untaken !== undefined) refuse({ reason: 'FieldValueNotSupported', message: fenceKeyRefused(step, harness, untaken[0], takes) });
+  if (untaken !== undefined)
+    refuse({ reason: 'FieldValueNotSupported', field: harness, message: fenceKeyRefused(step, harness, untaken[0], takes) });
   return keys;
 }
 
@@ -334,7 +342,7 @@ function mapOf(step: string, entry: FrontmatterEntry, key: 'env' | 'options') {
   if (typeof value !== 'object' || Array.isArray(value))
     refuse({
       reason: 'FieldValueInvalid',
-      field: key,
+      field: entry.key,
       message: `${step}: \`${entry.key}: { ${key}: … }\` is a map, each entry on a line of its own, indented under \`${key}:\`.`,
     });
   return Object.entries(value as Readonly<Record<string, FrontmatterValue>>);
@@ -346,20 +354,23 @@ function variableOf(step: string, harness: string, name: string, value: Frontmat
   if (!VARIABLE_NAME.test(name))
     refuse({
       reason: 'FieldValueInvalid',
+      field: harness,
       message: `${at} is no variable's name: a letter or an underscore, then letters, digits and underscores. Correct the name.`,
     });
   if (typeof value !== 'string')
     refuse({
       reason: 'FieldValueInvalid',
+      field: harness,
       message: `${at} holds a list or a map, and a variable is text. Give its value as text — \`${name}: '1'\` — or delete the line.`,
     });
   if (NEMIA_VARIABLE_PREFIXES.some((prefix) => name.startsWith(prefix)))
     refuse({
       reason: 'FieldValueInvalid',
+      field: harness,
       message: `${at} is a variable Nemia sets on every session (\`WF_…\`, \`NEMIA_…\`): the session's token, memory, files and place. Delete the line.`,
     });
   const refused = passedRefusal(harness, 'env', name);
-  if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', message: `${at} is refused. ${refused.message}` });
+  if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', field: harness, message: `${at} is refused. ${refused.message}` });
   return value;
 }
 
@@ -369,21 +380,24 @@ function optionOf(step: string, harness: string, name: string, value: Frontmatte
   if (!OPTION_KEY.test(name))
     refuse({
       reason: 'FieldValueNotSupported',
+      field: harness,
       message: `${at} is no flag's name in camelCase: \`--fallback-model\` is \`fallbackModel\`. Correct the key.`,
     });
   if (Object.hasOwn(NEMIA_OPTIONS, name))
     refuse({
       reason: 'FieldValueInvalid',
+      field: harness,
       message: `${at} is a word Nemia has: write ${NEMIA_OPTIONS[name]} instead, and delete the line.`,
     });
   const list = Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === 'string' && v !== '');
   if (!(typeof value === 'string' && value !== '' && value !== 'false') && !list)
     refuse({
       reason: 'FieldValueRequired',
+      field: harness,
       message: `${at} gives no value a flag takes: text, \`true\` for the flag alone, or a list of text. \`false\`, an empty line and a map are not flags — delete the line.`,
     });
   const refused = passedRefusal(harness, 'option', name);
-  if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', message: `${at} is refused. ${refused.message}` });
+  if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', field: harness, message: `${at} is refused. ${refused.message}` });
   return list ? (value as string[]) : value === 'true' ? true : (value as string);
 }
 
@@ -408,7 +422,7 @@ function blockPassed(step: string, entry: FrontmatterEntry) {
   if (Object.keys(passed).length > 0 && !Object.hasOwn(HARNESS_KNOBS, harness))
     refuse({
       reason: 'FieldValueRequired',
-      field: 'env',
+      field: harness,
       message: `${step}: \`${harness}:\` names no harness whose environment and flags a step passes through. Name a harness, or delete \`env\` and \`options\`.`,
     });
   return Object.keys(passed).length > 0 ? passed : undefined;
@@ -453,7 +467,7 @@ function fenceBlockRefusal(file: string, block: FenceBlock | undefined, harness:
 export function refuseFenceBlock(file: string, block: FenceBlock | undefined, ...harnesses: Array<string | undefined>) {
   const runsOn = harnesses.map((harness) => harness?.trim()).find(Boolean) ?? DEFAULT_HARNESS;
   const why = fenceBlockRefusal(file, block, runsOn);
-  if (why !== undefined) refuse({ reason: 'FieldValueInvalid', message: why });
+  if (why !== undefined) refuse({ reason: 'FieldValueInvalid', field: block?.harness, message: why });
 }
 
 /**

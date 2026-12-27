@@ -1,19 +1,20 @@
 /**
  * What closes a workflow's handing on: a thing a node reads that a route can skip, a thing made and read by none, a thing the page takes
- * and no node reads, and what a node that starts another workflow hands it against what that workflow's page takes. `gapRefusal` and
- * `handingRefusal` are pure and proved by `contracts/gap.contract.ts`; `gapWorkflow` and `handings` read a workflow's order for the
+ * and no node reads, and what a node that starts another workflow hands it against what that workflow's page takes. `gapRefusal`,
+ * `gapAt` and `handingRefusal` are pure and proved by `contracts/gap.contract.ts`; `gapWorkflow` and `handings` read a workflow's order for the
  * facts they judge. Nothing is evaluated while a run moves: a declaration is read at load.
  */
 import type {
+  GapAt,
+  GapFound,
   GapRead,
   GapRefusal,
-  GapRefused,
   GapWorkflow,
   Handing,
   HandingRefusal,
   HandingRefused,
 } from '../../contracts/gap.contract.ts';
-import { consumedOf } from './flow.ts';
+import { consumedOf, readKey } from './flow.ts';
 import { conditionOf, producerOf, thingOf, WorkflowError, type StepSpec } from '../step/step.ts';
 
 /** A thing a workflow's page takes: its name, and whether a run may start without it. */
@@ -38,17 +39,37 @@ export const gapRefusal: GapRefusal = (w) => {
   if (back !== undefined) return { kind: 'handsBackUnproduced', thing: back.thing };
   const field = w.nodes.find((n) => n.reads.some(fieldOfTaken));
   const fieldRead = field?.reads.find(fieldOfTaken);
-  if (field !== undefined && fieldRead !== undefined) return { kind: 'fieldOfTaken', node: field.name, thing: fieldRead.thing };
+  if (field !== undefined && fieldRead !== undefined) {
+    return { kind: 'fieldOfTaken', node: field.name, thing: fieldRead.thing, key: fieldRead.key };
+  }
   const skipping = w.nodes.find((n) => n.reads.some((r) => r.skippable));
   const skipped = skipping?.reads.find((r) => r.skippable);
   if (skipping !== undefined && skipped !== undefined) {
-    return { kind: 'skippable', node: skipping.name, thing: skipped.thing, producer: skipped.producer ?? '' };
+    return { kind: 'skippable', node: skipping.name, thing: skipped.thing, key: skipped.key, producer: skipped.producer ?? '' };
   }
   const unread = w.nodes.find((n) => n.unread);
   if (unread !== undefined) return { kind: 'unread', node: unread.name, thing: unread.produces ?? '' };
   const idle = w.takes.find((t) => !t.read);
   if (idle !== undefined) return { kind: 'takenUnread', thing: idle.thing };
   return { kind: 'closed' };
+};
+
+/**
+ * Where a gap is mended: the page's `handsBack:` or `takes:`, or, on the node at fault, its `produces:` or the key it reads the thing by.
+ * @param gap The first gap, as `gapRefusal` found it.
+ */
+export const gapAt: GapAt = (gap) => {
+  switch (gap.kind) {
+    case 'handsBackUnproduced':
+      return { on: 'page', key: 'handsBack' };
+    case 'takenUnread':
+      return { on: 'page', key: 'takes' };
+    case 'unread':
+      return { on: 'node', node: gap.node, key: 'produces' };
+    case 'fieldOfTaken':
+    case 'skippable':
+      return { on: 'node', node: gap.node, key: gap.key };
+  }
 };
 
 /**
@@ -156,6 +177,7 @@ export function gapWorkflow(steps: readonly Ordered[], page: PageHanding) {
         const producer = taken.includes(thing) ? undefined : producerOf(steps, thing);
         return {
           thing,
+          key: readKey(s, thing),
           producer: producer?.name ?? null,
           skippable: producer !== undefined && producer.name !== s.name && skippable(producer.name, s.name),
           field: [s.forEach, s.route?.kind === 'table' ? s.route.from : undefined].some(
@@ -203,7 +225,7 @@ export function handings(steps: readonly Ordered[], page: PageHanding, started: 
  * The words that refuse a workflow's handing on, naming the line to write or delete (`gapRefusal`).
  * @param refused The first gap, with the node and the thing it names.
  */
-export function gapWords(refused: Exclude<GapRefused, { kind: 'closed' }>) {
+export function gapWords(refused: GapFound) {
   switch (refused.kind) {
     case 'handsBackUnproduced':
       return `WORKFLOW.md: \`handsBack:\` names \`${refused.thing}\`, which no node produces. Write \`produces: ${refused.thing}\` on the node that makes it, or delete ${refused.thing} from \`handsBack:\`.`;

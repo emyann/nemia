@@ -377,7 +377,7 @@ const ROWS: Row[] = [
   {
     row: 'consumes: REFUSED, a thing no node produces',
     run: () => folderOf('', respond('consumes: nothing-here')),
-    causes: [['FieldValueInvalid', 'steps[respond]']],
+    causes: [['FieldValueInvalid', 'steps[respond].consumes']],
   },
   {
     row: 'produces: REFUSED, a node with no output to type it',

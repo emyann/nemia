@@ -16,30 +16,47 @@ import { declaredPrograms, filedIdOf, heldOfView } from '../../program/program.v
 import { programSpecOf, programStatus } from '../../program/program.ts';
 import { factoryFiled } from './factory.verb.ts';
 
-/** The programs of the factory `namespace` as objects, each read against the engine; none where the factory declares none. */
-const programsNow = Effect.fn('programsNow')(function* (e: Engine, home: string, namespace: string) {
+/** The programs the factory `namespace` declares, each under the task id its controller filed, with when the factory was filed. */
+const declaredBy = Effect.fn('declaredBy')(function* (home: string, namespace: string) {
   const { factory, listing } = yield* factoryFiled(home, namespace);
-  if (listing === undefined) return [];
-  const objects: ProgramObject[] = [];
   const idOf = filedIdOf(home);
-  for (const d of declaredPrograms([listing], home)) {
-    const id = idOf(d);
-    const status = programStatus(heldOfView(yield* asked('view', e.view(id))), id);
-    const spec = programSpecOf(d.program);
-    objects.push({
-      apiVersion: API_VERSION,
-      kind: 'Program',
-      metadata: {
-        name: d.name,
-        namespace,
-        creationTimestamp: factory.metadata.creationTimestamp,
-        resourceVersion: valueVersion({ spec, status }),
-      },
-      spec,
-      status,
-    });
-  }
-  return objects;
+  const declared = listing === undefined ? [] : declaredPrograms([listing], home);
+  return declared.map((d) => ({ ...d, id: idOf(d), filedAt: factory.metadata.creationTimestamp }));
+});
+
+/** A program as its factory declares it (`declaredBy`). */
+type DeclaredProgram = Effect.Success<ReturnType<typeof declaredBy>>[number];
+
+/** The declared program `d` as an object, its status read against the engine. */
+const objectOf = Effect.fn('programObjectOf')(function* (e: Engine, d: DeclaredProgram) {
+  const status = programStatus(heldOfView(yield* asked('view', e.view(d.id))), d.id);
+  const spec = programSpecOf(d.program);
+  return {
+    apiVersion: API_VERSION,
+    kind: 'Program',
+    metadata: { name: d.name, namespace: d.factory, creationTimestamp: d.filedAt, resourceVersion: valueVersion({ spec, status }) },
+    spec,
+    status,
+  } satisfies ProgramObject;
+});
+
+/**
+ * The program `name` as the factory `namespace` declares it, under the id of the task it runs as; `NotFound` where the factory's template
+ * declares none of that name.
+ * @param home The store's root folder.
+ * @param namespace The factory's name.
+ * @param name The program's name.
+ */
+export const declaredProgram = Effect.fn('declaredProgram')(function* (home: string, namespace: string, name: string) {
+  const found = (yield* declaredBy(home, namespace)).find((d) => d.name === name);
+  if (found === undefined)
+    return yield* Effect.fail<NotFound | Invalid>(
+      new NotFound({
+        message: `the factory ${namespace} declares no program ${name}: list them with GET /api/namespaces/${namespace}/programs.`,
+        details: { kind: 'Program', name },
+      }),
+    );
+  return found;
 });
 
 /**
@@ -50,7 +67,8 @@ const programsNow = Effect.fn('programsNow')(function* (e: Engine, home: string,
  * @param query The list's query: its limit, its continue token and its label selectors.
  */
 export const programList = Effect.fn('programList')(function* (e: Engine, home: string, namespace: string, query: ObjectQuery) {
-  const listed: ProgramList = yield* objectsListed('Program', yield* programsNow(e, home, namespace), query, 'program');
+  const objects = yield* Effect.forEach(yield* declaredBy(home, namespace), (d) => objectOf(e, d));
+  const listed: ProgramList = yield* objectsListed('Program', objects, query, 'program');
   return listed;
 });
 
@@ -62,13 +80,5 @@ export const programList = Effect.fn('programList')(function* (e: Engine, home: 
  * @param name The program's name.
  */
 export const programObject = Effect.fn('programObject')(function* (e: Engine, home: string, namespace: string, name: string) {
-  const found = (yield* programsNow(e, home, namespace)).find((p) => p.metadata.name === name);
-  if (found === undefined)
-    return yield* Effect.fail<NotFound | Invalid>(
-      new NotFound({
-        message: `the factory ${namespace} declares no program ${name}: list them with GET /api/namespaces/${namespace}/programs.`,
-        details: { kind: 'Program', name },
-      }),
-    );
-  return found;
+  return yield* objectOf(e, yield* declaredProgram(home, namespace, name));
 });

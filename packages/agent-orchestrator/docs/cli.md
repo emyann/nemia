@@ -1291,6 +1291,19 @@ nemia policy rm <agent> <id>
   asked of you again. Asked of you every time
 ```
 
+## nemia programs log
+
+What a factory's program printed, its last lines by default.
+
+Flags: `--attempt`, `--before`, `--from`, `--limit`
+
+```text wrap
+nemia programs log <factory> <program> [--attempt <n> | --before <position> | --from <position>] [--limit <n>]
+  what a factory's program printed, its last lines by default; --before or --from
+  <position>: the lines before or after a page, as that page says it;
+  --attempt <n>: the last lines of an earlier start; --limit <n>: that many
+```
+
 ## nemia proposals approve
 
 Approve a waiting proposal, where your roles grant it.

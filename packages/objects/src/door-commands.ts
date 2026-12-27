@@ -28,6 +28,7 @@ export {
   type FactoryCommand,
   type InboxCommand,
   type MovedCommand,
+  type ProgramCommand,
   type ReadCommand,
   type RepoCommand,
   type RestCommand,
@@ -147,6 +148,7 @@ export { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from './commands-library.ts';
 export { READ_WORDS, RECORD_WORDS, STEP_WORDS, WATCH_WORDS } from './commands-reads.ts';
 export { CHECK_OUTPUT_WORDS, INBOX_SORTS } from './commands-reads.ts';
 export { REPO_FILES_WORDS, REPO_LOG_WORDS, REPO_LINES_WORDS, REPO_SEARCH_WORDS, REPO_WORDS } from './commands-repo.ts';
+export { PROGRAM_WORDS, PROGRAMS_LOG_WORDS } from './commands-programs.ts';
 export { REST_WORDS } from './commands-rest.ts';
 export { LAST_TAKES, LOGS_WORDS, MEMORY_WORDS, RANGE_TAKES, SERIES_WORDS } from './commands-rest-reads.ts';
 export { SERVER_READ_WORDS, SERVER_WORDS } from './commands-rest-server.ts';

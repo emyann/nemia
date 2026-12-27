@@ -89,8 +89,11 @@ export const transcriptKindsOf = (kinds: string | undefined) => {
   return SAID_AFTER.filter((k) => asked.includes(k));
 };
 
-/** A count as a query carries it: null where none is given; the number a whole decimal spells; NaN, which no read takes, otherwise. */
-const countOf = (text: string | undefined) =>
+/**
+ * A count as a query carries it: null where none is given; the number a whole decimal spells; NaN, which no read takes, otherwise.
+ * @param text The count as the query spells it, undefined where it gives none.
+ */
+export const countOf = (text: string | undefined) =>
   text === undefined || text === '' ? null : /^[0-9]+$/.test(text) ? Number(text) : Number.NaN;
 
 /** What a read of a conversation asks, as its query spells it: the first `limit` events or the last `last`, and the `kinds` to answer. */

@@ -1,0 +1,48 @@
+/**
+ * The runners of `nemia programs`: what a factory's program printed, asked of the api through the objects' client. Standard output holds
+ * the lines alone, so they can be piped; standard error says which start printed them, whether it still runs, and the commands that read
+ * the lines before and after them.
+ */
+import type { Args, ProgramCommand, ProgramLog } from 'objects';
+import { asked } from '../../objects.ts';
+import { textArg } from '../requests.ts';
+import type { Runner } from '../runner.ts';
+
+/** The command that reads the same program's lines at the place `flag` names, as many as were asked. */
+const again = (args: Args, flag: '--before' | '--from', position: string) => {
+  const limit = textArg(args, 'limit');
+  const words = [textArg(args, 'factory') ?? '', textArg(args, 'program') ?? '', flag, position];
+  return ['nemia programs log', ...words, ...(limit === undefined ? [] : ['--limit', limit])].join(' ');
+};
+
+/** What a page says beside its lines: the start they are of, and the commands of the pages beside it. */
+const beside = (args: Args, log: ProgramLog) => {
+  if (log.attempt === null) return ['the program has not started yet'];
+  return [
+    `start ${log.attempt}, ${log.running ? 'still running' : 'ended'}`,
+    ...(log.before === undefined ? [] : [`earlier: ${again(args, '--before', log.before)}`]),
+    ...(log.next === undefined ? [] : [`later: ${again(args, '--from', log.next)}`]),
+  ];
+};
+
+/** `nemia programs log`. */
+const log: Runner = async (args) => {
+  const [attempt, before, from, limit] = (['attempt', 'before', 'from', 'limit'] as const).map((key) => textArg(args, key));
+  const read = await asked('programs log', (client) =>
+    client.programs.log({
+      params: { namespace: textArg(args, 'factory') ?? '', name: textArg(args, 'program') ?? '' },
+      query: {
+        ...(attempt === undefined ? {} : { attempt }),
+        ...(before === undefined ? {} : { before }),
+        ...(from === undefined ? {} : { from }),
+        ...(limit === undefined ? {} : { limit }),
+      },
+    }),
+  );
+  for (const line of read.lines) process.stdout.write(`${line}\n`);
+  for (const line of beside(args, read)) process.stderr.write(`${line}\n`);
+  return 0;
+};
+
+/** Each command of the group by its name. */
+export const PROGRAM_RUNNERS: Readonly<Record<ProgramCommand, Runner>> = { 'programs log': log };

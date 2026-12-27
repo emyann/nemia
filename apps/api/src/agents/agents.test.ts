@@ -766,6 +766,19 @@ describe('a write of an agent the api or the package refuses â€” the repositoryâ
   });
 });
 
+test("REFUSED: an agent made under the name of the folder's README is Reserved, and under one that is no name FieldValueInvalid", async () => {
+  for (const [name, reason] of [
+    ['README', 'Reserved'],
+    ['.hidden', 'FieldValueInvalid'],
+  ] as const) {
+    const { details } = await refused(send('POST', '/api/agents/user', { ...scribe, name }), 422, 'Invalid');
+    assert.deepEqual(
+      details?.causes?.map((cause) => [cause.reason, cause.field]),
+      [[reason, 'payload.metadata.name']],
+    );
+  }
+});
+
 /** The cell of `row` under the column `name` of `table`. */
 const cellOf = (table: Table, row: Table['rows'][number], name: string) =>
   row.cells[table.columnDefinitions.findIndex((c) => c.name === name)];

@@ -26,6 +26,7 @@ import { agentDeniesOf, parseWorkflow, renderStep, type StepDraft } from '../wor
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import {
   agentsFolderRefusal,
+  folderCause,
   hiredLineOut,
   hireOf,
   linkRefusal,
@@ -137,7 +138,8 @@ export function writeWorkflowAt(
   const refuse = (why: string | undefined, cause: Omit<FileCause, 'message'> = { reason: 'FieldValueInvalid' }) => {
     if (why) throw new WorkflowError([{ ...cause, message: why }]);
   };
-  refuse(agentsFolderRefusal(at));
+  const reserved = agentsFolderRefusal(at);
+  if (reserved !== undefined) throw new WorkflowError([folderCause(at, reserved)]);
   if (!anywhere) refuse(workflowPlaceRefusal(home, at, places?.repo, known));
   if (fs.existsSync(at) && !isDirectory(at))
     refuse(`${at} is a file, and a workflow is a folder of steps. Name a folder — one that is not there yet is made.`);

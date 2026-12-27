@@ -1,8 +1,8 @@
 /**
  * What closes a workflow's handing on: a thing a node reads that a route can skip, a thing made and read by none, a thing the page takes
  * and no node reads, and what a node that starts another workflow hands it against what that workflow's page takes. `gapRefusal`,
- * `gapAt` and `handingRefusal` are pure and proved by `contracts/gap.contract.ts`; `gapWorkflow` and `handings` read a workflow's order for the
- * facts they judge. Nothing is evaluated while a run moves: a declaration is read at load.
+ * `gapAt` and `handingRefusal` are pure and proved by `contracts/gap.contract.ts`; `gapWorkflow` and `handings` read a workflow's
+ * order for the facts they judge. Nothing is evaluated while a run moves: a declaration is read at load.
  */
 import type {
   GapAt,

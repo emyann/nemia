@@ -221,13 +221,11 @@ function readStep(
     ['policy', own],
   ]);
   if (!body)
-    throw new WorkflowError([
-      {
-        reason: 'FieldValueRequired',
-        field: 'body',
-        message: `${name}: the body is empty, and so is ${AGENTS_FOLDER}/${agent.name}.md's — a step with nothing to say is not a step. Write what the agent is told in its file, or this step's own note below its frontmatter.`,
-      },
-    ]);
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'body',
+      message: `${name}: the body is empty, and so is ${AGENTS_FOLDER}/${agent.name}.md's — a step with nothing to say is not a step. Write what the agent is told in its file, or this step's own note below its frontmatter.`,
+    });
   const output = joinedOutput(name, agent, meta, read);
   const resolved = { ...inherited, ...meta };
   delete resolved.output;

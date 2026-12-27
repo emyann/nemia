@@ -182,13 +182,7 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
   gather.run(() => validateGateFiles(steps));
 
   const ordered = orderSteps(steps);
-  gather.run(() => {
-    const gap = gapRefusal(gapWorkflow(ordered, page));
-    if (gap.kind === 'closed') return;
-    const at = gapAt(gap);
-    const field = at.on === 'page' ? `page.${at.key}` : stepField(at.node, at.key);
-    throw new WorkflowError([{ reason: 'FieldValueInvalid', field, message: gapWords(gap) }]);
-  });
+  gather.run(() => refuseGap(ordered, page));
   const handed = started === undefined ? undefined : handings(ordered, page, started);
   if (handed !== undefined)
     gather.run(() => {
@@ -201,6 +195,15 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
       ]);
     });
   gather.refused();
+}
+
+/** Refuse a workflow whose handing on leaves a gap (`gapRefusal`), at the key of the page or of the node that mends it (`gapAt`). */
+function refuseGap(ordered: readonly StepSpec[], page: PageHanding) {
+  const gap = gapRefusal(gapWorkflow(ordered, page));
+  if (gap.kind === 'closed') return;
+  const at = gapAt(gap);
+  const field = at.on === 'page' ? `page.${at.key}` : stepField(at.node, at.key);
+  throw new WorkflowError([{ reason: 'FieldValueInvalid', field, message: gapWords(gap) }]);
 }
 
 /**

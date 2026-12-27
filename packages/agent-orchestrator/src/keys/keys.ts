@@ -783,12 +783,50 @@ const takesNoFlags = (harness: string | undefined) => {
   return declared !== undefined && !declared.can.includes('claudeFlags');
 };
 
+/** The words of `composedRefusal`: each asks of the skills first, so where there are any they are what it refuses. */
+function composedWords(
+  named: string,
+  skills: readonly string[] | undefined,
+  harnessPrompt: HarnessPrompt | undefined,
+  step: Pick<StepSpec, 'harness' | 'tools' | 'disallowedTools' | 'resume'>,
+) {
+  const listed = skills?.length ? `\`skills: ${skills.join(', ')}\`` : undefined;
+  if (step.resume && (listed || (harnessPrompt ?? 'keep') !== 'keep')) {
+    return `${named}: ${listed ?? `\`harnessPrompt: ${harnessPrompt}\``} shapes the prompt of a session the step starts, and \`resume: ${step.resume}\` continues ${step.resume}'s, which keeps the prompt it was started with: it would reach nothing. Name an agent without it, or delete \`resume:\`.`;
+  }
+  if (isRemoteHarness(step.harness)) {
+    if (listed)
+      return `${named}: ${listed} gives Claude Code skills from a plugin directory of the step's own, and \`harness: ${step.harness}\` is a remote A2A agent, which has the skills its operator gave it — its card says which — and loads none of ours. Delete the line, or run the step on claude.`;
+    if (harnessPrompt !== undefined)
+      return `${named}: \`harnessPrompt: ${harnessPrompt}\` shapes Claude Code's own prompt, and \`harness: ${step.harness}\` is a remote A2A agent, which keeps its own: the agent's instructions are sent in the brief. Delete the line, or run the step on claude.`;
+    return undefined;
+  }
+  if (takesNoFlags(step.harness)) {
+    if (listed)
+      return `${named}: ${listed} gives Claude Code skills from a plugin directory of the step's own, and codex loads none: it is handed its instructions in the brief. Run it on claude, or delete the line.`;
+    if (harnessPrompt !== undefined && harnessPrompt !== 'keep')
+      return `${named}: \`harnessPrompt: ${harnessPrompt}\` shapes Claude Code's own prompt, and codex is handed its instructions in the brief, beside its own. Run it on claude, or delete the line.`;
+    return undefined;
+  }
+  if (!listed) return undefined;
+  const why =
+    'the tool a session loads a skill with: Claude Code gives a session only what its tools allow, and a skill it cannot load is a name in its prompt and nothing more';
+  if (step.tools !== undefined && !step.tools.includes('Skill')) {
+    return `${named}: ${listed} gives the agent skills, and \`tools: ${step.tools.join(', ')}\` has no \`Skill\`, ${why}. Add \`Skill\` to \`tools:\`, or delete \`skills:\`.`;
+  }
+  if (step.disallowedTools?.includes('Skill')) {
+    return `${named}: ${listed} gives the agent skills, and \`disallowedTools: ${step.disallowedTools.join(', ')}\` denies \`Skill\`, ${why}. Take \`Skill\` off the deny list, or delete \`skills:\`.`;
+  }
+  return undefined;
+}
+
 /**
  * Why an agent's skills or harness prompt (`harnessPrompt:`) cannot reach the sessions of a step that runs as `step` does — its harness,
- * tools and deny list — and the key at fault, `skills` or `harnessPrompt`, or `undefined`. `named` says whose: the agent's file, or a
- * step that names it. Asked of the agent as its file sets them (`parseAgent`), and again of each step that names it once its own keys are merged (`parseWorkflow`), since a step's `tools:`,
- * `disallowedTools:` or `harness:` can take away what the agent's allowed. On a step that continues a session (`resume:`), skills and a
- * harness prompt other than `keep` are refused: a session continued keeps the prompt it was started with, and the plugins with it.
+ * tools and deny list — and the line it is about, its skills' where it gives any, or `undefined`. `named` says whose: the agent's file,
+ * or a step that names it. Asked of the agent as its file sets them (`parseAgent`), and again of each step that names it once its own
+ * keys are merged (`parseWorkflow`), since a step's `tools:`, `disallowedTools:` or `harness:` can take away what the agent's allowed.
+ * On a step that continues a session (`resume:`), skills and a harness prompt other than `keep` are refused: a session continued keeps
+ * the prompt it was started with, and the plugins with it.
  * @param named Whose the skills and prompt are, as a refusal starts with: the agent's file, or a step that names it.
  * @param skills The skills the agent gives, undefined where it gives none.
  * @param harnessPrompt The agent's `harnessPrompt:`, undefined where it sets none.
@@ -800,54 +838,8 @@ export function composedRefusal(
   harnessPrompt: HarnessPrompt | undefined,
   step: Pick<StepSpec, 'harness' | 'tools' | 'disallowedTools' | 'resume'>,
 ) {
-  const listed = skills?.length ? `\`skills: ${skills.join(', ')}\`` : undefined;
-  if (step.resume && (listed || (harnessPrompt ?? 'keep') !== 'keep')) {
-    const key = listed ? ('skills' as const) : ('harnessPrompt' as const);
-    const message = `${named}: ${listed ?? `\`harnessPrompt: ${harnessPrompt}\``} shapes the prompt of a session the step starts, and \`resume: ${step.resume}\` continues ${step.resume}'s, which keeps the prompt it was started with: it would reach nothing. Name an agent without it, or delete \`resume:\`.`;
-    return { key, message };
-  }
-  if (isRemoteHarness(step.harness)) {
-    if (listed)
-      return {
-        key: 'skills' as const,
-        message: `${named}: ${listed} gives Claude Code skills from a plugin directory of the step's own, and \`harness: ${step.harness}\` is a remote A2A agent, which has the skills its operator gave it — its card says which — and loads none of ours. Delete the line, or run the step on claude.`,
-      };
-    if (harnessPrompt !== undefined)
-      return {
-        key: 'harnessPrompt' as const,
-        message: `${named}: \`harnessPrompt: ${harnessPrompt}\` shapes Claude Code's own prompt, and \`harness: ${step.harness}\` is a remote A2A agent, which keeps its own: the agent's instructions are sent in the brief. Delete the line, or run the step on claude.`,
-      };
-    return undefined;
-  }
-  if (takesNoFlags(step.harness)) {
-    if (listed)
-      return {
-        key: 'skills' as const,
-        message: `${named}: ${listed} gives Claude Code skills from a plugin directory of the step's own, and codex loads none: it is handed its instructions in the brief. Run it on claude, or delete the line.`,
-      };
-    if (harnessPrompt !== undefined && harnessPrompt !== 'keep')
-      return {
-        key: 'harnessPrompt' as const,
-        message: `${named}: \`harnessPrompt: ${harnessPrompt}\` shapes Claude Code's own prompt, and codex is handed its instructions in the brief, beside its own. Run it on claude, or delete the line.`,
-      };
-    return undefined;
-  }
-  if (!listed) return undefined;
-  const why =
-    'the tool a session loads a skill with: Claude Code gives a session only what its tools allow, and a skill it cannot load is a name in its prompt and nothing more';
-  if (step.tools !== undefined && !step.tools.includes('Skill')) {
-    return {
-      key: 'skills' as const,
-      message: `${named}: ${listed} gives the agent skills, and \`tools: ${step.tools.join(', ')}\` has no \`Skill\`, ${why}. Add \`Skill\` to \`tools:\`, or delete \`skills:\`.`,
-    };
-  }
-  if (step.disallowedTools?.includes('Skill')) {
-    return {
-      key: 'skills' as const,
-      message: `${named}: ${listed} gives the agent skills, and \`disallowedTools: ${step.disallowedTools.join(', ')}\` denies \`Skill\`, ${why}. Take \`Skill\` off the deny list, or delete \`skills:\`.`,
-    };
-  }
-  return undefined;
+  const message = composedWords(named, skills, harnessPrompt, step);
+  return message === undefined ? undefined : { key: skills?.length ? ('skills' as const) : ('harnessPrompt' as const), message };
 }
 
 /**

@@ -43,6 +43,7 @@ import { suggestionsOf } from '../suggestion/suggestion.ts';
 import { flowOrdered, orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
 import type { PageSetting, PageTake } from '../../contracts/workflow-page-written.contract.ts';
 import type { Agents, SkillsFound } from '../agents/agents.ts';
+import type { WorkflowNameReason } from '../../contracts/reserved-name.contract.ts';
 import type { WorkflowDirRefusal } from '../../contracts/workflow-dir.contract.ts';
 import type { WorkflowVersionRefusal } from '../../contracts/workflow-version.contract.ts';
 import type { WorkflowPageWrittenOf } from '../../contracts/workflow-page-written.contract.ts';
@@ -98,6 +99,25 @@ export function agentsFolderRefusal(dir: string) {
   }
   if (path.basename(path.resolve(dir)) !== AGENTS_FOLDER) return undefined;
   return `${dir} is ${AGENTS_FOLDER}/, the folder of the agents the workflows beside it name — its files are agents, not steps, so no workflow has its name. Name a workflow beside it, or give yours another name.`;
+}
+
+/**
+ * The code of a refused workflow's name: `Reserved` for a folder kept beside the workflows (`agentsFolderRefusal`), else
+ * `FieldValueInvalid`. Pure, and proved by `contracts/reserved-name.contract.ts`.
+ * @param name The name refused.
+ */
+export const workflowNameReason: WorkflowNameReason = (name) =>
+  name === AGENTS_FOLDER || name === SKILLS_FOLDER || name === CARRIED_FOLDER ? 'Reserved' : 'FieldValueInvalid';
+
+/**
+ * The cause of a folder refused as a workflow's (`agentsFolderRefusal`, `workflowDirRefusal`): `Reserved` at `name` for a folder kept
+ * beside the workflows, else `FieldValueInvalid`, about the folder as a whole.
+ * @param dir The folder refused.
+ * @param message The refusal's words.
+ */
+export function folderCause(dir: string, message: string) {
+  const reason = workflowNameReason(path.basename(path.resolve(dir)));
+  return { reason, ...(reason === 'Reserved' && { field: 'name' }), message } satisfies FileCause;
 }
 
 /**

@@ -25,6 +25,7 @@
  */
 import path from 'node:path';
 import type { DefinitionVersionRefusal } from '../../contracts/definition-version.contract.ts';
+import type { AgentNameReason } from '../../contracts/reserved-name.contract.ts';
 import { takenAt, type VersionRefused } from '../folder/folder.ts';
 import {
   AGENTS_FOLDER,
@@ -666,6 +667,14 @@ export function agentNameRefusal(name: unknown) {
   if (new TextEncoder().encode(`${name}.md`).length > 255) return `${as} ${name}.md is longer than a file's name may be, 255 bytes. ${fix}`;
   return undefined;
 }
+
+/**
+ * The code of a refused agent's name (`agentNameRefusal`): `Reserved` for the README of the agents' folder, else `FieldValueInvalid`. Pure,
+ * and proved by `contracts/reserved-name.contract.ts`.
+ * @param name The name refused.
+ */
+// oxlint-disable-next-line prefer-template -- the contract reads each template as a string of its own, so its laws prove on this form alone
+export const agentNameReason: AgentNameReason = (name) => (isReadme(name + '.md') ? 'Reserved' : 'FieldValueInvalid');
 
 /** The prompt's file in a step's rendered folder. */
 export const PROMPT_FILE = 'prompt.md';

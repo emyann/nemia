@@ -1260,17 +1260,21 @@ describe("the builder's routes: a body not in its shape, a source not yours, a f
     write(path.join(STORE, 'NOTES.txt'), 'Ideas.\n');
     const listing = snapshot(STORE);
     const step = { name: 'plan', spec: spec(), body: 'Plan it.' };
-    for (const [name, said] of [
-      ['.hidden', /is hidden/],
-      [' spaced ', /spaces around it/],
-      ['tab\tbed', /control character/],
-      ['agents', /agents\/ is the folder of the agents the workflows beside it name/],
+    for (const [name, reason] of [
+      ['.hidden', 'FieldValueInvalid'],
+      [' spaced ', 'FieldValueInvalid'],
+      ['tab\tbed', 'FieldValueInvalid'],
+      ['agents', 'Reserved'],
+      ['skills', 'Reserved'],
+      ['carried', 'Reserved'],
     ] as const) {
       const res = await post({ name, step });
-      assert.equal(
-        res.status,
-        typeof name === 'string' ? 422 : 400,
-        `no string at the door (400), a string by workflowNameRefusal (422): ${String(name)}, ${String(said)}`,
+      assert.equal(res.status, 422, `refused by workflowNameRefusal: ${name}`);
+      const { details } = (await res.json()) as Status;
+      assert.deepEqual(
+        details?.causes?.map((cause) => [cause.reason, cause.field]),
+        [[reason, 'params.name']],
+        name,
       );
     }
     const taken = await post({ name: 'taken', step });

@@ -45,7 +45,7 @@ import {
   workflowStepsWritten,
 } from 'agent-orchestrator';
 import { BUILTIN_WORKFLOWS } from 'agent-orchestrator';
-import { isStepText, renderStep, WorkflowError, type StepText } from 'agent-orchestrator/workflow';
+import { isStepText, renderStep, WorkflowError, workflowNameReason, type StepText } from 'agent-orchestrator/workflow';
 import {
   Api,
   API_VERSION,
@@ -350,7 +350,7 @@ async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite, 
     if (wrong !== undefined)
       throw new Invalid({
         message: `${route}: ${wrong}`,
-        details: { kind: 'Workflow', name, causes: [{ reason: 'FieldValueInvalid', field: 'params.name' }] },
+        details: { kind: 'Workflow', name, causes: [{ reason: workflowNameReason(name), field: 'params.name' }] },
       });
     if (payload.spec.nodes.length === 0)
       throw new Invalid({

@@ -25,6 +25,7 @@ import { Invalid, NotFound, refusalOf, type Refusal } from '../refusal/refusal.t
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { Agent as AgentRecord, AgentName } from './agents.model.ts';
 import {
+  agentNameReason,
   definitionVersionRefusal,
   parseAgent,
   renderAgent,
@@ -101,7 +102,7 @@ export type AgentDoorShape = {
 const nameChecked = checked(AgentName.OnCreate, (name: unknown) => ({
   words: `the agent ${JSON.stringify(name)}`,
   kind: 'Agent',
-  ...(typeof name === 'string' ? { name } : {}),
+  ...(typeof name === 'string' ? { name, reason: agentNameReason(name) } : {}),
   field: 'metadata.name',
 }));
 

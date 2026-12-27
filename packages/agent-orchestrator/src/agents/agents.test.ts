@@ -1233,11 +1233,11 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         const folder = path.join(repo, 'workflows', 'agents');
         assert.deepEqual(
           refusal(() => loadWorkflows(folder)),
-          { reason: 'FieldValueInvalid' },
+          { reason: 'Reserved', field: 'name' },
         );
         assert.deepEqual(
           refusal(() => workflowFolder('agents', path.join(repo, 'elsewhere'), repo)),
-          { reason: 'FieldValueInvalid' },
+          { reason: 'Reserved', field: 'name' },
         );
         const before = fs.readFileSync(path.join(folder, 'implementer.md'), 'utf8');
         assert.deepEqual(
@@ -1252,7 +1252,7 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
               },
             ),
           ),
-          { reason: 'FieldValueInvalid' },
+          { reason: 'Reserved', field: 'name' },
         );
         assert.deepEqual(fs.readdirSync(folder), ['implementer.md'], 'nothing written');
         assert.equal(fs.readFileSync(path.join(folder, 'implementer.md'), 'utf8'), before);

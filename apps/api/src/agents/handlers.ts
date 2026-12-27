@@ -44,7 +44,13 @@ import {
   untriedOf,
   type AgentReading,
 } from 'agent-orchestrator';
-import { AGENTS_FOLDER, agentDraftOf as agentFileDraft, agentNameRefusal, WorkflowError } from 'agent-orchestrator/workflow';
+import {
+  AGENTS_FOLDER,
+  agentDraftOf as agentFileDraft,
+  agentNameReason,
+  agentNameRefusal,
+  WorkflowError,
+} from 'agent-orchestrator/workflow';
 import {
   type Agent,
   type AgentSpec,
@@ -321,7 +327,7 @@ const named = (route: string, name: string | undefined) => {
   if (wrong !== undefined)
     throw new Invalid({
       message: `${route}: ${wrong}`,
-      details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.metadata.name' }] },
+      details: { kind: 'Agent', name, causes: [{ reason: agentNameReason(name), field: 'payload.metadata.name' }] },
     });
   return name;
 };
@@ -342,7 +348,7 @@ const agentNamed = (route: string, name: string) => {
   if (wrong !== undefined)
     throw new BadRequest({
       message: `${route}: ${wrong}`,
-      details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid', field: 'params.name' }] },
+      details: { kind: 'Agent', name, causes: [{ reason: agentNameReason(name), field: 'params.name' }] },
     });
   return name;
 };
@@ -416,7 +422,7 @@ function agentReadOf({ name, files }: DefinitionFiles) {
   if (wrong !== undefined)
     throw new Invalid({
       message: `${READ_ROUTE}: ${wrong}`,
-      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: 'payload.name' }] },
+      details: { kind: 'Agent', name: agent, causes: [{ reason: agentNameReason(agent), field: 'payload.name' }] },
     });
   const sent = (named: string) => beside.find((f) => f.path === named)?.text;
   let draft: ReturnType<typeof agentFileDraft>;

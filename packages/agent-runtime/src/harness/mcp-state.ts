@@ -27,7 +27,7 @@ import path from 'node:path';
 
 /**
  * The five words a harness has for a server's state, as the SDK reports them (`sdk.d.ts:1537-1596`), carried and never re-worded.
- * Re-read on SDK 0.3.316, 0.3.322, 0.3.323, 0.3.325, 0.3.333, 0.3.336, 0.3.337, 0.3.353 and 0.3.354 and unchanged;
+ * Re-read on SDK 0.3.316, 0.3.322, 0.3.323, 0.3.325, 0.3.333, 0.3.336, 0.3.337, 0.3.353, 0.3.354 and 0.3.358 and unchanged;
  * `McpServerStatus` carries `config`, `scope` and `source` beside them, which nobody here reads (`docs/harness.md`,
  * *The MCP sign-in affordances*).
  */

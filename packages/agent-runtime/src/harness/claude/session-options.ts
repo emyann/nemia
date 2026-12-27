@@ -9,8 +9,8 @@
  * an HTTP server (`sdk.d.ts:1466-1482`), and nor is `headersHelper`, which Claude Code documents and `withTokenHelpers` lays on a server
  * signed in to by a code, so the cast is what lets them through and no typecheck reads it. What it does is measured rather
  * than typed: on 0.3.308, and again on 0.3.316 (its schema re-read unchanged on 0.3.322, 0.3.323, 0.3.325,
- * 0.3.333, 0.3.336, 0.3.337, 0.3.353, 0.3.354 and 0.3.358), the SDK's own schema for an http server declares `oauth` and the server comes back
- * with it echoed on
+ * 0.3.333, 0.3.336, 0.3.337, 0.3.353, 0.3.354 and 0.3.358), the SDK's own schema for an http server declares `oauth` and
+ * the server comes back with it echoed on
  * `McpServerStatus.config` (`seam.ts`, `docs/harness.md`). An SDK
  * that renamed the field would break every sign-in silently — the server would simply come back `needs-auth` for ever — so it is
  * re-measured at each bump, not carried.

@@ -11,7 +11,7 @@ import { viewOpened, viewValue } from '../../lib/viewAddress';
 import { Body, Button, Chip as KitChip, IconButton, Label, Tooltip, TooltipTrigger } from '../ui/ds';
 import { Markdown } from '../markdown/Markdown';
 import { when } from '../step/Facts';
-import { FileName, FilesFrame } from '@/components/look';
+import { FileLabel, FilesFrame } from '@/components/look';
 
 /** The step whose files are drawn, and its run. */
 type Of = { run: string; step: string };
@@ -133,14 +133,8 @@ export function FileChips({ files, run, step }: { files: readonly StepArtifact[]
               title={`Open ${file.name}`}
               className="inline-flex max-w-full min-w-0"
             >
-              <KitChip
-                aria-label={`${file.name} · ${bytesWord(file.size)}`}
-                {...linked(viewer(fileKey(file)))}
-                className="max-w-full"
-                classNames={{ label: 'flex min-w-0 font-mono tracking-normal whitespace-pre normal-case' }}
-              >
-                <FileName name={file.name} />
-                <span className="shrink-0"> · {bytesWord(file.size)}</span>
+              <KitChip {...linked(viewer(fileKey(file)))} className="max-w-full" classNames={{ label: 'min-w-0' }}>
+                <FileLabel name={file.name} size={bytesWord(file.size)} />
               </KitChip>
             </li>
           ))}

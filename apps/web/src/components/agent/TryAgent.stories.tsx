@@ -4,6 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { TryAgent, TryRun } from './TryAgent';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { critic, scribe } from '../../../.storybook/fixtures/agents';
+import { runObjectQuery } from '@/lib/api/run';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { noRuns } from '../../../.storybook/fixtures/runs';
 import { onceDrawn } from '../../../.storybook/play';
@@ -14,6 +15,10 @@ const meta: Meta<typeof TryAgent> = { title: 'Store/TryAgent', component: TryAge
 export default meta;
 
 type Story = StoryObj<typeof TryAgent>;
+
+/** The run's reads, its one step filed. */
+const FILED = { ...RUN, status: { ...RUN.status, steps: RUN.status.steps.map((step) => ({ ...step, taskId: 't-1' })) } };
+const TRY_READS = [...RUN_READS.slice(1), [runObjectQuery(RUN.metadata.name).queryKey, FILED]] as const;
 
 /** Never tried: Try it held until a brief is written, no run of it read. */
 export const NoBrief: Story = {
@@ -33,7 +38,7 @@ export const Untried: Story = { args: { agent: critic } };
 /** A try under way: the files it has written, each a chip that opens the viewer. */
 export const Files: Story = {
   render: () => (
-    <QueryClientProvider client={seeded(RUN_READS)}>
+    <QueryClientProvider client={seeded(TRY_READS)}>
       <div style={{ width: 480 }}>
         <TryRun id={RUN.metadata.name} />
       </div>

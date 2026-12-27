@@ -183,6 +183,9 @@ export const FoldersNarrow: Story = {
     const options = await within(document.body).findAllByRole('option');
     await expect(options).toHaveLength(5);
     await expect(options[2]).toHaveTextContent('shots/narrow · 20 KB');
+    const long = options[1].querySelector('[data-file-name]')!.lastElementChild!;
+    await expect(long).toHaveTextContent('e-dark.png');
+    await expect(long.getBoundingClientRect().right).toBeLessThanOrEqual(options[1].getBoundingClientRect().right);
   },
 };
 

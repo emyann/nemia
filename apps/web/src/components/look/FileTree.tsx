@@ -116,6 +116,7 @@ export function FileTree({
           label="File"
           items={rows.filter((row) => row.opens !== false || row.id === selected)}
           selectedKey={selected}
+          classNames={{ popover: 'max-w-(--trigger-width)' }}
           onSelectionChange={(key) => {
             if (typeof key === 'string' && key !== selected) onOpen(key);
           }}

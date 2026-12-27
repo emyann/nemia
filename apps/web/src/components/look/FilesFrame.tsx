@@ -6,7 +6,7 @@ import { blinked, fileAfter, linesDrawn, type Compared, type CompareMode, type P
 import { markScrolls } from '@/lib/useScrollMark';
 import { extensionOf, viewerOf } from '@/lib/viewers';
 import { Choice, ChoiceGroup } from './ChoiceGroup';
-import { FileName } from './FileName';
+import { FileLabel } from './FileName';
 import { FileStrip, modified, placeOf, STAYS_MS, stepOf, type FrameFile } from './FileStrip';
 import { Awaited, PairCompare, WholePicture, type PairRead } from './PairCompare';
 import { Reading, ReadingLines } from './Reading';
@@ -163,16 +163,8 @@ function Others({ others }: { others: readonly OtherFile[] }) {
       </Title>
       <div className="flex flex-wrap gap-2">
         {others.map((file) => (
-          <Chip
-            key={file.href}
-            aria-label={`${file.name} · ${file.size}`}
-            href={file.href}
-            {...OPENS[file.opens]}
-            className="max-w-full"
-            classNames={{ label: 'flex min-w-0 font-mono tracking-normal whitespace-pre normal-case' }}
-          >
-            <FileName name={file.name} />
-            <span className="shrink-0"> · {file.size}</span>
+          <Chip key={file.href} href={file.href} {...OPENS[file.opens]} className="max-w-full" classNames={{ label: 'min-w-0' }}>
+            <FileLabel name={file.name} size={file.size} />
           </Chip>
         ))}
       </div>

@@ -1,5 +1,5 @@
 /**
- * The viewer's sheet: a step's files opened wide over the page, in the look's frame (`ViewedFile`), as wide as the window lets it. It is a
+ * The viewer's sheet: a step's files opened wide over the page, a tree of them beside the one open (`ViewedFile`), as wide as the window lets it. It is a
  * place of the address (`?view=<step>/<path>`, `lib/viewAddress.ts`), mounted once at the root: a link that opens it pushes the address,
  * so Back closes it, and its Close takes the key out of the address. The run is the page's or the bar's (`useViewedRun`). The sheet is the
  * frame's own, so it opens from the press at once; what draws the file is loaded when one is opened, the shape of its lines standing

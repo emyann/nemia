@@ -67,7 +67,7 @@ function Opened({ step, files, path, file }: { step: string; files: readonly Ste
     );
   if (files.length < 2) return opened;
   return (
-    <div className="grid gap-6 @3xl/page:grid-cols-[18rem_minmax(0,1fr)] @5xl/page:grid-cols-[22rem_minmax(0,1fr)]">
+    <div className="grid gap-6 @3xl/page:grid-cols-[20rem_minmax(0,1fr)] @5xl/page:grid-cols-[22rem_minmax(0,1fr)]">
       <div
         data-viewer-files
         className="min-w-0 @3xl/page:sticky @3xl/page:top-0 @3xl/page:max-h-[calc(100dvh-7rem)] @3xl/page:self-start @3xl/page:overflow-y-auto"
@@ -166,7 +166,7 @@ function Key({ children }: { children: ReactNode }) {
 /** What the keys do, where there is room to say it: the arrows with `several` files, B on a `pair`, and Escape. */
 function Hints({ several, pair }: { several: boolean; pair: boolean }) {
   return (
-    <Body size="medium" component="div" colorRole="on-surface-variant" data-key-hints className="hidden items-center gap-4 @3xl/files:flex">
+    <Body size="medium" component="div" colorRole="on-surface-variant" data-key-hints className="hidden items-center gap-4 @xl/files:flex">
       {several && (
         <span className="flex items-center gap-1.5">
           <Key>←</Key>

@@ -343,10 +343,10 @@ function nodeOf(doc: Document, value: FrontmatterValue, type?: Scalar.Type) {
   return doc.createNode(value) as unknown;
 }
 
-/** Whether YAML's core schema reads the plain word `word` as a boolean, a number or null. */
-const isCoreWord = (word: string) => {
-  if (!/^\S+$/.test(word)) return false;
-  const read = parseDocument(word).contents;
+/** Whether YAML's core schema reads `scalar`, written plain, as a boolean, a number or null. */
+const isCoreWord = (scalar: string) => {
+  if (!/^\S+$/.test(scalar)) return false;
+  const read = parseDocument(scalar).contents;
   return isScalar(read) && typeof read.value !== 'string';
 };
 

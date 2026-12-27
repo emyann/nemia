@@ -312,21 +312,23 @@ function declarationOf(name: string, raw: unknown, where: string) {
 /**
  * The settings a page's or a manifest's `settings:` value declares, or why it does not read: a map of name to `{ type, description,
  * default?, group? }`, the type one of `string`, `number` and `boolean`, the default of that type.
+ * `setting` names the declaration at fault, undefined where the value as a whole is or none is.
  * @param value The `settings:` value as YAML read it; undefined where there is none.
  * @param where Where the declarations stand, as a refusal names it.
  */
 export function declarationsOf(value: unknown, where: string) {
-  if (value === undefined || value === null) return { declared: {} as SettingsDeclared, error: undefined };
+  if (value === undefined || value === null) return { declared: {} as SettingsDeclared, error: undefined, setting: undefined };
   if (typeof value !== 'object' || Array.isArray(value))
     return {
       declared: {} as SettingsDeclared,
       error: `${where} is a map of setting names to { type, description, default }: write it so.`,
+      setting: undefined,
     };
   const declared: Record<string, SettingDeclaration> = {};
   for (const [name, raw] of Object.entries(value)) {
     const read = declarationOf(name, raw, where);
-    if (read.error !== undefined) return { declared: {} as SettingsDeclared, error: read.error };
+    if (read.error !== undefined) return { declared: {} as SettingsDeclared, error: read.error, setting: name };
     declared[name] = read.declaration;
   }
-  return { declared: declared as SettingsDeclared, error: undefined };
+  return { declared: declared as SettingsDeclared, error: undefined, setting: undefined };
 }

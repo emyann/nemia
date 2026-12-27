@@ -117,6 +117,24 @@ function placedOf(parse: () => unknown) {
   return assert.fail('the folder read, and should have been refused');
 }
 
+test("a route, a harness's block and a failure policy that are refused sit on their own lines of the file", () => {
+  const route = '---\nkind: condition\nplace: git\nroutes: { web: ghost, docs: end }\nroute: judge\n---\nRoute it.\n';
+  assert.deepEqual(
+    placedOf(() => parseFolder([['a', route]])),
+    [{ reason: 'FieldValueInvalid', field: 'steps[a].routes', line: 4, column: 9 }],
+  );
+  const block = '---\nkind: step\nplace: git\nclaude:\n  env:\n    WF_ROOT: x\n---\nDo it.\n';
+  assert.deepEqual(
+    placedOf(() => parseFolder([['a', block]])).map(({ field, line }) => ({ field, line })),
+    [{ field: 'steps[a].claude', line: 4 }],
+  );
+  const policy = '---\nkind: step\nplace: git\ncheck: npm test\ncheckFailurePolicy: { rules: [ { action: Ignore } ] }\n---\nDo it.\n';
+  assert.deepEqual(
+    placedOf(() => parseFolder([['a', policy]])).map(({ field, line }) => ({ field, line })),
+    [{ field: 'steps[a].checkFailurePolicy', line: 5 }],
+  );
+});
+
 test('a step with three problems is refused with three causes, each at its key and its place in the file', () => {
   const file = '---\nkind: step\nplace: git\nretry: 2\nretries: many\nbudget: lots\n---\nDo it.\n';
   const causes = placedOf(() => parseFolder([['a', file]])).sort((x, y) => (x.line ?? 0) - (y.line ?? 0));

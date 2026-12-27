@@ -4,7 +4,7 @@
  */
 import { firstLine } from '../record/record.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
-import { JUDGE_ROUTE, routeWords, type StepSpec } from '../step/step.ts';
+import { JUDGE_ROUTE, routeWords, type NodeKey, type StepSpec } from '../step/step.ts';
 
 /**
  * Whether `step` is a judge: a condition whose eval is `route: judge`.
@@ -19,9 +19,18 @@ export const isJudge = (step: Pick<StepSpec, 'route'>) => step.route?.kind === '
 export type JudgeFence = { writesNothing: (s: StepSpec) => boolean; fencedItself: (s: StepSpec) => boolean };
 
 /**
- * Why the judge `s` cannot run, or `undefined`: it declares the `route` the run owes it, or its fence writes (`JudgeFence`). A remote agent
- * writes nothing here. With `hireable`, at load, a judge with no agent and no fence of its own is left to the hire a factory files into
- * it; a start judges it again with its hire, or with none (`hireable` false).
+ * A refusal of a workflow's routing, at the line that mends it.
+ * @param step The step whose file is to mend.
+ * @param key The key of that file to mend, or undefined where the step as a whole is refused (its name).
+ * @param message The words that say what is wrong and the fix.
+ */
+export const refusedAt = (step: string, key: NodeKey | undefined, message: string) => ({ step, key, message });
+
+/**
+ * Why the judge `s` cannot run, at the key to mend (`output`, or `route` where its fence writes, since the fence may be its agent's), or
+ * `undefined`: it declares the `route` the run owes it, or its fence writes (`JudgeFence`). A remote agent writes nothing here. With
+ * `hireable`, at load, a judge with no agent and no fence of its own is left to the hire a factory files into it; a start judges it again
+ * with its hire, or with none (`hireable` false).
  * @param s The step judged.
  * @param fence How load and start tell the step's fence: whether it writes nothing, and whether the step's own file sets one.
  * @param hireable Whether a judge with no agent and no fence of its own may be left to a hire: true at load, false at a start.
@@ -29,11 +38,19 @@ export type JudgeFence = { writesNothing: (s: StepSpec) => boolean; fencedItself
 export function judgeRefusal(s: StepSpec, fence: JudgeFence, hireable: boolean) {
   if (!isJudge(s)) return undefined;
   if (s.output && Object.hasOwn(s.output.schema.properties, JUDGE_ROUTE))
-    return `${s.name}: \`output: ${s.output.file}\` declares \`${JUDGE_ROUTE}\`, and ${s.name} is a judge (\`route: judge\`), so the run adds \`${JUDGE_ROUTE}\` to its closeout: the route it takes. Rename the field.`;
+    return refusedAt(
+      s.name,
+      'output',
+      `${s.name}: \`output: ${s.output.file}\` declares \`${JUDGE_ROUTE}\`, and ${s.name} is a judge (\`route: judge\`), so the run adds \`${JUDGE_ROUTE}\` to its closeout: the route it takes. Rename the field.`,
+    );
   if (isRemoteHarness(s.harness) || fence.writesNothing(s)) return undefined;
   if (s.agent === undefined && hireable && !fence.fencedItself(s)) return undefined;
   const whose = s.agent ? `its agent, ${s.agent.name},` : 'its fence';
-  return `${s.name}: \`route: judge\` is a read-only session, and ${whose} lets it write. Run it on a fence that writes nothing — its harness's narrowest mode, one that asks before an edit and allows none, or a tool list with no tool that writes — or hire a read-only agent into it: nemia apply -f hire.yaml -n <factory>/${s.name}.`;
+  return refusedAt(
+    s.name,
+    'route',
+    `${s.name}: \`route: judge\` is a read-only session, and ${whose} lets it write. Run it on a fence that writes nothing — its harness's narrowest mode, one that asks before an edit and allows none, or a tool list with no tool that writes — or hire a read-only agent into it: nemia apply -f hire.yaml -n <factory>/${s.name}.`,
+  );
 }
 
 /** What a workflow a judge routes to says of itself: its one-line description, and its body where it has one (`WORKFLOW.md`). */

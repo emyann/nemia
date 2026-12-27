@@ -33,23 +33,23 @@ describe('a check failure policy is read from its line, and each shape it cannot
   test('absent: no policy, every refusal counted', () => {
     assert.equal(parseWorkflow('implement', step('check: npm test')).checkFailurePolicy, undefined);
   });
-  const CAUSES: Record<string, [reason: string, field?: string]> = {
-    'no check: to read the exit code of': ['FieldValueInvalid', 'checkFailurePolicy'],
-    'not a map': ['FieldValueNotSupported', 'checkFailurePolicy'],
-    'a key other than rules': ['FieldValueInvalid', 'checkFailurePolicy'],
-    'no rule': ['FieldValueRequired', 'checkFailurePolicy'],
-    'a rule that is no map': ['FieldValueNotSupported'],
-    'a rule key other than action and onExitCodes': ['FieldValueInvalid', 'action'],
-    'Ignore, a try counted against nothing': ['FieldValueInvalid', 'action'],
-    'an action that is none': ['FieldValueInvalid', 'action'],
-    'no onExitCodes': ['FieldValueRequired', 'onExitCodes'],
-    'a containerName': ['FieldValueInvalid', 'onExitCodes'],
-    'an operator that is none': ['FieldValueNotSupported', 'operator'],
-    'no values': ['FieldValueRequired', 'values'],
-    '0, a check that passed': ['FieldValueInvalid'],
-    'past 255': ['FieldValueInvalid'],
-    'no whole number': ['FieldValueInvalid'],
-    'a code given twice': ['FieldValueDuplicate'],
+  const REASONS: Record<string, string> = {
+    'no check: to read the exit code of': 'FieldValueInvalid',
+    'not a map': 'FieldValueNotSupported',
+    'a key other than rules': 'FieldValueInvalid',
+    'no rule': 'FieldValueRequired',
+    'a rule that is no map': 'FieldValueNotSupported',
+    'a rule key other than action and onExitCodes': 'FieldValueInvalid',
+    'Ignore, a try counted against nothing': 'FieldValueInvalid',
+    'an action that is none': 'FieldValueInvalid',
+    'no onExitCodes': 'FieldValueRequired',
+    'a containerName': 'FieldValueInvalid',
+    'an operator that is none': 'FieldValueNotSupported',
+    'no values': 'FieldValueRequired',
+    '0, a check that passed': 'FieldValueInvalid',
+    'past 255': 'FieldValueInvalid',
+    'no whole number': 'FieldValueInvalid',
+    'a code given twice': 'FieldValueDuplicate',
   };
   const refused: [row: string, line: string][] = [
     [
@@ -108,7 +108,7 @@ describe('a check failure policy is read from its line, and each shape it cannot
           assert.equal(e.exitCode, 2);
           assert.deepEqual(
             e.causes.map(({ reason, field }) => [reason, field]),
-            [[CAUSES[row]?.[0], CAUSES[row]?.[1]]],
+            [[REASONS[row], 'checkFailurePolicy']],
           );
           return true;
         },

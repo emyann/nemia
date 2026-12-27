@@ -22,7 +22,7 @@ import { isJoin, joinSource, joinSourceRefusal } from '../joined/index.ts';
 import { LINE_NAME } from '../workspace/index.ts';
 import { flowGraph, flowNodes, flowOrdered, flowRefusal, readKey, TAKEN } from './flow.ts';
 import { gapAt, gapRefusal, gapWords, gapWorkflow, handings, handingWords, type PageHanding, type StartedTakes } from './gap.ts';
-import { judgeRefusal, routeRefusal, startsRefusal, type JudgeFence } from '../route/index.ts';
+import { judgeRefusal, refusedAt, routeRefusal, startsRefusal, type JudgeFence } from '../route/index.ts';
 import { fencedItself, writesNothing } from './fence.ts';
 import { loopBefore } from '../gate-files/gate-files.ts';
 
@@ -265,12 +265,13 @@ function refuseCycle(written: readonly StepSpec[]) {
 }
 
 /** Refuse a workflow whose routes start what cannot run (`startsRefusal`). */
-function refuseStarts(written: readonly StepSpec[]) {
-  const started = startsRefusal(written);
-  if (started === undefined) return;
-  const name = started.split(':')[0] ?? '';
-  const field = written.some((s) => s.name === name) ? stepField(name, undefined) : undefined;
-  throw new WorkflowError([{ reason: 'FieldValueInvalid', ...(field === undefined ? {} : { field }), message: started }]);
+const refuseStarts = (written: readonly StepSpec[]) => refuseRouting(startsRefusal(written));
+
+/** Refuse a workflow for what its routing is refused for, at the step and the key it names; nothing where it is not refused. */
+function refuseRouting(refused: ReturnType<typeof refusedAt> | undefined) {
+  if (refused === undefined) return;
+  const { step, key, message } = refused;
+  throw new WorkflowError([{ reason: 'FieldValueInvalid', field: stepField(step, key), message }]);
 }
 
 /**
@@ -625,18 +626,27 @@ function validateLoops(steps: readonly StepSpec[]) {
 }
 
 /**
- * Why a loop crosses a condition, or `undefined`: a round files its whole span again (`loopSpan`), and a condition in it would be asked
- * again after its followers were filed. So a span holds no condition but its looping step, and no node a route starts but its target.
+ * Why a loop crosses a condition, at the looping step's `loop:`, or `undefined`: a round files its whole span again (`loopSpan`), and a
+ * condition in it would be asked again after its followers were filed. So a span holds no condition but its looping step, and no node a
+ * route starts but its target.
  */
 function loopRouteRefusal(steps: readonly StepSpec[]) {
   for (const looping of steps) {
     for (const name of looping.loop ? loopSpan(steps, looping) : []) {
       const s = steps.find((x) => x.name === name);
       if (name !== looping.name && s?.routes !== undefined) {
-        return `${looping.name}: \`loop: ${looping.loop}\` files ${name} again each round, and ${name} is a condition: a round would ask it again after its followers were filed. Loop back to a step after ${name}, or move the condition out of the loop.`;
+        return refusedAt(
+          looping.name,
+          'loop',
+          `${looping.name}: \`loop: ${looping.loop}\` files ${name} again each round, and ${name} is a condition: a round would ask it again after its followers were filed. Loop back to a step after ${name}, or move the condition out of the loop.`,
+        );
       }
       if (name !== looping.loop && conditionOf(s ?? { name }, steps) !== undefined) {
-        return `${looping.name}: \`loop: ${looping.loop}\` files ${name} again each round, and ${name} is started by a route: only a loop's target may. Loop back to ${name}, or move it out of the loop.`;
+        return refusedAt(
+          looping.name,
+          'loop',
+          `${looping.name}: \`loop: ${looping.loop}\` files ${name} again each round, and ${name} is started by a route: only a loop's target may. Loop back to ${name}, or move it out of the loop.`,
+        );
       }
     }
   }
@@ -677,10 +687,7 @@ function validateGateFiles(steps: readonly StepSpec[]) {
 const JUDGE_FENCE: JudgeFence = { writesNothing, fencedItself };
 
 /** Refused: a workflow whose routes do not close (`routeRefusal`), or a loop that crosses a condition (`loopRouteRefusal`). */
-function validateRoutes(steps: readonly StepSpec[]) {
-  const refused = routeRefusal(steps, JUDGE_FENCE) ?? loopRouteRefusal(steps);
-  if (refused !== undefined) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: refused }]);
-}
+const validateRoutes = (steps: readonly StepSpec[]) => refuseRouting(routeRefusal(steps, JUDGE_FENCE) ?? loopRouteRefusal(steps));
 
 /**
  * Could two steps of this workflow ever run at the same time?
@@ -755,5 +762,5 @@ export function stepSetRefusal(steps: readonly StepSpec[], isolate: boolean) {
     .find(({ of }) => of && steps.some((other) => other.name === of));
   if (tryClash)
     return `${tryClash.s.name}: a step may not be named for another step's try. The run files ${tryClash.of} tried again as ${tryClash.of}-try2, its check as ${tryClash.of}-try2-check, and on. Rename ${tryClash.s.name}.md.`;
-  return steps.map((s) => judgeRefusal(s, JUDGE_FENCE, false)).find((why) => why !== undefined);
+  return steps.map((s) => judgeRefusal(s, JUDGE_FENCE, false)).find((refused) => refused !== undefined)?.message;
 }

@@ -104,7 +104,7 @@ function entryRefusal(entry: string, output: StepOutput) {
  * `tally:` as written, a list like `after:`, read against the step's `output:` schema: each entry is a field of it, `field.flag` or
  * `field.key=value` or `field.key=*`.
  * Undefined for no line. Refused, naming the step's file and the entry: a tally on a step with no `output:`, an entry the schema cannot
- * hold (`entryRefusal`), and an entry given twice.
+ * hold (`entryRefusal`), and an entry given twice. The first is at `output:`, the line it lacks, and the others at `tally:`.
  * @param step The step's name, or its file's, named in a refusal.
  * @param written The `tally:` line as written, or undefined where the step has none.
  * @param output The step's `output:` schema, or undefined where it declares none.
@@ -124,10 +124,11 @@ export function tallyOf(step: string, written: string | undefined, output: StepO
       message: `${named} counts fields of the step's closeout, and the step declares no \`output:\`, nor does its agent. Give it an \`output:\` schema that declares them, or delete the line.`,
     });
   const twice = entries.find((entry, i) => entries.indexOf(entry) !== i);
-  if (twice !== undefined) refuse({ reason: 'FieldValueDuplicate', message: `${named} names \`${twice}\` twice. Name each tally once.` });
+  if (twice !== undefined)
+    refuse({ reason: 'FieldValueDuplicate', field: 'tally', message: `${named} names \`${twice}\` twice. Name each tally once.` });
   for (const entry of entries) {
     const why = entryRefusal(entry, output);
-    if (why !== undefined) refuse({ reason: 'FieldValueInvalid', message: `${named}: ${why}.` });
+    if (why !== undefined) refuse({ reason: 'FieldValueInvalid', field: 'tally', message: `${named}: ${why}.` });
   }
   return entries;
 }

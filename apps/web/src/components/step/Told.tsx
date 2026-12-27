@@ -136,7 +136,7 @@ function Layers({ layers, parts }: { layers: Frozen<StepLayers>; parts: Frozen<T
 }
 
 /**
- * A step's body, drawn above its fold only where its run froze no layers (`layers` null): there it is all the record says of the step's
+ * A step's body, drawn apart from `Told` only where its run froze no layers (`layers` null): there it is all the record says of the step's
  * own words. Nothing where layers were frozen, since the fold draws each of the body's words by layer, and nothing for an empty body.
  */
 export function StepBody({ body, layers }: { body: string | null; layers: Frozen<StepLayers> | null }) {

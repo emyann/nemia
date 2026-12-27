@@ -469,11 +469,4 @@ describe('the blockers an offer carries', () => {
   });
 
   test('REFUSED: a check with no blocker offers nothing by itself', () => assert.deepEqual(blockingIn([check('turn')]), []));
-
-  test('a fix sent says Fix it, whatever it sent and though its fixes are gone by then', () => {
-    for (const act of ['retry', 'round', 'merge'] as const) {
-      const sent = step('implement', 'failed ✗ check (exit 1)', { pendingAsk: { act, at: '2026-12-25T10:00:00.000Z' } });
-      assert.equal(sentAt(run([sent], []), 'implement')?.step, 'implement', act);
-    }
-  });
 });

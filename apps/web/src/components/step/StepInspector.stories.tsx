@@ -99,6 +99,11 @@ export const AnsweredAtItsGate: Story = {
     await userEvent.click(press);
     await waitFor(() => expect(gateSent.approve).toMatchObject({ answers: [{ question: KEEP.title, chose: ['Everything'] }] }));
     await waitFor(() => expect(canvasElement.querySelector('[data-step-tag]'), 'nobody waits on you any more').toHaveTextContent('sent'));
+    await expect(canvasElement.querySelectorAll('[data-option]').length, 'what was asked is still read').toBeGreaterThan(0);
+    await expect(
+      [...canvasElement.querySelectorAll('[data-step-main] :is(input, textarea, [data-add-words])')],
+      'and nothing of it is left to answer',
+    ).toEqual([]);
     await settled(canvasElement);
     await panelFits(canvasElement);
   },

@@ -70,7 +70,7 @@ const titleOf = (node: Node, output: Output) => {
  * @param view The view, as the closeout serves it.
  * @param output The closeout's output, by field.
  * @param thing What the step produces, which names the first chip; null where it declares nothing. The first chip is `report` then, and
- *   where another chip has the thing's name already, so no two chips are called the same.
+ *   where another chip has the thing's name already; `report 2`, or the next free number, where another is called `report` too.
  */
 export function viewChipsOf(view: ServedView, output: Output, thing: string | null) {
   const held = view.elements[view.root]?.children ?? [];
@@ -94,7 +94,9 @@ export function viewChipsOf(view: ServedView, output: Output, thing: string | nu
         nodes: [key],
       } satisfies ViewChip;
     });
-  const named = thing === null || own.some((chip) => chip.name === thing) ? 'report' : thing;
+  const names = new Set(own.map((chip) => chip.name));
+  let named = thing === null || names.has(thing) ? 'report' : thing;
+  for (let next = 2; names.has(named); next += 1) named = `report ${next}`;
   const chips: ViewChip[] = [...(first.length === 0 ? [] : [{ key: view.root, name: named, count: null, nodes: first }]), ...own];
   return chips;
 }

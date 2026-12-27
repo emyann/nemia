@@ -13,6 +13,7 @@ import { stepFilesOf } from '@/lib/stepPart';
 import { useViewContext } from '@/lib/useViewContext';
 import type { ViewContext } from '@/lib/viewContext';
 import { ViewNode } from '../../closeout/ViewNode';
+import { useGateTaken } from '../../gate/GateHeld';
 import { Replies } from '../Outcome';
 
 /** The files the step handed on, those its closeout named in the frame, and a chip for each it did not. */
@@ -34,9 +35,13 @@ function NodeOf({ run, step, of }: { run: RunDetail; step: StepView; of: NodeChi
   return of === 'route' ? <RouteTaken context={context} /> : <Conditions context={context} />;
 }
 
-/** The nodes of the view the chip draws: one alone under the chip's own name, several each under its title. */
+/**
+ * The nodes of the view the chip draws, with nothing left to answer once the api has taken an answer: one alone under the chip's own
+ * name, several each under its title.
+ */
 function NodesOf({ run, step, chip, readAll }: ChipProps) {
-  const context = useViewContext(run, step, readAll);
+  const asked = useViewContext(run, step, readAll);
+  const context = useGateTaken(step.name) ? { ...asked, may: { answer: false }, does: { ...asked.does, answer: null } } : asked;
   const view = closeoutViewOf(step);
   if (view === null) return null;
   const [alone] = chip.nodes;

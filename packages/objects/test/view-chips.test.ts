@@ -38,12 +38,20 @@ describe('the default view', () => {
       { key: 'field:findings', name: 'findings', count: 2, nodes: ['field:findings'] },
       { key: 'field:cut', name: 'cut', count: 1, nodes: ['field:cut'] },
     ]));
-  test('its first chip is the report where the step declares no thing or one a list is named for, and is not there where nothing is on it', () => {
+  test('its first chip is the report where the step declares no thing or one a list is named for, by a name no other chip has, and is not there where nothing is on it', () => {
     assert.equal(viewChipsOf(DEFAULT, OUTPUT, null)[0]?.name, 'report');
     assert.deepEqual(
       viewChipsOf(DEFAULT, OUTPUT, 'findings').map((chip) => chip.name),
       ['report', 'findings', 'cut'],
     );
+    const reports = [FIELDS[0], { ...FIELDS[1], name: 'report' }];
+    for (const thing of [null, 'report'])
+      assert.deepEqual(
+        viewChipsOf({ source: 'default', ...defaultViewOf(reports, []) }, { ...OUTPUT, report: OUTPUT.findings }, thing).map(
+          (chip) => chip.name,
+        ),
+        ['report 2', 'report'],
+      );
     const lists = { source: 'default' as const, ...defaultViewOf(FIELDS.slice(1, 2), []) };
     assert.deepEqual(
       viewChipsOf(lists, OUTPUT, 'review').map((chip) => chip.name),

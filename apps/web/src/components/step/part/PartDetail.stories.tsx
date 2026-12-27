@@ -99,6 +99,9 @@ export const NotChecked: Story = {
     const fact = await factsOf(canvasElement);
     await expect(fact('denied')).toBeNull();
     await expect(fact('not checked')).toContain('Edit(src/flag.ts) · nobody to ask');
+    await expect(within(canvasElement).queryByText('Design the flag.'), 'a closed fold shows nothing of its own').toBeNull();
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Its spec' }));
+    await expect(canvasElement.querySelector('[data-fold="spec"]')).toHaveTextContent('Design the flag.');
   },
 };
 

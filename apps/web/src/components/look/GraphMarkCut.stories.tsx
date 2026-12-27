@@ -34,11 +34,14 @@ const meta: Meta<{ width: number }> = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The last step gated: its tick, then its name, clear of it. */
+/** The last step gated, with room for the whole graph: its tick, then its name, clear of it. */
 export const EndsAtAGate: Story = {
+  args: { width: 640 },
   play: async ({ canvasElement }) => {
     const tick = canvasElement.querySelector('[data-gate="publish"]')!.getBoundingClientRect();
-    const name = canvasElement.querySelector('[data-named="publish"]')!.getBoundingClientRect();
+    const named = canvasElement.querySelector('[data-named="publish"]')!;
+    await expect(canvasElement.querySelector('[data-cut]'), 'the whole graph is drawn').toBeNull();
+    const name = named.getBoundingClientRect();
     await expect(name.left - tick.right).toBeGreaterThanOrEqual(4);
   },
 };

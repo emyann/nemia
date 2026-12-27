@@ -264,8 +264,8 @@ export function PartDetail({ run, step, detail, open = false }: { run: RunDetail
           ) : (
             <Body size="small">No spec: the run's workflow has no such step.</Body>
           )}
+          <StepBody body={detail.body} layers={detail.layers} />
         </Fold>
-        <StepBody body={detail.body} layers={detail.layers} />
         <Told told={detail.told} layers={detail.layers} parts={detail.task} filed={step.taskId !== null} />
         <Fold name="timeline" title="Its time" open={open}>
           <StepTimeline step={step} />

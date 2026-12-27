@@ -116,7 +116,8 @@ export function search(held: Held, request: PlaceRequests['search']) {
       .flatMap(([path, text]) =>
         (text === '' ? [] : text.replace(/\n$/, '').split('\n')).map((line, i) => ({ path, line: i + 1, text: line })),
       )
-      .filter((line) => expression.test(line.text));
+      .filter((line) => expression.test(line.text))
+      .map((line) => ({ ...line, text: line.text.replace(/\r$/, '') }));
     return { items: items.slice(skip, skip + most), total: items.length } satisfies Reply<'search'>;
   } catch (err) {
     return refused(`${pattern} is no expression: ${String(err)}`) satisfies Reply<'search'>;

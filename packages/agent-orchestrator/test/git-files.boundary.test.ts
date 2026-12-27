@@ -1,6 +1,7 @@
 /**
  * What the git place's reads of a commit (`locate`, `list`, `search`, `log`) say of what the test place does not model, on real git: a
- * link, a repository inside the repository, a binary file, a file whose own name reads as a pattern, and a checkout on no branch.
+ * link, a repository inside the repository, a binary file, a file whose own name reads as a pattern, a checkout on no branch, a folder
+ * inside a repository, and a commit whose time zone is malformed.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -76,4 +77,50 @@ test('a checkout on no branch reads as the commit it is at, following no remote'
   git(repo, 'checkout', '-q', '--detach');
   assert.deepEqual(answerOf(PLACE.askNow('locate', { repo, ref: null })), { commit, ref: null, base: true, remote: false });
   assert.deepEqual(answerOf(PLACE.askNow('fetch', { repo })), { state: 'no-upstream' });
+});
+
+test('a folder inside a repository reads the whole repository, each path from its root, by every read alike', () => {
+  const repo = scratch('wf-git-folder-');
+  git(repo, 'init', '-q', '-b', 'main');
+  const sub = path.join(repo, 'sub');
+  fs.mkdirSync(sub);
+  fs.writeFileSync(path.join(sub, 'x.ts'), 'foo\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'one');
+  fs.writeFileSync(path.join(repo, 'top.ts'), 'foo\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'two');
+  const at = { repo: sub, commit: git(repo, 'rev-parse', 'HEAD') };
+  const files = [
+    { path: 'sub/x.ts', line: 1, text: 'foo' },
+    { path: 'top.ts', line: 1, text: 'foo' },
+  ];
+  const listed = answerOf(PLACE.askNow('list', { ...at, ...WINDOW, path: null, match: '**' }));
+  assert.deepEqual(listed.at === 'directory' && listed.items.map((item) => item.path), ['sub/x.ts', 'top.ts']);
+  const asked = { ...at, ...WINDOW, pattern: 'foo', fixed: false, ignoreCase: false };
+  assert.deepEqual(answerOf(PLACE.askNow('search', { ...asked, match: null })), { items: files, total: 2 });
+  assert.deepEqual(answerOf(PLACE.askNow('search', { ...asked, match: 'sub/*' })), { items: files.slice(0, 1), total: 1 });
+  const messages = (of: string) => answerOf(PLACE.askNow('log', { ...at, ...WINDOW, path: of })).items.map((item) => item.message);
+  assert.deepEqual([messages('sub/x.ts'), messages('top.ts')], [['one'], ['two']]);
+});
+
+test('a commit whose time zone or time is malformed is told with a date, and the commits before it are read', () => {
+  const { repo, commit } = repository();
+  const tree = git(repo, 'rev-parse', 'HEAD^{tree}');
+  const after = (parent: string, when: string) =>
+    execFileSync('git', ['hash-object', '-t', 'commit', '-w', '--literally', '--stdin'], {
+      cwd: repo,
+      env: GIT_ENV,
+      encoding: 'utf8',
+      input: `tree ${tree}\nparent ${parent}\nauthor A <a@example.com> ${when}\ncommitter A <a@example.com> ${when}\n\nodd\n`,
+    }).trim();
+  const zone = after(commit, '1314575423 +051800');
+  const far = after(zone, '99999999999999 +0000');
+  const read = answerOf(PLACE.askNow('log', { repo, commit: far, ...WINDOW, path: null }));
+  assert.deepEqual(
+    read.items.map((item) => item.commit),
+    [far, zone, commit],
+  );
+  assert.equal(read.items[1]?.date, '2011-08-28T23:50:23.000Z');
+  for (const item of read.items) assert.equal(Number.isNaN(Date.parse(item.date)), false, item.date);
 });

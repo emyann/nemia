@@ -29,6 +29,15 @@ export const command = (repo: string, args: readonly string[], input?: string, l
  */
 export const patternOf = (match: string) => `:(top,glob)${match}`;
 
+/** Every path of a commit, wherever in the repository git is asked from. */
+export const EVERY_PATH = ':(top)';
+
+/**
+ * The path `path` as written, read from the root wherever in the repository git is asked from, by a command whose paths are patterns.
+ * @param path The path, from the repository's root.
+ */
+export const pathOf = (path: string) => `:(top,literal)${path}`;
+
 /** What `asking` of git `name` answers; a failure with an exit status is `Refused`, and any other is thrown as it is. */
 function* orRefused<A>(name: string | undefined, asking: Asking<A>) {
   try {
@@ -71,13 +80,18 @@ export function* asked(repo: string, args: readonly string[]) {
   }
 }
 
+/** A commit's whole id. Git verifies `^<rev>` too, and prints it as an exclusion, which is no commit. */
+const WHOLE_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
 /**
  * The commit `rev` names in `repo`, or undefined where git has none.
  * @param repo The repository's folder.
  * @param rev A branch, a tag or a commit's id.
  */
-export const commitOf = (repo: string, rev: string) =>
-  asked(repo, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${rev}^{commit}`]);
+export function* commitOf(repo: string, rev: string) {
+  const id = yield* asked(repo, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${rev}^{commit}`]);
+  return id !== undefined && WHOLE_ID.test(id) ? id : undefined;
+}
 
 /**
  * What `body` answers, or the place's refusal where a command of its was `Refused`.

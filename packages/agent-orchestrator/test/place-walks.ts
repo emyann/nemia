@@ -320,12 +320,17 @@ const LOCATE: readonly Walk[] = [
     says: { found: { answer: { base: false, commit: 'commit-1', ref: 'refs/remotes/origin/work', remote: false } }, work: 'commit-1' },
   },
   {
-    name: 'REFUSED: a name that opens with a dash is a name nothing has, and a folder that is no repository is refused',
+    name: 'REFUSED: a name that opens with a dash or a caret is a name nothing has, and a folder that is no repository is refused',
     walk: (side, area) => {
       const { root } = repoIn(side, area);
-      return [located(side, root, '--all'), located(side, area), located(side, path.join(area, 'none'))];
+      return [located(side, root, '--all'), located(side, root, '^main'), located(side, area), located(side, path.join(area, 'none'))];
     },
-    says: [{ answer: { base: false, commit: null, ref: null, remote: false } }, { refused: true }, { refused: true }],
+    says: [
+      { answer: { base: false, commit: null, ref: null, remote: false } },
+      { answer: { base: false, commit: null, ref: null, remote: false } },
+      { refused: true },
+      { refused: true },
+    ],
   },
 ];
 
@@ -461,6 +466,23 @@ const LIST: readonly Walk[] = [
 ];
 
 const SEARCH: readonly Walk[] = [
+  {
+    name: 'a line that ends as Windows ends one is answered with no line end',
+    walk: (side, area) => {
+      const { root, base } = repoIn(side, area, { 'crlf.txt': 'foo\r\nbar\r\n' });
+      return side.place.askNow('search', {
+        repo: root,
+        commit: base,
+        pattern: 'foo',
+        fixed: true,
+        ignoreCase: false,
+        match: null,
+        skip: 0,
+        most: 10,
+      });
+    },
+    says: { answer: { items: [{ line: 1, path: 'crlf.txt', text: 'foo' }], total: 1 } },
+  },
   {
     name: 'the lines that match are answered by path then line, as the commit has them, and none is an answer; case counts unless it is asked not to',
     walk: (side, area) => {

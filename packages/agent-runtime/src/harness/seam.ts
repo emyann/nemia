@@ -336,9 +336,10 @@ export type RunnerOps = {
    * The session's conversation as events, from `after` on, and the cursor to ask again with. Optional:
    * a harness that keeps no record of its conversation has `logs`, and that is all. Pull-only and
    * level-triggered — a caller polls with the cursor it was given, nothing is pushed, and nothing is
-   * remembered between reads that the cursor does not carry.
+   * remembered between reads that the cursor does not carry. `name` is the one the engine gave the session, where the caller knows it:
+   * an ended session is asked by its harness's own id, and what the harness kept under the name says which folders its record is in.
    */
-  readonly transcript?: (sessionId: string, after?: TranscriptCursor) => Effect.Effect<Transcript, RunnerError>;
+  readonly transcript?: (sessionId: string, after?: TranscriptCursor, name?: string) => Effect.Effect<Transcript, RunnerError>;
   /**
    * The session followed live, from now on (`Followed`): its state first, then each moment once and in order, ending once the session
    * is over and its last words read. Optional: a harness that cannot say what a session writes while it writes it has `transcript`,

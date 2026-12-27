@@ -199,7 +199,7 @@ describe('the conversation of a walled job, through its runner', () => {
     'it is read as it runs and after with one cursor, taken back once no process of the job is left, and resumed by the next',
     WAITED,
     async (t) => {
-      const { dir, harnessFolder, spawn, state, read, said, release, own, recordIn } = runner(t);
+      const { dir, harnessFolder, ops, spawn, state, read, said, release, own, recordIn } = runner(t);
       const [first, second] = ['ae/t/1', 'ae/t/2'];
       await spawn(first);
       await until(t, async () => (await said(first)) === 1, 'the live transcript read', { everyMs: 50 });
@@ -225,6 +225,8 @@ describe('the conversation of a walled job, through its runner', () => {
         [1, 1],
         'nothing lost and nothing read again',
       );
+      const byId = await Effect.runPromise(ops.transcript!(ID, live.cursor, first));
+      assert.deepEqual(byId, after, 'asked by the id its end was recorded with, and its name, it is read in the same folder');
       await spawn(second, ID);
       await until(t, async () => (await said(second)) === 3, 'the resumed session wrote on', { everyMs: 50 });
       assert.equal(fs.readFileSync(recordIn(own(second)), 'utf8').startsWith(bytes), true);

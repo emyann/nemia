@@ -17,6 +17,12 @@ and no process between. What each takes and answers:
   or no branch is left as it is (`left`), and a remote that cannot be read changes nothing (`unfetched`), each with a `message` that
   says what to do, which the run's log carries. So the base your step merges (`main-worktree/HEAD`) is the remote's, whoever landed
   on it.
+- `locate` — the commit a name stands for now: `{ "repo", "ref" }` answers `{ "commit", "ref", "base", "remote" }`. No `ref`, and
+  every name git reads as the branch checked out, is the base branch: its upstream's commit as last fetched where the checkout is only
+  behind it, else the checkout's HEAD. Any other name is resolved as git does, then as a branch of each remote, and is never read as an
+  option; `commit` is null where nothing has it, `ref` the whole name, null for a commit's id.
+- `fetch` — the upstream of the branch checked out read again, as `follow` reads it, and no checkout moved: `{ "repo" }` answers
+  `{ "state" }`: `fetched`, `no-upstream`, or `unfetched` with git's words in `message`.
 - `make` — a step's worktree: `{ "repo", "at", "name", "from", "also" }` cuts one at `at` on a new branch `name` from `from`, or takes up
   the one already there on `name`, merges each branch of `also`, and copies in what `.worktreeinclude` lists and git ignores; asked
   with `"given": { "from", "to" }`, it writes the folder `from` whole at `to` under the worktree, anew on every ask, and keeps it out of
@@ -53,6 +59,15 @@ and no process between. What each takes and answers:
   one is absent. A file has the `id` of its content, the same wherever the same bytes are, its `size`, and its `bytes` as they were
   committed, null where `most` is null or the file is larger. A file kept by Git LFS is committed as its pointer, and that is what is
   read. Two processes start for each commit and one more for all the bytes, however many paths are asked.
+- `list` — one folder of a commit, or the files a glob names in every folder, from git's object store: `{ "repo", "commit", "path",
+  "match", "skip", "most" }` answers `{ "at": "directory", "items", "total" }`, each item's `{ "path", "kind", "size" }`, or `{ "at" }`
+  alone where `path` is no folder. In a glob `*` stays within a folder and `**` crosses them.
+- `search` — the lines of a commit's text files that match, from git's object store: `{ "repo", "commit", "pattern", "fixed",
+  "ignoreCase", "match", "skip", "most" }` answers `{ "items", "total" }`, each item's `{ "path", "line", "text" }`. The pattern is git's
+  extended expression, or the text itself where `fixed`. Git is asked for each file's count, then for the lines of the files the window
+  falls in alone, so a loose pattern never holds a whole repository's text.
+- `log` — a commit's history, the latest first, those that touched `path` alone where one is given: `{ "repo", "commit", "path",
+  "skip", "most" }` answers `{ "items", "more" }`, each item's `{ "commit", "author", "date", "message" }`, the author by name alone.
 - `standing` — where result branches stand against the base they land on, in one listing of the repository's branches:
   `{ "repo", "branches": [{ "branch", "tip", "baseRef" }], "base" }` answers `{ "heads", "branches" }`, every branch and its commit, and
   for each asked its tip (null once git no longer has it), whether it is within `base` (`onBase`: yes, no or unknown), whether it holds

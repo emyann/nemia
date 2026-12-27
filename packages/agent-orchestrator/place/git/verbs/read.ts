@@ -12,16 +12,25 @@ import { bytesOf, commitOf, Refused, refusing, textOf } from '../objects.ts';
 import type { PathAt, PlaceRequests } from '../../../src/place/place.ts';
 
 /** What a tree holds at a path: its kind, and a file's id and size. */
-type Entry = { readonly kind: Exclude<PathAt['kind'], 'file'> } | { readonly kind: 'file'; readonly id: string; readonly size: number };
+export type Entry =
+  | { readonly kind: Exclude<PathAt['kind'], 'file'> }
+  | { readonly kind: 'file'; readonly id: string; readonly size: number };
 
 /** The kind of a tree's entry by its mode, for each mode that is no file's. */
-const KIND_OF: Readonly<Record<string, Exclude<PathAt['kind'], 'file'>>> = { '040000': 'directory', '120000': 'link', '160000': 'other' };
+export const KIND_OF: Readonly<Record<string, Exclude<PathAt['kind'], 'file'>>> = {
+  '040000': 'directory',
+  '120000': 'link',
+  '160000': 'other',
+};
 
 /** One entry of `ls-tree -z -l`: its mode, its type, its id, its size (`-` for what is no blob), then a tab and its path. */
 const ENTRY = /^(\d{6}) \w+ ([0-9a-f]+) +(\d+|-)\t([^]*)$/;
 
-/** Each path `ls-tree` listed, with what is there. */
-const entriesIn = (listed: string) =>
+/**
+ * Each path `ls-tree` listed, with what is there.
+ * @param listed What `ls-tree -z -l` printed.
+ */
+export const entriesIn = (listed: string) =>
   new Map(
     listed
       .split('\0')

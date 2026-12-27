@@ -9,16 +9,21 @@ import { beside } from './verbs/beside.ts';
 import { changed } from './verbs/changed.ts';
 import { clone } from './verbs/clone.ts';
 import { exported } from './verbs/export.ts';
+import { fetch } from './verbs/fetch.ts';
 import { follow } from './verbs/follow.ts';
 import { handoff } from './verbs/handoff.ts';
 import { init } from './verbs/init.ts';
 import { inventory } from './verbs/inventory.ts';
+import { list } from './verbs/list.ts';
+import { locate } from './verbs/locate.ts';
+import { log } from './verbs/log.ts';
 import { make } from './verbs/make.ts';
 import { open } from './verbs/open.ts';
 import { read } from './verbs/read.ts';
 import { remove } from './verbs/remove.ts';
 import { report } from './verbs/report.ts';
 import { root } from './verbs/root.ts';
+import { search } from './verbs/search.ts';
 import { seal } from './verbs/seal.ts';
 import { snapshot } from './verbs/snapshot.ts';
 import { standing } from './verbs/standing.ts';
@@ -31,12 +36,17 @@ const VERBS: { readonly [V in PlaceVerb]: (request: PlaceRequests[V]) => Asking<
   root,
   open,
   follow,
+  locate,
+  fetch,
   make,
   beside,
   handoff,
   read,
   report,
   changed,
+  list,
+  search,
+  log,
   standing,
   trial,
   inventory,

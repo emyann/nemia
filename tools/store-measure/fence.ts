@@ -127,7 +127,7 @@ export function destinationRefusal(dest: string, sources: readonly string[]) {
 }
 
 /** The place's verbs that change a repository or a checkout: each refused by `readOnlyPlace`. */
-const PLACE_WRITES = ['open', 'follow', 'make', 'handoff', 'land', 'remove', 'export', 'seal'] as const;
+const PLACE_WRITES = ['open', 'follow', 'fetch', 'make', 'handoff', 'land', 'remove', 'export', 'seal'] as const;
 
 const isWrite = (verb: string) => (PLACE_WRITES as readonly string[]).includes(verb);
 

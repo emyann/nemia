@@ -29,8 +29,7 @@ import {
 } from '../run.ts';
 import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';
 import type { StepOutput, StepView } from '../step/step.ts';
-import { closeoutRefusals } from '../question/index.ts';
-import { questionRefusals } from '../question/question.ts';
+import { closeoutRefusals, questionRefusals } from '../question/index.ts';
 import { asksRefusals, stepAsksOf } from '../step-asks/step-asks.ts';
 import type { TryAsked } from '../../contracts/try-asked.contract.ts';
 import { tryAskedOf } from './try-asked.ts';

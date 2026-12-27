@@ -11,9 +11,9 @@ import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
  * What a person does on a step: approves it at its gate (`approve`), sends its work back from a gate of files (`sendBack`), ends its loop
- * as it stands (`accept`), asks another try (`retry`), or runs its check again (`recheck`).
+ * as it stands (`endLoop`), asks another try (`retry`), or runs its check again (`recheck`).
  */
-export type StepAct = 'approve' | 'sendBack' | 'accept' | 'retry' | 'recheck';
+export type StepAct = 'approve' | 'sendBack' | 'endLoop' | 'retry' | 'recheck';
 
 /** What becomes of the questions: none is left, the act is refused for them, or it is taken and names them, by title, in order asked. */
 export type Unanswered =

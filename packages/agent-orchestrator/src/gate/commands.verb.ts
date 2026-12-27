@@ -180,7 +180,7 @@ const loopAccepted = Effect.fnUntraced(function* (input: ApproveInput) {
   const { step: looping, try: tryNo, at, message } = acceptance;
   const by = acceptance.actor ? { actor: acceptance.actor } : {};
   const next: Next = waited ? 'waiting' : 'nothing';
-  const left = yield* unansweredBy(runId, looping, 'accept');
+  const left = yield* unansweredBy(runId, looping, 'endLoop');
   return { step: looping, try: tryNo, at, message, file, ...by, next, loop: true, caps: [], ...left };
 });
 

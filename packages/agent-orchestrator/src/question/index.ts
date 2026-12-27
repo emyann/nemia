@@ -7,6 +7,7 @@ export {
   askedQuestions,
   closeoutRefusals,
   expandShapes,
+  questionRefusals,
   questionsOf,
   SHAPE_KEY,
 } from './question.ts';

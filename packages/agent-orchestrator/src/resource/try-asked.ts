@@ -5,7 +5,7 @@
 import type { TryAskedOf } from '../../contracts/try-asked.contract.ts';
 
 /**
- * How many questions and things to do a try asked, or null where its closeout, its questions or its asks were not read.
- * @param of What was read of the try: whether its closeout reads, whether its question or ask fields are refused, and the counts decoded.
+ * How many questions and things to do a try asked, or null where its closeout, its questions or its asks were not read: handed whether its
+ * closeout reads (`read`), whether its question or ask fields are refused (`refused`), and the counts decoded.
  */
 export const tryAskedOf: TryAskedOf = ({ read, refused, questions, toDo }) => (read && !refused ? { questions, toDo } : null);

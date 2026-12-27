@@ -12,7 +12,8 @@ export const SERVER_WORDS = {
   served: [{ endpoint: 'server.server' }],
   usage: '[--include <parts>] [--json]',
   help: [
-    'the server: the release it runs and the newest it knows of (version),',
+    "the server's release, folders and progress: the release it runs and the",
+    'newest it knows of (version),',
     "the release going back goes to and its last upgrade (upgrades), the store's",
     'folders of definitions and the lines that file a factory and turn Nemia on',
     '(store), and how far the store is towards its first run that succeeded',

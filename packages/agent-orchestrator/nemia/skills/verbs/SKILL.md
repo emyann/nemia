@@ -75,7 +75,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                each tool's words: tools.md#check-output
                                on the port: check-output
   nemia logs <runId> <step> [--tail <n>]
-                               that step's session output, its last <n> lines with --tail
+                               a step's session output, its last <n> lines with --tail
                                each tool's words: tools.md#logs
                                on the port: logs
   nemia stats [--view <view>] [--from <day>] [--to <day>] [--by agent|step|factory|workflow|repo] [--tally <key>] [--agent|--step|--factory|--workflow|--repo <v>] [-l <key>=<value>] [--line|--json]
@@ -98,7 +98,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                each tool's words: tools.md#series
                                on the port: series
   nemia agents card <name> [--repo .] [--from repo|user|builtin]
-                               that agent in the shape of an A2A Agent Card, JSON on stdout and
+                               an agent in the shape of an A2A Agent Card, JSON on stdout and
                                nothing else — every field the protocol marks REQUIRED but
                                supportedInterfaces, which is left out because nothing here serves an
                                agent over A2A. The card describes; it is not an address
@@ -110,7 +110,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                each tool's words: tools.md#agents_sources
                                on the port: agents_sources
   nemia agents custom <name> [--file <path>|-] [--clear] [--repo .]
-                               your custom instructions for that agent: words you add to it without
+                               your custom instructions for an agent: words you add to it without
                                rewriting it, kept in <store>/custom-instructions/<name>.md and told
                                after its instructions. Bare, prints them; --file writes them (- for
                                stdin); --clear removes them. Words only: a frontmatter block is
@@ -293,7 +293,8 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                the words.
                                CLI only: it follows a stream until it is stopped; `wait` answers once what it waited on
   nemia server [--include <parts>] [--json]
-                               the server: the release it runs and the newest it knows of (version),
+                               the server's release, folders and progress: the release it runs and the
+                               newest it knows of (version),
                                the release going back goes to and its last upgrade (upgrades), the store's
                                folders of definitions and the lines that file a factory and turn Nemia on
                                (store), and how far the store is towards its first run that succeeded
@@ -354,7 +355,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
 They write, and are yours to run unasked, on your judgement: say what you did.
 
 ```text
-  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--factory <name>] [--brief "<brief>"]
+  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
                                start a run of a workflow from a brief, a text, or a card of the inbox
                                --workflows <name>: the workflow, by its name, as its factory offers
                                it (nemia workflows lists them); a card's own workflow: where it names
@@ -375,6 +376,8 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                per step, over an inbox card's model: for the same step. Refused, naming
                                the models that keep it, where the step's harness refuses the model or
                                its permission mode is dropped on it
+                               --label <edit>: a label the run is created with, key=value to set one,
+                               key- to drop one it would inherit; once per label
                                a file that opens with a frontmatter block of workflow: and after: starts
                                its body, on its workflow: unless --workflows is given; its after: needs
                                an --after for each. Any other key is refused by its name, never taken
@@ -733,7 +736,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                bytes and mode as packed
                                CLI only: it reads and writes folders of the machine it is typed on
   nemia cancel <runId>
-                               stop what it has in flight; file nothing more
+                               cancel a run: stop what it has in flight, and file nothing more
                                each tool's words: tools.md#cancel
                                on the port: cancel
   nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes]

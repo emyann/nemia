@@ -29,7 +29,7 @@ export const CANCEL_WORDS = {
   port: { own: NAMESPACE_FOUND },
   served: [{ endpoint: 'runs.cancel' }],
   usage: '<runId>',
-  help: ['stop what it has in flight; file nothing more'],
+  help: ['cancel a run: stop what it has in flight, and file nothing more'],
   spec: {
     positionals: [{ key: 'runId', takes: 'required', kind: 'name', port: RUN_NAMED }],
     flags: [],

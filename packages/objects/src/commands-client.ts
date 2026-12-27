@@ -1,8 +1,8 @@
 /**
  * The words of the verbs the client alone runs, each off the MCP port and saying why: `config` and `pair`, about its own config; `edit`,
  * an object opened in the person's editor; `channel`, the feed served to a session over stdio; and `server upgrade`, which upgrades the
- * server a context names. `edit` is parsed by its spec here, as every verb on one object is; each other reads its own words in the client,
- * which prints its long usage. Pure.
+ * server a context names. `edit` is parsed by its spec here, as every verb on one object is; each other reads its own words in the client.
+ * The long usage of `edit` and `config` is here, and the client's of the others. Pure.
  */
 import type { CommandWords, Spec } from './command.ts';
 import { generalUnknown, namespaceFlags, oneObjectRefusal, RESOURCE_WORD } from './commands-general-flags.ts';
@@ -45,6 +45,27 @@ export const EDIT_WORDS = {
   port: OPENS_HERE,
 } as const satisfies ClientWords;
 
+/** `nemia config --help`. */
+const CONFIG_MANUAL = `nemia config use-context <name>          use the context <name> (local: this machine’s store)
+nemia config set-context <name> --server <url> --token-file <file>
+                                         add or change a context: a remote daemon and a token of yours for it
+nemia config set-context local --token-file <file>
+                                         keep a token of yours for this machine’s own daemon, over the store’s credential
+nemia config get-contexts                list the contexts, the one in use marked *
+nemia config current-context             say the context a command uses now
+nemia config headers [--context <name>]  print the Authorization header a harness sends (Claude Code’s headersHelper)`;
+
+/** `nemia config`: the client's contexts, listed, added, changed and chosen. */
+export const CONFIG_WORDS = {
+  name: 'config',
+  usage: '<use-context|set-context|get-contexts|current-context|headers>',
+  help: ['the servers this client knows, each a context, and the one in use (nemia config --help)'],
+  manual: CONFIG_MANUAL,
+  writes: true,
+  class: 'none',
+  port: SETS_UP,
+} as const satisfies ClientWords;
+
 /** The words of the client's own verbs, in the order the help lists them. */
 const WORDS = [
   EDIT_WORDS,
@@ -56,14 +77,7 @@ const WORDS = [
     class: 'read',
     port: OPENS_HERE,
   },
-  {
-    name: 'config',
-    usage: '<use-context|set-context|get-contexts|current-context|headers>',
-    help: ['the servers this client knows, each a context, and the one in use (nemia config --help)'],
-    writes: true,
-    class: 'none',
-    port: SETS_UP,
-  },
+  CONFIG_WORDS,
   {
     name: 'pair',
     usage: '<url> [--context <name>] [--name <client>]',

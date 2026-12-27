@@ -223,6 +223,38 @@ describe('the views of the stats, each over the range and the same number of day
     for (const key of [...TALLY_KEYS, 'steps', 'agents']) assert.equal(key in answer, false, `has ${key}`);
   });
 
+  test('the steps view and the whole read answer the long-lived sessions that ended in the range, a label or a step asked none, and no other view any', () => {
+    const attempt = (day: string, name: string) =>
+      ({ kind: 'program', name, factory: 'f', day, askedBytes: 100, peakBytes: 90, inUsePeakBytes: 50 }) as const;
+    const facts = {
+      tries: [tryOn('2026-12-07')],
+      sessions: [
+        attempt('2026-12-05', 'before'),
+        attempt('2026-12-06', 'first'),
+        attempt('2026-12-12', 'last'),
+        attempt('2026-12-13', 'after'),
+      ],
+    };
+    const namesOf = (view: StatsQuery['view'], query: StatsQuery = {}) => {
+      const answer = viewOf(facts, view, query);
+      return answer !== undefined && 'sessions' in answer ? answer.sessions.map((s) => s.name) : undefined;
+    };
+    assert.deepEqual(
+      [namesOf('steps'), namesOf('all')],
+      [
+        ['first', 'last'],
+        ['first', 'last'],
+      ],
+    );
+    for (const query of [
+      { factory: 'other' },
+      { step: 'work' },
+      { selectors: [[{ key: 'a', op: '=', value: 'b' }]] } as unknown as StatsQuery,
+    ])
+      assert.deepEqual(namesOf('steps', query), []);
+    for (const view of ['headline', 'overview', 'factories', 'agents', 'skills', 'checks'] as const) assert.equal(namesOf(view), undefined);
+  });
+
   test('the whole read is the default view, and keeps its tallies', () => {
     const answer = viewOf({ tries: [tryOn('2026-12-07')] }, undefined);
     assert.equal(answer?.view, 'all');

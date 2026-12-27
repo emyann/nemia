@@ -542,7 +542,8 @@ names no `memory:`. Absent, a session asks the daemon's `WF_MEMORY_REQUEST`, els
 typecheck asks little, and starts while a heavy one waits for room. Pick it from the peaks measured: `nemia stats` says, for each
 workflow step, the median, p90 and highest peak its sessions reached, what they asked and how many passed it, and a run's step page says
 the peak of each try beside its request and limit (`tryPeakOf`); a peak is kept only for a session run under a memory limit, and Nemia
-sets no request from it. A daemon started with `WF_MEMORY_LIMIT` on a host where the runtime cannot make such a scope refuses to start, naming the
+sets no request from it. It says the same of each long-lived session of no step (Nemia's own, a factory's program), over its attempts
+that ended: read it before setting the daemon's `WF_MEMORY_REQUEST` or `WF_KEPT_TURNS`. A daemon started with `WF_MEMORY_LIMIT` on a host where the runtime cannot make such a scope refuses to start, naming the
 variable to unset (`limitRefusal`). A session or a check the kernel killed a process of at its limit says so in its step's note — on the
 feed, `nemia get runs` and the run page — with the limit, the peak, and the knob to raise: the step's `memory:` where it names one, else
 `WF_MEMORY_LIMIT` (`outOfMemoryWords`). One whose start was refused, as the wall refuses a folder that is not there, says why

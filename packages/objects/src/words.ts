@@ -1424,6 +1424,13 @@ export type StatsInsightRule = (typeof STATS_INSIGHT_RULES)[number];
 export const STATS_INSIGHT_KINDS = ['access', 'speed', 'quality'] as const;
 export type StatsInsightKind = (typeof STATS_INSIGHT_KINDS)[number];
 
+/**
+ * What a long-lived session the stats count is, by its token: a factory's or Nemia's own `agent`, a factory's `program`, or a `task` filed
+ * with no token of the store's.
+ */
+export const STATS_SESSION_KINDS = ['agent', 'program', 'task'] as const;
+export type StatsSessionKind = (typeof STATS_SESSION_KINDS)[number];
+
 /** What an Insight offers to do: see the runs or the checks (links), review an agent's access, or allow one call (the page wires these). */
 export const STATS_INSIGHT_ACTIONS = ['see-runs', 'see-checks', 'review-access', 'allow'] as const;
 export type StatsInsightAction = (typeof STATS_INSIGHT_ACTIONS)[number];

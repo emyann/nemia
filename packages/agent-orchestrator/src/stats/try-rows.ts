@@ -9,7 +9,8 @@ import type { FiledDue, RunFactsDue, SettleDue } from '../../contracts/try-rows.
 import type { CheckEnding } from '../check/index.ts';
 import { checkTasksOf, type CheckRow, type Run, type RunFactsRow, type TryRow } from '../record/record.ts';
 import type { RunFrozen } from './marks.ts';
-import type { CheckFact, RunFact, RunKeys, TryFact, TryMemoryFact } from './stats.ts';
+import type { CheckFact, RunFact, RunKeys, TryFact } from './stats.ts';
+import type { TryMemoryFact } from './memory.ts';
 
 /**
  * The tries and checks the run's record names that the tables hold no row of, or hold under another task, as the contract proves.

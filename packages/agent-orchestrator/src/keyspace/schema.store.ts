@@ -10,7 +10,8 @@
  * `kine`, `kine_pointers` and `kind_moves`, refusing a file whose `kine` still holds a record a release before this one would have moved.
  * `0015_run_facts_recounted` has each run that succeeded but whose `run_facts` row says it never finished counted again: the release
  * before read a wait node, which files no task, as never done. `0016_run_teardown` puts what a run's teardown is judged by on its row, and
- * `0018_run_duties` adds the table of the duties runs hold of their factory's programs.
+ * `0018_run_duties` adds the table of the duties runs hold of their factory's programs. `0019_session_attempts` adds the table of the
+ * long-lived sessions' attempts, whose memory the stats read.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -656,6 +657,32 @@ const runDuties = Effect.gen(function* () {
   yield* sql`CREATE INDEX run_duties_owed_index ON run_duties (name, run) WHERE mark IN ('asked', 'failed')`;
 });
 
+/**
+ * The attempts of the long-lived sessions that ran under a memory limit, one row for each, written by the pass
+ * (`src/stats/session-attempts.verb.ts`): who the session is, whether the attempt ended and on which day, what it asked and what it used.
+ * A store of before gains the attempts of the tasks still running on its first pass.
+ */
+const sessionAttempts = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE session_attempts
+(
+	task TEXT NOT NULL,
+	filed_at TEXT NOT NULL,
+	attempt INTEGER NOT NULL,
+	kind TEXT NOT NULL,
+	name TEXT NOT NULL,
+	factory TEXT,
+	ended INTEGER NOT NULL,
+	day TEXT,
+	asked_bytes INTEGER,
+	peak_bytes INTEGER,
+	in_use_peak_bytes INTEGER,
+	PRIMARY KEY (task, filed_at, attempt)
+)`;
+  yield* sql`CREATE INDEX session_attempts_day_index ON session_attempts (day)`;
+  yield* sql`CREATE INDEX session_attempts_open_index ON session_attempts (task) WHERE ended = 0`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -664,6 +691,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0016_run_teardown': runTeardown,
   '0017_factory_ledgers': factoryLedgers,
   '0018_run_duties': runDuties,
+  '0019_session_attempts': sessionAttempts,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

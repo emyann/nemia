@@ -91,6 +91,8 @@ export const TABLE_ABOUT: Record<string, string> = {
   checks: 'The checks of each try, one row for each, with the task that ran it, how long it ran and its verdict.',
   run_facts:
     'The figures of each run that is over, one row for each: what it froze, its cost, its wall time and whether it merged, which the stats and the costs read.',
+  session_attempts:
+    'The attempts of each long-lived session run under a memory limit, one row for each: who the session is, whether the attempt ended and on which day, what it asked and the most memory it used.',
   run_children: 'The runs a run started from a node of its own, one row for each, with the node and the run it started.',
   run_forgetting: 'The runs that are being forgotten, one row for each, so that a forget cut short is finished at the next open.',
   run_said: 'The words said to each run, in order, one row for each.',

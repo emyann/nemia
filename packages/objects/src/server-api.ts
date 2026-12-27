@@ -28,7 +28,16 @@ import {
   STATS_VIEWS,
   WALL_STATES,
 } from './words.ts';
-import { StatsAgents, StatsChecks, StatsFactories, StatsHeadlineView, StatsOverview, StatsSkills, StatsSteps } from './stats-views.ts';
+import {
+  StatsAgents,
+  StatsChecks,
+  StatsFactories,
+  StatsHeadlineView,
+  StatsOverview,
+  StatsSkills,
+  StatsSteps,
+  statsSessions,
+} from './stats-views.ts';
 import { SubscriptionScope } from './subscription.ts';
 import { SessionReleaseSchema } from './run.ts';
 import { Event, eventBlockers, eventQuestions, eventToDo } from './event.ts';
@@ -304,9 +313,8 @@ export const StatsQuery = {
 
 /**
  * `GET /api/stats` with `view` all: the flow numbers of every run in the store, as `nemia stats --json` prints them — the range, what
- * the rows go by,
- * the filters, every run's group and each group's, the runs that did not read, and the system's health over the range. A group is read
- * by the board's own reader.
+ * the rows go by, the filters, every run's group and each group's, the long-lived sessions, the runs that did not read, and the system's
+ * health over the range. A group is read by the board's own reader.
  */
 export const StatsAll = Schema.Struct({
   view: Schema.Literal('all').annotate({ description: 'The view this answer is of: the whole read.' }),
@@ -321,6 +329,7 @@ export const StatsAll = Schema.Struct({
   groups: Schema.Array(Schema.Unknown).annotate({
     description: 'Each group of runs the rows go by, under its key, as the board reads it.',
   }),
+  sessions: statsSessions,
   unreadable: Schema.Array(Schema.String).annotate({ description: 'The ids of the runs that did not read.' }),
   health: Json("The system's health over the range: a pass's time, the store, the queue, the load and the quota windows."),
 });

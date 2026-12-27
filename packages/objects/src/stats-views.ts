@@ -7,7 +7,7 @@
  */
 import { Schema } from 'effect';
 import { describedNumber } from './meta.ts';
-import { STATS_INSIGHT_ACTIONS, STATS_INSIGHT_KINDS, STATS_INSIGHT_RULES } from './words.ts';
+import { STATS_INSIGHT_ACTIONS, STATS_INSIGHT_KINDS, STATS_INSIGHT_RULES, STATS_SESSION_KINDS } from './words.ts';
 import { STATS_MARK_KINDS, StatsHeadline, StatsHealth } from './stats-read.ts';
 
 const text = (description: string) => Schema.String.annotate({ description });
@@ -168,6 +168,41 @@ const Denial = Schema.Struct({
   runs: count('In how many runs.'),
 });
 
+/** The memory of a set of sessions over the range, a step's tries or a long-lived session's attempts, each summarised the same way. */
+const SessionsMemory = Schema.Struct({
+  tries: count('How many tries ran a session of their own; for a long-lived session, how many of its attempts ended.'),
+  measured: count('How many of those had a peak measured.'),
+  medianBytes: measured('The median peak, in bytes.'),
+  p90Bytes: measured('The 90th percentile of the peaks, in bytes.'),
+  maxBytes: measured('The highest peak, in bytes.'),
+  askedBytes: measured('What admission counted the latest at, in bytes.'),
+  aboveAsked: count('How many peaked above what they were counted at.'),
+  inUse: Schema.Struct({
+    measured: count('How many of those had the most they held in use measured, file cache left out.'),
+    medianBytes: measured('The median of the most each held in use, in bytes.'),
+    p90Bytes: measured('The 90th percentile of the most each held in use, in bytes.'),
+    maxBytes: measured('The most any held in use, in bytes.'),
+    aboveAsked: count('How many held more in use than they were counted at.'),
+  }).annotate({ description: 'The same of the memory each session held in use, file cache left out.' }),
+});
+
+/** A long-lived session of no run, and the memory of its attempts that ended in the range under a memory limit. */
+export const StatsSession = Schema.Struct({
+  kind: Schema.Literals(STATS_SESSION_KINDS).annotate({
+    description: "What it is: an agent, as Nemia's own session, a factory's program, or a task filed with no token of the store's.",
+  }),
+  name: text("The agent's or the program's name; a task's id."),
+  factory: Schema.NullOr(Schema.String).annotate({ description: 'The factory it works in; null for one of no factory.' }),
+  memory: SessionsMemory.annotate({ description: "The memory of its attempts, summarised as a step's tries are." }),
+});
+export type StatsSession = typeof StatsSession.Type;
+
+/** What the whole read and the steps view answer of the long-lived sessions. */
+export const statsSessions = list(
+  StatsSession,
+  'A row per long-lived session of no run whose attempts ended in the range, by kind and name; none where a filter asks for what only a run has.',
+);
+
 /** `view=steps`. */
 export const StatsSteps = Schema.Struct({
   ...head('steps'),
@@ -196,24 +231,9 @@ export const StatsSteps = Schema.Struct({
         }),
         'Each check of the step.',
       ),
-      memory: Schema.NullOr(
-        Schema.Struct({
-          tries: count('How many tries ran a session of their own.'),
-          measured: count('How many of those had a peak measured.'),
-          medianBytes: measured('The median peak, in bytes.'),
-          p90Bytes: measured('The 90th percentile of the peaks, in bytes.'),
-          maxBytes: measured('The highest peak, in bytes.'),
-          askedBytes: measured('What admission counted the latest at, in bytes.'),
-          aboveAsked: count('How many peaked above what they were counted at.'),
-          inUse: Schema.Struct({
-            measured: count('How many of those had the most they held in use measured, file cache left out.'),
-            medianBytes: measured('The median of the most each held in use, in bytes.'),
-            p90Bytes: measured('The 90th percentile of the most each held in use, in bytes.'),
-            maxBytes: measured('The most any held in use, in bytes.'),
-            aboveAsked: count('How many held more in use than they were counted at.'),
-          }).annotate({ description: 'The same of the memory each session held in use, file cache left out.' }),
-        }),
-      ).annotate({ description: "The step's sessions' memory; null where no try ran a session of its own." }),
+      memory: Schema.NullOr(SessionsMemory).annotate({
+        description: "The step's sessions' memory; null where no try ran a session of its own.",
+      }),
       before: Schema.NullOr(
         Schema.Struct({
           tries: count('Its tries in the window before.'),
@@ -226,6 +246,7 @@ export const StatsSteps = Schema.Struct({
     }),
     'A row per step and agent.',
   ),
+  sessions: statsSessions,
 });
 export type StatsSteps = typeof StatsSteps.Type;
 

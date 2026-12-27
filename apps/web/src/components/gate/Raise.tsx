@@ -70,8 +70,8 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Raise }) {
           onChange={setMessage}
           supportingText={hint}
         />
-        <ModeChoice step={offer.step} name={`${field}-mode`} mode={mode} onMode={setMode} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <ModeChoice step={offer.step} name={`${field}-mode`} mode={mode} onMode={setMode} />
           <AmountField
             aria-label={`The cap to raise ${offer.step} to, in dollars`}
             value={amount.trim() === '' ? null : Number(amount)}

@@ -250,10 +250,12 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
           onChange={setMessage}
           supportingText={words.placeholder}
         />
-        <ModeChoice step={offer.step} name={`${field}-mode`} mode={mode} onMode={setMode} />
-        <AskPress pending={ask.isPending} held={!message.trim()}>
-          {words.button}
-        </AskPress>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <ModeChoice step={offer.step} name={`${field}-mode`} mode={mode} onMode={setMode} />
+          <AskPress pending={ask.isPending} held={!message.trim()}>
+            {words.button}
+          </AskPress>
+        </div>
       </form>
       {ask.isError && <Refusal error={ask.error} />}
     </Body>

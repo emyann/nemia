@@ -42,8 +42,8 @@ export default {
   /**
    * The run page in its reading order: GATED, waiting at plan's gate, reads its header, its one ask, its graph, the rows of the steps that
    * did work, the panel at rest and its receipts, each once and in that order. Every step is a closed row; opened, its page draws its
-   * regions in the one order — head, side section, plate, view, detail. The
-   * receipts are links, and none is open at first.
+   * regions in the one order — head, side section, plate, view, detail — and the step at its gate its side section last, so its press
+   * comes after what it answers. The receipts are links, and none is open at first.
    */
   name: 'run-ledger',
   route: `/runs/${GATED.id}`,
@@ -59,8 +59,9 @@ export default {
       .evaluateAll((els) => els.map((el) => el.getAttribute('data-step-row') ?? ''));
     if (rows.length === 0) throw new Refused('the page lists a row for each step that did work');
     await expectCount(page.locator(LEDGER).locator('article[data-step-part]'), 0, 'and no step body, which is read once a row is opened');
-    const order = REGIONS.map(([name]) => name);
+    const regions = REGIONS.map(([name]) => name);
     for (const step of rows) {
+      const order = step === GATED.gated ? [...regions.filter((name) => name !== 'beside'), 'beside'] : regions;
       const drawn = await drawnIn(await openedPart(page, step), REGIONS);
       if (drawn.join() !== order.join()) throw new Refused(`${step}'s page draws ${order.join(', ')} — it draws ${drawn.join(', ')}`);
     }

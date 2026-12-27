@@ -140,8 +140,8 @@ export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<
           onChange={setNote}
           supportingText={OFFERS.answer.note}
         />
-        <ModeChoice name={`${field}-mode`} step={offer.step} mode={mode} onMode={setMode} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <ModeChoice name={`${field}-mode`} step={offer.step} mode={mode} onMode={setMode} />
           <span title={left.length > 0 ? `Not answered: ${left.join(' · ')}` : undefined} className="inline-flex">
             <PendingButton pending={ask.isPending} variant="outlined" type="submit" isDisabled={left.length > 0}>
               {ask.isPending ? 'Asking…' : OFFERS.answer.button}

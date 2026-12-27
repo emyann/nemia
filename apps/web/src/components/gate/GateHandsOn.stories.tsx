@@ -99,7 +99,6 @@ export const ReadFocused: Story = {
     const ring = read.querySelector('[data-cut-ring]');
     await expect(ring, 'its ring is drawn').toBeVisible();
     await expect(cutting(ring!, canvasElement), 'none of it is cut').toEqual([]);
-    await settled(canvasElement);
   },
 };
 

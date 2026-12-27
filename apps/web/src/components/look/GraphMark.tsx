@@ -877,13 +877,13 @@ const fitted = (run: GraphRun, size: MarkSize, width: number) => {
  * natural width: nothing is folded, and a graph wider than its room scrolls inside its box, whose edges fade where more lies beyond them,
  * a name or a figure an edge would cut left out whole until it is scrolled to, and which starts at the step that waits on the person.
  * Each kind has its outline (a step a diamond, a condition a circle, a workflow two chevrons named by the workflow it starts, a card a
- * tray, a command a cut square, a wait an hourglass), a gate a tick, a node that runs once for each item stacked, a loop above the row with its count. At `m` a lane says its
- * route's word or the field it hands on, with the count of a list, and a node that acts on a list says under its name what it made; at
- * `s` and `xs` the count is a figure at the node's upper right. A node whose list was empty is drawn off, its lines still walked. A line
- * is solid where walked, dashed for a choice not made, dashed and faded for a lane not taken, solid violet for a loop gone round
- * (`markLine`). A run's graph is read aloud as one group (`railSaid`). With `wrap`, each run node is put inside what it gives (a button
- * that opens the step); without, each says its name and word in the kit's tooltip. A run listed without its graph says what to do
- * (`UNGRAPHED`).
+ * tray, a command a cut square, a wait an hourglass), a gate a tick, a node that runs once for each item stacked, a loop above the row
+ * with its count. At `m` a lane says its route's word or the field it hands on, with the count of a list, and a node that acts on a list
+ * says under its name what it made; at `s` and `xs` the count is a figure at the node's upper right. A node whose list was empty is
+ * drawn off, its lines still walked. A line is solid where walked, dashed for a choice not made, dashed and faded for a lane not taken,
+ * solid violet for a loop gone round (`markLine`). A run's graph is read aloud as one group (`railSaid`). With `wrap`, each run node is
+ * put inside what it gives (a button that opens the step); without, each says its name and word in the kit's tooltip. A run listed
+ * without its graph says what to do (`UNGRAPHED`).
  * @param props `size` how large it is drawn and `className` the box's class (`nodrag` on a canvas); then either `run` (a run to paint, with
  * `wrap` for what wraps its nodes, at M `named` for each step's agent and the line of its own, `picked` for the step whose handoffs are
  * drawn as arcs with a chip of the thing's name each, solid where declared and handed, dashed where the loop handed, dotted where not

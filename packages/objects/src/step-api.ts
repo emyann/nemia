@@ -15,6 +15,7 @@ import { StepTry } from './run-tries.ts';
 import { StepTold } from './run-told.ts';
 import { describedNumber, describedOne } from './meta.ts';
 import { PartialAnswer } from './partial.ts';
+import { CHECK_OUTPUT_PAGE } from './reads.ts';
 import { ServedFile } from './served-file.ts';
 import { LIFECYCLE_STATES, OUTPUT_STREAMS, SAID_AFTER, TRANSCRIPT_ORIGINS, TRANSCRIPT_ROLES } from './words.ts';
 
@@ -252,7 +253,11 @@ const checkOutputQuery = {
         "The line number the lines answered end before, from 1, as a page's before says it: the limit lines held just before it; never with from or last.",
     }),
   ),
-  limit: Schema.optionalKey(Schema.String.annotate({ description: 'How many lines to answer from there, or before it; never with last.' })),
+  limit: Schema.optionalKey(
+    Schema.String.annotate({
+      description: `How many lines to answer from there, or before it: ${CHECK_OUTPUT_PAGE.byDefault} where absent, and never more than ${CHECK_OUTPUT_PAGE.most}; never with last.`,
+    }),
+  ),
   last: Schema.optionalKey(
     Schema.String.annotate({ description: 'How many of the last lines to answer; never with from, before or limit.' }),
   ),

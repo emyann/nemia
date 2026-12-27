@@ -745,7 +745,7 @@ Its arguments:
 - stream (--stderr at a shell): The stream to read, stdout or stderr; stdout where not given.
 - from (--from at a shell): The line number to read on from, from 1, as a page's next says it; never with before or last.
 - before (--before at a shell): The line number the lines answered end before, from 1, as a page's before says it: the limit lines held just before it; never with from or last.
-- limit (--limit at a shell): How many lines to answer from there, or before it; never with last.
+- limit (--limit at a shell): How many lines to answer from there, or before it: 200 where absent, and never more than 2000; never with last.
 - last (--last at a shell): How many of the last lines to answer; never with from, before or limit.
 - match (--match at a shell): A text the lines answered contain, as it is, compared case-insensitively; every line where not given.
 
@@ -839,7 +839,7 @@ Its arguments:
 - last (--last at a shell): How many of the last events to answer; never with limit.
 - kinds (--kinds at a shell): The kinds of event to answer, comma-separated; every one where not given.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Answers 20 at most unless limit or last is given; to read on, give its answer's cursor as after.
 
 ## series
 
@@ -1615,7 +1615,7 @@ Its arguments:
 - user (--user at a shell): Keeps one user's writes, by the username, and leaves out the edits made outside Nemia, which name nobody; absent, every entry.
 - since (--since, --since-time at a shell): Keeps the entries dated at or after this ISO 8601 time; absent, every entry kept.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Answers 20 at most unless limit is given; to read on, give its answer's metadata.continue as continue.
 
 ## pairings_ls
 
@@ -1809,7 +1809,7 @@ Its arguments:
 - orderBy (--sort at a shell): Cards only: the order of the list: metadata.creationTimestamp desc, metadata.creationTimestamp, metadata.name.
 
 - On the port: Answers a line per item, as `get -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Answers 20 at most unless limit is given; to read on, give the token its last line names as continue.
 
 ## apply
 
@@ -2058,7 +2058,7 @@ Its arguments:
 - limit (--limit at a shell): The most items a page holds, a whole number from 1.
 - continue (--continue at a shell): The token the page before answered, to read the page after it, at the same commit; absent, the first page.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Answers 20 at most unless limit is given; to read on, give its answer's metadata.continue as continue.
 
 ## repo_lines
 
@@ -2082,8 +2082,7 @@ Its arguments:
 - ref (--ref at a shell): The branch, tag or commit to read, any the machine's copy holds; absent, the base branch, fetched first where it was not in the last minute. Not taken with run.
 - run (--run at a shell): A run of this factory on this repository, to read its work at its one branch, by the run's id. Not taken with ref.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-- On the port: Sends limit=200 where the call gives no limit: give it to ask otherwise.
+- On the port: Answers 200 at most unless limit is given; to read on, give its answer's next as from.
 
 ## repo_search
 
@@ -2112,7 +2111,7 @@ Its arguments:
 - limit (--limit at a shell): The most items a page holds, a whole number from 1.
 - continue (--continue at a shell): The token the page before answered, to read the page after it, at the same commit; absent, the first page.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Answers 20 at most unless limit is given; to read on, give its answer's metadata.continue as continue.
 
 ## repo_log
 
@@ -2136,7 +2135,7 @@ Its arguments:
 - limit (--limit at a shell): The most items a page holds, a whole number from 1.
 - continue (--continue at a shell): The token the page before answered, to read the page after it, at the same commit; absent, the first page.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Answers 20 at most unless limit is given; to read on, give its answer's metadata.continue as continue.
 
 ## programs_log
 
@@ -2160,8 +2159,7 @@ Its arguments:
 - before (--before at a shell): The position to read the lines before, a page's before. Not with attempt or from.
 - limit (--limit at a shell): The most lines to answer, a whole number from 1: 200 where absent, and never more than 2000.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-- On the port: Sends limit=200 where the call gives no limit: give it to ask otherwise.
+- On the port: Answers 200 at most unless limit is given; to read on, give its answer's next as from; to read back, give its answer's before as before.
 
 ## daemon_log
 
@@ -2182,8 +2180,7 @@ Its arguments:
 - before (--before at a shell): The position to read the lines before, a page's before. Not with from.
 - limit (--limit at a shell): The most lines to answer, a whole number from 1: 200 where absent, and never more than 2000.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-- On the port: Sends limit=200 where the call gives no limit: give it to ask otherwise.
+- On the port: Answers 200 at most unless limit is given; to read on, give its answer's next as from; to read back, give its answer's before as before.
 
 ## server
 

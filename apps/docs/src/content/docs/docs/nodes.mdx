@@ -14,7 +14,7 @@ judge runs an agent too.
 </div>
 
 These files come from Nemia's own templates and examples. The part between the `---` lines sets the node up. The text below it is what an
-agent is asked to do or, where no agent runs, a note for whoever reads the file.
+agent is asked to do. In a condition, a workflow or a card node, it says what the node is for. A command, a wait and a join hold no text.
 
 ## Step
 
@@ -59,7 +59,8 @@ packages/templates/sdlc/workflows/build/file-cards.md
 
 ## Command
 
-A command node runs one shell line, with no agent.
+A command node runs one shell line, with no session. It acts as an agent, the one it names or the one the factory
+[hires](/docs/factories/#hires) into it: its calls to Nemia are judged by that agent's [roles](/docs/roles/).
 
 ```snippet
 packages/templates/add-ons/accept-files/steps/accept-files.md

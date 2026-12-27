@@ -24,6 +24,7 @@ Its frontmatter configures the step, and its body is its brief: what the step is
 ```md
 ---
 kind: step
+place: git
 consumes: implement
 agent: reviewer
 loop: implement
@@ -34,7 +35,7 @@ budget: 16
 Review the changes on this branch. Be specific about correctness, not style.
 ```
 
-The agent `reviewer` reads what `implement` handed on, can send it back three times, and may spend $16. Everything else about a step has a page:
+The agent `reviewer` reads what `implement` handed on, can send it back twice (three rounds, the first included), and may spend $16. Everything else about a step has a page:
 
 - [Nodes](/docs/nodes/): the seven kinds of file, and what runs first.
 - [Checks](/docs/checks/) and [Gates](/docs/gates/): what a command decides, and what you decide.
@@ -77,7 +78,8 @@ factory doesn't list.
 
 ## A loop and its rounds
 
-A review step can send the work back. Its `loop` names an earlier step to run again, and `rounds` caps how many times (3 by default).
+A review step can send the work back. Its `loop` names an earlier step to run again, and `rounds` caps how many rounds there are, the first included
+(3 by default, so the work goes back twice).
 After each round, the reviewer's closeout sets `again` to yes or no:
 
 - `again: true`, with rounds left: the next round starts. The earlier step continues its session and receives the reviewer's

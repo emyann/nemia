@@ -18,8 +18,9 @@ export const CITED_PATH = /^[\w.@$-]+(?:\/[\w.@*$-]+)*\/?(?::\d+)?$/;
  * What a backticked span is: text to leave, a path of the repository that names nothing, or a link to what stands there.
  * @param cited The span's path, whether it is written as one, and what the checkout holds there.
  */
-export const repoPathOf: RepoPathOf = ({ path: cited, shaped, stands }) => {
-  const ours = cited.startsWith('apps/') || cited.startsWith('packages/') || cited.startsWith('docs/') || cited.startsWith('tools/');
+export const repoPathOf: RepoPathOf = (cited) => {
+  const { path: at, shaped, stands } = cited;
+  const ours = at.startsWith('apps/') || at.startsWith('packages/') || at.startsWith('docs/') || at.startsWith('tools/');
   if (!shaped || !ours) return { is: 'text' };
   if (stands === 'nothing') return { is: 'missing' };
   return { is: 'link', view: stands === 'file' ? 'blob' : 'tree' };
@@ -63,8 +64,10 @@ export const remarkRepoPaths = (options: { root: string }) => (tree: Root, file:
     });
   };
   visit(tree);
+  const page = path.relative(root, file.path ?? 'a page');
   if (missing.length > 0)
     throw new Error(
-      `${path.relative(root, file.path ?? 'a page')}: the repository holds nothing at ${missing.join(', ')}: name each file where it is now, by its path from the root`,
+      `${page}: the repository holds nothing at ${missing.join(', ')}: name each file where it is now, by its path from the root`,
+      { cause: { page, missing } },
     );
 };

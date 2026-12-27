@@ -7,8 +7,8 @@
  * else `<task>`, else `$TURBO_DEFAULT$`) and the folders of the workspaces its workspace depends on, followed through `dependencies`
  * and `devDependencies` as `^transit` and `^build` follow them. So turbo's cache and CI's filter are one list. Where a job runs no turbo
  * task (`check`, `e2e`, `e2e-look`, `e2e-stories`, `contracts <leg>`), its claims are written below (`LINT_SKIPS`, `LINT_CONFIGS`,
- * `LINT_READS`, `WRITTEN`, `PROVED`), each held by `test/due.test.ts` to what it is read off. `check`, Vite+'s `vp check`, formats, lints and
- * type-checks the whole repository in one pass, so it claims every file it reads, tests included.
+ * `LINT_READS`, `WRITTEN`, `PROVED`), each held by `test/due.test.ts` to what it is read off. `check`, Vite+'s `vp check`, formats,
+ * lints and type-checks the whole repository in one pass, so it claims every file it reads, tests included.
  *
  * `jobDueOf` is the decision, pure, and `dueOf` the decision of one claim. It fails closed: a path in `EVERYWHERE`, or a path no
  * job's claim names, makes every job due. `turbo.json` is one of them, but for a range that changes only workspaces' own `test` and

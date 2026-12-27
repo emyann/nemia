@@ -49,18 +49,9 @@ test('a span already in a link is left in it, and one that is no path of the rep
 });
 
 test('REFUSED: a path that names nothing, each of them by name with the page, in backticks or in a link written by hand', () => {
-  const says = (error: Error, ...words: string[]) => words.every((word) => error.message.includes(word));
-  assert.throws(
-    () => read('`docs/b.md`, `docs/a.md` and `apps/none/`'),
-    (error: Error) => says(error, 'apps/docs/page.mdx', 'docs/b.md', 'apps/none/') && !error.message.includes('docs/a.md'),
-  );
-  assert.throws(
-    () => read(`[it](${REPOSITORY}/blob/main/README.md#top)`),
-    (error: Error) => says(error, 'apps/docs/page.mdx', 'README.md'),
-  );
-  assert.throws(
-    () => read(`[it][there]\n\n[there]: ${REPOSITORY}/tree/main/gone`),
-    (error: Error) => says(error, 'gone'),
-  );
+  const page = 'apps/docs/page.mdx';
+  assert.throws(() => read('`docs/b.md`, `docs/a.md` and `apps/none/`'), { cause: { page, missing: ['docs/b.md', 'apps/none/'] } });
+  assert.throws(() => read(`[it](${REPOSITORY}/blob/main/README.md#top)`), { cause: { page, missing: ['README.md'] } });
+  assert.throws(() => read(`[it][there]\n\n[there]: ${REPOSITORY}/tree/main/gone`), { cause: { page, missing: ['gone'] } });
   assert.doesNotThrow(() => read(`[it](${REPOSITORY}/blob/main/docs/a.md#top) and [the releases](${REPOSITORY}/releases)`));
 });

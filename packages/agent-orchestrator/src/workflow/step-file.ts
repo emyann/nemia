@@ -751,8 +751,9 @@ const EMPTY_IS_UNSET: readonly NodeKey[] = [
  * read renders to a file it reads back as the same step, which `test/workflow.test.ts` holds over every folder of this repository's team.
  * Pure.
  *
- * The frontmatter is written as YAML (`renderFrontmatter`): a value plain where it reads back the same, quoted where it would not, and a
- * literal block (`|-`) for one with a line break or too long to read on one line, as a long shell `check:` is.
+ * The frontmatter is written as YAML (`renderFrontmatter`): a value plain where it reads back the same, quoted where it would not, or
+ * where it is a word of text that YAML reads as a boolean, a number or null (`run: "true"`, a named check's too), and a literal block
+ * (`|-`) for one with a line break or too long to read on one line, as a long shell `check:` is.
  *
  * Unset is `undefined` or `null`, and an empty list where no line says the same (`EMPTY_IS_UNSET`). `rounds:` is written where the step
  * has it, the default included, and `after:` lists the step `resume:` names too, as the parser read it. A file's comments are not on

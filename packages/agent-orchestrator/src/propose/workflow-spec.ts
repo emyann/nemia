@@ -8,7 +8,7 @@
  */
 import { isReadme, isWorkflowPage, splitFrontmatter, type StepText } from '../step/step.ts';
 import { isMarkdown, pageHanding, pageSettingsListed, workflowPageParts } from '../folder/folder.ts';
-import { frontmatterValues, MAP_KEYS, readFrontmatter } from '../frontmatter/frontmatter.ts';
+import { frontmatterValues, isTextKey, MAP_KEYS, readFrontmatter } from '../frontmatter/frontmatter.ts';
 import { NODE_KEY_FORM, type Need, type WorkflowNode, type WorkflowNodeText } from 'objects';
 import type { StepDraft } from '../workflow/index.ts';
 import { tokensOf } from '../keys/index.ts';
@@ -73,14 +73,21 @@ const mapsRead = (name: string, block: string | null) =>
         ),
       );
 
+/** The keys of a step's `block` as the loader reads them, every scalar the string written, a harness's fence read out of its block. */
+const wordsRead = (name: string, block: string | null) =>
+  block === null ? {} : fenceRead(Object.fromEntries(readFrontmatter(name, block).entries.map(({ key, value }) => [key, value])));
+
 /**
  * A step's keys as its frontmatter reads them put in the form a Workflow's spec carries them (objects' `NODE_KEY_FORM`): a
- * list of steps, of names or of skills, which a file writes `a, b`, as its names; a context window written `200k` as its tokens. Any
+ * list of steps, of names or of skills, which a file writes `a, b`, as its names; a context window written `200k` as its tokens; a text
+ * key's word that YAML reads as a boolean, a number or null, `run: true`, as the word the loader reads (`words`). Any
  * other value as it reads, the proposal's check judging it; a map on a key the loader reads as text is `mapsRead`'.
  */
-const servedKeys = (keys: Readonly<Record<string, unknown>>) =>
+const servedKeys = (keys: Readonly<Record<string, unknown>>, words: Readonly<Record<string, unknown>>) =>
   Object.fromEntries(
-    Object.entries(keys).map(([key, value]) => {
+    Object.entries(keys).map(([key, yaml]) => {
+      const word = words[key];
+      const value = isTextKey(key) && ((typeof word === 'string' && word !== '') || Array.isArray(word)) ? word : yaml;
       const form = formOf(key);
       if (typeof value !== 'string') return [key, value];
       if (form === 'steps' || form === 'list' || form === 'skills')
@@ -122,7 +129,8 @@ export function workflowSpecOf(files: readonly FolderText[]) {
     .map((f) => {
       const name = f.name.slice(0, -'.md'.length);
       const { keys, body } = fileParts(name, f.text);
-      return { name, keys: { ...spelledNow(servedKeys(fenceRead(keys))), ...mapsRead(name, splitFrontmatter(name, f.text).block) }, body };
+      const { block } = splitFrontmatter(name, f.text);
+      return { name, keys: { ...spelledNow(servedKeys(fenceRead(keys), wordsRead(name, block))), ...mapsRead(name, block) }, body };
     });
   const others = byName.filter((f) => !isMarkdown(f.name)).map((f) => ({ path: f.name, text: f.text }));
   return {

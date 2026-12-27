@@ -265,7 +265,8 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * pure, importing nothing but types and touching no disk. `agent-orchestrator/workflow`, which reads that face too, is one more.
  *
  * It is one more for `question/left-unanswered.ts`, the questions an act on a step leaves with no answer, which the question's face
- * re-exports: pure, importing nothing but types and touching no disk. `agent-orchestrator/workflow`, which reads that face too, is one more.
+ * re-exports: pure, importing nothing but types and touching no disk. `agent-orchestrator/workflow`, which reads that
+ * face too, is one more.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
   'agent-orchestrator/run': { all: 373, effect: 15 },

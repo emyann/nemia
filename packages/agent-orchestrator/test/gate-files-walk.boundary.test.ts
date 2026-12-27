@@ -2,6 +2,7 @@
  * The walk of a gate that asks a yes for each file a run's branch changes (`gate: { files }`), on the git place: a scratch repository and
  * store, `implement ⇄ review`, then `publish`, a command gated on the files under `docs/`, and `land` after it. The files are read from the
  * branch, whatever a closeout names; a yes is kept by path and content; and a no sends the work back through the loop.
+ * An act that leaves a question open names it: the work sent back, and the loop ended as it stands.
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */

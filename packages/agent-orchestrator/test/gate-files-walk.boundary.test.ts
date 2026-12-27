@@ -2,6 +2,7 @@
  * The walk of a gate that asks a yes for each file a run's branch changes (`gate: { files }`), on the git place: a scratch repository and
  * store, `implement ⇄ review`, then `publish`, a command gated on the files under `docs/`, and `land` after it. The files are read from the
  * branch, whatever a closeout names; a yes is kept by path and content; and a no sends the work back through the loop.
+ * An act that leaves a question open names it: the work sent back, and the loop ended as it stands.
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
@@ -153,6 +154,24 @@ const gatedFolder = (other: Files = {}) => {
   return dir;
 };
 
+/** The schema of a step whose closeout asks questions, and one it asks. */
+const ASKING = JSON.stringify({
+  type: 'object',
+  properties: { open: { 'x-shape': 'questions', description: 'What is undecided.' } },
+  required: ['open'],
+  additionalProperties: false,
+});
+const WHERE = {
+  title: 'Where?',
+  body: 'Either.',
+  options: [
+    { label: 'here', meaning: 'This one.' },
+    { label: 'there', meaning: 'The other.' },
+  ],
+  recommended: null,
+  multiple: false,
+};
+
 const SIGNED = { outcome: 'done', summary: 'did the work', artifacts: [], needs: null };
 
 /** A run of `gatedFolder(other)` with its first step filed, and what a walk does to it. */
@@ -208,6 +227,39 @@ test('a modified file stops the run though no closeout names it, and once accept
   assert.deepEqual(await run.listed(), ['modified docs/a.md'], 'neither a path nor a change the gate does not name');
   await run.approve({ files: [{ path: 'docs/a.md', answer: 'accept' }] });
   assert.deepEqual((await run.tick()).filed, ['land']);
+});
+
+test('work sent back over a question names it, and an approval says its answer first', async () => {
+  const run = await started({
+    'publish.md': '---\nkind: step\nplace: git\nafter: review\noutput: publish.schema.json\n' + GATE + '\n---\npublish\n',
+    'publish.schema.json': ASKING,
+  });
+  commit(run.work().workspace!, { 'docs/a.md': 'a2\n' });
+  await run.done('implement');
+  await run.done('review', { ...SIGNED, again: false });
+  await run.done('publish', { ...SIGNED, open: [WHERE] });
+  await assert.rejects(run.approve(), { _tag: 'Invalid' }, 'an approval over an open question is refused');
+  const back = await run.approve({ declineFile: ['docs/a.md=say it plainly'] });
+  assert.deepEqual([back.sentBack, back.unanswered], [{ step: 'implement', try: 2 }, ['Where?']]);
+});
+
+test('a loop ended over a question its last round asked names it', async () => {
+  const run = await started({
+    'review.md': '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\nrounds: 1\n---\nreview it\n',
+    'review.schema.json': JSON.stringify({
+      type: 'object',
+      properties: { again: { type: 'boolean' }, open: { 'x-shape': 'questions', description: 'What is undecided.' } },
+      required: ['again', 'open'],
+      additionalProperties: false,
+    }),
+  });
+  await run.done('implement');
+  await run.done('review', { ...SIGNED, again: true, open: [WHERE] });
+  const accepted = () => askNames(ROOT, run.id).some((name) => name.startsWith('accept-'));
+  const gone = { ...run.e, view: (id: string) => (accepted() ? Effect.die(new Error('the engine is gone')) : run.e.view(id)) };
+  const ended = await runWith(gone, APPROVE.handler({ runId: run.id, step: 'review', message: 'good enough' }));
+  assert.ok(accepted(), 'the acceptance is written, and nothing asked of the engine after it can fail the answer');
+  assert.deepEqual([ended.loop, ended.unanswered], [true, ['Where?']]);
 });
 
 test('a branch that changes no file the gate names meets no stop', async () => {

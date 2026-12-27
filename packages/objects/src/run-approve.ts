@@ -8,6 +8,12 @@ import { GATE_FILE_ANSWERS } from './words.ts';
 
 const Strings = Schema.Array(Schema.String);
 
+/** What each key of an answer is matched against, for a caller that reads the schema alone. */
+const ANSWER_KEYS =
+  "question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where " +
+  'the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its ' +
+  'options fits, with chose empty and own, if given, saying why.';
+
 /**
  * A person's answers to the questions a step's closeout asks: the question, the options chosen, their own words, and whether none of its
  * options fits (`none`), the way out every question offers, which no agent writes. Its description says
@@ -26,11 +32,7 @@ export const Answers = Schema.Array(
     ),
   }),
 ).annotate({
-  description:
-    "One answer to each question the step asks now, as the run's decision lists them under questions (GET /api/runs/:runId/decision): " +
-    "question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where " +
-    'the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its ' +
-    'options fits, with chose empty and own, if given, saying why.',
+  description: `One answer to each question the step asks now, as the run's decision lists them under questions (GET /api/runs/:runId/decision): ${ANSWER_KEYS}`,
 });
 
 /** The answers an approval holds, as its gate serves them (`StepGate.approval.answers`): `Answers` once given, one a question asked. */
@@ -83,7 +85,11 @@ export const RunApprove = Schema.Struct({
   message: Schema.optionalKey(
     Schema.String.annotate({ description: 'The words given with the approval, which the steps after it are told.' }),
   ),
-  answers: Schema.optionalKey(Answers),
+  answers: Schema.optionalKey(
+    Answers.annotate({
+      description: `One answer to each question the step asks now, without which its approval is refused, whatever its message says: no option is taken for you, not even the recommended one. The run's decision lists them under questions (GET /api/runs/:runId/decision): ${ANSWER_KEYS}`,
+    }),
+  ),
   budgets: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({
@@ -180,6 +186,12 @@ export const RunApproved = Schema.Struct({
     ChangesNamed.annotate({
       description:
         'The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.',
+    }),
+  ),
+  unanswered: Schema.optionalKey(
+    Strings.annotate({
+      description:
+        'The titles of the questions the step asks that were left without an answer, where its loop was ended or its work sent back; absent where none was, and an approval of a gate never leaves one.',
     }),
   ),
   hold: Schema.optionalKey(

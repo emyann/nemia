@@ -53,6 +53,7 @@ export {
   type BodyPage,
   closeoutNarrowed,
   fieldsNamed,
+  fieldUnheld,
   StepTries,
   StepTry,
   StepUnreadable,

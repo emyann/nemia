@@ -10,6 +10,7 @@ import { BODY_PAGE, SHORT_FIELD } from './reads.ts';
 import { STEP_CODES } from './run.ts';
 import { StepArtifact, StepAttempts, StepCheck } from './run-step.ts';
 import { ANSWER_VIA, FIELD_SHAPES, OUTCOMES, STEP_PHASES, STEP_REASONS, TRY_CAUSES, VIEW_PARTS, VIEW_SOURCES, WAIT_ON } from './words.ts';
+import type { FieldUnheld } from '../contracts/field-unheld.contract.ts';
 
 /** An array as the package's types hold one, mutable, so a page built off the object keeps their types. */
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
@@ -186,6 +187,16 @@ export const fieldsNamed = (fields: string) =>
     .filter((name) => name !== '');
 
 /**
+ * The first name `fields` asks that no closeout of the answer knows, or null where each is known, is `*`, or no closeout is there to judge
+ * by. Pure.
+ *
+ * @param asked The names `?fields=` lists (`fieldsNamed`).
+ * @param known The fields each closeout of the answer knows: those it gave, and those it says it did not (`missing`).
+ */
+export const fieldUnheld: FieldUnheld = (asked, known) =>
+  known.length === 0 ? null : (asked.find((name) => name !== '*' && !known.some((names) => names.includes(name))) ?? null);
+
+/**
  * A closeout as it came (`raw`), narrowed as the closeout's own keys are, so what a read leaves out of one it leaves out of both: its
  * `body` cut to the characters `[from, to)`, where it is a string, and its `artifacts` left out where they are not asked. A `raw` that is
  * no object as it is.
@@ -299,6 +310,15 @@ export const StepTry = Schema.Struct({
   ),
   closeout: Schema.NullOr(StepCloseout).annotate({
     description: 'What it signed off with; null while it has not, or where its closeout does not read.',
+  }),
+  asked: Schema.NullOr(
+    Schema.Struct({
+      questions: Schema.Finite.annotate({ description: 'How many questions it asked, whatever its step named the field they are in.' }),
+      toDo: Schema.Finite.annotate({ description: 'How many things it asked that only a person can do outside Nemia.' }),
+    }),
+  ).annotate({
+    description:
+      "What it asked of a person, as counts, zero where it asked none; null where that is not known: it has not signed off, or its closeout, its questions or its asks do not read. Answered beside whatever keys are asked; the run's decision lists what waits for an answer now.",
   }),
   unreadable: Schema.NullOr(StepUnreadable).annotate({
     description: 'Why its closeout does not read, and what it held; null where it reads or there is none.',

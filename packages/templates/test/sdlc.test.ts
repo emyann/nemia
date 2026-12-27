@@ -30,6 +30,7 @@ import {
   writtenAfter,
 } from 'agent-orchestrator/workflow';
 import { assess, ranShape, workspacePlan } from 'agent-orchestrator/run';
+import { fieldsNamed, fieldUnheld } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { STATES } from '../add-ons/github-landing/carried/states.ts';
 import { LAND_STATES } from '../sdlc/carried/land-states.ts';
@@ -538,6 +539,22 @@ test("build's implement and start-parts, the followers of next that route apart,
     const cut = ranShape(run, steps, follower);
     assert.deepEqual(workspacePlan(cut.steps, cut.step), { kind: 'inherit', from: 'design' }, `${name} continues design's branch`);
   }
+});
+
+test("the fields the push reads of an implement step's closeout are fields each implement step sdlc ships declares, so no read of them is refused", () => {
+  const pushed = fs.readFileSync(path.join(ADD_ONS, 'github-landing', 'carried', 'pushed.ts'), 'utf8');
+  const asked = fieldsNamed(/'--fields',\s*'([^']+)'/.exec(pushed)?.[1] ?? '');
+  assert.ok(asked.length > 0, 'the push names the fields it reads');
+  const implementing = fs
+    .readdirSync(path.join(SDLC, 'workflows'))
+    .flatMap((workflow) => loaded('set', workflow).flatMap((step) => (step.name === 'implement' ? [{ workflow, step }] : [])));
+  assert.deepEqual(implementing.map(({ workflow }) => workflow).sort(), ['build', 'quick']);
+  for (const { workflow, step } of implementing)
+    assert.equal(
+      fieldUnheld(asked, [Object.keys(step.output?.schema.properties ?? {})]),
+      null,
+      `${workflow}/implement declares ${asked.join(', ')}`,
+    );
 });
 
 test('every workflow sdlc ships loads as a start loads it, each way, every step and node naming its place or waiting', () => {

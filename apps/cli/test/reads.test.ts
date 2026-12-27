@@ -611,7 +611,9 @@ test('each flag that narrows a read reaches the key it names, and `nemia step` l
   const counted = (await json('step', RUN, 'build', '--try', '2')).tries[0]?.closeout;
   assert.deepEqual([counted?.artifacts, counted?.artifactsLeftOut], [[], 1]);
   const narrowed = await json('step', RUN, 'build', '--try', '2', '--keys', 'tries.closeout.summary');
-  assert.deepEqual(narrowed.answer, { tries: [{ try: 2, closeout: { summary: 'Built it.' } }] });
+  assert.deepEqual(narrowed.answer, {
+    tries: [{ try: 2, asked: { questions: 0, toDo: 0 }, closeout: { summary: 'Built it.', outputLeftOut: [], missing: [] } }],
+  });
   const asked: string[] = [];
   const watching = http.createServer((req, res) => {
     asked.push(req.url ?? '');
@@ -1067,4 +1069,33 @@ test('REFUSED: with no api serving the store and none started, each read exits 2
     assert.doesNotMatch(read.err, /--local/, argv.join(' '));
     assert.equal(read.out, '', argv.join(' '));
   }
+});
+
+test('`nemia step --keys tries.closeout.output --fields <name>` prints how many questions the step asks beside it, and `nemia approve` of it with no answer is refused, exit 2, naming each and the answer to type', async () => {
+  plantRun(
+    root,
+    'r-gated',
+    JSON.stringify({
+      id: 'r-gated',
+      place: { kind: 'folder' },
+      workspace: root,
+      brief: 'The run r-gated',
+      workflowDir: asker,
+      stepsFiles: freezeFolder(root, asker),
+      createdAt: at(300),
+      gates: ['plan'],
+      steps: { plan: { taskId: 't-gated' } },
+    }),
+  );
+  settled('t-gated', { outcome: 'done', summary: 'Half.', needs: null, artifacts: [], open: [question('How?'), question('Where?')] }, 310);
+  const read = await nemia(['step', 'r-gated', 'plan', '--keys', 'tries.closeout.output', '--fields', 'open', '--json']);
+  assert.equal(read.code, 0, read.err);
+  const { answer } = JSON.parse(read.out) as { answer: { tries: { asked: unknown }[] } };
+  assert.deepEqual(answer.tries[0]?.asked, { questions: 2, toDo: 0 });
+  const unheld = await nemia(['step', 'r-gated', 'plan', '--fields', 'questions', '--json']);
+  assert.equal(unheld.code, 2, unheld.err);
+  assert.match(unheld.err, /\bopen\b/, 'the field it holds');
+  const approved = await nemia(['approve', 'r-gated', 'plan']);
+  assert.equal(approved.code, 2, approved.err);
+  for (const said of ['How?', 'Where?', 'nemia decide r-gated', '--answer']) assert.ok(approved.err.includes(said), approved.err);
 });

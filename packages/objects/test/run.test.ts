@@ -191,6 +191,7 @@ test("a step's tries decode as a sub-resource of their own, the current one last
         closeout: null,
         unreadable: null,
         answer: null,
+        asked: { questions: 2, toDo: 1 },
       },
     ],
   };

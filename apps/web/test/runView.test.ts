@@ -213,6 +213,7 @@ const tried = (n: number, current: boolean, summary: string) =>
     attempts: { count: 1, latest: null },
     check: null,
     closeout: closeout(summary),
+    asked: { questions: 0, toDo: 0 },
     unreadable: null,
     answer: null,
   }) satisfies RunObject.StepTry;

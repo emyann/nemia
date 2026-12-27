@@ -731,8 +731,16 @@
     },
     {
       "term": "Partial answer",
-      "meaning": "a run's or a step's read narrowed by its `keys`: the keys asked, and under `answer` those alone of what the whole read answers, each row of a list keeping the name that says which it is (`keysPicked`, `packages/objects/src/keys-asked.ts`).",
+      "meaning": "a run's or a step's read narrowed by its `keys`: the keys asked, and under `answer` those alone of what the whole read answers, each row of a list keeping the name that says which it is (`keysPicked`, `packages/objects/src/keys-asked.ts`), and a step's try keeping what it asks a person (`asked`) and the fields its closeout left out.",
       "type": "PartialAnswer"
+    },
+    {
+      "term": "What a try asks",
+      "meaning": "how many questions and things to do a try of a step asks a person, served as its `asked` whatever the read is narrowed to; null where it has not signed off, or its run's steps do not read (`tryAskedOf`, `packages/agent-orchestrator/src/resource/try-asked.ts`)."
+    },
+    {
+      "term": "Unanswered",
+      "meaning": "the questions a step asks that an act on it left with no answer, by title: an approval is refused over them, and another try, work sent back or a loop ended is taken and names them (`leftUnanswered`, `packages/agent-orchestrator/src/question/left-unanswered.ts`)."
     },
     {
       "term": "Artifacts part",

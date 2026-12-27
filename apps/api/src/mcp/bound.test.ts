@@ -15,12 +15,12 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Predicate, Schema } from 'effect';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { testEngine } from 'agent-runtime/testing';
 import { addFactoryAt, keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { CLI_VERBS, Informer, informerMemo, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
-import { Api } from 'objects';
+import { Api, CHECK_OUTPUT_PAGE } from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { ANSWER_BOUND, answerPartOf, PORT_PAGE } from './bound.ts';
 import { portTools } from './tools.ts';
@@ -390,6 +390,98 @@ test('a step transcript is asked the one count its call gives, halved past the b
     assert.equal(result.isError, undefined, 'answered once a page fits');
     assert.deepEqual(asked, sent, `${JSON.stringify(given)}: never a limit and a last together, which the read refuses`);
   }
+});
+
+/** Whether a JSON answer of the endpoint `endpoint` may hold the field `field`, a dotted path, read off the document of its schema. */
+const answerHolds = (endpoint: string, field: string) => {
+  const [group = '', name = ''] = endpoint.split('.');
+  const found = Object.values(Api.groups)
+    .filter((g) => g.identifier === group)
+    .flatMap((g) => Object.values(g.endpoints))
+    .find((e) => e.identifier === name);
+  assert.ok(found, `${endpoint} is an endpoint of the Api`);
+  return [...found.success].some((success) => {
+    const { schema, definitions } = Schema.toJsonSchemaDocument(success);
+    const whole = (at: unknown) =>
+      Predicate.isObject(at) && typeof at.$ref === 'string'
+        ? (definitions as Record<string, unknown>)[at.$ref.split('/').at(-1) ?? '']
+        : at;
+    const branches = (at: unknown) => {
+      const one = whole(at);
+      return Predicate.isObject(one) && Array.isArray(one.anyOf) ? one.anyOf.map(whole) : [one];
+    };
+    const under = (at: unknown, key: string) =>
+      branches(at).flatMap((one) =>
+        Predicate.isObject(one) && Predicate.isObject(one.properties) && key in one.properties
+          ? [(one.properties as Record<string, unknown>)[key]]
+          : [],
+      );
+    return field.split('.').reduce<unknown[]>((at, key) => at.flatMap((one) => under(one, key)), [schema]).length > 0;
+  });
+};
+
+/** A list answered as lines, planted beside the port's own tools, of which only `get` is one today. */
+const PLANTED_LIST = {
+  name: 'planted',
+  usage: '',
+  help: ['a planted list'],
+  class: 'read',
+  served: [{ endpoint: 'runs.listAll' }],
+} as const;
+
+/** The page the api answers of a read the port sends no `limit` of, by its endpoint. */
+const API_PAGES: Readonly<Record<string, number>> = { 'steps.checkOutput': CHECK_OUTPUT_PAGE.byDefault };
+
+/** An api that answers every read with a next page: a `Table` where one is asked for, else an empty object; `asked` keeps each `limit`. */
+const pagedApi = (asked: Array<string | null>) => ({
+  fetch: async (request: Request) => {
+    asked.push(new URL(request.url).searchParams.get('limit'));
+    const table = { kind: 'Table', apiVersion: 'nemia/v1', metadata: { continue: 'the-next' }, columnDefinitions: [], rows: [] };
+    return Response.json(request.headers.get('accept')?.includes('as=Table') ? table : {});
+  },
+});
+
+test('every tool says the one page a call with no limit is answered, and names the next by what its answer really holds', async () => {
+  const wrong: string[] = [];
+  const paged: string[] = [];
+  const asLines: string[] = [];
+  for (const tool of portTools([...TABLE, PLANTED_LIST], CLI_VERBS, Api)) {
+    if (!('limit' in tool.inputSchema.properties)) {
+      if (/metadata\.continue|\d+ at most unless/.test(tool.description)) wrong.push(`${tool.name} takes no limit and says a page`);
+      continue;
+    }
+    paged.push(tool.name);
+    const asked: Array<string | null> = [];
+    const args =
+      tool.kind === 'link' ? Object.fromEntries(tool.pathKeys.map((key) => [key, '1'])) : { resource: 'runs', allNamespaces: true };
+    const answer = await called(tool, args, new Request('http://127.0.0.1/mcp'), pagedApi(asked));
+    assert.equal(asked.length, 1, `${tool.name} asks the api once`);
+    const page = asked[0] ?? String(tool.kind === 'link' ? API_PAGES[tool.endpoint] : undefined);
+    const said = [...tool.description.matchAll(/(\d+) at most unless|limit=(\d+)|(\d+) where absent/g)].map((m) => m[1] ?? m[2] ?? m[3]);
+    if (said.length === 0 || said.some((count) => count !== page))
+      wrong.push(`${tool.name} says ${said.join(' and ') || 'no page'}, and is answered ${page}`);
+    const ways = [...tool.description.matchAll(/its answer's (\S+) as (\w+)/g)].map(([, field = '', key = '']) => ({ field, key }));
+    const fields = [...tool.description.matchAll(/its answer's (\S+)|a page's (next|before|cursor)\b|(metadata\.continue)/g)].map(
+      (m) => m[1] ?? m[2] ?? m[3] ?? '',
+    );
+    const last = tool.description.includes('its last line names as continue');
+    const [text] = answer.content;
+    if (answer.structuredContent === undefined && text?.type === 'text' && text.text.endsWith('the-next')) {
+      asLines.push(tool.name);
+      if (!last) wrong.push(`${tool.name} is answered as lines, and does not say its last line names the next page`);
+      for (const field of fields) wrong.push(`${tool.name} names ${field}, which the lines it answers have not`);
+      continue;
+    }
+    if (last) wrong.push(`${tool.name} names a last line, and is not answered as lines`);
+    if (fields.length === 0) wrong.push(`${tool.name} names no field for the next page`);
+    const endpoint = tool.kind === 'link' ? tool.endpoint : '';
+    for (const field of fields) if (!answerHolds(endpoint, field)) wrong.push(`${tool.name} names ${field}, which its answer has not`);
+    for (const { key } of ways) if (!(key in tool.inputSchema.properties)) wrong.push(`${tool.name} gives ${key}, which it does not take`);
+  }
+  assert.deepEqual(wrong, []);
+  assert.deepEqual(asLines.sort(), ['get', 'planted'], 'the tools answered as lines');
+  for (const name of ['audit', 'check-output', 'repo_lines', 'programs_log', 'daemon_log', 'step_transcript'])
+    assert.ok(paged.includes(name), `${name} is among the paged tools read`);
 });
 
 test('a write whose answer is past the bound is sent once, asking return=minimal, and answered as written, naming what it wrote', async () => {

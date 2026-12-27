@@ -72,7 +72,7 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   tool is a link of the command table (`served` on the entry, `toolsOf`), never added here, its words and input read once in `objects`
   for both of Nemia's seats (`toolWordsOf`, `toolDescriptionOf`), the hints alone the port's; a non-GET call always sends a JSON body, which
   the write guard asks for, and `Prefer: return=minimal` (`objects`' `RETURN_MINIMAL`). An answer fits what a host reads
-  (`src/mcp/bound.ts`): a link's `query` gives the defaults a call is sent with, a list is asked a page of `PORT_PAGE`, a `Table`
+  (`src/mcp/bound.ts`): a link's `query` gives the defaults a call is sent with, a list whose link gives no `limit` is asked a page of `PORT_PAGE`, a `Table`
   endpoint is asked for its Table and answered as its lines (`objects`' `tableLines`), and no answer passes `ANSWER_BOUND`: a read's
   page past it asked again shorter and any other read answered in parts (`answerFit`, `answerPartOf`): a note and a slice, each part within the bound and naming the `answerPart` of the next, which the port cuts from the answer fetched again (it keeps nothing), its digest refusing a part of an answer that changed, never cut; a file link read past the bound is served the same way by `fileRead` (`src/mcp/links.ts`), the token as `answerPart` in the URI's query, stripped before the api is called, and a file read at one commit of a repository (its answer has `content-location`) opens with a note of that commit (`commitNote`), its parts read on at it; a write is sent once and never refused for its
   answer's size, one past the bound answered as done, naming its kind, name, namespace and `resourceVersion` and the `get` that reads it

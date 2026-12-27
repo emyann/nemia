@@ -523,6 +523,44 @@ test("a skill's page says what it says, what it costs a turn, the agents of eith
   assert.equal((await pageOf('elsewhere', 'mine')).status, 422, 'an origin that is none of the four');
 });
 
+test("a skill's page answers the text of its SKILL.md as written, null where it is not read, and no list carries it", async () => {
+  const text = '---\n# Kept for the team.\ndescription: Says a thing.\nallowed-tools: Read\n---\n\nSay it.  \n\n';
+  const outside = scratch('nemia-api-skills-outside-');
+  skill(outside, 'linked', text);
+  skill(THEIRS, 'as-written', text);
+  fs.symlinkSync(path.join(outside, 'linked'), path.join(THEIRS, 'linked'));
+  try {
+    const objectOf = async (name: string) =>
+      (await (await app.request(`/api/namespaces/default/skills/${name}?origin=repo`)).json()) as SkillObject;
+    assert.equal((await objectOf('as-written')).status.source, text);
+    assert.equal((await objectOf('linked')).status.source, null, 'a link out of the repository is not followed');
+    const saved = await app.request('/api/skills/as-written', {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ metadata: { name: 'as-written' }, spec: { description: 'Says a thing.', body: 'Say it.' } }),
+    });
+    const made = (await saved.json()) as SkillObject;
+    assert.equal(made.status.source, fs.readFileSync(path.join(LIBRARY, 'as-written', 'SKILL.md'), 'utf8'), 'a save answers what it wrote');
+    const dry = await app.request('/api/skills/as-written?dryRun=All', {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({
+        metadata: { resourceVersion: made.metadata.resourceVersion },
+        spec: { description: 'Says a thing.', body: 'Say another.' },
+      }),
+    });
+    assert.match(String(((await dry.json()) as SkillObject).status.source), /Say another\./, 'a dry run answers what it would write');
+    const list = (await (await app.request('/api/namespaces/default/skills')).json()) as { items: SkillObject[] };
+    assert.deepEqual(
+      list.items.filter((one) => 'source' in one.status),
+      [],
+    );
+  } finally {
+    for (const dir of [path.join(THEIRS, 'as-written'), path.join(THEIRS, 'linked'), path.join(LIBRARY, 'as-written')])
+      fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("each skill says where it is held: the repository's, yours and Nemia's", async () => {
   const items = async (from: string) =>
     ((await (await app.request(`/api/namespaces/default/skills?origin=${from}`)).json()) as { items: SkillObject[] }).items;

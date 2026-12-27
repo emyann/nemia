@@ -17,6 +17,7 @@ const skill = {
   status: {
     origin: 'builtin',
     dir: '/pkg/skills/git',
+    source: '---\ntitle: Git\n---\nCommit.\n',
     entry: { id: 'git', name: 'Git', description: 'Keep your work.', tags: ['git'] },
     error: null,
     preload: false,
@@ -33,7 +34,7 @@ const skill = {
 const unread = {
   ...skill,
   spec: { body: 'Commit.' },
-  status: { ...skill.status, origin: 'factory', entry: null, error: 'no description' },
+  status: { ...skill.status, origin: 'factory', source: null, entry: null, error: 'no description' },
 };
 
 test("the Api's get answers a skill and its list a page of them, every key kept, absent keys left absent; another kind refused", () => {

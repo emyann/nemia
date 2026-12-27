@@ -56,6 +56,7 @@ const detail = (fields: Partial<SkillDetail> = {}) =>
       body: 'Write it.\n',
     },
     body: 'Write it.\n',
+    source: 'Write it.\n',
     users: [],
     copyHint: null,
     installed: null,

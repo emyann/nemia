@@ -3,7 +3,7 @@
  * `mcpServerTable`, `proposalTable`), Kubernetes' server-side printing of a list (`objects`' `Table`), as `runTable` gives the runs':
  * the columns `nemia <verb>` prints of each kind — what a person scans by default at priority 0, the rest when asked wide — a row per item
  * of the page in its order, its cells in the columns' order, and the item's metadata beside them (`PartialObjectMetadata`), never the
- * whole item: an agent's instructions and source, a skill's body and a proposal's objects are what a table leaves out. Every cell is one
+ * whole item: an agent's instructions and source, a skill's body and source, and a proposal's objects are what a table leaves out. Every cell is one
  * line of text read off the served object, a text of several lines cut at its first break, and none is `''`, never null; a `boolean` or
  * `integer` column's cells are a boolean or a number. The api answers it to a list asked for a `Table` (`TABLE_ACCEPT`), and
  * `tableLines` prints it for the client and the MCP port alike. Pure.

@@ -162,6 +162,14 @@ export const skillDetail: SkillDetail = {
     body: 'Read the change, then write its notes.\n',
   },
   body: 'Read the change, then write its notes.\n',
+  source: `---
+title: Write a note
+description: Writes the notes of a change.
+tags: [notes]
+examples: [Write the notes of this change.]
+---
+Read the change, then write its notes.
+`,
   users: [{ from: 'user', name: 'scribe' }],
   copyHint: null,
   installed: null,

@@ -726,15 +726,17 @@ const keptRunOf = (spec: HarnessSpec, root: string) =>
 
 /**
  * A detached runner's `transcript`, for a spec that keeps one: read from the harness's own record, found by the run's `nativeId`
- * off its own run file; a name with no run file is taken for that id itself.
+ * off its own run file; a name with no run file is taken for that id itself, its folders read off the run file of `name`, the
+ * session's, where the caller gives it.
  */
 const transcriptOf = (spec: HarnessSpec, root: string, reader: NonNullable<HarnessSpec['transcript']>) =>
-  ((sessionId, after) =>
+  ((sessionId, after, name) =>
     Effect.tryPromise({
       try: async () => {
         const hit = runNamed(spec, root, sessionId);
         const nativeId = hit ? hit.run.nativeId : sessionId;
-        return readTranscript(nativeId ? reader.file(nativeId, hit?.run) : undefined, after, reader.events);
+        const kept = hit ?? (name === undefined ? undefined : runNamed(spec, root, name));
+        return readTranscript(nativeId ? reader.file(nativeId, kept?.run) : undefined, after, reader.events);
       },
       catch: (cause) =>
         new RunnerError({ verb: 'transcript', message: `${spec.name}: ${cause instanceof Error ? cause.message : String(cause)}` }),
@@ -876,7 +878,8 @@ const runFileOps = (spec: HarnessSpec, root: string, dir: string) => ({
  * - `transcript` (a spec with `transcript`): the conversation, from the harness's own record, found by the harness's own
  *   id — the run's `nativeId`, which the worker reads off the harness's start event, so until it has printed one there is
  *   nothing to read. A name with no run file is taken for that id itself: the id an attempt's end was recorded with,
- *   which is what the engine asks by once the run file is gone.
+ *   which is what the engine asks by once the attempt has ended, giving the session's name beside it, whose run file says the
+ *   folders the record is in.
  * - `say` (a spec with `input`, `sayTo`): words for a running session, appended to its inbox as the line its harness reads,
  *   for its worker to write on. Its own run file alone is read, as `find` reads it. Appended is not read: the worker writes a
  *   line on within a second, and one appended in the second before the harness's closing line is never written on.

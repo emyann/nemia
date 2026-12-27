@@ -144,6 +144,50 @@ heldTask('t-held', []);
 heldTask('t-closed', [{ kind: 'closed', at: at(20) }]);
 heldTask('t-answered', [{ kind: 'input', at: at(20), text: 'Warm colours.' }]);
 
+/**
+ * A finished run of a named factory in folders: `setup` and `try`, which works in the folder `setup` made. Each session's record is in the
+ * factory's harness folder, under the project of the folder both ran in, as its run file in the engine's store says.
+ */
+const FOLDER_RUN = 'f-trial';
+const setupFolder = path.join(root, 'runs', FOLDER_RUN, 'work', 'setup');
+const factoryHarness = path.join(root, 'factories', 'trial', 'harness', 'claude');
+plantRun(
+  root,
+  FOLDER_RUN,
+  JSON.stringify({
+    id: FOLDER_RUN,
+    place: { kind: 'folder' },
+    factory: 'trial',
+    workspace: path.join(root, 'runs', FOLDER_RUN, 'work'),
+    brief: 'Try it.',
+    workflowDir: path.join(root, 'no-such-workflow'),
+    createdAt: at(0),
+    stepsFiles: keepSteps(root, [
+      { name: 'setup', after: [], body: 'Set it up.', harness: 'claude', workspace: 'folder' },
+      { name: 'try', after: ['setup'], body: 'Try it.', harness: 'claude', workspace: 'folder' },
+    ]),
+    steps: { setup: { taskId: 't-setup', workspace: setupFolder }, try: { taskId: 't-try', workspace: setupFolder } },
+  }),
+);
+for (const taskId of ['t-setup', 't-try']) {
+  const sessionId = randomUUID();
+  const project = path.join(factoryHarness, 'projects', setupFolder.replace(/[^A-Za-z0-9]/g, '-'));
+  fs.mkdirSync(project, { recursive: true });
+  fs.writeFileSync(path.join(project, `${sessionId}.jsonl`), jsonl(conversation(sessionId)));
+  journal(taskId, [
+    { ...filed, cwd: setupFolder, config: { harnessFolder: factoryHarness } },
+    ...started.slice(1),
+    ...ending(taskId, sessionId),
+  ]);
+  const runs = path.join(root, 'engine', 'runs', 'claude');
+  fs.mkdirSync(runs, { recursive: true });
+  const run = { name: `ae/${taskId}/1`, state: 'done', exitCode: 0, pid: 999_999, logFile: '/dev/null', nativeId: sessionId };
+  fs.writeFileSync(
+    path.join(runs, `ae_${taskId.replaceAll('-', '_')}_1.json`),
+    JSON.stringify({ ...run, startedAt: at(0), heartbeatAt: at(9), harnessFolder: factoryHarness }),
+  );
+}
+
 const url = (step: string, query = '') => `/api/runs/${RUN}/steps/${step}/transcript${query}`;
 const streamUrl = (step: string, query = '') => `/api/runs/${RUN}/steps/${step}/transcript/stream${query}`;
 
@@ -254,6 +298,13 @@ describe("A person reads a step's conversation through its task's life: nothing 
       );
     },
   );
+  s.test("a finished step of a folder run is read from its factory's harness folder, one that inherits another's folder too", async () => {
+    for (const step of ['setup', 'try']) {
+      const res = await app.request(`/api/runs/${FOLDER_RUN}/steps/${step}/transcript`);
+      assert.equal(res.status, 200, step);
+      assert.equal(((await res.json()) as StepTranscript).events.length, 8, step);
+    }
+  });
   s.test(
     'a held step that signed waits on a person, and nothing of it runs: its conversation is read, not live but open — and its stream, followed for its next turn, sends it and stays open',
     async () => {

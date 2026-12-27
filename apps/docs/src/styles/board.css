@@ -138,7 +138,7 @@ h1,
 
 :is(.board, .board-top) img {
   width: 100%;
-  min-width: 40rem;
+  min-width: 39rem;
 }
 
 /* One cut at the height a page gives it, in pixels of the picture: under the first two lists of the run list where it gives none. */

@@ -190,6 +190,8 @@
         "$TURBO_ROOT$/packages/**",
         "!$TURBO_ROOT$/packages/*/.turbo/**",
         "$TURBO_ROOT$/docs/**",
+        "$TURBO_ROOT$/.github/workflows/pages.yml",
+        "$TURBO_ROOT$/turbo.json",
         "$TURBO_ROOT$/README.md",
         "$TURBO_ROOT$/CLAUDE.md"
       ]

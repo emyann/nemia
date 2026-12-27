@@ -63,9 +63,16 @@ type KeySaid = { readonly key: string; readonly words: string };
 type ToolTask = AskedAgainTask | (FollowedTask & { readonly path: string; readonly pathKey: string });
 
 /**
+ * A way to another page of a read: the `field` of its answer that names the page, a dotted path from its root, the `key` of its query
+ * that takes it, and which way it reads (`way`).
+ */
+type PageWay = { readonly field: string; readonly key: string; readonly way: 'on' | 'back' };
+
+/**
  * The words of a tool that calls one endpoint: its name, the entry whose link it is, the endpoint it calls, its method and path, the keys
- * that fill the path and the query, its input, whether it answers a `Table`, the defaults its link sends, what the endpoint says it does
- * (`said`), each key of its input that says what it takes, and how it answers as an MCP task (`task`, null where its link says none).
+ * that fill the path and the query, its input, whether it answers a `Table`, the ways to its other pages (`pages`, none for a read that
+ * takes no `limit`), the defaults its link sends, what the endpoint says it does (`said`), each key of its input that says what it takes,
+ * and how it answers as an MCP task (`task`, null where its link says none).
  */
 export type LinkWords = {
   readonly kind: 'link';
@@ -78,6 +85,7 @@ export type LinkWords = {
   readonly queryKeys: readonly string[];
   readonly inputSchema: ToolInput;
   readonly table: boolean;
+  readonly pages: readonly PageWay[];
   readonly defaults: Readonly<Record<string, string>>;
   readonly said: string;
   readonly keys: readonly KeySaid[];
@@ -146,6 +154,10 @@ const methodOf = (endpoint: string, method: string) => {
   return found;
 };
 
+/** Whether `value` is a record: of JSON Schemas, as a document writes one, or of an Effect Schema's own parts, as it is reflected. */
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  (typeof value === 'object' || typeof value === 'function') && value !== null;
+
 /**
  * Whether a success of an endpoint is `Table`, or a union holding it among its members: read through the schema the endpoint carries it
  * on (its status or headers), as `HttpApiEndpoint` keeps each success.
@@ -162,11 +174,40 @@ const printsTable = (success: Schema.Top) => {
   );
 };
 
+/** The ways a paged read of the `Api` names another page: a list's token, a log's positions either way, a conversation's cursor. */
+const PAGE_WAYS: readonly PageWay[] = [
+  { field: 'metadata.continue', key: 'continue', way: 'on' },
+  { field: 'next', key: 'from', way: 'on' },
+  { field: 'cursor', key: 'after', way: 'on' },
+  { field: 'before', key: 'before', way: 'back' },
+];
+
+/** The schemas the field `key` of `schema` may be, a union's members each read, through the schema a success carries its own on. */
+const fieldIn = (schema: unknown, key: string) => {
+  const inner = isRecord(schema) && 'schema' in schema ? schema.schema : schema;
+  const members = isRecord(inner) && Array.isArray(inner.members) ? inner.members : [inner];
+  return members.flatMap((member: unknown) => {
+    const fields = isRecord(member) ? member.fields : undefined;
+    return isRecord(fields) && fields[key] !== undefined ? [fields[key]] : [];
+  });
+};
+
+/**
+ * The ways to another page `endpoint` really has: each of `PAGE_WAYS` whose key its query takes and whose field its answer holds, for a
+ * read that takes a `limit`.
+ */
+const pagesOf = (endpoint: EndpointShape, queryKeys: readonly string[]) =>
+  queryKeys.includes('limit')
+    ? PAGE_WAYS.filter(
+        ({ field, key }) =>
+          queryKeys.includes(key) &&
+          field.split('.').reduce<readonly unknown[]>((at, name) => at.flatMap((schema) => fieldIn(schema, name)), [...endpoint.success])
+            .length > 0,
+      )
+    : [];
+
 /** A JSON Schema's object part: its keys and those it requires, resolved through a root `$ref` into `definitions`. */
 type ObjectPart = { readonly properties: Record<string, JsonSchema>; readonly required: readonly string[] };
-
-/** Whether `value` is a record of JSON Schemas, as a document writes one. */
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === 'object' && value !== null;
 
 /** `schema` with a root `$ref` into `definitions` taken to what it refers to. */
 function resolved(schema: JsonSchema, definitions: Readonly<Record<string, unknown>>) {
@@ -350,6 +391,7 @@ function wordsOfLink(link: LinkedTool, endpoint: DescribedEndpoint, endpoints: E
     path: endpoint.path,
     ...input,
     table: [...endpoint.success].some(printsTable),
+    pages: pagesOf(endpoint, input.queryKeys),
     defaults: defaultsOf(link.tool, link.query, input.queryKeys),
     said: endpointSaid(link.endpoint, endpoint),
     keys: keysSaid(input.inputSchema),
@@ -574,24 +616,41 @@ const portPaged = (endpoint: ApiEndpointName) => {
   return shape === undefined || shape === 'page' || shape === 'cursor';
 };
 
+/** What names the next page of a list answered as its lines (`Table`), whose `metadata` no line shows. */
+const LAST_LINE_TOKEN = 'the token its last line names';
+
 /** How the port answers a general tool, where it says anything beyond what the endpoint it finds does. */
 const generalAnswers = (verb: GeneralVerb) =>
   verb === 'get'
     ? [
         'Answers a line per item, as `get -o wide` prints them.',
-        `Answers ${PORT_PAGE} at most unless limit is given; a last line or metadata.continue names the token for the next page.`,
+        `Answers ${PORT_PAGE} at most unless limit is given; to read on, give ${LAST_LINE_TOKEN} as continue.`,
       ]
     : [];
 
 /**
+ * How the port pages `tool`: the page a call that gives no count is answered, its link's own `limit` or else `PORT_PAGE`, then each way to
+ * another page by the field of the answer that names it, a `Table`'s in its last line, since it is answered as lines. A read that takes a
+ * `last` is sent no `limit` beside it.
+ */
+const pageSaid = (tool: LinkWords) => {
+  const counts = tool.queryKeys.includes('last') ? 'limit or last' : 'limit';
+  const ways = tool.pages.map(
+    ({ field, key, way }) => `to read ${way}, give ${tool.table ? LAST_LINE_TOKEN : `its answer's ${field}`} as ${key}`,
+  );
+  return [`Answers ${tool.defaults.limit ?? PORT_PAGE} at most unless ${counts} is given`, ...ways].join('; ').concat('.');
+};
+
+/**
  * A tool's description in its parts: its verb's help, what its endpoint says it does, how the CLI says it, the endpoint it calls, what each
  * key of its input says it takes (since the help is the command line's and its forms are not the input's), and how the port answers it — a
- * `Table` as its lines, a page of `PORT_PAGE` where a call gives no `limit` of a read the port pages (`portPaged`), and each default its
- * link sends.
+ * `Table` as its lines, the page and the ways to the others of a read the port pages (`portPaged`, `pageSaid`), and each default its link
+ * sends that no line said.
  * @param verb The verb the tool is a link of.
  * @param tool The tool's words (`toolWordsOf`).
  */
 export function toolLinesOf(verb: Pick<ToolVerb, 'name' | 'usage' | 'help'>, tool: ToolWords) {
+  const paged = tool.kind === 'link' && tool.queryKeys.includes('limit') && portPaged(tool.endpoint);
   return {
     help: verb.help,
     said: tool.said,
@@ -608,12 +667,10 @@ export function toolLinesOf(verb: Pick<ToolVerb, 'name' | 'usage' | 'help'>, too
         ? generalAnswers(tool.verb)
         : [
             ...(tool.table ? [`Answers a line per item, as \`${verb.name} -o wide\` prints them.`] : []),
-            ...(tool.queryKeys.includes('limit') && portPaged(tool.endpoint)
-              ? [`Answers ${PORT_PAGE} at most unless limit is given; a last line or metadata.continue names the token for the next page.`]
-              : []),
-            ...Object.entries(tool.defaults).map(
-              ([key, value]) => `Sends ${key}=${value} where the call gives no ${key}: give it to ask otherwise.`,
-            ),
+            ...(paged ? [pageSaid(tool)] : []),
+            ...Object.entries(tool.defaults)
+              .filter(([key]) => !(paged && key === 'limit'))
+              .map(([key, value]) => `Sends ${key}=${value} where the call gives no ${key}: give it to ask otherwise.`),
           ],
   };
 }

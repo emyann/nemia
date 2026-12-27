@@ -9,12 +9,12 @@
  * api serves as its bytes as a `resource_link` to it, never its bytes (links.ts); anything else is the tool's error, in the api's own
  * words, then its ways out as the tools to call (`fixesText`, fixes.ts).
  *
- * What a host reads is held here (`bound.ts`): a list is asked a page of `PORT_PAGE` where a call gives no `limit`, with the defaults its
- * link sends (`PortTool.defaults`); a list that answers a `Table` is asked for it and answered as its lines, printed by `objects`'
- * `tableLines` as `nemia` prints them, the token of the next page on a last line; and no answer passes `ANSWER_BOUND`: a read's page past
- * it is asked again shorter, and any other read past it answered in parts (`answerFit`, `answerPartOf`), never cut. A write asks its answer
- * without its files' content (`Prefer: return=minimal`), is sent once, and past the bound is answered as done, naming what it wrote
- * (`writtenPastTheBound`); its dry run writes nothing, and is answered as a read is.
+ * What a host reads is held here (`bound.ts`): a call is sent the defaults its link sends (`PortTool.defaults`), and a list a page of
+ * `PORT_PAGE` where neither gives a `limit`; a list that answers a `Table` is asked for it and answered as its lines, printed by
+ * `objects`' `tableLines` as `nemia` prints them, the token of the next page on a last line; and no answer passes `ANSWER_BOUND`: a
+ * read's page past it is asked again shorter, and any other read past it answered in parts (`answerFit`, `answerPartOf`), never cut. A
+ * write asks its answer without its files' content (`Prefer: return=minimal`), is sent once, and past the bound is answered as done,
+ * naming what it wrote (`writtenPastTheBound`); its dry run writes nothing, and is answered as a read is.
  *
  * The feed is offered as resources too, its views' templates read off the `Api` (resources.ts): in the modern era the server
  * declares `resources.subscribe`, and a `subscriptions/listen` naming views is held here (`listened`) while the SDK's own listen router
@@ -190,14 +190,14 @@ function requestOf(tool: CalledTool, args: Readonly<Record<string, unknown>>, fr
 
 /**
  * The arguments a call of `tool` with `args` is sent with: each default its link sends (`defaults`) for a key the call leaves out, and a
- * page of `PORT_PAGE` where its endpoint takes `limit` and the call gives none, nor a `last` of a read from a cursor, which takes one
- * of the two alone.
+ * page of `PORT_PAGE` where its endpoint takes `limit` and neither the call nor the link gives one, nor a `last` of a read from a cursor,
+ * which takes one of the two alone.
  * @param tool The tool called: its link's defaults and its endpoint's keys.
  * @param args The call's arguments, by key.
  */
 function argsSent(tool: CalledTool, args: Readonly<Record<string, unknown>>) {
-  const absent = (key: string) => args[key] === undefined || args[key] === null;
   const sent: Record<string, unknown> = { ...args };
+  const absent = (key: string) => sent[key] === undefined || sent[key] === null;
   for (const [key, value] of Object.entries(tool.defaults)) if (absent(key)) sent[key] = value;
   if (tool.queryKeys.includes('limit') && absent('limit') && countKeyOf(tool, sent) === 'limit') sent.limit = PORT_PAGE;
   return sent;

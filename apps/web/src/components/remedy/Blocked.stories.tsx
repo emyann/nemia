@@ -131,7 +131,11 @@ export const Pressed: Story = {
   play: async ({ canvasElement }) => {
     const part = at(canvasElement, 'narrow');
     await picked(part, 'work=fix');
-    await waitFor(() => expect(part.getByText(/label runs.* work=fix$/)).toBeVisible());
+    await waitFor(() =>
+      expect([...canvasElement.querySelectorAll('[data-width="narrow"] [data-run-id]')].map((line) => line.textContent)).toContainEqual(
+        expect.stringMatching(/label runs.* work=fix$/),
+      ),
+    );
     await pressed(part, SET);
     await waitFor(() => expect(done.count).toBe(1));
     await expect(sent).toEqual(LABEL_THEN_CHECK);

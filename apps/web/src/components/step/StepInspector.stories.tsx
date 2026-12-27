@@ -63,7 +63,7 @@ export const Running: Story = {
     await expect(viewDrawn(canvasElement)).toBe('state');
     await expect(canvas.queryAllByRole('radio', { checked: true })).toHaveLength(0);
     await expect(canvas.getAllByRole('link', { name: 'Open the session' })).toHaveLength(1);
-    await expect(canvas.getAllByText(/^running\b/i)).toHaveLength(1);
+    await expect(canvas.getAllByText(canvasElement.querySelector('[data-step-tag]')!.textContent)).toHaveLength(1);
     await panelFits(canvasElement);
   },
 };

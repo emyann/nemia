@@ -481,7 +481,9 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   the main view and its one press is in the side section. The panel beside a run (`StepInspector`, in `StepBar`) is the same regions in one
   column, both over `step/whole/useWhole.ts`: its chip is its own state, keyed by run and step, never the address's, so each region is
   handed where a press on a view leads (`ChipWay`, `step/whole/ToChip.tsx`), links on the page and a press in the panel, and what opens
-  the step's page at a field it cut (`opens`), null on the page. A condition and a wait have a chip of their own first (`nodeChipsOf`), `route` or
+  the step's page at a field it cut (`opens`), null on the page. A step's state is said once, by its head: the main view draws only what the
+  head does not say (`newsOf`, `lib/stepNews.ts`), and no band where that is nothing; the way to the session is the side section's one
+  press. An answer the api took changes the tag and the edge at once, before the next read, on the page and in the panel (`step/useAnswered.ts`). A condition and a wait have a chip of their own first (`nodeChipsOf`), `route` or
   `conditions`, read from the graph and the served checks by `lib/nodeFacts.ts` (proved by `contracts/node-facts.contract.ts`), never from
   a message, and drawn by `catalog/RouteTaken.tsx` and `catalog/Conditions.tsx` on `catalog/Columns.tsx`. A `Composer` whose `onSend` returns
   a promise holds the words, read-only, until it settles, and keeps them where it is refused; hers returns none, so Enter sends on, and
@@ -743,7 +745,7 @@ e2e page*.
 
 - A recipe for the whole board is given to the kit in `MotionRoot` (`RECIPES`, `look/Moving.tsx`, by the kit's `RecipesProvider`), which
   the root route and every story's stage hold. `ChoiceGroup` alone gives its own, `choiceRecipe` (`look/choice.recipe.ts`), to its buttons
-  by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`) and every switch (`look/switch.recipe.ts`), and holds a table's and a grid list's rows
+  by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`) and every switch (`look/switch.recipe.ts`), turns a fold's chevron by its own fold alone (the kit's turns by any open fold around it), and holds a table's and a grid list's rows
   still, since the kit travels them to another order; a tree's rows travel, and a level that closes keeps them, `inert`, for 200 ms.
 - The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is the kit's own value: `DESIGN.md`'s reference block
   does not write it, and `test/motion.test.ts` refuses any other curve of the theme that overshoots. On the board only a `ChipGroup`'s

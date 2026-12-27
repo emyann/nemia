@@ -71,7 +71,7 @@ export const WithRounds: Story = {
 /** The same in a phone's column. */
 export const WithRoundsNarrow: Story = { ...WithRounds, args: { place: 'rounds', width: 360 } };
 
-/** A step at work: nothing handed out yet, its state said once, in its tag, the way to its session once, and no band where nothing is said. */
+/** A step at work: nothing handed out yet, its state said once, in its tag, the way to its session once and what the session last said beneath. */
 export const Running: Story = {
   args: { place: 'running' },
   parameters: { at: stepAt('implement') },
@@ -80,8 +80,8 @@ export const Running: Story = {
     await expect(canvas.getAllByRole('link', { name: 'Open the session' }).map((link) => link.getAttribute('href'))).toEqual([
       `${stepAt('implement')}/session`,
     ]);
-    await expect(canvas.getAllByText(/^running\b/i)).toHaveLength(1);
-    await expect(canvasElement.querySelector('[data-step-main]')).not.toBeVisible();
+    await expect(canvas.getAllByText(canvasElement.querySelector('[data-step-tag]')!.textContent)).toHaveLength(1);
+    await expect(canvasElement.querySelector('[data-state-word]')).toBeNull();
     await expect(tilesWithin(canvasElement)).toBe(true);
     await expect(canvas.queryAllByRole('radio', { checked: true })).toHaveLength(0);
     await fits(canvasElement);

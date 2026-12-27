@@ -131,7 +131,7 @@ export const AcceptAllSent: Story = {
     await left(canvasElement, 0);
     await saysPress(canvasElement, 'Approve');
     await userEvent.click(pressIn(canvasElement));
-    await taken(canvasElement, /approved try 1/);
+    await taken(canvasElement, /approved, try 1/);
     await expect(gateSent.approve).toEqual({
       files: [OWED.home, OWED.font].map(({ path, content }) => ({ path, content, answer: 'accept' })),
     });

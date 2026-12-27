@@ -2698,6 +2698,13 @@ describe("a step's files: a closeout's files with where they are served, each se
         'a file in a folder under the directory is served by its path, encoded whole',
       );
 
+      const small = await app.request(`${base}/shot.png?as=thumbnail`);
+      assert.deepEqual(
+        [small.status, small.headers.get('content-type'), small.headers.get('cache-control')],
+        [200, 'image/webp', 'no-store'],
+        'a picture asked as a thumbnail is a WebP, read again on each request',
+      );
+
       const refused = {
         'a path that climbs out': '..%2Foutside.png',
         'a path that climbs out from a folder': 'sub%2F..%2F..%2Foutside.png',

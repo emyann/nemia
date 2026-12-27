@@ -5,7 +5,7 @@
  * SKILL.md and its folder's other text files (`skillSpecOf`); a Hire the wiring's value for its step; the Factory its rules and its
  * instruction. One reading each with what the tree holds now (`currentOf`), so the proposal reads as a change of only what was chosen.
  * Its removal (`undefined`) where the composition leaves the owner no file — a Workflow, an Agent — or a Hire fired. Refused `Invalid`,
- * the choices kept: a composition that does not read; a workflow left with files but no step; and the removal of what no proposal
+ * the choice not recorded: a composition that does not read; a workflow left with files but no step; and the removal of what no proposal
  * removes, a Skill, the rules or the instruction. Pure.
  */
 import { chooseFixes } from '../../fixes/index.ts';
@@ -52,7 +52,7 @@ const under = (texts: Texts, prefix: string, direct: boolean) =>
 export type OwnerAsked = { readonly factory: string; readonly owner: ResolutionOwner; readonly conflicts: readonly string[] };
 
 /**
- * Choices that compose nothing to propose, refused: why, the choice kept, and the sides that settle it, or the hires to fire.
+ * Choices that compose nothing to propose, refused: why, the choice not recorded, and the sides that settle it, or the hires to fire.
  * @param asked What is proposed.
  * @param why What the choices compose that no proposal carries.
  * @param sides The sides of a conflict to choose again.
@@ -61,7 +61,7 @@ export type OwnerAsked = { readonly factory: string; readonly owner: ResolutionO
 const uncomposed = (asked: OwnerAsked, why: string, sides: Parameters<typeof chooseFixes>[2], hires: readonly string[] = []) => {
   const { factory, owner, conflicts } = asked;
   return new Invalid({
-    message: `${why} Nothing was proposed; your choice is kept.`,
+    message: `${why} Nothing was proposed, and this choice was not recorded.`,
     details: {
       kind: 'Factory',
       name: factory,

@@ -14,6 +14,7 @@
  * YAML with every value the same, byte for byte. A block in neither form is refused, naming its line and the fix.
  */
 import { Document, isMap, isScalar, isSeq, LineCounter, parseDocument, Scalar, stringify, YAMLSeq, type Node, type Pair } from 'yaml';
+import { NODE_KEY_FORM } from 'objects';
 import { firstPiece } from '../piece/piece.ts';
 import { LIST_KEYS, refuse, NODE_KEYS, splitFrontmatter, WorkflowError } from '../step/step.ts';
 
@@ -48,6 +49,19 @@ const FORMER_LINE = /^[A-Za-z_][\w.-]*[ \t]*:/;
  * role that answers it (`gate: true` stays the text).
  */
 export const MAP_KEYS: readonly string[] = ['routes', 'route', 'checkFailurePolicy', 'checks', 'gate'];
+
+/** The forms a Workflow's spec carries as a number, a flag or a map: a key of any other form is text, or names. */
+const VALUE_FORMS: readonly string[] = ['flag', 'count', 'dollars', 'tokens', 'gate'];
+
+/**
+ * Whether `key` is a step's key whose value is text or a list of names (objects' `NODE_KEY_FORM`), so a word YAML's core schema reads as
+ * a boolean, a number or null, `run: "true"`, is that word: written quoted (`writtenPair`), and read so into a spec (`workflowSpecOf`).
+ * @param key The key, as a file writes it.
+ */
+export const isTextKey = (key: string) => {
+  const form = (NODE_KEY_FORM as Readonly<Record<string, string>>)[key];
+  return form !== undefined && !VALUE_FORMS.includes(form);
+};
 
 const ONE_VALUE: readonly string[] = NODE_KEYS.filter((key) => !LIST_KEYS.includes(key) && !MAP_KEYS.includes(key));
 
@@ -330,6 +344,9 @@ function readsBack(text: string, key: string, value: FrontmatterValue) {
   return only !== undefined && only.key === key && same(only.value, value);
 }
 
+/** Whether YAML's core schema reads the value of `key` in `text`, a plain word, as a boolean, a number or null. */
+const coreWord = (text: string, key: string) => typeof (frontmatterValues(text) as Readonly<Record<string, unknown>>)[key] !== 'string';
+
 /** The one entry of a block read as YAML, or undefined for a block that did not read, or holds more or fewer. */
 function onlyEntry(read: Frontmatter | null) {
   if (read === null || read.entries.length !== 1) return undefined;
@@ -342,13 +359,15 @@ const same = (a: FrontmatterValue, b: FrontmatterValue) => JSON.stringify(a) ===
 /**
  * `key: value` as YAML, the lines it takes: plain where a plain value reads back the same, quoted where it would not, and a literal block
  * (`|-`) for a value with a line break, or one longer than `BLOCK_PAST` that cannot be plain. Each is read back, and written in double
- * quotes, which hold anything, where the first form would read otherwise.
+ * quotes, which hold anything, where the first form would read otherwise, or where YAML's core schema reads the plain word of a text key
+ * (`isTextKey`) as no string.
  */
 function writtenPair(key: string, value: FrontmatterValue) {
   const first = pairText(key, value);
   if (typeof value === 'string') {
     const plain = first === `${key}: ${value}\n`;
     const block = value.includes('\n') || (!plain && value.length > BLOCK_PAST) ? pairText(key, value, 'BLOCK_LITERAL') : first;
+    if (plain && isTextKey(key) && coreWord(first, key)) return pairText(key, value, 'QUOTE_DOUBLE');
     if (readsBack(block, key, value)) return block;
     if (readsBack(first, key, value)) return first;
   } else if (readsBack(first, key, value)) return first;

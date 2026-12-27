@@ -218,8 +218,8 @@ factory's status gives one line that proposes the object again, and asks you aga
 chose. Resolving an agent's removal also fires the hires of that agent, in the same proposal.
 
 When an upgrade turns a step into a wait node, any key of yours on that step that a wait node can't take (`disallowedTools`, `budget`
-and so on) shows up in `nemia factory upgrade --dry-run` as a conflict, with the reason, so you settle it before you approve anything. A choice that would remove a skill, the rules, or the instruction file (which no proposal can remove) is rejected, and the
-choice is kept: keep the existing version with `--ours`, or provide a file.
+and so on) shows up in `nemia factory upgrade --dry-run` as a conflict, with the reason, so you settle it before you approve anything. A choice that would remove a skill, the rules, or the instruction file (which no proposal can remove) is rejected, and
+not recorded: keep the existing version with `--ours`, or provide a file.
 
 Every other conflict is settled by your choice alone. That covers the factory file's other keys (its revisions policy is your
 setting) or the whole file, a file nested deeper in a workflow's folder, and a file that isn't text. A carried file, in the tree's

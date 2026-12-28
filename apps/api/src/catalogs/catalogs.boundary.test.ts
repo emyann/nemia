@@ -241,7 +241,8 @@ test('a label set on a catalog moves the skills installed from it: a watch of th
       { everyMs: 20 },
     );
     const sent = events.find((e) => e.type === 'MODIFIED' && e.object.metadata.name === 'wipe');
-    assert.ok(Number(sent?.object.metadata.resourceVersion) > Number(before.metadata.resourceVersion), 'at a revision past the one read');
+    assert.ok(sent?.type === 'MODIFIED');
+    assert.ok(Number(sent.object.metadata.resourceVersion) > Number(before.metadata.resourceVersion), 'at a revision past the one read');
   } finally {
     gone.abort();
     await reader.cancel().catch(() => undefined);

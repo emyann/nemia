@@ -5,7 +5,8 @@
  * feed's end (`metadata.resourceVersion`), then `?watch=true&resourceVersion=` from it, which sends no state. Each Event ADDED is kept,
  * the newest `PORT_PAGE`, and told to the SDK's listen streams as `notifications/resources/updated` for the URI (`told`, the handler's
  * `notify.resourceUpdated`). A watch that ends is asked again from the last position it sent, from the feed's end where that is gone
- * (410); one refused otherwise (401, 403, 404, 422) closes the view and every stream that holds it, never asked again.
+ * (410); one refused otherwise (401, 403, 404, 422) closes the view and every stream that holds it, never asked again. An ERROR that ends
+ * a watch is read by its Status's code as the same refusal of the request, but one of 500 or more, a watch that broke, is asked again.
  *
  * Every holder's own token is judged as it holds (the page of one, asked with it), so a stream is opened for a caller the list answers.
  */
@@ -90,21 +91,29 @@ async function* dataOf(body: ReadableStream<Uint8Array>) {
   }
 }
 
-/** One watch of `followed` from where it was read to, through to its end: each Event kept and told, each position taken. */
+/** What the api refused a watch with: its HTTP status, as it was `opened` or, once it was open, by the ERROR that ended it. */
+type Refused = { readonly code: number; readonly when: 'opening' | 'open' };
+
+/**
+ * One watch of `followed` from where it was read to, through to its end: each Event kept and told, each position taken. Answers what the
+ * api refused it with, or none where it ended by itself.
+ */
 async function watchOnce(app: Fetching, followed: Followed, from: Request, told: (uri: string) => void) {
   const asked = pathOf(followed.view, { watch: 'true', ...(followed.at === undefined ? {} : { resourceVersion: followed.at }) });
   const res = await app.fetch(new Request(new URL(asked, from.url), { headers: headersOf(from), signal: followed.gone.signal }));
-  if (!res.ok || res.body === null) return res;
+  if (!res.ok) return { code: res.status, when: 'opening' } satisfies Refused as Refused;
+  if (res.body === null) return undefined;
   for await (const data of dataOf(res.body)) {
     const decoded = decodeEvent(data);
     if (Option.isNone(decoded)) continue;
     const event = decoded.value;
+    if (event.type === 'ERROR') return { code: event.object.code, when: 'open' } satisfies Refused as Refused;
     followed.at = event.object.metadata.resourceVersion;
     if (event.type !== 'ADDED') continue;
     followed.events = [...followed.events, event.object].slice(-PORT_PAGE);
     told(followed.view.uri);
   }
-  return res;
+  return undefined;
 }
 
 /** A wait of `ms`, ended at once where `signal` aborts. */
@@ -116,20 +125,20 @@ const paused = (ms: number, signal: AbortSignal) =>
 
 /**
  * `followed` watched until its last holder lets it go: asked again where a watch ends (from the feed's end where the position is gone,
- * 410), closed with its holders where the api refuses it.
+ * 410), closed with its holders where the api refuses it, before the stream or by an ERROR under 500.
  */
 async function follow(app: Fetching, followed: Followed, from: Request, told: (uri: string) => void, close: () => void) {
   const { signal } = followed.gone;
   while (!signal.aborted) {
-    const res = await watchOnce(app, followed, from, told).catch(() => undefined);
+    const refused = await watchOnce(app, followed, from, told).catch(() => undefined);
     if (signal.aborted) return;
-    if (res !== undefined && res.status === 410) {
+    if (refused?.code === 410) {
       const end = await feedEnd(app, followed.view, from).catch(() => ({ refused: 'unreadable' }));
       if ('refused' in end) return close();
       followed.at = end.at;
       continue;
     }
-    if (res !== undefined && !res.ok) return close();
+    if (refused !== undefined && (refused.when === 'opening' || refused.code < 500)) return close();
     await paused(RESTART_AFTER_MS, signal);
   }
 }

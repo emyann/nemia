@@ -1,4 +1,5 @@
-/** `nemia say`, an entry of the command table: words to a step's session, journalled on its task, or kept for it until it begins (`sayRun`). */
+/** `nemia say`, an entry of the command table: words to a step's session, journalled on its task, or kept for it until it begins
+ * (`sayRun`). */
 import { Effect, Schema } from 'effect';
 import { RunSay, type SaidAfter, SAY_WORDS } from 'objects';
 import { fromRefusal, type Speaker } from '../chat/index.ts';
@@ -26,9 +27,9 @@ const pickSaid = ({ at, attempt, text, after }: Said) => ({ at, attempt, text, a
 
 /**
  * `nemia say`: words to a step's session, journalled on its task, and printed as `nemia decide` prints them; or, to a step whose session
- * has not begun, kept for that try (`kept: true`, on its task, `taskId: null` where nothing of the step is filed, the attempt its first). It takes every word after the
- * step as one message, so an unquoted sentence is one; empty words are the engine's to refuse. The words are the caller's (`sayRun`): a
- * `from` naming an agent is refused `Invalid` (`fromRefusal`), naming the token an agent speaks with instead.
+ * has not begun, kept for that try (`kept: true`, on its task, `taskId: null` where nothing of the step is filed, the attempt its first).
+ * It takes every word after the step as one message, so an unquoted sentence is one; empty words are the engine's to refuse. The words are
+ * the caller's (`sayRun`): a `from` naming an agent is refused `Invalid` (`fromRefusal`), naming the token an agent speaks with instead.
  */
 export const SAY: Served<
   {

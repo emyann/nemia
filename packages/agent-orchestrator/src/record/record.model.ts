@@ -604,8 +604,8 @@ const runFields = {
   /**
    * What was said to each step before it was filed (`nemia say` to a step with no task and no try behind it), by step, in the order said:
    * when, and the words as said (`text`, an agent's in the frame that names it, as the engine journals words said to a session). Kept for
-   * the step's first try, whose brief carries them (`saidBeforeSection`), and for a later one only while no session of the step has begun. Composed onto every read of the store from
-   * rows of `run_said` (`composedRun` in record.store.ts), never written into the record, and
+   * the step's first try, whose brief carries them (`saidBeforeSection`), and for a later one only while no session of the step has begun.
+   * Composed onto every read of the store from rows of `run_said` (`composedRun` in record.store.ts), never written into the record, and
    * removed by `nemia delete runs`
    * with the run. Absent on a run nobody said anything to before a step ran.
    */

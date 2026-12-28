@@ -211,7 +211,11 @@ describe("a person's words to a working session: the package's `sayRun` hands th
       assert.deepEqual(standIn().said, [{ taskId: 't-implement', text: words }], "the words handed to the engine's say, as given, once");
       const { taskId: _task, try: _try, kept: _kept, ...entry } = answer;
       said = { ...entry, by: 'owner, on harness' };
-      assert.deepEqual((await Effect.runPromise(engine().view('t-implement'))).state.said, [said], "the engine's record, with who said them");
+      assert.deepEqual(
+        (await Effect.runPromise(engine().view('t-implement'))).state.said,
+        [said],
+        "the engine's record, with who said them",
+      );
     },
   );
   s.test(

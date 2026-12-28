@@ -58,9 +58,10 @@ export const saidAhead = (run: Run, name: string) => {
  * first try is left to carry them; and a step whose current try's task has settled, where no session is running to hear anything — words
  * for such a step go into its next try's brief, with `nemia retry --message`. A step nothing of which is filed yet is no refusal, nor is it
  * the engine's: its words are kept for its first try (`saidAhead`), unless the run was pruned, which files nothing until a retry brings its
- * worktree back. Nor is one filed whose session has not begun, waiting for a slot for instance: the engine keeps its words for that session. Everything else about the session — words that are empty, a harness with no way in, a session its harness does not list —
- * is the engine's to refuse, in its own words (`Engine.say`). A settled step of a pruned or a held run is told that the try that would
- * carry the words comes first (`pastPrune`), or is refused while the hold stands (`heldRefusal`).
+ * worktree back. Nor is one filed whose session has not begun, waiting for a slot for instance: the engine keeps its words for that
+ * session. Everything else about the session — words that are empty, a harness with no way in, a session its harness does not list — is the
+ * engine's to refuse, in its own words (`Engine.say`). A settled step of a pruned or a held run is told that the try that would carry the
+ * words comes first (`pastPrune`), or is refused while the hold stands (`heldRefusal`).
  * @param steps The workflow the run is judged by: the steps it has.
  * @param run The run whose step is said to.
  * @param name The step the words are said to.
@@ -120,10 +121,12 @@ export const saidBeforeWord = (times: number) => (times > 0 ? `said to ${times}�
 
 /**
  * What `nemia decide` prints under a step, before its closeout: each thing a person said to its sessions while they ran (`nemia say`), in
- * the order given — when, to which try, and to which attempt where it was not the first, or for which try they were kept (`ahead`) — and the words as data, in a fence longer than any
- * run of backticks in them (`fenced`), as a try's brief carries an answer: words that read as a heading or a command are shown as what was
- * said. Pure. None when nothing was said, so the screen of a step nobody spoke to is what it was.
- * @param said What a person said to the step's sessions, in the order given: when, to which try and attempt, whether kept ahead of it, and the words.
+ * the order given — when, to which try, and to which attempt where it was not the first, or for which try they were kept (`ahead`) — and
+ * the words as data, in a fence longer than any run of backticks in them (`fenced`), as a try's brief carries an answer: words that read as
+ * a heading or a command are shown as what was said. Pure. None when nothing was said, so the screen of a step nobody spoke to is what it
+ * was.
+ * @param said What a person said to the step's sessions, in the order given: when, to which try and attempt, whether kept ahead of it, and
+ * the words.
  */
 export function saidLines(said: readonly SaidTo[]) {
   return said.flatMap((s) => [

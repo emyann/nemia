@@ -1,8 +1,8 @@
 /**
  * What a step's session has that the one turn shape has no arm for, drawn through the family's one escape hatch (`drawOwn`), as her
  * asks are hers: the brief it was told, folded to a line that opens, so the session's own words are read before what it was handed; the
- * words a person said to it, while it ran or before it started, as their own bubble with where they reached the session; and its closeout, one line that links
- * to what it said, drawn once in the step's part.
+ * words a person said to it, while it ran or before it started, as their own bubble with where they reached the session; and its closeout,
+ * one line that links to what it said, drawn once in the step's part.
  *
  * It lives in the step session's own folder, not the family's: a brief, a told turn and a closeout are one conversation's alone, and
  * the family folder holds what both conversations draw. Every data mark is written under the prefix its caller names (`mark`).
@@ -47,9 +47,10 @@ function Brief({ text, marks }: { text: string; marks: string }) {
 
 /**
  * What was said to the session, off the engine's journal, with when it was said and — once the session's transcript shows it reaching it
- * — that it is in its conversation. A person's words at the right, as the family draws a person's (`You said, while it ran`, or `before it started` for words kept for its brief); an
- * agent's (`by`) at the left in a ring, under its name, as the family draws another agent's (`Peer`), never as the person's. Drawn once:
- * the session's own line for them is taken out (`heardIn`). The words as given, not as markdown: they are on the record as typed.
+ * — that it is in its conversation. A person's words at the right, as the family draws a person's (`You said, while it ran`, or `before it
+ * started` for words kept for its brief); an agent's (`by`) at the left in a ring, under its name, as the family draws another agent's
+ * (`Peer`), never as the person's. Drawn once: the session's own line for them is taken out (`heardIn`). The words as given, not as
+ * markdown: they are on the record as typed.
  */
 function Told({ told, marks }: { told: Extract<Own, { what: 'told' }>; marks: string }) {
   const peer = told.by !== null;

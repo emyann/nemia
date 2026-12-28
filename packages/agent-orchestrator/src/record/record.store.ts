@@ -438,9 +438,7 @@ export function labelsIn(text: string) {
 
 /** A word said to a step before it was filed, as its record holds it. */
 const keptSaidIn = Schema.decodeUnknownOption(
-  Schema.fromJsonString(
-    Schema.Struct({ step: Schema.String, at: Schema.String, text: Schema.String, by: Schema.optional(Schema.String) }),
-  ),
+  Schema.fromJsonString(Schema.Struct({ step: Schema.String, at: Schema.String, text: Schema.String, by: Schema.optional(Schema.String) })),
 );
 
 /**

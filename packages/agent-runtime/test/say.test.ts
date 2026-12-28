@@ -6,8 +6,8 @@
  * are on its record, so a reviewer can tell a change they authorised from a step overstepping. So what is checked is that the words
  * reach the session verbatim, as the next user message on its input, and land on the journal, and that every refusal refuses — with
  * exit 2, nothing sent and nothing journalled. Words said before the session began are kept, and what is checked is that its first
- * message holds them, once, whatever the moment they were said at. Every Claude Code session runs on the SDK: a job is told on its stdin, a held session
- * on its input (`attached.boundary.test.ts`); there is no `--bg` inbox to find.
+ * message holds them, once, whatever the moment they were said at. Every Claude Code session runs on the SDK: a job is told on its stdin, a
+ * held session on its input (`attached.boundary.test.ts`); there is no `--bg` inbox to find.
  */
 import { Effect } from 'effect';
 import { beforeAll, describe, test } from 'vitest';
@@ -277,7 +277,8 @@ describe('words said to a job waiting to begin are kept, and its session reads t
     assert.deepEqual(
       places,
       [...places].sort((a, b) => a - b),
-      'the brief, then each word under who said it, in order');
+      'the brief, then each word under who said it, in order',
+    );
     const { said } = (await Effect.runPromise(engine.view(id))).state;
     assert.deepEqual(said.slice(0, 2), kept, 'the record has each once, as answered');
     assert.deepEqual([said.length, said[2]?.ahead], [3, undefined]);
@@ -359,7 +360,8 @@ const SAY_REFUSALS: Array<{ name: string; reason: string; text?: string; task: (
   {
     name: 'a Codex task that has started, in its own words — `codex exec` takes nothing while it runs',
     reason: 'Unsupported',
-    task: async (engine, root) => startedLongAgo(root, await Effect.runPromise(engine.file({ brief: 'review', cwd: work, harness: 'codex' }))),
+    task: async (engine, root) =>
+      startedLongAgo(root, await Effect.runPromise(engine.file({ brief: 'review', cwd: work, harness: 'codex' }))),
   },
   {
     name: 'a command not started, which reads no brief to keep the words in',

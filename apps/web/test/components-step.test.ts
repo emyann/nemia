@@ -449,7 +449,15 @@ test('a StructuredOutput call is drawn as the closeout, named, with its outcome,
 });
 
 test('what a person told the session is their own words, once, with when they reached its conversation', () => {
-  const html = own({ what: 'told', at, attempt: 1, text: 'Widen the api too.', arrived: '2026-09-13T00:01:00.000Z', ahead: false, by: null });
+  const html = own({
+    what: 'told',
+    at,
+    attempt: 1,
+    text: 'Widen the api too.',
+    arrived: '2026-09-13T00:01:00.000Z',
+    ahead: false,
+    by: null,
+  });
   assert.match(html, /data-session-message="told"/);
   assert.equal([...html.matchAll(/Widen the api too\./g)].length, 1, 'drawn once: the session\u2019s own line for them is taken out');
   assert.match(html, /data-session-arrived="2026-09-13T00:01:00\.000Z"/);

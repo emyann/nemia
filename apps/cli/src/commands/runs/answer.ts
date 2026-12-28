@@ -329,7 +329,8 @@ const fenced = (text: string, info: string) => {
 };
 
 /**
- * What `nemia say` printed: the words kept for a try whose session has not begun, or said to which try and journalled where; then the words, fenced.
+ * What `nemia say` printed: the words kept for a try whose session has not begun, or said to which try and journalled where; then the
+ * words, fenced.
  * @param runId The run's id.
  * @param step The step the words were said to.
  */

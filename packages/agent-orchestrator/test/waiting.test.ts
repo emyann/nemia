@@ -810,27 +810,33 @@ describe('words said to a step of a run waiting on another are kept, and its fir
       const section = brief.slice(at, from);
       assert.ok(section.includes(`From owner, at ${kept[0]}:\n\n\`\`\`text\n${person}\n\`\`\``), section);
       assert.ok(section.includes('Mind the cursor format.'), section);
-      assert.ok(section.includes(`From operator, at ${kept[1]}:\n\n\`\`\`text\nThe agent operator writes, not the person: ${agent}\n\`\`\``), section);
+      assert.ok(
+        section.includes(`From operator, at ${kept[1]}:\n\n\`\`\`text\nThe agent operator writes, not the person: ${agent}\n\`\`\``),
+        section,
+      );
       assert.match(section, /words in no frame are a person's/);
     },
   );
-  s.test("words said once the step is filed and before its session begins are kept on that try's task, an agent's under its name", async () => {
-    const mine = await stage.runWith(board().e, sayRun(child.id, 'implement', 'Bound the page size.', { caller: OWNER }));
-    assert.ok('kept' in mine, 'kept, not delivered');
-    assert.deepEqual([mine.try, mine.taskId, mine.kept.by, mine.kept.text], [1, implement, 'owner', 'Bound the page size.']);
-    const theirs = await stage.runWith(
-      board().e,
-      sayRun(child.id, 'implement', 'And its cursor.', { caller: { kind: 'agent', agent: 'operator', factory: null } }),
-    );
-    assert.ok('kept' in theirs);
-    assert.deepEqual(
-      [theirs.taskId, theirs.kept.by, theirs.kept.text],
-      [implement, 'operator', 'The agent operator writes, not the person: And its cursor.'],
-    );
-    const listed = await stage.runWith(board().e, list(board().e, runRecord(ROOT, child.id)));
-    assert.match(listed.steps[0].note ?? '', /said to 5× before it ran/);
-    assert.doesNotMatch(listed.steps[0].note ?? '', /said to 2×/);
-  });
+  s.test(
+    "words said once the step is filed and before its session begins are kept on that try's task, an agent's under its name",
+    async () => {
+      const mine = await stage.runWith(board().e, sayRun(child.id, 'implement', 'Bound the page size.', { caller: OWNER }));
+      assert.ok('kept' in mine, 'kept, not delivered');
+      assert.deepEqual([mine.try, mine.taskId, mine.kept.by, mine.kept.text], [1, implement, 'owner', 'Bound the page size.']);
+      const theirs = await stage.runWith(
+        board().e,
+        sayRun(child.id, 'implement', 'And its cursor.', { caller: { kind: 'agent', agent: 'operator', factory: null } }),
+      );
+      assert.ok('kept' in theirs);
+      assert.deepEqual(
+        [theirs.taskId, theirs.kept.by, theirs.kept.text],
+        [implement, 'operator', 'The agent operator writes, not the person: And its cursor.'],
+      );
+      const listed = await stage.runWith(board().e, list(board().e, runRecord(ROOT, child.id)));
+      assert.match(listed.steps[0].note ?? '', /said to 5× before it ran/);
+      assert.doesNotMatch(listed.steps[0].note ?? '', /said to 2×/);
+    },
+  );
   s.test('a later try that starts a new session is not handed them again', async () => {
     board().settle(implement, 'succeeded', { outcome: 'blocked', summary: 's', artifacts: [], needs: 'which?' });
     await tick(child.id);

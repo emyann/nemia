@@ -391,7 +391,8 @@ export const RunSaid = Schema.Struct({
   }),
   kept: Schema.optionalKey(
     Schema.Literal(true).annotate({
-      description: 'True where no session of the step has begun: the words are kept, not delivered, and the session reads them as it starts.',
+      description:
+        'True where no session of the step has begun: the words are kept, not delivered, and the session reads them as it starts.',
     }),
   ),
   from: Schema.optionalKey(ChatSpeaker.annotate({ description: 'The agent that wrote the words, where one did.' })),

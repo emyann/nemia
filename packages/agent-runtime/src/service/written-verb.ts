@@ -165,7 +165,9 @@ const lookedOnce = <Refused, Unsent, Reach>(ports: WrittenPorts, verb: WrittenVe
         ),
       );
     const sighting = observed.get(name);
-    return sighting === undefined ? ({ found: false, last, name } as const) : ({ found: true, state, harnessed, reach, last, name, sighting } as const);
+    return sighting === undefined
+      ? ({ found: false, last, name } as const)
+      : ({ found: true, state, harnessed, reach, last, name, sighting } as const);
   });
 
 /**

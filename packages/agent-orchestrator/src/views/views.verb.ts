@@ -467,7 +467,8 @@ export const unjudgedWord =
 
 /**
  * How many times a person said something to each step's current try (`nemia say`): to its session while it ran (`heard`), and before that
- * session began (`ahead`), kept for its brief: the engine's `said` on the try's task, off views already read. Exported, log-free, for a consumer that words a step as `nemia get runs` does.
+ * session began (`ahead`), kept for its brief: the engine's `said` on the try's task, off views already read. Exported, log-free, for a
+ * consumer that words a step as `nemia get runs` does.
  * @param views The engine's views of tasks, already read, by task id.
  * @param run The run whose steps name the tasks.
  */

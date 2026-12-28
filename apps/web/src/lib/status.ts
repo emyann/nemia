@@ -66,8 +66,8 @@ export type StepState =
 type StepAnswer = 'answer' | 'approve' | 'fix' | 'continue';
 
 /**
- * Whether the composer may say something to a step's session: `open` where the session is in flight or has yet to begin, `paused` where the store's pause
- * parked it, `unknown` where the engine has no record of its task, `ended` for the rest.
+ * Whether the composer may say something to a step's session: `open` where the session is in flight or has yet to begin, `paused` where the
+ * store's pause parked it, `unknown` where the engine has no record of its task, `ended` for the rest.
  */
 type StepSay = 'open' | 'paused' | 'unknown' | 'ended';
 

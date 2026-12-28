@@ -52,7 +52,14 @@ test('an append to a task with no row, and a second filing, are refused with not
 
 test('words kept for an attempt are taken before its start and refused after it, and a start out of its order is refused', () => {
   const s = rows();
-  const ahead = (attempt: number) => ({ kind: 'said', at: '2026-12-10T10:00:00.000Z', attempt, text: 'Mind the flag.', after: null, ahead: true });
+  const ahead = (attempt: number) => ({
+    kind: 'said',
+    at: '2026-12-10T10:00:00.000Z',
+    attempt,
+    text: 'Mind the flag.',
+    after: null,
+    ahead: true,
+  });
   done(s.rows.append('a', filed));
   assert.equal(refusal(s.rows.append('a', ahead(1))), undefined);
   assert.equal(refusal(s.rows.append('a', event(2))), 'AttemptOutOfOrder');

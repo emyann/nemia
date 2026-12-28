@@ -102,7 +102,16 @@ const APPEND: readonly Walk[] = [
     walk: async (side) => {
       const at = (n: number) => asked(side.journal.append(id('a'), start(n)));
       const kept = () => asked(side.journal.append(id('a'), { kind: 'said', at: AT, attempt: 1, text: 'hi', ahead: true }));
-      return [await file(side, 'a'), await at(2), await kept(), await at(1), await kept(), await at(1), await at(2), await kinds(side, 'a')];
+      return [
+        await file(side, 'a'),
+        await at(2),
+        await kept(),
+        await at(1),
+        await kept(),
+        await at(1),
+        await at(2),
+        await kinds(side, 'a'),
+      ];
     },
     says: [
       null,

@@ -103,12 +103,14 @@ export const sayVerbOf = (
     const filed = fold(taskId, yield* read(taskId));
     const kept = keptAhead(filed) ? yield* keptFor(taskId, text, who) : undefined;
     if (kept !== undefined) return kept;
-    const { state, harnessed, reach: deliver, last, name, sighting } = yield* sessionReached(
-      { go, read, harnessOf },
-      SAY,
-      taskId,
-      starting,
-    );
+    const {
+      state,
+      harnessed,
+      reach: deliver,
+      last,
+      name,
+      sighting,
+    } = yield* sessionReached({ go, read, harnessOf }, SAY, taskId, starting);
     const { name: harness, runner, config: h } = harnessed;
     if (!isLive(sighting.state) && !idleOf(state, sighting)) {
       return yield* Effect.fail(

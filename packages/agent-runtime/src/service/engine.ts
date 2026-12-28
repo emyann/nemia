@@ -398,12 +398,12 @@ export type EngineShape = {
    *
    * Refused — `SayRefused`, and nothing sent or journalled — in this order, what the
    * record says before what the harness says, so a settled task's harness is not asked: an empty `text`; a task this
-   * engine has no record of; once the task has started, a harness with no channel into a running session (a `HarnessSpec`, in its own words, or a
-   * `RunnerOps` without `say`), and a harness that reads no brief at any time; a task that has settled, or has been asked to stop; one
-   * whose attempt has ended; then, off its harness, an attempt its harness still does not list; a session its harness lists ended; and a task on a remote A2A agent
-   * whose Task is at work, since A2A lets its caller speak only once the Task asks for input. A registry that cannot be read this time
-   * — on `claude`, a session whose run file is there that its listing does not show — or words the harness did not take, fail with
-   * `SayUnsent`, its `cause` what failed: ask again.
+   * engine has no record of; once the task has started, a harness with no channel into a running session (a `HarnessSpec`, in its own
+   * words, or a `RunnerOps` without `say`), and a harness that reads no brief at any time; a task that has settled, or has been asked to
+   * stop; one whose attempt has ended; then, off its harness, an attempt its harness still does not list; a session its harness lists
+   * ended; and a task on a remote A2A agent whose Task is at work, since A2A lets its caller speak only once the Task asks for input. A
+   * registry that cannot be read this time — on `claude`, a session whose run file is there that its listing does not show — or words the
+   * harness did not take, fail with `SayUnsent`, its `cause` what failed: ask again.
    *
    * A Claude Code job on its own process is told on its stdin: the words go to an inbox its worker writes on as the
    * next user message, which the job takes into the turn it is working. Once it has given its result its input

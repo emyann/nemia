@@ -110,9 +110,9 @@ const keptFor = Effect.fnUntraced(function* (run: Run, stepName: string, text: s
 });
 
 /**
- * The engine's `say` of `text` to the task `taskId`, said by `who`, in `nemia say`'s program: the `said` entry it journalled, or its refusal — the
- * orchestrator's refusal `asked` died of (`isRefusal`), of the kind its code says — failed with as it is; anything else it fails with, a
- * failure to deliver among them, the program dies of.
+ * The engine's `say` of `text` to the task `taskId`, said by `who`, in `nemia say`'s program: the `said` entry it journalled, or its
+ * refusal — the orchestrator's refusal `asked` died of (`isRefusal`), of the kind its code says — failed with as it is; anything else it
+ * fails with, a failure to deliver among them, the program dies of.
  */
 const toldBy = (e: Engine, taskId: string, text: string, who: string) =>
   Effect.exit(asked('say', e.say(taskId, text, { by: who }))).pipe(

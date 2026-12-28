@@ -1781,24 +1781,27 @@ describe('words kept for a try whose session never began go to the next try, unt
     assert.deepEqual((await tick(run.id)).tried, ['implement']);
   };
   const timesIn = (brief: string, words: readonly string[]) => words.map((w) => brief.split(`\n${w}\n`).length - 1);
-  s.test('two tries in a row whose harness refused to start them hand their words, and those said before the step was filed, to the third', async () => {
-    run = await startedRun(implementThenReview());
-    const before = await saying('Before it is filed.');
-    assert.deepEqual([before.kept, before.try, before.taskId], [true, 1, null]);
-    await tick(run.id);
-    for (const [n, words] of [
-      [1, 'To try one.'],
-      [2, 'To try two.'],
-    ] as const) {
-      const kept = await saying(words);
-      assert.deepEqual([kept.kept, kept.try, kept.taskId, kept.text], [true, n, taskOf(n), words]);
-      ended(taskOf(n), 'failed', { reason: 'unstartable', nativeId: null });
-      await triedAfresh();
-    }
-    assert.deepEqual(timesIn(briefOf(3), ['Before it is filed.', 'To try one.', 'To try two.']), [1, 1, 1], briefOf(3));
-    assert.ok(briefOf(3).indexOf('To try one.') < briefOf(3).indexOf('To try two.'), 'in the order said');
-    assert.equal(briefOf(3).split('\nFrom owner, at ').length - 1, 3, 'each under who said it');
-  });
+  s.test(
+    'two tries in a row whose harness refused to start them hand their words, and those said before the step was filed, to the third',
+    async () => {
+      run = await startedRun(implementThenReview());
+      const before = await saying('Before it is filed.');
+      assert.deepEqual([before.kept, before.try, before.taskId], [true, 1, null]);
+      await tick(run.id);
+      for (const [n, words] of [
+        [1, 'To try one.'],
+        [2, 'To try two.'],
+      ] as const) {
+        const kept = await saying(words);
+        assert.deepEqual([kept.kept, kept.try, kept.taskId, kept.text], [true, n, taskOf(n), words]);
+        ended(taskOf(n), 'failed', { reason: 'unstartable', nativeId: null });
+        await triedAfresh();
+      }
+      assert.deepEqual(timesIn(briefOf(3), ['Before it is filed.', 'To try one.', 'To try two.']), [1, 1, 1], briefOf(3));
+      assert.ok(briefOf(3).indexOf('To try one.') < briefOf(3).indexOf('To try two.'), 'in the order said');
+      assert.equal(briefOf(3).split('\nFrom owner, at ').length - 1, 3, 'each under who said it');
+    },
+  );
   s.test('a new session after a try that began is handed none of them, nor what that try heard', async () => {
     ended(taskOf(3), 'working');
     assert.equal((await saying('To the session.')).kept, undefined);

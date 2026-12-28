@@ -1,0 +1,65 @@
+# Main's install, kept for every pull request: node_modules under the key ci.yml's jobs restore (its comment, "The install is restored").
+# GitHub lets a run restore what its own branch or main saved, and never what another pull request did, so an install only a pull request
+# saved is downloaded again by every other. ci cannot keep main's: a push that stands on its merged head's run starts no job of work, and
+# most landings stand, a release's new lockfile among them. So every push to main looks, on each system ci installs on, and installs and
+# saves only where the key is missing: on a hit nothing is installed. It is no job of ci, whose gate reads a job that is not skipped on a
+# push that stands as red, and it judges nothing: where it fails, jobs install for themselves. Every push rather than a change of the
+# lockfile, so an entry GitHub evicted comes back. tools/guards/test/ci-workflow.test.ts holds this file.
+name: install
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One at a time, so two landings do not both pack one install; the one waiting is the newer.
+concurrency:
+  group: install
+  cancel-in-progress: false
+
+jobs:
+  keep:
+    name: keep the install on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 5
+      - uses: actions/setup-node@v7
+        id: node
+        timeout-minutes: 5
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - name: Look whether this install is cached
+        id: install
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+          lookup-only: true
+      - run: npm ci
+        if: steps.install.outputs.cache-hit != 'true'
+        timeout-minutes: 10
+      - name: Save the install
+        if: steps.install.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}

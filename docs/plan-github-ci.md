@@ -148,8 +148,9 @@ and forgetting to wire it in:
   its slowest pages in its own log, and nothing in CI refuses what the pages cost: a bound on their sum, a job of its own, failed green work
   on a runner's noise and was removed on 2026-11-25. Playwright's browsers are cached, keyed on the lockfile; only a
   failing page's pictures are uploaded. The install is restored too, `node_modules` whole, keyed on
-  the lockfile, Node's version and the runner's OS and architecture; the `check` job alone installs clean from the lockfile on every run, so
-  a broken one is still caught, and saves the install where none is kept.
+  the lockfile, Node's version and the runner's OS and architecture; the `check` job alone installs clean from the lockfile, on every run
+  but one that stands on a run where it did, so a broken one is still caught. On a push to main `.github/workflows/install.yml` saves the
+  install where none is kept, whether or not the push stands, since a pull request can restore main's and its own alone.
 - **A build job** that runs `npm run build` and `npm run theme:generate` and then refuses a stale generated file by name, over
   `apps/web/src/routeTree.gen.ts` and `packages/ui/theme/`. Both generators were run twice on the committed tree before the job was
   written, and write the same bytes: the job's verdict rests on that.

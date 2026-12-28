@@ -1199,14 +1199,26 @@ const dueConditioned = (condition: string | undefined) => {
 /** Whether `name` is a job of work: one that runs only where it is due, and only where the run does not stand, or names it. */
 const isWork = (name: string) => name !== GATE && name !== STAND && !ALWAYS.includes(name);
 
-/** The job that installs clean from the lockfile on every run, restoring nothing, so a broken lockfile is red whatever the cache holds. */
+/** The job that installs clean from the lockfile wherever it starts, restoring nothing, so a broken lockfile is red whatever is kept. */
 const CLEAN = 'check';
 
 /** What an install is made by. */
 const INSTALL = 'npm ci';
 
+/** Whether a step's script runs `INSTALL`, whatever flags or commands stand beside it. */
+const installs = (step: Step) => /(?:^|[\s;&|(])npm ci(?![\w-])/.test(step.run ?? '');
+
+/** The workflow that keeps main's install, on every push to main, whether or not the push stands. */
+const KEEP_FILE = '.github/workflows/install.yml';
+
+/** The condition of a save in `ci`, beside the miss: on a push `KEEP_FILE` saves. */
+const OFF_PUSH = "github.event_name != 'push'";
+
 const RESTORE = 'actions/cache/restore@';
 const SAVE = 'actions/cache/save@';
+
+/** The action that restores and saves by one step, the save as the job ends, whether or not the job installed. */
+const CACHE = 'actions/cache@';
 
 /** What a kept install is keyed by: the runner's OS and architecture, the Node set up, and the lockfile. */
 const INSTALL_KEY =
@@ -1219,37 +1231,58 @@ const isInstall = (step: Step) =>
 /** The folders the root's workspaces lie under (`packages`, `apps`, `tools`), each of whose members may hold a `node_modules`. */
 const readTops = () => [...new Set(readWorkspaces().map(({ folder }) => folder.split('/')[0]))] satisfies string[];
 
+/** The paths a cache step names, a line each. */
+const pathsOf = (step: Step) =>
+  String(step.with?.path ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .sort() satisfies string[];
+
+/** The paths of a whole install: the root's `node_modules`, and those of the workspaces under `tops`. */
+const installPaths = (tops: readonly string[]) => ['node_modules', ...tops.map((top) => `${top}/*/node_modules`)].sort();
+
+/** Whether a cache step names the whole install by its key, with no near miss. */
+const keeps = (step: Step | undefined, tops: readonly string[]) =>
+  step?.with?.key === INSTALL_KEY && step.with['restore-keys'] === undefined && isDeepStrictEqual(pathsOf(step), installPaths(tops));
+
+/** What a job installs on: the system its runner's label opens with (`ubuntu`, `macos`). */
+const systemOf = (runner: unknown) => String(runner).split('-')[0];
+
 /**
  * A job that installs without the kept install, or keeps one it did not just make. Every job that runs `npm ci` first restores what
  * `INSTALL_KEY` names, whole and with no near miss, and installs on a miss alone; `CLEAN` only looks, and installs whatever it finds. A
- * save is the step after the install, on a miss, so no job saves an install it did not make, nor what its tests wrote there; and each
- * system a job installs on has one job that saves. `tops` is the folders the workspaces lie under.
+ * save is the step after the install, on a miss and off a push, so no job saves an install it did not make, nor what its tests wrote
+ * there, and none is kept by a `CACHE` step, which saves whatever the job did; and each system a job installs on has one job that saves.
+ * `tops` is the folders the workspaces lie under.
  */
 function installDrift(workflow: Workflow, tops: readonly string[]) {
-  const paths = ['node_modules', ...tops.map((top) => `${top}/*/node_modules`)].sort();
-  const keeps = (step: Step | undefined) =>
-    step?.with?.key === INSTALL_KEY &&
-    step.with['restore-keys'] === undefined &&
-    isDeepStrictEqual(String(step.with.path).trim().split('\n').sort(), paths);
+  const paths = installPaths(tops);
   const sentences: string[] = [];
   const savers = new Map<string, string[]>();
   for (const [name, job] of Object.entries(workflow.jobs)) {
     const steps = job.steps ?? [];
-    const at = steps.findIndex((step) => step.run?.trim() === INSTALL);
+    for (const step of steps.filter((each) => each.uses?.startsWith(CACHE) === true))
+      if (step.with?.key === INSTALL_KEY || pathsOf(step).some((each) => /(?:^|\/)node_modules\/?$/.test(each)))
+        sentences.push(
+          `the ${name} job in ${FILE} keeps the install by ${String(step.uses)}, which saves as the job ends whether or not it installed: restore it by ${RESTORE}v<major>, and save it by ${SAVE}v<major> straight after ${INSTALL}`,
+        );
+    const at = steps.findIndex(installs);
     const restore = steps.slice(0, Math.max(at, 0)).find((step) => step.uses?.startsWith(RESTORE) === true);
     const missed = `steps.${restore?.id ?? '<id>'}.outputs.cache-hit != 'true'`;
     const onMiss = name === CLEAN ? missed : `${DUE_IF} && (${missed})`;
+    const saved = name === CLEAN ? `${OFF_PUSH} && ${missed}` : `${DUE_IF} && (${OFF_PUSH} && ${missed})`;
     for (const step of steps.filter((each) => each.uses?.startsWith(SAVE) === true))
-      if (at === -1 || steps.indexOf(step) !== at + 1 || step.if !== onMiss || !keeps(step))
+      if (at === -1 || steps.indexOf(step) !== at + 1 || step.if !== saved || !keeps(step, tops))
         sentences.push(
-          `the ${name} job in ${FILE} saves an install it did not just make: put the save straight after ${INSTALL}, if: ${onMiss}, with the key and the paths it restores, or an empty or a written-over install is kept for every job`,
+          `the ${name} job in ${FILE} saves an install it did not just make: put the save straight after ${INSTALL}, if: ${saved}, with the key and the paths it restores, or an empty or a written-over install is kept for every job`,
         );
     if (at === -1) continue;
-    const system = String(job['runs-on']).split('-')[0];
+    const system = systemOf(job['runs-on']);
     savers.set(system, [...(savers.get(system) ?? []), ...(steps.some((step) => step.uses?.startsWith(SAVE) === true) ? [name] : [])]);
     if (
       restore?.id === undefined ||
-      !keeps(restore) ||
+      !keeps(restore, tops) ||
       !steps.some((step) => step.id === 'node' && step.uses?.startsWith(SETUP_NODE) === true)
     )
       sentences.push(
@@ -1258,19 +1291,67 @@ function installDrift(workflow: Workflow, tops: readonly string[]) {
     else if ((restore.with?.['lookup-only'] === true) !== (name === CLEAN) || steps[at].if !== (name === CLEAN ? undefined : onMiss))
       sentences.push(
         name === CLEAN
-          ? `the ${name} job in ${FILE} does not install clean on every run: give its restore step lookup-only: true and its ${INSTALL} no if:, since it is the one job a broken lockfile turns red`
+          ? `the ${name} job in ${FILE} does not install clean wherever it starts: give its restore step lookup-only: true and its ${INSTALL} no if:, since it is the one job a broken lockfile turns red`
           : `the ${name} job in ${FILE} does not install on a miss alone: take lookup-only off its restore step and write its ${INSTALL} if: ${onMiss}`,
       );
   }
   if (savers.get('ubuntu')?.includes(CLEAN) !== true)
-    sentences.push(
-      `the ${CLEAN} job in ${FILE} installs clean on every run and keeps nothing: give it the ${SAVE}v<major> step after ${INSTALL}`,
-    );
+    sentences.push(`the ${CLEAN} job in ${FILE} installs clean and keeps nothing: give it the ${SAVE}v<major> step after ${INSTALL}`);
   for (const [system, names] of savers)
     if (names.length !== 1)
       sentences.push(
         `${FILE} saves the install of ${system} in ${names.length === 0 ? 'no job' : names.join(' and ')}: save it in one job, or every run installs again, or packs what another job saves`,
       );
+  return sentences satisfies string[];
+}
+
+/**
+ * Main's install not kept for the pull requests, which restore main's and their own alone. `ci` keeps none on a push, and a push that
+ * stands runs none of its jobs, so `KEEP_FILE` runs on every push to main, under no condition, on each system a job of `ci` installs on
+ * and with the Node `CLEAN` sets up, and there only looks, installs on a miss, and saves what it just installed under the key and the paths
+ * `ci` restores. `tops` is the folders the workspaces lie under.
+ */
+function keepDrift(keep: Workflow, ci: Workflow, tops: readonly string[]) {
+  const sentences: string[] = [];
+  if (!isDeepStrictEqual(keep.on, { push: { branches: ['main'] } }))
+    sentences.push(`${KEEP_FILE} does not run on every push to main and on nothing else: write on: push: branches: [main], with no paths:`);
+  const jobs = Object.entries(keep.jobs);
+  const [name, job] = jobs[0];
+  const steps = job.steps ?? [];
+  const nodeOf = (each: Job | undefined) => each?.steps?.find((step) => step.uses?.startsWith(SETUP_NODE) === true);
+  const wanted = [...new Set(Object.values(ci.jobs).flatMap((each) => (each.steps?.some(installs) ? [systemOf(each['runs-on'])] : [])))];
+  if (
+    jobs.length !== 1 ||
+    job.if !== undefined ||
+    job['runs-on'] !== '${{ matrix.runner }}' ||
+    !isDeepStrictEqual((job.strategy?.matrix?.runner ?? []).map(systemOf).sort(), wanted.sort())
+  )
+    sentences.push(
+      `the ${name} job in ${KEEP_FILE} does not run on each system ${FILE} installs on: give it no if:, runs-on: \${{ matrix.runner }}, and one runner of each of ${wanted.join(', ')} in its matrix`,
+    );
+  const node = nodeOf(job);
+  if (node?.id !== 'node' || node.with?.['node-version'] !== nodeOf(ci.jobs[CLEAN])?.with?.['node-version'])
+    sentences.push(
+      `the ${name} job in ${KEEP_FILE} does not set up, as id node, the Node the ${CLEAN} job of ${FILE} does: write the same node-version, or the key it saves is one no job restores`,
+    );
+  const at = steps.findIndex(installs);
+  const [look, install, save] = steps.slice(Math.max(at - 1, 0));
+  const missed = `steps.${look?.id ?? '<id>'}.outputs.cache-hit != 'true'`;
+  if (
+    at === -1 ||
+    look?.uses?.startsWith(RESTORE) !== true ||
+    look.id === undefined ||
+    look.if !== undefined ||
+    look.with?.['lookup-only'] !== true ||
+    !keeps(look, tops) ||
+    install?.if !== missed ||
+    save?.uses?.startsWith(SAVE) !== true ||
+    save.if !== missed ||
+    !keeps(save, tops)
+  )
+    sentences.push(
+      `the ${name} job in ${KEEP_FILE} does not keep the install ${FILE} restores: give it, in this order, a ${RESTORE}v<major> step with an id and lookup-only: true, ${INSTALL}, and a ${SAVE}v<major> step, both under if: ${missed}, with the key ${INSTALL_KEY} and the paths ${installPaths(tops).join(', ')}`,
+    );
   return sentences satisfies string[];
 }
 
@@ -2376,6 +2457,22 @@ test("REFUSED: setup-node's own cache on, an install not restored, near-missed o
     ['the clean leg restoring', CLEAN, (steps) => delete find(steps, RESTORE).with['lookup-only']],
     ['the clean leg installing only where it is due', CLEAN, (steps) => (installOf(steps).if = DUE_IF)],
     ['a save at the end of the job', CLEAN, (steps) => steps.push(...steps.splice(steps.indexOf(find(steps, SAVE)), 1))],
+    ['a save on a push, where main keeps its own', CLEAN, (steps) => (find(steps, SAVE).if = installOf(steps).if)],
+    [
+      'an install with a flag and no restore',
+      'build',
+      (steps) => {
+        installOf(steps).run = `${INSTALL} --no-audit`;
+        steps.splice(steps.indexOf(find(steps, RESTORE)), 1);
+      },
+    ],
+    [
+      'the install kept as the job ends, by one that installs nothing',
+      STAND,
+      (steps) => {
+        steps.push({ uses: `${CACHE}v6`, with: { path: 'node_modules', key: INSTALL_KEY } });
+      },
+    ],
     ['macOS saved by no job', 'wall-macos', (steps) => steps.splice(steps.indexOf(find(steps, SAVE)), 1)],
   ];
   for (const [why, job, change] of cases)
@@ -2394,9 +2491,46 @@ test("REFUSED: setup-node's own cache on, an install not restored, near-missed o
   const twice = broken((steps) => {
     const build = steps('build');
     const install = installOf(build);
-    build.splice(build.indexOf(install) + 1, 0, { ...structuredClone(save), if: install.if });
+    build.splice(build.indexOf(install) + 1, 0, {
+      ...structuredClone(save),
+      if: `${DUE_IF} && (${OFF_PUSH} && steps.install.outputs.cache-hit != 'true')`,
+    });
   });
   assert.equal(installDrift(twice, tops).length, 1, 'two jobs of one system saving');
+});
+
+test("REFUSED: main's install kept on some pushes alone, on one system, for another Node, made on a hit, and saved under another key", () => {
+  const text = fs.readFileSync(path.join(ROOT, KEEP_FILE), 'utf8');
+  const ci = readWorkflow();
+  const tops = readTops();
+  const shipped = readWorkflow(text);
+  assert.deepEqual(
+    [
+      ...keepDrift(shipped, ci, tops),
+      ...stallDrift(shipped, KEEP_FILE),
+      ...actionDrift(shipped, KEEP_FILE),
+      ...targetDrift(text, KEEP_FILE),
+    ],
+    [],
+    'every push to main keeps its install today',
+  );
+  assert.deepEqual(shipped.permissions, { contents: 'read' }, 'its token reads the code and no more');
+  const cases: [why: string, change: (workflow: Workflow, job: Job, steps: Step[]) => void][] = [
+    [
+      'a push that moves another path keeps nothing',
+      (workflow) => (workflow.on = { push: { branches: ['main'], paths: ['package-lock.json'] } }),
+    ],
+    ['macOS left out', (_, job) => (job.strategy = { matrix: { runner: ['ubuntu-latest'] } })],
+    ['another Node', (_, __, steps) => (steps[1].with = { ...steps[1].with, 'node-version': '24.16.0' })],
+    ['an install made on a hit', (_, __, steps) => delete steps[3].if],
+    ['a key no job restores', (_, __, steps) => (steps[4].with = { ...steps[4].with, key: 'install' })],
+  ];
+  for (const [why, change] of cases) {
+    const workflow = structuredClone(shipped);
+    const [job] = Object.values(workflow.jobs);
+    change(workflow, job, job.steps ?? []);
+    assert.equal(keepDrift(workflow, ci, tops).length, 1, why);
+  }
 });
 
 test('REFUSED: no stand job, one on every event or giving no answer, a job of work that does not wait on it as the others do, a scan that does, a gate not told, and actions read elsewhere', () => {

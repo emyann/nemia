@@ -78,12 +78,14 @@ concurrency:
 # The install is restored, not made again: node_modules whole, keyed by the lockfile, Node's version and the runner's OS and
 # architecture, with no restore-keys, since a near miss is another lockfile's install. On a hit npm ci does not run. What is kept is
 # node_modules and not npm's own download cache: with that one restored in full, 468 MB on macOS, npm ci still took 34 to 46 s
-# (2026-12-28), as long as without it. The check job alone installs clean on every run, and saves the install where none is kept; the
-# macOS job saves its own, no other job saves one, and a save comes straight after an npm ci that passed. setup-node's own cache is
-# off in every workflow (package-manager-cache: false): unasked, it caches npm's downloads wherever package.json's packageManager
-# names npm, and saves them as the job ends whether or not the job installed. Two jobs that install nothing ended first and so saved an
-# empty entry of 684 bytes under the key every Linux job shares, which is never written twice: release's labels job on main (Actions run
-# 52287142834) and release-label on a pull request (52275494283).
+# (2026-12-28), as long as without it. The check job alone installs clean, on every run but one that stands, which starts no check: the
+# run that judged its tree installed clean from the same lockfile, or, for a release, from one that differs in the version alone. On a push to
+# main the workflow install (install.yml) saves the install, whether or not the push stands, since other pull requests can restore main's
+# alone; on any other event check saves it where none is kept, the macOS job its own, and no other job saves one. A save comes straight
+# after an npm ci that passed. setup-node's own cache is off in every workflow (package-manager-cache: false): unasked, it caches npm's
+# downloads wherever package.json's packageManager names npm, and saves them as the job ends whether or not the job installed. Two jobs
+# that install nothing ended first and so saved an empty entry of 684 bytes under the key every Linux job shares, which is never written
+# twice: release's labels job on main (Actions run 52287142834) and release-label on a pull request (52275494283).
 # ci-workflow.test.ts holds all of it.
 jobs:
   stand:
@@ -306,8 +308,9 @@ jobs:
       - run: npm ci
         timeout-minutes: 10
       - name: Save the install
-        # Straight after npm ci, before anything writes in node_modules, and never without it: a failed install ends the job first.
-        if: steps.install.outputs.cache-hit != 'true'
+        # Straight after npm ci, before anything writes in node_modules, and never without it: a failed install ends the job first. Not on
+        # a push, whose install install.yml saves.
+        if: github.event_name != 'push' && steps.install.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         timeout-minutes: 5
         with:
@@ -1200,8 +1203,8 @@ jobs:
         if: steps.due.outputs.due == 'true' && (steps.install.outputs.cache-hit != 'true')
         timeout-minutes: 10
       - name: Save the install
-        # The one job on macOS, so it saves what the check job, on Linux, cannot.
-        if: steps.due.outputs.due == 'true' && (steps.install.outputs.cache-hit != 'true')
+        # The one job on macOS, so it saves what the check job, on Linux, cannot; not on a push, as there.
+        if: steps.due.outputs.due == 'true' && (github.event_name != 'push' && steps.install.outputs.cache-hit != 'true')
         uses: actions/cache/save@v6
         timeout-minutes: 5
         with:

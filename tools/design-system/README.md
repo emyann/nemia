@@ -13,7 +13,7 @@ npm run design-system -- --out <dir> --since <last>    # and say what changed ag
 
 It needs nothing but the repository's own dependencies (`npm ci`), Playwright's Chromium (`npx playwright install chromium`), and,
 on the first build of a kit release, the network: the kit's stories are fetched once per release and kept under
-`node_modules/.cache/design-system/`. A build takes about six and a half minutes, most of it drawing every card in both themes; run it
+`node_modules/.cache/design-system/`. A build takes about seven minutes, three quarters of it drawing every card in both themes; run it
 alone, beside no other heavy command.
 
 ## What it writes

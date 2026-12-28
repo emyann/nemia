@@ -2,14 +2,13 @@
  * The dialog that binds a role of a factory to a user: the role, picked among those the viewer may hand on, and the user, one there is or
  * a name typed. It writes the binding named as the role is (`bindRole`), as a gate's Hand on does.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { CutComboBox, CutSelect, Form, FormFields } from '@/components/look';
-import { Body, Button } from 'ui/ds';
-import { ACCESS_KEY, bindRole, usersQuery } from '@/lib/api/roles';
+import { CutComboBox, CutSelect, FormFields } from '@/components/look';
+import { Body } from 'ui/ds';
+import { bindRole, usersQuery } from '@/lib/api/roles';
 import type { HeldBinding, HeldRole } from '@/lib/roles';
-import { NotWritten } from './RoleBindings';
-import { RoleDialog } from './RoleDialog';
+import { RoleDialog, RoleForm, useRoleWrite, type RoleWrite } from './RoleDialog';
 
 /** What Bind asks: the role handed to the user. */
 type Asked = { role: string; user: string };
@@ -21,21 +20,7 @@ const holdersOf = (role: string, bindings: readonly HeldBinding[]) =>
     .flatMap((one) => one.subjects.flatMap((subject) => (subject.kind === 'User' ? [subject.name] : [])));
 
 /** The form: the role and the user, Bind once both are given and the user does not hold it by that binding yet, and Cancel. */
-function BindForm({
-  roles,
-  bindings,
-  pending,
-  error,
-  onBind,
-  onCancel,
-}: {
-  roles: readonly HeldRole[];
-  bindings: readonly HeldBinding[];
-  pending: boolean;
-  error: Error | null;
-  onBind: (asked: Asked) => void;
-  onCancel: () => void;
-}) {
+function BindForm({ roles, bindings, write }: { roles: readonly HeldRole[]; bindings: readonly HeldBinding[]; write: RoleWrite<Asked> }) {
   const [role, setRole] = useState('');
   const [user, setUser] = useState('');
   const known = useQuery(usersQuery);
@@ -47,25 +32,10 @@ function BindForm({
     .filter((name) => name !== 'owner' && !holders.includes(name) && name.includes(typed))
     .map((name) => ({ id: name, label: name }));
   const send = () => {
-    if (!off && !pending) onBind({ role, user: typed });
+    if (!off && !write.pending) write.send({ role, user: typed });
   };
   return (
-    <Form
-      label="Bind a role"
-      data-bind-role
-      refusal={error && <NotWritten error={error} not="Not bound" />}
-      action={{
-        label: 'Bind',
-        onSend: send,
-        pending,
-        isDisabled: off,
-        beside: (
-          <Button variant="outlined" isDisabled={pending} onPress={onCancel}>
-            Cancel
-          </Button>
-        ),
-      }}
-    >
+    <RoleForm label="Bind a role" data-bind-role write={write} not="Not bound" verb="Bind" isDisabled={off} onSend={send}>
       <FormFields columns={2}>
         <CutSelect label="Role" choices={roles.map(({ name }) => ({ id: name, label: name }))} value={role} onChange={setRole} />
         <CutComboBox
@@ -83,7 +53,7 @@ function BindForm({
           {typed} holds {role}
         </Body>
       )}
-    </Form>
+    </RoleForm>
   );
 }
 
@@ -105,28 +75,10 @@ export function BindRole({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const bind = useMutation({
-    mutationFn: ({ role, user }: Asked) => bindRole(factory, role, user, 'on'),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ACCESS_KEY });
-      onClose();
-    },
-  });
-  const close = () => {
-    bind.reset();
-    onClose();
-  };
+  const write = useRoleWrite(({ role, user }: Asked) => bindRole(factory, role, user, 'on'), onClose);
   return (
-    <RoleDialog title="Bind a role" isOpen={isOpen} pending={bind.isPending} onClose={close}>
-      <BindForm
-        roles={roles}
-        bindings={bindings}
-        pending={bind.isPending}
-        error={bind.error}
-        onBind={(asked) => bind.mutate(asked)}
-        onCancel={close}
-      />
+    <RoleDialog title="Bind a role" isOpen={isOpen} pending={write.pending} onClose={write.close}>
+      <BindForm roles={roles} bindings={bindings} write={write} />
     </RoleDialog>
   );
 }

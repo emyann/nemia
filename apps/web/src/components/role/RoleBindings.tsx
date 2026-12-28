@@ -1,15 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { RoleSubject } from 'objects';
-import type { JSX } from 'react';
-import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader } from 'ui/ds';
+import { Body, Cell, Table, TableBody, TableHeader } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { CutFrame, FRAMED_ROW, FRAMED_TABLE, Moving, MovingGroup, PendingButton, Refusal, TableAtCut } from '@/components/look';
+import { CutFrame, FRAMED_TABLE, Moving, MovingGroup, PendingButton, Refusal, TableAtCut } from '@/components/look';
 import { ReadRefusal, WriteRefusal } from '@/lib/api/read';
 import { ACCESS_KEY, takeBack } from '@/lib/api/roles';
 import { takeBackOffered, type HeldBinding } from '@/lib/roles';
-
-/** A column's heading, in the look's small caps. */
-const HEAD = 'uppercase';
+import { HeadColumn, MovingRow } from './AccessTable';
 
 /**
  * Who a subject is, in words: `agent critic`, `step build.design`, `program land`, and `in <factory>` where it names one.
@@ -89,19 +86,10 @@ function Subjects({
   );
 }
 
-/** One binding's row; a plain `tr` (`render`), since a new one rises in and the kit's moves its rows itself. */
+/** One binding's row. */
 function BindingRow({ binding, ...subjects }: Parameters<typeof Subjects>[0]) {
   return (
-    <Moving
-      as={Row}
-      render={(row) => <tr {...(row as JSX.IntrinsicElements['tr'])} />}
-      moved="row"
-      folds={false}
-      id={keyOf(binding)}
-      textValue={binding.name}
-      data-binding={binding.name}
-      className={FRAMED_ROW}
-    >
+    <MovingRow id={keyOf(binding)} textValue={binding.name} data-binding={binding.name}>
       <Cell>
         <Body size="medium" component="span" className="font-mono break-all">
           {binding.name}
@@ -120,7 +108,7 @@ function BindingRow({ binding, ...subjects }: Parameters<typeof Subjects>[0]) {
       <Cell data-binding-subjects>
         <Subjects binding={binding} {...subjects} />
       </Cell>
-    </Moving>
+    </MovingRow>
   );
 }
 
@@ -154,26 +142,16 @@ export function RoleBindings({
         <TableAtCut data-table-box>
           <Table aria-label="Bindings" density="dense" className={cn('min-w-[720px] table-fixed', FRAMED_TABLE)}>
             <TableHeader>
-              <Column id="name" isRowHeader className={HEAD}>
-                <Label size="small" component="span">
-                  Name
-                </Label>
-              </Column>
-              <Column id="where" className={cn(HEAD, 'w-32')}>
-                <Label size="small" component="span">
-                  Where
-                </Label>
-              </Column>
-              <Column id="role" className={cn(HEAD, 'w-56')}>
-                <Label size="small" component="span">
-                  Grants
-                </Label>
-              </Column>
-              <Column id="subjects" className={HEAD}>
-                <Label size="small" component="span">
-                  To
-                </Label>
-              </Column>
+              <HeadColumn id="name" isRowHeader>
+                Name
+              </HeadColumn>
+              <HeadColumn id="where" className="w-32">
+                Where
+              </HeadColumn>
+              <HeadColumn id="role" className="w-56">
+                Grants
+              </HeadColumn>
+              <HeadColumn id="subjects">To</HeadColumn>
             </TableHeader>
             <TableBody>
               <MovingGroup>

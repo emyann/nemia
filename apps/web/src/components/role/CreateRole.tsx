@@ -2,15 +2,13 @@
  * The dialog that creates a role in a factory: its name, then its rules, each a resource found by typing, the verbs it takes to tick, and
  * the names it is limited to. What it offers is the api's own vocabulary (`RULE_VOCABULARY`), so no rule it writes is a wrong one.
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RULE_VOCABULARY, type ResourceVerb, type RoleRule } from 'objects';
 import { useRef, useState } from 'react';
-import { CutComboBox, CutTextField, Form, FormFields, FormSection, Moving, MovingGroup } from '@/components/look';
+import { CutComboBox, CutTextField, FormFields, FormSection, Moving, MovingGroup } from '@/components/look';
 import { Body, Button, Checkbox, CheckboxGroup } from 'ui/ds';
-import { ACCESS_KEY, createRole } from '@/lib/api/roles';
+import { createRole } from '@/lib/api/roles';
 import { roleDraftStand } from '@/lib/roles';
-import { NotWritten } from './RoleBindings';
-import { RoleDialog } from './RoleDialog';
+import { RoleDialog, RoleForm, useRoleWrite, type RoleWrite } from './RoleDialog';
 
 /** What Create asks: the role's name and its rules. */
 type Asked = { name: string; rules: readonly RoleRule[] };
@@ -130,47 +128,26 @@ function Rules({ rules, onChange }: { rules: readonly Written[]; onChange: (rule
 }
 
 /** The form: the name, said where a role has it already; the rules, one at least; Create once the role is whole, and Cancel. */
-function CreateForm({
-  taken,
-  pending,
-  error,
-  onCreate,
-  onCancel,
-}: {
-  taken: readonly string[];
-  pending: boolean;
-  error: Error | null;
-  onCreate: (asked: Asked) => void;
-  onCancel: () => void;
-}) {
+function CreateForm({ taken, write }: { taken: readonly string[]; write: RoleWrite<Asked> }) {
   const [words, setWords] = useState('');
   const [rules, setRules] = useState<readonly Written[]>([blank(1)]);
   const name = words.trim();
   const drafts = rules.map(draftOf);
   const stand = roleDraftStand({ name, rules: drafts }, taken);
-  const send = () => {
-    if (stand !== 'ready' || pending) return;
-    onCreate({
+  const send = () =>
+    write.send({
       name,
       rules: drafts.flatMap(({ resource, ...rest }) => (resource === null ? [] : [{ resources: [resource], ...rest }])),
     });
-  };
   return (
-    <Form
+    <RoleForm
       label="Create a role"
       data-create-role={stand}
-      refusal={error && <NotWritten error={error} not="Not created" />}
-      action={{
-        label: 'Create',
-        onSend: send,
-        pending,
-        isDisabled: stand !== 'ready',
-        beside: (
-          <Button variant="outlined" isDisabled={pending} onPress={onCancel}>
-            Cancel
-          </Button>
-        ),
-      }}
+      write={write}
+      not="Not created"
+      verb="Create"
+      isDisabled={stand !== 'ready'}
+      onSend={send}
     >
       <div className="flex flex-col gap-1.5">
         <CutTextField label="Name" value={words} onChange={setWords} isInvalid={stand === 'taken'} />
@@ -181,7 +158,7 @@ function CreateForm({
         )}
       </div>
       <Rules rules={rules} onChange={setRules} />
-    </Form>
+    </RoleForm>
   );
 }
 
@@ -201,27 +178,10 @@ export function CreateRole({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const create = useMutation({
-    mutationFn: ({ name, rules }: Asked) => createRole(factory, name, rules),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ACCESS_KEY });
-      onClose();
-    },
-  });
-  const close = () => {
-    create.reset();
-    onClose();
-  };
+  const write = useRoleWrite(({ name, rules }: Asked) => createRole(factory, name, rules), onClose);
   return (
-    <RoleDialog title="Create a role" isOpen={isOpen} pending={create.isPending} onClose={close}>
-      <CreateForm
-        taken={taken}
-        pending={create.isPending}
-        error={create.error}
-        onCreate={(asked) => create.mutate(asked)}
-        onCancel={close}
-      />
+    <RoleDialog title="Create a role" isOpen={isOpen} pending={write.pending} onClose={write.close}>
+      <CreateForm taken={taken} write={write} />
     </RoleDialog>
   );
 }

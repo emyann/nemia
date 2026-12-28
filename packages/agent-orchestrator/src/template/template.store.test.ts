@@ -404,7 +404,16 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     const dir = target();
     assert.throws(
       () => exportTemplate({ dir, from: repo, factory: 'gaps' }),
-      refusedFor('Invalid', 'FieldValueNotFound', { kind: 'Template', name: 'team', field: 'workflows[ghost]' }),
+      (err: Parameters<ReturnType<typeof refusedFor>>[0]) => {
+        assert.deepEqual(
+          err.details?.causes?.map(({ reason, field }) => [reason, field]),
+          [
+            ['FieldValueNotFound', 'workflows[ghost]'],
+            ['FieldValueDuplicate', `files[${path.join(repo, 'workflows', 'dev', 'review.md')}].agent`],
+          ],
+        );
+        return refusedFor('Invalid', 'FieldValueNotFound', { kind: 'Template', name: 'team' })(err);
+      },
     );
     assert.equal(fs.existsSync(dir), false);
     assert.throws(

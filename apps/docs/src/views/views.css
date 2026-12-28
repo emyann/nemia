@@ -1,0 +1,28 @@
+/*
+ * The sheet of the drawings (`Drawn.astro`), which no page without one loads: Tailwind over the parts' own source, as the board has it.
+ * `scoped.ts` puts every rule of it under `[data-parts]` at build and reads dark from the docs' theme select, so this file is written as
+ * any surface's is. Starlight's layers come first, so a part's own rules win inside a drawing whichever sheet loads first.
+ */
+@layer starlight, theme, base, components, utilities;
+@import 'tailwindcss' source(none);
+@import 'ui/styles.css';
+/* The weights the parts take and the site's own sheet does not load (`styles/board.css`). */
+@import '@fontsource/barlow/500.css';
+@import '@fontsource/chakra-petch/400.css';
+@import '@fontsource/chakra-petch/500.css';
+@import '@fontsource/chakra-petch/700.css';
+@import '@fontsource/jetbrains-mono/500.css';
+
+@layer base {
+  body {
+    @apply bg-background text-on-surface antialiased;
+  }
+
+  * {
+    @apply border-outline-variant outline-on-surface/50;
+  }
+
+  html {
+    @apply font-plain;
+  }
+}

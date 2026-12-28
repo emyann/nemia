@@ -11,11 +11,13 @@
   },
   "dependencies": {
     "@astrojs/markdown-remark": "7.3.2",
+    "@astrojs/react": "7.1.4",
     "@astrojs/starlight": "0.42.7",
     "@fontsource/barlow": "5.3.0",
     "@fontsource/chakra-petch": "5.3.0",
     "@fontsource/jetbrains-mono": "5.3.0",
     "@fontsource/michroma": "5.3.0",
+    "@tailwindcss/vite": "4.3.3",
     "animejs": "5.1.0",
     "astro": "7.4.2",
     "blobatar": "2.7.0",
@@ -24,11 +26,20 @@
     "micromark-extension-gfm-table": "2.1.2",
     "motion": "15.0.3",
     "pele": "1.13.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
     "starlight-links-validator": "0.26.0",
+    "tailwindcss": "4.3.3",
+    "ui": "*",
     "yaml": "2.9.1"
   },
   "devDependencies": {
+    "@tailwindcss/node": "4.3.3",
+    "@tailwindcss/oxide": "4.3.3",
     "@types/mdast": "4.0.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "8.5.35",
     "test-kit": "*",
     "vite-plus": "1.10.0"
   }

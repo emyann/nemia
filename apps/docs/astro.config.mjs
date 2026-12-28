@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
+import react from '@astrojs/react';
 import starlight from '@astrojs/starlight';
+import tailwindcss from '@tailwindcss/vite';
 import starlightLinksValidator from 'starlight-links-validator';
 import { COUNTER } from './src/analytics.ts';
 import { remarkCatalog } from './src/catalog.ts';
@@ -14,6 +16,7 @@ import { PICTURE } from './src/share.ts';
 import { SIDEBAR } from './src/sidebar.ts';
 import { remarkSnippet } from './src/snippet.ts';
 import { boardColours } from './src/theme.ts';
+import { scopedViews } from './src/views/scoped.ts';
 
 /** The repository's root, where the pages read the package docs' diagrams and the contexts' glossary tables. */
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -28,15 +31,22 @@ const redirects = Object.fromEntries(
     .map(({ link }) => [link.slice('/docs'.length, -1), link]),
 );
 
+/** What the parts of a closeout are drawn with, which Node loads as it is at build. */
+const drawnWith = Object.keys(JSON.parse(fs.readFileSync(`${root}packages/ui/package.json`, 'utf8')).dependencies).filter(
+  (name) => name !== 'objects',
+);
+
 /**
  * Inlines every dependency into the prerender environment on `astro build` alone, where Node cannot load `cookie`'s named
- * exports for Astro's prerenderer; in dev, Astro's own external lists stay, so Vite's runner never evaluates a CommonJS package.
+ * exports for Astro's prerenderer; in dev, Astro's own external lists stay, so Vite's runner never evaluates a CommonJS package. What the
+ * parts are drawn with is left out of it (`drawnWith`): bundled a second time beside the browser's copy, it takes 400 MB more.
  */
 const prerenderInlinedOnBuild = {
   name: 'prerender-inlined-on-build',
   hooks: {
     'astro:config:setup': ({ command, updateConfig }) => {
-      if (command === 'build') updateConfig({ vite: { environments: { prerender: { resolve: { noExternal: true } } } } });
+      if (command === 'build')
+        updateConfig({ vite: { environments: { prerender: { resolve: { noExternal: true, external: drawnWith } } } } });
     },
   },
 };
@@ -63,6 +73,9 @@ const sharedRedirects = {
     },
   },
 };
+
+/** The sheet of the drawings of a closeout's parts, alone of the site's: Tailwind builds it, and `scopedViews` keeps it to them. */
+const drawingsSheet = { plugins: [tailwindcss()], css: { postcss: { plugins: [scopedViews()] } } };
 
 /** How a block of code is drawn: in the board's own pair of code themes (`packages/ui/src/facts/highlight.ts`), on the board's well. */
 const codeBlocks = {
@@ -98,7 +111,9 @@ export default defineConfig({
       ],
     }),
   },
+  vite: drawingsSheet,
   integrations: [
+    react(),
     prerenderInlinedOnBuild,
     pageScripts,
     sharedRedirects,

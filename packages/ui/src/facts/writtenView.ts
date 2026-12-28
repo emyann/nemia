@@ -9,7 +9,9 @@ import type { View } from './viewParts.ts';
 export type WrittenView = Parameters<typeof authoredViewOf>[0];
 
 /** The schema of a step's output: what each field holds, and the shape its `x-shape` names. */
-export type OutputSchema = { readonly properties: Readonly<Record<string, { readonly 'x-shape'?: FieldShape }>> };
+export type OutputSchema = {
+  readonly properties: Readonly<Record<string, Readonly<Record<string, unknown>> & { readonly 'x-shape'?: FieldShape }>>;
+};
 
 /**
  * The view, each field it places by name drawn by the part Nemia picks for it, and each field it leaves out added at the end.

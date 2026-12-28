@@ -37,6 +37,16 @@ const picks = async (at: number, resource: string) => {
   await userEvent.click(await within(document.body).findByRole('option', { name: resource }));
 };
 
+/** The resources offered for the rule numbered `at` as its field stands, its list opened and folded again. */
+const offeredAt = async (at: number) => {
+  const field = (await ruleAt(at)).getByRole('combobox', { name: 'Resource' });
+  await userEvent.click(field);
+  await userEvent.keyboard('{ArrowDown}');
+  const offered = (await within(document.body).findAllByRole('option')).map((one) => one.textContent);
+  await userEvent.keyboard('{Escape}');
+  return offered;
+};
+
 /** The verbs the rule numbered `at` offers, each with whether it is ticked. */
 const verbsAt = async (at: number) =>
   (await ruleAt(at))
@@ -74,6 +84,7 @@ export const TwoRules: Story = {
     await userEvent.type((await ruleAt(1)).getByRole('textbox', { name: 'Names' }), 'file-approver, signer');
     await userEvent.click(dialog.getByRole('button', { name: 'Add a rule' }));
     await picks(2, 'runs');
+    await expect(await offeredAt(2)).not.toContain('gates/answer');
     await ticks(2, 'list');
     await ticks(2, 'get');
     await userEvent.click(dialog.getByRole('button', { name: 'Create' }));

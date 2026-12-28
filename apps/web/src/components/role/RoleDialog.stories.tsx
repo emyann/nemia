@@ -26,7 +26,7 @@ export const Pending: StoryObj<typeof RoleDialog> = {
     children: (
       <RoleForm
         label="A form"
-        write={{ pending: true, error: null, close: fn() }}
+        write={{ pending: true, error: null, close: fn(), forget: fn() }}
         not="Not sent"
         verb="Send"
         isDisabled={false}

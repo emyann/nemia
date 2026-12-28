@@ -4,10 +4,13 @@ import {
   ACCESS_BINDINGS,
   ACCESS_ROLES,
   accessStands,
+  accessStandsWith,
   acts,
+  bindingOf,
   CLUSTER_ROLES,
   ESCALATES,
   FACTORY,
+  roleOf,
   written,
 } from '../../../.storybook/fixtures/roles';
 import { phone } from '../../../.storybook/phone';
@@ -15,7 +18,10 @@ import { settled } from '../../../.storybook/play';
 import { heldBindingOf, heldRoleOf, rolesToBind } from '@/lib/roles';
 import { BindRole } from './BindRole';
 
-/** The dialog that binds a role to a user, open: at rest, sent, a user who holds the role, refused, and in a narrow window. */
+/**
+ * The dialog that binds a role to a user, open: at rest, sent, a role's first binding, a user who holds the role, `owner`, a binding in the
+ * way, refused, and in a narrow window.
+ */
 const meta: Meta<typeof BindRole> = {
   title: 'Factory/BindRole',
   component: BindRole,
@@ -88,6 +94,51 @@ export const Sent: Story = {
         },
       },
     ]);
+    await settled(document.body);
+  },
+};
+
+/** A role no binding is named as: the binding is created, granting the role picked, here a ClusterRole, to the user alone. */
+export const First: Story = {
+  play: async ({ args }) => {
+    await filled('view', 'sam{Enter}');
+    await waitFor(() => expect(args.onClose).toHaveBeenCalled());
+    await expect(written).toEqual([
+      { at: 'rolebindings/view', body: { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'User', name: 'sam' }] } },
+    ]);
+    await settled(document.body);
+  },
+};
+
+/** A Role of the factory named as a ClusterRole is, and the binding of that name, which gives the ClusterRole to `kim`. */
+const EDIT = roleOf('edit', [{ resources: ['runs'], resourceNames: [], verbs: ['get'] }]);
+const EDIT_BOUND = bindingOf('edit', 'edit', [{ kind: 'User', name: 'kim' }], 'ClusterRole');
+
+/** The binding of the role's name grants a ClusterRole of that name: nothing is written, and the dialog says which it grants. */
+export const AnotherKind: Story = {
+  args: {
+    roles: rolesToBind(FACTORY, [...ACCESS_ROLES, EDIT, ...CLUSTER_ROLES].map(heldRoleOf)),
+    bindings: [...ACCESS_BINDINGS, EDIT_BOUND].map(heldBindingOf),
+  },
+  beforeEach: accessStandsWith({ roles: [EDIT], bindings: [EDIT_BOUND] }),
+  play: async ({ args }) => {
+    const dialog = await filled('edit', 'kim');
+    await expect(dialog.queryByRole('status')).toBeNull();
+    await userEvent.click(dialog.getByRole('button', { name: 'Bind' }));
+    await expect(await dialog.findByRole('alert')).toHaveTextContent('ClusterRole edit');
+    await expect(written).toEqual([]);
+    await expect(args.onClose).not.toHaveBeenCalled();
+    await settled(document.body);
+  },
+};
+
+/** `owner` typed, whom the page never takes off a binding: Bind is off, and Enter writes nothing. */
+export const Owner: Story = {
+  play: async () => {
+    const dialog = await filled('signer', 'owner{Enter}');
+    await expect(dialog.getByRole('button', { name: 'Bind' })).toBeDisabled();
+    await expect(dialog.getByRole('status')).toHaveTextContent('owner holds admin');
+    await expect(written).toEqual([]);
     await settled(document.body);
   },
 };

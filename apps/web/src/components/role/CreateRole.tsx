@@ -43,7 +43,7 @@ function RuleFields({ rule, onChange }: { rule: Written; onChange: (rule: Writte
           label="Resource"
           text={rule.resource}
           onText={write}
-          suggestions={RULE_VOCABULARY.filter((one) => verbs !== null || one.resource.includes(typed)).map(({ resource }) => ({
+          suggestions={RULE_VOCABULARY.filter((one) => one.resource.includes(typed)).map(({ resource }) => ({
             id: resource,
             label: resource,
           }))}
@@ -133,7 +133,7 @@ function CreateForm({ taken, write }: { taken: readonly string[]; write: RoleWri
   const [rules, setRules] = useState<readonly Written[]>([blank(1)]);
   const name = words.trim();
   const drafts = rules.map(draftOf);
-  const stand = roleDraftStand({ name, rules: drafts }, taken);
+  const stand = write.pending ? 'ready' : roleDraftStand({ name, rules: drafts }, taken);
   const send = () =>
     write.send({
       name,

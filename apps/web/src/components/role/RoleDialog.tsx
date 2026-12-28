@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ComponentProps, ReactNode } from 'react';
+import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { XIcon } from 'lucide-react';
 import { CutFrame, Form } from '@/components/look';
 import { Button, Dialog, IconButton, Modal, Title } from 'ui/ds';
@@ -7,8 +7,17 @@ import { ACCESS_KEY } from '@/lib/api/roles';
 import { CUT_MODAL, CUT_PANEL } from '@/lib/classes';
 import { NotWritten } from './RoleBindings';
 
-/** A dialog's one write: whether it is out, why it was refused, what sends it, and what closes the dialog, its refusal forgotten. */
-export type RoleWrite<Asked> = { pending: boolean; error: Error | null; send: (asked: Asked) => void; close: () => void };
+/**
+ * A dialog's one write: whether it is out, which it stays until the dialog has gone, so that the form is not judged against what it wrote;
+ * why it was refused; what sends it; what closes the dialog; and what forgets the write.
+ */
+export type RoleWrite<Asked> = {
+  pending: boolean;
+  error: Error | null;
+  send: (asked: Asked) => void;
+  close: () => void;
+  forget: () => void;
+};
 
 /**
  * The write a dialog of the Roles page sends: the dialog closes once the page has read what was written, and stays where it is refused.
@@ -17,23 +26,28 @@ export type RoleWrite<Asked> = { pending: boolean; error: Error | null; send: (a
  */
 export const useRoleWrite = <Asked,>(write: (asked: Asked) => Promise<unknown>, onClose: () => void) => {
   const queryClient = useQueryClient();
-  const { isPending, error, mutate, reset } = useMutation({
+  const { isPending, isSuccess, error, mutate, reset } = useMutation({
     mutationFn: write,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ACCESS_KEY });
       onClose();
     },
   });
-  const close = () => {
-    reset();
-    onClose();
-  };
-  return { pending: isPending, error, send: (asked: Asked) => mutate(asked), close } satisfies RoleWrite<Asked>;
+  return {
+    pending: isPending || isSuccess,
+    error,
+    send: (asked: Asked) => mutate(asked),
+    close: onClose,
+    forget: reset,
+  } satisfies RoleWrite<Asked>;
 };
 
-/** The form in a dialog: its fields, why its write was refused (`not` says what did not happen), the verb that sends it, and Cancel. */
+/**
+ * The form in a dialog: its fields, why its write was refused (`not` says what did not happen), the verb that sends it, and Cancel. Its
+ * write is forgotten as it goes, so the dialog opens afresh.
+ */
 export function RoleForm({
-  write: { pending, error, close },
+  write: { pending, error, close, forget },
   not,
   verb,
   isDisabled,
@@ -46,6 +60,7 @@ export function RoleForm({
   isDisabled: boolean;
   onSend: () => void;
 }) {
+  useEffect(() => forget, [forget]);
   return (
     <Form
       {...form}

@@ -40,8 +40,8 @@ function RuleLines({ rule }: { rule: Rule }) {
 
 /**
  * The roles in a table framed by the look's cut, one row each: its name, where it is (its factory, or store-wide) and, folded, its rules
- * (`RuleLines`), drawn only while the fold is open. A role that comes with Nemia says `built-in`: it is read-only. A row is
- * a new one rises in.
+ * (`RuleLines`), drawn only while the fold is open. A role that comes with Nemia says `built-in`: it is read-only. A new
+ * role's row rises in.
  */
 export function RoleRules({ roles }: { roles: readonly HeldRole[] }) {
   return (

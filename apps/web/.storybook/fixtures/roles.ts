@@ -253,6 +253,14 @@ export const accessStands = () => {
   written.length = 0;
 };
 
+/** A `beforeEach` as `accessStands`, with `roles` and `bindings` standing beside the fixtures' own. */
+export const accessStandsWith =
+  ({ roles = [], bindings = [] }: { roles?: readonly Role[]; bindings?: readonly RoleBinding[] }) =>
+  () => {
+    accessStands();
+    Object.assign(standing, { roles: [...ACCESS_ROLES, ...roles], bindings: [...ACCESS_BINDINGS, ...bindings] });
+  };
+
 /** `items` with `one` in the place of the item of its name, or after them. */
 const withOne = <T extends { metadata: { name: string } }>(items: readonly T[], one: T) =>
   items.some((item) => item.metadata.name === one.metadata.name)

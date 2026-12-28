@@ -11,23 +11,29 @@ import type { HeldBinding, HeldRole } from '@/lib/roles';
 import { RoleDialog, RoleForm, useRoleWrite, type RoleWrite } from './RoleDialog';
 
 /** What Bind asks: the role handed to the user. */
-type Asked = { role: string; user: string };
+type Asked = { role: HeldRole; user: string };
 
-/** The users the binding named as `role` is gives it to. */
-const holdersOf = (role: string, bindings: readonly HeldBinding[]) =>
+/** The users the binding named as `role` is gives it to; none where that binding grants a role of the other kind. */
+const holdersOf = (role: HeldRole | undefined, bindings: readonly HeldBinding[]) =>
   bindings
-    .filter((one) => one.kind === 'RoleBinding' && one.name === role && one.roleRef.name === role)
+    .filter(
+      (one) => one.kind === 'RoleBinding' && one.name === role?.name && one.roleRef.name === role.name && one.roleRef.kind === role.kind,
+    )
     .flatMap((one) => one.subjects.flatMap((subject) => (subject.kind === 'User' ? [subject.name] : [])));
 
-/** The form: the role and the user, Bind once both are given and the user does not hold it by that binding yet, and Cancel. */
+/**
+ * The form: the role and the user, Bind once both are given and the user does not hold it by that binding yet, and Cancel. `owner`
+ * holds the built-in admin and is never taken off a binding here, so is never put on one.
+ */
 function BindForm({ roles, bindings, write }: { roles: readonly HeldRole[]; bindings: readonly HeldBinding[]; write: RoleWrite<Asked> }) {
-  const [role, setRole] = useState('');
+  const [picked, setPicked] = useState('');
   const [user, setUser] = useState('');
   const known = useQuery(usersQuery);
   const typed = user.trim();
+  const role = roles.find(({ name }) => name === picked);
   const holders = holdersOf(role, bindings);
-  const held = holders.includes(typed);
-  const off = role === '' || typed === '' || held;
+  const held = typed === 'owner' ? 'admin' : !write.pending && holders.includes(typed) ? picked : null;
+  const off = role === undefined || typed === '' || held !== null;
   const suggestions = (known.data ?? [])
     .filter((name) => name !== 'owner' && !holders.includes(name) && name.includes(typed))
     .map((name) => ({ id: name, label: name }));
@@ -37,7 +43,7 @@ function BindForm({ roles, bindings, write }: { roles: readonly HeldRole[]; bind
   return (
     <RoleForm label="Bind a role" data-bind-role write={write} not="Not bound" verb="Bind" isDisabled={off} onSend={send}>
       <FormFields columns={2}>
-        <CutSelect label="Role" choices={roles.map(({ name }) => ({ id: name, label: name }))} value={role} onChange={setRole} />
+        <CutSelect label="Role" choices={roles.map(({ name }) => ({ id: name, label: name }))} value={picked} onChange={setPicked} />
         <CutComboBox
           label="User"
           text={user}
@@ -48,9 +54,9 @@ function BindForm({ roles, bindings, write }: { roles: readonly HeldRole[]; bind
           onSubmit={send}
         />
       </FormFields>
-      {held && (
+      {held !== null && (
         <Body size="small" component="p" role="status" className="m-0 break-words">
-          {typed} holds {role}
+          {typed} holds {held}
         </Body>
       )}
     </RoleForm>
@@ -75,7 +81,7 @@ export function BindRole({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  const write = useRoleWrite(({ role, user }: Asked) => bindRole(factory, role, user, 'on'), onClose);
+  const write = useRoleWrite(({ role, user }: Asked) => bindRole(factory, role.name, user, 'on', role.kind), onClose);
   return (
     <RoleDialog title="Bind a role" isOpen={isOpen} pending={write.pending} onClose={write.close}>
       <BindForm roles={roles} bindings={bindings} write={write} />

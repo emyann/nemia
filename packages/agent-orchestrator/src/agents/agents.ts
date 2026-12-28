@@ -477,12 +477,14 @@ function refuseStale(file: string, draft: AgentDraft) {
   const sent = (draft as { card?: unknown }).card;
   if (sent != null)
     refuse({
-      reason: 'FieldValueInvalid',
+      reason: 'FieldValueNotSupported',
+      field: 'card',
       message: `${cardRetired(file, 'card', typeof sent === 'string' ? sent : JSON.stringify(sent))} A page that sends it is stale: reload it, and save again.`,
     });
   if (draft.skills != null && isCardFile(String(draft.skills))) {
     refuse({
-      reason: 'FieldValueInvalid',
+      reason: 'FieldValueNotSupported',
+      field: 'skills',
       message: `${cardRetired(file, 'skills', String(draft.skills))} A page that sends it is stale: reload it, and save again.`,
     });
   }
@@ -522,7 +524,7 @@ export function renderAgent(draft: AgentDraft) {
     if (Object.hasOwn(FORMER_KEYS, key) || Object.hasOwn(FORMER_OWN_KEYS, key))
       refuse({ reason: 'FieldValueNotSupported', field: key, message: formerKeyWritten(file, key) });
     const refused = agentKeyRefusal(file, key);
-    if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', message: refused });
+    if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', field: key, message: refused });
   }
   if (fenceKeyOf(keys.harness ?? undefined) === 'sandbox' && keys.permissionMode != null)
     refuse(codexModeWritten(file, keys.permissionMode));

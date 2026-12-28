@@ -1252,9 +1252,8 @@ async function menuOpened(page: Page) {
   return page.evaluate(async () => {
     const items = [...document.querySelectorAll('[data-slot="fab-menu-item"]')];
     const { ran } = window as unknown as { ran: MenuMove[] };
-    const late = ran.length;
     await Promise.allSettled(document.getAnimations().map((one) => one.finished));
-    return { ran, late, whole: items.map((one) => getComputedStyle(one)).map(({ opacity, translate }) => `${opacity} ${translate}`) };
+    return { ran, whole: items.map((one) => getComputedStyle(one)).map(({ opacity, translate }) => `${opacity} ${translate}`) };
   });
 }
 

@@ -339,10 +339,10 @@ jobs:
     # to 31 minutes whenever both were proved again, and once the step's 30 minutes; beside each other, a cold run's wall is the slowest
     # single proof.
     #
-    # A kept verdict still costs the loading of its file's program. Measured on 2026-12-28, one file at a time: with main's newest verdicts
-    # restored the step took 252 s in rest, 61 to 110 s in each orchestrator leg and 5 s in the other two (run 52307323679), and rest took
-    # 502 s on a slower runner (run 52296769393); with verdicts a landing had left behind, rest took 1021 s and orchestrator-2 722 s
-    # (run 52290313042). Hence the four workers below, and verdicts.yml, which keeps a landing's verdicts under main.
+    # A kept verdict still costs the loading of its file's program. Measured over 18 pull request runs of 2026-12-28, one file at a time:
+    # with every verdict kept but 10 s of proof at most, the step took 252 to 327 s in rest, 61 to 154 s in an orchestrator leg and 4 to
+    # 7 s in the other two. Hence the four workers below. Where many were proved again, rest took up to 1040 s, 675 of them proof (run
+    # 52309529496), and orchestrator-2 722 s (run 52290313042). Hence verdicts.yml, which keeps a landing's verdicts under main.
     name: contracts ${{ matrix.leg }}
     needs: [stand]
     if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}

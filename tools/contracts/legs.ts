@@ -18,7 +18,7 @@
  * One command proves a leg, all its files named on it: tsverify builds a program for each file and lets it go, so a longer list costs no
  * memory, and a command for each root, as there was, started tsverify 31 times in `rest` and let no file be read beside another root's.
  * With every verdict kept, loading those programs is all a leg does, which only `--workers` shortens (`prove.ts`): at one worker
- * `rest` took 252 s so (run 52307323679), and 502 s on a slower runner (run 52296769393).
+ * `rest` took 252 s so (run 52307323679), 3 s of them proof.
  *
  * Each leg is proved by tsverify's own CLI, the command a person types to prove one file (`npx tsverify <file>`), so a leg's verdict is
  * the one they read. Since tsverify 0.9 each contract gets a solver of its own, and the same code gets the same verdict on every run

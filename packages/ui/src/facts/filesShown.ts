@@ -1,6 +1,6 @@
 /**
  * What the look's files frame is handed of a step's files, in the step's panel, at its gate and in the viewer's sheet, and of the files
- * a gate asks about (`owedFiles`, `lib/gateOwed.ts`): how each file is
+ * a gate asks about (`owedFiles`, `gateOwed.ts`): how each file is
  * shown (`fileShown`, proved by `contracts/files-shown.contract.ts`), their order, which one an address names, a pair's name and the
  * line that counts them. Which picture is the before of which is the api's answer (`before`, `beforeOf`), never read from a name here.
  * Pure.

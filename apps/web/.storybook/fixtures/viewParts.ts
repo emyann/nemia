@@ -1,5 +1,5 @@
 /**
- * What the stories of a field's parts read (`components/closeout/ViewNode`, the closeout reader): a reviewing step's closeout with a
+ * What the stories of a field's parts read (`ui/parts`, the closeout reader): a reviewing step's closeout with a
  * field of every kind a schema can say, so its view holds every part the catalog names, and what its gate made of its shaped fields.
  */
 import { defaultViewOf, fieldChanges, proposedOf, type FieldShape, type StepAsk } from 'objects';

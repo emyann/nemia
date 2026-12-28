@@ -1,3 +1,5 @@
+'use client';
+
 import type { ComponentProps } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { Label } from '../ds/index.ts';

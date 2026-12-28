@@ -1,3 +1,5 @@
+'use client';
+
 import { Bot, UserRound } from 'lucide-react';
 import { actorWords, type Actor as ActorRead } from 'objects';
 import { cn } from '../ds/utils.ts';

@@ -67,7 +67,7 @@ export default {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
       const theme = await themeOf(page);
-      await openedPart(page, gated);
+      const part = await openedPart(page, gated);
       const gate = page.locator(`section[aria-label="The gate of ${gated}"]`);
       const proposed = (await askedAt(page, 'Budgets')).locator('[data-gate-section="budgets"]');
       await expectVisible(proposed, `${gated}'s gate draws the budgets it proposes`);
@@ -93,7 +93,14 @@ export default {
       await photograph(page, path.join(OUT, `gate-budgets-proposed-${theme}.png`));
 
       const before = await proposed.locator('[data-still-to-spend]').textContent();
-      await field(under.step).fill(String(under.given));
+      await part.locator('[data-chip="out:budgets"]').click();
+      const inCloseout = part.locator('[data-chip-view="out:budgets"]').getByRole('textbox', {
+        name: `The budget of ${under.step}, in dollars`,
+      });
+      await inCloseout.fill(String(under.given));
+      await askedAt(page, 'Budgets');
+      if ((await field(under.step).inputValue()) !== dollars(under.given))
+        throw new Refused(`an amount typed in the closeout is the gate's too — the gate holds ${await field(under.step).inputValue()}`);
       if ((await proposed.locator('[data-still-to-spend]').textContent()) === before)
         throw new Refused(`the most still to spend follows the cap as it is typed — it still says ${before}`);
       const approve = gate.getByRole('button', { name: 'Approve', exact: true });

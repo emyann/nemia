@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { atRest } from '../../stories/play.ts';
 import { owedFiles, type AnsweredFile } from '../facts/gateOwed.ts';
 import { OWED, owed } from '../../stories/asked.ts';
@@ -51,7 +51,7 @@ export const Read: Story = {
 /** Read only, in a phone's column. */
 export const ReadNarrow: Story = { ...Read, args: { width: 360 } };
 
-/** Answered: a yes goes on to the next file left, the focus kept on the answer. */
+/** Answered: an answer goes on to the next file left, the focus kept where it was given. */
 export const Answer: Story = {
   args: { answers: true },
   play: async ({ args, canvasElement, userEvent }) => {
@@ -65,7 +65,12 @@ export const Answer: Story = {
     );
     await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('runs.png'));
     await waitFor(() => expect(document.activeElement).toHaveAttribute('data-answer', 'accept'));
-    await compared(canvasElement);
+    const frame = within(canvasElement.querySelector<HTMLElement>('[data-file-answer="frame"]')!);
+    await userEvent.click(frame.getByRole('radio', { name: 'Decline' }));
+    await userEvent.type(await frame.findByRole('textbox'), 'It hides the action.');
+    await userEvent.click(frame.getByRole('button', { name: 'Decline' }));
+    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('ink.yaml'));
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-answer', 'decline'));
     atRest();
   },
 };

@@ -11,7 +11,7 @@ export const Objects: StoryObj<{ rows: Record<string, unknown>[] }> = {
   args: {
     rows: [
       { path: 'src/facts/closeoutView.ts', why: 'the catalog and the view, **resolved**', lines: 140 },
-      { path: 'src/components/catalog/index.ts', why: 'the door' },
+      { path: 'src/parts/index.ts', why: 'the door' },
       { path: 'src/components/closeout/CloseoutView.tsx', why: 'the registry', lines: 190 },
     ],
   },

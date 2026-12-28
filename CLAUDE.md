@@ -4,7 +4,7 @@ Four packages and three apps, each a layer that owns one thing. `packages/agent-
 job that runs to its end, and a long-lived session that runs until stopped (`restartPolicy: 'Always'`); the `ae` CLI, and
 `src/core/domain.ts` is the whole judgement. `packages/agent-orchestrator` owns workflows and the runs of their steps — a folder of
 markdown is a workflow (its in-process CLI). `packages/objects` holds the shapes of the objects Nemia serves, `nemia/v1`, and the
-HttpApi that serves them, importing only `effect`. `packages/ui` holds what a surface draws with, the design system kit and the theme. `apps/api` puts the workflows behind HTTP; `apps/web`, the board, shows them to a person;
+HttpApi that serves them, importing only `effect`. `packages/ui` holds what a surface draws with: the design system kit, the parts a closeout is drawn with and the theme. `apps/api` puts the workflows behind HTTP; `apps/web`, the board, shows them to a person;
 `apps/cli`, beside it, is `nemia` and `wf`, a client of the api for every store verb, that spawns the orchestrator's CLI for the verbs about this machine.
 
 The order is `web, cli → api → orchestrator → runtime`, with `objects` and `ui` at the bottom beside the runtime: each layer reaches exactly the
@@ -172,7 +172,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   and credited in `THIRD_PARTY_NOTICES.md`: `shadcn` (it is loaded, and its CLI runs, from `apps/web`, where `components.json` is:
   loaded from the root it refuses with `monorepo_root`), and `tsverify` (the verifier's, for a contract under a package's `contracts/` and the function it proves: taken by `npx
   skills add emyann/tsverify -a claude-code --copy -y`, given to build's and quick's steps by the nemia factory's overlays).
-- `packages/ui/` — what a surface draws with (npm name `ui`, `packages/ui/CLAUDE.md`), taken by `ui/ds` and `ui/styles.css`. Its `src/ds` is the design system kit (french-tech-homies/design-system, the `@ds` registry), vendored as shipped
+- `packages/ui/` — what a surface draws with (npm name `ui`, `packages/ui/CLAUDE.md`), taken by `ui/ds`, `ui/parts` (Nemia's own parts a closeout's view is drawn with, `src/parts`), `ui/facts/<name>` (what they read) and `ui/styles.css`. Its `src/ds` is the design system kit (french-tech-homies/design-system, the `@ds` registry), vendored as shipped
   and credited in `THIRD_PARTY_NOTICES.md`, with its four skills, `ds-identity`, `ds-build`, `ds-spec` and `ds-update`, in
   `packages/ui/.claude/skills/`, pinned with it: the kit's `RELEASE.json` records the kit's version and the digests of each skill file (`project`), held by
   `packages/ui/test/kit-skills.test.ts`. A nested folder, `ds-identity` and `ds-build` are given to the build's design, implement and review

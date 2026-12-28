@@ -57,21 +57,24 @@ root.
   system font draws it.
 - The kit's corners (`rounded-shape-*`) follow `packages/ui/DESIGN.md`; the board writes no radius but `rounded-sticker`, `rounded-face` and `rounded-full` on what is round by what it draws, each kept in `test/corners.test.ts`, which refuses any other.
 - Classes merge through `cn` of `src/lib/utils.ts`, built from the kit's `twMergeConfig`.
-- A scroll bar is drawn by `src/styles.css` from `data-scroll-bar`, which `markScrolls` (`lib/useScrollMark.ts`) writes on what scrolls.
+- A scroll bar is drawn by `src/styles.css` from `data-scroll-bar`, which `markScrolls` (`packages/ui/src/parts/useScrollMark.ts`) writes on what scrolls.
 - `GrowTrigger` and `GrowSurface`, a button or a FAB that grows into a surface where it stands, come from the kit's door. The board's
   FAB and grown plate are recipes of the look's (`look/grow.recipe.ts`), cut by `corner-shape: bevel` and not by the look's clip, since the
   kit grows the surface from its button's computed corners, ground and shadow; no other file may write a `corner-shape`
   (`test/look.test.ts`). A grown surface takes no pointer for its first 500 ms and stays 200 ms as it folds: a story opens it by `grown`
-  (`.storybook/play.ts`).
+  (`packages/ui/stories/play.ts`).
 - The shadcn skill's CLI runs from `apps/web` (where `components.json` is), and `@/` is declared once, in `tsconfig.json`'s `paths`;
   Vite reads it from there (`resolve.tsconfigPaths` in `vite.config.ts`).
 
 ## The ladder
 
-Where a part lives, and whether it owes a story. Three rungs, each drawing with those below it (`rungOf`, `.storybook/ladder.ts`, proved
+Where a part lives, and whether it owes a story. Four rungs, each drawing with those below it (`rungOf`, `.storybook/ladder.ts`, proved
 by `contracts/story-ladder.contract.ts`):
 
 - **The kit**, `packages/ui/src/ds`: the design system's own primitives. A generic part it lacks is asked for upstream.
+- **The package's parts**, `packages/ui/src/parts` and what they read, `src/facts`: Nemia's own parts that reach more than one
+  surface. A part goes there when a surface beside the board draws it too: what draws a closeout's view, and what that is drawn with. It
+  is taken by `ui/parts` and `ui/facts/<name>`, and its story stands beside it (`packages/ui/CLAUDE.md`, *The parts*).
 - **The look**, `src/components/look`: Nemia's own parts, drawn from their props alone, which ask the api and the router nothing and name no
   workflow, step or agent. A feature's part that is so drawn and that three or more files, from two or more features, import belongs
   here: judged export by export, its stories and tests not counted. A part that only draws a link to a route asks the router nothing.
@@ -106,7 +109,7 @@ nothing. `crowded` owes eight files, each story of them a state, a size or a var
 
 ## The look's parts
 
-The look's own parts, for a cut, a plate, a tile or a rail, are in `apps/web/src/components/look`, taken through its door (`@/components/look`), never from a part's own file. `CutFrame` for a card
+The look's own parts, for a cut, a plate, a tile or a rail, are in `apps/web/src/components/look`, taken through its door (`@/components/look`), never from a part's own file; those a closeout's view is drawn with too are the package's, taken through `ui/parts` (its `index.ts` lists them). `CutFrame` for a card
 or a table in a cut frame (with `FRAMED_BOX`, `FRAMED_TABLE` and `FRAMED_ROW` around a table), `TableAtCut` in place of
 `FRAMED_BOX` for the box of a table that ends its frame (nothing under it, the runs in flight, the tokens), which keeps its scroll bar past the
 cut and paints the hover, pressed and focus states of the interactive row at its foot in the kit's colours on a layer in the cut's
@@ -129,7 +132,7 @@ ink that the root route also draws over the page while the next one is read (`pa
 `Pending` for a wait still out drawn small, the one file that sets the glyph of every wait, in the ink of what holds it: a tag's glyph while
 a fix or an upgrade is at work, or, through `CutPress`, `CutIconPress`, `PendingButton` (the kit's `Button`, in any variant) and `PendingIconButton` (its `IconButton`), a button's
 while its press is out: each takes `pending`, refuses a second press by the pointer, the keyboard and its form, and keeps its look and the
-focus (`look/pressOut.ts`), so a caller gives `isDisabled` for its other reasons alone. A press handed down by a trigger is refused too (a
+focus (`packages/ui/src/parts/pressOut.ts`), so a caller gives `isDisabled` for its other reasons alone. A press handed down by a trigger is refused too (a
 `Menu`'s, a `FileTrigger`'s), so a menu whose action is out takes one of them as its `triggerButton`. The other controls make the same
 promise with the same prop: `PendingSwitch` (the kit's `Switch`, a plate that says On or Off by `look/switch.recipe.ts`: its label inside for a short name, `labelPosition="start"` with a line for a settings row), `CutSelect`, `CutComboBox`, and `RadioTileGroup` with the `RadioTile` asked for;
 `PendingLine` for the same glyph with its words in one
@@ -150,15 +153,15 @@ stacked; a question's option takes its `letter`, and a tile a `note` after its t
 `packages/ui/DESIGN.md`, *Choices*; the two that are pressed draw what `StillTile.tsx` draws);
 `RollingCount` for any count that changes, which rolls once, and `CountBadge` for one on the kit's badge;
 `FileView` for any file a page holds, the app's one file reader, handed one `content` in the form the file opens as (`fileFormOf`,
-`lib/fileForms.ts`, proved by `contracts/file-form.contract.ts`: a picture the api serves as itself is previewed, a file whose bytes
+`packages/ui/src/facts/fileForms.ts`, proved by `packages/ui/contracts/file-form.contract.ts`: a picture the api serves as itself is previewed, a file whose bytes
 read as text is read — markdown with Read and Source, any other text as its source, highlighted by its extension through
-`lib/highlight.ts`, the one highlighter, which the transcript's code block shares — and anything else is said by its type and size with
+`packages/ui/src/facts/highlight.ts`, the one highlighter, which the transcript's code block shares — and anything else is said by its type and size with
 a Download link; a file that could not be read says why, `unread`), under a header (its glyph, its name cut in its middle by `FileName`,
 a kind word, its `about` parts and line count, the page's `actions`, and Read/Source for markdown only);
 for markdown, in Read a Keys table of only the keys the file sets, each `FileKey` typed by `lib/fileKeys.ts` so a kind, chips, a file
 link or text is drawn, a list past 12 folded behind its count, a key's meaning on hover, then the body the page hands it as `read`;
-in Source the file as written by `fileLines` and `frontmatterLines`, `lib/fileLines.ts`, proved by
-`contracts/frontmatter-lines.contract.ts`), which names no workflow or agent: a page builds its rows (`cardKeysOf`, `stepFileKeys`,
+in Source the file as written by `fileLines` and `frontmatterLines`, `packages/ui/src/facts/fileLines.ts`, proved by
+`packages/ui/contracts/frontmatter-lines.contract.ts`), which names no workflow or agent: a page builds its rows (`cardKeysOf`, `stepFileKeys`,
 `agentFileKeys`, `skillFileKeys`, `pageFileKeys`);
 `FilesFrame` for a list of files shown one at a time in one frame over a strip of them all, from props alone (a picture whole, a pair
 compared, a text by its first forty lines, a log by its last; its caller holds which file is shown, hands the one `read` of the text
@@ -168,10 +171,10 @@ alone: `TickedFrame` for the frame, cut with three ticks, what fills it `absolut
 `PairCompare` for a before and an after by Wipe, Side or Blink;
 `PairMark` for the mark of a pair;
 `FileStrip` for the strip, inside a `@container/files`, whose plates load their pictures only once near and whose number tag carries a
-check or a cross where the file is `answered`, so no picture is covered (what they decide is `lib/filesFrame.ts`, proved by
-`contracts/files-frame.contract.ts`);
+check or a cross where the file is `answered`, so no picture is covered (what they decide is `packages/ui/src/facts/filesFrame.ts`, proved by
+`packages/ui/contracts/files-frame.contract.ts`);
 `FileName` for a file's name too long for its place, cut in its middle with its extension and the six characters before it whole and the
-full name on hover (`nameCut`, `contracts/file-form.contract.ts`), and `FileLabel` for the same on a chip with its size, which a reader
+full name on hover (`nameCut`, `packages/ui/contracts/file-form.contract.ts`), and `FileLabel` for the same on a chip with its size, which a reader
 that cannot see it hears once and whole;
 `FileTree` for a folder's files as a dense tree on the kit's `Tree`, handed its rows whole (`FileTreeRow`: id, name, glyph, one word,
 depth, and `opens: false` on a folder, whose press folds it and which the picker leaves out; its `foot` stands under the tree and the
@@ -194,8 +197,8 @@ chart; `RuleBar` and `RangeBar` place a figure by `shareOf` and `spanOf`, in who
 `sparkPoint`, all of `lib/chart.ts`, proved by `contracts/chart-scale.contract.ts` for whole figures alone, in a unit of the caller's
 own, cents or milliseconds);
 `RankTag` for a value of a scale of two to four levels, a cut tag on the ladder of four rungs, `Level` for one of a longer or varying
-scale, flat pips before its word (`rungOf` and `levelOf`, `lib/rank.ts`, which holds the fixed scales and their direction, proved by
-`contracts/rank.contract.ts`; `packages/ui/DESIGN.md`, *A rank*; an effort or a permission mode is drawn by `agent/RankWord.tsx`, which reads its
+scale, flat pips before its word (`rungOf` and `levelOf`, `packages/ui/src/facts/rank.ts`, which holds the fixed scales and their direction, proved by
+`packages/ui/contracts/rank.contract.ts`; `packages/ui/DESIGN.md`, *A rank*; an effort or a permission mode is drawn by `agent/RankWord.tsx`, which reads its
 scale from the key form and the models and draws `Level`, so no page works one out, and a story that draws it holds `scales` or `Scaled`
 of `.storybook/scales.tsx`), and `LimitBar` for an amount against its limit, a step's spend and memory, its tick at four fifths and room
 past it (`limitFillOf`, `lib/limitBar.ts`, proved by `contracts/limit-bar.contract.ts` for whole figures: dollars go in as millionths,
@@ -210,8 +213,8 @@ square that says a session is at work;
 what an agent did, a line a step (`TraceLine`, with `TraceIcon`, `TraceTitle` and `TraceDescription`; `TraceCollapsible`, its
 `TraceCollapsibleTrigger` and `TraceCollapsibleContent`, for a step that opens), and `Marker` for a quiet line across a conversation, and `DiffLines` for a diff (green for what was added, rose for what was removed, the words that
 changed inside a line on a stronger band, the mark in a column of its own, both line numbers, lines that wrap; its rows are `DiffRow`s, from
-`lib/diffRows.ts` for a file's unified diff and `fieldChanges` of `objects` for a proposal's fields), with `DiffCount` for its `+n −n` and
-`DiffBar` for its bar and `DiffSquares` for its five squares (`squaresOf`, `lib/diffSquares.ts`, proved by `contracts/diff-squares.contract.ts`); `FenceCount` for a fence's rules counted, a check and the allowed in green, a ban and the denied in rose, and `FigureMove` for a measure's move, its arrow and words green or rose by the way that is good for the figure (`good`), ink when neither (`packages/ui/DESIGN.md`, *For and against*); `ObjectChip` for one object a proposal touches (its kind's glyph, name, counts and squares, NEW or REMOVED, WIDENS yellow while the proposal waits and grey after, NARROWS), `WidensMark` for that WIDENS mark on its own (the chip, the proposal's page and its chat draw this one), `OutcomeTag` for a proposal's phase as a cut tag (applied ✓ in sage, declined ✕ in a hairline outline, failed ! in the failure hue), `CutTag`'s `edge` for a tag with no ground, its line along its whole cut: `"solid"` and `"dashed"` for a rank's two lowest rungs (`RankTag`), `MeaningTag`'s `ink` form for ink with no ground, and the `step` glyph;
+`packages/ui/src/facts/diffRows.ts` for a file's unified diff and `fieldChanges` of `objects` for a proposal's fields), with `DiffCount` for its `+n −n` and
+`DiffBar` for its bar and `DiffSquares` for its five squares (`squaresOf`, `packages/ui/src/facts/diffSquares.ts`, proved by `packages/ui/contracts/diff-squares.contract.ts`); `FenceCount` for a fence's rules counted, a check and the allowed in green, a ban and the denied in rose, and `FigureMove` for a measure's move, its arrow and words green or rose by the way that is good for the figure (`good`), ink when neither (`packages/ui/DESIGN.md`, *For and against*); `ObjectChip` for one object a proposal touches (its kind's glyph, name, counts and squares, NEW or REMOVED, WIDENS yellow while the proposal waits and grey after, NARROWS), `WidensMark` for that WIDENS mark on its own (the chip, the proposal's page and its chat draw this one), `OutcomeTag` for a proposal's phase as a cut tag (applied ✓ in sage, declined ✕ in a hairline outline, failed ! in the failure hue), `CutTag`'s `edge` for a tag with no ground, its line along its whole cut: `"solid"` and `"dashed"` for a rank's two lowest rungs (`RankTag`), `MeaningTag`'s `ink` form for ink with no ground, and the `step` glyph;
 `ReadTrouble` for the line that says why a read failed, `Unread` for a side panel's body while its run is read or could not be,
 `RunGone` in place of a run the store no longer has, and `Refusal` for the api's refusal of an ask, in its words (one with ways out is
 `RefusalBox`'s, below);
@@ -319,7 +322,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   the story after it draws, naming each (`strayHandler`, `straysSaid`, `.storybook/network.ts`, which strays proved by
   `contracts/story-stray.contract.ts`): answer it with a handler in the story's `parameters.msw`. A handler's address starts at `/api/`,
   never `*/api/`, which answers the next story file's `src/lib/api/` modules too. A story that draws a wait holds its read by `holding`
-  (`.storybook/held.ts`), which lets go of it once the story is over.
+  (`packages/ui/stories/held.ts`), which lets go of it once the story is over.
 - A story that reads the api, through MSW handlers or with none, is tagged `network` (Storybook's `tags`, at its meta or on itself), and
   one that opens a layer over the whole window at rest `overlay`: the design system's producer (`tools/design-system/README.md`)
   draws neither in a card, refuses a story with handlers and no tag, and its CI job names a story that waits on the api untagged.
@@ -362,7 +365,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   `target-<story id>[-light|-dark].png` there beside its story's approved picture, one height, captioned, as `match-<id>-<theme>.png`
   (`e2e/stories/targets.ts`): a light target only of a canary, the others refused.
 - What a person does to a part — a press, the keyboard, the focus, where a link leads, what a press opens — is its story's play
-  function (`play`, its helpers `.storybook/play.ts`), run by `npm run stories`. What needs the browser's own input or reads pixels
+  function (`play`, its helpers `packages/ui/stories/play.ts`), run by `npm run stories`. What needs the browser's own input or reads pixels
   stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
   alone in Storybook's static build at `iframe.html?id=<id>` (`openStory`, `e2e/stories/built.ts`), which `--look` builds once and names
   in `LOOK_STORYBOOK`, and a test run alone builds itself: the pixels (`e2e/pixels.ts`), Enter on a link, which the browser turns into a
@@ -406,7 +409,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
 - A run added to the seed shifts every count asserted about the store (the Factory's tally, the Runs rows and headings): run the e2e to
   its end. A test about the pages reads the pages that exist, never a hard-coded last page.
 - An expectation about a time of day decides as `clockWord` does (same calendar day or not) and writes its time with `timeOfDay`
-  (`apps/web/src/lib/timeOfDay.ts`) in the browser's time zone, never a hard-coded form (`030-quota.ts`). `expectTexts` trims, so a
+  (`packages/ui/src/facts/timeOfDay.ts`) in the browser's time zone, never a hard-coded form (`030-quota.ts`). `expectTexts` trims, so a
   padded time is compared trimmed or by its `textContent`.
 - Wait with `idle(page)` (`checks.ts`), never `networkidle`: the feed stream never ends. A page that edits the store by hand where the
   board must see it says so on the feed, `fed(run, step?, word)` (`board.ts`); the board polls once a minute while it follows the feed.
@@ -441,14 +444,14 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   where the api says it widens access: then it waits, and the row links to it.
 - Editing a step's file (`components/workflow/WorkflowStepEdit.tsx`, at `…/<step>/edit`) checks nothing on the board: each pause in typing asks the api's dry run of the workflow's write (`checkStepFile`, `lib/api/workflows.ts`: every step sent as its file, this one's text in place, at the version read), and a 422's causes are the problems (`problemOf`); a factory's own workflow is written by the namespace's save (`PUT /api/namespaces/<f>/workflows/<name>`: a proposal filed and approved in one call), or, where the api's read says someone else approves (`savesApproved: false`), by a proposal's filing, checked by `POST …/proposals?dryRun=All` and answered with no parsed keys, so Read is off there. Which press the page draws is `editPress`. What Save offers is `saveOffer` and where each problem is drawn is `problemsPlaced` (`lib/stepEdit.ts`, proved by `contracts/step-edit.contract.ts`, whose sort `lib/byLine.ts` is assumed there and held by `test/step-edit.test.ts`); which origins open editable is `EDIT_WAYS`.
 
-- How a file a step handed on is shown has one writer, `lib/filesShown.ts`: whether it is framed, a chip or a line (`fileShown`, proved by
-  `contracts/files-shown.contract.ts`), in what order, which one an address names and what the count says. The step's panel and its gate
-  draw it with `Artifacts` (`components/run/Artifacts.tsx`); the text shown is read by `useFileRead`, and which run the address names is
+- How a file a step handed on is shown has one writer, `packages/ui/src/facts/filesShown.ts`: whether it is framed, a chip or a line (`fileShown`, proved by
+  `packages/ui/contracts/files-shown.contract.ts`), in what order, which one an address names and what the count says. The step's panel and its gate
+  draw it with the package's `Files`; the text shown is read by `useFileRead`, and which run the address names is
   `useViewedRun`. In the viewer's sheet (`ViewedFile`) what a file opens as is `runFileOpens` (`lib/runFiles.ts`, proved by
   `contracts/run-file.contract.ts`): a picture or a pair in the files frame, any other in `FileView`, beside a tree of them all
   (`runFileRows`). A gate's changed file opens in the same sheet, its address `?view=.gate/<step>/<path>` (`lib/viewAddress.ts`, proved by
   `contracts/view-address.contract.ts`), its files the gate's own list and those it was answered on (`gateFilesOf`, `lib/gateAnswered.ts`). Where a file opens, over the page or in a new tab, is
-  `useViewer` (`lib/useViewer.ts`), and the button is `OpenWide` (`components/look/OpenWide.tsx`), for a step's files and a gate's alike.
+  `useViewer` (`lib/useViewer.ts`), and the button is `OpenWide` (`packages/ui/src/parts/OpenWide.tsx`), for a step's files and a gate's alike.
 - An agent's file is read by `AgentFile` (`components/agent/AgentFile.tsx`), on its own page and in a factory; a skill the board does not
   write is read in `FileView` on its page, from the `source` the api serves.
 - A loader's read is taken by the readers that mount just after it (`askOnMount`, `lib/api/mounted.ts`, proved by
@@ -467,14 +470,14 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   that Nemia's api did not answer, why, and to reload where nothing answered. No line spells a checkout's command, nor words a failed
   read by hand, nor follows `<what> could not be read: ` with an error's bare `message` (`test/structure.test.ts`, which sees a
   bare message only after those words): a person on an install has no `npm run`.
-- A time of day in words has one writer, `timeOfDay` (`lib/timeOfDay.ts`): 12-hour (`1:11 PM`), date-fns's `h:mm a` under `zoneOf`,
+- A time of day in words has one writer, `timeOfDay` (`packages/ui/src/facts/timeOfDay.ts`): 12-hour (`1:11 PM`), date-fns's `h:mm a` under `zoneOf`,
   which is the one place a zone becomes date-fns's context and gives none where there is none, the browser's own. Every date word is
   date-fns's default English, wherever the browser is. `clockWord`, `whenWords` and `fireWord` each decide their day
   (`isSameDay`, `isSameYear`) and take the time from it; `agoWords` decides no day and takes no zone, a distance having neither.
-- A whole instant has one writer, `lib/instant.ts`: text on a page is `instantWords` (`7:08 PM` today, `9 Oct 5:30 PM`, `31 Dec 2025,
+- A whole instant has one writer, `packages/ui/src/facts/instant.ts`: text on a page is `instantWords` (`7:08 PM` today, `9 Oct 5:30 PM`, `31 Dec 2025,
   4:10 PM`: a comma after a year alone), a `title` is `instantWhole` (`12 Oct 2026, 7:08:53 PM`), the Timeline's cell is
-  `timeToTheSecond`; a component draws one with `Instant` (`components/look/Instant.tsx`). date-fns is imported only in the four files that
-  write a moment (`lib/timeOfDay.ts`, `lib/instant.ts`, `lib/runWords.ts`, `lib/quota.ts`); a fifth that needs it joins the list with
+  `timeToTheSecond`; a component draws one with `Instant` (`packages/ui/src/parts/Instant.tsx`). date-fns is imported only in the four files that
+  write a moment (`packages/ui/src/facts/timeOfDay.ts`, `packages/ui/src/facts/instant.ts`, `lib/runWords.ts`, `lib/quota.ts`); a fifth that needs it joins the list with
   its reason.
 - A time on the runs page is `whenWords`, and how long ago something was, in a table's column, is `agoWords` (`3 minutes ago`, `4 months
   ago`, `just now` under a minute; date-fns's `formatDistanceStrict`, which writes no `about`), the board's only writer of how long ago
@@ -484,11 +487,11 @@ beside its form and never in it: a way out is a form of its own, and a press in 
 - How long something took has one writer, `durationWords(ms, grain)` (`lib/duration.ts`): to the second (`45s`, `12m 04s`, `1h 05m`,
   `1d 2h`) for a try, a turn, a run's clock and Facts; to the minute (`under 1m`, `3m`, `1h 30m`) for a breakdown's rows, a wait, the
   strip, a step card, the quota's keep and the pause's `cut in`.
-- An amount of money has one writer, `dollars` (`lib/money.ts`), by the package's rule: `$0.004` under a cent, `$12.50`, `-$0.13`, `—`
+- An amount of money has one writer, `dollars` (`packages/ui/src/facts/money.ts`), by the package's rule: `$0.004` under a cent, `$12.50`, `-$0.13`, `—`
   for none; a budget as its author writes it is `budgetWord` (`$16`, `$2.50`). How a run ended, its word, sentence and hue, is `ENDED`.
 - What this browser keeps (the open runs, the chat's unsent message) goes through `lib/stored.ts`
   (`readStored`, `store`, `forgetStored`), never `localStorage` by hand. A copy control's copied or failed moment, 1500 ms, is `useCopy`
-  (`lib/useCopy.ts`); a media query is `useMedia` (`lib/useMedia.ts`), which `useIsMobile` and `useReducedMotion`
+  (`packages/ui/src/parts/useCopy.ts`); a media query is `useMedia` (`lib/useMedia.ts`), which `useIsMobile` and `useReducedMotion`
   read; a frame's size is `useFrameSize`, never a ResizeObserver by hand.
 - A page lays out by its column, never by the window: the frame's `<main data-frame-page>` is the named container `@container/page`
   (`routes/__root.tsx`), narrower than the window beside her docked sheet. A page's or a part's layout variant is `@<size>/page:` by the
@@ -518,7 +521,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   `packages/ui/styles/meanings.css` writes each beside the theme, light at its root and dark under the media query (`--meaning-*`, `bg-yours`), at the
   values of `packages/ui/DESIGN.md`'s table, which `test/meanings.test.ts` holds, with contrast; `failure` is Material's error. A cost is no meaning:
   it is drawn in ink, `failure` past its budget, and its sticker takes the look's `ink` tone (`Sticker`'s `hue: 'ink'`), the Control rung
-  under plain ink. `lib/meaning.ts` holds the drawn forms, each class a whole literal, and a tag in one is the look's `MeaningTag`. The two
+  under plain ink. `packages/ui/src/facts/meaning.ts` holds the drawn forms, each class a whole literal, and a tag in one is the look's `MeaningTag`. The two
   tints of for and against, green for and rose against (`--diff-*`, `bg-diff-added`), are no meaning: grounds under ink and the ink of a
   count, on a diff, a fence's rules and a measure's move judged by what it means for a person, never its direction, written beside the
   meanings at `packages/ui/DESIGN.md`'s table (*For and against*), held by `test/meanings.test.ts` with contrast, and drawn only by the look's `Diff`
@@ -530,11 +533,11 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   baseline (`buttonForms`, `test/stories.ts`, held by `test/one-action.test.ts`), and a story whose view holds two filled actions
   fails after it is drawn, its play's dialogs open (`overFilled` and `filledViews`, `.storybook/filled.ts`, proved by
   `contracts/one-filled.contract.ts`).
-- A cut corner is a shape of its own under unclipped content: `look/cut.ts`, `look/CutFrame.tsx`, `look/CutButton.tsx`. Its
+- A cut corner is a shape of its own under unclipped content: `packages/ui/src/parts/cut.ts`, `look/CutFrame.tsx`, `look/CutButton.tsx`. Its
   geometry (`cutShape`, `cutRing`, `cutPoints`, `cutEdge` and `cutHold`) is taken from `./cut` by a part of the look alone, and no
   file outside the look writes a cut, a clip path or a polygon (`test/look.test.ts`): it takes the part that draws one. A part that
   draws an edge draws it as a shape along the whole cut, and one that holds a control at its corner keeps it inside its diagonals.
-  The copy control is `look/CopyId.tsx`.
+  The copy control is `packages/ui/src/parts/CopyId.tsx`.
 - The look's own parts are `src/components/look`, taken through its door (`index.ts`) by every file outside it; each has its stories
   beside it (`<Part>.stories.tsx`), one a state. A breakdown is drawn once, by `look/Breakdown.tsx`: `BreakdownRows` for its rows and
   its foot, `BreakdownPreview` for the kit's rich tooltip over a focusable trigger the caller gives — the look's `StatTile` hangs its
@@ -594,7 +597,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   the start in the side sheet (`?bar=start:<name>`). Settings' Tokens is headed by one filled press, Create token (`TokensCreate`, in
   `FrameHeader`), which opens the new-token form in the side sheet (`?bar=token-new`); a token's row opens it there (`?bar=token:<name>`),
   its Retire in the sheet.
-- How a part moves — `motionOf` and the look's tokens in Motion's units, `MOTION` — is `lib/motion.ts`, proved by `contracts/motion.contract.ts`,
+- How a part moves — `motionOf` and the look's tokens in Motion's units, `MOTION` — is `packages/ui/src/facts/motion.ts`, proved by `packages/ui/contracts/motion.contract.ts`,
   held equal to `look/moving.css` and the theme by `test/motion.test.ts`, read by the look's `Moving.tsx` alone (`test/look.test.ts` refuses `motion` imported anywhere else
   but `lib/motionFeatures.ts`, which loads Motion's features by a dynamic import, away from Home's first load). The way a page comes (`pageWayOf`), what has newly arrived (`arrivedOf`, `lib/arrivals.ts`) and whether a
   card that left is still a run's start (`leftStands`, `lib/travel.ts`) are proved beside it.
@@ -613,16 +616,16 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   Approve modal, whole), `page` (the run's page, whose head has the run's title), `chat` (Nemia's chat, whole) and `part` (the step's
   part, which says the head, what is handed on and the earlier answer itself). `SECTIONS` there says what each draws, so no page
   composes a gate; what its press says is `pressOf` (`lib/gatePress.ts`, proved by `contracts/gate-press.contract.ts`). What a step asks around
-  its gate (`stepAsks`) is drawn by `components/gate/AskRows.tsx` everywhere, its case by `askStandsOf` (`lib/askStands.ts`).
+  its gate (`stepAsks`) is drawn by `packages/ui/src/parts/Asks.tsx` everywhere, its case by `askStandsOf` (`packages/ui/src/facts/askStands.ts`).
   The role a gate names, who holds it and Hand on are `components/gate/GateRole.tsx`, whose press writes by `bindRole` (`lib/api/roles.ts`).
-- The files a gate asks a yes for are drawn and answered by `components/gate/GateOwed.tsx`, in every place, through `FilesFrame`: what is
-  left, which file comes next, what the press waits on and sends, and whether the viewer may answer are `lib/gateOwed.ts`, proved by
-  `contracts/gate-owed.contract.ts`. The answers are drafts in the page (`lib/useFileAnswers.ts`), each held to the content it was given
+- The files a gate asks a yes for are drawn and answered by the package's `Files`, in every place, under the heading `GateOwed` (`components/gate/GateFiles.tsx`): what is
+  left, which file comes next, what the press waits on and sends, and whether the viewer may answer are `packages/ui/src/facts/gateOwed.ts`, proved by
+  `packages/ui/contracts/gate-owed.contract.ts`. The answers are drafts in the page (`lib/useFileAnswers.ts`), each held to the content it was given
   for, and only the gate's press sends them, whole: a decline whose words are still being written leaves its file unanswered; a viewer who may not answer is drawn the files with no answer, press or words. Open wide takes the file shown to the viewer's sheet, which moves the page's search alone, so the drafts stay; no answer is given there.
-- The files an answered gate asked for are drawn by `components/gate/GateFilesAnswered.tsx`, on the step's page alone, in the same frame,
+- The files an answered gate asked for are drawn by `GateAnswered` (`components/gate/GateFiles.tsx`), on the step's page alone, in the same frame,
   each with its last answer, who gave it and when, and nothing to press: they are the try's `filesAnswered`, folded by `lib/gateAnswered.ts`
   (`lastOfEach`, proved by `contracts/gate-answered.contract.ts`). A gate that asks draws `GateOwed`; an earlier try, its own answers.
-- A plate of the files strip reads `thumb`, the small picture the api makes of a file (`?as=thumbnail`, `lib/servedPicture.ts`), and only once
+- A plate of the files strip reads `thumb`, the small picture the api makes of a file (`?as=thumbnail`, `packages/ui/src/facts/servedPicture.ts`), and only once
   it has stayed near view. `FilesFrame` draws previews (`?as=preview`, each of a pair naming the other so both are made at one size), whose
   own size an `<img>` reports as the original's, and links the originals (`full`); it reads the picture shown once it has stayed too, then holds that of the file to come hidden
   (`data-ahead`; the gate says which by `onward`): a test that finds a pair or
@@ -703,9 +706,10 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   (`stateDrawn`, whose hue gives the chip's class and the minimap's fill), and its words in `PERSON` (`lib/words.ts`:
   rail, meaning, and the words of its wait if the api lists it as waiting on a person), in the same change; the compiler refuses a state
   `PERSON` lacks. A card's kind is its phase's (`kindOf`), except a failed step that waits on a person (a failed check), which is a gate.
-- A part of a closeout's view is told facts, never where it stands: `ViewContext` (`lib/viewContext.ts`), built by `useViewContext` alone,
-  whose `does.readAll` is null where what is drawn is the whole already. What draws a view is its container, `@container/view`: a part's
-  bare classes are for little room and `@3xl/view:` for more, and what it cuts goes through `Cut` (`catalog/Cut.tsx`), which cuts
+- A part of a closeout's view is told facts, never where it stands: `ViewContext` (`packages/ui/src/facts/viewContext.ts`), built by `useViewContext` alone
+  (`lib/viewContext.ts`). What a person answers at a gate (`HeldAnswers`) reaches the closeout of the step whose gate is held, at its current
+  try, with what writes it, so the closeout and the gate hold one answer and the gate's one press sends it; any other closeout is read,  whose `does.readAll` is null where what is drawn is the whole already. What draws a view is its container, `@container/view`: a part's
+  bare classes are for little room and `@3xl/view:` for more, and what it cuts goes through `Cut` (`packages/ui/src/parts/Cut.tsx`), which cuts
   nothing where `readAll` is null. A size container lends no width to a parent that fits its content, so the step's page gives its own.
 - The answers in progress at a gate are one draft (`useGateDraft`), keyed by run, step and the current try; a write that sends them must
   `forget` them, or an approval taken back would open on the old answers.
@@ -750,7 +754,7 @@ e2e page*.
 - Adding a component of `apps/web/src/components/ui` or `apps/web/src/components/ai-elements` again overwrites the edits that put it on
   React Aria (the sidebar's `ul` menu, `showCloseButton={false}`, shiki's fine-grained build), and brings back comments the guards refuse.
 - A kit dialog or modal sheet grows out of its press by a transform, so what it holds is drawn small as it opens and
-  `getBoundingClientRect` says no place of its own: what scrolls a body as it opens reads `laidOutIn` (`lib/laidOut.ts`).
+  `getBoundingClientRect` says no place of its own: what scrolls a body as it opens reads `laidOutIn` (`packages/ui/src/facts/laidOut.ts`).
 - A kit pop-up stays for the moment it takes to roll up: what it holds is kept until it has gone, never emptied as it closes
   (`QuestionPopover`), and it hands the focus back a frame after, so an e2e waits for the focus on its button before it presses that again.
 - The kit's morph takes the press's own ground and the panel's first painted element, and a cut has neither (a `CutPress` is transparent, a
@@ -827,7 +831,7 @@ e2e page*.
 - The kit's `xsmall` icon button answers 8 pixels beyond its box, and of two targets that overlap the later in the document wins: in a
   40-pixel row a copy control answers from 24 above its centre to 16 below (`finger` in `apps/web/test/e2e/pages/050-runs.ts`).
 - The copy control's glyph is the look's own, 12 pixels whatever size the kit hands it, and its button is pulled in around it
-  (`look/CopyId.tsx`): its target reaches what stands 4 pixels over it, so a card's title is raised (`relative z-10`) to keep its box,
+  (`packages/ui/src/parts/CopyId.tsx`): its target reaches what stands 4 pixels over it, so a card's title is raised (`relative z-10`) to keep its box,
   and a row in flight keeps 16 pixels between its title and its id.
 - The window never scrolls: an e2e scrolls and measures `main[data-frame-page]` (`scrollFrame`, `frameScrolled`, `widthPast` of
   `test/e2e/board.ts`), never `window.scrollY` or `documentElement.scrollWidth`; React Aria's overlays lock the root, which has no lane.
@@ -841,7 +845,7 @@ e2e page*.
 ### Motion
 
 - A recipe for the whole board is given to the kit in `MotionRoot` (`RECIPES`, `look/Moving.tsx`, by the kit's `RecipesProvider`), which
-  the root route and every story's stage hold. `ChoiceGroup` alone gives its own, `choiceRecipe` (`look/choice.recipe.ts`), to its buttons
+  the root route and every story's stage hold. `ChoiceGroup` alone gives its own, `choiceRecipe` (`packages/ui/src/parts/choice.recipe.ts`), to its buttons
   by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`) and every switch (`look/switch.recipe.ts`), turns a fold's chevron by its own fold alone (the kit's turns by any open fold around it), and holds a table's and a grid list's rows
   still, since the kit travels them to another order; a tree's rows travel, and a level that closes keeps them, `inert`, for 200 ms.
 - The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is the kit's own value: `packages/ui/DESIGN.md`'s reference block
@@ -867,7 +871,7 @@ e2e page*.
 
 ### React, Query and the compiler
 
-- The React Compiler skips a function with an optional call inside a `try`: write `.then(ok, fail)` (`copyAndSay` in `lib/useCopy.ts`). It skips an
+- The React Compiler skips a function with an optional call inside a `try`: write `.then(ok, fail)` (`copyAndSay` in `packages/ui/src/parts/useCopy.ts`). It skips an
   arrow written as a parameter's default: declare it at module level (`asIs` in `StepForm.tsx`).
 - React Aria's `DisclosurePanel` keeps and lays out what it holds while closed: draw a fold's content only while open.
 - Call `requestAnimationFrame` as `(f) => requestAnimationFrame(f)`, never off another object.

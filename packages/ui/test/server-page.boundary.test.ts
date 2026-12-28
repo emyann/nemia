@@ -14,6 +14,7 @@ import { cloneElement, createElement, Fragment, isValidElement, type ComponentTy
 import { renderToString } from 'react-dom/server';
 import { scratch } from 'test-kit/scratch';
 import * as kit from 'ui/ds';
+import shaped from '../stories/shaped.json' with { type: 'json' };
 
 const home = path.resolve(import.meta.dirname, '..');
 
@@ -22,12 +23,15 @@ type Reference = { client: { file: string; name: string } };
 
 const isReference = (type: unknown): type is Reference => typeof type === 'function' && 'client' in type;
 
+/** A file's directive, past the comments that may stand before it. */
+const CLIENT = /^(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)*["']use client["']/;
+
 /** Each file that opens with `"use client"` as references to its exports, none of its code. */
 const clientReferences: Plugin = {
   name: 'client-references',
   setup(within) {
     within.onLoad({ filter: /\.tsx?$/ }, async ({ path: file }) => {
-      if (!/^\s*["']use client["']/.test(fs.readFileSync(file, 'utf8'))) return undefined;
+      if (!CLIENT.test(fs.readFileSync(file, 'utf8'))) return undefined;
       const { metafile } = await build({ entryPoints: [file], write: false, metafile: true, format: 'esm', outdir: home });
       const names = Object.values(metafile.outputs).flatMap((output) => output.exports);
       const at = JSON.stringify(path.relative(home, file));
@@ -110,6 +114,23 @@ test('a server page draws a title, a card, a badge and an empty state, only thei
     [...met].filter((file) => !file.endsWith('View.tsx')),
     [],
   );
+});
+
+test('a server page draws a whole view from data that came through JSON, every shaped field in it, with no function handed', async () => {
+  const { view, ...data } = shaped;
+  const wire = JSON.stringify({ view, plain: { state: 'settled', data: { run: 'r-1', ...data } } });
+  const Page = await serverPage(`
+    import { WholeView } from 'ui/parts';
+    const { view, plain } = JSON.parse(${JSON.stringify(wire)});
+    export const Page = () => <WholeView view={view} plain={plain} />;`);
+  assert.ok(!('window' in globalThis));
+  const html = renderToString(await drawn(createElement(Page), new Set()));
+  assert.match(html, /data-budget="review"/);
+  assert.match(html, /data-change="/);
+  assert.match(html, /data-ask="place"/);
+  assert.match(html, /data-option="/);
+  assert.ok(html.includes(shaped.output.evidence[0]), 'a list of its own words');
+  assert.doesNotMatch(html, /type="(?:text|checkbox|radio)"/, 'it is read, never answered');
 });
 
 test('REFUSED: a page part that holds state with no directive', async () => {

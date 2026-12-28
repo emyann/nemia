@@ -1,6 +1,6 @@
 /**
  * One field a definition change touches, drawn wherever the change is read: on the proposal's page (`ProposalDiff`) and at a gate that
- * lists the change before anyone answers (`GateChanges`). Its path with its counts is a fold; its lines are diffed with a few lines of
+ * lists the change before anyone answers (`Changes`). Its path with its counts is a fold; its lines are diffed with a few lines of
  * context (`fieldChanges`) and drawn by the look's `DiffLines`, and a list of tools is read as a set, its lines a press away.
  */
 'use client';

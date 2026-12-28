@@ -1,3 +1,5 @@
+'use client';
+
 import { Maximize2 } from 'lucide-react';
 import type { Opens } from '../facts/opens.ts';
 import { IconButton, Tooltip, TooltipTrigger } from '../ds/index.ts';

@@ -1,6 +1,6 @@
 {
   "context": "ui",
-  "title": "The kit and the theme",
+  "title": "The kit, the parts and the theme",
   "about": "`packages/ui` holds what every surface draws with: its words are what a part, a colour and the look are called, whatever page draws them.",
   "paths": [
     "packages/ui"
@@ -8,7 +8,19 @@
   "terms": [
     {
       "term": "Kit",
-      "meaning": "the design system's parts, Material Design 3 on React Aria, vendored whole and unchanged from their own repository in `packages/ui/src/ds`; a surface takes one from `ui/ds`. A part of Nemia's own is not the kit's: it is the look's, the board's `apps/web/src/components/look`."
+      "meaning": "the design system's parts, Material Design 3 on React Aria, vendored whole and unchanged from their own repository in `packages/ui/src/ds`; a surface takes one from `ui/ds`. A part of Nemia's own is not the kit's: it is a shared part, or the look's, the board's `apps/web/src/components/look`."
+    },
+    {
+      "term": "Shared part",
+      "meaning": "a part of Nemia's own that reaches more than one surface, in `packages/ui/src/parts` and taken from `ui/parts`: one a closeout's view is drawn by, or one those are drawn with."
+    },
+    {
+      "term": "View context",
+      "meaning": "what a part of a view is drawn from (`ViewContext`, `packages/ui/src/facts/viewContext.ts`): how the view stands, what the viewer may do, the data read with what they answered so far, what writes each answer, and what the surface lends."
+    },
+    {
+      "term": "Lent",
+      "meaning": "what a surface gives a part that the part cannot do alone, for want of a router or an api: a link, the text of a file, a tick (`ViewLends`, `packages/ui/src/facts/viewContext.ts`)."
     },
     {
       "term": "Theme",

@@ -1,12 +1,12 @@
 /**
  * The board names no colour of shadcn's: its own code writes Material's roles and the look's meanings (DESIGN.md, *The names the board
- * writes*), so one name says one colour. No file of `src`, nor a stylesheet the package `ui` writes, writes a shadcn colour name as a colour utility (any
- * side, variant or alpha: `text-muted-foreground`, `hover:bg-accent`, `border-b-border`, `bg-card/50`), reads or declares one as a
- * variable (`var(--card)`, `--muted:`, the bare `var(--background)` and `--primary`), and none of those stylesheets declares a Tailwind colour
- * of one (`--color-muted:`) nor of Material's secondary family, which the kit's theme alone declares. `ring` is the kit's own,
- * Material's focus indicator, which the theme (`packages/ui/theme/theme.v4.css`) declares from `secondary` and the kit's `focusRing`
- * reads: the board draws its focus with it, as DESIGN.md's focus line asks, and declares no variable of that name itself. It takes no
- * exception.
+ * writes*), so one name says one colour. No file of `src`, nor a stylesheet the package `ui` writes, writes a shadcn colour name as a
+ * colour utility (any side, variant or alpha: `text-muted-foreground`, `hover:bg-accent`, `border-b-border`, `bg-card/50`), reads or
+ * declares one as a variable (`var(--card)`, `--muted:`, the bare `var(--background)` and `--primary`), and none of those stylesheets
+ * declares a Tailwind colour of one (`--color-muted:`) nor of Material's secondary family, which the kit's theme alone declares. `ring`
+ * is the kit's own, Material's focus indicator, which the theme (`packages/ui/theme/theme.v4.css`) declares from `secondary` and the
+ * kit's `focusRing` reads: the board draws its focus with it, as DESIGN.md's focus line asks, and declares no variable of that name
+ * itself. It takes no exception.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

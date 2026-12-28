@@ -6,7 +6,7 @@
  * `viewChipsOf` reads a served view into these nodes and lays the chips out; `test/view-chips.test.ts` holds that. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { ViewPart, ViewSource } from '../src/words.ts';
+import type { ViewPart, ViewSource } from '../src/words-view.ts';
 
 /**
  * A node directly under the root of a served view: its part, whether it has a title once its props are read from the output, and whether

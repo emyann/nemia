@@ -44,6 +44,15 @@ export function Placed({ place, width, viewer = 'owner', ...told }: GateArgs) {
   );
 }
 
+/**
+ * What a gate draws, in the order drawn: each section of its frame, each part of its view that waits for an answer, each group by its title
+ * and the files handed on.
+ */
+export const drawnIn = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLElement>('[data-gate-section], [data-asked], [data-view-group], [data-view-files]')].map(
+    (one) => one.dataset.gateSection ?? one.dataset.asked ?? one.querySelector('h3, h4')?.textContent,
+  );
+
 export const gateIn = (root: HTMLElement) => within(within(root).getByRole('region', { name: 'The gate of design' }));
 export const pressIn = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[data-gate-press]')!;
 

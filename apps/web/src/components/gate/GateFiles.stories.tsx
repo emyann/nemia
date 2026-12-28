@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { fits, gateIn, Placed, QUESTIONS_ASKS, type GateArgs } from '../../../.storybook/gate';
+import { drawnIn, fits, gateIn, Placed, QUESTIONS_ASKS, type GateArgs } from '../../../.storybook/gate';
 import { compared, holds } from 'ui/stories/filesFrame';
 import { FILES_VIEW, gateHandlers, handing, RISKS_VIEW, viewedCloseout } from '../../../.storybook/fixtures/gate';
-import { CHANGES, HANDED_BY } from 'ui/stories/handed';
+import { CHANGES, FINDINGS, HANDED_BY } from 'ui/stories/handed';
 import { barValue } from '@/lib/bar';
 
 /** A gate whose step handed on files: seen before anything is answered. Nothing moves but what the frame moves. */
@@ -18,16 +18,21 @@ export default meta;
 
 type Story = StoryObj<GateArgs>;
 
-/** The gate's sections, in the order they are drawn. */
-const sectionsOf = (root: HTMLElement) =>
-  [...root.querySelectorAll('[data-gate-section]')].map((section) => section.getAttribute('data-gate-section'));
-
 /** Four changes in one frame, right after the head and before the questions. */
 export const Pairs: Story = {
   play: async ({ canvasElement }) => {
     await compared(canvasElement);
-    await expect(sectionsOf(canvasElement)).toEqual(['files', 'decide', 'hands-on', 'budgets', 'word']);
+    await expect(drawnIn(canvasElement)).toEqual(['Files', 'Questions', 'It hands on', 'Budgets', 'word']);
     await expect(gateIn(canvasElement).getByRole('link', { name: 'Open wide' })).not.toHaveAttribute('target');
+  },
+};
+
+/** A step that handed on JSON alone, which the frame does not show here: no heading is left over it, and the spec's page links it. */
+export const NoneToFrame: Story = {
+  args: { closeout: handing([FINDINGS]) },
+  play: async ({ canvasElement }) => {
+    await expect(drawnIn(canvasElement)).toEqual(['Questions', 'It hands on', 'Budgets', 'word']);
+    await expect(canvasElement.querySelector('[data-view-files]')).toBeNull();
   },
 };
 
@@ -57,21 +62,21 @@ export const InTheChat: Story = {
 export const PlacedByAView: Story = {
   args: { closeout: viewedCloseout([], RISKS_VIEW, CHANGES) },
   play: async ({ canvasElement }) => {
-    await expect(sectionsOf(canvasElement)).toEqual(['decide', 'hands-on', 'budgets', 'word']);
+    await expect(drawnIn(canvasElement)).toEqual(['Questions', 'Budgets', 'word']);
   },
 };
 
-/** That the files stand once, inside what the step hands on, under the title its view gives them. */
+/** That the files stand once, where its view places them, under the title its view gives them. */
 async function placed(canvasElement: HTMLElement) {
   await compared(canvasElement);
-  await expect(sectionsOf(canvasElement)).toEqual(['decide', 'hands-on', 'budgets', 'word']);
+  await expect(drawnIn(canvasElement)).toEqual(['Files to look at', 'Questions', 'Budgets', 'word']);
   await expect(canvasElement.querySelectorAll('[data-files-frame]')).toHaveLength(1);
-  const handsOn = canvasElement.querySelector<HTMLElement>('[data-gate-section="hands-on"]')!;
-  await expect(within(handsOn).getByRole('heading', { name: 'Files to look at', level: 4 })).toBeVisible();
-  await expect(handsOn.querySelectorAll('[data-view-files] [data-plate]')).toHaveLength(4);
+  const view = canvasElement.querySelector<HTMLElement>('[data-gate-view]')!;
+  await expect(within(view).getByRole('heading', { name: 'Files to look at', level: 3 })).toBeVisible();
+  await expect(view.querySelectorAll('[data-view-files] [data-plate]')).toHaveLength(4);
 }
 
-/** A view that places the files: the same frame, last in what the step hands on, and no section of files of the gate's own. */
+/** A view that places the files: the same frame, where the view has it, and what it leaves out after it. */
 export const PlacedByItsView: Story = {
   args: { closeout: viewedCloseout([], FILES_VIEW, CHANGES) },
   play: async ({ canvasElement }) => {
@@ -94,7 +99,7 @@ export const PlacedByItsViewNarrow: Story = {
 export const NoFileInItsView: Story = {
   args: { closeout: viewedCloseout([], FILES_VIEW) },
   play: async ({ canvasElement }) => {
-    await expect(sectionsOf(canvasElement)).toEqual(['decide', 'hands-on', 'budgets', 'word']);
+    await expect(drawnIn(canvasElement)).toEqual(['Questions', 'Budgets', 'word']);
     await expect(canvasElement.querySelector('[data-view-files], [data-files-frame]')).toBeNull();
     await expect(within(canvasElement).queryByText('Files to look at')).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-gate-view] [data-count]')).toHaveLength(2);

@@ -15,17 +15,17 @@ import { EXAMPLES } from '../../../apps/docs/src/views/examples.ts';
 const PAGE = 'closeout-views';
 const FILE = 'apps/docs/src/views/examples.ts';
 
-type Written = { schema: object; view: object };
+type Written = { schema: object; view: object; gate?: true };
 
 /** What Nemia refuses of `examples`, each by its name, the page that draws it, what is wrong and where to change it. */
 const refusedOf = (examples: Record<string, Written>) => {
   const root = scratch('docs-views-');
-  return Object.entries(examples).flatMap(([name, { schema, view }]) => {
+  return Object.entries(examples).flatMap(([name, { schema, view, gate }]) => {
     const dir = path.join(root, name.toLowerCase());
     fs.mkdirSync(dir);
     for (const [file, text] of Object.entries({
       'WORKFLOW.md': '---\ndescription: One closeout.\n---\n',
-      'outline.md': '---\nkind: step\nplace: git\noutput: outline.schema.json\nview: outline.view.json\n---\nWrite the outline.\n',
+      'outline.md': `---\nkind: step\nplace: git\noutput: outline.schema.json\n${gate ? 'gateView' : 'view'}: outline.view.json\n---\nWrite the outline.\n`,
       'outline.schema.json': JSON.stringify(schema),
       'outline.view.json': JSON.stringify(view),
     }))

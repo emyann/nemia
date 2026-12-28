@@ -4,10 +4,9 @@
  * and what its gate asks, or the files it was answered about. With no chip it says what there is of the step beside its state, and takes
  * no room where that is nothing. A press on a chip brings its view in along the plate, once.
  */
-import type { StepRoute } from 'objects';
+import { digestFieldOf, fieldWords, type StepRoute } from 'objects';
 import { SlideAlong } from '@/components/look';
 import { Body } from 'ui/ds';
-import { digestFieldOf } from '@/lib/closeoutDigest';
 import { partTitle } from 'ui/facts/fieldTitle';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
 import { answersShown } from '@/lib/gateAnswered';
@@ -16,9 +15,8 @@ import type { RunDetail, StepView } from '@/lib/runView';
 import { leftOutOf, type InChip, type OutChip } from '@/lib/stepChips';
 import { newsOf } from '@/lib/stepNews';
 import type { StepPartModel } from '@/lib/stepPart';
-import { reasonWords } from 'ui/facts/fieldTitle';
 import { GateAsked } from '../../gate/GateAsked';
-import { GateAnswered } from '../../gate/GateFiles';
+import { GateAnswered } from '../../gate/GateAnswered';
 import { PartGot } from '../part/PartGot';
 import { PartSaid } from '../part/PartSaid';
 import { StepBody, Told } from '../Told';
@@ -29,7 +27,7 @@ import { WholeState } from './WholeState';
 import { WholeTake } from './WholeTake';
 
 /** Names as a sentence's list, the first in sentence case: `Risks, worked out`. */
-const namesOf = (names: readonly string[]) => names.map((name, i) => (i === 0 ? partTitle(name) : reasonWords(name))).join(', ');
+const namesOf = (names: readonly string[]) => names.map((name, i) => (i === 0 ? partTitle(name) : fieldWords(name))).join(', ');
 
 /** The declared fields no chip draws, named: those given empty, and those not given. */
 function LeftOut({ gave }: { gave: StepPartModel['gave'] }) {

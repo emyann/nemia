@@ -1,12 +1,14 @@
 /**
- * A whole view its visitor may answer, drawn from plain state alone: a choice, a cap, a change unticked and a thing ticked are kept here
- * and go nowhere, so a page shows what a part does with no run behind it. What moves is what each part moves on a press.
+ * A whole view its visitor may answer, drawn from plain state alone: a choice, a cap, a change unticked, a file accepted and a thing
+ * ticked are kept here and go nowhere, so a page shows what a part does with no run behind it. What moves is what each part moves on a
+ * press.
  */
 'use client';
 
 import { createContext, useContext, useState } from 'react';
 import type { Amounts } from '../facts/budgets.ts';
 import type { ChangeAnswers } from '../facts/changeAnswers.ts';
+import type { FileAnswers } from '../facts/gateOwed.ts';
 import type { Draft } from '../facts/question-draft/questionDraft.ts';
 import { readContextOf, type ViewLends, type ViewPlain } from '../facts/viewContext.ts';
 import type { View } from '../facts/viewParts.ts';
@@ -31,6 +33,7 @@ export function TriedView({ view, plain }: { view: View; plain: ViewPlain }) {
   const [draft, setDraft] = useState<Draft>(read.data.draft);
   const [amounts, setAmounts] = useState<Amounts>(read.data.amounts);
   const [changed, setChanged] = useState<ChangeAnswers>(read.data.changed);
+  const [judged, setJudged] = useState<FileAnswers>(read.data.judged);
   const [ticked, setTicked] = useState<Readonly<Record<string, boolean>>>({});
   const asks =
     read.data.asks?.map((ask) => {
@@ -46,8 +49,8 @@ export function TriedView({ view, plain }: { view: View; plain: ViewPlain }) {
           context={{
             ...read,
             may: { answer: true, tick: true },
-            data: { ...read.data, draft, amounts, changed, asks },
-            does: { ...read.does, answer: setDraft, amounts: setAmounts, changes: setChanged },
+            data: { ...read.data, draft, amounts, changed, judged, asks },
+            does: { ...read.does, answer: setDraft, amounts: setAmounts, changes: setChanged, files: setJudged },
             lends: { ...read.lends, Ticking },
           }}
         />

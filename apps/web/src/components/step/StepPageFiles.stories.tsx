@@ -54,7 +54,7 @@ export const EarlierTry: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await expect(viewDrawn(canvasElement)).toBe('gate');
     await compared(canvasElement);
-    await expect(canvasElement.querySelector('[data-gate-section="owed"]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-asked="ChangedFiles"]')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: `${OWED.runs.path}, declined` }));
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-answered="decline"]')).toHaveTextContent('The action is under the fold.'),

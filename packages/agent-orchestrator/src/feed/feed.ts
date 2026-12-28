@@ -493,7 +493,7 @@ export function foldFeed(fold: FeedFold, lines: readonly FeedLine[]) {
       continue;
     }
     const key = foldKey(involved);
-    fold.said.set(key, { ...saidOf(l), reason, ...(l.on ? { on: l.on } : {}), ...(l.via ? { via: l.via } : {}) });
+    fold.said.set(key, { ...saidOf(l), ...said({ ...l, reason }) });
     filed(fold, involved, key);
   }
   return fold;
@@ -1255,8 +1255,8 @@ const storeChanges = (
 /**
  * A word the feed keeps, and the note beside it, when there is one: what one line of it says of a run or of a step. And, where the pass
  * judged it (`feedWords`), the `reason` its line names, with its `on` or `via`: the code the listing set beside the word (`Listing`'s
- * `reason`, `runCodes`), never read back off it. A word folded off the feed carries its line's. And on a step that waits on a person, what the
- * wait is of (`Asked`). Whether a said owes a line, having said another, is `owed`'s.
+ * `reason`, `runCodes`), never read back off it. A word folded off the feed carries its line's. And on a step that waits on a
+ * person, what the wait is of (`Asked`). Whether a said owes a line, having said another, is `owed`'s.
  */
 export type FeedSaid = { word: string; note?: string; reason?: Reason; on?: WaitOn; via?: AnswerVia } & Asked;
 

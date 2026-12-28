@@ -149,8 +149,8 @@ test('REFUSED at a start and at the load: a skill named with its folder whose fo
     tag: 'Invalid',
     exitCode: 2,
     causes: [
-      ['FieldValueInvalid', 'steps[implement].skills'],
-      ['FieldValueInvalid', 'steps[review].skills'],
+      ['FieldValueNotFound', 'steps[implement].skills'],
+      ['FieldValueNotFound', 'steps[review].skills'],
     ],
   });
   assert.deepEqual(await rejection(() => runPlaced(startRun({ brief: 'change the board', repo, workflowDir: dev }))), said);

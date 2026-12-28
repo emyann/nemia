@@ -388,7 +388,7 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
     [
       'two skills of one bare name',
       () => agent('builder', '---\nskills: y, app:y\n---\nx\n'),
-      { reason: 'FieldValueInvalid', field: 'skills' },
+      { reason: 'FieldValueDuplicate', field: 'skills' },
     ],
     [
       'a skill name that is none',
@@ -427,7 +427,7 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
         [
           `\`${line}\` with no instructions: a session with no prompt at all`,
           () => agent('builder', `---\n${line}\n---\n`),
-          { reason: 'FieldValueInvalid' },
+          { reason: 'FieldValueInvalid', field: line.split(':')[0] },
         ] satisfies Refused,
     ),
     [
@@ -566,9 +566,9 @@ describe('renderAgent: a draft written as its file, and read back as the same ag
 describe('REFUSED: a draft renderAgent will not write, one row per line', () => {
   const keyed = (keys: Record<string, string>, description?: string) => () => renderAgent({ name: 'a', description, keys, body: 'x' });
   refusedRows([
-    ['`agent:` among the keys', keyed({ agent: 'b' }), { reason: 'FieldValueInvalid' }],
-    ['wiring among the keys', keyed({ check: 'npm test' }), { reason: 'FieldValueInvalid' }],
-    ['a key no agent has', keyed({ modle: 'opus' }), { reason: 'FieldValueInvalid' }],
+    ['`agent:` among the keys', keyed({ agent: 'b' }), { reason: 'FieldValueInvalid', field: 'agent' }],
+    ['wiring among the keys', keyed({ check: 'npm test' }), { reason: 'FieldValueInvalid', field: 'check' }],
+    ['a key no agent has', keyed({ modle: 'opus' }), { reason: 'FieldValueInvalid', field: 'modle' }],
     ['the description among the keys', keyed({ description: 'x' }), { reason: 'FieldValueNotSupported', field: 'description' }],
     ['the role among the keys', keyed({ role: 'x' }), { reason: 'FieldValueNotSupported', field: 'role' }],
     [
@@ -589,12 +589,12 @@ describe('REFUSED: a draft renderAgent will not write, one row per line', () => 
     [
       'a `skills:` naming a card file',
       () => renderAgent({ name: 'builder', skills: 'builder.skills.json', keys: {}, body: 'x\n' }),
-      { reason: 'FieldValueInvalid' },
+      { reason: 'FieldValueNotSupported', field: 'skills' },
     ],
     [
       'a `card:` line',
       () => renderAgent({ name: 'builder', card: 'builder.skills.json', keys: {}, body: 'x\n' } as never),
-      { reason: 'FieldValueInvalid' },
+      { reason: 'FieldValueNotSupported', field: 'card' },
     ],
   ]);
 });

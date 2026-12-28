@@ -449,6 +449,29 @@ describe('retryRefusal: what `nemia retry` refuses, and what it says to do inste
     const said = retryRefusal(RETRIED, failedRun(), 'implement', { mode: 'continue' }, phases({ t1: 'running' }), signedBlocked, asked);
     assert.match(said!, /signed off blocked and its session has not ended/);
   });
+  test('a `--model` is refused by the code the load refuses it with, on the value the person sent', () => {
+    const causeOf = (model: string) => {
+      const refused = retryRefused(
+        STEPS,
+        failedRun(),
+        'implement',
+        { mode: 'continue', model },
+        phases({ t1: 'failed' }),
+        signedDone,
+        asked,
+        () => 'unfinished',
+        [],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        LISTED,
+      );
+      return refused && [refused.cause, refused.field];
+    };
+    assert.deepEqual(causeOf('gpt-9'), ['FieldValueNotSupported', 'payload.model']);
+    assert.deepEqual(causeOf('opus'), ['FieldValueInvalid', 'payload.model']);
+  });
   test('a `--model` an `auto` step would drop, and one its harness lists by another id', () => {
     names(
       refusalOf(

@@ -4,9 +4,9 @@
  */
 import { fenceReach } from 'agent-runtime/vocabulary';
 import { modeOf } from '../former/former.ts';
-import { DEFAULT_HARNESS } from '../harness/harness.ts';
+import { DEFAULT_HARNESS, fenceKeyOf } from '../harness/harness.ts';
 import type { StepSpec } from '../step/step.ts';
-import { modelJudged, type ModelJudged, type ModelListed } from './models.ts';
+import { modelFault, modelJudged, type ModelJudged, type ModelListed } from './models.ts';
 
 /** A step's fence word, as `modeOf` reads it. */
 type FenceWord = Parameters<typeof modeOf>[0];
@@ -82,12 +82,17 @@ export function modelWords(model: string, judged: ModelJudged, listed: readonly 
 }
 
 /**
- * Why the model `step` names does not load, or undefined where it names none or the list holds it: `<step>: model …` with what to write.
+ * Why the model `step` names does not load, or undefined where it names none or the list holds it: the code and the key of the step it is
+ * refused with (`modelFault`), and the words, `<step>: model …` with what to write.
  * @param step The step as resolved, with its agent's model where it names none.
  * @param lists What each harness lists, as recorded; undefined where none is recorded.
  */
 export function stepModelRefusal(step: Pick<StepSpec, 'name' | 'model' | 'harness' | 'effort'> & FenceWord, lists: ModelLists | undefined) {
   if (step.model === undefined || step.model === 'inherit') return undefined;
-  const words = modelWords(step.model, stepModelJudged(step.model, step, lists), listedFor(step.harness, lists));
-  return words === undefined ? undefined : `${step.name}: \`model: ${step.model}\`: ${words}`;
+  const judged = stepModelJudged(step.model, step, lists);
+  const fault = modelFault(judged);
+  const words = modelWords(step.model, judged, listedFor(step.harness, lists));
+  if (fault === undefined || words === undefined) return undefined;
+  const field = fault.field === 'fence' ? (fenceKeyOf(step.harness) ?? fault.field) : fault.field;
+  return { reason: fault.reason, field, message: `${step.name}: \`model: ${step.model}\`: ${words}` };
 }

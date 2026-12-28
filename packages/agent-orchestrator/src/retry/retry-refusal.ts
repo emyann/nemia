@@ -26,7 +26,7 @@ import { messageRefusal, modeWord, retriesSpent, signoffWhy, type RetryAsk, type
 import { carries, heard, pauseAskVoid, retriesDue, retryable, type CheckKillOf } from './retry.ts';
 import { blockedRecheck, blockedRecheckRead, type TipOf } from './blocked-recheck.ts';
 import { remoteRetryRefusal } from '../harness/harness.ts';
-import { listedFor, modelWords, stepModelJudged, type ModelLists } from '../workflow/index.ts';
+import { listedFor, modelFault, modelWords, stepModelJudged, type ModelLists } from '../workflow/index.ts';
 import { answersOr } from '../question/index.ts';
 import { filesGoneRefusal, heldRefusal } from '../forget/prune/prune.ts';
 
@@ -73,6 +73,19 @@ export type RetryRefused = {
   readonly field?: string;
   readonly message: string;
 };
+
+/** Why `--model model` is refused for `step`, judged against its harness's list in `lists`, or undefined where it is taken. */
+function retryModelRefusal(step: StepSpec, model: string, lists: ModelLists | undefined) {
+  const judged = stepModelJudged(model, step, lists);
+  const fault = modelFault(judged);
+  const words = modelWords(model, judged, listedFor(step.harness, lists));
+  if (fault === undefined || words === undefined) return undefined;
+  return {
+    cause: fault.reason,
+    field: 'payload.model',
+    message: `\`--model ${model}\`: ${step.name}: ${words} The step's mode is frozen with the run.`,
+  } satisfies RetryRefused;
+}
 
 /**
  * Why `nemia retry` will not ask for this, in words that say what to do instead — or null, when it may. Pure.
@@ -205,16 +218,8 @@ function askedStep(asked: Asked) {
   if (remoteModel) return { cause: 'FieldValueNotSupported', field: 'payload.model', message: remoteModel } satisfies RetryRefused;
   const remoteBudget = how.budget === undefined ? undefined : remoteRetryRefusal(step, 'budget', how.budget, command);
   if (remoteBudget) return { cause: 'FieldValueNotSupported', field: 'payload.budget', message: remoteBudget } satisfies RetryRefused;
-  const modelSaid =
-    how.model === undefined
-      ? undefined
-      : modelWords(how.model, stepModelJudged(how.model, step, asked.lists), listedFor(step.harness, asked.lists));
-  if (modelSaid)
-    return {
-      cause: 'FieldValueInvalid',
-      field: 'payload.model',
-      message: `\`--model ${how.model}\`: ${name}: ${modelSaid} The step's mode is frozen with the run.`,
-    } satisfies RetryRefused;
+  const modelRefused = how.model === undefined ? undefined : retryModelRefusal(step, how.model, asked.lists);
+  if (modelRefused) return modelRefused;
   if (run.cancelledAt) {
     return {
       cause: 'RunCancelled',

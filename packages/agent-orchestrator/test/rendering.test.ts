@@ -738,7 +738,7 @@ describe("where a skill or an agent is found: the workflow's own root, the repos
         const dir = path.join(repo, 'workflows', 'team');
         assert.deepEqual(
           refusal(() => loadWorkflows(dir, { repo })),
-          [['FieldValueInvalid', 'steps[build].skills']],
+          [['FieldValueDuplicate', 'steps[build].skills']],
         );
         fs.rmSync(path.join(repo, '.claude', 'skills'), { recursive: true });
         fs.mkdirSync(path.join(repo, '.claude', 'agents'), { recursive: true });

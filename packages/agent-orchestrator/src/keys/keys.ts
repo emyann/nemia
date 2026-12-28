@@ -911,7 +911,7 @@ export function skillNamesOf(file: string, written: string | undefined) {
   const same = sameBareIn(names);
   if (same)
     refuse({
-      reason: 'FieldValueInvalid',
+      reason: 'FieldValueDuplicate',
       field: 'skills',
       message: `${named} gives \`${same[0]}\` and \`${same[1]}\`, two skills named \`${bareSkillOf(same[1])}\`. ${ONE_BARE_NAME} Keep one.`,
     });

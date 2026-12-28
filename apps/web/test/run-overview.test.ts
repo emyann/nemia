@@ -1,14 +1,13 @@
 /**
  * What a run's page decides of the run (src/lib/runOverview.ts): its adapters, which hand the contracted functions the right facts from a
- * run as served, on the shapes of a merged build, an intake that hands on and an intake that ends on its closeout; the grouping of
- * Changed and the cutting of an address out of a sentence, which the verifier does not read; and the laws the contract leaves bounded
+ * run as served, on the shapes of a merged build, an intake that hands on and an intake that ends on its closeout; the
+ * cutting of an address out of a sentence, which the verifier does not read; and the laws the contract leaves bounded
  * (`rowsOf`'s two laws of the fold), held on examples. The laws it proves are not restated.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   askedOf,
-  changedByFolder,
   costCaps,
   factNodeOf,
   linkedWords,
@@ -117,23 +116,6 @@ describe('what the brief asked, as the head says it', () => {
     assert.equal(askedOf('# Title\n\nSweep it, then mop.\nTwice.\n\nMore.'), 'Sweep it, then mop. Twice.');
     assert.equal(askedOf('Title only'), null);
     assert.equal(askedOf('# Title\n\n\n'), null);
-  });
-});
-
-describe('Changed groups the diff by folder', () => {
-  test('by the first two segments of a file, the largest group first, with its lines', () => {
-    const files = [
-      { path: 'apps/web/src/a.ts', added: 3, removed: 1 },
-      { path: 'apps/web/src/b.ts', added: 2, removed: 0 },
-      { path: 'packages/objects/src/x.ts', added: 1, removed: 1 },
-      { path: 'README.md', added: 4, removed: 0 },
-    ];
-    assert.deepEqual(changedByFolder(files), [
-      { folder: 'apps/web', files: 2, added: 5, removed: 1 },
-      { folder: '.', files: 1, added: 4, removed: 0 },
-      { folder: 'packages/objects', files: 1, added: 1, removed: 1 },
-    ]);
-    assert.deepEqual(changedByFolder([]), []);
   });
 });
 

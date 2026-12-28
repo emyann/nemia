@@ -3120,7 +3120,8 @@ kept nowhere:
   timeline  run  queued 13s  ran 20m40s  wall 20m55s
 ```
 
-- **touched** is the files the place's `report` says the branch changed against the run's base — git's numstat, renames found — counted
+- **touched** is the files the place's `report` says the branch changed against the run's base — git's numstat, renames found; a branch
+  already merged is measured from the commit it shared with its base when the merge brought it in — counted
   in our words (`3 files: +14 −1`, and `, 1 binary` where there is one), grouped by workspace package (the base's
   own `workspaces`, which no step could edit, read as npm reads them: `./packages/*` is `packages/*`) or
   else by top-level directory. A `workspaces` glob with `**` is not refused, since the repository's file is
@@ -5615,7 +5616,8 @@ holding a concurrency slot forever.
 | `src/standing/standing.verb.ts` | where a pass's repositories stand, read once a pass (`passStanding`): one `standing` of the run's place for each repository, place and base branch, of the result branches of every run waited on there, within 15 s (`STANDING_DEADLINE_MS`); the reader the pass's `parentOf`, `runReady` and holds ask through (`standingReader`), and the heads its memo of runs at rest, its tips and a filed run's base are read from (`headsFor`), read afresh for a run that handed off on the pass. An unread `standing` reads as not merged, which `nemia decide` says; a wait reads none of it |
 | `src/standing/standing.store.ts` | `standing.json`, what the last pass read of where the branches stand, written whole by the tick alone (`writeStanding`), and decoded by its schema, a file that does not decode refused (`Invalid`) naming it (`readStanding`) |
 | `src/branches/merges.verb.ts` | whether each branch ahead of a run's base still merges onto it, by the place's trial merges (`mergesOf`): what a run's decision says under each branch ahead |
-| `src/branches/changes.store.ts` | what a repository run's branches changed, as its place's `report` says on each read (`changesOf`): nothing kept between reads, and an answer the place does not give said as not known |
+| `src/branches/changes.store.ts` | what a repository run's branches changed, as its place's `report` says on each read: with a decision's diffs (`changesOf`), or in counts alone, a branch git no longer has read by its recorded tip (`branchesChanged`): nothing kept between reads, and an answer the place does not give said as not known |
+| `src/object/changed.verb.ts` | what a run changed, merged or not (`runChangedOf`): each branch its decision shows in counts and groups, with the commit it is at and the commit it is measured from, which the run's record read answers as its `changed` part |
 | `src/gate-files/gate-file.verb.ts` | one file a gate asks a yes for, as it is at one of the two commits the gate compared, asked of the run's place (`GATE_FILE`), each reason it is not served refused in its own words: the api calls it by its name, and no command says it |
 | `src/base-file/base-file.verb.ts` | one file of a run's repository as it was at the run's recorded base, asked of its place (`BASE_FILE`, the place's `read`), each reason it is not served refused in its own words: the api calls it by its name, and no command says it |
 | `src/repository/repository.verb.ts` | the reads of a factory's repository at one commit: its files, a file's lines or bytes, the lines that match and the log, each asked of the place and refused by its cause (`REPOSITORY_FILES`, `REPOSITORY_LINES`, `REPOSITORY_CONTENT`, `REPOSITORY_SEARCH`, `REPOSITORY_COMMITS`) |

@@ -1,8 +1,8 @@
 /**
  * The reads of one run: its object (`GET /api/runs/:id`) and each step's tries and what it was told, read through the objects' client
  * (`objects.ts`) as `objects` defines them, and the run's lines — the commands a person types and where its workflow's page is, which
- * the api serves by hand beside the object, and its timeline, where its time went. What the run's pages draw is composed from
- * them (`runViewOf`, `lib/runView.ts`).
+ * the api serves by hand beside the object, its timeline, where its time went, and what it changed. What the run's pages draw is
+ * composed from them (`runViewOf`, `lib/runView.ts`).
  */
 import { queryOptions } from '@tanstack/react-query';
 import { pace } from '../feed.ts';
@@ -108,4 +108,22 @@ export const runTimelineQuery = (id: string, stamp: string) =>
       ),
     staleTime: Infinity,
     retry: retryUnlessGone,
+  });
+
+/**
+ * What the run changed (`RunChanged`), merged or not: each branch of its result in counts and groups, read beside the object
+ * (`record?include=changed`). Keyed by the stamp of the run's state (`decisionStamp`), so it is read again only when the run moves, the
+ * answer before kept while it is.
+ * @param id The run's id.
+ * @param stamp The stamp of the run's state: a new one reads what it changed again.
+ */
+export const runChangedQuery = (id: string, stamp: string) =>
+  queryOptions({
+    queryKey: ['runs', id, 'changed', stamp],
+    queryFn: () =>
+      call((c) => c.runs.record({ params: { name: id }, query: { include: 'changed' } }), read(RunRecordRead)).then((r) =>
+        partOf(r.changed, 'changed'),
+      ),
+    placeholderData: (previous, query) => (query?.queryKey[1] === id ? previous : undefined),
+    staleTime: Infinity,
   });

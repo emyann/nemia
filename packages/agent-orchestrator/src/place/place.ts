@@ -190,12 +190,21 @@ export type TrialMerge =
   | { readonly unknown: string };
 
 /**
- * What `report` answers: the base, the commit `onto` names now (null where the place has none) and each branch's tip it read; the files
- * each branch changed; for each branch, the whole diff of each path asked of that it changed; and each path's text at the base (null if
- * absent). A branch the place does not have is in none of them: not known, never a branch that changed nothing.
+ * What `report` answers: the base, the commit `onto` names now (null where the place has none), each branch's tip it read and the commit
+ * it measured the branch from (`from`); the files each branch changed since that commit; for each branch, the whole diff of each path asked
+ * of that it changed; and each path's text at the base (null if absent). A branch the place does not have is in none of them: not known,
+ * never a branch that changed nothing.
+ *
+ * A branch merged onto `onto` is measured from the commit it shares with the first parent of the merge that brought it in; any other, one
+ * `onto` was fast-forwarded onto included, from the commit it shares with `baseRef`.
  */
 export type Changes = {
-  readonly at: { readonly baseRef: string; readonly onto: string | null; readonly tips: Readonly<Record<string, string>> };
+  readonly at: {
+    readonly baseRef: string;
+    readonly onto: string | null;
+    readonly tips: Readonly<Record<string, string>>;
+    readonly from: Readonly<Record<string, string>>;
+  };
   readonly files: Readonly<Record<string, readonly ChangedFile[]>>;
   readonly diffs: Readonly<Record<string, Readonly<Record<string, string>>>>;
   readonly atBase: Readonly<Record<string, string | null>>;

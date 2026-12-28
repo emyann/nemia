@@ -82,6 +82,16 @@ export const Waiting: Story = {
   },
 };
 
+/** A part at work beside one whose run only waits on a condition: violet for the first alone, the other's bar half filled in sage. */
+export const WaitingOnACondition: Story = {
+  args: { state: 'condition' },
+  play: async ({ canvasElement }) => {
+    await says(canvasElement, '2 of 5 done', '2/5', ['done', 'done', 'alive', 'half', 'todo']);
+    await expect(canvasElement.querySelectorAll('[data-join-bars] [data-half]')).toHaveLength(1);
+    await expect(canvasElement.querySelector('[data-part-needs]')).toBeNull();
+  },
+};
+
 /** A part waits on the person: the join is theirs, and names the part, linked to its run. */
 export const WaitingOnYou: Story = {
   args: { state: 'asks' },

@@ -26,7 +26,7 @@
     },
     {
       "term": "Waiting mark",
-      "meaning": "the mark of a step whose check waits on a condition written elsewhere, nothing of it running on this machine: its node outlined in sage with the left half filled (`half`, `stepMark`, `apps/web/src/lib/stepMark.ts`), proved by `apps/web/contracts/step-mark.contract.ts` and drawn by `apps/web/src/components/look/NodeShape.tsx`. A step whose check's command runs is alive instead.",
+      "meaning": "the mark of a step whose check waits on a condition written elsewhere, nothing of it running on this machine: its node outlined in sage with the left half filled (`half`, `stepMark`, `apps/web/src/lib/stepMark.ts`), proved by `apps/web/contracts/step-mark.contract.ts` and drawn by `apps/web/src/components/look/NodeShape.tsx`. A step whose check's command runs is alive instead. The bar of a join's part whose run only waits on a condition takes it too (`partSays`, `apps/web/src/lib/joinSays.ts`).",
       "type": "StepMark"
     },
     {

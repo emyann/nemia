@@ -1487,9 +1487,9 @@ const STAND_GRANTS = { contents: 'read', actions: 'read' };
 /**
  * A run that would stand and run its jobs all the same, or a job that a pull request, or a run that does not stand, would skip. The stand
  * job runs on a push and on the release branch's dispatch alone and gives its step's answers; every job of work needs it alone, but the
- * e2e's shards, which need the build job's board besides (`boardDrift`), and runs under `STAND_IF`, or `REACHED_IF` for the one a release's version reaches; the jobs of `ALWAYS` wait on nothing; the gate's step is
- * given the answers, without which it reads each skipped job, or the one that ran, as red; and no other job is granted the Actions it
- * reads.
+ * e2e's shards, which need the build job's board besides (`boardDrift`), and runs under `STAND_IF`, or `REACHED_IF` for the one a
+ * release's version reaches; the jobs of `ALWAYS` wait on nothing; the gate's step is given the answers, without which it reads each
+ * skipped job, or the one that ran, as red; and no other job is granted the Actions it reads.
  */
 function standDrift(workflow: Workflow) {
   const stand = workflow.jobs[STAND];

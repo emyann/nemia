@@ -144,7 +144,7 @@ const withBuiltin = (width: number) => (args: React.ComponentProps<typeof Workfl
   );
 };
 
-/** A builtin's card on a factory's page: its Built in tag links to `/workflows/builtin/stats-review`, and the card fits a phone's column. */
+/** A builtin's card on a factory's page: its tag links to `/workflows/builtin/stats-review`, and the card fits a phone's column. */
 export const BuiltIn: Story = {
   args: { place: { factory: FACTORY } },
   render: withBuiltin(1100),

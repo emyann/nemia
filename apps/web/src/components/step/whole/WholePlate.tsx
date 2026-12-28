@@ -5,7 +5,7 @@
 import { ArrowRight } from 'lucide-react';
 import { Dash } from '@/components/catalog';
 import { Choice, ChoiceGroup, CutFrame } from '@/components/look';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { cn } from '@/lib/utils';
 
 /** A chip of the plate: its key, its name, how many it counts, null for none, and who made it where another chip has its name. */

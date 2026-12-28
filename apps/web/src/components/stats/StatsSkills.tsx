@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { StatsSkills as SkillsRead } from 'objects';
 import { CutFrame, CutTag, Reading, RuleBar, TextLink, Rereading, ReadTrouble } from '@/components/look';
-import { Body, Cell, Column, Label, Title, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { Body, Cell, Column, Label, Title, Row, Skeleton, Table, TableBody, TableHeader } from 'ui/ds';
 import { factorySkillsQuery } from '@/lib/api/skills';
 import { definitionLink } from '@/lib/factoryAddress';
 import { dayWords } from '@/lib/instant';

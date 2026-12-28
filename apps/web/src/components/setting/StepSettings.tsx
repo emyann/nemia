@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { FactorySetting, FactorySettings, SettingReader } from 'objects';
-import { Body, Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui/ds';
+import { Body, Disclosure, DisclosurePanel, DisclosureTrigger } from 'ui/ds';
 import { factorySettingsQuery } from '@/lib/api/settings';
 import { ReadTrouble, Note, Pane } from '@/components/look';
 import { Count } from '../step/page/Count';

@@ -18,7 +18,7 @@ import {
   Refusal,
   TrustTag,
 } from '@/components/look';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import type { InstallSource } from '@/lib/api/skills';
 import { definitionLink } from '@/lib/factoryAddress';
 import { catalogSkillOfferOf } from '@/lib/skills';

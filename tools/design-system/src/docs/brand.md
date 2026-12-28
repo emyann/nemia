@@ -2,7 +2,7 @@ Nemia's board is a graphite night, nearly black and nine tenths neutral, where a
 
 ## Colour
 
-A colour says one thing, on every page. Name a colour by its role, never by a value. The board's rulebook is `apps/web/DESIGN.md`.
+A colour says one thing, on every page. Name a colour by its role, never by a value. The board's rulebook is `packages/ui/DESIGN.md`.
 
 - Use `meaning-yours` (acid yellow, with `meaning-on-yours` black on it) for what waits on a person: a gate, a waiting tag and the one filled button of a screen. Use it for nothing else.
 - Use `meaning-alive` (a pale violet in dark, a deeper violet in light) for a session at work: a running step, the live step on a rail. Violet says alive and nothing else: selection and focus are ink.

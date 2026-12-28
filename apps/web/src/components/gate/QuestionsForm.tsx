@@ -13,7 +13,7 @@ import { formContextOf } from '../../lib/viewContext';
 import { ANSWER_MODES, type AnswerMode, MODES, useAsk } from './Ask';
 import { Markdown } from '../markdown/Markdown';
 import type { Frozen } from '../../lib/frozen';
-import { Body, Button, Radio, RadioGroup, TextField } from '@/components/ui/ds';
+import { Body, Button, Radio, RadioGroup, TextField } from 'ui/ds';
 import { Questions } from '@/components/catalog';
 import { PendingButton, Refusal } from '@/components/look';
 

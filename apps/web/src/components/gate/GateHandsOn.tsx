@@ -6,7 +6,7 @@
  */
 import { useNavigate } from '@tanstack/react-router';
 import { CutButton } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { digestFieldOf, digestOf } from '@/lib/closeoutDigest';
 import { thingChip } from '@/lib/chipAddress';
 import { stepFieldLink, stepLink } from '@/lib/factoryAddress';

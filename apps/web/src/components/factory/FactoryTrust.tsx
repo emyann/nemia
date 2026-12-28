@@ -6,7 +6,7 @@
  */
 import { ShieldAlert } from 'lucide-react';
 import { CutPress, CopyButton } from '@/components/look';
-import { Button } from '@/components/ui/ds';
+import { Button } from 'ui/ds';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import type { Factory } from '@/lib/api/factories';
 import { edged, ink } from '@/lib/meaning';

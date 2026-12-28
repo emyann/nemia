@@ -8,7 +8,7 @@ import { useId, useState } from 'react';
 import { isObject } from 'effect/Predicate';
 import { holdsNothing, type ViewPartProps } from 'objects';
 import { Moving, MovingGroup } from '@/components/look';
-import { Body, Pressable } from '@/components/ui/ds';
+import { Body, Pressable } from 'ui/ds';
 import { itemNamesOf } from '@/lib/itemNames';
 import { cn } from '@/lib/utils';
 import { Markdown } from '../markdown/Markdown';

@@ -1,7 +1,7 @@
 import type { StepView } from '@/lib/runView';
 import { CARD_ACT_WORDS, cardActsText } from '@/lib/cardActs';
 import { PROPOSAL_ACT_WORDS } from '@/lib/proposalActs';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 type Sent = Extract<NonNullable<StepView['sent']>, { cards: unknown }>;
 

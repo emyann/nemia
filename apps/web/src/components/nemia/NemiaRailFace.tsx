@@ -8,7 +8,7 @@
  * no cue holds, so a cue that comes while the pointer rests on her face does not take the face out from under it.
  */
 import { CutCue } from '@/components/look';
-import { Button, Link, Tooltip, TooltipTrigger } from '@/components/ui/ds';
+import { Button, Link, Tooltip, TooltipTrigger } from 'ui/ds';
 import { cuesOf, dockWords, type FaceAt, type Presence } from '@/lib/presence';
 import { cn } from '@/lib/utils';
 import { routeLink } from '../nav/routeLink';

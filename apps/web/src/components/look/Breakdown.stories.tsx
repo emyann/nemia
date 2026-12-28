@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Button } from 'react-aria-components';
 import type { Breakdown } from '@/lib/breakdown';
-import { focusRing } from '@/components/ui/ds/utils';
+import { focusRing } from 'ui/ds/utils';
 import { BreakdownPreview, BreakdownRows } from './Breakdown';
 
 /**

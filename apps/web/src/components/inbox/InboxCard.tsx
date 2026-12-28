@@ -2,8 +2,8 @@ import { createContext, use, useState, type JSX } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Paperclip } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import { Body, Cell, Column, Label, Link, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Cell, Column, Label, Link, Row, Table, TableBody, TableHeader } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import {
   CopyId,
   CutFrame,

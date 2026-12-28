@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
-import { Body, Button, Label } from '@/components/ui/ds';
+import { Body, Button, Label } from 'ui/ds';
 import { CutFrame } from './CutFrame';
 import { MeaningTag } from './MeaningTag';
 import { Moving, MovingGroup, useEmptied } from './Moving';

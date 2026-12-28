@@ -1,5 +1,5 @@
 import { Reading, ReadingLines } from '@/components/look';
-import { Body, Skeleton } from '@/components/ui/ds';
+import { Body, Skeleton } from 'ui/ds';
 
 /**
  * What the frame's side sheet draws while the code of what it shows is on its way: a panel's title, then its lines. `label` is the line

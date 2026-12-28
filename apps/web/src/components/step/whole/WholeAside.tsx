@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import type { NodeKind } from 'objects';
 import { CutButton, CutFrame, LimitBar, TextLink, ToChip, type ChipWay } from '@/components/look';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
 import { durationWords } from '@/lib/duration';
 import { sessionLink, stepLink } from '@/lib/factoryAddress';

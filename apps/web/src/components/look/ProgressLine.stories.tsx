@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { ProgressLine } from './ProgressLine';
 
 /** A thin line along the top of a box, in ink, for work under way over what is already shown. */

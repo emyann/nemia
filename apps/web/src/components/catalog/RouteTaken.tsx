@@ -2,7 +2,7 @@
  * What a condition decided: each step its routes may start and the run's end where a route ends it, whether it was taken, proposed or
  * skipped, and the route's word that leads there. Read from the context alone, and never pressed. Nothing moves as the route is answered.
  */
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import type { RouteResult, RouteRow } from '@/lib/nodeFacts';
 import type { ViewContext } from '@/lib/viewContext';
 import { Columns, COLUMNS_ROW, HEAD_WORDS } from './Columns';

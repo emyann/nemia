@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { StatsOverview as OverviewRead } from 'objects';
 import { useAskNemia } from '@/components/frame/HerSheet';
 import { CutFrame, CutPress, Sticker } from '@/components/look';
-import { Body, Headline, Label, Title } from '@/components/ui/ds';
+import { Body, Headline, Label, Title } from 'ui/ds';
 import { quotaQuery } from '@/lib/api/quota';
 import { dayWords } from '@/lib/instant';
 import { changeOf, changeWords, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';

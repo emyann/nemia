@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { AgentLink } from '../agent/AgentParts';
 import { RankWord } from '../agent/RankWord';
 import { Glyph, MarkOutline, TextLink, RouteLink } from '@/components/look';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
 import { workflowLink } from '@/lib/factoryAddress';
 import { budgetWord } from '@/lib/money';
@@ -12,7 +12,7 @@ import type { StepTag } from '../../../contracts/step-tags.contract';
 import type { Start } from '@/lib/triggers';
 import { NODE_WORDS } from '@/lib/words';
 import { cn } from '@/lib/utils';
-import { focusRing } from '@/components/ui/ds/utils';
+import { focusRing } from 'ui/ds/utils';
 
 /** The columns of the steps table, one template for the head and every row so their edges line up; stacked below the page's room for it. */
 const COLUMNS = '@3xl/page:grid @3xl/page:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_5rem] @3xl/page:items-baseline @3xl/page:gap-x-4';

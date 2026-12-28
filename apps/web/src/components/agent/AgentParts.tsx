@@ -10,7 +10,7 @@ import { usePagePlace } from '../nav/useSeat';
 import { definitionLink, workflowLink } from '../../lib/factoryAddress';
 import { container, hairline } from '../../lib/meaning';
 import { AgentFace, RouteLink } from '@/components/look';
-import { Body } from '../ui/ds';
+import { Body } from 'ui/ds';
 
 const LINK = 'underline decoration-outline hover:decoration-on-surface';
 

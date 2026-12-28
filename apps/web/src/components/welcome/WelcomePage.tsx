@@ -2,7 +2,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { Milestone } from 'objects';
 import { CutButton, PageName } from '@/components/look';
-import { Button } from '@/components/ui/ds';
+import { Button } from 'ui/ds';
 import { failedInstallOf, FollowedFix } from '@/components/setup/FollowedFix';
 import { HarnessChecks } from '@/components/setup/HarnessChecks';
 import { HarnessChoice } from '@/components/setup/HarnessChoice';

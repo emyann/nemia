@@ -1,5 +1,6 @@
 /**
- * The gate's own verdict: the `ci` context is green only when every job it needs read success.
+ * The gate's own verdict: the `ci` context is green only when every job it needs read success, or, on a push that stands on the run that
+ * judged its merged head, when the jobs of work were skipped and the two that ran read success.
  *
  * A boundary test, and the real thing is its whole subject — the gate is a shell script, and a stand-in for the shell would decide
  * nothing. So it is run as GitHub runs it, `bash -e` over a file with the results in the environment, against every result GitHub can
@@ -18,12 +19,15 @@ import path from 'node:path';
 import { gateSteps, readWorkflow } from './ci-workflow.ts';
 import { scratch } from 'test-kit/scratch';
 
-/** The gate's script, run as GitHub runs it: `bash -e` over a file, with the results in the environment and nothing else of the run's. */
-function verdictOf(run: string, results: string) {
+/**
+ * The gate's script, run as GitHub runs it: `bash -e` over a file, with the results and the stand job's answer in the environment and
+ * nothing else of the run's.
+ */
+function verdictOf(run: string, results: string, stands = '') {
   const file = path.join(scratch('ci-gate-'), 'gate.sh');
   fs.writeFileSync(file, run);
   const ran = spawnSync('bash', ['-e', file], {
-    env: { PATH: process.env.PATH, RESULTS: results },
+    env: { PATH: process.env.PATH, RESULTS: results, STANDS: stands },
     encoding: 'utf8',
     timeout: 30_000,
   });
@@ -52,9 +56,47 @@ test('the gate reports the ci context green only when every job it needs read su
     ['empty', ''],
     ['no job at all', '{}'],
     ['another shape', '[{"state":"ok"}]'],
+    ['cut short', '{"check": {"result": "success"'],
+    ['the stand job alone', resultsOf({ stand: 'success' })],
   ] as const) {
     const red = verdictOf(run, results);
     assert.equal(red.status, 1, `results that are ${why} say nothing was checked, which is a failure: ${red.said}`);
     assert.match(red.said, /read no job result out of needs/, `the gate says what to set when the results are ${why}: ${red.said}`);
+  }
+});
+
+/** The gate's one deciding script. */
+const gateRun = () => gateSteps(readWorkflow())[0]?.run ?? '';
+
+test('on a push that stands the gate takes skipped jobs of work, and nothing else in their place or beside them', () => {
+  const run = gateRun();
+  const standing = { stand: 'success', gitleaks: 'success', test: 'skipped', check: 'skipped' };
+  const green = verdictOf(run, resultsOf(standing), 'true');
+  assert.equal(green.status, 0, `the jobs of work are skipped and the scan passed: ${green.said}`);
+
+  for (const stands of ['', 'false', 'TRUE'])
+    assert.equal(verdictOf(run, resultsOf(standing), stands).status, 1, `skipped jobs are red where the answer reads '${stands}'`);
+
+  for (const [why, results] of [
+    ['a scan that found a secret', { ...standing, gitleaks: 'failure' }],
+    ['a scan that did not run', { ...standing, gitleaks: 'skipped' }],
+    ['a job that ran and failed', { ...standing, check: 'failure' }],
+    ['a cancelled job', { ...standing, check: 'cancelled' }],
+    ['a stand job that failed after its answer', { ...standing, stand: 'failure' }],
+    ['the stand job alone', { stand: 'success' }],
+  ] as const)
+    assert.equal(verdictOf(run, resultsOf(results), 'true').status, 1, `${why} is red on a push that stands`);
+});
+
+test('where the stand job gave no answer, its own result is not judged and every other is', () => {
+  const run = gateRun();
+  for (const stand of ['skipped', 'failure', 'cancelled', 'success']) {
+    const green = verdictOf(run, resultsOf({ stand, gitleaks: 'success', check: 'success' }));
+    assert.equal(green.status, 0, `the jobs ran though stand read ${stand}: ${green.said}`);
+    assert.equal(
+      verdictOf(run, resultsOf({ stand, gitleaks: 'success', check: 'failure' })).status,
+      1,
+      `a failed job beside stand ${stand}`,
+    );
   }
 });

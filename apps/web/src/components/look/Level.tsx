@@ -1,4 +1,4 @@
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 import { cutEdge, cutShape } from './cut';
 
 /** Each pip's box and how long its cut is, in pixels, by size: `small` before a word, `medium` at a tile's head, `large` on the plate. */

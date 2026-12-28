@@ -1,4 +1,4 @@
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import type { PartHead as Head } from '@/lib/stepPart';
 import { cn } from '@/lib/utils';
 import { ink } from '@/lib/meaning';

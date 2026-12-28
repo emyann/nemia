@@ -8,7 +8,7 @@
 import { lazy, Suspense, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PlayIcon } from 'lucide-react';
-import { Button, Select, SelectItem, Skeleton } from '@/components/ui/ds';
+import { Button, Select, SelectItem, Skeleton } from 'ui/ds';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { factoryWorkflowsQuery, type Place, type WorkflowRow } from '@/lib/api/workflows';
 import { startPlace, startRepo, whyNotStarted } from '@/lib/factories';

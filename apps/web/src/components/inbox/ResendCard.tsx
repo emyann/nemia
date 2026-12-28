@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Body, Radio, RadioGroup } from '@/components/ui/ds';
+import { Body, Radio, RadioGroup } from 'ui/ds';
 import { PendingButton } from '@/components/look';
 import { resendCard, type InboxEntry } from '@/lib/api/inbox';
 import { pickOf, type Refusal, refusalOf } from '@/lib/refusal';

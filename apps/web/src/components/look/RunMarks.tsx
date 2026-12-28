@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
-import { Body, Focusable, Tag, TooltipTrigger } from '@/components/ui/ds';
-import { cn, focusRing } from '@/components/ui/ds/utils';
+import { Body, Focusable, Tag, TooltipTrigger } from 'ui/ds';
+import { cn, focusRing } from 'ui/ds/utils';
 import type { RunView } from '@/lib/api/judged';
 import { titleOf } from '@/lib/factory';
 import { ink } from '@/lib/meaning';
@@ -17,7 +17,10 @@ import { MarkDiamond } from './GraphMark';
 import { TextLink } from './TextLink';
 
 /** A run another names, as the mark finds it among the surface's runs: what its mark and its title are read from. */
-export type NamedRun = Pick<RunView, 'id' | 'brief' | 'steps' | 'cancelledAt' | 'holding' | 'waiting' | 'waitingOnYou' | 'toDecide'>;
+export type NamedRun = Pick<
+  RunView,
+  'id' | 'brief' | 'steps' | 'cancelledAt' | 'holding' | 'waiting' | 'waitingOnYou' | 'toDecide' | 'graph'
+>;
 
 /** The ink of NOW's words by the chip's colour: yellow where the run waits on you, red where it failed, quiet for every other. */
 const WORDS_INK: Record<ChipTone, string> = {

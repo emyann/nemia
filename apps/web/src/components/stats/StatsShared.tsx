@@ -1,6 +1,6 @@
 import type { StatsOverview as OverviewRead } from 'objects';
 import { CutFrame, RuleBar, Sparkline } from '@/components/look';
-import { Body, Headline, Label } from '@/components/ui/ds';
+import { Body, Headline, Label } from 'ui/ds';
 import { durationWords } from '@/lib/duration';
 import { dollars } from '@/lib/money';
 import { changeOf, changeWords, RANGE_WORDS, type StatsRange } from '@/lib/stats';

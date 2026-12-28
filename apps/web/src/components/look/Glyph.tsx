@@ -1,4 +1,4 @@
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 
 /**
  * The navigation's glyphs, in the owner's drawing's order, then the three the account menu adds, then the step a proposal names, then the

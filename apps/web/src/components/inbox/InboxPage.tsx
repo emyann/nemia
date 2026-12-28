@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Body, Button } from '@/components/ui/ds';
+import { Body, Button } from 'ui/ds';
 import { Moving, MovingGroup, Pager, RollingCount, SectionHead, TextLink, useEmptied } from '@/components/look';
 import { chainsQuery, inboxPageQuery, searchQuery } from '@/lib/api/inbox';
 import { trailOf } from '@/lib/finished';

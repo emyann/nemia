@@ -1,5 +1,5 @@
 /*
- * The home page's look: the board's (apps/web/DESIGN.md), dark alone, with its hues let out where the board keeps them for a state. The
+ * The home page's look: the board's (packages/ui/DESIGN.md), dark alone, with its hues let out where the board keeps them for a state. The
  * roles and the meanings are the board's own, given by `src/theme.ts`; a card's hue is its own, in degrees (`--hue`), and is drawn only
  * under the pointer and in its drawing.
  */

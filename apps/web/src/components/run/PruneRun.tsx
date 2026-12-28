@@ -9,7 +9,7 @@ import { cn } from '../../lib/utils';
 import { runsMoved } from '@/lib/runWrites';
 import { sayWritten } from '@/lib/written';
 import { PendingButton, PendingLine, Refusal } from '@/components/look';
-import { Button, Radio, RadioGroup, Title } from '@/components/ui/ds';
+import { Button, Radio, RadioGroup, Title } from 'ui/ds';
 import { CHOICE } from '@/lib/classes';
 
 /** What of a run its prune's question reads: whether it may be decided, the stamp of its decision, and what it left on disk. */

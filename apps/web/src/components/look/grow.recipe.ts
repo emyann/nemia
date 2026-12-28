@@ -4,8 +4,8 @@
  * button's computed corners, ground and shadow, which a clip is no part of, and a clip would take the focus ring off the corner. A browser
  * with no `corner-shape` draws them square.
  */
-import { extendButtonRecipe } from '@/components/ui/ds/components/Button';
-import { extendGrowSurfaceRecipe } from '@/components/ui/ds/components/GrowSurface';
+import { extendButtonRecipe } from 'ui/ds/components/Button';
+import { extendGrowSurfaceRecipe } from 'ui/ds/components/GrowSurface';
 
 /** The board's button: its FAB is cut at the top right, its words in capitals, and keeps one height under the pointer. */
 export const growButtonRecipe = extendButtonRecipe({

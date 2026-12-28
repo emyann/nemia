@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Button, CheckIcon, IconButton, Meter, NavigationRail, PlusIcon, SearchIcon } from '@/components/ui/ds';
+import { Button, CheckIcon, IconButton, Meter, NavigationRail, PlusIcon, SearchIcon } from 'ui/ds';
 
 /**
  * The kit's parts where Material draws its secondary role, as the board's stylesheet hands it to them: a selected tonal toggle, a

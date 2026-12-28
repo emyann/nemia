@@ -1,5 +1,5 @@
 import { useRef, type ComponentProps } from 'react';
-import { IconButton } from '@/components/ui/ds';
+import { IconButton } from 'ui/ds';
 import { Pending } from './Pending';
 import { usePressOut, WORKING } from './pressOut';
 

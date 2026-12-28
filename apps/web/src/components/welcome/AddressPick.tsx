@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Fix, FixStart, ReadinessPiece } from 'objects';
 import { CutPress } from '@/components/look';
-import { TextField } from '@/components/ui/ds';
+import { TextField } from 'ui/ds';
 import { readinessQuery, startFix } from '@/lib/api/readiness';
 import { FollowedFix } from '../setup/FollowedFix';
 import { PieceFixes, type Starts } from '../setup/ReadinessList';

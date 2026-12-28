@@ -1,9 +1,10 @@
 /**
  * The result of a run, said once under its title: for a run that succeeded, where its words come from (`resultSourceOf`) — the
- * conditions its last wait met, as their writers wrote them, an address in a sentence pressable; else what its nodes sent and made; else
- * what the last made and the route that ended it; else that it handed nothing on. For a run that has not succeeded, where it stands
+ * conditions its last wait met, as their writers wrote them, an address in a sentence pressable; else the latest of what its nodes sent
+ * and made; else that it handed nothing on. For a run that has not succeeded, where it stands
  * (`resultOf`, `runEndOf`), linked to the step that says it.
  */
+import { Fragment } from 'react';
 import { stepAnchor } from '@/lib/asks';
 import { ink, type Hue } from '@/lib/meaning';
 import { routeGiven } from '@/lib/routing';
@@ -12,9 +13,9 @@ import { resultOf, resultStepsOf, runEndOf, runSucceeded } from '@/lib/runResult
 import type { RunDetail, StepView } from '@/lib/runView';
 import { ENDED, JOINING, PERSON } from '@/lib/words';
 import { cn } from '@/lib/utils';
-import { cardsWords } from '@/lib/sentWords';
+import { sentPieces } from '@/lib/sentWords';
 import { TextLink } from '../look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /** Where the run stands, until it has succeeded. */
 type Why = Extract<ReturnType<typeof resultOf>, { kind: 'stands' }>['why'];
@@ -51,35 +52,31 @@ function ToStep({ run, step }: { run: string; step: string }) {
   );
 }
 
-/** What a node sent, in a few words, each run or card a link. */
+/** A piece of what a node sent: its words, or the run or card it names, a link. */
+function SentPiece({ piece }: { piece: ReturnType<typeof sentPieces>[number] }) {
+  if (typeof piece === 'string') return piece;
+  if ('run' in piece)
+    return (
+      <TextLink to="/runs/$runId" params={{ runId: piece.run }}>
+        {piece.run}
+      </TextLink>
+    );
+  return (
+    <TextLink to="/inbox/$name" params={{ name: piece.card }}>
+      {piece.card}
+    </TextLink>
+  );
+}
+
+/** What a node sent, in the words the runs list says too (`sentPieces`), each run or card a link. */
 function SentWords({ step }: { step: StepView }) {
-  const sent = step.sent;
-  if (!sent) return null;
-  if ('run' in sent)
-    return (
-      <>
-        started{' '}
-        <TextLink to="/runs/$runId" params={{ runId: sent.run }}>
-          {sent.run}
-        </TextLink>
-      </>
-    );
-  if ('runs' in sent)
-    return (
-      <>
-        started {sent.runs.length} {sent.runs.length === 1 ? 'run' : 'runs'}
-      </>
-    );
-  if ('card' in sent)
-    return (
-      <>
-        sent{' '}
-        <TextLink to="/inbox/$name" params={{ name: sent.card }}>
-          {sent.card}
-        </TextLink>
-      </>
-    );
-  return <>{cardsWords(sent.cards)}</>;
+  if (!step.sent) return null;
+  return sentPieces(step.sent).map((piece, i) => (
+    <Fragment key={i}>
+      {i > 0 && ' '}
+      <SentPiece piece={piece} />
+    </Fragment>
+  ));
 }
 
 /** The line of a run that succeeded. */

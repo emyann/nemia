@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { FRAME_AREA, FRAME_EDGE } from '@/lib/classes';
 import { tabsOf } from '@/components/nav/nav';
-import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
+import { Tab, TabList, TabPanel, Tabs } from 'ui/ds';
 
 /**
  * What the panel wears: no room of its own, and none of the kit's own entrance, since the page it holds comes in by itself

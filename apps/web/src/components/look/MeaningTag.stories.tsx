@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { Tag } from '@/components/ui/ds';
+import { Tag } from 'ui/ds';
 import { CutTag } from './CutTag';
 import { MeaningTag } from './MeaningTag';
 import { ON_CARD } from './stories.fixture';

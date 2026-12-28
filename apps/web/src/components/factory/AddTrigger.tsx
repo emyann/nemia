@@ -11,7 +11,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
 import type { Trigger } from 'objects';
 import { CutFrame, CutPress, CutSelect, CutTextField, Refusal } from '@/components/look';
-import { Body, Button, IconButton, ModalDialog, Title } from '@/components/ui/ds';
+import { Body, Button, IconButton, ModalDialog, Title } from 'ui/ds';
 import { factoryTriggersQuery } from '@/lib/api/factories';
 import { triggers } from '@/lib/api/objects';
 import { CUT_MODAL } from '@/lib/classes';

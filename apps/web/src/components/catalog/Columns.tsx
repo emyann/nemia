@@ -3,7 +3,7 @@
  * markup: a row's cells line up through the list's own grid. A narrow row says in words what a head says over a wide one.
  */
 import type { ReactNode } from 'react';
-import { Label } from '@/components/ui/ds';
+import { Label } from 'ui/ds';
 import { cn } from '@/lib/utils';
 
 /** A row of the list: its cells wrap in a line where it is narrow, and take the list's columns where it is wide. */

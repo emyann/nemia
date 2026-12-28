@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 import { settled } from '../../../.storybook/play';
 import { stepAt } from '../../../.storybook/stepWhole';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { linksOf, ToChip, type ChipWay } from './ToChip';
 
 /** What a press answers with, in the story of a press. */

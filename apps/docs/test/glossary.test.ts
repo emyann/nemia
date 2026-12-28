@@ -249,6 +249,7 @@ test('the repository’s page lists every table in the map’s order, and every 
   assert.deepEqual(order, [
     'runtime',
     'objects',
+    'ui',
     'run-core',
     'commands',
     'api',

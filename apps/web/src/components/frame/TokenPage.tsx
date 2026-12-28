@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { KeyRound, SquareTerminal } from 'lucide-react';
 import { commandLine, OPEN_WORDS } from 'objects';
 import { CutFrame, CutPress, ScanLines, CopyButton } from '@/components/look';
-import { Button, Disclosure, DisclosurePanel, DisclosureTrigger, TextField } from '@/components/ui/ds';
+import { Button, Disclosure, DisclosurePanel, DisclosureTrigger, TextField } from 'ui/ds';
 import type { TokenAsk, TokenAsked } from '@/lib/api/read';
 import { signIn } from '@/lib/api/session';
 import { LinkRefusal } from './LinkRefusal';

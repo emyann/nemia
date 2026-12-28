@@ -1,15 +1,15 @@
 # Nemia — contributor guide
 
-Three packages and three apps, each a layer that owns one thing. `packages/agent-runtime` runs agent sessions on a harness, durably: a
+Four packages and three apps, each a layer that owns one thing. `packages/agent-runtime` runs agent sessions on a harness, durably: a
 job that runs to its end, and a long-lived session that runs until stopped (`restartPolicy: 'Always'`); the `ae` CLI, and
 `src/core/domain.ts` is the whole judgement. `packages/agent-orchestrator` owns workflows and the runs of their steps — a folder of
 markdown is a workflow (its in-process CLI). `packages/objects` holds the shapes of the objects Nemia serves, `nemia/v1`, and the
-HttpApi that serves them, importing only `effect`. `apps/api` puts the workflows behind HTTP; `apps/web`, the board, shows them to a person;
+HttpApi that serves them, importing only `effect`. `packages/ui` holds what a surface draws with, the design system kit and the theme. `apps/api` puts the workflows behind HTTP; `apps/web`, the board, shows them to a person;
 `apps/cli`, beside it, is `nemia` and `wf`, a client of the api for every store verb, that spawns the orchestrator's CLI for the verbs about this machine.
 
-The order is `web, cli → api → orchestrator → runtime`, with `objects` at the bottom beside the runtime: each layer reaches exactly the
+The order is `web, cli → api → orchestrator → runtime`, with `objects` and `ui` at the bottom beside the runtime: each layer reaches exactly the
 one below it, and nothing reaches up or skips one, but that every layer above the runtime imports `objects` by its entry and the runtime
-never does. Which layer owns what, the public contract of each and
+never does, and the web alone imports `ui`, by its entries. Which layer owns what, the public contract of each and
 the rules and the tests that hold them are in `docs/architecture.md`: read it before you place a change. Read `docs/working-on-nemia.md` and each
 package's README for the model before changing behaviour. `wf` becomes `nemia` (the Nemia intent), and both bins live in `apps/cli`; `ae` stays the runtime's CLI. The stores
 `~/.agent-workflows` (`WF_ROOT`) and `~/.agent-engine` (`AE_ROOT`) keep their names on purpose: a new default would orphan every
@@ -35,14 +35,15 @@ holds what every change needs.
   `npx vitest run <file>` in every package, and `npx vitest run --project=node <file>` in `apps/web`; the tests that read a doc, a
   skill or a workflow file are found by grepping the tests for its path. One package runs by
   `npx turbo run test --force --continue --filter=<package>`, the package by its `name`
-  (`agent-orchestrator`, `agent-runtime`, `objects`, `api`, `web`, `cli`, `guards`, `templates`, `design-system`). Implement's round check runs the
+  (`agent-orchestrator`, `agent-runtime`, `objects`, `ui`, `api`, `web`, `cli`, `guards`, `templates`, `design-system`). Implement's round check runs the
   declarations and the check (`npm run check`), and waits on two conditions sdlc's `ci-watch` program writes: `pushed`, once it has pushed the round's commit and opened or updated its pull request, and `ci`, from GitHub's `ci` context, which runs on that commit every
   job the change reaches (`packages/templates/sdlc/workflows/build/implement.md`); the landing runs no suite on GitHub at all: the land step is a wait node (no session, no
   command) that waits on four conditions — `turn`, the landing's one slot, and `landed`, the merge of the pull request `ci` judged, which sdlc's
   `land` program writes (`packages/templates/sdlc/carried/land.ts`); `ci`, which the `ci-watch` program writes from GitHub's `ci` context at the head that
   will be merged, refreshed or not; and `base-ci`, which the same program writes from main's own `ci` at the merge commit, so a landing that turns main red
   still fails its land step — so no step's suite reads the merged tree, and main's own `ci`
-  is the last word on it. A failing test is the check's refusal, answered in the next try. Outside a run no check
+  is the last word on it; on a merge with the tree of a head that held main, that word is the head's own `ci`, which main's run names and
+  stands on without running the jobs again (`tools/guards/stand.ts`). A failing test is the check's refusal, answered in the next try. Outside a run no check
   follows you: run the whole suite before you commit.
 - `npm run check` — Vite+'s `vp check` (`vite-plus`, pinned exactly at the root, `vite.config.ts`), the one static check: the format
   (oxfmt, `.oxfmtrc.json`), the lint (oxlint, `.oxlintrc.json`, which `vite.config.ts` hands it) and the types, in one pass, about
@@ -171,13 +172,13 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   and credited in `THIRD_PARTY_NOTICES.md`: `shadcn` (it is loaded, and its CLI runs, from `apps/web`, where `components.json` is:
   loaded from the root it refuses with `monorepo_root`), and `tsverify` (the verifier's, for a contract under a package's `contracts/` and the function it proves: taken by `npx
   skills add emyann/tsverify -a claude-code --copy -y`, given to build's and quick's steps by the nemia factory's overlays).
-- `apps/web/src/components/ui/ds` — the design system kit (french-tech-homies/design-system, the `@ds` registry), vendored as shipped
+- `packages/ui/` — what a surface draws with (npm name `ui`, `packages/ui/CLAUDE.md`), taken by `ui/ds` and `ui/styles.css`. Its `src/ds` is the design system kit (french-tech-homies/design-system, the `@ds` registry), vendored as shipped
   and credited in `THIRD_PARTY_NOTICES.md`, with its four skills, `ds-identity`, `ds-build`, `ds-spec` and `ds-update`, in
-  `apps/web/.claude/skills/`, pinned with it: the kit's `RELEASE.json` records the kit's version and the digests of each skill file (`project`), held by
-  `apps/web/test/kit-skills.test.ts`. A nested folder, `ds-identity` and `ds-build` are given to the build's design, implement and review
-  steps as `apps/web:<name>` by the nemia factory's overlays; the kit ships `ds-spec` and `ds-update` too, and no step is given them. They are said to a
-  session outside a run by `apps/web/CLAUDE.md`, *shadcn and the kit's skills*; a kit update that adds or renames one names it there; the board's look
-  is `apps/web/DESIGN.md`, its generated theme `apps/web/theme/` (`apps/web/CLAUDE.md`, *The design system kit*).
+  `packages/ui/.claude/skills/`, pinned with it: the kit's `RELEASE.json` records the kit's version and the digests of each skill file (`project`), held by
+  `packages/ui/test/kit-skills.test.ts`. A nested folder, `ds-identity` and `ds-build` are given to the build's design, implement and review
+  steps as `packages/ui:<name>` by the nemia factory's overlays; the kit ships `ds-spec` and `ds-update` too, and no step is given them. They are said to a
+  session outside a run by `packages/ui/CLAUDE.md`, *The kit*; a kit update that adds or renames one names it there; the board's look
+  is `packages/ui/DESIGN.md`, its generated theme `packages/ui/theme/`.
 - `apps/web/src/components/look` — the look's own parts (the cut frame, tag and button, the plate, the sticker and stat tile, the
   breakdown and its preview, the rail, the scan lines, the pager, the text link, the copy id, the choice group and the tiles of a choice, the meaning tag (an at-work word in its own violet, at the kit Tag's metrics), the run at its five sizes, a conversation's trace and its marker) behind one door, each with its stories beside it; Nemia's Storybook
   (`npm run storybook`, from `apps/web`) shows them to a person, and `apps/web/CLAUDE.md`, *The look's parts*, says which to take.
@@ -251,7 +252,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   [--probes N] [--lists N] [--json <file>] [--compare <warm.json>] [--against <warm.json>]`, baseline `baselines/warm6.json`, bar 3's store (`--against`) `baselines/warm6-open-only.json`, their
   comparison with the one before `warm6-vs-warm5.txt`; `warm5.json` came before; the feed fold's indexes were measured at 10,000 finished runs in `baselines/warm8.json` (`warm8-vs-warm7.txt`) and on a copy of the live store in `baselines/pass-copy1.txt` and `pass-copy2-vs-copy1.txt`, which name the copy's top allocation sites, and after the seven cuts of a pass in `baselines/pass-copy3.txt` (with `pass-copy3-seed2000.json`, the seed's 2,000 finished runs), and with each journal entry decoded once in `baselines/pass-copy4.txt`; the per-pass `readdir`, `lstat`, `stat` and spawn counts the fence makes, base `baselines/warm3-base.json`, the fix
   `baselines/warm3.json`, their comparison `warm3-vs-base.txt`). The measures spawn only in the copy and read what they read through the fence, which now counts
-  content reads and the keyspace's rows by the seed's ids (`readClassOf`). What opening a run's page costs, in a real browser: `node tools/store-measure/page.ts [--rounds N] [--repeat N] [--board <dir>] [--json <file>] [--compare <page.json>]` seeds a finished build run of N rounds (`seed.ts --rounds N`) in a throwaway store, builds the board, serves both from the api's own process and opens the run's page cold in Chromium, counting requests, bytes on the wire by class and route, and the time to first draw; baseline `baselines/page1.json` (and `page1.txt`), the measure after the run page read a step only when opened `page2.json`, their comparison `page2-vs-page1.txt`; it needs `npx playwright install chromium` once. What a watch of every run costs: `node tools/store-measure/watch.ts [--from <wf-root>] [--engine <ae-root>] [--changes N] [--longer N] [--table] [--json <file>] [--compare <watch.json>]` opens `/api/runs?watch=true` on a copy, then labels finished and open runs through the api, counting for each the rows of runs read, processor time and bytes sent (`--longer` makes each run longer, so a seed's page passes the answer bound as a real store's does); baseline `baselines/watch1.json` (`watch1-long.json` past the bound, `watch1-open-only.json` with no finished run), the measure before a change was read by name `watch1-base.json`, their comparison `watch1-vs-base.txt`; `--table` asks the watch as `nemia get runs -A -w` does, a row an event: `watch2-table.json`, `watch2-table-open-only.json` with no finished run, and beside what the CLI's second read of the list cost, `watch2-table.txt`.
+  content reads and the keyspace's rows by the seed's ids (`readClassOf`). What opening a run's page costs, in a real browser: `node tools/store-measure/page.ts [--rounds N] [--repeat N] [--board <dir>] [--json <file>] [--compare <page.json>]` seeds a finished build run of N rounds (`seed.ts --rounds N`) in a throwaway store, builds the board, serves both from the api's own process and opens the run's page cold in Chromium, counting requests, bytes on the wire by class and route, and the time to first draw; baseline `baselines/page1.json` (and `page1.txt`), the measure after the run page read a step only when opened `page2.json`, their comparison `page2-vs-page1.txt`; it needs `npx playwright install chromium` once. What a watch of every run costs: `node tools/store-measure/watch.ts [--from <wf-root>] [--engine <ae-root>] [--changes N] [--longer N] [--table] [--json <file>] [--compare <watch.json>]` opens `/api/runs?watch=true` on a copy, then labels finished and open runs through the api, counting for each the rows of runs read, processor time and bytes sent (`--longer` makes each run longer, so a seed's page passes the answer bound as a real store's does); baseline `baselines/watch1.json` (`watch1-long.json` past the bound, `watch1-open-only.json` with no finished run), the measure before a change was read by name `watch1-base.json`, their comparison `watch1-vs-base.txt`; `--table` asks the watch as `nemia get runs -A -w` does, a row an event: `watch2-table.json`, `watch2-table-open-only.json` with no finished run, and beside what the CLI's second read of the list cost, `watch2-table.txt`. How a small answer comes to wait 24 to 34 s behind large pictures, reproduced on the live daemon through a slowed road: `baselines/page-wait1.txt`.
 - `tools/observe/` — the side Grafana for building Nemia, never shipped: `docker compose -f tools/observe/compose.yaml up -d`, the daemon
   started with `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` (the live daemon alone: a probe or a measurement goes to a held throwaway,
   `node tools/observe/render/render.ts --hold`, at the collector address it prints, and `--stop <name>` ends it; a step's command that

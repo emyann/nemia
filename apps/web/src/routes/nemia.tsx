@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { NemiaPage } from '@/components/nemia/NemiaPage';
-import { Body, Title } from '@/components/ui/ds';
+import { Body, Title } from 'ui/ds';
 import { nemiaQuery, nemiaMemoryQuery } from '@/lib/api/nemia';
 import { policyQuery } from '@/lib/api/policy';
 import { storeQuery } from '@/lib/api/store';

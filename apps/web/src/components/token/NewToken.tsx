@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocalTimeZone, today, type CalendarDate } from '@internationalized/date';
 import { expiresAtOf, OWNER_USER, type TokenMinted } from 'objects';
-import { Body, Button, DatePicker, Label } from '@/components/ui/ds';
+import { Body, Button, DatePicker, Label } from 'ui/ds';
 import { CopyId, CutPress, CutTextField, RadioTile, RadioTileGroup, Refusal } from '@/components/look';
 import { BarPanel } from '../frame/BarPanel';
 import { mintToken, tokensQuery, whoamiQuery } from '@/lib/api/tokens';

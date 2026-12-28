@@ -9,7 +9,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { Fragment, useState, type ReactNode } from 'react';
 import { CutPress } from '@/components/look';
-import { Body, Button, Label, TextField } from '@/components/ui/ds';
+import { Body, Button, Label, TextField } from 'ui/ds';
 import { ink } from '@/lib/meaning';
 import { itemsOf, outlineOf, withAdded, withSegment, type Outline, type Segment } from '@/lib/outline';
 import { Markdown } from '../markdown/Markdown';

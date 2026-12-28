@@ -960,7 +960,7 @@ the skills the factory's agents and steps name. `nemia get skilluses -n <factory
 refuses a stale read.
 
 A name on `skills:`, an agent's or a step's, has a second form: `folder:name`, the skill `name` of the repository's folder `folder`, as
-the harness names a nested folder's skill (`apps/web:ds-build`). It is read from `<repository>/<folder>/.claude/skills/<name>` because
+the harness names a nested folder's skill (`packages/ui:ds-build`). It is read from `<repository>/<folder>/.claude/skills/<name>` because
 the line says so: no folder is walked, nothing declares it, and a bare name is always a skill of the places above, never a nested
 folder's. It is refused by name where that folder holds no such skill, where the folder is reached through a link that leaves the
 repository, and where nothing is read with a repository; its links follow the one rule for a link, bounded by the folder its line names.
@@ -2965,7 +2965,7 @@ wf start ./ui.md --repo ~/code/myapp --input ./mock.png --input ./notes/api.md
   A run that cuts worktrees copies them into each worktree too, at the same `given/inputs`, through its place's `make`
   (asked with `given`, written anew at every cut, kept out of git by a `.gitignore` of `*` at its top), and the line names
   the copy after the folder: ``… The run copied the same files into `given/inputs` in your workspace, which git ignores
-  …``. A step then puts a file in place whole with a copy inside its workspace (`cp given/inputs/DESIGN.md apps/web/`),
+  …``. A step then puts a file in place whole with a copy inside its workspace (`cp given/inputs/DESIGN.md packages/ui/`),
   which no harness refuses as it refuses one that reads from outside it; its fence is unchanged. A step on the base, and
   every step of a run without isolation, work in a checkout a person works in, and are given no copy (`inputsGiven`,
   `contracts/inputs-given.contract.ts`).

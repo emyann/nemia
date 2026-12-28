@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { Ellipsis } from 'lucide-react';
 import type { AskedAction } from '../../../contracts/run-actions.contract';
-import { Button, Menu, Popover } from '@/components/ui/ds';
+import { Button, Menu, Popover } from 'ui/ds';
 import type { RunView } from '@/lib/api/judged';
 import { labelRun } from '@/lib/api/labels';
 import { runObjectQuery } from '@/lib/api/run';

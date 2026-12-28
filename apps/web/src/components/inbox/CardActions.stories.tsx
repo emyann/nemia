@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { delay, http, HttpResponse } from 'msw';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import type { Card } from 'objects';
-import { SnackbarRegion } from '@/components/ui/ds';
+import { SnackbarRegion } from 'ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
 import { cardBodyQuery } from '@/lib/api/inbox';
 import { storeQuery } from '@/lib/api/store';

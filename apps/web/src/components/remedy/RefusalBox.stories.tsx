@@ -4,7 +4,7 @@ import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import type { Act, RefusalFix } from 'objects';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { Button } from '@/components/ui/ds';
+import { Button } from 'ui/ds';
 import { FIXES } from '@/lib/words';
 import type { Picked } from '@/lib/refusal';
 import { seeded } from '../../../.storybook/fixtures/proposals';

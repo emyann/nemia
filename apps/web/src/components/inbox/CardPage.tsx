@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Body, Button, Tab, TabList, TabPanel, Tabs, Title } from '@/components/ui/ds';
+import { Body, Button, Tab, TabList, TabPanel, Tabs, Title } from 'ui/ds';
 import { CopyId, Glyph, RollingCount, Instant } from '@/components/look';
 import { Labels, LabelTags } from '../field/Labels';
 import { cardQuery, type InboxCardPage } from '@/lib/api/inbox';

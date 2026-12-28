@@ -1,6 +1,6 @@
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, type Edge, type EdgeProps } from '@xyflow/react';
 import { X } from 'lucide-react';
-import { Button } from '@/components/ui/ds';
+import { Button } from 'ui/ds';
 import { edgeLine, edgeStroke, loopPath } from '../../lib/canvas';
 
 /** An edge the builder drew from a key: which key it is, in words, and what taking it away does to the draft. */

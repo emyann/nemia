@@ -8,9 +8,9 @@ import type { Frozen } from '../../lib/frozen';
 import { RankWord, type Ranked } from '../agent/RankWord';
 import { TextLink } from '../look';
 import { CARD_ACT_WORDS, cardActsText } from '../../lib/cardActs';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { cn } from '@/lib/utils';
-import { focusRing } from '@/components/ui/ds/utils';
+import { focusRing } from 'ui/ds/utils';
 
 /** A step's place in the order, `step 02`. */
 const stepLabel = (index: number) => `step ${String(index + 1).padStart(2, '0')}`;

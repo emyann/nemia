@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { ForgetToken } from '@/components/frame/ForgetToken';
 import { ServerRelease } from '@/components/settings/ServerRelease';
-import { Title } from '@/components/ui/ds';
+import { Title } from 'ui/ds';
 import { upgradesQuery } from '@/lib/api/upgrades';
 import { versionQuery } from '@/lib/api/version';
 

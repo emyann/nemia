@@ -52,8 +52,10 @@ const LONE = 'apps/web/src/components/look/Lone.tsx';
 const TAG_STORIES = 'apps/web/src/components/look/Tag.stories.tsx';
 const PREVIEW = 'apps/web/.storybook/preview.tsx';
 const STYLES = 'apps/web/src/styles.css';
-const THEME = 'apps/web/theme/theme.css';
-const KIT_THEME = 'apps/web/src/components/ui/ds/tokens/theme.css';
+const THEME = 'packages/ui/theme/theme.css';
+const MEANINGS = 'packages/ui/styles/meanings.css';
+const KIT_THEME = 'packages/ui/src/ds/tokens/theme.css';
+const KIT_CARD = 'packages/ui/src/ds/components/Card.tsx';
 const GRAIN = 'apps/web/src/components/look/grain.css';
 const DRAWN = 'apps/web/.storybook/drawn.ts';
 const WIDE = 'apps/web/test/approved/run-card--wide.png';
@@ -70,7 +72,8 @@ function planted() {
   git(root, 'init', '-q', '-b', 'main');
   write(root, {
     [MONEY]: 'export const dollars = (n: number) => String(n);\n',
-    [CARD]: "import { dollars } from '@/lib/money';\nexport function Card() { return <p>{dollars(1)}</p>; }\n",
+    [CARD]:
+      "import { Card as Frame } from 'ui/ds';\nimport { dollars } from '@/lib/money';\nexport function Card() { return <Frame>{dollars(1)}</Frame>; }\n",
     'apps/web/src/components/run/Card.stories.tsx':
       "import type { Meta, StoryObj } from '@storybook/react-vite';\nimport { Card } from './Card';\n" +
       "const meta: Meta = { title: 'Run/Card' };\nexport default meta;\n" +
@@ -84,9 +87,15 @@ function planted() {
       "import { Lone } from '../src/components/look';\nexport default {};\n",
     'apps/web/src/components/look/index.ts': "export { Lone } from './Lone';\n",
     [DRAWN]: 'export const undrawn = () => false;\n',
-    [STYLES]:
-      "@import 'tailwindcss';\n@import '../theme/theme.css';\n/* @import './components/ui/ds/tokens/theme.css'; */\n" +
-      "@import './components/look/grain.css';\n",
+    [STYLES]: "@import 'tailwindcss';\n@import 'ui/styles.css';\n" + "@import './components/look/grain.css';\n",
+    'packages/ui/package.json': JSON.stringify({
+      exports: { './ds': './src/ds/index.ts', './ds/components/*': './src/ds/components/*.tsx', './styles.css': './styles/styles.css' },
+    }),
+    'packages/ui/styles/styles.css':
+      "@import '../theme/theme.css';\n@import './meanings.css';\n/* @import '../src/ds/tokens/theme.css'; */\n",
+    [MEANINGS]: ':root { --meaning-yours: #676000; }\n',
+    'packages/ui/src/ds/index.ts': "export { default as Card } from './components/Card';\n",
+    [KIT_CARD]: 'export default function Card() { return null; }\n',
     [THEME]: ':root { --md-sys-color-secondary: #5fa8b8; }\n',
     [GRAIN]: '.grain { opacity: 0.1; }\n',
     [KIT_THEME]: ':root {}\n',
@@ -168,7 +177,8 @@ const EVERY_STORY = ['look-tag--plain', ...CARD_STORIES];
 
 test('a change to a stylesheet the board styles import touches every story; a stylesheet named only in a comment none', () => {
   const { root } = planted();
-  assert.deepEqual(listed(root, '--changed', THEME).said?.stories, EVERY_STORY, 'a theme stylesheet');
+  assert.deepEqual(listed(root, '--changed', THEME).said?.stories, EVERY_STORY, 'the theme');
+  assert.deepEqual(listed(root, '--changed', MEANINGS).said?.stories, EVERY_STORY, 'the meanings beside it');
   assert.deepEqual(listed(root, '--changed', STYLES).said?.stories, EVERY_STORY, 'the stylesheet the preview imports');
   assert.deepEqual(listed(root, '--changed', GRAIN).said?.stories, EVERY_STORY, 'a stylesheet of the look it imports');
   assert.deepEqual(listed(root, '--changed', KIT_THEME).said?.stories, [], 'imported nowhere but in a comment');
@@ -183,6 +193,7 @@ test("a change to Storybook's preview, or to a file of the board it imports, tou
 test("a change to one part touches only the stories that reach it, though the preview imports the parts' door", () => {
   const { root } = planted();
   assert.deepEqual(listed(root, '--changed', CARD).said?.stories, CARD_STORIES, 'a part a story imports');
+  assert.deepEqual(listed(root, '--changed', KIT_CARD).said?.stories, CARD_STORIES, "a component of the kit, behind the kit's door");
   const lone = listed(root, '--changed', LONE);
   assert.deepEqual([lone.status, lone.said?.stories, lone.said?.bare], [1, [], [LONE]], 'a part behind the door');
 });

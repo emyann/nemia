@@ -3,8 +3,8 @@ import { Factory } from 'lucide-react';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { cn } from '@/lib/utils';
 import { RouteLink } from './RouteLink';
-import { focusRing } from '@/components/ui/ds/utils';
-import { Body } from '@/components/ui/ds';
+import { focusRing } from 'ui/ds/utils';
+import { Body } from 'ui/ds';
 
 const TAG = 'inline-flex items-center gap-1 border px-2 py-0.5 leading-none font-medium whitespace-nowrap';
 const NAMED = 'border-sage bg-surface-container-highest text-on-surface-variant';

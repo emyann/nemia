@@ -1,13 +1,13 @@
 /**
  * The kit's own stories, which its registry does not ship and the board does not vendor: taken from the kit's public repository at the
- * tag of the release the board holds (`v<version>`, the version `apps/web/src/components/ui/ds/RELEASE.json` names), as GitHub's
+ * tag of the release the board holds (`v<version>`, the version `packages/ui/src/ds/RELEASE.json` names), as GitHub's
  * tarball of that tag, read by Node's zlib and the small tar reader below, and kept under the cache by version, so a build fetches
  * them once per release. `GITHUB_TOKEN`, when set, is sent with the request, as CI's runners share an address and its limit.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { CACHE, SRC, readJson, writeIn } from '../paths.ts';
+import { CACHE, UI_SRC, readJson, writeIn } from '../paths.ts';
 
 /** The kit's repository on GitHub. */
 const KIT_REPOSITORY = 'french-tech-homies/design-system';
@@ -55,7 +55,7 @@ export const tarEntries = (tar: Buffer) => {
 };
 
 /** The version of the kit the board holds, from its `RELEASE.json`. */
-export const kitVersion = () => readJson<{ version: string }>(path.join(SRC, 'components', 'ui', 'ds', 'RELEASE.json')).version;
+export const kitVersion = () => readJson<{ version: string }>(path.join(UI_SRC, 'ds', 'RELEASE.json')).version;
 
 /**
  * The address of the kit's tarball at the tag of `version`.

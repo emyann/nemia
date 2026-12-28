@@ -1,5 +1,5 @@
-import { ProgressIndicator } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { ProgressIndicator } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 
 /** What the kit hands an icon: its size, and the classes of its box. */
 type PendingProps = {

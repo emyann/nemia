@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { ComboBox, Input, Label as FieldLabel, ListBox, ListBoxItem, Popover } from 'react-aria-components';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { cn } from '@/lib/utils';
 import { CutField } from './CutField';
 import { SuggestionsWait } from './CutSearchPanel';

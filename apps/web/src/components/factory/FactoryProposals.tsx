@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { PROPOSAL_OFFERS } from 'objects';
 import { CutFrame, Plate, ReadTrouble } from '@/components/look';
-import { Body, Button, Label } from '@/components/ui/ds';
+import { Body, Button, Label } from 'ui/ds';
 import { proposalsQuery } from '@/lib/api/proposals';
 import {
   choiceHeld,

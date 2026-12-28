@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Key } from 'react-aria-components';
-import { Body, Select, SelectItem, Tree, TreeItem } from '@/components/ui/ds';
+import { Body, Select, SelectItem, Tree, TreeItem } from 'ui/ds';
 import { FileName } from './FileName';
 import { Glyph, type GlyphName } from './Glyph';
 

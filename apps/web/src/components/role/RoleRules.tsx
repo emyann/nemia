@@ -1,5 +1,5 @@
-import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader, Tag } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader, Tag } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut, Fold } from '@/components/look';
 import { roleKey, ruleCommandsOf, type HeldRole } from '@/lib/roles';
 

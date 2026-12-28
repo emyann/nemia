@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, X } from 'lucide-react';
 import { TextLink } from '@/components/look';
-import { IconButton } from '@/components/ui/ds';
+import { IconButton } from 'ui/ds';
 import { missingSaid, runsWait } from 'objects';
 import { readinessQuery } from '@/lib/api/readiness';
 

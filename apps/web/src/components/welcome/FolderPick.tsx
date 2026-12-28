@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CutPress } from '@/components/look';
-import { Button, ComboBox, ComboBoxItem } from '@/components/ui/ds';
+import { Button, ComboBox, ComboBoxItem } from 'ui/ds';
 import { folderNamesQuery } from '@/lib/api/folders';
 import { troubleOf } from '@/lib/api/read';
 import { useSettled } from '@/lib/useSettled';

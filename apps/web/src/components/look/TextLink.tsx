@@ -1,5 +1,5 @@
 import { Link as AriaLink, type LinkProps } from 'react-aria-components';
-import { cn, focusRing } from '@/components/ui/ds/utils';
+import { cn, focusRing } from 'ui/ds/utils';
 import { routeLink } from '../nav/routeLink';
 
 /**

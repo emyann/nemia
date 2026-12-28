@@ -67,7 +67,7 @@ type Shape = {
 /** The graph build's workflow freezes on a run of `names`: a chain in their order, review looping back to implement for three rounds. */
 const chainOf = (names: readonly string[]) => ({
   roots: names.slice(0, 1),
-  nodes: names.map((name) => ({ name, kind: 'step' as const })),
+  nodes: names.map((name) => ({ name, kind: name === 'file-cards' ? ('card' as const) : ('step' as const) })),
   edges: [
     ...names.slice(1).map((to, i) => ({ from: names[i], to, kind: 'after' as const })),
     ...(names.includes('review') && names.includes('implement') ? [{ from: 'review', to: 'implement', kind: 'loop' as const, rounds: 3 }] : []),
@@ -205,7 +205,7 @@ const spent = (usd: number, unmeasured = 0) => ({
 const before = (minutes: number) => new Date(Date.parse(AS_OF) - minutes * 60_000).toISOString();
 
 /** The steps of each workflow of the targets, in its order. */
-const STEPS_OF = { quick: ['implement', 'review', 'land'], build: ['design', 'implement', 'review', 'land'] } as const;
+const STEPS_OF = { quick: ['implement', 'review', 'land'], build: ['design', 'implement', 'review', 'land'], cards: ['design', 'file-cards', 'implement', 'review', 'land'] } as const;
 
 /** Each workflow's graph, as the api answers it: a chain in its order, review looping back to implement for three rounds. */
 const GRAPH_OF = Object.fromEntries(
@@ -216,6 +216,7 @@ const GRAPH_OF = Object.fromEntries(
 const GATES_OF: Record<keyof typeof STEPS_OF, Run['status']['gates']> = {
   build: [{ step: 'design' }],
   quick: [],
+  cards: [],
 };
 
 /** A run of the targets: its id, title, workflow, labels, its steps (each step not named in `now` done), and its status over them. */
@@ -542,6 +543,49 @@ export const TARGET_RUNS = {
   c7un: HELD,
   f41l: FAILED_RUN,
   x57v: FINISHED[4],
+} as const;
+
+/** The node that files cards, once it has: `cards` how many it filed. */
+const filedCards = (cards: number) => ({
+  ...step('file-cards', 'succeeded', 'Sent', 'sent', 'sent'),
+  sent: { cards: Array.from({ length: cards }, (_, i) => ({ card: `follow-up-${i + 1}`, act: 'create' as const })), at: before(30) },
+});
+
+/**
+ * Runs whose design is done and whose next node files cards: none filed and implement at work, one filed and implement to come, and
+ * merged.
+ */
+export const CARD_RUNS = {
+  noneFiled: staged({
+    name: 'board-the-kit-and-the-theme-es8s',
+    brief: 'board: the kit and the theme move to a package of their own',
+    workflow: 'cards',
+    labels: { area: 'board', work: 'feature' },
+    now: { 'file-cards': filedCards(0), implement: working('implement'), review: toCome('review'), land: toCome('land') },
+    minutes: 24,
+    usd: 2.1,
+    status: IN_FLIGHT_STATE,
+  }),
+  oneFiled: staged({
+    name: 'board-a-runs-time-is-one-number-ekg9',
+    brief: 'board: a run’s time is one number',
+    workflow: 'cards',
+    labels: { area: 'board', work: 'feature' },
+    now: { 'file-cards': filedCards(1), implement: toCome('implement'), review: toCome('review'), land: toCome('land') },
+    minutes: 12,
+    usd: 1.4,
+    status: IN_FLIGHT_STATE,
+  }),
+  merged: staged({
+    name: 'ci-mains-ci-passes-at-once-u644',
+    brief: 'ci: main’s ci passes at once on a tree it already judged',
+    workflow: 'cards',
+    labels: { area: 'team', work: 'fix' },
+    now: { 'file-cards': filedCards(0) },
+    minutes: 58,
+    usd: 6.2,
+    status: { status: 'succeeded', phase: 'succeeded', reason: 'Succeeded', moving: false, state: 'finished', finishedAt: before(5), outcome: 'succeeded' },
+  }),
 } as const;
 
 /** A step as the run read alone answers it, for the panel: its attempts, filing, cost and its session's last line. */

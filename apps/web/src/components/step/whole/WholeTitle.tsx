@@ -2,7 +2,7 @@
  * The title of a step drawn whole: its closeout's summary or the message it is served with, its rounds or tries, and the way to its full
  * report. A step with none of them draws nothing here: its name is its title, said by what stands over this.
  */
-import { Body, Title } from '@/components/ui/ds';
+import { Body, Title } from 'ui/ds';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
 import type { StepView } from '@/lib/runView';
 import { summaryShown } from '@/lib/transcript';

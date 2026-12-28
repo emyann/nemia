@@ -8,7 +8,7 @@
  */
 import { Bot, UserRound } from 'lucide-react';
 import { OWNER_USER } from 'objects';
-import { Body, Title } from '@/components/ui/ds';
+import { Body, Title } from 'ui/ds';
 import { CutButton, CutFrame, Glyph, ObjectChip, OutcomeTag, TextLink } from '@/components/look';
 import { dateParts } from '@/lib/runWords';
 import { messageToneOf } from '@/lib/proposalStatus';

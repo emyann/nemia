@@ -105,6 +105,16 @@ export const HANDS_ON = runOfSteps(
   { status: 'succeeded', atWork: { ms: 300000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } },
 );
 
+/** The same intake with no card to file and no run to start: the line says what it made, not a node that sent nothing. */
+export const FILED_NOTHING = runOfSteps(
+  [
+    stepNamed('intake', CODES.done, 'Iris', 'intent'),
+    { ...idleNode('file-cards', 'sent'), ...CODES.succeeded, sent: { cards: [], at: '2026-10-12T17:30:00.000Z' } },
+  ],
+  { 'file-cards': { kind: 'card' } },
+  { status: 'succeeded', atWork: { ms: 300000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } },
+);
+
 /** What a step that ended with no session stands at: sent, or passed by where its route took another way. */
 const ENDED_BY = (reason: 'Sent' | 'Skipped', message: string) => ({ ...CODES.succeeded, reason, message });
 

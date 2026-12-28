@@ -2,7 +2,7 @@
  * The status line under a factory's name on its settings: Template, Programs, Nemia and Access, each a small label over its value, with a
  * hairline between items, and each a link that opens its tab. Template and Programs are drawn for a factory made from a template alone.
  */
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import type { Program } from 'objects';
 import { RankTag, TextLink } from '@/components/look';
 import type { Factory } from '@/lib/api/factories';

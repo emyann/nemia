@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { FactoryServers } from '@/components/factory/FactoryServers';
 import { ServersFromYourLibrary } from '@/components/factory/ServersFromYourLibrary';
 import { ReadTrouble } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { factoriesQuery, factoryServersQuery } from '@/lib/api/factories';
 import { ensured } from '@/lib/ensured';
 

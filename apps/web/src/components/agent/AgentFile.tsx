@@ -1,4 +1,4 @@
-import { Title } from '@/components/ui/ds';
+import { Title } from 'ui/ds';
 import { FileView, Glyph } from '@/components/look';
 import type { AgentListing } from '@/lib/api/agents';
 import { agentFileKeys } from '@/lib/fileKeys';

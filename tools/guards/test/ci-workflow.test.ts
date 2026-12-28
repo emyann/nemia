@@ -58,6 +58,12 @@ import {
   SCAN_STEP,
   scanStep,
   shardRunStep,
+  STAND,
+  STAND_ANSWER,
+  STAND_COMMAND,
+  STAND_IF,
+  STAND_ON,
+  STAND_OUTPUT,
   stallDrift,
   staleStep,
   statusDrift,
@@ -526,7 +532,7 @@ function nameDrift(workflow: Workflow) {
 
 /**
  * A run of the suite that does not filter to the leg's own workspace. `legDrift` proves the matrix names every workspace; this proves the
- * leg runs the one it is named for, and without it eleven legs could run one package's suite while ten of them report another's.
+ * leg runs the one it is named for, and without it twelve legs could run one package's suite while eleven of them report another's.
  */
 function filterDrift(workflow: Workflow) {
   return (workflow.jobs[LEGS]?.steps ?? [])
@@ -845,7 +851,7 @@ function browserDrift(workflow: Workflow, job: string) {
 /** The two commands the build job must run, and what each writes, as the sentence that refuses its absence names it. */
 const BUILT: { command: string; writes: string }[] = [
   { command: 'npm run build', writes: 'apps/web/src/routeTree.gen.ts' },
-  { command: 'npm run theme:generate', writes: 'apps/web/theme/' },
+  { command: 'npm run theme:generate', writes: 'packages/ui/theme/' },
 ];
 
 /**
@@ -1187,10 +1193,13 @@ const dueConditioned = (condition: string | undefined) => {
   return false;
 };
 
+/** Whether `name` is a job of work: one that runs only where it is due, and only where the push does not stand. */
+const isWork = (name: string) => name !== GATE && name !== STAND && !ALWAYS.includes(name);
+
 /** The keys the workflow asks `due.ts`, each by the job that asks it: a matrix job with a leg axis asks one per leg, its include's too. */
 const askedKeys = (workflow: Workflow) =>
   Object.entries(workflow.jobs)
-    .filter(([name]) => name !== GATE && !ALWAYS.includes(name))
+    .filter(([name]) => isWork(name))
     .flatMap(([name, job]) => {
       const key = name;
       const axis = DUE_LEG_AXIS[name];
@@ -1205,7 +1214,7 @@ const askedKeys = (workflow: Workflow) =>
 
 /**
  * A job of work that does not ask `due.ts` before it works, or asks it so that a step can run where the job is not due, and a key the
- * workflow asks that `due.ts`'s claims do not hold, or one they hold that no job asks. Every job but the gate and `ALWAYS` checks out
+ * workflow asks that `due.ts`'s claims do not hold, or one they hold that no job asks. Every job of work (`isWork`) checks out
  * the commit (`checkoutDrift`), sets up node, and asks `dueCommand(<its key>)`, with its leg
  * as env `LEG` read off its axis alone, before anything else, `npm ci` included; every step after it is `dueConditioned`. A skipped step
  * leaves the job `success`, so the gate's whitelist stands. `keys` is what `claimsOf` reads off the repository.
@@ -1213,7 +1222,7 @@ const askedKeys = (workflow: Workflow) =>
 function dueDrift(workflow: Workflow, keys: readonly string[]) {
   const sentences: string[] = [];
   for (const [name, job] of Object.entries(workflow.jobs)) {
-    if (name === GATE || ALWAYS.includes(name)) continue;
+    if (!isWork(name)) continue;
     const steps = job.steps ?? [];
     const command = dueCommand(name);
     const at = steps.findIndex((step) => step.id === DUE_STEP);
@@ -1263,6 +1272,63 @@ function dueDrift(workflow: Workflow, keys: readonly string[]) {
   return sentences satisfies string[];
 }
 
+/** What the stand step's env gives it: the commit before the push, and the token `gh` asks GitHub with. */
+const STAND_ENV: Readonly<Record<string, string>> = { BEFORE: '${{ github.event.before }}', GH_TOKEN: '${{ github.token }}' };
+
+/** What the stand job's token may do: read the commit, and list the runs of `ci`. */
+const STAND_GRANTS = { contents: 'read', actions: 'read' };
+
+/**
+ * A push that would stand and run its jobs all the same, or a job that a pull request, or a push that does not stand, would skip. The
+ * stand job runs on a push alone and gives its step's answer; every job of work needs it alone and runs under `STAND_IF`; the jobs of
+ * `ALWAYS` wait on nothing; the gate's step is given the answer, without which it reads each skipped job as red; and no other job is
+ * granted the Actions it reads.
+ */
+function standDrift(workflow: Workflow) {
+  const stand = workflow.jobs[STAND];
+  if (stand === undefined)
+    return [
+      `${FILE} has no ${STAND} job: add the job that runs \`${STAND_COMMAND}\` on a push, or a merge whose head was judged green runs every job again`,
+    ] satisfies string[];
+  const sentences: string[] = [];
+  if (stand.if !== STAND_ON)
+    sentences.push(
+      `the ${STAND} job in ${FILE} runs under if: ${stand.if ?? 'nothing'}: write if: ${STAND_ON}, since only a push to main can stand on a run before it`,
+    );
+  const step = stand.steps?.find((each) => each.id === STAND);
+  if (step?.run?.trim() !== STAND_COMMAND || !isDeepStrictEqual(step.env, STAND_ENV))
+    sentences.push(
+      `the ${STAND} job in ${FILE} has no step id ${STAND} that runs \`${STAND_COMMAND}\` with env ${JSON.stringify(STAND_ENV)}: write it so, or nothing decides whether the push stands`,
+    );
+  if (stand.outputs?.stands !== STAND_OUTPUT)
+    sentences.push(
+      `the ${STAND} job in ${FILE} gives outputs.stands as ${stand.outputs?.stands ?? 'nothing'}: write ${STAND_OUTPUT}, the answer of its step`,
+    );
+  if (!isDeepStrictEqual(stand.permissions, STAND_GRANTS))
+    sentences.push(
+      `the ${STAND} job in ${FILE} is granted ${JSON.stringify(stand.permissions ?? {})}: grant it ${JSON.stringify(STAND_GRANTS)}, what listing the runs of a commit takes and no more`,
+    );
+  if (!Object.values(gateSteps(workflow)[0]?.env ?? {}).includes(STAND_ANSWER))
+    sentences.push(
+      `the ${GATE} job's step in ${FILE} is not given ${STAND_ANSWER} in its env: add it as STANDS, or every push that stands reads red`,
+    );
+  if (workflow.permissions?.actions !== undefined)
+    sentences.push(`${FILE}'s top-level permissions grant actions: take it off, and grant actions: read to the ${STAND} job alone`);
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    if (name !== STAND && job.permissions?.actions !== undefined)
+      sentences.push(`the ${name} job in ${FILE} is granted actions: take it off: only the ${STAND} job lists the runs of a commit`);
+    if (isWork(name) && (!isDeepStrictEqual(job.needs, [STAND]) || job.if !== STAND_IF))
+      sentences.push(
+        `the ${name} job in ${FILE} needs ${JSON.stringify(job.needs ?? [])} and runs under if: ${job.if ?? 'nothing'}: write needs: [${STAND}] and if: ${STAND_IF}, so it is skipped on a push that stands and on nothing else`,
+      );
+    if (ALWAYS.includes(name) && (job.needs !== undefined || job.if !== undefined))
+      sentences.push(
+        `the ${name} job in ${FILE} waits on a job or a condition: take its needs and its if: off, since it runs on every event`,
+      );
+  }
+  return sentences satisfies string[];
+}
+
 /** Every clause, over the shipped file. */
 const drift = (
   workflow: Workflow,
@@ -1284,6 +1350,7 @@ const drift = (
     ...gateDrift(workflow),
     ...guardsDrift(workflow),
     ...dueDrift(workflow, Object.keys(claimsOf(ROOT))),
+    ...standDrift(workflow),
     ...checkoutDrift(workflow),
     ...stallDrift(workflow),
     ...actionDrift(workflow),
@@ -1314,8 +1381,8 @@ test('the shipped CI workflow agrees with the repository it checks', () => {
   );
   assert.equal(
     legs(readWorkflow()).length,
-    11,
-    'the matrix expands to eleven legs today: nine workspaces on the one node a release ships, and the orchestrator in two shards — a clause reading an empty matrix or an unexpanded include would bless the file having read nothing',
+    12,
+    'the matrix expands to twelve legs today: ten workspaces on the one node a release ships, and the orchestrator in two shards — a clause reading an empty matrix or an unexpanded include would bless the file having read nothing',
   );
   const pages = readPages();
   assert.ok(pages.length > 100, `${NAMES_PATH} names ${pages.length} pages: the shard clause reads a list that is not the e2e's`);
@@ -1887,12 +1954,12 @@ test('REFUSED: no build job, a generator not run, a staleness step that names on
   delete unbuilt.jobs[BUILD];
   assert.deepEqual(buildDrift(unbuilt), [
     '.github/workflows/ci.yml has no build job: add the job that runs `npm run build` and `npm run theme:generate` and then refuses a ' +
-      "diff of apps/web/src/routeTree.gen.ts and apps/web/theme/, or a generated file committed stale passes CI and fails a person's check",
+      "diff of apps/web/src/routeTree.gen.ts and packages/ui/theme/, or a generated file committed stale passes CI and fails a person's check",
   ]);
 
   for (const [command, writes] of [
     ['npm run build', 'apps/web/src/routeTree.gen.ts'],
-    ['npm run theme:generate', 'apps/web/theme/'],
+    ['npm run theme:generate', 'packages/ui/theme/'],
   ] as const) {
     const ungenerated = structuredClone(shipped);
     const steps = ungenerated.jobs[BUILD].steps ?? [];
@@ -1910,10 +1977,10 @@ test('REFUSED: no build job, a generator not run, a staleness step that names on
   const half = structuredClone(shipped);
   const stale = staleStep(half);
   assert.ok(stale?.run !== undefined, `the build job has its ${STALE_STEP} step today`);
-  stale.run = stale.run.replaceAll('apps/web/theme/', '');
+  stale.run = stale.run.replaceAll('packages/ui/theme/', '');
   const halved = buildDrift(half);
   assert.equal(halved.length, 1, halved.join('\n'));
-  assert.match(halved[0], /^the build job's stale step in \.github\/workflows\/ci\.yml does not name apps\/web\/theme\//);
+  assert.match(halved[0], /^the build job's stale step in \.github\/workflows\/ci\.yml does not name packages\/ui\/theme\//);
 
   const unlisted = buildDrift(shipped, ['apps/web/src/routeTree.gen.ts', 'apps/web/no-such-generated-file.ts']);
   assert.equal(unlisted.length, 2, unlisted.join('\n'));
@@ -2188,6 +2255,41 @@ test('REFUSED: a job that works without asking due.ts, asks it late, asks the wr
   refused(dueDrift(extra, keys), 'contracts nowhere', 'a leg asking a key due.ts holds not');
 
   refused(dueDrift(shipped, [...keys, 'contracts lost']), 'contracts lost', 'a key due.ts holds that no job asks');
+});
+
+test('REFUSED: no stand job, one on every event or giving no answer, a job of work that does not wait on it as the others do, a scan that does, a gate not told, and actions read elsewhere', () => {
+  const shipped = readWorkflow();
+  assert.deepEqual(standDrift(shipped), [], 'every job of work waits on the stand job today');
+  const refused = (token: string, why: string, plant: (jobs: Record<string, Job>, workflow: Workflow) => void) => {
+    const planted = structuredClone(shipped);
+    plant(planted.jobs, planted);
+    const drift = standDrift(planted);
+    assert.equal(drift.length, 1, `${why}: ${drift.join(' | ')}`);
+    assert.ok(drift[0].includes(token), `${why}: the sentence names ${token}`);
+  };
+  const stepOf = (job: Job) => {
+    const step = job.steps?.find((each) => each.id === STAND);
+    assert.ok(step?.env !== undefined, 'the stand job has its step today');
+    return step satisfies Step;
+  };
+  refused(`no ${STAND} job`, 'no stand job', (jobs) => delete jobs[STAND]);
+  refused(STAND_ON, 'a stand job on every event', (jobs) => delete jobs[STAND].if);
+  refused(STAND_COMMAND, 'a stand step that decides nothing', (jobs) => (stepOf(jobs[STAND]).run = 'echo stands=true'));
+  refused('GH_TOKEN', 'a stand step with no token', (jobs) => delete stepOf(jobs[STAND]).env?.GH_TOKEN);
+  refused(STAND_OUTPUT, 'an answer not taken from the step', (jobs) => (jobs[STAND].outputs = { stands: 'true' }));
+  refused('the check job', 'a job that does not need it', (jobs) => delete jobs.check.needs);
+  refused('the check job', 'a job under no condition', (jobs) => delete jobs.check.if);
+  refused('!cancelled()', 'a condition that skips the job on a pull request', (jobs) => {
+    jobs[E2E].if = STAND_IF.replace('!cancelled() && ', '');
+  });
+  refused(`the ${SCAN} job`, 'a scan that waits on it', (jobs) => (jobs[SCAN].needs = [STAND]));
+  refused(`the ${SCAN} job`, 'a scan skipped on a push that stands', (jobs) => (jobs[SCAN].if = STAND_IF));
+  refused(STAND_ANSWER, 'a gate not told the push stands', (jobs) => {
+    for (const step of jobs[GATE].steps ?? []) delete step.env?.STANDS;
+  });
+  refused(`the ${STAND} job`, 'a stand job that may not list runs', (jobs) => (jobs[STAND].permissions = { contents: 'read' }));
+  refused('the check job', 'another job that may', (jobs) => (jobs.check.permissions = { actions: 'read' }));
+  refused('top-level', 'every job that may', (_, workflow) => (workflow.permissions = { contents: 'read', actions: 'read' }));
 });
 
 test('REFUSED: a checkout that is shallow, fetches every branch or the old files a job never reads, or is not tried a second time', () => {

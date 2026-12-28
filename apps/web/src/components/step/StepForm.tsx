@@ -14,7 +14,7 @@ import {
   tokensOf,
   type DraftStep,
 } from '../../lib/builder';
-import { Button, Checkbox, Select, SelectItem } from '@/components/ui/ds';
+import { Button, Checkbox, Select, SelectItem } from 'ui/ds';
 import { Markdown } from '../markdown/Markdown';
 import { AmountField, Form, FormField, FormFields } from '@/components/look';
 import { AgentLayers, PolicyLayer } from './StepLayers';

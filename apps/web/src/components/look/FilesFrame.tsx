@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { Body, Chip, Title } from '@/components/ui/ds';
-import { cn, focusRing } from '@/components/ui/ds/utils';
+import { Body, Chip, Title } from 'ui/ds';
+import { cn, focusRing } from 'ui/ds/utils';
 import { fileLines } from '@/lib/fileLines';
 import { blinked, fileAfter, linesDrawn, type Compared, type CompareMode, type PictureSize } from '@/lib/filesFrame';
 import { markScrolls } from '@/lib/useScrollMark';

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FactorySetting, FactorySettings } from 'objects';
 import { PendingButton, TextLink } from '@/components/look';
-import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui/ds';
-import { focusRing } from '@/components/ui/ds/utils';
+import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger } from 'ui/ds';
+import { focusRing } from 'ui/ds/utils';
 import type { EditedValue } from '@/lib/settingEdit';
 import { cn } from '@/lib/utils';
 import { SettingReaders } from './SettingReaders';

@@ -15,7 +15,7 @@ import { TextLink, Facts, Actor } from '../look';
 import { useLocation, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { Timeline } from './Timeline';
 import { StartedFrom } from './TryTag';
-import { Body, Label, SideSheet } from '@/components/ui/ds';
+import { Body, Label, SideSheet } from 'ui/ds';
 
 /** The receipts, in the page's order. */
 export const RECEIPTS = ['ask', 'timeline', 'checks', 'specs', 'tokens', 'skills', 'where'] as const;

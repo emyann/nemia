@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Pressable } from '@/components/ui/ds';
+import { Pressable } from 'ui/ds';
 import { daemonQuery } from '@/lib/api/daemon';
 import { pauseQuery } from '@/lib/api/pause';
 import { quotaQuery } from '@/lib/api/quota';

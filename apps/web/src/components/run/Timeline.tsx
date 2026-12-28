@@ -3,7 +3,7 @@ import { spentTitle } from '../../lib/cost';
 
 import { instantWhole } from '../../lib/instant';
 import { timeToTheSecond } from '../../lib/timeOfDay';
-import { Body, Title } from '@/components/ui/ds';
+import { Body, Title } from 'ui/ds';
 
 /** What a column measures, on its heading's hover: the headings are a word each. */
 const HEADING_TITLES: Readonly<Partial<Record<string, string>>> = {

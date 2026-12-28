@@ -2,7 +2,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, defaultStringifySearch, redirect } from '@tanstack/react-router';
 import { routeLink } from '@/components/nav/routeLink';
 import { placeHref } from '@/components/nav/nav';
-import { Button, Card, CardContent, Title } from '@/components/ui/ds';
+import { Button, Card, CardContent, Title } from 'ui/ds';
 import { factoryPlacesQuery } from '@/lib/api/factories';
 import { storeQuery } from '@/lib/api/store';
 import { ReadTrouble } from '@/components/look';

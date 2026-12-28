@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Body, Label, Tag } from '../ui/ds';
+import { Body, Label, Tag } from 'ui/ds';
 import { CutTag } from './CutTag';
 import { MeaningTag } from './MeaningTag';
 import { RollingCount } from './RollingCount';

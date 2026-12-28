@@ -2,7 +2,7 @@
  * What a person answered the try before with, in a gate: folded to one line, since the step has acted on it; opened, the words whole and
  * who gave them. Nothing where nobody answered.
  */
-import { Body, Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui/ds';
+import { Body, Disclosure, DisclosurePanel, DisclosureTrigger } from 'ui/ds';
 import type { StepView } from '@/lib/runView';
 import { Actor } from '@/components/look';
 

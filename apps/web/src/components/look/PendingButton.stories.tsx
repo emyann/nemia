@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { atRest, tabTo } from '../../../.storybook/play';
-import { FileTrigger, TextField } from '@/components/ui/ds';
+import { FileTrigger, TextField } from 'ui/ds';
 import { PendingButton } from './PendingButton';
 import { ON_CARD, ROW } from './stories.fixture';
 

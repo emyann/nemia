@@ -3,7 +3,7 @@
  * else said in her chat is the family's (`conversation/Said`), from which this takes the line that says who said it and when (`Who`).
  */
 import { useState } from 'react';
-import { Button, TextField } from '@/components/ui/ds';
+import { Button, TextField } from 'ui/ds';
 import { CutTag, PendingButton } from '@/components/look';
 import { Who } from '@/components/conversation/Said';
 import { container, ink } from '@/lib/meaning';

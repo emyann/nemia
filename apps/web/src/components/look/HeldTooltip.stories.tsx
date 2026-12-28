@@ -3,8 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import michroma from '@fontsource/michroma/files/michroma-latin-400-normal.woff2?url';
 import { http, HttpResponse } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
-import { Body, Focusable, Label, TooltipTrigger } from '@/components/ui/ds';
-import { cn, focusRing } from '@/components/ui/ds/utils';
+import { Body, Focusable, Label, TooltipTrigger } from 'ui/ds';
+import { cn, focusRing } from 'ui/ds/utils';
 import { tipOf } from '../../../.storybook/play';
 import { HeldTooltip } from './HeldTooltip';
 

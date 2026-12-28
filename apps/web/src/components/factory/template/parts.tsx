@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { TextLink } from '@/components/look';
-import { Body, Label, Title } from '@/components/ui/ds';
+import { Body, Label, Title } from 'ui/ds';
 
 /**
  * A link to a node of the template's tree: the factory's settings, Template tab, with the node picked in the address.

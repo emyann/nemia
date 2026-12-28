@@ -1,7 +1,7 @@
 import { PendingButton, ReadTrouble } from '@/components/look';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Body, Tag } from '@/components/ui/ds';
+import { Body, Tag } from 'ui/ds';
 import {
   agentSourcesQuery,
   importablesOf,

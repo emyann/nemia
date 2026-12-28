@@ -12,7 +12,7 @@
  */
 import type { ReactNode } from 'react';
 import { CutBubble, CutButton, Marker, Pending } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { mark, type ConversationItem } from '@/lib/conversation';
 import { routeOfHref } from '@/lib/routeHref';
 import { timeOfDay } from '@/lib/timeOfDay';

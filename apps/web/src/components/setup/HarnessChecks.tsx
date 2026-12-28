@@ -1,7 +1,7 @@
 import { CircleCheck, CircleDashed, CircleX, type LucideIcon } from 'lucide-react';
 import type { HarnessCheck, HarnessCheckState, ReadinessPiece } from 'objects';
 import { CutPress, Pending, PendingButton } from '@/components/look';
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 import { container, dotted, ringed } from '@/lib/meaning';
 import { dollars } from '@/lib/money';
 import { PieceFixes, type Starts } from './ReadinessList';

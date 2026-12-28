@@ -3,9 +3,9 @@
  * that fixes a page's assertions and runs its pages over and over built the same app each time, sixteen seconds a run.
  *
  * What a build reads is fingerprinted (`inputsOf`): every file of the board but its tests, its pictures and what a build writes, every
- * file of `objects` (which the board imports by its entry, as source), and the lockfile, each by its path, size and time of change. A
- * build leaves that fingerprint in `dist/` (`stamp`), which vite empties before it builds, so a stamp is always of the build beside it.
- * `current` reads it back. Under `CI` nothing is current: nothing a shard decides is read from a cache.
+ * file of `objects` and `ui` (which the board imports by their entries, as source) but their tests, and the lockfile, each by its path,
+ * size and time of change. A build leaves that fingerprint in `dist/` (`stamp`), which vite empties before it builds, so a stamp is
+ * always of the build beside it. `current` reads it back. Under `CI` nothing is current: nothing a shard decides is read from a cache.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -31,15 +31,15 @@ function filesOf(dir: string, from: string, skipped: ReadonlySet<string>): strin
 }
 
 /**
- * The fingerprint of what a build of the board at `web` reads, in the repository at `repo`: the board's own files, `objects`' and the
- * lockfile, each by path, size and time of change. Two trees with one fingerprint build one app.
+ * The fingerprint of what a build of the board at `web` reads, in the repository at `repo`: the board's own files, those of
+ * `objects` and `ui`, and the lockfile, each by path, size and time of change. Two trees with one fingerprint build one app.
  */
 export function inputsOf(web: string, repo: string) {
-  const objects = path.join(repo, 'packages', 'objects');
+  const packages = ['objects', 'ui'].map((name) => path.join(repo, 'packages', name));
   const lock = path.join(repo, 'package-lock.json');
   const files = [
     ...filesOf(web, repo, NOT_READ),
-    ...filesOf(objects, repo, new Set(['node_modules', 'test'])),
+    ...packages.flatMap((folder) => filesOf(folder, repo, new Set(['node_modules', 'test', '.turbo']))),
     ...(fs.existsSync(lock) ? [path.relative(repo, lock)] : []),
   ].sort();
   const hash = createHash('sha256');

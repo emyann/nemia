@@ -29,7 +29,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Moving, Pending } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { drawnCount, mark, newWords, type ConversationItem } from '@/lib/conversation';
 import { useFrameSize } from '@/lib/useFrameSize';
 import { markScrolls } from '@/lib/useScrollMark';

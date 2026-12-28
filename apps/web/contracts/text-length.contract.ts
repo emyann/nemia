@@ -1,7 +1,7 @@
 /**
  * Whether a text the board draws is too long for its place (apps/web, test/text.ts, `lengthVerdict`), the measure the few-words
  * test (`test/few-words.test.ts`) holds every text of the board's `src` to, against its `longText` list of the baseline, which only
- * shrinks (`apps/web/DESIGN.md`, *How text is written*: a label, a heading and a button are a word or two; any other line, a hover
+ * shrinks (`packages/ui/DESIGN.md`, *How text is written*: a label, a heading and a button are a word or two; any other line, a hover
  * included, is one short sentence).
  *
  * A text is measured before it is judged: its words, each run of non-space characters holding a letter or a digit, a substitution

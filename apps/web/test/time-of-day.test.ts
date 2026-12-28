@@ -6,8 +6,7 @@
  * a formatter of its own (`Intl.DateTimeFormat`, with `new` or without), the writer's file included: no exemption. date-fns is the
  * one way left to write a moment, so the library itself is imported only in the four files that write one (`WRITERS`): that is what
  * holds the one-writer rule, which `OPTIONS` and `LOCALE` held between them while Intl was the only way. The calls that
- * write a number in a locale are `NUMBERS`, by file and count, each with its reason. The vendored kit (`src/components/ui/ds`) is
- * another repository's and stays out.
+ * write a number in a locale are `NUMBERS`, by file and count, each with its reason.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

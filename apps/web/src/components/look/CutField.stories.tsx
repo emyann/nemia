@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { Button } from '@/components/ui/ds';
+import { Button } from 'ui/ds';
 import { atRest, tabTo } from '../../../.storybook/play';
 import { CutField } from './CutField';
 import { ON_PLAIN } from './stories.fixture';

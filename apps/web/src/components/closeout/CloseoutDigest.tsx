@@ -9,7 +9,7 @@ import { thingChip } from '@/lib/chipAddress';
 import { stepLink } from '@/lib/factoryAddress';
 import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import type { PartGave } from '@/lib/stepPart';
-import { Body, Label, Tag } from '@/components/ui/ds';
+import { Body, Label, Tag } from 'ui/ds';
 import { CutButton, CutTag } from '@/components/look';
 import { Markdown } from '../markdown/Markdown';
 

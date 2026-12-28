@@ -44,7 +44,7 @@ or of the folder itself, hashed. Without `--since`, it is the manifest the previ
 
 `src/produce.ts` runs every stage in one process, in this order:
 
-1. The kit's stories (`src/kit/kit.ts`) at the tag of the release the board holds, `v<version>` of `apps/web/src/components/ui/ds/RELEASE.json`,
+1. The kit's stories (`src/kit/kit.ts`) at the tag of the release the board holds, `v<version>` of `packages/ui/src/ds/RELEASE.json`,
    from GitHub's tarball of `french-tech-homies/design-system` (with `GITHUB_TOKEN` when set).
 2. The board's story files (`src/stories/stories.ts`), found as `.storybook/main.ts` finds them, each one card.
 3. The entry (`src/bundle/entry.ts`), the script (`bundle.ts`), the stylesheet and faces (`src/stylesheet/`), `tokens.json`

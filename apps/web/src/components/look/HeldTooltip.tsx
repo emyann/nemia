@@ -1,7 +1,7 @@
 import { useContext, useEffectEvent, useLayoutEffect, useState, type ReactNode, type RefObject } from 'react';
 import { TooltipContext, TooltipTriggerStateContext } from 'react-aria-components';
-import { Focusable, Tooltip, TooltipTrigger, type TooltipProps } from '@/components/ui/ds';
-import { cn, focusRing } from '@/components/ui/ds/utils';
+import { Focusable, Tooltip, TooltipTrigger, type TooltipProps } from 'ui/ds';
+import { cn, focusRing } from 'ui/ds/utils';
 
 /** Where a trigger stands on the page: its box in the window, or none where it has left the page or is drawn nowhere. */
 const standing = (trigger: Element | null | undefined) => {

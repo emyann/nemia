@@ -3,7 +3,7 @@
  * the canvas gives her side sheet — open it as a page, close it. The page at `/chat` is the panel itself, so it draws neither.
  */
 import { ExternalLinkIcon, XIcon } from 'lucide-react';
-import { IconButton } from '@/components/ui/ds';
+import { IconButton } from 'ui/ds';
 import { chatHeaderLine, spendWords } from '@/lib/nemia';
 import type { NemiaStatus } from '@/lib/api/nemia';
 import type { Presence } from '@/lib/presence';

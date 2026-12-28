@@ -4,10 +4,10 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const web = path.resolve(import.meta.dirname, '..');
-const skills = path.join(web, '.claude', 'skills');
+const home = path.resolve(import.meta.dirname, '..');
+const skills = path.join(home, '.claude', 'skills');
 
-const release = JSON.parse(fs.readFileSync(path.join(web, 'src', 'components', 'ui', 'ds', 'RELEASE.json'), 'utf8')) as {
+const release = JSON.parse(fs.readFileSync(path.join(home, 'src', 'ds', 'RELEASE.json'), 'utf8')) as {
   version: string;
   project: Record<string, { exact: string; loose: string }>;
 };
@@ -23,11 +23,11 @@ test("the kit's skills are pinned by the kit's release record, file for file", (
   const held = fs
     .readdirSync(skills, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => path.relative(web, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
+    .map((entry) => path.relative(home, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
     .sort();
   const recorded = Object.keys(release.project)
     .filter((file) => file.startsWith('.claude/skills/'))
     .sort();
   assert.deepEqual(held, recorded);
-  for (const file of held) assert.equal(exact(fs.readFileSync(path.join(web, file), 'utf8')), release.project[file]?.exact, file);
+  for (const file of held) assert.equal(exact(fs.readFileSync(path.join(home, file), 'utf8')), release.project[file]?.exact, file);
 });

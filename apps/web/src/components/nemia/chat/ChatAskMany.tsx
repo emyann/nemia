@@ -13,7 +13,7 @@
 import { useState } from 'react';
 import { CheckIcon } from 'lucide-react';
 import { PendingButton, Refusal } from '@/components/look';
-import { Button, Radio, RadioGroup, TextField } from '@/components/ui/ds';
+import { Button, Radio, RadioGroup, TextField } from 'ui/ds';
 import type { AskPick, AskQuestion } from '@/lib/api/chat';
 import { askAnswered, askLeft, askState, type ChatAsk as Ask } from '@/lib/chatFollowing';
 import type { ChatAnswering } from '@/lib/useNemiaChat';

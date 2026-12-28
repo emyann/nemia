@@ -812,8 +812,8 @@ action's row, so a refusal stands where the person pressed. The row holds the
 form's one filled button, `Discard changes` once there is something to throw
 away, and a quiet line on what a send does. Parts stand 20 px apart and fields
 16. Fields stand in one column where the form is narrow and in two or three where
-it has the room, by its own width and not the page's; a long line and a text
-of several lines take the whole row. A form whose fields write as they are typed
+it has the room, by its own width and not the page's; one given `wide`, for a
+long line or a long text, takes the whole row. A form whose fields write as they are typed
 has no button.
 
 ## Motion

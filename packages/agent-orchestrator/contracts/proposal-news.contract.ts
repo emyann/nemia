@@ -61,8 +61,7 @@ const proposalNewsSpec = spec<(happening: ProposalHappening, applies: ProposalAp
       description:
         'An approved proposal is said not applied exactly when a write was refused, its process ended, an object moved, or its run was called off',
       condition: ({ input: [happening], output }) =>
-        says(output, 'NotApplied') ===
-        (happening === 'fail' || happening === 'interrupt' || happening === 'stale' || happening === 'drop'),
+        says(output, 'NotApplied') === (happening === 'fail' || happening === 'interrupt' || happening === 'stale' || happening === 'drop'),
     },
     onlyAClaimIsNotSaid: {
       description: 'Every move of a proposal is said but the claim of an apply, whose end is said',

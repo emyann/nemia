@@ -4,13 +4,14 @@
  * with who approved it. Every judgement runs before the first write: the proposal's own (`proposalMade`: the caller may propose there,
  * the spec, the check of each step by the Workflow door's dry-run write, the version read still the one served), an Agent's by its own
  * door's dry-run write (`agentWouldBe`), and the caller's approval of that exact proposal (`approvalJudged`). Only then is the proposal
- * made, approved and applied, the Proposal door writing each phase. And whether a caller's save would be approved by the caller
+ * made, approved in the write that files it, so it never waits and the feed never says it does, and applied, the Proposal door writing each
+ * phase. And whether a caller's save would be approved by the caller
  * (`saveApprovedFor`), judged by the same approval, so a read and a save agree.
  */
 import { Effect } from 'effect';
 import { API_VERSION, PROPOSAL_OFFERS, RESOURCE_PLURALS } from 'objects';
 import { Conflict, Forbidden } from '../refusal/refusal.ts';
-import { approvedApplied } from '../approval/approve.verb.ts';
+import { appliedWhereDue } from '../approval/approve.verb.ts';
 import { approvalJudged } from '../approval/decided.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
 import { proposedByOf, proposalMade } from './propose.verb.ts';
@@ -58,8 +59,7 @@ export const saveProgram = Effect.fn('saveProgram')(function* (
   for (const object of made.spec.objects) if (object.kind === 'Agent') yield* agentWouldBe(place, factory, object);
   const approvedBy = yield* saveApproved(caller, made, place);
   if (dryRun) return made;
-  const waiting = yield* (yield* ProposalDoor).proposals.create(made);
-  const applied = yield* approvedApplied(waiting, approvedBy, place);
+  const applied = yield* appliedWhereDue(yield* (yield* ProposalDoor).proposals.create(made, approvedBy), place);
   if (!PROPOSAL_OFFERS[applied.status.phase].undo)
     return yield* Effect.fail(
       new Conflict({

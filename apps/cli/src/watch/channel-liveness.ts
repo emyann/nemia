@@ -125,8 +125,8 @@ function restartsSaid(restarts: readonly Event[] | undefined, zone: string | und
 }
 
 /**
- * Each run and step among `held` whose last line waits on a person, in the order they were written: a line each, and under it what blocks,
- * whole and with its fix's name (`blockersTold`), set in from the line it is of.
+ * Each run, step and proposal among `held` whose last line waits on a person, in the order they were written: a line each, and under it
+ * what blocks, whole and with its fix's name (`blockersTold`), set in from the line it is of.
  */
 function waitingSaid(held: readonly HeldLine[]) {
   const last = new Map<string, HeldLine>();
@@ -147,7 +147,7 @@ function waitingSaid(held: readonly HeldLine[]) {
 
 /**
  * The `up` notice: the api answers again; how many lines were written meanwhile and from which cursor; whether the daemon restarted, as
- * the `DaemonStarted` lines of that stretch show; and each run and step among those lines that waits on a person.
+ * the `DaemonStarted` lines of that stretch show; and each run, step and proposal among those lines that waits on a person.
  * @param found What the channel read: the api's url, the cursor it went on from, the lines held, the daemon's starts, the person's zone.
  */
 export function upNotice(found: Found) {

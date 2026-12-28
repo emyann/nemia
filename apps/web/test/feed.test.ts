@@ -166,6 +166,20 @@ describe('keysOf, polled and filterOf: what each event reads again, and what is 
     assert.deepEqual(f.invalidated, [[['factories'], ['daemon']]], 'read on the line, the board following its event');
     f.stop();
   });
+  test("a proposal's line reads each factory's proposals, those that wait and each one read whole, and no key of a run", async () => {
+    const client = new QueryClient();
+    const keys = [['proposals', 'acme'], ['proposals', 'acme', 'waiting'], ['proposal', 'acme', 'set-1'], ['factories']];
+    for (const key of keys) client.setQueryData(key, 1);
+    const f = followed(feedSinkOf(client));
+    f.stream().opens();
+    f.stream().send('proposal', { at: '2026-12-28T06:00:00.000Z', proposal: 'set-1', word: 'awaiting approval' }, '11');
+    f.frame();
+    f.stop();
+    assert.deepEqual(
+      keys.filter((key) => client.getQueryState(key)?.isInvalidated),
+      keys.slice(0, 3),
+    );
+  });
   test("the store's line, its pause put or lifted, reads the pause again on the line itself, and no key of a run", () => {
     assert.deepEqual(keysOf('store'), [['pause'], ['pause', 'now'], ['daemon']]);
     const f = followed();

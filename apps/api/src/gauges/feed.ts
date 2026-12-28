@@ -24,10 +24,15 @@ import { StoreRoot } from '../store.ts';
 /** One event of the stream, as objects' `FeedStreamEvent` says it. */
 type SSEMessage = FeedStreamEvent;
 
+/** What a run's line is about: a step's word, a run gone from the store, or a run's own word. */
+const runEventOf = (line: Extract<FeedLine, { run: string }>) =>
+  line.step !== undefined ? 'step' : line.word === REMOVED ? 'removed' : 'run';
+
 /**
  * What a line of the workflow feed is about, as its SSE event names it: the store, its pause put or lifted (`store`), a daemon that took
- * the store (`daemon`), a factory, its upgrade's conflicts pending or settled (`factory`), a step's word (`step`), a run gone from the
- * store (`removed`), or a run's own word (`run`). Read off the line's shape alone — the api relays the feed and judges nothing from it.
+ * the store (`daemon`), a factory, its upgrade's conflicts pending or settled (`factory`), a proposal filed, answered or applied
+ * (`proposal`), a step's word (`step`), a run gone from the store (`removed`), or a run's own word (`run`). Read off the line's shape alone
+ * — the api relays the feed and judges nothing from it.
  */
 const feedEventOf = (line: FeedLine) =>
   'store' in line
@@ -36,11 +41,9 @@ const feedEventOf = (line: FeedLine) =>
       ? 'daemon'
       : 'factory' in line
         ? 'factory'
-        : line.step !== undefined
-          ? 'step'
-          : line.word === REMOVED
-            ? 'removed'
-            : 'run';
+        : 'proposal' in line
+          ? 'proposal'
+          : runEventOf(line);
 
 /**
  * Where a reader of the feed starts: the row its cursor names — none, or an empty one, is 0, the whole feed, as `nemia watch` and `ae

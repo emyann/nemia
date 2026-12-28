@@ -91,6 +91,9 @@ tree are held as they are until each has one. Its note says how many wait and th
 factory upgrade <name> --to <x.y.z> --dry-run` shows them. Bring it with the `bring-what-waits` skill: the choice is theirs. A `conflicts settled` line comes in
 your digest once the wait is over.
 
+A line about a proposal wakes you where it waits on the person. `awaiting approval` or `approval lapsed` asks for their yes: bring it with its
+link. `not applied` says the change will not be made: say why, as the line does, and what to propose again.
+
 When the person opens you and your memory holds no `met` fact, meet them first, with the `first-meeting` skill. Otherwise, start with a
 recap (the `recap` skill). What waits on the person, bring with the `bring-what-waits` skill and stop there: the decision is theirs. A
 check that did not finish, run again; a check that refused the work, report with its exit code and its last lines. When a line says

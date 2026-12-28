@@ -283,11 +283,12 @@ collector: the orchestrator hands the runtime the endpoint (`engine(env)`), with
 (`agent-orchestrator/test/ambient.ts`, the api's `test/harness.ts`, the e2e's `apiEnvOf`), and a step's own probe is pointed at a
 throwaway collector by name (`tools/observe/README.md`, *Point the daemon at it*).
 
-**The feed** is the orchestrator's, written once, by the daemon alone: `emitFeed` (`src/feed/feed.verb.ts`) appends a run's line to
+**The feed** is the orchestrator's, each line written once, by the daemon but for a proposal's: `emitFeed` (`src/feed/feed.verb.ts`) appends a run's line to
 the `feed` table of the keyspace — and the store's, its pause put or lifted (`{at, store: 'store', word: 'store paused' | 'store resumed', note}`, a put with `by` and `why` where the pause's file says them, offered
 by the pass off the pause it reads) — and `up`, once it holds the store, a daemon's (`emitDaemonStarted`: `{at, daemon, word: 'daemon
 started', note}`, the note saying how the one before it ended); each line is about a `Run`, `Step`, `Store`, `Factory` (its upgrade's conflicts pending or settled, `{at, factory, word, note}`, read
-off the status its controller wrote) or `Daemon`, and each is the record,
+off the status its controller wrote), `Proposal` (filed, answered, applied or not, `{at, proposal, word, note}`, written by the Proposal door in
+the transaction that writes the proposal, whichever process that is, and published to no hub) or `Daemon`, and each is the record,
 logs it at Info with its labels, its reason, its type and its word, and publishes it to the process's hub (`FeedHub`, a sliding `PubSub` its layer builds,
 `feedHubLayer`). A live reader in that process, `followFeed`, takes the hub's items and reads from the table what none brought — a line
 the hub dropped, or one another process wrote — on a beat that reads the table's end: the api's `GET /api/feed/stream`, on the hub its daemon
@@ -308,7 +309,7 @@ every read and never rewritten (`selectorsOfWake`, `src/subscription/former-wake
 the deliverer last took, a pass's lines together, and no window waits for more. The cursor moves only once that `say` resolved, so a
 message is told at least once, to the harness's inbox, and said again whole by a deliverer stopped before its cursor was written:
 whether the session reads it is the runtime's (`agent-runtime/docs/open-issues.md`, #12, #14–#16). A subscription given an agent
-(`--agent`, its `scope`) is told only of the runs whose factory a binding names that agent in, read as each line comes.
+(`--agent`, its `scope`) is told only of the runs and proposals whose factory a binding names that agent in, read as each line comes.
 
 **Nemia**, the store's own agent, is the orchestrator's: a long-lived task the daemon's keeper (`nemiaController` in `src/controller/nemia.verb.ts`,
 forked by `up`; its beat is `keepOnce` in `src/nemia/keep.verb.ts`) files while a RoleBinding or ClusterRoleBinding names her and stops once none does, level-triggered off the bindings (`nemia status`) and

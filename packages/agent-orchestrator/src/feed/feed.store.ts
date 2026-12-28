@@ -7,7 +7,8 @@
  * The feed is the `feed` table of the store's keyspace (`src/keyspace/keyspace.store.ts`, `<store>/db/state.db`), one row a line, its id
  * handed out once and never again (`AUTOINCREMENT`), so a cursor is a position: the id of the row a reader has read to, which the api and
  * the CLI hand out as opaque text (`src/feed/cursor.ts`). It is no kind: its rows are written by a plain insert in the keyspace's
- * transaction, and move neither the store's revision nor its change log.
+ * transaction, and move neither the store's revision nor its change log. A store whose write owes the feed a line writes both in one
+ * transaction (`feedLinesPut`), so neither is there without the other, and logs the line once it is committed (`lineLogged`).
  *
  * Two layers, one code (`feedRows`, over a keyspace): the store's (`feedDoorAt`, and the rooted default), and the stand-in over `:memory:`
  * (`feedDoorMemory`, `memory.store.ts`). Both are built by `feedDoorOver`, so the door's checks are one on both: a read's cursor is a
@@ -37,6 +38,10 @@ import {
   feedChanges,
   foldFeed,
   freshMemo,
+  isFactoryLine,
+  isProposalLine,
+  isRunLine,
+  isStoreLine,
   type FeedLine,
   type FeedMemo,
   type FeedPause,
@@ -50,10 +55,11 @@ import {
   type FeedWords,
   lineAsRead,
 } from './feed.ts';
+import { feedSaidWords } from './said.ts';
 import type { FeedAppended } from './published.ts';
 import { FeedCursor, FeedLine as FeedLineModel } from './feed.model.ts';
 import { Invalid, type Refusal } from '../refusal/refusal.ts';
-import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 
 /**
@@ -101,7 +107,7 @@ const linesChecked = (lines: readonly FeedLine[]) => {
     if (broken !== null)
       return Effect.fail(
         new Invalid({
-          message: `line ${i + 1} of ${lines.length} is no line of the feed, so none of them is written: ${broken} — a line is a run's, a daemon's or the store's (FeedLine, src/feed/feed.model.ts)`,
+          message: `line ${i + 1} of ${lines.length} is no line of the feed, so none of them is written: ${broken} — a line is a run's, a daemon's, the store's, a factory's or a proposal's (FeedLine, src/feed/feed.model.ts)`,
           details: { causes: [{ reason: 'FieldValueInvalid', field: `lines[${i}]` }] },
         }),
       );
@@ -168,8 +174,8 @@ const LINE_KEYS = {
 };
 
 /**
- * A line of the feed as the door's appends write one (`FeedLine`): a run's, a daemon's or the store's, each with what a
- * v1 line signs itself with. `StructWithRest`, so a key this version does not name survives a read and a write back — a digest the
+ * A line of the feed as the door's appends write one (`FeedLine`): a run's, a daemon's, the store's, a factory's or a proposal's, each with
+ * what a v1 line signs itself with. `StructWithRest`, so a key this version does not name survives a read and a write back — a digest the
  * deliverer keeps holds whole lines (`subscription.store.ts`, which decodes with this very schema).
  */
 export const FeedLineSchema = Schema.Union([
@@ -210,6 +216,16 @@ export const FeedLineSchema = Schema.Union([
     Schema.Struct({
       at: Schema.String,
       factory: Schema.String,
+      word: Schema.String,
+      note: Schema.optionalKey(Schema.String),
+      ...LINE_KEYS,
+    }),
+    Rest,
+  ),
+  Schema.StructWithRest(
+    Schema.Struct({
+      at: Schema.String,
+      proposal: Schema.String,
       word: Schema.String,
       note: Schema.optionalKey(Schema.String),
       ...LINE_KEYS,
@@ -261,6 +277,49 @@ const LAST_ID = `SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = '
 const lastIdOf = (rows: Pick<Keyspace['rows'], 'all'>) => Effect.map(rows.all<{ id: number }>(LAST_ID), ([row]) => row?.id ?? 0);
 
 /**
+ * `lines` written as rows of the feed in the transaction `tx`, which its caller holds: they are there once it commits, or not at all.
+ * @param tx The transaction the rows are written in.
+ * @param lines The lines, in the order they are to be read.
+ */
+export const feedLinesPut = (tx: KeyTxn, lines: readonly FeedLine[]) =>
+  Effect.gen(function* () {
+    const before = yield* lastIdOf(tx.rows);
+    for (const line of lines) yield* tx.rows.run('INSERT INTO feed (line) VALUES (?)', [JSON.stringify(line)]);
+    const rows = yield* tx.rows.all<{ id: number }>('SELECT id FROM feed WHERE id > ? ORDER BY id', [before]);
+    return { lines: [...lines], ids: rows.map((row) => row.id), before } satisfies FeedAppended;
+  });
+
+/**
+ * What a line's log record is annotated with (`lineLogged`): its labels, its run and step, its daemon, its store, its factory or its
+ * proposal, its reason, type, try and word.
+ * @param line The line logged.
+ */
+export const lineFields = (line: FeedLine) => ({
+  ...line.labels,
+  ...(isRunLine(line)
+    ? { run: line.run, ...(line.step !== undefined ? { step: line.step } : {}) }
+    : isStoreLine(line)
+      ? { store: line.store }
+      : isFactoryLine(line)
+        ? { factory: line.factory }
+        : isProposalLine(line)
+          ? { proposal: line.proposal }
+          : { daemon: line.daemon }),
+  ...(line.reason !== undefined ? { reason: line.reason } : {}),
+  ...(line.type !== undefined ? { type: line.type } : {}),
+  ...(line.try !== undefined ? { try: line.try } : {}),
+  word: line.word,
+});
+
+/**
+ * Logs one line of the feed at Info, once it is written, annotated with its labels as a filing's spans and logs are (`stepLabels`) — the
+ * run, its factory and its workflow, and on a step's line the step and its agent — and with what it is about, the reason a machine selects
+ * on, how serious it is, and its word (`lineFields`).
+ * @param line The line written.
+ */
+export const lineLogged = (line: FeedLine) => Effect.logInfo(feedSaidWords(line)).pipe(Effect.annotateLogs(lineFields(line)));
+
+/**
  * The Feed door's layer over a keyspace: the rows of its `feed` table. A keyspace refusing the transaction of an append is a defect: the
  * feed has no write the keyspace judges.
  * @param open Opens the keyspace the rows are in.
@@ -287,16 +346,7 @@ export function feedRows(open: Effect.Effect<Keyspace, Invalid>) {
         ),
       append: (lines) =>
         Effect.flatMap(open, (keyspace) =>
-          keyspace
-            .within((tx) =>
-              Effect.gen(function* () {
-                const before = yield* lastIdOf(tx.rows);
-                for (const line of lines) yield* tx.rows.run('INSERT INTO feed (line) VALUES (?)', [JSON.stringify(line)]);
-                const rows = yield* tx.rows.all<{ id: number }>('SELECT id FROM feed WHERE id > ? ORDER BY id', [before]);
-                return { lines: [...lines], ids: rows.map((row) => row.id), before };
-              }),
-            )
-            .pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err))),
+          keyspace.within((tx) => feedLinesPut(tx, lines)).pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err))),
         ),
     },
   } satisfies FeedLayer;

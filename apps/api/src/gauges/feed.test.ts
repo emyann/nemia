@@ -330,6 +330,15 @@ describe(
         assert.equal(all[3].data, JSON.stringify(lines.at(-1)));
       },
     );
+    s.test('a proposal’s line is sent as a proposal event, its data the line whole', async (t) => {
+      emptyFeed();
+      appendFeed(root, [{ at: '2026-12-28T06:00:00.000Z', proposal: 'set-1', word: 'awaiting approval' }]);
+      const opened = await open();
+      const [sent] = await readUntil(t, opened.reader, opened.text, (s) => s.length >= 1);
+      await opened.reader.cancel();
+      assert.equal(sent?.event, 'proposal');
+      assert.equal(sent.data, JSON.stringify(readFeed(root, 0).lines[0]));
+    });
     s.test(
       "a factory's conflicts pending and settled, as the tick writes them, are each sent as a factory event, its data the line whole",
       async (t) => {

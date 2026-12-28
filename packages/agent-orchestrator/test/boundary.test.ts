@@ -375,6 +375,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
   'src/script/script.store.ts': [],
   'src/proposal/proposal.store.ts': [
     'src/door/door.store.ts',
+    'src/feed/feed.store.ts',
     'src/record/record.store.ts',
     'src/keyspace/keyspace.store.ts',
     'src/start/files.store.ts',

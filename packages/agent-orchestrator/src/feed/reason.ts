@@ -10,9 +10,9 @@
  * the feed was signed, and a one-shot offered by its word — and `feed.test.ts` and `test/assessed.ts` hold the codes the listing sets
  * to what it reads off the same word.
  *
- * **The codes are the owner's.** The 53 entries below — 17 of a run, 27 of a step, 1 of a daemon, 7 of the store, 2 of a factory, 42
- * distinct codes, eleven of them shared between a run and a step — were named at their slices' design gates. A code renamed is still read
- * under its former name (`FORMER_REASONS`, below), on a line on disk and in a stored selector, so a rename breaks none.
+ * **The codes are the owner's.** The entries below were named at their slices' design gates, and `reason.test.ts` counts them. A code
+ * renamed is still read under its former name (`FORMER_REASONS`, below), on a line on disk and in a stored selector, so a rename breaks
+ * none.
  *
  * **Recognition is ordered** (`reasonOf`): the prefix `denied: ` of a one-shot before the bare `denied` of a check a person refused; the
  * suffix `· BLOCKED` before the word it is suffixed to, since a step that signed off blocked waits on a person whatever its session came
@@ -34,7 +34,7 @@ import type { EventSource, EventType, InvolvedKind } from 'objects';
 /**
  * The kinds of thing the feed writes a line about: a run, one of its steps, a daemon that took the store, the store itself — its
  * pause, put by `nemia pause` and lifted by `nemia resume`, which are no run's and
- * no daemon's — or a factory, whose upgrade waits on a person's choice for its conflicts.
+ * no daemon's — a factory, whose upgrade waits on a person's choice for its conflicts, or a proposal, filed, answered and applied.
  */
 export type { InvolvedKind };
 
@@ -79,7 +79,7 @@ export const NOT_CHECKED = 'not checked: ';
  * its conflicts, a pinned run behind its files, the store's readiness and the teardown sweep's end of what a finished run left running say,
  * the one place it is spelled: the owner named the first six at their slice's design gate, `closed out` on its card, `revisions behind`
  * at its design's, the conflicts' two at theirs, the readiness' two codes on theirs (`NotReady`, `Ready`,
- * said as the codes read), the two codes of her session's definition
+ * said as the codes read), a proposal's six at theirs, the two codes of her session's definition
  * (`NemiaOutdated`, `NemiaCurrent`, named by the owner) and `left running, ended` at its design's gate, and `reason.test.ts` holds
  * each literally beside the rule below that reads it back.
  *
@@ -88,6 +88,7 @@ export const NOT_CHECKED = 'not checked: ';
  * refused spawn is `nothing started` and not `spawn failed`.
  */
 export const LINE_WORDS = {
+  AwaitingApproval: 'awaiting approval',
   Approved: 'approved',
   CancelAsked: 'cancel asked',
   HoldPut: 'hold put',
@@ -116,20 +117,25 @@ export const LINE_WORDS = {
   LeftEnded: 'left running, ended',
   NemiaUnkept: 'nemia not kept',
   Ungranted: 'ungranted',
+  Declined: 'declined',
+  Applied: 'applied',
+  NotApplied: 'not applied',
+  ApprovalLapsed: 'approval lapsed',
 } as const satisfies Partial<Record<keyof typeof REASONS, string>>;
 
 /**
  * Every reason a line of the feed names, with the kinds it belongs to, its type, whose deed it is (`source`) and whether it is a
- * one-shot (`once`). Whether it waits on a person is no entry's: it is the phases' (`PERSON_WAITS`, `waitsOf`). Closed: a word this
- * table does not recognise is `Unknown`, never a new code, and a code is added only by the owner naming it. A code it no longer names
- * is read through `FORMER_REASONS`, below.
+ * one-shot (`once`). Whether it waits on a person is no entry's: it is the phases' (`PERSON_WAITS`, `waitsOf`),
+ * and on a proposal's line the line's own (`NotApplied` waits or not by what kept the change from applying: `src/proposal/news.ts`).
+ * Closed: a word this table does not recognise is `Unknown`, never a new code, and a code is added only by the owner naming it. A code it
+ * no longer names is read through `FORMER_REASONS`, below.
  */
 export const REASONS = {
   Running: { kinds: ['Run', 'Step'], type: 'Normal' },
   Succeeded: { kinds: ['Run', 'Step'], type: 'Normal' },
   Failed: { kinds: ['Run', 'Step'], type: 'Warning' },
   Cancelled: { kinds: ['Run'], type: 'Normal' },
-  AwaitingApproval: { kinds: ['Run', 'Step'], type: 'Normal' },
+  AwaitingApproval: { kinds: ['Run', 'Step', 'Proposal'], type: 'Normal' },
   AwaitingAnswer: { kinds: ['Run', 'Step'], type: 'Normal' },
   AwaitingRound: { kinds: ['Run', 'Step'], type: 'Warning' },
   AwaitingCondition: { kinds: ['Run', 'Step'], type: 'Warning' },
@@ -151,7 +157,7 @@ export const REASONS = {
   UnreadableCloseout: { kinds: ['Step'], type: 'Warning' },
   ToolDenied: { kinds: ['Step'], type: 'Warning', source: 'runtime', once: true },
   ToolUnchecked: { kinds: ['Step'], type: 'Warning', source: 'runtime', once: true },
-  Approved: { kinds: ['Step'], type: 'Normal', source: 'person', once: true },
+  Approved: { kinds: ['Step', 'Proposal'], type: 'Normal', source: 'person', once: true },
   CancelAsked: { kinds: ['Run'], type: 'Normal', source: 'person', once: true },
   HoldPut: { kinds: ['Run'], type: 'Normal', source: 'person', once: true },
   HoldLifted: { kinds: ['Run'], type: 'Normal', source: 'person', once: true },
@@ -181,6 +187,10 @@ export const REASONS = {
   LeftEnded: { kinds: ['Store'], type: 'Warning', source: 'daemon' },
   NemiaUnkept: { kinds: ['Store'], type: 'Warning', source: 'daemon' },
   Ungranted: { kinds: ['Step', 'Store'], type: 'Normal', source: 'api', once: true },
+  Declined: { kinds: ['Proposal'], type: 'Normal', source: 'person', once: true },
+  Applied: { kinds: ['Proposal'], type: 'Normal', once: true },
+  NotApplied: { kinds: ['Proposal'], type: 'Warning', once: true },
+  ApprovalLapsed: { kinds: ['Proposal'], type: 'Warning', once: true },
 } as const satisfies Record<string, Entry>;
 
 /** One of the feed's reasons, the code a machine selects on. */
@@ -251,7 +261,7 @@ const RUN_WORDS: readonly Rule[] = [
   { is: 'running', reason: 'Running' },
   { is: 'succeeded', reason: 'Succeeded' },
   { is: 'cancelled', reason: 'Cancelled' },
-  { is: 'awaiting approval', reason: 'AwaitingApproval' },
+  { is: LINE_WORDS.AwaitingApproval, reason: 'AwaitingApproval' },
   { is: 'waiting', reason: 'AwaitingAnswer' },
   { is: 'blocked', reason: 'AwaitingAnswer' },
   { is: REMOVED, reason: 'Removed' },
@@ -280,7 +290,7 @@ const STEP_WORDS: readonly Rule[] = [
   { starts: `${SETUP_WAIT}: `, reason: 'Waiting', on: 'setup' },
   { starts: 'waiting on ', reason: 'Waiting', on: 'run' },
   { starts: 'needs-human', reason: 'AwaitingAnswer', via: 'session' },
-  { is: 'awaiting approval', reason: 'AwaitingApproval' },
+  { is: LINE_WORDS.AwaitingApproval, reason: 'AwaitingApproval' },
   { is: 'rounds exhausted', reason: 'AwaitingRound' },
   { is: 'awaiting condition', reason: 'AwaitingCondition' },
   { is: 'checking', reason: 'Checking' },
@@ -354,6 +364,19 @@ const FACTORY_WORDS: readonly Rule[] = [
   { is: LINE_WORDS.CardWaitFreed, reason: 'CardWaitFreed' },
 ];
 
+/** A proposal's words, one for each move of it the feed says (`proposalLine`, `src/proposal/news.ts`), each said once. */
+const PROPOSAL_WORDS: readonly Rule[] = [
+  { is: LINE_WORDS.AwaitingApproval, reason: 'AwaitingApproval' },
+  { is: LINE_WORDS.Approved, reason: 'Approved' },
+  { is: LINE_WORDS.Declined, reason: 'Declined' },
+  { is: LINE_WORDS.Applied, reason: 'Applied' },
+  { is: LINE_WORDS.NotApplied, reason: 'NotApplied' },
+  { is: LINE_WORDS.ApprovalLapsed, reason: 'ApprovalLapsed' },
+];
+
+/** The words of each kind that is no run, no step and no daemon. */
+const WORDS_OF = { Store: STORE_WORDS, Factory: FACTORY_WORDS, Proposal: PROPOSAL_WORDS } as const;
+
 /** Whether `rule` recognises `word`: the whole word, or its beginning. */
 const matches = (rule: Rule, word: string) => (rule.is !== undefined ? word === rule.is : word.startsWith(rule.starts));
 
@@ -379,8 +402,8 @@ const codesOfRule = ({ reason, on, via }: Rule) => ({ reason, ...(on ? { on } : 
 export function codesOf(said: Said, kind: InvolvedKind) {
   if (kind === 'Daemon') return { reason: 'DaemonStarted' } satisfies Codes;
   const { word } = said;
-  if (kind === 'Store') return { reason: STORE_WORDS.find((rule) => matches(rule, word))?.reason ?? 'Unknown' } satisfies Codes;
-  if (kind === 'Factory') return { reason: FACTORY_WORDS.find((rule) => matches(rule, word))?.reason ?? 'Unknown' } satisfies Codes;
+  if (kind !== 'Run' && kind !== 'Step')
+    return { reason: WORDS_OF[kind].find((rule) => matches(rule, word))?.reason ?? 'Unknown' } satisfies Codes;
   const refused = REFUSED_WORDS.find((rule) => matches(rule, word));
   if (refused) return codesOfRule(refused) satisfies Codes;
   if (word.endsWith(BLOCKED_END)) return { reason: 'AwaitingAnswer', via: 'closeout' } satisfies Codes;
@@ -403,7 +426,7 @@ export const reasonOf = (said: Said, kind: InvolvedKind) => codesOf(said, kind).
 
 /**
  * Whether a line of `reason` waits on a person: exactly the reasons of `PERSON_WAITS` — every reason of phase `waiting`, and `Failed`
- * and `CheckFailed` — and never a word of its note. Pure.
+ * and `CheckFailed` — and never a word of its note. A proposal's line is built with its own `waits`, which `upgraded` keeps. Pure.
  *
  * A watcher's guarantee: no stop wakes fewer people than the retired wake words woke, which `reason.test.ts` holds as a superset over
  * every word the package writes (`FORMER_DEFAULT_WAKE`, and the selectors `selectorsOfWake` converts it to).

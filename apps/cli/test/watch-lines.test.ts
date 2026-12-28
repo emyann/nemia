@@ -1,7 +1,7 @@
 /**
- * The client's printer of a feed line (`watchedLine`, `src/watch/lines.ts`): a run's, a step's, the store's, a daemon's and a factory's,
- * each as the stream sends it, in the words the in-process watch printed of the same line before it was deleted; and under `--json`, the
- * line whole with the cursor after it.
+ * The client's printer of a feed line (`watchedLine`, `src/watch/lines.ts`): a run's, a step's, the store's, a daemon's, a factory's and a
+ * proposal's, each as the stream sends it, in the words the in-process watch printed of the same line before it was deleted; and under
+ * `--json`, the line whole with the cursor after it.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -29,6 +29,10 @@ const LINES: ReadonlyArray<readonly [FeedStreamLine, string]> = [
     '10:02:13  acme  —  conflicts pending  · agents/coder.md: choose one',
   ],
   [
+    { at, proposal: 'coder-abcde', word: 'declined', note: 'Plan it twice · by owner' },
+    '10:02:13  coder-abcde  —  declined  · Plan it twice · by owner',
+  ],
+  [
     {
       at,
       run: 'r-1',
@@ -44,7 +48,7 @@ const LINES: ReadonlyArray<readonly [FeedStreamLine, string]> = [
   ],
 ];
 
-test("the client prints each line of the feed in its words, a factory's headed by its name", () => {
+test("the client prints each line of the feed in its words, a factory's and a proposal's headed by its name", () => {
   for (const [line, words] of LINES) {
     assert.equal(watchedLine(line, 'f0', {}), words, JSON.stringify(line));
     assert.equal(feedLineWords(line as FeedLine), words, 'the orchestrator prints the same');

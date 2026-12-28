@@ -412,6 +412,25 @@ erDiagram
     number toDo "optional"
     object request "optional"
   }
+  ProposalLine {
+    string at
+    string proposal
+    string word
+    string note "optional"
+    string apiVersion "optional"
+    object involved "optional"
+    object labels "optional"
+    string reason "optional"
+    string type "optional"
+    string waits "optional"
+    string source "optional"
+    string message "optional"
+    string call "optional"
+    list blockers "optional"
+    number questions "optional"
+    number toDo "optional"
+    object request "optional"
+  }
   Run ||--o{ RepositoryRun : id
   Workflow ||--o{ RepositoryRun : workflowDir
   Run ||--o{ RepositoryRun : after
@@ -463,11 +482,13 @@ erDiagram
   Delivery ||--o{ DaemonLine : digest
   Delivery ||--o{ StoreLine : digest
   Delivery ||--o{ FactoryLine : digest
+  Delivery ||--o{ ProposalLine : digest
   Run ||--o{ RunLine : run
   WorkflowNode ||--o{ RunLine : step
   Try ||--o{ RunLine : try
   RunLine ||--o| Actor : actor
   StoreLine ||--o| Actor : actor
+  ProposalLine ||--o| Actor : actor
 ```
 <!-- diagram:orchestrator-model:end -->
 

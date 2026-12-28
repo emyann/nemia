@@ -980,13 +980,17 @@ export const EVENT_REASONS = [
   'LeftEnded',
   'NemiaUnkept',
   'Ungranted',
+  'Declined',
+  'Applied',
+  'NotApplied',
+  'ApprovalLapsed',
 ] as const;
 
 /** One of `EVENT_REASONS`. */
 export type EventReason = (typeof EVENT_REASONS)[number];
 
-/** What an Event is about: a run, one of its steps, a daemon that took the store, the store itself, or a factory. */
-export const INVOLVED_KINDS = ['Run', 'Step', 'Daemon', 'Store', 'Factory'] as const;
+/** What an Event is about: a run, one of its steps, a daemon that took the store, the store itself, a factory, or a proposal. */
+export const INVOLVED_KINDS = ['Run', 'Step', 'Daemon', 'Store', 'Factory', 'Proposal'] as const;
 
 /** One of `INVOLVED_KINDS`. */
 export type InvolvedKind = (typeof INVOLVED_KINDS)[number];
@@ -1441,8 +1445,8 @@ export type StatsInsightAction = (typeof STATS_INSIGHT_ACTIONS)[number];
 
 /**
  * The events of the feed's stream: `opened`, the first, sent the moment it opens so a proxy hands its head on, which every reader skips; a
- * line's, by what it is about (`store`, `daemon`, `factory`, `step`, `removed`, `run`); a person's ask the run has not picked up (`asked`),
- * which is no line; where it has read to (`bookmark`); a label query's
+ * line's, by what it is about (`store`, `daemon`, `factory`, `proposal`, `step`, `removed`, `run`); a person's ask the run has not picked
+ * up (`asked`), which is no line; where it has read to (`bookmark`); a label query's
  * hint (`hint`); a read that failed and the read after it (`unreadable`, `readable`); and a cursor that expired, the stream
  * starting again from the feed's end (`expired`).
  */
@@ -1451,6 +1455,7 @@ export const FEED_STREAM_EVENTS = [
   'store',
   'daemon',
   'factory',
+  'proposal',
   'step',
   'removed',
   'run',
@@ -1464,7 +1469,15 @@ export const FEED_STREAM_EVENTS = [
 export type FeedStreamEventName = (typeof FEED_STREAM_EVENTS)[number];
 
 /** The events of the feed's stream that carry a line, each named by what the line is about. */
-export const FEED_LINE_EVENTS = ['store', 'daemon', 'factory', 'step', 'removed', 'run'] as const satisfies readonly FeedStreamEventName[];
+export const FEED_LINE_EVENTS = [
+  'store',
+  'daemon',
+  'factory',
+  'proposal',
+  'step',
+  'removed',
+  'run',
+] as const satisfies readonly FeedStreamEventName[];
 export type FeedLineEventName = (typeof FEED_LINE_EVENTS)[number];
 
 /**

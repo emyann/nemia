@@ -2,10 +2,10 @@
  * A card node's pass over one definition item of its list (a `Proposal`): a yes at the gate is the proposal's one approval. The pass
  * reads the proposal the item is filed under (`filedNameOf`) afresh, asks `gateProposalMove` (`contracts/gate-proposal.contract.ts`) what
  * to do, and makes only the proposal machinery's own moves through its door: files it as the producing step's agent (`proposalMade`),
- * approves it as the gate approval's actor (`approvalJudged`, `proposalApproved`), or declines a waiting one. A pass that died between
- * filing and approving approves on the next; nothing is filed or approved twice. What the machinery refuses is recorded as the item's
- * act, never thrown: a changed object is `stale`, a refused proposal `refused`, an approval the roles do not grant leaves it `waiting`
- * for the person.
+ * approved in the same write by the gate approval's actor where the roles grant it (`approvalJudged`), so it is never said to wait;
+ * approves one that waits (`proposalApproved`), or declines it. Nothing is filed or approved twice. What the machinery refuses is recorded
+ * as the item's act, never thrown: a changed object is `stale`, a refused proposal `refused`, an approval the roles do not grant leaves it
+ * `waiting` for the person.
  */
 import { Effect } from 'effect';
 import { DEFAULT_NAMESPACE, OWNER_USER, type Actor, type Proposal, type ProposalAct, type ProposalPhase } from 'objects';
@@ -83,19 +83,29 @@ export const itemWidens = Effect.fnUntraced(function* (
   return made._tag === 'Success' && made.success.status.widens === true;
 });
 
-/** Files the item's proposal as the producing step's agent: the proposal, or what the pass records instead. */
-const filed = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[], producer: string, item: ProposalItem, name: string) {
+/**
+ * Files the item's proposal as the producing step's agent, approved by the gate approval's actor where its approval goes on, else waiting:
+ * the proposal, or what the pass records instead.
+ */
+const filed = Effect.fnUntraced(function* (
+  run: Run,
+  steps: readonly StepSpec[],
+  producer: string,
+  item: ProposalItem,
+  name: string,
+  approver: Actor | undefined,
+) {
   const factory = run.factory ?? DEFAULT_NAMESPACE;
   const door = (yield* ProposalDoor).proposals;
-  const made = yield* Effect.result(
-    proposalMade(producerCaller(run, steps, producer), factory, proposalBodyOf(item), { home: yield* StoreRoot }, false, name),
-  );
+  const place = { home: yield* StoreRoot };
+  const made = yield* Effect.result(proposalMade(producerCaller(run, steps, producer), factory, proposalBodyOf(item), place, false, name));
   if (made._tag === 'Failure') {
     const f = made.failure;
     const stale = f instanceof Conflict || f instanceof AlreadyExists || f instanceof NotFound;
     return { done: doneOf(item, null, stale ? 'stale' : 'refused', f.message) };
   }
-  const created = yield* Effect.result(door.create(made.success));
+  const judged = yield* Effect.result(approvalJudged(approverCaller(run, approver), made.success, true, place));
+  const created = yield* Effect.result(door.create(made.success, judged._tag === 'Success' ? judged.success : undefined));
   if (created._tag === 'Failure' && !(created.failure instanceof AlreadyExists))
     return { done: doneOf(item, null, 'refused', created.failure.message) };
   const current = created._tag === 'Success' ? created.success : yield* door.read(factory, name);
@@ -151,7 +161,7 @@ export const proposalAct = Effect.fnUntraced(function* (
   if (move.kind === 'declined') return doneOf(item, null, 'declined');
   if (move.kind === 'settled') return doneOf(item, name, actOfPhase(move.phase));
   if (move.kind === 'file') {
-    const made = yield* filed(run, steps, producer, item, name);
+    const made = yield* filed(run, steps, producer, item, name, approver);
     if (made.done !== undefined) return made.done;
     current = made.current;
   }

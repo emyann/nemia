@@ -7,6 +7,8 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { names } from '../../test/assessed.ts';
 import { startedLine, upgraded, type FeedLabels, type FeedLine } from '../feed/index.ts';
+import { proposalLine } from '../proposal/news.ts';
+import { aProposal } from '../../test/proposal-walks.ts';
 import { stepLabels } from '../telemetry/telemetry.ts';
 import {
   labelKeysRefusal,
@@ -113,19 +115,23 @@ const PERSON_LABELLED = {
   team: 'core',
 } as FeedLabels;
 
+/** What each line is about, in a word a person tells it by. */
+const about = (l: FeedLine) =>
+  'daemon' in l
+    ? `pid ${l.daemon}`
+    : 'store' in l
+      ? `store: ${l.word}`
+      : 'factory' in l
+        ? `factory: ${l.factory}`
+        : 'proposal' in l
+          ? `proposal: ${l.proposal}`
+          : `${l.run}/${l.step ?? '—'}`;
+
 /** The lines of `EVERY` the selectors `values` spell select, by what each line is about. */
 const selected = (values: readonly string[]) => {
   assert.equal(selectorsRefusal(values), undefined, values.join(' | '));
   const sel = parseSelectors(values);
-  return EVERY.filter((l) => selects(sel, l)).map((l) =>
-    'daemon' in l
-      ? `pid ${l.daemon}`
-      : 'store' in l
-        ? `store: ${l.word}`
-        : 'factory' in l
-          ? `factory: ${l.factory}`
-          : `${l.run}/${l.step ?? '—'}`,
-  );
+  return EVERY.filter((l) => selects(sel, l)).map(about);
 };
 
 describe('selectorsRefusal and labelKeysRefusal: the keys a selector may name, and every malformed selector or reserved label refused by name', () => {
@@ -303,15 +309,7 @@ describe('selects and selectableOf: what a signed line offers a selector, and th
       { typed: 'agent=ada,step=design', selects: ['r-2/design'], drop: 'agent=ada', then: ['r-2/design', 'r-6/design'] },
       { typed: 'factory=pipao,agent=agora', selects: ['r-3/implement'], drop: 'factory=pipao', then: ['r-3/implement', 'r-7/review'] },
     ];
-    const whole: string[] = EVERY.map((l) =>
-      'daemon' in l
-        ? `pid ${l.daemon}`
-        : 'store' in l
-          ? `store: ${l.word}`
-          : 'factory' in l
-            ? `factory: ${l.factory}`
-            : `${l.run}/${l.step ?? '—'}`,
-    );
+    const whole: string[] = EVERY.map(about);
     for (const c of cases) {
       assert.deepEqual(selected([c.typed]), c.selects, c.typed);
       const left = c.typed
@@ -322,6 +320,15 @@ describe('selects and selectableOf: what a signed line offers a selector, and th
       assert.notDeepEqual(after, c.selects, `${c.typed} without ${c.drop || 'its one clause'} must not select the same lines`);
       if (left) assert.deepEqual(after, c.then, left);
     }
+  });
+  test('waits=person takes a proposal that waits, filed or to be proposed again, and not one dropped; kind=Proposal takes each', () => {
+    const lines = (['file', 'fail', 'drop'] as const).flatMap((happening) => {
+      const line = proposalLine(aProposal(`set-${happening}`), happening, AT);
+      return line === undefined ? [] : [line];
+    });
+    const taken = (value: string) => lines.filter((l) => selects(parseSelectors([value]), l)).map((l) => l.proposal);
+    assert.deepEqual(taken('waits=person'), ['set-file', 'set-fail']);
+    assert.deepEqual(taken('kind=Proposal'), ['set-file', 'set-fail', 'set-drop']);
   });
   test('a step with no agent carries agent: none, which the bare clause takes and agent!=none leaves out', () => {
     assert.equal(selectableOf(NO_AGENT).agent, 'none', 'the one writer of a step’s labels gives an agentless step the word none');

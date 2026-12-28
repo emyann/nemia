@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import type { DaemonFile, DaemonStanding } from '../daemon/daemon.ts';
 import {
   feedChanges,
-  feedLineWords,
   foldFeed,
   freshFold,
   startedLine,
@@ -16,6 +15,7 @@ import {
   type FeedWords,
   freshMemo,
 } from './feed.ts';
+import { feedLineWords } from './said.ts';
 import { scratch } from 'test-kit/scratch';
 import { emptyFeed, readFeed, recordDaemonLine, recordFeed } from '../../test/feed-sync.ts';
 

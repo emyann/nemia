@@ -23,6 +23,7 @@ import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { currentOf } from './current.verb.ts';
 import { undoProgram } from './propose.verb.ts';
 import { approveProgram } from '../approval/approve.verb.ts';
+import { eventList } from '../event-object/event.verb.ts';
 import { saveApprovedFor, saveProgram } from './save.verb.ts';
 import { OWNER, type ProposalCaller } from '../caller/index.ts';
 
@@ -121,6 +122,11 @@ describe('a save files a proposal and approves it in one call', () => {
     assert.deepEqual(
       filed.map((p) => [p.metadata.name, p.status.phase, p.status.approvedBy?.by]),
       [[answered.metadata.name, 'applied', 'person']],
+    );
+    assert.deepEqual(
+      (await run(eventList({ namespace: 'ok' }))).items.map((e) => e.reason),
+      ['Approved', 'Applied'],
+      'the feed says no proposal waited on a person',
     );
     const undo = await run(undoProgram(OWNER, 'ok', answered.metadata.name, PLACE));
     const back = await run(approveProgram(OWNER, 'ok', undo.metadata.name, PLACE));

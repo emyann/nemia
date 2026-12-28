@@ -14,11 +14,8 @@ import type { NonEmptyReadonlyArray } from 'effect/Array';
 import type { Refusal } from '../refusal/refusal.ts';
 import { withinEffect } from '../meter/tally.store.ts';
 import {
-  feedSaidWords,
   freshMemo,
   isRunLine,
-  isStoreLine,
-  isFactoryLine,
   type DaemonLine,
   type FeedCloseout,
   type FeedLine,
@@ -35,7 +32,7 @@ import {
   type StoreLine,
 } from './feed.ts';
 import { publishedOf, type FeedPublished } from './published.ts';
-import { FeedDoor, feedPass } from './feed.store.ts';
+import { FeedDoor, feedPass, lineFields, lineLogged } from './feed.store.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 
 /**
@@ -88,33 +85,6 @@ export const FEED_FOLLOW_LINES = Metric.counter('feed.follow.lines', {
 });
 
 /**
- * Logs one line of the feed at Info, annotated with its labels as a filing's spans and logs are (`stepLabels`) — the run, its factory and
- * its workflow, and on a step's line the step and its agent — its daemon's pid where it is a daemon's, its store where it is the store's,
- * the reason a machine selects on,
- * how serious it is, and its word.
- */
-const logged = (line: FeedLine) => Effect.logInfo(feedSaidWords(line)).pipe(Effect.annotateLogs(lineFields(line)));
-
-/**
- * What a line's log record is annotated with (`logged`): its labels, its run and step, its daemon, its store or its factory, its reason,
- * type, try and word.
- */
-const lineFields = (line: FeedLine) => ({
-  ...line.labels,
-  ...(isRunLine(line)
-    ? { run: line.run, ...(line.step !== undefined ? { step: line.step } : {}) }
-    : isStoreLine(line)
-      ? { store: line.store }
-      : isFactoryLine(line)
-        ? { factory: line.factory }
-        : { daemon: line.daemon }),
-  ...(line.reason !== undefined ? { reason: line.reason } : {}),
-  ...(line.type !== undefined ? { type: line.type } : {}),
-  ...(line.try !== undefined ? { try: line.try } : {}),
-  word: line.word,
-});
-
-/**
  * Logs a `closed out` line as the closeout it marks: the closeout as the run read it, whole, as a JSON object in the message — so Loki's
  * `| json` parses it — annotated as the line is (`lineFields`: the step's labels and its try) and with its `outcome`, at Info for `done`
  * and Warning for `blocked`. One the run could not read is logged at Warning, its message what came back (`said`) and why it was refused
@@ -130,14 +100,14 @@ const closeoutLogged = (line: FeedLine, c: FeedCloseout) => {
 
 /**
  * Logs each line a pass wrote: a `closed out` line as the closeout the pass read beside it (`closeoutLogged`, off `now`'s `closeouts` by
- * its run, step and try), every other as its words (`logged`).
+ * its run, step and try), every other as its words (`lineLogged`).
  */
 const loggedOf = (now: ReadonlyMap<string, FeedWords>) => (line: FeedLine) => {
   const closeout =
     isRunLine(line) && line.reason === 'ClosedOut'
       ? now.get(line.run)?.closeouts?.find((c) => c.step === line.step && c.try === line.try)
       : undefined;
-  return closeout ? closeoutLogged(line, closeout) : logged(line);
+  return closeout ? closeoutLogged(line, closeout) : lineLogged(line);
 };
 
 /**
@@ -185,7 +155,7 @@ export const emitFeed = Effect.fn('emitFeed')(function* (
  */
 export const emitDaemonStarted = Effect.fn('emitDaemonStarted')(function* (line: DaemonLine) {
   const appended = yield* withinEffect('act', (yield* FeedDoor).lines.append([line]));
-  yield* logged(line);
+  yield* lineLogged(line);
   const hub = yield* FeedHub;
   if (hub) yield* PubSub.publishAll(hub, publishedOf(appended));
 });
@@ -199,7 +169,7 @@ export const emitDaemonStarted = Effect.fn('emitDaemonStarted')(function* (line:
 export const emitStoreLines = Effect.fn('emitStoreLines')(function* (lines: readonly StoreLine[]) {
   if (lines.length === 0) return;
   const appended = yield* withinEffect('act', (yield* FeedDoor).lines.append(lines));
-  yield* Effect.forEach(lines, logged, { discard: true });
+  yield* Effect.forEach(lines, lineLogged, { discard: true });
   const hub = yield* FeedHub;
   if (hub) yield* PubSub.publishAll(hub, publishedOf(appended));
 });

@@ -21,8 +21,8 @@ const blockersLine = (blockers: readonly Pick<EventBlocker, 'remedy'>[] | undefi
 };
 
 /**
- * What one line of the feed says, without its time: a run's, the store's, a factory's, or a daemon's. A step's that says what blocks it
- * ends with the fix's name and the command that says the reason whole (`blockersLine`).
+ * What one line of the feed says, without its time: a run's, the store's, a factory's, a proposal's, or a daemon's. A step's that says what
+ * blocks it ends with the fix's name and the command that says the reason whole (`blockersLine`).
  * @param l The feed's line, decoded by `FeedStreamLine`.
  */
 const feedSaidWords = (l: FeedStreamLine) => {
@@ -36,7 +36,9 @@ const feedSaidWords = (l: FeedStreamLine) => {
         ? `${l.store}  —`
         : l.factory !== undefined
           ? `${l.factory}  —`
-          : `pid ${l.daemon}`;
+          : l.proposal !== undefined
+            ? `${l.proposal}  —`
+            : `pid ${l.daemon}`;
   const blocks = l.run === undefined ? '' : blockersLine(l.blockers, l.run);
   return `${head}  ${l.word}${who}${notes.map((n) => `  · ${n}`).join('')}${blocks}`;
 };

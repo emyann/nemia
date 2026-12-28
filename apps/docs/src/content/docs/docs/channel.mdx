@@ -58,7 +58,8 @@ Enterprise organization, an administrator must turn channels on first, with the 
 
 - **Which events.** `nemia channel -l <selector>` takes the same selectors as `nemia watch -l`. Repeat the flag to add more: an Event
   comes through if any one matches. `-l waits=person` sends every line that waits for a person, and `-l team=core` the lines of runs
-  with that label. With no selector, every Event comes through. `nemia channel -n <namespace>` limits it to one factory's Events.
+  with that label. A proposal that waits for approval, or must be proposed again, comes through `-l waits=person`; `-l kind=Proposal`
+  sends every line about a proposal. With no selector, every Event comes through. `nemia channel -n <namespace>` limits it to one factory's Events.
 - **Which store.** Like every `nemia` command, the channel reads the store of the current context: this machine's daemon (started if
   it isn't running), or a server's. To follow a server's store, set the context for the channel alone in the entry's environment,
   `"env": { "NEMIA_CONTEXT": "<context>" }`, next to `args`.
@@ -83,7 +84,7 @@ Enterprise organization, an administrator must turn channels on first, with the 
   - `up`: the API answers again. The notice says how many lines were written in the meantime and after which `resource_version`.
     A step that came to wait on you in the meantime is listed with its whole reason and the name of its fix.
     It says whether the server's daemon restarted in that time ("restarted at 9:40 PM" or "did not restart"), as the feed's
-    `DaemonStarted` lines show, whatever the channel's selectors. It also lists each run and step among those lines that waits for a
+    `DaemonStarted` lines show, whatever the channel's selectors. It also lists each run, step and proposal among those lines that waits for a
     person, one per line. If it can't read those lines from where it lost the API (for example, the feed was replaced in the
     meantime), it says it can't tell whether the daemon restarted. Its attributes `caught_up`, `after`, `restarted` (`yes`, `no`, or
     `unknown`) and `restarted_at` say the same for an agent.

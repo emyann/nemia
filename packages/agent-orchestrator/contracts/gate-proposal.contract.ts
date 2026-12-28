@@ -14,7 +14,8 @@ import type { ProposalPhase } from 'objects';
 import type { ChangeChoice } from './change-choice.contract.ts';
 
 /**
- * What the node does for one definition item: files its proposal (`file`, waiting), makes the machine's move on it (`move`: `approve`
+ * What the node does for one definition item: files its proposal (`file`: approved where the approver's roles grant it, else
+ * waiting), makes the machine's move on it (`move`: `approve`
  * for a yes, `decline` for a no), records it settled at the phase the machine holds it in (`settled`), records it declined with no
  * proposal filed (`declined`), or leaves it unanswered (`left`).
  */
@@ -34,7 +35,7 @@ const WAITING = 'waiting' satisfies ProposalPhase;
 const gateProposalStepSpec = spec<(choice: ChangeChoice, phase: ProposalPhase | null) => GateProposalStep>({
   ensures: {
     aYesFilesWhatIsNotFiled: {
-      description: 'A yes on an item with no proposal yet files its proposal, waiting',
+      description: 'A yes on an item with no proposal yet files its proposal',
       condition: ({ input: [choice, phase], output }) => !(choice === 'apply' && phase === null) || output.kind === 'file',
     },
     aYesIsTheProposalsOneApproval: {

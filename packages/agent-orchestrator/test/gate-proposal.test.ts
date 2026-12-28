@@ -19,6 +19,8 @@ import { advanceRun, approveRun, runWith, startRun, tickRun } from '../src/runne
 import { withProposalsPass } from '../src/apply/pass.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
+import type { Proposal } from 'objects';
+import { eventList } from '../src/event-object/event.verb.ts';
 import { ProposalDoor } from '../src/proposal/proposal.store.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { runObject } from '../src/object/run.verb.ts';
@@ -90,6 +92,12 @@ const proposalOf = (factoryName: string, name: string) =>
     Effect.flatMap(ProposalDoor, (d) => d.proposals.read(factoryName, name)),
   );
 
+/** The reasons of the feed's lines about `proposal`, in order. */
+const saidOf = async (proposal: Proposal | undefined) =>
+  (await stage.runWith(stage.board().e, eventList({ namespace: proposal?.metadata.namespace }))).items
+    .filter((event) => event.involved.name === proposal?.metadata.name)
+    .map((event) => event.reason);
+
 /** The Agent `implementer` of `factoryName` as it is now, and an item of a gated plan that updates it by `over` of its spec. */
 const agentItem = async (factoryName: string, name: string, over: (spec: { keys: Record<string, unknown> }) => object) => {
   const now = await stage.runWith(stage.board().e, currentOf(PLACE, factoryName, 'Agent', 'implementer'));
@@ -145,6 +153,7 @@ describe('a yes at a gate applies a definition change through the proposal machi
       sent(id).map((p) => p.act),
       ['approved'],
     );
+    assert.deepEqual(await saidOf(proposal), ['Approved', 'Applied'], 'the yes at the gate is the one answer asked of a person');
   });
   s.test('the gate serves each definition the item changes with its fields diffed, before anyone answers', async () => {
     factory('shown');

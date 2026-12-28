@@ -108,8 +108,8 @@ name alone (`remedy`), or the condition left Unknown past its hour, and what sto
 question and no command, and printed it ends with the fix's name and `nemia get runs/<run> -o yaml`,
 which says the reason whole even before the check of a condition has ended. While the word stands it is said again where what
 blocks moved, and never for the same stop reworded in its note (`lineOwed`). A line written before has none of the three, and is not said
-again to add them. **The daemon is its
-one writer**: its tick appends a line only where what it judged is not what the feed said last, and a run
+again to add them. **The daemon
+writes it**, but for a proposal's lines, which the Proposal door writes: its tick appends a line only where what it judged is not what the feed said last, and a run
 whose record is gone (`wf rm`) gets one `removed`. `up`, once it holds the store, appends one line of its
 own — its pid and `word: "daemon started"`, `reason: "DaemonStarted"`, and how the daemon before it ended:
 `first daemon on this store`, `last stopped at <time>`, or `last gone without a stop: took … over from pid …`
@@ -141,7 +141,13 @@ its controller writes to its status turns True, its note the condition's message
 when it turns back, both `Normal` and the tick's. A word that stands per factory, compared by its reason alone (`conflictsDue`): the pass
 reads each templated factory's condition (`conflictsNow`), so a reworded message is no line, and a factory never said pending is never
 said settled. The first is one of Nemia's selectors (`reason=ConflictsPending`); `nemia watch -l kind=Factory` follows both, and the api
-sends them as a `factory` event. **Nothing reads it to decide**: every pass still
+sends them as a `factory` event. A proposal has lines about itself too (`involved {kind: 'Proposal'}`, labelled with its factory and with the
+run, step and agent that proposed it): `awaiting approval` when it is filed, `approved` and `declined`, each naming who, `applied`, and, each a
+`Warning`, `not applied` with why and `approval lapsed`, when an agent's approval counts no more (`proposalNews`, `src/proposal/news.ts`, proved by
+`contracts/proposal-news.contract.ts`). One filed with its approval, as a save or a yes at a gate gives, is said approved and never waiting. The
+Proposal door writes each in the transaction that writes the proposal, so a move and its line are there together or not at all, and a
+restart says none again; a live reader finds it on its next beat of the table. A line that waits for a yes, or for the change to be proposed
+again, carries `waits: person`; `nemia watch -l kind=Proposal` follows them all, and the api sends them as a `proposal` event. **Nothing reads it to decide**: every pass still
 judges from the world, and a feed deleted by hand costs its history, never a decision.
 
 What a pass compares against is the feed itself, folded, not something it remembers: a daemon keeps
@@ -5650,7 +5656,8 @@ holding a concurrency slot forever.
 | `src/decide/decision.verb.ts` | a run's decision, the one read model of it (`decisionRead`, `runDecision`): objects' `RunDecision`, which `GET /api/runs/:runId/decision` serves and `wf decide` prints its screen off |
 | `src/runner.ts` | the package's root: each name it exports re-exported by name from the file that holds it, and nothing else |
 | `src/meter/meter.ts` | what a pass costs — pure: its phases (`PHASES`), its cost composed (`passCost`) and read off disk (`parsePassCost`), the passes of an interval (`addPass`, `summaryDue`), and the line `wf up` says once a minute and the breakdown `--stats` prints (`summaryLine`, `breakdownLines`) |
-| `src/feed/feed.ts` | the feed of what the tick judged — pure: the line, a run's, a daemon's (`startedLine`) or the store's (`storeOnce`, its pause put and lifted; `leftEndedLine`, a finished run's processes ended; `unkeptLine`, the keeper's beats failing), the fold of the lines and what a pass owes it (`foldFeed`, `feedChanges`), a line in words (`feedLineWords`), and a run's steps as the feed says them (`feedWords`); the file is `src/feed/feed.store.ts`'s |
+| `src/feed/feed.ts` | the feed of what the tick judged — pure: the line, a run's, a daemon's (`startedLine`) or the store's (`storeOnce`, its pause put and lifted; `leftEndedLine`, a finished run's processes ended; `unkeptLine`, the keeper's beats failing), the fold of the lines and what a pass owes it (`foldFeed`, `feedChanges`), a line in words (`src/feed/said.ts`), and a run's steps as the feed says them (`feedWords`); the file is `src/feed/feed.store.ts`'s |
+| `src/proposal/news.ts` | what the feed says of a proposal as it is filed or moved — pure: the reason and the wait (`proposalNews`) and its line (`proposalLine`) |
 | `src/watch/selector.ts` | the feed's selector grammar — pure: the keys a selector may name (`SELECTABLE_KEYS`, the labels and the five reserved, which no label may take: `labelKeysRefusal`), every malformed form refused by name (`selectorsRefusal`), the parse of checked text (`parseSelectors`), what a line offers a selector (`selectableOf`) and whether it is selected (`selects`) |
 | `src/cli/main.ts` | the verbs' table: `main`, which looks up the command in the table and runs it, or prints the help; and the runners of the commands the CLI runs itself (`RUNS`): `wf tick`, `wf up` and `wf watch` — with its liveness (`livenessLines`) — and `wf rm` and `wf prune` |
 | `src/controller/run.verb.ts`, `factory.verb.ts`, `program.verb.ts`, `nemia.verb.ts`, `subscription.verb.ts` | the controllers, one loop and its pace per kind they own (`runController`, `factoryController`, `programController`, `nemiaController`, `subscriptionController`), each calling the pass that stays in its kind's folder; started by `up`, listed in `docs/architecture.md`, *The controllers* |

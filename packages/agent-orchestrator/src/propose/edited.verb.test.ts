@@ -51,8 +51,8 @@ const TREE: Readonly<Record<string, string>> = {
   'home/.claude/skills/ship/SKILL.md': '---\nname: ship\ndescription: Ship.\n---\nShip it.\n',
 };
 
-/** A factory `name` made from a template, holding `TREE`; its tree's folder. */
-function factory(name: string) {
+/** A factory `name` made from a template, holding `TREE`, `texts` in place of its own; its tree's folder. */
+function factory(name: string, texts: Readonly<Record<string, string>> = {}) {
   const repo = scratch(`wf-edited-repo-${name}-`);
   plantFactory(
     ROOT,
@@ -60,7 +60,7 @@ function factory(name: string) {
     JSON.stringify({ volumes: [{ path: repo, readOnly: false }], template: { source: '/t/team', version: '0.1.0', params: {} } }),
   );
   const tree = path.join(ROOT, 'factories', name, 'tree');
-  for (const [file, text] of Object.entries(TREE)) {
+  for (const [file, text] of Object.entries({ ...TREE, ...texts })) {
     fs.mkdirSync(path.dirname(path.join(tree, file)), { recursive: true });
     fs.writeFileSync(path.join(tree, file), text);
   }
@@ -138,6 +138,19 @@ describe('MADE: the proposal holds the whole object its edits make', () => {
     assert.match(page, /^owner: ops$/m);
   });
 
+  test('needs that do not read, and a line beside them, are taken out of the page once applied', async () => {
+    const tree = factory('mended', {
+      'workflows/dev/WORKFLOW.md': '---\ndescription: Plan.\nneeds:\n  - name: tool\nowner: ops\n---\n# dev\n',
+    });
+    const { made } = await stored('mended', 'Workflow', 'dev', [
+      { old: 'needs:\n  - name: tool\n', new: '' },
+      { old: '# dev\n', new: '' },
+    ]);
+    const done = await run(approveProgram(OWNER, 'mended', made.metadata.name, PLACE));
+    assert.equal(done.status.phase, 'applied', done.status.message);
+    assert.equal(fs.readFileSync(path.join(tree, 'workflows/dev/WORKFLOW.md'), 'utf8'), '---\ndescription: Plan.\nowner: ops\n---\n');
+  });
+
   test.for([
     ['a script beside a workflow', 'Workflow', 'dev', { file: 'judge.sh', old: 'judged', new: 'passed' }, 'workflows/dev/judge.sh'],
     ["an agent's instructions", 'Agent', 'drafter', { old: 'You draft.', new: 'You draft once.' }, 'workflows/agents/drafter.md'],
@@ -199,6 +212,48 @@ describe('REFUSED: naming what to change, with nothing proposed', () => {
     await refusedAs(named, tree, await edited(named, kind, name, [edit]), 'Invalid', at(`${kind}/${name}`, field), 'FieldValueInvalid');
   });
 
+  test.for([
+    ['broken YAML mended above keys no spec carries', 'description: [Plan\nowner: ops', [{ old: '[Plan', new: 'Plan' }], 'edits'],
+    [
+      'a key no spec carries, changed as a page one edit broke is mended',
+      'description: Plan.\nowner: ops',
+      [
+        { old: 'Plan.', new: '[Plan' },
+        { old: '[Plan\nowner: ops', new: 'Plan again.\nowner: us' },
+      ],
+      'edits',
+    ],
+    [
+      'a setting that does not read, taken out beside another change',
+      'description: Plan.\nsettings:\n  pace: fast',
+      [
+        { old: 'settings:\n  pace: fast\n', new: '' },
+        { old: '# dev', new: '# plan' },
+      ],
+      'edits',
+    ],
+    [
+      'a comment alone, on a page that does not read',
+      'description: Plan.\nneeds:\n  - name: tool # why',
+      [{ old: '# why', new: '# why not' }],
+      'edits[0]',
+    ],
+  ] as const)('%s', async ([, head, edits, field], { task }) => {
+    const named = `page-${task.id.replace(/[^a-z0-9]+/gi, '-')}`;
+    const tree = factory(named, { 'workflows/dev/WORKFLOW.md': `---\n${head}\n---\n# dev\n` });
+    await refusedAs(named, tree, await edited(named, 'Workflow', 'dev', edits), 'Invalid', at('Workflow/dev', field), 'FieldValueInvalid');
+  });
+
+  test('an agent that no longer reads, in words that name no file of the tree', async () => {
+    factory('unread');
+    const refusal = await refusalOf(
+      'unread',
+      await edited('unread', 'Agent', 'drafter', [{ old: 'harness: claude', new: 'harness: claude\ncolour: red' }]),
+    );
+    assert.deepEqual(refusal.details?.causes, [{ reason: 'FieldValueInvalid', field: at('Agent/drafter', 'edits') }]);
+    assert.equal(refusal.message.includes('drafter.md'), false, refusal.message);
+  });
+
   test('edits beside a spec, under another verb, none given, or with no version', async () => {
     const tree = factory('shaped');
     const sound = await edited('shaped', 'Workflow', 'dev', [FIRST]);
@@ -225,7 +280,11 @@ describe('REFUSED: naming what to change, with nothing proposed', () => {
 
 /** The refusal of `object` proposed in `factoryName`. */
 const refusalOf = async (factoryName: string, object: ProposedChange) =>
-  (await run(Effect.flip(proposing(factoryName, object)))) as { readonly _tag: string; readonly details?: StatusDetails };
+  (await run(Effect.flip(proposing(factoryName, object)))) as {
+    readonly _tag: string;
+    readonly message: string;
+    readonly details?: StatusDetails;
+  };
 
 /** The words of every text in the folder `dir`. */
 const wordsIn = (dir: string) =>

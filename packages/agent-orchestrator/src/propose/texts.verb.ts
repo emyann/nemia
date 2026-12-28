@@ -6,13 +6,14 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { Effect } from 'effect';
 import type { EditableKind } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { AgentName, SkillName } from '../agents/agents.model.ts';
 import { CLAUDE_CODE_IGNORED, parseAgent, skillTurnCost } from '../agents/agents.ts';
 import { BESIDE } from '../agents/beside/beside.ts';
-import { isMarkdown, pageSettings, workflowPageParts } from '../folder/folder.ts';
+import { isMarkdown, pageSettings, pageSettingsListed, workflowPageParts } from '../folder/folder.ts';
 import { workflowDirAt } from '../folder/folder.store.ts';
 import { needsDeclaredIn } from '../folder/needs.model.ts';
 import { frontmatterKey } from '../former/former.ts';
@@ -136,20 +137,53 @@ export function specOfTexts(kind: EditableKind, name: string, definition: Defini
   }
 }
 
+/** What `text` says, its frontmatter's keys and its body, or undefined where its frontmatter does not read. */
+const said = (text: string) => {
+  try {
+    return fileParts('the text', text);
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Whether two texts say the same, a comment or a layout of the frontmatter apart; never where either's frontmatter does not read.
+ * @param was The one text.
+ * @param is The other.
+ */
+export const saysSame = (was: string, is: string) => {
+  const before = said(was);
+  return before !== undefined && isDeepStrictEqual(before, said(is));
+};
+
+/**
+ * Whether a write keeps the settings a workflow's page declares now over those `is` declares: the ones that read are the same on both, so
+ * the write leaves the page's own, and one that does not read was added or taken out.
+ * @param was The page's text as it is now.
+ * @param is The page's text as it is to be.
+ */
+export const settingsUnkept = (was: string, is: string) => {
+  const [before, after] = [workflowPageParts(was).settings, workflowPageParts(is).settings];
+  return isDeepStrictEqual(pageSettingsListed(before), pageSettingsListed(after)) && !isDeepStrictEqual(namesIn(before), namesIn(after));
+};
+
+/** The names a page's `settings:` declares, whether or not each reads. */
+const namesIn = (settings: unknown) => (typeof settings === 'object' && settings !== null ? Object.keys(settings) : []);
+
 /** The keys of a SKILL.md's frontmatter a Skill's spec carries. */
 const SKILL_KEYS: ReadonlySet<string> = new Set([...PICKED, 'preload']);
 
 /**
  * The frontmatter keys of a definition's page its spec does not carry, with their values: a write by the spec never says one, so an edit
- * that changes one would be lost. None for any other text, whose every word its spec carries.
+ * that changes one would be lost. None of a page whose frontmatter does not read, as a write finds none there to keep.
  * @param kind The kind of the definition.
- * @param page The page's text, one that reads.
+ * @param page The page's text.
  */
 export function keysUncarried(kind: EditableKind, page: string) {
   const kept = (key: string) => (kind === 'Skill' ? !SKILL_KEYS.has(key) : CLAUDE_CODE_IGNORED.includes(key));
   const others =
     kind === 'Workflow'
       ? workflowPageParts(page).others
-      : Object.fromEntries(Object.entries(fileParts(kind, page).keys).filter(([key]) => kept(key)));
+      : Object.fromEntries(Object.entries(said(page)?.keys ?? {}).filter(([key]) => kept(key)));
   return others satisfies Readonly<Record<string, unknown>> as Readonly<Record<string, unknown>>;
 }

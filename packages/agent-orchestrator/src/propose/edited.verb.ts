@@ -19,10 +19,11 @@ import {
 import type { EditRefusal } from '../../contracts/definition-edit.contract.ts';
 import { readAgainFixes } from '../fixes/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
+import { AGENTS_FOLDER } from '../step/step.ts';
 import { tried } from '../runtime-client.ts';
 import { currentOf, thereRefusal, type ProposalPlace } from './current.verb.ts';
 import { textEdited, textNamed } from './edit.ts';
-import { keysUncarried, specOfTexts, textsNow, type DefinitionTexts } from './texts.verb.ts';
+import { keysUncarried, saysSame, settingsUnkept, specOfTexts, textsNow, type DefinitionTexts } from './texts.verb.ts';
 
 /** The most of an edit's old words a refusal quotes. */
 const QUOTED = 80;
@@ -114,6 +115,13 @@ const lostKey = (kind: EditableKind, was: string, is: string) => {
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].find((key) => !isDeepStrictEqual(before[key], after[key]));
 };
 
+/** The text of a definition's page, empty where it has none. */
+const pageOf = ({ texts }: DefinitionTexts) => texts[textNamed(texts, {})]?.text ?? '';
+
+/** The first key of the page `is` a write of the spec over `was`, the page there now, would not leave as it says; none where all are. */
+const lostKeyOf = (kind: EditableKind, was: string, is: string) =>
+  lostKey(kind, was, is) ?? (kind === 'Workflow' && settingsUnkept(was, is) ? 'settings' : undefined);
+
 /** `now` with `edit`, the `index`th of its object's, made. */
 const editMade = Effect.fnUntraced(function* (
   of: Edited & { kind: EditableKind },
@@ -132,8 +140,8 @@ const editMade = Effect.fnUntraced(function* (
   }
   const next = { ...now, texts: now.texts.map((text, i) => (i === at ? { ...held, text: made.text } : text)) } satisfies DefinitionTexts;
   const [was, is] = [yield* reading(of.kind, of.name, now, at), yield* reading(of.kind, of.name, next, at)];
-  if (was === undefined || is === undefined) return next;
-  const lost = edit.step === undefined && edit.file === undefined ? lostKey(of.kind, held.text, made.text) : undefined;
+  const read = was !== undefined && is !== undefined;
+  const lost = read && edit.step === undefined && edit.file === undefined ? lostKey(of.kind, held.text, made.text) : undefined;
   if (lost !== undefined)
     return yield* Effect.fail(
       refused(
@@ -143,7 +151,7 @@ const editMade = Effect.fnUntraced(function* (
         `it changes \`${lost}\`, which a proposal of a ${of.kind} does not carry: take that out of the edit.`,
       ),
     );
-  if (isDeepStrictEqual(was, is))
+  if (read ? isDeepStrictEqual(was, is) : saysSame(held.text, made.text))
     return yield* Effect.fail(
       refused(
         of,
@@ -155,7 +163,7 @@ const editMade = Effect.fnUntraced(function* (
   return next;
 });
 
-/** Each part of a Workflow's page `was` has and `is` has not, given explicitly empty: a write keeps a part it is not given. */
+/** Each part of its page a Workflow's spec `was`, served now, has and `is` has not, given empty: a write keeps a part it is not given. */
 const emptied = (was: object, is: object) =>
   Object.fromEntries(
     Object.entries({ description: null, needs: [], takes: [], handsBack: [], settings: [], body: null }).filter(
@@ -175,18 +183,37 @@ const objectWhole = Effect.fnUntraced(function* (place: ProposalPlace, factory: 
     );
   const shape = shapeRefusal(of, object, edits);
   if (shape !== undefined) return yield* Effect.fail(shape);
-  const gone = thereRefusal(factory, object, 'update', yield* currentOf(place, factory, kind, name));
+  const current = yield* currentOf(place, factory, kind, name);
+  const gone = thereRefusal(factory, object, 'update', current);
   if (gone !== undefined) return yield* Effect.fail(gone);
   const now = yield* textsNow(place, factory, kind, name);
   let next = now;
   for (const [index, edit] of edits.entries()) next = yield* editMade({ ...of, kind }, next, edit, index);
-  const was = yield* Effect.result(tried(() => specOfTexts(kind, name, now)));
   const is = yield* tried(() => specOfTexts(kind, name, next)).pipe(
-    Effect.mapError((err) => refused(of, 'edits', 'FieldValueInvalid', `with its edits made it does not read: ${err.message}`)),
+    Effect.mapError((err) =>
+      refused(
+        of,
+        'edits',
+        'FieldValueInvalid',
+        `with its edits made it does not read: ${err.message.replaceAll(`${AGENTS_FOLDER}/${name}.md`, 'its page')}`,
+      ),
+    ),
   );
-  if (Result.isSuccess(was) && isDeepStrictEqual(was.success, is))
-    return yield* Effect.fail(refused(of, 'edits', 'FieldValueInvalid', 'its edits undo one another, and change nothing: leave it out.'));
-  const spec = kind === 'Workflow' && Result.isSuccess(was) ? { ...is, ...emptied(was.success, is) } : is;
+  const lost = lostKeyOf(kind, pageOf(now), pageOf(next));
+  if (lost !== undefined)
+    return yield* Effect.fail(
+      refused(
+        of,
+        'edits',
+        'FieldValueInvalid',
+        `applied, its page would not hold \`${lost}\` as its edits leave it, since a proposal of a ${kind} does not write it: make the edits without it, or ask the person to change that key in the file.`,
+      ),
+    );
+  if (isDeepStrictEqual(current.spec, is))
+    return yield* Effect.fail(
+      refused(of, 'edits', 'FieldValueInvalid', 'with its edits made it reads as it does now, so they change nothing: leave it out.'),
+    );
+  const spec = kind === 'Workflow' ? { ...is, ...emptied(Object(current.spec), is) } : is;
   return { ...object, spec } satisfies ProposedObject;
 });
 

@@ -18,8 +18,10 @@ import { HeadingUnder } from './headingUnder.ts';
 import { RollingCount } from './RollingCount.tsx';
 
 /** One hairline between it and each neighbour: the one it follows draws it where that one is asked too. */
-const PARTED =
-  'border-outline-variant not-first:border-t not-first:pt-5 not-last:border-b not-last:pb-5 [[data-asked]+&]:border-t-0 [[data-asked]+&]:pt-2 @3xl/view:[[data-asked]+&]:pt-0';
+const PARTED = cn(
+  'border-outline-variant not-first:mt-2 not-first:border-t not-first:pt-5 not-last:mb-2 not-last:border-b not-last:pb-5',
+  '[[data-asked]+&]:mt-0 [[data-asked]+&]:border-t-0 [[data-asked]+&]:pt-0 @3xl/view:not-first:mt-0 @3xl/view:not-last:mb-0',
+);
 
 /** How many of the files are left to answer. */
 const leftOf = (owed: OwedFiles, { data }: ViewContext) => filesLeft(owed.items, answersStanding(data.judged)).length;

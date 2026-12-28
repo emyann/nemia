@@ -2492,7 +2492,7 @@ and wants it counted has a join of its own. Where the join stands is `partsJoine
 Each part is served with its run's `phase` as the join last read it and `needsYou`, whether a person is asked: by the join about a part
 that is stopped, or by the part's own run. A stopped part carries its own `blocker`, why it stopped and its fixes (`partStops`,
 `src/step-stop/step-stop.verb.ts`): commands their handlers take as the join last read the part, cancelling this run the last of them. The
-blocker of a part missing from the store then says in words, with no command, to start its work again. A part that starts work moves its `phase`, which wakes the run that joins it.
+blocker of a part missing from the store then says in words, with no command, to start the work again. A part that starts work moves its `phase`, which wakes the run that joins it.
 
 A run whose parts are not over is a state of its own in the list (`onParts`, which a person reads as joining): not among what waits on you, nor among the runs at work. Its clock
 counts that time as rest; only while a part is stopped is it the person's time, from when the join turned to them.

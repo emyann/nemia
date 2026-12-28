@@ -1,8 +1,8 @@
 /**
- * The four decisions of the producer (`contracts/produce.contract.ts`): what becomes of a story, why a drawn cell fails the build,
- * which caps of the artifact a build passed, and what became of one path against the last build.
+ * The five decisions of the producer (`contracts/produce.contract.ts`): what becomes of a story, why a drawn cell fails the build,
+ * which caps of the artifact a build passed, which it is close to, and what became of one path against the last build.
  */
-import type { Cap, CapsPassed, CellFaultOf, FileChangeOf, StoryFateOf } from '../contracts/produce.contract.ts';
+import type { Cap, CapsNear, CapsPassed, CellFaultOf, FileChangeOf, StoryFateOf } from '../contracts/produce.contract.ts';
 import { FILES_CAP, LEAST_DRAWN, MOST_COVERED, SCRIPT_CAP, STYLESHEET_CAP } from './limits.ts';
 
 /** A story tagged `network` is left out, then one tagged `overlay`; one that names MSW handlers and says neither is refused; else drawn. */
@@ -28,6 +28,18 @@ export const capsPassed: CapsPassed = (measured) => {
   if (measured.stylesheetBytes > STYLESHEET_CAP) passed.push('stylesheet');
   if (measured.files > FILES_CAP) passed.push('files');
   return passed;
+};
+
+/** Whether `held` is within `cap` with under a twentieth of the cap left. */
+const nearlyFull = (held: number, cap: number) => held <= cap && (cap - held) * 20 < cap;
+
+/** Each cap a build is within with under a twentieth of it left, so the next build to grow is told before it is refused. */
+export const capsNear: CapsNear = (measured) => {
+  const near: Cap[] = [];
+  if (nearlyFull(measured.scriptBytes, SCRIPT_CAP)) near.push('script');
+  if (nearlyFull(measured.stylesheetBytes, STYLESHEET_CAP)) near.push('stylesheet');
+  if (nearlyFull(measured.files, FILES_CAP)) near.push('files');
+  return near;
 };
 
 /** A path's change from its hash in the last build to its hash in this one, each undefined where that build holds none. */

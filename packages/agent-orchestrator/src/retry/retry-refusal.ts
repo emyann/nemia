@@ -167,7 +167,7 @@ export function retryRefusal(
   return refused;
 }
 
-/** Why a join is not tried again, naming the retry of each part whose run takes one (`tried`), in its place; undefined for any other step. */
+/** Why a join is not tried again, naming the retry of each part whose run takes one (`tried`) instead; undefined for any other step. */
 function joinRefusal(step: StepSpec, run: Pick<Run, 'steps'>) {
   if (!isJoin(step)) return undefined;
   const parts = (run.steps[step.name]?.join?.parts ?? [])

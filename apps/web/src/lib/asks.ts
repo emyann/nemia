@@ -225,11 +225,10 @@ const askedFacts = (run: Offerable, step: string, state: StepState) => ({
  * offered Continue all the same. A step that signed off blocked is offered its answer, with a raise of its cap where its next try is
  * refused without one (`raise`), and beside it the fixes the api serves of it. Any other is offered the fixes the api serves of it
  * (`blockingOf`), which are there only while the run takes them: a join, those of each stopped part, and never an answer. None for a step a
- * person's ask is sent of and not picked up: that is drawn sent (`sentAt`, lib/sent.ts). Nothing on a run called off, and nothing on a run a person
- * holds (the CLI's
- * `hold`): the package refuses every one of these verbs on it (`heldRefusal`), so an offer would be a button that fails. A run without
- * `holding` is taken for one nobody holds. A torn-down run that kept its files is offered what each step's own state waits for
- * (`askTaken`), since the api names no step of it as waiting: a new try cuts its worktree again.
+ * person's ask is sent of and not picked up: that is drawn sent (`sentAt`, lib/sent.ts). Nothing on a run called off, and nothing on a
+ * run a person holds (the CLI's `hold`): the package refuses every one of these verbs on it (`heldRefusal`), so an offer would be a
+ * button that fails. A run without `holding` is taken for one nobody holds. A torn-down run that kept its files is offered what each
+ * step's own state waits for (`askTaken`), since the api names no step of it as waiting: a new try cuts its worktree again.
  * @param run The run's detail: its steps, the steps waiting on you, when it was called off, whether it was torn down and who holds it.
  */
 export function offersOf(run: Offerable) {

@@ -86,8 +86,8 @@ export const waitKeysOf = (asks: readonly RunAsk[]) => asks.filter((ask) => ask.
 
 /**
  * Every line the run asks, top to bottom: what there is to decide about its result (`toDecide`), linked to its step where it is a
- * step's approval; then each step whose part asks, in the run's order, but the step the first line names already; then each ask that
- * is sent (`sentOf`), until the run picks it up. None on a run called off: nobody waits for an answer any more.
+ * step's approval; then each step whose part asks, in the run's order, but the step the first line names already and a join none of whose
+ * parts stopped, whose own words say how it stands; then each ask that is sent (`sentOf`), until the run picks it up. None on a run called off: nobody waits for an answer any more.
  * @param run The run's detail, the steps `askingStepsOf` names opened (`useStepsRead`).
  */
 export function runAsksOf(run: RunDetail) {
@@ -102,7 +102,7 @@ export function runAsksOf(run: RunDetail) {
   return [
     ...top,
     ...run.steps.flatMap((step) => {
-      if (step.name === decided || step.join || isSent(step.name)) return [] satisfies RunAsk[];
+      if (step.name === decided || (step.join && blockingOf(step).length === 0) || isSent(step.name)) return [] satisfies RunAsk[];
       const asks = asksOf(step, stepState(step, false, held), run.waitingOnYou.includes(step.name));
       return (asks === 'none' ? [] : [{ step: step.name, ...askOf(run, step, asks) }]) satisfies RunAsk[];
     }),

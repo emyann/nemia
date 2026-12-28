@@ -21,7 +21,7 @@ import {
 } from '../src/lib/asks.ts';
 import type { Blocker } from 'objects';
 import { sentAt } from '../src/lib/sent.ts';
-import type { Blocking } from '../src/lib/blocking.ts';
+import { stopsIn, type Blocking } from '../src/lib/blocking.ts';
 import type { RunToDecide } from '../src/lib/api/judged.ts';
 import type { RunDetail } from '../src/lib/runView.ts';
 import { coded, EXIT_1, UNFINISHED, type Word } from './run.fixture.ts';
@@ -466,6 +466,21 @@ describe('the blockers an offer carries', () => {
 
   test('a stop with a hint alone is offered, to read', () => {
     assert.deepEqual(blockingIn([check('turn', stops('turn', HINT).blocker)]), [['turn']]);
+  });
+
+  test('a join is offered the fixes of each of its stopped parts, each stop known apart, and never an answer', () => {
+    const part = (name: string, blocker?: Blocker) =>
+      ({ part: name, run: `r-${name}`, ...(blocker ? { blocker } : {}) }) as NonNullable<Step['join']>['parts'][number];
+    const parts = [part('api', STOPPED), part('web'), part('cli', STOPPED)];
+    const gather = { ...step('gather', 'succeeded · BLOCKED'), reason: 'AwaitingPart', join: { parts } } as unknown as Step;
+    assert.deepEqual(offersOf(run([gather], ['gather'])), [
+      {
+        step: 'gather',
+        case: 'fix',
+        blocking: ['api', 'cli'].map((name) => ({ check: null, part: name, try: null, blocker: STOPPED })),
+      },
+    ]);
+    assert.equal(new Set(stopsIn(gather).map((stop) => stop.key)).size, 2);
   });
 
   test('REFUSED: a check with no blocker offers nothing by itself', () => assert.deepEqual(blockingIn([check('turn')]), []));

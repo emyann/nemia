@@ -11,8 +11,11 @@ export const NAMESPACE = 'acme';
 /** The run every fix here is of, and its stopped step. */
 export const STOPPED = { run: 'add-the-search-4f2a', step: 'publish' } as const;
 
-/** `act` as the api serves it. */
-const served = (act: Act) => {
+/**
+ * `act` as the api serves it.
+ * @param act The command and its arguments.
+ */
+export const served = (act: Act) => {
   const one = actServed(ACT_WORDS, act, NAMESPACE);
   if (one === null) throw new Error(`no command serves ${act.command}`);
   return one;

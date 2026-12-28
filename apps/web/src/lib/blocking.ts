@@ -1,7 +1,7 @@
 /**
  * What stops a step now, or holds a run behind others: each `blocker` the api serves that can be acted on (`pressable`), of a step's
- * checks, of the step itself and of the stopped parts of a join, with the try it is of. The api says what a person may do about it; nothing here reads the check's
- * one-word move. Pure.
+ * checks, of the step itself and of the stopped parts of a join, with the try it is of. The api says what a person may do about it;
+ * nothing here reads the check's one-word move. Pure.
  */
 import type { Blocker } from 'objects';
 import type { RunDetail, StepView } from './runView.ts';
@@ -36,12 +36,12 @@ const checksOf = <C>({ check, checks }: { readonly check?: C | null | undefined;
  */
 export const blockingOf = (step: Checked) =>
   [
-    ...checksOf(step).map((check) => ({ by: { check: check.name as string | null }, of: check })),
+    ...checksOf(step).map((check) => ({ by: { check: check.name }, of: check })),
     { by: { check: null }, of: step },
     ...(step.join?.parts ?? []).map((part) => ({ by: { check: null, part: part.part }, of: part })),
   ].flatMap(({ by, of }) => {
     const blocker = blockerOf(of);
-    return blocker?.pressable ? [{ ...by, try: step.current?.try ?? null, blocker } satisfies Blocking as Blocking] : [];
+    return blocker?.pressable ? [{ ...by, try: step.current?.try ?? null, blocker } satisfies Blocking] : [];
   });
 
 /** A blocker as a page draws and presses it: what it is known by from a read of the run to the next, and what blocks. */

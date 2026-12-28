@@ -206,7 +206,13 @@ describe('a waiting step’s line of the feed says what blocks it, each reason w
     const start = Date.parse(START);
     assert.deepEqual(blockersSaid(run, waitsOnCi(), new Map(), start + 3_600_000, []), [{ reason: 'Queued', message: SAID }]);
     assert.deepEqual(blockersSaid(run, waitsOnCi(), new Map(), start + 60_000, []), []);
-    const [silent] = blockersSaid(runOf({ conditions: { ci: condition('Unknown', { message: '' }) } }), waitsOnCi(), new Map(), start * 2, []);
+    const [silent] = blockersSaid(
+      runOf({ conditions: { ci: condition('Unknown', { message: '' }) } }),
+      waitsOnCi(),
+      new Map(),
+      start * 2,
+      [],
+    );
     assert.match(silent?.message ?? '', /\bci\b/);
   });
   test('a condition written False names the same fix before its check’s task ends and after, under a policy on its exit', () => {

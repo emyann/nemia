@@ -297,20 +297,23 @@ for (const { how, said, reason, retries } of [
     });
     s.test('its line of the feed says why, with the first fix by its name', () => {
       const line = readFeed(ROOT)
-        .lines.filter((l) => l.run === id && l.step === 'gather')
+        .lines.filter((l) => 'step' in l && l.run === id && l.step === 'gather')
         .at(-1);
       assert.deepEqual(
         line?.blockers?.map((b) => [b.reason, b.remedy]),
         [[reason, retries.length ? 'Try the failed run again' : 'Go on without it']],
       );
     });
-    s.test('REFUSED: the join itself is not tried again, and the refusal names a retry only where the part takes one, by its step', async () => {
-      const named = [...(await joinRetried(id)).matchAll(/nemia retry (\S+) ([\w-]+)/g)].map(([, run, step]) => [run, step]);
-      assert.deepEqual(
-        named,
-        retries.map((step) => [stopped, step]),
-      );
-    });
+    s.test(
+      'REFUSED: the join itself is not tried again, and the refusal names a retry only where the part takes one, by its step',
+      async () => {
+        const named = [...(await joinRetried(id)).matchAll(/nemia retry (\S+) ([\w-]+)/g)].map(([, run, step]) => [run, step]);
+        assert.deepEqual(
+          named,
+          retries.map((step) => [stopped, step]),
+        );
+      },
+    );
     s.test('released by its fix, it goes on once the others are done, and the step after is told how that part ended', async () => {
       await press(id, 'first', `nemia release ${stopped}`);
       await tick();

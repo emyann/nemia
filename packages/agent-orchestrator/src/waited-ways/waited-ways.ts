@@ -68,7 +68,7 @@ function remedyOf(way: WaitedWay, w: Waited, waiter: Waiter) {
     lift: { name: 'Lift the hold', act: { command: 'hold', args: { ...ofRun(waiter.id), off: { value: true } } } },
     cancel: {
       name: w.part === undefined ? 'Cancel this run' : 'Cancel this run; its other parts keep running',
-       act: { command: 'cancel', args: ofRun(waiter.id) },
+      act: { command: 'cancel', args: ofRun(waiter.id) },
     },
   };
   const { name, act } = acts[way];

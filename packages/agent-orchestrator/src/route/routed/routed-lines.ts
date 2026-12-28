@@ -155,10 +155,10 @@ function rowOf(step: StepSpec, steps: readonly StepSpec[], run: Run, word: StepS
   if (step.routes === undefined) return undefined;
   const settled = steps.some((s) => s.after.includes(step.name) && Boolean(run.steps[s.name]?.taskId || run.steps[s.name]?.sent));
   const offer = settled ? {} : { note: `route it by hand: ${routeLine(run, step)}` };
+  if (reads.said?.kind === 'proposes') return { besides: `proposes ${reads.said.route}` };
   if (record?.taskId) return filedRow(step, run, word, reads, offer);
   if (stepMeaningOf(word).closeoutRefused)
     return { message: 'unsigned: its table answers no route', ...codedStep(REASON_OF.unsigned), ...offer };
-  if (reads.said?.kind === 'proposes') return { besides: `proposes ${reads.said.route}` };
   const route = reads.routeOf(step);
   if (route === undefined) return undefined;
   return { message: `routed: ${route}`, ...codedStep(REASON_OF[word]), ...offer };

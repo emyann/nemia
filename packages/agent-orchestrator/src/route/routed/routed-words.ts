@@ -45,12 +45,16 @@ function tableRead(
   return (pick.kind === 'route' ? { kind: 'route', route: pick.route, by: 'table' } : pick) satisfies Answered;
 }
 
+/** Whether a judge has signed off and waits at its gate: its route is proposed, and nothing has taken it. */
+const judgeAtGate = (condition: StepSpec, wordOf: (step: string) => StepStatus) =>
+  condition.route?.kind === 'judge' && stepMeaningOf(wordOf(condition.name)).atGate;
+
 /**
  * The route a condition answered on the try it is on, and who said it — or `unsigned`, a table with no row for its producer's fact, or
  * `undefined` while nothing has answered. A person's word first (`nemia route`, its file composed onto the record as `by: 'person'` by
  * `runRecord`), then what the record holds for the try (`StepRecord.route`, which the tick copies once), then, for a table, the producer's
  * signed closeout looked up in it (`tableRoute`), and for a judge or a script its own signed closeout's `route` (a script's answer file is
- * read as its closeout, `scriptCloseouts` in route.store.ts). Pure.
+ * read as its closeout, `scriptCloseouts` in route.store.ts), a judge's read at its gate too, where it is the route it proposes. Pure.
  *
  * @param condition The condition read: its routes and its eval.
  * @param run The run whose record holds a route kept for the try, a person's included.
@@ -74,7 +78,7 @@ export function answeredRoute(
   if (by?.kind === 'table')
     return (tableRead(by, routes, closeoutOf, wordOf, steps) ??
       (keeps ? { kind: 'route', route: kept.route, by: kept.by } : undefined)) satisfies Answered | undefined;
-  if (by !== undefined && satisfiesAfter(wordOf(condition.name))) {
+  if (by !== undefined && (satisfiesAfter(wordOf(condition.name)) || judgeAtGate(condition, wordOf))) {
     const route = closeoutOf(condition.name)?.output?.route;
     return (typeof route === 'string' && routes.includes(route) ? { kind: 'route', route, by: by.kind } : undefined) satisfies
       | Answered
@@ -138,7 +142,8 @@ const behindRoleGate = (step: StepSpec, steps: readonly StepSpec[], run: Run, wo
 /**
  * The route a condition's answer (`answeredRoute`) sends the run down on this pass: what starts the nodes on it and skips those off it.
  * Undefined where the condition has answered none, and while a gate that names a role holds it, its own or one before it: until a holder
- * approves, its answer starts nothing and skips nothing, since a join behind a branch skipped would start past the gate.
+ * approves, its answer starts nothing and skips nothing, since a join behind a branch skipped would start past the gate. A judge at its
+ * gate is held the same way, whether or not the gate names a role.
  * @param condition The condition read: its routes and its eval.
  * @param run The run whose record holds a route kept for the try, and the approvals given.
  * @param closeoutOf How each step signed off, or undefined where it has not.
@@ -153,7 +158,7 @@ export function routeTaken(
   steps: readonly StepSpec[],
 ) {
   const answer = answeredRoute(condition, run, closeoutOf, wordOf, steps);
-  if (answer?.kind !== 'route') return undefined;
+  if (answer?.kind !== 'route' || judgeAtGate(condition, wordOf)) return undefined;
   const skipped = stepMeaningOf(wordOf(condition.name)).follows === 'passes';
   return !skipped && (roleGateOpen(condition, run) || behindRoleGate(condition, steps, run, wordOf)) ? undefined : answer.route;
 }
@@ -197,8 +202,7 @@ export const personRouted = (step: StepSpec, run: Run) => {
  */
 function filedWord(step: StepSpec, run: Run, closeoutOf: (step: string) => Closeout | undefined, wordOf: (step: string) => StepStatus) {
   if (step.routes !== undefined && personRouted(step, run) && !roleGateOpen(step, run)) return 'unverified';
-  const meaning = stepMeaningOf(wordOf(step.name));
-  const signed = meaning.onItsWord || (step.route?.kind === 'judge' && meaning.atGate);
+  const signed = stepMeaningOf(wordOf(step.name)).onItsWord || judgeAtGate(step, wordOf);
   if ((step.route?.kind !== 'script' && step.route?.kind !== 'judge') || !signed) return undefined;
   return answeredRoute(step, run, closeoutOf, wordOf, [])?.kind === 'route' ? undefined : 'unsigned';
 }

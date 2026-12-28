@@ -2584,6 +2584,7 @@ function seedFiles() {
     'shot.png': PNG,
     'notes.txt': 'It rendered.\n',
     'trace.zip': 'PK',
+    'check.stdout': '12 passed\n',
     'sub/deep.png': PNG,
     /** Markup that would run on the board's origin opened as a page: served sandboxed, and the HTML as text. The page is not named. */
     'diagram.svg': SVG,
@@ -2613,6 +2614,7 @@ function seedFiles() {
     '..shot.png',
     'gone.png',
     'out/outside.png',
+    'check.stdout',
   ].map((name) => path.join(dir, name));
   named[4] = `${dir}/../outside.png`;
   settledTask('t-52-shoot', { ...done, artifacts: [...named, 'RESPONSE.md', '/etc/hosts'] });
@@ -2655,6 +2657,7 @@ describe("a step's files: a closeout's files with where they are served, each se
           { path: named[7], relativePath: '..shot.png' },
           { path: named[8], relativePath: 'gone.png' },
           { path: named[9], relativePath: path.join('out', 'outside.png') },
+          served('check.stdout', 'text', 10),
           { path: 'RESPONSE.md', relativePath: 'RESPONSE.md' },
           { path: '/etc/hosts' },
         ],
@@ -2684,6 +2687,12 @@ describe("a step's files: a closeout's files with where they are served, each se
       assert.deepEqual(
         [text.status, text.headers.get('content-type'), text.headers.get('cache-control'), await text.text()],
         [200, 'text/plain; charset=utf-8', 'no-store', 'It rendered.\n'],
+      );
+      const printed = await app.request(`${base}/check.stdout`);
+      assert.deepEqual(
+        [printed.status, printed.headers.get('content-type'), await printed.text()],
+        [200, 'text/plain; charset=utf-8', '12 passed\n'],
+        'what a command printed is served as text',
       );
       assert.equal((await app.request(`${base}/trace.zip`)).headers.get('content-type'), 'application/octet-stream');
 
@@ -2761,7 +2770,7 @@ describe("a step's files: a closeout's files with where they are served, each se
           [
             ...[0, 1, 2, 3].map(prunedOf),
             { path: named[4] },
-            ...[5, 6, 7, 8, 9].map(prunedOf),
+            ...[5, 6, 7, 8, 9, 10].map(prunedOf),
             { path: 'RESPONSE.md', relativePath: 'RESPONSE.md' },
             { path: '/etc/hosts' },
           ],

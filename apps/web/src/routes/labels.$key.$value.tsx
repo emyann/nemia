@@ -19,7 +19,7 @@ type Bucket = 'waiting' | 'running' | 'needs a person' | 'succeeded' | 'failed' 
 
 const BUCKETS: ReadonlyArray<{ bucket: Bucket; hue: Hue }> = [
   { bucket: 'waiting', hue: 'grey' },
-  { bucket: 'running', hue: 'alive' },
+  { bucket: 'running', hue: 'grey' },
   { bucket: 'needs a person', hue: 'yours' },
   { bucket: 'succeeded', hue: 'sage' },
   { bucket: 'failed', hue: 'failure' },

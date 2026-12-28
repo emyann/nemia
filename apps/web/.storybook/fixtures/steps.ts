@@ -352,6 +352,7 @@ export const waitNode = (
   const checks = written ? WAITS.map((name) => conditionCheck(name, written[name] ?? null, said?.[name])) : null;
   return {
     ...step,
+    ...(step.reason === 'Checking' ? { checking: 'condition' as const } : {}),
     name: 'land',
     spec: {
       after: ['review'],

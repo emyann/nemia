@@ -3,7 +3,7 @@
 # Never edit this file: edit the project's DESIGN.md and regenerate.
 version: alpha
 name: Nemia, Graphite and Yellow
-description: Nemia's board between two cyberpunks — a graphite night, nearly black and nine tenths neutral, where acid yellow is your move (what waits on a person, and the one filled action of a view), selection and state are plain ink, and three more meanings carry the only other hues (violet for what is alive, red for what failed, grey for what is at rest), data such as a cost being plain ink until it becomes a state, and on it the printed labels of a retro spec sheet with black ink, every card and label under a fine grain.
+description: Nemia's board between two cyberpunks — a graphite night, nearly black and nine tenths neutral, where acid yellow is your move (what waits on a person, and the one filled action of a view), selection and state are plain ink, and three more meanings carry the only other hues (violet for what of ours is running, red for what failed, grey for what is at rest), data such as a cost being plain ink until it becomes a state, and on it the printed labels of a retro spec sheet with black ink, every card and label under a fine grain.
 scheme: dark
 colors:
   seed: "#f5e61a"
@@ -169,8 +169,8 @@ rounded:
 
 Two cyberpunks, blended. From the night-city one: a ground that is nearly
 black, a graphite with no cast, frames with a cut corner and a hairline,
-acid yellow on your move and on nothing else, a violet on whatever is
-alive, and plain ink for everything a person only selects or reads. From the retro
+acid yellow on your move and on nothing else, a violet on whatever
+of ours is running, and plain ink for everything a person only selects or reads. From the retro
 one: the printed label. An instrument is a flat matte tile, grey,
 or red or yellow when it says so, with black ink, a wide machine lettering and a boxed readout, as
 stuck on the equipment by whoever built it. Cards and labels carry a fine
@@ -396,7 +396,7 @@ the colour, the ink on it, a container, and the ink on that.
 | Meaning | Says | Dark | Light |
 | :--- | :--- | :--- | :--- |
 | `yours` | it waits on a person | `#f5e61a`, ink `#141300`; container `#4d4800`, ink `#f5e61b` | `#676000`, ink `#ffffff`; container `#f5e61b`, ink `#4d4800` |
-| `alive` | a session is at work | `#c4a8ff`, ink `#0c1416`; container `#45218a`, ink `#e9ddff` | `#7732d9`, ink `#ffffff`; container `#ecdcff`, ink `#5e00c1` |
+| `alive` | a session, or a check's command, runs on this machine | `#c4a8ff`, ink `#0c1416`; container `#45218a`, ink `#e9ddff` | `#7732d9`, ink `#ffffff`; container `#ecdcff`, ink `#5e00c1` |
 | `failure` | it failed | `#ff7676`, ink `#2a0506`; container `#92011a`, ink `#ffdad8` | `#b5242f`, ink `#ffffff`; container `#ffdad8`, ink `#92011a` |
 | `rest` | it is over, or only counted | `#a9aaa8`, ink `#0d0d0d` | `#2f3031`, ink `#f2f0f1` |
 
@@ -419,7 +419,12 @@ same: plain ink, and `failure` from 90% of its limit, which it then names.
   gate, the edge of a card that waits) and the one filled action of a
   view. A waiting part is told from an action by its form: a tag, a count
   or an edge is never pressed, and a button always is.
-- **Alive** is violet, and says alive and nothing else: a session at work,
+- **Alive** is violet, and says one thing: a session or a check's command
+  runs on this machine now, and what is drawn so says the memory it holds
+  wherever its row says figures and the machine measures them. Nothing of
+  ours runs while a check waits on a condition written elsewhere, or has not
+  started, so neither is violet: the first wears the waiting mark (*Glyphs
+  and marks*), the second is queued, at rest. It is on a session at work,
   the live step on a rail, a wire carrying live work. A link between runs
   is plain ink. Selection and focus are ink, never violet. The line under
   a page's name, lit in violet on every page today, says nothing and is
@@ -432,7 +437,7 @@ same: plain ink, and `failure` from 90% of its limit, which it then names.
 - **Failure** is kept for what failed, readable on every rung. A board
   where nothing failed does not show it.
 - **Rest** is the label's grey, with black ink, for what is at rest: a
-  count, a clock, a finished run. A step that is done, a check that runs
+  count, a clock, a finished run, a count of the runs in flight. A step that is done
   and a wait on another run are filled in sage, rest's own cool grey,
   its tint and not a fifth meaning, written beside the theme as the four
   are (`--meaning-sage`): `#9aa3ad`, ink `#0c0d0e` dark; `#6b6e72`, ink
@@ -820,6 +825,10 @@ lucide's icons and none of them.
   Control rung; open it is turned over, as the kit's selected parts are, `on-surface` under `background`. Two factories shown
   together with one initial take their first two letters. Its letters, 11 and 9 px on the small tile, are under the 13 px floor of
   *Sizes*: it is decoration, never read alone, as the factory's name always stands beside it or in its link's label.
+- **The waiting mark** is a step whose check waits on a condition written elsewhere (`half`, `markPaint`): its node's own
+  shape outlined in sage at 1.6, its left half filled in sage. It has no glow, no pulse and no growth, since nothing of ours runs. A
+  node drawn by two chevrons has no half to fill: its left one is sage at the full stroke, its right one a quiet hairline. Its chip is
+  outlined and says "waits on" and the condition.
 - **The at-work sign** is a square of 6 px in `alive`, the size of the kit's small badge, and does not move. It is square since only
   a sticker is rounded: it is the look's own mark, while a dot that shows a state elsewhere on the board is round by what it draws.
 - **Code in the file reader** takes the highlighter's light and dark themes (a token's colour is one of two variables, picked by the

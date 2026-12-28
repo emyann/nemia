@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test';
 import { runViewOf } from '@/lib/api/judged';
 import { nowOf } from '@/lib/runWords';
 import { Facts, PanelFoot, RunsWaiting } from './RunPanel';
-import { ASKED, IN_USE } from '../../../.storybook/fixtures/inUse';
+import { ASKED, inUseBy } from '../../../.storybook/fixtures/inUse';
 import { READS, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 
 /** The instant the stories' answer was read at. */
@@ -61,7 +61,11 @@ const MEASURED = {
   ...RUN('1sw7'),
   steps: RUN('1sw7').steps.map((step) =>
     step.name === nowOf(RUN('1sw7'))?.step
-      ? { ...step, ...IN_USE.within, filed: { ...step.filed, memory: ASKED } as typeof step.filed }
+      ? {
+          ...step,
+          ...inUseBy('within', step.taskId === null ? [] : [step.taskId]),
+          filed: { ...step.filed, memory: ASKED } as typeof step.filed,
+        }
       : step,
   ),
 };

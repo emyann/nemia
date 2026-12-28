@@ -13,7 +13,7 @@ export type { ChipTone } from '../../contracts/now-chip.contract.ts';
 
 /**
  * The chip's colour: yellow where the row waits on a person, whatever its step stands as; else violet at work, red where it failed,
- * outlined where it waits on a run, a run slot, a hold, its assignee or its turn, and grey at rest alone.
+ * outlined where it waits on a condition, a run, a run slot, a hold, its assignee or its turn, and grey at rest alone.
  * @param now Where the row's step stands, and whether the row waits on a person.
  */
 export const chipTone: ChipToneOf = (now: NowCase) => {
@@ -24,7 +24,7 @@ export const chipTone: ChipToneOf = (now: NowCase) => {
   return 'waits';
 };
 
-/** The states at work: a session, or its check. */
+/** The states at work: a session, or a command of its check, that runs on this machine. */
 const AT_WORK: ReadonlySet<StepState> = new Set(['working', 'checking']);
 
 /** The states of a step that failed. */
@@ -56,9 +56,10 @@ const ON: Record<WaitOn, NowStands> = {
 };
 
 /**
- * Where a row's step stands, as its chip reads it: at work, failed, at rest; held where a person holds the run and the step has not
- * started, or the hold stops it; a step that waits on a person's word in a run someone has in hand, assigned; a step not started by what
- * it waits on; and a step that waits on a person's word, still to come, whose chip `chipTone` draws yellow by the row's own wait.
+ * Where a row's step stands, as its chip reads it: at work, waiting on a condition, failed, at rest; held where a person holds the run and
+ * the step has not started, or the hold stops it; a step that waits on a person's word in a run someone has in hand, assigned; a step not
+ * started by what it waits on; and a step that waits on a person's word, still to come, whose chip `chipTone` draws yellow by the row's own
+ * wait.
  * @param state The step's state (`stepState`).
  * @param on What thing the step waits on, or null where it waits on none.
  * @param held Whether a person holds the run.
@@ -66,6 +67,7 @@ const ON: Record<WaitOn, NowStands> = {
  */
 export function nowStandsOf(state: StepState, on: WaitOn | null, held: boolean, assigned = false) {
   if (AT_WORK.has(state)) return 'atWork';
+  if (state === 'waiting-on-condition') return 'waitsOnACondition';
   if (FAILED.has(state)) return 'failed';
   if (state === 'held') return 'held';
   const notStarted = state === 'waiting' || state === 'waiting-for-slot';
@@ -77,7 +79,7 @@ export function nowStandsOf(state: StepState, on: WaitOn | null, held: boolean, 
 }
 
 /**
- * How each colour of the chip is drawn: the kit's tag in the variant and colour of its role, or, for a session at work, which the
+ * How each colour of the chip is drawn: the kit's tag in the variant and colour of its role, or, for a step at work, which the
  * theme has no role for, the look's tag in the meaning (`color: 'alive'`, `MeaningTag`).
  */
 export const CHIP_TAG: Record<ChipTone, { variant: 'tonal' | 'filled' | 'outlined'; color: 'neutral' | 'primary' | 'alive' | 'error' }> = {

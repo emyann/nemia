@@ -15,6 +15,7 @@ import { summary } from './run.fixture.ts';
 const STANDS: Record<StepState, NowStands> = {
   working: 'atWork',
   checking: 'atWork',
+  'waiting-on-condition': 'waitsOnACondition',
   failed: 'failed',
   'failed-check': 'toCome',
   unreadable: 'failed',

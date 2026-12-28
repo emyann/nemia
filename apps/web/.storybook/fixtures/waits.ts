@@ -68,7 +68,7 @@ export const lineAt = (state: WaitState) => {
 const codesAt = (state: WaitState) =>
   state === 'overdue'
     ? ({ phase: 'waiting', reason: 'AwaitingCondition', status: 'blocked', message: 'awaiting condition' } as const)
-    : ({ phase: 'running', reason: 'Checking', status: 'running', message: 'checking' } as const);
+    : ({ phase: 'running', reason: 'Checking', status: 'running', message: 'checking', checking: 'condition' } as const);
 
 /** A step that signed off and whose check waits on the condition at `state`, as its run's page has it. */
 export const waitingStep = (state: WaitState) => {
@@ -77,12 +77,15 @@ export const waitingStep = (state: WaitState) => {
   return { ...stepOf(CODES.checking, [tryOf(1, CODES.checking, true, null)]), ...codes, checks: [check], check };
 };
 
+/** `step` with nothing of it running: what its check's command held is gone, and so is what it was on. */
+const settled = ({ inUse: _, checking: __, ...step }: Run['status']['steps'][number]) => step;
+
 /** A run whose step waits on the condition at `state`, on a person where it is past the hour. */
 export const waitingRun = (state: WaitState) => {
   const run = TARGET_RUNS.lgll;
   const check = checkAt(state);
   const steps = run.status.steps.map((step) =>
-    step.reason === 'Checking' ? { ...step, ...codesAt(state), checks: [check], check } : step,
+    step.reason === 'Checking' ? { ...settled(step), ...codesAt(state), checks: [check], check } : step,
   );
   const yours = state === 'overdue' ? { waitingOnYou: ['land'], moving: false, state: 'waiting' as const } : {};
   return { ...run, status: { ...run.status, ...yours, steps } } satisfies Run;

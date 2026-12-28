@@ -17,6 +17,7 @@ import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
 import { durationWords } from './duration.ts';
 import { queuedWords } from './queued.ts';
 import { failedCheckOf, failedInputOf } from './failedCheck.ts';
+import type { Frozen } from './frozen.ts';
 import { awaitedNow, type Awaited } from './waitLine.ts';
 import { blockingOf, hasFix } from './blocking.ts';
 import { ANY_WAIT, NOW_WORDS, OPENS, PERSON, RUN_WAITS, stateWordsOf, type Wait as Waited } from './words.ts';
@@ -50,6 +51,7 @@ export const waitKindOf: Record<StepState, WaitKind | null> = {
   paused: null,
   'asks-in-session': null,
   checking: null,
+  'waiting-on-condition': null,
   verified: null,
   unverified: null,
   blocked: 'answer',
@@ -294,8 +296,8 @@ function sentWords(row: NowRow) {
 }
 
 /**
- * The words of a step that waits on no person, by where it stands: at work, what it is about where the api says so (`now`), being
- * checked, queued for room with why (`queuedWords`), a run
+ * The words of a step that waits on no person, by where it stands: at work, what it is about where the api says so (`now`), a
+ * command of its check that runs, the condition its check waits on (`railWord`), queued for room with why (`queuedWords`), a run
  * (`runWaitWords`), a join's count (`joinWords`), a run slot, a hold and the run it waits until (the first not released), a failure's or
  * a rest's rail word; still to come, what the run last sent (`sentWords`); and none at work. A condition it waits on is drawn apart
  * (`Now`'s `wait`).
@@ -303,7 +305,9 @@ function sentWords(row: NowRow) {
 function waitWords(row: NowRow, stands: NowStands, state: StepState, step: CodedStep) {
   const held = row.holding != null;
   const on = step.on;
-  if (stands === 'atWork') return step.now !== undefined ? [step.now] : state === 'checking' ? [PERSON.checking.rail] : [];
+  if (state === 'checking') return [PERSON.checking.rail];
+  if (stands === 'atWork') return step.now === undefined ? [] : [step.now];
+  if (stands === 'waitsOnACondition') return [railWord({ state, on, awaits: awaitsOf(step) }, held)];
   if (state === 'queued' && step.queuedFor) return [PERSON.queued.rail, queuedWords(step.queuedFor)];
   if (stands === 'held') return heldWords(row.holding);
   if (on === 'parts' && step.join) return joinWords(step.join);
@@ -370,9 +374,9 @@ const isPast = (state: StepState) => STEP_FACTS[state].stands === 'done' || STEP
 
 /**
  * Where among `states` stands the step a row draws: the one its wait on a person names; else the one a person's answer is
- * sent to and not picked up; else, where a join of it is open, the join on
- * which alone the run waits (`on: 'parts'`), or the step still at work or queued beside it; else the first the run is not past
- * (`isPast`). -1 for none.
+ * sent to and not picked up; else, where the run waits on no person, the first at work, so a row is violet whenever something of it runs;
+ * else, where a join of it is open, the join on which alone the run waits (`on: 'parts'`), or the step waiting on a condition, else the one
+ * queued, beside it; else the first the run is not past (`isPast`). -1 for none.
  * @param row The run's row: what it waits on, and the join of it that is open.
  * @param states Its steps, as the rail states them.
  * @param wait What it waits on a person for (`waitOf`), null where nothing does.
@@ -382,12 +386,13 @@ function drawnAt(row: NowRow, states: ReturnType<typeof railStates>, wait: Wait 
   if (named >= 0) return named;
   const sent = wait === null ? states.findIndex(({ state }) => state === 'answer-sent') : -1;
   if (sent >= 0) return sent;
+  const atWork = wait === null ? states.findIndex(({ state, on }) => nowStandsOf(state, on, false, false) === 'atWork') : -1;
+  if (atWork >= 0) return atWork;
   const join = wait === null ? namedAt(states, row.joining?.step) : -1;
-  const beside =
-    join < 0 || row.on === 'parts'
-      ? -1
-      : states.findIndex(({ state, on }) => state === 'queued' || nowStandsOf(state, on, false, false) === 'atWork');
-  if (beside >= 0) return beside;
+  const first = (of: StepState) => states.findIndex(({ state }) => state === of);
+  const beside = join < 0 || row.on === 'parts' ? [] : [first('waiting-on-condition'), first('queued')];
+  const drawn = beside.find((at) => at >= 0);
+  if (drawn !== undefined) return drawn;
   return join >= 0 ? join : states.findIndex((step) => !isPast(step.state));
 }
 
@@ -413,7 +418,7 @@ export function nowOf(row: NowRow) {
   const inHand = row.assignee != null;
   const yours = asked && !inHand;
   const stands = nowStandsOf(drawn.state, drawn.on, held, inHand);
-  const awaited = stands === 'atWork' || wait?.kind === 'condition' ? awaitedNow(step) : null;
+  const awaited = stands === 'waitsOnACondition' || wait?.kind === 'condition' ? awaitedNow(step) : null;
   const inHandWords = row.assignee && asked ? [NOW_WORDS.inHand(assigneeName(row.assignee))] : [];
   return {
     step: drawn.name,
@@ -450,8 +455,26 @@ export function agoWords(at: Date, now: Date) {
   return Math.abs(now.getTime() - at.getTime()) < 60_000 ? JUST_NOW : formatDistanceStrict(at, now, { addSuffix: true });
 }
 
+/** What a step's word is read from: its state, the thing it waits on, and the condition its check waits on, each null for none. */
+type Worded = { state: StepState; on: WaitOn | null; awaits: string | null };
+
 /**
- * A run's steps as the rail draws them: each by its name and its state.
+ * The name of the condition the checks of `step` wait on now (`awaitedNow`), or null where they wait on none.
+ * @param step The step: its reason, what its checks are on, and its checks.
+ */
+export const awaitsOf = (step: Parameters<typeof awaitedNow>[0]) => awaitedNow(step)?.line.name ?? null;
+
+/**
+ * A step's word, wherever the board says its state in a word or two: `waits on ci` for one whose check waits on a condition, by the
+ * condition's own name, else its state's (`stateWordsOf`).
+ * @param step The step: its state, what it waits on, and the condition its check waits on (`awaitsOf`).
+ * @param held Whether a person holds the run.
+ */
+export const railWord = (step: Worded, held: boolean) =>
+  step.state === 'waiting-on-condition' && step.awaits !== null ? `waits on ${step.awaits}` : stateWordsOf(step.state, step.on, held).rail;
+
+/**
+ * A run's steps as the rail draws them: each by its name, its state, what it waits on and the condition its check waits on.
  * @param steps The run's steps, each with its name and its codes.
  * @param cancelled Whether the run was called off.
  * @param held Whether a person holds the run.
@@ -459,11 +482,11 @@ export function agoWords(at: Date, now: Date) {
 export const railStates = (
   steps: ReadonlyArray<
     Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'> &
-      Partial<Pick<RunView['steps'][number], 'queuedFor' | 'pendingAsk'>>
+      Partial<Frozen<Pick<RunView['steps'][number], 'queuedFor' | 'pendingAsk' | 'checking' | 'check' | 'checks'>>>
   >,
   cancelled: boolean,
   held: boolean,
-) => steps.map((step) => ({ name: step.name, state: stepState(step, cancelled, held), on: step.on }));
+) => steps.map((step) => ({ name: step.name, state: stepState(step, cancelled, held), on: step.on, awaits: awaitsOf(step) }));
 
 /**
  * What is said of a step on a graph: what it sent, or a join's word and how far it is with each part that needs the person
@@ -484,26 +507,25 @@ export const stepSaid = (step: Partial<Pick<RunView['steps'][number], 'sent' | '
 export const railSaid = (
   steps: ReadonlyArray<
     Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'> &
-      Partial<Pick<RunView['steps'][number], 'queuedFor' | 'pendingAsk' | 'sent' | 'join'>>
+      Partial<Frozen<Pick<RunView['steps'][number], 'queuedFor' | 'pendingAsk' | 'checking' | 'check' | 'checks'>>> &
+      Partial<Pick<RunView['steps'][number], 'sent' | 'join'>>
   >,
   cancelled: boolean,
   held: boolean,
 ) =>
   railStates(steps, cancelled, held)
-    .map((step, i) => `${step.name} ${stepSaid(steps[i], stateWordsOf(step.state, step.on, held).rail)}`)
+    .map((step, i) => `${step.name} ${stepSaid(steps[i], railWord(step, held))}`)
     .join(', ');
 
 /**
  * A bar of the rail as a button says it: its step's name and the rail's word for its state, `implement, working`, or, for
  * a card node, what it did to its cards, `file-cards, filed 2 cards`.
- * @param name The step's name.
- * @param state The step's state.
- * @param on What thing the step waits on (`WaitOn`), or null where it waits on no thing.
+ * @param step The step as the rail draws it (`railStates`): its name, its state and what it waits on.
  * @param held Whether a person holds the run.
  * @param sent What the step sent; undefined for one that sent nothing.
  */
-export const barSaid = (name: string, state: StepState, on: WaitOn | null, held: boolean, sent?: RunView['steps'][number]['sent']) =>
-  `${name}, ${sentSaid(sent) ?? stateWordsOf(state, on, held).rail}`;
+export const barSaid = (step: Worded & { name: string }, held: boolean, sent?: RunView['steps'][number]['sent']) =>
+  `${step.name}, ${sentSaid(sent) ?? railWord(step, held)}`;
 
 /**
  * The parts of a date as a person reads it in `timeZone`, theirs by default: its year, its month in three letters and its day; each

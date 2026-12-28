@@ -50,8 +50,9 @@ const light = (waiting: RunView[], inFlight: RunView[]) => ({
 });
 
 describe('atWork and atWorkWords: the sessions at work', () => {
-  test('at work: the runs the api counts in flight, and each step working or checking', () => {
-    assert.deepEqual(atWork(light([], [run(['running (working)', 'checking', 'verified ✓'])])), { runs: 1, sessions: 2 });
+  test('at work: the runs the api counts in flight, and each step working or checking, never one whose check waits on a condition', () => {
+    const steps = ['running (working)', 'checking', 'checking, on a condition', 'verified ✓'] as const;
+    assert.deepEqual(atWork(light([], [run([...steps])])), { runs: 1, sessions: 2 });
   });
   test('at work: REFUSED, a step that asks a person (needs-human) is the bell’s, not a session at work', () => {
     assert.deepEqual(atWork(light([run(['needs-human'], { waitingOnYou: ['step-0'] })], [])), { runs: 0, sessions: 0 });

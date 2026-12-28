@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { waitingStep } from '../../../.storybook/fixtures/waits';
 import { StatusChip } from './StatusChip';
 import { CODES } from './stories.fixture';
 
@@ -17,6 +18,12 @@ export const ToCome: Story = {};
 
 /** A session is at work on it. */
 export const AtWork: Story = { args: { codes: CODES.alive } };
+
+/** Its check's command runs here: violet, as a session at work. */
+export const CheckRuns: Story = { args: { codes: { ...CODES.half, checking: 'command' } } };
+
+/** Its check waits on a condition written elsewhere: outlined, naming it, never violet. */
+export const WaitsOnACondition: Story = { args: { codes: waitingStep('running') } };
 
 /** It waits on a person. */
 export const Yours: Story = { args: { codes: CODES.yours } };

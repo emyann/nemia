@@ -144,7 +144,7 @@ const withBuiltin = (width: number) => (args: React.ComponentProps<typeof Workfl
   );
 };
 
-/** A builtin's card on a factory's page, wide: the Built in tag links to `/workflows/builtin/stats-review`. */
+/** A builtin's card on a factory's page: its Built in tag links to `/workflows/builtin/stats-review`, and the card fits a phone's column. */
 export const BuiltIn: Story = {
   args: { place: { factory: FACTORY } },
   render: withBuiltin(1100),
@@ -155,6 +155,10 @@ export const BuiltIn: Story = {
       '/workflows/builtin/stats-review',
     );
     await expect(canvasElement.querySelectorAll('[data-builtin-tag]').length).toBe(1);
+    const page = card.closest<HTMLElement>('.\\@container\\/page')!;
+    page.style.width = '360px';
+    await expect(card.scrollWidth, 'at 360 px nothing runs past it').toBeLessThanOrEqual(card.clientWidth);
+    page.style.width = '1100px';
   },
 };
 

@@ -280,3 +280,18 @@ test("a failed read's one line is marked by its kind, names what it read, says t
     assert.ok(!html.includes('npm run'), html);
   }
 });
+
+test("a page's grid fills its column between its edges, 24 pixels but on a phone, and a reading page's line is cut at its measure", async () => {
+  const { FrameGrid } = await import('../src/components/frame/FrameGrid.tsx');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const boxes = (span: 'wide' | 'reading') => {
+    // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props, and a .ts file has no JSX.
+    const html = renderToStaticMarkup(createElement(FrameGrid, { span, children: 'page' }));
+    return [...html.matchAll(/class="([^"]*)"/g)].map(([, at = '']) => at.split(' '));
+  };
+  const [edge = [], grid = [], wide = []] = boxes('wide');
+  for (const at of ['w-full', 'px-3', '@lg/page:px-6']) assert.ok(edge.includes(at), at);
+  for (const at of ['w-full', 'mx-auto', 'max-w-(--frame-max)']) assert.ok(grid.includes(at), at);
+  assert.ok(!wide.includes('max-w-(--frame-measure)'));
+  assert.ok(boxes('reading')[2]?.includes('max-w-(--frame-measure)'));
+});

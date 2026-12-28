@@ -339,13 +339,7 @@ export function parseAgent(name: string, text: string, read?: (file: string) => 
   const step = stepFrom(file, others, body, read, spelled);
   const skills = skillNamesOf(file, listed);
   const harnessPrompt = harnessPromptOf(file, prompt, former);
-  if (harnessPrompt === 'replace' && !body.trim()) {
-    refuse({
-      reason: 'FieldValueInvalid',
-      field: prompt === undefined ? 'systemPrompt' : 'harnessPrompt',
-      message: `${file}: \`${prompt === undefined ? `systemPrompt: ${former}` : 'harnessPrompt: replace'}\` puts the agent's instructions in place of Claude Code's own prompt, and this agent has none: its sessions would start with no prompt at all. Write its instructions below the frontmatter, or delete the line.`,
-    });
-  }
+  if (harnessPrompt === 'replace' && !body.trim()) refuseEmptyPrompt(file, former);
   const mcp = serverNamesOf(file, servers);
   const composed = composedRefusal(file, skills, harnessPrompt, step) ?? serversRefusal(file, mcp, step);
   if (composed !== undefined) refuse({ reason: 'FieldValueInvalid', field: composed.key, message: composed.message });
@@ -362,6 +356,19 @@ export function parseAgent(name: string, text: string, read?: (file: string) => 
     body,
     read: read ?? (() => undefined),
   } satisfies Agent as Agent;
+}
+
+/**
+ * An agent whose prompt replaces the harness's own, and whose file holds no instructions: refused at the line that says so, the former
+ * `systemPrompt:` where it was written (the two are never both set, `harnessPromptOf`).
+ */
+function refuseEmptyPrompt(file: string, former: string | undefined) {
+  const [field, said] = former === undefined ? ['harnessPrompt', 'replace'] : ['systemPrompt', former];
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field,
+    message: `${file}: \`${field}: ${said}\` puts the agent's instructions in place of Claude Code's own prompt, and this agent has none: its sessions would start with no prompt at all. Write its instructions below the frontmatter, or delete the line.`,
+  });
 }
 
 /**

@@ -1279,7 +1279,14 @@ test("the copy's tasks of the factories' programs are forgotten, and no run's, w
   assert.deepEqual([...(await taskIdsIn(wf))].sort(), ['program-notes-x5bj-implement', 'r-1-implement']);
 });
 
-test("a program at work on the store is neither signalled nor started again by the measure's daemon on the copy", async () => {
+test("the warm measure refuses probes on a store without the seed's factory, exit 2, and leaves no copy", () => {
+  const from = scratch('store-measure-unseeded-');
+  const tmp = scratch('store-measure-unseeded-tmp-');
+  assert.equal(report(['--from', from, '--engine', from, '--probes', '1'], { TMPDIR: tmp }, false, WARM).status, 2);
+  assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
+});
+
+test("a program at work on the store is neither signalled nor held by the measure's daemon on the copy", async () => {
   const { out } = seeded(2, 0);
   const wf = path.join(out, 'wf');
   const env = { ...process.env, WF_ROOT: wf, WF_MEMORY_LIMIT: undefined, WF_MEMORY_RESERVED: '0' };
@@ -1293,8 +1300,9 @@ test("a program at work on the store is neither signalled nor started again by t
   await Effect.runPromise(live.tick());
   const pids = () => (fs.existsSync(starts) ? fs.readFileSync(starts, 'utf8').trim().split('\n').map(Number) : []);
   await vi.waitUntil(() => pids().length === 1, { timeout: 30_000 });
+  const held = (await taskIdsIn(wf)).length;
   const json = path.join(scratch('store-measure-program-json-'), 'warm.json');
-  const asked = ['--warmup', '0', '--passes', '1', '--idle', '12', '--probes', '0', '--lists', '1', '--json', json];
+  const asked = ['--warmup', '0', '--passes', '1', '--idle', '1', '--probes', '0', '--lists', '1', '--json', json];
   const ran = report(
     ['--from', wf, '--engine', path.join(out, 'ae'), ...asked],
     { TMPDIR: scratch('store-measure-program-tmp-') },
@@ -1305,7 +1313,11 @@ test("a program at work on the store is neither signalled nor started again by t
   const written = JSON.parse(fs.readFileSync(json, 'utf8')) as WarmMeasure;
   assert.equal(written.daemon?.ended, 'answered');
   assert.deepEqual(written.refusals, []);
-  assert.equal(pids().length, 1, 'the idle window outlasts the back-off of a lost program, and the copy started none');
+  assert.equal(
+    written.daemon?.counts?.tasks,
+    held - 1,
+    "the copy's daemon, once up, holds every task but the program's, so it can start none again",
+  );
   process.kill(pids()[0] ?? 0, 0);
   assert.equal((await Effect.runPromise(live.view(id))).state.settled, null, "the store's own task goes on");
 });

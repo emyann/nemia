@@ -21,14 +21,20 @@ The pass allocates 55% less than before, and about 3.4 times the bar.
 
 ## The daemon part
 
-`daemon ended: crashed`. The copy's engine (`runs/program/`) holds the records of the live daemon's program workers (`ci-watch` and `land` of each
-factory), each naming a live pid. The copy's daemon, on its first pass, tries to stop them (`SIGTERM`); the fence refuses each signal ("a signal
-to a process this one did not start"), keeps the refusals, and the measure refuses itself at the end. Nothing was signalled: those workers were still
-alive after both runs. Leaving `runs/program` out of the engine copy (`AE_LEFT_OUT`) was tried and did not stop it (72 refusals the same), so
-the pids come from elsewhere in the copy too; that change was reverted. The cause is in the measure, not in the pass. Found since: the
-copy's daemon runs on the engine inside the store's copy (`wf/engine`, what `LEFT_OUT` cuts), and `AE_LEFT_OUT` cuts only the second copy
-(`ae`), which that daemon does not read. `LEFT_OUT` now leaves `engine/runs/program` out, and the daemon child forgets the programs'
-tasks. The resident and idle figures of the daemon part (1745 MB peak, 111% of a core idle) stand as read from a crashed child, not as bars.
+Two faults, taken for one at the time. Neither is the pass's; both are the measure's, and mended since.
+
+`daemon ended: crashed` came of the measure asking for its seed's factory, `measure`, which a real store does not hold: `--probes 1` starts a
+run in it, the api answers 404, and the child stops. An open run with no session after a minute was read in that factory too, with the same
+end. `warm.ts` now refuses `--probes` on a store without that factory (exit 2: pass `--probes 0`), and reads the open run by its name.
+
+Exit 1, and so no `--json`, came of the signals. The copy's engine (`runs/program/`) held the records of the live daemon's program workers
+(`ci-watch` and `land` of each factory), each naming a live pid. The copy's daemon tries to stop them (`SIGTERM`); the fence refuses each
+signal ("a signal to a process this one did not start"), keeps the refusals, and the measure refuses itself at the end. Nothing was
+signalled: those workers were still alive after both runs. Leaving `runs/program` out of `AE_LEFT_OUT` was tried and did not stop it (72
+refusals the same): that cuts the second copy (`ae`), and the daemon runs on the engine inside the store's copy (`wf/engine`), which
+`LEFT_OUT` cuts. `LEFT_OUT` now leaves `engine/runs/program` out, and the daemon child forgets the programs' tasks.
+
+The resident and idle figures of the daemon part (1745 MB peak, 111% of a core idle) stand as read from a crashed child, not as bars.
 
 ## The nine sites of pass-copy1 (MB a pass: over 5 passes, divided by 5)
 

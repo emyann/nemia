@@ -503,7 +503,7 @@ async function sessionsPhase(c: Child, open: readonly string[]) {
     spawned = await spawnedOf();
   }
   const all = spawned === open.length;
-  const named = `/api/namespaces/${SEEDED_FACTORY}/runs/${open[0]}`;
+  const named = `/api/runs/${open[0]}`;
   const why = all ? undefined : stepsSaid(((await getJson(c.s.built.app, named, c.s.token)) as { status: unknown }).status);
   c.append({ kind: 'sessions', ms: all ? performance.now() - began : null, spawned, wanted: open.length, ...(why ? { why } : {}) });
 }

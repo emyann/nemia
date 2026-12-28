@@ -14,7 +14,8 @@
  * Then the real daemon, in a child on the same copy (`daemon.ts`): its resident memory and heap over the whole run, `--idle` seconds with
  * nothing written (the processor time and the reads of each second, by class: finished runs, runs in flight, the rest of the store),
  * `--probes` runs of a command node started one after another (queued to session started, session ended to the daemon acting, what
- * one run moving costs, and what each finished run holds under its folder apart from artifacts and inputs and in its record: bar 8), and
+ * one run moving costs, and what each finished run holds under its folder apart from artifacts and inputs and in its record: bar 8; they
+ * are runs of the seed's factory, so a store without it, as a copy of a real one, is measured with `--probes 0` and refused otherwise), and
  * `--lists` calls of each run read of the board (their answer times and what each read). The simulated
  * resident window an earlier measure ran (`--seconds`, `--every`, `--boards`) is gone: a daemon's own loop is what is measured now.
  *
@@ -37,7 +38,8 @@ import { spreadOf, type Spread } from './loop.ts';
 import { commitHere, FINISHED, machineNow, rootAsWritten } from './report.ts';
 import { tabled } from './sample.ts';
 import { removedStore } from './clean.ts';
-import { inClaudeConfig, listedWithin, passOf, serving, tasksIn } from './served.ts';
+import { SEEDED_FACTORY } from './seed.ts';
+import { factoryHeld, inClaudeConfig, listedWithin, passOf, serving, tasksIn } from './served.ts';
 
 /** What the warm measure was asked. */
 export type WarmAsked = {
@@ -466,6 +468,11 @@ export async function main(args: readonly string[]) {
   try {
     copyStore(asked.from, path.join(root, 'wf'));
     copyStore(asked.engine, path.join(root, 'ae'), AE_LEFT_OUT);
+    if (asked.probes > 0 && !(await factoryHeld(path.join(root, 'wf'), SEEDED_FACTORY)))
+      return refused(
+        `--probes ${asked.probes} starts runs of the seed's factory ${SEEDED_FACTORY}, which ${asked.from} does not hold: pass --probes 0, or measure a store seed.ts wrote`,
+        2,
+      );
     const fence = installFence([root]);
     let numbers: Awaited<ReturnType<typeof measured>>;
     try {

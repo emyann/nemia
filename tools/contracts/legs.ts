@@ -76,6 +76,7 @@ export const ROOTS = [
   'packages/templates/sdlc/carried/land-write.ts',
   'packages/templates/sdlc/carried/pace.ts',
   'tools/design-system/src',
+  'tools/guards/stand.ts',
 ];
 
 /** The legs that each prove the file of one contract. */

@@ -249,11 +249,14 @@ test("each extension the check's claim takes out is one .oxfmtrc.json skips, and
   assert.ok(reached('tools/x/tsconfig.test.json').includes('check'), 'a tsconfig the type-aware rules resolve through makes check due');
 });
 
-test("due.ts imports Node's built-ins alone, so a job runs it before npm ci", () => {
-  const source = fs.readFileSync(path.join(ROOT, 'tools', 'guards', 'due.ts'), 'utf8');
-  const imports = specifiersIn(withoutComments(source), { calls: ['import', 'require'] });
-  assert.ok(imports.length > 0, 'due.ts imports something today');
-  for (const name of imports) assert.ok(name.startsWith('node:'), `${name} is a built-in`);
+test("due.ts and stand.ts import Node's built-ins alone, stand.ts its contract's types besides, so a job runs each before npm ci", () => {
+  const erased = /^import type \{[^}]*\} from '\.\/contracts\/stand\.contract\.ts';$/m;
+  for (const file of ['due.ts', 'stand.ts']) {
+    const source = withoutComments(fs.readFileSync(path.join(ROOT, 'tools', 'guards', file), 'utf8'));
+    const imports = specifiersIn(file === 'stand.ts' ? source.replace(erased, '') : source, { calls: ['import', 'require'] });
+    assert.ok(imports.length > 0, `${file} imports something today`);
+    for (const name of imports) assert.ok(name.startsWith('node:'), `${name}, which ${file} imports, is a built-in`);
+  }
 });
 
 test("the repository's own guards#test inputs, which turbo caches by, are the ones the due decision reads", () => {

@@ -6,7 +6,7 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
 - **Its suite is its `test` script**: `npm test` from `tools/guards`, or `npx turbo run test --force --filter=guards`. One file:
   `npx vitest run test/<file>` from `tools/guards`.
 - **Every job of CI runs its work only when it is due**, its own suite's job among them: each job of `.github/workflows/ci.yml` but the
-  gate and gitleaks runs `node tools/guards/due.ts <job>` (a matrix leg's `LEG` beside it) before `npm ci`, and conditions every later
+  gate, gitleaks and `stand` runs `node tools/guards/due.ts <job>` (a matrix leg's `LEG` beside it) before `npm ci`, and conditions every later
   step on its answer. `due.ts` reads the range a push, a pull request or a merge group (`GROUP_BASE..GROUP_HEAD`) changed and says `due=true` when a path is named by one of the
   job's claims: for a job that runs a turbo task, that task's `inputs` in `turbo.json` and the folders of the workspaces its workspace
   depends on (the guards': `guards#test`, `agent-orchestrator` and through it `agent-runtime`), and for `typecheck` each workspace's
@@ -20,6 +20,13 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
   `test/due.test.ts` reads the real one. `test/ci-workflow.test.ts`'s `dueDrift` holds every job to it. The apps' whole `src/`, their
   `.ts` beside their manifest, the board's `.storybook/` and their `glossary.json` are in the guards' inputs, for the glossary guard,
   so a change to the board's code makes them due.
+- **A push to main that stands runs no job of work.** The job `stand`, on a push alone, runs `node tools/guards/stand.ts`: where the push is
+  one merge, of a head that held main and has the merge's tree, and a run of `ci.yml` for that head in this repository ended green and none
+  red, it answers `stands=true` and its line on the run's summary names the head and the run (`standOn`, proved by
+  `contracts/stand.contract.ts`; `test/stand.boundary.test.ts` holds what it reads of git and `gh`). Every job of work needs it, under one
+  job-level `if:`, and is skipped, which the gate takes for that answer alone. gitleaks still scans: it reads commits, not the tree. Whatever
+  it cannot read runs the jobs. A re-run of such a push stands again: dispatch `ci` to run every job. `standDrift` in
+  `test/ci-workflow.test.ts` holds the lines, so a new job of work carries both.
 - **A documentation page (`.mdx`) or a stylesheet runs neither the runtime's suite nor the orchestrator's**: their scans of every app
   read code, `.md` and `.json`, so both tasks' `inputs` take `apps/*/src/**/*.mdx` and `*.css` out, and the one app `CLAUDE.md` the
   orchestrator's suite reads is the api's. A scan of theirs that comes to read another puts it back.

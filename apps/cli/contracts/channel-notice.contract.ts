@@ -47,7 +47,8 @@ const channelNoticeSpec = spec<(event: Event) => ChannelNotice>({
       condition: ({ input: [event], output }) => (event.blockers ?? []).length > 0 || output.content === event.message,
     },
     itSaysWhatItIsAbout: {
-      description: 'The tag names what the event is about: its kind and its name (a run, run/step, a factory, a daemon or the store)',
+      description:
+        'The tag names what the event is about: its kind and its name (a run, run/step, a proposal, a factory, a daemon or the store)',
       condition: ({ input: [event], output }) =>
         output.meta.involved_kind === event.involved.kind && output.meta.involved_name === event.involved.name,
     },

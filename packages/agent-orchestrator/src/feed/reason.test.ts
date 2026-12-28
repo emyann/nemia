@@ -215,6 +215,19 @@ const FACTORY_LINES: readonly Case[] = [
   { kind: 'Factory', word: 'card wait freed', note: 'card b-2 waits on no card a person must free', reason: 'CardWaitFreed' },
 ];
 
+/**
+ * The six words a proposal's lines say, spelled by hand as the owner named them: it waits for a yes, a person's or an agent's answer, and
+ * what came of a yes: applied, not applied, or lapsed.
+ */
+const PROPOSAL_LINES: readonly Case[] = [
+  { kind: 'Proposal', word: 'awaiting approval', note: 'Plan it twice', reason: 'AwaitingApproval' },
+  { kind: 'Proposal', word: 'approved', note: 'Plan it twice · by owner', reason: 'Approved' },
+  { kind: 'Proposal', word: 'declined', note: 'Plan it twice · by owner', reason: 'Declined' },
+  { kind: 'Proposal', word: 'applied', note: 'Plan it twice', reason: 'Applied' },
+  { kind: 'Proposal', word: 'not applied', note: 'Plan it twice', reason: 'NotApplied' },
+  { kind: 'Proposal', word: 'approval lapsed', note: 'Plan it twice', reason: 'ApprovalLapsed' },
+];
+
 /** A parked step's words (`pausedWord`): paused between two calls, after the call it stopped after, or with the call it cut. */
 const PAUSED_WORDS: readonly Case[] = [
   { kind: 'Step', word: pausedWord({}), reason: 'Paused' },
@@ -238,6 +251,7 @@ const CASES: readonly Case[] = [
   ...UNGRANTED_LINES,
   ...STORE_LINES,
   ...FACTORY_LINES,
+  ...PROPOSAL_LINES,
 ];
 
 /**
@@ -252,7 +266,7 @@ function wokenByFormerWake(line: FeedLine, wake: readonly string[]) {
   return wake.map((w) => w.toLowerCase()).some((w) => word.includes(w) || notes.some((part) => part.startsWith(w)));
 }
 
-/** One fixture as the tick writes it to the feed: a signed line of its run, of its step, or of the store. */
+/** One fixture as the tick writes it to the feed: a signed line of its run, of its step, of the store, or of a proposal. */
 const lineOf = (c: Case) =>
   (c.kind === 'Store'
     ? upgraded({
@@ -263,8 +277,7 @@ const lineOf = (c: Case) =>
       })
     : upgraded({
         at: '2026-10-16T04:00:00.000Z',
-        run: 'r-1',
-        ...(c.kind === 'Step' ? { step: 'plan' } : {}),
+        ...(c.kind === 'Proposal' ? { proposal: 'set-1' } : { run: 'r-1', ...(c.kind === 'Step' ? { step: 'plan' } : {}) }),
         word: c.word,
         ...(c.note !== undefined ? { note: c.note } : {}),
       })) satisfies FeedLine;
@@ -298,10 +311,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     const entries = REASON_CODES.flatMap((reason) => kindsOf(reason).map((kind) => `${reason}/${kind}`));
     assert.equal(
       entries.length,
-      70,
-      "the table the owner named has 70 entries: a join's stopped part adds two (AwaitingPart, of the run and of the step), a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), and a call nobody judged one (ToolUnchecked)",
+      76,
+      "the table the owner named has 76 entries: a proposal's lines add six (AwaitingApproval, Approved, Declined, Applied, NotApplied, ApprovalLapsed), a join's stopped part adds two (AwaitingPart, of the run and of the step), a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), and a call nobody judged one (ToolUnchecked)",
     );
-    assert.equal(REASON_CODES.length, 56, 'of 56 distinct codes');
+    assert.equal(REASON_CODES.length, 60, 'of 60 distinct codes');
     assert.deepEqual(
       entries.filter((entry) => !reached.has(entry)),
       [],
@@ -419,6 +432,18 @@ describe('typeOf, messageOf and sourceOf: how serious a line is, what a person r
         ['AssigneeLapsed', 'tick', true, 'Normal', false],
       ],
       "an assignee is put and given back by a person; its lapse is the tick's own deed, since the pass judges it",
+    );
+    assert.deepEqual(
+      PROPOSAL_LINES.map((c) => [sourceOf(c.reason), typeOf(c.reason)]),
+      [
+        ['tick', 'Normal'],
+        ['person', 'Normal'],
+        ['person', 'Normal'],
+        ['tick', 'Normal'],
+        ['tick', 'Warning'],
+        ['tick', 'Warning'],
+      ],
+      "a proposal's answers are a person's deed, and one that was not applied, or whose approval lapsed, a Warning",
     );
     assert.equal(sourceOf('ToolDenied'), 'runtime', 'a call the harness denied is the runtime telling us');
     assert.equal(sourceOf('DaemonStarted'), 'daemon');

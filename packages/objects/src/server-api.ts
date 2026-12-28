@@ -399,10 +399,11 @@ export const Unsubscribed = Schema.Struct({ name: Schema.String.annotate({ descr
 export type Unsubscribed = typeof Unsubscribed.Type;
 
 /**
- * A line of the feed as its stream sends it, the data of a `store`, `daemon`, `factory`, `step`, `removed` and `run` event: the fields a
- * reader says it by — its time and word; the run and step, the store, the factory or the daemon it is about; its note, and who paused the
- * store and why — and every other key the line carries kept as written, so a reader that prints the line whole loses none. The fields are
- * named in the order the feed writes them, before every other key, so the line encodes to the bytes it was written as.
+ * A line of the feed as its stream sends it, the data of a `store`, `daemon`, `factory`, `proposal`, `step`, `removed` and `run` event:
+ * the fields a reader says it by — its time and word; the run and step, the store, the factory, the proposal or the daemon it is about; its
+ * note, and who paused the store and why — and every other key the line carries kept as written, so a reader that prints the line whole
+ * loses none. The fields are named in the order the feed writes them, before every other key, so the line encodes to the bytes it was
+ * written as.
  */
 export const FeedStreamLine = Schema.StructWithRest(
   Schema.Struct({
@@ -411,6 +412,7 @@ export const FeedStreamLine = Schema.StructWithRest(
     step: Schema.optionalKey(Schema.String.annotate({ description: "The step's name, on a step's line." })),
     store: Schema.optionalKey(Schema.String.annotate({ description: "store, on the store's line." })),
     factory: Schema.optionalKey(Schema.String.annotate({ description: "The factory's name, on a factory's line." })),
+    proposal: Schema.optionalKey(Schema.String.annotate({ description: "The proposal's name, on a proposal's line." })),
     daemon: Schema.optionalKey(describedNumber("The daemon's pid, on a daemon's line.")),
     word: Schema.String.annotate({ description: 'What happened, as the tick said it.' }),
     note: Schema.optionalKey(Schema.String.annotate({ description: 'What the word is qualified with, where it is.' })),

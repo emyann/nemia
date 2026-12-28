@@ -60,6 +60,8 @@ import { addFactoryAt, bindNemia, keepSteps, plantRow } from '../testing.ts';
 import { over, engineOf } from '../src/runtime-client.ts';
 import { RunDoor, runDoorKeyspace } from '../src/runs/runs.store.ts';
 import { runWith } from '../src/runner.ts';
+import { proposalLine } from '../src/proposal/news.ts';
+import { aProposal } from './proposal-walks.ts';
 import { typed as onHandler } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
 
@@ -702,6 +704,13 @@ describe(
   },
 );
 
+/** The line of a proposal of `factory`, filed and waiting for a yes. */
+const waitingProposal = (factory: string) => {
+  const line = proposalLine(aProposal(`set-${factory}`, factory), 'file', new Date().toISOString());
+  assert.ok(line);
+  return line;
+};
+
 /** Plants the run `id`'s record through the Run door `door`, started in the factory `factory`: the deliverer reads it for its factory. */
 const plantRun = (door: Layer.Layer<never>, id: string, factory: string) =>
   Effect.runPromise(
@@ -741,9 +750,10 @@ describe(
     });
     const s = story(test);
     s.test(
-      'REFUSED: a subscription scoped to an agent is told nothing of a run whose factory no binding names her in; one unscoped is told of both',
+      'REFUSED: a subscription scoped to an agent is told nothing of a run or a proposal whose factory no binding names her in; one unscoped is told of both',
       async () => {
-        for (const name of ['pipao', 'hkb'])
+        const factories = ['pipao', 'hkb'];
+        for (const name of factories)
           addFactoryAt(ROOT, { name, volumes: [fs.mkdtempSync(path.join(ROOT, `${name}-`))].map((r) => `${r}:rw`) });
         bindNemia(ROOT, 'hkb');
         await plantRun(door, 'r-pipao', 'pipao');
@@ -762,20 +772,21 @@ describe(
         d = delivering(outer, e, w, undefined, door);
         await d.quiet(5);
         appended(w, line('r-pipao', 'running'), line('r-pipao', 'awaiting approval'), line('r-gone', 'awaiting approval'));
-        appended(w, line('r-hkb', 'awaiting approval'));
+        appended(w, line('r-hkb', 'awaiting approval'), ...factories.map(waitingProposal));
         await d.clock.adjust('1 second');
         const wakesTold = () =>
           toldTo(everything)
             .flatMap(wakesIn)
             .filter((l) => l.includes('awaiting approval')).length;
-        await held(outer, () => wakesTold() === 3, 'every wake said to the one unscoped');
+        await held(outer, () => wakesTold() === 5, 'every wake said to the one unscoped');
         await held(
           outer,
           () => readDelivery(w, 'floored')?.cursor === feedCursorText(feedEnd(w)),
           "the floored one's cursor past every line",
         );
         assert.equal(toldTo(floored).length, 1);
-        assert.deepEqual(fieldsOf(toldTo(floored)[0]), ['r-hkb build awaiting approval']);
+        assert.equal(wakesIn(toldTo(floored)[0]).length, 2, 'the run and the proposal of the factory she is bound in');
+        assert.deepEqual([...new Set(toldTo(floored)[0].match(/set-\w+/g))], ['set-hkb']);
         assert.equal(toldTo(floored)[0].includes('Since your last news'), false);
         assert.ok(toldTo(floored)[0].startsWith('The feed needs your judgement:\n'));
         assert.deepEqual(readDelivery(w, 'floored')?.digest, [], 'a line of a factory she is not bound in is not folded either');

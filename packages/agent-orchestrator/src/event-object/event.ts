@@ -21,7 +21,17 @@ import {
   WAIT_ON,
 } from 'objects';
 import type { EventNamespace, EventReason } from '../../contracts/event.contract.ts';
-import { isFactoryLine, isRunLine, isStoreLine, messageOf, REASON_CODES, sourceOf, typeOf, type FeedLine } from '../feed/index.ts';
+import {
+  isFactoryLine,
+  isProposalLine,
+  isRunLine,
+  isStoreLine,
+  messageOf,
+  REASON_CODES,
+  sourceOf,
+  typeOf,
+  type FeedLine,
+} from '../feed/index.ts';
 import { feedCursorText } from '../feed/index.ts';
 
 /**
@@ -52,7 +62,7 @@ const kindOf = (line: FeedLine) => {
   const said = line.involved?.kind;
   if (oneOf(INVOLVED_KINDS, said)) return said;
   if (isRunLine(line)) return line.step === undefined ? 'Run' : 'Step';
-  return isStoreLine(line) ? 'Store' : isFactoryLine(line) ? 'Factory' : 'Daemon';
+  return isStoreLine(line) ? 'Store' : isFactoryLine(line) ? 'Factory' : isProposalLine(line) ? 'Proposal' : 'Daemon';
 };
 
 /** The name of what a line is about, as `involvedOf` reads it. */
@@ -66,7 +76,9 @@ const nameOf = (line: FeedLine) =>
       ? line.store
       : isFactoryLine(line)
         ? line.factory
-        : String(line.daemon));
+        : isProposalLine(line)
+          ? line.proposal
+          : String(line.daemon));
 
 /** The labels a line carries, only those with a string value, or none where it carries none. */
 const labelsOf = (line: FeedLine) => {

@@ -1,7 +1,7 @@
 /**
  * The workflow layer's feed: one line for each change in what the tick judged of a run or of a step, one from each daemon once it has
  * taken the store (`startedLine`), one for each pause of the store put and lifted (`storeOnce`), and one for each change of a factory's
- * of its conflicts pending or settled (`conflictLines`) and of the store's readiness (`readinessLines`),
+ * of its conflicts pending or settled (`conflictLines`), of the store's readiness (`readinessLines`), and of a proposal (`ProposalLine`),
  * appended to the `feed` table of the keyspace, and read by `nemia watch`.
  *
  * The engine keeps a feed of what happened to its tasks (`engine/feed.jsonl`: filed, started, ended, settled). What the workflow layer
@@ -9,8 +9,9 @@
  * approval — is a pass's judgement, gone with the pass. This is where it is written down, as it changes, so a watcher reads it here
  * rather than asking again.
  *
- * **A report, never an input.** The daemon is its one writer — its tick, and `up` once it holds the store — and nothing reads it to
- * decide: every pass judges from the world (`assess`), and a feed deleted by hand costs the history, not a decision.
+ * **A report, never an input.** The daemon writes it — its tick, and `up` once it holds the store — but for a proposal's lines, which the
+ * Proposal door writes in the transaction of the move each says (`src/proposal/proposal.store.ts`). Nothing reads it to decide: every pass
+ * judges from the world (`assess`), and a feed deleted by hand costs the history, not a decision.
  *
  * **What a pass compares against is the feed itself**, folded (`foldFeed`): not a copy of the last words kept in memory, which a
  * restarted daemon would not have, and not the run's record, which `nemia record` prints and the tick would then rewrite on every change. A
@@ -57,7 +58,7 @@ import {
 import { denialOnce, onceInvolved, onceKey, takenBack, type FeedDenial } from './denied-once.ts';
 import { currentOf } from '../former-reason/former-reason.ts';
 import type { Actor, EventRequest, EventWaits, Readiness } from 'objects';
-import { askedIn, askedOf, blockersLine, type Asked, type Waiting } from './asked.ts';
+import { askedIn, askedOf, type Asked, type Waiting } from './asked.ts';
 import { owed } from './line-owed.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import type { ConflictsDue } from '../../contracts/conflicts-said.contract.ts';
@@ -70,8 +71,8 @@ export type { FeedDenial, InvolvedKind, Reason };
 export const FEED_VERSION = 'nemia/v1';
 
 /**
- * What a signal is about: a run by its id, one of its steps (`<run>/<step>`), a daemon by its pid, the store (`STORE`), or a factory by
- * its name.
+ * What a signal is about: a run by its id, one of its steps (`<run>/<step>`), a daemon by its pid, the store (`STORE`), or a factory or
+ * a proposal by its name.
  */
 export type Involved = { kind: InvolvedKind; name: string };
 
@@ -147,8 +148,19 @@ export type StoreLine = { at: string; store: string; word: string; note?: string
  */
 export type FactoryLine = { at: string; factory: string; word: string; note?: string } & Line;
 
-/** One line of the feed: a run's (`RunLine`), a daemon's (`DaemonLine`), the store's (`StoreLine`) or a factory's (`FactoryLine`). */
-export type FeedLine = RunLine | DaemonLine | StoreLine | FactoryLine;
+/**
+ * A proposal's line of the feed: when, which proposal, the word — filed and awaiting approval, approved, declined, applied, not applied, or
+ * its approval lapsed — and the note beside it, its title first. An approval's and a decline's say who (`actor`). Labelled with its
+ * factory, and with the run, step and agent that proposed it where it has them. Written by the Proposal door alone (`proposalLine`,
+ * `src/proposal/news.ts`).
+ */
+export type ProposalLine = { at: string; proposal: string; word: string; note?: string; actor?: Actor } & Line;
+
+/**
+ * One line of the feed: a run's (`RunLine`), a daemon's (`DaemonLine`), the store's (`StoreLine`), a factory's (`FactoryLine`) or a
+ * proposal's (`ProposalLine`).
+ */
+export type FeedLine = RunLine | DaemonLine | StoreLine | FactoryLine | ProposalLine;
 
 /**
  * Whether `line` is a run's line, which the fold, a subscription's scope and the board's events read by its run.
@@ -169,9 +181,15 @@ export const isStoreLine = (line: FeedLine): line is StoreLine => 'store' in lin
 export const isFactoryLine = (line: FeedLine): line is FactoryLine => 'factory' in line;
 
 /**
+ * Whether `line` is a proposal's (`ProposalLine`): filed, answered, applied or not.
+ * @param line The feed's line to judge.
+ */
+export const isProposalLine = (line: FeedLine): line is ProposalLine => 'proposal' in line;
+
+/**
  * What `line` is about, read off its `involved` where it has one and derived from its `run` and `step` where it has not, so a v0 line and
- * the v1 line of the same thing come to the same thing: a run by its id, a step as `<run>/<step>`, a daemon by its pid, the store and a
- * factory by their names. Pure.
+ * the v1 line of the same thing come to the same thing: a run by its id, a step as `<run>/<step>`, a daemon by its pid, the store, a
+ * factory and a proposal by their names. Pure.
  * @param line The feed's line, of any version.
  */
 export const involvedOf = (line: FeedLine) =>
@@ -184,7 +202,9 @@ export const involvedOf = (line: FeedLine) =>
       ? { kind: 'Store', name: line.store }
       : isFactoryLine(line)
         ? { kind: 'Factory', name: line.factory }
-        : { kind: 'Daemon', name: String(line.daemon) });
+        : isProposalLine(line)
+          ? { kind: 'Proposal', name: line.proposal }
+          : { kind: 'Daemon', name: String(line.daemon) });
 
 /** The labels `line` carries, its own where it has them, else what a v0 line says: its run, and its step where it names one. */
 const labelsOf = (line: FeedLine) =>
@@ -198,7 +218,9 @@ const labelsOf = (line: FeedLine) =>
  * It is also the one stamp a new line gets: `feedChanges`, `startedLine` and `onceLines` build the fields a line is written with and
  * hand them here, so a line written and a line upgraded say the same reason, type, wait and message. A line's `source` is the reason's by
  * the table (`sourceOf`), unless the offer named one of its own: a hold the tick lifted is the tick's deed under a reason a person's verb
- * usually writes, and nothing but the pass that lifted it can know that.
+ * usually writes, and nothing but the pass that lifted it can know that. A line built with its own `waits` keeps it the same way, and one
+ * built with none waits where its reason does (`waitsOf`): a proposal's line says its wait, since `NotApplied` waits or not by what
+ * happened.
  *
  * A line that carries an `apiVersion` is trusted as written, whatever version it names, but for its reason: a code the feed no longer
  * names (`FORMER_REASONS`) reads as its current one, with its `on` or `via`, and a step's `Waiting` with no `on` as `Pending`
@@ -444,7 +466,8 @@ const counted = (fold: FeedFold, line: FeedLine, involved: Involved, reason: Rea
  * `removed` leaves them, being of no run; a readiness line the last said of the store's readiness (`READINESS_KEY`, `readinessLines`
  * reads it back); any other
  * store line — a code a newer `nemia` names — is no word the fold keeps. A factory's conflicts line is the last word said of its conflicts
- * (`conflictsKey`, `conflictLines` reads it back), and any other factory line is passed. A daemon's line is no run's. Pure.
+ * (`conflictsKey`, `conflictLines` reads it back), and any other factory line is passed. A daemon's line is no run's, and a
+ * proposal's is passed too: its door says each move once. Pure.
  * @param fold The fold to move, changed in place and answered.
  * @param lines The feed's lines to fold on, in the order they were written.
  */
@@ -1226,33 +1249,6 @@ const storeChanges = (
   ...(readiness === undefined ? [] : readinessLines(fold, at, readiness)),
   ...(nemia === undefined ? [] : nemiaLines(fold, at, nemia)),
 ];
-
-/**
- * What one line of the feed says, without its time: `r-1  plan  awaiting approval  · approve it: …`, a daemon's `pid 4242  daemon
- * started  · …`, the store's `store  —  store paused by ann  · merging by hand  · since …`, or a factory's `acme  —  conflicts pending
- * · …`; the message `emitFeed` logs. A step's line that says what blocks it ends with the fix's name and where the reason is whole
- * (`blockersLine`), so it stays one line.
- * @param l The feed's line to say.
- */
-export const feedSaidWords = (l: FeedLine) => {
-  const who = isStoreLine(l) && l.by ? ` by ${l.by}` : '';
-  const notes = [isStoreLine(l) ? l.why : undefined, l.note].filter((n) => n);
-  const head = isRunLine(l)
-    ? `${l.run}  ${l.step ?? '—'}`
-    : isStoreLine(l)
-      ? `${l.store}  —`
-      : isFactoryLine(l)
-        ? `${l.factory}  —`
-        : `pid ${l.daemon}`;
-  const blocks = isRunLine(l) ? blockersLine(l.blockers, l.run) : '';
-  return `${head}  ${l.word}${who}${notes.map((n) => `  · ${n}`).join('')}${blocks}`;
-};
-
-/**
- * One line of the feed, for a person: `10:02:13  r-1  plan  awaiting approval  · approve it: …`: what `nemia watch` prints of it.
- * @param l The feed's line to say.
- */
-export const feedLineWords = (l: FeedLine) => `${l.at.slice(11, 19)}  ${feedSaidWords(l)}`;
 
 /**
  * A word the feed keeps, and the note beside it, when there is one: what one line of it says of a run or of a step. And, where the pass

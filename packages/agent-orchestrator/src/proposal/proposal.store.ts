@@ -11,10 +11,13 @@
  * `Proposal` decodes it, its namespace a factory's name and its name a proposal's. A proposal made at a name taken is `Conflict`, one
  * written back that is not there `NotFound`, one written back from a revision it is no longer at `Conflict` (its `resourceVersion` is the
  * revision the writer read), one over the keyspace's ceiling `Invalid`. A proposal's phase is written by the door alone: `create` makes it
- * `waiting`, and `move` asks `proposalMove` (`machine.ts`) what an event does to the phase read, refuses (`Conflict`) where it does
- * nothing, and writes the phase it answers at the revision read, so a phase that changed since is the keyspace's own `Conflict`; a claim
- * (`applying`) writes this process as `applyingBy`, and a move out of it drops it. The walks of `test/proposal-walks.ts` hold both
- * doors to one table.
+ * `waiting`, or `approved` where it is given the approval it is filed with, and `move` asks `proposalMove` (`machine.ts`) what an event
+ * does to the phase read, refuses (`Conflict`) where it does nothing, and writes the phase it answers at the revision read, so a phase that
+ * changed since is the keyspace's own `Conflict`; a claim (`applying`) writes this process as `applyingBy`, and a move out of it drops it.
+ * The walks of `test/proposal-walks.ts` hold both doors to one table.
+ *
+ * Each write but a claim's writes the line the feed is owed of it (`proposalLine`, `news.ts`) in its own transaction (`feedLinesPut`), so a
+ * move is said once or did not happen, whatever stops the process; the line is logged once the write is committed.
  *
  * A `decline` is refused (`Invalid`) where its status names no `declinedBy`. A store kept before the tables is opened once by the release
  * that moved its proposals into them, which the keyspace's open asks for (`schema.store.ts`).
@@ -34,6 +37,8 @@ import {
   type ProposedObject,
 } from 'objects';
 import { PROPOSAL_INITIAL, proposalMove, type ProposalEvent } from './machine.ts';
+import { proposalLine, type ProposalHappening } from './news.ts';
+import { feedLinesPut, lineLogged } from '../feed/feed.store.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { factoryNameRefusal } from '../factory/factory.ts';
 import { bytesKept, bytesRead } from '../start/files.store.ts';
@@ -47,7 +52,10 @@ export type ProposalHolder = { readonly pid: number; readonly procStart?: number
 /** A proposal as a program makes it: its status without the phase and the claim, which the door writes. */
 export type ProposalMade = Omit<Proposal, 'status'> & { readonly status: Omit<ProposalStatus, 'phase' | 'applyingBy'> };
 
-/** The proposals of a keyspace as records: each written whole, its phase as given. Private to this file's door. */
+/**
+ * The proposals of a keyspace as records: each written whole, its phase as given, with what the write says on the feed. Private to this
+ * file's door.
+ */
 type ProposalRecordsShape = {
   readonly proposals: {
     readonly factories: () => Effect.Effect<readonly string[], Refusal>;
@@ -55,15 +63,15 @@ type ProposalRecordsShape = {
     readonly listed: (factory: string) => Effect.Effect<{ readonly items: readonly Proposal[]; readonly revision: number }, Refusal>;
     readonly inPhases: (factory: string, phases: readonly ProposalPhase[]) => Effect.Effect<readonly Proposal[], Refusal>;
     readonly read: (factory: string, name: string) => Effect.Effect<Proposal | undefined, Refusal>;
-    readonly create: (proposal: Proposal) => Effect.Effect<Proposal, Refusal>;
-    readonly update: (proposal: Proposal) => Effect.Effect<Proposal, Refusal>;
+    readonly create: (proposal: Proposal, happening: ProposalHappening) => Effect.Effect<Proposal, Refusal>;
+    readonly update: (proposal: Proposal, happening: ProposalHappening) => Effect.Effect<Proposal, Refusal>;
   };
 };
 
 /**
- * The Proposal door's shape: a factory's proposals listed (with the revision they were read at), one read, one made (`waiting`), one
- * moved by an event: `move` takes the proposal as it was read, the event, its status as it is to stand but for the phase and the claim,
- * and, for a claim, the process that applies it.
+ * The Proposal door's shape: a factory's proposals listed (with the revision they were read at), one read, one made (`waiting`, or
+ * `approved` where it is filed with its approval), one moved by an event: `move` takes the proposal as it was read, the event, its status
+ * as it is to stand but for the phase and the claim, and, for a claim, the process that applies it.
  */
 export type ProposalDoorShape = {
   readonly proposals: {
@@ -72,7 +80,7 @@ export type ProposalDoorShape = {
     readonly listed: ProposalRecordsShape['proposals']['listed'];
     readonly inPhases: ProposalRecordsShape['proposals']['inPhases'];
     readonly read: ProposalRecordsShape['proposals']['read'];
-    readonly create: (proposal: ProposalMade) => Effect.Effect<Proposal, Refusal>;
+    readonly create: (proposal: ProposalMade, approvedBy?: ProposalStatus['approvedBy']) => Effect.Effect<Proposal, Refusal>;
     readonly move: (
       proposal: Proposal,
       event: ProposalEvent,
@@ -535,14 +543,18 @@ export function proposalRecords(
       );
       return yield* rowsRead(home, rows);
     });
-  const written = (proposal: Proposal, verb: 'create' | 'update') =>
+  const written = (proposal: Proposal, verb: 'create' | 'update', happening: ProposalHappening) =>
     Effect.gen(function* () {
       const factory = yield* fromThrow(() => factoryOf(proposal));
       const expected = verb === 'create' ? null : yield* fromThrow(() => expectedOf(proposal));
       const keyspace = yield* open;
+      const line = proposalLine(proposal, happening, new Date().toISOString());
       const row = yield* keyspace
-        .within((tx) => proposalPut(tx, home, proposal, verb, expected))
+        .within((tx) =>
+          Effect.tap(proposalPut(tx, home, proposal, verb, expected), () => (line === undefined ? Effect.void : feedLinesPut(tx, [line]))),
+        )
         .pipe(Effect.mapError((err) => (err instanceof KeyRefused ? refusedAs(err, proposal, factory) : err)));
+      if (line !== undefined) yield* lineLogged(line);
       return { ...proposal, metadata: { ...proposal.metadata, resourceVersion: String(row.revision) } } satisfies Proposal;
     });
   return {
@@ -570,15 +582,15 @@ export function proposalRecords(
           );
           return (yield* rowsRead(home, rows))[0];
         }),
-      create: (proposal) => written(proposal, 'create'),
-      update: (proposal) => written(proposal, 'update'),
+      create: (proposal, happening) => written(proposal, 'create', happening),
+      update: (proposal, happening) => written(proposal, 'update', happening),
     },
   } satisfies ProposalRecordsShape;
 }
 
 /**
- * The door over `records`: a proposal made `waiting`, a proposal moved by what `proposalMove` answers, each checked by objects'
- * `Proposal` before it is written.
+ * The door over `records`: a proposal made `waiting`, or taken on to `approved` by the approval it is filed with, a proposal moved by what
+ * `proposalMove` answers, each checked by objects' `Proposal` before it is written.
  * @param records The proposals as records, read and written through.
  */
 export function proposalDoorOver(records: ProposalRecordsShape) {
@@ -586,10 +598,16 @@ export function proposalDoorOver(records: ProposalRecordsShape) {
   return {
     proposals: {
       ...read,
-      create: (proposal) =>
-        Effect.flatMap(proposalChecked({ ...proposal, status: { ...proposal.status, phase: PROPOSAL_INITIAL } }), (p) =>
-          records.proposals.create(p),
-        ),
+      create: (proposal, approvedBy) => {
+        const approved = approvedBy === undefined ? undefined : proposalMove(PROPOSAL_INITIAL, 'approve');
+        const status: ProposalStatus =
+          approved?.kind === 'edge'
+            ? { ...proposal.status, approvedBy, phase: approved.to }
+            : { ...proposal.status, phase: PROPOSAL_INITIAL };
+        return Effect.flatMap(proposalChecked({ ...proposal, status }), (p) =>
+          records.proposals.create(p, approved === undefined ? 'file' : 'approve'),
+        );
+      },
       move: (proposal, event, status, holder) =>
         Effect.gen(function* () {
           yield* fromThrow(() => {
@@ -640,7 +658,7 @@ export function proposalDoorOver(records: ProposalRecordsShape) {
             );
           const claim = move.to === 'applying' && holder !== undefined ? { applyingBy: holder } : {};
           const next = yield* proposalChecked({ ...proposal, status: { ...kept, ...claim, phase: move.to } });
-          return yield* update(next);
+          return yield* update(next, event);
         }),
     },
   } satisfies ProposalDoorShape;

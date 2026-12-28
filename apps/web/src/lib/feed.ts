@@ -8,12 +8,13 @@ import { END_GRACE_MS, type Frames, type StreamLike } from './follow.ts';
 
 /**
  * What the feed's stream names each event, as the api's `feedEventOf` does: the store's pause put or lifted, a daemon that took the
- * store, a factory's upgrade conflicts pending or settled, a step's word, a run gone from the store, or a run's own word.
+ * store, a factory's upgrade conflicts pending or settled, a proposal filed, answered or applied, a step's word, a run gone from the store,
+ * or a run's own word.
  */
-type FeedEvent = 'run' | 'step' | 'removed' | 'daemon' | 'store' | 'factory';
+type FeedEvent = 'run' | 'step' | 'removed' | 'daemon' | 'store' | 'factory' | 'proposal';
 
-/** The events of the feed that are no run's: a daemon's, the store's and a factory's name none. */
-type StandingEvent = 'daemon' | 'store' | 'factory';
+/** The events of the feed that are no run's: a daemon's, the store's, a factory's and a proposal's name none. */
+type StandingEvent = 'daemon' | 'store' | 'factory' | 'proposal';
 
 /** The events of the feed that are a run's, each line naming the run it is about. */
 type RunEvent = Exclude<FeedEvent, StandingEvent>;
@@ -56,7 +57,10 @@ export const FLUSH_MS = 1_000;
  *
  * A factory's line — its upgrade's conflicts pending or settled — reads the factories again, whose conditions say it, and the daemon's
  * standing: it names no run.
- * @param event The event the line arrived as: a daemon's, the store's or a factory's, which names no run.
+ *
+ * A proposal's line — it was filed, answered, applied, or was not applied — reads every factory's proposals again, those that wait among
+ * them, and each proposal read whole, and the daemon's standing.
+ * @param event The event the line arrived as: a daemon's, the store's, a factory's or a proposal's, which names no run.
  */
 export function keysOf(event: StandingEvent): QueryKey[];
 /**
@@ -68,7 +72,7 @@ export function keysOf(event: RunEvent, run: string): QueryKey[];
 /**
  * The queries an event of the feed can change, either kind.
  * @param event The event the line arrived as.
- * @param run The id of the run the line names, for a run's event; undefined for a daemon's, the store's and a factory's.
+ * @param run The id of the run the line names, for a run's event; undefined for a daemon's, the store's, a factory's and a proposal's.
  */
 export function keysOf(event: FeedEvent, run?: string) {
   switch (event) {
@@ -78,6 +82,8 @@ export function keysOf(event: FeedEvent, run?: string) {
       return [['pause'], ['pause', 'now'], ['daemon']];
     case 'factory':
       return [['factories'], ['daemon']];
+    case 'proposal':
+      return [[PROPOSALS], [PROPOSAL], ['daemon']];
     case 'step':
       return [['runs'], ['runs-open'], ['runs-finished'], ['runs', run], [INBOX], ['daemon']];
     case 'run':
@@ -108,19 +114,25 @@ const FINISHED = 'runs-finished';
  */
 const INBOX = 'inbox';
 
+/** The first word of every key of a factory's proposals (`proposalsKey`): it stands for each factory's, and those that wait. */
+const PROPOSALS = 'proposals';
+
+/** The first word of every key of one proposal read whole (`proposalKey`): it stands for each. */
+const PROPOSAL = 'proposal';
+
+/** The keys of one word that stand for every key under them. */
+const PREFIXES: ReadonlySet<unknown> = new Set([OPEN, FINISHED, INBOX, PROPOSALS, PROPOSAL]);
+
 /**
- * How a key an event or a write names is invalidated: exactly, for every key but the light answer's, the finished runs', the inbox's and a
- * run's steps' (`['runs', id, 'steps']`), each of which stands for every key under it — a factory's own answer and each page move with
- * every run's, every read of the inbox with its started cards' runs, and every stamp of each step's tries and told with a run's event,
- * and the feed names no factory, no page, no selector, no card and no stamp.
+ * How a key an event or a write names is invalidated: exactly, for every key but the light answer's, the finished runs', the inbox's, the
+ * proposals' and a run's steps' (`['runs', id, 'steps']`), each of which stands for every key under it — a factory's own answer and each
+ * page move with every run's, every read of the inbox with its started cards' runs, every read of a proposal with a proposal's line, and
+ * every stamp of each step's tries and told with a run's event, and the feed names no factory, no page, no selector, no card and no stamp.
  * @param queryKey The key to invalidate.
  */
 export const filterOf = (queryKey: QueryKey) => ({
   queryKey,
-  exact: !(
-    (queryKey.length === 1 && (queryKey[0] === OPEN || queryKey[0] === FINISHED || queryKey[0] === INBOX)) ||
-    (queryKey.length === 3 && queryKey[2] === STEPS)
-  ),
+  exact: !((queryKey.length === 1 && PREFIXES.has(queryKey[0])) || (queryKey.length === 3 && queryKey[2] === STEPS)),
 });
 
 /**
@@ -221,7 +233,7 @@ const retryingOf = (data: string) =>
 const keysFor = (event: FeedEvent, data: string) => {
   const line = Option.getOrUndefined(lineOf(data));
   if (line === undefined) return undefined;
-  if (event === 'daemon' || event === 'store' || event === 'factory') return keysOf(event);
+  if (event === 'daemon' || event === 'store' || event === 'factory' || event === 'proposal') return keysOf(event);
   return line.run !== undefined ? keysOf(event, line.run) : [];
 };
 
@@ -320,7 +332,8 @@ export function followFeed(open: (start: FeedStart) => StreamLike, sink: FeedSin
       if (message.lastEventId) last = message.lastEventId;
       if (keys.length) reads.arrive(keys);
     };
-    for (const event of ['run', 'step', 'removed', 'daemon', 'store', 'factory'] as const) s.addEventListener(event, read(event));
+    for (const event of ['run', 'step', 'removed', 'daemon', 'store', 'factory', 'proposal'] as const)
+      s.addEventListener(event, read(event));
     s.addEventListener('asked', (message) => {
       const run = askedRunOf(message.data);
       if (current() && run !== undefined) reads.arrive(keysOf('step', run));

@@ -14,7 +14,7 @@ import {
 } from '../../../.storybook/fixtures/runs';
 import { ENDED, NOW_WORDS } from '@/lib/words';
 import type { RunOutcome } from '@/lib/api/runs';
-import { atRest, tipInRow } from '../../../.storybook/play';
+import { atRest, tipInRow } from 'ui/stories/play';
 import { saysReading } from '../../../.storybook/unread';
 
 /** What holds the page as its route does: the loading page while its reads are out, the failed page when one is refused. */

@@ -3,23 +3,13 @@ import { PaperclipIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, type CardFileStatus } from 'objects';
 import { Body, DropZone, FileTrigger } from 'ui/ds';
-import {
-  FileName,
-  FileTree,
-  FileView,
-  Glyph,
-  PendingButton,
-  Reading,
-  ReadingLines,
-  type FileContent,
-  type FileTreeRow,
-  ReadTrouble,
-} from '@/components/look';
+import { FileName, Glyph, Reading, ReadingLines } from 'ui/parts';
+import { FileTree, FileView, PendingButton, type FileContent, type FileTreeRow, ReadTrouble } from '@/components/look';
 import { attachToCard, cardFileUrl, detachFromCard, type InboxCardPage } from '@/lib/api/inbox';
 import { cardFileTextQuery } from '@/lib/cardFileText';
-import { extensionOf, fileFormOf, languageOf, READ_MOST, treeWordOf } from '@/lib/fileForms';
+import { extensionOf, fileFormOf, languageOf, READ_MOST, treeWordOf } from 'ui/facts/fileForms';
 import { startedCard } from '@/lib/inbox';
-import { Markdown } from '../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 import { CardFile } from './CardFile';
 
 /** What a card carries at most, in words. */

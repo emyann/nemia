@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 import { page } from 'vitest/browser';
-import type { View } from '@/lib/viewParts';
-import { compared } from '../../../.storybook/filesFrame';
+import type { View } from 'ui/facts/viewParts';
+import { compared } from 'ui/stories/filesFrame';
 import { CHANGES, HANDED_BY } from '../../../.storybook/fixtures/handed';
-import { contextOf } from '../../../.storybook/fixtures/viewContext';
+import { contextOf } from 'ui/stories/viewContext';
 import { Unread } from '../../../.storybook/unread';
 import { ViewNode } from './ViewNode';
 

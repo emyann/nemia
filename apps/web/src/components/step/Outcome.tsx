@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Body, Tag } from 'ui/ds';
 import { type Outcome, outcomeWord } from '../../lib/outcome';
-import { Markdown } from '../markdown/Markdown';
-import { container } from '../../lib/meaning';
+import { Markdown } from 'ui/parts';
+import { container } from 'ui/facts/meaning';
 
 const BADGE: Record<Outcome['by'] | 'blocked', string> = {
   agent: container.sage,

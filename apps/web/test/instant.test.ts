@@ -5,12 +5,12 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { instantWhole, instantWords } from '../src/lib/instant.ts';
+import { instantWhole, instantWords } from 'ui/facts/instant';
 import { fireWord } from '../src/lib/schedules.ts';
 import { clockWord } from '../src/lib/quota.ts';
 import { agoWords, whenWords } from '../src/lib/runWords.ts';
-import { dateParts } from '../src/lib/dateParts.ts';
-import { timeOfDay, timeToTheSecond, UNREADABLE } from '../src/lib/timeOfDay.ts';
+import { dateParts } from 'ui/facts/dateParts';
+import { timeOfDay, timeToTheSecond, UNREADABLE } from 'ui/facts/timeOfDay';
 
 const NOW = new Date('2026-10-12T23:08:53Z');
 const ZONE = 'America/Toronto';

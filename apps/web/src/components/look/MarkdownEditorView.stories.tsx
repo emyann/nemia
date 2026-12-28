@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { Body } from 'ui/ds';
-import { Glyph } from './Glyph';
+import { Glyph } from 'ui/parts';
 import { MarkdownEditorView, type MarkdownEditorProps } from './MarkdownEditorView';
 
 const SOURCE = ['---', 'kind: step', 'place: git', 'budget: 50', '---', 'Say what the change does.', ''].join('\n');

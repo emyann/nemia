@@ -5,7 +5,7 @@ import { Body } from 'ui/ds';
 import { cn } from '@/lib/utils';
 import { CHOICE } from './CutSelect';
 import { ProgressLine } from './ProgressLine';
-import { Reading, ReadingLines } from './Reading';
+import { Reading, ReadingLines } from 'ui/parts';
 
 /**
  * One line the search panel offers: the key it is picked by, its words, and what goes with them. `lead` is a mark before the words (a

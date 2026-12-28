@@ -4,8 +4,8 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { StepArtifact } from '../src/lib/closeoutParts.ts';
-import type { FileFacts } from '../src/lib/filesShown.ts';
+import type { StepArtifact } from 'ui/facts/closeoutParts';
+import type { FileFacts } from 'ui/facts/filesShown';
 import { runFileRows } from '../src/lib/runFiles.ts';
 
 const served = (rel: string, size = 1) =>

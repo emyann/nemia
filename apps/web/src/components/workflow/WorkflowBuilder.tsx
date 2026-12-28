@@ -31,10 +31,11 @@ import { rereadWorkflows } from '../../lib/placed';
 import { BuilderEdge, type BuilderFlowEdge } from './BuilderEdge';
 import { StepForm, type DraftUpdate } from '../step/StepForm';
 import { SpecNode, type SpecFlowNode } from '../step/StepNode';
-import { ringed } from '../../lib/meaning';
+import { ringed } from 'ui/facts/meaning';
 import { FLOOR_BOX } from '../../lib/classes';
 import { cn } from '../../lib/utils';
-import { Reading, CutPress, PendingButton, ReadTrouble } from '@/components/look';
+import { Reading } from 'ui/parts';
+import { CutPress, PendingButton, ReadTrouble } from '@/components/look';
 import { Button, Skeleton, TextField } from 'ui/ds';
 import { troubleLine } from '@/lib/api/read';
 

@@ -5,7 +5,7 @@
 import type { Decidable, Group, RunDecision, Touched } from './api/decision.ts';
 import type { RunView } from './api/judged.ts';
 import { stepState } from './status.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 
 /**
  * Whether a run has something to decide, as its page and the list read it: `assess` says it finished, or a step waits

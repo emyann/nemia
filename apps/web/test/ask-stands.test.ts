@@ -5,8 +5,8 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { thingsNote, waitWords, type AskView } from '../src/lib/askStands.ts';
-import type { ViewState } from '../src/lib/viewStand.ts';
+import { thingsNote, waitWords, type AskView } from 'ui/facts/askStands';
+import type { ViewState } from 'ui/facts/viewStand';
 import { pressWords } from '../src/lib/gatePress.ts';
 
 const ON = {

@@ -13,7 +13,7 @@ import type { MarkEdge, MarkLayout, MarkLayoutOf, MarkLineOf, MarkNode, MarkPoin
 import type { ObjectGraph } from 'objects';
 import type { GraphEdge, RunGraph } from './api/graph.ts';
 import type { RunView } from './api/judged.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 import { columnsOf } from './markColumns.ts';
 import { loopLevels, loopPath, orderPath } from './markPaths.ts';
 import { stepState } from './status.ts';

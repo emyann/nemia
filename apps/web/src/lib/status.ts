@@ -29,7 +29,7 @@ export interface StepCodes {
   readonly pendingAsk?: RunStepStatus['pendingAsk'];
 }
 import type { Stands } from '../../contracts/run-result.contract.ts';
-import { container, dotted, filled, hairline, meaningOf, paint, ringed, type Hue } from './meaning.ts';
+import { container, dotted, filled, hairline, meaningOf, paint, ringed, type Hue } from 'ui/facts/meaning';
 
 export type StepState =
   | 'working'

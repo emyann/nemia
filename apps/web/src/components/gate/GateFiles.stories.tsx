@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { fits, gateIn, Placed, QUESTIONS_ASKS, type GateArgs } from '../../../.storybook/gate';
-import { compared, holds } from '../../../.storybook/filesFrame';
+import { compared, holds } from 'ui/stories/filesFrame';
 import { FILES_VIEW, gateHandlers, handing, RISKS_VIEW, viewedCloseout } from '../../../.storybook/fixtures/gate';
 import { CHANGES, HANDED_BY } from '../../../.storybook/fixtures/handed';
 import { barValue } from '@/lib/bar';

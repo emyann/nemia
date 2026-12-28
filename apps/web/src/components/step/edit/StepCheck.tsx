@@ -1,7 +1,7 @@
-import { DiffLines } from '@/components/look';
+import { DiffLines } from 'ui/parts';
 import { Body, Button, Title } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import type { DiffRow } from '../../../../contracts/diff-rows.contract.ts';
+import type { DiffRow } from 'ui/facts/diffRows';
 import type { Placed, Problem } from '@/lib/stepEdit';
 
 /** A problem's words, its backticked parts drawn as code. */

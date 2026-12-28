@@ -19,23 +19,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SkillGets } from 'objects';
 import { Fragment, useState } from 'react';
 import { Body, Button, Label, Skeleton, Tag } from 'ui/ds';
-import {
-  CutFrame,
-  CutPress,
-  CutSelect,
-  Plate,
-  Reading,
-  ReadingLines,
-  TextLink,
-  PendingButton,
-  ReadTrouble,
-  BuiltinTag,
-  TrustTag,
-} from '@/components/look';
+import { CutFrame, CutPress, CutSelect, Plate, TextLink, PendingButton, ReadTrouble, BuiltinTag, TrustTag } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
 import { AddSkill } from './AddSkill';
 import { GiveSkill } from './GiveSkill';
 import { definitionLink } from '@/lib/factoryAddress';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { factoriesQuery } from '@/lib/api/factories';
 import { factorySkillTableQuery, removeSkill, setSkillGets, type FactorySkillRow } from '@/lib/api/skills';
 import { skillRemoveOf } from '@/lib/skills';

@@ -77,9 +77,7 @@ const buildParts = async (where: Layout) => {
   writeIn(path.join(where.project, 'components', 'bundle.css'), await stylesheetOf(faces, sources));
   const components = Object.fromEntries(
     board.flatMap((card) =>
-      card.from
-        ? [[card.base, `apps/web/src/${card.from === 'components/look/index.ts' ? `components/look/${card.base}.tsx` : card.from}`]]
-        : [],
+      card.from ? [[card.base, card.door ? path.join(path.dirname(card.from), `${card.base}.tsx`) : card.from]] : [],
     ),
   );
   writeIn(path.join(where.project, 'tokens.json'), tokensOf(faces, components, version));

@@ -6,10 +6,10 @@
 import type { Plugin } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
-import { REPO, SRC } from '../paths.ts';
+import { REPO, UI_SRC } from '../paths.ts';
 
 /** The board's highlighter, whose imports say which grammars the script holds. */
-const HIGHLIGHTER = path.join(SRC, 'lib', 'highlight.ts');
+const HIGHLIGHTER = path.join(UI_SRC, 'facts', 'highlight.ts');
 
 /** The folder shiki's grammars are published in. */
 const GRAMMARS = path.join(REPO, 'node_modules', '@shikijs', 'langs', 'dist');
@@ -68,7 +68,7 @@ export const asLiteral = (text: string, file: string, scopes: ReadonlySet<string
   }
 };
 
-/** The scope of each grammar the board's highlighter imports. */
+/** The scope of each grammar the highlighter imports. */
 const scopesHeld = async () => {
   const names = [...fs.readFileSync(HIGHLIGHTER, 'utf8').matchAll(/import\('shiki\/langs\/([\w-]+)\.mjs'\)/g)].map(([, name]) => name);
   if (!names.length)

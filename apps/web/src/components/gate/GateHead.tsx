@@ -5,7 +5,7 @@
  */
 import { XIcon } from 'lucide-react';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, IconButton, Label, Title } from 'ui/ds';
-import { Glyph } from '@/components/look';
+import { Glyph } from 'ui/parts';
 import type { RunDetail, StepView } from '@/lib/runView';
 import type { PartHead } from '@/lib/stepPart';
 import { summaryShown } from '@/lib/transcript';

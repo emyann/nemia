@@ -442,7 +442,7 @@ Enforce, a folder worked on and the widest mode are the most ink.
 
 Three levels leave out the outlined rung, two take the ends, and no two levels
 of a scale share a rung. Trust, the access mode and a folder's access are such
-scales, each written once with its direction (`apps/web/src/lib/rank.ts`).
+scales, each written once with its direction (`packages/ui/src/facts/rank.ts`).
 
 **A longer scale, or one whose length varies, is pips** beside its word, `Level`:
 one a level, flat, equal and each cut at its top right, those up to its own

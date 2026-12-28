@@ -5,14 +5,15 @@
  */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Reading, ReadingLines, TextLink, PendingButton, ReadTrouble } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
+import { TextLink, PendingButton, ReadTrouble } from '@/components/look';
 import { Body, Card, CardContent, Label, Select, SelectItem, Tag, Title } from 'ui/ds';
 import type { TurnOnRole } from '../../../contracts/nemia-turn-on.contract.ts';
 import { factoryInstructionQuery } from '@/lib/api/factories';
 import { bindNemia, nemiaQuery, unbindNemia, type NemiaBinding } from '@/lib/api/nemia';
 import { isTurnOnRole, roleLine, roleWord, TURN_ON_ROLES } from '@/lib/nemia';
 import { itemsOf, outlineOf } from '@/lib/outline';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 
 /** What she reads here: the instruction's first heading, its item count, and where to read it. */
 function Reads({ name }: { name: string }) {

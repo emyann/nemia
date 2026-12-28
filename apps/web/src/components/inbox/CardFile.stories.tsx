@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { card, TITLE } from '../../../.storybook/fixtures/cards';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { CardFile } from './CardFile';
 
 /** The card's own file in the file reader: its keys, then its body without its title line; or its source alone where it does not read. */

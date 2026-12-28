@@ -11,7 +11,7 @@ import { milestonesQuery, readinessQuery } from '@/lib/api/readiness';
 import { MILESTONE_LINKS, MILESTONE_NAMES } from '@/lib/gettingStarted';
 import { quotaTitle } from '@/lib/quota';
 import { useHarnessActivation } from '@/lib/useHarnessActivation';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 
 /**
  * The welcome, at `/welcome`, where a fresh store opens: one card per harness the read declares; Activate

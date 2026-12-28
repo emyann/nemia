@@ -1,8 +1,8 @@
 import type { RunDetail, StepView } from '../../lib/runView';
 import { spentTitle } from '../../lib/cost';
 
-import { instantWhole } from '../../lib/instant';
-import { timeToTheSecond } from '../../lib/timeOfDay';
+import { instantWhole } from 'ui/facts/instant';
+import { timeToTheSecond } from 'ui/facts/timeOfDay';
 import { Body, Title } from 'ui/ds';
 
 /** What a column measures, on its heading's hover: the headings are a word each. */

@@ -6,14 +6,14 @@
  */
 import { offersOf, type Answer } from '@/lib/asks';
 import { broughtFacts, broughtPart } from '@/lib/brought';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { askOf } from '@/lib/runAsks';
 import type { RunDetail, StepView } from '@/lib/runView';
 import type { PartSize, StepPartModel } from '@/lib/stepPart';
 import { cn } from '@/lib/utils';
 import { AnswerRow, Continue } from '../../gate/Decide';
 import { Gate } from '../../gate/Gate';
-import { Markdown } from '../../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 import { Body } from 'ui/ds';
 
 /** What the step asks, as its part's model has it. */

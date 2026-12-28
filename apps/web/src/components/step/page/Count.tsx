@@ -1,4 +1,4 @@
-import { RollingCount } from '@/components/look';
+import { RollingCount } from 'ui/parts';
 import { Body } from 'ui/ds';
 
 /** A count in a hairline box, mono, for a tab's label, which rolls when it changes. */

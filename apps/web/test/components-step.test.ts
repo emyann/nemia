@@ -14,7 +14,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { defaultViewOf } from 'objects';
-import type { View } from '../src/lib/viewParts.ts';
+import type { View } from 'ui/facts/viewParts';
 import { coded, type Word } from './run.fixture.ts';
 import './tsx.ts';
 import {
@@ -65,7 +65,7 @@ const { Facts } = await import('../src/components/look/Facts.tsx');
 type StepCloseout = import('../src/lib/api/tries.ts').StepCloseout;
 type StepSpec = import('../src/lib/api/judged.ts').StepSpecView;
 type StepFiled = import('../src/lib/api/judged.ts').StepFiledView;
-const { answersFrom, chosenDraft, recommendedDraft, unanswered, wayDraft } = await import('../src/lib/question-draft/questionDraft.ts');
+const { answersFrom, chosenDraft, recommendedDraft, unanswered, wayDraft } = await import('ui/facts/question-draft/questionDraft');
 const Closeouts = await import('../src/components/step/Closeout.tsx');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const Held = await import('../src/components/gate/GateHeld.tsx');

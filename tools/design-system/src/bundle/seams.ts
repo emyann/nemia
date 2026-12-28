@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Plugin, PluginBuild } from 'esbuild';
 import { SRC, STORYBOOK, UI_SRC } from '../paths.ts';
-import { STORY, storyFiles } from '../stories/stories.ts';
+import { STORY, storybookFiles } from '../stories/stories.ts';
 import { SHARED, literal } from './page.ts';
 
 /** What a story takes from outside the board that no card runs: Storybook, Vitest and MSW. */
@@ -47,8 +47,8 @@ const sourcesUnder = (dir: string) =>
  */
 export const kitSources = (kit: string) => sourcesUnder(path.join(kit, 'stories'));
 
-/** Every source a story is bundled with: the board's stories, its Storybook's files and the kit's stories. */
-const sourcesOfStories = (kit: string) => [...storyFiles(path.join(SRC, 'components')), ...sourcesUnder(STORYBOOK), ...kitSources(kit)];
+/** Every source a story is bundled with: the stories the board's Storybook reads, its Storybook's files and the kit's stories. */
+const sourcesOfStories = (kit: string) => [...storybookFiles(), ...sourcesUnder(STORYBOOK), ...kitSources(kit)];
 
 /** An import of one of the shared packages, by its exact name. */
 const SHARED_IMPORT = new RegExp(`^(${Object.keys(SHARED).map(literal).join('|')})$`);

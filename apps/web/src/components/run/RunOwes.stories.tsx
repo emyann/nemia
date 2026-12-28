@@ -6,7 +6,7 @@ import type { RunDetail } from '@/lib/runView';
 import { DUE_LATER, LATE, LATE_FAILED, owesClient, SETUP_FAILED, THREE_LATE, UNHELD, UNSAVED } from '../../../.storybook/fixtures/owes';
 import { MERGED } from '../../../.storybook/fixtures/runPage';
 import { refusal } from '../../../.storybook/fixtures/refusal';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { RunOwes } from './RunOwes';
 
 /** The two widths each state is drawn at: a narrow column and a wide window. */

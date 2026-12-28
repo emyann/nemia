@@ -7,7 +7,8 @@
  *
  * `drawnAsk` says when an ask is drawn this way; one whose choices explain themselves is `ChatAsk`, and several questions `ChatAskMany`.
  */
-import { PendingButton, Refusal } from '@/components/look';
+import { PendingButton } from '@/components/look';
+import { Refusal } from 'ui/parts';
 import type { AskPick } from '@/lib/api/chat';
 import { askState, type ChatAsk as Ask } from '@/lib/chatFollowing';
 import type { ChatAnswering } from '@/lib/useNemiaChat';

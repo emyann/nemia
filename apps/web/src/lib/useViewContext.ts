@@ -2,7 +2,8 @@
 import type { StepView } from './runView';
 import { useGateDraft } from './useGateDraft';
 import { useMayAnswer } from './useMayAnswer';
-import { viewContextOf, type ViewContext, type ViewRun } from './viewContext';
+import { viewContextOf, type ViewRun } from './viewContext';
+import { type ViewContext } from 'ui/facts/viewContext';
 
 /**
  * The context of the closeout `step` shows, for who looks at the board.

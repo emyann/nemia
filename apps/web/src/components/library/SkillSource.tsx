@@ -6,18 +6,8 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { CatalogTrust, SkillInstallPlan } from 'objects';
 import type { CatalogChoice } from '../../../contracts/library-skill.contract';
-import {
-  CopyId,
-  CutSelect,
-  CutTextField,
-  PendingButton,
-  PendingLine,
-  RadioTile,
-  RadioTileGroup,
-  TextLink,
-  Refusal,
-  TrustTag,
-} from '@/components/look';
+import { CopyId, RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
+import { CutSelect, CutTextField, PendingButton, PendingLine, TextLink, TrustTag } from '@/components/look';
 import { Body, Label } from 'ui/ds';
 import type { InstallSource } from '@/lib/api/skills';
 import { definitionLink } from '@/lib/factoryAddress';

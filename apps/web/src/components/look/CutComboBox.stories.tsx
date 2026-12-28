@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
-import { fillsItsBox } from '../../../.storybook/play';
+import { fillsItsBox } from 'ui/stories/play';
 import { CutComboBox } from './CutComboBox';
-import { ON_PLAIN } from './stories.fixture';
+import { ON_PLAIN } from 'ui/stories/grounds';
 
 /** The look's line of text with suggestions: its label above, the cut field, and the suggestions in a list beside it. */
 const meta: Meta<typeof CutComboBox> = { title: 'Look/CutComboBox', component: CutComboBox };

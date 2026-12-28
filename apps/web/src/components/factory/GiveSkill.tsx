@@ -10,12 +10,13 @@
  */
 import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Reading, ReadingLines, TextLink, PendingButton, ReadTrouble } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
+import { TextLink, PendingButton, ReadTrouble } from '@/components/look';
 import { Body, SideSheet, Tag, Title } from 'ui/ds';
 import { invalidateSkills } from '@/lib/agentWrites';
 import { proposalsKey } from '@/lib/api/proposals';
 import { definitionLink, workflowLink } from '@/lib/factoryAddress';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { giveSkill, holderKeyOf, proposalFor, skillHoldersQuery, type SkillGiven, type SkillHolderRow } from '@/lib/skillGives';
 import { namesSkill, PLACE_LABELS, skillGiveOf } from '@/lib/skills';
 

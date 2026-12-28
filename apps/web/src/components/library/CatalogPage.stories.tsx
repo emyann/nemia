@@ -11,7 +11,7 @@ import { upgradeHandler } from '../../../.storybook/fixtures/applied';
 import { factoryNamesQuery } from '@/lib/api/factories';
 import { CatalogPage } from './CatalogPage';
 import { refusal } from '../../../.storybook/fixtures/refusal';
-import { grown } from '../../../.storybook/play';
+import { grown } from 'ui/stories/play';
 
 /** One catalog's page, its read seeded; one story a state: a marketplace, a skill repository with an installed skill, and a label set. */
 const meta: Meta<typeof CatalogPage> = {

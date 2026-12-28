@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { Body, Button, Label } from 'ui/ds';
 import { CutFrame } from './CutFrame';
 import { MeaningTag } from './MeaningTag';
-import { Moving, MovingGroup, useEmptied } from './Moving';
+import { Moving, MovingGroup, useEmptied } from 'ui/parts';
 import { useArrivals } from './arrivals';
 
 /** The steps that wait, `count` of them at the first read, as rows of a frame, `width` pixels wide, and the press that brings one more. */

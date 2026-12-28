@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { SectionHead } from './SectionHead';
-import { ON_PLAIN } from './stories.fixture';
+import { ON_PLAIN } from 'ui/stories/grounds';
 
 /** A section's head, the one the pages of the board share: its count and its word on a cut tag in the section's colour. */
 const meta: Meta<typeof SectionHead> = { title: 'Look/SectionHead', component: SectionHead };

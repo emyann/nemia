@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor } from 'storybook/test';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { Composer } from './Composer';
 
 /** The family's composer: open, off with nowhere to send to, offering the stop, inviting the person's own words, and holding a send. */

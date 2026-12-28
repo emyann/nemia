@@ -5,8 +5,8 @@
  */
 import type { FilesAnswered } from 'objects';
 import type { LastOfEach } from '../../contracts/gate-answered.contract.ts';
-import type { Frozen } from './frozen.ts';
-import { owedFiles } from './gateOwed.ts';
+import type { Frozen } from 'ui/facts/frozen';
+import { owedFiles } from 'ui/facts/gateOwed';
 import type { StepView } from './runView.ts';
 
 /**

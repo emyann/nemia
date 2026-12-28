@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { cutShape, type CutSize } from './cut';
+import { cutShape, type CutSize } from 'ui/parts';
 import { Body } from 'ui/ds';
 
 /** The data marks a caller names the bubble by, under its own prefix (`mark`, `lib/conversation.ts`). */

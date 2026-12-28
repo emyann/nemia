@@ -12,7 +12,8 @@ import { AgentRefused } from './AgentParts';
 import { FileChips } from '../run/Artifacts';
 import { runsMoved } from '@/lib/runWrites';
 import { openRows } from '@/lib/factory';
-import { Reading, ReadingLines, PendingButton, RouteLink, CopyButton, StatusChip, ReadTrouble } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
+import { PendingButton, RouteLink, CopyButton, StatusChip, ReadTrouble } from '@/components/look';
 import { TextField } from 'ui/ds';
 
 const code = (text: string) => <code className="font-mono text-body-small break-all">{text}</code>;

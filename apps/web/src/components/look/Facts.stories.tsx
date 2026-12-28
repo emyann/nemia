@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { phone } from '../../../.storybook/phone';
+import { phone } from 'ui/stories/phone';
 import { Facts } from './Facts';
 
 /** Labels and their values, a row each. */

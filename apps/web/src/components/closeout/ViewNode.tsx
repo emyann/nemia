@@ -14,36 +14,32 @@ import { useContext, type ReactNode } from 'react';
 import { unescapeToken } from 'effect/JsonPointer';
 import { isObject } from 'effect/Predicate';
 import { partPropsOf, type ViewPartProps } from 'objects';
-import type { View, ViewPart } from '@/lib/viewParts';
-import type { ViewContext } from '@/lib/viewContext';
+import type { View, ViewPart } from 'ui/facts/viewParts';
+import type { ViewContext } from 'ui/facts/viewContext';
 import { Label, Tag } from 'ui/ds';
-import { partTitle } from '@/lib/fieldTitle';
-import { HeadingUnder } from '@/lib/headingUnder';
-import { READ_ALL } from '@/lib/partWords';
+import { partTitle } from 'ui/facts/fieldTitle';
+import { HeadingUnder } from 'ui/parts';
+import { READ_ALL } from 'ui/facts/partWords';
+import { Asks, Budgets, Changes, CopyId, Files } from '@/components/catalog';
 import {
-  Asks,
-  Budgets,
   ChangeList,
-  Changes,
-  CopyId,
   Count,
   Cut,
   CUT_AT,
   Dash,
   Figure,
-  Files,
   First,
   Items,
   Json,
   Link,
   List,
   Parts,
-  Prose,
+  Markdown as Prose,
   Questions,
   Rows,
   Table,
   YesNo,
-} from '@/components/catalog';
+} from 'ui/parts';
 
 /**
  * What a part's component is handed: its props, its field's value, the field its text or its list is read from, the context it is drawn

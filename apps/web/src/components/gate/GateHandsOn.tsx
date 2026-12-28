@@ -15,10 +15,10 @@ import { chipHolding, outChipsOf } from '@/lib/stepChips';
 import type { PartGave } from '@/lib/stepPart';
 import { useViewContext } from '@/lib/useViewContext';
 import type { ViewRun } from '@/lib/viewContext';
-import type { View } from '@/lib/viewParts';
-import { reasonWords } from '@/lib/fieldTitle';
+import type { View } from 'ui/facts/viewParts';
+import { reasonWords } from 'ui/facts/fieldTitle';
 import { ViewNode } from '../closeout/ViewNode';
-import { Markdown } from '../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 import { GateSection } from './GateSection';
 
 /** The plain form of what a step hands on: its first text, and a count for each of its lists. */

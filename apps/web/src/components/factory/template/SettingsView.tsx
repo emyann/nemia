@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { FactorySettings, Template } from 'objects';
 import { useQuery } from '@tanstack/react-query';
-import { Choice, ChoiceGroup, Moving, MovingGroup, Reading, ReadingLines, ReadTrouble } from '@/components/look';
+import { Choice, ChoiceGroup, Moving, MovingGroup, Reading, ReadingLines } from 'ui/parts';
+import { ReadTrouble } from '@/components/look';
 import { Body, Title } from 'ui/ds';
 import type { Factory } from '@/lib/api/factories';
 import { factorySettingsQuery } from '@/lib/api/settings';

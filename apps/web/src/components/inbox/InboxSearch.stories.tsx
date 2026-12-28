@@ -5,7 +5,7 @@ import { expect, fn, waitFor, within } from 'storybook/test';
 import { searchQuery, type InboxPage, type InboxSearched } from '@/lib/api/inbox';
 import { suggestedAsk } from '@/lib/searchBar';
 import { FACTORY, seeded, unstartedCard } from '../../../.storybook/fixtures/proposals';
-import { holding } from '../../../.storybook/held';
+import { holding } from 'ui/stories/held';
 import { InboxSearch } from './InboxSearch';
 
 /** The counts of a page: two cards not started, one working and one done. */

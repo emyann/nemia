@@ -1,6 +1,6 @@
 /** The row of a gate's file with no preview, the same while the gate asks (`GateOwed`) and once it is answered (`GateFilesAnswered`). */
 import type { ReactNode } from 'react';
-import { FileLabel } from '@/components/look';
+import { FileLabel } from 'ui/parts';
 import { Body, Chip } from 'ui/ds';
 
 /**

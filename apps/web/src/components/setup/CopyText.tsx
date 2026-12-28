@@ -1,7 +1,7 @@
 import { Check, Copy } from 'lucide-react';
 import { IconButton } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { useCopy } from '@/lib/useCopy';
+import { useCopy } from 'ui/parts';
 
 /** The copy glyph, as the kit's icon button takes one. */
 const COPY = ({ className }: { size?: number; className?: string }) => <Copy size={14} className={className} />;

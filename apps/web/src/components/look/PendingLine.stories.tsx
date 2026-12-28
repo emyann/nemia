@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { PendingLine } from './PendingLine';
-import { ON_CARD } from './stories.fixture';
+import { ON_CARD } from 'ui/stories/grounds';
 
 /** The wait's glyph with its words, for a read whose answer is a line, or that takes a harness or git. */
 const meta: Meta<{ words: string; at: 'late' | 'now'; width: number }> = {

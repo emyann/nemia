@@ -23,7 +23,7 @@ import { type FactoryCommands, type FactoryList, LIST_PAGE, type RunList } from 
 import { FINISHED_SELECTOR, FINISHED_SIZE, finishedOf, OPEN_SELECTOR, openOf, rowsOf } from '../../src/lib/api/runs.ts';
 import { judged } from '../../src/lib/api/judged.ts';
 import { factoryViewOf } from '../../src/lib/api/factories.ts';
-import { instantWhole, instantWords } from '../../src/lib/instant.ts';
+import { instantWhole, instantWords } from 'ui/facts/instant';
 import { attachedFiles, attachedRun, DIAMOND } from './seed.ts';
 import { measure } from './contrast.ts';
 import { bearer, seated } from './served.ts';

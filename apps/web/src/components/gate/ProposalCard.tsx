@@ -16,21 +16,9 @@ import { useNavigate } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
 import { OWNER_USER, PROPOSAL_OFFERS, countedAgainst, type Proposal, type ProposalOffers } from 'objects';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import {
-  CutFrame,
-  CutPress,
-  Glyph,
-  ObjectChip,
-  OutcomeTag,
-  Reading,
-  ReadingLines,
-  TextLink,
-  WidensMark,
-  PendingButton,
-  Instant,
-  ReadTrouble,
-} from '@/components/look';
-import { Markdown } from '@/components/markdown/Markdown';
+import { CutFrame, CutPress, OutcomeTag, TextLink, PendingButton, ReadTrouble } from '@/components/look';
+import { Glyph, ObjectChip, Reading, ReadingLines, WidensMark, Instant } from 'ui/parts';
+import { Markdown } from 'ui/parts';
 import { Body, Label, Skeleton, Title } from 'ui/ds';
 import { approveProposal, declineProposal, proposalKey, proposalQuery, proposalsKey, undoProposal } from '@/lib/api/proposals';
 import { readGone } from '@/lib/api/gone';

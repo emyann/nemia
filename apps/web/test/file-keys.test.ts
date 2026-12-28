@@ -5,7 +5,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { agentFileKeys, listItems, meaningLine, stepFileKeys } from '../src/lib/fileKeys.ts';
-import { fileLines, frontmatterLines } from '../src/lib/fileLines.ts';
+import { fileLines, frontmatterLines } from 'ui/facts/fileLines';
 
 const meanings = [
   { key: 'tools', value: null, meaning: 'The only `tools` the session may have.' },

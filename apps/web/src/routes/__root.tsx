@@ -26,7 +26,7 @@ import { viewSearch } from '@/lib/viewAddress';
 import { useFeed } from '@/lib/useFeed';
 import { NemiaChatProvider } from '@/lib/useNemiaChat';
 import { useFrameSize } from '@/lib/useFrameSize';
-import { useScrollMark } from '@/lib/useScrollMark';
+import { useScrollMark } from 'ui/parts';
 
 /** Where the router's devtools button stands in a dev build: beside the query's, over the machine bar's left end. */
 const ROUTER_TOOLS_AT: CSSProperties = { left: '4.5rem', bottom: '2.5rem' };

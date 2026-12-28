@@ -10,11 +10,12 @@
 import { widensHue } from '@/lib/proposals';
 import { useState } from 'react';
 import type { Proposal, ProposalChange } from 'objects';
-import { CutFrame, DiffCount, Reading, ReadingLines, WidensMark, ReadTrouble } from '@/components/look';
+import { CutFrame, ReadTrouble } from '@/components/look';
+import { DiffCount, Reading, ReadingLines, WidensMark } from 'ui/parts';
 import { Body, Button, Label } from 'ui/ds';
 import { staleAtDiffs } from '@/lib/proposalStatus';
 import type { ProposalFields } from '@/lib/useProposalFields';
-import { emptyWords, FieldDiff } from './FieldDiff';
+import { emptyWords, FieldDiff } from 'ui/parts';
 
 /**
  * The id of the diff of `change`, or of its field number `field` where one is given: where the page's contents list jumps to.

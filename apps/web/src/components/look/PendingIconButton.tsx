@@ -1,7 +1,7 @@
 import { useRef, type ComponentProps } from 'react';
 import { IconButton } from 'ui/ds';
-import { Pending } from './Pending';
-import { usePressOut, WORKING } from './pressOut';
+import { Pending } from 'ui/parts';
+import { usePressOut, WORKING } from 'ui/parts';
 
 /** What the kit's `IconButton` takes that this one does not: the kit's own wait, and what makes it a link or a toggle. */
 type Untaken = 'ref' | 'isPending' | 'isToggle' | 'isSelected' | 'href' | 'target' | 'rel' | 'routerOptions' | 'download';

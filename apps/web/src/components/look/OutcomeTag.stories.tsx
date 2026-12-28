@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { OutcomeTag } from './OutcomeTag';
-import { ON_CARD } from './stories.fixture';
+import { ON_CARD } from 'ui/stories/grounds';
 
 /** A proposal's phase as a cut tag: applied in sage with ✓, declined a hairline with ✕, failed in the failure hue with !. */
 const meta: Meta<typeof OutcomeTag> = {

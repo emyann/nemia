@@ -1,18 +1,19 @@
+import { inATab } from 'ui/facts/opens';
 import { useState } from 'react';
-import type { StepArtifact } from '../../lib/closeoutParts.ts';
+import type { StepArtifact } from 'ui/facts/closeoutParts';
 import type { StepValue } from '../../lib/api/tries.ts';
-import { countsSaid, filesShown, type ServedFile } from '../../lib/filesShown';
-import { fileKey } from '../../lib/fileKey';
-import { bytesWord } from '../../lib/bytesWord';
+import { countsSaid, filesShown, type ServedFile } from 'ui/facts/filesShown';
+import { fileKey } from 'ui/facts/fileKey';
+import { bytesWord } from 'ui/facts/bytesWord';
 import { useFileRead } from '../../lib/useFileRead';
 import { useViewedRun } from '../../lib/useViewedRun';
-import { linked } from '../../lib/opens';
 import { useViewer } from '../../lib/useViewer';
 import { type ViewedAt, viewOpened, viewValue } from '../../lib/viewAddress';
 import { Body, Chip as KitChip, Label } from 'ui/ds';
-import { Markdown } from '../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 import { when } from '../step/StepFacts';
-import { FileLabel, FilesFrame, TextLink, OpenWide } from '@/components/look';
+import { FileLabel, FilesFrame, OpenWide } from 'ui/parts';
+import { TextLink } from '@/components/look';
 
 /** The step whose files are drawn, and its run. */
 type Of = { run: string; step: string };
@@ -44,7 +45,7 @@ export function Artifacts({ artifacts, run, step }: { artifacts: readonly StepAr
         others={chips.map((file) => ({
           name: file.name,
           size: bytesWord(file.size),
-          ...(file.kind === 'text' ? viewer(fileKey(file)) : { opens: 'tab', href: file.url }),
+          link: file.kind === 'text' ? viewer(fileKey(file)) : inATab(file.url),
         }))}
         head={
           counts === null ? undefined : (
@@ -99,7 +100,7 @@ export function FileChips({ files, run, step }: { files: readonly StepArtifact[]
               title={`Open ${file.name}`}
               className="inline-flex max-w-full min-w-0"
             >
-              <KitChip {...linked(viewer(fileKey(file)))} className="max-w-full" classNames={{ label: 'min-w-0' }}>
+              <KitChip {...viewer(fileKey(file))} className="max-w-full" classNames={{ label: 'min-w-0' }}>
                 <FileLabel name={file.name} size={bytesWord(file.size)} />
               </KitChip>
             </li>

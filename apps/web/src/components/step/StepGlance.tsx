@@ -1,9 +1,10 @@
 import { Body } from 'ui/ds';
 import type { PartHead as Head } from '@/lib/stepPart';
 import { cn } from '@/lib/utils';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { coresSaid, heldSaid, memoryOf, type Holding } from '@/lib/inUse';
-import { ConditionLine, ReadingLines } from '@/components/look';
+import { ConditionLine } from '@/components/look';
+import { ReadingLines } from 'ui/parts';
 import { StateTag } from './part/PartHead';
 
 /** What a diamond's hover card holds: the head's live facts, a few lines that never scroll. */

@@ -1,7 +1,7 @@
 import type { Outcome as SignedOff } from 'objects';
 import type { StepTry } from './api/tries.ts';
 import type { AttemptEnd } from './api/tries.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 
 /**
  * Who said how a try ended, and what: the agent, in its statement, or in one that could not be read; the machine, in the reason its

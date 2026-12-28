@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { PendingSwitch } from './PendingSwitch';
-import { ON_CARD, ROW } from './stories.fixture';
+import { ON_CARD } from 'ui/stories/grounds';
+import { ROW } from './stories.fixture';
 
 /**
  * The kit's switch, drawn as a plate that says On or Off (`switch.recipe.ts`), whose change may be still out: it draws the look's wait

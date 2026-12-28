@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { RunDetail } from '@/lib/runView';
 import { LATE, owesClient } from '../../../.storybook/fixtures/owes';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { RunHeader } from './RunHeader';
 
 /** The api taking a skip. */

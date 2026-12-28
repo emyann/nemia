@@ -4,15 +4,8 @@
  * shows and opens the viewer by the address. The registry takes its components here, never from a part's own file, so what the catalog
  * offers is read in one place.
  */
-export { CopyId } from '@/components/look';
+export { CopyId } from 'ui/parts';
 export { GateBudgetRows as Budgets } from '../gate/GateBudgets';
 export { GateChangeRows as Changes } from '../gate/GateChanges';
-export { Markdown as Prose } from '../markdown/Markdown';
 export { Artifacts as Files } from '../run/Artifacts';
-export { Json } from './Json';
 export { Asks } from './Asks';
-export { Count, First } from './Counted';
-export { Cut, CUT_AT } from './Cut';
-export { Items } from './Items';
-export { Questions } from './Questions';
-export { ChangeList, Dash, Figure, Link, List, Parts, Rows, Table, YesNo } from './Values';

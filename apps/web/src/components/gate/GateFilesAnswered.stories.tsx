@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
-import { compared, holds, lineOf } from '../../../.storybook/filesFrame';
+import { compared, holds, lineOf } from 'ui/stories/filesFrame';
 import { ANSWERED, gateRun, goneHandler, OWED } from '../../../.storybook/fixtures/gate';
 import { clientFor } from '../../../.storybook/fixtures/runPage';
 import { NOW } from '../../../.storybook/fixtures/steps';

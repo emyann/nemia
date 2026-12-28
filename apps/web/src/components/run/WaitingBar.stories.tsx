@@ -5,7 +5,7 @@ import { openRunsQuery } from '@/lib/api/runs';
 import { WaitingBar } from './WaitingBar';
 import { DRAWN_RUNS, stopped } from '../../../.storybook/fixtures/sidebar';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { tabTo } from '../../../.storybook/play';
+import { tabTo } from 'ui/stories/play';
 import { saysReading, Unread } from '../../../.storybook/unread';
 
 /** The bar of what waits on you in every factory: here while the runs are read, the shape of its rows. */

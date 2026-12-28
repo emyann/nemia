@@ -6,8 +6,8 @@ import { Body, Label } from 'ui/ds';
 import type { Program } from 'objects';
 import { RankTag, TextLink } from '@/components/look';
 import type { Factory } from '@/lib/api/factories';
-import { ink } from '@/lib/meaning';
-import { rankOn } from '@/lib/rank';
+import { ink } from 'ui/facts/meaning';
+import { rankOn } from 'ui/facts/rank';
 import { ACCESS_WORDS } from '@/lib/words';
 
 /** The template's source as a person reads it: without the `builtin:` it is named by. */

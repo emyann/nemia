@@ -9,10 +9,11 @@
 import { Bot, UserRound } from 'lucide-react';
 import { OWNER_USER } from 'objects';
 import { Body, Title } from 'ui/ds';
-import { CutButton, CutFrame, Glyph, ObjectChip, OutcomeTag, TextLink } from '@/components/look';
-import { dateParts } from '@/lib/dateParts';
+import { CutButton, CutFrame, OutcomeTag, TextLink } from '@/components/look';
+import { Glyph, ObjectChip } from 'ui/parts';
+import { dateParts } from 'ui/facts/dateParts';
 import { messageToneOf } from '@/lib/proposalStatus';
-import { timeOfDay } from '@/lib/timeOfDay';
+import { timeOfDay } from 'ui/facts/timeOfDay';
 import { widensHue, type ProposalListed } from '@/lib/proposals';
 import type { ProposalPhase } from 'objects';
 

@@ -8,13 +8,13 @@
  * read past the gate, so one that waits again asks again; what is drawn under `GateHeld` stays as it is, its folds and its focus.
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { type Question } from '../../lib/closeoutParts.ts';
+import { type Question } from 'ui/facts/closeoutParts';
 import { type QuestionAnswer, type RetryMode } from '../../lib/api/asks.ts';
 import { askedIn, askedSaid } from '../../lib/asks';
 import { atCurrentTry, type RunDetail, type StepView } from '../../lib/runView';
-import { answersFrom, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
-import type { AskView } from '../../lib/askStands';
-import type { Frozen } from '../../lib/frozen';
+import { answersFrom, unanswered, type Draft } from 'ui/facts/question-draft/questionDraft';
+import type { AskView } from 'ui/facts/askStands';
+import type { Frozen } from 'ui/facts/frozen';
 import { gateOfStep } from '../../lib/gate';
 import { useApprove } from '../../lib/useApprove';
 import { useFileAnswers } from '../../lib/useFileAnswers';

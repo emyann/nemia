@@ -6,7 +6,7 @@ import { RunAtRest } from './RunAtRest';
 import type { RunChanged, RunRecordRead } from 'objects';
 import type { RunDetail } from '@/lib/runView';
 import { answersChanged, clientFor, ENDS_ON_ITS_CLOSEOUT, MERGED, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
-import { holding } from '../../../.storybook/held';
+import { holding } from 'ui/stories/held';
 import { saysReading } from '../../../.storybook/unread';
 
 /** The panel beside a run's steps, only what the record fills: what it changed, what it made, what it sent, what each cap has spent. */

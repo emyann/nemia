@@ -201,7 +201,7 @@ export function thirdHue(kept: Kept[] = KEPT) {
 }
 
 /** The files that may name a for-and-against tint: the stylesheet that writes it, and the look's two parts that draw it. */
-const TINTED = [MEANINGS, 'src/components/look/Diff.tsx', 'src/components/look/ForAgainst.tsx'];
+const TINTED = [MEANINGS, '../../packages/ui/src/parts/Diff.tsx', 'src/components/look/ForAgainst.tsx'];
 
 /**
  * Every file of `root`'s `src` or `ui`'s stylesheets that names a diff's tint (`--diff-*`, or a class `*-diff-added*`, `*-diff-removed*`)
@@ -406,7 +406,7 @@ test("REFUSED: a diff's tint of a third hue is named, the twelve of the board ar
 test("REFUSED: a for-and-against tint named outside the look's Diff and ForAgainst parts is named, the stylesheet and the parts spared", () => {
   const root = boardOf({
     [MEANINGS]: ':root { --diff-added: #0f2c1c; }\n',
-    'src/components/look/Diff.tsx': '<a className="bg-diff-added text-diff-removed-mark">\n',
+    '../../packages/ui/src/parts/Diff.tsx': '<a className="bg-diff-added text-diff-removed-mark">\n',
     'src/components/look/ForAgainst.tsx': '<a className="text-diff-added-mark">\n',
     'src/components/run/X.tsx': '<a className="bg-diff-added">\n',
     'src/lib/y.ts': "export const a = 'var(--diff-removed)';\n",
@@ -419,6 +419,6 @@ test("a for-and-against tint is named in the stylesheet and the look's Diff and 
   assert.deepEqual(
     tintsOutside(WEB),
     [],
-    "draw it through the look's DiffLines, DiffCount or DiffBar (src/components/look/Diff.tsx), or its FenceCount or FigureMove (src/components/look/ForAgainst.tsx)",
+    "draw it through the look's DiffLines, DiffCount or DiffBar (ui/parts), or its FenceCount or FigureMove (src/components/look/ForAgainst.tsx)",
   );
 });

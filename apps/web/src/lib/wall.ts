@@ -4,7 +4,7 @@
  * machine bar's mark read. Pure.
  */
 import type { WallShownOf, WallWord } from '../../contracts/wall-shown.contract.ts';
-import type { Hue } from './meaning.ts';
+import type { Hue } from 'ui/facts/meaning';
 
 /**
  * The word for the machine's wall and what the switch does there.

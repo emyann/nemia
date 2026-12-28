@@ -3,7 +3,7 @@
  * scheme, measured against the look's ground at its densest, and a text dimmed on purpose refused.
  */
 import type { Page } from 'playwright';
-import { paint } from '../../src/lib/meaning.ts';
+import { paint } from 'ui/facts/meaning';
 import { themeOf } from './board.ts';
 import { expectNone, Refused } from './checks.ts';
 import { measure, ratioOf, under } from './contrast.ts';

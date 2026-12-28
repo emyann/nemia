@@ -15,7 +15,7 @@ import { wallQuery } from '@/lib/api/wall';
 import { quotaTitle } from '@/lib/quota';
 import { harnessAsked } from '@/lib/setup';
 import { useHarnessActivation } from '@/lib/useHarnessActivation';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 
 /** Settings' Setup, at /setup: what the server needs to run its factories. Its loader reads the readiness, and the
  * wall beside it, asked once: where the wall does not read, the readiness still draws the page. */

@@ -1,7 +1,7 @@
 import type { ProposalPhase } from 'objects';
-import type { Hue } from '@/lib/meaning';
+import type { Hue } from 'ui/facts/meaning';
 import { PROPOSAL_WORDS } from '@/lib/words';
-import { CutTag } from './CutTag';
+import { CutTag } from 'ui/parts';
 import { MeaningTag } from './MeaningTag';
 
 /** How a phase is drawn where it is more than its hue: its form and its mark. An ink one, with no ground, has a hairline edge. */

@@ -6,8 +6,8 @@ import { CutField } from './CutField';
 import { SuggestionsWait } from './CutSearchPanel';
 import { CHOICE, CHOICES } from './CutSelect';
 import { FIELD_LABEL } from './CutTextField';
-import { Pending } from './Pending';
-import { useWaitSaid, WORKING } from './pressOut';
+import { Pending } from 'ui/parts';
+import { useWaitSaid, WORKING } from 'ui/parts';
 
 /** A suggestion of a combo box: the key it is picked by, its words, and a note beside them (how many hold it). */
 export type CutSuggestion = { id: string; label: string; hint?: string };

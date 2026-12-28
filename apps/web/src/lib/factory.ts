@@ -5,9 +5,9 @@
 import type { AtWork, RunToDecide } from './api/judged.ts';
 import type { RunView } from './api/judged.ts';
 import { durationWords } from './duration.ts';
-import { instantWhole } from './instant.ts';
+import { instantWhole } from 'ui/facts/instant';
 import { ENDED, STANDING } from './words.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 
 /**
  * Whether a run is in flight: `assess` has it `running`, or it still moves — the engine holds a task of

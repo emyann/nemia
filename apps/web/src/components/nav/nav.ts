@@ -1,4 +1,4 @@
-import type { GlyphName } from '@/components/look';
+import type { GlyphName } from 'ui/parts';
 import { personOf } from '../../lib/agentName.ts';
 import { openRunsQuery } from '../../lib/api/runs.ts';
 

@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { CATALOG_TRUSTS, type CatalogTrust } from 'objects';
-import { CutPress, CutTextField, FloatingAction, RadioTile, RadioTileGroup, TextLink, Refusal } from '@/components/look';
+import { CutPress, CutTextField, FloatingAction, TextLink } from '@/components/look';
+import { RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
 import { Body, Button, GrowSurface, GrowTrigger } from 'ui/ds';
 import { WriteRefusal } from '@/lib/api/read';
 import { addCatalog, CATALOGS_KEY } from '@/lib/api/catalogs';
-import { rankOn } from '@/lib/rank';
+import { rankOn } from 'ui/facts/rank';
 import { CATALOG_TRUST_TILES } from '@/lib/words';
 
 /** What the form sends: the source as typed, its ends trimmed, and the label to give it. */

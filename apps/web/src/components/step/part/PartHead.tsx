@@ -5,13 +5,14 @@
  */
 import { Info, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { Avatar, Body, Label, Tag, Title } from 'ui/ds';
-import { ink } from '@/lib/meaning';
-import { millionthsOf } from '@/lib/money';
+import { ink } from 'ui/facts/meaning';
+import { millionthsOf } from 'ui/facts/money';
 import type { CardNote, CardSpend, CardTime, HeadFact, PartHead as Head, PartSize } from '@/lib/stepPart';
 import type { Awaited } from '@/lib/waitLine';
 import { cn } from '@/lib/utils';
 import { RankWord } from '../../agent/RankWord';
-import { ConditionLine, CutTag, LimitBar, MeaningTag, Reading, ReadingLines } from '../../look';
+import { ConditionLine, LimitBar, MeaningTag } from '../../look';
+import { CutTag, Reading, ReadingLines } from 'ui/parts';
 
 /** The ink of the time box's figure, by its kind's meaning. */
 const TIME_INK: Record<CardTime['ink'], string> = {

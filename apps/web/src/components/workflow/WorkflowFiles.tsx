@@ -3,29 +3,18 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { NODE_KINDS } from 'objects';
 import { Body } from 'ui/ds';
-import {
-  FileTree,
-  FileView,
-  Glyph,
-  GraphMark,
-  MarkOutline,
-  pressStep,
-  Reading,
-  ReadingLines,
-  type FileTreeRow,
-  ReadTrouble,
-  RouteLink,
-} from '@/components/look';
+import { FileTree, FileView, GraphMark, MarkOutline, pressStep, type FileTreeRow, ReadTrouble, RouteLink } from '@/components/look';
+import { Glyph, Reading, ReadingLines } from 'ui/parts';
 import { agentQuery } from '@/lib/api/agents';
 import { keyFormQuery } from '@/lib/api/builder';
 import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
 import { workflowLink } from '@/lib/factoryAddress';
-import { extensionOf, fileFormOf, languageOf } from '@/lib/fileForms';
+import { extensionOf, fileFormOf, languageOf } from 'ui/facts/fileForms';
 import { agentFileKeys, pageFileKeys, stepFileKeys } from '@/lib/fileKeys';
 import { gatesOf } from '@/lib/stepTags';
 import { nodeUsesOf, openedFile, workflowFilesTree } from '@/lib/workflowFiles';
 import type { FileAsked, FileRow } from '../../../contracts/workflow-files.contract.ts';
-import { Markdown } from '../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 import { InThisFactory, SignsOffWith, type Folder } from '../step/SignsOffWith';
 
 /** The glyph a row of the tree wears: the workflow's for WORKFLOW.md, braces for a schema, the agent's for its file, else a step's. */

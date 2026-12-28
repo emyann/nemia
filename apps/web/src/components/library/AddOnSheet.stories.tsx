@@ -6,8 +6,8 @@ import { Body } from 'ui/ds';
 import { addOnOffer } from '@/lib/addOnOffer';
 import { packagesSeeded } from '../../../.storybook/fixtures/addOns';
 import { BEHIND, filed, MOVES, PLANNED_MOVES, upgradeHandler, upgradePlan } from '../../../.storybook/fixtures/applied';
-import { phone } from '../../../.storybook/phone';
-import { atRest } from '../../../.storybook/play';
+import { phone } from 'ui/stories/phone';
+import { atRest } from 'ui/stories/play';
 import { AddOnSheet } from './AddOnSheet';
 
 /**

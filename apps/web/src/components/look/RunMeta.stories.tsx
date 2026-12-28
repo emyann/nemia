@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { atRest, tipOf } from '../../../.storybook/play';
+import { atRest, tipOf } from 'ui/stories/play';
 import { QuietLabels, RunMeta } from './RunMeta';
 
 /** What a run is, in the quiet line under its title: its id's end, its factory and workflow as a path, and its own labels. */

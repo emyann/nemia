@@ -5,8 +5,9 @@ import { concludedQuery } from '../../lib/api/runs.ts';
 import type { RunView } from '../../lib/api/judged.ts';
 import { standingOf, titleOf } from '../../lib/factory';
 import { usePickerRuns } from '../../lib/pickerRuns.ts';
-import { Markdown } from '../markdown/Markdown';
-import { Pending, PendingButton, Reading, ReadingLines, ReadTrouble } from '@/components/look';
+import { Markdown } from 'ui/parts';
+import { Pending, Reading, ReadingLines } from 'ui/parts';
+import { PendingButton, ReadTrouble } from '@/components/look';
 import { Body, Checkbox, Skeleton, Tag } from 'ui/ds';
 
 /**

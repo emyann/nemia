@@ -7,7 +7,8 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Body, Button, Label } from 'ui/ds';
-import { CutPress, MeaningTag, Reading, ReadingLines, Refusal, Instant } from '@/components/look';
+import { CutPress, MeaningTag } from '@/components/look';
+import { Reading, ReadingLines, Refusal, Instant } from 'ui/parts';
 import { retireToken, tokensQuery, type Token } from '@/lib/api/tokens';
 import { rolesWord } from '@/lib/tokens';
 import { useBar } from '@/lib/useBar';

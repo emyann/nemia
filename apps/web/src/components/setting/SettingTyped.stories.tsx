@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import { settingsAnswers, type Sent } from '../../../.storybook/fixtures/factorySettings';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { change, opened, pressed, row, typed, valueSaid, type RowArgs } from '../../../.storybook/settingRow';
 
 /** What the stand-in api was sent, newest last; each story empties it as it starts. */

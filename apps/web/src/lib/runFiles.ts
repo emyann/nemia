@@ -2,12 +2,12 @@
  * The files of a run's step, or those its gate asks about, as the viewer's sheet lists and opens them: how each opens (`runFileOpens`,
  * proved by `contracts/run-file.contract.ts`) and its row in the tree beside it (`runFileRows`). Pure.
  */
-import { bytesWord } from './bytesWord.ts';
+import { bytesWord } from 'ui/facts/bytesWord';
 import type { FileTreeRow } from '@/components/look';
 import type { RunFileFacts, RunFileOpensOf } from '../../contracts/run-file.contract.ts';
-import { extensionOf, READ_MOST, treeWordOf } from './fileForms.ts';
-import type { FileFacts } from './filesShown.ts';
-import { fileKey } from './fileKey.ts';
+import { extensionOf, READ_MOST, treeWordOf } from 'ui/facts/fileForms';
+import type { FileFacts } from 'ui/facts/filesShown';
+import { fileKey } from 'ui/facts/fileKey';
 
 /** The last part of a path. */
 const lastOf = (key: string) => key.slice(key.lastIndexOf('/') + 1);

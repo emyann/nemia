@@ -8,7 +8,7 @@ import { librarySkillQuery, skillQuery, type LibrarySkill, type SkillDetail } fr
 import { skillDetail } from '../../../.storybook/fixtures/agents';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { refusal } from '../../../.storybook/fixtures/refusal';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { SkillPage } from './SkillPage';
 
 const { name, dir } = skillDetail.skill;

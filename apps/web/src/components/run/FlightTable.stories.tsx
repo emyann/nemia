@@ -4,7 +4,7 @@ import { judged, runViewOf, type UnjudgedRun } from '@/lib/api/judged';
 import { openOf } from '@/lib/api/runs';
 import { ENDED } from '@/lib/words';
 import { CARD_RUNS, inFlightList, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
-import { rowOpens, standing } from '../../../.storybook/play';
+import { rowOpens, standing } from 'ui/stories/play';
 import { FlightTable } from './FlightTable';
 
 /** The runs in flight when nothing waits on you, as the page reads them: lgll being checked and two waiting on its checkout. */

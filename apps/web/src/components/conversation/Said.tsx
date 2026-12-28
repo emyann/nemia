@@ -11,12 +11,13 @@
  * Every data mark is written under the prefix `marks` names (`mark`), so each conversation keeps the names its own pages read.
  */
 import type { ReactNode } from 'react';
-import { CutBubble, CutButton, Marker, Pending } from '@/components/look';
+import { CutBubble, CutButton, Marker } from '@/components/look';
+import { Pending } from 'ui/parts';
 import { Body } from 'ui/ds';
 import { mark, type ConversationItem } from '@/lib/conversation';
 import { routeOfHref } from '@/lib/routeHref';
-import { timeOfDay } from '@/lib/timeOfDay';
-import { Markdown } from '../markdown/Markdown';
+import { timeOfDay } from 'ui/facts/timeOfDay';
+import { Markdown } from 'ui/parts';
 
 /** What was said, as the family's `said` item holds it. */
 type Spoken = Extract<ConversationItem, { kind: 'said' }>;

@@ -1,7 +1,7 @@
 import { cn } from 'ui/ds/utils';
 import { markLetters } from '@/lib/factoryMark';
 import { CountBadge } from './CountBadge';
-import { cutShape } from './cut';
+import { cutShape } from 'ui/parts';
 
 /** What each of the mark's three sizes draws: its cut, and the size of its letter for one letter and for two. */
 const SIZES = {

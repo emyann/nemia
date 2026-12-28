@@ -9,8 +9,8 @@ import { runsSelectedQuery } from '../lib/api/runs.ts';
 import { judged, type RunRow } from '../lib/api/judged.ts';
 import { waitsOnYou } from '../lib/factory.ts';
 import { startedCard } from '../lib/inbox';
-import type { Hue } from '../lib/meaning';
-import { dollars } from '../lib/money';
+import type { Hue } from 'ui/facts/meaning';
+import { dollars } from 'ui/facts/money';
 import { ensured } from '../lib/ensured';
 import { FrameGrid } from '@/components/look';
 

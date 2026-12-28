@@ -1,4 +1,4 @@
-import { RadioTile, RadioTileGroup } from '@/components/look';
+import { RadioTile, RadioTileGroup } from 'ui/parts';
 import { VOLUME_WAYS, type VolumeWay } from '@/lib/volumeStep';
 
 /** Each way's title, as its tile says it. */

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { budgetsGiven, GateBudgetRows, GateBudgetTable, type Amounts, type GateBudgets } from './GateBudgets';
 
 /** The budgets `implement` proposes for the steps after it, or, approved, the caps its approval set. */

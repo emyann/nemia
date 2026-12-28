@@ -5,7 +5,7 @@
  * reduced motion, is drawn at once. The move is the browser's own `element.animate`, so no style of it stays on the head.
  */
 import { useLayoutEffect, useRef, type HTMLAttributes } from 'react';
-import { stillAsked } from '@/lib/motion';
+import { stillAsked } from 'ui/facts/motion';
 import { leftStands, startOf, TRAVEL_MS, type Left } from '@/lib/travel';
 
 /** The card that left last, until its run's head has taken it. */

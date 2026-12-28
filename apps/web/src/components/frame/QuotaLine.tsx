@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react';
 import type { Quota } from '@/lib/api/quota';
 import { lastWords, quotaTitle, readingAge, type WindowWords, windowWords } from '@/lib/quota';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import { troubleOf } from '@/lib/api/read';
 
 /**

@@ -8,7 +8,8 @@ import { sentOf } from '@/lib/sent';
 import { ANY_WAIT, OPENS } from '@/lib/words';
 import { WaitAction } from './ApproveModal';
 import { previewBar } from '../step/StepPreview';
-import { CopyId, CutButton, CutFrame, CutTag, Run, TextLink, SentWord } from '../look';
+import { CopyId, CutTag } from 'ui/parts';
+import { CutButton, CutFrame, Run, TextLink, SentWord } from '../look';
 
 /**
  * A run that waits on a person, as a card: the run part at lg (`Run`) — its meta line, its title, its step now and how long it has waited

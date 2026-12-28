@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UngrantedRow } from 'objects';
 import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { CutFrame, FRAMED_ROW, FRAMED_TABLE, PendingButton, TableAtCut, TextLink, Refusal } from '@/components/look';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, PendingButton, TableAtCut, TextLink } from '@/components/look';
+import { Refusal } from 'ui/parts';
 import { ACCESS_KEY, addRuleTo, createGrant } from '@/lib/api/roles';
 import {
   grantOfferFor,

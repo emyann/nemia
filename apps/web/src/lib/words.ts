@@ -14,7 +14,7 @@ import type { NodeKind, StepCheck, TryCause, UncheckedReason, WaitOn } from 'obj
 /** A check's verdict: its result, and the code it exited with. */
 type CheckVerdict = NonNullable<StepCheck['verdict']>;
 import type { OfferCase } from './asks.ts';
-import type { Hue } from './meaning.ts';
+import type { Hue } from 'ui/facts/meaning';
 import type { StepState } from './status.ts';
 import type { WaitVerb } from '../../contracts/wait-action.contract.ts';
 import type { FailedCheck } from '../../contracts/failed-check.contract.ts';

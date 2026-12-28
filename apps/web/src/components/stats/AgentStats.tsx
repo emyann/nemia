@@ -2,11 +2,11 @@ import type { StatsAgents as AgentsRead } from 'objects';
 import { useAskNemia } from '@/components/frame/HerSheet';
 import { CutPress, Sticker } from '@/components/look';
 import { Body, Label } from 'ui/ds';
-import { dayWords } from '@/lib/instant';
-import { dollars } from '@/lib/money';
+import { dayWords } from 'ui/facts/instant';
+import { dollars } from 'ui/facts/money';
 import { RANGE_WORDS, reviewAccessQuestion, statsSpanOf, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { editedOnOf } from '@/lib/statsAgents';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import { useStatsView } from '@/lib/useStatsView';
 import { StatsSection } from './StatsRange';
 

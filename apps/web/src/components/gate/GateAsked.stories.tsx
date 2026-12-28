@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { viewDrawn, WholePage, type PageArgs } from '../../../.storybook/stepWhole';
 
 /** What a gate asks beside its questions, in the main view of the step's page: its files, its changes, its budgets and its things to do. */

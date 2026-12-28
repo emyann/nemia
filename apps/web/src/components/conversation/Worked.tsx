@@ -31,7 +31,7 @@ import {
   TraceLine,
   TraceTitle,
 } from '@/components/look';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { mark, traceStatusOf, turnWords, type ConversationItem, type ConversationLine } from '@/lib/conversation';
 import { cn } from '@/lib/utils';
 

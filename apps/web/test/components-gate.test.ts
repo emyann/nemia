@@ -36,13 +36,13 @@ import {
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { Chips, DecideSection, DiffFileView, GroupBar, LessonChip, TouchedBranch } = await import('../src/components/gate/Decide.tsx');
-const { instantWhole } = await import('../src/lib/instant.ts');
+const { instantWhole } = await import('ui/facts/instant');
 type Decidable = import('../src/lib/api/decision.ts').Decidable;
 const facts = await import('../src/components/step/StepFacts.tsx');
 const { RecommendButton } = await import('../src/components/gate/QuestionsForm.tsx');
-type Question = import('../src/lib/closeoutParts.ts').Question;
+type Question = import('ui/facts/closeoutParts').Question;
 const Answering = await import('../src/components/gate/Decide.tsx');
-const { container, ringed } = await import('../src/lib/meaning.ts');
+const { container, ringed } = await import('ui/facts/meaning');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const Gates = await import('../src/components/gate/Gate.tsx');
 const Held = await import('../src/components/gate/GateHeld.tsx');

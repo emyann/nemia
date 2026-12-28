@@ -75,10 +75,10 @@ export const OUTSIDE: Outside[] = [
   { file: 'src/components/look/switch.recipe.ts', size: 'text-[11px]', why: CELL },
   { file: 'src/components/agent/FactoryAgentPage.tsx', size: 'text-[17px]', why: NUMERAL },
   { file: 'src/components/agent/FactoryAgentPage.tsx', size: 'leading-[22px]', why: NUMERAL },
-  { file: 'src/components/markdown/Markdown.tsx', size: 'text-[1.15em]', why: PROSE },
-  { file: 'src/components/markdown/Markdown.tsx', size: 'text-[1.08em]', why: PROSE },
-  { file: 'src/components/markdown/Markdown.tsx', size: 'text-[0.95em]', why: PROSE },
-  { file: 'src/components/markdown/Markdown.tsx', size: 'text-[0.9em]', why: PROSE },
+  { file: '../../packages/ui/src/parts/Markdown.tsx', size: 'text-[1.15em]', why: PROSE },
+  { file: '../../packages/ui/src/parts/Markdown.tsx', size: 'text-[1.08em]', why: PROSE },
+  { file: '../../packages/ui/src/parts/Markdown.tsx', size: 'text-[0.95em]', why: PROSE },
+  { file: '../../packages/ui/src/parts/Markdown.tsx', size: 'text-[0.9em]', why: PROSE },
 ];
 
 /** Every hand-written size in `root`'s `src` outside the kit that `outside` does not list for its file, as `file:line:column (size)`. */
@@ -235,13 +235,13 @@ test('REFUSED: a size in any file of src, a stylesheet included; a generated fil
     'src/components/m.tsx': '<a className="text-[1.15em]">\n',
     'src/routes/s.css': 'a { font-size: 12px }\n',
     '../../packages/ui/styles/more.css': 'a { font-size: 12px }\n',
-    'src/components/markdown/Markdown.tsx': '<a className="text-[1.15em] text-xs">\n',
+    '../../packages/ui/src/parts/Markdown.tsx': '<a className="text-[1.15em] text-xs">\n',
     'src/lib/clean.ts': 'export const a = "text-body-small text-on-surface";\n',
   });
   assert.deepEqual(sizesIn(root), [
+    '../../packages/ui/src/parts/Markdown.tsx:1:29 (text-xs)',
     '../../packages/ui/styles/more.css:1:5 (font-size: 12px)',
     'src/components/m.tsx:1:15 (text-[1.15em])',
-    'src/components/markdown/Markdown.tsx:1:29 (text-xs)',
     'src/components/ui/y.tsx:1:15 (text-sm)',
     'src/routes/s.css:1:5 (font-size: 12px)',
     'src/routes/z.tsx:1:15 (text-[11px])',

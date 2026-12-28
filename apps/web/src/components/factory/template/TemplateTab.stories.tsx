@@ -1,7 +1,7 @@
 import { expect, waitFor, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type Width, noSideways, shaped, standing, viewOf } from '../../../../.storybook/appliedTab';
-import { atRest } from '../../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { appliedSeeded, millFactory } from '../../../../.storybook/fixtures/applied';
 
 /**

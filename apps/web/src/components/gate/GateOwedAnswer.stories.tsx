@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
-import { compared } from '../../../.storybook/filesFrame';
+import { compared } from 'ui/stories/filesFrame';
 import { fits, gateIn, Placed, pressIn, saysPress, type GateArgs } from '../../../.storybook/gate';
-import { budgets, gateHandlers, gateSent, KEEP, OWED, owed } from '../../../.storybook/fixtures/gate';
-import { settled } from '../../../.storybook/play';
+import { budgets, gateHandlers, gateSent, OWED, owed } from '../../../.storybook/fixtures/gate';
+import { KEEP } from 'ui/stories/questions';
+import { settled } from 'ui/stories/play';
 
 /**
  * What a person does with the files of a gate, and what is sent for it. What moves: the count rolls, the plate shown is cut, and the words

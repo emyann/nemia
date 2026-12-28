@@ -4,9 +4,9 @@
  * sends of what the person typed (`budgetsGiven`), and the most the run can still spend under it (`stillToSpend`).
  */
 import type { StepView } from '../../lib/runView';
-import type { Frozen } from '../../lib/frozen';
-import { budgetWord, dollars } from '../../lib/money';
-import { AmountField } from '@/components/look';
+import type { Frozen } from 'ui/facts/frozen';
+import { budgetWord, dollars } from 'ui/facts/money';
+import { AmountField } from 'ui/parts';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from 'ui/ds';
 import { GateSection } from './GateSection';
 

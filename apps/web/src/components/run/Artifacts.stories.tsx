@@ -2,10 +2,10 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { barValue } from '@/lib/bar';
-import { compared, holds, lineOf } from '../../../.storybook/filesFrame';
+import { compared, holds, lineOf } from 'ui/stories/filesFrame';
 import { CHANGES, EVERY_KIND, HANDED_BY, HANDED_TEXTS, LONG_NAMED } from '../../../.storybook/fixtures/handed';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { atRest, standing } from '../../../.storybook/play';
+import { atRest, standing } from 'ui/stories/play';
 import { Body } from 'ui/ds';
 import { Artifacts, FileChips, FolderLine } from './Artifacts';
 

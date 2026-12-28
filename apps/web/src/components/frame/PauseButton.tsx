@@ -5,9 +5,10 @@ import { Button, Popover, PopoverTrigger, TextField, Title } from 'ui/ds';
 import { pauseNowQuery, pauseQuery, putPause, resumePause } from '@/lib/api/pause';
 import { interruptSentence, PAUSE_OFFERS, PAUSE_PARKS, type PauseWords, pauseWords } from '@/lib/pause';
 import { cn } from '@/lib/utils';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import type { Actor as ActorRead } from 'objects';
-import { Reading, ReadingLines, CutPress, PendingButton, Actor } from '@/components/look';
+import { Reading, ReadingLines, Actor } from 'ui/parts';
+import { CutPress, PendingButton } from '@/components/look';
 import { troubleLine } from '@/lib/api/read';
 
 /** The trigger's icon for each icon the pause's state offers (`PAUSE_OFFERS`). */

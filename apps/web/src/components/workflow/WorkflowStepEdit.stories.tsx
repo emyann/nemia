@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { EditorView } from '@codemirror/view';
 import { expect, waitFor, within } from 'storybook/test';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { CLEAN, EditGround, editAnswers, PLACE, PROBLEMS, SAVED_AS, type Sent } from '../../../.storybook/fixtures/stepEdit';
 import { WorkflowStepEdit } from './WorkflowStepEdit';
 

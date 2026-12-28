@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { filled } from '@/lib/meaning';
+import { filled } from 'ui/facts/meaning';
 import { cn } from 'ui/ds/utils';
 import { Headline, Label, Title } from 'ui/ds';
 

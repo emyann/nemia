@@ -6,6 +6,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { boardSources } from './ours.ts';
 
 const SRC = path.join(import.meta.dirname, '..', 'src');
 
@@ -14,13 +15,13 @@ const handRings = (text: string) =>
   text.match(/(?<![\w-])(?:data-)?focus(?:-visible|-within)?:(?:[\w-]+:)*(?:ring|outline)-(?!none\b)[\w-]+/g) ?? [];
 
 /** The files whose hand ring is the point: a story's fixture that a part takes off. */
-const KEPT = ['components/look/CutTag.stories.tsx'];
+const KEPT = ['../../../packages/ui/src/parts/CutTag.stories.tsx'];
 
 /** The parts that take the focus as a box, each ringed by the kit. */
 const RINGED = [
   'components/look/StatTile.tsx',
   'components/look/Pager.tsx',
-  'components/look/TextLink.tsx',
+  '../../../packages/ui/src/parts/textLink.recipe.ts',
   'components/step/CheckOutput.tsx',
   'components/run/WaitingBar.tsx',
   'components/step/StepHire.tsx',
@@ -29,11 +30,10 @@ const RINGED = [
   'components/agent/AgentCard.tsx',
 ];
 
-/** Each `.ts` and `.tsx` file of the board's source, from `src`, but shadcn's components and the kit's. */
-const sources = fs
-  .readdirSync(SRC, { recursive: true, withFileTypes: true })
-  .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
-  .map((entry) => path.relative(SRC, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
+/** Each `.ts` and `.tsx` file of the board's source and of the shared parts, from `src`, but shadcn's components and the kit's. */
+const sources = boardSources(path.dirname(SRC))
+  .filter((file) => /\.tsx?$/.test(file))
+  .map((file) => path.posix.relative('src', file))
   .filter((rel) => !rel.startsWith('components/ui/'));
 
 test("REFUSED: a focus ring written by hand in the board: a box that takes the focus takes the kit's ring", () => {

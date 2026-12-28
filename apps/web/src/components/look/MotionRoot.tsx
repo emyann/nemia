@@ -11,7 +11,7 @@ import { RecipesProvider } from 'ui/ds';
 import { extendDisclosureRecipe } from 'ui/ds/components/Disclosure';
 import { extendGridListRecipe } from 'ui/ds/components/GridList';
 import { extendTableRecipe } from 'ui/ds/components/Table';
-import { MOTION, motionOf, type PageWay } from '@/lib/motion';
+import { MOTION, motionOf, type PageWay } from 'ui/facts/motion';
 import { pageWayOf } from '@/lib/pageWay';
 import { growButtonRecipe, growPlateRecipe } from './grow.recipe';
 import { switchPlateRecipe } from './switch.recipe';

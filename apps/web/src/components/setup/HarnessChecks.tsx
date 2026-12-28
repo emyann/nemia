@@ -1,9 +1,10 @@
 import { CircleCheck, CircleDashed, CircleX, type LucideIcon } from 'lucide-react';
 import type { HarnessCheck, HarnessCheckState, ReadinessPiece } from 'objects';
-import { CutPress, Pending, PendingButton } from '@/components/look';
+import { CutPress, PendingButton } from '@/components/look';
+import { Pending } from 'ui/parts';
 import { cn } from 'ui/ds/utils';
-import { container, dotted, ringed } from '@/lib/meaning';
-import { dollars } from '@/lib/money';
+import { container, dotted, ringed } from 'ui/facts/meaning';
+import { dollars } from 'ui/facts/money';
 import { PieceFixes, type Starts } from './ReadinessList';
 
 /** How each state of a check is drawn: a glyph and a word, so it is read without its colour, and a hue. */

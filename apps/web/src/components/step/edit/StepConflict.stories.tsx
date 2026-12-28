@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
-import { settled } from '../../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { StepConflict } from './StepConflict';
 
 const ROWS = [

@@ -5,13 +5,13 @@
  */
 import { Artifacts, FileChips, Values } from '@/components/run/Artifacts';
 import { outChip, type NodeChip } from '@/lib/chipAddress';
-import { HeadingUnder } from '@/lib/headingUnder';
+import { HeadingUnder } from 'ui/parts';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { closeoutViewOf, type OutChip } from '@/lib/stepChips';
 import { conditionsShownOf, routeShownOf } from '@/lib/nodeFacts';
 import { stepFilesOf } from '@/lib/stepPart';
 import { useViewContext } from '@/lib/useViewContext';
-import type { ViewContext } from '@/lib/viewContext';
+import type { ViewContext } from 'ui/facts/viewContext';
 import { ViewNode } from '../../closeout/ViewNode';
 import { useGateTaken } from '../../gate/GateHeld';
 import { Conditions } from './Conditions';

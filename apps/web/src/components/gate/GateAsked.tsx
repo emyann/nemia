@@ -4,7 +4,7 @@
  * its main view (`GateAsked`), while the one press stands beside it (`GateAside`).
  */
 import { asksOf, useHeldGate, type AnswersSoFar, type Hears } from './GateHeld';
-import { thingsNote } from '../../lib/askStands';
+import { thingsNote } from 'ui/facts/askStands';
 import type { StepView } from '../../lib/runView';
 import { DoRow } from './AskRows';
 import { GateBudgetRows, GateBudgetTable } from './GateBudgets';

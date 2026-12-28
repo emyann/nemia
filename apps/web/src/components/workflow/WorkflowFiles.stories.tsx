@@ -8,7 +8,7 @@ import type { FileAsked } from '../../../contracts/workflow-files.contract.ts';
 import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
 import { HIRED, PAPER } from '../../../.storybook/fixtures/files';
 import { refusal } from '../../../.storybook/fixtures/refusal';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 import { keyForm } from '../../../.storybook/fixtures/reviewer';
 import { scales } from '../../../.storybook/scales';

@@ -7,7 +7,7 @@
  * deliberate decision, kept where a reader of either conversation will find it.
  */
 import type { ReactNode } from 'react';
-import { container } from '@/lib/meaning';
+import { container } from 'ui/facts/meaning';
 import { cn } from '@/lib/utils';
 
 /**

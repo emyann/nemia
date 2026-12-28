@@ -7,7 +7,7 @@ import { namespaceOf } from './api/namespace.ts';
 import { ReadRefusal } from './api/read.ts';
 import { files } from './api/objects.ts';
 import type { InboxEntry } from './api/inbox.ts';
-import { textOfBytes } from './fileForms.ts';
+import { textOfBytes } from 'ui/facts/fileForms';
 
 /**
  * An attached file's text, for the reader: its bytes (`files.bytes`) read as text (`textOfBytes`), null where they are not text. A File's

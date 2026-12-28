@@ -8,7 +8,7 @@ import { wallQuery } from '@/lib/api/wall';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { BARE, MISSING, WALLED, WALLED_WITH_A_WORD } from '../../../.storybook/fixtures/wall';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { onlyWaits } from '../../../.storybook/waits';
 import { WallRow } from './WallRow';
 

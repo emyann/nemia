@@ -1,4 +1,4 @@
-import { Reading } from '@/components/look';
+import { Reading } from 'ui/parts';
 import { Skeleton } from 'ui/ds';
 
 /** The items each kind of the library is drawn with while it is read: skills, agents, MCP servers, workflows. */

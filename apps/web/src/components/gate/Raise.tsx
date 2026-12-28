@@ -3,17 +3,18 @@
  * sends (`raiseBody`).
  */
 import { useId, useState } from 'react';
-import type { Question } from '../../lib/closeoutParts.ts';
+import type { Question } from 'ui/facts/closeoutParts';
 import { askedSaid, raiseTo, type Answer } from '../../lib/asks';
 import { OFFERS } from '../../lib/words';
 import { type AnswerMode, useAsk } from './Ask';
 import { AskedRow, Asks, ModeChoice, RecommendButton } from './QuestionsForm';
-import { answersFrom, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
+import { answersFrom, unanswered, type Draft } from 'ui/facts/question-draft/questionDraft';
 import { formContextOf } from '../../lib/viewContext';
-import type { Frozen } from '../../lib/frozen';
+import type { Frozen } from 'ui/facts/frozen';
 import { Body, TextField } from 'ui/ds';
-import { Questions } from '@/components/catalog';
-import { PendingButton, Refusal, AmountField } from '@/components/look';
+import { Questions } from 'ui/parts';
+import { PendingButton } from '@/components/look';
+import { Refusal, AmountField } from 'ui/parts';
 
 /** An answer whose try raises its step's cap. */
 type Raise = Extract<Answer, { case: 'raise' }>;

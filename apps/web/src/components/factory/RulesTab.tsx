@@ -6,10 +6,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
-import { CutPress, Reading, PendingButton, ReadTrouble } from '@/components/look';
+import { CutPress, PendingButton, ReadTrouble } from '@/components/look';
+import { Reading } from 'ui/parts';
 import { Body, Button, IconButton, Menu, Skeleton, TextField } from 'ui/ds';
 import { clearRules, factoryRulesQuery, writeRules, type FactoryRules } from '@/lib/api/factories';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { Failure } from './Failure';
 import { OutlineReader } from './OutlineReader';
 

@@ -19,5 +19,5 @@
       "ui/*": ["./src/*"]
     }
   },
-  "include": ["src"]
+  "include": ["src", "contracts", "stories"]
 }

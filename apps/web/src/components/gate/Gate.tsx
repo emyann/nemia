@@ -22,18 +22,18 @@
  * of its own, and it always asks about its current one, whichever the address shows.
  */
 import type { ReactNode } from 'react';
-import { type Question } from '../../lib/closeoutParts.ts';
+import { type Question } from 'ui/facts/closeoutParts';
 import { type RunDetail, type StepView } from '../../lib/runView';
 import { titleOf } from '../../lib/factory';
 import { type PartHead, stepPartOf } from '../../lib/stepPart';
-import { useNow } from '../../lib/useNow';
+import { useNow } from 'ui/parts';
 import { useUnchecked } from '../../lib/useUnchecked';
-import { recommendedOf } from '../../lib/question-draft/questionDraft.ts';
+import { recommendedOf } from 'ui/facts/question-draft/questionDraft';
 import { when } from '../step/StepFacts';
 import { useViewContext } from '../../lib/useViewContext';
-import type { ViewContext } from '../../lib/viewContext';
-import type { AskView } from '../../lib/askStands';
-import type { Frozen } from '../../lib/frozen';
+import type { ViewContext } from 'ui/facts/viewContext';
+import type { AskView } from 'ui/facts/askStands';
+import type { Frozen } from 'ui/facts/frozen';
 import { GateBudgetRows, type GateBudgets } from './GateBudgets';
 import { GateChangeRows, type GateChanges } from './GateChanges';
 import { DoRow } from './AskRows';
@@ -48,8 +48,8 @@ import { GateOwed } from './GateOwed';
 import { GateRole } from './GateRole';
 import { GateSection } from './GateSection';
 import { Body, Label } from 'ui/ds';
-import { Questions } from '@/components/catalog';
-import { Actor } from '@/components/look';
+import { Questions } from 'ui/parts';
+import { Actor } from 'ui/parts';
 
 /** A gated step's gate, as its object's status holds it. */
 type StepGate = NonNullable<StepView['gate']>;

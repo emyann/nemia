@@ -7,7 +7,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { BAR, LINGER_MS, markScrolls, type Later, type ScrollSource } from '../src/lib/useScrollMark.ts';
+import { BAR, LINGER_MS, markScrolls, type Later, type ScrollSource } from 'ui/parts';
 
 const STYLES = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'src', 'styles.css'), 'utf8');
 

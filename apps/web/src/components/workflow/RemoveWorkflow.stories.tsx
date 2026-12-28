@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { listing } from '../../../.storybook/fixtures/factories';
 import { RemoveWorkflow } from './RemoveWorkflow';
 

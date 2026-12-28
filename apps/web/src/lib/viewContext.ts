@@ -1,54 +1,14 @@
-/**
- * What a part of a closeout's view is told (`ViewContext`): facts alone, how what it draws stands, whether this viewer may answer it, what
- * it reads and what it can do. It is never told where it is drawn nor how much room it has: that it learns from its container.
- */
-import type { MayAnswer } from '../../contracts/gate-owed.contract.ts';
-import type { StepArtifact, Question } from './closeoutParts.ts';
-import type { Frozen } from './frozen.ts';
+/** The context of a step's view, built from the run and the step the board reads (`viewContextOf`), and that of a form's questions. */
+import type { ViewContext } from 'ui/facts/viewContext';
+import type { MayAnswer } from 'ui/facts/gateOwed';
 import { gateOfStep } from './gate.ts';
-import type { Draft } from './question-draft/questionDraft.ts';
+import type { Draft } from 'ui/facts/question-draft/questionDraft';
 import type { RunDetail, StepView } from './runView.ts';
 import { stepFilesOf } from './stepPart.ts';
-import type { ViewAsks, ViewBudgets, ViewChanges } from './viewParts.ts';
-import { viewStandOf, type ViewState } from './viewStand.ts';
-
-/** A person's approval of the try that stands, as the api serves it: its words, and its answers where it kept them. */
-export type ViewApproval = NonNullable<NonNullable<StepView['gate']>['approval']>;
+import { viewStandOf } from 'ui/facts/viewStand';
 
 /** What the context reads of a run: its id, whether it was called off, which of its steps wait on a person, and its graph. */
 export type ViewRun = Pick<RunDetail, 'id' | 'cancelledAt' | 'waitingOnYou' | 'graph'>;
-
-/** The context a part of a view is drawn from. */
-export type ViewContext = {
-  /** How what it draws stands. */
-  readonly state: ViewState;
-  /** What the viewer may do: answer what is open, where its gate is theirs to answer; and tick a thing to do, then and once approved. */
-  readonly may: { readonly answer: boolean; readonly tick: boolean };
-  /** What it reads: the closeout's output, and what Nemia made of it. */
-  readonly data: {
-    readonly run: string;
-    readonly step: string;
-    readonly output: Readonly<Record<string, unknown>>;
-    /** The questions read of a field, null where none was. */
-    readonly questions: (field: string) => readonly Frozen<Question>[] | null;
-    /** The viewer's answers in progress. */
-    readonly draft: Draft;
-    /** The approval given, null for none, and on a try another has replaced. */
-    readonly given: ViewApproval | null;
-    /** The gate's budgets, its changes and the step's asks: of the try that stands, so null on one another has replaced. */
-    readonly budgets: ViewBudgets | null;
-    readonly changes: ViewChanges | null;
-    readonly asks: ViewAsks | null;
-    /** The files the closeout named. */
-    readonly files: readonly StepArtifact[];
-  };
-  readonly does: {
-    /** Writes the viewer's answers; null where they may not answer. */
-    readonly answer: ((next: Draft) => void) | null;
-    /** Opens the whole of a field; null where what is drawn has no other whole, and then nothing of it is cut. */
-    readonly readAll: ((field: string) => void) | null;
-  };
-};
 
 /**
  * The context of the closeout a step shows: open while its gate waits on a person, or while it signed off blocked and asks with no gate,

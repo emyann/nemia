@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider as AriaRouterProvider } from 'react-aria-components';
 import { ariaNavigate } from '@/components/nav/ariaNavigate';
 import { MotionRoot, ScanLines } from '../src/components/look';
-import { useScrollMark } from '../src/lib/useScrollMark';
+import { useScrollMark } from 'ui/parts';
 
 /** What a story's router draws: the story, and whether its scrolls are marked. */
 type Drawn = { Story: ComponentType; marked: boolean };

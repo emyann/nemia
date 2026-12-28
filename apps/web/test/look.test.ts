@@ -7,7 +7,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ours } from './ours.ts';
+import { boardSources, ours } from './ours.ts';
 import { storyless } from './stories.ts';
 
 const WEB = path.join(import.meta.dirname, '..');
@@ -124,7 +124,7 @@ export const handCuts = (source: string) =>
   (source.match(/clipPath|clip-path|corner-shape|cornerShape|polygon\(|\bcut(?:Shape|Ring|Points|Edge|Hold)\(/g) ?? []) satisfies string[];
 
 /** The files of `src` that may import Motion: the look's motion parts, and the file that loads its features, by their paths from `src`. */
-const MOTION_FILES = ['components/look/Moving.tsx', 'lib/motionFeatures.ts'];
+const MOTION_FILES = ['../../packages/ui/src/parts/Moving.tsx', 'src/components/look/MotionRoot.tsx', 'src/lib/motionFeatures.ts'];
 
 /**
  * Each file of `sources`, texts by their path from `src`, that imports Motion (`motion` or `framer-motion`) and is neither of
@@ -229,9 +229,9 @@ describe("the cut and the grain in the board's source: no ring a clip breaks, th
   });
   test("REFUSED: Motion imported outside the look's motion parts", () => {
     const sources = Object.fromEntries(
-      filesUnder(SRC)
-        .filter((file) => /\.tsx?$/.test(file) && ours(`src/${file}`))
-        .map((file) => [file, fs.readFileSync(path.join(SRC, file), 'utf8')]),
+      boardSources(WEB)
+        .filter((file) => /\.tsx?$/.test(file))
+        .map((file) => [file, fs.readFileSync(path.join(WEB, file), 'utf8')]),
     );
     assert.ok(
       MOTION_FILES.every((file) => file in sources),
@@ -242,8 +242,8 @@ describe("the cut and the grain in the board's source: no ring a clip breaks, th
     assert.deepEqual(motionOutside({ 'routes/x.tsx': "const features = await import('motion/react');" }), ['routes/x.tsx']);
     assert.deepEqual(
       motionOutside({
-        'components/look/Moving.tsx': "import { m } from 'motion/react';",
-        'lib/motionFeatures.ts': "export { domMax } from 'motion/react';",
+        '../../packages/ui/src/parts/Moving.tsx': "import { m } from 'motion/react';",
+        'src/lib/motionFeatures.ts': "export { domMax } from 'motion/react';",
       }),
       [],
     );

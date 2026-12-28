@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { factoriesQuery } from '@/lib/api/factories';
 import { untrustedFor, type UntrustedPlace } from '@/lib/factories';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { durationWords } from '@/lib/duration';
 import { isLive } from '@/lib/canvas';
 import { outcomeOf } from '@/lib/outcome';

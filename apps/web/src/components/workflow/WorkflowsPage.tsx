@@ -4,7 +4,6 @@ import { Link } from '@tanstack/react-router';
 import { FromBadge, Unplaced } from './WorkflowParts';
 import {
   CutFrame,
-  Glyph,
   GraphMark,
   MarkLegend,
   markWidthOf,
@@ -14,6 +13,7 @@ import {
   FactoryTags,
   BuiltinTag,
 } from '@/components/look';
+import { Glyph } from 'ui/parts';
 import { factoriesQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { gatesOf } from '@/lib/stepTags';
 import { startsOf, type Start } from '@/lib/triggers';

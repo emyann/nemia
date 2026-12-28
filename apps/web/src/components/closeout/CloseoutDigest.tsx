@@ -4,14 +4,15 @@
  * values it handed on that are links, and the way to all of it, the step's page on its first chip.
  */
 import { digestFieldOf, digestOf } from '@/lib/closeoutDigest';
-import { reasonWords } from '@/lib/fieldTitle';
+import { reasonWords } from 'ui/facts/fieldTitle';
 import { thingChip } from '@/lib/chipAddress';
 import { stepLink } from '@/lib/factoryAddress';
 import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import type { PartGave } from '@/lib/stepPart';
 import { Body, Label, Tag } from 'ui/ds';
-import { CutButton, CutTag } from '@/components/look';
-import { Markdown } from '../markdown/Markdown';
+import { CutButton } from '@/components/look';
+import { CutTag } from 'ui/parts';
+import { Markdown } from 'ui/parts';
 
 /**
  * The digest of a step's closeout.

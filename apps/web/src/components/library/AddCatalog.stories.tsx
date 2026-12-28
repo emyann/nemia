@@ -5,9 +5,9 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { FloatingColumn } from '@/components/look';
 import { MARKETPLACE, PACKAGES } from '../../../.storybook/fixtures/catalogs';
 import { refusal } from '../../../.storybook/fixtures/refusal';
-import { holding } from '../../../.storybook/held';
-import { phone } from '../../../.storybook/phone';
-import { grown } from '../../../.storybook/play';
+import { holding } from 'ui/stories/held';
+import { phone } from 'ui/stories/phone';
+import { grown } from 'ui/stories/play';
 import { AddCatalog } from './AddCatalog';
 import { CatalogCard } from './CatalogCard';
 

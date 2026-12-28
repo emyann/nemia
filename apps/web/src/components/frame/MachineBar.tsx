@@ -11,7 +11,7 @@ import type { FeedStatus } from '@/lib/feedStatus';
 import { atWork, atWorkWords, type DaemonTone, daemonDot, FEED_WORDS, quotaShort, tickWord, versionWords } from '@/lib/footer';
 import type { Presence } from '@/lib/presence';
 import { useBar } from '@/lib/useBar';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import { cn } from '@/lib/utils';
 import { wallShown } from '@/lib/wall';
 import { useNemiaPresence } from '../nemia/useNemiaPresence';

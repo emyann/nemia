@@ -1,4 +1,4 @@
-import { CutTag } from '@/components/look';
+import { CutTag } from 'ui/parts';
 import { Body, Tag } from 'ui/ds';
 import type { RunDetail } from '@/lib/runView';
 

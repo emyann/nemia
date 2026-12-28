@@ -3,7 +3,7 @@ import type { Factory } from './api/factories.ts';
 import type { WorkflowListing } from './api/workflows.ts';
 import { type CardLabelMissing, type CardPhase, type CardWait, DEFAULT_NAMESPACE, INBOX_SORTS } from 'objects';
 import { startRepo, type StartRepo } from './factories.ts';
-import type { Hue } from './meaning.ts';
+import type { Hue } from 'ui/facts/meaning';
 import type { InboxAsked } from './api/inbox.ts';
 import { trailOf } from './finished.ts';
 import type { Refusal } from './refusal.ts';

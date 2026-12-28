@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { page } from 'vitest/browser';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { MarkLegend } from './MarkLegend';
 
 /** The legend of the marks behind an (i): shut, and open wide and at a phone's width, opened by the keyboard. */

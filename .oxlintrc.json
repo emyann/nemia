@@ -368,8 +368,8 @@
               },
               { "group": ["objects/**"], "message": "The board imports the objects by their entry alone: import it from 'objects'" },
               {
-                "group": ["ui/**", "!ui/ds", "!ui/ds/utils", "!ui/ds/icons", "!ui/ds/components", "!ui/ds/components/*"],
-                "message": "The board imports the kit by ui's entries alone: 'ui/ds', its utils, its icons or one of its components"
+                "group": ["ui/**", "!ui/ds", "!ui/ds/utils", "!ui/ds/icons", "!ui/ds/components", "!ui/ds/components/*", "!ui/parts", "!ui/facts", "!ui/facts/**", "!ui/stories", "!ui/stories/*"],
+                "message": "The board imports ui by its entries alone: 'ui/ds', its utils, its icons or one of its components, 'ui/parts', or a file of 'ui/facts'"
               },
               {
                 "group": ["@anthropic-ai/claude-agent-sdk", "@anthropic-ai/claude-agent-sdk/**", "@a2a-js/sdk", "@a2a-js/sdk/**"],

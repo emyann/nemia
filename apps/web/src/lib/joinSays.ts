@@ -4,7 +4,7 @@
  */
 import { isAtWork, joinCountWords, type RunStepJoin } from 'objects';
 import type { JoinSaysPart, PartSaysOf } from '../../contracts/join-says.contract.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 import { PART_WORDS } from './words.ts';
 
 /** A join as a page reads it off its step. */

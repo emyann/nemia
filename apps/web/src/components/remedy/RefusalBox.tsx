@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Moving, MovingGroup } from '@/components/look';
+import { Moving, MovingGroup } from 'ui/parts';
 import { Body } from 'ui/ds';
 import type { Refusal } from '@/lib/refusal';
 import { LazyBlocked } from './LazyBlocked';

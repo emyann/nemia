@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { delay, http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { atRest, settled } from '../../../.storybook/play';
+import { atRest, settled } from 'ui/stories/play';
 import { WorkflowCostLine } from './WorkflowCostLine';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 

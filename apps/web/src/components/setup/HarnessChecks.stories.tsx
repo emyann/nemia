@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
 import type { HarnessCheck, ReadinessPiece } from 'objects';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { HarnessChecks } from './HarnessChecks';
 
 /** The version check at the pin. */

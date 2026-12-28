@@ -24,7 +24,7 @@ import {
   reviewStep,
   skillPlaces,
 } from '../../../.storybook/fixtures/reviewer';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { scales } from '../../../.storybook/scales';
 import { AsksHer } from '../../../.storybook/asksHer';
 import { seeded } from '../../../.storybook/fixtures/proposals';

@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { compared } from '../../../.storybook/filesFrame';
+import { compared } from 'ui/stories/filesFrame';
 import { goneHandler, OWED } from '../../../.storybook/fixtures/gate';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { fits, stepAt, viewDrawn, WholePage, type PageArgs } from '../../../.storybook/stepWhole';
 
 /** A step's own page once its gate of files was answered: each file with its answer, compared as it was at the gate, nothing to press. */

@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Key } from 'react-aria-components';
 import { Body, Select, SelectItem, Tree, TreeItem } from 'ui/ds';
-import { FileName } from './FileName';
-import { Glyph, type GlyphName } from './Glyph';
+import { FileName } from 'ui/parts';
+import { Glyph, type GlyphName } from 'ui/parts';
 
 /**
  * One row of a folder's tree, handed whole by the page: a unique `id`, the file's `name`, its `glyph`, the one word it carries (null for

@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import type { ReactNode } from 'react';
 import type { FileKey } from '@/lib/fileKeys';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { Body, Title } from 'ui/ds';
-import { Markdown } from '../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 import { FileView } from './FileView';
-import { Glyph } from './Glyph';
+import { Glyph } from 'ui/parts';
 import { MarkOutline } from './GraphMark';
 
 /**

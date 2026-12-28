@@ -1,7 +1,7 @@
 import { Link as AriaLink, type LinkProps } from 'react-aria-components';
 import { cn } from 'ui/ds/utils';
 import { routeLink } from '../nav/routeLink';
-import { TEXT_LINK } from './textLink.recipe';
+import { TEXT_LINK } from 'ui/parts';
 
 /**
  * React Aria's link, drawn as the board's text link; a `title` says whole what a cut link shows a part of. React Aria's `Link` keeps

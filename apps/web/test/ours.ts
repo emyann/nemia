@@ -19,12 +19,16 @@ const BOARD = path
  */
 export const ours = (file: string) => oursInRepo(`${BOARD}/${file}`);
 
+/** The folders of the parts every surface draws and of what they decide by, from a board's root. */
+const PARTS = ['../../packages/ui/src/parts', '../../packages/ui/src/facts'];
+
 /** The folder of the stylesheets the package `ui` writes by hand for every surface, from a board's root. */
 export const SHEETS = '../../packages/ui/styles';
 
 /**
- * The files the rules of the look are read over: every `.ts`, `.tsx` and `.css` of a board's `src` that is ours, and each stylesheet
- * `ui` writes beside it, which the board draws with as with its own, by path from the board's root, sorted.
+ * The files the rules of the look are read over: every `.ts`, `.tsx` and `.css` of a board's `src` that is ours, every one of the parts
+ * `ui` holds and of their facts, and each stylesheet it writes, which the board draws with as with its own, by path from the board's
+ * root, sorted.
  * @param root The board's root, the real one or a scratch copy, whose `packages/ui` stands two folders up.
  */
 export function boardSources(root: string) {
@@ -35,5 +39,11 @@ export function boardSources(root: string) {
     .filter((e) => e.isFile() && /\.(ts|tsx|css)$/.test(e.name))
     .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
     .filter(ours);
-  return [...own, ...shared].sort();
+  const parts = PARTS.filter((dir) => fs.existsSync(path.join(root, dir))).flatMap((dir) =>
+    fs
+      .readdirSync(path.join(root, dir), { withFileTypes: true, recursive: true })
+      .filter((e) => e.isFile() && /\.(ts|tsx)$/.test(e.name))
+      .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/')),
+  );
+  return [...own, ...parts, ...shared].sort();
 }

@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { Label } from 'ui/ds';
-import type { View } from '@/lib/viewParts';
-import { contextOf } from '../../../.storybook/fixtures/viewContext';
+import type { View } from 'ui/facts/viewParts';
+import { contextOf } from 'ui/stories/viewContext';
 import { CHANGES, HANDED_BY } from '../../../.storybook/fixtures/handed';
 import { shapedRun } from '../../../.storybook/fixtures/viewParts';
-import { compared } from '../../../.storybook/filesFrame';
+import { compared } from 'ui/stories/filesFrame';
 import { Unread } from '../../../.storybook/unread';
 import { ViewNode } from './ViewNode';
 

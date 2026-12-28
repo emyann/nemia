@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { atRest, tabTo } from '../../../.storybook/play';
+import { atRest, tabTo } from 'ui/stories/play';
 import { FileTrigger, TextField } from 'ui/ds';
 import { PendingButton } from './PendingButton';
-import { ON_CARD, ROW } from './stories.fixture';
+import { ON_CARD } from 'ui/stories/grounds';
+import { ROW } from './stories.fixture';
 
 /** The kit's button whose press may be still out: it draws the look's wait as its icon and takes no second press. */
 const meta: Meta<typeof PendingButton> = { title: 'Look/PendingButton', component: PendingButton, args: { pending: true } };

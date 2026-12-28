@@ -7,7 +7,7 @@ import { cn, focusRing } from 'ui/ds/utils';
 import { Body } from 'ui/ds';
 import { MemoryStick } from 'lucide-react';
 import { memoryBreakdown, runMemoryOf, type Holding } from '@/lib/inUse';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { BreakdownPreview } from './Breakdown';
 
 /** What a Clock cell reads of a row: what its clock is written from, and where that wall time went. */

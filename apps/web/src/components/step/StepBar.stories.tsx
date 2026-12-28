@@ -4,7 +4,7 @@ import { expect, waitFor } from 'storybook/test';
 import { Button } from 'ui/ds';
 import { StepBar, StepPanel } from './StepBar';
 import { CODES, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { Panel, panelAt, viewDrawn } from '../../../.storybook/stepWhole';
 import { saysReading, Unread } from '../../../.storybook/unread';
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { CutSearch } from './CutSearch';
-import { ON_PLAIN } from './stories.fixture';
+import { ON_PLAIN } from 'ui/stories/grounds';
 
 /** The look's search bar: a magnifier, the chips of what was picked, and the words being typed, with a panel of groups beside it. */
 const meta: Meta<typeof CutSearch> = { title: 'Look/CutSearch', component: CutSearch };

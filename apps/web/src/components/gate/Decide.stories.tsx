@@ -6,7 +6,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { Button } from 'ui/ds';
 import type { RunDetail } from '@/lib/runView';
 import { clientFor, FAILED } from '../../../.storybook/fixtures/runPage';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { Chips, Commands, Decide, UnloadedSkills } from './Decide';
 

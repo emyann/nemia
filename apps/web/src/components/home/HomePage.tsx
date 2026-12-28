@@ -4,20 +4,8 @@
  * of the runs not finished (`useFactoryLines`), and asks nothing of its own.
  */
 import { useQuery } from '@tanstack/react-query';
-import {
-  AtWorkSign,
-  CutFrame,
-  FactoryMark,
-  MeaningTag,
-  Moving,
-  MovingGroup,
-  RankTag,
-  SectionHead,
-  TextLink,
-  useArrivals,
-  useEmptied,
-  SentWord,
-} from '@/components/look';
+import { AtWorkSign, CutFrame, FactoryMark, MeaningTag, RankTag, SectionHead, TextLink, useArrivals, SentWord } from '@/components/look';
+import { Moving, MovingGroup, useEmptied } from 'ui/parts';
 import { Body, Label, Title } from 'ui/ds';
 import { WaitReason } from '../run/WaitReason';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
@@ -25,7 +13,7 @@ import { openRunsQuery } from '@/lib/api/runs';
 import { storeQuery } from '@/lib/api/store';
 import { bellHash, bellRows, type BellRow } from '@/lib/bell';
 import { repoName } from '@/lib/factory';
-import { rankOn } from '@/lib/rank';
+import { rankOn } from 'ui/facts/rank';
 import { useFactoryLines } from '@/lib/useFactoryLines';
 import { JOINING } from '@/lib/words';
 import { cn } from '@/lib/utils';

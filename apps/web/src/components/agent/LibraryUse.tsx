@@ -5,11 +5,12 @@
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PendingButton, Reading, ReadingLines, TextLink, ReadTrouble } from '@/components/look';
+import { PendingButton, TextLink, ReadTrouble } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
 import { Body, Button } from 'ui/ds';
 import { invalidateSkills } from '@/lib/agentWrites';
 import { librarySkillQuery, removeLibrarySkill, type LibrarySkill } from '@/lib/api/skills';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { librarySkillRemoveOf } from '@/lib/skills';
 
 /** Remove, asked twice, of the skill `name` as it was read. */

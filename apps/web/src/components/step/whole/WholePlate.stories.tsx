@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
-import { settled } from '../../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { fits, stepAt, WholePage } from '../../../../.storybook/stepWhole';
 import { WholePlate, type PlateChip } from './WholePlate';
 

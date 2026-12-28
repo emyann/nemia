@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { filled, type Hue } from '@/lib/meaning';
+import { filled, type Hue } from 'ui/facts/meaning';
 import { cn } from 'ui/ds/utils';
 import { Label } from 'ui/ds';
 

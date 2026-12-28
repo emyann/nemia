@@ -9,7 +9,8 @@ import { usePickerRuns } from '../../lib/pickerRuns.ts';
 import { ShowOlder } from '../agent/ContextPicker';
 import { runsMoved } from '@/lib/runWrites';
 import { sayWritten } from '@/lib/written';
-import { Reading, CutPress, Refusal } from '@/components/look';
+import { Reading, Refusal } from 'ui/parts';
+import { CutPress } from '@/components/look';
 import { Button, Checkbox, CheckboxGroup, Skeleton, TextField, Title } from 'ui/ds';
 
 /**

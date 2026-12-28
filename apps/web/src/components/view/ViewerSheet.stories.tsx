@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, waitFor, within } from 'storybook/test';
-import { compared, lineOf } from '../../../.storybook/filesFrame';
-import { atRest, standing } from '../../../.storybook/play';
+import { compared, lineOf } from 'ui/stories/filesFrame';
+import { atRest, standing } from 'ui/stories/play';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { ON_RUN, openOn, sheetOpen, STEP, ViewerPage } from '../../../.storybook/viewer';
 import { ViewerSheet } from './ViewerSheet';

@@ -6,7 +6,7 @@
 import type { Blocker } from 'objects';
 import type { RunDetail, StepView } from './runView.ts';
 import type { StepTry } from './api/tries.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 
 /** A step's checks, what stops it for itself and the parts it joins, as a row and a run's detail both give them. */
 type Checked = Partial<Pick<StepView, 'check' | 'checks' | 'current' | 'blocker' | 'join'>>;

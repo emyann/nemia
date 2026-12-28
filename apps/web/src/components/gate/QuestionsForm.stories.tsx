@@ -3,7 +3,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { Answer } from '@/lib/asks';
 import { OFFERS } from '@/lib/words';
-import { KEEP, TOLD } from '../../../.storybook/fixtures/gate';
+import { KEEP, TOLD } from 'ui/stories/questions';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { QuestionsForm } from './QuestionsForm';
 

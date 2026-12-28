@@ -4,7 +4,7 @@ import type { WorkflowStepSpec } from '../../lib/api/library.ts';
 import type { StepView } from '../../lib/runView';
 import { LOOP_SOURCE, LOOP_TARGET } from '../../lib/canvas';
 import { contextText } from '../../lib/builder';
-import type { Frozen } from '../../lib/frozen';
+import type { Frozen } from 'ui/facts/frozen';
 import { RankWord, type Ranked } from '../agent/RankWord';
 import { TextLink } from '../look';
 import { CARD_ACT_WORDS, cardActsText } from '../../lib/cardActs';

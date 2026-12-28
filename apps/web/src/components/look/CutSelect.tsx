@@ -5,8 +5,8 @@ import { Body, Label } from 'ui/ds';
 import { cn } from '@/lib/utils';
 import { CutField } from './CutField';
 import { FIELD_LABEL } from './CutTextField';
-import { Pending } from './Pending';
-import { usePressOut, WORKING } from './pressOut';
+import { Pending } from 'ui/parts';
+import { usePressOut, WORKING } from 'ui/parts';
 
 /** What a choice of a select is: the key it is picked by, and its words. */
 export type CutChoice = { id: string; label: string };

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { fieldChanges, proposedOf } from 'objects';
 import { definitionsNow, reviewGrown, toolsChanged } from '../../../.storybook/fixtures/proposals';
 import { GateChangeRows } from './GateChanges';

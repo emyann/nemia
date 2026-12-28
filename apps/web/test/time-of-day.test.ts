@@ -12,16 +12,16 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ours } from './ours.ts';
+import { boardSources } from './ours.ts';
 import { clockWord } from '../src/lib/quota.ts';
 import { agoWords, whenWords } from '../src/lib/runWords.ts';
 import { fireWord } from '../src/lib/schedules.ts';
-import { timeOfDay } from '../src/lib/timeOfDay.ts';
+import { timeOfDay } from 'ui/facts/timeOfDay';
 
 const WEB = path.resolve(import.meta.dirname, '..');
 
 /** The one file an hour is written in, from the board's root. */
-export const WRITER = 'src/lib/timeOfDay.ts';
+export const WRITER = '../../packages/ui/src/facts/timeOfDay.ts';
 
 /** The options that make a formatter write an hour: each is the writer's alone. */
 export const OPTIONS: Record<string, RegExp> = {
@@ -32,7 +32,7 @@ export const OPTIONS: Record<string, RegExp> = {
 };
 
 /** The file a whole instant is written in, from the board's root: where a refusal sends a date written in a locale. */
-export const INSTANT = 'src/lib/instant.ts';
+export const INSTANT = '../../packages/ui/src/facts/instant.ts';
 
 /** The calls that write in a locale, whatever their arguments: a date's writes its hour or its date as the browser does. */
 export const LOCALE: Record<string, RegExp> = {
@@ -51,15 +51,22 @@ export const FORMATTERS: Record<string, RegExp> = {
 };
 
 /**
- * The files date-fns is for, from the board's root: the one writer of an hour, the one writer of a whole instant, and the two that
- * decide a day beside them. Every moment and date the board shows is written in one of these four, so the library itself is theirs:
- * a fifth file that imports it is a second writer, which is what `LIBRARY` refuses. A file joins this list with its reason.
+ * The files date-fns is for, from the board's root: the one writer of an hour, the one writer of a whole instant,
+ * the parts of a date they and the board compose, and the two that
+ * decide a day beside them. Every moment and date the board shows is written in one of these five, so the library itself is theirs:
+ * a sixth file that imports it is a second writer, which is what `LIBRARY` refuses. A file joins this list with its reason.
  */
-export const WRITERS: readonly string[] = [WRITER, INSTANT, 'src/lib/runWords.ts', 'src/lib/quota.ts'];
+export const WRITERS: readonly string[] = [
+  WRITER,
+  INSTANT,
+  '../../packages/ui/src/facts/dateParts.ts',
+  'src/lib/runWords.ts',
+  'src/lib/quota.ts',
+];
 
 /**
  * How a second writer is spelled now the board is on date-fns: the library imported, by any of its names, anywhere but the writers'
- * four files. `OPTIONS` and `LOCALE` caught every way to write an hour while Intl was the only way; date-fns's `format` is another,
+ * files. `OPTIONS` and `LOCALE` caught every way to write an hour while Intl was the only way; date-fns's `format` is another,
  * and this is what holds the one-writer rule over it.
  */
 export const LIBRARY: Record<string, RegExp> = {
@@ -93,7 +100,7 @@ export interface Numbers {
 /** The numbers written in a locale, each in its file alone. A call no entry counts is refused, and one that goes lowers its count. */
 export const NUMBERS: Numbers[] = [
   {
-    file: 'src/components/look/FilesFrame.tsx',
+    file: '../../packages/ui/src/parts/FilesFrame.tsx',
     count: 1,
     why: "a file's lines counted, a number grouped by thousands in English: no date, no hour",
   },
@@ -152,12 +159,8 @@ export function worded(finding: Finding) {
 /** Every `.ts` and `.tsx` of `root`'s `src` outside the kit, as its text by its path from `root`. */
 function sources(root: string) {
   return Object.fromEntries(
-    fs
-      .readdirSync(path.join(root, 'src'), { withFileTypes: true, recursive: true })
-      .filter((e) => e.isFile() && /\.tsx?$/.test(e.name))
-      .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
-      .filter(ours)
-      .sort()
+    boardSources(root)
+      .filter((file) => /\.tsx?$/.test(file))
       .map((file) => [file, fs.readFileSync(path.join(root, file), 'utf8')]),
   );
 }

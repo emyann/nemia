@@ -1,7 +1,7 @@
 /** Whether who looks at the board may answer a step's gate: `mayAnswer`'s word, over the role the gate names and who the api names. */
 import { useQuery } from '@tanstack/react-query';
 import { whoamiQuery } from './api/tokens';
-import { mayAnswer } from './gateOwed';
+import { mayAnswer } from 'ui/facts/gateOwed';
 import type { StepView } from './runView';
 
 /**

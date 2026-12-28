@@ -5,23 +5,13 @@ import type { ListedRun } from '@/lib/api/runs';
 import { judged, type UnjudgedRun } from '@/lib/api/judged';
 import { namespaceOf } from '@/lib/factories';
 import { markWidthOf } from '@/lib/graphMark';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { useFrameSize } from '@/lib/useFrameSize';
 import { cn } from 'ui/ds/utils';
 import { previewBar } from '../step/StepPreview';
 import { RunActions } from './RunActions';
-import {
-  CopyId,
-  CutFrame,
-  FRAMED_ROW,
-  FRAMED_TABLE,
-  HeldTooltip,
-  noteColumnWidth,
-  nowColumnWidth,
-  Run,
-  TableAtCut,
-  TextLink,
-} from '../look';
+import { CopyId, HeldTooltip } from 'ui/parts';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, noteColumnWidth, nowColumnWidth, Run, TableAtCut, TextLink } from '../look';
 
 /** A column's heading, in the look's small caps. */
 const HEAD = 'uppercase';

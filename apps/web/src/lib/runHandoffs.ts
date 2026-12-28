@@ -5,7 +5,7 @@
 import type { HandoffEdge, NodeMark } from '../../contracts/hand-offs.contract.ts';
 import type { RunGraph } from './api/graph';
 import type { RunView } from './api/judged';
-import type { Frozen } from './frozen';
+import type { Frozen } from 'ui/facts/frozen';
 import { edgesOf } from './canvas';
 import { drawnEdges, flowSteps } from './graphMark';
 import { railStates } from './runWords';

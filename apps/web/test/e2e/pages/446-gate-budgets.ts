@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { askedAt, fed, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
-import { budgetWord, dollars } from '../../../src/lib/money.ts';
+import { budgetWord, dollars } from 'ui/facts/money';
 import { BUDGETING, writeBudgeting } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { dropStoredRun, OUT, store, storedAsks, taskJournalDropped } from '../world.ts';

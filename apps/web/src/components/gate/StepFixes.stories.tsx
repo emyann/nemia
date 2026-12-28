@@ -9,7 +9,7 @@ import type { Blocker, Run } from 'objects';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { DENIED, HINT, mayAll, OPEN, ROUNDS, SEVERAL } from '../../../.storybook/fixtures/remedies';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { StepFixes } from './StepFixes';
 
 /** The run the step is of. */

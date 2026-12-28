@@ -8,7 +8,7 @@ import { test } from 'vitest';
 import type { Locator, Page } from 'playwright';
 import { DREW_WITHIN_MS, expectInstant } from './e2e/board.ts';
 import { Refused } from './e2e/checks.ts';
-import { instantWhole } from '../src/lib/instant.ts';
+import { instantWhole } from 'ui/facts/instant';
 
 /** Where the browser of this test is, and the instant the page drew: 10:58 PM on 15 October, the evening before the day that turns. */
 const ZONE = 'America/Montreal';

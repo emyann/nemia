@@ -4,7 +4,7 @@ import type { RunDetail, StepView } from '@/lib/runView';
 import { stepPartOf } from '@/lib/stepPart';
 import { PartDetail } from './PartDetail';
 import { CODES, NOW, PLAN, runOf, stepOf, toldInLayers, tryOf } from '../../../../.storybook/fixtures/steps';
-import { skippedHeadings } from '../../../../.storybook/play';
+import { skippedHeadings } from 'ui/stories/play';
 import { Scaled } from '../../../../.storybook/scales';
 import { Unread } from '../../../../.storybook/unread';
 

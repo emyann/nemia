@@ -6,10 +6,11 @@
  */
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { PendingButton, AmountField } from '@/components/look';
+import { PendingButton } from '@/components/look';
+import { AmountField } from 'ui/parts';
 import { Body } from 'ui/ds';
 import { clearCostLine, factoriesQuery, setCostLine } from '@/lib/api/factories';
-import { budgetWord } from '@/lib/money';
+import { budgetWord } from 'ui/facts/money';
 
 /** What a person asks of the line: set to an amount, or taken off. */
 type Change = { kind: 'save'; usd: number } | { kind: 'clear' };

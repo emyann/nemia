@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { skillHoldersQuery, type SkillGiven, type SkillHolderRow } from '@/lib/skillGives';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { phone } from '../../../.storybook/phone';
+import { phone } from 'ui/stories/phone';
 import { GiveSkill, GiveSkillList } from './GiveSkill';
 
 /** An agent of the factory's own that names no skill, but for what a story says. */

@@ -18,8 +18,9 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { CutFrame, CutPress, CutTag, FRAMED_BOX, PendingButton, PendingLine, Plate, ReadTrouble } from '@/components/look';
-import { container } from '@/lib/meaning';
+import { CutFrame, CutPress, FRAMED_BOX, PendingButton, PendingLine, Plate, ReadTrouble } from '@/components/look';
+import { CutTag } from 'ui/parts';
+import { container } from 'ui/facts/meaning';
 import { CHIP } from '@/lib/classes';
 import { ServerSignIn } from './ServerSignIn';
 import { stateDrawn } from '../../lib/serverState';

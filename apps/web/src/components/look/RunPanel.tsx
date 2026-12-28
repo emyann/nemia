@@ -6,8 +6,8 @@ import type { RunView } from '@/lib/api/judged';
 import { isLive } from '@/lib/canvas';
 import { durationWords } from '@/lib/duration';
 import { repoName } from '@/lib/factory';
-import { dollars } from '@/lib/money';
-import { instantWords } from '@/lib/instant';
+import { dollars } from 'ui/facts/money';
+import { instantWords } from 'ui/facts/instant';
 import { waitersOf } from '@/lib/nowChip';
 import { railStates, type Now } from '@/lib/runWords';
 import { isSent } from '@/lib/sent';
@@ -18,7 +18,7 @@ import { GraphMark, type GraphWrap } from './GraphMark';
 import { Body, Label } from 'ui/ds';
 import { coresSaid, runMemoryOf } from '@/lib/inUse';
 import { memoryWord } from '@/lib/queued';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 
 /**
  * What the panel reads of its run alone, once read (`runObjectQuery`): each step's attempts, filing, cost and its session's last line,

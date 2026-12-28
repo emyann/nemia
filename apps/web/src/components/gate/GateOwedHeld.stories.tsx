@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { compared } from '../../../.storybook/filesFrame';
+import { compared } from 'ui/stories/filesFrame';
 import { fits, gateIn, Placed, pressIn, saysPress, type GateArgs } from '../../../.storybook/gate';
-import { budgets, CARDS, gateHandlers, gateSent, KEEP, OWED, owed } from '../../../.storybook/fixtures/gate';
+import { budgets, CARDS, gateHandlers, gateSent, OWED, owed } from '../../../.storybook/fixtures/gate';
+import { KEEP } from 'ui/stories/questions';
 import { user } from '../../../.storybook/gateRole';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 
 /**
  * What holds the answers of a gate of files: words still being written, which no press goes past, and a viewer who may not answer, or

@@ -6,7 +6,7 @@
 import type { RunTokens, Spent } from './api/judged.ts';
 import type { RunClock, StepCost } from './api/runs.ts';
 import { durationWords } from './duration.ts';
-import { dollars } from './money.ts';
+import { dollars } from 'ui/facts/money';
 
 /** One line of a breakdown: what it counts, how much in the tile's own unit, how the page says it, and whether it says there is none. */
 type BreakdownRow = { what: string; amount: number; said: string; none: boolean };

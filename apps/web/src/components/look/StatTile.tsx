@@ -1,6 +1,6 @@
 import { Focusable } from 'ui/ds';
 import type { Breakdown } from '@/lib/breakdown';
-import type { Hue } from '@/lib/meaning';
+import type { Hue } from 'ui/facts/meaning';
 import { cn, focusRing } from 'ui/ds/utils';
 import { BreakdownPreview } from './Breakdown';
 import { Sticker } from './Sticker';

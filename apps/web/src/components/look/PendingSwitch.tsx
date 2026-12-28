@@ -1,7 +1,7 @@
 import { useRef, type ComponentProps, type MouseEvent, type RefObject } from 'react';
 import { Switch } from 'ui/ds';
-import { Pending } from './Pending';
-import { useWaitSaid, WORKING } from './pressOut';
+import { Pending } from 'ui/parts';
+import { useWaitSaid, WORKING } from 'ui/parts';
 
 /** Keeps the focus where it is as a press lands on the switch: read-only, it would drop it on the page. */
 const keepsFocus = (event: MouseEvent) => event.preventDefault();

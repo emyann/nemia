@@ -7,7 +7,7 @@ import { NODE_KINDS } from 'objects';
 import type { PagePlace, WorkflowListing, WorkflowStepPage } from '@/lib/api/workflows';
 import { fromWord } from '@/lib/factories';
 import { stepEditLink, workflowLink } from '@/lib/factoryAddress';
-import { container } from '@/lib/meaning';
+import { container } from 'ui/facts/meaning';
 import { gatesOf } from '@/lib/stepTags';
 import { useFrameSize } from '@/lib/useFrameSize';
 

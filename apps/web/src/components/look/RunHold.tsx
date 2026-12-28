@@ -1,10 +1,10 @@
 import { Body } from 'ui/ds';
 import type { RunView } from '@/lib/api/judged';
-import { container } from '@/lib/meaning';
+import { container } from 'ui/facts/meaning';
 import { NOW_WORDS } from '@/lib/words';
 import { cn } from 'ui/ds/utils';
-import { Actor } from './Actor';
-import { cutShape } from './cut';
+import { Actor } from 'ui/parts';
+import { cutShape } from 'ui/parts';
 
 /** The cut of the hold line's top-right corner, as a tag's. */
 const CUT = 9;

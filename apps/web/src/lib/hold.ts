@@ -1,5 +1,5 @@
 import type { RunView } from './api/judged.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 
 type Holdable = Frozen<Pick<RunView, 'id' | 'cancelledAt' | 'holding' | 'holdUntil' | 'status'>> & {
   pruned: object | null;

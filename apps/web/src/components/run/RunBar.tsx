@@ -8,7 +8,7 @@ import { titleOf } from '@/lib/factory';
 import { useBar } from '@/lib/useBar';
 import { Pressable } from 'ui/ds';
 import { BarPanel } from '../frame/BarPanel';
-import { Markdown } from '../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 import { AsksOfYou } from './AsksOfYou';
 import { RunGone, StatusChip, Unread } from '@/components/look';
 

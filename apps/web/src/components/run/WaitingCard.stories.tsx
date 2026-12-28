@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { atRest, waitingStepSeen } from '../../../.storybook/play';
+import { atRest, waitingStepSeen } from 'ui/stories/play';
 import type { WaitingRun } from '@/lib/api/runs';
 import { WaitingCard } from './WaitingCard';
 import { ANSWER, AS_OF, FAILED_LANDING, LOCAL_OOM, LONG_APPROVAL, LONG_STEP, RUN, TURN_UNFINISHED, WAITS_ON_RUNS } from './approve.fixture';

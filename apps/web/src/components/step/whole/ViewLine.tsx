@@ -1,7 +1,7 @@
 /** The line over what the page's main view draws: its name in the mono face, a few words of it, and the rule under both. */
 import type { ReactNode } from 'react';
 import { Body } from 'ui/ds';
-import { laidOutIn } from '@/lib/laidOut';
+import { laidOutIn } from 'ui/facts/laidOut';
 
 /**
  * The line.

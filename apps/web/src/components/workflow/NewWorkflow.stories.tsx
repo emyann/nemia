@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { NewWorkflow } from './NewWorkflow';
 
 /** A new workflow of the person's, one story a state: offered, and its form opened, its first step's place not yet chosen. */

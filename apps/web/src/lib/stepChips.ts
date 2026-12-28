@@ -11,7 +11,7 @@ import { conditionsShownOf, routeShownOf } from './nodeFacts.ts';
 import type { RunDetail, StepView } from './runView.ts';
 import type { PartGave } from './stepPart.ts';
 import { stepTakesOf } from './stepSide.ts';
-import type { ServedView, View } from './viewParts.ts';
+import type { ServedView, View } from 'ui/facts/viewParts';
 
 /**
  * The chip the page shows: the one its address asks for where the page offers it, else the first of what the step hands out; none where it

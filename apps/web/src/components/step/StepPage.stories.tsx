@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import { page } from 'vitest/browser';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { chipNamed, fits, stepAt, viewDrawn, WholePage, type PageArgs } from '../../../.storybook/stepWhole';
 
 /**

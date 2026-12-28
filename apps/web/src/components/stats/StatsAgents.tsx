@@ -1,9 +1,10 @@
 import { useNavigate } from '@tanstack/react-router';
 import type { StatsAgents as AgentsRead } from 'objects';
-import { CutField, CutFrame, Reading, TextLink, Rereading, ReadTrouble } from '@/components/look';
+import { CutField, CutFrame, TextLink, Rereading, ReadTrouble } from '@/components/look';
+import { Reading } from 'ui/parts';
 import { Body, GridList, GridListItem, Headline, Label, Skeleton, Title } from 'ui/ds';
-import { dayWords } from '@/lib/instant';
-import { dollars } from '@/lib/money';
+import { dayWords } from 'ui/facts/instant';
+import { dollars } from 'ui/facts/money';
 import { statsSearch } from '@/lib/routeLoads';
 import { BLOCKED_MEANS, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { useStatsView } from '@/lib/useStatsView';

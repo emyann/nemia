@@ -1,5 +1,5 @@
 import { LayoutGrid, List } from 'lucide-react';
-import { Choice, ChoiceGroup } from '@/components/look';
+import { Choice, ChoiceGroup } from 'ui/parts';
 import { readStored } from '@/lib/stored';
 
 /** How a page lays its cards out. */

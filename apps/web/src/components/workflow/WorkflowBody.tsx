@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Body as Text, Button } from 'ui/ds';
-import { Markdown } from '../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 
 /** How many lines of the body show while it is folded. */
 const FOLDED_LINES = 3;

@@ -4,11 +4,11 @@
  * (`declinedOf`), those that widen access said yes to (`acceptedOf`), and those it still waits on (`unansweredOf`).
  */
 import type { StepView } from '../../lib/runView';
-import type { Frozen } from '../../lib/frozen';
+import type { Frozen } from 'ui/facts/frozen';
 import { fieldLines, type FieldChange } from 'objects';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from 'ui/ds';
-import { ObjectChip, WidensMark } from '@/components/look';
-import { emptyWords, FieldDiff } from './FieldDiff';
+import { ObjectChip, WidensMark } from 'ui/parts';
+import { emptyWords, FieldDiff } from 'ui/parts';
 
 /** The changes at a gate, each by its node, kind, action and name, with a title and whether the approval declined it. */
 export type GateChanges = NonNullable<NonNullable<StepView['gate']>['changes']>;

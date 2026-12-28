@@ -1,12 +1,12 @@
 /**
- * The board's one copy control (`lib/useCopy.ts`): what it says once pressed, and when it rests, under node's fake timers; how it copies
- * where the page has no clipboard, as outside a secure context; and that every place of the board that copies goes through it.
+ * The board's one copy control (`useCopy.ts` of `ui/parts`): what it says once pressed, and when it rests, under node's fake timers; how
+ * it copies where the page has no clipboard, as outside a secure context; and that every place of the board that copies goes through it.
  */
 import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { COPY_REST_MS, copyAndSay, type CopySaid } from '../src/lib/useCopy.ts';
+import { COPY_REST_MS, copyAndSay, type CopySaid } from 'ui/parts';
 
 /** While the test runs, a clipboard that takes every write, refuses every write, or (`undefined`) none at all. */
 function withClipboard(t: { onTestFinished: (fn: () => void) => void }, takes: boolean | undefined) {
@@ -159,10 +159,10 @@ const sources = (dir: string) =>
 describe('every place of the board that copies goes through copyAndSay', () => {
   const web = path.resolve(import.meta.dirname, '..');
   const writes = /clipboard\s*\??\.\s*writeText|execCommand\s*\(/;
-  test('only lib/useCopy.ts writes the clipboard', () => {
-    const helper = path.join(web, 'src', 'lib', 'useCopy.ts');
+  test('only useCopy.ts writes the clipboard', () => {
+    const helper = path.join(web, '../../packages/ui/src/parts/useCopy.ts');
     assert.ok(writes.test(readFileSync(helper, 'utf8')), "the pattern finds the helper's own writes");
-    const others = sources(path.join(web, 'src'))
+    const others = [...sources(path.join(web, 'src')), ...sources(path.join(web, '../../packages/ui/src/parts'))]
       .filter((file) => file !== helper && writes.test(readFileSync(file, 'utf8')))
       .map((file) => path.relative(web, file));
     assert.deepEqual(others, []);

@@ -4,7 +4,7 @@
  * asks it as the page drawn changes, and hands the answer to the look's `PageFade`.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { PageWay } from './motion.contract.ts';
+import type { PageWay } from 'ui/facts/motion';
 
 /** Whether both pages are tabs of the strip, and are not the same one. */
 const alongTabs = (tabs: readonly string[], from: string, to: string) => tabs.includes(from) && tabs.includes(to) && from !== to;

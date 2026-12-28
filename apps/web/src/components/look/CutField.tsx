@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { cutHold, cutPoints, cutShape, type CutSize } from './cut';
+import { cutHold, cutPoints, cutShape, type CutSize } from 'ui/parts';
 
 /**
  * The edge of a field: a pixel of the outline's hue while nothing in it has the focus, two of the focus ring's ink, the kit's `ring`,

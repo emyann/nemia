@@ -3,12 +3,12 @@
  * says once the api has taken either; and the gate as the step's page draws it beside its main view (`GateAside`): who answers it, a row
  * for each thing it asks, leading to where that is answered, then the word and the press, which sends them all.
  */
-import type { ViewState } from '../../lib/viewStand';
-import type { AskView } from '../../lib/askStands';
-import type { Frozen } from '../../lib/frozen';
-import { partTitle } from '../../lib/fieldTitle.ts';
+import type { ViewState } from 'ui/facts/viewStand';
+import type { AskView } from 'ui/facts/askStands';
+import type { Frozen } from 'ui/facts/frozen';
+import { partTitle } from 'ui/facts/fieldTitle';
 import { pressOf, standingOf } from '../../lib/gatePress.ts';
-import { unanswered } from '../../lib/question-draft/questionDraft.ts';
+import { unanswered } from 'ui/facts/question-draft/questionDraft';
 import { WaitRow } from './AskRows';
 import { budgetsGiven } from './GateBudgets';
 import { acceptedOf, declinedOf, keyOf, unansweredOf, widens, type GateChanges, type Unchecked } from './GateChanges';
@@ -17,7 +17,8 @@ import { GateRole } from './GateRole';
 import { GateSection } from './GateSection';
 import { GateWord } from './GateWord';
 import { Body } from 'ui/ds';
-import { RollingCount, ToChip, type ChipWay } from '@/components/look';
+import { RollingCount } from 'ui/parts';
+import { ToChip, type ChipWay } from '@/components/look';
 
 /**
  * Why Approve waits, a line each: the files left or not read, the questions not answered, the caps with no amount, and the changes that

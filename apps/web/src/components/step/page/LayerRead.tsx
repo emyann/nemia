@@ -3,7 +3,7 @@ import { XIcon } from 'lucide-react';
 import { Body, Button, IconButton, ModalDialog, Title } from 'ui/ds';
 import { CutFrame } from '@/components/look';
 import { CUT_MODAL } from '@/lib/classes';
-import { Markdown } from '../../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 
 /**
  * A Read button that opens one layer's words in the kit's dialog, a cut frame 640 pixels wide, scrolling inside itself. The dialog's open

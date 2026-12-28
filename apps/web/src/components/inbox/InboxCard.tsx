@@ -4,18 +4,8 @@ import { Paperclip } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { Body, Cell, Column, Label, Link, Row, Table, TableBody, TableHeader } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import {
-  CopyId,
-  CutFrame,
-  CutTag,
-  FRAMED_ROW,
-  FRAMED_TABLE,
-  MeaningTag,
-  Moving,
-  MovingGroup,
-  TableAtCut,
-  Instant,
-} from '@/components/look';
+import { CopyId, CutTag, Moving, MovingGroup, Instant } from 'ui/parts';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, MeaningTag, TableAtCut } from '@/components/look';
 import { factoriesQuery } from '@/lib/api/factories';
 import { workflowNameOf } from '@/lib/api/workflows';
 import type { InboxEntry } from '@/lib/api/inbox';

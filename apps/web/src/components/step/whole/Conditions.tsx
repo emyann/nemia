@@ -4,13 +4,14 @@
  * names of the fixes of one that failed, which are pressed where the page asks for them; and, where nothing else will write one, why and
  * the command that does. Read from its props alone. Nothing moves as a condition is written.
  */
-import { ConditionSubject, ConditionTag, CopyId, Instant } from '@/components/look';
+import { ConditionSubject, ConditionTag } from '@/components/look';
+import { CopyId, Instant } from 'ui/parts';
 import { Body } from 'ui/ds';
 import type { ConditionShown } from '@/lib/nodeFacts';
 import { unlinked } from '@/lib/waitLine';
 import { byHandWords } from 'objects';
 import { Columns, COLUMNS_ROW, HEAD_WORDS } from './Columns';
-import { Dash } from '../../catalog/Values';
+import { Dash } from 'ui/parts';
 
 /** What the writer said, whole, and on a line of its own the link to what it is about; nothing where nothing is written. */
 function Said({ line }: Pick<ConditionShown, 'line'>) {

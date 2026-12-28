@@ -4,8 +4,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { MARKETPLACE } from '../../../.storybook/fixtures/catalogs';
 import { refusal } from '../../../.storybook/fixtures/refusal';
-import { holding } from '../../../.storybook/held';
-import { grown } from '../../../.storybook/play';
+import { holding } from 'ui/stories/held';
+import { grown } from 'ui/stories/play';
 import { CatalogCard } from './CatalogCard';
 
 /** One catalog's card, and what a person does to it: read it again, or remove it, the question asked where Remove stands. */

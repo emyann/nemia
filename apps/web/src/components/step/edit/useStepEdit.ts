@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { fieldChanges } from 'objects';
 import { checkStepFile, saveStepFile, workflowQuery, type PagePlace, type WorkflowListing } from '@/lib/api/workflows';
 import { WriteRefusal } from '@/lib/api/read';
-import { markedRows } from '@/lib/diffRows';
+import { markedRows } from 'ui/facts/diffRows';
 import { problemOf, problemsPlaced, saveOffer, statusWord, type EditPress } from '@/lib/stepEdit';
 import { proposalsKey } from '@/lib/api/proposals';
 

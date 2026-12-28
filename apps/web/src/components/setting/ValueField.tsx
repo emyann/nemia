@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { Body, Switch, TextField } from 'ui/ds';
 import type { SettingType } from 'objects';
 import type { EditedValue } from '@/lib/settingEdit';
-import { AmountField } from '@/components/look';
+import { AmountField } from 'ui/parts';
 
 /** The text past which a value is typed in a field that grows. */
 const SHORT = 60;

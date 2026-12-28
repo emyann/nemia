@@ -4,7 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { reasonWords } from '../src/lib/fieldTitle.ts';
+import { reasonWords } from 'ui/facts/fieldTitle';
 import { unlinked } from '../src/lib/waitLine.ts';
 
 test('a message loses the address at its end only where that is the link its line draws', () => {

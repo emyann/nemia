@@ -5,12 +5,13 @@
 import type { StepCloseout } from '../../src/lib/api/tries';
 import type { RunDetail, StepView } from '../../src/lib/runView';
 import { FACTORY } from './proposals';
-import { ACCEPTED, ANSWERED, asking, budgets, gateRun, KEEP, OWED, owed } from './gate';
+import { ACCEPTED, ANSWERED, asking, budgets, gateRun, OWED, owed } from './gate';
+import { KEEP } from 'ui/stories/questions';
 import { INTENT } from './closeout';
 import { specOf } from './side';
 import { CHOICE, CHOICE_GRAPH, choiceAt } from './nodes';
 import { CODES, conditionCheck, measured, NOW, PLAN, runOf, stepOf, tryOf, waitingTry, waitNode } from './steps';
-import { PAGE_PICTURE, PHONE_PICTURE } from '../../src/components/look/stories.fixture';
+import { PAGE_PICTURE, PHONE_PICTURE } from 'ui/stories/grounds';
 
 /** A closeout of `output`, each field of the schema `schema`. */
 const closeoutOf = (summary: string, output: Record<string, unknown>, schema: Record<string, unknown>, more: Partial<StepCloseout> = {}) =>

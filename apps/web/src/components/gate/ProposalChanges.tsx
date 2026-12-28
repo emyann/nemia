@@ -8,7 +8,7 @@
 import { widensHue } from '@/lib/proposals';
 import type { MouseEvent } from 'react';
 import { fieldLines, type Proposal } from 'objects';
-import { DiffCount, DiffLines, Glyph, KIND_GLYPH, WidensMark } from '@/components/look';
+import { DiffCount, DiffLines, Glyph, KIND_GLYPH, WidensMark } from 'ui/parts';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger } from 'ui/ds';
 import { foldedOpen } from '@/lib/proposalStatus';
 import type { ProposalFields } from '@/lib/useProposalFields';

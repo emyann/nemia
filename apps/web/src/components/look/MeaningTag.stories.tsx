@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { Tag } from 'ui/ds';
-import { CutTag } from './CutTag';
+import { CutTag } from 'ui/parts';
 import { MeaningTag } from './MeaningTag';
-import { ON_CARD } from './stories.fixture';
+import { ON_CARD } from 'ui/stories/grounds';
 
 /**
  * A tag in a meaning's colour, at the kit Tag's metrics: what says a session is at work, now that the theme's secondary, the kit Tag's

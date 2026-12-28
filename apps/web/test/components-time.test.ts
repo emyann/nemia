@@ -18,10 +18,10 @@ import { at } from './markup.fixture.ts';
 
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
-const { instantWhole, instantWords } = await import('../src/lib/instant.ts');
+const { instantWhole, instantWords } = await import('ui/facts/instant');
 
 test('an instant on a page: its words against now, and on hover the whole instant, after what it is of where the caller says', async () => {
-  const { Instant } = await import('../src/components/look/Instant.tsx');
+  const { Instant } = await import('ui/parts');
   const whole = instantWhole(new Date(at));
   assert.match(whole, /^\d{1,2} Sep 2026, \d{1,2}:00:00 [AP]M$/);
   const words = instantWords(new Date(at), new Date());
@@ -35,7 +35,7 @@ test('an instant on a page: its words against now, and on hover the whole instan
 });
 
 test('REFUSED: an instant that does not parse stands on its page in fixed words, hover included, and its page does not throw', async () => {
-  const { Instant } = await import('../src/components/look/Instant.tsx');
+  const { Instant } = await import('ui/parts');
   assert.equal(
     renderToStaticMarkup(createElement(Instant, { at: 'not a date', about: 'Queued at' })),
     '<time dateTime="not a date" title="Queued at: an unreadable time">an unreadable time</time>',

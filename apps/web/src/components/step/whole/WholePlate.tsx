@@ -3,8 +3,9 @@
  * press asks its caller for it. In stands over Out where there is little room.
  */
 import { ArrowRight } from 'lucide-react';
-import { Dash } from '@/components/catalog';
-import { Choice, ChoiceGroup, CutFrame } from '@/components/look';
+import { Dash } from 'ui/parts';
+import { Choice, ChoiceGroup } from 'ui/parts';
+import { CutFrame } from '@/components/look';
 import { Body, Label } from 'ui/ds';
 import { cn } from '@/lib/utils';
 

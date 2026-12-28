@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Plus } from 'lucide-react';
 import { expect, userEvent, within } from 'storybook/test';
 import { Body, Button, GrowSurface, GrowTrigger } from 'ui/ds';
-import { grown } from '../../../.storybook/play';
+import { grown } from 'ui/stories/play';
 import { FloatingAction, FloatingColumn } from './FloatingAction';
 
 /** A page's one floating action over its scrolling column: on a page shorter than the column, on a longer one, grown, and narrow. */

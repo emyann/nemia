@@ -9,7 +9,7 @@ import { CutFrame, MeaningTag, TextLink, PendingButton } from '@/components/look
 import { Body, Title } from 'ui/ds';
 import { trustFactory, type Factory } from '@/lib/api/factories';
 import { waitsOf, type SettingsWait } from '@/lib/factorySettings';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 
 /** One row of the banner: what waits, marked `data-wait` with its kind, and what a person can do. */
 function Row({ wait, head, children }: { wait: SettingsWait; head: string; children?: React.ReactNode }) {

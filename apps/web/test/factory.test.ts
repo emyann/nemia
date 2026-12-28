@@ -8,7 +8,7 @@ import type { RunView } from '../src/lib/api/judged.ts';
 import { listedStep, summary, type Word } from './run.fixture.ts';
 import { clockCounts, inFlight, repoName, runClock, standingOf, titleOf, waitedMs, waitsOnYou } from '../src/lib/factory.ts';
 import { ENDED } from '../src/lib/words.ts';
-import { instantWhole } from '../src/lib/instant.ts';
+import { instantWhole } from 'ui/facts/instant';
 
 /**
  * A run with one step per status, filed unless it is still waiting, and `status` and `moving` as the api put them; its `waitingOnYouWords`,

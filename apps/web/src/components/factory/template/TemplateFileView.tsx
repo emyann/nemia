@@ -1,7 +1,8 @@
-import { FileView, Glyph, type FileContent } from '@/components/look';
-import { extensionOf, fileFormOf, languageOf } from '@/lib/fileForms';
+import { FileView, type FileContent } from '@/components/look';
+import { Glyph } from 'ui/parts';
+import { extensionOf, fileFormOf, languageOf } from 'ui/facts/fileForms';
 import { Body } from 'ui/ds';
-import { Markdown } from '@/components/markdown/Markdown';
+import { Markdown } from 'ui/parts';
 import type { FileRead } from './model';
 
 /**

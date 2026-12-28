@@ -8,7 +8,7 @@ import type { AgentListing } from '@/lib/api/agents';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { useUnchecked } from '@/lib/useUnchecked';
 import { slotsOf, stepPartOf, type PartSize, type StepPartModel } from '@/lib/stepPart';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import { cn } from '@/lib/utils';
 import { CutFrame, type FrameHue, SentAsk } from '../../look';
 import { sentAt } from '@/lib/sent';

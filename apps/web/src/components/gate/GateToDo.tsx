@@ -4,9 +4,9 @@
  * until it is unticked; one that widens access starts unanswered and takes a Yes or a No.
  */
 import { Body, Checkbox, Title } from 'ui/ds';
-import { WidensMark } from '@/components/look';
-import { thingsNote, type AskView } from '../../lib/askStands';
-import type { Frozen } from '../../lib/frozen';
+import { WidensMark } from 'ui/parts';
+import { thingsNote, type AskView } from 'ui/facts/askStands';
+import type { Frozen } from 'ui/facts/frozen';
 import { DoRow, ToDoRow, type TickAt } from './AskRows';
 import { ChangeDetail, keyOf, widens, type GateChanges, type Unchecked } from './GateChanges';
 import { GateSection } from './GateSection';

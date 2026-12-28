@@ -4,10 +4,10 @@ import { durationWords } from '../../lib/duration';
 import { bodyLeadsWith, summaryShown } from '../../lib/transcript';
 import { cn } from '../../lib/utils';
 import { TRY_WORDS, verdictWords } from '../../lib/words';
-import { Markdown } from '../markdown/Markdown';
-import { Json } from '../catalog/Json';
-import { Actor } from '@/components/look';
-import type { Frozen } from '../../lib/frozen';
+import { Markdown } from 'ui/parts';
+import { Json } from 'ui/parts';
+import { Actor } from 'ui/parts';
+import type { Frozen } from 'ui/facts/frozen';
 import { Body } from 'ui/ds';
 
 /** A check's verdict: its result, and the code it exited with. */

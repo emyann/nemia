@@ -6,18 +6,18 @@
  * takers, its declared fields, its files, its values and how many files it left unnamed — and the detail of the try shown.
  * What does not apply to the step says `none`. Pure, so each state is proven without a browser.
  */
-import { fileKey } from './fileKey.ts';
+import { fileKey } from 'ui/facts/fileKey';
 import type { Blocker, HandedHow, StepPhase, TaskSource } from 'objects';
 import { blockingOf, offeredIn } from './blocking.ts';
 import { awaitedNow, awaitedOf, type Awaited } from './waitLine.ts';
 import type { AgentListing } from './api/agents.ts';
-import type { StepArtifact } from './closeoutParts.ts';
+import type { StepArtifact } from 'ui/facts/closeoutParts';
 import type { StepValue } from './api/tries.ts';
 import { agentOf, type RunView, type StepSpecView } from './api/judged.ts';
 import type { RunDetail, StepView } from './runView.ts';
 import { packetsOf, type Packet } from './canvas.ts';
 import { fieldReadOf, widgetOf, type FieldWidget } from 'objects';
-import { meaningOf } from './meaning.ts';
+import { meaningOf } from 'ui/facts/meaning';
 import { durationWords } from './duration.ts';
 import { whenWords } from './runWords.ts';
 import { sentSaid } from './sentWords.ts';

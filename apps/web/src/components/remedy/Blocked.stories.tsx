@@ -9,7 +9,7 @@ import { seeded } from '../../../.storybook/fixtures/proposals';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { CHOICE, EARLIER, FOR_GOOD, HINT, mayAll, OPEN, reviewed, SEVERAL, STOPPED } from '../../../.storybook/fixtures/remedies';
 import { NAMESPACE } from '../../../.storybook/fixtures/served';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { Blocked } from './Blocked';
 
 /** What a story draws. */

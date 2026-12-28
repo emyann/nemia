@@ -7,7 +7,7 @@ import { skillPlaces } from '../../../.storybook/fixtures/agents';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import type { KeyForm } from '@/lib/api/builder';
 import { UNSET, type DraftStep } from '@/lib/builder';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { StepForm } from './StepForm';
 
 /** The builder's form, cut to a step's amounts: its budget in dollars and its retries, a count. */

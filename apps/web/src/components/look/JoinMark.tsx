@@ -5,11 +5,11 @@
  */
 import { joinCountWords } from 'objects';
 import { partSays, partsNeeding, type JoinRead, type PartNeeding } from '@/lib/joinSays';
-import { paint } from '@/lib/meaning';
+import { paint } from 'ui/facts/meaning';
 import { cn } from '@/lib/utils';
 import { NOW_WORDS } from '@/lib/words';
 import { Body } from 'ui/ds';
-import { RollingCount } from './RollingCount';
+import { RollingCount } from 'ui/parts';
 import { TextLink } from './TextLink';
 
 /**

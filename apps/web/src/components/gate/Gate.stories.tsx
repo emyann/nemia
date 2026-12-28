@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { CARDS_ASKS, gateIn, narrow, Placed, pressIn, QUESTIONS_ASKS, saysPress, type GateArgs } from '../../../.storybook/gate';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { CARDS, gateHandlers, REFUSED, WIDENING } from '../../../.storybook/fixtures/gate';
 
 /** What a gate asks, a story a state, each wide and in a 360 px column. What moves: a fold opens, and a count in the press rolls. */

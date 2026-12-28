@@ -7,14 +7,14 @@
  */
 import type { AgentListing } from '@/lib/api/agents';
 import { stepAnchor } from '@/lib/asks';
-import { instantWords } from '@/lib/instant';
+import { instantWords } from 'ui/facts/instant';
 import { factNodeOf, factOf, spendShown } from '@/lib/runOverview';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { cardsWords } from '@/lib/sentWords';
 import { headOf } from '@/lib/stepPart';
 import { joinCountWords } from 'objects';
 import { useBar } from '@/lib/useBar';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import { awaitedNow } from '@/lib/waitLine';
 import { Body, Pressable } from 'ui/ds';
 import { ConditionLine, CutFrame, MarkOutline } from '../look';

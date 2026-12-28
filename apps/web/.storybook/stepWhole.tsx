@@ -15,7 +15,7 @@ import { clientFor } from './fixtures/runPage';
 import { NOW } from './fixtures/steps';
 import { PAGES } from './fixtures/stepWhole';
 import { signedIn } from './gateRole';
-import { standing } from './play';
+import { standing } from 'ui/stories/play';
 
 /** What a story draws: the place the step stands in, the width of the page's column, and who looks at it. */
 export type PageArgs = { place: keyof typeof PAGES; width: number; viewer: string };

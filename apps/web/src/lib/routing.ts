@@ -5,7 +5,7 @@
  */
 import type { StepRoute } from 'objects';
 import type { RunGraph } from './api/graph.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 
 /** A step as its routing is read: what it says of it, absent where it says nothing. */
 type Routing = { readonly route?: StepRoute };

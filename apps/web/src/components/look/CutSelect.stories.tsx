@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
 import { CutSelect } from './CutSelect';
-import { ON_PLAIN } from './stories.fixture';
+import { ON_PLAIN } from 'ui/stories/grounds';
 
 /** The look's one choice among a few: its label above, the word chosen in the cut field, and the choices in a list beside it. */
 const meta: Meta<typeof CutSelect> = { title: 'Look/CutSelect', component: CutSelect };

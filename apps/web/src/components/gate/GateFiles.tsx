@@ -2,7 +2,7 @@
  * The files a gated step handed on, looked at before the person answers: the same frame its panel draws (`Artifacts`).
  */
 import type { StepView } from '@/lib/runView';
-import { filesShown } from '@/lib/filesShown';
+import { filesShown } from 'ui/facts/filesShown';
 import { stepFilesOf } from '@/lib/stepPart';
 import { Artifacts } from '../run/Artifacts';
 import { GateSection } from './GateSection';

@@ -13,12 +13,13 @@ import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import { stepState } from '@/lib/status';
 import { thingChip } from '@/lib/chipAddress';
 import { stepLink } from '@/lib/factoryAddress';
-import { ink } from '@/lib/meaning';
-import { millionthsOf } from '@/lib/money';
+import { ink } from 'ui/facts/meaning';
+import { millionthsOf } from 'ui/facts/money';
 import { readShown } from '@/lib/readShown';
 import { cn } from '@/lib/utils';
 import { Body, Label } from 'ui/ds';
-import { CutTag, DiffCount, Reading, ReadingLines, Rereading, LimitBar, TextLink, ReadTrouble } from '../look';
+import { CutTag, DiffCount, Reading, ReadingLines } from 'ui/parts';
+import { Rereading, LimitBar, TextLink, ReadTrouble } from '../look';
 import { CardsDone } from './CardsDone';
 
 /** A block of the panel: its name over what it holds, held back whole while `reading`, since it may turn out to hold nothing. */

@@ -14,7 +14,7 @@ import {
   tickedNow,
 } from '../../../.storybook/fixtures/gate';
 import { clientFor } from '../../../.storybook/fixtures/runPage';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { Approved } from './Gate';
 
 /** Every way an ask stands once the step is approved: what the open waits hold is held. */

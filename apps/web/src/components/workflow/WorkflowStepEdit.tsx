@@ -10,7 +10,7 @@ import { stepFileKeys } from '@/lib/fileKeys';
 import { fromWord } from '@/lib/factories';
 import { workflowLink } from '@/lib/factoryAddress';
 import { EDIT_WAYS, editPress, type EditPress } from '@/lib/stepEdit';
-import { Markdown } from '../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 import { StepCheck } from '../step/edit/StepCheck';
 import { StepConflict } from '../step/edit/StepConflict';
 import { rowsOf, useStepEdit } from '../step/edit/useStepEdit';

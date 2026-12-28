@@ -12,7 +12,7 @@ import { nemiaQuery } from '@/lib/api/nemia';
 import { presenceOf } from '@/lib/chatFollowing';
 import { atWork } from '@/lib/footer';
 import { useNemiaChat } from '@/lib/useNemiaChat';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 
 export const Route = createFileRoute('/chat')({ component: ChatPage, staticData: { frame: 'bleed', ownsChat: true } });
 

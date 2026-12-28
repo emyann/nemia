@@ -7,8 +7,8 @@ import { factoryNamesQuery } from '@/lib/api/factories';
 import { BEHIND, filed, MOVES, PLANNED_MOVES, STALE, STUCK, upgradeHandler } from '../../../.storybook/fixtures/applied';
 import { addPlan } from '../../../.storybook/fixtures/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { phone } from '../../../.storybook/phone';
-import { atRest } from '../../../.storybook/play';
+import { phone } from 'ui/stories/phone';
+import { atRest } from 'ui/stories/play';
 import { CatalogAddSheet } from './CatalogAddSheet';
 
 /** What adding the workflow asks, before any move. */

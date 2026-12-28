@@ -3,10 +3,11 @@ import { Cell, Column, Row, Table, TableBody, TableHeader } from 'ui/ds';
 import { durationWords } from '@/lib/duration';
 import { waitSentence } from '@/lib/runWords';
 import { ENDED } from '@/lib/words';
-import { CopyId } from './CopyId';
+import { CopyId } from 'ui/parts';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut } from './CutFrame';
 import { GraphMark } from './GraphMark';
-import { AT_WORK, CARD, GATE, graphRun, ON_OTHER, ON_PLAIN, REFUSED } from './stories.fixture';
+import { AT_WORK, GATE, graphRun, ON_OTHER, REFUSED } from './stories.fixture';
+import { CARD, ON_PLAIN } from 'ui/stories/grounds';
 import { TextLink } from './TextLink';
 
 /** The look's cut-corner frame: in each hue and at each cut, on two grounds, with a link in its cut corner, and around a table. */

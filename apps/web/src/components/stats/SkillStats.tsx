@@ -4,7 +4,7 @@ import { CutPress, Sticker } from '@/components/look';
 import { Body, Label } from 'ui/ds';
 import { loadChangeOf, loadPercentOf } from '@/lib/skillLoad';
 import { RANGE_WORDS, statsSpanOf, type StatsRange, type StatsTabProps } from '@/lib/stats';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import { useStatsView } from '@/lib/useStatsView';
 import { StatsSection } from './StatsRange';
 

@@ -1,10 +1,11 @@
 import { useNavigate } from '@tanstack/react-router';
 import type { StatsSteps as StatsStepsView } from 'objects';
-import { CutFrame, FRAMED_ROW, FRAMED_TABLE, Reading, RuleBar, TableAtCut, Rereading, ReadTrouble } from '@/components/look';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, RuleBar, TableAtCut, Rereading, ReadTrouble } from '@/components/look';
+import { Reading } from 'ui/parts';
 import { Body, Cell, Column, Label, Row, Skeleton, Table, TableBody, TableHeader } from 'ui/ds';
 import { durationWords } from '@/lib/duration';
-import { dayWords } from '@/lib/instant';
-import { dollars } from '@/lib/money';
+import { dayWords } from 'ui/facts/instant';
+import { dollars } from 'ui/facts/money';
 import { memoryWord } from '@/lib/queued';
 import { statsSearch } from '@/lib/routeLoads';
 import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';

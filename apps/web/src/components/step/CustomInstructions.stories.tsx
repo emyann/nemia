@@ -3,7 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { delay, http } from 'msw';
 import { within } from 'storybook/test';
 import { customInstructionsQuery, type CustomInstructions as Words } from '@/lib/api/agents';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { onlyWaits } from '../../../.storybook/waits';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { CustomInstructions } from './CustomInstructions';

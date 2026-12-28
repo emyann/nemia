@@ -3,13 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { stepPathQuery, type LifecycleTransition, type MachineGraph, type StepPath } from '@/lib/api/steps';
 import { runsNoSession, type RunDetail, type StepView } from '@/lib/runView';
 import { byPerson, litAt, pathPoll, stepStamp, takenRoutes } from '@/lib/lifecyclePath';
-import { centredScroll } from '@/lib/centredScroll';
-import { laidOutIn } from '@/lib/laidOut';
+import { centredScroll } from 'ui/facts/centredScroll';
+import { laidOutIn } from 'ui/facts/laidOut';
 import { clockWord } from '@/lib/quota';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import { cn } from '@/lib/utils';
 import { MachineCanvas } from './MachineCanvas';
-import { Reading, ReadingLines, Rereading, ReadTrouble } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
+import { Rereading, ReadTrouble } from '@/components/look';
 import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger, Pressable, SideSheet, Skeleton, Slider, Title } from 'ui/ds';
 
 type Step = StepView;

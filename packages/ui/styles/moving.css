@@ -1,0 +1,12 @@
+/*
+ * The look's motion times (`DESIGN.md`, *Motion*), where Material has no step for them: what leaves, what comes or closes a gap, a count
+ * that rolls, and the edge and the ring of what newly waits on a person. `src/facts/motion.ts` holds the first two for Motion, and
+ * `apps/web/test/motion.test.ts` refuses a copy that drifts.
+ */
+:root {
+  --look-go: 110ms;
+  --look-come: 180ms;
+  --look-roll: 160ms;
+  --look-edge: 240ms;
+  --look-ring: 320ms;
+}

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { CheckOutput as Printed } from 'objects';
-import { holding } from '../../../.storybook/held';
+import { holding } from 'ui/stories/held';
 import { CheckOutput } from './CheckOutput';
 
 const OUTPUT = '/api/runs/:runId/steps/:step/tries/:try/check/output';

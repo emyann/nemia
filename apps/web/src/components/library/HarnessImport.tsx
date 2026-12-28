@@ -10,7 +10,7 @@ import {
   type LibraryItem,
   libraryQuery,
 } from '../../lib/api/storeLibrary.ts';
-import { Reading, ReadingLines } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
 
 /**
  * The agents a harness keeps for its user on the api's machine, each with an Import that copies it into the user library through the

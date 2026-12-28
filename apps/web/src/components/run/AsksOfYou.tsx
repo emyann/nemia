@@ -3,12 +3,13 @@
  * the bar, where its part holds the form that answers it; then what the run waits on other runs for and a person's hold, and who has it
  * in hand. It lists and points: nothing is answered here. The run's own page frames its first ask whole (`RunAsk`).
  */
-import { container } from '@/lib/meaning';
+import { container } from 'ui/facts/meaning';
 import { askingStepsOf, runAsksOf, type RunAsk } from '@/lib/runAsks';
 import { useStepsRead, type RunDetail } from '@/lib/runView';
 import { Body, Label, Pressable } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { Reading, ReadingLines, ReadTrouble } from '../look';
+import { Reading, ReadingLines } from 'ui/parts';
+import { ReadTrouble } from '../look';
 import { RunWait } from './RunWait';
 import { WaitFixes } from '../gate/StepFixes';
 import { AssigneeLine } from '@/components/look';

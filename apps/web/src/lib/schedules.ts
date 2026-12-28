@@ -2,7 +2,7 @@
  * The words of a factory's schedules on its Automation tab (`AutomationTab`). Pure: the time and the time zone are handed in.
  */
 import { clockWord } from './quota.ts';
-import { instantWords } from './instant.ts';
+import { instantWords } from 'ui/facts/instant';
 
 /** How far from now a time is still said by its weekday: under six days either way, no weekday names two days. */
 const WEEKDAY_MS = 6 * 24 * 60 * 60_000;

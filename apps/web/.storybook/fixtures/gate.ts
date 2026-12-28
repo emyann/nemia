@@ -4,11 +4,11 @@
  */
 import { http, HttpResponse } from 'msw';
 import { type FilesAnswered, type StepAsk, defaultViewOf, gateViewOf } from 'objects';
-import type { Question } from '../../src/lib/closeoutParts';
+import type { Question } from 'ui/facts/closeoutParts';
 import type { StepCloseout } from '../../src/lib/api/tries';
-import type { Frozen } from '../../src/lib/frozen';
+import type { Frozen } from 'ui/facts/frozen';
 import type { StepView } from '../../src/lib/runView';
-import { PAGE_BEFORE, PAGE_GROWN, PAGE_PICTURE, PHONE_PICTURE } from '../../src/components/look/stories.fixture';
+import { PAGE_BEFORE, PAGE_GROWN, PAGE_PICTURE, PHONE_PICTURE } from 'ui/stories/grounds';
 import { refusal } from './refusal';
 import { TARGET_RUNS } from './runs';
 import { specOf, twoSteps } from './side';
@@ -49,43 +49,6 @@ export const WIDENING = {
   widenedBy: ['allow Bash(git diff *)'],
   message: null,
   objects: [{ kind: 'Agent' as const, name: 'implementer', verb: 'update' as const, access: null, fields: null }],
-};
-
-/** A question that takes one answer, with a pick. */
-export const KEEP: Frozen<Question> = {
-  title: 'What does a finished run keep?',
-  body: 'Its closeouts are read for months; its transcripts almost never.',
-  options: [
-    { label: 'Its closeouts', meaning: 'Each step says what it did; the transcripts go after a week.' },
-    { label: 'Everything', meaning: 'Nothing is lost, and the store keeps growing by 2 GB a month.' },
-  ],
-  recommended: 'Its closeouts',
-  multiple: false,
-};
-
-/** A question that takes several answers, two of them its picks. */
-export const TOLD: Frozen<Question> = {
-  title: 'Who is told before a record goes?',
-  body: 'Any of them.',
-  options: [
-    { label: 'The run page', meaning: 'A line on the run it belongs to.' },
-    { label: 'The feed', meaning: 'One entry a night, for all of them.' },
-    { label: 'Nobody', meaning: 'The rule is written once, in the docs.' },
-  ],
-  recommended: ['The run page', 'The feed'],
-  multiple: true,
-};
-
-/** A question its step has no pick for. */
-export const NO_PICK: Frozen<Question> = {
-  title: 'When does it start?',
-  body: '',
-  options: [
-    { label: 'Tonight', meaning: 'The first records go at midnight.' },
-    { label: 'Next month', meaning: 'After a month of the new page.' },
-  ],
-  recommended: null,
-  multiple: false,
 };
 
 /** The caps the step proposes, each beside what runs before it cost where `known`, past its factory's line where `past`. */

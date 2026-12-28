@@ -7,19 +7,20 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { extensionOf, languageOf, treeWordOf } from '@/lib/fileForms';
-import { type FileFacts, fileNamed, filesShown } from '@/lib/filesShown';
+import { extensionOf, languageOf, treeWordOf } from 'ui/facts/fileForms';
+import { type FileFacts, fileNamed, filesShown } from 'ui/facts/filesShown';
 import { gateFilesOf } from '@/lib/gateAnswered';
-import { bytesWord } from '@/lib/bytesWord';
+import { bytesWord } from 'ui/facts/bytesWord';
 import { factsOfFile, runFileOpens, runFileRows } from '@/lib/runFiles';
 import { type StepView, useRunRead, useStepsRead } from '@/lib/runView';
-import { fileKey } from '@/lib/fileKey';
+import { fileKey } from 'ui/facts/fileKey';
 import { stepFilesOf } from '@/lib/stepPart';
 import { useFileRead } from '@/lib/useFileRead';
 import { type ViewedAt, viewOpened, viewValue } from '@/lib/viewAddress';
 import { Body } from 'ui/ds';
-import { FilesFrame, FileTree, FileView, Glyph, type FileContent, ReadTrouble } from '@/components/look';
-import { Markdown } from '../markdown/Markdown';
+import { FilesFrame, Glyph } from 'ui/parts';
+import { FileTree, FileView, type FileContent, ReadTrouble } from '@/components/look';
+import { Markdown } from 'ui/parts';
 import { FileReading } from './FileReading';
 
 /** The files the sheet lists: the step's own, or those its gate asks a yes for or was answered about; none for a step the run has not. */

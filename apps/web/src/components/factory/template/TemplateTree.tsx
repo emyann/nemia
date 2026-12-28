@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FileName, Glyph } from '@/components/look';
+import { FileName, Glyph } from 'ui/parts';
 import { Body, Tree, TreeItem } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
 import { pathTo, type TreeNode } from './model';

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { Body, Button } from 'ui/ds';
-import type { PageWay } from '@/lib/motion';
-import { Choice, ChoiceGroup } from './ChoiceGroup';
+import type { PageWay } from 'ui/facts/motion';
+import { Choice, ChoiceGroup } from 'ui/parts';
 import { PageFade, SlideAlong } from './MotionRoot';
 
 /** A page and a strip's view that come in under a frame that stays, beside what moves in a list, which the package's stories show. */

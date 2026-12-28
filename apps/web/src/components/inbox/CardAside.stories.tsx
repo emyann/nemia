@@ -6,7 +6,7 @@ import { runObjectQuery } from '@/lib/api/run';
 import { card, neighbour, run } from '../../../.storybook/fixtures/cards';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { saysReading } from '../../../.storybook/unread';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { CardAside } from './CardAside';
 
 /** The runs and chain beside a card's file: each run it started, the runs that sent it back, the cards it runs after and those after it. */

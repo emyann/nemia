@@ -5,7 +5,7 @@
  * (`conversation/TalkEmpty`), which writes the mark a page of hers selects it by.
  */
 import { Button } from 'ui/ds';
-import { container } from '@/lib/meaning';
+import { container } from 'ui/facts/meaning';
 import { roleWordOf } from '@/lib/nemia';
 import type { NemiaStatus } from '@/lib/api/nemia';
 import type { Presence } from '@/lib/presence';

@@ -7,7 +7,7 @@
  * caution — an absence read off a failed look is not an absence.
  */
 import type { McpState } from 'objects';
-import type { Hue } from './meaning.ts';
+import type { Hue } from 'ui/facts/meaning';
 
 /** The word shown for a state, and the word for none read. */
 const UNREAD_STATE = 'unread';

@@ -1,9 +1,10 @@
-import { CutButton, PageName, RadioTile, RadioTileGroup, Reading, ReadingLines, TextLink } from '@/components/look';
+import { CutButton, PageName, TextLink } from '@/components/look';
+import { RadioTile, RadioTileGroup, Reading, ReadingLines } from 'ui/parts';
 import { Body, Button, Label } from 'ui/ds';
 import type { Factory } from '@/lib/api/factories';
 import { MILESTONE_NAMES } from '@/lib/gettingStarted';
 import { useVolumeStep, type Added, type Mode, type VolumeBody } from '@/lib/useVolumeStep';
-import { rankOn } from '@/lib/rank';
+import { rankOn } from 'ui/facts/rank';
 import { modeOffered, type VolumeScreen } from '@/lib/volumeStep';
 import { FactoryTrust } from '../factory/FactoryTrust';
 import { routeLink } from '../nav/routeLink';

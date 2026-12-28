@@ -4,11 +4,12 @@
  * unnamed, each a chip that opens the viewer's sheet. On the graph's node, the first of them on one line.
  */
 import type { RunDetail, StepView } from '@/lib/runView';
-import { fileKey } from '@/lib/fileKey';
+import { fileKey } from 'ui/facts/fileKey';
 import { stepFilesOf, type PartGave as Gave, type PartSize } from '@/lib/stepPart';
 import { Artifacts, FileChips } from '../../run/Artifacts';
 import { CloseoutDigest } from '../../closeout/CloseoutDigest';
-import { FileName, Fold } from '@/components/look';
+import { FileName } from 'ui/parts';
+import { Fold } from '@/components/look';
 import { Body, Label } from 'ui/ds';
 
 /** A value on one line: a string as it is, anything else as its JSON. */

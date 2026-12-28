@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { ConditionLine } from './ConditionLine';
 import { lineAt, type WaitState } from '../../../.storybook/fixtures/waits';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 
 /**
  * A condition a step waits on: its name, its state and what it is about, its whole message on demand, and the command that writes it by

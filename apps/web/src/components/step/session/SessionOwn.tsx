@@ -9,11 +9,11 @@
  */
 import { use } from 'react';
 import { FlagIcon, ScrollTextIcon, SendIcon } from 'lucide-react';
-import { CodeBlock } from '@/components/ai-elements/code-block';
+import { CodeBlock } from 'ui/parts';
 import { TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceIcon, TraceLine, TraceTitle } from '@/components/look';
 import { Who } from '@/components/conversation/Said';
 import { mark } from '@/lib/conversation';
-import { container } from '@/lib/meaning';
+import { container } from 'ui/facts/meaning';
 import { closeoutOf, type ToolCall } from '@/lib/transcript';
 import { Button } from 'ui/ds';
 import type { SessionOwn as Own } from '@/lib/sessionItems';

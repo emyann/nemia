@@ -2,9 +2,9 @@
  * The files a step handed on, as the api serves them, and what each text holds: four changes, each a before and an after, a picture alone,
  * a note, a log, a JSON, an archive, a file a prune removed and a path the api does not serve.
  */
-import type { StepArtifact } from '../../src/lib/closeoutParts';
+import type { StepArtifact } from 'ui/facts/closeoutParts';
 import { stepFileQuery } from '../../src/lib/api/steps';
-import { LONG_LOG, LONG_NOTE, PAGE_BEFORE, PAGE_GROWN, PAGE_PICTURE, PHONE_PICTURE } from '../../src/components/look/stories.fixture';
+import { LONG_LOG, LONG_NOTE, PAGE_BEFORE, PAGE_GROWN, PAGE_PICTURE, PHONE_PICTURE } from 'ui/stories/grounds';
 
 /** The run and the step they are of. */
 export const HANDED_BY = { run: 'r-1', step: 'design' } as const;

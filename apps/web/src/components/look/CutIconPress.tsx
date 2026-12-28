@@ -1,5 +1,5 @@
 import type { IconComponent } from 'ui/ds';
-import { cutRing, cutShape, type CutSize } from './cut';
+import { cutRing, cutShape, type CutSize } from 'ui/parts';
 import { PendingButton } from './PendingButton';
 
 /** The room between the press and its focus ring, and the ring's width, in pixels: the look's cut button's own. */

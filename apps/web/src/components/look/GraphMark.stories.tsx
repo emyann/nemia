@@ -4,11 +4,12 @@ import { Button } from 'react-aria-components';
 import { expect } from 'storybook/test';
 import type { RunView } from '@/lib/api/judged';
 import { NODE_KINDS } from 'objects';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { cn, focusRing } from 'ui/ds/utils';
 import type { MarkSize } from '../../../contracts/graph-mark.contract';
 import { GraphMark, pressStep, type GraphRun } from './GraphMark';
-import { CODES, ON_CARD } from './stories.fixture';
+import { CODES } from './stories.fixture';
+import { ON_CARD } from 'ui/stories/grounds';
 
 /**
  * GraphMark, the one small graph: a workflow alone drawn in ink, and a run of it painted by its marks, each at xs, s and m. One story

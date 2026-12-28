@@ -4,7 +4,7 @@
  * names alone: what the api advises a person to type is never repeated here. The words themselves are `words.ts`'s; this reads the row
  * and composes them. Pure.
  */
-import { dateParts } from './dateParts.ts';
+import { dateParts } from 'ui/facts/dateParts';
 import { format, formatDistanceStrict, isSameDay, isSameYear } from 'date-fns';
 import type { RunView } from './api/judged.ts';
 import type { NowStands } from '../../contracts/now-chip.contract.ts';
@@ -14,7 +14,7 @@ import { joinSaid, partsNeeding, type JoinRead, type PartNeeding } from './joinS
 import { resultNodesOf, resultSourceOf, type ResultRun } from './runOverview.ts';
 import { sentPieces, sentSaid } from './sentWords.ts';
 import { STEP_FACTS, stepState, waitsOnPerson, type StepState } from './status.ts';
-import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
+import { timeOfDay, unreadable, UNREADABLE, zoneOf } from 'ui/facts/timeOfDay';
 import { durationWords } from './duration.ts';
 import { queuedWords } from './queued.ts';
 import { failedCheckOf, failedInputOf } from './failedCheck.ts';

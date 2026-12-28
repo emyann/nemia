@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { AddOn } from 'objects';
-import { CutFrame, Glyph, TextLink } from '@/components/look';
+import { CutFrame, TextLink } from '@/components/look';
+import { Glyph } from 'ui/parts';
 import { Body } from 'ui/ds';
 import { addOnsQuery } from '@/lib/api/addOns';
 import { factoriesQuery } from '@/lib/api/factories';

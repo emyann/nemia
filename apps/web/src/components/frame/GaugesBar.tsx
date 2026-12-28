@@ -17,7 +17,8 @@ import { atWork, atWorkWords, FEED_WORDS, versionWords } from '@/lib/footer';
 import { DaemonLine } from './DaemonLine';
 import { BarPanel } from './BarPanel';
 import { QuotaLine } from './QuotaLine';
-import { Reading, ReadingLines, TextLink } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
+import { TextLink } from '@/components/look';
 import { troubleOf } from '@/lib/api/read';
 
 /** One gauge: its name over what it says. */

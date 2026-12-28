@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { DiffLines } from '@/components/look';
+import { DiffLines } from 'ui/parts';
 import { Body, Button } from 'ui/ds';
-import type { DiffRow } from '../../../../contracts/diff-rows.contract.ts';
+import type { DiffRow } from 'ui/facts/diffRows';
 
 /**
  * The note a conflict leaves: the workflow changed since the file was read, nothing was written and the text typed is kept. Compare

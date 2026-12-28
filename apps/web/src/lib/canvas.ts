@@ -5,7 +5,7 @@
 import type { GraphEdge, RunGraph } from './api/graph.ts';
 import type { Point } from './layout';
 import { satisfiesAfter, type StepState } from './status.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 
 /**
  * A session is going, so its attempt's time is still counting.

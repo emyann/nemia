@@ -10,12 +10,13 @@ import type { ReactNode } from 'react';
 import { Check, CircleAlert, Clock, type LucideIcon } from 'lucide-react';
 import { actorWords } from 'objects';
 import { Body, Checkbox, Label, Title } from 'ui/ds';
-import { Moving, MovingGroup, TextLink, Refusal } from '@/components/look';
-import { askStandsOf, waitWords, type AskView } from '../../lib/askStands';
-import { ink } from '../../lib/meaning';
+import { Moving, MovingGroup, Refusal } from 'ui/parts';
+import { TextLink } from '@/components/look';
+import { askStandsOf, waitWords, type AskView } from 'ui/facts/askStands';
+import { ink } from 'ui/facts/meaning';
 import { useTick, type Ticked } from '../../lib/useTick';
 import { cn } from '../../lib/utils';
-import type { ViewState } from '../../lib/viewStand';
+import type { ViewState } from 'ui/facts/viewStand';
 import { when } from '../step/StepFacts';
 
 /** Where a thing to do is ticked: its run, its step and the try the step is on. */

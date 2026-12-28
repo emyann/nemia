@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Body, Label, Tag } from 'ui/ds';
-import { CutTag } from './CutTag';
+import { CutTag } from 'ui/parts';
 import { MeaningTag } from './MeaningTag';
-import { RollingCount } from './RollingCount';
+import { RollingCount } from 'ui/parts';
 
 /** How a section's count chip is drawn by its meaning: the kit's tag in the section's role, outlined and quiet where it holds none. */
 const COUNT_TAG = {

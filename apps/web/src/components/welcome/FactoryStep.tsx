@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { Milestone } from 'objects';
-import { CutButton, PageName, Pending, TextLink, CutPress } from '@/components/look';
+import { CutButton, PageName, TextLink, CutPress } from '@/components/look';
+import { Pending } from 'ui/parts';
 import { Body } from 'ui/ds';
 import { useHerSheet } from '@/components/frame/HerSheet';
 import { factoryNamesQuery } from '@/lib/api/factories';

@@ -5,7 +5,7 @@
 import { type ConditionByHand, waitShownOf } from 'objects';
 import type { WaitLine, WaitLineOf } from '../../contracts/wait-line.contract.ts';
 import type { RunView } from './api/judged.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 
 /** The tone of each written status: the wait goes on, it is met, it is refused. */
 const TONES = { True: 'good', False: 'bad', Unknown: 'atWork' } as const;

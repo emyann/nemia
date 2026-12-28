@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { SETTINGS, settingsAnswers, SettingsGround, type Sent } from '../../../.storybook/fixtures/factorySettings';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { fits } from '../../../.storybook/settingRow';
 import type { FactorySettings } from 'objects';
 import { StepSettings } from './StepSettings';

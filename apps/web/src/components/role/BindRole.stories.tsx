@@ -92,11 +92,12 @@ export const Sent: Story = {
   },
 };
 
-/** A user the role's own binding names: said, and Bind is off. */
+/** A user the role's own binding names: said, Bind is off, and Enter writes nothing. */
 export const Held: Story = {
   args: { bindings: ACCESS_BINDINGS.map((one) => heldBindingOf({ ...one, metadata: { ...one.metadata, name: one.spec.roleRef.name } })) },
   play: async () => {
-    const dialog = await filled('signer', 'kim');
+    const dialog = await filled('signer', 'kim{Enter}');
+    await expect(written).toEqual([]);
     await expect(dialog.getByRole('status')).toHaveTextContent('kim holds signer');
     await expect(dialog.getByRole('button', { name: 'Bind' })).toBeDisabled();
     await settled(document.body);

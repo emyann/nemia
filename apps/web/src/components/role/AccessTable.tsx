@@ -18,7 +18,10 @@ export function HeadColumn({
   );
 }
 
-/** A row that rises in as it comes; a plain `tr` (`render`), since the kit's moves its rows itself. */
+/**
+ * A row that rises in as it comes; a plain `tr` (`render`), since the kit's moves its rows itself.
+ * @param row its key in the table, its words for a search by typing, its cells and its marks.
+ */
 export function MovingRow(row: { id: string; textValue: string; children: ReactNode; [mark: `data-${string}`]: string }) {
   return (
     <Moving

@@ -8,16 +8,17 @@ import { ListMeta } from './meta.ts';
 import { Spent } from './run-step.ts';
 
 /**
- * Where a run's wall time went, in ms (`RunClock`): its sessions, its checks, a person's turn, waiting for a run slot, and the rest, the
- * five adding up to `wallMs`, measured to the instant the run's own `wallMs` is.
+ * Where a run's wall time went, in ms (`RunClock`): its sessions, its checks, a person's turn, waiting for a run slot, waiting on other
+ * runs, and the rest, the six adding up to `wallMs`, measured to the instant the run's own `wallMs` is.
  */
 export const RunClock = Schema.Struct({
-  wallMs: Schema.Finite.annotate({ description: "The run's wall time in milliseconds, the sum of the five below." }),
+  wallMs: Schema.Finite.annotate({ description: "The run's wall time in milliseconds, the sum of the six below." }),
   sessionsMs: Schema.Finite.annotate({ description: 'The milliseconds its sessions were at work.' }),
   checksMs: Schema.Finite.annotate({ description: 'The milliseconds its checks ran or waited on their conditions while no session ran.' }),
   personMs: Schema.Finite.annotate({ description: "The milliseconds it waited on a person's turn." }),
   slotMs: Schema.Finite.annotate({ description: 'The milliseconds it waited for a run slot.' }),
-  restMs: Schema.Finite.annotate({ description: 'The rest of its wall time, none of the four above.' }),
+  runsMs: Schema.Finite.annotate({ description: 'The milliseconds it waited on other runs before it started.' }),
+  restMs: Schema.Finite.annotate({ description: 'The rest of its wall time, none of the five above.' }),
 }).annotate({ identifier: 'RunClock' });
 export type RunClock = typeof RunClock.Type;
 

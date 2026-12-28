@@ -831,7 +831,6 @@ export type RunFactsRow = {
   readonly day: string;
   readonly unreadable: boolean;
   readonly costUsd: number | null;
-  readonly wallMs: number | null;
   readonly merged: boolean | null;
   readonly doc: string;
 };

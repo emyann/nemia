@@ -11,6 +11,7 @@ import { beforeEach, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
@@ -25,6 +26,7 @@ import { keyspaceHead } from '../list-watch/kind-watch.store.ts';
 import { runList } from '../run-list/run-list.verb.ts';
 import { runStatusesPassed } from '../run-status/run-status.verb.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
+import { keyspaceFile } from '../keyspace/keyspace.store.ts';
 
 const ROOT = scratch('wf-run-status-pass-');
 const ENV: Record<string, string | undefined> = {
@@ -178,4 +180,30 @@ test('a finished run is written once: the passes after build and write nothing o
   await passOver(memo, rest);
   assert.ok(memo.runs.has(done[0].id), 'a run a write names comes back, is judged again and observed again');
   assert.equal(memo.runs.get(done[1].id), neighbour, 'its neighbours stay out of the working set');
+});
+
+test('a finished run whose facts row holds another clock has the row written once, with the clock its list says, and a quiet pass leaves it', async () => {
+  const run = await finishedRun();
+  await passOver(informerMemo(), freshWorkingSet());
+  const db = new DatabaseSync(keyspaceFile(ROOT));
+  const reopened = () => db.prepare("UPDATE runs SET open = 1 WHERE namespace = '' AND name = ?").run(run.id);
+  const row = () => {
+    const held = db.prepare('SELECT day, doc FROM run_facts WHERE run = ?').get(run.id);
+    return { day: held?.day, clock: JSON.parse(String(held?.doc)).clock };
+  };
+  try {
+    const { clock } = row();
+    assert.deepEqual(clock, (await runPlaced(runStatusesHeld())).get(run.id)?.record.status.clock);
+    db.prepare("UPDATE run_facts SET day = 'stale', doc = json_set(doc, '$.clock.checksMs', 7) WHERE run = ?").run(run.id);
+    reopened();
+    await passOver(informerMemo(), freshWorkingSet());
+    assert.deepEqual(row().clock, clock);
+    assert.notEqual(row().day, 'stale');
+    db.prepare("UPDATE run_facts SET day = 'untouched' WHERE run = ?").run(run.id);
+    reopened();
+    await passOver(informerMemo(), freshWorkingSet());
+    assert.equal(row().day, 'untouched');
+  } finally {
+    db.close();
+  }
 });

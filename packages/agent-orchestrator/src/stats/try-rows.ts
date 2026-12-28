@@ -11,6 +11,7 @@ import { checkTasksOf, type CheckRow, type Run, type RunFactsRow, type TryRow } 
 import type { RunFrozen } from './marks.ts';
 import type { CheckFact, RunFact, RunKeys, TryFact } from './stats.ts';
 import type { TryMemoryFact } from './memory.ts';
+import type { RunClock } from '../timeline/index.ts';
 
 /**
  * The tries and checks the run's record names that the tables hold no row of, or hold under another task, as the contract proves.
@@ -32,10 +33,25 @@ export const settleDue: SettleDue = (tries) =>
 
 /**
  * Whether the pass writes the run's `run_facts` row: once the run is over, and again with each later write
- * of its tries, as the contract proves.
- * @param run The run as the pass read it: over, its row held, and how many of its tries are written now.
+ * of its tries or where the row holds another clock, as the contract proves.
+ * @param run The run as the pass read it: over, its row held and with the clock the run has, and how many of its tries are written now.
  */
-export const runFactsDue: RunFactsDue = (run) => run.over && (!run.held || run.triesDue > 0);
+export const runFactsDue: RunFactsDue = (run) => run.over && (!run.held || !run.clockHeld || run.triesDue > 0);
+
+/**
+ * Whether two clocks are one, part by part.
+ * @param held The clock a run's row holds, null where it holds none.
+ * @param now The clock the run now has.
+ */
+export const sameClock = (held: RunClock | null, now: RunClock) =>
+  held !== null &&
+  held.wallMs === now.wallMs &&
+  held.sessionsMs === now.sessionsMs &&
+  held.checksMs === now.checksMs &&
+  held.personMs === now.personMs &&
+  held.slotMs === now.slotMs &&
+  held.runsMs === now.runsMs &&
+  held.restMs === now.restMs;
 
 /**
  * The key of a try's row.
@@ -131,10 +147,11 @@ const NO_DOC: TryDoc = {
 export const checkRowsOf = (fact: TryFact) =>
   (fact.checks ?? []).map((c) => ({ step: fact.step, try: fact.try, name: c.name, ms: c.ms, verdict: c.verdict }) satisfies CheckRow);
 
-/** What a run froze and finished that has no column of `run_facts`. */
+/** What a run froze and finished that has no column of `run_facts`, and its clock, held for a run with no fact too. */
 export type RunDoc = {
   frozen: Omit<RunFrozen, keyof RunKeys | 'day' | 'at'>;
-  run: Omit<RunFact, keyof RunKeys | 'costUsd' | 'wallMs' | 'merged'> | null;
+  run: Omit<RunFact, keyof RunKeys | 'costUsd' | 'clock' | 'merged'> | null;
+  clock: RunClock | null;
 };
 
 /**
@@ -143,12 +160,14 @@ export type RunDoc = {
  * @param frozen What it froze.
  * @param run Its fact where it finished, null where it ended without finishing or a journal of it did not read.
  * @param unreadable Whether a journal of it did not read.
+ * @param clock Its clock where its work stopped, null where it was not measured.
  */
-export const runFactsRowOf = (keys: RunKeys, frozen: RunFrozen, run: RunFact | null, unreadable: boolean) => {
+export const runFactsRowOf = (keys: RunKeys, frozen: RunFrozen, run: RunFact | null, unreadable: boolean, clock: RunClock | null) => {
   const { run: _r, factory: _f, workflow: _w, repo: _p, day: _d, at: _a, ...own } = frozen;
   const doc: RunDoc = {
     frozen: own,
     run: run === null ? null : { day: run.day, steps: run.steps, agents: run.agents, rounds: run.rounds },
+    clock,
   };
   return {
     factory: keys.factory,
@@ -158,7 +177,6 @@ export const runFactsRowOf = (keys: RunKeys, frozen: RunFrozen, run: RunFact | n
     day: frozen.day,
     unreadable,
     costUsd: run?.costUsd ?? null,
-    wallMs: run?.wallMs ?? null,
     merged: run?.merged ?? null,
     doc: JSON.stringify(doc),
   } satisfies RunFactsRow;
@@ -229,6 +247,6 @@ export const factsOfRows = (run: RunFactsHeld, tries: readonly TryRowHeld[], che
     } satisfies TryFact;
   });
   const fact =
-    doc.run === null ? [] : [{ ...doc.run, ...keys, costUsd: run.costUsd, wallMs: run.wallMs, merged: run.merged } satisfies RunFact];
+    doc.run === null ? [] : [{ ...doc.run, ...keys, costUsd: run.costUsd, clock: doc.clock, merged: run.merged } satisfies RunFact];
   return { frozen, tries: facts, runs: fact };
 };

@@ -19,7 +19,7 @@ import type { Run } from '../record/record.ts';
 import { checkEndingOfView } from '../check/index.ts';
 import { GIVEN_FOLDER, type StepSpec } from '../step/step.ts';
 import { taskSpend } from '../status/status.ts';
-import { timeline } from '../timeline/index.ts';
+import { clockAtEndOf, timeline, type RunClock } from '../timeline/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { stepsOrWhy } from '../steps/steps.verb.ts';
@@ -143,6 +143,7 @@ const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSp
   const everyTry = yield* everyTryOf(e, run, views);
   const merged = mergedRun(run, steps, standingReader(yield* standingSnapshot()));
   const homeApplies = homeSkillApplies(home, run);
+  const clock = clockAtEndOf(run, everyTry, steps);
   const of = factsOf({
     run,
     steps,
@@ -173,21 +174,22 @@ const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSp
       return view?.state.settled ? (view.state.attempts.at(-1)?.endedAt ?? null) : null;
     },
     merged,
+    clock,
     memoryOf: (taskId) => tryMemoryOf(everyTry.get(taskId)?.state.attempts ?? []),
   });
   const ended = of.runs.length > 0 || Boolean(run.cancelledAt) || overFor;
   const settled = [...everyTry.values()].every((v) => Boolean(v.state.settled) || (ended && v.state.filedAt === undefined));
-  return { ...of, settled };
+  return { ...of, settled, clock };
 });
 
 /** One run's facts, as `statsOf` takes them: what it froze, and its tries and its run, none where a journal of it does not read. */
 type RunFacts = { frozen: RunFrozen; tries: TryFact[]; runs: RunFact[] };
 
 /**
- * What one run gives the stats (`factsRead`): its facts, whether a journal of it did not read (`unreadable`), and whether they are final
- * (`keeps`).
+ * What one run gives the stats (`factsRead`): its facts, whether a journal of it did not read (`unreadable`), its clock where its work
+ * stopped (`clockAtEndOf`), null where a journal did not read, and whether they are final (`keeps`).
  */
-type RunRead = { id: string; facts: RunFacts; unreadable: boolean; keeps: boolean };
+type RunRead = { id: string; facts: RunFacts; unreadable: boolean; clock: RunClock | null; keeps: boolean };
 
 /** How `stats` reads: `series`, the memo the system's health reads the series' days through (`seriesHealth`). */
 export type StatsOptions = { series?: SeriesMemo };
@@ -217,16 +219,17 @@ export const factsRead = Effect.fnUntraced(function* (e: Engine, run: Run, said:
   const frozen = frozenRun(home, run, steps);
   const read = yield* Effect.exit(runFacts(e, run, steps, overFor));
   if (Exit.isSuccess(read)) {
-    const { tries, runs, settled } = read.value;
+    const { tries, runs, settled, clock } = read.value;
     return {
       id: run.id,
       facts: { frozen, tries, runs },
       unreadable: false,
+      clock,
       keeps: settled && run.stepsFiles !== undefined,
     } satisfies RunRead;
   }
   if (unreadableJournal(Cause.squash(read.cause)) === undefined) return yield* Effect.failCause(read.cause);
-  return { id: run.id, facts: { frozen, tries: [], runs: [] }, unreadable: true, keeps: false } satisfies RunRead;
+  return { id: run.id, facts: { frozen, tries: [], runs: [] }, unreadable: true, clock: null, keeps: false } satisfies RunRead;
 });
 
 /**

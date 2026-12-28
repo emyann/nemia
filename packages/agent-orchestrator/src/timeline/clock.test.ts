@@ -1,5 +1,5 @@
 /**
- * A run's clock (`clockOf`): its wall time in five parts that add up to it, each instant in the first part that covers it. Pure: a
+ * A run's clock (`clockOf`): its wall time in six parts that add up to it, each instant in the first part that covers it. Pure: a
  * hand-built record, the views of its tasks and their filing times, and each part pinned to the value worked out by hand, since parts made
  * by subtraction add up whatever they hold. One table, each edge case a row; a whole run's clock is read in `test/measured-run.test.ts`.
  */
@@ -7,7 +7,8 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { RepositoryRun } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
-import { clockOf, clockReadingOf, waitingSinceOf, type RunClock } from './clock.ts';
+import { clockAtEndOf, clockOf, clockReadingOf, waitingSinceOf, workedMs, type RunClock } from './clock.ts';
+import { atWork, checkWaitsOf } from './took.ts';
 import { clockNow } from '../run-status/index.ts';
 import type { AttemptClock, TaskClock } from './timeline.ts';
 import { filedViews } from '../../test/filed.ts';
@@ -80,12 +81,15 @@ const approved = (build: TaskClock) => ({
   views: new Map([...VIEWS, ['b', build]]),
 });
 
+/** The run with nothing filed and no slot held: it still waits on the run it was started after. */
+const unfiled = () => run({ slotHeldAt: undefined, steps: { plan: { taskId: null }, side: { taskId: null }, build: { taskId: null } } });
+
 const UNTIL = Date.parse(at(12));
 
-/** The five parts of a clock, added up. */
-const partsOf = (c: RunClock) => c.sessionsMs + c.checksMs + c.personMs + c.slotMs + c.restMs;
+/** The six parts of a clock, added up. */
+const partsOf = (c: RunClock) => c.sessionsMs + c.checksMs + c.personMs + c.slotMs + c.runsMs + c.restMs;
 
-describe("`clockOf` and `waitingSinceOf`: a run's wall in five parts that add up to it, each instant in the first part that covers it, and when its present wait on a person began", () => {
+describe("`clockOf` and `waitingSinceOf`: a run's wall in six parts that add up to it, each instant in the first part that covers it, and when its present wait on a person began", () => {
   test("a clock's parts add up to its wall, each instant in the first part that covers it, on a run with a gate, a queue, a hold and a wait on a run", () => {
     const { run: r, views } = approved(ran(at(11, 42), null));
     const clock = clockOf(r, filedViews(views, FILED), STEPS, [], UNTIL);
@@ -95,7 +99,8 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in five parts that add up
       checksMs: 4 * MIN,
       personMs: 25 * MIN,
       slotMs: 15 * MIN,
-      restMs: 20 * MIN,
+      runsMs: 10 * MIN,
+      restMs: 10 * MIN,
     });
     assert.equal(partsOf(clock), clock.wallMs);
     const summed = (18 + 20 + 18 + 4 + 45 + 10 + 2 + 1 + 30 + 2) * MIN;
@@ -109,12 +114,13 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in five parts that add up
       checksMs: 4 * MIN,
       personMs: 55 * MIN,
       slotMs: 13 * MIN,
-      restMs: 10 * MIN,
+      runsMs: 10 * MIN,
+      restMs: 0,
     });
     const nobody = clockOf(run(), filedViews(VIEWS, FILED), STEPS, [], UNTIL);
     assert.equal(nobody.personMs, 0);
     assert.equal(nobody.slotMs, 18 * MIN, 'the slot wait of side, 10:45 → 10:50, is no longer under a wait on a person');
-    assert.equal(nobody.restMs, 60 * MIN);
+    assert.equal(nobody.restMs, 50 * MIN);
     assert.equal(partsOf(nobody), nobody.wallMs);
   });
   test('a task filed and not spawned waits for a slot until the clock is read; one whose filing is not known waits for none', () => {
@@ -126,11 +132,12 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in five parts that add up
       checksMs: 4 * MIN,
       personMs: 25 * MIN,
       slotMs: 33 * MIN,
-      restMs: 20 * MIN,
+      runsMs: 10 * MIN,
+      restMs: 10 * MIN,
     });
     const unfiled = clockOf(r, filedViews(views, new Map([...FILED].filter(([id]) => id !== 'b'))), STEPS, [], UNTIL);
     assert.equal(unfiled.slotMs, 13 * MIN);
-    assert.equal(unfiled.restMs, 40 * MIN);
+    assert.equal(unfiled.restMs, 30 * MIN);
   });
   test('a step held at its gate before it is filed waits on a person from the end of the steps it comes after', () => {
     const clock = clockOf(run(), filedViews(VIEWS, FILED), STEPS, ['build'], UNTIL);
@@ -170,7 +177,7 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in five parts that add up
       },
     };
     const clock = clockOf(asked, filedViews(new Map([['c', view]]), new Map([['c', at(10)]])), STEPS, [], Date.parse(at(11)));
-    assert.deepEqual(clock, { wallMs: 60 * MIN, sessionsMs: 15 * MIN, checksMs: 0, personMs: 25 * MIN, slotMs: 0, restMs: 20 * MIN });
+    assert.deepEqual(clock, { wallMs: 60 * MIN, sessionsMs: 15 * MIN, checksMs: 0, personMs: 25 * MIN, slotMs: 0, runsMs: 0, restMs: 20 * MIN });
   });
   test("a check's wait on its condition — CI's verdict — is the checks' time, while it waits and once it is decided", () => {
     const SHIP = [
@@ -201,9 +208,16 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in five parts that add up
     ]);
     const waiting = clockReadingOf(shipped, filedViews(views, filed), SHIP, [], UNTIL);
     assert.equal(waiting.growing, 'checksMs');
-    assert.deepEqual(waiting.clock, { wallMs: 120 * MIN, sessionsMs: 20 * MIN, checksMs: 100 * MIN, personMs: 0, slotMs: 0, restMs: 0 });
+    assert.deepEqual(waiting.clock, { wallMs: 120 * MIN, sessionsMs: 20 * MIN, checksMs: 100 * MIN, personMs: 0, slotMs: 0, runsMs: 0, restMs: 0 });
     const decided = clockOf(shipped, filedViews(new Map([...views, ['sc', ran(at(11, 5), at(11, 5))]]), filed), SHIP, [], UNTIL);
-    assert.deepEqual(decided, { wallMs: 120 * MIN, sessionsMs: 20 * MIN, checksMs: 45 * MIN, personMs: 0, slotMs: 0, restMs: 55 * MIN });
+    assert.deepEqual(decided, { wallMs: 120 * MIN, sessionsMs: 20 * MIN, checksMs: 45 * MIN, personMs: 0, slotMs: 0, runsMs: 0, restMs: 55 * MIN });
+  });
+  test('a run waited on the runs it was started after until the cap held it, else until its first filing, and waits still where neither came', () => {
+    const views = filedViews(VIEWS, FILED);
+    assert.equal(clockOf(run(), views, STEPS, [], UNTIL).runsMs, 10 * MIN);
+    assert.equal(clockOf(run({ slotHeldAt: undefined }), views, STEPS, [], UNTIL).runsMs, 20 * MIN);
+    assert.equal(clockOf(unfiled(), new Map(), STEPS, [], UNTIL).runsMs, 120 * MIN);
+    assert.equal(clockOf(run({ after: undefined }), views, STEPS, [], UNTIL).runsMs, 0, 'started after none');
   });
   test('a clock read before the run was created is empty, never negative', () => {
     assert.deepEqual(clockOf(run(), filedViews(VIEWS, FILED), STEPS, ['plan'], Date.parse(at(9))), {
@@ -212,6 +226,7 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in five parts that add up
       checksMs: 0,
       personMs: 0,
       slotMs: 0,
+      runsMs: 0,
       restMs: 0,
     });
   });
@@ -252,6 +267,94 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in five parts that add up
   });
 });
 
+describe("`clockReadingOf` on a wait node: its wait on its conditions is the checks' time, but where a person decides one", () => {
+  const LANDING = [
+    { name: 'work', kind: 'step' as const, after: [], body: '', gate: true },
+    {
+      name: 'land',
+      kind: 'wait' as const,
+      after: ['work'],
+      body: '',
+      waitsFor: ['turn', 'merged'],
+      checks: [
+        { name: 'turn', condition: 'turn', after: [] },
+        { name: 'merged', condition: 'merged', after: [] },
+      ],
+    },
+  ] as unknown as StepSpec[];
+  const LAND = { taskId: null, check: { taskId: 'lt', tasks: { turn: 'lt', merged: 'lm' } } };
+  const written = (by: 'owner' | null) => ({
+    merged: {
+      step: 'land',
+      name: 'merged',
+      try: 1,
+      status: 'True' as const,
+      message: 'done',
+      at: at(10, 42),
+      transitionedAt: at(10, 42),
+      by: null,
+      ...(by === null ? {} : { actor: { kind: 'user' as const, user: by } }),
+    },
+  });
+  const read = (of: {
+    merged?: string;
+    turn?: 'succeeded' | 'failed';
+    more?: Partial<RepositoryRun>;
+    land?: Partial<RepositoryRun['steps'][string]>;
+    waiting?: string[];
+  }) => {
+    const turn = ran(at(10, 30), at(10, 30));
+    const views = new Map<string, TaskClock>([
+      ['w', ran(at(10), at(10, 20))],
+      ['lt', { state: { ...turn.state, settled: of.turn ?? 'succeeded' } }],
+      ...(of.merged ? [['lm', ran(of.merged, of.merged)] as const] : []),
+    ]);
+    const filed = new Map([['w', at(10)], ['lt', at(10, 30)], ...(of.merged ? [['lm', of.merged] as const] : [])]);
+    const landing = run({ after: undefined, slotHeldAt: undefined, steps: { work: { taskId: 'w' }, land: { ...LAND, ...of.land } }, ...of.more });
+    return { landing, views: filedViews(views, filed), waiting: of.waiting ?? [] };
+  };
+  const said = (of: Parameters<typeof read>[0]) => {
+    const { landing, views, waiting } = read(of);
+    const { clock, growing } = clockReadingOf(landing, views, LANDING, waiting, Date.parse(at(11)));
+    return [clock.checksMs / MIN, clock.personMs / MIN, clock.restMs / MIN, growing];
+  };
+  const rows = [
+    {
+      name: 'decided, from the end of the step before it to the filing of its last condition',
+      of: { merged: at(10, 42) },
+      says: [22, 0, 18, 'restMs'],
+    },
+    { name: 'undecided, it grows', of: {}, says: [40, 0, 0, 'checksMs'] },
+    { name: 'on a cancelled run, it stops at the cancellation', of: { more: { cancelledAt: at(10, 50) } }, says: [30, 0, 10, 'restMs'] },
+    { name: 'on a pruned run, one undecided has no end anybody dated', of: { more: { pruned: { at: at(12), worktrees: [] } } }, says: [10, 0, 30, 'restMs'] },
+    { name: 'undecided beside one that refused, it stopped at the refusal', of: { turn: 'failed' as const }, says: [10, 0, 30, 'restMs'] },
+    {
+      name: 'decided by a person, its time is the person\'s',
+      of: { merged: at(10, 42), land: { conditions: written('owner') } },
+      says: [10, 12, 18, 'restMs'],
+    },
+    { name: 'decided by a program, its time is the checks\'', of: { merged: at(10, 42), land: { conditions: written(null) } }, says: [22, 0, 18, 'restMs'] },
+    { name: 'undecided on a node that waits on a person now, its time is theirs', of: { waiting: ['land'] }, says: [10, 30, 0, 'personMs'] },
+    {
+      name: 'after a gate, it starts at the approval',
+      of: { merged: at(10, 42), more: { approvals: [{ step: 'work', try: 1, at: at(10, 25) }] } },
+      says: [17, 5, 18, 'restMs'],
+    },
+  ];
+  for (const row of rows) test(row.name, () => assert.deepEqual(said(row.of), row.says));
+  for (const [name, of, minutes] of [
+    ['a landed run', { merged: at(10, 42) }, 42],
+    ['a cancelled run', { more: { cancelledAt: at(10, 50) } }, 50],
+  ] as const)
+    test(`the time at work of ${name} is its clock's sessions and checks, read where its work stopped`, () => {
+      const { landing, views } = read(of);
+      const clock = clockAtEndOf(landing, views, LANDING);
+      assert.equal(workedMs(clock), minutes * MIN);
+      assert.equal(clock.wallMs, minutes * MIN);
+      assert.equal(atWork(landing, views, checkWaitsOf(landing, views, LANDING, []).checks).ms, workedMs(clock));
+    });
+});
+
 describe("`clockReadingOf`'s growing part: laid to a later instant by `clockNow`, a clock is the clock read there", () => {
   const LATER = UNTIL + 7 * MIN;
   const rows = [
@@ -263,6 +366,11 @@ describe("`clockReadingOf`'s growing part: laid to a later instant by `clockNow`
     },
     { name: 'a wait on a person', growing: 'personMs', read: () => ({ run: run(), views: VIEWS, waiting: ['plan'] }) },
     { name: 'a task waiting for a slot', growing: 'slotMs', read: () => ({ ...approved(QUEUED), waiting: [] as string[] }) },
+    {
+      name: 'a wait on the runs it was started after',
+      growing: 'runsMs',
+      read: () => ({ run: unfiled(), views: new Map<string, TaskClock>(), waiting: [] as string[] }),
+    },
     { name: 'nothing open', growing: 'restMs', read: () => ({ run: run(), views: VIEWS, waiting: [] as string[] }) },
   ] as const;
   for (const row of rows)

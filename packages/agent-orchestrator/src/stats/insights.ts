@@ -179,7 +179,7 @@ function runsInsights(from: InsightsFrom, bars: InsightBars) {
       insight: {
         rule: 'runs-slower' as const,
         ...verdict,
-        finding: `Runs took ${timeWord(now)} each, against ${timeWord(was)} before.`,
+        finding: `Runs worked ${timeWord(now)} each, against ${timeWord(was)} before.`,
         detail: `${from.runs.runs} runs finished in the range, ${from.previous?.runs ?? 0} in the window before.`,
         agent: null,
         step: null,

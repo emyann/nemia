@@ -57,7 +57,7 @@ const aRun = (run: string, costUsd: number | null, more: Partial<RunFact> = {}) 
   rounds: [],
   merged: null,
   costUsd,
-  wallMs: null,
+  clock: null,
   ...more,
 });
 

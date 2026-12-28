@@ -820,7 +820,8 @@ release that kept Kine's table (the keyspace's first layout, one table of versio
 table with its pointers and the record of each kind's move, after it carries a run's pointers to its frozen records into `run_frozen`
 and refuses the file, naming the release to open it with first, where a record of a kind that had not yet moved is still in it;
 `0015_run_facts_recounted` opens again each run that succeeded but whose `run_facts` row says it never finished, its row removed, so
-the daemon's pass counts it again. A file
+the daemon's pass counts it again; `0020_run_clock_recounted` gives each run's clock its wait on other runs (`runsMs`), keeps a finished
+run's clock in the `doc` of its `run_facts` row in place of `wall_ms`, and has the pass judge every run again. A file
 of a migration below the baseline is refused `older` and one a newer release wrote `newer`, each by the Migrator's loader inside the
 Migrator's transaction, naming the command to type; a new migration is appended there, never an edit of one. A file that dropped its
 first table is rebuilt once (`VACUUM`), by the sweep's rule on free space: a quarter of it or more, and at least 10 MiB (`shrinkDue`).

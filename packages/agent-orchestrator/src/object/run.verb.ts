@@ -536,7 +536,7 @@ export const runObjectCore = Effect.fnUntraced(function* (
   const metadata = runMetadataOf(run);
   const spec = specOf(run, at);
   const status: RunStatus = {
-    ...judgedFields(run, at.judged, at.views),
+    ...judgedFields(run, at.judged, at.views, at.steps),
     graph: runInputGraph(at.steps, at.names, listCountOf(raiseReads(run, at.views, at.steps).closeoutOf)),
     steps,
     ...restOf(run, at, kinds),

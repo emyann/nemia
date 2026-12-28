@@ -4,16 +4,12 @@
  * differs from the record (`recordDue`, observed.contract.ts), so the times measured to the read are left out of what is compared: the
  * record holds the clock as measured at the instant it was written (`at`) and the one part of it that grows while nothing else of the
  * status moves (`growing`: the sessions while one is at work, else the checks, else a person's turn, else the slot, else the runs it
- * waits on, else the rest). A
- * read lays the clock to its own instant: the time passed since `at` goes to the growing part and to the wall time, and every other part
+ * waits on, else the rest). A read lays the clock to its own instant: the time passed since `at` goes to the growing part and to the wall time, and every other part
  * stands still, so the six still add up to the wall time. A change of which part grows is a change of the record, written by the next
  * pass. A clock read before `at` (a clock set back) gains nothing. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { RunClock as ServedClock } from 'objects';
-
-/** A run's clock with the part it waited on other runs. `objects`' own `RunClock` once it serves `runsMs`: this line then goes. */
-type RunClock = ServedClock & { readonly runsMs: number };
+import type { RunClock } from 'objects';
 
 /** A part of a run's clock that grows with time: every key of `RunClock` but the wall time, which grows with whichever does. */
 export type ClockPart = 'sessionsMs' | 'checksMs' | 'personMs' | 'slotMs' | 'runsMs' | 'restMs';

@@ -17,6 +17,16 @@ const KEYS = { run: 'r-1', factory: 'default', workflow: 'dev', repo: '/repo' };
 
 const FROZEN: RunFrozen = { ...KEYS, day: '2026-09-01', at: '2026-09-01T08:00:00.000Z', workflowDir: '/repo/workflows/dev', items: [] };
 
+const CLOCK = {
+  wallMs: 3_600_000,
+  sessionsMs: 2_000_000,
+  checksMs: 1_000_000,
+  personMs: 300_000,
+  slotMs: 200_000,
+  runsMs: 60_000,
+  restMs: 40_000,
+};
+
 const RUN: RunFact = {
   ...KEYS,
   day: '2026-09-02',
@@ -25,7 +35,7 @@ const RUN: RunFact = {
   rounds: [2],
   merged: true,
   costUsd: 12.5,
-  wallMs: 3_600_000,
+  clock: CLOCK,
 };
 
 const TRY: TryFact = {
@@ -68,7 +78,7 @@ const held = (fact: TryFact) => ({
 });
 
 test('a try, its checks and its run go into rows and come out the facts they were', () => {
-  const run = runFactsRowOf(KEYS, FROZEN, RUN, false);
+  const run = runFactsRowOf(KEYS, FROZEN, RUN, false, CLOCK);
   const { tries, checks } = held(TRY);
   const out = factsOfRows({ ...run, run: 'r-1', unreadable: 0, doc: docIn(run.doc) as RunDoc }, tries, checks);
   assert.deepEqual(out.tries, [TRY]);
@@ -94,7 +104,7 @@ test('a run with no fact of its own, and a try that measured nothing, keep their
     deniedCommands: null,
     checks: [],
   };
-  const run = runFactsRowOf(KEYS, FROZEN, null, true);
+  const run = runFactsRowOf(KEYS, FROZEN, null, true, null);
   const { tries, checks } = held(bare);
   const out = factsOfRows({ ...run, run: 'r-1', unreadable: 1, doc: docIn(run.doc) as RunDoc }, tries, checks);
   assert.deepEqual(out.tries, [bare]);

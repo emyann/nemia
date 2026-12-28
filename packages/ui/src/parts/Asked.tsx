@@ -17,7 +17,7 @@ import { cn } from '../ds/utils.ts';
 import { HeadingUnder } from './headingUnder.ts';
 import { RollingCount } from './RollingCount.tsx';
 
-/** One hairline between it and each neighbour: the one before draws it where it is asked too, and a part that heads itself draws its own. */
+/** One hairline between it and each neighbour: the one before draws it where it is asked too, and one that heads itself its own. */
 const PARTED = cn(
   'border-outline-variant not-first:mt-2 not-first:border-t not-first:pt-5 not-last:mb-2 not-last:border-b not-last:pb-5',
   '[&:has(+*_[data-gate-changes],+*_[data-gate-budgets])]:border-b-0 [&:has(+*_[data-gate-changes],+*_[data-gate-budgets])]:pb-0',

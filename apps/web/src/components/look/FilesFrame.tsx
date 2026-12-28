@@ -256,11 +256,15 @@ function FileLine({ place, file, fact, fulls, action }: FileLineProps) {
           </span>{' '}
           <span aria-hidden="true" className="hidden h-px min-w-6 flex-1 bg-outline-variant @md/files:block" />
           {fact !== null && <span className="text-on-surface-variant">{fact}</span>}
-          {fulls.map(({ words, href }) => (
-            <a key={words} href={href} target="_blank" rel="noreferrer" className={cn(TEXT_LINK, 'underline')}>
-              {words}
-            </a>
-          ))}
+          {fulls.length > 0 && (
+            <span className="flex gap-2.5">
+              {fulls.map(({ words, href }) => (
+                <a key={words} href={href} target="_blank" rel="noreferrer" className={cn(TEXT_LINK, 'underline')}>
+                  {words}
+                </a>
+              ))}
+            </span>
+          )}
         </Body>
         {action}
       </div>

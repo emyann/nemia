@@ -215,7 +215,7 @@ const cardRefused = Effect.fnUntraced(function* (door: CardDoorShape, run: Run, 
   const files = typeof named === 'string' ? undefined : named;
   if (at$ !== undefined && cardActOf(askOf(item.action, at$, card, item, files)) === 'written')
     why.push(
-      `${writtenSince(item, at$.versionNow)}: read it again (nemia get cards/${item.name} -o yaml), make the edit on what it says now and give the version it is served at.`,
+      `${writtenSince(item, at$.versionNow)}: read the card again, make the edit on what it says now and give the version it is served at.`,
     );
   const taken = yield* Effect.result(labelsTaken(run, item, card?.labels ?? {}, MEND));
   if (taken._tag === 'Failure') return [...why, taken.failure.message].join(' ');

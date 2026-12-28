@@ -1,26 +1,22 @@
 import type { ComponentProps } from 'react';
 import { ShieldAlert } from 'lucide-react';
-import type { ProposalPhase } from 'objects';
 import { Label } from 'ui/ds';
 import { ink } from '@/lib/meaning';
-import { widensHue } from '@/lib/proposals';
 import { cn } from '@/lib/utils';
+
+/** The colour of the mark: the person's while the change waits on them, and grey after. */
+export type WidensHue = 'yours' | 'grey';
 
 /** What the mark means, on hover. */
 const WIDENS_TITLE = 'Widens access. Read each change before approving.';
 
 /**
- * The mark of a change that widens access: a shield and WIDENS after a hairline, yellow while the proposal waits on the person and
- * grey once it is judged (`widensHue`), with what widening means on hover. The chip, the proposal's page and its chat draw this one.
- * @param props.phase The proposal's phase, which colours the mark.
+ * The mark of a change that widens access: a shield and WIDENS after a hairline, yellow while the change waits on the person and
+ * grey once it is judged, with what widening means on hover.
+ * @param props.hue What the mark is coloured by: `yours` while the change waits on the person, `grey` after.
  * @param props.className Classes added to the mark.
  */
-export function WidensMark({
-  phase,
-  className,
-  ...rest
-}: { phase: ProposalPhase } & Omit<ComponentProps<typeof Label>, 'size' | 'component'>) {
-  const hue = widensHue(phase);
+export function WidensMark({ hue, className, ...rest }: { hue: WidensHue } & Omit<ComponentProps<typeof Label>, 'size' | 'component'>) {
   return (
     <Label
       size="small"

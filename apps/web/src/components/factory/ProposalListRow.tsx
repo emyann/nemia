@@ -10,10 +10,10 @@ import { Bot, UserRound } from 'lucide-react';
 import { OWNER_USER } from 'objects';
 import { Body, Title } from 'ui/ds';
 import { CutButton, CutFrame, Glyph, ObjectChip, OutcomeTag, TextLink } from '@/components/look';
-import { dateParts } from '@/lib/runWords';
+import { dateParts } from '@/lib/dateParts';
 import { messageToneOf } from '@/lib/proposalStatus';
 import { timeOfDay } from '@/lib/timeOfDay';
-import type { ProposalListed } from '@/lib/proposals';
+import { widensHue, type ProposalListed } from '@/lib/proposals';
 import type { ProposalPhase } from 'objects';
 
 /** The phases of a proposal that was declined: the one that reads `declined` where the record names nobody who declined it. */
@@ -120,7 +120,7 @@ function Chips({ proposal }: { proposal: ProposalListed }) {
             <ObjectChip
               kind={object.kind}
               name={object.metadata.name}
-              phase={phase}
+              hue={widensHue(phase)}
               verb={object.verb}
               access={change?.access}
               counts={change?.lines}

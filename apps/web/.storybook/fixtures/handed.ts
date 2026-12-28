@@ -2,7 +2,7 @@
  * The files a step handed on, as the api serves them, and what each text holds: four changes, each a before and an after, a picture alone,
  * a note, a log, a JSON, an archive, a file a prune removed and a path the api does not serve.
  */
-import type { StepArtifact } from '../../src/lib/api/tries';
+import type { StepArtifact } from '../../src/lib/closeoutParts';
 import { stepFileQuery } from '../../src/lib/api/steps';
 import { LONG_LOG, LONG_NOTE, PAGE_BEFORE, PAGE_GROWN, PAGE_PICTURE, PHONE_PICTURE } from '../../src/components/look/stories.fixture';
 

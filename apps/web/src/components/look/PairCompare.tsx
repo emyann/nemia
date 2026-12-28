@@ -14,10 +14,10 @@ import {
 } from 'react';
 import { Body, Label, Pressable, Skeleton, Slider } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { shareOf } from '@/lib/chart';
 import {
   blinked,
   lineAfter,
+  lineAt,
   pairBox,
   pairDrawn,
   type Compared,
@@ -336,7 +336,7 @@ function Pair({ name, before, after, fetchPriority, compared, onCompared, onRead
     const at = pictures.current?.getBoundingClientRect();
     const width = Math.round(at?.width ?? 0);
     if (!at || width === 0 || event.pointerType === 'touch') return;
-    setLine(shareOf(Math.max(0, Math.round(event.clientX - at.left)), width));
+    setLine(lineAt(Math.round(event.clientX - at.left), width));
   };
   const sides = (['before', 'after'] as const).filter((side) => mode !== null || state === 'waiting' || state === side);
   const seen = (side: PairSide) => mode !== 'blink' || compared.side === side;

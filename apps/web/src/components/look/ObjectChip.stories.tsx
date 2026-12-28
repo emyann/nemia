@@ -11,7 +11,7 @@ import { ON_CARD } from './stories.fixture';
 const meta: Meta<typeof ObjectChip> = {
   title: 'Look/ObjectChip',
   component: ObjectChip,
-  args: { kind: 'Workflow', name: 'build', phase: 'waiting', counts: { added: 17, removed: 9 } },
+  args: { kind: 'Workflow', name: 'build', hue: 'yours', counts: { added: 17, removed: 9 } },
   render: (args) => (
     <div style={ON_CARD}>
       <ObjectChip {...args} />
@@ -46,7 +46,7 @@ export const ZeroCount: Story = {
 
 /** Widening access while the proposal waits: WIDENS in yellow. */
 export const WidensWaiting: Story = {
-  args: { access: 'widens', phase: 'waiting' },
+  args: { access: 'widens', hue: 'yours' },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-widens]')).toHaveAttribute('data-meaning', 'yours');
   },
@@ -54,7 +54,7 @@ export const WidensWaiting: Story = {
 
 /** Widening access once judged: WIDENS in grey. */
 export const WidensAfter: Story = {
-  args: { access: 'widens', phase: 'applied' },
+  args: { access: 'widens', hue: 'grey' },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-widens]')).toHaveAttribute('data-meaning', 'grey');
   },
@@ -88,7 +88,7 @@ export const Removed: Story = {
 
 /** An update with no counts, as a failed proposal has none: neither counts nor squares. */
 export const NoCounts: Story = {
-  args: { counts: undefined, phase: 'failed' },
+  args: { counts: undefined, hue: 'grey' },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-diff-count]')).toBeNull();
     await expect(canvasElement.querySelector('[data-diff-squares]')).toBeNull();
@@ -100,7 +100,7 @@ export const EveryKind: Story = {
   render: () => (
     <div style={{ ...ON_CARD, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
       {PROPOSABLE_KINDS.map((kind) => (
-        <ObjectChip key={kind} kind={kind} name={kind.toLowerCase()} phase="waiting" counts={{ added: 3, removed: 1 }} />
+        <ObjectChip key={kind} kind={kind} name={kind.toLowerCase()} hue="yours" counts={{ added: 3, removed: 1 }} />
       ))}
     </div>
   ),

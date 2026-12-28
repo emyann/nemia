@@ -13,7 +13,7 @@ type Story = StoryObj<typeof WidensMark>;
 
 /** Waiting on the person: yellow. */
 export const Waiting: Story = {
-  args: { phase: 'waiting' },
+  args: { hue: 'yours' },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-widens]')?.getAttribute('data-meaning')).toBe('yours');
   },
@@ -21,7 +21,7 @@ export const Waiting: Story = {
 
 /** Judged: grey, since yellow says only what waits on the person. */
 export const Judged: Story = {
-  args: { phase: 'applied' },
+  args: { hue: 'grey' },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-widens]')?.getAttribute('data-meaning')).toBe('grey');
   },

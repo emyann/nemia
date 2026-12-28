@@ -1,9 +1,9 @@
-import type { AccessChange, ChangeVerb, ProposableKind, ProposalPhase } from 'objects';
+import type { AccessChange, ChangeVerb, ProposableKind } from 'objects';
 import { Body, Label } from 'ui/ds';
 import { CutTag } from './CutTag';
 import { DiffCount, DiffSquares } from './Diff';
 import { Glyph, type GlyphName } from './Glyph';
-import { WidensMark } from './WidensMark';
+import { WidensMark, type WidensHue } from './WidensMark';
 
 /** The board's own glyph for each kind a proposal carries, so a tenth kind fails the typecheck until it is drawn. */
 export const KIND_GLYPH: Record<ProposableKind, GlyphName> = {
@@ -24,10 +24,10 @@ const VERB_MARK: Partial<Record<ChangeVerb, string>> = { create: 'NEW', delete: 
 /**
  * One object a proposal touches, in a cut tag with a hairline edge: the kind's own glyph, the name, the lines added and removed with
  * their five squares (an update given `counts`), NEW or REMOVED where the object is made or removed, and WIDENS where it widens access,
- * yellow while the proposal waits on the person and grey after (`widensHue`), NARROWS in grey. It reads no api: its counts are given.
+ * yellow while the change waits on the person and grey after, NARROWS in grey. It reads no api: its counts are given.
  * @param props.kind The kind of the object, drawn as its glyph and said aloud.
  * @param props.name The object's name.
- * @param props.phase The proposal's phase, which colours WIDENS.
+ * @param props.hue What WIDENS is coloured by: `yours` while the change waits on the person, `grey` after.
  * @param props.verb What the proposal does to the object (an update by default).
  * @param props.access What the change does to access (the same by default).
  * @param props.counts The lines added and removed, where the update has them.
@@ -35,14 +35,14 @@ const VERB_MARK: Partial<Record<ChangeVerb, string>> = { create: 'NEW', delete: 
 export function ObjectChip({
   kind,
   name,
-  phase,
+  hue,
   verb = 'update',
   access = 'same',
   counts,
 }: {
   kind: ProposableKind;
   name: string;
-  phase: ProposalPhase;
+  hue: WidensHue;
   verb?: ChangeVerb;
   access?: AccessChange;
   counts?: { added: number; removed: number };
@@ -71,7 +71,7 @@ export function ObjectChip({
             <DiffSquares added={counts.added} removed={counts.removed} />
           </Body>
         )}
-        {access === 'widens' && <WidensMark phase={phase} />}
+        {access === 'widens' && <WidensMark hue={hue} />}
         {access === 'narrows' && (
           <Label size="small" component="span" data-narrows className="relative pl-[7px] text-on-surface-variant uppercase">
             <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-px bg-outline-variant" />

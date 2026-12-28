@@ -4,7 +4,8 @@
  * unnamed, each a chip that opens the viewer's sheet. On the graph's node, the first of them on one line.
  */
 import type { RunDetail, StepView } from '@/lib/runView';
-import { fileKey, stepFilesOf, type PartGave as Gave, type PartSize } from '@/lib/stepPart';
+import { fileKey } from '@/lib/fileKey';
+import { stepFilesOf, type PartGave as Gave, type PartSize } from '@/lib/stepPart';
 import { Artifacts, FileChips } from '../../run/Artifacts';
 import { CloseoutDigest } from '../../closeout/CloseoutDigest';
 import { FileName, Fold } from '@/components/look';

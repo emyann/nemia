@@ -57,8 +57,7 @@ const viewStandOfSpec = spec<(facts: ViewFacts) => ViewStand>({
     answeredOnlyWhereOpen: {
       description:
         'The viewer may answer exactly what is open, theirs to answer and not answered yet: nothing while who they are is not read, nor once the api has taken an answer',
-      condition: ({ input: [facts], output }) =>
-        output.answer === (output.state === 'open' && facts.holder === 'yes' && !facts.taken),
+      condition: ({ input: [facts], output }) => output.answer === (output.state === 'open' && facts.holder === 'yes' && !facts.taken),
     },
     tickedNowOrLater: {
       description: 'A thing to do may be ticked exactly while the viewer may answer, and after the approval, while the approved try stands',

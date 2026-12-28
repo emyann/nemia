@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { CHOICE, CHOICE_GRAPH, choiceAt } from '../.storybook/fixtures/nodes.ts';
 import { conditionCheck } from '../.storybook/fixtures/steps.ts';
 import { atGate, closeoutSaying, threeTries } from './markup.fixture.ts';
+import { conditionsShownOf, routeShownOf } from '../src/lib/nodeFacts.ts';
 import type { RunDetail, StepView } from '../src/lib/runView.ts';
 import { viewContextOf } from '../src/lib/viewContext.ts';
 
@@ -14,9 +15,13 @@ const GATE = {
   changes: [],
 } satisfies NonNullable<StepView['gate']>;
 
-/** The context of the one step of a run at its gate, `over` and `run` as its story has them. */
+/** A run whose one step is at its gate, `over` and `run` as its story has them. */
+const heldAt = (over: Partial<StepView> = {}, run: Partial<RunDetail> = {}) =>
+  atGate({ closeout: closeoutSaying('Done.'), gate: GATE, stepAsks: [], ...over }, run);
+
+/** The context of that step. */
 const contextOf = (over: Partial<StepView> = {}, run: Partial<RunDetail> = {}, holder: 'yes' | 'no' = 'yes') => {
-  const at = atGate({ closeout: closeoutSaying('Done.'), gate: GATE, stepAsks: [], ...over }, run);
+  const at = heldAt(over, run);
   return viewContextOf({ run: at, step: at.steps[0], holder, taken: false, draft: {}, onDraft: () => {}, readAll: null });
 };
 
@@ -53,7 +58,10 @@ test("an older try is told nothing of the standing try's gate: no budgets, no ch
 
 test("a condition's route is told on the try that stands, and not on an earlier one, whose route is not served", () => {
   const took = choiceAt({ kind: 'took', route: 'small', by: 'table' });
-  const told = (over: Partial<StepView>) => contextOf({ ...took, ...over }, { graph: CHOICE_GRAPH }).data.route;
+  const told = (over: Partial<StepView>) => {
+    const run = heldAt({ ...took, ...over }, { graph: CHOICE_GRAPH });
+    return routeShownOf(run, run.steps[0]);
+  };
   assert.equal(told({})?.said, took.route);
   assert.equal(took.name, CHOICE);
   assert.equal(told({ tries: threeTries, shown: 1 }), null);
@@ -66,7 +74,7 @@ test("an earlier try's conditions are that try's own, and offer nothing to write
   const tries = threeTries.map((one) => ({ ...one, checks: one.current ? checks : failed }));
   const spec = { waitsFor: ['ci'] } as unknown as StepView['spec'];
   const told = (over: Partial<StepView>) =>
-    contextOf({ spec, checks, tries, ...over }).data.conditions?.map((one) => [one.line.message, one.byHand === null]);
+    conditionsShownOf(heldAt({ spec, checks, tries, ...over }).steps[0])?.map((one) => [one.line.message, one.byHand === null]);
   const standing = tries.find((one) => one.current)?.try;
   assert.deepEqual(told({ shown: standing }), [['at work', false]]);
   assert.deepEqual(told({ shown: 1 }), [['it failed', true]]);

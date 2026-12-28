@@ -14,7 +14,8 @@ import assert from 'node:assert/strict';
 const ZONE = 'Asia/Tokyo';
 const { instantWhole, instantWords } = await import('../src/lib/instant.ts');
 const { clockWord } = await import('../src/lib/quota.ts');
-const { agoWords, dateParts, whenWords } = await import('../src/lib/runWords.ts');
+const { dateParts } = await import('../src/lib/dateParts.ts');
+const { agoWords, whenWords } = await import('../src/lib/runWords.ts');
 const { fireWord } = await import('../src/lib/schedules.ts');
 const { timeOfDay, timeToTheSecond, zoneOf } = await import('../src/lib/timeOfDay.ts');
 

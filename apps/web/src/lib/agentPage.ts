@@ -11,7 +11,7 @@ import type { SkillSource } from './api/library.ts';
 import { agentOf } from './api/judged.ts';
 import { skillList } from './agents.ts';
 import { levelOf, type Level, type ScaleWord } from './rank.ts';
-import { dateParts } from './runWords.ts';
+import { dateParts } from './dateParts.ts';
 
 /** One change the stats marked: the UTC day it was marked on (`YYYY-MM-DD`), what changed and its name. */
 export type Mark = { day: string; kind: 'step' | 'agent' | 'skill'; name: string };

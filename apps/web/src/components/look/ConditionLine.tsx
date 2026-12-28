@@ -8,7 +8,7 @@ import { unlinked } from '@/lib/waitLine';
 import type { WaitLine, WaitTone } from '../../../contracts/wait-line.contract.ts';
 import { CopyId } from './CopyId';
 import { MeaningTag } from './MeaningTag';
-import { TEXT_LINK } from './TextLink';
+import { TEXT_LINK } from './textLink.recipe';
 
 /** The hue of each tone a written condition's tag takes: a wait at work, met, or refused. */
 const HUES: Record<Exclude<WaitTone, 'unwritten'>, Hue> = { atWork: 'alive', good: 'sage', bad: 'failure' };

@@ -6,11 +6,13 @@
  * takers, its declared fields, its files, its values and how many files it left unnamed — and the detail of the try shown.
  * What does not apply to the step says `none`. Pure, so each state is proven without a browser.
  */
+import { fileKey } from './fileKey.ts';
 import type { Blocker, HandedHow, StepPhase, TaskSource } from 'objects';
 import { blockingOf, offeredIn } from './blocking.ts';
 import { awaitedNow, awaitedOf, type Awaited } from './waitLine.ts';
 import type { AgentListing } from './api/agents.ts';
-import type { StepArtifact, StepValue } from './api/tries.ts';
+import type { StepArtifact } from './closeoutParts.ts';
+import type { StepValue } from './api/tries.ts';
 import { agentOf, type RunView, type StepSpecView } from './api/judged.ts';
 import type { RunDetail, StepView } from './runView.ts';
 import { packetsOf, type Packet } from './canvas.ts';
@@ -592,14 +594,6 @@ function fieldsOf(step: StepView, spec: StepSpecView | null) {
     value: Object.hasOwn(closeout.output, name) ? closeout.output[name] : null,
   }));
 }
-
-/**
- * A file's one key on the board, which it is drawn, keyed and opened by: its path from its step's folder, else the name it is served by,
- * else, for a file outside every folder of its step, the path its closeout gave, which is shown and never matched.
- * @param file The file, as the api serves it.
- */
-export const fileKey = (file: { readonly path: string; readonly relativePath?: string | undefined; readonly name?: string }) =>
-  file.relativePath ?? file.name ?? file.path;
 
 /** Whether a file a step's folders list is one its closeout named: the same path from the step's folder. */
 const namedAs = (named: StepArtifact, listed: StepArtifact) =>

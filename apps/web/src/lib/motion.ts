@@ -1,10 +1,8 @@
 /**
- * How a part of the board moves (`motionOf`, proved by `contracts/motion.contract.ts`) and the way a page comes (`pageWayOf`, proved by
- * `contracts/page-way.contract.ts`), by the board's motion rule (`DESIGN.md`, *Motion*), and the look's motion tokens in Motion's units
- * (`MOTION`). Only the look's motion parts read it, and the frame's root for the page's way.
+ * How a part moves (`motionOf`, proved by `contracts/motion.contract.ts`), by the motion rule (`DESIGN.md`, *Motion*), and the look's
+ * motion tokens in Motion's units (`MOTION`). Only the parts that move read it.
  */
 import type { Motion, MotionOf, MotionTokens } from '../../contracts/motion.contract.ts';
-import type { PageWayOf } from '../../contracts/page-way.contract.ts';
 
 export type { PageWay } from '../../contracts/motion.contract.ts';
 
@@ -51,17 +49,4 @@ export const motionOf: MotionOf = (asked, tokens) => {
     collapse: asked.moved === 'row',
     transition: page ? tokens.page : tokens.come,
   };
-};
-
-/**
- * The way the page `to` comes as the person leaves `from`: along the strip where both are its tabs, else it rises.
- * @param tabs The addresses of the strip's tabs, in their order; none where the page stands under no strip.
- * @param from The page the person was on.
- * @param to The page the person moves to.
- */
-export const pageWayOf: PageWayOf = (tabs, from, to) => {
-  const was = tabs.findIndex((tab) => tab === from);
-  const now = tabs.findIndex((tab) => tab === to);
-  if (was === -1 || now === -1 || was === now) return 'rise';
-  return now > was ? 'forward' : 'back';
 };

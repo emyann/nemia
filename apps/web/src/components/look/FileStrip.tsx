@@ -4,7 +4,7 @@ import { CarouselRecipeContext } from 'ui/ds/components/Carousel';
 import { cn } from 'ui/ds/utils';
 import { fileAfter } from '@/lib/filesFrame';
 import { laidOutIn } from '@/lib/laidOut';
-import { centredScroll } from '@/lib/lifecyclePath';
+import { centredScroll } from '@/lib/centredScroll';
 import { markScrolls } from '@/lib/useScrollMark';
 import { extensionOf, viewerOf } from '@/lib/viewers';
 import { CheckIcon, XIcon } from 'ui/ds/icons';

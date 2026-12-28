@@ -7,6 +7,7 @@
  * says so with the look's mark, in the proposal's widening hue (`widensHue`); a stale proposal says at its diffs that they are against
  * what the object was.
  */
+import { widensHue } from '@/lib/proposals';
 import { useState } from 'react';
 import type { Proposal, ProposalChange } from 'objects';
 import { CutFrame, DiffCount, Reading, ReadingLines, WidensMark, ReadTrouble } from '@/components/look';
@@ -53,7 +54,7 @@ export function ProposalDiff({ proposal, entry }: { proposal: Proposal; entry: P
             {fields.length} {fields.length === 1 ? 'field' : 'fields'}
           </Body>
           <DiffCount added={entry.lines.added} removed={entry.lines.removed} />
-          {change.access === 'widens' && <WidensMark phase={phase} />}
+          {change.access === 'widens' && <WidensMark hue={widensHue(phase)} />}
           <span className="ml-auto">
             <Button variant="text" size="xsmall" onPress={() => setOpen(!open)}>
               {open ? 'Fold' : 'Open'}

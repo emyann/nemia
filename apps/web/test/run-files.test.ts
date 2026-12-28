@@ -4,7 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { StepArtifact } from '../src/lib/api/tries.ts';
+import type { StepArtifact } from '../src/lib/closeoutParts.ts';
 import type { FileFacts } from '../src/lib/filesShown.ts';
 import { runFileRows } from '../src/lib/runFiles.ts';
 

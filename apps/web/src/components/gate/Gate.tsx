@@ -22,7 +22,7 @@
  * of its own, and it always asks about its current one, whichever the address shows.
  */
 import type { ReactNode } from 'react';
-import { type Question } from '../../lib/api/tries.ts';
+import { type Question } from '../../lib/closeoutParts.ts';
 import { type RunDetail, type StepView } from '../../lib/runView';
 import { titleOf } from '../../lib/factory';
 import { type PartHead, stepPartOf } from '../../lib/stepPart';

@@ -9,6 +9,13 @@ export type { Compared, CompareMode, LineKey, PairSide, PairState, PictureSize }
 /** The pictures' whole width, in the thousandths the wipe's line is placed in. */
 const WIDTH = 1000;
 
+/**
+ * Where the pointer puts the wipe's line, in thousandths of the pictures' width.
+ * @param left How far the pointer is from the pictures' left edge, in pixels.
+ * @param width The pictures' width, in pixels, above zero.
+ */
+export const lineAt = (left: number, width: number) => Math.round((WIDTH * Math.min(Math.max(0, left), width)) / width);
+
 /** How far an arrow moves the line, and how far a page key does. */
 const STEP = 20;
 const PAGE = 100;

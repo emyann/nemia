@@ -5,7 +5,7 @@ import { bodyLeadsWith, summaryShown } from '../../lib/transcript';
 import { cn } from '../../lib/utils';
 import { TRY_WORDS, verdictWords } from '../../lib/words';
 import { Markdown } from '../markdown/Markdown';
-import { Json } from './Outcome';
+import { Json } from '../catalog/Json';
 import { Actor } from '@/components/look';
 import type { Frozen } from '../../lib/frozen';
 import { Body } from 'ui/ds';

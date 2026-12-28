@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { StepRoute } from 'objects';
 import { expect } from 'storybook/test';
-import { routeTold } from '../../../.storybook/fixtures/nodes';
-import { contextOf } from '../../../.storybook/fixtures/viewContext';
+import { routeTold } from '../../../../.storybook/fixtures/nodes';
 import { RouteTaken } from './RouteTaken';
 
 /** What a story draws: what the condition says of its routing, null while it has answered none, and the width of its view. */
@@ -14,7 +13,7 @@ const meta: Meta<Args> = {
   args: { said: { kind: 'took', route: 'small', by: 'table' }, width: 784 },
   render: ({ said, width }) => (
     <div data-box className="@container/view" style={{ width }}>
-      <RouteTaken context={contextOf({ data: routeTold(said) })} />
+      <RouteTaken {...routeTold(said)} />
     </div>
   ),
 };

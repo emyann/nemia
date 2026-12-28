@@ -64,7 +64,7 @@ function ChangeWords({ c, wide }: { c: Frozen<GateChanges>[number]; wide: boolea
       <span className="max-w-full min-w-0 truncate font-mono text-on-surface-variant" title={keyOf(c)}>
         {keyOf(c)}
       </span>
-      {wide && <WidensMark phase="waiting" />}
+      {wide && <WidensMark hue="yours" />}
     </span>
   );
 }
@@ -97,7 +97,7 @@ function ChangeObject({ o }: { o: Frozen<GateChanges>[number]['objects'][number]
           <ObjectChip
             kind={o.kind}
             name={o.name}
-            phase="waiting"
+            hue="yours"
             verb={o.verb}
             access={o.access ?? 'same'}
             counts={o.verb === 'update' ? countsOf(o.fields) : undefined}

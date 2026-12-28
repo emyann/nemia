@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
 import { Body, Button, Title } from 'ui/ds';
 import { CutFrame } from './CutFrame';
-import { PageFade } from './Moving';
+import { PageFade } from './MotionRoot';
 import { Travelled, travelFrom } from './Travelled';
 
 /** The page of a card, whose start opens its run's page; and that page, opened with no card behind it, or by another card's run. */

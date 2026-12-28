@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { expect } from 'storybook/test';
 import { Questions } from '@/components/catalog';
-import type { Question } from '@/lib/api/tries';
+import type { Question } from '../src/lib/closeoutParts';
 import type { Frozen } from '@/lib/frozen';
 import type { Draft } from '@/lib/question-draft/questionDraft';
 import type { ViewApproval, ViewContext } from '@/lib/viewContext';

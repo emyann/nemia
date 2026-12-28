@@ -4,7 +4,7 @@
  * every space is a plain one. Pure: the instant, now and the time zone are handed in.
  */
 import { isSameDay, isSameYear } from 'date-fns';
-import { dateParts } from './runWords.ts';
+import { dateParts } from './dateParts.ts';
 import { timeOfDay, timeToTheSecond, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
 
 /**

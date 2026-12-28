@@ -10,7 +10,7 @@ import { FileLabel } from './FileName';
 import { FileStrip, modified, placeOf, STAYS_MS, stepOf, type FrameFile } from './FileStrip';
 import { Awaited, PairCompare, WholePicture, type PairRead } from './PairCompare';
 import { Reading, ReadingLines } from './Reading';
-import { TEXT_LINK } from './TextLink';
+import { TEXT_LINK } from './textLink.recipe';
 import { TickedFrame } from './TickedFrame';
 
 /** A file the frame cannot show, offered by its link: its name, its size in words, and where it opens, over the page or in a new tab. */

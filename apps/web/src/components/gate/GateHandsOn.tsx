@@ -16,7 +16,7 @@ import type { PartGave } from '@/lib/stepPart';
 import { useViewContext } from '@/lib/useViewContext';
 import type { ViewRun } from '@/lib/viewContext';
 import type { View } from '@/lib/viewParts';
-import { reasonWords } from '@/lib/waitLine';
+import { reasonWords } from '@/lib/fieldTitle';
 import { ViewNode } from '../closeout/ViewNode';
 import { Markdown } from '../markdown/Markdown';
 import { GateSection } from './GateSection';

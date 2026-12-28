@@ -28,7 +28,9 @@ const SHARED = 'packages/ui/src/parts/';
 
 /** Whether `file` is a component: a `.tsx` of the kit, of the shared parts or under the board's `src/components` that is no story. */
 const isPart = (file: string) =>
-  (file.startsWith(KIT) || file.startsWith(SHARED) || file.startsWith(COMPONENTS)) && file.endsWith('.tsx') && !file.endsWith('.stories.tsx');
+  (file.startsWith(KIT) || file.startsWith(SHARED) || file.startsWith(COMPONENTS)) &&
+  file.endsWith('.tsx') &&
+  !file.endsWith('.stories.tsx');
 
 /** Whether `file` lies in `folder` of `src/components`. */
 const within = (file: string, folder: string) => file.startsWith(COMPONENTS + folder + '/');
@@ -81,7 +83,7 @@ export type OwesAStory = Implementation<typeof owesAStorySpec>;
 const shelfTagsSpec = spec<(shown: boolean, tags: readonly string[]) => readonly string[]>({
   ensures: {
     aShownStoryKeepsItsTags: {
-      description: "A story the sidebar is to show keeps the tags it gives itself",
+      description: 'A story the sidebar is to show keeps the tags it gives itself',
       condition: ({ input: [shown, tags], output }) =>
         !shown || (output.length === tags.length && tags.every((tag, at) => output.at(at) === tag)),
     },

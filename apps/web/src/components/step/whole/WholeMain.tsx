@@ -7,7 +7,8 @@
 import type { StepRoute } from 'objects';
 import { SlideAlong } from '@/components/look';
 import { Body } from 'ui/ds';
-import { digestFieldOf, partTitle } from '@/lib/closeoutDigest';
+import { digestFieldOf } from '@/lib/closeoutDigest';
+import { partTitle } from '@/lib/fieldTitle';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
 import { answersShown } from '@/lib/gateAnswered';
 import { conditionsShownOf, routeShownOf, type ConditionShown, type RouteShown } from '@/lib/nodeFacts';
@@ -15,7 +16,7 @@ import type { RunDetail, StepView } from '@/lib/runView';
 import { leftOutOf, type InChip, type OutChip } from '@/lib/stepChips';
 import { newsOf } from '@/lib/stepNews';
 import type { StepPartModel } from '@/lib/stepPart';
-import { reasonWords } from '@/lib/waitLine';
+import { reasonWords } from '@/lib/fieldTitle';
 import { GateAsked } from '../../gate/GateAsked';
 import { GateFilesAnswered } from '../../gate/GateFilesAnswered';
 import { PartGot } from '../part/PartGot';

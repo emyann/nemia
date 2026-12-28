@@ -6,8 +6,8 @@
  * Pure.
  */
 import type { FileShownOf, FilesPlace } from '../../contracts/files-shown.contract.ts';
-import type { StepArtifact } from './api/tries.ts';
-import { fileKey } from './stepPart.ts';
+import type { StepArtifact } from './closeoutParts.ts';
+import { fileKey } from './fileKey.ts';
 import { previewOf, thumbnailOf } from './servedPicture.ts';
 import { extensionOf, viewerOf } from './viewers.ts';
 

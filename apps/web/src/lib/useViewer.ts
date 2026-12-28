@@ -1,12 +1,10 @@
+import type { Opens } from './opens';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useViewedRun } from './useViewedRun';
 import { type ViewedAt, viewOpened, viewValue } from './viewAddress';
 
 /** Whose files are opened: a step's own, or those its gate asks a yes for, and the run they are of. */
 type Of = Pick<ViewedAt, 'of' | 'step'> & { readonly run: string };
-
-/** Where a file opens: over this page, or in a new tab. */
-export type Opens = { readonly opens: 'here' | 'tab'; readonly href: string };
 
 /**
  * Where a file opens in the viewer's sheet, by its path, as a link takes it: over this page by its address (`?view=`, a push that keeps
@@ -28,12 +26,3 @@ export function useViewer(files: Of) {
     ) satisfies Opens;
   };
 }
-
-/**
- * The props of a link the kit draws, by where it opens.
- * @param link Where the file opens (`useViewer`).
- */
-export const linked = (link: Opens) =>
-  link.opens === 'here'
-    ? { href: link.href, routerOptions: { resetScroll: false } }
-    : { href: link.href, target: '_blank', rel: 'noreferrer' };

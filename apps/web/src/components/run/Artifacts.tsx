@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import type { StepArtifact, StepValue } from '../../lib/api/tries.ts';
+import type { StepArtifact } from '../../lib/closeoutParts.ts';
+import type { StepValue } from '../../lib/api/tries.ts';
 import { countsSaid, filesShown, type ServedFile } from '../../lib/filesShown';
-import { fileKey } from '../../lib/stepPart';
-import { bytesWord } from '../../lib/runFiles';
+import { fileKey } from '../../lib/fileKey';
+import { bytesWord } from '../../lib/bytesWord';
 import { useFileRead } from '../../lib/useFileRead';
 import { useViewedRun } from '../../lib/useViewedRun';
-import { linked, useViewer } from '../../lib/useViewer';
+import { linked } from '../../lib/opens';
+import { useViewer } from '../../lib/useViewer';
 import { type ViewedAt, viewOpened, viewValue } from '../../lib/viewAddress';
 import { Body, Chip as KitChip, Label } from 'ui/ds';
 import { Markdown } from '../markdown/Markdown';

@@ -2,16 +2,15 @@
  * What a wait stands on: each condition with its result and when it was last written, and under them what its writer said and the link to
  * what it is about, in the view's whole width; the
  * names of the fixes of one that failed, which are pressed where the page asks for them; and, where nothing else will write one, why and
- * the command that does. Read from the context alone. Nothing moves as a condition is written.
+ * the command that does. Read from its props alone. Nothing moves as a condition is written.
  */
 import { ConditionSubject, ConditionTag, CopyId, Instant } from '@/components/look';
 import { Body } from 'ui/ds';
 import type { ConditionShown } from '@/lib/nodeFacts';
-import type { ViewContext } from '@/lib/viewContext';
 import { unlinked } from '@/lib/waitLine';
 import { byHandWords } from 'objects';
 import { Columns, COLUMNS_ROW, HEAD_WORDS } from './Columns';
-import { Dash } from './Values';
+import { Dash } from '../../catalog/Values';
 
 /** What the writer said, whole, and on a line of its own the link to what it is about; nothing where nothing is written. */
 function Said({ line }: Pick<ConditionShown, 'line'>) {
@@ -76,10 +75,10 @@ function Row({ line, byHand, writtenAt, fixes }: ConditionShown) {
 
 /**
  * The conditions.
- * @param props.context What they are drawn from: its conditions, none drawn where the node waits on none.
+ * @param props.step The node's name.
+ * @param props.conditions What it waits on; none drawn where it waits on none.
  */
-export function Conditions({ context }: { context: ViewContext }) {
-  const { step, conditions } = context.data;
+export function Conditions({ step, conditions }: { step: string; conditions: readonly ConditionShown[] | null }) {
   if (conditions === null) return null;
   return (
     <Columns

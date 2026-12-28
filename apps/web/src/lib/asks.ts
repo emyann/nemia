@@ -6,7 +6,8 @@
  * engine's. The words that join the first two to a step, `asks` and `blocked by the harness`, are the board's: the package has none for
  * them.
  */
-import type { Question, StepCloseout } from './api/tries.ts';
+import type { Question } from './closeoutParts.ts';
+import type { StepCloseout } from './api/tries.ts';
 import type { RunView } from './api/judged.ts';
 import type { RunToDecide } from './api/judged.ts';
 import type { RunDetail, StepView } from './runView';

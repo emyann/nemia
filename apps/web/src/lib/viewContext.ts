@@ -3,10 +3,9 @@
  * it reads and what it can do. It is never told where it is drawn nor how much room it has: that it learns from its container.
  */
 import type { MayAnswer } from '../../contracts/gate-owed.contract.ts';
-import type { StepArtifact, Question } from './api/tries.ts';
+import type { StepArtifact, Question } from './closeoutParts.ts';
 import type { Frozen } from './frozen.ts';
 import { gateOfStep } from './gate.ts';
-import { conditionsShownOf, routeShownOf, type ConditionShown, type RouteShown } from './nodeFacts.ts';
 import type { Draft } from './question-draft/questionDraft.ts';
 import type { RunDetail, StepView } from './runView.ts';
 import { stepFilesOf } from './stepPart.ts';
@@ -42,10 +41,6 @@ export type ViewContext = {
     readonly asks: ViewAsks | null;
     /** The files the closeout named. */
     readonly files: readonly StepArtifact[];
-    /** The route a condition answered, with what its routes may start: of the try that stands, null on another and on any other node. */
-    readonly route: RouteShown | null;
-    /** The conditions the try shown of a wait stands on, null on a node that waits on none. */
-    readonly conditions: readonly ConditionShown[] | null;
   };
   readonly does: {
     /** Writes the viewer's answers; null where they may not answer. */
@@ -59,7 +54,8 @@ export type ViewContext = {
  * The context of the closeout a step shows: open while its gate waits on a person, or while it signed off blocked and asks with no gate,
  * which nobody answers in a view.
  * @param of The run's facts; the step as the run's view has it, the try it shows and the one that stands; whether the viewer may answer
- *   its gate, whether an answer of theirs is taken already, their answers in progress and what writes them; and what opens the whole of a field, null where there is no other whole.
+ *   its gate, whether an answer of theirs is taken already, their answers in progress and what writes them; and what opens the whole of a
+ *   field, null where there is no other whole.
  */
 export function viewContextOf(of: {
   run: ViewRun;
@@ -96,8 +92,6 @@ export function viewContextOf(of: {
       changes: gate?.changes ?? null,
       asks: state === 'superseded' ? null : (step.stepAsks ?? null),
       files: stepFilesOf(step).named,
-      route: routeShownOf(run, step),
-      conditions: conditionsShownOf(step),
     },
     does: { answer: answer ? of.onDraft : null, readAll: of.readAll },
   } satisfies ViewContext as ViewContext;
@@ -126,8 +120,6 @@ export const formContextOf = (run: string, step: string, draft: Draft, onDraft: 
       changes: null,
       asks: null,
       files: [],
-      route: null,
-      conditions: null,
     },
     does: { answer: onDraft, readAll: null },
   }) satisfies ViewContext;

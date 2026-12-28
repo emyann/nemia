@@ -3,7 +3,7 @@
  * sends (`raiseBody`).
  */
 import { useId, useState } from 'react';
-import type { Question } from '../../lib/api/tries.ts';
+import type { Question } from '../../lib/closeoutParts.ts';
 import { askedSaid, raiseTo, type Answer } from '../../lib/asks';
 import { OFFERS } from '../../lib/words';
 import { type AnswerMode, useAsk } from './Ask';

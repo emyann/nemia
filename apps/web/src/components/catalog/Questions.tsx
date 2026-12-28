@@ -12,9 +12,9 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { actorWords, optionLetter } from 'objects';
-import type { Question } from '@/lib/api/tries';
+import type { Question } from '@/lib/closeoutParts';
 import type { Frozen } from '@/lib/frozen';
-import { SERIES } from '@/lib/words';
+import { SERIES } from '@/lib/partWords';
 import { chosenDraft, entryOf, recommendedOf, wayDraft, wordsDraft, type Draft, type WayOut } from '@/lib/question-draft/questionDraft';
 import { questionSaidOf } from '@/lib/question-draft/questionSaid';
 import type { ViewApproval, ViewContext } from '@/lib/viewContext';

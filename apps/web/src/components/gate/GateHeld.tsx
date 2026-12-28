@@ -8,7 +8,7 @@
  * read past the gate, so one that waits again asks again; what is drawn under `GateHeld` stays as it is, its folds and its focus.
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { type Question } from '../../lib/api/tries.ts';
+import { type Question } from '../../lib/closeoutParts.ts';
 import { type QuestionAnswer, type RetryMode } from '../../lib/api/asks.ts';
 import { askedIn, askedSaid } from '../../lib/asks';
 import { atCurrentTry, type RunDetail, type StepView } from '../../lib/runView';

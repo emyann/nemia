@@ -4,7 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { StepArtifact } from '../src/lib/api/tries.ts';
+import type { StepArtifact } from '../src/lib/closeoutParts.ts';
 import { owedFiles, type OwedFile } from '../src/lib/gateOwed.ts';
 import { previewOf, thumbnailOf } from '../src/lib/servedPicture.ts';
 import { countsSaid, fileNamed, filesShown, pairNameOf } from '../src/lib/filesShown.ts';

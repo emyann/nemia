@@ -1,5 +1,5 @@
 import { Maximize2 } from 'lucide-react';
-import { linked, type Opens } from '@/lib/useViewer';
+import { linked, type Opens } from '@/lib/opens';
 import { IconButton, Tooltip, TooltipTrigger } from 'ui/ds';
 
 /**

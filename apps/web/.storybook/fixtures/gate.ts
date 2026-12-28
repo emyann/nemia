@@ -4,7 +4,8 @@
  */
 import { http, HttpResponse } from 'msw';
 import { type FilesAnswered, type StepAsk, defaultViewOf, gateViewOf } from 'objects';
-import type { Question, StepCloseout } from '../../src/lib/api/tries';
+import type { Question } from '../../src/lib/closeoutParts';
+import type { StepCloseout } from '../../src/lib/api/tries';
 import type { Frozen } from '../../src/lib/frozen';
 import type { StepView } from '../../src/lib/runView';
 import { PAGE_BEFORE, PAGE_GROWN, PAGE_PICTURE, PHONE_PICTURE } from '../../src/components/look/stories.fixture';

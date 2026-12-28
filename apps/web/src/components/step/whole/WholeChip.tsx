@@ -3,17 +3,19 @@
  * beside its fields, its replies, its files and its values. It is the container the view's parts lay out in (`@container/view`), and says
  * nothing of where it is drawn: the step's own, or that of a step that takes the thing.
  */
-import { Conditions, RouteTaken } from '@/components/catalog';
 import { Artifacts, FileChips, Values } from '@/components/run/Artifacts';
 import { outChip, type NodeChip } from '@/lib/chipAddress';
 import { HeadingUnder } from '@/lib/headingUnder';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { closeoutViewOf, type OutChip } from '@/lib/stepChips';
+import { conditionsShownOf, routeShownOf } from '@/lib/nodeFacts';
 import { stepFilesOf } from '@/lib/stepPart';
 import { useViewContext } from '@/lib/useViewContext';
 import type { ViewContext } from '@/lib/viewContext';
 import { ViewNode } from '../../closeout/ViewNode';
 import { useGateTaken } from '../../gate/GateHeld';
+import { Conditions } from './Conditions';
+import { RouteTaken } from './RouteTaken';
 import { Replies } from '../Outcome';
 
 /** The files the step handed on, those its closeout named in the frame, and a chip for each it did not. */
@@ -31,8 +33,8 @@ type ChipProps = { run: RunDetail; step: StepView; chip: OutChip; readAll: ViewC
 
 /** What the node decided, or what it waits on. */
 function NodeOf({ run, step, of }: { run: RunDetail; step: StepView; of: NodeChip }) {
-  const context = useViewContext(run, step, false, null);
-  return of === 'route' ? <RouteTaken context={context} /> : <Conditions context={context} />;
+  if (of === 'route') return <RouteTaken step={step.name} route={routeShownOf(run, step)} />;
+  return <Conditions step={step.name} conditions={conditionsShownOf(step)} />;
 }
 
 /**

@@ -20,7 +20,7 @@ import { ViewerSheet } from '@/components/view/ViewerSheet';
 import { FloatingColumn, MotionRoot, PageFade, ProgressLine, FrameGrid, type PageSpan } from '@/components/look';
 import { SnackbarRegion } from 'ui/ds';
 import { barSearch } from '@/lib/bar';
-import { pageWayOf } from '@/lib/motion';
+import { pageWayOf } from '@/lib/pageWay';
 import { trySearch } from '@/lib/tryAddress';
 import { viewSearch } from '@/lib/viewAddress';
 import { useFeed } from '@/lib/useFeed';

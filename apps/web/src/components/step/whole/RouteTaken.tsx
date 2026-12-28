@@ -1,10 +1,9 @@
 /**
  * What a condition decided: each step its routes may start and the run's end where a route ends it, whether it was taken, proposed or
- * skipped, and the route's word that leads there. Read from the context alone, and never pressed. Nothing moves as the route is answered.
+ * skipped, and the route's word that leads there. Read from its props alone, and never pressed. Nothing moves as the route is answered.
  */
 import { Body } from 'ui/ds';
-import type { RouteResult, RouteRow } from '@/lib/nodeFacts';
-import type { ViewContext } from '@/lib/viewContext';
+import type { RouteResult, RouteRow, RouteShown } from '@/lib/nodeFacts';
 import { Columns, COLUMNS_ROW, HEAD_WORDS } from './Columns';
 
 /** The word of each result. */
@@ -31,10 +30,10 @@ function Row({ condition, row }: { condition: string; row: RouteRow }) {
 
 /**
  * The route.
- * @param props.context What it is drawn from: its route, none drawn where the node is no condition.
+ * @param props.step The condition's name.
+ * @param props.route The route it answered; none drawn where the node is no condition.
  */
-export function RouteTaken({ context }: { context: ViewContext }) {
-  const { step, route } = context.data;
+export function RouteTaken({ step, route }: { step: string; route: RouteShown | null }) {
   if (route === null) return null;
   return (
     <Columns

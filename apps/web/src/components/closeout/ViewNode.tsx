@@ -17,9 +17,9 @@ import { partPropsOf, type ViewPartProps } from 'objects';
 import type { View, ViewPart } from '@/lib/viewParts';
 import type { ViewContext } from '@/lib/viewContext';
 import { Label, Tag } from 'ui/ds';
-import { partTitle } from '@/lib/closeoutDigest';
+import { partTitle } from '@/lib/fieldTitle';
 import { HeadingUnder } from '@/lib/headingUnder';
-import { READ_ALL } from '@/lib/words';
+import { READ_ALL } from '@/lib/partWords';
 import {
   Asks,
   Budgets,

@@ -5,6 +5,7 @@
  * no whole diff stands beside it (`foldedOpen`); on the page each fold links to its diff, its fields under it (`ChangesFolded`).
  * Both read what `useProposalFields` read.
  */
+import { widensHue } from '@/lib/proposals';
 import type { MouseEvent } from 'react';
 import { fieldLines, type Proposal } from 'objects';
 import { DiffCount, DiffLines, Glyph, KIND_GLYPH, WidensMark } from '@/components/look';
@@ -66,7 +67,7 @@ export function ChangesContents({ proposal, entries }: { proposal: Proposal; ent
             <Body size="small" component="span" className="min-w-0 flex-1 font-mono break-all">
               {entry.change.name}
             </Body>
-            {entry.change.access === 'widens' && <WidensMark phase={proposal.status.phase} />}
+            {entry.change.access === 'widens' && <WidensMark hue={widensHue(proposal.status.phase)} />}
             <DiffCount added={entry.lines.added} removed={entry.lines.removed} />
           </a>
           <WidenedBy lines={entry.change.widenedBy} className="pl-6" />
@@ -121,7 +122,7 @@ export function ChangesFolded({
             className="min-h-10 gap-2 px-1"
             trailing={
               <span className="flex items-center gap-2">
-                {entry.change.access === 'widens' && <WidensMark phase={phase} />}
+                {entry.change.access === 'widens' && <WidensMark hue={widensHue(phase)} />}
                 <DiffCount added={entry.lines.added} removed={entry.lines.removed} />
               </span>
             }

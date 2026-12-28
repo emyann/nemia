@@ -4,6 +4,7 @@
  * names alone: what the api advises a person to type is never repeated here. The words themselves are `words.ts`'s; this reads the row
  * and composes them. Pure.
  */
+import { dateParts } from './dateParts.ts';
 import { format, formatDistanceStrict, isSameDay, isSameYear } from 'date-fns';
 import type { RunView } from './api/judged.ts';
 import type { NowStands } from '../../contracts/now-chip.contract.ts';
@@ -504,18 +505,6 @@ export const railSaid = (
  */
 export const barSaid = (name: string, state: StepState, on: WaitOn | null, held: boolean, sent?: RunView['steps'][number]['sent']) =>
   `${name}, ${sentSaid(sent) ?? stateWordsOf(state, on, held).rail}`;
-
-/**
- * The parts of a date as a person reads it in `timeZone`, theirs by default: its year, its month in three letters and its day; each
- * empty for a date that does not parse, which the writers that compose them say as `UNREADABLE` before they ask.
- * @param at The date to say.
- * @param timeZone The IANA time zone to say it in, or undefined for the person's own.
- */
-export function dateParts(at: Date, timeZone?: string) {
-  if (unreadable(at)) return { year: '', month: '', day: '' };
-  const zone = zoneOf(timeZone);
-  return { year: format(at, 'y', zone), month: format(at, 'MMM', zone), day: format(at, 'd', zone) };
-}
 
 /**
  * The local day of `at` as a key that sorts and compares (year, month and day, each two digits apart by a dash), in `timeZone`, theirs

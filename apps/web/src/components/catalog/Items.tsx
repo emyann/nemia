@@ -12,7 +12,7 @@ import { Body, Pressable } from 'ui/ds';
 import { itemNamesOf } from '@/lib/itemNames';
 import { cn } from '@/lib/utils';
 import { Markdown } from '../markdown/Markdown';
-import { Json } from '../step/Outcome';
+import { Json } from './Json';
 import { Dash, List, Rows } from './Values';
 
 /** One of the items. */

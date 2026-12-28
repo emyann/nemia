@@ -6,7 +6,7 @@
 import type { ViewState } from '../../lib/viewStand';
 import type { AskView } from '../../lib/askStands';
 import type { Frozen } from '../../lib/frozen';
-import { partTitle } from '../../lib/closeoutDigest.ts';
+import { partTitle } from '../../lib/fieldTitle.ts';
 import { pressOf, standingOf } from '../../lib/gatePress.ts';
 import { unanswered } from '../../lib/question-draft/questionDraft.ts';
 import { WaitRow } from './AskRows';

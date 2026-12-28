@@ -4,7 +4,8 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { digestFieldOf, partTitle } from '../src/lib/closeoutDigest.ts';
+import { digestFieldOf } from '../src/lib/closeoutDigest.ts';
+import { partTitle } from '../src/lib/fieldTitle.ts';
 
 const read = (value: unknown, given = true) => digestFieldOf({ name: 'f', widget: 'json', given, value });
 

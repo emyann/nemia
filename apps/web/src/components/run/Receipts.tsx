@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { spentTitle } from '@/lib/cost';
 import { durationWords } from '@/lib/duration';
 import { waitedMs } from '@/lib/factory';
-import { bytesWord } from '@/lib/runFiles';
+import { bytesWord } from '@/lib/bytesWord';
 import type { RunDetail } from '@/lib/runView';
 import { ENDED, loadedSkillWord } from '@/lib/words';
 import { Checks as TryChecks, code, pathRow, Read, readRows, specRows, spentRows, when } from '../step/StepFacts';

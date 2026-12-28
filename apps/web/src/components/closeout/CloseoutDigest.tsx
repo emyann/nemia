@@ -4,7 +4,7 @@
  * values it handed on that are links, and the way to all of it, the step's page on its first chip.
  */
 import { digestFieldOf, digestOf } from '@/lib/closeoutDigest';
-import { reasonWords } from '@/lib/waitLine';
+import { reasonWords } from '@/lib/fieldTitle';
 import { thingChip } from '@/lib/chipAddress';
 import { stepLink } from '@/lib/factoryAddress';
 import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';

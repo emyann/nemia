@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { ConditionsAt, HOLDS, NAMES, type ConditionsArgs } from '../../../.storybook/conditionsAt';
+import { ConditionsAt, HOLDS, NAMES, type ConditionsArgs } from '../../../../.storybook/conditionsAt';
 
-/** The conditions of a wait in a phone's column: each a row that wraps, its words under its name and its result. */
+/** Each condition a wait stands on, its result, what was said and when, in columns under their heads. */
 const meta: Meta<ConditionsArgs> = {
-  title: 'Run/ConditionsNarrow',
-  args: { names: NAMES.met, width: 336 },
+  title: 'Run/Conditions',
+  args: { names: NAMES.met, width: 784 },
   render: (args) => <ConditionsAt {...args} />,
 };
 export default meta;

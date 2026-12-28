@@ -112,7 +112,7 @@ export function GateToDo({
                 <Body size="small" component="p" colorRole="on-surface-variant" className="truncate font-mono" title={key}>
                   {key}
                 </Body>
-                {wide && <WidensMark phase="waiting" />}
+                {wide && <WidensMark hue="yours" />}
                 {(c.objects.length > 0 || wide || c.message !== null) && <ChangeDetail c={c} />}
               </ToDoRow>
             </li>

@@ -4,7 +4,7 @@
  * viewer may answer (`mayAnswer`), each proved by `contracts/gate-owed.contract.ts`; then how the gate's list is handed to the frame
  * (`owedFiles`) and its answers to the api (`filesBody`). Pure.
  */
-import type { RunApprove } from 'objects';
+import type { RunApprove, RunStepStatus } from 'objects';
 import type {
   FileDraft,
   FileListed,
@@ -15,12 +15,11 @@ import type {
   MayAnswerOf,
 } from '../../contracts/gate-owed.contract.ts';
 import type { Frozen } from './frozen';
-import type { StepView } from './runView';
 
 export type { FileDraft, FilesPress } from '../../contracts/gate-owed.contract.ts';
 
 /** The files a gate lists, and why they are not read, as the step's gate serves them. */
-export type OwedFiles = Frozen<NonNullable<NonNullable<StepView['gate']>['files']>>;
+export type OwedFiles = Frozen<NonNullable<NonNullable<RunStepStatus['gate']>['files']>>;
 
 /** A file a gate lists. */
 export type OwedFile = OwedFiles['items'][number];

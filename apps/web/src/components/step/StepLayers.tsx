@@ -6,6 +6,7 @@
  */
 import type { ReactNode } from 'react';
 import type { StepLayers } from '../../lib/api/layers.ts';
+import { FormFields } from '@/components/look';
 import { AgentLink } from '../agent/AgentParts';
 import {
   CUSTOM_INSTRUCTIONS,
@@ -89,7 +90,7 @@ export function PolicyLayer({
     layers?.agent !== agent ? `${agent}'s instructions, and any custom instructions you wrote for it` : toldBefore(agent, layers);
   return (
     <Layer name="policy" title={STEP_POLICY}>
-      <div className="space-y-3">
+      <FormFields>
         <div className="space-y-1">
           {note}
           <p data-agent-note className={LINE}>
@@ -100,7 +101,7 @@ export function PolicyLayer({
           Only tightens {agent}'s fence.
         </p>
         {children}
-      </div>
+      </FormFields>
     </Layer>
   );
 }

@@ -675,7 +675,7 @@
     {
       "files": ["apps/web/src/components/agent/AgentForm.tsx"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 116, "skipBlankLines": true, "skipComments": true }]
+        "max-lines-per-function": ["error", { "max": 112, "skipBlankLines": true, "skipComments": true }]
       }
     },
     {

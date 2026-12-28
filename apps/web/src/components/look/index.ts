@@ -99,6 +99,8 @@ export { CopyButton } from './CopyButton';
 export { Facts } from './Facts';
 export { FactoryTag, FactoryTags } from './FactoryTags';
 export { Fold } from './Fold';
+export { Form, FormFields, FormSection } from './Form';
+export { FormField } from './FormField';
 export { FrameGrid, type PageSpan } from './FrameGrid';
 export { Instant } from './Instant';
 export { ListFilter, NothingMatches } from './ListFilter';

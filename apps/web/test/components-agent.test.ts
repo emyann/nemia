@@ -51,8 +51,8 @@ test("an agent's form shows its card read-only, generated from its skills: an en
       { id: 'file-it', name: 'File it away', description: 'Files a note where it belongs.', tags: ['file-it'] },
     ],
   };
-  const form = (listing: typeof agent | null) =>
-    withClient(createElement(AgentForm, { listing, keyForm: undefined, saving: false, refusal: null, onSave: () => {} }));
+  const form = (listing: typeof agent | null, refusal: string | null = null) =>
+    withClient(createElement(AgentForm, { listing, keyForm: undefined, saving: false, refusal, onSave: () => {} }));
   const html = form(agent);
   assert.deepEqual(
     [...html.matchAll(/data-agent-skill="([^"]+)"/g)].map((m) => m[1]),
@@ -70,6 +70,8 @@ test("an agent's form shows its card read-only, generated from its skills: an en
   assert.match(refused, /data-card-error/);
   assert.ok(textsOf(refused).some((t) => t.startsWith('agents/scribe.md gives the skill `file-it`, and no skills folder has it')));
   assert.doesNotMatch(refused, /data-agent-skill/);
+  const unsaved = form(agent, 'Its file moved.');
+  assert.match(unsaved, />Instructions<\/label>.*Its file moved\..*>Save</s, 'a refused save is said after the last field and before Save');
   assert.match(form(null), /data-card-generated[^>]*>[^<]*Shown once saved\./, 'a new agent has no card until it is saved');
 });
 

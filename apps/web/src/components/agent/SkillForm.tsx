@@ -1,16 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Button } from '@/components/ui/ds';
 import type { SkillDetail, SkillDraft } from '../../lib/api/skills.ts';
-import { draftOfForm, EMPTY_SKILL_FORM, skillEdited, skillFormOf, type SkillForm as Form } from '../../lib/skills';
-import { Field } from './AgentForm';
-import { CutPress } from '@/components/look';
+import { draftOfForm, EMPTY_SKILL_FORM, skillEdited, skillFormOf, type SkillForm as Draft } from '../../lib/skills';
+import { Form, FormField, FormFields } from '@/components/look';
 
 /**
  * A skill's form: its name — its folder, set once — a title, what it does, its card's tags and examples, and its instructions, the body of
- * its SKILL.md. Nothing is judged here that the package judges on save; a refusal of the last save is shown above the fields in the
- * package's words. `between` draws what sits
- * between the card and the instructions — the page's switch — told whether the form holds unsaved words, and `onChanged` tells the page the
- * same.
+ * its SKILL.md. Nothing is judged here that the package judges on save; a refusal of the last save is shown beside Save in the package's
+ * words. `between` draws what sits between the card and the instructions — the page's switch — told whether the form holds unsaved words,
+ * and `onChanged` tells the page the same.
  */
 export function SkillForm({
   detail,
@@ -31,94 +28,65 @@ export function SkillForm({
   onChanged?: (changed: boolean) => void;
 }) {
   const was = detail ? skillFormOf(detail) : EMPTY_SKILL_FORM;
-  const [form, setForm] = useState<Form>(was);
+  const [form, setForm] = useState<Draft>(was);
   const changed = skillEdited(form, was);
   useEffect(() => onChanged?.(changed), [changed, onChanged]);
-  const set = (key: keyof Form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const set = (key: keyof Draft) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   return (
-    <form
-      aria-label={detail ? `Skill ${detail.skill.name}` : 'New skill'}
+    <Form
+      label={detail ? `Skill ${detail.skill.name}` : 'New skill'}
       data-skill-form={detail?.skill.name ?? ''}
-      className="space-y-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave(draftOfForm(form));
+      refusal={refusal}
+      action={{
+        label: detail ? 'Save' : 'Create skill',
+        onSend: () => onSave(draftOfForm(form)),
+        pending: saving,
+        isDisabled: held || !changed,
+        onDiscard: detail && changed ? () => setForm(was) : undefined,
+        note: 'New runs use the saved version.',
       }}
     >
-      {refusal}
-
-      <div className="grid gap-4 @md/page:grid-cols-2">
-        <Field
+      <FormFields columns={2}>
+        <FormField
           label="Name"
           hint={detail ? 'skills/<name>/. Not renamed here.' : 'skills/<name>/. Lowercase, dashes, 64 characters at most.'}
           value={form.name}
           onChange={set('name')}
-          readOnly={detail !== null}
+          isReadOnly={detail !== null}
           mono
           placeholder={detail ? undefined : 'write-a-note'}
         />
-        <Field
+        <FormField
           label="Title"
           hint="Defaults to the name."
           value={form.title}
           onChange={set('title')}
           placeholder={detail ? undefined : 'Write a note'}
         />
-        <Field
-          className="@md/page:col-span-2"
+        <FormField
+          wide
           label="Description"
           hint="One line: what it does and when."
           value={form.description}
           onChange={set('description')}
           placeholder={detail ? undefined : 'Writes change notes. Use when a change is done.'}
         />
-        <Field label="Tags" hint="One a line." value={form.tags} onChange={set('tags')} mono area="min-h-16" />
-        <Field label="Examples" hint="One a line." value={form.examples} onChange={set('examples')} area="min-h-16" />
-      </div>
+        <FormField label="Tags" hint="One a line." value={form.tags} onChange={set('tags')} mono area="small" />
+        <FormField label="Examples" hint="One a line." value={form.examples} onChange={set('examples')} area="small" />
+      </FormFields>
 
       {between?.(changed)}
 
-      <Field
+      <FormField
         label="Instructions"
         hint="Markdown."
         value={form.body}
         onChange={set('body')}
-        markdown
-        area="min-h-72"
+        mono
+        area="large"
         placeholder={detail ? undefined : 'When a change is done, write its notes…'}
       />
-
-      <SaveRow saving={saving} held={held} isNew={detail === null} changed={changed} onDiscard={() => setForm(was)} />
-    </form>
-  );
-}
-
-/** The form's press, waiting while its own write is out and off while another of the page is, and Discard once something changed. */
-function SaveRow({
-  saving,
-  held,
-  isNew,
-  changed,
-  onDiscard,
-}: {
-  saving: boolean;
-  held: boolean;
-  isNew: boolean;
-  changed: boolean;
-  onDiscard: () => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <CutPress pending={saving} type="submit" isDisabled={held || !changed}>
-        {saving ? 'Saving…' : isNew ? 'Create skill' : 'Save'}
-      </CutPress>
-      {!isNew && changed && (
-        <Button variant="outlined" onPress={onDiscard} isDisabled={saving || held}>
-          Discard changes
-        </Button>
-      )}
-      <p className="text-body-small text-on-surface-variant">New runs use the saved version.</p>
-    </div>
+    </Form>
   );
 }

@@ -472,6 +472,7 @@ export {
 export { runInUse } from './object/in-use.verb.ts';
 export { runObject, type RunObjectAnswer } from './object/run.verb.ts';
 export { runTimelineOf } from './object/timeline.verb.ts';
+export { runChangedOf } from './object/changed.verb.ts';
 export { runLines, type RunLines, type StepCommands } from './object/lines.verb.ts';
 export {
   cardList,

@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { http, HttpResponse } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
 import { mayAll } from '../../../.storybook/fixtures/remedies';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
@@ -8,7 +7,7 @@ import { runObjectQuery } from '@/lib/api/run';
 import type { RunDetail } from '@/lib/runView';
 import { RunOverview } from './RunPage';
 import type { JoinState } from '../../../.storybook/fixtures/join';
-import { atJoin, clientFor } from '../../../.storybook/fixtures/runPage';
+import { answersChanged, atJoin, clientFor } from '../../../.storybook/fixtures/runPage';
 
 /** The stories' client for `run`, the run object read as the page has it, which a fix is pressed against. */
 const readBy = (run: RunDetail) => {
@@ -25,7 +24,7 @@ const meta: Meta<{ state: JoinState; width: number }> = {
   title: 'Pages/Run/Join',
   tags: ['network'],
   parameters: {
-    msw: [http.get('/api/runs/:runId/decision', () => HttpResponse.json({ nothing: 'it is not finished' })), mayAll()],
+    msw: [answersChanged(), mayAll()],
   },
   render: ({ state, width }) => (
     <QueryClientProvider client={readBy(atJoin(state))}>

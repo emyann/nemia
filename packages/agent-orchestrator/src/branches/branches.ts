@@ -382,17 +382,26 @@ export const sensitiveHeading = (globs: readonly string[] | undefined) =>
     : 'in full: the check-affecting files — what a change could edit to make its check pass';
 
 /**
+ * How much a branch changed: its files, the lines added and removed over those that have counts, and how many files are binary.
+ * @param r What the branch touched, grouped.
+ */
+export const countsOf = (r: Pick<Radius, 'changes'>) => ({
+  files: r.changes.length,
+  added: r.changes.reduce((total, c) => total + (c.added ?? 0), 0),
+  removed: r.changes.reduce((total, c) => total + (c.removed ?? 0), 0),
+  binary: r.changes.filter((c) => c.added === null || c.removed === null).length,
+});
+
+/**
  * How much a branch changed, in one line: `3 files: +14 −1`, and `, 1 binary` where a file has no line counts; null for a branch that
  * changed no file, which the screen beside it leaves unsaid.
  * @param r What the branch touched, grouped.
  */
 export function countsLine(r: Radius) {
-  if (!r.changes.length) return null;
-  const binary = r.changes.filter((c) => c.added === null || c.removed === null).length;
-  const sum = (n: (c: Change) => number | null) => r.changes.reduce((total, c) => total + (n(c) ?? 0), 0);
-  const counted = r.changes.length > binary ? ` +${sum((c) => c.added)} −${sum((c) => c.removed)}` : '';
-  const files = `${r.changes.length} file${r.changes.length === 1 ? '' : 's'}:`;
-  return `${files}${counted}${binary ? `${counted ? ',' : ''} ${binary} binary` : ''}`;
+  const { files, added, removed, binary } = countsOf(r);
+  if (!files) return null;
+  const counted = files > binary ? ` +${added} −${removed}` : '';
+  return `${files} file${files === 1 ? '' : 's'}:${counted}${binary ? `${counted ? ',' : ''} ${binary} binary` : ''}`;
 }
 
 /**

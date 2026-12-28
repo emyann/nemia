@@ -1,14 +1,13 @@
 /**
  * The run's panel at rest, beside the step list where there is room and under it where there is not: only what the record fills.
- * Changed, the branch's files by folder, where the decision read has them; Made, each thing a done step made, what consumes it and its
- * one line, with the way to it on the step's page; Sent, the runs and cards its nodes started
+ * Changed, the files and lines of its result, merged or not, by the part of the repository; Made, each thing a done step made, what
+ * consumes it and its one line, with the way to it on the step's page; Sent, the runs and cards its nodes started
  * and filed; and Spent, each capped step's cost against its cap.
  */
 import { useQuery } from '@tanstack/react-query';
-import { decisionQuery } from '@/lib/api/decision';
-import { runObjectQuery } from '@/lib/api/run';
-import { decidableRun, decisionStamp, isDecidable } from '@/lib/decide';
-import { changedByFolder } from '@/lib/runOverview';
+import type { RunChanged } from 'objects';
+import { runChangedQuery, runObjectQuery } from '@/lib/api/run';
+import { decidableRun, decisionStamp } from '@/lib/decide';
 import { standsOf } from '@/lib/runResult';
 import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import { stepState } from '@/lib/status';
@@ -20,6 +19,7 @@ import { readShown } from '@/lib/readShown';
 import { cn } from '@/lib/utils';
 import { Body, Label } from '@/components/ui/ds';
 import { CutTag, DiffCount, Reading, ReadingLines, Rereading, LimitBar, TextLink } from '../look';
+import { ReadTrouble } from '../frame/ReadTrouble';
 import { CardsDone } from './CardsDone';
 
 /** A block of the panel: its name over what it holds, held back whole while `reading`, since it may turn out to hold nothing. */
@@ -34,21 +34,69 @@ function Block({ name, reading = false, children }: { name: string; reading?: bo
   );
 }
 
+/** What one branch of the run's result changed: its files and lines, or the sentence saying that is not known. */
+type BranchChanged = RunChanged['branches'][number];
+
 /**
- * The branch's files by folder, where the decision read has them: their shape while it is out, and those of the run's state before marked
- * while it is read again. A decision that cannot be read is said by Decide, on the same page.
+ * One branch's change: its name where the run has several, its files and lines, and its groups, the one with most files first. One that
+ * could not be read says so.
+ */
+function BranchLines({ change, named }: { change: BranchChanged; named: boolean }) {
+  return (
+    <div data-changed-branch={change.branch} className="min-w-0 space-y-2">
+      {named && (
+        <Body size="small" colorRole="on-surface-variant" className="truncate font-mono" title={change.branch}>
+          {change.branch}
+        </Body>
+      )}
+      {'error' in change ? (
+        <Body size="small" colorRole="on-surface-variant" data-changed-unread className="break-words">
+          {change.error}
+        </Body>
+      ) : (
+        <>
+          <Body size="medium" component="div" className="flex flex-wrap items-baseline gap-x-3">
+            <span className="text-on-surface-variant">
+              {change.files} {change.files === 1 ? 'file' : 'files'}
+            </span>
+            <DiffCount added={change.added} removed={change.removed} />
+          </Body>
+          <ul className="space-y-1">
+            {[...change.groups]
+              .sort((a, b) => b.files - a.files)
+              .map((g) => (
+                <Body key={g.name} size="small" component="li" data-changed-folder={g.name} className="flex min-w-0 items-baseline gap-3">
+                  <span className="min-w-0 flex-1 truncate font-mono" title={g.name}>
+                    {g.name}
+                  </span>
+                  <span className="text-on-surface-variant">{g.files}</span>
+                  <DiffCount added={g.added} removed={g.removed} />
+                </Body>
+              ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What the run changed, before it is merged and after, a branch that changed no file left out: its shape while the read is out, and what
+ * was read of the run's state before marked while it is read again. A read that failed says so here, since a merged run has no Decide to.
  */
 function Changed({ run }: { run: RunDetail }) {
   const asked = decidableRun(run);
-  const { data, error, isPlaceholderData } = useQuery({ ...decisionQuery(run.id, decisionStamp(run)), enabled: asked });
-  const seen = new Map<string, { path: string; added: number; removed: number }>();
-  for (const t of isDecidable(data) ? data.touched : []) {
-    if ('error' in t.radius) continue;
-    for (const c of t.radius.changes) seen.set(c.path, { path: c.path, added: c.added ?? 0, removed: c.removed ?? 0 });
-  }
-  const answer = data ? { content: seen.size > 0, current: !isPlaceholderData } : null;
+  const { data, error, isPlaceholderData } = useQuery({ ...runChangedQuery(run.id, decisionStamp(run)), enabled: asked });
+  const branches = (data?.branches ?? []).filter((b) => 'error' in b || b.files > 0);
+  const answer = data ? { content: branches.length > 0, current: !isPlaceholderData } : null;
   const shown = readShown({ asked, failed: error !== null, answer });
-  if (shown === 'nothing' || shown === 'trouble') return null;
+  if (shown === 'nothing') return null;
+  if (shown === 'trouble')
+    return (
+      <Block name="Changed">
+        <ReadTrouble what="what the run changed" error={error} size="small" className="break-words text-on-surface-variant" />
+      </Block>
+    );
   if (shown === 'reading')
     return (
       <Block name="Changed" reading>
@@ -59,24 +107,12 @@ function Changed({ run }: { run: RunDetail }) {
         </Reading>
       </Block>
     );
-  const folders = changedByFolder([...seen.values()]);
   return (
     <Block name="Changed">
-      <Rereading rereading={shown === 'rereading'} label="Reading files…" className="space-y-2">
-        <Body size="medium" colorRole="on-surface-variant">
-          {seen.size} {seen.size === 1 ? 'file' : 'files'}
-        </Body>
-        <ul className="space-y-1">
-          {folders.map((f) => (
-            <Body key={f.folder} size="small" component="li" data-changed-folder={f.folder} className="flex min-w-0 items-baseline gap-3">
-              <span className="min-w-0 flex-1 truncate font-mono" title={f.folder}>
-                {f.folder}
-              </span>
-              <span className="text-on-surface-variant">{f.files}</span>
-              <DiffCount added={f.added} removed={f.removed} />
-            </Body>
-          ))}
-        </ul>
+      <Rereading rereading={shown === 'rereading'} label="Reading files…" className="space-y-4">
+        {branches.map((change) => (
+          <BranchLines key={change.branch} change={change} named={(data?.branches.length ?? 0) > 1} />
+        ))}
       </Rereading>
     </Block>
   );

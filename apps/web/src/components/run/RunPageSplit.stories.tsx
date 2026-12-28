@@ -1,16 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { http, HttpResponse } from 'msw';
 import { expect, waitFor } from 'storybook/test';
 import { RunOverview } from './RunPage';
-import { clientFor, SPLIT } from '../../../.storybook/fixtures/runPage';
+import { answersChanged, clientFor, SPLIT } from '../../../.storybook/fixtures/runPage';
 
 /** The page of a run that split its work, at a wide window (1280 px) and a narrow column (360 px): what its graph says of the split. */
 const meta: Meta<{ width: number }> = {
   title: 'Pages/Run/Split',
   tags: ['network'],
   parameters: {
-    msw: [http.get('/api/runs/:runId/decision', () => HttpResponse.json({ nothing: 'its branch is already on its base' }))],
+    msw: [answersChanged()],
   },
   render: ({ width }) => (
     <QueryClientProvider client={clientFor(SPLIT)}>

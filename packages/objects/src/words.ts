@@ -1161,12 +1161,6 @@ export const PROPOSABLE_KINDS = [
   'RoleBinding',
 ] as const;
 
-/** The kinds a proposal changes by edits of their text, and whose text a factory's search reads: its definitions. */
-export const EDITABLE_KINDS = ['Workflow', 'Agent', 'Skill'] as const satisfies readonly (typeof PROPOSABLE_KINDS)[number][];
-
-/** One of `EDITABLE_KINDS`. */
-export type EditableKind = (typeof EDITABLE_KINDS)[number];
-
 /** What a binding's `roleRef` names: a factory's Role, or a store-wide ClusterRole. */
 export const ROLE_REF_KINDS = ['Role', 'ClusterRole'] as const;
 

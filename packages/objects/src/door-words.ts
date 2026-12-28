@@ -181,8 +181,6 @@ export {
   type CallerKind,
   APPROVED_BY,
   type ApprovedBy,
-  EDITABLE_KINDS,
-  type EditableKind,
   PROPOSABLE_KINDS,
   type ProposableKind,
   PROPOSAL_REFUSALS,
@@ -355,3 +353,4 @@ export {
 } from './words.ts';
 export type { HarnessCheckName, HarnessCheckState, Milestone, MilestoneState, TurnFailure } from './words.ts';
 export { isAtWork, waitsOnAPerson } from './phase-reads.ts';
+export { EDITABLE_KINDS, type EditableKind } from './words-definition.ts';

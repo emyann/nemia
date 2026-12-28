@@ -205,6 +205,7 @@ describe('REFUSED: naming what to change, with nothing proposed', () => {
   test.for([
     ['a step of an agent', 'Agent', 'drafter', { step: 'plan', old: 'You', new: 'I' }, 'edits[0].step'],
     ["an agent's key its spec does not carry", 'Agent', 'painter', { old: 'color: blue', new: 'color: red' }, 'edits[0]'],
+    ['a key no agent has', 'Agent', 'drafter', { old: 'harness: claude', new: 'harness: claude\ncolour: red' }, 'edits'],
     ["a skill's name", 'Skill', 'outline', { old: 'name: outline', new: 'name: sketch' }, 'edits[0]'],
   ] as const)('%s', async ([, kind, name, edit, field]) => {
     const named = `kept-${field.length}-${name}`;
@@ -242,16 +243,6 @@ describe('REFUSED: naming what to change, with nothing proposed', () => {
     const named = `page-${task.id.replace(/[^a-z0-9]+/gi, '-')}`;
     const tree = factory(named, { 'workflows/dev/WORKFLOW.md': `---\n${head}\n---\n# dev\n` });
     await refusedAs(named, tree, await edited(named, 'Workflow', 'dev', edits), 'Invalid', at('Workflow/dev', field), 'FieldValueInvalid');
-  });
-
-  test('an agent that no longer reads, in words that name no file of the tree', async () => {
-    factory('unread');
-    const refusal = await refusalOf(
-      'unread',
-      await edited('unread', 'Agent', 'drafter', [{ old: 'harness: claude', new: 'harness: claude\ncolour: red' }]),
-    );
-    assert.deepEqual(refusal.details?.causes, [{ reason: 'FieldValueInvalid', field: at('Agent/drafter', 'edits') }]);
-    assert.equal(refusal.message.includes('drafter.md'), false, refusal.message);
   });
 
   test('edits beside a spec, under another verb, none given, or with no version', async () => {

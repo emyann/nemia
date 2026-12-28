@@ -47,7 +47,7 @@ import { Schedule, ScheduleList, ScheduleWrite } from './schedule.ts';
 import { Trigger, TriggerList, TriggerWrite } from './trigger.ts';
 import { Program, ProgramList, ProgramLog } from './program.ts';
 import { PROGRAM_LOG_PAGE } from './reads.ts';
-import { EDITABLE_KINDS } from './words.ts';
+import { EDITABLE_KINDS } from './words-definition.ts';
 import { Volume, VolumeApply, VolumeList } from './volume.ts';
 import {
   cardParams,

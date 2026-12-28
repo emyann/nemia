@@ -4,7 +4,7 @@
  */
 import { Schema } from 'effect';
 import { describedNumber, ListMeta } from './meta.ts';
-import { EDITABLE_KINDS } from './words.ts';
+import { EDITABLE_KINDS } from './words-definition.ts';
 
 /** The lines of a factory's workflows, agents and skills that match, a page at a time. */
 export const DefinitionMatches = Schema.Struct({

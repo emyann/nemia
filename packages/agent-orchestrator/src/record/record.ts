@@ -144,10 +144,11 @@ export type LiftedHold = { from: string; to: string; until: readonly string[]; c
  * @param hold The hold being lifted.
  * @param to The moment it lifts, an ISO instant.
  */
-export const liftedWith = (before: readonly LiftedHold[], { at, until, cards }: Pick<Hold, 'at' | 'until' | 'cards'>, to: string) =>
-  at === ''
-    ? [...before]
-    : [...before, { from: at, to, until: [...until], ...(cards?.length ? { cards: [...cards] } : {}) } satisfies LiftedHold as LiftedHold];
+export const liftedWith = (before: readonly LiftedHold[], hold: Pick<Hold, 'at' | 'until' | 'cards'>, to: string) => {
+  if (hold.at === '') return [...before];
+  const cards = hold.cards?.length ? { cards: [...hold.cards] } : {};
+  return [...before, { from: hold.at, to, until: [...hold.until], ...cards } satisfies LiftedHold as LiftedHold];
+};
 
 /**
  * A person's release of a run's waiters (`nemia release <run>`), as its file says it: when it was written (`at`) and the caller who

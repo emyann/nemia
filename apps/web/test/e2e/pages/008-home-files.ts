@@ -5,14 +5,14 @@ import { Refused } from '../checks.ts';
 import { WEB } from '../world.ts';
 
 /**
- * The run page's parts, each by the name of its chunk and the file it is written in: the chunks Home's first load must not name. Each file
+ * The run page's parts, each by the name of its chunk and the file it is written in, from the board's `src`: the chunks Home's first load must not name. Each file
  * is checked to be there, so a part renamed or moved is said here rather than left unwatched.
  */
 const RUN_PAGE_PARTS = {
   StepPart: 'components/step/part/StepPart.tsx',
   Blocked: 'components/remedy/Blocked.tsx',
   PacketChip: 'components/step/PacketChip.tsx',
-  Markdown: 'components/markdown/Markdown.tsx',
+  Markdown: '../../../packages/ui/src/parts/Markdown.tsx',
   StepBar: 'components/step/StepBar.tsx',
   StartRun: 'components/run/StartRun.tsx',
   ChatPanel: 'components/nemia/chat/ChatPanel.tsx',

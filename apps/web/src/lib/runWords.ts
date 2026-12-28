@@ -10,8 +10,9 @@ import type { NowStands } from '../../contracts/now-chip.contract.ts';
 import { chipTone, nowStandsOf, type ChipTone } from './nowChip.ts';
 import { actorWords, askingWords, joinCountWords, type WaitOn } from 'objects';
 import { joinSaid, partsNeeding, type JoinRead, type PartNeeding } from './joinSays.ts';
-import { sentSaid } from './sentWords.ts';
-import { stepState, waitsOnPerson, type StepState } from './status.ts';
+import { resultNodesOf, resultSourceOf, type ResultRun } from './runOverview.ts';
+import { sentPieces, sentSaid } from './sentWords.ts';
+import { STEP_FACTS, stepState, waitsOnPerson, type StepState } from './status.ts';
 import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
 import { durationWords } from './duration.ts';
 import { queuedWords } from './queued.ts';
@@ -170,8 +171,8 @@ export function waitTag(row: WaitingRow) {
   return wait ? wordsOf(wait.kind).tag(wait) : ANY_WAIT.tag({ step: null, done: 0 });
 }
 
-/** The states of a step a run is past. */
-const PAST: readonly StepState[] = ['verified', 'unverified'];
+/** The states of a step whose work is done, for a person to read. */
+const WORKED: readonly StepState[] = ['verified', 'unverified'];
 
 /**
  * The step whose work a person reads at the gate of `gated` on `row`: the gated step itself where it has run (its task is filed), else
@@ -181,7 +182,7 @@ function readAt(row: OpenedRow, gated: string | null) {
   const at = row.steps.findIndex((step) => step.name === gated);
   if (at < 0) return null;
   if (row.steps[at].taskId !== null) return row.steps[at].name;
-  const done = row.steps.slice(0, at).filter((step) => PAST.includes(stateOn(row, step)));
+  const done = row.steps.slice(0, at).filter((step) => WORKED.includes(stateOn(row, step)));
   return done.pop()?.name ?? null;
 }
 
@@ -229,7 +230,8 @@ type NowRow = Omit<WaitingRow, 'steps'> & {
   asking?: RunView['asking'];
   joining?: RunView['joining'];
   on?: RunView['on'];
-  steps: ReadonlyArray<CodedStep & Partial<Pick<RunView['steps'][number], 'spec' | 'current' | 'budget' | 'spent'>>>;
+  graph: ResultRun['graph'];
+  steps: ReadonlyArray<CodedStep & Partial<Pick<RunView['steps'][number], 'spec' | 'current' | 'budget' | 'spent' | 'sent' | 'route'>>>;
 };
 
 /**
@@ -280,10 +282,23 @@ function heldWords(holding: RunView['holding']) {
 }
 
 /**
+ * What a run last sent, from the source its page's result line reads (`resultSourceOf`): the last node that sent something, in the same
+ * words (`sentPieces`). None where it sent nothing, or made or met something since.
+ */
+function sentWords(row: NowRow) {
+  const source = resultSourceOf(resultNodesOf(row));
+  const last = source.kind === 'sent' ? source.steps.at(-1) : undefined;
+  const sent = row.steps.find((step) => step.name === last)?.sent;
+  if (sent === undefined) return [];
+  return sentPieces(sent).map((piece) => (typeof piece === 'object' && 'card' in piece ? `card ${piece.card}` : piece));
+}
+
+/**
  * The words of a step that waits on no person, by where it stands: at work, what it is about where the api says so (`now`), being
  * checked, queued for room with why (`queuedWords`), a run
  * (`runWaitWords`), a join's count (`joinWords`), a run slot, a hold and the run it waits until (the first not released), a failure's or
- * a rest's rail word, and none at work or still to come. A condition it waits on is drawn apart (`Now`'s `wait`).
+ * a rest's rail word; still to come, what the run last sent (`sentWords`); and none at work. A condition it waits on is drawn apart
+ * (`Now`'s `wait`).
  */
 function waitWords(row: NowRow, stands: NowStands, state: StepState, step: CodedStep) {
   const held = row.holding != null;
@@ -295,7 +310,7 @@ function waitWords(row: NowRow, stands: NowStands, state: StepState, step: Coded
   if (stands === 'waitsOnARun') return runWaitWords(row);
   if (stands === 'waitsForASlot') return [NOW_WORDS.slot];
   if (stands === 'failed' || stands === 'atRest') return [stateWordsOf(state, on, held).rail];
-  return [];
+  return sentWords(row);
 }
 
 /**
@@ -350,10 +365,14 @@ const askedWords = (row: NowRow, wait: Parameters<typeof yoursWords>[1], drawn: 
 const namedAt = (states: ReturnType<typeof railStates>, name: string | null | undefined) =>
   name ? states.findIndex((step) => step.name === name) : -1;
 
+/** Whether a run is past a step in `state`: it is done, what it sent included, or its route passed it by. */
+const isPast = (state: StepState) => STEP_FACTS[state].stands === 'done' || STEP_FACTS[state].stands === 'skipped';
+
 /**
  * Where among `states` stands the step a row draws: the one its wait on a person names; else the one a person's answer is
  * sent to and not picked up; else, where a join of it is open, the join on
- * which alone the run waits (`on: 'parts'`), or the step still at work or queued beside it; else the first not done. -1 for none.
+ * which alone the run waits (`on: 'parts'`), or the step still at work or queued beside it; else the first the run is not past
+ * (`isPast`). -1 for none.
  * @param row The run's row: what it waits on, and the join of it that is open.
  * @param states Its steps, as the rail states them.
  * @param wait What it waits on a person for (`waitOf`), null where nothing does.
@@ -369,7 +388,7 @@ function drawnAt(row: NowRow, states: ReturnType<typeof railStates>, wait: Wait 
       ? -1
       : states.findIndex(({ state, on }) => state === 'queued' || nowStandsOf(state, on, false, false) === 'atWork');
   if (beside >= 0) return beside;
-  return join >= 0 ? join : states.findIndex((step) => !PAST.includes(step.state));
+  return join >= 0 ? join : states.findIndex((step) => !isPast(step.state));
 }
 
 /**

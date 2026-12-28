@@ -24,6 +24,7 @@ import {
   NotFound,
   ReadFailed,
   RequestEntityTooLarge,
+  Status,
   Unauthorized,
   type StatusDetails,
   type StatusReason,
@@ -111,6 +112,12 @@ export const refusedAs = (err: unknown) => {
  */
 export const bodyOf = (error: ApiError) =>
   Object.fromEntries(Object.entries(error)) satisfies Record<string, unknown> as Record<string, unknown>;
+
+/**
+ * The Status `error` makes, as a watch's ERROR carries it: the fields its answer's body has.
+ * @param error The api's error.
+ */
+export const statusOfRefused = (error: ApiError) => new Status(error);
 
 /**
  * The response a Hono route answers `error` with: its Status, at its class's status.

@@ -127,9 +127,11 @@ const watchTable = (t: Waiter, url: string) =>
 
 /** The objects the rows of a `Table` watch's `events` carry. */
 const rowObjects = (events: Awaited<ReturnType<typeof watchTable>>['events']) =>
-  events.flatMap((e) => (e.type === 'BOOKMARK' ? [] : e.object.rows.map((row) => Schema.decodeUnknownSync(WatchedObject)(row.object))));
+  events.flatMap((e) =>
+    e.type === 'BOOKMARK' || e.type === 'ERROR' ? [] : e.object.rows.map((row) => Schema.decodeUnknownSync(WatchedObject)(row.object)),
+  );
 
-const named = (e: WatchEvent) => (e.type === 'BOOKMARK' ? '' : e.object.metadata.name);
+const named = (e: WatchEvent) => (e.type === 'BOOKMARK' || e.type === 'ERROR' ? '' : e.object.metadata.name);
 const changes = (events: readonly WatchEvent[], name: string) => events.filter((e) => named(e) === name).map((e) => e.type);
 
 test('a watch of cards sends each as ADDED, then a BOOKMARK; then a card filed ADDED, relabelled MODIFIED, dropped DELETED', async (t) => {
@@ -146,7 +148,7 @@ test('a watch of cards sends each as ADDED, then a BOOKMARK; then a card filed A
     await waitFor(t, () => changes(w.events, 'w-3').includes('DELETED'), "changes(w.events, 'w-3').includes('DELETED')");
     const deleted = w.events.find((e) => e.type === 'DELETED' && named(e) === 'w-3');
     assert.match(
-      deleted?.type !== 'BOOKMARK' ? (deleted?.object.metadata.resourceVersion ?? '') : '',
+      deleted?.type === 'DELETED' ? (deleted.object.metadata.resourceVersion ?? '') : '',
       /^[1-9][0-9]*$/,
       'DELETED carries the revision',
     );
@@ -185,7 +187,7 @@ test('a card tried arrives as MODIFIED at a higher resourceVersion, its record b
   try {
     const initial = await w.initial();
     const sent = initial.find((e) => named(e) === 'st-1');
-    assert.ok(sent && sent.type !== 'BOOKMARK');
+    assert.ok(sent?.type === 'ADDED');
     plantRow(
       root,
       'card_tries',
@@ -194,7 +196,7 @@ test('a card tried arrives as MODIFIED at a higher resourceVersion, its record b
     );
     await waitFor(t, () => changes(w.events, 'st-1').includes('MODIFIED'), 'st-1 MODIFIED once the tick has tried it');
     const modified = w.events.find((e) => e.type === 'MODIFIED' && named(e) === 'st-1');
-    assert.ok(modified && modified.type !== 'BOOKMARK');
+    assert.ok(modified?.type === 'MODIFIED');
     assert.ok(
       Number(modified.object.metadata.resourceVersion) > Number(sent.object.metadata.resourceVersion),
       'its resourceVersion moved with the record beside it',
@@ -276,7 +278,7 @@ test('a labelSelector keeps its cards on every read, and a card relabelled out o
   const w = await watch(t, '/api/namespaces/default/cards?watch=true&labelSelector=team%3Dcore');
   try {
     const initial = await w.initial();
-    assert.ok(initial.every((e) => e.type !== 'BOOKMARK' && e.object.metadata.labels?.team === 'core'));
+    assert.ok(initial.every((e) => e.type === 'ADDED' && e.object.metadata.labels?.team === 'core'));
     assert.ok(initial.some((e) => named(e) === 's-1'));
     card('s-1', { team: 'infra' });
     await waitFor(t, () => changes(w.events, 's-1').includes('DELETED'), "changes(w.events, 's-1').includes('DELETED')");
@@ -595,7 +597,7 @@ test('every list that answers a Table sends, watched as one, a row for each obje
     const objects = await watch(t, `${url}?watch=true`);
     const rows = await watchTable(t, `${url}?watch=true`);
     try {
-      const sent = (await objects.initial()).flatMap((e) => (e.type === 'BOOKMARK' ? [] : [e.object.metadata]));
+      const sent = (await objects.initial()).flatMap((e) => (e.type === 'BOOKMARK' || e.type === 'ERROR' ? [] : [e.object.metadata]));
       const initial = await rows.initial();
       assert.deepEqual(
         rowObjects(initial).map(({ metadata }) => `${metadata.namespace ?? ''}/${metadata.name}`),
@@ -603,7 +605,7 @@ test('every list that answers a Table sends, watched as one, a row for each obje
         `${url}: a row for each object`,
       );
       const [first] = initial;
-      if (first !== undefined && first.type !== 'BOOKMARK')
+      if (first?.type === 'ADDED')
         assert.equal(first.object.rows[0]?.cells.length, first.object.columnDefinitions.length, `${url}: a cell for each column`);
       const kindOf = (events: readonly { type: string; object: { kind: string } }[]) =>
         events.find((e) => e.type === 'BOOKMARK')?.object.kind;
@@ -624,7 +626,7 @@ const runLine = (run: string, factory: string) =>
 /** The runs the Events among `events` are about, in the order sent, with what was said of each. */
 const runsSaid = (events: readonly WatchEvent[]) =>
   events.flatMap((e) =>
-    e.type === 'BOOKMARK' ? [] : [`${e.type} ${(e.object as { involved?: { name?: string } }).involved?.name ?? ''}`],
+    e.type === 'BOOKMARK' || e.type === 'ERROR' ? [] : [`${e.type} ${(e.object as { involved?: { name?: string } }).involved?.name ?? ''}`],
   );
 
 test('a watch of the events sends each as ADDED, then a BOOKMARK, then each line the tick writes as one ADDED, never twice', async (t) => {
@@ -653,7 +655,7 @@ test('a watch of the events asked as a Table sends each line the tick writes as 
     await w.initial();
     const before = w.events.length;
     fs.appendFileSync(feed, runLine('tb-1', 'mill'));
-    const rows = () => w.events.slice(before).flatMap((e) => (e.type === 'BOOKMARK' ? [] : e.object.rows));
+    const rows = () => w.events.slice(before).flatMap((e) => (e.type === 'BOOKMARK' || e.type === 'ERROR' ? [] : e.object.rows));
     await waitFor(t, () => rows().some(({ cells }) => cells.some((cell) => String(cell).endsWith('/tb-1'))), 'the row of tb-1');
   } finally {
     await w.stop();
@@ -709,12 +711,10 @@ test('a watch resumed from an earlier resourceVersion sends the lines written si
   try {
     await waitFor(t, () => w.events.some((e) => e.type === 'BOOKMARK'), 'the BOOKMARK of what was written before it opened');
     const caught = w.events.findIndex((e) => e.type === 'BOOKMARK');
+    const mark = w.events[caught];
+    assert.ok(mark?.type === 'BOOKMARK');
     assert.deepEqual(runsSaid(w.events.slice(0, caught)), ['ADDED bk-1'], 'the line its selector keeps, before the BOOKMARK');
-    assert.equal(
-      w.events[caught]?.object.metadata.resourceVersion,
-      end,
-      'at the end of the feed it opened on, a line it does not keep past',
-    );
+    assert.equal(mark.object.metadata.resourceVersion, end, 'at the end of the feed it opened on, a line it does not keep past');
     fs.appendFileSync(feed, runLine('bk-3', 'mill'));
     await waitFor(t, () => runsSaid(w.events).includes('ADDED bk-3'), 'bk-3 ADDED after the BOOKMARK');
   } finally {
@@ -728,7 +728,7 @@ test('a watch resumed from the resourceVersion of the last event it was sent rep
   try {
     fs.appendFileSync(feed, runLine('rs-1', 'mill'));
     await waitFor(t, () => runsSaid(first.events).includes('ADDED rs-1'), 'rs-1 ADDED');
-    last = first.events.filter((e) => e.type === 'ADDED').at(-1)?.object.metadata.resourceVersion;
+    last = first.events.flatMap((e) => (e.type === 'ADDED' ? [e.object.metadata.resourceVersion] : [])).at(-1);
   } finally {
     await first.stop();
   }

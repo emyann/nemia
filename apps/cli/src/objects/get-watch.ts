@@ -7,7 +7,8 @@
  * it (`rowPrintedOf`), since the api keeps no row of what is gone.
  *
  * It runs until a signal, which answers 128 and its number, or until the stream ends, which is refused with exit `WATCH_ENDED`, naming
- * the command to type again: a watch never ends by success.
+ * the command to type again: a watch never ends by success. Where the watch failed and said why (an ERROR), the refusal is that Status,
+ * with the same exit code, and names the command only where asking again may work (a 410, or 500 and more).
  */
 import { Effect } from 'effect';
 import { isObject } from 'effect/Predicate';
@@ -16,7 +17,7 @@ import { stringify } from 'yaml';
 import { olderThanThis, unanswered } from '../client.ts';
 import { served } from '../daemon.ts';
 import { type ObjectsUrls, urlsAt } from '../objects.ts';
-import { Refused } from '../refused.ts';
+import { Refused, statusWords } from '../refused.ts';
 import { followList, type Followed, OBJECTS, type ObjectWatched, ROWS, type RowWatched } from '../watch/list.ts';
 import { runMain } from '../watch/watch.ts';
 import type { RowPrintedOf } from '../../contracts/watched-row.contract.ts';
@@ -122,6 +123,11 @@ function endedAs(list: WatchedList, base: string, url: string, got: Followed) {
   if (got.kind === 'refused')
     return got.status === 404 && got.bare ? olderThanThis('get', base, new URL(url).pathname) : new Refused(got.said);
   if (got.kind === 'none') return unanswered('get', base, new Error(got.why));
+  if (got.kind === 'failed') {
+    const { status } = got;
+    const again = status.code === 410 || status.code >= 500 ? `\nType \`${list.again}\` to follow it again (exit ${WATCH_ENDED})` : '';
+    return new Refused(`nemia get: the watch ended: ${statusWords(status)}${again}`, WATCH_ENDED, status);
+  }
   return new Refused(
     `nemia get: the watch ended because the api closed its stream. Type \`${list.again}\` to follow it again (exit ${WATCH_ENDED})`,
     WATCH_ENDED,
@@ -130,7 +136,7 @@ function endedAs(list: WatchedList, base: string, url: string, got: Followed) {
 
 /**
  * Follows `list` and prints each change as it comes, until a signal (answers 128 and its number) or the stream's end (thrown as a
- * `Refused` with `WATCH_ENDED`), or the api's refusal of the open.
+ * `Refused` with `WATCH_ENDED`, holding the Status of an ERROR), or the api's refusal of the open.
  * @param list What is followed and how it is printed.
  */
 export async function watched(list: WatchedList) {

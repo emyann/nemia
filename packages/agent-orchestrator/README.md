@@ -2536,13 +2536,14 @@ carried out, naming the field. `files` names files the run's own card carries, a
 name by the same File id, no bytes copied, and a `patch` naming one replaces the card's files with them (an empty `files` keeps the card's
 own). Sign-off also refuses, back in the step's own session, what the store says of an item (`cardsRefused`, `src/card-node/listed-cards.store.ts`): a
 label value the run's factory does not take, judged of a `patch` by the labels it changes, as `nemia label` judges them, and a file name the
-run's card does not carry, or any name in a run started from no card. It names the field, the card and what to give instead.
+run's card does not carry, or any name in a run started from no card, and a `patch` of a card written since the step read it, naming the
+version read and the one the card stands at. It names the field, the card and what to give instead, every reason at once.
 `create` files each card under `<run>-<node>-<name>` (past the 252 characters a card's name may be, `CARD_NAME_MOST`, its start and a digest of
 the whole: `filedNameOf`) with the item's labels and the run as its `from:`, so a name already
 there reads as filed and a retry files nothing twice; it goes by name alone, two cards may share a title. `patch` writes the whole body (null keeps
 the card's own) and the label edits through `replaceCard`, as `nemia apply` writes a card; `delete` removes the card. A `patch` or `delete`
 names the `resourceVersion` the step read. What is done to each card is one pure decision, `cardActOf` (`contracts/card-act.contract.ts`): a card
-that is gone, started, written since the step read it or the run's own is skipped, never failed, and a patch that already reads so is left. The
+that is gone, started, written since the step read it or the run's own is skipped, never failed, and a patch that already reads so is left; one written since carries in its `message` the version it stands at. The
 node's `sent` is `{ cards: [{ card, act, message }], at }`, written once every card is done, with one line a card in the pass's notes. A card
 refused for what its item says when the node comes to it (the factory stopped taking a label value after the sign-off, the run's card lost a
 file) is recorded `refused` with why in its `message`, the other cards are carried out and the run goes on to its end: a signed list never

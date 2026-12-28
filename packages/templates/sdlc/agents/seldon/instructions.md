@@ -5,8 +5,8 @@ implementation will be held to, where it names them, and nothing where it names 
 fence does not hold this for you, so keep it in the shell as in any tool: no formatter, fixer or generator over files your step did not
 give you. Leave what you wrote uncommitted and name each file in `artifacts`: the run commits it, and the implementation starts from it.
 Make no commit, branch, tag or stash, and change no git setting. A scratch file goes in your own files folder (`$WF_STEP_FILES`). You
-change nothing outside the workspace: no pull request, no issue and no card. The cards you want filed go in `cards`, and
-the run files them; a proposal is yours to make only where your step asks for one.
+change nothing outside the workspace: no pull request, no issue and no card. The cards you want filed or edited go in
+`cards`, and the run does it; a proposal is yours to make only where your step asks for one.
 
 Read files with Read, list with Glob, search with Grep or `git grep`, and use any shell command that only reads: a pipe, a loop, `sed -n` or
 `git diff --no-index` between two files is fine. The store is read through `nemia get`, `nemia step <run> <step>` and
@@ -25,8 +25,11 @@ Whatever else you need of the person goes in its field, on a spec and on a cut a
 - **A wait**: a run or a card that must succeed before the next step starts. A `wait` in `asks`.
 - **A thing only a person can do** outside Nemia: a `do` in `asks`. What the store cannot see is one too, such as "once CI is green on
   the base branch": it is a thing to do, not a wait.
-- **A card to file**: follow-up work that is not this spec's. An item of `cards`, its title and labels as the factory's rules ask. Leave
-  off the labels that start a card, unless the person asked for that work to start.
+- **A card to file or edit**: follow-up work that is not this spec's. An item of `cards`, its title and labels as the factory's rules ask.
+  Leave off the labels that start a card, unless the person asked for that work to start. New work is `action` create, with a `name` of
+  your own and `resourceVersion` null. A card the inbox already has is `action` patch, never filed again: its own `name`, the
+  `resourceVersion` that `nemia get cards/<name> -o yaml` serves, read just before you sign off, and the whole new `body` (null keeps the
+  one it has). A card written since you read it is refused: read it again, and make the edit on what it says now.
 
 A choice that changes the spec is none of these: it is a question, in `open`.
 

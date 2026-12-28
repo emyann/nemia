@@ -42,7 +42,8 @@ holds what every change needs.
   `land` program writes (`packages/templates/sdlc/carried/land.ts`); `ci`, which the `ci-watch` program writes from GitHub's `ci` context at the head that
   will be merged, refreshed or not; and `base-ci`, which the same program writes from main's own `ci` at the merge commit, so a landing that turns main red
   still fails its land step — so no step's suite reads the merged tree, and main's own `ci`
-  is the last word on it. A failing test is the check's refusal, answered in the next try. Outside a run no check
+  is the last word on it; on a merge with the tree of a head that held main, that word is the head's own `ci`, which main's run names and
+  stands on without running the jobs again (`tools/guards/stand.ts`). A failing test is the check's refusal, answered in the next try. Outside a run no check
   follows you: run the whole suite before you commit.
 - `npm run check` — Vite+'s `vp check` (`vite-plus`, pinned exactly at the root, `vite.config.ts`), the one static check: the format
   (oxfmt, `.oxfmtrc.json`), the lint (oxlint, `.oxlintrc.json`, which `vite.config.ts` hands it) and the types, in one pass, about

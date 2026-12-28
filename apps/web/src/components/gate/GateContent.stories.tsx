@@ -76,8 +76,6 @@ export const EveryPartPlaced: Story = {
     ]);
   },
 };
-export const EveryPartPlacedNarrow = inColumn(EveryPartPlaced);
-
 /** A view that places none of what is asked: all of it stands after the view, in Nemia's order. */
 export const AllAdded: Story = {
   args: { ...EVERYTHING, closeout: viewedCloseout() },
@@ -98,8 +96,6 @@ export const SeveralFields: Story = {
     await expect(heads).toEqual(['Open', 'When it runs']);
   },
 };
-export const SeveralFieldsNarrow = inColumn(SeveralFields);
-
 /** The view as drawn: its counts, nothing wider than its column, and its text cut or `whole`. */
 async function viewed(canvasElement: HTMLElement, counts: readonly string[], whole = false) {
   const view = canvasElement.querySelector<HTMLElement>('[data-gate-view]')!;

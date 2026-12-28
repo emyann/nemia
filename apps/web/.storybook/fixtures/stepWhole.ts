@@ -2,10 +2,11 @@
  * The runs the step's page is drawn from (`components/step/StepPage`): a step in each place it stands, beside the steps it takes from and
  * hands on to.
  */
+import { defaultViewOf } from 'objects';
 import type { StepCloseout } from '../../src/lib/api/tries';
 import type { RunDetail, StepView } from '../../src/lib/runView';
 import { FACTORY } from './proposals';
-import { ACCEPTED, ANSWERED, asking, budgets, gateRun } from './gate';
+import { ACCEPTED, ANSWERED, asking, budgets, gateRun, handing } from './gate';
 import { OWED, owed } from 'ui/stories/asked';
 import { KEEP } from 'ui/stories/questions';
 import { INTENT } from './closeout';
@@ -305,8 +306,23 @@ const judged = (() => {
   return { ...stepOf(CODES.checking, [tryOf(1, CODES.checking, true, null)]), checking: 'condition', checks: [check], check } satisfies StepView;
 })();
 
+/** A gate that waits on the viewer, over a closeout whose own field holds the budgets it proposes. */
+const PROPOSED = budgets(true);
+const PROPOSES = { budgets: PROPOSED.steps.map(({ step, usd, why }) => ({ step, usd, why })) };
+const ANSWERED_IN_CLOSEOUT = gateRun({
+  budgets: PROPOSED,
+  closeout: {
+    ...handing([]),
+    output: PROPOSES,
+    schema: { budgets: { type: 'array' } },
+    shapes: { budgets: 'budgets' },
+    view: { ...defaultViewOf([{ name: 'budgets', schema: { type: 'array' }, shape: 'budgets', value: PROPOSES.budgets }], []), source: 'default' },
+  } satisfies NonNullable<Parameters<typeof gateRun>[0]['closeout']>,
+});
+
 /** The step's page in each place a step stands: the run, and the step whose page it is. */
 export const PAGES = {
+  closeoutAnswers: { run: ANSWERED_IN_CLOSEOUT, step: 'design' },
   closeout: { run: lineOf([intake, design, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
   rounds: { run: lineOf([design, implementAt(3), toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
   older: { run: lineOf([design, implementAt(2), toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },

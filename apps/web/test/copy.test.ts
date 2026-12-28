@@ -5,6 +5,7 @@
 import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { COPY_REST_MS, copyAndSay, type CopySaid } from 'ui/parts';
 
@@ -160,9 +161,10 @@ describe('every place of the board that copies goes through copyAndSay', () => {
   const web = path.resolve(import.meta.dirname, '..');
   const writes = /clipboard\s*\??\.\s*writeText|execCommand\s*\(/;
   test('only useCopy.ts writes the clipboard', () => {
-    const helper = path.join(web, '../../packages/ui/src/parts/useCopy.ts');
+    const parts = path.dirname(createRequire(import.meta.url).resolve('ui/parts'));
+    const helper = path.join(parts, 'useCopy.ts');
     assert.ok(writes.test(readFileSync(helper, 'utf8')), "the pattern finds the helper's own writes");
-    const others = [...sources(path.join(web, 'src')), ...sources(path.join(web, '../../packages/ui/src/parts'))]
+    const others = [...sources(path.join(web, 'src')), ...sources(parts)]
       .filter((file) => file !== helper && writes.test(readFileSync(file, 'utf8')))
       .map((file) => path.relative(web, file));
     assert.deepEqual(others, []);

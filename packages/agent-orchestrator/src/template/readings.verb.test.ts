@@ -48,7 +48,7 @@ describe('a tree is checked once while nothing it is made from has changed', () 
     'a byte': [tree('team', [TEAM[0], file('workflows/dev/run.sh', 'fals\n')])],
     'a mode': [tree('team', [TEAM[0], file('workflows/dev/run.sh', 'true\n', 0o755)])],
     "a problem of its read, which its digest doesn't hold": [tree('team', TEAM, { problems: [{ file: 'a', message: 'is a link' }] })],
-    "the order its files are read in, which its digest doesn't hold": [tree('team', TEAM.toReversed())],
+    "the order its files are read in, which its digest doesn't hold": [tree('team', [...TEAM].reverse())],
     'the models the harnesses list': [tree('team', TEAM), { claude: [] }],
   };
   for (const [what, [other, lists]] of Object.entries(others))

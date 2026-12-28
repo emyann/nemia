@@ -4,6 +4,7 @@
  * same read. Data, never the lines a screen prints: each sentence it carries is the package's own, without a screen's label.
  */
 import { Schema } from 'effect';
+import { BranchGroup } from './run-changed.ts';
 import { RunHolding, RunWaiting, StepUsed } from './run.ts';
 import { Blocker, ServedAct } from './remedy.ts';
 import { GateChanges, GateFiles, LoadedSkill, relativePath, saidOfFile, StepAsk } from './run-step.ts';
@@ -22,22 +23,13 @@ const Change = Schema.Struct({
   }),
 });
 
-/** A workspace package, a top-level directory, or `(root)`, and what a branch changed in it (`Group`, branches.ts). */
-const Group = Schema.Struct({
-  name: Schema.String.annotate({ description: 'The workspace package, top-level directory or (root) it is.' }),
-  files: Schema.Finite.annotate({ description: 'How many files the branch changed in it.' }),
-  added: Schema.Finite.annotate({ description: 'The lines the branch added in it.' }),
-  removed: Schema.Finite.annotate({ description: 'The lines the branch removed in it.' }),
-  binary: Schema.Finite.annotate({ description: 'How many of its changed files are binary.' }),
-});
-
 /**
  * What a branch touched, and among it what an agent reads and what decides a check (`Radius`, branches.ts); `deepWorkspaces`, the base's
  * `workspaces` globs with `**`, absent where nobody read them.
  */
 const Radius = Schema.Struct({
   changes: List(Change).annotate({ description: 'Each file the branch changed, with its line counts.' }),
-  groups: List(Group).annotate({ description: 'The parts of the repository the branch touched, with what it changed in each.' }),
+  groups: List(BranchGroup).annotate({ description: 'The parts of the repository the branch touched, with what it changed in each.' }),
   agentFacing: Strings.annotate({ description: 'The changed files an agent reads.' }),
   checkAffecting: Strings.annotate({ description: 'The changed files that decide a check.' }),
   lessons: List(Change).annotate({ description: 'The changes to a file where the next agent reads, for the lesson line.' }),

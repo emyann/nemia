@@ -1,6 +1,6 @@
 /**
- * What a repository run's branches changed, as its place's `report` says it on each read (`changesOf`). Nothing is kept between reads: a
- * decision reads the place live, and an answer the place refuses or never gives is said as not known (`notKnown`), never as a branch that
+ * What a repository run's branches changed, as its place's `report` says it on each read: for a decision, with the diffs it shows
+ * (`changesOf`), and in counts alone (`branchesChanged`). Nothing is kept between reads: each reads the place live, and an answer the place refuses or never gives is said as not known (`notKnown`), never as a branch that
  * changed nothing.
  *
  * Beneath the verbs, beside `branches.store.ts`: it asks the place it is handed and reads nothing else, and `runner.ts`
@@ -10,7 +10,7 @@ import { Effect, Option, Schema } from 'effect';
 import type { ChangedFile, PlaceOutcome, PlaceRequests } from '../place/place.ts';
 import type { Place } from '../place/place.store.ts';
 import type { RepositoryRun } from '../record/record.ts';
-import { notKnown, radius, sensitivePaths, type Radius, type RadiusGlobs } from './branches.ts';
+import { NO_RADIUS, notKnown, radius, sensitivePaths, type Radius, type RadiusGlobs } from './branches.ts';
 
 /** A root `package.json`'s `workspaces`, as npm writes them: a list of globs, or an object holding them as `packages`. */
 const workspacesOf = Schema.decodeUnknownOption(
@@ -91,6 +91,56 @@ const addedText = (diff: string) =>
     .join('\n');
 
 /**
+ * One branch as a `report` read it: its commit, the commit it was measured from, its files and what it touched; or the sentence saying it is
+ * not known, `gone` where the place has no branch of the name.
+ */
+type BranchRead =
+  | {
+      readonly branch: string;
+      readonly commit: string;
+      readonly from: string;
+      readonly files: readonly ChangedFile[];
+      readonly radius: Radius;
+    }
+  | { readonly branch: string; readonly error: string; readonly gone: boolean };
+
+/**
+ * Each of `branches`, a name or a commit, read by one `report` that asks no diff: its files, grouped by the workspaces of the base's
+ * `package.json` (`workspacesIn`). Asks nothing for none.
+ */
+const branchesRead = Effect.fnUntraced(function* (place: Place, run: RepositoryRun, branches: readonly string[], globs: RadiusGlobs) {
+  if (!branches.length) return [] satisfies BranchRead[] as BranchRead[];
+  const report = yield* reportOf(place, run, { branches, atBase: ['package.json'] });
+  if ('unknown' in report)
+    return branches.map((branch) => ({ branch, error: notKnown(report.unknown), gone: false })) satisfies BranchRead[] as BranchRead[];
+  const workspaces = workspacesIn(report.atBase['package.json']);
+  return branches.map((branch) => {
+    const [files, commit, from] = [report.files[branch], report.at.tips[branch], report.at.from[branch]];
+    if (files === undefined || commit === undefined || from === undefined)
+      return { branch, error: notKnown(`the place has no branch ${branch} in ${run.repo}`), gone: true };
+    return { branch, commit, from, files, radius: radius(files, workspaces, globs) };
+  }) satisfies BranchRead[] as BranchRead[];
+});
+
+/**
+ * What each of `branches` changed, in counts, under the branch's name: read by its name, or by the tip the run recorded (`run.tips`) where
+ * the place no longer has the branch. One the place cannot read either way is not known, in the place's words.
+ * @param place The run's place, which reads the repository.
+ * @param run The repository run, whose base the branches are read against.
+ * @param branches The branches read.
+ */
+export const branchesChanged = Effect.fnUntraced(function* (place: Place, run: RepositoryRun, branches: readonly string[]) {
+  const named = yield* branchesRead(place, run, [...new Set(branches)], NO_RADIUS);
+  const tipOf = (one: BranchRead) => ('error' in one && one.gone ? run.tips?.[one.branch] : undefined);
+  const tips = named.map(tipOf).filter((tip) => tip !== undefined);
+  const kept = yield* branchesRead(place, run, [...new Set(tips)], NO_RADIUS);
+  return named.map((one) => {
+    const at = kept.find(({ branch }) => branch === tipOf(one));
+    return at === undefined || 'error' in at ? one : { ...at, branch: one.branch };
+  });
+});
+
+/**
  * What each of `branches` changed against the run's base, read from `place`:
  * once for the files each changed and the base's `package.json`, whose `workspaces` group them (`workspacesIn`), then once for the diffs
  * of the files `sensitive` names and of the notes each added. A branch the place has not is not known,
@@ -108,21 +158,17 @@ export const changesOf = Effect.fnUntraced(function* (
   globs: RadiusGlobs,
   sensitive: readonly string[] = globs.checkAffecting,
 ) {
-  const asked = [...new Set(branches)];
-  if (!asked.length) return [] satisfies BranchChanges[];
-  const first = yield* reportOf(place, run, { branches: asked, atBase: ['package.json'] });
-  const workspaces = 'unknown' in first ? [] : workspacesIn(first.atBase['package.json']);
-  const read = asked.map((branch) => {
-    const files = 'unknown' in first ? undefined : first.files[branch];
-    const said = 'unknown' in first ? first.unknown : `the place has no branch ${branch} in ${run.repo}`;
-    return { branch, files, radius: files ? radius(files, workspaces, globs) : { error: notKnown(said) } };
-  });
+  const read = yield* branchesRead(place, run, [...new Set(branches)], globs);
   const wanted = (files: readonly ChangedFile[]) => [...sensitivePaths(files, sensitive), ...notesIn(files)];
-  const diffOf = [...new Set(read.flatMap(({ files }) => (files ? wanted(files) : [])))];
-  const readable = read.filter(({ files }) => files).map(({ branch }) => branch);
+  const diffOf = [...new Set(read.flatMap((one) => ('error' in one ? [] : wanted(one.files))))];
+  const readable = read.filter((one) => !('error' in one)).map(({ branch }) => branch);
   const second = diffOf.length ? yield* reportOf(place, run, { branches: readable, diffOf }) : undefined;
-  return read.map(({ branch, files, radius: r }) => {
-    if (!files) return { branch, radius: r, inFull: r as { error: string }, notes: r as { error: string } };
+  return read.map((one) => {
+    if ('error' in one) {
+      const unknown = { error: one.error };
+      return { branch: one.branch, radius: unknown, inFull: unknown, notes: unknown } satisfies BranchChanges;
+    }
+    const { branch, files, radius: r } = one;
     const diffOfPath = (p: string) => {
       if (!second) return { error: notKnown(`the place was asked no diff of ${p} on ${branch}`) };
       if ('unknown' in second) return { error: notKnown(second.unknown) };

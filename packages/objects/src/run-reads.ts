@@ -1,11 +1,12 @@
 /**
  * What the run object's reads answer beside the run itself (`RunsGroup`, run-api.ts): the lines a person types about it
- * (`RunLines`), where its time went (`RunTimeline`), what
+ * (`RunLines`), where its time went (`RunTimeline`), what it changed (`RunChanged`), what
  * a run started with it as context would be handed (`Concluded`), its record as `nemia record` prints it (`RunRecord`), and what
  * `nemia get runs` lists (`RunsListed`). The last two are the orchestrator's own reads, said here as the JSON objects they are: a client of
  * them prints them as the orchestrator does, until each is a `Table` of its list (`table.ts`).
  */
 import { Schema } from 'effect';
+import { RunChanged } from './run-changed.ts';
 import { RunTimeline } from './run-timeline.ts';
 
 /** A step's lines beside its controls: its approval at its gate, a try in its session, and words said to it. */
@@ -67,8 +68,8 @@ export const RunRecord = Schema.Record(Schema.String, Schema.Unknown).annotate({
 export type RunRecord = typeof RunRecord.Type;
 
 /** The parts of the run record read (`GET /api/runs/:name/record?include=`): the record, the lines kept beside it, what it
-concludes and where its time went. */
-export const RECORD_PARTS = ['record', 'lines', 'concluded', 'timeline'] as const;
+concludes, where its time went and what it changed. */
+export const RECORD_PARTS = ['record', 'lines', 'concluded', 'timeline', 'changed'] as const;
 
 /** What `GET /api/runs/:name/record` answers: each part asked, and none other. */
 export const RunRecordRead = Schema.Struct({
@@ -81,6 +82,11 @@ export const RunRecordRead = Schema.Struct({
   concluded: Schema.optionalKey(Concluded.annotate({ description: 'What a run started with this one as context would be handed of it.' })),
   timeline: Schema.optionalKey(
     RunTimeline.annotate({ description: "Where the run's time went: its rounds, the run in total, its slot wait and each step's tries." }),
+  ),
+  changed: Schema.optionalKey(
+    RunChanged.annotate({
+      description: 'What the run changed, before it is merged and after: the files, lines and groups of each branch of its result.',
+    }),
   ),
 }).annotate({ identifier: 'RunRecordRead' });
 export type RunRecordRead = typeof RunRecordRead.Type;

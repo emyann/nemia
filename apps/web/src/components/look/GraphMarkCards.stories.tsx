@@ -3,7 +3,8 @@ import { expect } from 'storybook/test';
 import type { RunView } from '@/lib/api/judged';
 import type { MarkSize } from '../../../contracts/graph-mark.contract';
 import { GraphMark, type GraphRun } from './GraphMark';
-import { CODES, ON_CARD } from './stories.fixture';
+import { CODES } from './stories.fixture';
+import { ON_CARD } from 'ui/stories/grounds';
 
 /**
  * GraphMark's card node by how many cards it filed, a row each: not reached, none, 1 and 12. One story a size, and one where the node

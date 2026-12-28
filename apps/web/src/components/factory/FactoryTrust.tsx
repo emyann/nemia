@@ -9,7 +9,7 @@ import { CutPress, CopyButton } from '@/components/look';
 import { Button } from 'ui/ds';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import type { Factory } from '@/lib/api/factories';
-import { edged, ink } from '@/lib/meaning';
+import { edged, ink } from 'ui/facts/meaning';
 
 /** The caution for `factory`, marked `data-untrusted` with the factory's name, with the presses that answer it where given. */
 export function FactoryTrust({

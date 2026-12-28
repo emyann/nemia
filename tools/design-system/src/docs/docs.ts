@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { OWN, SRC, writeIn } from '../paths.ts';
+import { OWN, REPO, writeIn } from '../paths.ts';
 import type { BoardCard } from '../bundle/entry.ts';
 import type { KitCard } from '../kit/cards.ts';
 import { GROUPS } from '../stories/stories.ts';
@@ -65,24 +65,26 @@ const propsIn = (types: string, name: string) => {
 /** The source a board card's component is declared in, if it has one. */
 const sourceOf = (card: BoardCard) => {
   if (!card.from) return null;
-  if (card.from !== 'components/look/index.ts') return path.join(SRC, card.from);
+  if (!card.door) return path.join(REPO, card.from);
   return (
-    ['.tsx', '.ts'].map((ext) => path.join(SRC, 'components', 'look', `${card.base}${ext}`)).find((file) => fs.existsSync(file)) ?? null
+    ['.tsx', '.ts']
+      .map((ext) => path.join(REPO, path.dirname(card.from ?? ''), `${card.base}${ext}`))
+      .find((file) => fs.existsSync(file)) ?? null
   );
 };
 
 /** What a board card's README says one supplies. */
 const supplyOf = (card: Told, types: string) => {
   if (!card.component)
-    return `No component is named \`${card.name}\`: the card shows what the board's stories of that name draw (\`apps/web/src/${path.relative(SRC, card.file)}\`). Build it from the parts its states show.`;
+    return `No component is named \`${card.name}\`: the card shows what the board's stories of that name draw (\`${path.relative(REPO, card.file)}\`). Build it from the parts its states show.`;
   const props = propsIn(types, card.name);
   const said = props.length
     ? `Its props: ${props.map((prop) => `\`${prop}\``).join(', ')} (\`components/index.d.ts\` says each).`
     : 'It takes no prop of its own.';
   const part =
-    card.group === 'Look'
+    card.group === 'Look' || card.door
       ? ''
-      : ` It is a part of the board (\`apps/web/src/${card.from}\`), not a general component: it reads the board's own shapes.`;
+      : ` It is a part of the board (\`${card.from}\`), not a general component: it reads the board's own shapes.`;
   return `${said} Take it as \`Nemia.${card.name}\`, inside \`Nemia.NemiaRoot\`, which gives it a router, a query client and the look's ground.${part}`;
 };
 

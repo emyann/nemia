@@ -2,7 +2,7 @@ import { Children } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { Run } from 'objects';
-import { Reading, ReadingLines, Instant } from '@/components/look';
+import { Reading, ReadingLines, Instant } from 'ui/parts';
 import { Body, Skeleton, Title } from 'ui/ds';
 import { ReadRefusal } from '@/lib/api/read';
 import { runObjectQuery } from '@/lib/api/run';

@@ -13,7 +13,7 @@ import { sessionStandIn } from '@/lib/sessionStand';
 import { chipHolding, chipShown, chipSought, inChipsOf, nodeChipsOf, outChipsOf, stepTitleOf, type InChip } from '@/lib/stepChips';
 import { newsOf } from '@/lib/stepNews';
 import { stepPartOf, type StepPartModel } from '@/lib/stepPart';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import { useUnchecked } from '@/lib/useUnchecked';
 import { gateCounts } from '../../gate/GateHeld';
 import type { PlateChip } from './WholePlate';

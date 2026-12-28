@@ -2,7 +2,8 @@
  * What this package's source may not hold, so that a surface with no Vite, no router and no board draws it, a server page included: a
  * router, a query client or the api's client; `import.meta`; the board's `@/`; and, in a file with no `"use client"`, a hook called, a
  * context made, or a function of the file given to a handler prop. A handler passed through from the file's own props is let through:
- * the page that draws the part decides it. The kit's scripts (`.mjs`) run in Node alone and are not read.
+ * the page that draws the part decides it. A story is held to the imports and not to the directive: Storybook alone runs it, in a browser.
+ * The kit's scripts (`.mjs`) run in Node alone and are not read.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -45,7 +46,8 @@ function breaks(file: string, text: string) {
   if (API_CLIENT.test(withoutComments(text))) out.push("imports the api's client");
   const first = source.statements[0];
   const client =
-    first !== undefined && isExpressionStatement(first) && isStringLiteral(first.expression) && first.expression.text === 'use client';
+    file.endsWith('.stories.tsx') ||
+    (first !== undefined && isExpressionStatement(first) && isStringLiteral(first.expression) && first.expression.text === 'use client');
   const own = new Set<string>();
   const declare = (node: Node) => {
     if (isFunctionDeclaration(node) && node.name) own.add(node.name.text);
@@ -95,7 +97,12 @@ test('REFUSED: with no directive, a hook, a context and a handler of the file; w
   assert.deepEqual(breaks('src/x.tsx', 'export const X = ({ onClose }) => <View onClose={onClose} onPress={undefined} />;'), []);
 });
 
-test('no file of the package holds any of them, the kit read whole', () => {
+test('REFUSED: a story that takes the router; let through: its own state with no directive', () => {
+  assert.equal(breaks('src/parts/X.stories.tsx', "import { Link } from '@tanstack/react-router';").length, 1);
+  assert.deepEqual(breaks('src/parts/X.stories.tsx', "import { useState } from 'react';\nexport const X = () => useState(0)[0];"), []);
+});
+
+test('no file of the package holds any of them, the kit and the parts read whole', () => {
   const files = fs
     .readdirSync(path.join(home, 'src'), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
@@ -103,6 +110,10 @@ test('no file of the package holds any of them, the kit read whole', () => {
   assert.ok(
     files.some((file) => file.endsWith('DialogContent.tsx')),
     'the scan reads the kit',
+  );
+  assert.ok(
+    files.some((file) => file.endsWith('Questions.tsx')),
+    'and the parts',
   );
   assert.deepEqual(
     files.flatMap((file) => breaks(file, fs.readFileSync(file, 'utf8')).map((what) => `${path.relative(home, file)} ${what}`)),

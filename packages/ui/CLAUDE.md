@@ -2,7 +2,8 @@
 
 `packages/ui` (npm name `ui`) holds the design system kit, the theme made from `DESIGN.md`, and the colours beside it. The board imports
 it, and the Design System artifact reads it; the api, the client, the orchestrator and the runtime never do (`docs/architecture.md`,
-*The layers*). The board's own look, `apps/web/src/components/look`, stays the board's.
+*The layers*). Nemia's own parts are here when they reach more than one surface; the rest of the board's look,
+`apps/web/src/components/look`, stays the board's (`apps/web/CLAUDE.md`, *The ladder*).
 
 ## The kit
 
@@ -20,6 +21,21 @@ it, and the Design System artifact reads it; the api, the client, the orchestrat
   Material says) and `ds-update` (taking a release). The project they speak of is this folder: their `DESIGN.md`, `theme/` and
   `components.json` are the ones here, and their `<kit>` is `packages/ui/src/ds`. `ds-spec`'s command is
   `node packages/ui/.claude/skills/ds-spec/md3.mjs <command>`, typed whole and alone.
+
+## The parts
+
+- `src/parts` holds the parts of a closeout's view (`Questions`, `Budgets`, `Changes`, `Asks`, `Files`, `Values`, and `ViewNode`, which picks
+  one by a node's type) and what they are drawn with; `src/facts` the pure functions they read, those a contract proves under
+  `contracts/`. A new part is exported from `src/parts/index.ts`, its only door.
+- **A part is told facts, never where it stands.** It takes a `ViewContext` (`src/facts/viewContext.ts`): how the view stands, what the
+  viewer may do, the data it reads with what they answered so far, and `does`, what writes each answer. Null in `does` is read only,
+  whatever `may` says, so one part reads and answers and there is no second one for a gate.
+- **What needs a router or an api is lent**, as a component in `lends`: a link to a run or a card, the text of a file, a tick. Null draws
+  the simpler thing: words, a link to the file, no box. The board's are `apps/web/src/components/closeout/viewLends.tsx`.
+- `WholeView` draws a view from plain data (`ViewPlain`), which passes through JSON; `test/server-page.boundary.test.ts` holds it.
+- **A story stands beside its part**, titled `Run/` or `Look/`, and draws from `stories/`, which only stories and tests import. The board's
+  Storybook runs it: from `apps/web`, `npm run stories -- ../../packages/ui/src/parts/<file>.stories.tsx`, and its approved picture is in
+  `apps/web/test/approved`.
 
 ## The theme
 

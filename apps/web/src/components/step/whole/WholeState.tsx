@@ -3,7 +3,7 @@
  * message it is served with, what it waits on, its note, a closeout that does not read as it came, and the files it left so far. Every word
  * is the step's own; nothing of it to say, it draws nothing.
  */
-import { FileChips } from '@/components/run/Artifacts';
+import { FileChips } from '@/components/run/HandedOn';
 import { Body } from 'ui/ds';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { newsOf, sentenceOf, standOf } from '@/lib/stepNews';

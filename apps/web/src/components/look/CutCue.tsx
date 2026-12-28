@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { cn } from '@/lib/utils';
 import { CutFrame, type FrameHue } from './CutFrame';
 import { Label } from 'ui/ds';

@@ -12,8 +12,9 @@ import { StepInspector } from './StepInspector';
 import { useAnswered } from './useAnswered';
 import { StateTag } from './part/PartHead';
 import { headOf } from '@/lib/stepPart';
-import { useNow } from '@/lib/useNow';
-import { Reading, ReadingLines, ReadTrouble, RunGone, Unread } from '@/components/look';
+import { useNow } from 'ui/parts';
+import { Reading, ReadingLines } from 'ui/parts';
+import { ReadTrouble, RunGone, Unread } from '@/components/look';
 import { Skeleton } from 'ui/ds';
 
 /**

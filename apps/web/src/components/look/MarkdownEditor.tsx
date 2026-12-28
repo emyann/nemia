@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Reading } from './Reading';
+import { Reading } from 'ui/parts';
 import { Skeleton } from 'ui/ds';
 
 import type { MarkdownEditorProps } from './MarkdownEditorView';

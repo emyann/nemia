@@ -8,7 +8,7 @@ import { storeQuery } from '../../lib/api/store.ts';
 import { type WorkflowRow } from '../../lib/api/workflows.ts';
 import { fromWord, type ListPlace } from '../../lib/factories';
 import { repoName } from '../../lib/factory';
-import { container } from '../../lib/meaning';
+import { container } from 'ui/facts/meaning';
 
 /** Where a workflow is read from, read in `factory` (`fromWord`): the user library, this repository's, or the factory's. */
 export function FromBadge({ from, factory }: { from: WorkflowRow['from']; factory?: string }) {

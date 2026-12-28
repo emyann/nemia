@@ -3,12 +3,12 @@ import { byHandWords, type ConditionByHand } from 'objects';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Tag } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
 import { firstSentence } from '@/lib/failedCheck';
-import type { Hue } from '@/lib/meaning';
+import type { Hue } from 'ui/facts/meaning';
 import { unlinked } from '@/lib/waitLine';
 import type { WaitLine, WaitTone } from '../../../contracts/wait-line.contract.ts';
-import { CopyId } from './CopyId';
+import { CopyId } from 'ui/parts';
 import { MeaningTag } from './MeaningTag';
-import { TEXT_LINK } from './TextLink';
+import { TEXT_LINK } from 'ui/parts';
 
 /** The hue of each tone a written condition's tag takes: undecided and met at rest, since nothing of ours runs for either, and refused. */
 const HUES: Record<Exclude<WaitTone, 'unwritten'>, Hue> = { undecided: 'sage', good: 'sage', bad: 'failure' };

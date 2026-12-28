@@ -7,7 +7,7 @@ import type { RunDetail } from '@/lib/runView';
 import type { StepPartModel } from '@/lib/stepPart';
 import { stepAnchor } from '@/lib/asks';
 import { RouteLink, Fold } from '@/components/look';
-import { Markdown } from '../../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 import { LINK } from '../StepFacts';
 import { packetWords } from '../PacketChip';
 import { Body, Label } from 'ui/ds';

@@ -5,7 +5,7 @@
  */
 import type { LaneFacts, LaneSays, NodeFigure } from '../../contracts/lane-says.contract.ts';
 import type { GraphEdge } from './api/graph.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 
 /** A lane between two nodes of a graph: its ends and what it is read by (`LaneFacts`). */
 type Lane = { from: string; to: string } & LaneFacts;

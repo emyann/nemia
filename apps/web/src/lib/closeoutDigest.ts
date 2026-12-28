@@ -1,11 +1,10 @@
 /**
  * What a step's closeout is said as, read from its declared fields alone and never from the step's name: its digest (`digestOf`),
- * proved by apps/web/contracts/closeout-digest.contract.ts, and the two readings of a field and of
- * a name the verifier does not read (`digestFieldOf`, `partTitle`), which the rows of test/closeout-digest.test.ts hold.
+ * proved by apps/web/contracts/closeout-digest.contract.ts, and the reading of a field the
+ * verifier does not read (`digestFieldOf`), which the rows of test/closeout-digest.test.ts hold.
  */
 import type { DigestField, DigestOf } from '../../contracts/closeout-digest.contract.ts';
 import { holdsNothing, type FieldWidget } from 'objects';
-import { reasonWords } from './waitLine.ts';
 
 /** Whether a field holds something: given, and not empty. */
 const holds = (f: DigestField) => f.given && !f.empty;
@@ -40,12 +39,3 @@ export const digestFieldOf = (field: { name: string; widget: FieldWidget; given:
     text: typeof field.value === 'string' ? field.value : null,
     count: Array.isArray(field.value) ? field.value.length : null,
   }) satisfies DigestField;
-
-/**
- * A field's name as a part's title: its words in sentence case, as `workedOut` reads "Worked out".
- * @param name The field's name.
- */
-export function partTitle(name: string) {
-  const words = reasonWords(name);
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}

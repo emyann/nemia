@@ -14,7 +14,8 @@ import {
   type UpgradesRead,
   type VersionAnswer,
 } from 'objects';
-import { CutFrame, CutPress, Pending, Reading, ReadingLines, type FrameHue, PendingButton, Instant } from '@/components/look';
+import { CutFrame, CutPress, type FrameHue, PendingButton } from '@/components/look';
+import { Pending, Reading, ReadingLines, Instant } from 'ui/parts';
 import { FollowedFix } from '@/components/setup/FollowedFix';
 import { ReadinessList } from '@/components/setup/ReadinessList';
 import { Button } from 'ui/ds';
@@ -23,7 +24,7 @@ import { readinessQuery, startFix } from '@/lib/api/readiness';
 import { startUpgrade, upgradesQuery } from '@/lib/api/upgrades';
 import { versionQuery } from '@/lib/api/version';
 import { versionWords } from '@/lib/footer';
-import { container, ringed } from '@/lib/meaning';
+import { container, ringed } from 'ui/facts/meaning';
 import { atWork, offersReadOf, releaseWord, upgradeOffers, type UpgradeOffers } from '@/lib/upgrade';
 import { useUpgradeFollow } from '@/lib/useUpgradeFollow';
 import { queuedSaid } from '@/lib/queued';

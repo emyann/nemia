@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { onceDrawn, tipOf } from '../../../.storybook/play';
+import { onceDrawn, tipOf } from 'ui/stories/play';
 import { statsOverviewWeek } from '../../../.storybook/fixtures/stats';
 import { cardsOf, NumberCard } from './StatsShared';
 

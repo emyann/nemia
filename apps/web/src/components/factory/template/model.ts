@@ -4,7 +4,7 @@
  * the template calls it.
  */
 import type { AgentList, ProgramList, SkillList, Template, TemplateFiles, WorkflowList } from 'objects';
-import type { GlyphName } from '@/components/look';
+import type { GlyphName } from 'ui/parts';
 import type { Factory } from '@/lib/api/factories';
 import { itemsOf, outlineOf } from '@/lib/outline';
 import { hiresOf, type HireRead, type HireRow, type SettingRead } from '@/lib/template-inspector/templateInspector';

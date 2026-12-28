@@ -2,7 +2,7 @@ import { ArrowUpDown, LayoutGrid, List } from 'lucide-react';
 import { Chip, ChipGroup } from 'ui/ds';
 import { CLOSED_PHASES, OPEN_PHASES, PHASE_WORDS, type InboxView } from '@/lib/inbox';
 import type { InboxPage } from '@/lib/api/inbox';
-import { Choice, ChoiceGroup, RollingCount } from '@/components/look';
+import { Choice, ChoiceGroup, RollingCount } from 'ui/parts';
 import { InboxSearch } from './InboxSearch';
 
 /** How the page lays its cards out: as a grid of frames or a list of rows. */

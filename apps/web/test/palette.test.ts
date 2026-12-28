@@ -1,6 +1,6 @@
 /**
  * The board's source names no colour of Tailwind's palette and writes no raw colour (a hex, `rgb()`, `oklch()` and their kin) outside a
- * comment: a ground, an outline or an ink reads a role of the theme, and a hue one of the look's four meanings (`src/lib/meaning.ts`,
+ * comment: a ground, an outline or an ink reads a role of the theme, and a hue one of the look's four meanings (`ui/facts/meaning`,
  * `packages/ui/styles/meanings.css`), so one class serves both schemes. The stylesheets the package `ui` writes by hand are read with the
  * board's own; the few raw colours no role gives are `KEPT`, each in its file alone, with its reason.
  */
@@ -201,7 +201,7 @@ export function thirdHue(kept: Kept[] = KEPT) {
 }
 
 /** The files that may name a for-and-against tint: the stylesheet that writes it, and the look's two parts that draw it. */
-const TINTED = [MEANINGS, 'src/components/look/Diff.tsx', 'src/components/look/ForAgainst.tsx'];
+const TINTED = [MEANINGS, '../../packages/ui/src/parts/Diff.tsx', 'src/components/look/ForAgainst.tsx'];
 
 /**
  * Every file of `root`'s `src` or `ui`'s stylesheets that names a diff's tint (`--diff-*`, or a class `*-diff-added*`, `*-diff-removed*`)
@@ -279,7 +279,7 @@ test("the board's source names no palette colour: a role of the theme, or a mean
   assert.deepEqual(
     paletteIn(WEB),
     [],
-    'give each a role of the theme (bg-surface-container-low, border-outline, text-on-surface-variant) or a form of src/lib/meaning.ts, whose roles packages/ui/styles/meanings.css writes',
+    'give each a role of the theme (bg-surface-container-low, border-outline, text-on-surface-variant) or a form of packages/ui/src/facts/meaning.ts, whose roles packages/ui/styles/meanings.css writes',
   );
 });
 
@@ -391,7 +391,7 @@ test("the board's source writes no raw colour: a role of the theme, or a colour 
   assert.deepEqual(
     rawIn(WEB),
     [],
-    "give each a role of the theme (bg-surface-container-low, border-outline), a meaning's form of src/lib/meaning.ts, or paint for an SVG",
+    "give each a role of the theme (bg-surface-container-low, border-outline), a meaning's form of packages/ui/src/facts/meaning.ts, or paint for an SVG",
   );
 });
 
@@ -406,7 +406,7 @@ test("REFUSED: a diff's tint of a third hue is named, the twelve of the board ar
 test("REFUSED: a for-and-against tint named outside the look's Diff and ForAgainst parts is named, the stylesheet and the parts spared", () => {
   const root = boardOf({
     [MEANINGS]: ':root { --diff-added: #0f2c1c; }\n',
-    'src/components/look/Diff.tsx': '<a className="bg-diff-added text-diff-removed-mark">\n',
+    '../../packages/ui/src/parts/Diff.tsx': '<a className="bg-diff-added text-diff-removed-mark">\n',
     'src/components/look/ForAgainst.tsx': '<a className="text-diff-added-mark">\n',
     'src/components/run/X.tsx': '<a className="bg-diff-added">\n',
     'src/lib/y.ts': "export const a = 'var(--diff-removed)';\n",
@@ -419,6 +419,6 @@ test("a for-and-against tint is named in the stylesheet and the look's Diff and 
   assert.deepEqual(
     tintsOutside(WEB),
     [],
-    "draw it through the look's DiffLines, DiffCount or DiffBar (src/components/look/Diff.tsx), or its FenceCount or FigureMove (src/components/look/ForAgainst.tsx)",
+    "draw it through the look's DiffLines, DiffCount or DiffBar (ui/parts), or its FenceCount or FigureMove (src/components/look/ForAgainst.tsx)",
   );
 });

@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Body, Button } from 'ui/ds';
-import { FileView, Glyph, PendingSwitch, TrustTag } from '@/components/look';
+import { FileView, PendingSwitch, TrustTag } from '@/components/look';
+import { Glyph } from 'ui/parts';
 import { Instructions } from './AgentFile';
 import { DefinitionTrail, AgentLink, SkillRefused, SkillSourceBadge } from './AgentParts';
 import { LibraryUse } from './LibraryUse';

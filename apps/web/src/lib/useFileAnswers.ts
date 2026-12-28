@@ -1,8 +1,8 @@
 /**
- * What a person has answered of the files a gate asks about, kept until its press sends it (`lib/gateOwed.ts` decides, this holds).
+ * What a person has answered of the files a gate asks about, kept until its press sends it (`ui/facts/gateOwed` decides, this holds).
  */
 import { useState } from 'react';
-import { answersStanding, draftOf, type FileAnswers, filesBody, filesLeft, filesPress, filesSent } from './gateOwed';
+import { answersStanding, draftOf, type FileAnswers, filesBody, filesLeft, filesPress, filesSent } from 'ui/facts/gateOwed';
 import type { StepView } from './runView';
 import { useMayAnswer } from './useMayAnswer';
 

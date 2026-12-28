@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { binds, puts, roleHandlers, RoleLine, type RoleArgs, user } from '../../../.storybook/gateRole';
-import { holding } from '../../../.storybook/held';
-import { phone } from '../../../.storybook/phone';
-import { grown, settled } from '../../../.storybook/play';
+import { holding } from 'ui/stories/held';
+import { phone } from 'ui/stories/phone';
+import { grown, settled } from 'ui/stories/play';
 
 /**
  * What Hand on opens at a gate that names a role: the plate grown out of the press, with who the role was handed to, each with Take back,

@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ReactNode } from 'react';
 import { expect, fireEvent, waitFor, within } from 'storybook/test';
-import { atRest, tabStops, tabTo } from '../../../.storybook/play';
+import { atRest, tabStops, tabTo } from 'ui/stories/play';
 import { TextField } from 'ui/ds';
 import { CutButton, CutPress } from './CutButton';
-import { ON_CARD } from './stories.fixture';
+import { ON_CARD } from 'ui/stories/grounds';
 
 /**
  * The look's filled button with two cut corners: a link to a route, quiet, a quiet one beside a filled one, a button that is pressed, a

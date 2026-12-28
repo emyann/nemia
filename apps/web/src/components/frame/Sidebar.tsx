@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { PlusIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { AtWorkSign, CountBadge, FactoryMark, Glyph, RollingCount } from '@/components/look';
+import { AtWorkSign, CountBadge, FactoryMark } from '@/components/look';
+import { Glyph, RollingCount } from 'ui/parts';
 import { Avatar, Body, Button, IconButton, Label, Link, ListItem, Menu, NavigationDrawer, Title, Tooltip, TooltipTrigger } from 'ui/ds';
 import { factoryInboxQuery } from '@/lib/api/inbox';
 import { nemiaQuery } from '@/lib/api/nemia';

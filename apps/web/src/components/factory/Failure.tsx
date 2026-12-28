@@ -1,7 +1,7 @@
 /** A refusal or a file that does not read, in the api's words: monospace, wrapped whole, in the failure hue, announced aloud. */
 import type { ComponentProps } from 'react';
 import { Body } from 'ui/ds';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 
 /** The api's words, marked by the `data-*` attribute the caller gives it. */
 export function Failure({ className = '', ...props }: ComponentProps<typeof Body>) {

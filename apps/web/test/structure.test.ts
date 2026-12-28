@@ -3,7 +3,7 @@
  * package but the objects' one entry, `objects`, the shapes of what the api serves, and no path into them; no node built-in, and no
  * relative path that leaves `apps/web` (`importBreaks`); the lint block for `apps/web/src` in
  * `.oxlintrc.json` refuses the same packages as they are typed. Only `lib/useFeed.ts` and `lib/useStepTranscript.ts` open an
- * `EventSource`, the api's two streams (`eventSourceBreaks`), and only `components/markdown/Markdown.tsx` imports a markdown renderer
+ * `EventSource`, the api's two streams (`eventSourceBreaks`), and only `ui`'s `parts/Markdown.tsx` imports a markdown renderer
  * (`rendererBreaks`). Its reads go through `lib/api/objects.ts` (`clientBreaks`, `api-files.test.ts`).
  *
  * No page asks for the whole list of the runs to draw itself: no file the root route or any route reaches names a read of every run
@@ -58,6 +58,7 @@ import {
 import type { Node } from 'tsrs/ast';
 import { parsed } from 'test-kit/compiler';
 import { KINDS } from 'objects';
+import { boardSources } from './ours.ts';
 import {
   ASKING,
   CARD_WORDS,
@@ -86,7 +87,7 @@ const STREAMS = [
 ];
 
 /** The one file that renders markdown: every surface that shows a text written in markdown draws it through its `Markdown`. */
-const RENDERER = 'src/components/markdown/Markdown.tsx';
+const RENDERER = '../../packages/ui/src/parts/Markdown.tsx';
 
 /** A markdown renderer or a plugin of one: react-markdown, a remark or rehype plugin, Streamdown, marked. */
 const MARKDOWN_MODULE = /^(?:react-markdown|streamdown|marked|remark(?:-[\w-]+)?|rehype(?:-[\w-]+)?)(?:\/|$)/;
@@ -162,6 +163,14 @@ const sourceTexts = () =>
       .map((f) => [f, fs.readFileSync(path.join(WEB, f), 'utf8')]),
   ) satisfies Map<string, string>;
 
+/** Every `.ts` and `.tsx` of the parts and the facts `ui` holds, by its path from `apps/web`, with its text. */
+const partTexts = () =>
+  new Map(
+    boardSources(WEB)
+      .filter((file) => /^\.\..*\.tsx?$/.test(file))
+      .map((file) => [file, fs.readFileSync(path.join(WEB, file), 'utf8')]),
+  );
+
 /** Every module a piece of source names outside its comment lines: imports and re-exports, type-only included, `import()`, `require()`. */
 const importsIn = (text: string) => specifiersIn(withoutComments(text), { calls: ['import', 'require'] }) satisfies string[];
 
@@ -179,7 +188,10 @@ const OBJECTS = 'objects';
 /**
  * What the board imports of `ui`, the package of the kit and the theme: its entries, the stylesheet's being the stylesheet's own to name.
  */
-const UI_ENTRY = /^ui\/ds(?:\/(?:utils|icons|components\/[^/]+))?$/;
+const UI_ENTRY = /^ui\/(?:ds(?:\/(?:utils|icons|components\/[^/]+))?|parts|facts\/.+)$/;
+
+/** What a story imports of `ui` besides: the plays and the held answers every story shares, which no built page holds. */
+const UI_STORIES = /^ui\/stories\/[^/]+$/;
 
 /**
  * Each import of the board's source that reaches past the api — a workspace package, a node built-in, a path out of `apps/web` — or
@@ -193,8 +205,10 @@ function importBreaks(texts: ReadonlyMap<string, string>) {
         out.push(`${file} imports ${mod}, a workspace package: the board reaches the api over HTTP alone`);
       else if (mod.startsWith(`${OBJECTS}/`))
         out.push(`${file} imports ${mod}, a path into ${OBJECTS}: import what it names from its entry, '${OBJECTS}'`);
-      else if (/^ui(?:\/|$)/.test(mod) && !UI_ENTRY.test(mod))
-        out.push(`${file} imports ${mod}, no entry of ui: import it from 'ui/ds', its utils, its icons or one of its components`);
+      else if (/^ui(?:\/|$)/.test(mod) && !UI_ENTRY.test(mod) && !(file.endsWith('.stories.tsx') && UI_STORIES.test(mod)))
+        out.push(
+          `${file} imports ${mod}, no entry of ui: import it from 'ui/ds', its utils, its icons or one of its components, from 'ui/parts', or from one of 'ui/facts'`,
+        );
       else if (mod.startsWith('node:') || builtinModules.includes(mod))
         out.push(`${file} imports ${mod}, a node built-in: the board runs in a browser, and asks the api for what node knows`);
       else if (leavesWeb(file, mod)) out.push(`${file} imports ${mod}, a path out of apps/web: the board reaches the api over HTTP alone`);
@@ -589,7 +603,7 @@ test('REFUSED: a needs-human comparison planted in the board; one named in a com
 });
 
 test(`only ${RENDERER} imports a markdown renderer, and it does`, () => {
-  const texts = sourceTexts();
+  const texts = new Map([...sourceTexts(), ...partTexts()]);
   assert.deepEqual(rendererBreaks(texts), []);
   assert.ok(
     importsIn(texts.get(RENDERER)!).some((mod) => MARKDOWN_MODULE.test(mod)),
@@ -600,14 +614,14 @@ test(`only ${RENDERER} imports a markdown renderer, and it does`, () => {
 test('REFUSED: a second markdown renderer, or a plugin of one, imported outside the one renderer', () => {
   const planted = (text: string) => rendererBreaks(new Map([...sourceTexts(), ['src/x.tsx', text]])) satisfies string[];
   assert.deepEqual(planted("import { Streamdown } from 'streamdown';\n"), [
-    'src/x.tsx imports streamdown: the board renders markdown in src/components/markdown/Markdown.tsx alone, so draw the text with its Markdown',
+    'src/x.tsx imports streamdown: the board renders markdown in ../../packages/ui/src/parts/Markdown.tsx alone, so draw the text with its Markdown',
   ]);
   assert.deepEqual(planted("import ReactMarkdown from 'react-markdown';\n"), [
-    'src/x.tsx imports react-markdown: the board renders markdown in src/components/markdown/Markdown.tsx alone, so draw the text with its Markdown',
+    'src/x.tsx imports react-markdown: the board renders markdown in ../../packages/ui/src/parts/Markdown.tsx alone, so draw the text with its Markdown',
   ]);
   for (const mod of ['marked', 'remark-gfm', 'rehype-raw', 'rehype-sanitize/lib'])
     assert.match(planted(`import x from '${mod}';\n`).join('\n'), new RegExp(`^src/x\\.tsx imports ${mod}:`), mod);
-  for (const mod of ['./Markdown', '@/components/markdown/Markdown', 'remarks'])
+  for (const mod of ['./Markdown', 'ui/parts', 'remarks'])
     assert.deepEqual(planted(`import x from '${mod}';\n`), [], `${mod} is let through`);
 });
 

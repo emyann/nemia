@@ -5,17 +5,18 @@
  * a step asks in (`Asks`), `Use recommended` (`RecommendButton`) and a try just asked for (`AskedRow`).
  */
 import { useId, useState } from 'react';
-import type { Question } from '../../lib/api/tries.ts';
+import type { Question } from 'ui/facts/closeoutParts';
 import { askedSaid, type Answer } from '../../lib/asks';
 import { OFFERS } from '../../lib/words';
-import { answersFrom, recommendedDraft, recommendedOf, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
+import { answersFrom, recommendedDraft, recommendedOf, unanswered, type Draft } from 'ui/facts/question-draft/questionDraft';
 import { formContextOf } from '../../lib/viewContext';
 import { ANSWER_MODES, type AnswerMode, MODES, useAsk } from './Ask';
-import { Markdown } from '../markdown/Markdown';
-import type { Frozen } from '../../lib/frozen';
+import { Markdown } from 'ui/parts';
+import type { Frozen } from 'ui/facts/frozen';
 import { Body, Button, Radio, RadioGroup, TextField } from 'ui/ds';
-import { Questions } from '@/components/catalog';
-import { PendingButton, Refusal } from '@/components/look';
+import { Questions } from 'ui/parts';
+import { PendingButton } from '@/components/look';
+import { Refusal } from 'ui/parts';
 
 /**
  * A question a step asks, as its agent wrote it, in a box that scrolls once it is long: under `asks:`, which the CLI's `decide` puts before

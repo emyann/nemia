@@ -2,7 +2,7 @@ import { CutButton } from '@/components/look';
 import type { FirstBeat } from '../../../contracts/first-card.contract.ts';
 import { firstBeatOf, firstRunOf } from '@/lib/firstCard';
 import type { RunView } from '@/lib/api/judged';
-import { container } from '@/lib/meaning';
+import { container } from 'ui/facts/meaning';
 import { cn } from '@/lib/utils';
 import { Body } from 'ui/ds';
 

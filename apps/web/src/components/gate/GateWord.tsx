@@ -5,9 +5,10 @@
  */
 import { useId, useState } from 'react';
 import { Body, Button, Disclosure, DisclosurePanel, Radio, RadioGroup, TextField } from 'ui/ds';
-import { CutPress, RollingCount, PendingButton, Refusal } from '@/components/look';
+import { CutPress, PendingButton } from '@/components/look';
+import { RollingCount, Refusal } from 'ui/parts';
 import type { RetryMode } from '../../lib/api/asks.ts';
-import type { FilesPress } from '../../lib/gateOwed.ts';
+import type { FilesPress } from 'ui/facts/gateOwed';
 import { pressWords, type GatePress } from '../../lib/gatePress.ts';
 import { ANSWER_MODES, MODES } from './Ask';
 import { GateSection } from './GateSection';

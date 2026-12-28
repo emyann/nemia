@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { Button } from 'ui/ds';
 import type { ConversationItem } from '@/lib/conversation';
 import { Talk, TalkEmpty } from './Talk';

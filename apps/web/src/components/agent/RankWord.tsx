@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Level } from '@/components/look';
+import { Level } from 'ui/parts';
 import { effortScaleOf, fenceScaleOf } from '@/lib/agentPage';
 import { keyFormQuery } from '@/lib/api/builder';
 import { modelsQuery } from '@/lib/api/models';
-import { levelOf } from '@/lib/rank';
+import { levelOf } from 'ui/facts/rank';
 
 /** The word whose level is drawn, and the scale it is on: an effort's, by its harness and its model, or a fence's, by its harness. */
 export type Ranked = {

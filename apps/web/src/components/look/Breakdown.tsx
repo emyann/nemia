@@ -1,6 +1,6 @@
 import { Button, type ButtonProps } from 'react-aria-components';
 import { Body, TooltipTrigger } from 'ui/ds';
-import { HeldTooltip } from './HeldTooltip';
+import { HeldTooltip } from 'ui/parts';
 import type { Breakdown } from '@/lib/breakdown';
 import type { ReactNode } from 'react';
 import { cn, focusRing } from 'ui/ds/utils';

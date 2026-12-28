@@ -14,14 +14,15 @@
 import { useState } from 'react';
 import { CheckIcon } from 'lucide-react';
 import { Body, Checkbox, Radio, RadioGroup } from 'ui/ds';
-import { CutBubble, CutTag, TEXT_LINK, Pending, PendingButton, Refusal } from '@/components/look';
-import { container } from '@/lib/meaning';
+import { CutBubble, PendingButton } from '@/components/look';
+import { CutTag, TEXT_LINK, Pending, Refusal } from 'ui/parts';
+import { container } from 'ui/facts/meaning';
 import { askAnswered, askState, linksOf, type ChatAsk as Ask } from '@/lib/chatFollowing';
 import type { ChatAnswering } from '@/lib/useNemiaChat';
 import type { AskPick, AskQuestion, PermissionFacts } from '@/lib/api/chat';
-import { timeOfDay } from '@/lib/timeOfDay';
+import { timeOfDay } from 'ui/facts/timeOfDay';
 import { ASKING } from '@/lib/words';
-import { Markdown } from '../../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 
 /**
  * One option row, the canvas's `opt`, laid over the kit's radio or checkbox: the kit's mark in the first column, the option's words in

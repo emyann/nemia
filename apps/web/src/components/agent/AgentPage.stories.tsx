@@ -7,7 +7,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { agentQuery } from '@/lib/api/agents';
 import { skillsQuery } from '@/lib/api/skills';
 import { AgentPage } from './AgentPage';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { onlyWaits } from '../../../.storybook/waits';
 import { critic, scribe, skillPlaces } from '../../../.storybook/fixtures/agents';
 import { seeded } from '../../../.storybook/fixtures/proposals';

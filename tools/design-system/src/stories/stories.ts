@@ -1,11 +1,11 @@
 /**
  * The board's story files as its Storybook finds them (`.storybook/main.ts`: every `*.stories.tsx` in a folder of `src/components` but
- * `ui/` and `ai-elements/`), each one card of the artifact: its title, its group (the title's first word), its base name and the
- * stories it exports, in the order it writes them.
+ * `ui/` and `ai-elements/`, and every one beside a shared part, `packages/ui/src/parts`), each one card of the artifact: its title, its
+ * group (the title's first word), its base name and the stories it exports, in the order it writes them.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { SRC } from '../paths.ts';
+import { REPO, SRC, UI_SRC } from '../paths.ts';
 
 /** A story file's name ends so. */
 export const STORY = /\.stories\.tsx$/;
@@ -47,6 +47,19 @@ export const storyFiles = (components: string) =>
     )
     .toSorted();
 
+/** The folder of the parts more than one surface draws. */
+const PARTS = path.join(UI_SRC, 'parts');
+
+/** Every story file the board's Storybook reads: its own, then the shared parts'. */
+export const storybookFiles = () => [
+  ...storyFiles(path.join(SRC, 'components')),
+  ...fs
+    .readdirSync(PARTS)
+    .filter((name) => STORY.test(name))
+    .toSorted()
+    .map((name) => path.join(PARTS, name)),
+];
+
 /**
  * One story file as a card: refused when its title names no group the artifact knows.
  * @param file the story file's path.
@@ -55,7 +68,7 @@ const boardStoryOf = (file: string) => {
   const text = fs.readFileSync(file, 'utf8');
   const title = new RegExp(`title: *'((?:${GROUPS.join('|')})/[^']+)'`).exec(text)?.[1];
   if (title === undefined)
-    throw new Error(`${path.relative(SRC, file)}: its meta's title names no group of ${GROUPS.join(', ')}: give it one, as 'Run/<Name>'`);
+    throw new Error(`${path.relative(REPO, file)}: its meta's title names no group of ${GROUPS.join(', ')}: give it one, as 'Run/<Name>'`);
   return {
     file,
     base: path.basename(file).replace(STORY, ''),
@@ -67,7 +80,7 @@ const boardStoryOf = (file: string) => {
 
 /** Every board story file, each a card; refused when two share a base name, since a card is named by it. */
 export const boardStories = () => {
-  const stories = storyFiles(path.join(SRC, 'components')).map(boardStoryOf);
+  const stories = storybookFiles().map(boardStoryOf);
   const seen = new Set<string>();
   for (const story of stories) {
     if (seen.has(story.base))

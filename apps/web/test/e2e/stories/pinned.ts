@@ -77,11 +77,16 @@ const picturesIn = (web: string) => {
     .map((file) => ({ file: path.join(APPROVED, file), written: fs.statSync(path.join(at, file)).mtimeMs }));
 };
 
-/** Whether `file`, from the board's folder `web`, is a story file there. */
+/** The folder of the parts more than one surface draws, from the board's. */
+const SHARED = '../../packages/ui/src/parts';
+
+/** Whether `file`, from the board's folder `web`, is a story file there or of a shared part. */
 const isStoryIn = (web: string, file: string) => {
   const at = path.resolve(web, file);
   return (
-    at.startsWith(`${web}${path.sep}`) && at.endsWith('.stories.tsx') && (fs.statSync(at, { throwIfNoEntry: false })?.isFile() ?? false)
+    [web, path.resolve(web, SHARED)].some((dir) => at.startsWith(`${dir}${path.sep}`)) &&
+    at.endsWith('.stories.tsx') &&
+    (fs.statSync(at, { throwIfNoEntry: false })?.isFile() ?? false)
   );
 };
 
@@ -104,7 +109,7 @@ const misasked = (web: string, flags: readonly string[], files: readonly string[
     }`;
   const strays = flags.includes('--update') ? files.filter((file) => !isStoryIn(web, file)) : [];
   return strays.length > 0
-    ? `--update takes story files that exist, from apps/web, and ${strays.join(', ')} is none: name each whole, src/components/…/<file>.stories.tsx`
+    ? `--update takes story files that exist, from apps/web, and ${strays.join(', ')} is none: name each whole, src/components/…/<file>.stories.tsx, or ${SHARED}/<file>.stories.tsx`
     : undefined;
 };
 

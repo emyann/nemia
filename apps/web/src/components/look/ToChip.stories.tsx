@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { stepAt } from '../../../.storybook/stepWhole';
 import { Body } from 'ui/ds';
 import { linksOf, ToChip, type ChipWay } from './ToChip';

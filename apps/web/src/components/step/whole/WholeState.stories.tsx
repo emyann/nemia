@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { settled } from '../../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import type { PAGES } from '../../../../.storybook/fixtures/stepWhole';
 import { fits, lineOver, Region, stepAt, viewDrawn, WholePage } from '../../../../.storybook/stepWhole';
 import { WholeState } from './WholeState';

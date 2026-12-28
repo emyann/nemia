@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
-import type { SourceLanguage } from '../../../contracts/file-form.contract.ts';
-import { fileLines, frontmatterLines } from '@/lib/fileLines';
-import { HIGHLIGHT_LIMIT, sourceTokens, type SourceToken } from '@/lib/highlight';
+import type { SourceLanguage } from 'ui/facts/fileForms';
+import { fileLines, frontmatterLines } from 'ui/facts/fileLines';
+import { HIGHLIGHT_LIMIT, sourceTokens, type SourceToken } from 'ui/facts/highlight';
 import type { FileKey, FileValue } from '@/lib/fileKeys';
-import { markScrolls } from '@/lib/useScrollMark';
+import { markScrolls } from 'ui/parts';
 import { Body, Button, Title } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { FileName } from './FileName';
-import { Glyph } from './Glyph';
+import { FileName } from 'ui/parts';
+import { Glyph } from 'ui/parts';
 import { MarkOutline } from './NodeShape';
-import { Picture } from './Picture';
+import { Picture } from 'ui/parts';
 
 /** How many names a list shows whole: a longer one is folded behind its count. */
 const FOLDED_AFTER = 12;
@@ -193,7 +193,7 @@ function Source({ name, source, language, frontmatter }: { name: string; source:
 }
 
 /**
- * What the reader is handed to draw, in the form the file opens as (`fileFormOf`, `lib/fileForms.ts`): markdown, with its keys and its
+ * What the reader is handed to draw, in the form the file opens as (`fileFormOf`, `ui/facts/fileForms`): markdown, with its keys and its
  * body drawn by the caller; source, highlighted by its language; a picture, previewed from `src`; or any other file, said by its type and
  * size with a link to download it.
  */

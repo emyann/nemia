@@ -1,8 +1,9 @@
 import { Title } from 'ui/ds';
-import { FileView, Glyph } from '@/components/look';
+import { FileView } from '@/components/look';
+import { Glyph } from 'ui/parts';
 import type { AgentListing } from '@/lib/api/agents';
 import { agentFileKeys } from '@/lib/fileKeys';
-import { Markdown } from '../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 
 /**
  * An agent's file in the board's one reader (`FileView`): the keys it sets, then its instructions, or the file as written.

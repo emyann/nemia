@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ReactNode } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { FileTree, type FileTreeRow } from './FileTree';
 
 /** The page's column at `width` pixels, as the frame's main is: the tree lays out by the room the page has. */

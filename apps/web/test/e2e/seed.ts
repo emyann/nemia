@@ -3700,7 +3700,13 @@ export function writeBudgeting(root: string, { id = BUDGETING.id, costLine }: { 
         brief: `${BUDGETING.title}\n\nA run written by the gate's budgets page of npm run e2e, and taken back when it leaves.`,
         workflowDir: dir,
         stepsFiles: keptStepsAt(root, [
-          { name: gated, after: [], body: `Do ${gated}.`, harness: 'claude', output: { file: 'budgets.schema.json', schema } },
+          {
+            name: gated,
+            after: [],
+            body: `Do ${gated}.`,
+            harness: 'claude',
+            output: { file: 'budgets.schema.json', schema, shapes: { budgets: 'budgets' } },
+          },
           { name: above.step, after: [gated], body: `Do ${above.step}.`, harness: 'claude', budget: above.budget },
           { name: under.step, after: [above.step], body: `Do ${under.step}.`, harness: 'claude', budget: under.budget },
         ]),

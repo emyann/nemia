@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import type { RungScale } from '@/lib/rank';
+import type { RungScale } from 'ui/facts/rank';
 import { RankTag } from './RankTag';
-import { ON_CARD, ROW } from './stories.fixture';
+import { ON_CARD } from 'ui/stories/grounds';
+import { ROW } from './stories.fixture';
 
 /** A scale drawn whole: each level's word, the highest first. */
 type Scale = { words: readonly string[] };

@@ -1,8 +1,7 @@
 /** What the stories of a wait's conditions share, wide and narrow: the part in a view of its width, and what each state's play reads. */
 import { expect, within } from 'storybook/test';
-import { Conditions } from '@/components/catalog';
+import { Conditions } from '@/components/step/whole/Conditions';
 import { conditionsTold, type ConditionName } from './fixtures/nodes';
-import { contextOf } from './fixtures/viewContext';
 
 /** What a story draws: the conditions waited on, by their names, and the width of their view. */
 export type ConditionsArgs = { names: readonly ConditionName[]; width: number };
@@ -10,7 +9,7 @@ export type ConditionsArgs = { names: readonly ConditionName[]; width: number };
 /** The part, in a view `width` pixels wide. */
 export const ConditionsAt = ({ names, width }: ConditionsArgs) => (
   <div data-box className="@container/view" style={{ width }}>
-    <Conditions context={contextOf({ data: conditionsTold(names) })} />
+    <Conditions {...conditionsTold(names)} />
   </div>
 );
 

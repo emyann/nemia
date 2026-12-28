@@ -23,27 +23,17 @@ import {
 import { actorWords, auditAt, isOutsideEdit } from 'objects';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label, Skeleton } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import {
-  CopyId,
-  CutFrame,
-  DiffCount,
-  DiffLines,
-  MeaningTag,
-  Moving,
-  MovingGroup,
-  PendingButton,
-  Reading,
-  TextLink,
-} from '@/components/look';
+import { CopyId, DiffCount, DiffLines, Moving, MovingGroup, Reading } from 'ui/parts';
+import { CutFrame, MeaningTag, PendingButton, TextLink } from '@/components/look';
 import type { AuditEntry, AuditEvent, OutsideEdit } from '@/lib/api/audit';
 import { writtenHref } from '@/lib/audit';
 import { auditBy, auditDays, auditSaid, outsideSaid, type AuditMark, type AuditSaid } from '@/lib/auditWords';
-import { markedRows, unifiedRows } from '@/lib/diffRows';
-import { instantWhole } from '@/lib/instant';
-import { hairline, ringed } from '@/lib/meaning';
+import { markedRows, unifiedRows } from 'ui/facts/diffRows';
+import { instantWhole } from 'ui/facts/instant';
+import { hairline, ringed } from 'ui/facts/meaning';
 import { dayHeading } from '@/lib/runWords';
-import { timeOfDay } from '@/lib/timeOfDay';
-import { useNow } from '@/lib/useNow';
+import { timeOfDay } from 'ui/facts/timeOfDay';
+import { useNow } from 'ui/parts';
 
 /** The glyph of each kind of thing done. */
 const GLYPHS: Record<AuditMark, LucideIcon> = {

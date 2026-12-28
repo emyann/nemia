@@ -7,7 +7,7 @@ import { SnackbarRegion } from 'ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
 import { inboxPageQuery } from '@/lib/api/inbox';
 import { FACTORY, factoryView, seeded } from '../../../.storybook/fixtures/proposals';
-import { snackbarShown } from '../../../.storybook/play';
+import { snackbarShown } from 'ui/stories/play';
 import { NewCard, NewCardForm } from './NewCardSheet';
 
 /**

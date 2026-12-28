@@ -7,7 +7,7 @@ import { factoriesQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { agentQuery } from '@/lib/api/agents';
 import { workflowQuery, workflowsInQuery, workflowsQuery, type WorkflowListing } from '@/lib/api/workflows';
 import { listing } from '../../../.storybook/fixtures/factories';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { offering } from '../../../.storybook/fixtures/factories';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 import { BUILD, TRIGGERS } from '../../../.storybook/fixtures/workflows';

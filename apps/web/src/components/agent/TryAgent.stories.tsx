@@ -7,7 +7,7 @@ import { critic, scribe } from '../../../.storybook/fixtures/agents';
 import { runObjectQuery } from '@/lib/api/run';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { noRuns } from '../../../.storybook/fixtures/runs';
-import { onceDrawn } from '../../../.storybook/play';
+import { onceDrawn } from 'ui/stories/play';
 import { RUN, RUN_READS } from '../../../.storybook/viewer';
 
 /** Try it, under an agent's form: a brief and Try it for an agent of yours, or why it cannot be tried. */

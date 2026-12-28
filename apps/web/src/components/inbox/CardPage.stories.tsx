@@ -8,7 +8,7 @@ import { ReadRefusal } from '@/lib/api/read';
 import { runObjectQuery } from '@/lib/api/run';
 import { factoryView, FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 import { card, FILES, neighbour, NAME, run, served, TEXTS, TITLE, type Seed } from '../../../.storybook/fixtures/cards';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { CardPage } from './CardPage';
 
 /** The page over `page` at `width`, every read answered from the seed. */

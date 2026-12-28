@@ -48,6 +48,8 @@
       ]
     },
     "packages/ui": {
+      // The door the board draws from, each module of facts it names, and the stories its Storybook reads with what they share.
+      "entry": ["src/parts/*.stories.tsx"],
       // The `designmd` linter the kit's `ds-identity` skill runs on DESIGN.md (`npx designmd lint`), the `tsx` its commands run by, and the
       // Tailwind a surface's sheet imports, which `test/stylesheet.test.ts` compiles.
       "ignoreDependencies": ["@google/design.md", "tsx", "tailwindcss"]

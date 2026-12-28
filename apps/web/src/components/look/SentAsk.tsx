@@ -3,7 +3,7 @@
  * (`SentWord`), and on a step's own surface its name, that word and what happens next (`SentAsk`). Nothing here is left to press. Nothing
  * moves but the wait's own glyph: the action was there, and it goes when the run picks the ask up.
  */
-import { Pending } from './Pending';
+import { Pending } from 'ui/parts';
 import { Body, Tag } from 'ui/ds';
 import type { Sent } from '@/lib/sent';
 import { PERSON } from '@/lib/words';

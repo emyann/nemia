@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { factoriesQuery } from '@/lib/api/factories';
 import { untrustedFor, type UntrustedPlace } from '@/lib/factories';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { durationWords } from '@/lib/duration';
 import { isLive } from '@/lib/canvas';
 import { outcomeOf } from '@/lib/outcome';
@@ -26,7 +26,7 @@ import { OutcomeHead } from '../Outcome';
 import { StepNote } from '../StepNote';
 import { StepPageLink } from '../StepParts';
 import { StepBody, Told } from '../Told';
-import { FolderLine } from '../../run/Artifacts';
+import { FolderLine } from '../../run/HandedOn';
 import { Body, Label } from 'ui/ds';
 
 /** The detail, as its part's model has it. */

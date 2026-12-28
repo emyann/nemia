@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import type { WaitBlock } from '@/lib/bell';
 import { WaitReason } from './WaitReason';
-import { tabTo } from '../../../.storybook/play';
+import { tabTo } from 'ui/stories/play';
 
 /** A reason of one short line. */
 const SHORT = 'The branch does not merge.';

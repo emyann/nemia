@@ -4,7 +4,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import type { FactorySettings } from 'objects';
 import { SETTINGS, settingsAnswers, type Sent } from '../../../.storybook/fixtures/factorySettings';
 import { CLEAN, EditGround, editAnswers, PLACE } from '../../../.storybook/fixtures/stepEdit';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { fits, pressed, valueSaid } from '../../../.storybook/settingRow';
 import { WorkflowStepEdit } from './WorkflowStepEdit';
 

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { Form } from './Form';
 import { FormField } from './FormField';
-import { ON_PLAIN } from './stories.fixture';
+import { ON_PLAIN } from 'ui/stories/grounds';
 
 /** A form's text field: a line or a growing box, its hint beneath it. */
 const meta: Meta<typeof FormField> = {

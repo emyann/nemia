@@ -50,9 +50,13 @@ const BOARD = 'apps/web';
 /** What Storybook draws every story in, from the workspace root. */
 const PREVIEW = `${BOARD}/.storybook/preview.tsx`;
 
-/** A story file of the board, from the workspace root: anywhere under `src/components` but the vendored folders. */
+/** The folder of the parts more than one surface draws, from the workspace root. */
+const SHARED = 'packages/ui/src/parts';
+
+/** A story file, from the workspace root: of a shared part, or anywhere under the board's `src/components` but the vendored folders. */
 const isStoryFile = (file: string) =>
-  /^apps\/web\/src\/components\/.+\.stories\.tsx$/.test(file) && !/^apps\/web\/src\/components\/(ui|ai-elements)\//.test(file);
+  /^(?:apps\/web\/src\/components|packages\/ui\/src\/parts)\/.+\.stories\.tsx$/.test(file) &&
+  !/^apps\/web\/src\/components\/(ui|ai-elements)\//.test(file);
 
 /** The workspace root of the git repository `cwd` is in. */
 const rootOf = (cwd: string) =>
@@ -153,7 +157,7 @@ const matchesIn = (root: string, dir: string) => {
 
 /** The story files of the workspace at `root`, in path order. */
 const storyFiles = (root: string) =>
-  git(root, ['ls-files', '--cached', '--others', '--exclude-standard', '--', BOARD])
+  git(root, ['ls-files', '--cached', '--others', '--exclude-standard', '--', BOARD, SHARED])
     .split('\n')
     .filter((file) => isStoryFile(file) && fs.existsSync(path.join(root, file)))
     .sort();

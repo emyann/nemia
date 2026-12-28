@@ -1,4 +1,4 @@
-import { Reading, ReadingLines } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
 import { Body, Skeleton } from 'ui/ds';
 
 /**

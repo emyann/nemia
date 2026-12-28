@@ -1,10 +1,10 @@
 /**
- * The way a page comes as the person moves to it (`pageWayOf`, `src/lib/motion.ts`), by the board's motion rule (`DESIGN.md`,
+ * The way a page comes as the person moves to it (`pageWayOf`, `src/lib/pageWay.ts`), by the board's motion rule (`DESIGN.md`,
  * *Motion*): along the strip of tabs that holds both pages, the way the person went, and rising from anywhere else. The frame's root
  * asks it as the page drawn changes, and hands the answer to the look's `PageFade`.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { PageWay } from './motion.contract.ts';
+import type { PageWay } from 'ui/facts/motion';
 
 /** Whether both pages are tabs of the strip, and are not the same one. */
 const alongTabs = (tabs: readonly string[], from: string, to: string) => tabs.includes(from) && tabs.includes(to) && from !== to;

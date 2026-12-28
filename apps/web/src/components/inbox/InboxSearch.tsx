@@ -5,7 +5,7 @@ import { CutSearch, type CutSearchItem, type CutSearchSection } from '@/componen
 import { searchQuery, type InboxEntry, type InboxPage, type InboxSearched } from '@/lib/api/inbox';
 import { troubleLine } from '@/lib/api/read';
 import { cardTag, PHASE_WORDS, type InboxView } from '@/lib/inbox';
-import { filled } from '@/lib/meaning';
+import { filled } from 'ui/facts/meaning';
 import { readStored, store } from '@/lib/stored';
 import {
   barChips,

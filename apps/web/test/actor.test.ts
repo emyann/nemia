@@ -1,5 +1,5 @@
 /**
- * Who made a write, on the board (src/components/look/Actor.tsx): one line in objects' words of the actor (`actorWords`), a glyph of the
+ * Who made a write, on the board (`Actor`, `ui/parts`): one line in objects' words of the actor (`actorWords`), a glyph of the
  * person or an agent beside it, drawn under a gate's approval, a try's answer in its part's Said and a hold, and nothing where the
  * served object carries no actor (a record written before actors were said). And the Tokens page's words of a token (src/lib/tokens.ts)
  * and its reads (src/lib/api/tokens.ts): `GET /api/tokens` decoded, `DELETE /api/tokens/{name}` sent, an agent's 403 rejected as the
@@ -15,7 +15,7 @@ import { refusal } from '../.storybook/fixtures/refusal';
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { actorWords } = await import('objects');
-const { Actor } = await import('../src/components/look/Actor.tsx');
+const { Actor } = await import('ui/parts');
 const { Approved } = await import('../src/components/gate/Gate.tsx');
 const { PartSaid } = await import('../src/components/step/part/PartSaid.tsx');
 const { RunWait } = await import('../src/components/run/RunWait.tsx');

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import type { Pairing } from 'objects';
-import { CutField, CutFrame, CutPress, Reading, ReadingLines, Instant } from '@/components/look';
+import { CutField, CutFrame, CutPress } from '@/components/look';
+import { Reading, ReadingLines, Instant } from 'ui/parts';
 import { Button, Skeleton } from 'ui/ds';
 import { PAIRING_READ } from '@/lib/pairingRead';
 

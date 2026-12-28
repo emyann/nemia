@@ -10,9 +10,9 @@ import { useMutation } from '@tanstack/react-query';
 import { Fragment, useState, type ReactNode } from 'react';
 import { CutPress } from '@/components/look';
 import { Body, Button, Label, TextField } from 'ui/ds';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { itemsOf, outlineOf, withAdded, withSegment, type Outline, type Segment } from '@/lib/outline';
-import { Markdown } from '../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 
 /** The whole file as it reads once the box is saved: the item replaced, or a new one added and shown. */
 const writeOf = (doing: Doing, words: string, outline: Outline, range: Segment, draft: string) =>

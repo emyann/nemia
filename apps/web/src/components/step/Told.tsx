@@ -11,8 +11,8 @@ import type { ReactNode } from 'react';
 import { Body, Label, Tag } from 'ui/ds';
 import type { StepLayers, TaskPart } from '../../lib/api/layers.ts';
 import { RouteLink, Fold } from '@/components/look';
-import { Markdown } from '../markdown/Markdown';
-import type { Frozen } from '../../lib/frozen';
+import { Markdown } from 'ui/parts';
+import type { Frozen } from 'ui/facts/frozen';
 
 /**
  * What the board calls each layer of what a step is told, with its number in the precedence order: where two of them say different

@@ -1,12 +1,12 @@
 import { Body } from 'ui/ds';
 import type { RunView } from '@/lib/api/judged';
-import { container } from '@/lib/meaning';
+import { container } from 'ui/facts/meaning';
 import { assigneeName } from '@/lib/runWords';
-import { timeOfDay } from '@/lib/timeOfDay';
+import { timeOfDay } from 'ui/facts/timeOfDay';
 import { NOW_WORDS } from '@/lib/words';
 import { cn } from 'ui/ds/utils';
-import { Actor } from './Actor';
-import { cutShape } from './cut';
+import { Actor } from 'ui/parts';
+import { cutShape } from 'ui/parts';
 
 /** The cut of the assignee line's top-right corner, as the hold line's. */
 const CUT = 9;

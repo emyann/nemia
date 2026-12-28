@@ -6,13 +6,14 @@
  * engine's. The words that join the first two to a step, `asks` and `blocked by the harness`, are the board's: the package has none for
  * them.
  */
-import type { Question, StepCloseout } from './api/tries.ts';
+import type { Question } from 'ui/facts/closeoutParts';
+import type { StepCloseout } from './api/tries.ts';
 import type { RunView } from './api/judged.ts';
 import type { RunToDecide } from './api/judged.ts';
 import type { RunDetail, StepView } from './runView';
 import type { AskTaken } from '../../contracts/ask-taken.contract.ts';
 import { STEP_FACTS, stepState, waitsOnPerson, type StepState } from './status.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 import type { StepStatusWord } from 'objects';
 import { blockingOf, type Blocking } from './blocking.ts';
 

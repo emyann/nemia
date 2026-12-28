@@ -18,8 +18,8 @@ import {
 import { tags } from '@lezer/highlight';
 import { parser } from '@lezer/markdown';
 import { Body } from 'ui/ds';
-import { Choice, ChoiceGroup } from './ChoiceGroup';
-import { FileName } from './FileName';
+import { Choice, ChoiceGroup } from 'ui/parts';
+import { FileName } from 'ui/parts';
 import { cn } from 'ui/ds/utils';
 
 /** One problem to mark: the line it is on and its place in it, and its words; the editor puts it on that line and keeps it in its list. */

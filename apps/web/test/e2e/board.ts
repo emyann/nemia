@@ -23,7 +23,7 @@ import { type FactoryCommands, type FactoryList, LIST_PAGE, type RunList } from 
 import { FINISHED_SELECTOR, FINISHED_SIZE, finishedOf, OPEN_SELECTOR, openOf, rowsOf } from '../../src/lib/api/runs.ts';
 import { judged } from '../../src/lib/api/judged.ts';
 import { factoryViewOf } from '../../src/lib/api/factories.ts';
-import { instantWhole, instantWords } from '../../src/lib/instant.ts';
+import { instantWhole, instantWords } from 'ui/facts/instant';
 import { attachedFiles, attachedRun, DIAMOND } from './seed.ts';
 import { measure } from './contrast.ts';
 import { bearer, seated } from './served.ts';
@@ -816,7 +816,7 @@ export async function openDebug(part: Locator, taskId: string) {
 
 /**
  * How old the clock the board drew an instant with can be when the assertion reads its words: `Instant` reads its clock every
- * 60 s (`useNow`, src/components/look/Instant.tsx), and a render and this read follow it. A midnight or a new year inside that window
+ * 60 s (`useNow`, packages/ui/src/parts/useNow.ts), and a render and this read follow it. A midnight or a new year inside that window
  * gives the page's words and the assertion's two forms, and both are the board's.
  */
 export const DREW_WITHIN_MS = 90_000;

@@ -152,7 +152,7 @@ const radiusTokens = () =>
 /**
  * tokens.json's text.
  * @param faces the faces the build copies.
- * @param components each board card that has a component, by its name, with its source under `apps/web/src`.
+ * @param components each board card that has a component, by its name, with its source from the repository's root.
  * @param kitVersion the kit's release the board holds.
  */
 export const tokensOf = (faces: readonly Face[], components: Readonly<Record<string, string>>, kitVersion: string) => {

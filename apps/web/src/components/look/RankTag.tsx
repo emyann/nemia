@@ -1,8 +1,8 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { Tag } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { rungOf, type Rung, type RungScale } from '@/lib/rank';
-import { CutTag } from './CutTag';
+import { rungOf, type Rung, type RungScale } from 'ui/facts/rank';
+import { CutTag } from 'ui/parts';
 
 /**
  * How each rung is drawn: the kit tag's neutral variant, the ink it takes in place of the variant's, and the edge of its cut. The filled

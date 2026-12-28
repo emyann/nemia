@@ -5,7 +5,6 @@
  */
 import type { LifecycleTransition, MachineGraph, MachineVerb, StepPath } from './api/steps.ts';
 import type { RunStepStatus } from 'objects';
-import type { CentredScroll } from '../../contracts/centred-scroll.contract.ts';
 
 /**
  * How often the path of a task still moving is read again while the panel is open: a move that changes no step's word says nothing on the
@@ -91,16 +90,3 @@ export function byPerson(path: readonly LifecycleTransition[], i: number, verbs:
   if (!before || !step || before.state === step.state) return undefined;
   return verbs.find((v) => v.entry === step.event && v.to === step.state && v.from.includes(before.state))?.verb;
 }
-
-/**
- * Where a scrolling view, scrolled `scrolled` along one axis, must scroll to show a box centred along that axis: `null` when the box
- * already lies whole inside the view, and `undefined` when the box is not laid out yet (no size), so there is nothing to scroll to.
- * @param view The scrolling view's span on the page, in whole pixels: its top and height, or its left and width.
- * @param box The span of the box to show, on the page, along the same axis, in whole pixels.
- * @param scrolled How far the view is scrolled along the axis now, in whole pixels.
- */
-export const centredScroll: CentredScroll = (view, box, scrolled) => {
-  if (box.size === 0) return undefined;
-  if (box.start >= view.start && box.start + box.size <= view.start + view.size) return null;
-  return Math.max(0, scrolled + box.start + box.size / 2 - (view.start + view.size / 2));
-};

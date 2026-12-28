@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test';
 import { runViewOf } from '@/lib/api/judged';
 import { RunClock, RunCost, RunMemory } from './RunFigures';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
-import { tipOf } from '../../../.storybook/play';
+import { tipOf } from 'ui/stories/play';
 import { heldAt } from '../../../.storybook/fixtures/inUse';
 
 /** The instant the stories' answer was read at. */

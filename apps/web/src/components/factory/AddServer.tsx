@@ -8,7 +8,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
-import { CutFrame, CutPress, RadioTile, RadioTileGroup, Reading, ReadingLines, Refusal, ReadTrouble } from '@/components/look';
+import { CutFrame, CutPress, ReadTrouble } from '@/components/look';
+import { RadioTile, RadioTileGroup, Reading, ReadingLines, Refusal } from 'ui/parts';
 import { Body, Button, IconButton, Label, ModalDialog, Title } from 'ui/ds';
 import { CUT_MODAL } from '@/lib/classes';
 import { serverAddOfferOf } from '@/lib/serverAdd';

@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { Body, Button, Disclosure, DisclosurePanel } from 'ui/ds';
 import type { WaitBlock } from '@/lib/bell';
-import { useCut } from '@/lib/useCut';
+import { useCut } from 'ui/parts';
 import { cn } from '@/lib/utils';
 
 /** The words as they were written, their line breaks kept, a word longer than the box broken. */

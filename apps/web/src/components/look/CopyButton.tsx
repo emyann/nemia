@@ -1,6 +1,6 @@
 import { Check as Done, Copy } from 'lucide-react';
 import { Button } from 'ui/ds';
-import { useCopy } from '@/lib/useCopy';
+import { useCopy } from 'ui/parts';
 
 /**
  * Copies a line to the clipboard, and says so for a moment — or that it could not, so a person selects the line instead. `what` names

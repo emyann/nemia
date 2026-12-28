@@ -1,6 +1,6 @@
 import type { CatalogTrust } from 'objects';
 import { RankTag } from './RankTag';
-import { rankOn } from '@/lib/rank';
+import { rankOn } from 'ui/facts/rank';
 
 /** What a trust label means, on hover: it is the person's word, and an install is the same at every level. */
 const MEANING = 'Your trust label. Installs work the same.';

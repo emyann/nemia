@@ -1,7 +1,8 @@
 import { Ban, Check } from 'lucide-react';
 import { useState } from 'react';
 import { Body, Label } from 'ui/ds';
-import { Choice, ChoiceGroup, CutTextField, FENCE_EDGE, Note, Pane } from '@/components/look';
+import { Choice, ChoiceGroup } from 'ui/parts';
+import { CutTextField, FENCE_EDGE, Note, Pane } from '@/components/look';
 import type { RuleVerdict, WorkflowStepPage } from 'objects';
 import { ruleGroupsOf, ruleShown } from '@/lib/ruleGroups';
 import { cn } from '@/lib/utils';

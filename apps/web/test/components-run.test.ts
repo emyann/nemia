@@ -38,12 +38,12 @@ const { KindsBehind } = await import('../src/components/run/KindsBehind.tsx');
 const { RunClock: RunClockCell, RunCost: RunCostCell } = await import('../src/components/look/RunFigures.tsx');
 const { BreakdownRows } = await import('../src/components/look/Breakdown.tsx');
 const { clockBreakdown } = await import('../src/lib/breakdown.ts');
-const { instantWhole } = await import('../src/lib/instant.ts');
-const { timeToTheSecond } = await import('../src/lib/timeOfDay.ts');
+const { instantWhole } = await import('ui/facts/instant');
+const { timeToTheSecond } = await import('ui/facts/timeOfDay');
 type RunDetail = import('../src/lib/runView.ts').RunDetail;
 type StepUsed = import('../src/lib/api/usage.ts').StepUsed;
 const { Timeline } = await import('../src/components/run/Timeline.tsx');
-const { container } = await import('../src/lib/meaning.ts');
+const { container } = await import('ui/facts/meaning');
 
 /** A person's hold on a run, until they lift it. */
 const HELD: NonNullable<RunDetail['holding']> = {

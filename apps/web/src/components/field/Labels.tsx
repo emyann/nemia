@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Body, Tag } from 'ui/ds';
-import { CutField, CutTag, PendingButton, TextLink } from '@/components/look';
+import { CutField, PendingButton, TextLink } from '@/components/look';
+import { CutTag } from 'ui/parts';
 import { CLOSED_LABEL_KEYS, type Labels as LabelMap } from '@/lib/api/labels';
 
 /** The labels of `map` in key order, each `key=value`. */

@@ -5,7 +5,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { librarySkillQuery, skillQuery, type LibrarySkill, type SkillDetail } from '@/lib/api/skills';
 import { skillDetail } from '../../../.storybook/fixtures/agents';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { SkillPage } from './SkillPage';
 
 /** A skill built into Nemia. */

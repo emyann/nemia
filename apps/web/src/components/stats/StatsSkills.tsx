@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { StatsSkills as SkillsRead } from 'objects';
-import { CutFrame, CutTag, Reading, RuleBar, TextLink, Rereading, ReadTrouble } from '@/components/look';
+import { CutFrame, RuleBar, TextLink, Rereading, ReadTrouble } from '@/components/look';
+import { CutTag, Reading } from 'ui/parts';
 import { Body, Cell, Column, Label, Title, Row, Skeleton, Table, TableBody, TableHeader } from 'ui/ds';
 import { factorySkillsQuery } from '@/lib/api/skills';
 import { definitionLink } from '@/lib/factoryAddress';
-import { dayWords } from '@/lib/instant';
+import { dayWords } from 'ui/facts/instant';
 import { statsSearch } from '@/lib/routeLoads';
 import { loadPercentOf } from '@/lib/skillLoad';
 import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';

@@ -13,8 +13,8 @@ import {
   roleOf,
   written,
 } from '../../../.storybook/fixtures/roles';
-import { phone } from '../../../.storybook/phone';
-import { settled } from '../../../.storybook/play';
+import { phone } from 'ui/stories/phone';
+import { settled } from 'ui/stories/play';
 import { heldBindingOf, heldRoleOf, rolesToBind } from '@/lib/roles';
 import { BindRole } from './BindRole';
 

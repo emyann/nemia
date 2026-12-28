@@ -64,7 +64,7 @@ const sharedRedirects = {
   },
 };
 
-/** How a block of code is drawn: in the board's own pair of code themes (`apps/web/src/lib/highlight.ts`), on the board's well. */
+/** How a block of code is drawn: in the board's own pair of code themes (`packages/ui/src/facts/highlight.ts`), on the board's well. */
 const codeBlocks = {
   themes: ['one-dark-pro', 'github-light-high-contrast'],
   useStarlightUiThemeColors: false,

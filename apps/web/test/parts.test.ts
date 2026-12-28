@@ -13,7 +13,7 @@ import { coded } from './run.fixture.ts';
 const { CutFrame } = await import('../src/components/look/CutFrame.tsx');
 const { CutCue } = await import('../src/components/look/CutCue.tsx');
 const { CutField } = await import('../src/components/look/CutField.tsx');
-const { CutTag } = await import('../src/components/look/CutTag.tsx');
+const { CutTag } = await import('ui/parts');
 const { Pager } = await import('../src/components/look/Pager.tsx');
 const { PageName, Plate } = await import('../src/components/look/Plate.tsx');
 const { GraphMark } = await import('../src/components/look/GraphMark.tsx');

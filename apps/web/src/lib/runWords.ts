@@ -4,6 +4,7 @@
  * names alone: what the api advises a person to type is never repeated here. The words themselves are `words.ts`'s; this reads the row
  * and composes them. Pure.
  */
+import { dateParts } from 'ui/facts/dateParts';
 import { format, formatDistanceStrict, isSameDay, isSameYear } from 'date-fns';
 import type { RunView } from './api/judged.ts';
 import type { NowStands } from '../../contracts/now-chip.contract.ts';
@@ -13,11 +14,11 @@ import { joinSaid, partsNeeding, type JoinRead, type PartNeeding } from './joinS
 import { resultNodesOf, resultSourceOf, type ResultRun } from './runOverview.ts';
 import { sentPieces, sentSaid } from './sentWords.ts';
 import { STEP_FACTS, stepState, waitsOnPerson, type StepState } from './status.ts';
-import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
+import { timeOfDay, unreadable, UNREADABLE, zoneOf } from 'ui/facts/timeOfDay';
 import { durationWords } from './duration.ts';
 import { queuedWords } from './queued.ts';
 import { failedCheckOf, failedInputOf } from './failedCheck.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 import { awaitedNow, type Awaited } from './waitLine.ts';
 import { blockingOf, hasFix } from './blocking.ts';
 import { ANY_WAIT, NOW_WORDS, OPENS, PERSON, RUN_WAITS, stateWordsOf, type Wait as Waited } from './words.ts';
@@ -526,18 +527,6 @@ export const railSaid = (
  */
 export const barSaid = (step: Worded & { name: string }, held: boolean, sent?: RunView['steps'][number]['sent']) =>
   `${step.name}, ${sentSaid(sent) ?? railWord(step, held)}`;
-
-/**
- * The parts of a date as a person reads it in `timeZone`, theirs by default: its year, its month in three letters and its day; each
- * empty for a date that does not parse, which the writers that compose them say as `UNREADABLE` before they ask.
- * @param at The date to say.
- * @param timeZone The IANA time zone to say it in, or undefined for the person's own.
- */
-export function dateParts(at: Date, timeZone?: string) {
-  if (unreadable(at)) return { year: '', month: '', day: '' };
-  const zone = zoneOf(timeZone);
-  return { year: format(at, 'y', zone), month: format(at, 'MMM', zone), day: format(at, 'd', zone) };
-}
 
 /**
  * The local day of `at` as a key that sorts and compares (year, month and day, each two digits apart by a dash), in `timeZone`, theirs

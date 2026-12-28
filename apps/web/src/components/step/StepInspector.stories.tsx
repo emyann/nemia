@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { forgetSent, gateHandlers, gateSent, KEEP } from '../../../.storybook/fixtures/gate';
-import { settled, standing } from '../../../.storybook/play';
-import { optionIn } from '../../../.storybook/questionsAt';
+import { forgetSent, gateHandlers, gateSent } from '../../../.storybook/fixtures/gate';
+import { KEEP } from 'ui/stories/questions';
+import { settled, standing } from 'ui/stories/play';
+import { optionIn } from 'ui/stories/questions';
 import { Panel, panelAt, panelFits, stepAt, viewDrawn, type PanelArgs } from '../../../.storybook/stepWhole';
 
 /**

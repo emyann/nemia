@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { forgetSent, gateHandlers, gateSent, KEEP } from '../../../.storybook/fixtures/gate';
-import { settled } from '../../../.storybook/play';
-import { optionIn } from '../../../.storybook/questionsAt';
+import { forgetSent, gateHandlers, gateSent } from '../../../.storybook/fixtures/gate';
+import { KEEP } from 'ui/stories/questions';
+import { settled } from 'ui/stories/play';
+import { optionIn } from 'ui/stories/questions';
 import { fits, WholePage, type PageArgs } from '../../../.storybook/stepWhole';
 
 /** A gate beside a step's page: what it asks, each leading to where it is answered, and the one press that sends it all. */

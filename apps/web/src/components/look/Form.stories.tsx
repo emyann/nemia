@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { Form, FormFields, FormSection, type FormAction } from './Form';
 import { FormField } from './FormField';
-import { Refusal } from './Refusal';
-import { ON_PLAIN } from './stories.fixture';
+import { Refusal } from 'ui/parts';
+import { ON_PLAIN } from 'ui/stories/grounds';
 
 /** What a story draws: the action's state, the room, the columns, and whether the last send was refused. */
 interface Args {

@@ -7,7 +7,8 @@
 import type { StepRoute } from 'objects';
 import { SlideAlong } from '@/components/look';
 import { Body } from 'ui/ds';
-import { digestFieldOf, partTitle } from '@/lib/closeoutDigest';
+import { digestFieldOf } from '@/lib/closeoutDigest';
+import { partTitle } from 'ui/facts/fieldTitle';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
 import { answersShown } from '@/lib/gateAnswered';
 import { conditionsShownOf, routeShownOf, type ConditionShown, type RouteShown } from '@/lib/nodeFacts';
@@ -15,9 +16,9 @@ import type { RunDetail, StepView } from '@/lib/runView';
 import { leftOutOf, type InChip, type OutChip } from '@/lib/stepChips';
 import { newsOf } from '@/lib/stepNews';
 import type { StepPartModel } from '@/lib/stepPart';
-import { reasonWords } from '@/lib/waitLine';
+import { reasonWords } from 'ui/facts/fieldTitle';
 import { GateAsked } from '../../gate/GateAsked';
-import { GateFilesAnswered } from '../../gate/GateFilesAnswered';
+import { GateAnswered } from '../../gate/GateFiles';
 import { PartGot } from '../part/PartGot';
 import { PartSaid } from '../part/PartSaid';
 import { StepBody, Told } from '../Told';
@@ -92,19 +93,18 @@ type MainProps = {
   ins: readonly InChip[];
   outs: readonly OutChip[];
   shown: string | null;
-  now: Date;
   opens: OpensField;
 };
 
 /** The gate: the files answered at the try shown, once they are, else what it asks of the current try. */
-function GateView({ run, step, now }: Pick<MainProps, 'run' | 'step' | 'now'>) {
+function GateView({ run, step }: Pick<MainProps, 'run' | 'step'>) {
   const answers = answersShown(step);
   if (answers.length === 0) return <GateAsked key={step.current?.try ?? 0} />;
-  return <GateFilesAnswered key={step.shown ?? 0} run={run.id} step={step.name} files={answers} now={now} />;
+  return <GateAnswered key={step.shown ?? 0} run={run} step={step} />;
 }
 
 /** What the chip shown draws. */
-function View({ run, step, part, title, ins, outs, shown, now, opens }: MainProps) {
+function View({ run, step, part, title, ins, outs, shown, opens }: MainProps) {
   const out = outs.find((chip) => chip.key === shown);
   if (out?.of === 'route' || out?.of === 'conditions')
     return (
@@ -131,7 +131,7 @@ function View({ run, step, part, title, ins, outs, shown, now, opens }: MainProp
     return (
       <>
         <ViewLine name="Gate" />
-        <GateView run={run} step={step} now={now} />
+        <GateView run={run} step={step} />
       </>
     );
   if (shown === PAGE_VIEWS.report && part.said !== 'none')

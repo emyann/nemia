@@ -32,7 +32,8 @@ import {
 } from './stories.ts';
 
 /** The board's files that are there, from the workspace root. */
-const board = () => files().filter((file) => file.startsWith('apps/web/') && fs.existsSync(path.join(REPO, file)));
+const board = () =>
+  files().filter((file) => /^(?:apps\/web|packages\/ui\/src\/parts)\//.test(file) && fs.existsSync(path.join(REPO, file)));
 
 /** The text of `file`, from the workspace root. */
 const textOf = (file: string) => fs.readFileSync(path.join(REPO, file), 'utf8');
@@ -40,7 +41,11 @@ const textOf = (file: string) => fs.readFileSync(path.join(REPO, file), 'utf8');
 /** Each story file of the board but the vendored folders', with what `storyModuleOf` reads of it. */
 const storyModules = (all: readonly string[]) =>
   all
-    .filter((file) => /^apps\/web\/src\/components\/.+\.stories\.tsx$/.test(file) && !/\/components\/(ui|ai-elements)\//.test(file))
+    .filter(
+      (file) =>
+        /^(?:apps\/web\/src\/components|packages\/ui\/src\/parts)\/.+\.stories\.tsx$/.test(file) &&
+        !/\/components\/(ui|ai-elements)\//.test(file),
+    )
     .map((file) => ({ file, module: storyModuleOf(textOf(file)) }));
 
 /** Writes each of `planted` under `root`, by its path from the workspace root, with its text. */

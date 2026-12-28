@@ -6,9 +6,9 @@
  */
 import { useNavigate } from '@tanstack/react-router';
 import type { StepTry } from '@/lib/api/tries';
-import type { Frozen } from '@/lib/frozen';
+import type { Frozen } from 'ui/facts/frozen';
 import { setTry } from '@/lib/tryAddress';
-import { Choice, ChoiceGroup } from '@/components/look';
+import { Choice, ChoiceGroup } from 'ui/parts';
 import { Label } from 'ui/ds';
 import { triesByRound } from '../Closeout';
 

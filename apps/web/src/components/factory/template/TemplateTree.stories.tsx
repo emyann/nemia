@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { expect, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { atRest } from '../../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { column } from '../../../../.storybook/appliedTab';
 import { TemplateTree } from './TemplateTree';
 import type { TreeNode } from './model';

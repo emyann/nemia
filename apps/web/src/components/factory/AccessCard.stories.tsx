@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
 import { AccessCard } from './AccessCard';
-import { holding } from '../../../.storybook/held';
+import { holding } from 'ui/stories/held';
 import { saysPending } from '../../../.storybook/unread';
 import { FACTORY, factoryView, seeded } from '../../../.storybook/fixtures/proposals';
 

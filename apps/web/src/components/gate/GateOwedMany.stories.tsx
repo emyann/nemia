@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { compared, holds, lineOf } from '../../../.storybook/filesFrame';
+import { compared, holds, lineOf } from 'ui/stories/filesFrame';
 import { fits, Placed, type GateArgs } from '../../../.storybook/gate';
 import { forgetPictures, gateHandlers, owedMany, picturesAsked, picturesHandler } from '../../../.storybook/fixtures/gate';
 

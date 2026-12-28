@@ -10,26 +10,15 @@
  * is set as the proposal's own read, and the factory's list is read again; a decline is said in the frame's snackbar, and an undo opens
  * the proposal it made.
  */
+import { widensHue } from '@/lib/proposals';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
 import { OWNER_USER, PROPOSAL_OFFERS, countedAgainst, type Proposal, type ProposalOffers } from 'objects';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import {
-  CutFrame,
-  CutPress,
-  Glyph,
-  ObjectChip,
-  OutcomeTag,
-  Reading,
-  ReadingLines,
-  TextLink,
-  WidensMark,
-  PendingButton,
-  Instant,
-  ReadTrouble,
-} from '@/components/look';
-import { Markdown } from '@/components/markdown/Markdown';
+import { CutFrame, CutPress, OutcomeTag, TextLink, PendingButton, ReadTrouble } from '@/components/look';
+import { Glyph, ObjectChip, Reading, ReadingLines, WidensMark, Instant } from 'ui/parts';
+import { Markdown } from 'ui/parts';
 import { Body, Label, Skeleton, Title } from 'ui/ds';
 import { approveProposal, declineProposal, proposalKey, proposalQuery, proposalsKey, undoProposal } from '@/lib/api/proposals';
 import { readGone } from '@/lib/api/gone';
@@ -353,7 +342,7 @@ function Chips({ proposal, entries }: { proposal: Proposal; entries: readonly Pr
             <ObjectChip
               kind={object.kind}
               name={change.name}
-              phase={phase}
+              hue={widensHue(phase)}
               verb={change.verb}
               access={change.access}
               counts={counted && read === 'ready' ? lines : undefined}
@@ -395,7 +384,7 @@ function ProposalChat({ factory, proposal, judging, refused, onJudge, entries }:
         <div className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-center gap-2">
             <OutcomeTag phase={phase} />
-            {proposal.status.widens && <WidensMark phase={phase} data-proposal-widens="" />}
+            {proposal.status.widens && <WidensMark hue={widensHue(phase)} data-proposal-widens="" />}
             <Body size="small" colorRole="on-surface-variant" component="span" className="ml-auto">
               by {proposerOf(proposal).who}
             </Body>
@@ -433,7 +422,7 @@ function ProposalText({ factory, proposal }: { factory: string; proposal: Propos
       <header data-proposal-section="head" className="order-1 col-span-full flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <OutcomeTag phase={phase} />
-          {widens && <WidensMark phase={phase} data-proposal-widens="" />}
+          {widens && <WidensMark hue={widensHue(phase)} data-proposal-widens="" />}
         </div>
         <Who factory={factory} proposal={proposal} />
       </header>

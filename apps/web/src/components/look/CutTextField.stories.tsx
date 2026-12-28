@@ -2,9 +2,9 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { Button } from 'ui/ds';
-import { fillsItsBox } from '../../../.storybook/play';
+import { fillsItsBox } from 'ui/stories/play';
 import { CutTextField } from './CutTextField';
-import { ON_PLAIN } from './stories.fixture';
+import { ON_PLAIN } from 'ui/stories/grounds';
 
 /** The look's one-line text field: its label above, the cut field, and a line of help under it. */
 const meta: Meta<typeof CutTextField> = { title: 'Look/CutTextField', component: CutTextField };

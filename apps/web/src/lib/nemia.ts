@@ -4,10 +4,10 @@
  * is shown as it came.
  */
 import type { NemiaState } from 'objects';
-import type { Hue } from './meaning.ts';
+import type { Hue } from 'ui/facts/meaning';
 import type { NemiaBinding, NemiaStatus, Spend } from './api/nemia.ts';
 import type { NemiaTurnOn, TurnOnRole } from '../../contracts/nemia-turn-on.contract.ts';
-import { dollars } from './money.ts';
+import { dollars } from 'ui/facts/money';
 import type { Presence } from './presence.ts';
 
 /**

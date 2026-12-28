@@ -7,7 +7,7 @@ import { librarySkillQuery, skillQuery, type LibrarySkill, type SkillDetail } fr
 import { statsViewQuery } from '@/lib/api/stats';
 import { statsSpanOf } from '@/lib/stats';
 import { SkillPage } from './SkillPage';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { skillDetail } from '../../../.storybook/fixtures/agents';
 import { AsksHer } from '../../../.storybook/asksHer';
 import { seeded } from '../../../.storybook/fixtures/proposals';

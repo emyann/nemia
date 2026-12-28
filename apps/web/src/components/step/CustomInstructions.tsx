@@ -7,7 +7,8 @@ import {
   type CustomInstructions as Words,
 } from '../../lib/api/agents.ts';
 import { AgentRefused } from '../agent/AgentParts';
-import { Reading, PendingButton, ReadTrouble } from '@/components/look';
+import { Reading } from 'ui/parts';
+import { PendingButton, ReadTrouble } from '@/components/look';
 import { Button, Skeleton, TextField } from 'ui/ds';
 
 /**

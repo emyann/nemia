@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { SnackbarRegion } from 'ui/ds';
 import { HoldQuestion } from './HoldRun';
 import { noRuns, oneWaits, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
-import { snackbarShown } from '../../../.storybook/play';
+import { snackbarShown } from 'ui/stories/play';
 import { CODES, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
 import { saysReading, Unread } from '../../../.storybook/unread';
 

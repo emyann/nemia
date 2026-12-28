@@ -16,14 +16,14 @@ type StepAttempts = import('../src/lib/api/tries.ts').StepAttempts;
 type StepUsed = import('../src/lib/api/usage.ts').StepUsed;
 type StepTry = import('../src/lib/api/tries.ts').StepTry;
 type StepCloseout = import('../src/lib/api/tries.ts').StepCloseout;
-type Question = import('../src/lib/api/tries.ts').Question;
+type Question = import('ui/facts/closeoutParts').Question;
 const Answering = await import('../src/components/gate/Decide.tsx');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { formContextOf } = await import('../src/lib/viewContext.ts');
-const { ViewNode } = await import('../src/components/closeout/ViewNode.tsx');
+const { ViewNode } = await import('ui/parts');
 const { fieldKey, fieldPartOf } = await import('objects');
-type View = import('../src/lib/viewParts.ts').View;
-type ViewContext = import('../src/lib/viewContext.ts').ViewContext;
+type View = import('ui/facts/viewParts').View;
+type ViewContext = import('ui/facts/viewContext').ViewContext;
 type Field = { name: string; widget: import('objects').FieldWidget; value: unknown };
 type Answer = import('../src/lib/asks.ts').Answer;
 
@@ -423,17 +423,14 @@ export const withClient = (element: ReturnType<typeof createElement>) =>
   renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, element));
 
 /** A closeout's fields read once its step is at rest: their `output`, and the `questions` of each that asks some. */
-export const readingOf = (
-  output: Record<string, unknown>,
-  questions: Record<string, ReturnType<ViewContext['data']['questions']>> = {},
-) => {
+export const readingOf = (output: Record<string, unknown>, questions: Record<string, ViewContext['data']['questions'][string]> = {}) => {
   const open = formContextOf('r-1', 'review', {}, () => {});
   return {
     ...open,
     state: 'settled',
-    may: { answer: false },
-    data: { ...open.data, output, questions: (field) => questions[field] ?? null },
-    does: { answer: null, readAll: null },
+    may: { answer: false, tick: false },
+    data: { ...open.data, output, questions },
+    does: { ...open.does, answer: null },
   } satisfies ViewContext;
 };
 

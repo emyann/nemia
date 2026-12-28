@@ -5,7 +5,7 @@ import { expect, within } from 'storybook/test';
 import { policyQuery, type PolicyList } from '@/lib/api/policy';
 import { PolicyRules } from './PolicyRules';
 import { policyList, RETRY_RULE } from '../../../.storybook/fixtures/agents';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { saysReading, Unread } from '../../../.storybook/unread';
 

@@ -32,7 +32,7 @@ import {
 } from './api/run.ts';
 import { ensured } from './ensured.ts';
 import { stepsStamp, stepStamp } from './lifecyclePath.ts';
-import type { Frozen } from './frozen.ts';
+import type { Frozen } from 'ui/facts/frozen';
 import { giversOf } from './canvas.ts';
 import { triesOf, tryShown } from './tryAddress.ts';
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Pressable, TooltipTrigger } from 'ui/ds';
-import { HeldTooltip } from '@/components/look';
+import { HeldTooltip } from 'ui/parts';
 import { agentsQuery } from '@/lib/api/agents';
 import type { RunView } from '@/lib/api/judged';
 import { type WaitOn } from 'objects';

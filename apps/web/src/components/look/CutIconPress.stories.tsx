@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ArrowUpIcon } from 'lucide-react';
 import { expect, fn } from 'storybook/test';
-import { atRest, tabTo } from '../../../.storybook/play';
+import { atRest, tabTo } from 'ui/stories/play';
 import { CutIconPress } from './CutIconPress';
-import { ON_PLAIN } from './stories.fixture';
+import { ON_PLAIN } from 'ui/stories/grounds';
 
 /** The kit's tonal icon button in the look's cut: a composer's send, its stop, a stop still out, and a send with nothing to send. */
 const meta: Meta = { title: 'Look/CutIconPress' };

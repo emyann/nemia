@@ -5,7 +5,7 @@ import { SnackbarRegion } from 'ui/ds';
 import { PruneQuestion } from './PruneRun';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { CODES, NOW, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
-import { snackbarShown } from '../../../.storybook/play';
+import { snackbarShown } from 'ui/stories/play';
 import { saysPending, Unread } from '../../../.storybook/unread';
 
 /** A run that ended, its worktrees still on disk: one a prune is offered on. */

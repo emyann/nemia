@@ -7,7 +7,7 @@ import { outcomeOf } from '@/lib/outcome';
 import type { StepView } from '@/lib/runView';
 import type { StepPartModel } from '@/lib/stepPart';
 import { summaryShown } from '@/lib/transcript';
-import { Markdown } from '../../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 import { AsItCame, ClosedNeeds, YourAnswer } from '../Closeout';
 import { OutcomeHead } from '../Outcome';
 import { Fold } from '@/components/look';

@@ -4,7 +4,7 @@ import { useAskNemia } from '@/components/frame/HerSheet';
 import { CutFrame, CutPress, Sticker } from '@/components/look';
 import { Body, Headline, Label, Title } from 'ui/ds';
 import { durationWords } from '@/lib/duration';
-import { dollars } from '@/lib/money';
+import { dollars } from 'ui/facts/money';
 import { memoryWord } from '@/lib/queued';
 import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 

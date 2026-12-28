@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { BUILTIN, FACTORY_ROLES, HELD_ROLES } from '../../../.storybook/fixtures/roles';
 import { heldRoleOf } from '@/lib/roles';
 import { RoleRules } from './RoleRules';

@@ -1,7 +1,7 @@
 import { Badge, Label } from 'ui/ds';
 import { BADGE_MAX } from 'ui/ds/components/Badge';
 import { cn } from 'ui/ds/utils';
-import { RollingCount } from './RollingCount';
+import { RollingCount } from 'ui/parts';
 
 /**
  * The kit's badge with a count of what waits on you that rolls when it changes: the kit draws the pill, as wide as its own figure,

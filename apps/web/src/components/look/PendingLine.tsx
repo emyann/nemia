@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Body } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { Pending } from './Pending';
+import { Pending } from 'ui/parts';
 
 type PendingLineProps = {
   /** What is under way, in a few words ("Reading servers…"): what a person sees beside the glyph, and what a screen reader hears. */

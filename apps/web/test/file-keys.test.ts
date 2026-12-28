@@ -1,11 +1,11 @@
 /**
  * What the file reader is handed of a file: a row for each key the file sets, typed (`lib/fileKeys.ts`), and its lines
- * (`lib/fileLines.ts`).
+ * (`ui/facts/fileLines`).
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { agentFileKeys, listItems, meaningLine, stepFileKeys } from '../src/lib/fileKeys.ts';
-import { fileLines, frontmatterLines } from '../src/lib/fileLines.ts';
+import { fileLines, frontmatterLines } from 'ui/facts/fileLines';
 
 const meanings = [
   { key: 'tools', value: null, meaning: 'The only `tools` the session may have.' },

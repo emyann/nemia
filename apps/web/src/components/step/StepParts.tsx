@@ -9,7 +9,7 @@ import type { PagePlace, WorkflowStepPage } from '../../lib/api/workflows.ts';
 import type { WorkflowPageAddress } from '../../lib/api/address.ts';
 import { placeOfAddress } from '../../lib/factories';
 import { workflowLink } from '../../lib/factoryAddress';
-import { Markdown } from '../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 import { SignsOffWith } from './SignsOffWith';
 
 /**

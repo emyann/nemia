@@ -18,7 +18,7 @@ import { nemiaUp, proposalIn, routedWith, UNTRUSTED, trustLineOf, withProposal }
 
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
-const { timeOfDay } = await import('../src/lib/timeOfDay.ts');
+const { timeOfDay } = await import('ui/facts/timeOfDay');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { NemiaFace } = await import('../src/components/nemia/NemiaFace.tsx');
 const { UP } = await import('../src/lib/presence.ts');

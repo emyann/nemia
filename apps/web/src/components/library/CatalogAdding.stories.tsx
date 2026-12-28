@@ -9,7 +9,7 @@ import { FORGE_FACTORY } from '../../../.storybook/fixtures/addOns';
 import { upgradeHandler } from '../../../.storybook/fixtures/applied';
 import { addPlan } from '../../../.storybook/fixtures/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { atRest, snackbarShown } from '../../../.storybook/play';
+import { atRest, snackbarShown } from 'ui/stories/play';
 import { CatalogAddSheet } from './CatalogAddSheet';
 
 /** The query client the story drawn now reads, for its play to say how the factory stands. */

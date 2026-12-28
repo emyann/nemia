@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Tab, TabList, TabPanel, Tabs } from 'ui/ds';
 import { STATS_TABS, statsSpanOf, type StatsRange, type StatsTab } from '@/lib/stats';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import { statsTabSearch } from '@/lib/routeLoads';
 import { StatsAgents } from './StatsAgents';
 import { StatsChecks } from './StatsChecks';

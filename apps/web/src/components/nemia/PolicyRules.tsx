@@ -3,9 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Tag } from 'ui/ds';
 import { policyQuery, confirmRule, dropRule, type PolicyList } from '../../lib/api/policy.ts';
 import { clockWord } from '../../lib/quota';
-import { useNow } from '../../lib/useNow';
+import { useNow } from 'ui/parts';
 import { CustomInstructions, SESSION } from '../step/CustomInstructions';
-import { Reading, ReadingLines, PendingButton, ReadTrouble } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
+import { PendingButton, ReadTrouble } from '@/components/look';
 import { Skeleton } from 'ui/ds';
 
 /** A write of a rule: `confirm` puts it in force as its `words` read, `drop` takes it out. */

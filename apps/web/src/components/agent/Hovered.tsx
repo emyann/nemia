@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Focusable, focusRing, TooltipTrigger } from 'ui/ds';
-import { HeldTooltip } from '@/components/look';
+import { HeldTooltip } from 'ui/parts';
 import { cn } from '@/lib/utils';
 
 /**

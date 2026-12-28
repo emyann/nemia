@@ -3,7 +3,7 @@ import { BreakdownButton, CutFrame, RuleBar, Sparkline } from '@/components/look
 import { Body, Headline, Label } from 'ui/ds';
 import { clockBreakdown, type Breakdown } from '@/lib/breakdown';
 import { durationWords } from '@/lib/duration';
-import { dollars } from '@/lib/money';
+import { dollars } from 'ui/facts/money';
 import { changeOf, changeWords, RANGE_WORDS, type StatsRange } from '@/lib/stats';
 
 /** What a number card reads of an answer: the range's headline, the window before's and a headline for each day. */

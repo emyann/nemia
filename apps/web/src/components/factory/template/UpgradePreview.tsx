@@ -7,7 +7,8 @@
  */
 import type { ReactNode, Ref, RefObject } from 'react';
 import type { FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
-import { CutPress, Moving, MovingGroup, PendingButton } from '@/components/look';
+import { CutPress, PendingButton } from '@/components/look';
+import { Moving, MovingGroup } from 'ui/parts';
 import { RefusalBox } from '@/components/remedy/RefusalBox';
 import { WallFixes } from '@/components/setup/WallRow';
 import { Body, Title } from 'ui/ds';

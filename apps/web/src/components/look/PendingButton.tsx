@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { Button, type ButtonProps } from 'ui/ds';
-import { Pending } from './Pending';
-import { usePressOut, WORKING } from './pressOut';
+import { Pending } from 'ui/parts';
+import { usePressOut, WORKING } from 'ui/parts';
 
 /** What the kit's `Button` takes that this one does not: the kit's own waits, and what makes it a link or a toggle. */
 type Untaken = 'isPending' | 'isLoading' | 'loadingLabel' | 'isToggle' | 'href' | 'target' | 'rel' | 'routerOptions' | 'download';

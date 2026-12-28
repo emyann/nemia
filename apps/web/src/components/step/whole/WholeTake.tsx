@@ -4,8 +4,9 @@
  * the step was told it, else as the run was asked.
  */
 import { useState } from 'react';
-import { Reading, ReadingLines, TextLink, ReadTrouble } from '@/components/look';
-import { Markdown } from '@/components/markdown/Markdown';
+import { Reading, ReadingLines } from 'ui/parts';
+import { TextLink, ReadTrouble } from '@/components/look';
+import { Markdown } from 'ui/parts';
 import { Body } from 'ui/ds';
 import { stepLink } from '@/lib/factoryAddress';
 import { useChosenTries, useStepView, type RunDetail, type StepView } from '@/lib/runView';

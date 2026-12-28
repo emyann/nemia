@@ -3,7 +3,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { http, HttpResponse } from 'msw';
 import { SnackbarRegion } from 'ui/ds';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
-import { snackbarShown } from '../../../.storybook/play';
+import { snackbarShown } from 'ui/stories/play';
 import { RemoveRun } from './RemoveRun';
 
 /** Remove, asked once a menu's Remove… was pressed: Remove removes, and the frame's snackbar says so; Keep it closes the question. */

@@ -18,7 +18,7 @@ import {
   widenedNow,
 } from '../../../.storybook/fixtures/proposals';
 import { saysReading, Unread } from '../../../.storybook/unread';
-import { snackbarShown } from '../../../.storybook/play';
+import { snackbarShown } from 'ui/stories/play';
 
 /** The part of `p`, `width` wide in a page column, read from a query client that holds it and the definitions it changes as they stand. */
 const drawn = (p: Proposal, width: number | string = '100%', extra: ReadonlyArray<readonly [readonly unknown[], unknown]> = []) => (

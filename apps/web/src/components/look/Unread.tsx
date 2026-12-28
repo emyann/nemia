@@ -1,5 +1,5 @@
 import { Body, Skeleton, Title } from 'ui/ds';
-import { Reading, ReadingLines } from './Reading';
+import { Reading, ReadingLines } from 'ui/parts';
 import { ReadTrouble } from './ReadTrouble';
 
 /** A bar's body for the run `id` not read yet: that it is read, or, with `error`, why the read failed. */

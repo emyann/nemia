@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
-import { Reading, ReadingLines, ReadTrouble, RunGone } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
+import { ReadTrouble, RunGone } from '@/components/look';
 import { RunTrail } from '@/components/run/RunPage';
 import { Body } from 'ui/ds';
 import { readGone } from '@/lib/api/gone';

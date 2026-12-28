@@ -1,10 +1,11 @@
 import { MoreHorizontal, Trash2 } from 'lucide-react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { atRest, tabTo } from '../../../.storybook/play';
+import { atRest, tabTo } from 'ui/stories/play';
 import { Menu } from 'ui/ds';
 import { PendingIconButton } from './PendingIconButton';
-import { ON_CARD, ROW } from './stories.fixture';
+import { ON_CARD } from 'ui/stories/grounds';
+import { ROW } from './stories.fixture';
 
 /** The kit's icon button whose press may be still out: it draws the look's wait for its icon and takes no press. */
 const meta: Meta<typeof PendingIconButton> = {

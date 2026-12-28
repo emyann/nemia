@@ -1,7 +1,8 @@
 import type { ComponentProps, JSX, ReactNode } from 'react';
 import { Column, Label, Row } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { FRAMED_ROW, Moving } from '@/components/look';
+import { FRAMED_ROW } from '@/components/look';
+import { Moving } from 'ui/parts';
 
 /** A column of a table of the Roles page, its heading in the look's small caps. */
 export function HeadColumn({

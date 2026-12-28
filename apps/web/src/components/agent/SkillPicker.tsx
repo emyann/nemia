@@ -7,7 +7,8 @@ import { invalidateSkills } from '../../lib/agentWrites';
 import { skillList, withoutSkill, withSkill } from '../../lib/agents';
 import { costWords, givenRows, lineOf, offerOf, oneLineOf, PLACE_LABELS, withLine } from '../../lib/skills';
 import { GivenSkills, SkillSourceBadge } from './AgentParts';
-import { Reading, ReadingLines, PendingButton, ReadTrouble } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
+import { PendingButton, ReadTrouble } from '@/components/look';
 import { Skeleton } from 'ui/ds';
 
 /**

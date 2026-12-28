@@ -9,8 +9,8 @@ import { catalogsQuery } from '@/lib/api/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { MARKETPLACE, PACKAGES, SKILL_REPOSITORY } from '../../../.storybook/fixtures/catalogs';
 import { CatalogsPage } from './CatalogsPage';
-import { holding } from '../../../.storybook/held';
-import { grown, settled } from '../../../.storybook/play';
+import { holding } from 'ui/stories/held';
+import { grown, settled } from 'ui/stories/play';
 
 /** The page in a column `width` pixels wide, as the frame's is, no taller than the page. */
 const Column = ({ width }: { width: number }) => (

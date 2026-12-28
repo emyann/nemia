@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { gateRun } from '../../../.storybook/fixtures/gate';
 import { NOW } from '../../../.storybook/fixtures/steps';
 import { stepPartOf } from '@/lib/stepPart';

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { FloatingColumn } from '@/components/look';
 import { accessStands, acts, FACTORY, REFUSED_WORDS, ROWS, reads, refused } from '../../../.storybook/fixtures/roles';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { RolesPage } from './RolesPage';
 

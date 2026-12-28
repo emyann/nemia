@@ -1,4 +1,4 @@
-import { Reading, ReadingLines } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
 import { Body } from 'ui/ds';
 
 /** The shape of a file's lines while the file `name` is read, or the code that draws it is on its way. */

@@ -1,25 +1,13 @@
 /**
  * The files of a run's step, or those its gate asks about, as the viewer's sheet lists and opens them: how each opens (`runFileOpens`,
- * proved by `contracts/run-file.contract.ts`), its row in the tree beside it (`runFileRows`) and a size in words (`bytesWord`). Pure.
+ * proved by `contracts/run-file.contract.ts`) and its row in the tree beside it (`runFileRows`). Pure.
  */
+import { bytesWord } from 'ui/facts/bytesWord';
 import type { FileTreeRow } from '@/components/look';
 import type { RunFileFacts, RunFileOpensOf } from '../../contracts/run-file.contract.ts';
-import { extensionOf, READ_MOST, treeWordOf } from './fileForms.ts';
-import type { FileFacts } from './filesShown.ts';
-import { fileKey } from './stepPart.ts';
-
-/**
- * Bytes as a person reads them, as the CLI's `prune` prints a worktree's size (`sizeOf`).
- * @param bytes The size, in bytes.
- */
-export const bytesWord = (bytes: number) =>
-  bytes < 1024
-    ? `${bytes} B`
-    : bytes < 1024 ** 2
-      ? `${(bytes / 1024).toFixed(1)} KB`
-      : bytes < 1024 ** 3
-        ? `${(bytes / 1024 ** 2).toFixed(1)} MB`
-        : `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+import { extensionOf, READ_MOST, treeWordOf } from 'ui/facts/fileForms';
+import type { FileFacts } from 'ui/facts/filesShown';
+import { fileKey } from 'ui/facts/fileKey';
 
 /** The last part of a path. */
 const lastOf = (key: string) => key.slice(key.lastIndexOf('/') + 1);

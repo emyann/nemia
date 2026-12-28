@@ -15,8 +15,9 @@ import {
   type DraftStep,
 } from '../../lib/builder';
 import { Button, Checkbox, Select, SelectItem } from 'ui/ds';
-import { Markdown } from '../markdown/Markdown';
-import { AmountField, Form, FormField, FormFields } from '@/components/look';
+import { Markdown } from 'ui/parts';
+import { AmountField } from 'ui/parts';
+import { Form, FormField, FormFields } from '@/components/look';
 import { AgentLayers, PolicyLayer } from './StepLayers';
 import { SkillPicker } from '../agent/SkillPicker';
 

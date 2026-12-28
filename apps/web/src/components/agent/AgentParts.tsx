@@ -8,7 +8,7 @@ import { linkOptions } from '@tanstack/react-router';
 import { factoryLevel, Trail } from '../nav/Trail';
 import { usePagePlace } from '../nav/useSeat';
 import { definitionLink, workflowLink } from '../../lib/factoryAddress';
-import { container, hairline } from '../../lib/meaning';
+import { container, hairline } from 'ui/facts/meaning';
 import { AgentFace, RouteLink } from '@/components/look';
 import { Body } from 'ui/ds';
 

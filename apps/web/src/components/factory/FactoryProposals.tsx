@@ -22,7 +22,7 @@ import {
   type ProposalDay,
   type ProposalListed,
 } from '@/lib/proposals';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import type { ProposalFilterChoice } from '../../../contracts/proposal-filter.contract.ts';
 import { ProposalFilters } from './ProposalFilters';
 import { ProposalListRow, WaitingProposal } from './ProposalListRow';

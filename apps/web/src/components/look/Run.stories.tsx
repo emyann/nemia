@@ -9,7 +9,7 @@ import { titleOf } from '@/lib/factory';
 import { nowMark } from '@/lib/stepMark';
 import { NOW_WORDS } from '@/lib/words';
 import { CHECK_QUEUED, READS, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
-import { rowOpens } from '../../../.storybook/play';
+import { rowOpens } from 'ui/stories/play';
 import { AS_OF as APPROVAL_AS_OF, RUN as APPROVAL } from '../run/approve.fixture';
 import { CutPress } from './CutButton';
 import { noteColumnWidth, nowColumnWidth, Run } from './Run';

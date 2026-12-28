@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
 import type { Factory } from '@/lib/api/factories';
 import { ACME_COMMANDS } from '../../../.storybook/fixtures/folders';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { FactoryTrust } from './FactoryTrust';
 
 /** The lines a person types for `acme`, as the api answers them. */

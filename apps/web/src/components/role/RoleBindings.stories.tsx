@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { ACCESS_BINDINGS, accessStands, acts, ESCALATES, written } from '../../../.storybook/fixtures/roles';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { heldBindingOf } from '@/lib/roles';
 import { RoleBindings } from './RoleBindings';
 

@@ -3,25 +3,26 @@
  * beside its fields, its replies, its files and its values. It is the container the view's parts lay out in (`@container/view`), and says
  * nothing of where it is drawn: the step's own, or that of a step that takes the thing.
  */
-import { Conditions, RouteTaken } from '@/components/catalog';
-import { Artifacts, FileChips, Values } from '@/components/run/Artifacts';
+import { FileChips, Values } from '@/components/run/HandedOn';
 import { outChip, type NodeChip } from '@/lib/chipAddress';
-import { HeadingUnder } from '@/lib/headingUnder';
+import { Files, HeadingUnder, ViewNode } from 'ui/parts';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { closeoutViewOf, type OutChip } from '@/lib/stepChips';
+import { conditionsShownOf, routeShownOf } from '@/lib/nodeFacts';
 import { stepFilesOf } from '@/lib/stepPart';
 import { useViewContext } from '@/lib/useViewContext';
-import type { ViewContext } from '@/lib/viewContext';
-import { ViewNode } from '../../closeout/ViewNode';
-import { useGateTaken } from '../../gate/GateHeld';
+import type { ViewContext } from 'ui/facts/viewContext';
+import { Conditions } from './Conditions';
+import { RouteTaken } from './RouteTaken';
 import { Replies } from '../Outcome';
 
 /** The files the step handed on, those its closeout named in the frame, and a chip for each it did not. */
 function FilesOf({ run, step }: { run: RunDetail; step: StepView }) {
-  const { named, unnamed } = stepFilesOf(step);
+  const { unnamed } = stepFilesOf(step);
+  const context = useViewContext(run, step, null);
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {named.length > 0 && <Artifacts artifacts={named} run={run.id} step={step.name} />}
+      {context.data.files.length > 0 && <Files context={context} which="handed" />}
       {unnamed.length > 0 && <FileChips files={unnamed} run={run.id} step={step.name} />}
     </div>
   );
@@ -31,8 +32,8 @@ type ChipProps = { run: RunDetail; step: StepView; chip: OutChip; readAll: ViewC
 
 /** What the node decided, or what it waits on. */
 function NodeOf({ run, step, of }: { run: RunDetail; step: StepView; of: NodeChip }) {
-  const context = useViewContext(run, step, null);
-  return of === 'route' ? <RouteTaken context={context} /> : <Conditions context={context} />;
+  if (of === 'route') return <RouteTaken step={step.name} route={routeShownOf(run, step)} />;
+  return <Conditions step={step.name} conditions={conditionsShownOf(step)} />;
 }
 
 /**
@@ -40,8 +41,7 @@ function NodeOf({ run, step, of }: { run: RunDetail; step: StepView; of: NodeChi
  * name, several each under its title.
  */
 function NodesOf({ run, step, chip, readAll }: ChipProps) {
-  const asked = useViewContext(run, step, readAll);
-  const context = useGateTaken(step.name) ? { ...asked, may: { answer: false }, does: { ...asked.does, answer: null } } : asked;
+  const context = useViewContext(run, step, readAll);
   const view = closeoutViewOf(step);
   if (view === null) return null;
   const [alone] = chip.nodes;

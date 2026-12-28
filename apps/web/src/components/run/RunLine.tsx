@@ -6,7 +6,7 @@
  */
 import { Fragment } from 'react';
 import { stepAnchor } from '@/lib/asks';
-import { ink, type Hue } from '@/lib/meaning';
+import { ink, type Hue } from 'ui/facts/meaning';
 import { routeGiven } from '@/lib/routing';
 import { linkedWords, metConditions, resultNodesOf, resultSourceOf } from '@/lib/runOverview';
 import { resultOf, resultStepsOf, runEndOf, runSucceeded } from '@/lib/runResult';

@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent } from 'storybook/test';
 import { ANSWERED, CARDS_ASKS, gateIn, narrow, Placed, pressIn, saysPress, type GateArgs } from '../../../.storybook/gate';
-import { settled } from '../../../.storybook/play';
-import { budgets, CARDS, gateHandlers, KEEP } from '../../../.storybook/fixtures/gate';
+import { settled } from 'ui/stories/play';
+import { budgets, gateHandlers } from '../../../.storybook/fixtures/gate';
+import { CARDS } from 'ui/stories/asked';
+import { KEEP } from 'ui/stories/questions';
 import { user } from '../../../.storybook/gateRole';
 
 /** The gate where another place draws it, and with what only some gates have: caps no run measured, an earlier answer. */

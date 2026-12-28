@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { Body } from 'ui/ds';
-import { CutFrame, CutTag, MeaningTag, SectionHead, TextLink } from '@/components/look';
+import { CutFrame, MeaningTag, SectionHead, TextLink } from '@/components/look';
+import { CutTag } from 'ui/parts';
 import { judged, type RunView } from '@/lib/api/judged';
 import { openRows } from '@/lib/factory';
 import { openRunsQuery } from '@/lib/api/runs';
 import { activityOf, stepsAtWorkOf, type Activity, type AtWorkRow } from '@/lib/atWork';
 import { durationWords } from '@/lib/duration';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import { Hovered } from './Hovered';
 
 /** The sentence the working tag says on hover. */

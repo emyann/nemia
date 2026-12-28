@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, waitFor, within } from 'storybook/test';
-import { compared, lineOf } from '../../../.storybook/filesFrame';
-import { gateHandlers, OWED } from '../../../.storybook/fixtures/gate';
-import { atRest, grown, standing } from '../../../.storybook/play';
+import { compared, lineOf } from 'ui/stories/filesFrame';
+import { gateHandlers } from '../../../.storybook/fixtures/gate';
+import { OWED } from 'ui/stories/asked';
+import { atRest, grown, standing } from 'ui/stories/play';
 import { AnsweredPage, GatePage, gateOn, gateSheetOpen, GateWindow, ON_GATE } from '../../../.storybook/viewer';
 import { ViewerSheet } from './ViewerSheet';
 

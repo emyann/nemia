@@ -1,7 +1,8 @@
-import { FileView, Glyph } from '@/components/look';
+import { FileView } from '@/components/look';
+import { Glyph } from 'ui/parts';
 import { cardFileUrl, type InboxCardPage } from '@/lib/api/inbox';
 import { PICTURE_TYPES } from 'objects';
-import { Markdown } from '../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 
 /** Whether a file of the type `mediaType` is a picture the api serves as its own type, and a page may show. */
 const isPictureType = (mediaType: string | undefined) => PICTURE_TYPES.some((type) => type === mediaType);

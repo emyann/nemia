@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { NAMED_VIEW, gateRun, viewedCloseout } from '../../../.storybook/fixtures/gate';
 import { NOW } from '../../../.storybook/fixtures/steps';
-import { cutting, settled, standing } from '../../../.storybook/play';
+import { cutting, settled, standing } from 'ui/stories/play';
 import type { StepCloseout } from '@/lib/api/tries';
 import { stepPartOf } from '@/lib/stepPart';
 import { GateHandsOn } from './GateHandsOn';

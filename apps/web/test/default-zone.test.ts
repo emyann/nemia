@@ -12,11 +12,12 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 
 const ZONE = 'Asia/Tokyo';
-const { instantWhole, instantWords } = await import('../src/lib/instant.ts');
+const { instantWhole, instantWords } = await import('ui/facts/instant');
 const { clockWord } = await import('../src/lib/quota.ts');
-const { agoWords, dateParts, whenWords } = await import('../src/lib/runWords.ts');
+const { dateParts } = await import('ui/facts/dateParts');
+const { agoWords, whenWords } = await import('../src/lib/runWords.ts');
 const { fireWord } = await import('../src/lib/schedules.ts');
-const { timeOfDay, timeToTheSecond, zoneOf } = await import('../src/lib/timeOfDay.ts');
+const { timeOfDay, timeToTheSecond, zoneOf } = await import('ui/facts/timeOfDay');
 
 describe('a writer handed no time zone writes the moment where the machine is, set here to Asia/Tokyo', () => {
   test('the machine is the zone this file set, so a writer handed none can be told from one handed UTC', () => {

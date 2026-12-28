@@ -2,7 +2,7 @@
  * The talk's place while a conversation is first read, a file of its own so a host that loads the talk lazily draws it without loading
  * the talk: the kit's skeletons in the shape of its turns.
  */
-import { Reading } from '@/components/look';
+import { Reading } from 'ui/parts';
 import { Skeleton } from 'ui/ds';
 import { mark } from '@/lib/conversation';
 import { cn } from '@/lib/utils';

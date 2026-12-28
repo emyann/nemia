@@ -1,7 +1,7 @@
 import { ByteSize } from 'effect';
 import { UploadIcon, XIcon } from 'lucide-react';
 import { FILE_KEPT_FOR, FILE_LIMIT } from 'objects';
-import { FileName, Pending } from '@/components/look';
+import { FileName, Pending } from 'ui/parts';
 import { Body, Button, DropZone, FileTrigger, IconButton } from 'ui/ds';
 import { inputsAdded } from '@/lib/startInputs';
 

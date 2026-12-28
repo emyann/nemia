@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import {} from '../board.ts';
+
 import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 

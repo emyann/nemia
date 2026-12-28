@@ -1,10 +1,10 @@
 import { useRef, type ReactNode } from 'react';
 import { Button as AriaButton, Link as AriaLink, type ButtonProps, type LinkProps } from 'react-aria-components';
-import { filled } from '@/lib/meaning';
+import { filled } from 'ui/facts/meaning';
 import { cn } from 'ui/ds/utils';
-import { cutEdge, cutRing, cutShape } from './cut';
-import { Pending } from './Pending';
-import { usePressOut, WORKING } from './pressOut';
+import { cutEdge, cutRing, cutShape } from 'ui/parts';
+import { Pending } from 'ui/parts';
+import { usePressOut, WORKING } from 'ui/parts';
 import { routeLink } from '../nav/routeLink';
 import { Label } from 'ui/ds';
 

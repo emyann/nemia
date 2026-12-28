@@ -8,7 +8,8 @@ import { awaitingOf, firstChoice, pruneOffer, pruneQuestion, type PruneChoice, t
 import { cn } from '../../lib/utils';
 import { runsMoved } from '@/lib/runWrites';
 import { sayWritten } from '@/lib/written';
-import { PendingButton, PendingLine, Refusal } from '@/components/look';
+import { PendingButton, PendingLine } from '@/components/look';
+import { Refusal } from 'ui/parts';
 import { Button, Radio, RadioGroup, Title } from 'ui/ds';
 import { CHOICE } from '@/lib/classes';
 

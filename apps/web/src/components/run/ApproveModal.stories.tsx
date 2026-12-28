@@ -7,7 +7,7 @@ import { runLinesQuery, runObjectQuery, runTimelineQuery, stepToldQuery, stepTri
 import { stepsStamp, stepStamp } from '@/lib/lifecyclePath';
 import { mayAll, SEVERAL } from '../../../.storybook/fixtures/remedies';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { onceDrawn } from '../../../.storybook/play';
+import { onceDrawn } from 'ui/stories/play';
 import { scales } from '../../../.storybook/scales';
 import { linesOf, NO_TIME, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { CODES, PLAN, tryOf } from '../../../.storybook/fixtures/steps';

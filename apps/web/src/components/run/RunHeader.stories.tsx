@@ -3,11 +3,11 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { working } from '@/lib/atWork';
-import { container } from '@/lib/meaning';
+import { container } from 'ui/facts/meaning';
 import type { RunDetail } from '@/lib/runView';
 import { LATE, owesClient } from '../../../.storybook/fixtures/owes';
 import { IN_FLIGHT } from '../../../.storybook/fixtures/runPage';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { RunHeader } from './RunHeader';
 
 /** The api taking a skip. */

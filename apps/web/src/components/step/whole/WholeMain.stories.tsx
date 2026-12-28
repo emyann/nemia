@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { settled } from '../../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { stepAt, viewDrawn, WholePage, type PageArgs } from '../../../../.storybook/stepWhole';
 
 /** The main view of a step's page on the page's own views, which no chip opens. */

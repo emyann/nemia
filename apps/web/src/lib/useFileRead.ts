@@ -1,10 +1,10 @@
 import { Option, Schema } from 'effect';
 import { useQuery } from '@tanstack/react-query';
-import type { FileRead } from '@/components/look';
+import type { FileRead } from 'ui/facts/viewContext';
 import { troubleLine } from './api/read';
 import { stepFileQuery } from './api/steps';
-import type { FramedFile } from './filesShown';
-import { extensionOf } from './viewers';
+import type { FramedFile } from 'ui/facts/filesShown';
+import { extensionOf } from 'ui/facts/viewers';
 
 /** A JSON text laid out, or the text as it came where it does not parse. */
 const laidOut = (source: string) =>

@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { accessStands, acts, ESCALATES, FACTORY, written } from '../../../.storybook/fixtures/roles';
-import { phone } from '../../../.storybook/phone';
-import { settled } from '../../../.storybook/play';
+import { phone } from 'ui/stories/phone';
+import { settled } from 'ui/stories/play';
 import { CreateRole } from './CreateRole';
 
 /** The dialog that creates a role, open: at rest, two rules sent, a name taken, refused, and in a narrow window. */

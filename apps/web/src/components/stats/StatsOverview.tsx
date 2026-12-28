@@ -1,7 +1,8 @@
 import type { StatsOverview as OverviewRead } from 'objects';
-import { CompareBars, CutFrame, Reading, SplitBar, Rereading, ReadTrouble } from '@/components/look';
+import { CompareBars, CutFrame, SplitBar, Rereading, ReadTrouble } from '@/components/look';
+import { Reading } from 'ui/parts';
 import { Body, Headline, Label, Skeleton } from 'ui/ds';
-import { dollars } from '@/lib/money';
+import { dollars } from 'ui/facts/money';
 import { BLOCKED_MEANS, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { useStatsView } from '@/lib/useStatsView';
 import { StatsFactoryPanel } from './StatsFactoryPanel';

@@ -4,7 +4,7 @@
  */
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { askedIn } from './asks.ts';
-import { recommendedDraft, type Draft } from './question-draft/questionDraft.ts';
+import { recommendedDraft, type Draft } from 'ui/facts/question-draft/questionDraft';
 import type { StepView } from './runView.ts';
 
 /**

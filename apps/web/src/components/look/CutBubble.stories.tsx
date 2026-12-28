@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Markdown } from '../markdown/Markdown';
+import { Markdown } from 'ui/parts';
 import { CutBubble } from './CutBubble';
-import { ON_PLAIN } from './stories.fixture';
+import { ON_PLAIN } from 'ui/stories/grounds';
 
 /** The agent's words in a cut bubble: as a conversation draws a message, markdown and all, and as one is told while it is written. */
 const meta: Meta = { title: 'Look/CutBubble' };

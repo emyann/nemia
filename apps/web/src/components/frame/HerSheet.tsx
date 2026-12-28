@@ -23,7 +23,7 @@ import { useBar } from '@/lib/useBar';
 import { SheetReading } from './SheetReading';
 import type { AskAbout } from '../../../contracts/ask-nemia.contract.ts';
 import { useNemiaChat } from '@/lib/useNemiaChat';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 
 /** Her sheet as the frame holds it: open or not, and the presses that change it. */
 type HerSheetState = {

@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { CutSearch } from './CutSearch';
 import { CutSearchPanel } from './CutSearchPanel';
-import { ON_PLAIN } from './stories.fixture';
+import { ON_PLAIN } from 'ui/stories/grounds';
 
 /** The panel of the search bar: groups with titles and lines, and the keys it answers to at its foot. It opens from the bar. */
 const meta: Meta<typeof CutSearchPanel> = { title: 'Look/CutSearchPanel', component: CutSearchPanel };

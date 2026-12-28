@@ -12,6 +12,9 @@ import { SRC, STORYBOOK, UI, UI_SRC, WEB, WORK, writeIn } from '../paths.ts';
 import { inlinableStyle } from '../bundle/guards.ts';
 import { faceRules, symbolRules, type Face } from './fonts.ts';
 
+/** The sheets `ui/styles.css` imports beside the theme and the meanings: the times and the moves of the shared parts. */
+const SHARED_SHEETS = ['moving.css', 'rolling.css', 'reading.css'];
+
 const SYSTEM_DARK = /@media \(prefers-color-scheme: dark\) \{\s*:root \{([\s\S]*?)\n {2}\}\n\}/g;
 
 /**
@@ -62,7 +65,7 @@ const rewrittenStyles = (styles: string, theme: string, meanings: string, grain:
     )
     .replace(
       "@import 'tailwindcss';",
-      `@import 'tailwindcss';\n@import ${JSON.stringify(theme)} layer(theme);\n@import ${JSON.stringify(path.join(UI, 'theme', 'theme.v4.css'))};\n@import ${JSON.stringify(meanings)};`,
+      `@import 'tailwindcss';\n@import ${JSON.stringify(theme)} layer(theme);\n@import ${JSON.stringify(path.join(UI, 'theme', 'theme.v4.css'))};\n@import ${JSON.stringify(meanings)};\n${SHARED_SHEETS.map((name) => `@import ${JSON.stringify(path.join(UI, 'styles', name))};`).join('\n')}`,
     );
   if (/^@import [^\n]*(symbols\.css|@fontsource|'ui\/|'\.)/m.test(rewritten))
     throw new Error(

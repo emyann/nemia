@@ -6,7 +6,7 @@ import { cn } from 'ui/ds/utils';
 import { Body } from 'ui/ds';
 import { MemoryStick } from 'lucide-react';
 import { memoryBreakdown, runMemoryOf, type Holding } from '@/lib/inUse';
-import { ink } from '@/lib/meaning';
+import { ink } from 'ui/facts/meaning';
 import { BreakdownButton } from './Breakdown';
 
 /** What a Time cell reads of a row: what its time is written from, and where the run's wall time went. */

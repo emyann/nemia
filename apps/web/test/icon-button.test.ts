@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { ours } from './ours.ts';
+import { boardSources } from './ours.ts';
 
 const WEB = path.resolve(import.meta.dirname, '..');
 
@@ -48,12 +48,8 @@ export function unstyledAt(text: string) {
 
 /** Every file of `root`'s `src` outside the kit that draws an icon button with no colour style, as its path from `root` and where. */
 export function unstyledIn(root: string) {
-  return fs
-    .readdirSync(path.join(root, 'src'), { withFileTypes: true, recursive: true })
-    .filter((e) => e.isFile() && /\.(ts|tsx)$/.test(e.name))
-    .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
-    .filter(ours)
-    .sort()
+  return boardSources(root)
+    .filter((file) => /\.tsx?$/.test(file))
     .flatMap((file) => {
       const at = unstyledAt(fs.readFileSync(path.join(root, file), 'utf8'));
       return at ? [`${file}:${at}`] : [];

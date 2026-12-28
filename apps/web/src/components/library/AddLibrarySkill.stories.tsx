@@ -5,7 +5,7 @@ import type { SkillInstallPlan } from 'objects';
 import { catalogsQuery } from '@/lib/api/catalogs';
 import { librarySkillChoicesQuery, skillInstallPlanQuery } from '@/lib/api/skills';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { phone } from '../../../.storybook/phone';
+import { phone } from 'ui/stories/phone';
 import { AddLibrarySkill, AddLibrarySkillForm } from './AddLibrarySkill';
 import type { CatalogOption, PlanState } from './SkillSource';
 

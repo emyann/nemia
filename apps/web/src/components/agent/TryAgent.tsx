@@ -9,10 +9,11 @@ import { pace } from '../../lib/feed.ts';
 import { latestTryOf, TRY_FENCE, TRY_TERMS, tryHeld } from '../../lib/agents';
 import { costText } from '../../lib/cost';
 import { AgentRefused } from './AgentParts';
-import { FileChips } from '../run/Artifacts';
+import { FileChips } from '../run/HandedOn';
 import { runsMoved } from '@/lib/runWrites';
 import { openRows } from '@/lib/factory';
-import { Reading, ReadingLines, PendingButton, RouteLink, CopyButton, StatusChip, ReadTrouble } from '@/components/look';
+import { Reading, ReadingLines } from 'ui/parts';
+import { PendingButton, RouteLink, CopyButton, StatusChip, ReadTrouble } from '@/components/look';
 import { TextField } from 'ui/ds';
 
 const code = (text: string) => <code className="font-mono text-body-small break-all">{text}</code>;

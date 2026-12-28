@@ -18,7 +18,7 @@ import { inboxCard, LISTED, routedWith, STORE_ANSWER, textsOf } from './markup.f
 
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
-const { instantWords } = await import('../src/lib/instant.ts');
+const { instantWords } = await import('ui/facts/instant');
 
 test("REFUSED: a queued card's last try says when as the board writes an instant, its date before its time on another day", async () => {
   const { Tried } = await import('../src/components/inbox/InboxParts.tsx');

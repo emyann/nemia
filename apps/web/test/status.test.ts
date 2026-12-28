@@ -23,7 +23,7 @@ import {
 } from '../src/lib/status.ts';
 import type { StepPhase, StepReason } from 'objects';
 import type { StepCodes } from '../src/lib/status.ts';
-import { container, edged, meaningOf } from '../src/lib/meaning.ts';
+import { container, edged, meaningOf } from 'ui/facts/meaning';
 import { HELD_TO_COME, PAUSED, PERSON, stateWordsOf } from '../src/lib/words.ts';
 import { isLive, movingInto } from '../src/lib/canvas.ts';
 import { stepMark } from '../src/lib/stepMark.ts';

@@ -1,4 +1,4 @@
-import { RadioTile, RadioTileGroup } from '@/components/look';
+import { RadioTile, RadioTileGroup } from 'ui/parts';
 import { FACTORY_WAYS, type FactoryWay } from '@/lib/factoryStep';
 
 /** Each way's title, as its tile says it. */

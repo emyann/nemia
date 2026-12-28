@@ -6,9 +6,10 @@
  */
 import { Bot, ShieldAlert, UserRound } from 'lucide-react';
 import { PROPOSAL_PHASES, type ProposalPhase } from 'objects';
-import { Glyph, TextLink } from '@/components/look';
+import { Glyph } from 'ui/parts';
+import { TextLink } from '@/components/look';
 import { Body, Label } from 'ui/ds';
-import { paint } from '@/lib/meaning';
+import { paint } from 'ui/facts/meaning';
 import type { FilterCount } from '@/lib/proposals';
 import type { ProposalFilterChoice, ProposalFilterGroup } from '../../../contracts/proposal-filter.contract.ts';
 import { PROPOSAL_WORDS } from '@/lib/words';

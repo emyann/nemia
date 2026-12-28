@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import type { AtWorkRow } from '@/lib/atWork';
-import { atRest, tabTo } from '../../../.storybook/play';
+import { atRest, tabTo } from 'ui/stories/play';
 import { ActivityLine, WorkingSection } from './AgentActivity';
 
 const row = (run: string, title: string, minutes: number, round = 1) =>

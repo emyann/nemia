@@ -8,7 +8,7 @@ import { card, FILES, served, TEXTS } from '../../../.storybook/fixtures/cards';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { saysReading, Unread } from '../../../.storybook/unread';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { onlyWaits } from '../../../.storybook/waits';
 import { CardFilesTab } from './CardFilesTab';
 

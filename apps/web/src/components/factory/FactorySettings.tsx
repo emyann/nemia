@@ -16,7 +16,7 @@ import { factoriesQuery, factoryProgramsQuery, factoryRulesQuery, factoryTrigger
 import { nemiaQuery } from '@/lib/api/nemia';
 import { settingsTabs, type SettingsTab } from '@/lib/factorySettings';
 import { itemsOf, outlineOf } from '@/lib/outline';
-import { useCopy } from '@/lib/useCopy';
+import { useCopy } from 'ui/parts';
 import { AccessCard } from './AccessCard';
 import { AutomationTab } from './AutomationTab';
 import { FoldersCard } from './FoldersCard';

@@ -1,6 +1,6 @@
 /**
  * The board's motion rule (`DESIGN.md`, *Motion*) as far as the source text says it. The look's times in Motion's units (`MOTION`,
- * `src/lib/motion.ts`) are a copy of `look/moving.css`'s and the theme's, and one that drifts is refused; the theme's duration scale runs
+ * `ui/facts/motion`) are a copy of `ui`'s `moving.css`'s and the theme's, and one that drifts is refused; the theme's duration scale runs
  * from short to long, and one curve of it bounces, the kit's for its small parts. Over every file of `src` and each stylesheet the
  * package `ui` writes, a move longer than 350 ms with its delay, and anything that repeats, is refused, written in a stylesheet, in a
  * class or in script (`element.animate`, Motion's `transition`), but the signs of work under way `REPEATS` names, each with why; one that
@@ -14,12 +14,12 @@ import { isIdentifier, isJsxAttribute, isJsxExpression, isJsxOpeningElement, isJ
 import type { Node } from 'tsrs/ast';
 import { parsed } from 'test-kit/compiler';
 import { scratch } from 'test-kit/scratch';
-import { MOTION } from '../src/lib/motion.ts';
+import { MOTION } from 'ui/facts/motion';
 import { boardSources } from './ours.ts';
 
 const WEB = path.join(import.meta.dirname, '..');
 const THEME = fs.readFileSync(path.join(WEB, '..', '..', 'packages', 'ui', 'theme', 'theme.v4.css'), 'utf8');
-const LOOK = fs.readFileSync(path.join(WEB, 'src', 'components', 'look', 'moving.css'), 'utf8');
+const LOOK = fs.readFileSync(path.join(WEB, '..', '..', 'packages', 'ui', 'styles', 'moving.css'), 'utf8');
 
 /** The value a custom property `name` holds in `css`, or undefined where it is not declared. */
 const declared = (css: string, name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(css)?.[1]?.trim();

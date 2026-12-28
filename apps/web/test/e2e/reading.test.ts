@@ -1,5 +1,5 @@
 /**
- * That a part's own read draws nothing for a moment, so a read that answers sooner does not flash grey (`look/reading.css`), and a
+ * That a part's own read draws nothing for a moment, so a read that answers sooner does not flash grey (`ui`'s `reading.css`), and a
  * route's pending page draws its shapes at once: the look's `Reading` stories opened alone in Storybook's static build
  * (`stories/built.ts`), the group's opacity read where its animation stands just before and just after `--reading-after`. It reads
  * pixels' styles, which a play function cannot hold still, so it is read here and not in `npm run stories`. `npm run e2e -- --look`

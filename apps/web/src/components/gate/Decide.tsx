@@ -15,7 +15,7 @@ import type { RunDetail } from '../../lib/runView';
 import { askedSaid, type Answer } from '../../lib/asks';
 import { barOf, changeOf, decidableRun, decisionStamp, isDecidable, mostLines } from '../../lib/decide';
 import { inFlight } from '../../lib/factory';
-import { markedRows, unifiedRows } from '../../lib/diffRows';
+import { markedRows, unifiedRows } from 'ui/facts/diffRows';
 import { readShown } from '../../lib/readShown';
 import { cn } from '../../lib/utils';
 import { type AnswerMode, useAsk } from './Ask';
@@ -24,22 +24,11 @@ import { HEADING, pathRow, readRows, TrialMerges } from '../step/StepFacts';
 import { AskedRow, Asks, ModeChoice, QuestionsForm } from './QuestionsForm';
 import { RaiseRow } from './Raise';
 import { StepFixes } from './StepFixes';
-import { container, dotted, ringed } from '../../lib/meaning';
+import { container, dotted, ringed } from 'ui/facts/meaning';
 import { OFFERS } from '../../lib/words';
 import { Body, Tag, TextField } from 'ui/ds';
-import {
-  DiffBar,
-  DiffCount,
-  DiffLines,
-  FileName,
-  Reading,
-  ReadingLines,
-  Rereading,
-  PendingButton,
-  Refusal,
-  Facts,
-  ReadTrouble,
-} from '@/components/look';
+import { DiffBar, DiffCount, DiffLines, FileName, Reading, ReadingLines, Refusal } from 'ui/parts';
+import { Rereading, PendingButton, Facts, ReadTrouble } from '@/components/look';
 
 /**
  * What the command line's decide shows a person of the run `run`, under the run's asks (`AsksOfYou`): read once for the run's state

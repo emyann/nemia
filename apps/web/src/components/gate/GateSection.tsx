@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react';
 import { Body, Label } from 'ui/ds';
-import { HeadingUnder } from '@/lib/headingUnder';
+import { HeadingUnder } from 'ui/parts';
 import { cn } from '@/lib/utils';
 
 /**

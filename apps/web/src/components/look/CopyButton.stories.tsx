@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { settled } from '../../../.storybook/play';
-import { COPY_REST_MS } from '@/lib/useCopy';
+import { settled } from 'ui/stories/play';
+import { COPY_REST_MS } from 'ui/parts';
 import { CopyButton } from './CopyButton';
 
 /** The press that copies a line, and says so for a moment. */

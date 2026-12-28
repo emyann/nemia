@@ -3,21 +3,21 @@
  * says once the api has taken either; and the gate as the step's page draws it beside its main view (`GateAside`): who answers it, a row
  * for each thing it asks, leading to where that is answered, then the word and the press, which sends them all.
  */
-import type { ViewState } from '../../lib/viewStand';
-import type { AskView } from '../../lib/askStands';
-import type { Frozen } from '../../lib/frozen';
-import { partTitle } from '../../lib/closeoutDigest.ts';
+import type { ViewContext } from 'ui/facts/viewContext';
+import type { ViewChanges } from 'ui/facts/viewParts';
+import { partTitle } from 'ui/facts/fieldTitle';
 import { pressOf, standingOf } from '../../lib/gatePress.ts';
-import { unanswered } from '../../lib/question-draft/questionDraft.ts';
-import { WaitRow } from './AskRows';
-import { budgetsGiven } from './GateBudgets';
-import { acceptedOf, declinedOf, keyOf, unansweredOf, widens, type GateChanges, type Unchecked } from './GateChanges';
-import { approvalBody, backOf, gateCounts, useHeldGate, type AnswersSoFar, type FileAnswers, type Sending } from './GateHeld';
+import { unanswered } from 'ui/facts/question-draft/questionDraft';
+import { budgetsGiven } from 'ui/facts/budgets';
+import { acceptedOf, declinedOf, keyOf, unansweredOf, widens, type ChangeAnswers } from 'ui/facts/changeAnswers';
+import { useViewContext } from '../../lib/useViewContext';
+import { approvalBody, asksOf, backOf, gateCounts, useHeldGate, type AnswersSoFar, type FileAnswers, type Sending } from './GateHeld';
 import { GateRole } from './GateRole';
 import { GateSection } from './GateSection';
 import { GateWord } from './GateWord';
 import { Body } from 'ui/ds';
-import { RollingCount, ToChip, type ChipWay } from '@/components/look';
+import { Asks, RollingCount } from 'ui/parts';
+import { ToChip, type ChipWay } from '@/components/look';
 
 /**
  * Why Approve waits, a line each: the files left or not read, the questions not answered, the caps with no amount, and the changes that
@@ -32,54 +32,48 @@ const approveWaits = (files: FileAnswers, left: readonly string[], unread: reado
 ];
 
 /** The changes as the press reads them: what each does, and how it stands as the person has answered so far. */
-const pressChanges = (changes: Frozen<GateChanges>, unchecked: Unchecked, accepted: Unchecked) =>
+const pressChanges = (changes: ViewChanges, { declined, accepted }: ChangeAnswers) =>
   changes.map((c) => ({
     kind: c.kind,
     action: c.action,
-    standing: standingOf(widens(c), unchecked.has(keyOf(c)), accepted.has(keyOf(c))),
+    standing: standingOf(widens(c), declined.includes(keyOf(c)), accepted.includes(keyOf(c))),
   }));
 
-/** The waits of a step, a line each, by how the closeout that asks them stands. */
-export function Waits({ waits, state }: { waits: readonly AskView[]; state: ViewState }) {
-  return (
-    <ul className="space-y-3">
-      {waits.map((ask) => (
-        <li key={ask.name}>
-          <WaitRow ask={ask} state={state} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** The section of what the steps after the gate wait for: none where they wait for nothing. */
-export function GateWaits({ waits }: { waits: readonly AskView[] }) {
-  if (waits.length === 0) return null;
+export function GateWaits({ context }: { context: ViewContext }) {
+  if (asksOf(context.data.asks ?? undefined, 'wait').length === 0) return null;
   return (
     <GateSection name="waits" title="What it waits for" quiet>
-      <Waits waits={waits} state="open" />
+      <Asks context={context} kind="wait" />
     </GateSection>
   );
 }
 
 /** The person's word and the one press: what it says, what it waits on and what it sends of all they answered. */
 export function GateSays({ step, so, owed, sending }: { step: string; so: AnswersSoFar; owed: FileAnswers; sending: Sending }) {
-  const { questions, draft, changes, unchecked, accepted } = so;
+  const { questions, draft, changes, changed } = so;
   const { given, unread } = budgetsGiven(so.budgets, so.amounts);
-  const open = new Set(unansweredOf(changes, unchecked, accepted));
-  const titles = (which: ReadonlySet<string>) => changes.filter((c) => which.has(keyOf(c))).map((c) => c.title);
+  const open = unansweredOf(changes, changed.declined, changed.accepted);
+  const titles = (which: readonly string[]) => changes.filter((c) => which.includes(keyOf(c))).map((c) => c.title);
   const declines = owed.press === 'send-back';
   return (
     <GateWord
       step={step}
-      press={pressOf(questions.length > 0, pressChanges(changes, unchecked, accepted), so.waits)}
+      press={pressOf(questions.length > 0, pressChanges(changes, changed), so.waits)}
       files={owed.press}
       waits={declines ? [] : approveWaits(owed, unanswered(questions, draft), unread, titles(open))}
-      declined={declines ? [] : titles(unchecked)}
+      declined={declines ? [] : titles(changed.declined)}
       sending={declines ? sending.declining : sending.approval}
       onPress={(words) => {
         if (declines) return sending.declining.mutate({ ...owed.body, ...(words.trim() ? { message: words } : {}) });
-        const body = approvalBody(questions, draft, words, given, declinedOf(changes, unchecked), acceptedOf(changes, accepted));
+        const body = approvalBody(
+          questions,
+          draft,
+          words,
+          given,
+          declinedOf(changes, changed.declined),
+          acceptedOf(changes, changed.accepted),
+        );
         return sending.approval.mutate({ ...body, ...owed.body });
       }}
       back={backOf(step, so, owed, sending)}
@@ -139,7 +133,8 @@ export function GateAside({
   way: ChipWay;
   onFollow: (row: Element) => void;
 }) {
-  const { run, step, so, owed, hears, sending } = useHeldGate();
+  const { run, step, so, owed, sending } = useHeldGate();
+  const context = useViewContext(run, step, null);
   if (sending.taken) return <GateTaken step={step.name} taken={sending.taken} />;
   const asked = (step.closeout?.questions ?? []).filter((one) => one.questions.length > 0);
   const counts = gateCounts(step);
@@ -165,8 +160,8 @@ export function GateAside({
             ))}
           </ul>
         )}
-        <GateWaits waits={so.waits} />
-        {hears && <GateSays step={step.name} so={so} owed={owed} sending={sending} />}
+        <GateWaits context={context} />
+        {context.may.answer && <GateSays step={step.name} so={so} owed={owed} sending={sending} />}
       </section>
     </Body>
   );

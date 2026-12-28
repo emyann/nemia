@@ -5,10 +5,10 @@
 import { Link } from '@tanstack/react-router';
 import { type CardState, type InboxEntry } from '../../lib/api/inbox.ts';
 import { triedLine, type CardRefusal } from '../../lib/inbox';
-import { instantWords } from '../../lib/instant';
-import { container } from '../../lib/meaning';
+import { instantWords } from 'ui/facts/instant';
+import { container } from 'ui/facts/meaning';
 import { CARD_WORDS } from '../../lib/words';
-import { useNow } from '../../lib/useNow';
+import { useNow } from 'ui/parts';
 import { Body } from 'ui/ds';
 import { namespaceOf } from '@/lib/factories';
 import { RefusalBox } from '../remedy/RefusalBox';

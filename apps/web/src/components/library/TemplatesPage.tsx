@@ -1,6 +1,7 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { AddOn, Template } from 'objects';
-import { CutFrame, Glyph, TextLink, type GlyphName } from '@/components/look';
+import { CutFrame, TextLink } from '@/components/look';
+import { Glyph, type GlyphName } from 'ui/parts';
 import { Body, Label } from 'ui/ds';
 import { addOnsQuery } from '@/lib/api/addOns';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';

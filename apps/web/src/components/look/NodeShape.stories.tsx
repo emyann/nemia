@@ -3,7 +3,8 @@ import { expect } from 'storybook/test';
 import type { RunView } from '@/lib/api/judged';
 import { GraphMark, type GraphRun } from './GraphMark';
 import { MarkDiamond } from './NodeShape';
-import { CODES, ON_CARD } from './stories.fixture';
+import { ON_CARD } from 'ui/stories/grounds';
+import { CODES } from './stories.fixture';
 
 /** One node's shape and its mark: in a graph at each of its sizes, and alone at 12 pixels. */
 const meta: Meta<typeof MarkDiamond> = { title: 'Look/NodeShape', component: MarkDiamond };

@@ -28,11 +28,11 @@
  * their place stands where they stood.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Moving, Pending } from '@/components/look';
+import { Moving, Pending } from 'ui/parts';
 import { Body } from 'ui/ds';
 import { drawnCount, mark, newWords, type ConversationItem } from '@/lib/conversation';
 import { useFrameSize } from '@/lib/useFrameSize';
-import { markScrolls } from '@/lib/useScrollMark';
+import { markScrolls } from 'ui/parts';
 import { Jump } from './Jump';
 import { Note, Said, Writing } from './Said';
 import { Worked } from './Worked';

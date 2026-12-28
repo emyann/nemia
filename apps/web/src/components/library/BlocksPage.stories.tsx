@@ -10,7 +10,7 @@ import { agentSourcesQuery, libraryQuery, type LibraryGroups, type LibraryItem }
 import { addPlan, OTHER_PACKAGES, PACKAGES } from '../../../.storybook/fixtures/catalogs';
 import { upgradeHandler } from '../../../.storybook/fixtures/applied';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { BlocksPage } from './BlocksPage';
 
 /** One item of the library, the user library's and used by no factory. */

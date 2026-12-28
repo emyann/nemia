@@ -4,7 +4,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AddSkill, AddSkillForm } from './AddSkill';
 import { factorySkillTableQuery, librarySkillChoicesQuery, type LibrarySkillChoice } from '../../lib/api/skills';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { phone } from '../../../.storybook/phone';
+import { phone } from 'ui/stories/phone';
 
 /** The skills of the library the box offers: one of yours, with its words, and one of Nemia's own. */
 const SKILLS = [

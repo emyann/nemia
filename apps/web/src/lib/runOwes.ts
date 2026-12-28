@@ -6,8 +6,8 @@
  */
 import type { SetupDuty, TeardownDuty } from 'objects';
 import type { DutySaidOf, WorktreeSaidOf } from '../../contracts/run-owes.contract.ts';
-import { instantWords } from './instant.ts';
-import type { Hue } from './meaning.ts';
+import { instantWords } from 'ui/facts/instant';
+import type { Hue } from 'ui/facts/meaning';
 import type { RunDetail } from './runView.ts';
 import { DUTY_OWED, goesAt, WORKTREE_OWED } from './words.ts';
 

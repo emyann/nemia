@@ -4,7 +4,7 @@
  * (`pressWords`).
  */
 import type { GatePress, PressOf, StandingOf } from '../../contracts/gate-press.contract.ts';
-import type { FilesPress } from './gateOwed.ts';
+import type { FilesPress } from 'ui/facts/gateOwed';
 
 export type { GatePress } from '../../contracts/gate-press.contract.ts';
 

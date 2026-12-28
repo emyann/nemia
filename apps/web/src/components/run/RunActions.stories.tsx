@@ -8,7 +8,7 @@ import { runViewOf, type RunView } from '@/lib/api/judged';
 import type { ListedRun } from '@/lib/api/runs';
 import { noteColumnWidth, nowColumnWidth, Run } from '@/components/look';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
-import { menuKey } from '../../../.storybook/play';
+import { menuKey } from 'ui/stories/play';
 import { LONG_PRESS_MS, RunActions } from './RunActions';
 
 /** The instant the stories' answer was read at. */

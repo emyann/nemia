@@ -6,8 +6,8 @@ import { namespaceOf } from '@/lib/factories';
 import { Body, Focusable, TooltipTrigger } from 'ui/ds';
 import { cn, focusRing } from 'ui/ds/utils';
 import { workflowTarget } from '../workflow/WorkflowLink';
-import { HeldTooltip } from './HeldTooltip';
-import { CopyId } from './CopyId';
+import { HeldTooltip } from 'ui/parts';
+import { CopyId } from 'ui/parts';
 import { TextLink } from './TextLink';
 
 /** The labels of `map` a person put on it, in key order: every one but the store's own `factory` and `workflow`. */

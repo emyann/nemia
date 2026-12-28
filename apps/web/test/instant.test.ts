@@ -1,15 +1,16 @@
 /**
- * A whole instant has one writer (src/lib/instant.ts): the page's words to the minute, the time alone on the day of now, its date
+ * A whole instant has one writer (`ui/facts/instant`): the page's words to the minute, the time alone on the day of now, its date
  * before it on another, its year and a comma in another year; the whole instant to the second on hover; and a log's time to the
  * second from the writer of an hour. Each form is an exact string here, and a schedule's far fire is the same words.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { instantWhole, instantWords } from '../src/lib/instant.ts';
+import { instantWhole, instantWords } from 'ui/facts/instant';
 import { fireWord } from '../src/lib/schedules.ts';
 import { clockWord } from '../src/lib/quota.ts';
-import { agoWords, dateParts, whenWords } from '../src/lib/runWords.ts';
-import { timeOfDay, timeToTheSecond, UNREADABLE } from '../src/lib/timeOfDay.ts';
+import { agoWords, whenWords } from '../src/lib/runWords.ts';
+import { dateParts } from 'ui/facts/dateParts';
+import { timeOfDay, timeToTheSecond, UNREADABLE } from 'ui/facts/timeOfDay';
 
 const NOW = new Date('2026-10-12T23:08:53Z');
 const ZONE = 'America/Toronto';

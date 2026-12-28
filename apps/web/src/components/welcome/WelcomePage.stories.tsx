@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { checkFailed, freshStore, harnessReady, installingStore } from '../../../.storybook/fixtures/readiness';
-import { atRest } from '../../../.storybook/play';
+import { atRest } from 'ui/stories/play';
 import { WelcomePage } from './WelcomePage';
 import { narrowColumn, readingColumn } from '../../../.storybook/reading';
 

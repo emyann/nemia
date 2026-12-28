@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Moving, MovingGroup, PendingLine } from '@/components/look';
+import { Moving, MovingGroup } from 'ui/parts';
+import { PendingLine } from '@/components/look';
 import { Body, Button, SideSheet } from 'ui/ds';
 import type { AddOnOfferOf } from '../../../contracts/add-on-offer.contract';
 import { PlanOffer, UpgradePlanView, UpgradeRefused } from '../factory/template/UpgradePreview';

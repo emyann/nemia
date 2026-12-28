@@ -8,7 +8,8 @@ import { PolicyRules } from './PolicyRules';
 import { BridgeWords } from '../step/StepFacts';
 import { TrustLine } from './NemiaTrust';
 import { NemiaTurnOn } from './NemiaTurnOn';
-import { CutTag, MeaningTag, Reading, ReadingLines, TextLink, CopyButton, ReadTrouble } from '@/components/look';
+import { CutTag, Reading, ReadingLines } from 'ui/parts';
+import { MeaningTag, TextLink, CopyButton, ReadTrouble } from '@/components/look';
 
 /**
  * Nemia's own page, the store's own agent: while no binding names her, Turn Nemia on (the factories she works in and her role there); then

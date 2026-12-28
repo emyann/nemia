@@ -1,6 +1,7 @@
 import { Body, Cell, Label, Table, TableBody, TableHeader, Tag } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { CutFrame, FRAMED_TABLE, MovingGroup, TableAtCut, Fold } from '@/components/look';
+import { CutFrame, FRAMED_TABLE, TableAtCut, Fold } from '@/components/look';
+import { MovingGroup } from 'ui/parts';
 import { roleKey, ruleCommandsOf, type HeldRole } from '@/lib/roles';
 import { HeadColumn, MovingRow } from './AccessTable';
 

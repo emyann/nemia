@@ -59,7 +59,18 @@ const OBJECTS = { name: 'objects', dir: 'packages/objects', entries: ['objects']
 const UI = {
   name: 'ui',
   dir: 'packages/ui',
-  entries: ['ui/ds', 'ui/ds/utils', 'ui/ds/icons', 'ui/ds/components/*', 'ui/styles.css'],
+  entries: [
+    'ui/ds',
+    'ui/ds/utils',
+    'ui/ds/icons',
+    'ui/ds/components/*',
+    'ui/parts',
+    'ui/facts/*',
+    'ui/facts/question-draft/questionDraft',
+    'ui/stories/partAt',
+    'ui/stories/*',
+    'ui/styles.css',
+  ],
 } as const;
 
 /** Whether `spec` is one of `entries`, a `*` in one standing for a single name. */

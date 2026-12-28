@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CatalogItem, CatalogShape, FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
-import { CutSelect, CutTextField, Moving, MovingGroup, Pending, PendingLine } from '@/components/look';
+import { CutSelect, CutTextField, PendingLine } from '@/components/look';
+import { Moving, MovingGroup, Pending } from 'ui/parts';
 import { Body, Button, Checkbox, SideSheet, Tag, Title, snackbar } from 'ui/ds';
 import { focusRing } from 'ui/ds/utils';
 import { APPLY_EVERY_MS, factoriesQuery, factoryNamesQuery, fileUpgrade, previewUpgrade } from '@/lib/api/factories';

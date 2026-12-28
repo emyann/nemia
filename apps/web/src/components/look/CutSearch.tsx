@@ -3,7 +3,7 @@ import { Search, X } from 'lucide-react';
 import { ComboBox, ComboBoxStateContext, Input, Popover } from 'react-aria-components';
 import { Body, IconButton } from 'ui/ds';
 import { CutField } from './CutField';
-import { CutTag } from './CutTag';
+import { CutTag } from 'ui/parts';
 import { CHOICES } from './CutSelect';
 import { CutSearchPanel, type CutSearchSection } from './CutSearchPanel';
 

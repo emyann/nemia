@@ -175,7 +175,8 @@ const exportsContract = (file: string, name: string) => {
 
 const FILES = [
   'apps/cli/src/route.ts',
-  'apps/web/src/lib/filesFrame.ts',
+  'apps/web/src/lib/pageWay.ts',
+  'packages/ui/src/facts/filesShown.ts',
   ALONE.observe.file,
   'packages/agent-runtime/src/harness/mcp.ts',
   'packages/agent-runtime/src/core/engine/filing.ts',
@@ -192,7 +193,7 @@ test('every file a contract may be in is proved by exactly one leg', () => {
     assert.equal(legOf(alone.file), leg);
     assert.deepEqual(filesOf(FILES, legOf(alone.file)), [alone.file], leg);
   }
-  assert.deepEqual(filesOf(FILES, 'web'), ['apps/web/src/lib/filesFrame.ts']);
+  assert.deepEqual(filesOf(FILES, 'web'), ['apps/web/src/lib/pageWay.ts', 'packages/ui/src/facts/filesShown.ts']);
   assert.deepEqual(filesOf(FILES, 'rest'), [
     'apps/cli/src/route.ts',
     'packages/agent-runtime/src/core/engine/filing.ts',

@@ -3289,7 +3289,7 @@ What was built:
 - **One `Markdown` component** (`components/Markdown.tsx`) on react-markdown with remark-gfm. Raw HTML stays text and a link's address
   passes react-markdown's own check, both as it ships; nothing adds `rehype-raw` or a `urlTransform`. A link opens in a new tab with
   `rel="noreferrer noopener"`; one whose address was emptied is its words, and a footnote link stays in the tab. A fenced block is the
-  shiki `CodeBlock`, its fence mapped to the six grammars it loads by `languageOf` (`lib/markdown.ts`, pure), anything else shown as text.
+  shiki `CodeBlock`, its fence mapped to the six grammars it loads by `languageOf` (`ui/facts/markdown`, pure), anything else shown as text.
   Two rules the request did not name: an image is a link to it, never fetched, since an agent's text can name any address; and headings
   go two levels down (`#` is an h3), so a text never stands level with the page's h1 and h2, which the e2e's section locators read. Each
   text's footnotes get a prefix of their own, the label's id included (`labelFootnotes`), so two closeouts on one page link each to its

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Glyph, Reading, TEXT_LINK, type GlyphName, ReadTrouble, TrustTag } from '@/components/look';
+import { Glyph, Reading, TEXT_LINK, type GlyphName } from 'ui/parts';
+import { ReadTrouble, TrustTag } from '@/components/look';
 import { ExternalLink } from 'lucide-react';
 import { Body, Label, Skeleton, Title } from 'ui/ds';
 import { cn } from 'ui/ds/utils';

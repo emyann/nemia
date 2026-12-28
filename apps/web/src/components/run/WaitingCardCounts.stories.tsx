@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { waitingStepSeen } from '../../../.storybook/play';
+import { waitingStepSeen } from 'ui/stories/play';
 import { AS_OF, RUN } from './approve.fixture';
 import { WaitingCard } from './WaitingCard';
 

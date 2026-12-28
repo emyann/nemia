@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import type { StatsFactories } from 'objects';
-import { CutFrame, Reading, Rereading, TextLink, ReadTrouble } from '@/components/look';
+import { CutFrame, Rereading, TextLink, ReadTrouble } from '@/components/look';
+import { Reading } from 'ui/parts';
 import { Body, Headline, Label, Skeleton } from 'ui/ds';
 import { quotaQuery } from '@/lib/api/quota';
 import { durationWords } from '@/lib/duration';
-import { dollars } from '@/lib/money';
+import { dollars } from 'ui/facts/money';
 import { statsRangeSearch } from '@/lib/routeLoads';
 import { changeOf, changeWords, RANGE_WORDS, statsSpanOf, type StatsRange } from '@/lib/stats';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import { useStatsAcross } from '@/lib/useStatsView';
 import { RangeButtons } from './StatsRange';
 import { cardsOf, NumberCard, QuotaMeter } from './StatsShared';

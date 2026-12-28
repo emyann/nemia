@@ -4,7 +4,7 @@
  */
 import type { CSSProperties } from 'react';
 import type { NodeKind } from 'objects';
-import { paint } from '@/lib/meaning';
+import { paint } from 'ui/facts/meaning';
 import type { StepMark } from '@/lib/stepMark';
 
 /** The line that has been walked: solid. */

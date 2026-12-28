@@ -3,7 +3,7 @@ import { expect, waitFor } from 'storybook/test';
 import { finishedOf } from '@/lib/api/runs';
 import { titleOf } from '@/lib/factory';
 import { finishedList, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
-import { rowOpens, standing, tipInRow } from '../../../.storybook/play';
+import { rowOpens, standing, tipInRow } from 'ui/stories/play';
 import { FinishedTable } from './FinishedTable';
 
 /** The first page of the finished runs, five of 123, an older page after it. */

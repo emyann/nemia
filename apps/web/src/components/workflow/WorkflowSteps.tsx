@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { AgentLink } from '../agent/AgentParts';
 import { RankWord } from '../agent/RankWord';
-import { Glyph, MarkOutline, TextLink, RouteLink } from '@/components/look';
+import { Glyph } from 'ui/parts';
+import { MarkOutline, TextLink, RouteLink } from '@/components/look';
 import { Body, Label } from 'ui/ds';
 import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
 import { workflowLink } from '@/lib/factoryAddress';
-import { budgetWord } from '@/lib/money';
+import { budgetWord } from 'ui/facts/money';
 import { routesTo } from '@/lib/routing';
 import { stepTags } from '@/lib/stepTags';
 import type { StepTag } from '../../../contracts/step-tags.contract';

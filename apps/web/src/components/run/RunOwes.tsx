@@ -9,17 +9,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Program } from 'objects';
-import { MeaningTag, Moving, MovingGroup, PendingButton, useEmptied } from '@/components/look';
+import { MeaningTag, PendingButton } from '@/components/look';
+import { Moving, MovingGroup, useEmptied } from 'ui/parts';
 import { Body, Button, Label } from 'ui/ds';
 import { focusRing } from 'ui/ds/utils';
 import { factoryProgramsQuery } from '@/lib/api/factories';
 import { skipDuty } from '@/lib/api/runs';
 import { namespaceOf } from '@/lib/factories';
-import { instantWhole } from '@/lib/instant';
+import { instantWhole } from 'ui/facts/instant';
 import { owesOf, type OwesRow } from '@/lib/runOwes';
 import type { RunDetail } from '@/lib/runView';
 import { runsMoved } from '@/lib/runWrites';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import { PROGRAM_HUE } from '@/lib/words';
 
 /** What the box is told of a row's skip: its press sent, taken or refused. */

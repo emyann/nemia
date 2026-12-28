@@ -4,7 +4,8 @@
  */
 import { RULE_VOCABULARY, type ResourceVerb, type RoleRule } from 'objects';
 import { useRef, useState } from 'react';
-import { CutComboBox, CutTextField, FormFields, FormSection, Moving, MovingGroup } from '@/components/look';
+import { CutComboBox, CutTextField, FormFields, FormSection } from '@/components/look';
+import { Moving, MovingGroup } from 'ui/parts';
 import { Body, Button, Checkbox, CheckboxGroup } from 'ui/ds';
 import { createRole } from '@/lib/api/roles';
 import { roleDraftStand } from '@/lib/roles';

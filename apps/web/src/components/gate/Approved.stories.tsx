@@ -2,19 +2,10 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, useSyncExternalStore } from 'react';
 import { expect, userEvent, waitFor } from 'storybook/test';
-import {
-  askedAgain,
-  ASKS,
-  budgets,
-  CARDS,
-  forgetSent,
-  gateHandlers,
-  gateRun,
-  gateSent,
-  tickedNow,
-} from '../../../.storybook/fixtures/gate';
+import { askedAgain, budgets, forgetSent, gateHandlers, gateRun, gateSent, tickedNow } from '../../../.storybook/fixtures/gate';
+import { ASKS, CARDS } from 'ui/stories/asked';
 import { clientFor } from '../../../.storybook/fixtures/runPage';
-import { settled } from '../../../.storybook/play';
+import { settled } from 'ui/stories/play';
 import { Approved } from './Gate';
 
 /** Every way an ask stands once the step is approved: what the open waits hold is held. */

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useSearch } from '@tanstack/react-router';
 import { expect } from 'storybook/test';
-import { atRest, tabStops } from '../../../.storybook/play';
+import { atRest, tabStops } from 'ui/stories/play';
 import { finishedSearch, trailOf } from '@/lib/finished';
 import { Pager } from './Pager';
 

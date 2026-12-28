@@ -1,7 +1,7 @@
 import { createContext, use, type HTMLAttributes, type ReactNode } from 'react';
-import { paint } from '@/lib/meaning';
+import { paint } from 'ui/facts/meaning';
 import { cn } from 'ui/ds/utils';
-import { cutFoot, cutPoints, cutShape, type CutSize } from './cut';
+import { cutFoot, cutPoints, cutShape, type CutSize } from 'ui/parts';
 import { LINES } from './ScanLines';
 
 /** The hue of a cut frame's edge: what waits on a person, a session at work, what failed, or none, a quiet outline. */

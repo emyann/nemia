@@ -6,7 +6,7 @@ import { format, isSameDay } from 'date-fns';
 import type { Quota, QuotaWindow } from './api/quota.ts';
 import { durationWords } from './duration.ts';
 import { agoWords } from './runWords.ts';
-import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
+import { timeOfDay, unreadable, UNREADABLE, zoneOf } from 'ui/facts/timeOfDay';
 
 /**
  * A time as a person reads it where they are, as `timeOfDay` writes it: `4:40 PM` on the day of `now`, `Tue 9:00 AM` on another, its

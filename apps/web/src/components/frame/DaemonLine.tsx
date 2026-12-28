@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react';
 import type { Daemon } from '@/lib/api/daemon';
 import { daemonWords } from '@/lib/daemon';
-import { useNow } from '@/lib/useNow';
+import { useNow } from 'ui/parts';
 import { troubleLine, troubleOf } from '@/lib/api/read';
 
 /**

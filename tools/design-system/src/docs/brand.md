@@ -41,7 +41,7 @@ A colour says one thing, on every page. Name a colour by its role, never by a va
 
 ## The board's parts
 
-Each card is one story file of the board, drawn in the states its stories show; the groups are the stories' own. `Look` holds the look's parts (`apps/web/src/components/look`): the cut frame, tag, button and field, the plate, the sticker and stat tile, the run at its sizes, the step graph, the trace. The other groups are the board's own components, which read the board's shapes: take them as models and as parts of a Nemia screen, not as general components.
+Each card is one story file of the board, drawn in the states its stories show; the groups are the stories' own. `Look` holds the look's parts (`apps/web/src/components/look`) and most of those every surface shares (`packages/ui/src/parts`): the cut frame, tag, button and field, the plate, the sticker and stat tile, the run at its sizes, the step graph, the trace. The other groups are the board's own components, which read the board's shapes: take them as models and as parts of a Nemia screen, not as general components.
 
 {{boardLines}}
 

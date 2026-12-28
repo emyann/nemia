@@ -2,7 +2,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { factorySettingsQuery } from '@/lib/api/settings';
 import { type Width, noSideways, viewOf, shaped } from '../../../../.storybook/appliedTab';
-import { atRest, settled } from '../../../../.storybook/play';
+import { atRest, settled } from 'ui/stories/play';
 import { FLAT, MILL, appliedSeeded, millFactory } from '../../../../.storybook/fixtures/applied';
 import { settingsAnswers, settingsOf, type Sent } from '../../../../.storybook/fixtures/factorySettings';
 

@@ -1,23 +1,30 @@
 /**
  * The bundle's entry, generated from the checkout: the kit's door, what its cards take past it (`PAST_DOOR`, `kit-map.json`) and the
- * look's door, a named export for each story file of the board whose folder holds a component of the file's own name, `NemiaRoot` over
- * the stories' own stage (`.storybook/stage.tsx`), the board's icons as `Icons`, the shared packages' namespaces (each the names the
- * stories import from it), and `__m`, every module of the board and of the kit a story reaches, by its key (`keyOf`).
+ * look's door and the shared parts' (`ui/parts`), a named export for each story file of the board whose folder holds a component of the
+ * file's own name, `NemiaRoot` over the stories' own stage (`.storybook/stage.tsx`), the board's icons as `Icons`, the shared packages'
+ * namespaces (each the names the stories import from it), and `__m`, every module of the board and of the kit a story reaches, by its key
+ * (`keyOf`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import * as esbuild from 'esbuild';
 import { KIT_MAP } from '../kit/cards.ts';
-import { SRC, STORYBOOK, UI_SRC, WORK, writeIn } from '../paths.ts';
+import { REPO, SRC, STORYBOOK, UI_SRC, WORK, writeIn } from '../paths.ts';
 import type { BoardStory } from '../stories/stories.ts';
 import { esbuildBase, pageGlobals, SHARED } from './page.ts';
 import { keyOf, kitSources, seams, sharedNamesOf } from './seams.ts';
 
-/** A board card: its story file and whether, and from where, the bundle exports a component of its name. */
-export type BoardCard = BoardStory & { readonly component: boolean; readonly from: string | null };
+/**
+ * A board card: its story file, whether the bundle exports a component of its name, from which file of the repository, and whether that
+ * file is a door of parts (the look's, or the shared parts').
+ */
+export type BoardCard = BoardStory & { readonly component: boolean; readonly from: string | null; readonly door: boolean };
 
 /** The look's door, which exports its parts. */
 const LOOK_DOOR = path.join(SRC, 'components', 'look', 'index.ts');
+
+/** The door of the parts more than one surface draws. */
+const PARTS_DOOR = path.join(UI_SRC, 'parts', 'index.ts');
 
 /** The kit's door. */
 const KIT_DOOR = path.join(UI_SRC, 'ds', 'index.ts');
@@ -49,8 +56,8 @@ const namedFor = (story: BoardStory, modules: readonly string[]) => {
   return beside && modules.includes(beside) && declared.test(fs.readFileSync(beside, 'utf8')) ? beside : null;
 };
 
-/** Whether the look's door exports a part of `name`. */
-const inLook = (name: string, door: string) =>
+/** Whether `door`, the text of a door of parts, exports a part of `name`. */
+const inDoor = (name: string, door: string) =>
   new RegExp(`^export \\{[^}]*(?<![A-Za-z] )\\b${name}\\b(?=[,} ])[^}]*\\} from`, 'm').test(door.replace(/\btype \w+,?/g, ''));
 
 /**
@@ -59,12 +66,11 @@ const inLook = (name: string, door: string) =>
  * @param modules the board's modules the stories reach.
  */
 const boardCardsOf = (stories: readonly BoardStory[], modules: readonly string[]) => {
-  const door = fs.readFileSync(LOOK_DOOR, 'utf8');
+  const doors = [LOOK_DOOR, PARTS_DOOR].map((file) => ({ file, text: fs.readFileSync(file, 'utf8') }));
   return stories.map((story) => {
-    const look = story.group === 'Look' && inLook(story.base, door);
-    const beside = look ? null : namedFor(story, modules);
-    const from = beside ? path.relative(SRC, beside) : look ? 'components/look/index.ts' : null;
-    return { ...story, component: look || beside !== null, from } satisfies BoardCard;
+    const door = doors.find(({ file, text }) => path.dirname(file) === path.dirname(story.file) && inDoor(story.base, text));
+    const from = door?.file ?? namedFor(story, modules);
+    return { ...story, component: from !== null, from: from && path.relative(REPO, from), door: door !== undefined } satisfies BoardCard;
   });
 };
 
@@ -113,14 +119,15 @@ export const writeEntry = async (stories: readonly BoardStory[], inert: string, 
   const iconsFile = path.join(WORK, 'icons.ts');
   writeIn(root, ROOT(path.join(STORYBOOK, 'stage.tsx')));
   writeIn(iconsFile, `export { ${icons.join(', ')} } from 'lucide-react';\n`);
-  const named = cards.filter((card) => card.from !== null && card.from !== 'components/look/index.ts');
+  const named = cards.filter((card) => card.from !== null && !card.door);
   const lines = [
     `export * from ${JSON.stringify(KIT_DOOR)};`,
     ...Object.entries(KIT_MAP.PAST_DOOR).map(
       ([name, file]) => `export { ${name} } from ${JSON.stringify(path.join(path.dirname(KIT_DOOR), file))};`,
     ),
     `export * from ${JSON.stringify(LOOK_DOOR)};`,
-    ...named.map((card) => `export { ${card.base} } from ${JSON.stringify(path.join(SRC, card.from ?? ''))};`),
+    `export * from ${JSON.stringify(PARTS_DOOR)};`,
+    ...named.map((card) => `export { ${card.base} } from ${JSON.stringify(path.join(REPO, card.from ?? ''))};`),
     `export { NemiaRoot } from ${JSON.stringify(root)};`,
     `export * as Icons from ${JSON.stringify(iconsFile)};`,
     ...shared.map(({ space, file }) => `export * as ${space} from ${JSON.stringify(file)};`),

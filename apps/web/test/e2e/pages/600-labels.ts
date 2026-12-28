@@ -3,7 +3,7 @@ import type { Page } from 'playwright';
 import { askRunAction, photograph, themeOf, runPath } from '../board.ts';
 import type { LabelStats } from '../../../src/lib/api/labels.ts';
 import { withSelector } from '../../../src/lib/api/selector.ts';
-import { dollars } from '../../../src/lib/money.ts';
+import { dollars } from 'ui/facts/money';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { LANDED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';

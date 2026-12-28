@@ -6,12 +6,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import { Fragment, useId } from 'react';
-import { Glyph, RankTag, TextLink, PendingIconButton, PendingSwitch } from '@/components/look';
+import { Glyph } from 'ui/parts';
+import { RankTag, TextLink, PendingIconButton, PendingSwitch } from '@/components/look';
 import { Body, Card, CardContent, Divider, Menu, Title, Tooltip, TooltipTrigger } from 'ui/ds';
 import { type Factory, type FactoryVolume, volumeNamed } from '@/lib/api/factories';
 import { volumes } from '@/lib/api/objects';
-import { ink } from '@/lib/meaning';
-import { rankOn } from '@/lib/rank';
+import { ink } from 'ui/facts/meaning';
+import { rankOn } from 'ui/facts/rank';
 
 /** A volume's two switches, by their keys on the api. */
 type SwitchKey = 'claudeMd' | 'skills';

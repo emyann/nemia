@@ -447,7 +447,7 @@ Enforce, a folder worked on and the widest mode are the most ink.
 
 Three levels leave out the outlined rung, two take the ends, and no two levels
 of a scale share a rung. Trust, the access mode and a folder's access are such
-scales, each written once with its direction (`apps/web/src/lib/rank.ts`).
+scales, each written once with its direction (`packages/ui/src/facts/rank.ts`).
 
 **A longer scale, or one whose length varies, is pips** beside its word, `Level`:
 one a level, flat, equal and each cut at its top right, those up to its own
@@ -895,12 +895,12 @@ read again (*Waits*). A new loop is refused (`apps/web/test/motion.test.ts`). Th
 with a motion of its own.
 
 **Where it is written.** In the look and the kit, never in a page: a page names
-the part. Motion, the library, is reached through the look's `Moving` and by
-the kit itself. The kit's curve for its small parts, which bounces, is the
+the part. Motion, the library, is reached through `Moving`, the look's
+`MotionRoot` and the kit itself. The kit's curve for its small parts, which bounces, is the
 kit's own, and no other curve of the theme passes its end. The kit's rows are
 held still by a recipe that `MotionRoot` gives.
 The rest is CSS or the browser's own `element.animate`. The board's own times
-are `--look-*`, in `look/moving.css`; the others are Material's.
+are `--look-*`, in `packages/ui/styles/moving.css`; the others are Material's.
 
 **What a change says.** A change to the board names each motion it adds and
 where it starts, or says that nothing moves and why. Its story shows the part
@@ -921,7 +921,7 @@ wait, and each is drawn one way.
 | A result that arrives later | the thing asked for stands in its place at once, with the wait's glyph and a word for what is under way | `Pending` |
 | A page on its way | the page before stays, under a thin line along its top | `ProgressLine`, in the frame |
 
-**One glyph.** The wait's glyph is set in one file (`look/Pending.tsx`), so
+**One glyph.** The wait's glyph is set in one file (`src/parts/Pending.tsx`), so
 every wait drawn small is the same. It is a ring today. It may be the kit's
 loading indicator, in a shape or a few that Nemia chooses.
 

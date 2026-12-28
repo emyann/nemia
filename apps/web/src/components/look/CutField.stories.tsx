@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { Button } from 'ui/ds';
-import { atRest, tabTo } from '../../../.storybook/play';
+import { atRest, tabTo } from 'ui/stories/play';
 import { CutField } from './CutField';
-import { ON_PLAIN } from './stories.fixture';
+import { ON_PLAIN } from 'ui/stories/grounds';
 
 /** The look's cut frame for a field: quiet, and with the focus in it, where the edge takes a session's hue round both cut corners. */
 const meta: Meta = { title: 'Look/CutField' };

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { CutTextArea } from './CutTextArea';
-import { ON_PLAIN } from './stories.fixture';
+import { ON_PLAIN } from 'ui/stories/grounds';
 
 /** The look's several-line text field: its label above and the cut field around the text. */
 const meta: Meta<typeof CutTextArea> = { title: 'Look/CutTextArea', component: CutTextArea };

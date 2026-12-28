@@ -1,15 +1,7 @@
 import { Link as AriaLink, type LinkProps } from 'react-aria-components';
-import { cn, focusRing } from 'ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 import { routeLink } from '../nav/routeLink';
-
-/**
- * How the board's text link is drawn: the surface's ink and no line at rest, underlined a little under the line under the pointer and
- * with the keyboard on it, where it takes the kit's ring too.
- */
-export const TEXT_LINK = cn(
-  'text-on-surface no-underline decoration-on-surface underline-offset-4 hover:underline focus-visible:underline',
-  focusRing(),
-);
+import { TEXT_LINK } from 'ui/parts';
 
 /**
  * React Aria's link, drawn as the board's text link; a `title` says whole what a cut link shows a part of. React Aria's `Link` keeps

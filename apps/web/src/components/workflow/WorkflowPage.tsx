@@ -8,7 +8,8 @@ import { WorkflowCostLine } from './WorkflowCostLine';
 import { Body } from './WorkflowBody';
 import { WorkflowFiles } from './WorkflowFiles';
 import { FromBadge, NoBuilder, Unplaced } from './WorkflowParts';
-import { CutPress, Glyph, GraphMark, MarkLegend, pressStep, FactoryTags } from '@/components/look';
+import { CutPress, GraphMark, MarkLegend, pressStep, FactoryTags } from '@/components/look';
+import { Glyph } from 'ui/parts';
 import { factoriesQuery, factoryTriggersQuery, type Factory } from '@/lib/api/factories';
 import {
   fromMatches,

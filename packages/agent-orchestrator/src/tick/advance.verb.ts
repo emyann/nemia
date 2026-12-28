@@ -172,6 +172,8 @@ const readOthers = Effect.fnUntraced(function* (e: Engine, run: Run, reads: RunR
  *   settled.
  * - hands the metrics the run's timeline on the first pass that reads it over with nothing in flight, and marks it (`runTimed`,
  *   `timedOnce`).
+ * - writes the stats' rows of the run where they lack a fact or hold another clock (`rowsDue`), which is no act on the run: rows a
+ *   release counts again leave a finished run at rest.
  * - keeps the tip of each result branch as git has it (`tipsSeen`), written only when a tip moved, so git can still be asked whether a
  *   branch a person deleted after its merge is on the base (`BranchReader.merged`).
  * - writes the record only where the pass changed it and only while it is there, and sets the asks it holds aside under `done/` in the
@@ -280,7 +282,7 @@ export const advancePass = Effect.fn('advancePass')(
     const facts = [...settled.facts, ...roundsGranted(ran, steps, looped), ...marked, ...(timed ?? [])];
     const done = { filed, checked, tried, looped, notes, feed, facts };
     return answerOf(ran, reads, assessed, admission, done, {
-      acted: wrote || rows !== undefined || stopped || closer.closed.size > 0,
+      acted: wrote || stopped || closer.closed.size > 0,
       tipped: [...new Set([...tipped, ...(isRepositoryRun(ran) ? gateBranches(steps, ran) : [])])],
       openWait: [...asking.values()].some((gate) => gate.waits > 0),
       setupAt: setupWake(ran, setupSteps(assessed), yield* Clock.currentTimeMillis, yield* dutyLateMs, installsAwaited(f)),

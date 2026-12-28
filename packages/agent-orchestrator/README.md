@@ -158,8 +158,8 @@ when the judgement does: the engine's live phases (`starting`, `working`, `quies
 `between-attempts`, `ending`, `stopping`) read `running`, a slot wait says no count, no
 cost is said, and no git standing is read (`wf get runs`'s `→ to decide` for a finished run is not in the feed). A step's filing reaches it a pass late, as `pending`: the words
 are read before the pass files anything. A run the pass finds at rest (`atRest`) whose words are
-the feed's writes nothing when only a note is worded anew, so a new or reworded note does not say
-again every finished run; a run in flight writes every change of word or note.
+the feed's writes nothing when only a note is worded anew, or a step's word under the codes it had, so a
+release that words or counts them anew does not say again every finished run; a run in flight writes every change of word or note.
 
 **A call a step's session was denied is a signal of its own**, not a part of the step's note: one line per
 denial the runtime journalled, `reason: "ToolDenied"`, `source: "runtime"`, `type: "Warning"`, carrying the
@@ -5639,7 +5639,7 @@ holding a concurrency slot forever.
 | `src/daemon/daemon.store.ts` | `tick.json` (the two ceilings, `ceilings` and `lastCeilings`), `tick-stats.json` (what the last pass cost, `recordPassCost` and `lastPassCost`), `tick-recent.json` (the recent passes, `recordRecentPass` and `recentPasses`) and `daemon.json` read, judged by `src/daemon/daemon.ts`, and written: the store taken, held, beaten and let go (`takeStore`, `beat`, `releaseStore`), each stamp with its monotonic reading (`instantNow`) |
 | `src/feed/feed.store.ts` | the feed's table: its rows read and appended to through the Feed door (`FeedDoor`, `feedDoorAt`), a cursor refused where it is no row id, a feed file of before the table imported once (`feedImported`), and this process's one fold of it (`feedPass`) |
 | `src/feed/asked.ts` | what a step's line that waits on a person says of the wait — pure: what blocks it and its two counts (`askedOf`, `askedIn`), and the end of the line as it is printed (`blockersLine`) |
-| `src/feed/line-owed.ts` | whether the feed owes a line, by the word, the note and what blocks (`lineOwed`, proved by `contracts/line-owed.contract.ts`; `owed`) |
+| `src/feed/line-owed.ts` | whether the feed owes a line, by the word and its codes, the note and what blocks (`lineOwed`, proved by `contracts/line-owed.contract.ts`; `owed`) |
 | `src/feed/cursor.ts` | the feed's cursor as a reader holds it — pure, proved by `contracts/feed-cursor.contract.ts`: the text of a row id (`feedCursorText`), and a cursor read against the feed's end as a row, `expired` or `refused` (`feedCursorRead`) |
 | `src/feed/denied-once.ts` | a refused call as the feed's one-shot — pure: `ToolDenied` or `ToolUnchecked` (`denialOnce`), the key every one-shot is counted under (`onceKey`), and the `ToolDenied` lines a call later found unjudged gives back (`takenBack`) |
 | `src/feed/feed.verb.ts` | the feed's one verb and its live readers: a pass's lines, a daemon's start, the teardown sweep's processes ended and the keeper's failing beats written once — appended, logged and published to the process's hub (`emitFeed`, `emitDaemonStarted`, `emitStoreLines`, `FeedHub`, `feedHubLayer`) — and read as they come, from the hub where it can and the file where it must (`followFeed`, `FEED_FOLLOWERS`) |

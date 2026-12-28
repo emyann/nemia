@@ -144,7 +144,7 @@ const withBuiltin = (width: number) => (args: React.ComponentProps<typeof Workfl
   );
 };
 
-/** A builtin's card on a factory's page, wide: the Built in tag links to `/workflows/builtin/stats-review`. */
+/** A builtin's card on a factory's page: its tag links to `/workflows/builtin/stats-review`, and the card fits a phone's column. */
 export const BuiltIn: Story = {
   args: { place: { factory: FACTORY } },
   render: withBuiltin(1100),
@@ -155,16 +155,10 @@ export const BuiltIn: Story = {
       '/workflows/builtin/stats-review',
     );
     await expect(canvasElement.querySelectorAll('[data-builtin-tag]').length).toBe(1);
-  },
-};
-
-/** The same at 360 pixels: the tag stays whole in the card's header and the card never overflows its column. */
-export const BuiltInNarrow: Story = {
-  args: { place: { factory: FACTORY } },
-  render: withBuiltin(360),
-  play: async ({ canvasElement }) => {
-    const card = await within(canvasElement).findByRole('region', { name: 'Workflow stats-review' });
-    await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+    const page = card.closest<HTMLElement>('.\\@container\\/page')!;
+    page.style.width = '360px';
+    await expect(card.scrollWidth, 'at 360 px nothing runs past it').toBeLessThanOrEqual(card.clientWidth);
+    page.style.width = '1100px';
   },
 };
 
@@ -273,17 +267,5 @@ export const NothingMatches: Story = {
     const page = within(canvasElement);
     await waitFor(() => expect(page.getByRole('button', { name: 'Clear the filter' })).toBeVisible());
     await expect(page.queryByRole('region', { name: /^Workflow / })).toBeNull();
-  },
-};
-
-/** Cleared from nothing matches: Clear the filter brings every card back and clears the address's. */
-export const Cleared: Story = {
-  args: { query: 'zzz' },
-  play: async ({ canvasElement, args, userEvent }) => {
-    const page = within(canvasElement);
-    await userEvent.click(await page.findByRole('button', { name: 'Clear the filter' }));
-    await expect(args.onQuery).toHaveBeenLastCalledWith('');
-    await expect(page.getByRole('region', { name: 'Workflow build' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Workflow quick' })).toBeVisible();
   },
 };

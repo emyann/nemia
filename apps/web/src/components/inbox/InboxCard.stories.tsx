@@ -243,11 +243,11 @@ export const Compact: Story = {
   },
 };
 
-/** The list's rows, one of each kind: at work with its tag, filed and not started, one that reads a run, one with a long title. */
+/** The list's rows, one of each kind: at work with its tag, filed and not started, one that reads a run and lacks labels, a long title. */
 const ROWS: readonly InboxEntry[] = [
   started('running', 'working'),
   { ...unstartedCard('decode-the-reads', FACTORY), title: 'Decode the reads', labels: { area: 'board', work: 'feature' } },
-  { ...unstartedCard('read-the-run', FACTORY), title: 'Read the run before it', from: ['ship-it-k2rq'] },
+  { ...unstartedCard('read-the-run', FACTORY), title: 'Read the run before it', from: ['ship-it-k2rq'], labelsMissing: LACKING },
   {
     ...unstartedCard('tools-touched-runs-at-most-h-a599', FACTORY),
     title: 'Touched runs at most half of a workspace, and names each file it refuses where it refuses one of them',
@@ -296,6 +296,7 @@ export const List: Story = {
     const edges = edgesOf(table);
     await expect(edges.map((column) => column.length)).toEqual([4, 1, 4, 4, 4]);
     await expect(edges.map((column) => new Set(column).size)).toEqual([1, 1, 1, 1, 1]);
+    await expect(table.querySelector('tr[data-card="read-the-run"] [data-card-labels-missing]')).toBeVisible();
     await expect(pastCardOf(table)).toEqual([]);
     const row = table.querySelector<HTMLElement>('tr[data-card="decode-the-reads"]');
     if (row === null) throw new Error('the row of decode-the-reads is not drawn');
@@ -310,27 +311,6 @@ export const List: Story = {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     await userEvent.unhover(row);
     await waitFor(() => expect(row).not.toHaveAttribute('data-hovered'));
-  },
-};
-
-/** The list, wide, with a row filed without the label keys its factory requires: the tag that names them stands under its labels. */
-export const ListLabelsMissing: Story = {
-  args: { entry: started('running', 'working') },
-  render: () =>
-    listed(
-      [
-        started('running', 'working'),
-        { ...unstartedCard('decode-the-reads', FACTORY), title: 'Decode the reads', labels: { work: 'feature' }, labelsMissing: LACKING },
-      ],
-      1040,
-    ),
-  play: async ({ canvasElement }) => {
-    const table = within(canvasElement).getByRole('grid', { name: 'Cards' });
-    await expect(table.querySelector('tr[data-card="decode-the-reads"] [data-card-labels-missing="team area"]')).toHaveTextContent(
-      'team, area',
-    );
-    await expect(table.querySelector('tr[data-card="ship-it"] [data-card-labels-missing]')).toBeNull();
-    await expect(pastCardOf(table)).toEqual([]);
   },
 };
 

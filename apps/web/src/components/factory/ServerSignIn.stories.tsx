@@ -5,12 +5,10 @@ import { onlyWaits } from '../../../.storybook/waits';
 import { SignInView, signInShownOf, type SignInShown } from './ServerSignIn';
 
 /**
- * A server's sign-in on its row, in each place it stands: offered on `needs-auth`, and on `pending` and `failed` for a server whose
- * record has `oauth`, nothing for one without it, waiting by a code, or with the address to open and
- * the field to
- * paste the address the browser was sent to, ended with why and the press to try again, connected with Sign out, and refused in the api's
- * words — a paste refused among them. No node test can judge how each reads, so each is
- * drawn here.
+ * A server's sign-in on its row, in each place it stands: offered, nothing for a server whose record has no `oauth`, waiting by a code,
+ * or with the address to open and the field to paste the address the browser was sent to, ended with why and the press to try again,
+ * connected with Sign out, and refused in the api's words — a paste refused among them. No node test can judge how each reads, so each is
+ * drawn here; which one a server's state gives is `test/sign-in.test.ts`'s.
  */
 const meta: Meta = { title: 'Factory/ServerSignIn' };
 export default meta;
@@ -54,18 +52,6 @@ const decided = ({ state, oauth }: { state: string; oauth: boolean }) => {
       {shown !== null && view(shown)}
     </div>
   );
-};
-
-/** A server that signs in through Nemia, read `pending`, as one with no sign-in can settle: the press that starts one. */
-export const OfferedAtPending: StoryObj<{ state: string; oauth: boolean }> = {
-  args: { state: 'pending', oauth: true },
-  render: decided,
-};
-
-/** A server that signs in through Nemia, read `failed`: the press that starts one all the same. */
-export const OfferedAtFailed: StoryObj<{ state: string; oauth: boolean }> = {
-  args: { state: 'failed', oauth: true },
-  render: decided,
 };
 
 /** A server without `oauth`, read `pending`: no sign-in is drawn, as before. */

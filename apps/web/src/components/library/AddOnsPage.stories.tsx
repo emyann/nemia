@@ -3,9 +3,11 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { INSPECT, LEDGER, packagesSeeded } from '../../../.storybook/fixtures/addOns';
+import { saysReading } from '../../../.storybook/unread';
 import { forgetStored } from '@/lib/stored';
 import { DOCS_PAGES } from '@/lib/docs';
 import { AddOnsPage } from './AddOnsPage';
+import { LibraryReading } from './LibraryReading';
 
 /** The Library's Add-ons, their reads seeded: `inspect` for `mill`, and `ledger` for any factory; one story a state. */
 const meta: Meta<typeof AddOnsPage> = {
@@ -76,4 +78,14 @@ export const None: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-add-ons-none]')).not.toBeNull();
   },
+};
+
+/** The page while its read is out, as its route draws it: the shape of the library, named for a screen reader. */
+export const Reading: Story = {
+  render: () => (
+    <div style={{ width: 1100 }}>
+      <LibraryReading />
+    </div>
+  ),
+  play: saysReading('Reading library…'),
 };

@@ -25,6 +25,13 @@ const loaded = async (canvas: HTMLElement) => {
   return canvas.querySelector<HTMLElement>('[data-roles-page="loaded"]')!;
 };
 
+/** To whom each binding of `page` grants, and where it reaches, in the order drawn. */
+const boundOn = (page: HTMLElement) =>
+  [...page.querySelectorAll('[data-section="bindings"] tr[data-binding]')].map((row) => [
+    row.querySelector('[data-binding-subjects]')?.textContent,
+    row.querySelector('[data-binding-where]')?.textContent,
+  ]);
+
 /** The store's page: the ClusterRoles and their bindings, and every call, a call that reached a factory leading to that factory's page. */
 export const Store: Story = {
   tags: ['network'],
@@ -37,7 +44,10 @@ export const Store: Story = {
       'admin',
       'operator',
     ]);
-    await expect(page.querySelectorAll('[data-section="bindings"] tr[data-binding]')).toHaveLength(2);
+    await expect(boundOn(page)).toEqual([
+      ['agent operator', 'store-wide'],
+      ['program land in nemia', 'store-wide'],
+    ]);
     await expect(page.querySelector('[data-offer="create"]')).not.toBeNull();
     await expect(page.querySelector('[data-offer="elsewhere"]')).not.toBeNull();
   },
@@ -52,7 +62,10 @@ export const Factory: Story = {
     const page = await loaded(canvasElement);
     await expect(page.querySelector('[data-section="roles"] tr[data-role="reviewer"]')).not.toBeNull();
     await expect(page.querySelector('[data-section="roles"] tr[data-role="operator"]')).toBeNull();
-    await expect(page.querySelector('[data-section="bindings"] tr[data-binding="operator"]')).toBeNull();
+    await expect(boundOn(page)).toEqual([
+      ['agent critic, step build.review', 'nemia'],
+      ['program land', 'nemia'],
+    ]);
     await expect(page.querySelectorAll('[data-section="ungranted"] tr[data-ungranted]')).toHaveLength(2);
     await expect(page.querySelector('[data-offer="granted"]')).toHaveTextContent('Granted by reviewer');
     await expect(page.querySelector('[data-trail]')).toHaveTextContent('Settings');

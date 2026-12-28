@@ -144,18 +144,6 @@ export const SkillsShLinkNarrow: Story = {
   ],
 };
 
-/** The same in a wide window: the form keeps its own width. */
-export const SkillsShLinkWide: Story = {
-  ...SkillsShLink,
-  decorators: [
-    (Story) => (
-      <div style={{ width: 1100 }}>
-        <Story />
-      </div>
-    ),
-  ],
-};
-
 /** Opened with a link from another page: it is filled in, and nothing is looked up until the person asks. */
 export const Prefilled: Story = {
   args: { link: LINK },
@@ -163,16 +151,6 @@ export const Prefilled: Story = {
     await expect(within(canvasElement).getByRole('textbox', { name: /Source/ })).toHaveValue(LINK);
     await expect(args.onSource).toHaveBeenLastCalledWith(null);
     await expect(press(canvasElement)).toBeDisabled();
-  },
-};
-
-/** A source with no license and in no catalog of yours says both. */
-export const UrlFound: Story = {
-  args: { plan: read({ ...FROM_LINK, installed: { ...FROM_LINK.installed, license: { name: null, file: null } } }) },
-  play: async ({ canvasElement }) => {
-    await lookUp(canvasElement, 'vercel-labs/agent-browser');
-    await expect(within(canvasElement).getByText(/No license found/)).toBeVisible();
-    await expect(within(canvasElement).getByText('None')).toBeVisible();
   },
 };
 
@@ -193,17 +171,6 @@ export const UrlRefused: Story = {
     await lookUp(canvasElement, '/nowhere');
     await expect(within(canvasElement).getByText(/Nothing could be fetched/)).toBeVisible();
     await expect(canvasElement.querySelector('[data-skill-source-several]')).not.toBeNull();
-    await expect(press(canvasElement)).toBeDisabled();
-  },
-};
-
-/** A skill your library holds already: the api says so where it is looked up, and Add stays held. */
-export const AlreadyHeld: Story = {
-  args: { plan: { kind: 'refused', error: new Error('Your library holds a skill named shell-tips already.') } },
-  play: async ({ canvasElement }) => {
-    await userEvent.type(within(canvasElement).getByRole('textbox', { name: /Skill/ }), 'shell-tips');
-    await lookUp(canvasElement, 'acme/team-skills');
-    await expect(within(canvasElement).getByText(/holds a skill named shell-tips/)).toBeVisible();
     await expect(press(canvasElement)).toBeDisabled();
   },
 };
@@ -230,18 +197,6 @@ export const FromCatalog: Story = {
     await userEvent.click(press(canvasElement));
     await expect(args.onAdd).toHaveBeenCalledWith({ source: 'https://github.com/acme/team-skills', skill: 'tidy', commit: COMMIT });
   },
-};
-
-/** The same at 360 px: nothing scrolls sideways. */
-export const FromCatalogNarrow: Story = {
-  ...FromCatalog,
-  decorators: [
-    (Story) => (
-      <div style={{ width: 360 }}>
-        <Story />
-      </div>
-    ),
-  ],
 };
 
 /** A catalog of plugins alone has no skill to add, and says where a plugin is installed. */

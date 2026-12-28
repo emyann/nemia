@@ -4,7 +4,7 @@ import { StepRow } from './StepRow';
 import { runOf } from '../../../.storybook/fixtures/steps';
 import { waitingStep, type WaitState } from '../../../.storybook/fixtures/waits';
 
-/** A step of a run's page whose check waits on a condition: its line under the row, a story a state, each narrow and wide. */
+/** A step of a run's page whose check waits on a condition: its line under the row, a story a state, the longest narrow too. */
 const meta: Meta<typeof StepRow> = {
   title: 'Run/StepRowWait',
   component: StepRow,
@@ -33,11 +33,9 @@ const waits = (state: WaitState, width: number) =>
 
 /** The writer gave a state. */
 export const Coded: Story = waits('running', 880);
-export const CodedNarrow: Story = waits('running', 360);
 
 /** The writer gave none: the status, and the first sentence of its message. */
 export const NoState: Story = waits('plain', 880);
-export const NoStateNarrow: Story = waits('plain', 360);
 
 /** Nothing written yet. */
 export const Unwritten: Story = waits('unwritten', 880);

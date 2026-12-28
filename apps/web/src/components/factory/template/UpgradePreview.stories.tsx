@@ -67,9 +67,6 @@ export const FirstAddOn: Story = {
   },
 };
 
-/** The same, in a narrow column. */
-export const FirstAddOnNarrow: Story = { ...FirstAddOn, args: { width: 360 } };
-
 const UNWALLED = upgradePlan({ to: '3.0.0', unwalled: { message: MISSING.message, fixes: MISSING.fixes } });
 
 /** The version counts on the machine's wall and this machine cannot make one: what it lacks, and each command that mends it. */

@@ -7,9 +7,7 @@ apps/web/src/components/gate/ProposalCard.stories.tsx#Declined
 apps/web/src/components/gate/ProposalCard.stories.tsx#Failed
 apps/web/src/components/gate/ProposalCard.stories.tsx#Stale
 apps/web/src/components/gate/ProposalCard.stories.tsx#AtNarrowestWide
-apps/web/src/components/gate/ProposalCard.stories.tsx#AtWide
 apps/web/src/components/gate/ProposalCard.stories.tsx#Narrow
 apps/web/src/components/gate/ProposalCard.stories.tsx#Reading
 apps/web/src/components/gate/ProposalCard.stories.tsx#DeclinePressed
 apps/web/src/components/gate/ProposalCard.stories.tsx#UndoPressed
-apps/web/src/components/gate/ProposalCard.stories.tsx#ChangesDiffed

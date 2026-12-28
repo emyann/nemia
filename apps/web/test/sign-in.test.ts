@@ -39,7 +39,8 @@ test('none and a held connected follow the harness: connected is shown for a har
     assert.deepEqual(signInShownOf('needs-auth', true, held(word)), { at: 'offer' }, word);
     assert.equal(signInShownOf('disabled', true, held(word)), null, word);
   }
-  assert.deepEqual(signInShownOf('needs-auth', true, undefined), { at: 'offer' });
+  for (const harness of ['needs-auth', 'pending', 'failed'])
+    assert.deepEqual(signInShownOf(harness, true, undefined), { at: 'offer' }, `${harness}, nothing held`);
 });
 
 test('a server with no OAuth client draws nothing, whatever is held', () => {

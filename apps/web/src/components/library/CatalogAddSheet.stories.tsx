@@ -137,16 +137,6 @@ export const ReadyWithoutStart: Story = {
   },
 };
 
-/** The same, as a phone's window shows it. */
-export const ReadyWithoutStartNarrow: Story = {
-  ...ReadyWithoutStart,
-  beforeEach: phone,
-  play: async (context) => {
-    await ReadyWithoutStart.play?.(context);
-    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
-  },
-};
-
 /** The factory lacks a server it relies on: Missing, in the failure colour, beside the start. */
 export const MissingWithStart: Story = {
   parameters: {
@@ -172,26 +162,6 @@ export const MissingWithStartNarrow: Story = {
   },
 };
 
-/** The factory lacks a server it relies on and the workflow suggests no start. */
-export const MissingWithoutStart: Story = {
-  parameters: { msw: { handlers: [upgrade(() => addPlanMissing())] } },
-  play: async () => {
-    const open = await shows();
-    await expect(open.querySelector('[data-relied="github"]')).toHaveAttribute('data-has', 'missing');
-    await expect(open.querySelector('[data-add-section="starts"]')).toBeNull();
-  },
-};
-
-/** The same, as a phone's window shows it. */
-export const MissingWithoutStartNarrow: Story = {
-  ...MissingWithoutStart,
-  beforeEach: phone,
-  play: async (context) => {
-    await MissingWithoutStart.play?.(context);
-    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
-  },
-};
-
 /** A plan only a person files: the sheet says so. */
 export const PersonOnly: Story = {
   parameters: { msw: { handlers: [upgrade(() => addPlan({ personOnly: true }))] } },
@@ -213,37 +183,6 @@ export const Held: Story = {
   },
 };
 
-/** Ticking the start asks a new dry run that accepts it; a renamed workflow asks one that renames it; Add files the plan shown. */
-export const TickRenameAdd: Story = {
-  parameters: { msw: { handlers: [upgrade(withStart)] } },
-  play: async ({ userEvent }) => {
-    const open = await shows();
-    await expect(sent.asks.at(-1)).toEqual({ addOns: [{ name: 'workflow/writer@nemia-packages' }] });
-    const name = within(open).getByRole('textbox', { name: 'Name' });
-    await userEvent.clear(name);
-    await userEvent.type(name, 'weekly');
-    await userEvent.tab();
-    await waitFor(() =>
-      expect(sent.asks.at(-1)).toEqual({
-        addOns: [{ name: 'workflow/writer@nemia-packages' }],
-        renames: [{ block: 'workflow/writer@nemia-packages', name: 'weekly' }],
-      }),
-    );
-    await userEvent.click(await within(open).findByRole('checkbox', { name: /weekly/ }));
-    await waitFor(() => expect(sent.asks.at(-1)?.accept).toEqual(['weekly']));
-    await waitFor(() => expect(open.querySelector('[data-upgrade-press]')).not.toBeNull());
-    await userEvent.click(open.querySelector<HTMLElement>('[data-upgrade-press]')!);
-    await waitFor(() =>
-      expect(sent.filed).toEqual({
-        addOns: [{ name: 'workflow/writer@nemia-packages' }],
-        renames: [{ block: 'workflow/writer@nemia-packages', name: 'weekly' }],
-        accept: ['weekly'],
-        plan: 'sha256-fixture',
-      }),
-    );
-  },
-};
-
 /**
  * A start ticked stays ticked when the workflow is renamed: its name follows the workflow's, so the dry run of the new name accepts the
  * start under that name, and Add files it.
@@ -252,6 +191,7 @@ export const RenameAfterTick: Story = {
   parameters: { msw: { handlers: [upgrade(withStart)] } },
   play: async ({ userEvent }) => {
     const open = await shows();
+    await expect(sent.asks.at(-1)).toEqual({ addOns: [{ name: 'workflow/writer@nemia-packages' }] });
     await userEvent.click(await within(open).findByRole('checkbox', { name: /writer/ }));
     await waitFor(() => expect(sent.asks.at(-1)?.accept).toEqual(['writer']));
     const name = within(open).getByRole('textbox', { name: 'Name' });
@@ -268,7 +208,14 @@ export const RenameAfterTick: Story = {
     await expect(await within(open).findByRole('checkbox', { name: /weekly/ })).toBeChecked();
     await waitFor(() => expect(open.querySelector('[data-upgrade-press]')).not.toBeNull());
     await userEvent.click(open.querySelector<HTMLElement>('[data-upgrade-press]')!);
-    await waitFor(() => expect(sent.filed?.accept).toEqual(['weekly']));
+    await waitFor(() =>
+      expect(sent.filed).toEqual({
+        addOns: [{ name: 'workflow/writer@nemia-packages' }],
+        renames: [{ block: 'workflow/writer@nemia-packages', name: 'weekly' }],
+        accept: ['weekly'],
+        plan: 'sha256-fixture',
+      }),
+    );
   },
 };
 

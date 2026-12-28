@@ -12,7 +12,6 @@ import {
   failedToApply,
   implementWidened,
   proposal,
-  reviewGrown,
   rulesMoved,
   runEnds,
   seeded,
@@ -81,7 +80,8 @@ export const WaitingWidens: Story = {
 
 /**
  * Applied: Propose undo and no judgement, the revisions it made, and a contents list whose every link leads to a diff; the machinery's
- * message is not drawn, its tag says it.
+ * message is not drawn, its tag says it. The aside ends inside the part, its Status box first, level with the first diff's frame, above
+ * the contents and the facts.
  */
 export const Applied: Story = {
   args: { name: 'person-dplyg' },
@@ -97,6 +97,12 @@ export const Applied: Story = {
     const links = [...canvasElement.querySelectorAll('[data-proposal-contents] a')];
     await expect(links.length).toBeGreaterThan(3);
     for (const link of links) await expect(canvasElement.querySelector(link.getAttribute('href') ?? '#none')).not.toBeNull();
+    await asideInside(canvasElement);
+    const top = (selector: string) => canvasElement.querySelector(selector)?.getBoundingClientRect().top ?? Number.NaN;
+    const decision = top('[data-proposal-section="decision"]');
+    await expect(Math.abs(decision - top('[data-proposal-section="diffs"] [data-proposal-diff]'))).toBeLessThanOrEqual(1);
+    await expect(decision).toBeLessThan(top('[data-proposal-contents]'));
+    await expect(top('[data-proposal-contents]')).toBeLessThan(top('[data-proposal-section="facts"]'));
   },
 };
 
@@ -177,23 +183,6 @@ export const AtNarrowestWide: Story = {
   play: async ({ canvasElement }) => asideInside(canvasElement),
 };
 
-/**
- * At the whole room the story's stage gives it (1152 px): the whole aside ends inside the part, its Status box is the first block of
- * it, above the contents and the facts, and its top lines up with the top of the first diff's frame.
- */
-export const AtWide: Story = {
-  args: { name: 'person-dplyg' },
-  render: (args) => drawn(rulesMoved(args.name), '100%'),
-  play: async ({ canvasElement }) => {
-    await asideInside(canvasElement);
-    const top = (selector: string) => canvasElement.querySelector(selector)?.getBoundingClientRect().top ?? Number.NaN;
-    const decision = top('[data-proposal-section="decision"]');
-    await expect(Math.abs(decision - top('[data-proposal-section="diffs"] [data-proposal-diff]'))).toBeLessThanOrEqual(1);
-    await expect(decision).toBeLessThan(top('[data-proposal-contents]'));
-    await expect(top('[data-proposal-contents]')).toBeLessThan(top('[data-proposal-section="facts"]'));
-  },
-};
-
 /** Read at 900 px of its own column, it stacks: who proposed it, the text, the changes, the decision, the diffs, the facts. */
 export const Narrow: Story = {
   args: { name: 'person-w14y1' },
@@ -260,24 +249,5 @@ export const UndoPressed: Story = {
         `/proposals/undo-${args.name}`,
       ),
     );
-  },
-};
-
-/** The paths of the fields the part's diffs show, in order. */
-const diffedPaths = (canvasElement: HTMLElement) =>
-  [...canvasElement.querySelectorAll('[data-diff-field]')].map((field) => field.getAttribute('data-diff-field'));
-
-/**
- * A proposal like grace-m2ml8, waiting: a paragraph added to the review step's body and the implement step's model changed, shown under
- * their paths against build as it stands, and nothing else.
- */
-export const ChangesDiffed: Story = {
-  args: { name: 'grace-m2ml8' },
-  render: (args) => drawn(reviewGrown(args.name, 'waiting')),
-  play: async ({ canvasElement }) => {
-    await expect(diffedPaths(canvasElement)).toEqual(['step implement · model', 'step review · body']);
-    const body = canvasElement.querySelector('[data-diff-field="step review · body"]');
-    await expect(body?.querySelectorAll('[data-line="added"]').length).toBe(15);
-    await expect(body?.querySelectorAll('[data-line="removed"]').length).toBe(0);
   },
 };

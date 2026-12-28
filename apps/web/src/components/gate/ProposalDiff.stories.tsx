@@ -58,7 +58,8 @@ type Story = StoryObj<typeof Diff>;
 export const Changed: Story = {
   args: argsOf(reviewGrown('grace-m2ml8', 'waiting')),
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-diff-field]').length).toBe(2);
+    const paths = [...canvasElement.querySelectorAll('[data-diff-field]')].map((field) => field.getAttribute('data-diff-field'));
+    await expect(paths).toEqual(['step implement · model', 'step review · body']);
     await expect(linesOf(canvasElement, 'hunk')).toBe(1);
     await expect(canvasElement.textContent).not.toContain('Set against');
     const counts = [...canvasElement.querySelectorAll('[data-diff-field] [data-diff-count]')].map((c) => c.textContent);

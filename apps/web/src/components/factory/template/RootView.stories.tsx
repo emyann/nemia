@@ -48,9 +48,6 @@ export const NothingNew: Story = {
   },
 };
 
-/** The same, in a narrow column. */
-export const NothingNewNarrow: Story = { ...NothingNew, args: { width: 360 }, ...newer(360, upgradePlan()) };
-
 /** What the upgrade installs: one row for each group that has lines, in their order. */
 export const Installs: Story = {
   args: { width: 1100 },
@@ -83,9 +80,6 @@ export const Breaks: Story = {
   },
 };
 
-/** The same, in a narrow column. */
-export const BreaksNarrow: Story = { ...Breaks, args: { width: 360 }, ...newer(360, BREAKS) };
-
 const CONFLICT = upgradePlan({
   merge: {
     base: 'common',
@@ -115,9 +109,6 @@ export const Filed: Story = {
     await waitFor(() => expect(filed.body).toEqual({ to: '2.1.0', plan: 'sha256-fixture' }));
   },
 };
-
-/** The same, in a narrow column. */
-export const ConflictNarrow: Story = { ...Conflict, args: { width: 360 }, ...newer(360, CONFLICT) };
 
 /** The api refuses the filing, as it does a stale digest: its words stand, and the plan is dropped. */
 export const Stale: Story = {

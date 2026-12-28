@@ -1,6 +1,6 @@
 /**
  * The roles, the bindings and the calls no role granted of the Roles page and its parts, for their stories (`Pages/RolesPage`,
- * `Store/RoleRules`, `Store/RoleBindings`, `Store/UngrantedCalls`): each typed by `objects`' own kinds, so a key the api adds or renames
+ * `Store/RoleRules`, `Store/UngrantedCalls`): each typed by `objects`' own kinds, so a key the api adds or renames
  * fails the typecheck here first, and the handlers that answer the page's reads.
  */
 import { http, HttpResponse } from 'msw';

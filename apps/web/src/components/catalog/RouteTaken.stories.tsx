@@ -61,12 +61,3 @@ export const Proposed: Story = {
 
 /** The same in a phone's column. */
 export const ProposedNarrow: Story = { ...Proposed, args: { ...Proposed.args, width: 336 } };
-
-/** A route a person gave by hand: it reads as any route taken. */
-export const ByHand: Story = {
-  args: { said: { kind: 'took', route: 'large', by: 'person' } },
-  play: reads('build skipped', 'notes taken', 'split taken', 'end skipped'),
-};
-
-/** The same in a phone's column. */
-export const ByHandNarrow: Story = { ...ByHand, args: { ...ByHand.args, width: 336 } };

@@ -6,7 +6,8 @@ import { CompareBars, RangeBar, RuleBar, Sparkline, SplitBar, type CompareRow, t
 
 /**
  * The look's charts, in two inks and no hue: a sparkline, one bar split by its parts, bars against the window before, a rule on its
- * axis and a range bar. Each has its stories at a narrow column (360 px) and a wide one. Nothing in them moves.
+ * axis and a range bar. Each but the sparkline, whose size is its own, has its stories at a narrow
+ * column (360 px) and a wide one. Nothing in them moves.
  */
 const meta: Meta = { title: 'Look/Chart' };
 export default meta;
@@ -76,16 +77,6 @@ export const SparklineWide: StoryObj<Sized> = {
     await expect(ink?.getAttribute('stroke-opacity')).toBeNull();
     const chart = canvasElement.querySelector<HTMLElement>('[data-sparkline]')!;
     await expect([chart.clientWidth, chart.clientHeight]).toEqual([96, 34]);
-  },
-};
-
-/** The same sparkline in a narrow column, at the same size. */
-export const SparklineNarrow: StoryObj<Sized> = {
-  args: { width: 360 },
-  render: SparklineWide.render,
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(lines(canvasElement).length).toBe(2));
-    await expect(columnScrolls(canvasElement)).toBe(false);
   },
 };
 

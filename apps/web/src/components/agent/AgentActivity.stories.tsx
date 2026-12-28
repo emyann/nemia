@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import type { AtWorkRow } from '@/lib/atWork';
+import { atRest, tabTo } from '../../../.storybook/play';
 import { ActivityLine, WorkingSection } from './AgentActivity';
 
 const row = (run: string, title: string, minutes: number, round = 1) =>
@@ -31,11 +32,15 @@ export const None: Story = {
   },
 };
 
-/** One session: the run it works on as a link, and where its step is. */
+/** One session: the run it works on as a link, and where its step is. The keyboard reaches the working tag, which says what it means. */
 export const One: Story = {
   args: { activity: { kind: 'one', row: rows[0] } },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, userEvent }) => {
     await waitFor(() => expect(within(canvasElement).getByRole('link', { name: 'Approve modal uses the step' })).toBeVisible());
+    await tabTo(userEvent, 'hovered');
+    await expect(await within(document.body).findByRole('tooltip')).toHaveTextContent('At work on a run now.');
+    atRest();
+    await waitFor(() => expect(within(document.body).queryByRole('tooltip')).toBeNull());
   },
 };
 

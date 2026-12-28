@@ -16,9 +16,9 @@ import {
 } from '../../../.storybook/fixtures/runPage';
 
 /**
- * A run's page at one height, a story a state, each at a narrow column (360 px) and a wide window (1280 px): its head, the ask where it
- * waits on you, its graph, its step list beside the panel at rest, and its receipts as links. Each run's reads are seeded as typed
- * fixtures.
+ * A run's page at one height, a story a state in a wide window (1280 px), and in a narrow column (360 px) too where it lays out anew:
+ * its head, the ask where it waits on you, its graph, its step list beside the panel at rest, and its receipts as links. Each run's
+ * reads are seeded as typed fixtures.
  */
 const meta: Meta<{ run: RunDetail; width: number }> = {
   title: 'Pages/Run',
@@ -77,12 +77,6 @@ export const EndsOnItsCloseout: Story = {
   },
 };
 
-/** The same intake at a narrow column. */
-export const EndsOnItsCloseoutNarrow: Story = {
-  args: { run: ENDS_ON_ITS_CLOSEOUT, width: 360 },
-  play: async ({ canvasElement }) => fits(canvasElement),
-};
-
 /** A run waiting on you: one framed ask, the only thing above the fold that asks to be read. */
 export const WaitsOnYou: Story = {
   args: { run: WAITS_ON_YOU, width: 1280 },
@@ -102,9 +96,6 @@ export const Failed: Story = {
   },
 };
 
-/** The same failed run at a narrow column. */
-export const FailedNarrow: Story = { args: { run: FAILED, width: 360 }, play: async ({ canvasElement }) => fits(canvasElement) };
-
 /** An intake that hands on: the result line says what it sent, and the panel at rest has a Sent block. */
 export const HandsOn: Story = {
   args: { run: HANDS_ON, width: 1280 },
@@ -115,9 +106,6 @@ export const HandsOn: Story = {
   },
 };
 
-/** The same intake at a narrow column. */
-export const HandsOnNarrow: Story = { args: { run: HANDS_ON, width: 360 }, play: async ({ canvasElement }) => fits(canvasElement) };
-
 /** A run in flight: where it stands in the line, its working step's row with its spend, and the cost figure matching it. */
 export const InFlight: Story = {
   args: { run: IN_FLIGHT, width: 1280 },
@@ -127,6 +115,3 @@ export const InFlight: Story = {
     await fits(canvasElement);
   },
 };
-
-/** The same run in flight at a narrow column. */
-export const InFlightNarrow: Story = { args: { run: IN_FLIGHT, width: 360 }, play: async ({ canvasElement }) => fits(canvasElement) };

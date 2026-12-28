@@ -683,3 +683,16 @@ test("a route link of the board is the kit's link, underlined only where its cal
   const hovered = await classOf('hover:underline');
   assert.ok(hovered.includes('no-underline') && hovered.includes('hover:underline'), `one under the pointer: ${hovered.join(' ')}`);
 });
+
+test("the Built in tag of an agent and of a skill leads to that kind's page in the Library", async () => {
+  const { BuiltinTag } = await import('../src/components/library/BuiltinTag.tsx');
+  const rows = [
+    ['agent', 'argus', '/agents/builtin/argus'],
+    ['skill', 'grilling', '/agents/skills/builtin/grilling'],
+  ] as const;
+  for (const [kind, name, href] of rows) {
+    const link = /<a [^>]*>/.exec(await routedWith(createElement(BuiltinTag, { kind, name })))?.[0] ?? '';
+    assert.ok(link.includes(`href="${href}"`), `${kind}: ${link}`);
+    assert.ok(link.includes(`aria-label="Built in: ${name}, in the Library"`), `${kind}: ${link}`);
+  }
+});

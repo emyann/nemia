@@ -36,6 +36,7 @@ type Story = StoryObj<typeof PlanFacts>;
 export const NoLicense: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(/No license found/)).toBeVisible();
+    await expect(within(canvasElement).getByText('None'), 'and it is in no catalog').toBeVisible();
   },
 };
 

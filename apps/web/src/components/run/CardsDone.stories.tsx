@@ -12,14 +12,6 @@ const CARDS = [
   { card: 'index-the-runs', act: 'filed' as const },
 ];
 
-/** Three cards, one changed, one already in place and one skipped, in a column of the page's width. */
-export const Counted: StoryObj<typeof CardsDone> = {
-  args: { cards: CARDS },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.textContent).toContain('1 changed, 1 already in place, 1 skipped');
-  },
-};
-
 /** The same in a narrow column (360 px): a long name is cut, its whole on hover, the act wraps below, and nothing scrolls sideways. */
 export const Narrow: StoryObj<typeof CardsDone> = {
   args: { cards: CARDS },
@@ -47,6 +39,7 @@ export const Wide: StoryObj<typeof CardsDone> = {
   ],
   play: async ({ canvasElement }) => {
     await expect(canvasElement.textContent).toContain('skipped: edited since the step read it');
+    await expect(canvasElement.textContent).toContain('1 changed, 1 already in place, 1 skipped');
   },
 };
 

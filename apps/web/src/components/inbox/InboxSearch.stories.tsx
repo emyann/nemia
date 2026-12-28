@@ -89,10 +89,22 @@ export const FilterBy: Story = {
   },
 };
 
-/** A key and a colon narrows the panel to that key's values, each with how many cards hold it. */
+/**
+ * A key and a colon narrows the panel to that key's values, each with how many cards hold it: typed, or picked by the arrow keys and
+ * Enter. Esc closes the panel.
+ */
 export const KeyNarrows: Story = {
   play: async ({ canvasElement, userEvent }) => {
-    await userEvent.click(within(canvasElement).getByRole('combobox', { name: 'Search the cards' }));
+    const bar = within(canvasElement).getByRole('combobox', { name: 'Search the cards' });
+    await userEvent.click(bar);
+    await waitFor(() => expect(panel().getAllByRole('option').length).toBeGreaterThan(0));
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect(bar).toHaveValue('area:');
+    await waitFor(() => expect(panel().getAllByRole('option').length).toBe(3));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(panel().queryByRole('listbox')).toBeNull());
+    await userEvent.clear(bar);
+    await userEvent.click(bar);
     await userEvent.paste('area:');
     await waitFor(() => expect(panel().getAllByRole('option').length).toBe(3));
     for (const row of panel().getAllByRole('option')) await expect(row).toHaveTextContent(/^area: .+ cards?$/);

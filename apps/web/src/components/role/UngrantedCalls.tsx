@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UngrantedRow } from 'objects';
-import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader } from 'ui/ds';
+import { Body, Cell, Row, Table, TableBody, TableHeader } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, PendingButton, TableAtCut, TextLink, Refusal } from '@/components/look';
 import { ACCESS_KEY, addRuleTo, createGrant } from '@/lib/api/roles';
@@ -18,10 +18,8 @@ import {
   type RoleAt,
   type UngrantedCall,
 } from '@/lib/roles';
+import { HeadColumn } from './AccessTable';
 import { subjectWords } from './RoleBindings';
-
-/** A column's heading, in the look's small caps. */
-const HEAD = 'uppercase';
 
 /** One row of the calls no role granted. */
 type CallRow = UngrantedRow;
@@ -186,31 +184,19 @@ function CallLine({
 function CallsHead() {
   return (
     <TableHeader>
-      <Column id="who" isRowHeader className={cn(HEAD, 'w-40')}>
-        <Label size="small" component="span">
-          Who
-        </Label>
-      </Column>
-      <Column id="where" className={cn(HEAD, 'w-44')}>
-        <Label size="small" component="span">
-          Where
-        </Label>
-      </Column>
-      <Column id="call" className={cn(HEAD, 'w-48')}>
-        <Label size="small" component="span">
-          Call
-        </Label>
-      </Column>
-      <Column id="count" className={cn(HEAD, 'w-20')}>
-        <Label size="small" component="span">
-          Times
-        </Label>
-      </Column>
-      <Column id="offer" className={HEAD}>
-        <Label size="small" component="span">
-          Grant
-        </Label>
-      </Column>
+      <HeadColumn id="who" isRowHeader className="w-40">
+        Who
+      </HeadColumn>
+      <HeadColumn id="where" className="w-44">
+        Where
+      </HeadColumn>
+      <HeadColumn id="call" className="w-48">
+        Call
+      </HeadColumn>
+      <HeadColumn id="count" className="w-20">
+        Times
+      </HeadColumn>
+      <HeadColumn id="offer">Grant</HeadColumn>
     </TableHeader>
   );
 }

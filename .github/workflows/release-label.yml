@@ -66,6 +66,7 @@ jobs:
         timeout-minutes: 3
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Check the pull request's release label
         id: check
         if: github.event_name != 'merge_group'

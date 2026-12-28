@@ -1,10 +1,23 @@
 /**
  * What an ungranted call offers the person (`grantOfferOf`, proved by `contracts/grant-offer.contract.ts`), and the words and shapes the
  * Roles page draws it with: a rule's command words, a stats row as a call, and the roles and bindings joined as the contract reads them.
+ * And what the page offers of a role: whom it is handed to and taken back from (`contracts/role-binding-offer.contract.ts`), and whether
+ * one being written can be sent (`contracts/role-draft.contract.ts`).
  * Pure.
  */
 import { REQUEST_ATTRIBUTES, ruleResourceOf } from 'objects';
-import type { ClusterRole, ClusterRoleBinding, ResourceVerb, Role, RoleBinding, RoleSubject, UngrantedRow } from 'objects';
+import type {
+  ClusterRole,
+  ClusterRoleBinding,
+  ResourceAttributes,
+  ResourceVerb,
+  Role,
+  RoleBinding,
+  RoleSubject,
+  UngrantedRow,
+} from 'objects';
+import type { BindingOrigin, BindOffered, GateAsksOf, TakeBackOffered } from '../../contracts/role-binding-offer.contract.ts';
+import type { RoleDraftStandOf } from '../../contracts/role-draft.contract.ts';
 import type {
   BoundGrant,
   BoundSubject,
@@ -104,13 +117,14 @@ export type HeldRole = {
   readonly rules: BoundGrant['rules'];
 };
 
-/** A binding of the page: its kind, name, namespace (null: a ClusterRoleBinding), the role it names and its subjects. */
+/** A binding of the page: its kind, name, namespace (null: a ClusterRoleBinding), the role it names, its subjects and who wrote it. */
 export type HeldBinding = {
   readonly kind: 'RoleBinding' | 'ClusterRoleBinding';
   readonly name: string;
   readonly namespace: string | null;
   readonly roleRef: { readonly kind: 'Role' | 'ClusterRole'; readonly name: string };
   readonly subjects: readonly RoleSubject[];
+  readonly origin: BindingOrigin;
 };
 
 /**
@@ -137,6 +151,7 @@ export const heldBindingOf = (binding: RoleBinding | ClusterRoleBinding) =>
     namespace: binding.kind === 'RoleBinding' ? (binding.metadata.namespace ?? null) : null,
     roleRef: binding.spec.roleRef,
     subjects: binding.spec.subjects,
+    origin: binding.status.origin,
   }) satisfies HeldBinding;
 
 /** A binding with its role as the board holds it: what the contract reads, and whether its subjects include the group of every caller. */
@@ -236,3 +251,67 @@ export const ruleCommandsOf = (resource: string, verb: ResourceVerb) => {
  * @param at The role's place.
  */
 export const roleKey = (at: RoleAt) => `${at.kind}/${at.namespace ?? ''}/${at.name}`;
+
+/**
+ * The gates `rule` answers in `factory`, each as the api's access review is asked of it: one a name, or one with no name where the rule
+ * answers every gate; none for a rule that answers no gate, or only those of its holder's own run.
+ * @public Exported for tsverify, which proves an export alone.
+ * @param factory The factory the role is handed on in.
+ * @param rule One rule of the role.
+ */
+export const gateAsksOf: GateAsksOf = (factory, rule) => {
+  if (!rule.resources.includes('gates/answer') || !rule.verbs.includes('create') || rule.ownRun === true) return [];
+  const answer = { verb: 'create', resource: 'gates', subresource: 'answer', namespace: factory } as const;
+  return rule.resourceNames.length === 0 ? [answer] : rule.resourceNames.map((name) => ({ ...answer, name }));
+};
+
+/**
+ * Whether the act is offered: no call it needs is refused, and none is still being read.
+ * @param may What the roles say of each call.
+ */
+export const bindOffered: BindOffered = (may) => may.every((one) => one === 'yes' || one === 'unread');
+
+/**
+ * Whether `holder` is offered Take back: a user but `owner`, on a binding a person wrote, by a viewer who may hand its role on.
+ * @param holder One subject of the binding.
+ * @param origin Who wrote the binding.
+ * @param offered Whether the viewer may hand the role on (`bindOffered`).
+ */
+export const takeBackOffered: TakeBackOffered = (holder, origin, offered) =>
+  offered && origin === 'user' && holder.kind === 'User' && holder.name !== 'owner';
+
+/**
+ * How a role being written stands: unnamed, its name taken, a rule missing or granting nothing, or ready.
+ * @param draft The role as it is written.
+ * @param taken The names the factory's roles have.
+ */
+export const roleDraftStand: RoleDraftStandOf = (draft, taken) => {
+  if (draft.name === '') return 'unnamed';
+  if (taken.includes(draft.name)) return 'taken';
+  return draft.rules.length > 0 && draft.rules.every((rule) => rule.resource !== null && rule.verbs.length > 0) ? 'ready' : 'unruled';
+};
+
+/**
+ * The calls the api's access review is asked about before `role` is offered to be handed on by the binding `binding` of `factory`: the
+ * write of that binding, then each gate a rule of the role answers.
+ * @param factory The factory the binding is in.
+ * @param binding The binding's name.
+ * @param role The role it grants, undefined where it is not among those read.
+ */
+export const handOnAsksOf = (factory: string, binding: string, role: HeldRole | undefined) =>
+  [
+    { verb: 'update', resource: 'rolebindings', name: binding, namespace: factory },
+    ...(role?.rules ?? []).flatMap((rule) => gateAsksOf(factory, rule)),
+  ] satisfies ResourceAttributes[];
+
+/**
+ * The roles a person may pick to bind in `factory`: its own, then the ClusterRoles, but those of Nemia's own callers (`system:…`) and
+ * those a Role of the factory hides by its name.
+ * @param factory The factory the role is bound in.
+ * @param roles Every role read.
+ */
+export const rolesToBind = (factory: string, roles: readonly HeldRole[]) => {
+  const own = roles.filter((role) => role.namespace === factory);
+  const names = new Set(own.map((role) => role.name));
+  return [...own, ...roles.filter((role) => role.namespace === null && !names.has(role.name) && !role.name.startsWith('system:'))];
+};

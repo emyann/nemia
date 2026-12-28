@@ -26,8 +26,8 @@ export function FloatingColumn({ children }: { children: ReactNode }) {
 }
 
 /**
- * A page's one floating action, a FAB alone or in the `GrowTrigger` that grows it, given as `children` from anywhere in the page and drawn
- * in the layer of the column around it (`FloatingColumn`); in place where there is none.
+ * A page's one floating action, a FAB alone, in the `GrowTrigger` that grows it, or as the kit's `FabMenu` of two actions, given as
+ * `children` from anywhere in the page and drawn in the layer of the column around it (`FloatingColumn`); in place where there is none.
  */
 export function FloatingAction({ children }: { children: ReactNode }) {
   const layer = useContext(FloatingLayer);

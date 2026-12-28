@@ -87,7 +87,7 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   teardown) and the port publishes through `handler.notify.resourceUpdated`; the port intercepts a listen only to refuse a URI that is
   no view (-32602 naming the templates) and to hold a reference-counted view per URI (`feedViews`), the Event list's resumable watch
   asked through the app's `fetch` with the holder's token, released when the SDK's response ends, is cancelled or its request aborts,
-  and closed with its streams when the api refuses it. A read answers the view's newest `PORT_PAGE` events within `ANSWER_BOUND`, and
+  and closed with its streams when the api refuses it, by an ERROR under 500 as by an answer. A read answers the view's newest `PORT_PAGE` events within `ANSWER_BOUND`, and
   an empty page at the feed's end for a URI no listen holds. A test waits for `liveViews()` to fall with `until`.
   A tool answers as an MCP task (`src/mcp/tasks.ts`) only where its link says one (`LinkTask`, `objects`), on 2026-07-28 alone, to a
   request that declares the extension: a followed task (`upgrade`) keeps nothing in the port and reads its thing again on each
@@ -132,9 +132,10 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   replays the keyspace from a `resourceVersion` (`kindReplay`) and follows the head on `Beats.feed`, sending no state to a resume. A watch
   asks a page past the answer bound (the cause `AnswerTooLong`) again at half (`pagesOf`, `src/watch/pages.ts`, by `objects`' `pageJudged`),
   sends its first state page by page, and reads a change of the runs by the names it says (`ListedNames`, `src/watch/named.ts`), never the list whole; one object past
-  the bound by itself ends the stream, and the next watch of that list is refused 422 before one (`stillTooLong`). It answers 410
+  the bound by itself ends the stream with an ERROR, and the next watch of that list is refused 422 before one (`stillTooLong`). It answers 410
   where compaction removed the revision (the daemon keeps the last 5 minutes at least), 400 past the head or for no version
-  (`watchStartOf`, proved by `contracts/watch-start.contract.ts`). Where a kind's status is judged by the informer from other records
+  (`watchStartOf`, proved by `contracts/watch-start.contract.ts`). A watch that fails once its stream has begun says why in one place, `watchStreamed`
+  (`src/watch/streamed.ts`): one ERROR, last, its object the refusal's plain `Status` whatever form was asked, and none where the reader left. Where a kind's status is judged by the informer from other records
   (a card's `status.state` and `runs`, from its run), it moves without a revision until the run's observed status is a record of the
   keyspace: the runs' lists are now such a kind, each run served from its row of the `runs` table (written by the run controller where its status moved, its `metadata.resourceVersion` that row's revision, the list's the store's head), so a
   watch of them resumes from a revision like any other; the card's own run-derived `status.state` and `runs` still move without one (the

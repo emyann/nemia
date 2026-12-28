@@ -20,6 +20,11 @@ When the frontier is empty, ask one last round of one question: whether you shar
 your recommended answer. When the person confirms, sign off `done` with the intent, in the person's own terms. A decision the person has
 not made is an open question, never an answer you chose for them. If someone else answered for them, say who, beside each answer.
 
-`changes` is empty unless the interview proposed follow-up work that is not this intent's: each is an item with `kind` Card and `action` create, filed in the inbox once the person approves (they may decline any),
-whichever way the intent goes next. The intent itself is never a card. A follow-up about a file handed with the card (a screenshot, a
-log) names it in its `files`, so the follow-up's run is handed it too.
+`changes` is empty unless the interview proposed follow-up work that is not this intent's: each is an item with `kind` Card, carried out in
+the inbox once the person approves (they may decline any), whichever way the intent goes next. The intent itself is never a card. A
+follow-up about a file handed with the card (a screenshot, a log) names it in its `files`, so the follow-up's run is handed it too.
+
+- **New work** is `action` create, with a `name` of your own and `resourceVersion` null.
+- **A card the inbox already has** is `action` patch, never filed again: its own `name`, the `resourceVersion` that
+  `nemia get cards/<name> -o yaml` serves, read just before you sign off, and the whole new `body` (null keeps the one it has). A card
+  written since you read it is refused: read it again, and make the edit on what it says now.

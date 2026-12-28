@@ -12,10 +12,11 @@
  * observed (`channel-liveness.ts`): a stretch the channel's own process did not run, no answer since a time, and on reconnect the lines
  * written meanwhile, whether a `DaemonStarted` is among them (read by a watch of its own, whatever the selectors) and those that wait on
  * a person; and a refusal of the api
- * (a selector, a namespace), said on stderr and in a notice, then exit 2. A frame this nemia does not decode as an Event (a reason a newer
- * server added) is still sent: its message and the attributes that read, with a notice of how to bring nemia level, else one notice of
- * the line skipped and where to read it. Every notice waits until the session has opened the connection,
- * as Claude Code drops one sent before. The words of Claude Code's channels are this file's alone.
+ * (a selector, a namespace), said on stderr and in a notice, then exit 2. A watch that ends with an ERROR is taken as that refusal of the
+ * request, by its Status's code: a 410 starts over, any other 4xx stops the channel, and a 5xx is the api lost, said with its words. A
+ * frame this nemia does not decode as an Event (a reason a newer server added) is still sent: its message and the attributes that read,
+ * with a notice of how to bring nemia level, else one notice of the line skipped and where to read it. Every notice waits until the
+ * session has opened the connection, as Claude Code drops one sent before. The words of Claude Code's channels are this file's alone.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +28,7 @@ import type { ChannelMeta, ChannelNotice, ChannelNoticeOf } from '../../contract
 import { sessionHeaders, urlOf } from '../client.ts';
 import { CONTEXT_VARIABLE, chosenOf, LOCAL_CONTEXT } from '../context.ts';
 import { served } from '../daemon.ts';
-import { Refused, statusIn } from '../refused.ts';
+import { Refused, statusIn, statusWords } from '../refused.ts';
 import { servedAt } from '../where.ts';
 import { blockersTold } from './blockers-told.ts';
 import { downNotice, gapAtLoss, gapOf, upNotice, zoneOf, type Gap, type HeldLine } from './channel-liveness.ts';
@@ -429,14 +430,19 @@ function unread(f: Following, data: string, state: Opened, why: string) {
   lineTaken(f, { notice: noticeOf('skipped', content, { skipped: '1', after: state.last }), cursor: undefined, said }, state);
 }
 
-/** One frame of an open watch: a line sent (or held, before the first BOOKMARK), a BOOKMARK's cursor kept and the backlog released. */
+/**
+ * One frame of an open watch: a line sent (or held, before the first BOOKMARK), a BOOKMARK's cursor kept and the backlog released.
+ * Answers the Status of an ERROR, after which nothing comes.
+ */
 function onFrame(f: Following, data: string, state: Opened) {
   let watched: ReturnType<typeof decodeWatched>;
   try {
     watched = decodeWatched(data);
   } catch (err) {
-    return unread(f, data, state, (err as Error).message.split('\n')[0]?.slice(0, 200) ?? '');
+    unread(f, data, state, (err as Error).message.split('\n')[0]?.slice(0, 200) ?? '');
+    return undefined;
   }
+  if (watched.type === 'ERROR') return watched.object;
   if (watched.type === 'BOOKMARK') {
     if (state.held !== undefined && state.back !== undefined)
       reached(
@@ -451,9 +457,10 @@ function onFrame(f: Following, data: string, state: Opened) {
     state.last = f.cursor;
     sent(f, undefined, f.cursor);
   } else if (watched.type === 'ADDED') lineTaken(f, lineOf(watched.object), state);
+  return undefined;
 }
 
-/** Reads an open watch until it drops: a watch never ends of itself. */
+/** Reads an open watch until it fails, answering the Status its ERROR says, or drops, answering none: a watch never ends of itself. */
 async function readOn(f: Following, body: ReadableStream<Uint8Array>, from: string, back: Opened['back']) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -462,13 +469,17 @@ async function readOn(f: Following, body: ReadableStream<Uint8Array>, from: stri
   try {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) return;
+      if (done) return undefined;
       const { data, rest } = framesOf(text + decoder.decode(value, { stream: true }));
       text = rest;
-      for (const one of data) onFrame(f, one, state);
+      for (const one of data) {
+        const failed = onFrame(f, one, state);
+        if (failed !== undefined) return failed;
+      }
     }
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err;
+    return undefined;
   } finally {
     await reader.cancel().catch(() => undefined);
   }
@@ -520,7 +531,7 @@ async function restartsAfter(f: Following, from: string, signal: AbortSignal) {
   }
 }
 
-/** The Events a watch sends before its first BOOKMARK; none where it ends before one. */
+/** The Events a watch sends before its first BOOKMARK; none where it ends, or fails, before one. */
 async function bookmarked(body: ReadableStream<Uint8Array>) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -535,6 +546,7 @@ async function bookmarked(body: ReadableStream<Uint8Array>) {
       for (const one of data) {
         const watched = decodeWatched(one);
         if (watched.type === 'BOOKMARK') return seen;
+        if (watched.type === 'ERROR') return undefined;
         if (watched.type === 'ADDED') seen.push(watched.object);
       }
     }
@@ -549,6 +561,16 @@ function startedOver(f: Following, cursor: string, why: string) {
   const content = `The channel could not go on from resourceVersion ${cursor} (${why}): it starts over from now, and lines written since may have been missed.`;
   sent(f, noticeOf('missed', content, { after: cursor }));
   f.cursor = undefined;
+}
+
+/**
+ * What a watch refused or unanswered, as it is opened or by the ERROR that ends it, makes of the stretch: a 410 starts over from now; any
+ * other as `failedWith` says.
+ */
+function watchFailedWith(f: Following, cursor: string, got: Exclude<Answer, { kind: 'ok' }>) {
+  if (got.kind !== 'refused' || got.status !== 410) return failedWith(f, got);
+  startedOver(f, cursor, got.said);
+  return 'again';
 }
 
 /** What a refused or unanswered request makes of the stretch: a 4xx of the api ends the channel; anything else is the api down. */
@@ -570,10 +592,10 @@ async function stretch(f: Following, signal: AbortSignal) {
   const readable = f.lostFrom !== undefined && f.lostFrom === from;
   const back = f.live === 'down' ? { restarts: readable ? await restartsAfter(f, from, signal) : undefined } : undefined;
   const got = await answerAt(watchUrl(f, from), 'text/event-stream', signal);
-  if (got.kind === 'refused' && got.status === 410) return (startedOver(f, from, got.said), 'again');
-  if (got.kind !== 'ok') return failedWith(f, got);
+  if (got.kind !== 'ok') return watchFailedWith(f, from, got);
   console.error(`nemia channel: following ${listPath(f.asked)} at ${f.base} from resourceVersion ${from}`);
-  if (got.response.body !== null) await readOn(f, got.response.body, from, back);
+  const failed = got.response.body === null ? undefined : await readOn(f, got.response.body, from, back);
+  if (failed !== undefined) return watchFailedWith(f, f.cursor, { kind: 'refused', status: failed.code, said: statusWords(failed) });
   lost(f, 'its watch dropped');
   return 'later';
 }

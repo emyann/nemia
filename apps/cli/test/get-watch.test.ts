@@ -1,11 +1,16 @@
 /**
  * `nemia get <resource> -w` against a served store (`served.ts`): a change is printed as its frame arrives, in each output; a stream
  * that ends exits 3 naming the command to type again, a signal 128 and its number, and a watch that cannot be followed is refused,
- * exit 2. Each test waits on the child's output and its exit, never on a length of time.
+ * exit 2; one that ends with an ERROR exits 3 and says its Status. Each test waits on the child's output and its exit,
+ * never on a length of time.
  */
-import { afterAll, test } from 'vitest';
+import { afterAll, test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
+import { Schema } from 'effect';
+import { API_VERSION, Status, WatchedObject } from 'objects';
 import { servedStore, write } from './served.ts';
 
 const store = await servedStore('nemia-cli-get-watch-', (root) => {
@@ -117,6 +122,79 @@ test('a stream that ends exits 3, naming the command to type again', async () =>
   const done = await watch.ended;
   assert.equal(done.code, 3);
   assert.match(done.err, /nemia get cards -w -o name/);
+});
+
+const sent = WatchedObject.make({
+  apiVersion: API_VERSION,
+  kind: 'Card',
+  metadata: { name: 'c-1', namespace: 'default', creationTimestamp: '2026-11-05T10:00:00.000Z', resourceVersion: '7' },
+});
+
+/** A Status of `code` and `reason`, its cause AnswerTooLong. */
+const failure = (code: number, reason: Status['reason']) =>
+  new Status({
+    kind: 'Status',
+    apiVersion: API_VERSION,
+    status: 'Failure',
+    code,
+    reason,
+    message: 'the watch met it',
+    details: { causes: [{ reason: 'AnswerTooLong' }] },
+  });
+
+/**
+ * A store whose api is reached through a front of the test's own, which hands every request on but a watch: that it answers with one
+ * chunk, a Card ADDED and an ERROR of `status`, and ends.
+ */
+async function failingStore(t: TestContext, status: Status) {
+  const mine = await servedStore('nemia-cli-get-watch-error-', () => undefined);
+  const front = http.createServer(async (req, res) => {
+    const asked = new URL(req.url ?? '/', mine.url);
+    if (asked.searchParams.get('watch') === 'true') {
+      const events = [
+        { type: 'ADDED', object: sent },
+        { type: 'ERROR', object: status },
+      ];
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      return void res.end(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''));
+    }
+    const answer = await fetch(asked, { headers: { authorization: req.headers.authorization ?? '', accept: req.headers.accept ?? '*/*' } });
+    res.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? '' }).end(await answer.text());
+  });
+  await new Promise<void>((resolve) => front.listen(0, '127.0.0.1', resolve));
+  t.onTestFinished(async () => {
+    front.closeAllConnections();
+    front.close();
+    await mine.stop();
+  });
+  write(path.join(mine.root, 'daemon.json'), JSON.stringify({ url: `http://127.0.0.1:${(front.address() as AddressInfo).port}` }));
+  return mine;
+}
+
+test('a watch that ends with an ERROR of 422 prints what came before it, then exits 3 with its reason and cause, and no command to type again', async (t) => {
+  const mine = await failingStore(t, failure(422, 'Invalid'));
+  const done = await mine.nemia(['get', 'cards', '-w', '-o', 'name']);
+  assert.equal(done.code, 3, done.err);
+  assert.equal(done.out, 'cards/c-1\n');
+  assert.match(done.err, /\(Invalid\)/);
+  assert.match(done.err, /AnswerTooLong/);
+  assert.doesNotMatch(done.err, /nemia get cards/);
+});
+
+test('an ERROR of 500 names the command that follows the list again', async (t) => {
+  const mine = await failingStore(t, failure(500, 'InternalError'));
+  const done = await mine.nemia(['get', 'cards', '-w', '-o', 'name']);
+  assert.equal(done.code, 3, done.err);
+  assert.match(done.err, /nemia get cards -w -o name/);
+});
+
+test('with -o json the ERROR is its Status whole on stderr, and no event of it reaches stdout', async (t) => {
+  const status = failure(410, 'Gone');
+  const mine = await failingStore(t, status);
+  const done = await mine.nemia(['get', 'cards', '-w', '-o', 'json', '--output-watch-events']);
+  assert.equal(done.code, 3, done.err);
+  assert.deepEqual(JSON.parse(done.out), { type: 'ADDED', object: sent });
+  assert.deepEqual(Schema.decodeUnknownSync(Schema.fromJsonString(Status))(done.err), status);
 });
 
 test('a runs watch sends --field-selector to the api, which refuses at the watch a term it does not read', async () => {

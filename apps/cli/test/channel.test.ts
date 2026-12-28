@@ -7,7 +7,8 @@
  * resume cap one notice in place of the lines; a saved cursor the feed cannot be read from; the api killed under the channel and started
  * again, its `up` saying whether a DaemonStarted was written meanwhile, and saying it cannot tell where the feed was replaced; and the
  * refusals, exit 2. And, from an api of the test's own (`framesOver`), a frame this nemia does not decode: still sent as far as it
- * reads, or said skipped. And what the tag of a stopped step holds (`channelNotice`, whose laws say the rest).
+ * reads, or said skipped; and an ERROR that ends a watch, read as the api's refusal of the same code. And what the tag of a stopped step
+ * holds (`channelNotice`, whose laws say the rest).
  *
  * Every child is bounded (`timeout`) and killed when its test is done; every wait is on what it counts, never on a length of time.
  */
@@ -22,6 +23,7 @@ import path from 'node:path';
 import { Client, type JSONRPCMessage, ReadBuffer, serializeMessage, type Transport } from '@modelcontextprotocol/client';
 import { scratch } from 'test-kit/scratch';
 import { Effect, Layer, Logger } from 'effect';
+import type { StatusReason } from 'objects';
 import { emitFeed, feedCursorText, type FeedLine, type FeedWords, StoreRoot } from 'agent-orchestrator';
 import { appendFeed, emptyFeed, feedEnd, freshMemo } from 'agent-orchestrator/testing';
 import { credentialKeptNow } from 'agent-orchestrator/testing';
@@ -421,10 +423,11 @@ test('a cursor the replaced feed cannot be read from while the api was down ends
 
 /**
  * An api of the test's own over `root`, its url in the store's lease: it answers the readiness probe 404 (no release said), a page of
- * events at resourceVersion 100, and a watch that sends each of `before`, a BOOKMARK at 100, then each of `after`, each frame one
- * server-sent message.
+ * events at resourceVersion 100, and a watch that sends each of `before`, a BOOKMARK at 100, then each of `after`, and the first watch
+ * alone each of `once`, each frame one server-sent message.
  */
-async function framesOver(t: TestContext, root: string, before: readonly string[], after: readonly string[]) {
+async function framesOver(t: TestContext, root: string, before: readonly string[], after: readonly string[], once: readonly string[] = []) {
+  let watches = 0;
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     if (url.pathname !== '/api/events') return void res.writeHead(404).end();
@@ -432,7 +435,7 @@ async function framesOver(t: TestContext, root: string, before: readonly string[
       return void res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ metadata: { resourceVersion: '100' } }));
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     const bookmark = { type: 'BOOKMARK', object: { apiVersion: 'nemia/v1', kind: 'EventList', metadata: { resourceVersion: '100' } } };
-    for (const data of [...before, JSON.stringify(bookmark), ...after]) res.write(`data: ${data}\n\n`);
+    for (const data of [...before, JSON.stringify(bookmark), ...after, ...(watches++ === 0 ? once : [])]) res.write(`data: ${data}\n\n`);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.onTestFinished(() => {
@@ -500,6 +503,47 @@ test('before the first BOOKMARK, a line it cannot read is held with the backlog 
     ['unread', 'skipped'],
     'the backlog in the order it was written',
   );
+});
+
+/** The ERROR a watch that failed ends with, its Status of `code` and `reason`. */
+const errorOf = (code: number, reason: StatusReason, message: string) =>
+  JSON.stringify({ type: 'ERROR', object: { kind: 'Status', apiVersion: 'nemia/v1', status: 'Failure', code, reason, message } });
+
+test('a watch that ends with an ERROR of 500 is one down notice that says why, then up', async (t) => {
+  const store = storeOf();
+  await framesOver(t, store.root, [], [], [errorOf(500, 'InternalError', 'the disk is gone')]);
+  const c = await channel(t, store.root, []);
+  await c.got((all) => all.some((n) => n.meta.notice === 'up') || undefined);
+  assert.deepEqual(
+    c.notices.map((n) => n.meta.notice),
+    ['down', 'up'],
+  );
+  assert.match(c.notices[0]?.content ?? '', /the disk is gone \(InternalError\)/);
+});
+
+test('a watch that ends with an ERROR of 422 stops the channel, exit 2, with one refused notice that says why', async (t) => {
+  const store = storeOf();
+  await framesOver(t, store.root, [], [], [errorOf(422, 'Invalid', 'no such label')]);
+  const c = await channel(t, store.root, []);
+  assert.equal(await c.ended, 2, 'REFUSED: an ERROR under 500');
+  assert.deepEqual(
+    c.notices.map((n) => n.meta.notice),
+    ['refused'],
+  );
+  assert.match(c.notices[0]?.content ?? '', /no such label \(Invalid\)/);
+});
+
+test('a watch that ends with an ERROR of 410 starts over from now with one missed notice, and goes on', async (t) => {
+  const store = storeOf();
+  await framesOver(t, store.root, [], [NEWER], [errorOf(410, 'Gone', 'the feed moved')]);
+  const c = await channel(t, store.root, []);
+  await c.got((all) => all.filter((n) => n.meta.notice === 'unread').length === 2 || undefined);
+  assert.deepEqual(
+    c.notices.map((n) => n.meta.notice),
+    ['unread', 'missed', 'unread'],
+    'a line of each watch, and the start over between',
+  );
+  assert.equal(c.notices[1]?.meta.after, '120', 'the cursor of the last line sent');
 });
 
 test('an unknown flag is refused, exit 2, naming the usage; --help prints it', async (t) => {

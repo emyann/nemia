@@ -9,7 +9,8 @@
  *
  * Both decisions are pure, and `contracts/stand.contract.ts` proves them. Run as a program from the repository's root,
  * `node tools/guards/stand.ts` reads the commit from git, asks GitHub for the runs of the one it would stand on, and appends
- * `stands=true` or `stands=false` and `runs=`, the job that runs where the run stands, to the file `GITHUB_OUTPUT` names, and one
+ * `stands=true` or `stands=false`, `runs=`, the job that runs where the run stands, and `run=`, the id of the run it stands on, empty where
+ * it stands on none (`verdicts.yml` takes that run's artifacts), to the file `GITHUB_OUTPUT` names, and one
  * line to the file `GITHUB_STEP_SUMMARY` names: the commit and the run it stands on, or why it does not. It reads:
  *
  * - `GITHUB_EVENT_NAME`: `push`, or `workflow_dispatch`, which its job runs it on for the release branch alone;
@@ -145,6 +146,7 @@ const bumpedAt = (sha: string) => {
 
 /** A run as GitHub lists it, by the fields read here. */
 type ListedRun = {
+  id: number;
   head_sha: string;
   head_branch: string | null;
   head_repository: { full_name: string } | null;
@@ -157,27 +159,36 @@ type ListedRun = {
 const runsOf = (sha: string, repository: string) => {
   const answer = read('gh', 'api', `repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=100`);
   return (JSON.parse(answer) as { workflow_runs: ListedRun[] }).workflow_runs.map((run) => ({
+    id: run.id,
     sha: run.head_sha,
     branch: run.head_branch ?? '',
     repository: run.head_repository?.full_name ?? '',
     status: run.status,
     conclusion: run.conclusion,
     url: run.html_url,
-  })) satisfies BranchRun[];
+  })) satisfies (BranchRun & { id: number })[];
 };
 
-/** What the program answers: whether the run stands, the one job of work that runs where it does, and the summary's line saying so. */
-type Answer = { stands: boolean; runs: string; said: string };
+/** The id of the run of `runs` whose page is `url`, as GitHub names a run to its API; empty where it lists none by that page. */
+const idOf = (runs: ReturnType<typeof runsOf>, url: string) => String(runs.find((run) => run.url === url)?.id ?? '');
+
+/**
+ * What the program answers: whether the run stands, the one job of work that runs where it does, the id of the run it stands on, and the
+ * summary's line saying so.
+ */
+type Answer = { stands: boolean; runs: string; run: string; said: string };
 
 /** Whether the push of `sha` stands on the run of the head it merged. */
 const pushed = (sha: string, before: string, repository: string) => {
   if (!SHA.test(before)) throw new Error('the push names no BEFORE');
   const landed = landedAt(sha, before);
-  const stand = standOn(landed, landed.head === undefined ? [] : runsOf(landed.head.sha, repository), repository);
-  if (!stand.stands) return { stands: false, runs: '', said: `this push runs its jobs: ${WHY[stand.why]}` } satisfies Answer;
+  const known = landed.head === undefined ? [] : runsOf(landed.head.sha, repository);
+  const stand = standOn(landed, known, repository);
+  if (!stand.stands) return { stands: false, runs: '', run: '', said: `this push runs its jobs: ${WHY[stand.why]}` } satisfies Answer;
   return {
     stands: true,
     runs: '',
+    run: idOf(known, stand.url),
     said: `this push stands on ${landed.head?.sha}, whose tree it has and which [this run](${stand.url}) judged green`,
   } satisfies Answer;
 };
@@ -185,11 +196,14 @@ const pushed = (sha: string, before: string, repository: string) => {
 /** Whether the release branch's head `sha` stands on main's run of the commit under it. */
 const released = (sha: string, repository: string) => {
   const bumped = bumpedAt(sha);
-  const stand = standOnMain(bumped, bumped.parent === undefined ? [] : runsOf(bumped.parent, repository), repository);
-  if (!stand.stands) return { stands: false, runs: '', said: `this release runs every job: ${WHY_BUMPED[stand.why]}` } satisfies Answer;
+  const known = bumped.parent === undefined ? [] : runsOf(bumped.parent, repository);
+  const stand = standOnMain(bumped, known, repository);
+  if (!stand.stands)
+    return { stands: false, runs: '', run: '', said: `this release runs every job: ${WHY_BUMPED[stand.why]}` } satisfies Answer;
   return {
     stands: true,
     runs: REACHED,
+    run: idOf(known, stand.url),
     said: `this release changes the version alone on ${bumped.parent}, which [this run](${stand.url}) on main judged green, and runs ${REACHED}`,
   } satisfies Answer;
 };
@@ -210,14 +224,19 @@ const answered = (env: NodeJS.ProcessEnv) => {
     return answerOf(env);
   } catch (error) {
     const failed = (error as Error).message.trim().replace(/\s*\n\s*/g, ' ');
-    return { stands: false, runs: '', said: `this run runs its jobs: whether it stands could not be read (${failed})` } satisfies Answer;
+    return {
+      stands: false,
+      runs: '',
+      run: '',
+      said: `this run runs its jobs: whether it stands could not be read (${failed})`,
+    } satisfies Answer;
   }
 };
 
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { stands, runs, said } = answered(process.env);
+  const { stands, runs, run, said } = answered(process.env);
   const { GITHUB_OUTPUT: output = '', GITHUB_STEP_SUMMARY: summary = '' } = process.env;
-  if (output !== '') fs.appendFileSync(output, `stands=${stands}\nruns=${runs}\n`);
+  if (output !== '') fs.appendFileSync(output, `stands=${stands}\nruns=${runs}\nrun=${run}\n`);
   if (summary !== '') fs.appendFileSync(summary, `- \`stand\`: ${said}\n`);
-  process.stdout.write(`stand: stands=${stands} runs=${runs}: ${said}\n`);
+  process.stdout.write(`stand: stands=${stands} runs=${runs} run=${run}: ${said}\n`);
 }

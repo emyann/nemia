@@ -2,7 +2,8 @@
  * The legs CI proves the contracts in (`tools/contracts/legs.ts`), and the `contracts` job of `.github/workflows/ci.yml` that runs
  * them: every file a contract may be in proved by exactly one leg, a leg of its own whose file is gone refused by every leg, the files
  * a contract may be in found as tsverify's CLI finds them, and the job wired to the legs — a matrix of every leg, each with its own
- * verdict cache, none cancelled by another — while `npm run contracts` still proves them all. `prove.ts` ends a failed run on the
+ * verdict cache, none cancelled by another, its verdicts handed on where the run is no push — while `npm run contracts` still proves them
+ * all; and `.github/workflows/verdicts.yml`, which saves what a landing's legs handed on under main. `prove.ts` ends a failed run on the
  * contracts not proved, on a planted report; its commands are proved by running it: CI's job does on every push.
  */
 import { test } from 'vitest';
@@ -10,7 +11,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { readWorkflow, type Workflow } from './ci-workflow.ts';
+import {
+  actionDrift,
+  DUE_IF,
+  readWorkflow,
+  setupCacheDrift,
+  STAND_COMMAND,
+  stallDrift,
+  targetDrift,
+  type Step,
+  type Workflow,
+} from './ci-workflow.ts';
 import {
   isIdentifier,
   isImportDeclaration,
@@ -24,17 +35,7 @@ import {
 import { loadProject, readContract } from '@emyann/tsverify/api';
 import { parsed } from 'test-kit/compiler';
 import { files as repoFiles } from 'test-kit/repo';
-import {
-  ALONE,
-  LEGS,
-  ORCHESTRATOR,
-  ORCHESTRATOR_LEGS,
-  ROOTS,
-  commandsOf,
-  contractFilesUnder,
-  legOf,
-  shardOf,
-} from '../../contracts/legs.ts';
+import { ALONE, LEGS, ORCHESTRATOR, ORCHESTRATOR_LEGS, ROOTS, contractFilesUnder, filesOf, legOf, shardOf } from '../../contracts/legs.ts';
 import { main } from '../../contracts/prove.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
@@ -51,6 +52,19 @@ const SCRIPT = 'node tools/contracts/prove.ts';
 const CACHE = 'node_modules/.cache/tsverify';
 
 const LEG = '${{ matrix.leg }}';
+
+/** One worker a core of the job's runner. */
+const WORKERS = '4';
+
+/** Where a leg hands its verdicts on: due, and on no push, whose own cache step saves under main. */
+const HANDS_ON = `${DUE_IF} && (github.event_name != 'push')`;
+
+/** The artifact a leg hands its verdicts on by, and the file in it. */
+const artifactOf = (leg: string) => `tsverify-${leg}`;
+
+/** The step that packs `leg`'s verdicts, and the one that unpacks them, each tar keeping the times tsverify prunes by. */
+const packOf = (leg: string) => `tar -czf ${artifactOf(leg)}.tgz ${CACHE}`;
+const unpackOf = (leg: string) => `rm -rf ${CACHE} && tar -xzf verdicts/${artifactOf(leg)}.tgz ${CACHE}`;
 
 /** Where the `contracts` job and the root's script drift from the legs, each said with its fix. */
 const contractsDrift = (workflow: Workflow, script: string | undefined) => {
@@ -70,8 +84,60 @@ const contractsDrift = (workflow: Workflow, script: string | undefined) => {
   const cache = steps.find((s) => s.with?.path === CACHE);
   if (cache === undefined || !String(cache.with?.key).includes(LEG) || !String(cache.with?.['restore-keys']).includes(LEG))
     drift.push(`the ${JOB} job keeps no verdict cache of each leg's own at ${CACHE}: put ${LEG} in its cache step's key and restore-keys`);
+  if (steps.some((s) => s.run === RUN && s.env?.CONTRACTS_WORKERS !== WORKERS))
+    drift.push(`the ${JOB} job's step \`${RUN}\` asks no worker a core: give it env CONTRACTS_WORKERS: '${WORKERS}'`);
+  if (!steps.some((s) => s.run === packOf(LEG) && s.if === HANDS_ON))
+    drift.push(`the ${JOB} job does not pack each leg's verdicts: give it a step \`${packOf(LEG)}\` with if: ${HANDS_ON}`);
+  const upload = steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
+  if (upload?.if !== HANDS_ON || upload.with?.name !== artifactOf(LEG) || upload.with.path !== `${artifactOf(LEG)}.tgz`)
+    drift.push(
+      `the ${JOB} job does not hand each leg's verdicts on: upload ${artifactOf(LEG)}.tgz as ${artifactOf(LEG)} with if: ${HANDS_ON}, which verdicts.yml saves under main`,
+    );
   if (script !== SCRIPT)
     drift.push(`the root's contracts script is ${JSON.stringify(script)}: set it to \`${SCRIPT}\`, which proves every leg`);
+  return drift;
+};
+
+/** The workflow that saves a landing's verdicts under main. */
+const VERDICTS_FILE = '.github/workflows/verdicts.yml';
+
+/**
+ * Where the workflow that saves a landing's verdicts drifts from the legs and from the `contracts` job that restores them.
+ *
+ * @param workflow `VERDICTS_FILE`, parsed.
+ * @param ci `ci.yml`, parsed, whose cache step says by what path and key a leg's verdicts are found.
+ */
+const verdictsDrift = (workflow: Workflow, ci: Workflow) => {
+  const drift: string[] = [];
+  if (JSON.stringify(workflow.on) !== JSON.stringify({ push: { branches: ['main'] } }))
+    drift.push(`${VERDICTS_FILE} does not run on every push to main: write on: push: branches: [main], and no paths`);
+  const jobs = Object.values(workflow.jobs);
+  if (jobs.length !== 1) drift.push(`${VERDICTS_FILE} holds ${jobs.length} jobs: keep one for every leg, so a landing holds one runner`);
+  const steps = jobs.flatMap((job) => job.steps ?? []);
+  const stand = steps.find((s) => s.run === STAND_COMMAND)?.id;
+  const download = steps.find((s) => s.uses?.startsWith('actions/download-artifact@'));
+  if (stand === undefined || download?.with?.['run-id'] !== `\${{ steps.${stand}.outputs.run }}`)
+    drift.push(
+      `${VERDICTS_FILE} takes verdicts of a run ${STAND_COMMAND} did not name: give the download run-id from that step's output run`,
+    );
+  const kept = ci.jobs[JOB]?.steps?.find((s) => s.with?.path === CACHE)?.with;
+  const saves = steps.filter((s) => s.uses?.startsWith('actions/cache/save@'));
+  for (const leg of LEGS) {
+    const taken = `hashFiles('verdicts/${artifactOf(leg)}.tgz') != ''`;
+    const at = steps.findIndex((s) => s.run === unpackOf(leg) && s.if === taken);
+    const save = at < 0 ? undefined : steps[at + 1];
+    if (
+      save === undefined ||
+      !saves.includes(save) ||
+      save.if !== taken ||
+      save.with?.path !== kept?.path ||
+      save.with?.key !== String(kept?.key).replace(LEG, leg)
+    )
+      drift.push(
+        `${VERDICTS_FILE} does not save the ${leg} leg's verdicts as the ${JOB} job restores them: give it \`${unpackOf(leg)}\`, then a save by that job's path and key, each with if: ${taken}`,
+      );
+  }
+  if (saves.length > LEGS.length) drift.push(`${VERDICTS_FILE} saves more than the legs of tools/contracts/legs.ts: take the others off`);
   return drift;
 };
 
@@ -109,6 +175,7 @@ const exportsContract = (file: string, name: string) => {
 
 const FILES = [
   'apps/cli/src/route.ts',
+  'apps/web/src/lib/filesFrame.ts',
   ALONE.observe.file,
   'packages/agent-runtime/src/harness/mcp.ts',
   'packages/agent-runtime/src/core/engine/filing.ts',
@@ -117,24 +184,22 @@ const FILES = [
   'packages/agent-orchestrator/place/git/git.ts',
 ];
 
-test('every file a contract may be in is proved by exactly one leg, a root at a time', () => {
-  const named = LEGS.flatMap((leg) => commandsOf(FILES, leg).flatMap((args) => args.filter((a) => a !== '--cache')));
+test('every file a contract may be in is proved by exactly one leg', () => {
+  const named = LEGS.flatMap((leg) => filesOf(FILES, leg));
   assert.equal(named.length, FILES.length, 'no file is proved twice');
   assert.deepEqual(new Set(named), new Set(FILES), 'no file is left out');
   for (const [leg, alone] of Object.entries(ALONE)) {
     assert.equal(legOf(alone.file), leg);
-    assert.deepEqual(commandsOf(FILES, legOf(alone.file)), [[alone.file, '--cache']], leg);
+    assert.deepEqual(filesOf(FILES, legOf(alone.file)), [alone.file], leg);
   }
-  assert.deepEqual(commandsOf(FILES, 'rest'), [
-    ['packages/agent-runtime/src/core/engine/filing.ts', 'packages/agent-runtime/src/harness/mcp.ts', '--cache'],
-    ['apps/cli/src/route.ts', '--cache'],
+  assert.deepEqual(filesOf(FILES, 'web'), ['apps/web/src/lib/filesFrame.ts']);
+  assert.deepEqual(filesOf(FILES, 'rest'), [
+    'apps/cli/src/route.ts',
+    'packages/agent-runtime/src/core/engine/filing.ts',
+    'packages/agent-runtime/src/harness/mcp.ts',
   ]);
   for (const file of ['packages/agent-orchestrator/src/adopt/adopt.ts', 'packages/agent-orchestrator/place/git/git.ts'])
-    assert.deepEqual(
-      commandsOf(FILES, shardOf(file)).filter((args) => args.includes(file)),
-      [[file, '--cache']],
-      `${file} is proved by its orchestrator leg, under its own root`,
-    );
+    assert.ok(filesOf(FILES, shardOf(file)).includes(file), `${file} is proved by its orchestrator leg`);
 });
 
 test("an orchestrator file's leg is a hash of its path alone, whatever other files there are", () => {
@@ -142,8 +207,7 @@ test("an orchestrator file's leg is a hash of its path alone, whatever other fil
   assert.equal(shardOf(file), 'orchestrator-2', 'a pinned leg: a new hash would move every file off its cached verdict');
   assert.equal(legOf(file), shardOf(file));
   const more = [...FILES, ...Array.from({ length: 40 }, (_, i) => `${ORCHESTRATOR}src/added/a${i}.ts`)];
-  const legsOf = (files: readonly string[]) =>
-    LEGS.flatMap((leg) => commandsOf(files, leg).flatMap((args) => args.filter((a) => a !== '--cache').map((f) => [f, leg])));
+  const legsOf = (files: readonly string[]) => LEGS.flatMap((leg) => filesOf(files, leg).map((f) => [f, leg]));
   const before = new Map(legsOf(FILES).map(([f, leg]) => [f, leg]));
   for (const [f, leg] of legsOf(more)) if (before.has(f)) assert.equal(leg, before.get(f), `${f} keeps its leg`);
   assert.equal(
@@ -159,12 +223,12 @@ test("an orchestrator file's leg is a hash of its path alone, whatever other fil
 
 test("every leg proves some file of this checkout's contracts", () => {
   const files = ROOTS.flatMap((root) => contractFilesUnder(path.join(ROOT, root))).map((f) => path.relative(ROOT, f));
-  for (const leg of LEGS) assert.ok(commandsOf(files, leg).length > 0, `${leg} proves a file`);
+  for (const leg of LEGS) assert.ok(filesOf(files, leg).length > 0, `${leg} proves a file`);
 });
 
 test('REFUSED: a leg of its own whose file holds no contract any more, by every leg', () => {
   const moved = FILES.filter((f) => f !== ALONE.observe.file);
-  for (const leg of LEGS) assert.throws(() => commandsOf(moved, leg), Error, leg);
+  for (const leg of LEGS) assert.throws(() => filesOf(moved, leg), Error, leg);
 });
 
 test("the contracts ALONE names are each a contract tsverify reads in this checkout's file, and only there", () => {
@@ -193,7 +257,7 @@ test('the contracts job runs every leg with a verdict cache of its own, and npm 
   assert.deepEqual(contractsDrift(readWorkflow(), rootScript()), []);
 });
 
-test("REFUSED: a leg left out of the matrix, legs cancelled by one, a leg's command, a cache shared by the legs, and a script of one leg", () => {
+test("REFUSED: a leg left out of the matrix, legs cancelled by one, a leg's command, a cache shared by the legs, no workers, verdicts handed on by no leg, by one name or on a push, and a script of one leg", () => {
   const shipped = readWorkflow();
   const broken = (edit: (job: NonNullable<Workflow['jobs'][string]>) => void) => {
     const copy = structuredClone(shipped);
@@ -202,6 +266,7 @@ test("REFUSED: a leg left out of the matrix, legs cancelled by one, a leg's comm
     edit(job);
     return copy;
   };
+  const isUpload = (step: Step) => step.uses?.startsWith('actions/upload-artifact@') === true;
   const cases: [string, Workflow, string | undefined][] = [
     ['a leg left out', broken((job) => job.strategy?.matrix?.leg?.splice(LEGS.indexOf('observe'), 1)), SCRIPT],
     ['fail-fast', broken((job) => delete job.strategy?.['fail-fast']), SCRIPT],
@@ -211,9 +276,114 @@ test("REFUSED: a leg left out of the matrix, legs cancelled by one, a leg's comm
       broken((job) => job.steps?.forEach((s) => s.with?.path === CACHE && (s.with.key = 'tsverify-${{ github.sha }}'))),
       SCRIPT,
     ],
+    ['no workers', broken((job) => job.steps?.forEach((s) => s.run === RUN && delete s.env)), SCRIPT],
+    ['a pack on a push', broken((job) => job.steps?.forEach((s) => s.run === packOf(LEG) && (s.if = DUE_IF))), SCRIPT],
+    ['no upload', broken((job) => (job.steps = job.steps?.filter((s) => !isUpload(s)))), SCRIPT],
+    [
+      'an upload shared by the legs',
+      broken((job) => job.steps?.forEach((s) => isUpload(s) && (s.with = { ...s.with, name: 'tsverify' }))),
+      SCRIPT,
+    ],
+    ['an upload on a push', broken((job) => job.steps?.forEach((s) => isUpload(s) && (s.if = DUE_IF))), SCRIPT],
     ['a script of one leg', shipped, `${SCRIPT} rest`],
   ];
   for (const [why, workflow, script] of cases) assert.equal(contractsDrift(workflow, script).length, 1, why);
+});
+
+test("REFUSED: a landing's verdicts kept on some pushes alone, a leg left out, taken from another run, saved under another key or path, and saved where none was unpacked", () => {
+  const text = fs.readFileSync(path.join(ROOT, VERDICTS_FILE), 'utf8');
+  const ci = readWorkflow();
+  const shipped = readWorkflow(text);
+  assert.deepEqual(
+    [
+      ...verdictsDrift(shipped, ci),
+      ...stallDrift(shipped, VERDICTS_FILE),
+      ...actionDrift(shipped, VERDICTS_FILE),
+      ...setupCacheDrift(shipped, VERDICTS_FILE),
+      ...targetDrift(text, VERDICTS_FILE),
+    ],
+    [],
+    "every landing's verdicts are kept today",
+  );
+  assert.deepEqual(shipped.permissions, { contents: 'read', actions: 'read' }, 'its token reads and writes nothing');
+  const saveOf = (steps: Step[], leg: string) => {
+    const save = steps.find((s) => String(s.with?.key).startsWith(`tsverify-${leg}-`));
+    assert.ok(save !== undefined, `${leg} is saved today`);
+    return save;
+  };
+  const cases: [why: string, change: (workflow: Workflow, steps: Step[]) => void][] = [
+    ['some pushes alone', (workflow) => (workflow.on = { push: { branches: ['main'], paths: ['packages/**'] } })],
+    ['a leg left out', (_, steps) => steps.splice(steps.indexOf(saveOf(steps, 'observe')), 1)],
+    ['another key', (_, steps) => (saveOf(steps, 'rest').with = { path: CACHE, key: 'tsverify-rest-main' })],
+    ['another path', (_, steps) => (saveOf(steps, 'rest').with = { ...saveOf(steps, 'rest').with, path: `./${CACHE}` })],
+    ['nothing unpacked', (_, steps) => delete saveOf(steps, 'rest').if],
+    ['a second job', (workflow) => (workflow.jobs.more = { ...Object.values(workflow.jobs)[0], steps: [] })],
+    [
+      'a save of no leg',
+      (_, steps) => steps.push({ ...saveOf(steps, 'rest'), with: { path: CACHE, key: 'tsverify-more-${{ github.sha }}' } }),
+    ],
+    ['another run', (_, steps) => steps.forEach((s) => s.with?.['run-id'] !== undefined && (s.with['run-id'] = '${{ github.run_id }}'))],
+  ];
+  for (const [why, change] of cases) {
+    const workflow = structuredClone(shipped);
+    const [job] = Object.values(workflow.jobs);
+    change(workflow, job.steps ?? []);
+    assert.equal(verdictsDrift(workflow, ci).length, 1, why);
+  }
+});
+
+/** The commands `main` runs for `argv` from `root`, with `workers` as CONTRACTS_WORKERS, and its exit code. */
+const commandsRun = async (argv: string[], root: string, workers: string | undefined) => {
+  const before = process.env.CONTRACTS_WORKERS;
+  const set = (value: string | undefined) => {
+    if (value === undefined) delete process.env.CONTRACTS_WORKERS;
+    else process.env.CONTRACTS_WORKERS = value;
+  };
+  const commands: string[][] = [];
+  set(workers);
+  try {
+    const status = await main(
+      argv,
+      root,
+      () => {},
+      async (_, args) => {
+        commands.push(args);
+        return { status: 0, output: '' };
+      },
+    );
+    return { status, commands };
+  } finally {
+    set(before);
+  }
+};
+
+test('a leg is proved by one command over all its files, with the workers CONTRACTS_WORKERS asks and none unasked', async () => {
+  const files = ROOTS.flatMap((root) => contractFilesUnder(path.join(ROOT, root))).map((f) => path.relative(ROOT, f));
+  const whole = [...filesOf(files, 'rest'), '--cache'];
+  for (const [workers, asked] of [
+    [undefined, []],
+    ['', []],
+    ['4', ['--workers', '4']],
+  ] as const)
+    assert.deepEqual(await commandsRun(['rest'], ROOT, workers), { status: 0, commands: [[...whole, ...asked]] }, String(workers));
+});
+
+test('REFUSED: a leg that proves no file, for which tsverify would verify the whole folder', async () => {
+  const root = scratch('contracts-empty-leg-');
+  for (const at of ROOTS) {
+    const file = at.endsWith('.ts') ? at : path.join(at, 'plain.ts');
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), 'export const plain = 1;\n');
+  }
+  for (const { file } of Object.values(ALONE)) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), "import { spec } from '@emyann/tsverify';\n");
+  }
+  const empty = ORCHESTRATOR_LEGS.find(
+    (leg) => !ROOTS.some((at) => at.startsWith(ORCHESTRATOR) && at.endsWith('.ts') && shardOf(at) === leg),
+  );
+  assert.ok(empty !== undefined, 'a leg none of the roots that are one file falls in');
+  assert.deepEqual(await commandsRun([empty], root, undefined), { status: 1, commands: [] });
 });
 
 /** A report as tsverify prints it: two files proved, and between them one whose contract is undecided, with its fix under it. */

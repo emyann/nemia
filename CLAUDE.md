@@ -222,8 +222,9 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
 - `tools/coverage/` — a package's line and branch coverage per source file (`record.ts`) and the comparison of two records
   (`compare.ts`), a session's measure; held by `tools/guards/test/coverage.test.ts` and its boundary.
 - `tools/contracts/` — what `npm run contracts` runs (`prove.ts`): every contract proved by tsverify, in the legs `legs.ts` names, which
-  CI's `contracts` job runs side by side, each with its own verdict cache (`npm run contracts -- <leg>`); held by
-  `tools/guards/test/contracts.test.ts`.
+  CI's `contracts` job runs side by side, each one tsverify command with its own verdict cache (`npm run contracts -- <leg>`), one worker
+  unless `CONTRACTS_WORKERS=<n>` asks more, as CI does; `.github/workflows/verdicts.yml` saves a landing's verdicts under main, where every
+  pull request finds them; held by `tools/guards/test/contracts.test.ts`.
 - `tools/release/` — Nemia's GitHub releases (`release.ts`): the `release-label` check every pull request into main passes
   (`.github/workflows/release-label.yml`), and the `release` workflow (`.github/workflows/release.yml`) that keeps a release pull
   request open, tags `v<x.y.z>` and makes the GitHub release when it merges, its notes by `.github/release.yml`, and `release-ci`

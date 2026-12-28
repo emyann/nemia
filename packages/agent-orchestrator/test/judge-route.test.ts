@@ -10,10 +10,11 @@ import { assess } from '../src/tick/assess.ts';
 import { runWords } from '../src/route/routed/routed-words.ts';
 import { closeoutSchemaOf, type Closeout } from '../src/closeout/closeout.ts';
 import { composeBrief } from '../src/brief/brief.ts';
+import { listing } from '../src/list/list.ts';
 import { stepSetRefusal, validate } from '../src/workflow/validate.ts';
-import type { TaskPhase } from '../src/record/record.ts';
+import type { Run, TaskPhase } from '../src/record/record.ts';
 import type { StepSpec } from '../src/step/step.ts';
-import { aRead, phases, run, step } from './assessed.ts';
+import { aRead, listingInput, phases, run, step } from './assessed.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
@@ -36,14 +37,17 @@ const JUDGED: StepSpec[] = [
   { ...step('to-backend', ['triage']), kind: 'workflow' as const, body: 'Hand the backend change on.', workflow: 'backend' },
 ];
 
-const NAMES = JUDGED.map((s) => s.name);
-
 /** The steps as their files write them: a node a route starts says no `after:`, since the order is worked out from the route. */
 const WRITTEN = JUDGED.map((s) => (s.name === 'build-web' || s.name === 'to-backend' ? { ...s, after: [] } : s));
 
-/** One pass: plan and triage filed in `filed`, triage signed with `output` when it succeeded. */
-const passOf = (filed: Record<string, TaskPhase>, output?: Record<string, unknown>) => {
-  const r = run(Object.fromEntries(NAMES.map((n) => [n, n in filed ? `t-${n}` : null])));
+/** One pass over `steps`: those of `filed` filed, triage signed with `output` when it succeeded. */
+const passOf = (
+  filed: Record<string, TaskPhase>,
+  output?: Record<string, unknown>,
+  { steps = JUDGED, approvals }: { steps?: StepSpec[]; approvals?: Run['approvals'] } = {},
+) => {
+  const r = run(Object.fromEntries(steps.map((s) => [s.name, s.name in filed ? `t-${s.name}` : null])));
+  if (approvals !== undefined) r.approvals = approvals;
   const phaseOf = phases(Object.fromEntries(Object.entries(filed).map(([n, p]) => [`t-${n}`, p])));
   const said = (name: string) =>
     (filed[name] === 'succeeded'
@@ -51,8 +55,9 @@ const passOf = (filed: Record<string, TaskPhase>, output?: Record<string, unknow
       : undefined) satisfies Closeout | undefined;
   const asked = () => true;
   return {
-    a: assess(aRead(JUDGED, r, { phaseOf, signedOff: said, asked })),
-    words: Object.fromEntries(runWords(JUDGED, r, phaseOf, said, asked)),
+    a: assess(aRead(steps, r, { phaseOf, signedOff: said, asked })),
+    words: Object.fromEntries(runWords(steps, r, phaseOf, said, asked)),
+    rows: listing(listingInput({ steps, run: r, phaseOf, closeoutOf: said, askedCloseout: asked })).steps,
   };
 };
 
@@ -82,6 +87,39 @@ describe('a judge is filed as a step, and its signed route routes the nodes afte
     assert.equal(words.triage, 'unsigned');
     assert.deepEqual([a.ready, a.send], [[], []]);
   });
+});
+
+describe('a judge with a gate waits at it on the route it signed', () => {
+  /** The judge gated, and `report` after plan and the card for backend: a join that would start were the card skipped too soon. */
+  const GATED: StepSpec[] = [
+    ...JUDGED.map((s) => (s.name === 'triage' ? { ...s, gate: true as const } : s)),
+    step('report', ['plan', 'to-backend']),
+  ];
+  const filed = { plan: 'succeeded', triage: 'succeeded' } as const;
+  const approvals = [{ step: 'triage', try: 1, at: '2026-01-01T00:00:00Z' }];
+
+  test('it signed a route it declares: it awaits approval, proposes the route, and nothing after it starts', () => {
+    const { a, words, rows } = passOf(filed, { route: 'web' }, { steps: GATED });
+    assert.equal(words.triage, 'awaiting approval');
+    assert.deepEqual([a.ready, a.send, a.status], [[], [], 'awaiting approval']);
+    const row = rows.find((s) => s.name === 'triage');
+    assert.deepEqual(row?.route, { kind: 'proposes', route: 'web', by: 'judge' });
+    assert.ok(row?.message.includes('proposes web'), row?.message);
+  });
+  test('approved: the route is taken, and the join behind the card it skips starts', () => {
+    const { a, words } = passOf(filed, { route: 'web' }, { steps: GATED, approvals });
+    assert.deepEqual([a.ready, a.send], [['build-web', 'report'], []]);
+    assert.equal(words['to-backend'], 'skipped');
+  });
+  for (const [says, output] of [
+    ['no route', {}],
+    ['a route it does not declare', { route: 'mobile' }],
+  ] as const)
+    test(`it signed ${says}: it stays unsigned, and nothing after it starts`, () => {
+      const { a, words } = passOf(filed, output, { steps: GATED });
+      assert.equal(words.triage, 'unsigned');
+      assert.deepEqual([a.ready, a.send], [[], []]);
+    });
 });
 
 test("a judge's closeout schema owes route, one of its routes; no other step's does", () => {

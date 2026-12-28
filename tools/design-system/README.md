@@ -55,12 +55,16 @@ or of the folder itself, hashed. Without `--since`, it is the manifest the previ
 4. Each card's page (`src/cards/previews.ts`), its script drawing its stories by `src/cards/runner.ts`.
 5. The verification (`src/verify/`): a local server frames each card as the artifact's page does (the tokens' sheet, the stylesheet,
    React 18.3.1 from this workspace, the script), Chromium draws it in both themes after the faces load, and pictures it; then the
-   faces' page and the icons' page.
+   faces' page and the icons' page. In the dark theme a card's stories are drawn one after another, each in a turn of its own, so a
+   layer that opens or a read made is counted to the story that caused it: a turn ends once the story has drawn, waits on nothing and
+   has been quiet for 100 ms, at 450 ms at the latest. The cells are judged once, after the whole card has settled for 450 ms more. A
+   story file whose stories are all left out by a tag is no card: it is loaded in the dark theme, to read its tags, and not in the light.
 6. The heights measured written into each card's marker, the cards with no story drawn removed, the script's header listed, the
    READMEs, the brand book, the cover and the index written, the caps measured, and the manifest.
 
-Five decisions are pure functions, proved by `contracts/produce.contract.ts` (`npx tsverify tools/design-system/src/decide.ts`):
-a story's fate (`storyFate`), a drawn cell's fault (`cellFault`), the caps passed (`capsPassed`), the caps with
+Seven decisions are pure functions, proved by `contracts/produce.contract.ts` (`npx tsverify tools/design-system/src/decide.ts`):
+a story's fate (`storyFate`), when its turn is over (`turnOver`), a drawn cell's fault (`cellFault`), whether the artifact holds a card
+(`holdsCard`), the caps passed (`capsPassed`), the caps with
 under 5% left (`capsNear`) and a path's change (`fileChange`).
 
 ### The board on React 18

@@ -5,7 +5,7 @@
  * files are the build's.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import { FILES_CAP, LEAST_DRAWN, MOST_COVERED, SCRIPT_CAP, STYLESHEET_CAP } from '../src/limits.ts';
+import { FILES_CAP, LEAST_DRAWN, MOST_COVERED, SCRIPT_CAP, STYLESHEET_CAP, TURN_LONGEST, TURN_QUIET } from '../src/limits.ts';
 
 /**
  * What the producer does with a story, read from the story's module before anything is drawn: drawn in a card (`card`), left out
@@ -214,12 +214,6 @@ const fileChangeSpec = spec<(before: string | undefined, after: string | undefin
   },
 });
 export type FileChangeOf = Implementation<typeof fileChangeSpec>;
-
-/** The longest a story holds its turn while its card is measured, in milliseconds. */
-const TURN_LONGEST = 450;
-
-/** How long, in milliseconds, a story that drew must change nothing and ask nothing before its turn may end early. */
-const TURN_QUIET = 100;
 
 /**
  * A story's turn, while a card draws its stories one after another so that a layer or a read is counted to the story that caused it:

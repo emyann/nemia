@@ -512,7 +512,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   that a run was torn down by its `where` receipt (`Receipts`), a proposal's
   phase tag by the look's `OutcomeTag` and its Widens mark by `WidensMark`. The run's page is `RunOverview` (`components/run/RunPage.tsx`), at one height: its
   header, one framed ask (`RunAsk`), the join it waits at with each part that needs the person (`RunJoin`), `GraphMark` at M, a row for each step that did work (`StepRows`) beside the panel at rest (`RunAtRest`), and receipts that
-  are links to `?receipt=<name>`, each opening a side sheet (`Receipts`). What it says of the run alone, off the record — the condition line's source, which
+  are links to `?receipt=<name>`, each opening a side sheet (`Receipts`). What it says of the run alone, off the record — the result line's source (what a node sent only until a later one makes something, and never a node that sent nothing; the runs list's row reads the same source, `nowOf`), which
   nodes are rows and which fold, a row's fact, whether its spend shows past about 70% of its cap, and what a wait took — is `lib/runOverview.ts`, proved by
   `contracts/run-overview.contract.ts`, whose `spendShown` laws are proved (inputs capped at 1e12 cents) and whose two fold laws of `rowsOf` the verifier leaves bounded, held by `test/run-overview.test.ts`.
 - The steps at work by an agent in the runs not finished have one writer, `stepsAtWorkOf` (`lib/atWork.ts`), which a

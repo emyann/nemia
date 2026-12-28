@@ -564,6 +564,30 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     assert.deepEqual(nowOf(never({ missing: true }))?.words.at(3), NOW_WORDS.missing);
     assert.deepEqual(nowOf(never({ failed: true }))?.words.at(3), NOW_WORDS.failed);
   });
+  test('a node that sent, or that its route passed by, is never the step a later one hides behind; what was sent is said until then', () => {
+    const at = '2026-12-28T10:00:00.000Z';
+    const row = (sent: RunView['steps'][number]['sent'], next: Word, reason: 'Sent' | 'Skipped' = 'Sent') => {
+      const [design, node, implement] = summary([
+        ['design', 'verified ✓'],
+        ['file-cards', 'verified ✓'],
+        ['implement', next],
+      ]).steps;
+      return { ...summary([]), steps: [design, { ...node, reason, sent }, implement] };
+    };
+    const said = (...given: Parameters<typeof row>) => {
+      const now = nowOf(row(...given));
+      return [now?.step, now?.words];
+    };
+    const one = { cards: [{ card: 'a', act: 'create' as const }], at };
+    assert.deepEqual(said({ cards: [], at }, 'running (working)'), ['implement', []], 'nothing filed, implement at work');
+    assert.deepEqual(said(one, 'checking'), ['implement', [PERSON.checking.rail]], 'a card filed: the later step still says its own fact');
+    assert.deepEqual(said(undefined, 'running (working)', 'Skipped'), ['implement', []], 'a node passed by');
+    assert.deepEqual(said({ cards: [], at }, 'waiting'), ['implement', []], 'nothing filed, nothing said');
+    assert.deepEqual(said(one, 'waiting'), ['implement', ['filed 1 card']]);
+    assert.deepEqual(said({ run: 'r-2', at }, 'waiting'), ['implement', ['started', { run: 'r-2' }]]);
+    assert.deepEqual(said({ card: 'fix-k2q9', at }, 'waiting'), ['implement', ['sent', 'card fix-k2q9']]);
+    assert.equal(nowOf(row(one, 'verified ✓')), null, 'every step done: how the run ended says it');
+  });
   test('a row that waits on you says its wait, in the yellow tone, and a failure its word, in red', () => {
     assert.deepEqual(nowOf(ROWS.check.row)?.words, [waitTag(ROWS.check.row)]);
     assert.equal(nowOf(ROWS.check.row)?.tone, 'yours');

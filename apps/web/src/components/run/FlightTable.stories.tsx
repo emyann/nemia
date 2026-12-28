@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { judged, type UnjudgedRun } from '@/lib/api/judged';
+import { judged, runViewOf, type UnjudgedRun } from '@/lib/api/judged';
 import { openOf } from '@/lib/api/runs';
-import { inFlightList, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
+import { ENDED } from '@/lib/words';
+import { CARD_RUNS, inFlightList, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { rowOpens, standing } from '../../../.storybook/play';
 import { FlightTable } from './FlightTable';
 
@@ -94,6 +95,64 @@ export const LongAddress: Story = {
     const column = words.closest('[data-run-note]')!.getBoundingClientRect();
     const drawn = Math.max(...[...words.querySelectorAll('span')].flatMap((part) => [...part.getClientRects()].map((line) => line.right)));
     await expect(drawn, 'no word runs past the column').toBeLessThanOrEqual(column.right + 1);
+  },
+};
+
+/**
+ * One run whose design is done and whose next node files cards, in a table `width` across.
+ * @param which The run: none filed and implement at work, or one filed and implement still to come.
+ * @param width How wide the table is, in pixels.
+ */
+const cardRun = (which: 'noneFiled' | 'oneFiled', width: number) =>
+  ({
+    args: { runs: openOf({ ...inFlightList, items: [CARD_RUNS[which]] }).inFlight },
+    render: (args) => (
+      <div style={{ width }}>
+        <FlightTable {...args} />
+      </div>
+    ),
+  }) satisfies Story;
+
+/** No card filed and implement at work: the row stands on implement, at work, and never says sent. */
+export const NoneFiled: Story = {
+  ...cardRun('noneFiled', 1100),
+  play: async ({ canvasElement }) => {
+    const row = rowOf(canvasElement, CARD_RUNS.noneFiled.metadata.name);
+    await expect(row.querySelector('[data-now]')).toHaveAttribute('data-now', 'alive');
+    await expect(row.querySelector('[data-now-words]'), 'implement says nothing yet, and the node before it nothing at all').toBeNull();
+  },
+};
+
+/** One card filed and implement still to come: the row says what was filed. */
+const saysFiled: Story['play'] = async ({ canvasElement }) => {
+  const words = rowOf(canvasElement, CARD_RUNS.oneFiled.metadata.name).querySelector('[data-now-words]');
+  await expect(words?.textContent).toBe('filed 1 card');
+};
+
+/** One card filed and implement still to come, in a wide table. */
+export const OneFiled: Story = { ...cardRun('oneFiled', 1100), play: saysFiled };
+
+/** The same in a narrow column: the words stand under the title, whole. */
+export const OneFiledPhone: Story = { ...cardRun('oneFiled', 360), play: saysFiled };
+
+/** The run merged, its card node having filed nothing: the row says how it ended, not that node's sending. */
+export const Merged: Story = {
+  ...cardRun('noneFiled', 1100),
+  args: {
+    runs: [
+      {
+        ...runViewOf(CARD_RUNS.merged),
+        wallMs: 0,
+        finishedAt: CARD_RUNS.merged.status.finishedAt ?? null,
+        clock: null,
+        stepCosts: null,
+        waitingSince: null,
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const words = rowOf(canvasElement, CARD_RUNS.merged.metadata.name).querySelector('[data-now-words]');
+    await expect(words?.textContent).toBe(ENDED.succeeded.word);
   },
 };
 

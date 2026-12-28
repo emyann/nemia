@@ -6,24 +6,28 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
+/** What came of a node that sends: something went (a run, a card, a definition), or it ran and nothing did, as on an empty list. */
+export type Sending = 'something' | 'nothing';
+
 /**
- * A node of a finished run as the result line reads it, in the run's order: its name; for a wait node that is done, the conditions it
- * waited on whose last write is True with a sentence, in the order the wait lists them (empty for any other node); whether it sent a run,
- * runs, a card or cards; the thing it makes where it is done and declares one (`produces`), else null; and the route it took where it is
- * a condition node that routed, else null.
+ * A node of a run as the result line reads it, in the run's order: its name; for a wait node that is done, the conditions it
+ * waited on whose last write is True with a sentence, in the order the wait lists them (empty for any other node); what came of its
+ * sending, null for a node that has not sent; the thing it makes where it is done and declares one (`produces`), else null; and the
+ * route it took where it is a condition node that routed, else null.
  */
 export type ResultNode = {
   readonly name: string;
   readonly met: readonly string[];
-  readonly sent: boolean;
+  readonly sent: Sending | null;
   readonly made: string | null;
   readonly routed: string | null;
 };
 
 /**
- * Where the result line takes its words: the met conditions of the last wait that has any, drawn as their writers wrote them; else every
- * node that sent, in the run's order, with the last node that made a thing; else the last node that made a thing, with the last route
- * taken; else nothing.
+ * Where the result line takes its words: the met conditions of the last wait that has any, drawn as their writers wrote them; else the
+ * latest of what its nodes sent and made: where the last node that did either sent something, every node that sent something, in the run's
+ * order, with the last node that made a thing; where it only made a thing, that node, with the last route taken; else nothing. A node that
+ * sent nothing is no result.
  */
 export type ResultSource =
   | { readonly kind: 'met'; readonly step: string; readonly conditions: readonly string[] }
@@ -35,6 +39,9 @@ const lastOf = (nodes: readonly ResultNode[], has: (n: ResultNode) => boolean) =
 const metIn = (n: ResultNode) => n.met.length > 0;
 const madeIn = (n: ResultNode) => n.made !== null;
 const routedIn = (n: ResultNode) => n.routed !== null;
+const sentIn = (n: ResultNode) => n.sent === 'something';
+/** The last node that sent something or made a thing: what the run did last. */
+const latestOf = (nodes: readonly ResultNode[]) => lastOf(nodes, (n) => sentIn(n) || madeIn(n));
 const sameNames = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b.at(i));
 
 const resultSourceOfSpec = spec<(nodes: readonly ResultNode[]) => ResultSource>({
@@ -46,30 +53,43 @@ const resultSourceOfSpec = spec<(nodes: readonly ResultNode[]) => ResultSource>(
         return wait === null || (output.kind === 'met' && output.step === wait.name && sameNames(output.conditions, wait.met));
       },
     },
-    thenSent: {
-      description: 'Where no wait met one and a node sent, the line says every node that sent, in the run order, and the last that made',
-      condition: ({ input: [nodes], output }) =>
-        nodes.some(metIn) ||
-        !nodes.some((n) => n.sent) ||
-        (output.kind === 'sent' &&
-          sameNames(
-            output.steps,
-            nodes.filter((n) => n.sent).map((n) => n.name),
-          ) &&
-          output.made === (lastOf(nodes, madeIn)?.name ?? null)),
+    nothingSentIsNoResult: {
+      description: 'Where no node sent something, the line never says a sending, whatever ran and sent nothing',
+      condition: ({ input: [nodes], output }) => nodes.some(sentIn) || output.kind !== 'sent',
     },
-    thenMade: {
-      description: 'Where none met and none sent, the line says the last node that made a thing, and the last route taken',
-      condition: ({ input: [nodes], output }) =>
-        nodes.some(metIn) ||
-        nodes.some((n) => n.sent) ||
-        !nodes.some(madeIn) ||
-        (output.kind === 'made' && output.step === lastOf(nodes, madeIn)?.name && output.route === (lastOf(nodes, routedIn)?.name ?? null)),
+    thenSentLast: {
+      description:
+        'Where no wait met one and the last node to send or make sent something, the line says every node that did, in order, and the last that made',
+      condition: ({ input: [nodes], output }) => {
+        const latest = latestOf(nodes);
+        return (
+          nodes.some(metIn) ||
+          latest === null ||
+          !sentIn(latest) ||
+          (output.kind === 'sent' &&
+            sameNames(
+              output.steps,
+              nodes.filter(sentIn).map((n) => n.name),
+            ) &&
+            output.made === (lastOf(nodes, madeIn)?.name ?? null))
+        );
+      },
+    },
+    aLaterMadeOutranksASending: {
+      description: 'Where no wait met one and the last node to send or make only made, the line says that node, and the last route taken',
+      condition: ({ input: [nodes], output }) => {
+        const latest = latestOf(nodes);
+        return (
+          nodes.some(metIn) ||
+          latest === null ||
+          sentIn(latest) ||
+          (output.kind === 'made' && output.step === latest.name && output.route === (lastOf(nodes, routedIn)?.name ?? null))
+        );
+      },
     },
     elseNothing: {
-      description: 'Where none met, none sent and none made, the line says the run handed nothing on',
-      condition: ({ input: [nodes], output }) =>
-        nodes.some(metIn) || nodes.some((n) => n.sent) || nodes.some(madeIn) || output.kind === 'nothing',
+      description: 'Where none met, none sent something and none made, the line says the run handed nothing on',
+      condition: ({ input: [nodes], output }) => nodes.some(metIn) || nodes.some(sentIn) || nodes.some(madeIn) || output.kind === 'nothing',
     },
   },
 });

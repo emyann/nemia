@@ -30,12 +30,16 @@ const KEPT = 'private, max-age=86400, immutable';
 const BEFORE = { 'docs/page.html': '<b>before</b>\n', 'notes.md': 'notes\n' };
 
 /**
- * A run whose step `review` waits at a gate that lists `listed`, read at its two commits, and whose step `plan` has none read.
+ * A run whose step `review` waits at a gate that lists `listed`, read at its two commits, and was answered before about `docs/old.html`,
+ * at the commit `answered`; and whose step `plan` has none read.
  */
 const planted = (id: string, listed = 'docs/page.html') => {
   const repo = scratch('nemia-api-gate-file-');
   const base = stand().world.repository(repo, BEFORE);
   const head = stand().world.branch(repo, 'work', { ...BEFORE, 'docs/page.html': '<b>after</b>\n' });
+  const answered = stand().world.branch(repo, 'earlier', { ...BEFORE, 'docs/old.html': 'old\n' });
+  const files = [{ path: 'docs/old.html', change: 'added', content: 'y', answer: 'decline' }];
+  const filesAnswered = [{ try: 1, at: '2026-12-02T06:00:00.000Z', base, head: answered, files }];
   const owed = [{ path: listed, change: 'modified', content: 'x' }];
   plantRun(
     root,
@@ -50,10 +54,13 @@ const planted = (id: string, listed = 'docs/page.html') => {
       brief: 'Read it.',
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: '2026-12-02T06:00:00.000Z',
-      steps: { plan: { taskId: 't-plan' }, review: { taskId: 't-review', gateFiles: { taskId: 't-review', base, head, owed, asked: '' } } },
+      steps: {
+        plan: { taskId: 't-plan' },
+        review: { taskId: 't-review', gateFiles: { taskId: 't-review', base, head, owed, asked: '' }, filesAnswered },
+      },
     }),
   );
-  return { base, head };
+  return { base, head, answered };
 };
 
 /**
@@ -83,6 +90,15 @@ test('a listed file is served before and after, each as its commit has it, as te
   assert.deepEqual([after.status, await after.text()], [200, '<b>after</b>\n']);
   assert.equal(after.headers.get('content-type'), 'text/plain; charset=utf-8');
   assert.equal(after.headers.get('cache-control'), KEPT);
+});
+
+test('a file only an earlier answer names is served at the commit it was answered at, and REFUSED at one of another list', async () => {
+  const { head, answered } = planted('gate-file-answered');
+  const then = (await asked('gate-file-answered', 'review', 'docs/old.html', answered)).res;
+  assert.deepEqual([then.status, await then.text()], [200, 'old\n']);
+  const now = (await asked('gate-file-answered', 'review', 'docs/old.html', head)).res;
+  const causes = ((await now.json()) as Status).details?.causes?.map((c) => `${c.reason} ${c.field}`);
+  assert.deepEqual([now.status, causes], [404, ['FieldValueInvalid query.at']]);
 });
 
 /** What the api answers of a file of `bytes` named `name`, which the gate lists, asked as a thumbnail. */

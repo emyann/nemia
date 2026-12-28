@@ -111,9 +111,9 @@ test('settling an approval that is over keeps the files it accepted on its step,
     owed: [{ path, change: 'modified' as const, content: '1' }],
     asked: '',
   });
-  const settle = (path: string) => {
+  const settle = (path: string, met: Partial<Run['steps'][string]> = {}) => {
     const run = done(door.runs.read(id));
-    const steps = { ...run.steps, [name]: { ...run.steps[name], taskId: 'r-files-implement', gateFiles: gateFiles(path) } };
+    const steps = { ...run.steps, [name]: { ...run.steps[name], taskId: 'r-files-implement', gateFiles: gateFiles(path), ...met } };
     return done(door.runs.settle({ ...run, steps }, { asks: [], rounds: [], write: true }));
   };
   settle('docs/a.md');
@@ -122,13 +122,25 @@ test('settling an approval that is over keeps the files it accepted on its step,
   settle('docs/a.md');
   const settled = done(door.runs.read(id));
   assert.deepEqual([settled.approvals ?? [], settled.steps[name]?.filesAccepted], [[], undefined], 'over, and it names no file to keep');
-  const ask = { ...whole, files: accepted };
+  const filesAnswer = {
+    try: 1,
+    at: whole.at,
+    base: 'b',
+    head: 'h',
+    files: [{ path: 'docs/a.md', content: '1', change: 'modified' as const, answer: 'accept' as const }],
+  };
+  const ask = { ...whole, files: accepted, filesAnswer };
   done(door.asks.write(id, { kind: 'approve', of: 'gate', ask }));
   settle('docs/a.md');
   assert.equal(done(door.runs.read(id)).steps[name]?.filesAccepted, undefined, 'the approval stands, and holds its files itself');
-  settle('docs/b.md');
+  settle('docs/b.md', { filesAnswered: [filesAnswer] });
   const after = done(door.runs.read(id));
   assert.deepEqual(after.steps[name]?.filesAccepted, accepted);
+  assert.deepEqual(
+    after.steps[name]?.filesAnswered,
+    [filesAnswer],
+    'its answer is kept once, though the pass kept it before the store met it',
+  );
   assert.deepEqual(after.approvals ?? [], []);
 });
 

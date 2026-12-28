@@ -1,14 +1,16 @@
 /**
  * The side section of a step's page: its session's figures and facts with the way to it, or, for a node that runs none, its kind and when
- * it ran or waited; what its gate asks with the one press, or the approval it was given; and what comes next. It stands under the page's
- * head where the page is narrow.
+ * it ran or waited; what its gate asks with the one press, or the approval it was given and the way to the files answered; and what comes
+ * next. It stands under the page's head where the page is narrow.
  */
 import type { ReactNode } from 'react';
 import type { NodeKind } from 'objects';
 import { CutButton, CutFrame, LimitBar, TextLink } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
+import { PAGE_VIEWS } from '@/lib/chipAddress';
 import { durationWords } from '@/lib/duration';
 import { sessionLink, stepLink } from '@/lib/factoryAddress';
+import { answersShown } from '@/lib/gateAnswered';
 import { memoryOf, NEAR_SAID } from '@/lib/inUse';
 import { ink } from '@/lib/meaning';
 import { millionthsOf } from '@/lib/money';
@@ -26,7 +28,7 @@ import { RankWord } from '../../agent/RankWord';
 import { Approved, nextOf } from '../../gate/Gate';
 import { GateAside } from '../../gate/GateAside';
 import { StateTag } from '../part/PartHead';
-import type { ChipWay } from './ToChip';
+import { ToChip, type ChipWay } from './ToChip';
 import { toViewLine } from './ViewLine';
 
 /** Whether the page shows a try before the step's current one, whose memory, effort and filed model the store does not keep apart. */
@@ -282,7 +284,10 @@ function Figures({ run, step, head, now }: { run: RunDetail; step: StepView; hea
   );
 }
 
-/** The gate waiting on a person, each thing it asks leading to its chip of the current try; else the approval it was given. */
+/**
+ * The gate waiting on a person, each thing it asks leading to its chip of the current try; else the approval it was given. And the way to
+ * the files answered at the try shown, where there are some.
+ */
 function GateBlock({
   run,
   step,
@@ -297,16 +302,25 @@ function GateBlock({
   way: ChipWay;
 }) {
   const { approval, budgets, changes } = step.gate ?? {};
+  const answered = answersShown(step).length > 0 && (
+    <Body size="medium" component="p">
+      <ToChip way={way} chip={PAGE_VIEWS.gate} onFollow={toViewLine}>
+        {asked ? 'Answered files' : 'Changed files'}
+      </ToChip>
+    </Body>
+  );
   if (asked)
     return (
       <Block name="Gate">
         <GateAside key={step.current?.try ?? 0} chipOf={chipOf} way={way} onFollow={toViewLine} />
+        {answered}
       </Block>
     );
-  if (!approval) return null;
+  if (!approval && !answered) return null;
   return (
     <Block name="Gate">
-      <Approved run={run.id} step={step.name} approval={approval} asks={step.stepAsks} budgets={budgets} changes={changes} />
+      {approval && <Approved run={run.id} step={step.name} approval={approval} asks={step.stepAsks} budgets={budgets} changes={changes} />}
+      {answered}
     </Block>
   );
 }

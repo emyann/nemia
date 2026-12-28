@@ -1,7 +1,7 @@
 /**
- * One file a gate asks a yes for, as it is at one of the two commits the gate compared, which the api calls by its name
- * (`steps.gateFile`) and no command says: whether the gate lists it at that commit (`gateFileAsked`), then what the run's place holds
- * there (`baseFileVerdict`), answered or refused in words of its own. A verb: it asks the place.
+ * One file a gate asks a yes for, or was answered about, as it is at one of the two commits that list compared, which the api calls by
+ * its name (`steps.gateFile`) and no command says: whether a list of the gate names it at that commit (`gateFileAsked`), then what the
+ * run's place holds there (`baseFileVerdict`), answered or refused in words of its own. A verb: it asks the place.
  */
 import { ByteSize, Effect, Schema } from 'effect';
 import { FILE_LIMIT } from 'objects';
@@ -13,7 +13,8 @@ import type { Handled } from '../command/entry.verb.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { isRepositoryRun } from '../record/record.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
-import { filesReadOf, gateFileAsked } from './gate-files.ts';
+import { approvalOf } from '../wait-point/wait-point.ts';
+import { filesListsOf, gateFileAsked } from './gate-files.ts';
 
 /** What a read of a gate's file takes: the run's id, the gated step, the file's path from its repository's root, and the commit. */
 const GateFileInput = Schema.Struct({ name: Schema.String, step: Schema.String, file: Schema.String, at: Schema.String });
@@ -31,11 +32,11 @@ const REFUSING: {
     cause: { reason: 'FieldValueRequired', field: 'params.step' },
   }),
   unlisted: ({ name, step, file }) => ({
-    why: `The gate of step '${step}' of run '${name}' does not list '${file}': it was accepted since, or never asked about. GET /api/runs/${name} gives the files it lists, under the step's \`gate.files\`.`,
+    why: `The gate of step '${step}' of run '${name}' does not list '${file}', and no answer it was given names it. GET /api/runs/${name} gives the files it lists, under the step's \`gate.files\`, and GET /api/runs/${name}/steps/${step} those answered, under each try's \`filesAnswered\`.`,
     cause: { reason: 'FieldValueNotFound', field: 'params.file' },
   }),
   moved: ({ name, step, at }) => ({
-    why: `The gate of step '${step}' of run '${name}' did not read its files at '${at}': the branch may have moved since. Read the run again, GET /api/runs/${name}, and ask at the \`before\` or the \`after\` it gives.`,
+    why: `The gate of step '${step}' of run '${name}' read no list that names this file at '${at}': the branch may have moved with no answer given there. Read the run again, GET /api/runs/${name}, or its answers, GET /api/runs/${name}/steps/${step}, and ask at the \`before\` or the \`after\` given.`,
     cause: { reason: 'FieldValueInvalid', field: 'query.at' },
   }),
   'no-base': ({ name }) => ({
@@ -68,17 +69,17 @@ const refusedAs = (reason: keyof typeof REFUSING, asked: GateFileInput, said?: s
 };
 
 /**
- * The bytes of the file at the path `file` that the gate of `step` lists, as they are at the commit `at`; or `unheard`, the place's words
- * where it gave no answer in time, to be asked again. `NotFound` for no such run or step, a gate whose files are not read, a file it does
- * not list, a commit that is neither of its two, one that can no longer be read, and a path with no file there, each told by its cause;
- * `Invalid` for a file past `FILE_LIMIT`.
+ * The bytes of the file at the path `file` that the gate of `step` lists, or was answered about, as they are at the commit `at`; or
+ * `unheard`, the place's words where it gave no answer in time, to be asked again. `NotFound` for no such run or step, a gate whose files
+ * are not read, a file no list of it names, a commit that is neither of the two of such a list, one that can no longer be read, and a
+ * path with no file there, each told by its cause; `Invalid` for a file past `FILE_LIMIT`.
  */
 export const GATE_FILE: Handled<{ file: Uint8Array } | { unheard: string }, GateFileInput> = {
   input: GateFileInput,
   handler: Effect.fnUntraced(function* (input: GateFileInput) {
     const { name, step, file, at } = input;
     const run = yield* runNamed(name);
-    const asked = gateFileAsked(filesReadOf(run.steps[step]) ?? null, file, at);
+    const asked = gateFileAsked(filesListsOf(run.steps[step], approvalOf(run, step)), file, at);
     if (asked !== 'asked') return yield* Effect.fail(refusedAs(asked, input));
     if (!isRepositoryRun(run)) return yield* Effect.fail(refusedAs('no-base', input));
     const seen = seenIn(yield* (yield* PlaceService).ask('read', { repo: run.repo, at: [at], paths: [file], most: MOST }), at, file);

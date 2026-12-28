@@ -11,14 +11,16 @@ import { WaitAction } from '@/components/run/ApproveModal';
 import { ViewerSheet } from '@/components/view/ViewerSheet';
 import { agentsQuery } from '@/lib/api/agents';
 import { stepFileQuery } from '@/lib/api/steps';
+import type { StepTry } from '@/lib/api/tries';
 import { whoamiQuery } from '@/lib/api/tokens';
 import { runLinesQuery, runObjectQuery, runTimelineQuery, stepToldQuery, stepTriesQuery } from '@/lib/api/run';
 import { barValue } from '@/lib/bar';
 import { stepsStamp, stepStamp } from '@/lib/lifecyclePath';
-import { OWED, OWED_TEXT, owed, owedAt } from './fixtures/gate';
+import { ACCEPTED, OWED, OWED_TEXT, owed, owedAt } from './fixtures/gate';
 import { EVERY_KIND, HANDED_TEXTS, IN_FOLDERS } from './fixtures/handed';
 import { seeded } from './fixtures/proposals';
 import { linesOf, NO_TIME, onTheFloor } from './fixtures/runs';
+import { CODES, tryOf } from './fixtures/steps';
 import { Placed } from './gate';
 import { signedIn } from './gateRole';
 import { scales } from './scales';
@@ -34,14 +36,14 @@ export const STEP = {
 /** The run, that step alone in it. */
 export const RUN: Run = { ...FLOOR_RUN, status: { ...FLOOR_RUN.status, steps: [STEP] } };
 
-/** Every read of `run`, by its key, and the data it holds; its files' texts apart. */
-const readsOf = (run: Run) =>
+/** Every read of `run`, by its key, and the data it holds, each step with the tries `tries`; its files' texts apart. */
+const readsOf = (run: Run, tries: readonly StepTry[] = []) =>
   [
     [runObjectQuery(run.metadata.name).queryKey, run],
     [runLinesQuery(run.metadata.name).queryKey, linesOf(run.metadata.name)],
     [runTimelineQuery(run.metadata.name, stepsStamp(run.status.steps)).queryKey, NO_TIME],
     ...run.status.steps.flatMap((step) => [
-      [stepTriesQuery(run.metadata.name, step.name, stepStamp(step)).queryKey, []] as const,
+      [stepTriesQuery(run.metadata.name, step.name, stepStamp(step)).queryKey, tries] as const,
       [stepToldQuery(run.metadata.name, step.name, stepStamp(step)).queryKey, null] as const,
     ]),
   ] as const;
@@ -95,6 +97,40 @@ const GATED_RUN: Run = {
     ],
   },
 };
+
+/** The same run once that gate is answered: its two pictures accepted, and its branch merged, so the gate lists none. */
+const ANSWERED_RUN: Run = {
+  ...GATED_RUN,
+  status: {
+    ...GATED_RUN.status,
+    waitingOnYou: [],
+    steps: GATED_RUN.status.steps.map((step) => ({
+      ...step,
+      approve: null,
+      phase: 'succeeded',
+      reason: 'Succeeded',
+      message: 'succeeded',
+      gate: {
+        awaiting: false,
+        approval: { try: 1, at: ACCEPTED[0].at, message: null, actor: ACCEPTED[0].actor },
+        changes: [],
+        files: owed(),
+      },
+    })),
+  },
+};
+
+/** The sheet over the page of the run whose gate is answered. */
+export function AnsweredPage() {
+  const tries = [{ ...tryOf(1, CODES.succeeded, true, null), filesAnswered: ACCEPTED }];
+  const [client] = useState(() => seeded([...readsOf(ANSWERED_RUN, tries), [agentsQuery.queryKey, []], ...scales]));
+  return (
+    <QueryClientProvider client={client}>
+      <div style={{ minHeight: 'calc(100dvh - 3rem)' }} />
+      <ViewerSheet />
+    </QueryClientProvider>
+  );
+}
 
 /** The address of the gated run's page. */
 export const ON_GATE = `/?bar=${barValue({ kind: 'run', run: GATED.run })}`;

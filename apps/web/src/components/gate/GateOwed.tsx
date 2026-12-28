@@ -4,9 +4,9 @@
  * is sent until the gate's press (`Gate.tsx`), and any answer can be changed before it. What moves comes from a press: the count rolls
  * and the words of a decline unfold. The pictures never do.
  */
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Choice, ChoiceGroup, FileLabel, FilesFrame, RollingCount } from '@/components/look';
-import { Body, Button, Chip, Disclosure, DisclosurePanel, TextField } from '@/components/ui/ds';
+import { useEffect, useRef, useState } from 'react';
+import { Choice, ChoiceGroup, FilesFrame, RollingCount } from '@/components/look';
+import { Body, Button, Disclosure, DisclosurePanel, TextField } from '@/components/ui/ds';
 import { filesShown } from '@/lib/filesShown';
 import { answersStanding, draftOf, type FileAnswers, type FileDraft, fileNext, filesLeft, type OwedFiles, owedFiles } from '@/lib/gateOwed';
 import { useFileRead } from '@/lib/useFileRead';
@@ -14,6 +14,7 @@ import { useViewer } from '@/lib/useViewer';
 import { Markdown } from '../markdown/Markdown';
 import { OpenWide } from '../view/OpenWide';
 import { GateSection } from './GateSection';
+import { OwedRow } from './OwedRow';
 
 /** A person's yes or no. */
 type Answer = FileDraft['answer'];
@@ -204,25 +205,6 @@ function useJudging({ files: { items }, answers, onAnswers }: Owed) {
 
 /** What a plate says of an answer. */
 const ANSWERED = { accept: 'accepted', decline: 'declined' } as const;
-
-/** A file with no preview: a chip that opens it in a new tab, a word where it was added or removed, and its answers. */
-function OwedRow({ path, url, says, children }: { path: string; url: string; says: string | undefined; children: ReactNode }) {
-  return (
-    <li data-owed-row={path} title={path} className="flex min-w-0 flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Chip href={url} target="_blank" rel="noreferrer" className="max-w-full" classNames={{ label: 'min-w-0' }}>
-          <FileLabel name={path} />
-        </Chip>
-        {says !== undefined && (
-          <Body size="small" component="span" colorRole="on-surface-variant">
-            {says}
-          </Body>
-        )}
-      </div>
-      {children}
-    </li>
-  );
-}
 
 /**
  * The section of the files a gate asks about: how many are left, the frame, whose file opens wide in the viewer's sheet whoever looks, and

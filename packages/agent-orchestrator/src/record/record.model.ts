@@ -10,6 +10,7 @@ import {
   CHECK_UNBLOCKS,
   ConditionReason,
   Remedies,
+  GATE_FILE_ANSWERS,
   GATE_FILE_CHANGES,
   PROPOSAL_ACTS,
   RUN_PHASES,
@@ -153,6 +154,25 @@ const JoinRecord = Schema.Struct({
   passedAt: Schema.optionalKey(Schema.String),
 });
 
+/** An answer of a gate of files, whole (`FilesAnswer`, contracts/files-answered.contract.ts). */
+const FilesAnswer = Schema.Struct({
+  try: Schema.Number,
+  at: Schema.String,
+  base: Schema.String,
+  head: Schema.String,
+  files: Schema.Array(
+    Schema.Struct({
+      path: Schema.String,
+      content: Schema.NullOr(Schema.String),
+      change: Schema.Literals(GATE_FILE_CHANGES),
+      answer: Schema.Literals(GATE_FILE_ANSWERS),
+      message: Schema.optionalKey(Schema.String),
+    }),
+  ),
+  message: Schema.optionalKey(Schema.String),
+  actor: Schema.optionalKey(Actor),
+});
+
 export const Step = Schema.Struct({
   taskId: Schema.NullOr(TaskId.OnRead),
   conditions: Schema.optional(Schema.Record(Schema.String, ConditionWritten)),
@@ -204,6 +224,7 @@ export const Step = Schema.Struct({
   ),
   gateFilesUnread: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, message: Schema.String })),
   filesAccepted: Schema.optional(Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.NullOr(Schema.String) }))),
+  filesAnswered: Schema.optional(Schema.Array(FilesAnswer)),
   closeoutHash: Schema.optional(Schema.String),
   declared: Schema.optional(Schema.Array(Schema.String)),
   pictures: Schema.optional(
@@ -293,6 +314,7 @@ const Approval = Schema.Struct({
   declined: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ node: Schema.String, name: Schema.String })))),
   accepted: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ node: Schema.String, name: Schema.String })))),
   files: Schema.optional(Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.NullOr(Schema.String) }))),
+  filesAnswer: Schema.optional(FilesAnswer),
   actor: Schema.optional(Actor),
 });
 

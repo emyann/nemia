@@ -199,8 +199,8 @@ export function roundFiled(steps: readonly StepSpec[], run: Run, r: Round, taskI
         ...rest
       } = run.steps[step.name] ?? { taskId: null };
       const over: EarlierTry = { taskId, ...(check ? { check } : {}), cause, ...sentBackBy(r) };
-      const yes = r.merge?.files?.gate === step.name ? r.merge.files.accepted : [];
-      next[step.name] = filesKept({ ...rest, taskId: null, tries: [...tries, over] }, yes);
+      const said = r.merge?.files?.gate === step.name ? r.merge.files : undefined;
+      next[step.name] = filesKept({ ...rest, taskId: null, tries: [...tries, over] }, said?.accepted ?? [], said?.answer);
     }
   }
   return { ...next, [r.target]: { ...(next[r.target] ?? { taskId: null }), ...filed } } satisfies Run['steps'] as Run['steps'];

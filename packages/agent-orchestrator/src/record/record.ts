@@ -8,6 +8,7 @@
 import type { JoinedPart } from '../../contracts/parts-joined.contract.ts';
 import type { Answer } from '../../contracts/answer.contract.ts';
 import type { FileAt, GateFilesRead } from '../../contracts/gate-files.contract.ts';
+import type { FilesAnswer } from '../../contracts/files-answered.contract.ts';
 import type { CardClaim } from '../../contracts/card-claim.contract.ts';
 import type { PictureHeld } from '../filed/pictures/pictures.ts';
 import type { Verdict } from '../check/index.ts';
@@ -191,7 +192,8 @@ export type PrunedFiles = { at: string; bytes: number };
  * person gave over them (`approvedCaps`) — read on every pass as those steps' caps (`budgetOf`); absent where it sets none.
  * `declined`: the changes it says no to, each by its applying node and its name in that node's list (`answersFor`); absent where it
  * declines none. `accepted`: the changes that widen access it says yes to by name, which a bare approve leaves unanswered; absent where
- * none. `files`: at a gate that lists files, each it accepts at its content; absent at any other. `actor`: who
+ * none. `files`: at a gate that lists files, each it accepts at its content; absent at any other. `filesAnswer`: beside them, the answer
+ * whole, which its step keeps once the approval is spent; absent on a file older code wrote. `actor`: who
  * approved (objects' `Actor`), absent on an approval given in-process and on a file older code wrote.
  *  */
 export type Approval = {
@@ -205,6 +207,7 @@ export type Approval = {
   declined?: { node: string; name: string }[];
   accepted?: { node: string; name: string }[];
   files?: readonly FileAt[];
+  filesAnswer?: FilesAnswer;
   actor?: Actor;
 };
 
@@ -525,6 +528,8 @@ export type StepRecord = {
   gateFilesUnread?: { taskId: string; message: string };
   /** The files a person accepted at the step's gate, each at its content: kept for the run, whatever try the step is on. */
   filesAccepted?: readonly FileAt[];
+  /** The answers the step's gate of files was given, oldest first, but the one of the approval that stands: kept for the run. */
+  filesAnswered?: readonly FilesAnswer[];
   /**
    * The agent and skill revisions the step's current try was filed on (`stepPins`): what a step that has landed says it ran on, which the
    * board reads beside the run's own pins once a refresh has moved those past it. Written at each filing, so a try filed again says the

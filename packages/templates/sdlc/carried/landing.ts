@@ -426,14 +426,14 @@ export const placeOf = (entry: Queued['entry']) => {
  * @param entry Its entry, as GitHub gives it.
  */
 export function standsIn(pr: Pr, onto: string, entry: Queued['entry']) {
-  if (!entry) return `#${pr.number} is queued to merge into \`${onto}\`: GitHub shows no entry yet`;
-  const eta = entry.estimatedTimeToMerge ? `, about ${Math.max(1, Math.round(entry.estimatedTimeToMerge / 60))} min to merge` : '';
+  if (!entry) return `Queued as #${pr.number} to merge into ${onto}: ${pr.url}`;
+  const eta = entry.estimatedTimeToMerge ? `, about ${Math.max(1, Math.round(entry.estimatedTimeToMerge / 60))} min left` : '';
   const doing = {
-    QUEUED: 'waits behind the pull requests ahead of it',
-    AWAITING_CHECKS: 'is in a merge group whose checks are running',
-    MERGEABLE: 'passed the merge group and is merging',
-    LOCKED: 'is locked while the merge completes',
-    UNMERGEABLE: 'cannot be merged now, and GitHub may remove it',
+    QUEUED: `Queued as #${pr.number} to merge into ${onto}`,
+    AWAITING_CHECKS: `Testing #${pr.number} before it merges into ${onto}`,
+    MERGEABLE: `Merging #${pr.number} into ${onto}`,
+    LOCKED: `Merging #${pr.number} into ${onto}`,
+    UNMERGEABLE: `GitHub cannot merge #${pr.number} into ${onto} now, and may remove it from the queue`,
   }[entry.state];
-  return `#${pr.number} is at position ${entry.position} of the merge queue of \`${onto}\` and ${doing}${eta}: ${pr.url}`;
+  return `${doing}, position ${entry.position} in the queue${eta}: ${pr.url}`;
 }

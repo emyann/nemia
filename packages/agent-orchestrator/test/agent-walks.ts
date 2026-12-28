@@ -15,7 +15,7 @@ import { act, done, refusal } from './door-walks.ts';
 import type { AgentAt, AgentDoorShape } from '../src/agents/agent-door.store.ts';
 import { AgentName } from '../src/agents/agents.model.ts';
 import type { AgentDraft } from '../src/agents/agents.ts';
-import { besideOf } from '../src/agents/beside.ts';
+import { besideOf } from '../src/agents/beside/beside.ts';
 
 type Walk = DoorWalk<AgentDoorShape>;
 type Side = DoorSide<AgentDoorShape>;

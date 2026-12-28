@@ -20,7 +20,7 @@ import { SkillDoor } from '../skills/skill-door.store.ts';
 import { fromThrow } from '../door/door.store.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import { AgentName } from '../agents/agents.model.ts';
-import type { AgentSidecar } from '../agents/beside.ts';
+import type { AgentSidecar } from '../agents/beside/beside.ts';
 import {
   besideRead,
   emptyReading,

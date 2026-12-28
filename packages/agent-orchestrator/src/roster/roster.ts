@@ -10,7 +10,7 @@ import { AGENTS_FOLDER, splitFrontmatter } from '../step/step.ts';
 import { codexSandboxNamed, FORMER_KEYS, frontmatterKey, harnessPromptNamed } from '../former/former.ts';
 import type { AgentSkill } from '../skills/index.ts';
 import { AGENT_KEYS, AGENT_OWN_KEYS, isCardFile, type AgentCardShape, type RoleKey } from '../agents/agents.ts';
-import type { AgentSidecar, BesideKey } from '../agents/beside.ts';
+import type { AgentSidecar, BesideKey } from '../agents/beside/beside.ts';
 import type { Factory } from '../factory/factory.ts';
 
 /** The places an agent is read from: the repository's `workflows/agents`, then your store's, then Nemia's builtin workflows'. */

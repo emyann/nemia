@@ -337,7 +337,7 @@ export { passStanding, standingLive, standingReader, standingSnapshot } from './
 export { changesOf, type BranchChanges, type Note } from './branches/changes.store.ts';
 export { evictedBy, recordMemo, type RecordMemo } from './rest/index.ts';
 export { removeAgent, writeAgent } from './agents/agents.store.ts';
-export type { AgentBeside } from './agents/beside.ts';
+export type { AgentBeside } from './agents/beside/beside.ts';
 export {
   copySkill,
   givenSkills,

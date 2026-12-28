@@ -57,7 +57,7 @@ import { isWorkflowsHolderAt } from '../folder/write.store.ts';
 import { NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { isDirectory } from '../record/record.store.ts';
 import { AlreadyExists, Conflict, NotFound } from '../refusal/refusal.ts';
-import { BESIDE, besideName, viewsJudged, type AgentBeside, type AgentSidecar } from './beside.ts';
+import { BESIDE, besideName, viewsJudged, type AgentBeside, type AgentSidecar } from './beside/beside.ts';
 
 /**
  * The manifest `manifest` written into the plugin folder `plugin`, where a harness reads a plugin's name from.

@@ -4,9 +4,9 @@
  * them an agent as parsed holds (`besideOf`), and the check of its views a write makes (`viewsJudged`). Pure: the store beside it reads and
  * writes them.
  */
-import { outputOf, viewsNamed, withViews } from '../keys/index.ts';
-import { AGENTS_FOLDER } from '../step/step.ts';
-import type { Agent } from './agents.ts';
+import { outputOf, viewsNamed, withViews } from '../../keys/index.ts';
+import { AGENTS_FOLDER } from '../../step/step.ts';
+import type { Agent } from '../agents.ts';
 
 /**
  * A file beside an agent, which one of the agent's own keys names: its name, a plain `.json` in the agent's folder with no folder of its

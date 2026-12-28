@@ -5,7 +5,7 @@
  * agent on disk (`agentNow`, `current.verb.ts`) and for an agent composed from an upgrade's merge. Pure.
  */
 import type { Agent } from '../agents/agents.ts';
-import { besideOf } from '../agents/beside.ts';
+import { besideOf } from '../agents/beside/beside.ts';
 
 /**
  * The spec `agent` says, as it parses (`parseAgent`).

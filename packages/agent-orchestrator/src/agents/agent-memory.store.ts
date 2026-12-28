@@ -15,7 +15,7 @@ import { Layer } from 'effect';
 import { AlreadyExists, Invalid, NotFound } from '../refusal/refusal.ts';
 import { AGENTS_FOLDER, WorkflowError } from '../step/step.ts';
 import { frontmatterKey } from '../former/former.ts';
-import { BESIDE, viewsJudged, type AgentBeside, type AgentSidecar } from './beside.ts';
+import { BESIDE, viewsJudged, type AgentBeside, type AgentSidecar } from './beside/beside.ts';
 import { customInstructionsRefusal, parseAgent, renderAgent, type Agent } from './agents.ts';
 import { lookedUp } from '../skills/index.ts';
 import { addedIn, libraryRootOf, lookupOf, lookupRoots, type Places } from '../skills/read.store.ts';

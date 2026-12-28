@@ -12,7 +12,7 @@ import { linkRefusal } from '../folder/folder.ts';
 import { givenSkillOf } from '../keys/index.ts';
 import { yourSkillsDir, yoursOf } from '../yours/yours.ts';
 import { agentDraftOf, agentNameReason, agentNameRefusal, renderAgent, type AgentDraft, type DefinitionThere } from '../agents/agents.ts';
-import { BESIDE, type AgentSidecar } from '../agents/beside.ts';
+import { BESIDE, type AgentSidecar } from '../agents/beside/beside.ts';
 import { copyRecordFile, readCopyRecord, sourceSkills, sourceVersion, type CopyRecord } from '../agents/read.store.ts';
 import { isBuiltinSkill } from '../skills/read.store.ts';
 

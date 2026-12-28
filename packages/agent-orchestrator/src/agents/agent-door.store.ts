@@ -35,7 +35,7 @@ import {
   type DefinitionThere,
   type SkillsFound,
 } from './agents.ts';
-import type { AgentBeside } from './beside.ts';
+import type { AgentBeside } from './beside/beside.ts';
 import { removeAgent, writeAgent, type AgentWritten } from './agents.store.ts';
 import { clearCustomInstructions, customInstructionsFor, writeCustomInstructions } from '../custom/custom.store.ts';
 import { agentsFor, agentVersion, loadAgents, readCustomInstructions } from './read.store.ts';

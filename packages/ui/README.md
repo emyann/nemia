@@ -26,8 +26,9 @@ import { Button, Card, Title } from 'ui/ds';
 The sheet names the package's own source to Tailwind, which reads none under `node_modules`; a surface has nothing to add for it. It loads
 no font: a surface loads the faces `DESIGN.md` names, as `apps/web/src/styles.css` does.
 
-The package ships its source, TypeScript and TSX, and builds nothing: the surface's bundler compiles it. Vite does so as it is; Next asks for
-`transpilePackages: ['ui']`. A file that holds state or answers a press says `"use client"`, so a page drawn on a server takes the kit too.
+The package ships its source, TypeScript and TSX, and builds nothing: the surface's bundler compiles it. Vite does so as it is, and so
+does Next for a workspace package: Turbopack under both routers, webpack under the App Router. A file that
+holds state or answers a press says `"use client"`, so a page drawn on a server takes the kit too.
 
 ## What is in it
 

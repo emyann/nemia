@@ -7,8 +7,8 @@
  * `contracts/approved-pictures.contract.ts`).
  *
  * Light is held by the design system rather than a picture of every story: the palette guard (`test/palette.test.ts`), the theme's
- * contrast pairs in both schemes (`test/theme-contrast.test.ts`) and the rendered contrast measure (`test/e2e/contrast.ts`). The canaries
- * are the stories that draw what the board writes for one scheme outside the theme's roles: the run's `dark:` grounds
+ * contrast pairs in both schemes (`packages/ui/test/theme-contrast.test.ts`) and the rendered contrast measure
+ * (`test/e2e/contrast.ts`). The canaries are the stories that draw what the board writes for one scheme outside the theme's roles: the run's `dark:` grounds
  * (`look/run.recipe.ts`), the grain's own media rule, the sticker's breakdown and the agent's plate (`look/AgentFace.tsx`), one
  * dense page, and the gate, where a person decides.
  */

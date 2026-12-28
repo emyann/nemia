@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { ours } from './ours.ts';
+import { boardSources } from './ours.ts';
 
 const WEB = path.resolve(import.meta.dirname, '..');
 
@@ -47,16 +47,6 @@ export function radiusAt(text: string, families: Record<string, RegExp> = RADIUS
       const before = code.slice(0, m.index).split('\n');
       return { radius: m[0].replace(/^!/, ''), at: `${before.length}:${before.at(-1)!.length + 1}` };
     });
-}
-
-/** The files of `root`'s `src` the guard reads: every `.ts`, `.tsx` and `.css` outside the kit, as its path from `root`. */
-function sources(root: string) {
-  return fs
-    .readdirSync(path.join(root, 'src'), { withFileTypes: true, recursive: true })
-    .filter((e) => e.isFile() && /\.(ts|tsx|css)$/.test(e.name))
-    .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
-    .filter(ours)
-    .sort();
 }
 
 /** A radius kept: the file that writes it, the radius whole as written, and what it is round by. */
@@ -102,7 +92,7 @@ export const KEPT: Kept[] = [
  * @param kept the radii kept
  */
 export function radiusIn(root: string, kept: Kept[] = KEPT) {
-  return sources(root).flatMap((file) =>
+  return boardSources(root).flatMap((file) =>
     radiusAt(fs.readFileSync(path.join(root, file), 'utf8'))
       .filter(({ radius }) => !kept.some((k) => k.file === file && k.radius === radius))
       .map(({ radius, at }) => `${file}:${at} (${radius})`),
@@ -204,6 +194,7 @@ test('REFUSED: a radius in any file of src, a stylesheet and a story included; a
     'src/routeTree.gen.ts': '<a className="rounded-lg">\n',
     'src/components/ui/y.tsx': '<a className="rounded-lg">\n',
     'src/routes/z.css': 'a { border-radius: 4px }\n',
+    '../../packages/ui/styles/more.css': 'a { border-radius: 4px }\n',
     'src/components/look/A.stories.tsx': '<a className="rounded-md">\n',
     'src/components/k.tsx': '<a className="rounded-full">\n',
     'src/components/j.tsx': '<a className="rounded-full">\n',
@@ -211,6 +202,7 @@ test('REFUSED: a radius in any file of src, a stylesheet and a story included; a
   });
   const kept = [{ file: 'src/components/k.tsx', radius: 'rounded-full', why: 'a reason' }];
   assert.deepEqual(radiusIn(root, kept), [
+    '../../packages/ui/styles/more.css:1:5 (border-radius: 4px)',
     'src/components/j.tsx:1:15 (rounded-full)',
     'src/components/look/A.stories.tsx:1:15 (rounded-md)',
     'src/components/ui/y.tsx:1:15 (rounded-lg)',

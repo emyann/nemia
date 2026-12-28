@@ -1,7 +1,7 @@
 /**
  * The board's motion rule (`DESIGN.md`, *Motion*) as far as the source text says it. The look's times in Motion's units (`MOTION`,
  * `src/lib/motion.ts`) are a copy of `look/moving.css`'s and the theme's, and one that drifts is refused; the theme's duration scale runs
- * from short to long, and one curve of it bounces, the kit's for its small parts. Over every file of `src` outside the kit, a move
+ * from short to long, and one curve of it bounces, the kit's for its small parts. Over every file of `src` and each stylesheet the package `ui` writes, a move
  * longer than 350 ms with its delay, and anything that repeats, is refused, written in a stylesheet, in a class or in script
  * (`element.animate`, Motion's `transition`), but the signs of work under way `REPEATS` names, each with why; one that no longer
  * matches its file is refused too. And no row of the kit is given to `Moving` as it is, since both would animate it.
@@ -13,7 +13,9 @@ import path from 'node:path';
 import { isIdentifier, isJsxAttribute, isJsxExpression, isJsxOpeningElement, isJsxSelfClosingElement } from 'tsrs/ast';
 import type { Node } from 'tsrs/ast';
 import { parsed } from 'test-kit/compiler';
+import { scratch } from 'test-kit/scratch';
 import { MOTION } from '../src/lib/motion.ts';
+import { boardSources } from './ours.ts';
 
 const WEB = path.join(import.meta.dirname, '..');
 const THEME = fs.readFileSync(path.join(WEB, '..', '..', 'packages', 'ui', 'theme', 'theme.v4.css'), 'utf8');
@@ -141,11 +143,12 @@ const breaches = (file: string, source: string, named: Record<string, number> = 
     .map(([found]) => found),
 ];
 
-/** Every source of the board, by its path from `src`, with its text. */
-const sources = () =>
-  fs
-    .globSync('**/*.{ts,tsx,css}', { cwd: path.join(WEB, 'src') })
-    .map((file) => ({ file, source: fs.readFileSync(path.join(WEB, 'src', file), 'utf8') }));
+/**
+ * Every source the board draws with, `ui`'s stylesheets among them, by its path from `src`, with its text.
+ * @param root The board's root, the real one or a scratch copy.
+ */
+const sources = (root = WEB) =>
+  boardSources(root).map((file) => ({ file: path.posix.relative('src', file), source: fs.readFileSync(path.join(root, file), 'utf8') }));
 
 /** Each easing of `css` that goes past its end or back before its start on the way, a bounce, by its name. */
 const overshoots = (css: string) =>
@@ -286,6 +289,19 @@ describe('what may not move', () => {
       'const run = { duration: 90000 }',
     ])
       assert.deepEqual(breaches('A.tsx', written), [], written);
+  });
+
+  test("REFUSED: a long move in a stylesheet of the package ui, read with the board's own", () => {
+    const root = path.join(scratch('motion-'), 'apps', 'web');
+    const planted = { 'src/a.ts': 'export const a = 1;\n', '../../packages/ui/styles/more.css': '.a { animation: a 500ms; }\n' };
+    for (const [file, text] of Object.entries(planted)) {
+      fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), text);
+    }
+    assert.deepEqual(
+      sources(root).flatMap(({ file, source }) => breaches(file, source).map((found) => `${file}: ${found}`)),
+      ['../../../packages/ui/styles/more.css: a 0.5s'],
+    );
   });
 
   test('nothing of the board does, but what REPEATS names, and each of those is still there', () => {

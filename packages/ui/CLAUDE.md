@@ -27,7 +27,8 @@ it, and the Design System artifact reads it; the api, the client, the orchestrat
   from the root, and read the warnings in `theme/DESIGN.resolved.md`. CI's build job runs it and refuses a `theme/` whose committed bytes are
   not what it writes.
 - `styles/meanings.css` holds the colours the kit has no role for, the four meanings and a diff's two, written by hand in both schemes.
-  `apps/web/test/palette.test.ts` and `meanings.test.ts` hold them, `test/theme-contrast.test.ts` the theme's own pairs.
+  `apps/web/test/palette.test.ts` and `meanings.test.ts` hold them, `test/theme-contrast.test.ts` the theme's own pairs. Every sheet of
+  `styles/` is read by the board's rules of the look too, its colours, radii, sizes and moves (`boardSources`, `apps/web/test/ours.ts`).
 - `styles/styles.css` is the one sheet a surface imports. Its `@source` names this package's source: Tailwind reads no package under
   `node_modules`, and without it a surface outside the board draws the kit with no focus ring (`test/stylesheet.test.ts`).
 

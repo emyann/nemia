@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { ours } from './ours.ts';
+import { boardSources, SHEETS } from './ours.ts';
 
 const WEB = path.resolve(import.meta.dirname, '..');
 
@@ -74,30 +74,12 @@ export function paletteAt(text: string) {
   return `${before.length}:${before.at(-1)!.length + 1} (${m[0]})`;
 }
 
-/** The folder of the stylesheets `ui` writes by hand, from the board's root. */
-const SHEETS = '../../packages/ui/styles';
-
 /** The stylesheet of the meanings' and the diff's colours, from the board's root. */
 const MEANINGS = `${SHEETS}/meanings.css`;
 
-/**
- * The files the colour guards read: every `.ts`, `.tsx` and `.css` of `root`'s `src` that is ours, and each stylesheet of `ui`'s beside it,
- * as its path from `root`.
- */
-function sources(root: string) {
-  const sheets = path.join(root, SHEETS);
-  const shared = fs.existsSync(sheets) ? fs.readdirSync(sheets).map((name) => `${SHEETS}/${name}`) : [];
-  const own = fs
-    .readdirSync(path.join(root, 'src'), { withFileTypes: true, recursive: true })
-    .filter((e) => e.isFile() && /\.(ts|tsx|css)$/.test(e.name))
-    .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
-    .filter(ours);
-  return [...own, ...shared].sort();
-}
-
 /** Every file of `root`'s `src` or `ui`'s stylesheets that names a palette colour, as its path from `root` and where. */
 export function paletteIn(root: string) {
-  return sources(root).flatMap((file) => {
+  return boardSources(root).flatMap((file) => {
     const at = paletteAt(fs.readFileSync(path.join(root, file), 'utf8'));
     return at ? [`${file}:${at}`] : [];
   });
@@ -226,14 +208,14 @@ const TINTED = [MEANINGS, 'src/components/look/Diff.tsx', 'src/components/look/F
  * and is no file of `TINTED`.
  */
 export function tintsOutside(root: string) {
-  return sources(root).filter(
+  return boardSources(root).filter(
     (file) => !TINTED.includes(file) && /--diff-|-diff-(?:added|removed)/.test(fs.readFileSync(path.join(root, file), 'utf8')),
   );
 }
 
 /** Every raw colour in `root`'s `src` or `ui`'s stylesheets that `kept` does not list for its file, as `file:line:column (colour)`. */
 export function rawIn(root: string, kept: Kept[] = KEPT) {
-  return sources(root).flatMap((file) =>
+  return boardSources(root).flatMap((file) =>
     rawAt(fs.readFileSync(path.join(root, file), 'utf8'))
       .filter(({ colour }) => !kept.some((k) => k.file === file && k.colour === colour))
       .map(({ colour, at }) => `${file}:${at} (${colour})`),

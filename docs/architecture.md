@@ -913,7 +913,8 @@ and `agent-orchestrator/workflow` alone; `apps/cli/src/local.ts`, and no other f
 a test file, and no file of a `src` or a `bin`, may also import `agent-orchestrator/testing`,
 the test place (`testingBreaches` in the orchestrator's `contract.test.ts`). Code outside packages/objects reaches it through `objects`
 alone (`OBJECTS` in the orchestrator's `contract.test.ts`), and no file of the runtime's `src` or `bin` reaches it at all
-(`objectsBreaches` in the runtime's `contract.test.ts`). `./workflow` is the pure format, and what reads a folder from disk, and the
+(`objectsBreaches` in the runtime's `contract.test.ts`). Code outside packages/ui imports it through the entries its `package.json`
+exports alone (`UI` in the orchestrator's `contract.test.ts`). `./workflow` is the pure format, and what reads a folder from disk, and the
 refusals by kind, are exported from `agent-orchestrator`. XState is a dependency
 of the runtime alone: `src/core/lifecycle.ts` is the one file of any workspace that imports it, and neither entry exports it,
 the machine, or the readings `decide` moves by. `agent-runtime` exports the lifecycle's graph as plain data (`lifecycleGraph`: its states, edges and a person's verbs),
@@ -922,10 +923,13 @@ caller runs over the engine with `runWith`, and `ae` runs each verb of `Engine.l
 a function that answers a Promise (`packages/agent-runtime/test/plain-faces.test.ts`).
 
 Lint holds the layers' imports as they are typed: `.oxlintrc.json` sets `no-restricted-imports` in one block per layer, over its
-source. The web's imports no workspace package but `objects`, no harness SDK and no path into `packages/`; the cli's (`apps/cli/src` and
+source. The web's imports no workspace package but `objects` and `ui`, the second by its entries (`ui/ds`, `ui/ds/components/<Part>`,
+`ui/ds/utils`, `ui/ds/icons`), no harness SDK and no path into `packages/`; the cli's (`apps/cli/src` and
 `apps/cli/bin`) imports none of them either but `objects`, and nothing of the api, not even a type; the api's imports the orchestrator through its three entries alone, and no runtime or harness SDK; the orchestrator's imports no
-harness SDK; the runtime's imports no layer above it, and not `objects`; and the objects' (`packages/objects/src`) imports `effect` and
-its own files alone. Each block above the runtime refuses a path into the objects (`objects/**`): they are reached by their entry. A harness SDK (`@anthropic-ai/claude-agent-sdk`, `@a2a-js/sdk`) is the runtime's alone.
+harness SDK; the runtime's imports no layer above it, and not `objects`; the objects' (`packages/objects/src`) imports `effect` and
+its own files alone; and the ui's (`packages/ui/src`) imports `objects` and no other package of ours. Each block above the runtime
+refuses a path into the objects (`objects/**`): they are reached by their entry. The cli's, the api's, the orchestrator's and the
+runtime's refuse `ui` whole: only a surface draws. A harness SDK (`@anthropic-ai/claude-agent-sdk`, `@a2a-js/sdk`) is the runtime's alone.
 
 Tests: `packages/agent-runtime/test/contract.test.ts`, `packages/agent-orchestrator/test/contract.test.ts`,
 `packages/agent-runtime/test/xstate-boundary.test.ts`, and `packages/agent-orchestrator/test/imports.boundary.test.ts`, which runs oxlint

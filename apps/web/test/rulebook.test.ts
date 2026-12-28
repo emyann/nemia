@@ -1,7 +1,7 @@
 /**
  * The rules of `DESIGN.md` the pages do not yet obey, each held to its list of the baseline (`test/baseline/<list>/`, `baseline.ts`),
- * which only shrinks: a file of the board's `src` outside the vendored kit that breaks one and is not listed is refused, and so is a
- * listed entry it no longer breaks. An entry is `<path from the workspace root>#<the word found>`, once a file.
+ * which only shrinks: a file of the board's `src`, or a stylesheet of the package `ui`'s, that breaks one and is not listed is refused,
+ * and so is a listed entry it no longer breaks. An entry is `<path from the workspace root>#<the word found>`, once a file.
  *
  * - `accentRole`: the board's own parts write no accent role of the kit's (*The names the board writes*): `primary`, `secondary`,
  *   `tertiary`, each with its `on-`, its container and its fixed roles, and `inverse-primary`, as a colour utility or a variable.
@@ -21,7 +21,7 @@ import path from 'node:path';
 import { REPO } from 'test-kit/repo';
 import { scratch } from 'test-kit/scratch';
 import { heldTo } from './held.ts';
-import { ours } from './ours.ts';
+import { boardSources } from './ours.ts';
 import { reached } from './reach.ts';
 
 /** The rulebook's lists of the baseline. */
@@ -75,18 +75,14 @@ export function brokenIn(rule: Rule, text: string) {
 }
 
 /**
- * Every entry of `rule` under a board's `src` outside the vendored kit, as `<path from the workspace root>#<word>`.
+ * Every entry of `rule` in a board's `src` and `ui`'s stylesheets, as `<path from the workspace root>#<word>`.
  * @param root The board's folder, the real one or a scratch copy.
  * @param rule The rule read.
  */
 export function entriesOf(root: string, rule: Rule) {
-  return fs
-    .readdirSync(path.join(root, 'src'), { withFileTypes: true, recursive: true })
-    .filter((e) => e.isFile() && /\.(ts|tsx|css)$/.test(e.name))
-    .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
-    .filter(ours)
-    .sort()
-    .flatMap((file) => brokenIn(rule, fs.readFileSync(path.join(root, file), 'utf8')).map((word) => `${BOARD}${file}#${word}`));
+  return boardSources(root).flatMap((file) =>
+    brokenIn(rule, fs.readFileSync(path.join(root, file), 'utf8')).map((word) => `${path.posix.join(BOARD, file)}#${word}`),
+  );
 }
 
 /** What a part writes in place of each rule's word. */
@@ -137,7 +133,7 @@ export function rawTypeInView(root: string, routes: readonly string[], over: rea
 }
 
 test('REFUSED: each rule finds its word where it is written, under any variant or alpha, once a file; what the rulebook allows is spared', () => {
-  const root = scratch('rulebook-');
+  const root = path.join(scratch('rulebook-'), 'apps', 'web');
   const planted: Record<string, string> = {
     'src/x.tsx': [
       'const a = "hover:bg-primary/40 text-on-primary var(--md-sys-color-secondary) ring-tertiary-container";',
@@ -145,6 +141,8 @@ test('REFUSED: each rule finds its word where it is written, under any variant o
       'const c = "bg-primary";',
     ].join('\n'),
     'src/styles.css': ':root { --color-money: var(--meaning-money); background: var(--md-sys-color-surface-dim); }\n',
+    '../../packages/ui/styles/more.css':
+      '@theme { --color-money: red; --color-x: var(--md-sys-color-primary); --color-y: var(--md-sys-color-surface-dim); }\n',
     'src/clean.tsx': [
       'const d = "bg-secondary-container text-on-secondary-container bg-surface-container-highest text-on-surface";',
       'const e = "text-on-surface-variant bg-yours border-outline-variant bg-background font-mono text-[13px]";',
@@ -158,19 +156,25 @@ test('REFUSED: each rule finds its word where it is written, under any variant o
     fs.writeFileSync(path.join(root, file), text);
   }
   assert.deepEqual(entriesOf(root, 'accentRole'), [
+    'packages/ui/styles/more.css#primary',
     'apps/web/src/x.tsx#on-primary',
     'apps/web/src/x.tsx#primary',
     'apps/web/src/x.tsx#secondary',
     'apps/web/src/x.tsx#tertiary-container',
   ]);
   assert.deepEqual(entriesOf(root, 'money'), [
+    'packages/ui/styles/more.css#--color-money',
     'apps/web/src/styles.css#--color-money',
     'apps/web/src/styles.css#--meaning-money',
     'apps/web/src/x.tsx#bg-money',
     'apps/web/src/x.tsx#text-on-money-container',
   ]);
   assert.deepEqual(entriesOf(root, 'rawType'), ['apps/web/src/x.tsx#text-body-small', 'apps/web/src/x.tsx#text-label-large']);
-  assert.deepEqual(entriesOf(root, 'kitSurface'), ['apps/web/src/styles.css#surface-dim', 'apps/web/src/x.tsx#surface-variant']);
+  assert.deepEqual(entriesOf(root, 'kitSurface'), [
+    'packages/ui/styles/more.css#surface-dim',
+    'apps/web/src/styles.css#surface-dim',
+    'apps/web/src/x.tsx#surface-variant',
+  ]);
 });
 
 for (const rule of Object.keys(FINDERS) as Rule[])

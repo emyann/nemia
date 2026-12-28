@@ -16,7 +16,7 @@ import { extendDisclosureRecipe } from '@/components/ui/ds/components/Disclosure
 import { extendGridListRecipe } from '@/components/ui/ds/components/GridList';
 import { extendTableRecipe } from '@/components/ui/ds/components/Table';
 import { MOTION, motionOf, pageWayOf, type PageWay } from '@/lib/motion';
-import { growButtonRecipe, growPlateRecipe } from './grow.recipe';
+import { fabMenuCutRecipe, growButtonRecipe, growPlateRecipe } from './grow.recipe';
 import { switchPlateRecipe } from './switch.recipe';
 import { travelling } from './Travelled';
 
@@ -38,8 +38,8 @@ const OWN_CHEVRON = {
 };
 
 /**
- * The board's recipes over the kit's: a table's and a grid list's rows never travel, since a sort is a new page of results, and a FAB and
- * the surface a FAB or a button grows into wear the look's cut, as does a switch that is on; and a fold's chevron says its own fold alone.
+ * The board's recipes over the kit's: a table's and a grid list's rows never travel, since a sort is a new page of results, and a FAB, its
+ * menu and the surface a FAB or a button grows into wear the look's cut, as does a switch that is on; and a fold's chevron says its own fold alone.
  */
 const RECIPES = {
   disclosure: extendDisclosureRecipe(OWN_CHEVRON),
@@ -47,6 +47,7 @@ const RECIPES = {
   gridList: extendGridListRecipe(STILL_ROWS),
   button: growButtonRecipe,
   growSurface: growPlateRecipe,
+  fabMenu: fabMenuCutRecipe,
   switch: switchPlateRecipe,
 };
 

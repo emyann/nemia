@@ -1,6 +1,7 @@
+import type { JSX } from 'react';
 import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader, Tag } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
-import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut, Fold } from '@/components/look';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, Moving, MovingGroup, TableAtCut, Fold } from '@/components/look';
 import { roleKey, ruleCommandsOf, type HeldRole } from '@/lib/roles';
 
 /** A column's heading, in the look's small caps. */
@@ -42,7 +43,8 @@ function RuleLines({ rule }: { rule: Rule }) {
 
 /**
  * The roles in a table framed by the look's cut, one row each: its name, where it is (its factory, or store-wide) and, folded, its rules
- * (`RuleLines`), drawn only while the fold is open. A role that comes with Nemia says `built-in`: it is read-only.
+ * (`RuleLines`), drawn only while the fold is open. A role that comes with Nemia says `built-in`: it is read-only. A row is
+ * a plain `tr` (`render`), since a new one rises in and the kit's moves its rows itself.
  */
 export function RoleRules({ roles }: { roles: readonly HeldRole[] }) {
   return (
@@ -67,34 +69,46 @@ export function RoleRules({ roles }: { roles: readonly HeldRole[] }) {
             </Column>
           </TableHeader>
           <TableBody>
-            {roles.map((role) => (
-              <Row key={roleKey(role)} id={roleKey(role)} data-role={role.name} className={FRAMED_ROW}>
-                <Cell>
-                  <Body size="medium" component="span" className="font-mono break-all">
-                    {role.name}{' '}
-                    {role.builtin && (
-                      <Tag variant="outlined" color="neutral" data-role-builtin>
-                        built-in
-                      </Tag>
-                    )}
-                  </Body>
-                </Cell>
-                <Cell data-role-where>
-                  <Body size="medium" component="span">
-                    {role.namespace ?? 'store-wide'}
-                  </Body>
-                </Cell>
-                <Cell>
-                  <Fold name={`role-${role.name}`} title={`${role.rules.length} ${role.rules.length === 1 ? 'rule' : 'rules'}`}>
-                    <ul className="flex flex-col gap-2">
-                      {role.rules.map((rule, at) => (
-                        <RuleLines key={at} rule={rule} />
-                      ))}
-                    </ul>
-                  </Fold>
-                </Cell>
-              </Row>
-            ))}
+            <MovingGroup>
+              {roles.map((role) => (
+                <Moving
+                  key={roleKey(role)}
+                  as={Row}
+                  render={(row) => <tr {...(row as JSX.IntrinsicElements['tr'])} />}
+                  moved="row"
+                  folds={false}
+                  id={roleKey(role)}
+                  textValue={role.name}
+                  data-role={role.name}
+                  className={FRAMED_ROW}
+                >
+                  <Cell>
+                    <Body size="medium" component="span" className="font-mono break-all">
+                      {role.name}{' '}
+                      {role.builtin && (
+                        <Tag variant="outlined" color="neutral" data-role-builtin>
+                          built-in
+                        </Tag>
+                      )}
+                    </Body>
+                  </Cell>
+                  <Cell data-role-where>
+                    <Body size="medium" component="span">
+                      {role.namespace ?? 'store-wide'}
+                    </Body>
+                  </Cell>
+                  <Cell>
+                    <Fold name={`role-${role.name}`} title={`${role.rules.length} ${role.rules.length === 1 ? 'rule' : 'rules'}`}>
+                      <ul className="flex flex-col gap-2">
+                        {role.rules.map((rule, at) => (
+                          <RuleLines key={at} rule={rule} />
+                        ))}
+                      </ul>
+                    </Fold>
+                  </Cell>
+                </Moving>
+              ))}
+            </MovingGroup>
           </TableBody>
         </Table>
       </TableAtCut>

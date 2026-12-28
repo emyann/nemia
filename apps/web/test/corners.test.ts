@@ -179,9 +179,9 @@ test('every radius family is needed: the rule built without one finds nothing of
   }
 });
 
-/** A board's root in a scratch folder, holding each of `files` by its path from that root. */
+/** A board's root in a scratch repository, holding each of `files` by its path from that root. */
 function boardOf(files: Record<string, string>) {
-  const root = scratch('corners-');
+  const root = path.join(scratch('corners-'), 'apps', 'web');
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);

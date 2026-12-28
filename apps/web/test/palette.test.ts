@@ -267,7 +267,7 @@ test('REFUSED: a palette colour is found, where it is, under any variant; a role
 });
 
 test('REFUSED: a palette colour in any file of src, a stylesheet included; a generated file alone stays out', () => {
-  const root = scratch('palette-');
+  const root = path.join(scratch('palette-'), 'apps', 'web');
   for (const file of ['src/routeTree.gen.ts', 'src/components/ui/y.tsx', 'src/routes/z.css', 'src/lib/clean.ts']) {
     fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), file.endsWith('clean.ts') ? 'export const a = "bg-card";\n' : 'a { b: "bg-red-500" }\n');

@@ -16,7 +16,7 @@ import { leftOutOf, type InChip, type OutChip } from '@/lib/stepChips';
 import { newsOf } from '@/lib/stepNews';
 import type { StepPartModel } from '@/lib/stepPart';
 import { GateAsked } from '../../gate/GateAsked';
-import { GateAnswered } from '../../gate/GateFiles';
+import { GateAnswered } from '../../gate/GateAnswered';
 import { PartGot } from '../part/PartGot';
 import { PartSaid } from '../part/PartSaid';
 import { StepBody, Told } from '../Told';

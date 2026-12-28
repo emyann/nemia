@@ -66,6 +66,7 @@ function Framed({
   const { FileText } = lends;
   const drawn = (read: Parameters<typeof FilesFrame>[0]['read']) => (
     <FilesFrame
+      label={of === 'gate' ? 'Changed files' : undefined}
       others={[]}
       {...frame}
       shown={shown?.id ?? ''}

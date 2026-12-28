@@ -5,6 +5,7 @@ import { Label } from '../ds/index.ts';
 import type { ViewPlain } from '../facts/viewContext.ts';
 import type { View } from '../facts/viewParts.ts';
 import { contextOf } from '../../stories/viewContext.ts';
+import { OWED, owed } from '../../stories/asked.ts';
 import { CHANGES } from '../../stories/handed.ts';
 import shaped from '../../stories/shaped.json' with { type: 'json' };
 import { compared } from '../../stories/filesFrame.ts';
@@ -13,7 +14,7 @@ import { ViewNode } from './ViewNode.tsx';
 /** The default view of the reviewing step's closeout, which holds a node of every part a field is drawn by. */
 const BY_FIELD = shaped.view as unknown as View;
 
-/** That view with the parts only an author places, a table, a count, the first few of a list and the step's files: a node of every part. */
+/** That view with the parts only an author places, a table, a count, the first few of a list, the step's files and those a gate asks about. */
 const VIEW = {
   root: 'root',
   elements: {
@@ -21,18 +22,19 @@ const VIEW = {
     root: {
       type: 'Stack',
       props: {},
-      children: [...(BY_FIELD.elements[BY_FIELD.root]?.children ?? []), 'table', 'count', 'first', 'files'],
+      children: [...(BY_FIELD.elements[BY_FIELD.root]?.children ?? []), 'table', 'count', 'first', 'files', 'asked'],
     },
     table: { type: 'Table', props: { rows: { $state: '/output/byStep' } }, children: [] },
     count: { type: 'Count', props: { items: { $state: '/output/evidence' }, one: 'run', many: 'runs' }, children: [] },
     first: { type: 'First', props: { title: 'Evidence', items: { $state: '/output/evidence' }, most: 2 }, children: [] },
     files: { type: 'Files', props: { title: 'Files to look at' }, children: [] },
+    asked: { type: 'ChangedFiles', props: {}, children: [] },
   },
 } as unknown as View;
 
 /** What the machinery made of the reviewing step's shaped fields, and what it gave. */
 const { view: _, ...DATA } = shaped;
-const CONTEXT = contextOf({ state: 'open', data: { ...(DATA as unknown as ViewPlain['data']), files: CHANGES } });
+const CONTEXT = contextOf({ state: 'open', data: { ...(DATA as unknown as ViewPlain['data']), files: CHANGES, owed: owed(OWED.home) } });
 
 /** A view's nodes drawn by the registry: the component for each part the catalog names. */
 const meta: Meta<{ view: View }> = {
@@ -60,7 +62,7 @@ export const Catalog: Story = {
   play: async ({ canvasElement }) => {
     await compared(canvasElement);
     const parts = [...canvasElement.querySelectorAll('[data-view-part]')].map((part) => part.getAttribute('data-view-part'));
-    await expect(new Set(parts).size).toBe(19);
+    await expect(new Set(parts).size).toBe(20);
     await expect(canvasElement.querySelectorAll('[data-change-object]').length).toBe(2);
   },
 };

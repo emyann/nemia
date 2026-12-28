@@ -1,8 +1,8 @@
 /**
- * A step waiting at its gate, as the one component every place draws it with: who asks and what it cost, the step's one line, the files
- * the gate asks a yes for, those the step handed on, what there is to do, the questions, what it hands on, the budgets, the person's
- * earlier answer, what the steps after it wait for, then their word and the one press, with Send back beside it. The place says only which
- * of those sections it draws (`SECTIONS`), so no page composes a gate of its own.
+ * A step waiting at its gate, as the one component every place draws it with: a frame around one view. The frame is Nemia's: who asks and
+ * what it cost, the way to all the step hands on, the person's earlier answer, what the steps after it wait for, then their word and the one
+ * press, with Send back beside it. The view is what the gate shows (`GateContent`), its author's or Nemia's own. The place says only how
+ * much of either it draws (`SECTIONS`), so no page composes a gate of its own.
  *
  * Approve files the steps after the gate, each handed the words under `## Approved` (the CLI's `approve --message`), with the answers to
  * what the step asks, the caps the person changed and the changes they declined or, of those that widen access, accepted
@@ -22,31 +22,27 @@
  * of its own, and it always asks about its current one, whichever the address shows.
  */
 import type { ReactNode } from 'react';
-import { type Question } from 'ui/facts/closeoutParts';
 import { type RunDetail, type StepView } from '../../lib/runView';
 import { titleOf } from '../../lib/factory';
 import { type PartHead, stepPartOf } from '../../lib/stepPart';
 import { useNow } from 'ui/parts';
 import { useUnchecked } from '../../lib/useUnchecked';
-import { recommendedOf } from 'ui/facts/question-draft/questionDraft';
 import { when } from '../step/StepFacts';
 import { useViewContext } from '../../lib/useViewContext';
 import { readContextOf, type ViewContext } from 'ui/facts/viewContext';
-import type { ViewBudgets, ViewChanges } from 'ui/facts/viewParts';
+import type { ViewBudgets, ViewChanges, ViewPart } from 'ui/facts/viewParts';
+import { ASKED_PARTS } from '../../lib/gateView';
 import { VIEW_LENDS } from '../closeout/viewLends';
 import type { AskView } from 'ui/facts/askStands';
-import type { Frozen } from 'ui/facts/frozen';
 import { GateAnswer } from './GateAnswer';
-import { GateBudgets, GateToDo } from './GateAsked';
 import { GateSays, GateTaken, GateWaits } from './GateAside';
-import { GateFiles, GateOwed } from './GateFiles';
-import { GateHandsOn } from './GateHandsOn';
+import { GateContent } from './GateContent';
 import { GateHead } from './GateHead';
 import { asksOf, GateHeld, useHeldGate } from './GateHeld';
+import { GateReads } from './GateReads';
 import { GateRole } from './GateRole';
-import { GateSection } from './GateSection';
 import { Body, Label } from 'ui/ds';
-import { Actor, Asks, Budgets, Changes, Questions } from 'ui/parts';
+import { Actor, Asks, Budgets, Changes } from 'ui/parts';
 
 /** A gated step's gate, as its object's status holds it. */
 type StepGate = NonNullable<StepView['gate']>;
@@ -56,15 +52,15 @@ type StepApproval = NonNullable<StepGate['approval']>;
 /** Where a gate is drawn: the Approve sheet, the run's page, Nemia's chat, or the step's own part. */
 export type GatePlace = 'sheet' | 'page' | 'chat' | 'part';
 
-/** The parts of a gate a place may leave out, since it says them already. */
-type Told = 'head' | 'title' | 'files' | 'hands-on' | 'answer';
+/** What of the frame a place may leave out, since it says it already. */
+type Told = 'head' | 'title' | 'reads' | 'answer';
 
-/** What each place draws beside what every gate asks: the run's page has the title, and the step's part all five. */
-const SECTIONS: Record<GatePlace, ReadonlySet<Told>> = {
-  sheet: new Set(['head', 'title', 'files', 'hands-on', 'answer']),
-  page: new Set(['head', 'files', 'hands-on', 'answer']),
-  chat: new Set(['head', 'title', 'files', 'hands-on', 'answer']),
-  part: new Set(),
+/** What each place draws: how much of the frame, and the parts of the view, all of them where null. */
+const SECTIONS: Record<GatePlace, { readonly frame: ReadonlySet<Told>; readonly parts: readonly ViewPart[] | null }> = {
+  sheet: { frame: new Set(['head', 'title', 'reads', 'answer']), parts: null },
+  page: { frame: new Set(['head', 'reads', 'answer']), parts: null },
+  chat: { frame: new Set(['head', 'title', 'reads', 'answer']), parts: null },
+  part: { frame: new Set(), parts: ASKED_PARTS },
 };
 
 type GateProps = {
@@ -101,35 +97,9 @@ export function Gate({ run, step, ...drawn }: GateProps) {
 export const nextOf = (run: RunDetail, step: string) =>
   run.graph.edges.filter((e) => (e.kind === 'after' || e.kind === 'route') && e.from === step).map((e) => e.to);
 
-/** What the questions' section says beside its heading. */
-const decideNote = (questions: readonly Frozen<Question>[]) => {
-  if (questions.length === 0) return 'Nothing open: it asks you nothing';
-  const count = `${questions.length} question${questions.length === 1 ? '' : 's'}`;
-  return questions.some((q) => recommendedOf(q).length > 0) ? `${count} · its picks are marked` : count;
-};
-
-type DecideProps = { questions: readonly Frozen<Question>[]; asksFiles: boolean; answers: boolean; context: ViewContext };
-
-/**
- * The questions the step asks, answered or, for a viewer who may not, read; or that it asks none, said to who may answer a gate that asks
- * a yes for no file, since one that does asks something.
- */
-function Decide({ questions, asksFiles, answers, context }: DecideProps) {
-  if (questions.length === 0 && (asksFiles || !answers)) return null;
-  return (
-    <GateSection name="decide" title={answers ? 'Decide' : 'Questions'} note={answers ? decideNote(questions) : undefined}>
-      {questions.length > 0 && (
-        <div data-gate-questions>
-          <Questions questions={questions} context={context} />
-        </div>
-      )}
-    </GateSection>
-  );
-}
-
 /** What stands above what the gate asks: its head, or, where its place draws one of its own, the role the gate names alone. */
 function GateTop({ run, step, place, head, onClose }: Omit<GateProps, 'now'> & { head: PartHead }) {
-  const shows = SECTIONS[place];
+  const shows = SECTIONS[place].frame;
   if (shows.has('head'))
     return <GateHead run={run} step={step} head={head} title={shows.has('title') ? titleOf(run) : null} onClose={onClose} />;
   return step.gate?.role ? <GateRole run={run} role={step.gate.role} className="pb-5" /> : null;
@@ -143,20 +113,14 @@ function GateOfTry({ place, onClose, now }: Omit<GateProps, 'run' | 'step'>) {
   const part = stepPartOf(run, step.name, now ?? new Date(ticking), undefined, useUnchecked());
   if (sending.taken) return <GateTaken step={step.name} taken={sending.taken} />;
 
-  const shows = SECTIONS[place];
+  const { frame, parts } = SECTIONS[place];
   return (
     <Body size="medium" component="div" className="contents">
       <section aria-label={`The gate of ${step.name}`} data-gate="awaiting" data-gate-place={place} className="@container/gate min-w-0">
         <GateTop run={run} step={step} place={place} head={part.head} onClose={onClose} />
-        <GateOwed context={context} />
-        {shows.has('files') && <GateFiles step={step} context={context} />}
-        <GateToDo context={context} />
-        <Decide questions={so.questions} asksFiles={owed.files !== null} answers={context.may.answer} context={context} />
-        {shows.has('hands-on') && part.gave !== 'none' && (
-          <GateHandsOn run={run} step={step} gave={part.gave} next={nextOf(run, step.name)} />
-        )}
-        <GateBudgets context={context} />
-        {shows.has('answer') && <GateAnswer step={step} />}
+        <GateContent parts={parts} gave={part.gave} answers={context.may.answer} />
+        {frame.has('reads') && part.gave !== 'none' && <GateReads run={run} step={step} gave={part.gave} next={nextOf(run, step.name)} />}
+        {frame.has('answer') && <GateAnswer step={step} />}
         <GateWaits context={context} />
         {context.may.answer && <GateSays step={step.name} so={so} owed={owed} sending={sending} />}
       </section>

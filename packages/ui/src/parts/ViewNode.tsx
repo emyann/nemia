@@ -3,9 +3,12 @@
  * field and holds no value: its props are read from the closeout's output (objects' `partPropsOf`), and where the output holds none for
  * them the field's JSON is drawn. A part of a shaped field is drawn from what the machinery made of the field, which its context holds
  * (`facts/viewContext.ts`): the questions of the closeout, the gate's budgets, the step's asks with their state, the gate's changes with
- * each definition's diff; where there is none, what the field itself says, or its JSON. The files the step handed on are in no field: a
- * node of them draws nothing where there is none. A view names no part the registry lacks: one another version froze is given its field's
+ * each definition's diff; where there is none, what the field itself says, or its JSON. The files the step handed on, and those its gate asks
+ * a yes for, are in no field: a node of them draws nothing where there is none. A view names no part the registry lacks: one another version froze is given its field's
  * own part before it is served (objects' `knownViewOf`).
+ *
+ * A part that waits for a person's answer, held in a view, stands under a heading of its own (`Asked`) at the column's whole width, until
+ * the answer is given.
  *
  * No part is told where it is drawn. What holds a view is the container `@container/view`: a part's own classes are the ones for little
  * room, and `@3xl/view:` the ones past 48rem. Counts that stand next to one another share a line that wraps.
@@ -20,6 +23,8 @@ import type { View, ViewPart } from '../facts/viewParts.ts';
 import type { ViewContext } from '../facts/viewContext.ts';
 import { Label, Tag } from '../ds/index.ts';
 import { partTitle } from '../facts/fieldTitle.ts';
+import { askedHeadOf, headsItself } from '../facts/askedHead.ts';
+import { Asked } from './Asked.tsx';
 import { Asks } from './Asks.tsx';
 import { Budgets } from './Budgets.tsx';
 import { Changes } from './Changes.tsx';
@@ -136,6 +141,7 @@ const PARTS: { [K in ViewPart]: (drawn: Drawn<K>) => ReactNode } = {
   Budgets: ({ value, context }) => <Budgets context={context} value={value} />,
   Asks: ({ props, value, context }) => <Asks context={context} field={props.field} value={value} />,
   Files: FilesPart,
+  ChangedFiles: ({ context }) => <Files context={context} which="asked" />,
   Json: ({ props }) => <Json value={props.value} />,
 };
 
@@ -146,7 +152,7 @@ const INLINE: ReadonlySet<string> = new Set<ViewPart>(['Tag', 'Link', 'CopyId'])
 const WIDE: ReadonlySet<string> = new Set<ViewPart>(['Table', 'Rows', 'Json', 'Changes']);
 
 /** The parts that lay themselves out by the room they have, and so take the column's whole width. */
-const FLUID: ReadonlySet<string> = new Set<ViewPart>(['Files', 'Items']);
+const FLUID: ReadonlySet<string> = new Set<ViewPart>(['Files', 'ChangedFiles', 'Items']);
 
 /** The parts that hold others, each of which has a width of its own. */
 const HOLDERS: ReadonlySet<string> = new Set<ViewPart>(['Stack', 'Group']);
@@ -212,6 +218,10 @@ function drawnBy(node: View['elements'][string], output: ViewContext['data']['ou
   return node.children.length > 0 ? { type: 'Stack' as const, props: {} } : { type: 'Json' as const, props: { value } };
 }
 
+/** Whether a node is of files, the step's or those its gate asks a yes for, and there is none. */
+const lacksFiles = ({ type }: View['elements'][string], { data }: ViewContext) =>
+  (type === 'Files' && data.files.length === 0) || (type === 'ChangedFiles' && data.owed === null);
+
 /**
  * The node of `view` at the key `at`, and the nodes it holds, drawn; a dash while nothing was given; nothing where the view holds no such
  * node, or it is of the files and there is none.
@@ -235,7 +245,7 @@ export function ViewNode({
   named?: boolean;
 }) {
   const node = view.elements[at];
-  if (node === undefined || (node.type === 'Files' && context.data.files.length === 0)) return null;
+  if (node === undefined || lacksFiles(node, context)) return null;
   if (context.state === 'pending') return <Dash />;
   const { output } = context.data;
   const field = at.startsWith('field:') ? at.slice('field:'.length) : null;
@@ -254,9 +264,16 @@ export function ViewNode({
     </Part>
   );
   if (!held) return part;
+  const head = named ? null : askedHeadOf(type, 'field' in props && typeof props.field === 'string' ? props.field : '', context);
+  if (head !== null)
+    return (
+      <Asked of={type} head={head} context={context}>
+        {part}
+      </Asked>
+    );
   const box = boxOf(type);
   const drawn = box === null ? part : <div className={box}>{part}</div>;
-  if (field === null || named || WORDED.has(type)) return drawn;
+  if (field === null || named || WORDED.has(type) || headsItself(type, context)) return drawn;
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-2" data-view-field={field}>
       <Titled>{partTitle(field)}</Titled>

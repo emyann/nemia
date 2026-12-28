@@ -49,7 +49,7 @@
   "packages/agent-orchestrator/src/factory/put.verb.ts": 1,
   "packages/agent-orchestrator/src/factory/rules/rules.store.ts": 2,
   "packages/agent-orchestrator/src/factory/schedule/schedule.verb.ts": 2,
-  "packages/agent-orchestrator/src/factory/servers/servers.verb.ts": 2,
+  "packages/agent-orchestrator/src/factory/servers/servers.verb.ts": 1,
   "packages/agent-orchestrator/src/factory/servers/sign-in.verb.ts": 1,
   "packages/agent-orchestrator/src/factory/volume/volume.ts": 1,
   "packages/agent-orchestrator/src/factory/volume/volume.verb.ts": 5,

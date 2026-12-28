@@ -112,12 +112,16 @@ test('the metadata read finds an add and asks the engine nothing', async () => {
   assert.deepEqual(engine().mcpReads, []);
 });
 
-test('an add is not taken off the record: the refusal says to take it off the library, by its command', async () => {
+test('an add is not taken off the record: the refusal carries its way out, and one of a server recorded nowhere carries none', async () => {
   adds();
   stand();
   const e = engineOf(engine().layer);
   await assert.rejects(
     runWith(e, FACTORY_SERVER_RM.handler({ factory: factory(), server: 'github' })),
-    refusedAbout('NotFound', { kind: 'McpServer', name: 'github' }),
+    refusedAbout('NotFound', { kind: 'McpServer', name: 'github' }, ['Take it off the factory']),
+  );
+  await assert.rejects(
+    runWith(e, FACTORY_SERVER_RM.handler({ factory: factory(), server: 'nowhere' })),
+    refusedAbout('NotFound', { kind: 'McpServer', name: 'nowhere' }),
   );
 });

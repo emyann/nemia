@@ -957,7 +957,7 @@ describe('a step with an agent on the board: listed resolved, with its layers an
         res = await put('typeset', { steps: [{ ...again, spec: { ...again.spec, skills: ['apps/site:no-such'] } }] });
         const refused = await refusalOf(res);
         assert.equal(res.status, 422, JSON.stringify(refused));
-        assert.deepEqual(refused.shape, [['FieldValueInvalid', 'steps[compose].skills']]);
+        assert.deepEqual(refused.shape, [['FieldValueNotFound', 'steps[compose].skills']]);
         assert.deepEqual(refused.steps, ['compose']);
         assert.deepEqual(snapshot(dir), before, 'nothing written');
       } finally {

@@ -83,6 +83,9 @@ const stateOf = (it: Written) => [it.name, it.status, it.reason];
 /** What a write is about: its subject and its link. */
 const aboutOf = (it: Written) => [it.subject, it.link];
 
+/** Whether a sentence opens with the merge into the base and names no commit, which the program's own log says. */
+const saysMerged = (it: Written) => it.message.startsWith('Merged') && it.message.includes('into main') && !/[0-9a-f]{12}/.test(it.message);
+
 /** The conditions of a land step served True for its try: `turn` and `ci`, the two before `landed`. */
 const TURNED = { turn: { status: 'True' as const, message: 'the landing’s turn' }, ci: { status: 'True' as const, message: 'passed' } };
 
@@ -219,6 +222,8 @@ test('a head that lacks a base moved outside the derived paths is brought up and
   const merges = asked(r.calls, 'pr', 'merge');
   assert.equal(merges.length, 1);
   assert.equal(merges[0].argv[5], pushed, 'merged at the head ci judged, which holds the base');
+  assert.ok(saysMerged(landed) && landed.message.includes('#7') && landed.message.endsWith(PULL[1]), landed.message);
+  assert.ok(r.out.includes(pushed.slice(0, 12)), `the log names the head merged:\n${r.out}`);
 });
 
 /** `gh pr view`'s answers where the checks of the head say `rollup`: the title and body, then those checks. */
@@ -295,7 +300,8 @@ test('a run whose pull request a person merged by hand reads as landed, and noth
   const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([merged]) }]);
   const landed = only(r);
   assert.deepEqual(stateOf(landed), ['landed', 'True', 'Merged']);
-  assert.ok(landed.message.includes(oid.slice(0, 12)), `it names the merge commit:\n${landed.message}`);
+  assert.ok(saysMerged(landed) && landed.message.endsWith(PULL[1]), landed.message);
+  assert.ok(r.out.includes(oid.slice(0, 12)), `the log names the merge commit:\n${r.out}`);
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
 });
 
@@ -469,12 +475,14 @@ test('with no remote, the result is merged in the checkout once the local check 
   assert.deepEqual(parents(w.repo, head), [before, w.runs['r-1'].tip], 'a merge commit of the base and the result');
   assert.equal(gitIn(w.repo, 'log', '-1', '--format=%s', head).trim(), 'Add the thing', 'the subject is the brief’s first line');
   assert.equal(gitIn(w.repo, 'log', '-1', '--format=%b', head).trim(), '- work of r-1', 'the body is the result’s commit subjects');
-  assert.ok(landed.message.includes(head.slice(0, 12)));
+  assert.ok(saysMerged(landed), landed.message);
+  assert.ok(r.out.includes(head.slice(0, 12)), `the log names the merge commit:\n${r.out}`);
   assert.deepEqual(aboutOf(landed), [head.slice(0, 12), null], 'it is about the merge commit, which has no address');
   assert.equal(r.calls.length, 0, 'no gh');
   assert.deepEqual(stands(w.repo), { branch: 'main', head, clean: true, merging: false });
   const again = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true' });
   assert.deepEqual(stateOf(only(again)), ['landed', 'True', 'Merged'], 'a second pass reads it as landed, and merges nothing');
+  assert.ok(saysMerged(only(again)), only(again).message);
   assert.equal(gitIn(w.repo, 'rev-parse', 'main').trim(), head);
   commit(w.repo, { 'c.ts': 'export const c = 3;\n' }, 'another landing');
   const later = only(pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true' }));

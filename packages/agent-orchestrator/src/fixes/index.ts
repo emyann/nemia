@@ -15,6 +15,7 @@ export {
   joinFixes,
   labelCall,
   labelFixes,
+  libraryServerFixes,
   noCardFixes,
   noFactoryFixes,
   noHandedCardFixes,

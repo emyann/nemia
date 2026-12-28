@@ -19,8 +19,8 @@ export type ConditionRead = {
   readonly message: string | null;
 };
 
-/** What a tag's colour says: the wait goes on, it is met, it is refused, or nothing was written yet. */
-export type WaitTone = 'atWork' | 'good' | 'bad' | 'unwritten';
+/** What a tag's colour says: not decided yet (a wait, and no work of ours), met, refused, or nothing written yet. */
+export type WaitTone = 'undecided' | 'good' | 'bad' | 'unwritten';
 
 /**
  * A condition's line. `tag` and `tone` are null before the step is filed. `coded` is whether the tag is its writer's own code: where it is
@@ -37,7 +37,7 @@ export type WaitLine = {
 };
 
 /** The tone of each written status. */
-const TONE = { True: 'good', False: 'bad', Unknown: 'atWork' } as const;
+const TONE = { True: 'good', False: 'bad', Unknown: 'undecided' } as const;
 
 /** Whether nothing was written for the try: the step is not filed, or its condition has no status. */
 const unwritten = (c: ConditionRead | null) => c === null || c.status === null;
@@ -73,7 +73,7 @@ const waitLineOfSpec = spec<(name: string, condition: ConditionRead | null) => W
         c === null || c.status === null || c.reason !== null || (output.tag === c.status && !output.coded),
     },
     theToneIsTheStatus: {
-      description: 'The tone of a written condition is its status alone, whatever its code: good True, bad False, at work Unknown',
+      description: 'The tone of a written condition is its status alone, whatever its code: good True, bad False, undecided Unknown',
       condition: ({ input: [, c], output }) => c === null || c.status === null || output.tone === TONE[c.status],
     },
     whatItIsAboutIsTheWriters: {

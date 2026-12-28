@@ -214,3 +214,70 @@ const fileChangeSpec = spec<(before: string | undefined, after: string | undefin
   },
 });
 export type FileChangeOf = Implementation<typeof fileChangeSpec>;
+
+/** The longest a story holds its turn while its card is measured, in milliseconds. */
+const TURN_LONGEST = 450;
+
+/** How long, in milliseconds, a story that drew must change nothing and ask nothing before its turn may end early. */
+const TURN_QUIET = 100;
+
+/**
+ * A story's turn, while a card draws its stories one after another so that a layer or a read is counted to the story that caused it:
+ * the milliseconds since it was handed to React, those since the page last changed or asked for anything, whether its cell holds
+ * anything yet, and whether it shows a waiting state. The turn decides whose a layer or a read is; the cell is judged later, once the
+ * whole card has settled.
+ */
+export type Turn = { readonly elapsed: number; readonly quiet: number; readonly drawn: boolean; readonly waiting: boolean };
+
+const turnOverSpec = spec<(turn: Turn) => boolean>({
+  requires: ({ input: [turn] }) => turn.quiet >= 0 && turn.elapsed >= turn.quiet && Number.isFinite(turn.elapsed),
+  ensures: {
+    neverPastTheLongest: {
+      description: 'A turn that lasted the longest a turn may is over, whatever its story still does',
+      condition: ({ input: [turn], output }) => (turn.elapsed >= TURN_LONGEST ? output : true),
+    },
+    emptyCellHolds: {
+      description: 'A story that has drawn nothing yet holds its turn to the longest',
+      condition: ({ input: [turn], output }) => (turn.elapsed < TURN_LONGEST && !turn.drawn ? !output : true),
+    },
+    waitingCellHolds: {
+      description: 'A story that shows a waiting state holds its turn to the longest, so the read it waits on is counted as its own',
+      condition: ({ input: [turn], output }) => (turn.elapsed < TURN_LONGEST && turn.waiting ? !output : true),
+    },
+    changingCellHolds: {
+      description: 'A story whose page changed or asked too lately holds its turn',
+      condition: ({ input: [turn], output }) => (turn.elapsed < TURN_LONGEST && turn.quiet < TURN_QUIET ? !output : true),
+    },
+    quietCellEnds: {
+      description: 'A story that drew, waits on nothing and has been quiet long enough ends its turn',
+      condition: ({ input: [turn], output }) => (turn.drawn && !turn.waiting && turn.quiet >= TURN_QUIET ? output : true),
+    },
+  },
+});
+export type TurnOver = Implementation<typeof turnOverSpec>;
+
+/**
+ * A card's files as the first theme's page reported them: whether they are the board's, and the fate of each story, undefined where
+ * that page never reported.
+ */
+export type Reported = { readonly rooted: boolean; readonly fates: readonly StoryFate[] | undefined };
+
+/** Whether the artifact holds the card, so the other theme draws it too and its page is kept. */
+const holdsCardSpec = spec<(reported: Reported) => boolean>({
+  ensures: {
+    kitCardHeld: {
+      description: "A card of the kit, or the cover, is always held: only the board's stories are left out by a tag",
+      condition: ({ input: [reported], output }) => (reported.rooted ? true : output),
+    },
+    unreportedHeld: {
+      description: 'A card whose first page never reported is held, so a page that failed is not taken for one with nothing to draw',
+      condition: ({ input: [reported], output }) => (reported.fates === undefined ? output : true),
+    },
+    boardCardHeldExactly: {
+      description: 'A board story file that reported is a card exactly when it drew at least one story',
+      condition: ({ input: [reported], output }) =>
+        reported.rooted && reported.fates !== undefined ? output === reported.fates.includes('card') : true,
+    },
+  },
+});
+export type HoldsCard = Implementation<typeof holdsCardSpec>;

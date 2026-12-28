@@ -24,7 +24,7 @@ import { scratch } from 'test-kit/scratch';
 
 /** The two files the step must notice, each under one of `GENERATED`'s paths: the route tree, and a file of the generated theme. */
 const ROUTE_TREE = 'apps/web/src/routeTree.gen.ts';
-const THEME_FILE = 'apps/web/theme/theme.css';
+const THEME_FILE = 'packages/ui/theme/theme.css';
 
 /** A git repository holding both generated files committed, as a runner's checkout holds them after `actions/checkout`. */
 function checkout() {
@@ -81,7 +81,7 @@ test('the build job refuses a generated file whose committed bytes are not its g
   }
 
   const created = checkout();
-  fs.writeFileSync(path.join(created, 'apps/web/theme/theme-extra.css'), 'a file the generator writes and nobody committed\n');
+  fs.writeFileSync(path.join(created, 'packages/ui/theme/theme-extra.css'), 'a file the generator writes and nobody committed\n');
   const uncommitted = verdictOf(run, created);
   assert.equal(uncommitted.status, 1, `a generated file nobody committed is as stale as one whose bytes changed: ${uncommitted.said}`);
   assert.match(uncommitted.said, /theme-extra\.css/, `the step names the file the generator wrote: ${uncommitted.said}`);

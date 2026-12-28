@@ -1,9 +1,9 @@
 /**
- * The seam between a story and the page's bundle. A story's import of a module of the board (`apps/web/src`) or of the kit (`ui/ds`) resolves to that module's one
- * instance in the bundle (`window.Nemia.__m[<path>]`), never to a second copy: a context, a query key or a store read through two
- * copies would not meet. The shared packages resolve to their namespaces of `window.Nemia`, the kit's package name to the bundle
- * itself, and what a story takes from Storybook, Vitest and MSW to inert stand-ins, exported by the names the stories import, since a
- * bundled import is bound by name.
+ * The seam between a story and the page's bundle. A story's import of a module of the board (`apps/web/src`) or of the kit (`ui/ds`)
+ * resolves to that module's one instance in the bundle (`window.Nemia.__m[<path>]`), never to a second copy: a context, a query key or a
+ * store read through two copies would not meet. The shared packages resolve to their namespaces of `window.Nemia`, the kit's package name
+ * to the bundle itself, and what a story takes from Storybook, Vitest and MSW to inert stand-ins, exported by the names the stories
+ * import, since a bundled import is bound by name.
  */
 import fs from 'node:fs';
 import path from 'node:path';

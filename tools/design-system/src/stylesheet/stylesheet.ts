@@ -1,8 +1,8 @@
 /**
- * `components/bundle.css`: the board's stylesheet (`src/styles.css`, with the theme and the meanings `ui/styles.css` gives it), compiled by Tailwind over the code of
- * the design system, with three changes. The faces are declared by `@font-face` rules of their own at its end, each reaching its file
- * under `fonts/` by a relative address, in place of the fontsource sheets; the symbols' sheet is appended the same way; and dark answers
- * to the root's attribute as well as to the system, never to the system on a root that says light.
+ * `components/bundle.css`: the board's stylesheet (`src/styles.css`, with the theme and the meanings `ui/styles.css` gives it), compiled
+ * by Tailwind over the code of the design system, with three changes. The faces are declared by `@font-face` rules of their own at its
+ * end, each reaching its file under `fonts/` by a relative address, in place of the fontsource sheets; the symbols' sheet is appended the
+ * same way; and dark answers to the root's attribute as well as to the system, never to the system on a root that says light.
  */
 import fs from 'node:fs';
 import path from 'node:path';

@@ -268,8 +268,9 @@ const importedNames = (source: string) => {
 
 /**
  * Each name `file`'s source takes from a second component system: React Aria's components, or a part of shadcn's
- * `components/ui/`, each module by its canonical spelling (`@/components/ui/<part>` however the file spelled it), once each. None for a file outside the board, shadcn's own `ui/`, `ai-elements/` or the look, which may. It reads static and dynamic imports
- * and re-exports alone: a part reached through a barrel of the board's own escapes it, and none exists.
+ * `components/ui/`, each module by its canonical spelling (`@/components/ui/<part>` however the file spelled it), once each. None for a
+ * file outside the board, shadcn's own `ui/`, `ai-elements/` or the look, which may. It reads static and dynamic imports and re-exports
+ * alone: a part reached through a barrel of the board's own escapes it, and none exists.
  * @param file The file, from the workspace root.
  * @param source Its text.
  */

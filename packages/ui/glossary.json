@@ -1,0 +1,22 @@
+{
+  "context": "ui",
+  "title": "The kit and the theme",
+  "about": "`packages/ui` holds what every surface draws with: its words are what a part, a colour and the look are called, whatever page draws them.",
+  "paths": [
+    "packages/ui"
+  ],
+  "terms": [
+    {
+      "term": "Kit",
+      "meaning": "the design system's parts, Material Design 3 on React Aria, vendored whole and unchanged from their own repository in `packages/ui/src/ds`; a surface takes one from `ui/ds`. A part of Nemia's own is not the kit's: it is the look's, the board's `apps/web/src/components/look`."
+    },
+    {
+      "term": "Theme",
+      "meaning": "the colours, type, corners and motion the kit draws with, generated from `packages/ui/DESIGN.md` into `packages/ui/theme` by `npm run theme:generate -w ui`, never edited."
+    },
+    {
+      "term": "Meaning",
+      "meaning": "one of the four colours that say how a thing stands, which the kit has no role for, written beside the theme in `packages/ui/styles/meanings.css` in both schemes."
+    }
+  ]
+}

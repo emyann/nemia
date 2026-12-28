@@ -185,6 +185,12 @@ test("on the repository's own claims, a change reaches the jobs that read it and
       due: ['e2e', 'e2e-look', 'e2e-stories', 'build', 'test web', 'contracts rest'],
       not: ['contracts observe', 'contracts approval-refusal', 'test api'],
     },
+    {
+      file: 'packages/ui/src/ds/components/Button.tsx',
+      due: ['test ui', 'test web', 'e2e', 'e2e-look', 'e2e-stories', 'build', 'design-system'],
+      not: ['test cli', 'test agent-runtime', 'contracts observe'],
+    },
+    { file: 'packages/ui/theme/theme.css', due: ['test ui', 'e2e', 'build', 'test docs'], not: ['test api'] },
     { file: 'tools/release/release.ts', due: ['check', 'guards'], not: ['build', 'e2e', 'contracts rest'] },
     { file: 'tools/observe/render/seed.ts', due: ['check', 'test agent-orchestrator'], not: ['build', 'e2e'] },
     { file: 'apps/web/tsconfig.json', due: ['check', 'test web'], not: ['contracts observe'] },

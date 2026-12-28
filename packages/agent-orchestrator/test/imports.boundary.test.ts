@@ -1,13 +1,13 @@
 /**
- * The layers' import rules, held by lint (`docs/architecture.md`, "The rules"): the board imports no workspace package but the two below, no harness
- * SDK and no path into `packages/`; the client (`apps/cli`) imports none either, and nothing of the api, not even a type (a plant named
- * `type:<spec>` is written as a type-only re-export); the api imports the
- * orchestrator through `agent-orchestrator`, `/run`, `/workflow` and `/effect` alone, and never the runtime or a harness SDK; the
- * orchestrator imports no harness SDK; the runtime imports no layer above it. The objects (`packages/objects`) sit at the bottom beside
- * the runtime: the board, the client, the api and the orchestrator import them by their one entry, `objects`, and never a path into
- * them; the runtime never imports them; and they import `effect` and their own files alone, and a contract's type beside them. `ui`
- * (`packages/ui`), what several surfaces draw with, sits beside them: the board imports it by its entries, no other layer imports it, and
- * it imports the objects by their entry and no other workspace package.
+ * The layers' import rules, held by lint (`docs/architecture.md`, "The rules"): the board imports no workspace package but the two below,
+ * no harness SDK and no path into `packages/`; the client (`apps/cli`) imports none either, and nothing of the api, not even a type (a
+ * plant named `type:<spec>` is written as a type-only re-export); the api imports the orchestrator through `agent-orchestrator`, `/run`,
+ * `/workflow` and `/effect` alone, and never the runtime or a harness SDK; the orchestrator imports no harness SDK; the runtime imports
+ * no layer above it. The objects (`packages/objects`) sit at the bottom beside the runtime: the board, the client, the api and the
+ * orchestrator import them by their one entry, `objects`, and never a path into them; the runtime never imports them; and they import
+ * `effect` and their own files alone, and a contract's type beside them. `ui` (`packages/ui`), what several surfaces draw with, sits
+ * beside them: the board imports it by its entries, no other layer imports it, and it imports the objects by their entry and no other
+ * workspace package.
  *
  * `.oxlintrc.json` sets `no-restricted-imports` in one override block per layer, over its source alone. Oxlint accepts an option it does
  * not understand without a word, so these tests read the blocks out of the config, run oxlint with them on files planted in a scratch

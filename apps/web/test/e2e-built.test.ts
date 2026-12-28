@@ -1,6 +1,7 @@
 /**
  * When the e2e takes `dist/` as built (e2e/built.ts): only where its stamp is the fingerprint of the sources as they stand, which a
- * change to a file of the board, of `objects` or of `ui` moves and a change to a test does not, and never in CI. No browser, so `npm test` runs it.
+ * change to a file of the board, of `objects` or of `ui` moves and a change to a test does not, and never in CI. No browser, so `npm
+ * test` runs it.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

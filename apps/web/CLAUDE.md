@@ -1,7 +1,7 @@
 # apps/web — the board
 
-The board owns what a person sees and clicks. It reaches the api over HTTP alone: it imports no package, names no store path, and builds
-no command of its own — a command or a store folder it shows is text the api answered, or what `objects` derives from an act the api answered
+The board owns what a person sees and clicks. It reaches the api over HTTP alone: it imports no package of ours but `objects`
+and `ui`, names no store path, and builds no command of its own — a command or a store folder it shows is text the api answered, or what `objects` derives from an act the api answered
 (`actLine`, `actRequest`).
 
 The board is Vite, React, TanStack Router and Query, React Flow, Recharts 3 (pinned exactly, with the `react-is` of React 19, which the root's `overrides` pins for it), and shadcn's components on React Aria (`aria-nova`). Its node tests
@@ -9,9 +9,9 @@ The board is Vite, React, TanStack Router and Query, React Flow, Recharts 3 (pin
 
 Two component families draw from one palette. shadcn's is down to its alert (`src/components/ui/alert.tsx`), which waits on the kit's
 inline alert; it is retired, and no file gains an import of it, nor a control drawn by hand (`test/stories.test.ts`), and `test/destinations.ts` says where each
-of its parts moves. The design system kit (`src/components/ui/ds`, Material Design 3 on React Aria)
-is the board's one system, which it moves to a component at a time. The look is `DESIGN.md`,
-and `theme/` is what the kit's generator makes of it; `src/styles.css` imports the theme and writes the four meanings beside it, and
+of its parts moves. The design system kit (Material Design 3 on React Aria) is the board's one system, which it moves to a component at a time. It is
+`packages/ui`'s, imported as `ui/ds`, with the look's `DESIGN.md`, the theme generated from it and the four meanings beside it, which
+`src/styles.css` imports as `ui/styles.css`: read `packages/ui/CLAUDE.md` before you change one of them; and
 no file of the board names a colour of shadcn's (`test/shadcn-names.test.ts`).
 
 The traps of the board's tools — what Chromium, Playwright, React Flow, React Aria, the React Compiler, the e2e runner and the kit's
@@ -34,30 +34,20 @@ root.
 4. **Its CLI runs from `apps/web`**, or from the root with `-c apps/web`. Its rules know radix and base, not React Aria: on the board
    the reference is what `npx shadcn view <component> -c apps/web` prints, never what you remember: the board's pinned CLI's read
    of the registry's item for its style, which writes nothing, and the one form of the CLI a step that designs or reviews may run.
-5. **The project they speak of is `apps/web`**, not the repository's root: their `DESIGN.md`, `theme/` and `components.json` are the
-   ones there, and their `<kit>` is `apps/web/src/components/ui/ds`. From the root, `ds-spec`'s command is
-   `node apps/web/.claude/skills/ds-spec/md3.mjs <command>`, typed whole and alone, which a fenced step may run too. The kit ships
-   four skills: `ds-identity` (the look, `DESIGN.md` and the theme), `ds-build` (building with its parts), `ds-spec` (what Material says)
-   and `ds-update` (taking a release); no step is given the last two. A fenced step runs none of the commands
+5. **The kit's four skills are `packages/ui`'s** (`packages/ui/.claude/skills`), and the project they speak of is that folder: which one says
+   what, and the paths and commands each names, are `packages/ui/CLAUDE.md`, *The kit*. A fenced step runs none of the commands
    `ds-identity`, `ds-build` and `ds-update` name: it reads what they say and the files they point at.
-6. **For a part the kit ships, the reference is `ds-build` and the part's own file** under `apps/web/src/components/ui/ds/components`,
+6. **For a part the kit ships, the reference is `ds-build` and the part's own file** under `packages/ui/src/ds/components`,
    its doc comment first. `shadcn` stays the reference for the board's shadcn components (`apps/web/src/components/ui/*.tsx`) and for
    the CLI that installs either family.
 
 ## The design system kit
 
-- `src/components/ui/ds` and `.claude/skills/ds-{identity,build,spec,update}` are another repository's files, as its registry ships them (`@ds`
-  in `components.json`). The kit's `RELEASE.json` pins the skills with the kit: its version, and the digests of each skill file under
-  `project`, which `test/kit-skills.test.ts` holds the folder to, file for file.
-- `node src/components/ui/ds/changed.mjs`, from `apps/web`, says whether a kit file differs from the release's record (`RELEASE.json`):
-  exit 0 none does, 1 some do, 2 it cannot tell; run it before an update, since the update overwrites every file that differs. It
-  prints the update's command, which covers every item the board holds (`npx shadcn add @ds/ds --overwrite -y` while it holds no
-  adapter or preset): run it from `apps/web`, read `git diff`, regenerate the theme, and run the check again until nothing is left.
-  Since 0.4.0 the CLI writes nothing into `src/styles.css`, and the board imports no `bridge-shadcn.css`: it names shadcn's roles
-  itself. The message it prints, to import the kit's default theme, is not for us.
-- `theme/` is generated, never edited: change `DESIGN.md`, then `npm run theme:generate` from `apps/web` (the kit's generator, `npx tsx
-  src/components/ui/ds/tokens/generate-theme.mjs DESIGN.md --out theme`), and read the warnings in `theme/DESIGN.resolved.md`. CI's build
-  job runs it and `npm run build`, and refuses a `theme/` or a `src/routeTree.gen.ts` whose committed bytes are not what they write. A face the `DESIGN.md` names is loaded by
+- The kit, its skills, the theme and how each is changed are `packages/ui`'s (`packages/ui/CLAUDE.md`). The board writes no look of the
+  kit's here: a part is imported by `ui/ds` or `ui/ds/components/<Part>`, never by a path into the package.
+- The board imports no `bridge-shadcn.css`: it names shadcn's roles itself. CI's build job refuses a `src/routeTree.gen.ts` whose
+  committed bytes are not what `npm run build` writes.
+- A face the `packages/ui/DESIGN.md` names is loaded by
   `src/styles.css` from its npm package, under the exact family the package registers (`Michroma`, `Barlow`, `Chakra Petch`, `JetBrains Mono`),
   and given to the theme's hook (`--font-michroma`); the label face (`Archivo Variable`, `--font-label`) is the board's own.
   The symbols none of the five has are drawn from two faces served with them, declared under each family by
@@ -65,11 +55,9 @@ root.
   Noto Sans Math lacks. Each rule's `unicode-range` is its face's characters alone, one rule per face `styles.css` loads, its
   descriptors exact: a character the board adds that its faces lack joins every rule of the symbol face that has it, so no reader's
   system font draws it.
-- The kit's corners (`rounded-shape-*`) follow `DESIGN.md`; the board writes no radius but `rounded-sticker`, `rounded-face` and `rounded-full` on what is round by what it draws, each kept in `test/corners.test.ts`, which refuses any other.
+- The kit's corners (`rounded-shape-*`) follow `packages/ui/DESIGN.md`; the board writes no radius but `rounded-sticker`, `rounded-face` and `rounded-full` on what is round by what it draws, each kept in `test/corners.test.ts`, which refuses any other.
 - Classes merge through `cn` of `src/lib/utils.ts`, built from the kit's `twMergeConfig`.
 - A scroll bar is drawn by `src/styles.css` from `data-scroll-bar`, which `markScrolls` (`lib/useScrollMark.ts`) writes on what scrolls.
-- The CLI also raises packages the kit already accepts, and writes each with a caret: after an update put back every line of
-  `package.json` the release's notes do not name, and take the lockfile again with `npm install`.
 - `GrowTrigger` and `GrowSurface`, a button or a FAB that grows into a surface where it stands, come from the kit's door. The board's
   FAB and grown plate are recipes of the look's (`look/grow.recipe.ts`), cut by `corner-shape: bevel` and not by the look's clip, since the
   kit grows the surface from its button's computed corners, ground and shadow; no other file may write a `corner-shape`
@@ -83,7 +71,7 @@ root.
 Where a part lives, and whether it owes a story. Three rungs, each drawing with those below it (`rungOf`, `.storybook/ladder.ts`, proved
 by `contracts/story-ladder.contract.ts`):
 
-- **The kit**, `src/components/ui/ds`: the design system's own primitives. A generic part it lacks is asked for upstream.
+- **The kit**, `packages/ui/src/ds`: the design system's own primitives. A generic part it lacks is asked for upstream.
 - **The look**, `src/components/look`: Nemia's own parts, drawn from their props alone, which ask the api and the router nothing and name no
   workflow, step or agent. A feature's part that is so drawn and that three or more files, from two or more features, import belongs
   here: judged export by export, its stories and tests not counted. A part that only draws a link to a route asks the router nothing.
@@ -126,7 +114,7 @@ shape, where the kit's ground would fill the cut corner square, `CutTag` for a t
 with a cut corner, which takes off the border, ring and outline of what it holds and draws its own edge with `edge` (an outlined tag,
 a hairline) and its own focus ring in its cut, `CutBubble` for the agent's words in a cut bubble, `CutIconPress` for the kit's tonal
 icon button in a cut (a composer's send), `CutButton` for the filled cut button that is a link to a route and `CutPress` for the one that is pressed,
-`CutCue` for a cue in a small cut frame beside a face or in a header, `MeaningTag` for a tag in a meaning's colour at the kit Tag's metrics (a session at work, which the theme's ink `secondary` no longer says), `CutTextField`, `CutTextArea`, `CutSelect` and `CutComboBox` for a labelled text field, a text area, a select and a field that suggests, each in a cut (no raw `<input>`), `CutSearch` for the search bar (chips, suggestions, `/` to focus it), `SectionHead` for a section's head with its count tag, `MotionRoot`, `MovingGroup`, `Moving`, `useEmptied`, `PageFade` and `SlideAlong` for what comes and goes (`look/Moving.tsx`, the one file of the components that imports Motion: a card or row that comes or goes, a list's empty form drawn once the last has gone, a page's content rising in, or sliding along the frame's tabs, under a still frame, a view sliding in along the strip whose choice opened it; the rule is `DESIGN.md`, *Motion*), `travelFrom` and `Travelled` for a card that becomes the head of the run it started (`data-travels` names the card, `look/Travelled.tsx`), `useArrivals` for whether a key has newly come to a list that waits on the person, which the caller writes as `data-arrives` on what wears `data-wait-edge` or `data-wait-ring` (`look/arriving.css`), `FloatingAction` for a page's one main action, a FAB that floats over its column, drawn from anywhere in the page into the floating layer the root route puts at the column's foot (`FloatingColumn`; `DESIGN.md`, *The floating layer*), `CutField` for a box that holds a field, whose edge lights round its cut when the focus is in it, which keeps what it holds inside its diagonals and sets a control given as `end` in from its cut; `Plate` for a section's heading and `PageName` for
+`CutCue` for a cue in a small cut frame beside a face or in a header, `MeaningTag` for a tag in a meaning's colour at the kit Tag's metrics (a session at work, which the theme's ink `secondary` no longer says), `CutTextField`, `CutTextArea`, `CutSelect` and `CutComboBox` for a labelled text field, a text area, a select and a field that suggests, each in a cut (no raw `<input>`), `CutSearch` for the search bar (chips, suggestions, `/` to focus it), `SectionHead` for a section's head with its count tag, `MotionRoot`, `MovingGroup`, `Moving`, `useEmptied`, `PageFade` and `SlideAlong` for what comes and goes (`look/Moving.tsx`, the one file of the components that imports Motion: a card or row that comes or goes, a list's empty form drawn once the last has gone, a page's content rising in, or sliding along the frame's tabs, under a still frame, a view sliding in along the strip whose choice opened it; the rule is `packages/ui/DESIGN.md`, *Motion*), `travelFrom` and `Travelled` for a card that becomes the head of the run it started (`data-travels` names the card, `look/Travelled.tsx`), `useArrivals` for whether a key has newly come to a list that waits on the person, which the caller writes as `data-arrives` on what wears `data-wait-edge` or `data-wait-ring` (`look/arriving.css`), `FloatingAction` for a page's one main action, a FAB that floats over its column, drawn from anywhere in the page into the floating layer the root route puts at the column's foot (`FloatingColumn`; `packages/ui/DESIGN.md`, *The floating layer*), `CutField` for a box that holds a field, whose edge lights round its cut when the focus is in it, which keeps what it holds inside its diagonals and sets a control given as `end` in from its cut; `Plate` for a section's heading and `PageName` for
 a page's name; `Sticker` for a tile that carries a number and `StatTile` for one over its breakdown; `BreakdownRows` for a breakdown's rows and
 `BreakdownPreview` for one hung off a focusable trigger of your own; `GraphMark` for any small graph, a workflow's shape alone or a run of it painted by its marks, at `xs`, `s` and `m`: at `m` each lane says its route's word or the field it hands on, with the count of a list on a run, and a node that acts on a list says under its name what it made; at `s` and `xs` that count is a figure at the node's upper right; a join, two chevrons pointing back, says how many of its parts are done, under its name at `m` with the first part that needs the person linked and a bar for each part on the lane before it, and as `3/5` at `s` and `xs` (`JoinMark.tsx`, whose `JoinCount` and `PartNeeds` say the same anywhere else; what is said of a part is `lib/joinSays.ts`, proved by `contracts/join-says.contract.ts`); and a node whose list was empty is drawn off (what is said is `lib/laneSays.ts`, proved by `contracts/lane-says.contract.ts`, and `lib/sentWords.ts`) (a workflow's takes `starts`, a bolt or a clock at its left, `named`, each step's agent under its name at `m`, and `wrap`, a press that opens the step: `pressStep`; a run's takes `picked`, the step whose handoffs are drawn as arcs with a packet chip each, whose rule is `handoffsOf`, `lib/handoffs.ts`: three of its laws proved by `contracts/hand-offs.contract.ts`, four tested by `test/handoffs.test.ts` (`handoffsTestedSpec`), and `fit`, to draw at the largest of m, s and xs its box holds; `MarkOutline` is one node's outline alone, for a table or a legend); `MarkLegend` for the legend of those marks behind an (i);
 `Run` for a run at any of its five sizes, from its mark in a sentence to its opened panel (`RunMeta`, `RunClock` and
@@ -137,7 +125,7 @@ as a link, the whole message on demand, and the command that writes it by hand w
 for what a page or a part draws while its first read is out, the kit's `SkeletonGroup` named by the line it replaces around the kit's
 `Skeleton`s in the shape of what is coming, held back a moment so a fast read draws nothing (`reading.css`), and `ReadingLines` for its
 lines of text; `Rereading` around content already shown while it is read again, which keeps its ink under a `ProgressLine`, the thin line in
-ink that the root route also draws over the page while the next one is read (`DESIGN.md`, *Waits*, says which wait takes which part);
+ink that the root route also draws over the page while the next one is read (`packages/ui/DESIGN.md`, *Waits*, says which wait takes which part);
 `Pending` for a wait still out drawn small, the one file that sets the glyph of every wait, in the ink of what holds it: a tag's glyph while
 a fix or an upgrade is at work, or, through `CutPress`, `CutIconPress`, `PendingButton` (the kit's `Button`, in any variant) and `PendingIconButton` (its `IconButton`), a button's
 while its press is out: each takes `pending`, refuses a second press by the pointer, the keyboard and its form, and keeps its look and the
@@ -159,7 +147,7 @@ not made yet, as an answer the person still owes);
 firm as its level; either group `layout="row"`, side by side once each tile has its 14rem and stacked under it, or `"column"`, always
 stacked; a question's option takes its `letter`, and a tile a `note` after its title);
 `StillTile` for an option only read, framed where it was `chosen` (which of the two a choice takes, and the tile's look, are
-`DESIGN.md`, *Choices*; the two that are pressed draw what `StillTile.tsx` draws);
+`packages/ui/DESIGN.md`, *Choices*; the two that are pressed draw what `StillTile.tsx` draws);
 `RollingCount` for any count that changes, which rolls once, and `CountBadge` for one on the kit's badge;
 `FileView` for any file a page holds, the app's one file reader, handed one `content` in the form the file opens as (`fileFormOf`,
 `lib/fileForms.ts`, proved by `contracts/file-form.contract.ts`: a picture the api serves as itself is previewed, a file whose bytes
@@ -199,7 +187,7 @@ it names no workflow, and the check is its caller's;
 `Sparkline` and `CompareBars` for a series (a number card's two weeks, the window before in grey; bars now against the window before, a
 dashed tick for it), `SplitBar` for one bar split by its parts, `RuleBar` for a figure on a 6 px track with a tick, and `RangeBar` for a
 median to the slowest tenth on a fixed axis: the charts of the Stats boards (an amount against its cap is `LimitBar`'s, never
-`RuleBar`'s), in two inks and no hue (`DESIGN.md`, *A chart's two inks*), drawing nothing that moves, from the figures and words their
+`RuleBar`'s), in two inks and no hue (`packages/ui/DESIGN.md`, *A chart's two inks*), drawing nothing that moves, from the figures and words their
 caller hands them (`look/Chart.tsx`, the one file of `src` that imports Recharts, whose series each set `isAnimationActive={false}`;
 `SplitBar`, `RuleBar` and `RangeBar` are plain CSS, the first by flex and the other two at percent widths, so a table's row carries no
 chart; `RuleBar` and `RangeBar` place a figure by `shareOf` and `spanOf`, in whole thousandths of the axis, and `Sparkline` a day by
@@ -207,7 +195,7 @@ chart; `RuleBar` and `RangeBar` place a figure by `shareOf` and `spanOf`, in who
 own, cents or milliseconds);
 `RankTag` for a value of a scale of two to four levels, a cut tag on the ladder of four rungs, `Level` for one of a longer or varying
 scale, flat pips before its word (`rungOf` and `levelOf`, `lib/rank.ts`, which holds the fixed scales and their direction, proved by
-`contracts/rank.contract.ts`; `DESIGN.md`, *A rank*; an effort or a permission mode is drawn by `agent/RankWord.tsx`, which reads its
+`contracts/rank.contract.ts`; `packages/ui/DESIGN.md`, *A rank*; an effort or a permission mode is drawn by `agent/RankWord.tsx`, which reads its
 scale from the key form and the models and draws `Level`, so no page works one out, and a story that draws it holds `scales` or `Scaled`
 of `.storybook/scales.tsx`), and `LimitBar` for an amount against its limit, a step's spend and memory, its tick at four fifths and room
 past it (`limitFillOf`, `lib/limitBar.ts`, proved by `contracts/limit-bar.contract.ts` for whole figures: dollars go in as millionths,
@@ -223,7 +211,7 @@ what an agent did, a line a step (`TraceLine`, with `TraceIcon`, `TraceTitle` an
 `TraceCollapsibleTrigger` and `TraceCollapsibleContent`, for a step that opens), and `Marker` for a quiet line across a conversation, and `DiffLines` for a diff (green for what was added, rose for what was removed, the words that
 changed inside a line on a stronger band, the mark in a column of its own, both line numbers, lines that wrap; its rows are `DiffRow`s, from
 `lib/diffRows.ts` for a file's unified diff and `fieldChanges` of `objects` for a proposal's fields), with `DiffCount` for its `+n −n` and
-`DiffBar` for its bar and `DiffSquares` for its five squares (`squaresOf`, `lib/diffSquares.ts`, proved by `contracts/diff-squares.contract.ts`); `FenceCount` for a fence's rules counted, a check and the allowed in green, a ban and the denied in rose, and `FigureMove` for a measure's move, its arrow and words green or rose by the way that is good for the figure (`good`), ink when neither (`DESIGN.md`, *For and against*); `ObjectChip` for one object a proposal touches (its kind's glyph, name, counts and squares, NEW or REMOVED, WIDENS yellow while the proposal waits and grey after, NARROWS), `WidensMark` for that WIDENS mark on its own (the chip, the proposal's page and its chat draw this one), `OutcomeTag` for a proposal's phase as a cut tag (applied ✓ in sage, declined ✕ in a hairline outline, failed ! in the failure hue), `CutTag`'s `edge` for a tag with no ground, its line along its whole cut: `"solid"` and `"dashed"` for a rank's two lowest rungs (`RankTag`), `MeaningTag`'s `ink` form for ink with no ground, and the `step` glyph;
+`DiffBar` for its bar and `DiffSquares` for its five squares (`squaresOf`, `lib/diffSquares.ts`, proved by `contracts/diff-squares.contract.ts`); `FenceCount` for a fence's rules counted, a check and the allowed in green, a ban and the denied in rose, and `FigureMove` for a measure's move, its arrow and words green or rose by the way that is good for the figure (`good`), ink when neither (`packages/ui/DESIGN.md`, *For and against*); `ObjectChip` for one object a proposal touches (its kind's glyph, name, counts and squares, NEW or REMOVED, WIDENS yellow while the proposal waits and grey after, NARROWS), `WidensMark` for that WIDENS mark on its own (the chip, the proposal's page and its chat draw this one), `OutcomeTag` for a proposal's phase as a cut tag (applied ✓ in sage, declined ✕ in a hairline outline, failed ! in the failure hue), `CutTag`'s `edge` for a tag with no ground, its line along its whole cut: `"solid"` and `"dashed"` for a rank's two lowest rungs (`RankTag`), `MeaningTag`'s `ink` form for ink with no ground, and the `step` glyph;
 `ReadTrouble` for the line that says why a read failed, `Unread` for a side panel's body while its run is read or could not be,
 `RunGone` in place of a run the store no longer has, and `Refusal` for the api's refusal of an ask, in its words (one with ways out is
 `RefusalBox`'s, below);
@@ -236,7 +224,7 @@ for a way to one view of a step, a link or a press by the `ChipWay` it is handed
 `FrameGrid` for the one grid every page's column lays out on, `Pane` for a part of a tab under a small heading, with `Note` for its quiet
 line, `Facts` for labels and their values, a row each, and `Fold` for a line that opens to what it holds, drawn only while open;
 `Form` for a form of labelled fields, on React Aria's: its fields, what the last send was refused for, then its one action, in that order
-(`DESIGN.md`, *How a form is laid out*); with no `action` it draws no press and sends nothing, for fields that write as they are typed. In it
+(`packages/ui/DESIGN.md`, *How a form is laid out*); with no `action` it draws no press and sends nothing, for fields that write as they are typed. In it
 `FormFields` for a grid of up to three columns by the form's own room, `FormSection` for a part under its legend, and `FormField` for a text
 field, a line or a growing `area`, with its hint. React Aria hands a form's props to any form under it, through a dialog too, so a
 dialog with a form of its own is opened from outside a `Form`, and its `refusal` never holds a `RefusalBox` (below);
@@ -343,7 +331,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   given no args, each name a file takes from shadcn's `components/ui/*` or React Aria outside the kit and the look
   (`<file>#<module>:<name>`), each control a file draws by hand (a raw `<button>`, `<input>`, `<select>` or `<textarea>`, or an
   import of `lib/classes.ts`'s control strings, `handDrawn`; an input whose literal `type` is `checkbox` or `radio` is keyed by it, the kit
-  drawing each with its own part), and the `todo` stories. `test/rulebook.test.ts` holds the rules of `DESIGN.md` the pages do not
+  drawing each with its own part), and the `todo` stories. `test/rulebook.test.ts` holds the rules of `packages/ui/DESIGN.md` the pages do not
   yet obey to four more lists of the same baseline: a kit accent role the board's parts write (`accentRole`), a `money` class or variable,
   which no cost writes any more (`money`, kept empty so the word cannot come back), a raw type class where the kit's primitive belongs (`rawType`) and a surface role of the kit's (`kitSurface`, kept empty as `money` is). `test/few-words.test.ts` holds each text of `src` to its place's length (`lengthVerdict` in `test/text.ts`, proved by
   `contracts/text-length.contract.ts`) against the `longText` list, with `KEPT` for a long text that stays, each with why. A
@@ -352,7 +340,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   `src/components` and `src/routes` their routes' imports reach (`READ_PAGES`, walked by `test/reach.ts`, the walk the stories'
   hand-over shares), holds no raw type class at all, listed or not; the walk stops at the files that open a view of their own over the
   page (`OVER`, each with why: `run/RunMenu.tsx`, `run/ApproveModal.tsx`), whose dialogs and popovers keep their type for a later card.
-  `expectTwoDeep` (`test/e2e/checks.ts`), asserted by those four pages' e2e files, refuses a text three boxes deep (`DESIGN.md`: a view is
+  `expectTwoDeep` (`test/e2e/checks.ts`), asserted by those four pages' e2e files, refuses a text three boxes deep (`packages/ui/DESIGN.md`: a view is
   two boxes deep at most), naming each and the boxes it sits in. The
   baseline is a folder, `test/baseline/<list>/<path under src>.txt`, a file per list and source file holding that file's entries one a line (`shardOf`,
   `test/baseline.ts`, proved by `contracts/baseline-shard.contract.ts`), so that a cut deletes a file and two runs' cuts never meet in one
@@ -527,17 +515,17 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   imports. Unexport a name used only in its own file, delete one used nowhere; the vendored folders, stories, `main.tsx`,
   `routeTree.gen.ts`, a route's `Route` and the look's door are exempt.
 - A colour says one thing, one of four meanings: `yours` (waits on a person), `alive`, `rest` (grey, and sage for done) and `failure`.
-  `src/styles.css` writes each beside the theme, light at its root and dark under the media query (`--meaning-*`, `bg-yours`), at the
-  values of `DESIGN.md`'s table, which `test/meanings.test.ts` holds, with contrast; `failure` is Material's error. A cost is no meaning:
+  `packages/ui/styles/meanings.css` writes each beside the theme, light at its root and dark under the media query (`--meaning-*`, `bg-yours`), at the
+  values of `packages/ui/DESIGN.md`'s table, which `test/meanings.test.ts` holds, with contrast; `failure` is Material's error. A cost is no meaning:
   it is drawn in ink, `failure` past its budget, and its sticker takes the look's `ink` tone (`Sticker`'s `hue: 'ink'`), the Control rung
   under plain ink. `lib/meaning.ts` holds the drawn forms, each class a whole literal, and a tag in one is the look's `MeaningTag`. The two
   tints of for and against, green for and rose against (`--diff-*`, `bg-diff-added`), are no meaning: grounds under ink and the ink of a
   count, on a diff, a fence's rules and a measure's move judged by what it means for a person, never its direction, written beside the
-  meanings at `DESIGN.md`'s table (*For and against*), held by `test/meanings.test.ts` with contrast, and drawn only by the look's `Diff`
+  meanings at `packages/ui/DESIGN.md`'s table (*For and against*), held by `test/meanings.test.ts` with contrast, and drawn only by the look's `Diff`
   part (`DiffLines`, `DiffCount`, `DiffBar`, `DiffSquares`) and its `ForAgainst` part (`FenceCount`, `FigureMove`): `test/palette.test.ts` keeps each raw colour with its reason, refuses a third
   hue, and refuses a tint named in any other file.
 - A view, the page and each thing that opens over it, holds at most one filled action, the look's `CutPress` or `CutButton`, or the page's FAB; every
-  other action is the kit's outlined button, and a text action is the look's `TextLink` (`DESIGN.md`, *Ink and the one action*). A
+  other action is the kit's outlined button, and a text action is the look's `TextLink` (`packages/ui/DESIGN.md`, *Ink and the one action*). A
   button of the kit's drawn filled, as words alone or in a variant it cannot read is refused where it is written, with no
   baseline (`buttonForms`, `test/stories.ts`, held by `test/one-action.test.ts`), and a story whose view holds two filled actions
   fails after it is drawn, its play's dialogs open (`overFilled` and `filledViews`, `.storybook/filled.ts`, proved by
@@ -855,7 +843,7 @@ e2e page*.
   the root route and every story's stage hold. `ChoiceGroup` alone gives its own, `choiceRecipe` (`look/choice.recipe.ts`), to its buttons
   by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`) and every switch (`look/switch.recipe.ts`), turns a fold's chevron by its own fold alone (the kit's turns by any open fold around it), and holds a table's and a grid list's rows
   still, since the kit travels them to another order; a tree's rows travel, and a level that closes keeps them, `inert`, for 200 ms.
-- The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is the kit's own value: `DESIGN.md`'s reference block
+- The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is the kit's own value: `packages/ui/DESIGN.md`'s reference block
   does not write it, and `test/motion.test.ts` refuses any other curve of the theme that overshoots. On the board only a `ChipGroup`'s
   chips making room show it: every corner is 0, so a button's corners have nowhere to go, and the switch's handle is not drawn.
 - A kit `Row` given to `Moving` takes `render` with a plain `tr` (`InboxRow`): the kit's own row is a Motion element too, and two on one

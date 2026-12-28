@@ -3,9 +3,9 @@
  * that fixes a page's assertions and runs its pages over and over built the same app each time, sixteen seconds a run.
  *
  * What a build reads is fingerprinted (`inputsOf`): every file of the board but its tests, its pictures and what a build writes, every
- * file of `objects` and `ui` (which the board imports by their entries, as source) but their tests, and the lockfile, each by its path, size and time of change. A
- * build leaves that fingerprint in `dist/` (`stamp`), which vite empties before it builds, so a stamp is always of the build beside it.
- * `current` reads it back. Under `CI` nothing is current: nothing a shard decides is read from a cache.
+ * file of `objects` and `ui` (which the board imports by their entries, as source) but their tests, and the lockfile, each by its path,
+ * size and time of change. A build leaves that fingerprint in `dist/` (`stamp`), which vite empties before it builds, so a stamp is
+ * always of the build beside it. `current` reads it back. Under `CI` nothing is current: nothing a shard decides is read from a cache.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';

@@ -176,7 +176,9 @@ const reachesTests = (file: string, mod: string) =>
 /** The objects' package, which the board imports by its entry alone: spelled once, so no plant names a path of it. */
 const OBJECTS = 'objects';
 
-/** What the board imports of `ui`, the package of the kit and the theme: its entries, the stylesheet's being the stylesheet's own to name. */
+/**
+ * What the board imports of `ui`, the package of the kit and the theme: its entries, the stylesheet's being the stylesheet's own to name.
+ */
 const UI_ENTRY = /^ui\/ds(?:\/(?:utils|icons|components\/[^/]+))?$/;
 
 /**

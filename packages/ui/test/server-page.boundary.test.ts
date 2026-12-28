@@ -67,6 +67,7 @@ async function serverPage(source: string) {
 type Met = Set<string>;
 
 /** `node` with each server part run, and each reference put back as the client's own part, which the browser would load. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- recursive: its own type cannot be inferred
 async function drawn(node: ReactNode, met: Met): Promise<ReactNode> {
   if (Array.isArray(node)) {
     const children = await Promise.all(node.map((child: ReactNode) => drawn(child, met)));
@@ -86,7 +87,7 @@ async function drawn(node: ReactNode, met: Met): Promise<ReactNode> {
   if (!isReference(type)) return typeof type === 'string' ? cloneElement(node, given) : createElement(type, given);
   met.add(type.client.file);
   const client = (await import(path.join(home, type.client.file))) as Record<string, ComponentType<typeof given>>;
-  return createElement(client[type.client.name]!, given);
+  return createElement(client[type.client.name], given);
 }
 
 test('a server page draws a title, a card, a badge and an empty state, only their views left to the client', async () => {

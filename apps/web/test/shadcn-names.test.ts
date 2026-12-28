@@ -4,8 +4,9 @@
  * side, variant or alpha: `text-muted-foreground`, `hover:bg-accent`, `border-b-border`, `bg-card/50`), reads or declares one as a
  * variable (`var(--card)`, `--muted:`, the bare `var(--background)` and `--primary`), and `src/styles.css` declares no Tailwind colour
  * of one (`--color-muted:`) nor of Material's secondary family, which the kit's theme alone declares. `ring` is the kit's own,
- * Material's focus indicator, which the theme (`packages/ui/theme/theme.v4.css`) declares from `secondary` and the kit's `focusRing` reads: the
- * board draws its focus with it, as DESIGN.md's focus line asks, and declares no variable of that name itself. It takes no exception.
+ * Material's focus indicator, which the theme (`packages/ui/theme/theme.v4.css`) declares from `secondary` and the kit's `focusRing`
+ * reads: the board draws its focus with it, as DESIGN.md's focus line asks, and declares no variable of that name itself. It takes no
+ * exception.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

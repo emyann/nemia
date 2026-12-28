@@ -59,8 +59,8 @@ const valueOf = (value: string, roles: Record<string, string>) => {
 };
 
 /**
- * The look's meanings as the board writes them beside the theme (`packages/ui/styles/meanings.css`), each role it writes with its value in both schemes,
- * then its further names; refused for a meaning the stylesheet does not write.
+ * The look's meanings as the board writes them beside the theme (`packages/ui/styles/meanings.css`), each role it writes with its value
+ * in both schemes, then its further names; refused for a meaning the stylesheet does not write.
  */
 const meaningTokens = (light: Record<string, string>, dark: Record<string, string>) => {
   const css = fs.readFileSync(path.join(UI, 'styles', 'meanings.css'), 'utf8');

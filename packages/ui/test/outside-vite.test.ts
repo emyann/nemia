@@ -24,12 +24,15 @@ import {
   type Node,
 } from 'tsrs/ast';
 import { parsed } from 'test-kit/compiler';
-import { importsIn } from 'test-kit/imports';
+import { importsIn, withoutComments } from 'test-kit/imports';
 
 const home = path.resolve(import.meta.dirname, '..');
 
 /** Modules that only the board, or an app with its router and its api, gives. */
-const APP_ONLY = /^(?:@tanstack\/|react-router|next\/|wouter|swr|objects(?:\/|$)|@\/)/;
+const APP_ONLY = /^(?:@tanstack\/|react-router|next\/|wouter|swr|@\/)/;
+
+/** The api's one client, taken from the objects' entry, whose shapes and words a part may import. */
+const API_CLIENT = /\bimport\s*\{[^}]*\bapiClient\b[^}]*\}\s*from\s*['"]objects['"]/;
 
 const isFunction = (node: Node | undefined) => node !== undefined && (isArrowFunction(node) || isFunctionExpression(node));
 
@@ -39,6 +42,7 @@ function breaks(file: string, text: string) {
   const out = importsIn(text)
     .filter(({ spec }) => APP_ONLY.test(spec))
     .map(({ spec }) => `imports ${spec}`);
+  if (API_CLIENT.test(withoutComments(text))) out.push("imports the api's client");
   const first = source.statements[0];
   const client =
     first !== undefined && isExpressionStatement(first) && isStringLiteral(first.expression) && first.expression.text === 'use client';
@@ -70,6 +74,7 @@ test('REFUSED: a router, a query client, the api, import.meta and @/, with or wi
   assert.equal(client("import { Link } from '@tanstack/react-router';"), 1, 'a router');
   assert.equal(client("import { useQuery } from '@tanstack/react-query';"), 1, 'a query client');
   assert.equal(client("import { apiClient } from 'objects';"), 1, "the api's client");
+  assert.equal(client("import type { Run } from 'objects';"), 0, 'a shape the api serves');
   assert.equal(client('const dev = import.meta.env.DEV;'), 1, 'import.meta');
   assert.equal(client("import { cn } from '@/lib/utils';"), 1, "the board's alias");
 });

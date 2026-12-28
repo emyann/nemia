@@ -1,7 +1,7 @@
 /**
- * The board's colours on the docs. The board's theme is generated from `packages/ui/DESIGN.md` into `packages/ui/theme/theme.css`; this reads
- * it as text at build, so the docs take the board's palette as it is and hold no copy of it. The board follows the system's scheme; the
- * docs let a reader choose, so each scheme goes under Starlight's theme.
+ * The board's colours on the docs. The board's theme is generated from `packages/ui/DESIGN.md` into `packages/ui/theme/theme.css`; this
+ * reads it as text at build, so the docs take the board's palette as it is and hold no copy of it. The board follows the system's scheme;
+ * the docs let a reader choose, so each scheme goes under Starlight's theme.
  */
 import fs from 'node:fs';
 import path from 'node:path';

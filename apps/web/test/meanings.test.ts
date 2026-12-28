@@ -4,10 +4,9 @@
  * Material's roles and no colour of the board's own: this holds them to the rulebook. Each meaning's colour, its ink, its container and
  * the container's ink equal the table of `DESIGN.md` (*The four meanings*) in the light scheme, written at the stylesheet's root, and in
  * the dark one, written under `prefers-color-scheme: dark`; `failure` may be Material's error, read through the theme
- * (`packages/ui/theme/theme.css`), within the rounding of the `hsl()` the generator writes. The names are the four meanings' roles and rest's tint
- * `sage`: a cost is no meaning, and drawn in ink. Each ink reads at 4.5:1 on
- * its fill, and each meaning's colour, as the ink of a word on a neutral surface, on every rung of the ladder, in both schemes. Needs
- * no browser: both files are read as text.
+ * (`packages/ui/theme/theme.css`), within the rounding of the `hsl()` the generator writes. The names are the four meanings' roles and
+ * rest's tint `sage`: a cost is no meaning, and drawn in ink. Each ink reads at 4.5:1 on its fill, and each meaning's colour, as the ink
+ * of a word on a neutral surface, on every rung of the ladder, in both schemes. Needs no browser: both files are read as text.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

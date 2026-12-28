@@ -95,9 +95,13 @@ export const Hairline: StoryObj<typeof CutTag> = {
   render: (args) => (
     <div style={ON_CARD}>
       <CutTag {...args}>
-        <span className="inline-flex items-center px-2 py-0.5 text-label-small text-on-surface-variant uppercase ring-1 ring-outline-variant ring-inset">
+        <Label
+          component="span"
+          size="small"
+          className="inline-flex items-center px-2 py-0.5 text-on-surface-variant uppercase ring-1 ring-outline-variant ring-inset"
+        >
           Not connected
-        </span>
+        </Label>
       </CutTag>
     </div>
   ),

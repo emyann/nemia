@@ -213,19 +213,17 @@ export function checkedTree(tree: TemplateTree, packageSkills: readonly string[]
  * @param addOns Each add-on's tree as read, in the order the factory lists them, with where it is kept (a shared workflow's source is
  * matched against it).
  * @param nemia This Nemia's version, which an add-on's `needs` are read against.
- * @param packageSkills Nemia's own skills, the place's and the builtin ones, a template may name.
- * @param lists The models each harness lists, as the store recorded them; none where undefined.
+ * @param check Checks a tree by itself (`checkedTree`): the template's, each add-on's and the assembled one.
  */
 export function assembledTree(
   template: TemplateTree & { source?: string },
   addOns: readonly (TemplateTree & { source?: string })[],
   nemia: string,
-  packageSkills: readonly string[],
-  lists?: ModelLists,
+  check: (tree: TemplateTree) => CheckedTemplate,
 ) {
-  const checked = checkedTree(template, packageSkills, lists);
+  const checked = check(template);
   const own = addOns.map((addOn) => {
-    const read = checkedTree(addOn, packageSkills, lists);
+    const read = check(addOn);
     const kind = isAddOn(read.folder) ? [] : [{ file: 'nemia.yaml', message: 'is no add-on: its kind is AddOn.' }];
     return { ...read, problems: [...kind, ...read.problems], ...(addOn.source !== undefined && { source: addOn.source }) };
   });
@@ -249,7 +247,7 @@ export function assembledTree(
     });
     return { ...checked, problems } satisfies CheckedTemplate;
   }
-  return checkedTree(folderTreeOf(template.name, [...files]), packageSkills, lists) satisfies CheckedTemplate;
+  return check(folderTreeOf(template.name, [...files])) satisfies CheckedTemplate;
 }
 
 /**
@@ -263,21 +261,19 @@ export type OpenTemplate = CheckedTemplate & {
 };
 
 /**
- * The tree read from `source`, checked (`checkedTree`), each of its files then read off the tree. Refused: a file asked for that is no
+ * The tree read from `source` and checked (`checkedTree`), each of its files then read off the tree. Refused: a file asked for that is no
  * file of the template (Invalid), so a `{path}` cannot reach out. Pure.
  * @param source The template's place the tree was read from.
- * @param tree The template's tree as read.
- * @param packageSkills Nemia's own skills, the place's and the builtin ones, a template may name.
+ * @param checked The template's tree, checked.
  */
-export function openedTree(source: string, tree: TemplateTree, packageSkills: readonly string[]) {
-  const checked = checkedTree(tree, packageSkills);
+export function openedTree(source: string, checked: CheckedTemplate) {
   const byPath = new Map(checked.files.map((f) => [f.path, f]));
   const file = (at: string) => {
     const found = byPath.get(at);
     if (found === undefined)
       throw new Invalid({
         message: `${at} is no file of the template ${source}: name a file of the template, by its path in it.`,
-        details: { kind: 'Template', name: tree.name, causes: [{ reason: 'FieldValueNotFound', field: `files[${at}]` }] },
+        details: { kind: 'Template', name: checked.name, causes: [{ reason: 'FieldValueNotFound', field: `files[${at}]` }] },
       });
     return found;
   };

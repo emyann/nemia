@@ -18,7 +18,7 @@ import { writerText as textOf } from '../yours/yours.ts';
 import { TemplateDoor, templatePlace } from './door/templates.store.ts';
 import { sourceGiven } from './door/templates.ts';
 import { isAddOn } from './index.ts';
-import { unloadedWorkflows } from '../factory/applied/applied.verb.ts';
+import { unloadedWorkflows } from '../factory/applied/rendered.verb.ts';
 import { startingProblems } from './starting.verb.ts';
 import { upgradeProblems } from './upgrade-add-ons.verb.ts';
 import { VERSION } from '../version/version.store.ts';
@@ -126,15 +126,10 @@ export const lintedTemplate = Effect.fn('templateLint')(function* (folder: strin
   const whole =
     into === undefined || alone.problems.length
       ? alone
-      : assembledTree(
-          yield* templates.read(TemplateSource.read(yield* templatePlace(sourceGiven(into)))),
-          [read],
-          VERSION,
-          packageSkillNames(),
-          lists,
+      : assembledTree(yield* templates.read(TemplateSource.read(yield* templatePlace(sourceGiven(into)))), [read], VERSION, (tree) =>
+          checkedTree(tree, packageSkillNames(), lists),
         );
-  const judged =
-    whole.problems.length > 0 || isAddOn(whole.folder) ? [] : unloadedWorkflows(openedTree(folder, whole, packageSkillNames()));
+  const judged = whole.problems.length > 0 || isAddOn(whole.folder) ? [] : unloadedWorkflows(openedTree(folder, whole));
   const starting =
     whole.problems.length > 0 || isAddOn(whole.folder)
       ? []

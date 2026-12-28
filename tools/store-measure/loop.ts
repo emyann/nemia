@@ -1,6 +1,6 @@
 /**
  * What the daemon's passes cost its event loop, measured on a copy of the store: `node tools/store-measure/loop.ts [--from <wf-root>]
- * [--engine <ae-root>] [--passes N] [--every ms] [--json <file>] [--compare <loop.json>]`.
+ * [--engine <ae-root>] [--passes N] [--every ms] [--factories N] [--json <file>] [--compare <loop.json>]`.
  *
  * It copies both stores as `report.ts` does (`copyStore`, fenced by `installFence`, read through `readOnlyPlace`), builds the api over
  * the copy, and runs `--passes` passes of the tick (`withProposalsPass(tickRun(…))`, over `passEngine`, whose runtime pass sees nothing)
@@ -9,6 +9,10 @@
  * `READ_EVERY_MS`, timing each answer from when it was due to be sent, as a client that sent it then would wait: no network, the server's
  * time alone, a pass that holds the loop when a read is due among it. The first pass, over memos that hold nothing, is timed
  * apart and neither its delay nor the reads during it are counted: a daemon runs warm.
+ *
+ * With `--factories N` it first files N factories made from a template with two add-ons in the copy (`factories.ts`), runs the factory
+ * controller's pass and asks `GET /api/factories` every 5 s beside the tick, then runs that pass and each read that opens a template or
+ * a factory's definitions alone, three times, and says the longest each held the thread at a stretch.
  *
  * It prints, and with `--json` writes, the passes' times, the loop's delay (p50, p99, max) and the reads' (p50, p99, max), with the open
  * runs of the copy; with `--compare`, each beside the earlier report's. Run it under `node --cpu-prof` to see what a pass holds the loop
@@ -21,6 +25,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Effect, Layer } from 'effect';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, readOnlyPlace, type Fence } from './fence.ts';
+import { besideTick, factoriesFiled, heldAlone, type FactoriesMeasure, type Held } from './factories.ts';
 import { passEngine } from './reads.ts';
 import { removedStore } from './clean.ts';
 import { appOver, commitHere, copyEnvOf, FINISHED, getJson, machineNow, seatedOn } from './report.ts';
@@ -40,16 +45,17 @@ export type LoopMeasure = {
   passes: { cold: number; warm: Spread };
   delay: Spread;
   level: Spread;
+  factories?: FactoriesMeasure;
   refusals: Fence['refusals'];
 };
 
 /** What the command was asked. */
-export type LoopAsked = { from: string; engine: string; passes: number; every: number; json?: string; compare?: string };
+export type LoopAsked = { from: string; engine: string; passes: number; every: number; factories: number; json?: string; compare?: string };
 
 const USAGE =
-  'usage: node tools/store-measure/loop.ts [--from <wf-root>] [--engine <ae-root>] [--passes N] [--every ms] [--json <file>] [--compare <loop.json>]';
+  'usage: node tools/store-measure/loop.ts [--from <wf-root>] [--engine <ae-root>] [--passes N] [--every ms] [--factories N] [--json <file>] [--compare <loop.json>]';
 
-const FLAGS = ['--from', '--engine', '--passes', '--every', '--json', '--compare'];
+const FLAGS = ['--from', '--engine', '--passes', '--every', '--factories', '--json', '--compare'];
 
 /**
  * The arguments, each store an existing folder, or the words that say how to call it.
@@ -78,6 +84,7 @@ export function loopArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
   for (const [flag, fallback, least] of [
     ['--passes', '6', 2],
     ['--every', '1000', 0],
+    ['--factories', '0', 0],
   ] as const) {
     const raw = given[flag] ?? fallback;
     if (!/^\d+$/.test(raw) || Number(raw) < least)
@@ -85,7 +92,8 @@ export function loopArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
     counts[flag] = Number(raw);
   }
   const at = (flag: string) => (given[flag] === undefined ? undefined : path.resolve(given[flag]));
-  return { from, engine, passes: counts['--passes'], every: counts['--every'], json: at('--json'), compare: at('--compare') };
+  const { '--passes': passes, '--every': every, '--factories': factories } = counts;
+  return { from, engine, passes, every, factories, json: at('--json'), compare: at('--compare') };
 }
 
 /**
@@ -98,6 +106,34 @@ export const spreadOf = (values: readonly number[]) => {
   return { p50: rank(50), p95: rank(95), p99: rank(99), max: sorted.at(-1) ?? 0, count: sorted.length };
 };
 
+/** `ask` made every `READ_EVERY_MS` until `done`, each timed from when it was due into `reads`; `over` once the last is answered. */
+function levelAsked(ask: () => Promise<unknown>, done: AbortSignal) {
+  const reads: number[] = [];
+  const over = (async () => {
+    let sent = performance.now();
+    while (!done.aborted) {
+      sent = Math.max(sent + READ_EVERY_MS, performance.now());
+      const wait = sent - performance.now();
+      if (wait > 0) await sleep(wait);
+      await ask();
+      if (!done.aborted) reads.push(performance.now() - sent);
+    }
+  })();
+  return { reads, over };
+}
+
+/** The spread of the loop's delay as `delay` sampled it, in ms. */
+const delaySpread = (delay: ReturnType<typeof monitorEventLoopDelay>) => {
+  const ms = (ns: number) => ns / 1e6;
+  return {
+    p50: ms(delay.percentile(50)),
+    p95: ms(delay.percentile(95)),
+    p99: ms(delay.percentile(99)),
+    max: ms(delay.max),
+    count: delay.count,
+  } satisfies Spread;
+};
+
 /** The passes on the copy at `root`, the loop's delay and the level's reads while they ran. */
 async function measured(asked: LoopAsked, root: string, fence: Fence) {
   const { wf, env } = copyEnvOf(root);
@@ -107,6 +143,7 @@ async function measured(asked: LoopAsked, root: string, fence: Fence) {
   const api = await import('api/app');
   const place = readOnlyPlace(orch.builtinGitPlace);
   const built = await appOver(api, orch, place, env);
+  if (asked.factories > 0) await factoriesFiled(built.app, token, root, wf, asked.factories);
   const listed = (await getJson(built.app, '/api/runs?limit=500', token)) as { items: { status: { status: string } }[] };
   const openRuns = listed.items.filter((r) => !FINISHED.has(r.status.status)).length;
   const context = await built.runtime.runPromise(Effect.context());
@@ -124,50 +161,66 @@ async function measured(asked: LoopAsked, root: string, fence: Fence) {
     }
     return performance.now() - t0;
   };
+  const reconciled = () => built.runtime.runPromise(orch.reconcileOnce());
   const delay = monitorEventLoopDelay({ resolution: 10 });
-  const reads: number[] = [];
-  let counting = false;
   const done = new AbortController();
-  const reader = (async () => {
-    let sent = performance.now();
-    while (!done.signal.aborted) {
-      sent = Math.max(sent + READ_EVERY_MS, performance.now());
-      const wait = sent - performance.now();
-      if (wait > 0) await sleep(wait);
-      await getJson(built.app, '/api/nemia', token);
-      if (counting) reads.push(performance.now() - sent);
-    }
-  })();
+  const level = levelAsked(() => getJson(built.app, '/api/nemia', token), done.signal);
   delay.enable();
+  if (asked.factories > 0) await reconciled();
   const cold = await pass();
   delay.reset();
-  counting = true;
+  level.reads.length = 0;
+  const beside = asked.factories > 0 ? besideTick(() => getJson(built.app, '/api/factories', token), reconciled, done.signal) : undefined;
   const warm: number[] = [];
+  let factories: FactoriesMeasure | undefined;
   try {
-    for (let i = 1; i < asked.passes; i++) {
-      await sleep(asked.every);
-      warm.push(await pass());
+    try {
+      for (let i = 1; i < asked.passes; i++) {
+        await sleep(asked.every);
+        warm.push(await pass());
+      }
+    } finally {
+      done.abort();
+      delay.disable();
+      await level.over;
     }
+    if (beside !== undefined)
+      factories = { count: asked.factories, beside: await beside, ...(await heldAlone(built.app, token, reconciled)) };
   } finally {
-    counting = false;
-    done.abort();
-    delay.disable();
-    await reader;
     await built.runtime.dispose();
   }
-  const ms = (ns: number) => ns / 1e6;
-  const loop: Spread = {
-    p50: ms(delay.percentile(50)),
-    p95: ms(delay.percentile(95)),
-    p99: ms(delay.percentile(99)),
-    max: ms(delay.max),
-    count: delay.count,
+  return {
+    openRuns,
+    passes: { cold, warm: spreadOf(warm) },
+    delay: delaySpread(delay),
+    level: spreadOf(level.reads),
+    ...(factories === undefined ? {} : { factories }),
   };
-  return { openRuns, passes: { cold, warm: spreadOf(warm) }, delay: loop, level: spreadOf(reads) };
 }
 
 /** A spread as a line: its p50, p99 and max in ms, and its count. */
 const said = (s: Spread) => `p50 ${s.p50.toFixed(1)} ms, p99 ${s.p99.toFixed(1)} ms, max ${s.max.toFixed(1)} ms (n ${s.count})`;
+
+/** What some work held of the thread, each time it ran, as a line: the longest stretch, and what it took in all. */
+const heldSaid = (all: readonly Held[] | undefined) =>
+  all === undefined
+    ? '-'
+    : `held ${all.map((one) => one.held.toFixed(0)).join(', ')} ms of ${all.map((one) => one.took.toFixed(0)).join(', ')}`;
+
+/** A row of the report: its name, and what it says of a measure. */
+type Row = [string, (m: LoopMeasure) => string];
+
+/** The rows of the factories a report measured, none where it measured none. */
+const factoryRows = (report: LoopMeasure) =>
+  (report.factories === undefined
+    ? []
+    : [
+        ['factories', (m) => String(m.factories?.count ?? 0)],
+        ['controller passes beside the tick', (m) => said(spreadOf(m.factories?.beside.passes ?? []))],
+        ['GET /api/factories beside them', (m) => said(spreadOf(m.factories?.beside.list ?? []))],
+        ['a controller pass alone', (m) => heldSaid(m.factories?.pass)],
+        ...Object.keys(report.factories.reads).map((url) => [url, (m) => heldSaid(m.factories?.reads[url])] satisfies Row),
+      ]) satisfies Row[];
 
 /**
  * The report as a person reads it, beside `before` where given.
@@ -175,12 +228,13 @@ const said = (s: Spread) => `p50 ${s.p50.toFixed(1)} ms, p99 ${s.p99.toFixed(1)}
  * @param before An earlier measure, read from `--compare`.
  */
 export function loopRendered(report: LoopMeasure, before?: LoopMeasure) {
-  const rows: [string, (m: LoopMeasure) => string][] = [
+  const rows: Row[] = [
     ['open runs', (m) => String(m.openRuns)],
     ['cold pass', (m) => `${m.passes.cold.toFixed(1)} ms`],
     ['warm passes', (m) => said(m.passes.warm)],
     ['event loop delay', (m) => said(m.delay)],
     ['GET /api/nemia', (m) => said(m.level)],
+    ...factoryRows(report),
   ];
   const head = before ? '| | before | now |\n|---|---|---|' : '| | now |\n|---|---|';
   return [head, ...rows.map(([name, of]) => `| ${name} | ${before ? `${of(before)} | ` : ''}${of(report)} |`)].join('\n');

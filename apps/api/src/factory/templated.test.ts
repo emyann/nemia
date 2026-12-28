@@ -29,6 +29,7 @@ import {
   reconcileOnce,
   sentTemplatesDir,
   StoreRoot,
+  TemplateReadings,
   templateGiven,
   tokenDoorAt,
   volumeBase,
@@ -37,6 +38,8 @@ import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { Status } from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
+import { appOf, liveOf } from '../app.ts';
+import { Engine } from '../store.ts';
 import { OBJECT_BODY_LIMIT } from '../objects/serve.ts';
 
 type FactoryCreated = import('objects').FactoryCreated;
@@ -567,4 +570,46 @@ describe("an agent's session is refused what only a person files, whatever its r
     await answered(send('POST', '/api/factories', { ...made, plan: plan.digest }));
     assert.notEqual(fileOf('wildadd'), null);
   });
+});
+
+test("the app's reads of a factory's template make nothing again while its files stand, and a changed file is in the next answer", async () => {
+  const folder = scratch('nemia-api-templated-kept-');
+  const mill = template(folder, 'mill');
+  const { app: own, runtime } = appOf(
+    Layer.mergeAll(liveOf(), Engine.over(standIn().layer), stand().layer, Layer.succeed(BuiltinTemplates)(folder)),
+  );
+  try {
+    const got = async (url: string) => {
+      const answer = await own.request(url);
+      const text = await answer.text();
+      assert.equal(answer.status, 200, `${url}: ${text}`);
+      return text;
+    };
+    const made = await own.request('/api/factories', {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ name: 'kept', volumes: [`${repo}:rw`], template: { name: 'mill' }, noTrust: true }),
+    });
+    assert.ok(made.ok, await made.text());
+    await runtime.runPromise(reconcileOnce());
+    const urls = ['?include=settings', '/commands', '/template'].map((read) => `/api/factories/kept${read}`);
+    const reads = async () => {
+      const answers: string[] = [];
+      for (const url of [...urls, '/api/templates/mill']) answers.push(await got(url));
+      return answers;
+    };
+    const memo = await runtime.runPromise(TemplateReadings);
+    const first = await reads();
+    const counted = { ...memo?.made };
+    assert.ok((counted.checked ?? 0) > 0, 'the reads went through the memory of the app');
+    assert.deepEqual(await reads(), first);
+    await runtime.runPromise(reconcileOnce());
+    assert.deepEqual(memo?.made, counted, 'neither the reads nor the pass made a reading again');
+
+    const manifest = path.join(mill, 'nemia.yaml');
+    fs.writeFileSync(manifest, fs.readFileSync(manifest, 'utf8').replace('A mill that presses drafts.', 'A mill moved.'));
+    assert.match(await got('/api/templates/mill'), /A mill moved\./);
+  } finally {
+    await runtime.dispose();
+  }
 });

@@ -1,18 +1,18 @@
 /**
- * A factory's add-ons read from their places: the template with each of them in it, opened as one template (`assembledAt`), and the list a
- * factory is to have once some are attached, moved or detached (`addOnsWanted`). Each is pinned by its version and the digest of its
- * files: one read at another version, or with other files under its version, is said as a fault (`pins.ts`), so nothing a factory runs
- * changes by itself.
+ * A factory's add-ons read from their places: the template with each of them in it, opened as one template (`treesRead`,
+ * `assembledFrom`), and the list a factory is to have once some are attached, moved or detached (`addOnsWanted`). Each is pinned by its
+ * version and the digest of its files: one read at another version, or with other files under its version, is said as a fault
+ * (`pins.ts`), so nothing a factory runs changes by itself.
  */
 import { Effect } from 'effect';
 import { tried } from '../../runtime-client.ts';
 import { Conflict, Invalid, isRefusal, NotFound } from '../../refusal/refusal.ts';
-import { assembledTree, checkedTree, openedTree, packageSkillNames, problemLine } from '../../template/template.store.ts';
+import { openedTree, problemLine } from '../../template/template.store.ts';
+import { templateReads, treeKey, type TemplateReads } from '../../template/readings.verb.ts';
 import { addOnSpec, BLOCK_NAME, isAddOn } from '../../template/index.ts';
 import { TemplateSource } from '../../template/door/templates.model.ts';
 import { addOnPlace, TemplateDoor } from '../../template/door/templates.store.ts';
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
-import { VERSION } from '../../version/version.store.ts';
 import type { FactoryAddOn, PackageFrom, TemplateAt } from '../factory.ts';
 import { changedFixes, plugFixes, type RefusedCall, renameFixes, replacedFixes, undetachedFixes } from '../../fixes/index.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
@@ -33,7 +33,8 @@ const addOnAt = Effect.fn('addOnAt')(function* (source: string, from: PackageFro
         ? yield* fetchedPackage(from)
         : yield* fetchedBlock(from, block, as);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
-  return { tree, checked: yield* tried(() => checkedTree(tree, packageSkillNames())) };
+  const reads = yield* templateReads();
+  return { tree, checked: yield* tried(() => reads.checked(tree)) };
 });
 
 /** Why the add-on read as `tree` and `checked` cannot be attached, a line each: its problems, or its kind; none where it can. */
@@ -54,44 +55,67 @@ const pinRead = Effect.fn('pinRead')(function* (pin: FactoryAddOn) {
 });
 
 /**
- * The template at `source` with `addOns` in it, opened as one template, and the digest of the template's own files; or every problem, a
- * line each, with the template's version and, where add-ons are why, each as data (`addOns`): one that is not the one pinned, each read
- * on its own so one that does not read hides no other, and what `assembledTree` refuses of one.
+ * The template's tree and each of its add-ons' (`pinRead`), read from their places, the thread given up after each: every file a render
+ * of them reads. An add-on is read on its own, so one that does not read hides no other.
  * @param template The template's source, as the factory records it, and where it is pinned if a catalog's.
- * @param addOns The add-ons pinned, in order; none opens the template alone.
+ * @param addOns The add-ons pinned, in order; none reads the template alone.
  */
-export const assembledAt = Effect.fn('assembledAt')(function* (template: TemplateAt, addOns: readonly FactoryAddOn[]) {
-  const { source } = template;
+export const treesRead = Effect.fn('treesRead')(function* (template: TemplateAt, addOns: readonly FactoryAddOn[]) {
   const place = yield* templateRead(template);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
-  if (addOns.length === 0) return { opened: yield* tried(() => openedTree(place, tree, packageSkillNames())), digest: tree.digest ?? '' };
-  const read = yield* Effect.forEach(addOns, pinRead);
-  const unready = addOnsUnready(read);
-  if (unready !== undefined)
-    return yield* tried(() => {
-      const { version } = checkedTree(tree, packageSkillNames());
-      const problems = unready.faults.map((one) => faultWords(one, addOns));
-      return { problems, name: tree.name, addOns: unready, ...(typeof version === 'string' ? { version } : {}) };
-    });
-  return yield* tried(() => {
-    const trees = read.flatMap(({ pin, tree: own }) => (own === undefined ? [] : [{ ...own, source: pin.from?.repository ?? pin.source }]));
-    const { name, files, digest, problems, version } = assembledTree(
-      { ...tree, source: template.from?.repository ?? source },
-      trees,
-      VERSION,
-      packageSkillNames(),
-    );
-    if (problems.length) {
-      const unfit = addOnsUnfit(addOns, problems);
-      return {
-        problems: problems.map(problemLine),
-        name,
-        ...(typeof version === 'string' ? { version } : {}),
-        ...(unfit === undefined ? {} : { addOns: unfit }),
-      };
-    }
-    return { opened: openedTree(place, { name, files, digest, problems }, packageSkillNames()), digest: tree.digest ?? '' };
-  });
+  const pins = yield* Effect.forEach(addOns, (pin) => Effect.tap(pinRead(pin), () => Effect.yieldNow));
+  return { place, tree, pins };
+});
+
+/** The trees a render is made of, as `treesRead` read them. */
+type TreesRead = Effect.Success<ReturnType<typeof treesRead>>;
+
+/**
+ * What `read` is to the key of a render: the template's place and tree, and each add-on's pin with its tree and what it read as; none
+ * where a tree has no digest to be known by.
+ * @param read The trees read.
+ */
+export const treesKey = (read: TreesRead) => {
+  const { place, tree, pins } = read;
+  return [tree, ...pins.flatMap((one) => one.tree ?? [])].some((one) => one.digest === undefined)
+    ? undefined
+    : [place, treeKey(tree), pins.map((one) => [one.pin, one.tree === undefined ? null : treeKey(one.tree), one.read])];
+};
+
+/**
+ * The template of `read` with its add-ons in it, opened as one template, and the digest of the template's own files; or every problem, a
+ * line each, with the template's version and, where add-ons are why, each as data (`addOns`): one that is not the one pinned, and what
+ * `assembledTree` refuses of one.
+ * @param template The template's source, as the factory records it, and where it is pinned if a catalog's.
+ * @param addOns The add-ons pinned, in order; none opens the template alone.
+ * @param read The trees read of them.
+ * @param reads What checks and assembles a tree.
+ */
+export const assembledFrom = Effect.fn('assembledFrom')(function* (
+  template: TemplateAt,
+  addOns: readonly FactoryAddOn[],
+  read: TreesRead,
+  reads: TemplateReads,
+) {
+  const { place, tree, pins } = read;
+  const digest = tree.digest ?? '';
+  if (addOns.length === 0) return { opened: openedTree(place, yield* tried(() => reads.checked(tree))), digest };
+  const unready = addOnsUnready(pins);
+  if (unready !== undefined) {
+    const { version } = yield* tried(() => reads.checked(tree));
+    const problems = unready.faults.map((one) => faultWords(one, addOns));
+    return { problems, name: tree.name, addOns: unready, ...(typeof version === 'string' ? { version } : {}) };
+  }
+  const trees = pins.flatMap(({ pin, tree: own }) => (own === undefined ? [] : [{ ...own, source: pin.from?.repository ?? pin.source }]));
+  const whole = yield* reads.assembled({ ...tree, source: template.from?.repository ?? template.source }, trees);
+  if (whole.problems.length === 0) return { opened: openedTree(place, whole), digest };
+  const unfit = addOnsUnfit(addOns, whole.problems);
+  return {
+    problems: whole.problems.map(problemLine),
+    name: whole.name,
+    ...(typeof whole.version === 'string' ? { version: whole.version } : {}),
+    ...(unfit === undefined ? {} : { addOns: unfit }),
+  };
 });
 
 /** The add-on `given` names, pinned as its place holds it now; refused, naming `verb`, where it is no add-on or does not pass its check. */

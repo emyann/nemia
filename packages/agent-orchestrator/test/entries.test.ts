@@ -808,6 +808,8 @@ const PINNED: Record<string, string[]> = {
     'hireObject',
     'settingOrigin',
     'templatedKeys',
+    'TemplateReadings',
+    'templateReadingsLayer',
     'volumeList',
     'volumeObject',
     'programList',

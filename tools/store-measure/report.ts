@@ -247,10 +247,11 @@ export function copyEnvOf(root: string) {
 
 /**
  * An api app over the copy whose environment is `env`, its runtime built and every memo of it empty, reading through `place`, saying no
- * line.
+ * line; a template it renders for a read is written beside the copy.
  */
 export const appOver = async (api: Api, orch: Orchestrator, place: Place, env: CopyEnv) => {
-  const built = api.appOf(Layer.mergeAll(api.liveOf(env), orch.PlaceService.layer(place), Logger.layer([])));
+  const renders = Layer.succeed(orch.TemplateRenders)(path.join(env.WF_ROOT ?? '', '..', 'renders'));
+  const built = api.appOf(Layer.mergeAll(api.liveOf(env), orch.PlaceService.layer(place), renders, Logger.layer([])));
   await built.runtime.runPromise(Effect.void);
   return built;
 };

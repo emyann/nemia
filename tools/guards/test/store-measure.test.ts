@@ -7,7 +7,8 @@
  *
  * The usage refusals, the refused destination and the empty store's report spawn `report.ts` in a child of its own, under a timeout;
  * the rest are its functions, called here. The loop's measure (`loop.ts`) beside it: what it refuses to be called with, and its report
- * on an empty store, spawned the same way, with the passes, the loop's delay and the level's reads while they ran. And the heap
+ * on an empty store, spawned the same way, with the passes, the loop's delay and the level's reads while they ran, and with a factory
+ * filed what each read of it held the thread. And the heap
  * measure (`heap.ts`, its snapshot's reading `snapshot.ts` and `graph.ts`): what it refuses to be called with, its report on an empty
  * store, and the findings it reads off a heap of known content planted by `fixtures/heap-planted.ts`. And the start measure (`start.ts`:
  * a cold start in a child, the board's reads overlapping its first pass) and the warm measure (`warm.ts`: a warm pass's allocation by the
@@ -32,6 +33,7 @@ import {
   readClassOf,
   readOnlyPlace,
 } from '../../store-measure/fence.ts';
+import { factoryReads } from '../../store-measure/factories.ts';
 import { loopArgsOf, spreadOf, type LoopMeasure } from '../../store-measure/loop.ts';
 import { heapArgsOf, HEAP_READS, type HeapMeasure } from '../../store-measure/heap.ts';
 import { startArgsOf, startReportOf, type StartMeasure } from '../../store-measure/start.ts';
@@ -353,13 +355,21 @@ test('each measure composes the api through its entry (`api/app`), and hands its
 
 test("the loop's measure refuses what it cannot be called with, and reads a spread's ranks off the times it is given", () => {
   const from = scratch('store-measure-loop-from-');
-  for (const args of [['--bogus'], ['--passes'], ['--passes', '1'], ['--every', 'x'], ['--from', path.join(from, 'not-there')]])
+  for (const args of [
+    ['--bogus'],
+    ['--passes'],
+    ['--passes', '1'],
+    ['--every', 'x'],
+    ['--factories', 'two'],
+    ['--from', path.join(from, 'not-there')],
+  ])
     assert.equal(typeof loopArgsOf(args, {}), 'string', `refused: ${args.join(' ')}`);
   assert.deepEqual(loopArgsOf(['--from', from, '--engine', from, '--passes', '3', '--every', '0'], {}), {
     from,
     engine: from,
     passes: 3,
     every: 0,
+    factories: 0,
     json: undefined,
     compare: undefined,
   });
@@ -381,6 +391,24 @@ test("on an empty store the loop's measure times the passes, the loop's delay an
   assert.ok(written.level.count > 0, 'the level was read while the passes ran');
   assert.ok(written.level.max >= written.level.p99 && written.level.p99 >= written.level.p50);
   assert.deepEqual(written.refusals, []);
+  assert.equal('factories' in written, false, 'a measure that files no factory says none');
+  assert.deepEqual(fs.readdirSync(from), [], 'the store itself was not written');
+});
+
+test("with a factory filed the loop's measure says what the controller's pass and each read held the thread", () => {
+  const from = scratch('store-measure-loop-wf-');
+  const engine = scratch('store-measure-loop-ae-');
+  const json = path.join(scratch('store-measure-loop-out-'), 'loop.json');
+  const asked = ['--from', from, '--engine', engine, '--passes', '2', '--every', '0', '--factories', '1', '--json', json];
+  const ran = report(asked, {}, false, LOOP);
+  assert.equal(ran.status, 0, ran.stderr);
+  const { factories, refusals } = JSON.parse(fs.readFileSync(json, 'utf8')) as LoopMeasure;
+  assert.equal(factories?.count, 1);
+  assert.ok(factories.beside.passes.length > 0 && factories.beside.list.length > 0, 'the pass and the list ran beside the tick');
+  assert.deepEqual(Object.keys(factories.reads), factoryReads());
+  for (const held of [factories.pass, ...Object.values(factories.reads)])
+    assert.ok(held.length > 0 && held.every((one) => one.held > 0 && one.took > 0), JSON.stringify(held));
+  assert.deepEqual(refusals, []);
   assert.deepEqual(fs.readdirSync(from), [], 'the store itself was not written');
 });
 

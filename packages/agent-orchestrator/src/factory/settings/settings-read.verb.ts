@@ -20,7 +20,8 @@ import { TemplateSource } from '../../template/door/templates.model.ts';
 import { TemplateDoor } from '../../template/door/templates.store.ts';
 import { declaredSettings } from '../../template/index.ts';
 import { appliedOf } from '../../template/object/applied-template.verb.ts';
-import { openedTree, packageSkillNames, type OpenTemplate } from '../../template/template.store.ts';
+import { openedTree, type OpenTemplate } from '../../template/template.store.ts';
+import { templateReads } from '../../template/readings.verb.ts';
 import { filledParts } from '../applied/index.ts';
 import { factoryOrNone } from '../door/factories.store.ts';
 import { factoryObject } from '../object/factory.verb.ts';
@@ -64,7 +65,8 @@ const keptTemplate = (name: string) =>
   Effect.gen(function* () {
     const { source } = yield* appliedOf(name);
     const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(source));
-    const read = yield* tried(() => openedTree(source, tree, packageSkillNames()));
+    const reads = yield* templateReads();
+    const read = openedTree(source, yield* tried(() => reads.checked(tree)));
     return { read, unread: read.problems.map((problem) => ({ file: problem.file, message: problem.message })) } satisfies Kept;
   }).pipe(Effect.catch((err) => Effect.succeed({ unread: [{ file: 'nemia.yaml', message: err.message }] } satisfies Kept as Kept)));
 

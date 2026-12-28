@@ -6,11 +6,13 @@
  * it is absent, its tree seeded once from the base where it is absent, an upgrade to the version its file wants merged three ways once
  * the person has chosen for each conflict, and an owner's resolution — a Workflow's, an Agent's, a Skill's, a Hire's or the Factory's —
  * proposed by `nemia factory resolve`, has applied (`upgradePass`), and its status written — the version and digest of its base and its
- * conditions, `Applied` and `ConflictsPending` (`reconcileFactory`). Nothing is carried between passes: what a pass does, it reads off
- * the disk. A tree once seeded is the person's, written here again only by an upgrade's merge, and never over a write of theirs made
- * since the merge read it.
+ * conditions, `Applied` and `ConflictsPending` (`reconcileFactory`). A pass reads every file off the disk and gives the thread up between
+ * two factories; what it made of a template's files is kept by their content (`TemplateReadings`), so an unchanged template is not
+ * assembled, rendered and load-checked again, and nothing else is carried between passes. A tree once seeded is the person's, written here
+ * again only by an upgrade's merge, and never over a write of theirs made since the merge read it.
  */
 import fs from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { Cause, Clock, Effect } from 'effect';
 import { tried } from '../../runtime-client.ts';
 import { shellArg, type Args } from '../../command/command.ts';
@@ -26,21 +28,12 @@ import { startingOf } from '../../template/starting.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { nemiaWrites } from '../../audit/ledger.store.ts';
-import type {
-  Factory,
-  FactoryAddOn,
-  FactoryConditionReason,
-  FactoryConditionType,
-  FactoryTemplate,
-  TemplateAt,
-  Volume,
-} from '../factory.ts';
-import { problemLine, type OpenTemplate } from '../../template/template.store.ts';
-import { addOnsWanted, assembledAt } from './add-ons.verb.ts';
+import type { Factory, FactoryConditionReason, FactoryConditionType, FactoryTemplate, TemplateAt, Volume } from '../factory.ts';
+import { addOnsWanted } from './add-ons.verb.ts';
+import { recordedDigest, renderedAt, renderedOrNot, setsOf, type RenderedAt } from './rendered.verb.ts';
 import { loadRefusals } from './loads.ts';
 import { movesListed, movesOffered, problemsSaid, settleWords, type Unrendered } from './pins.ts';
-import { LOCK_FILE, addOnMoves, lockedDigestIn, lockText, sameAccepts, sameAddOns } from './packages.ts';
-import { acceptedInto } from './accepted-wiring.store.ts';
+import { addOnMoves, sameAccepts, sameAddOns } from './packages.ts';
 import { catalogTrust, templateRead, templateTaken, trustedMoves } from './from-catalog.verb.ts';
 import { planAskedOf } from '../upgrade/plan-asked.ts';
 import { previewWords } from '../upgrade/words-given.ts';
@@ -49,7 +42,7 @@ import { installedBy, type Installed } from '../upgrade/installed.ts';
 import { addPlanDigest } from '../../adopt/adopt.store.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';
 import { builtinPlace, catalogNamed, isBuiltinSource, nameOfSource } from '../../template/door/templates.ts';
-import { declaredSettings, removedOutputLines, type FactorySpec } from '../../template/index.ts';
+import { removedOutputLines } from '../../template/index.ts';
 import {
   appliedDir,
   digestOf,
@@ -70,9 +63,7 @@ import {
   type Entry,
   type Status,
 } from './applied.store.ts';
-import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
-import { overlaid, renderFactory, resolveSettings, settingWords, type Settings } from './index.ts';
-import type { SettingsDeclared } from '../../setting/setting.ts';
+import { type Settings } from './index.ts';
 import { transitionedAt } from './condition-time.ts';
 import { generationOf } from '../door/index.ts';
 import {
@@ -105,147 +96,6 @@ import { accessKept, accessSwept } from '../../role/applied.store.ts';
 import { movesPersonOnly } from '../upgrade/person-asked.ts';
 import { filedByAPerson } from '../upgrade/filer.verb.ts';
 
-/**
- * A template rendered with a factory's settings: its name (its tree's, which the lint holds equal to its manifest's), its version, the
- * settings it rendered with, the files of a tree, each with its bytes, the template's own files as the door read them (`source`, each at
- * `<name>/<path>`), the settings held that neither it nor `offered` declares, dropped (none where nothing was held), every setting it and
- * its add-ons declare (`declared`) and those the workflows offered beside it do (`offered`, as asked), the agent its wiring hires into
- * each `<workflow>/<step>`, and the closeout fields its version says it removes (`spec.upgrade.removedOutputs`).
- */
-export type RenderedAt = {
-  name: string;
-  version: string;
-  digest: string;
-  params: Settings;
-  entries: Entry[];
-  source: Entry[];
-  dropped: readonly string[];
-  declared: SettingsDeclared;
-  offered: SettingsDeclared;
-  hires: Readonly<Record<string, string>>;
-  removedOutputs: readonly string[];
-};
-
-/**
- * What a template is rendered with: the `--set` words, each `<key>=<value>`; a factory's own settings they go over, where it is given
- * (`held`); the add-ons assembled with it; and the settings the workflows the factory offers beside the template's own declare
- * (`offeredSettings`), which it may hold too.
- */
-type RenderWith = {
-  readonly sets: readonly string[];
-  readonly held?: Settings;
-  readonly addOns?: readonly FactoryAddOn[] | undefined;
-  readonly offered: SettingsDeclared;
-};
-
-/**
- * The `--set` words that give `params`, each `<key>=<value>`.
- * @param params The factory's settings, by name.
- */
-export const setsOf = (params: Settings) => Object.entries(params).map(([key, value]) => `${key}=${String(value)}`) satisfies string[];
-
-/**
- * The template `template`: at its `source`, a folder or an archive by its whole path or the name of a builtin template
- * (`templatePlace`), or, taken from a catalog, in its repository at its commit (`templateRead`), read
- * through the Template door and rendered with `sets`, each `<key>=<value>`, over `held` where it is given — a factory's own settings,
- * those the template or a workflow of `offered` declares kept and the others dropped (`overlaid`) — its files read off its tree; or why
- * it is not: its problems (`nemia template lint`), a setting refused (`resolveSettings`) and what the render refuses (`renderFactory`),
- * every one a line, with the template's version where it was read. With `addOns`, or for a template taken from a catalog, the template
- * and they are assembled first (`assembledAt`), and the files hold the lock file that says so, and a workflow of the result that does not
- * load is a problem too (`loadRefusals`). Nothing is written. Refused as `templatePlace` refuses a name, and as the door refuses a read.
- */
-export const renderedAt = Effect.fn('renderedAt')(function* (template: TemplateAt, asked: RenderWith) {
-  const { addOns = [] } = asked;
-  const read = yield* assembledAt(template, addOns);
-  if ('problems' in read) return read satisfies RenderedAt | Unrendered;
-  const rendered = yield* tried(() => renderOpened(read.opened, read.digest, asked));
-  if ('problems' in rendered) return rendered satisfies RenderedAt | Unrendered;
-  if (!addOns.length && template.from === undefined) return acceptedInto(rendered, template.accepts) satisfies RenderedAt | Unrendered;
-  const problems = loadRefusals(rendered.entries, rendered.hires, rendered.params);
-  if (problems.length) {
-    const { version, name, declared, offered } = rendered;
-    return { problems, version, name, settings: { declared, offered } } satisfies RenderedAt | Unrendered;
-  }
-  const { source, from } = template;
-  const lock = lockText(
-    { name: rendered.name, source, version: rendered.version, digest: read.digest, ...(from === undefined ? {} : { from }) },
-    addOns,
-  );
-  const entries = [...rendered.entries, { path: LOCK_FILE, bytes: Buffer.from(lock) }];
-  return acceptedInto({ ...rendered, entries }, template.accepts) satisfies RenderedAt | Unrendered;
-});
-
-/**
- * The digest of what `base` held when the status `last` was written, judged by the packages as they are now: the template at `source`
- * rendered with the settings and the add-ons `last` recorded, one nothing declares any longer left out. Where they no longer render, an
- * add-on's old version gone from its place, the base's own digest where its lock file names the template `now` was rendered from, so the
- * template did not change under it; else none.
- * @param template The template's source, as the factory records it, and its pin where a catalog's.
- * @param last The status, by the settings and the add-ons it recorded.
- * @param base The files of the base.
- * @param now The factory as it is to be, rendered.
- */
-export const recordedDigest = Effect.fn('recordedDigest')(function* (
-  template: TemplateAt,
-  last: Pick<Status, 'params' | 'addOns' | 'accepts'>,
-  base: readonly Entry[],
-  now: RenderedAt,
-) {
-  const at = { source: template.source, from: template.from, accepts: last.accepts } satisfies TemplateAt;
-  const read = yield* renderedOrNot(renderedAt(at, { sets: [], held: last.params, addOns: last.addOns, offered: now.offered }));
-  if (!('problems' in read)) return templateDigestOf(read.entries);
-  const locked = lockedDigestIn(base.find((entry) => entry.path === LOCK_FILE)?.bytes.toString('utf8'));
-  return locked === now.digest ? templateDigestOf(base) : undefined;
-});
-
-/** The template opened as `read`, rendered with what is asked, or why it is not (`renderedAt`). */
-function renderOpened(read: OpenTemplate, digest: string, { sets: given, held, offered }: RenderWith) {
-  if (read.problems.length)
-    return { problems: read.problems.map(problemLine), name: read.name } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
-  const spec = (read.folder.documents.get('nemia.yaml') as { spec: FactorySpec }).spec;
-  const declared = declaredSettings(read.folder, read.text);
-  const { sets, dropped } = held === undefined ? { sets: given, dropped: [] } : overlaid(declared, held, given, offered);
-  const { settings: params, refusals } = resolveSettings(declared, sets, offered);
-  const unrendered = { version: spec.version, name: read.name, settings: { declared, offered } };
-  if (refusals.length)
-    return { problems: refusals.map(settingWords), ...unrendered, settingsRefused: refusals } satisfies RenderedAt | Unrendered as
-      | RenderedAt
-      | Unrendered;
-  const rendered = renderFactory(read, params, BUILTIN_WORKFLOW_NAMES);
-  if (rendered.refusals.length)
-    return { problems: rendered.refusals, ...unrendered } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
-  const entries: Entry[] = [
-    ...rendered.files.map((file) => ({ path: file.path, bytes: Buffer.from(file.text) })),
-    ...rendered.copies.map((copy) => {
-      const from = read.file(copy.from);
-      return { path: copy.path, bytes: Buffer.from(from.bytes), mode: from.mode };
-    }),
-  ];
-  const source: Entry[] = read.files.map((file) => ({
-    path: `${read.name}/${file.path}`,
-    bytes: Buffer.from(file.bytes),
-    mode: file.mode,
-  }));
-  const { hires } = rendered.wiring;
-  const removedOutputs = spec.upgrade?.removedOutputs ?? [];
-  const settings = { params, dropped, declared, offered };
-  return { name: read.name, version: spec.version, digest, ...settings, entries, source, hires, removedOutputs } satisfies
-    | RenderedAt
-    | Unrendered as RenderedAt | Unrendered;
-}
-
-/**
- * Why the workflows of the template `read` do not load, each setting at its default, a line each (`loadRefusals`): none where they do, and
- * none where a setting has no default, since no value is known to fill it with. What `nemia template lint` says past the files alone.
- * @param read The template opened, which passes its check.
- */
-export function unloadedWorkflows(read: OpenTemplate) {
-  const { settings, refusals } = resolveSettings(declaredSettings(read.folder, read.text), [], {});
-  if (refusals.length) return [];
-  const rendered = renderOpened(read, '', { sets: setsOf(settings), offered: {} });
-  return 'problems' in rendered ? rendered.problems : loadRefusals(rendered.entries, rendered.hires, rendered.params);
-}
-
 /** A condition, as Kubernetes words one. */
 const condition = (type: FactoryConditionType, status: boolean, reason: FactoryConditionReason, message: string) =>
   ({
@@ -257,20 +107,6 @@ const condition = (type: FactoryConditionType, status: boolean, reason: FactoryC
 
 /** No upgrade is under way, so nothing waits to be merged. */
 const NO_CONFLICTS = condition('ConflictsPending', false, 'NoUpgrade', 'No upgrade is under way, so no change waits to be merged.');
-
-/**
- * `render` as an answer that cannot fail: what it rendered, or, for whatever stopped it, its words as the one problem.
- * @param render The render to run, which may fail or die.
- */
-export const renderedOrNot = <R>(render: Effect.Effect<RenderedAt | Unrendered, unknown, R>) =>
-  render.pipe(Effect.catchCause((cause) => Effect.succeed({ problems: [messageOf(Cause.squash(cause))] }))) satisfies Effect.Effect<
-    RenderedAt | Unrendered,
-    never,
-    R
-  > as Effect.Effect<RenderedAt | Unrendered, never, R>;
-
-/** The words of what was thrown or failed. */
-const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /**
  * The template `source` as `factory` reads it: rendered, or the `Applied` condition that says why it is not; and the template's name,
@@ -732,7 +568,8 @@ const cameByUpgrade = (last: Status | undefined, version: string) =>
  * wherever the base is its render, else the one last written, else unknown, said by its own condition. The proposals the upgrade's
  * resolutions name are read as they are now (`phasesNamed`), so an owner's conflicts are taken once its proposal applied. The status it
  * observed. The builtin skills its tree's agents give are added to its record of library adds, where it keeps one
- * (`addTemplateBuiltins`).
+ * (`addTemplateBuiltins`). Reading the template gives the thread up, so the factory is read again before anything is written
+ * (`stillFiled`).
  */
 export const reconcileFactory = Effect.fn('reconcileFactory')(function* (factory: Factory & { template: FactoryTemplate }) {
   const home = yield* StoreRoot;
@@ -742,6 +579,7 @@ export const reconcileFactory = Effect.fn('reconcileFactory')(function* (factory
   const last = yield* door.status.read(name);
   const recorded = yield* recordedOf(factory, now, last);
   const phases = yield* phasesNamed(factory.name, readResolutions(home, factory.name)?.proposals ?? {});
+  yield* stillFiled(factory);
   const at = new Date(yield* Clock.currentTimeMillis).toISOString();
   const settled = yield* reconciledWith(home, factory, now, named, at, recorded, phases, last);
   const access = factory.tree === undefined ? undefined : yield* accessKept(factory.name, factory.tree);
@@ -749,6 +587,21 @@ export const reconcileFactory = Effect.fn('reconcileFactory')(function* (factory
   if (status !== last) yield* door.status.write(name, status);
   if (factory.tree !== undefined) addTemplateBuiltins(home, factory.name, factory.tree);
   return status;
+});
+
+/**
+ * That the store holds `factory` as the pass read it. Refused, so nothing is written of what it was: one removed since, whose folder a
+ * write would bring back (`NotFound`), and one whose spec was written since (`Conflict`), which that write's own wake reconciles.
+ */
+const stillFiled = Effect.fnUntraced(function* (factory: Factory & { template: FactoryTemplate }) {
+  const held = yield* factoryOrNone(factory.name);
+  if (held !== undefined && generationOf(held) === generationOf(factory) && isDeepStrictEqual(held.template, factory.template)) return;
+  return yield* Effect.fail(
+    new Conflicted({
+      message: `${factory.name} was written while its template was read, so nothing was written of it: the next pass reads it as it is now.`,
+      details: { kind: 'Factory', name: factory.name },
+    }),
+  );
 });
 
 /**
@@ -911,6 +764,7 @@ export const reconcileOnce = Effect.fn('reconcileOnce')(function* () {
       Effect.catchCause((cause) => Effect.logWarning(`The factory ${factory.name} could not be reconciled: ${Cause.pretty(cause)}`)),
     );
     done.push(factory.name);
+    yield* Effect.yieldNow;
   }
   const live = filed.flatMap((f) => ('error' in f || (f.template !== undefined && f.tree !== undefined) ? [f.name] : []));
   yield* accessSwept(live).pipe(

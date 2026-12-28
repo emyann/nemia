@@ -1,7 +1,7 @@
 /**
  * The builtin add-ons as objects (`AddOn`, `AddOnList`, from `objects`), cluster-scoped, by name: each folder of `add-ons/` beside the
  * builtin templates (`builtinTemplatesIn`, under `BuiltinTemplates`) read through the Template door, with the blocks it lists, and
- * checked (`checkedTree`). Its `spec` is its manifest's spec as written, each key kept only where it decodes as the object's
+ * checked (`templateReads`). Its `spec` is its manifest's spec as written, each key kept only where it decodes as the object's
  * (`AddOnSpec`), its `description` the manifest's `metadata.description`; its `status` where it is read from, its content's digest, the
  * names of the workflows, agents, skills and programs its tree brings, and every problem: the check's, a key left out of the spec, and a
  * manifest not of kind AddOn. An add-on that does not read is listed all the same, its problems saying why. Read only: attaching one is a
@@ -13,7 +13,8 @@ import { API_VERSION, type AddOn, AddOnSpec, type AddOnStatus } from 'objects';
 import { bornAt, objectsListed, type ObjectQuery } from '../../object/listed.verb.ts';
 import { NotFound } from '../../refusal/refusal.ts';
 import { tried } from '../../runtime-client.ts';
-import { checkedTree, packageSkillNames, problemLine } from '../template.store.ts';
+import { problemLine } from '../template.store.ts';
+import { templateReads } from '../readings.verb.ts';
 import { declaredSettings } from '../declared.ts';
 import { isAddOn, isMap } from '../index.ts';
 import { TemplateSource } from '../door/templates.model.ts';
@@ -96,7 +97,8 @@ const addOnAt = Effect.fn('addOnAt')(function* (name: string, place: string) {
   const meta = { name, creationTimestamp: bornAt(place) };
   if (Result.isFailure(read))
     return object(meta, {}, { source: place, workflows: [], agents: [], skills: [], programs: [], problems: [read.failure.message] });
-  const checked = yield* tried(() => checkedTree(read.success, packageSkillNames()));
+  const reads = yield* templateReads();
+  const checked = yield* tried(() => reads.checked(read.success));
   const bytesOf = new Map(checked.files.map((file) => [file.path, Buffer.from(file.bytes).toString('utf8')]));
   const declared = declaredSettings(checked.folder, (file) => bytesOf.get(file) ?? '');
   const { spec, problems } = servedSpec(checked.folder.documents.get('nemia.yaml'), place, declared);

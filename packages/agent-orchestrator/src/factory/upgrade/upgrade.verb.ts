@@ -63,17 +63,8 @@ import { unrenderedRefusal } from './unrendered.ts';
 import { sameVersionOf, setsMove, switchOf } from './same-version.verb.ts';
 import { offeredSettings } from '../settings/declared.verb.ts';
 import { catalogFollowing, catalogTrust, templateTaken, trustedMoves } from '../applied/from-catalog.verb.ts';
-import {
-  phasesNamed,
-  renderedAt,
-  renderedOrNot,
-  setsOf,
-  mergeBreaks,
-  ownerSaid,
-  upgradeMerge,
-  type RenderedAt,
-  type UpgradeMerge,
-} from '../applied/applied.verb.ts';
+import { phasesNamed, mergeBreaks, ownerSaid, upgradeMerge, type UpgradeMerge } from '../applied/applied.verb.ts';
+import { renderedAt, renderedOrNot, setsOf, type RenderedAt } from '../applied/rendered.verb.ts';
 import {
   appliedDir,
   digestOf,

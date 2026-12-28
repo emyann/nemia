@@ -79,7 +79,8 @@ const VIEW = '{ "root": "root", "elements": { "root": { "type": "Stack", "props"
 const extending = (name: string, lines: string, files: Readonly<Record<string, string>> = {}) =>
   tree(name, { 'nemia.yaml': manifest(name, `  extend:\n    dev/review:\n${lines}`), ...files });
 
-const assemble = (...addOns: ReturnType<typeof tree>[]) => assembledTree(team(), addOns, '1.88.0', packageSkillNames());
+const assemble = (...addOns: ReturnType<typeof tree>[]) =>
+  assembledTree(team(), addOns, '1.88.0', (one) => checkedTree(one, packageSkillNames()));
 
 /** The words of a file of `made`. */
 const textOf = (made: ReturnType<typeof assemble>, path: string) =>

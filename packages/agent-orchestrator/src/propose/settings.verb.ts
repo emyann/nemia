@@ -7,7 +7,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { programsOf } from '../factory/applied/applied.store.ts';
-import type { RenderedAt } from '../factory/applied/applied.verb.ts';
+import type { RenderedAt } from '../factory/applied/rendered.verb.ts';
 import { filedFactory } from '../factory/door/factories.store.ts';
 import { workedOn } from '../factory/factory.ts';
 import { settingsJudged, type SettingsAt, type SettingsSent } from '../factory/settings/judged.verb.ts';

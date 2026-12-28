@@ -10,7 +10,7 @@ import { StoreRoot } from '../src/config/root.store.ts';
 import { PlaceService, type Place } from '../src/place/place.store.ts';
 import { BuiltinTemplates, TemplateDoor } from '../src/template/door/templates.store.ts';
 import { TemplateSource } from '../src/template/door/templates.model.ts';
-import { openedTree, packageSkillNames } from '../src/template/template.store.ts';
+import { checkedTree, openedTree, packageSkillNames } from '../src/template/template.store.ts';
 import { exportedTemplate } from '../src/template/template.verb.ts';
 import type { FactoryParts } from '../src/template/template.store.ts';
 import { instructionAt } from '../src/factory/factory.ts';
@@ -75,7 +75,7 @@ export function templated(root: string, builtins?: string) {
     /** `nemia template export`'s program: the folder `dir` written from the repository `from`. */
     exportTemplate: (ask: { dir: string; from: string; factory?: string }) => run(exportedWithFactory(ask.dir, ask.from, ask.factory)),
     /** The template at `source`, read through the door and opened for a render. */
-    openTemplate: (source: string) => openedTree(source, read(source), packageSkillNames()),
+    openTemplate: (source: string) => openedTree(source, checkedTree(read(source), packageSkillNames())),
     /** One pass of the factory controller over `factory`, given `place` where a commit may have to be fetched: the status it observed. */
     reconciled: (factory: Parameters<typeof reconcileFactory>[0], place?: Place) =>
       runned(place === undefined ? reconcileFactory(factory) : Effect.provideService(reconcileFactory(factory), PlaceService, place)),

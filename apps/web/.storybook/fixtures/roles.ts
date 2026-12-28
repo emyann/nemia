@@ -1,10 +1,19 @@
 /**
  * The roles, the bindings and the calls no role granted of the Roles page and its parts, for their stories (`Pages/RolesPage`,
  * `Store/RoleRules`, `Store/UngrantedCalls`): each typed by `objects`' own kinds, so a key the api adds or renames
- * fails the typecheck here first, and the handlers that answer the page's reads.
+ * fails the typecheck here first, and the handlers that answer the page's reads and its writes.
  */
 import { http, HttpResponse } from 'msw';
-import type { ClusterRole, ClusterRoleBinding, Role, RoleBinding, UngrantedCall, UngrantedRow } from 'objects';
+import type {
+  ClusterRole,
+  ClusterRoleBinding,
+  Role,
+  RoleBinding,
+  SelfSubjectAccessReviewSpec,
+  UngrantedCall,
+  UngrantedRow,
+  User,
+} from 'objects';
 import { heldBindingOf, heldRoleOf, type HeldBinding, type HeldRole } from '../../src/lib/roles';
 import { refusal } from './refusal';
 
@@ -208,3 +217,109 @@ export const reads = (rows: readonly Row[], over: { factoryRoles?: Role[]; facto
 /** The handlers of a read the api refuses, with its words. */
 export const REFUSED_WORDS = 'the store could not be read: run nemia doctor';
 export const refused = [http.get('/api/clusterroles', () => HttpResponse.json(refusal(500, REFUSED_WORDS), { status: 500 }))];
+
+/** A role whose holders answer a gate, as a gate that names it asks. */
+const SIGNER = roleOf('signer', [
+  rule(['runs/approve', 'runs/retry'], ['create']),
+  rule(['gates/answer'], ['create'], { resourceNames: ['signer'] }),
+]);
+
+/** The factory's Roles with `signer` among them. */
+export const ACCESS_ROLES: Role[] = [...FACTORY_ROLES, SIGNER];
+
+/**
+ * The factory's bindings with users among them: `signers`, by a name that is not its role's, to `owner`, a user and an agent; and
+ * `readers`, kept by the factory's template, to a user.
+ */
+export const ACCESS_BINDINGS: RoleBinding[] = [
+  ...FACTORY_BINDINGS,
+  bindingOf('signers', 'signer', [
+    { kind: 'User', name: 'owner' },
+    { kind: 'User', name: 'kim' },
+    { kind: 'Agent', name: 'critic' },
+  ]),
+  { ...bindingOf('readers', 'view', [{ kind: 'User', name: 'lee' }], 'ClusterRole'), status: { origin: 'template' } },
+];
+
+/** Each write a story made, in order: what it wrote, by its plural and name, and the body it sent. */
+export const written: { at: string; body: unknown }[] = [];
+
+/** The factory's roles and bindings as a story's writes left them. */
+const standing = { roles: ACCESS_ROLES, bindings: ACCESS_BINDINGS };
+
+/** A story's `beforeEach`: the roles and bindings stand as the fixtures say, and nothing was written. */
+export const accessStands = () => {
+  Object.assign(standing, { roles: ACCESS_ROLES, bindings: ACCESS_BINDINGS });
+  written.length = 0;
+};
+
+/** `items` with `one` in the place of the item of its name, or after them. */
+const withOne = <T extends { metadata: { name: string } }>(items: readonly T[], one: T) =>
+  items.some((item) => item.metadata.name === one.metadata.name)
+    ? items.map((item) => (item.metadata.name === one.metadata.name ? one : item))
+    : [...items, one];
+
+/** The item named `name`, or the 404 of the api. */
+const named = (items: readonly { metadata: { name: string } }[], name: unknown) => {
+  const found = items.find((item) => item.metadata.name === name);
+  return found ? HttpResponse.json(found) : HttpResponse.json(refusal(404, `there is no ${String(name)}`), { status: 404 });
+};
+
+/**
+ * The handlers of what the page's actions read and write, ahead of `reads`: the access review, which refuses the write of each plural of
+ * `no`; the users; and each role and binding, read as the writes left it. A write is kept, or refused in the words `refused`.
+ */
+export const acts = ({ no = [], refused: words }: { no?: readonly string[]; refused?: string } = {}) => {
+  const answer = (at: string, body: unknown, keep: () => Role | RoleBinding) => {
+    if (words !== undefined) return HttpResponse.json(refusal(403, words, 'Escalates'), { status: 403 });
+    written.push({ at, body });
+    return HttpResponse.json(keep());
+  };
+  return [
+    http.post('/api/selfsubjectaccessreviews', async ({ request }) => {
+      const { spec } = (await request.json()) as { spec: SelfSubjectAccessReviewSpec };
+      const decisions = spec.resourceAttributes.map(({ resource }) => ({
+        allowed: !no.includes(resource),
+        reason: no.includes(resource) ? 'NoRole' : 'RoleGrants',
+        roles: [],
+        incomplete: false,
+      }));
+      const userInfo = { username: 'ann', groups: ['system:authenticated'] };
+      return HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'SelfSubjectAccessReview', spec, status: { userInfo, decisions } });
+    }),
+    http.get('/api/users', () =>
+      HttpResponse.json(
+        listed(
+          'User',
+          ['kim', 'lee', 'owner', 'sam'].map(
+            (name) => ({ apiVersion: 'nemia/v1', kind: 'User', metadata: meta(name), status: { tokens: [], roles: [] } }) satisfies User,
+          ),
+        ),
+      ),
+    ),
+    http.get(`/api/namespaces/${FACTORY}/roles`, () => HttpResponse.json(listed('Role', standing.roles))),
+    http.get(`/api/namespaces/${FACTORY}/rolebindings`, () => HttpResponse.json(listed('RoleBinding', standing.bindings))),
+    http.get(`/api/namespaces/${FACTORY}/roles/:name`, ({ params }) => named(standing.roles, params.name)),
+    http.get(`/api/namespaces/${FACTORY}/rolebindings/:name`, ({ params }) => named(standing.bindings, params.name)),
+    http.get('/api/clusterroles/:name', ({ params }) => named(CLUSTER_ROLES, params.name)),
+    http.put<{ name: string }, Role['spec']>(`/api/namespaces/${FACTORY}/roles/:name`, async ({ params, request }) => {
+      const spec = await request.json();
+      return answer(`roles/${params.name}`, spec, () => {
+        const role = roleOf(params.name, [...spec.rules]);
+        standing.roles = withOne(standing.roles, role);
+        return role;
+      });
+    }),
+    http.put<{ name: string }, RoleBinding['spec']>(`/api/namespaces/${FACTORY}/rolebindings/:name`, async ({ params, request }) => {
+      const spec = await request.json();
+      return answer(`rolebindings/${params.name}`, spec, () => {
+        const binding = bindingOf(params.name, spec.roleRef.name, spec.subjects, spec.roleRef.kind);
+        standing.bindings = withOne(standing.bindings, binding);
+        return binding;
+      });
+    }),
+  ];
+};
+
+/** What the api says of a write the caller's own roles do not cover. */
+export const ESCALATES = 'You may grant only what you hold: ask someone who holds signer, or have it bound to you first.';

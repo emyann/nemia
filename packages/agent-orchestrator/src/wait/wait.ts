@@ -128,8 +128,17 @@ export function waitsOf(run: Run, parentOf: (runId: string) => ParentRun) {
 const afterWaitOf = (id: string, parent: ParentRun) =>
   parent.asks && parent.standing.kind === 'yours' && parent.standing.why === 'failed' ? ({ run: id } satisfies Wait) : waitOf(id, parent);
 
-/** A run this one waits on, as `parent` reads it (`Wait`): why it may never succeed, else why it was not read. */
-function waitOf(id: string, { record, standing, unread, tried }: ParentRun) {
+/**
+ * A run this one waits on (`Wait`): why it may never succeed, else why it was not read.
+ * @param id The run waited on.
+ * @param parent That run as it was read: where a wait on it stands, the step of it another try is taken on, and of its record when it was
+ *   called off and its factory.
+ */
+export function waitOf(
+  id: string,
+  parent: Omit<ParentRun, 'record'> & { readonly record?: Pick<Run, 'cancelledAt' | 'factory'> | undefined },
+) {
+  const { record, standing, unread, tried } = parent;
   const factory = record?.factory === undefined ? {} : { factory: record.factory };
   if (standing.kind === 'released') return { run: id, released: true } satisfies Wait;
   if (standing.kind === 'yours') {

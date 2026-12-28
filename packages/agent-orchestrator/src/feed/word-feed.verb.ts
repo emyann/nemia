@@ -20,7 +20,7 @@ import { taskTryOf, turnTryOf, type Run } from '../record/record.ts';
 import { holdsOf, type ParentRun, type Wait } from '../wait/wait.ts';
 import { askedQuestions } from '../question/index.ts';
 import { blockersSaid } from '../resource/checks.verb.ts';
-import { stepStop } from '../step-stop/step-stop.verb.ts';
+import { partStops, stepStop } from '../step-stop/step-stop.verb.ts';
 import { runLabels, stepLabels } from '../telemetry/telemetry.ts';
 import type { Assessment } from '../tick/assess.ts';
 import type { RunSlot } from '../cap/cap.ts';
@@ -88,8 +88,10 @@ export function wordFeed(
         const step = steps.find((s) => s.name === name);
         const questions = askedQuestions(step, closeoutOf(views, run, name)).flatMap((asked) => asked.questions).length;
         const overdue = reason === 'AwaitingCondition' ? now : undefined;
+        const own = stepStop({ read: { ...r, run }, assessed }, name);
+        const stops = [...(own === undefined ? [] : [own]), ...partStops(run, name).map(({ blocker }) => blocker)];
         return {
-          blockers: step ? blockersSaid(run, step, views, overdue, stepStop({ read: { ...r, run }, assessed }, name)) : [],
+          blockers: step ? blockersSaid(run, step, views, overdue, stops) : [],
           questions,
         };
       },

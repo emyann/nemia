@@ -38,7 +38,7 @@ const blocksOf = (run: RunView, sent: readonly Sent[]) =>
 
 /**
  * What `run` waits for, in the package's words: each step as the api asks it (`waitingOnYouWords`), a join by its count and its
- * parts that need the person, since the api's line of it names commands, else each by name; the run it waits on
+ * parts that need the person, since the api's line of it names runs by their ids, else each by name; the run it waits on
  * that never lands without a person (`waiting.word`); and the hold only a person lifts (`holding.word`). Not a step whose answer is `sent`.
  */
 function waitsForOf(run: RunView, sent: readonly Sent[]) {

@@ -1,6 +1,6 @@
 /**
  * What the board says of a join and of each of its parts, off what the api serves of it (`RunStepJoin`). The api says whether a part needs
- * the person; this only words it. Its line of `words` carries commands, and is never shown.
+ * the person; this only words it, in place of the api's own line (`words`), which names each run by its id.
  */
 import { isAtWork, joinCountWords, type RunStepJoin } from 'objects';
 import type { JoinSaysPart, PartSaysOf } from '../../contracts/join-says.contract.ts';

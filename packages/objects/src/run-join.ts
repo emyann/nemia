@@ -3,6 +3,7 @@
  * (`RunStatus.joining`), the parts that need a person alone.
  */
 import { Schema } from 'effect';
+import { Blocker } from './remedy.ts';
 import { PART_STANDINGS, RUN_PHASES, RUN_STATES } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
@@ -52,6 +53,12 @@ export const RunStepJoin = Schema.Struct({
       phase: Schema.NullOr(Schema.Literals(RUN_PHASES)).annotate({
         description: "The phase of the part's own run as the join last read it; null where none is recorded.",
       }),
+      blocker: Schema.optionalKey(
+        Blocker.annotate({
+          description:
+            'Why the join asks a person about the part, with the ways out of it; absent for a part it does not ask about, one whose own run asks among them.',
+        }),
+      ),
     }),
   ).annotate({ description: 'Each part, in the order of the split, as the join last read it.' }),
   passedAt: NullString.annotate({ description: 'When the join passed, ISO; null while it waits. No part changes it afterwards.' }),

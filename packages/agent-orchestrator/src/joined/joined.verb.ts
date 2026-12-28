@@ -16,6 +16,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import type { Engine } from '../runtime-client.ts';
 import type { StepSpec } from '../step/step.ts';
 import { keptParent, type Parents } from '../views/views.verb.ts';
+import type { ParentRun } from '../wait/wait.ts';
 import { releasedOf } from '../wait-point/wait-point.ts';
 import { over } from '../runtime-client.ts';
 import { concluded, type Conclusions } from './conclusions.store.ts';
@@ -28,15 +29,28 @@ const startedFor = (run: Run, join: StepSpec) => {
   return split !== undefined && sent !== undefined && 'runs' in sent ? { split, runs: sent.runs } : undefined;
 };
 
-/** Each part as its run stands now: where a wait on it stands, its state in the list, its phase, and what it asks of a person. */
+/** What the fixes of a part whose run never succeeds without a person are offered from; nothing of any other. */
+const mendedBy = ({ standing, record, tried }: ParentRun) =>
+  standing.kind === 'yours'
+    ? {
+        ...(tried === undefined ? {} : { tried }),
+        ...(record?.cancelledAt === undefined ? {} : { cancelledAt: record.cancelledAt }),
+        ...(record?.factory === undefined ? {} : { factory: record.factory }),
+      }
+    : {};
+
+/**
+ * Each part as its run stands now: where a wait on it stands, its state in the list, its phase, what it asks of a person, and what its
+ * fixes are offered from.
+ */
 const partsRead = Effect.fnUntraced(function* (runs: readonly { part: string; run: string }[], parents: Parents) {
   const states = yield* partStates(runs.map((r) => r.run));
   const parts: JoinPart[] = [];
   for (const { part, run } of runs) {
-    const { standing } = yield* keptParent(run, parents);
+    const parent = yield* keptParent(run, parents);
     const seen = states.get(run);
     const said = seen === undefined ? {} : { phase: seen.phase, ...(seen.needs ? { needs: seen.needs } : {}) };
-    parts.push({ part, run, standing, state: seen?.state ?? null, ...said });
+    parts.push({ part, run, standing: parent.standing, state: seen?.state ?? null, ...said, ...mendedBy(parent) });
   }
   return parts;
 });

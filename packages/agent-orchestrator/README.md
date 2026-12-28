@@ -103,7 +103,7 @@ its check refused it or did not finish. A step that signed off blocked has what 
 closeout's `needs`, made one line and clipped at 200 characters — as the first part of its note,
 `needs: …`, so the question is on the watcher's screen and `wf decide` has it whole. A step's line that waits on a person says of the
 wait, as fields (`Asked`): `blockers`, each check that did not pass with its `reason`, its whole `message` and the recommended fix by its
-name alone (`remedy`), or the condition left Unknown past its hour, and what stops the step for itself (a refused call, its budget, its rounds), off the derivation the gate reads (`blockersSaid`); and `questions` and
+name alone (`remedy`), or the condition left Unknown past its hour, and what stops the step for itself (a refused call, its budget, its rounds) or each stopped part of a join, off the derivation the gate reads (`blockersSaid`); and `questions` and
 `toDo`, how many questions and how many other things it asks of the person now, 0 included. The line stays a pointer to the run: it holds no
 question and no command, and printed it ends with the fix's name and `nemia get runs/<run> -o yaml`,
 which says the reason whole even before the check of a condition has ended. While the word stands it is said again where what
@@ -2484,13 +2484,14 @@ and wants it counted has a join of its own. Where the join stands is `partsJoine
 | --- | --- | --- | --- |
 | is at work, or waits on a thing | `joining` | `onParts` | `3 of 5 done` |
 | asks a person itself: a gate, a question, a refused check, its budget | `joining` | `onParts` | names the part, its run and what it asks |
-| failed with no try left | `part stopped` | waits on you | names the part, `nemia retry` and `nemia release` |
-| was called off | `part stopped` | waits on you | names the part and `nemia release`: a run called off takes no try |
-| is missing from the store | `part stopped` | waits on you | names the part and `nemia cancel` of this run |
+| failed with no try left | `part stopped` | waits on you | names the part, its run and that it failed: try its failed step again, or go on without it |
+| was called off | `part stopped` | waits on you | the same, called off: go on without it, since a run called off takes no try |
+| is missing from the store | `part stopped` | waits on you | the same, missing: cancel this run, since there is no run to try or release |
 | was released by a person | counts it apart | | `4 of 5 done, 1 released` |
 
 Each part is served with its run's `phase` as the join last read it and `needsYou`, whether a person is asked: by the join about a part
-that is stopped, or by the part's own run. A part that starts work moves its `phase`, which wakes the run that joins it.
+that is stopped, or by the part's own run. A stopped part carries its own `blocker`, why it stopped and its fixes, each a command its
+handler takes as the join last read the part (`partStops`, `src/step-stop/step-stop.verb.ts`); cancelling this run is always the last. A part that starts work moves its `phase`, which wakes the run that joins it.
 
 A run whose parts are not over is a state of its own in the list (`onParts`, which a person reads as joining): not among what waits on you, nor among the runs at work. Its clock
 counts that time as rest; only while a part is stopped is it the person's time, from when the join turned to them.
@@ -2682,7 +2683,7 @@ checks:
   They are the try's: an earlier try serves its own as a record, `pressable` false, and only the try the step
   is on, while it waits on you, can be acted on.
 - **Every other stop on a person is said the same way.** A step refused a call, unsigned, failed, stopped, out of rounds or past its budget
-  serves its own `blocker` (`stepBlocker`, `src/step-ways/step-ways.ts`), and a run that waits on one that failed, was cancelled or is
+  serves its own `blocker` (`stepBlocker`, `src/step-ways/step-ways.ts`), a join serves one on each stopped part (`join.parts[].blocker`), and a run that waits on one that failed, was cancelled or is
   missing, or is held until one, serves `blockers` on its `waiting` or `holding` (`waitedBlocker`, `src/waited-ways/waited-ways.ts`). The message
   says only why; the ways out are remedies, the one that keeps most of the work first. One is offered only while the run would take its
   command, and an amount, a note or a reason is an `open` argument. A step at its gate, or one that asked a question, is no blocker: it is
@@ -5578,7 +5579,7 @@ holding a concurrency slot forever.
 | `src/retry/retry-refusal.ts` | what `wf retry` refuses — pure: `retryRefusal`, the ask read first, then the step's standing, each refusal a named phase asked in the order a person is told them |
 | `src/retry/retry.ts` | a person's try from the run's side — pure: what may be asked (`retryable`), the tries due now (`retriesDue`), and what `wf get runs` and `wf decide` say of them (`tryNote`, `overBudgetLine`) |
 | `src/step-ways/step-ways.ts` | what a step that stops on a person for itself answers (`stepBlocker`): why, and which ways out the run takes now (`stepWays`, proved), the one that keeps most of its work first |
-| `src/waited-ways/waited-ways.ts` | the same for a run waited on, or held until, that never succeeds without a person (`waitedBlocker`, `waitedWays`, proved) |
+| `src/waited-ways/waited-ways.ts` | the same for a run waited on, held until or joined as a part, that never succeeds without a person (`waitedBlocker`, `waitedWays`, proved) |
 | `src/setup/setup.ts` | a run's setup — pure: its duties and where each stands (`setupOf`, `dutyStanding`), whether they hold the run (`setupHolds`), what a pass does about a missing workspace (`workspaceMove`), and the last failure and when to try again; `setup.verb.ts` beside it makes what is missing (`setUp`), and `brought-back.store.ts` takes a pruned mark back (`broughtBack`) |
 | `src/duty/duty.ts` | a duty of a run — pure: its moves (`dutyMove`) and their diagram, how it is served (`dutyStands`), what holds (`dutyHolds`), what is late (`dutyLate`) and who may answer (`dutyWriteRefusal`); `duties.ts` beside it is a run's list of them: who holds each, what waits, and what a person reads (`dutyWords`) |
 | `src/teardown/teardown.ts` | a run's teardown — pure: when it is due (`teardownDueAt`), where it stands (`teardownStanding`, `teardownDuty`), when the sweep looks again (`teardownLook`), what a person reads of each reason, and the teardown as served (`teardownOf`); `teardown.verb.ts` beside it is the sweep (`teardownOnce`, `teardown`) |

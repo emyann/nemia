@@ -15,7 +15,7 @@ import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, namesInOrder, type Run } from '../record/record.ts';
 import { branchWord } from '../status/status.ts';
 import { stepsReading, type StepsReading } from '../object/read.verb.ts';
-import { stepStop } from '../step-stop/step-stop.verb.ts';
+import { partStops, stepStop } from '../step-stop/step-stop.verb.ts';
 import { branchesToRead, countsLine, NO_RADIUS, lessonOf, resultBranchesOf } from '../branches/index.ts';
 import { branchStandings, type BranchReader } from '../branches/branches.store.ts';
 import { changesOf, type BranchChanges } from '../branches/changes.store.ts';
@@ -139,8 +139,8 @@ export const decisionRead = Effect.fn('decisionRead')(function* (id: string, how
 });
 
 /**
- * What stops the run's steps: a blocker for each check that did not pass of each step waiting on you, and one for each step that stops for
- * itself; nothing where none is stopped.
+ * What stops the run's steps: a blocker for each check that did not pass of each step waiting on you, one for each step that stops for
+ * itself, and one for each stopped part of a join; nothing where none is stopped.
  */
 const blockersOf = (at: StepsReading) => {
   const { steps, checks } = at;
@@ -149,6 +149,7 @@ const blockersOf = (at: StepsReading) => {
     return [
       ...(checks.get(step) ?? []).flatMap(({ name, blocker }) => (blocker?.pressable ? [{ step, check: name, blocker }] : [])),
       ...(own === undefined ? [] : [{ step, blocker: own }]),
+      ...partStops(at.run, step).map(({ part, blocker }) => ({ step, part, blocker })),
     ];
   });
   return blockers.length ? { blockers } : {};

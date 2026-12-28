@@ -192,7 +192,10 @@ export const STEP_BLOCKS = ['Denied', 'Unsigned', 'Failed', 'Stopped', 'OverBudg
 /** One of `STEP_BLOCKS`. */
 export type StepBlock = (typeof STEP_BLOCKS)[number];
 
-/** Why a run waits on another that never succeeds without a person: it failed, it was called off, or the store has no such run or card. */
+/**
+ * Why a run waits on another that never succeeds without a person, or a join on such a part of its split: it failed, it was called off, or
+ * the store has no such run or card.
+ */
 export const WAIT_BLOCKS = ['RunFailed', 'RunCancelled', 'RunMissing'] as const;
 
 /** One of `WAIT_BLOCKS`. */
@@ -246,7 +249,7 @@ export type RefusalFix =
 export const Blocker = Schema.Struct({
   reason: Schema.Union([Schema.Literals([...CHECK_BLOCKS, ...STEP_BLOCKS, ...WAIT_BLOCKS]), ConditionReason]).annotate({
     description:
-      "Why it blocks, as a stable code. Of a check, the writer's own where it gave one, else CheckFailed, CheckUnfinished (it did not finish, so it judged nothing), MachineOutOfMemory or CheckOutOfMemory (its own limit). Of a step's own stop, the reason the step stands in, such as Denied or OverBudget. Of a wait on another run, RunFailed, RunCancelled or RunMissing.",
+      "Why it blocks, as a stable code. Of a check, the writer's own where it gave one, else CheckFailed, CheckUnfinished (it did not finish, so it judged nothing), MachineOutOfMemory or CheckOutOfMemory (its own limit). Of a step's own stop, the reason the step stands in, such as Denied or OverBudget. Of a wait on another run, or of a join's stopped part, RunFailed, RunCancelled or RunMissing.",
   }),
   message: Schema.String.annotate({ description: 'What went wrong, in words; never what to do, which the remedies say.' }),
   remedies: List(ServedRemedy).annotate({ description: 'The ways out, the recommended one first; empty where none is known.' }),

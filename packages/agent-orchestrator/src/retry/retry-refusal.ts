@@ -17,7 +17,7 @@ import {
   type Raise,
   type SpendOf,
 } from '../status/status.ts';
-import { isJoin, mendable } from '../joined/index.ts';
+import { isJoin } from '../joined/index.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { budgetWord } from '../money/money.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
@@ -167,12 +167,11 @@ export function retryRefusal(
   return refused;
 }
 
-/** Why a join is not tried again, naming the run of each part a try can mend, to retry in its place; undefined for any other step. */
+/** Why a join is not tried again, naming the retry of each part whose run takes one (`tried`), in its place; undefined for any other step. */
 function joinRefusal(step: StepSpec, run: Pick<Run, 'steps'>) {
   if (!isJoin(step)) return undefined;
   const parts = (run.steps[step.name]?.join?.parts ?? [])
-    .filter(mendable)
-    .map((p) => `nemia retry ${p.run}`)
+    .flatMap((p) => (p.tried === undefined ? [] : [`nemia retry ${p.run} ${p.tried}`]))
     .join(', ');
   return {
     cause: 'FieldValueNotSupported',

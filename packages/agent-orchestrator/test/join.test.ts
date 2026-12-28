@@ -18,9 +18,11 @@ import { approveRun, cancelRun, forgetRun, RELEASE, retryRun, runWith, startFrom
 import { artifactsDir } from '../src/record/record.store.ts';
 import { INBOX_RESEND } from '../src/inbox/commands.verb.ts';
 import { cardsListed } from './cards-listed.ts';
-import { hold } from '../src/wait/wait.verb.ts';
+import { argvOf, linesOf } from './assessed.ts';
+import { decisionOn } from './screens.ts';
+import { readFeed } from './feed-sync.ts';
+import { hold, unhold } from '../src/wait/wait.verb.ts';
 import { joinCountWords } from 'objects';
-import { mendable } from '../src/joined/index.ts';
 import { joinCount } from '../src/joined/joined.ts';
 import { joinsMoved } from '../src/joined/joined.verb.ts';
 import { SENT_NONE } from '../src/route/routed/index.ts';
@@ -32,7 +34,7 @@ import { RunId } from '../src/record/record.model.ts';
 import { reconciled } from '../src/tick/reconcile.verb.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
-import { main } from '../src/cli/main.ts';
+import { told } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-join-');
@@ -46,7 +48,7 @@ const ENV: Env = {
   WF_MAX_RUNS: '1',
 };
 process.env.NEMIA_DAEMON_START = 'off';
-const stage = staged({ runWith, main, engineOf, env: ENV });
+const stage = staged({ runWith, main: told, engineOf, env: ENV });
 const files = runsNow(ROOT);
 
 const SCHEMA = JSON.stringify({
@@ -173,6 +175,16 @@ const partOf = async (id: string, name: string) => {
   return own;
 };
 
+/** Send the fix the join `gather` of `id` serves of its part `name` whose command is `line`, as it is served. */
+const press = async (id: string, name: string, line: string) => stage.main(argvOf((await partOf(id, name)).blocker, line));
+
+/** What a retry of the join itself is refused with, in words. */
+const joinRetried = (id: string) =>
+  stage.runWith(stage.board().e, retryRun(id, 'gather', { mode: 'fresh' })).then(
+    () => assert.fail('a join is tried again'),
+    (err: Error) => err.message,
+  );
+
 const release = (id: string) => stage.runWith(stage.board().e, RELEASE.handler({ runId: id }));
 
 describe('a split of three parts, joined', () => {
@@ -237,9 +249,9 @@ describe('a split of three parts, joined', () => {
   });
 });
 
-for (const { how, said, ways } of [
-  { how: 'failed', said: 'its run failed', ways: ['retry', 'release'] },
-  { how: 'called off', said: 'its run was called off', ways: ['release'] },
+for (const { how, said, reason, retries } of [
+  { how: 'failed', said: 'its run failed', reason: 'RunFailed', retries: ['implement'] },
+  { how: 'called off', said: 'its run was called off', reason: 'RunCancelled', retries: [] },
 ]) {
   describe(`a part whose run ${how} stops the join until a person releases it`, () => {
     let id!: string;
@@ -258,7 +270,7 @@ for (const { how, said, ways } of [
       return t.end;
     });
     const s = story(test);
-    s.test('the join and the run wait on the person, naming the part and each way on that works', async () => {
+    s.test('the join and the run wait on the person, naming the part, with a fix for each way on that works', async () => {
       const status = await served(id);
       assert.equal(status.state, 'waiting');
       assert.deepEqual([status.phase, status.reason], ['waiting', 'AwaitingPart']);
@@ -270,20 +282,38 @@ for (const { how, said, ways } of [
       assert.equal((await partOf(id, 'first')).needsYou, true);
       assert.deepEqual(status.waitingOnYou, ['gather']);
       const [words = ''] = status.waitingOnYouWords ?? [];
-      assert.ok(words.includes('first'), words);
-      const named = ['retry', 'release'].filter((verb) => words.includes(`nemia ${verb} ${stopped}`));
-      assert.deepEqual(named, ways);
+      assert.ok(words.includes('first') && words.includes(stopped), words);
+      assert.doesNotMatch(words, /nemia /);
       assert.deepEqual(status.joining?.stopped, [stopped]);
+      const { blocker } = await partOf(id, 'first');
+      assert.equal(blocker?.reason, reason);
+      assert.deepEqual(linesOf(blocker), [
+        ...retries.map((step) => `nemia retry ${stopped} ${step}`),
+        `nemia release ${stopped}`,
+        `nemia cancel ${id}`,
+      ]);
+      const { decision } = await decisionOn(stage, id);
+      assert.deepEqual('blockers' in decision && decision.blockers, [{ step: 'gather', part: 'first', blocker }]);
     });
-    s.test('of the join’s parts, a try can mend the one that failed alone', () => {
-      const parts = runRecord(ROOT, id).steps.gather?.join?.parts ?? [];
+    s.test('its line of the feed says why, with the first fix by its name', () => {
+      const line = readFeed(ROOT)
+        .lines.filter((l) => l.run === id && l.step === 'gather')
+        .at(-1);
       assert.deepEqual(
-        parts.filter(mendable).map((p) => p.run),
-        ways.includes('retry') ? [stopped] : [],
+        line?.blockers?.map((b) => [b.reason, b.remedy]),
+        [[reason, retries.length ? 'Try the failed run again' : 'Go on without it']],
       );
     });
-    s.test('released, it goes on once the others are done, and the step after is told how that part ended', async () => {
-      await release(stopped);
+    s.test('REFUSED: the join itself is not tried again, and the refusal names a retry only where the part takes one, by its step', async () => {
+      const named = [...(await joinRetried(id)).matchAll(/nemia retry (\S+) ([\w-]+)/g)].map(([, run, step]) => [run, step]);
+      assert.deepEqual(
+        named,
+        retries.map((step) => [stopped, step]),
+      );
+    });
+    s.test('released by its fix, it goes on once the others are done, and the step after is told how that part ended', async () => {
+      await press(id, 'first', `nemia release ${stopped}`);
+      await tick();
       await end(id, 'second', 'succeeded');
       const { needsYou, standing } = await partOf(id, 'first');
       assert.deepEqual([needsYou, standing], [false, 'released']);
@@ -295,6 +325,48 @@ for (const { how, said, ways } of [
     });
   });
 }
+
+describe('a part that failed is tried again by the fix its join serves', () => {
+  let id!: string;
+  let failed!: string;
+  beforeAll(async () => {
+    const t = teardowns();
+    id = await split(THREE);
+    failed = await end(id, 'first', 'failed');
+    await tick();
+    return t.end;
+  });
+  const s = story(test);
+  const retry = () => `nemia retry ${failed} implement`;
+  const offered = async () => {
+    const { blocker } = await partOf(id, 'first');
+    assert.ok(blocker);
+    return linesOf(blocker);
+  };
+  s.test('held by a person, it is stopped no more: the join offers no fix of it, whose retry would be refused', async () => {
+    assert.ok((await offered()).includes(retry()));
+    await stage.runWith(stage.board().e, hold(failed, []));
+    await tick();
+    await tick();
+    assert.equal((await partOf(id, 'first')).blocker, undefined);
+    await assert.rejects(stage.runWith(stage.board().e, retryRun(failed, 'implement', { mode: 'continue' })));
+  });
+  s.test('no longer held, its retry is offered again and taken, and the join counts it once it succeeds', async () => {
+    await stage.runWith(stage.board().e, unhold(failed));
+    await tick();
+    await tick();
+    await press(id, 'first', retry());
+    await tick();
+    const again = runRecord(ROOT, failed).steps.implement?.taskId ?? '';
+    assert.notEqual(again, `${failed}-implement`);
+    await tick();
+    assert.equal((await partOf(id, 'first')).blocker, undefined);
+    stage.board().settle(again, 'succeeded', signed('first is built'));
+    await tick();
+    await tick();
+    assert.equal((await served(id)).joining?.words, '1 of 3 done');
+  });
+});
 
 for (const { asks, ended, keys, settle, passes } of [
   {
@@ -335,6 +407,7 @@ for (const { asks, ended, keys, settle, passes } of [
       const states = await Promise.all(files.runs.list().map(async (r) => (await served(r.id)).state));
       assert.equal(states.filter((state) => state === 'waiting').length, 1, 'one question is one run that waits on the person');
       assert.deepEqual(await Promise.all(THREE.map(async ({ name }) => (await partOf(id, name)).needsYou)), [true, false, false]);
+      assert.equal((await partOf(id, 'first')).blocker, undefined, 'its own run asks, so the join offers nothing of it');
       assert.deepEqual([status.joining?.asking, status.joining?.stopped], [[asking], []]);
       const row = (await rowOf(id, 'gather'))?.message ?? '';
       for (const named of ['first', asking, own.waitingOnYouWords?.[0] ?? 'nothing asked']) assert.ok(row.includes(named), named);
@@ -455,6 +528,15 @@ describe('a part whose run the store no longer has', () => {
     const { standing, needsYou } = await partOf(id, 'first');
     assert.deepEqual([standing, needsYou], ['missing', true]);
     assert.deepEqual(await card(), { state: 'waiting', asks: [{ run: id, part: null }] });
+  });
+  s.test('its one fix to run calls the parent off, and is taken: there is no run of the part to try or release', async () => {
+    const { blocker } = await partOf(id, 'first');
+    assert.equal(blocker?.reason, 'RunMissing');
+    assert.deepEqual(linesOf(blocker), [`nemia cancel ${id}`]);
+    await press(id, 'first', `nemia cancel ${id}`);
+    assert.ok(runRecord(ROOT, id).cancelledAt);
+    await tick();
+    assert.equal((await partOf(id, 'first')).blocker, undefined, 'called off, it asks nothing');
   });
 });
 

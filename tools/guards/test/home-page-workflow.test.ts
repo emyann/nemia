@@ -1,6 +1,6 @@
 /**
  * The workflow the site's home page shows (`FILES`, `apps/docs/src/landing/copy.ts`) is one Nemia loads: a reader copies it. It is held
- * here because the docs import no package. Each file is written as the page draws it, beside what the page names and does not show: the
+ * here because the docs import no layer. Each file is written as the page draws it, beside what the page names and does not show: the
  * page of the workflow, its two agents and the schema of its reviewer's answer.
  */
 import { test } from 'vitest';

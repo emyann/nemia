@@ -30,6 +30,7 @@ import {
   spendReader,
   taskPhasesRead,
 } from '../views/views.verb.ts';
+import { joinFixes } from '../fixes/index.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { broughtBack, unlessRaced } from '../setup/brought-back.store.ts';
@@ -38,7 +39,7 @@ import { RunId } from '../record/record.model.ts';
 import { headsNow } from '../standing/standing.verb.ts';
 
 /**
- * The refusal of a retry, as a `Conflict` on the run: the decider's cause and field.
+ * The refusal of a retry, as a `Conflict` on the run: the decider's cause and field, and the retries that work in its place.
  * @param id The run.
  * @param refused What `retryRefusal` said.
  */
@@ -49,6 +50,7 @@ const retryRefused = (id: string, refused: RetryRefused) =>
       kind: 'Run',
       name: id,
       causes: [{ reason: refused.cause, ...(refused.field === undefined ? {} : { field: refused.field }) }],
+      ...(refused.parts === undefined ? {} : { remedies: joinFixes(refused.parts) }),
     },
   });
 

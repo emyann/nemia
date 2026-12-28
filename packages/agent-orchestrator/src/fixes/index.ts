@@ -12,6 +12,7 @@ export {
   gateFixes,
   goneFileFixes,
   goneUploadFixes,
+  joinFixes,
   labelCall,
   labelFixes,
   libraryServerFixes,

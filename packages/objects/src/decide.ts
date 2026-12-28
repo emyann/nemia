@@ -314,11 +314,14 @@ export const StepGateFiles = Schema.Struct({
 }).annotate({ identifier: 'StepGateFiles' });
 export type StepGateFiles = typeof StepGateFiles.Type;
 
-/** What blocks a step waiting on a person: the check it is stopped by, and the ways out of it. */
+/** What blocks a step waiting on a person: the check or the part of a split it is stopped by, and the ways out of it. */
 export const StepBlocker = Schema.Struct({
   step: Schema.String.annotate({ description: 'The step waiting on a person.' }),
   check: Schema.optionalKey(
-    Schema.String.annotate({ description: 'The name of the check it is stopped by; absent where the step stops for itself.' }),
+    Schema.String.annotate({ description: 'The name of the check it is stopped by; absent where the step stops for itself or by a part.' }),
+  ),
+  part: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The name of the part of the split a join is stopped by; absent for every other stop.' }),
   ),
   blocker: Blocker,
 }).annotate({ identifier: 'StepBlocker' });
@@ -363,7 +366,7 @@ export const Decidable = Schema.Struct({
   blockers: Schema.optionalKey(
     List(StepBlocker).annotate({
       description:
-        'What stops each step waiting on a person, a row for each check that did not pass and one for a stop of its own, with its ways out; absent where nothing stops one but a gate or a question.',
+        'What stops each step waiting on a person, a row for each check that did not pass, one for a stop of its own and one for each stopped part of a join, with its ways out; absent where nothing stops one but a gate or a question.',
     }),
   ),
   commands: List(DecideCommand).annotate({ description: 'The commands nemia decide offers for the run.' }),

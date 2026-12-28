@@ -91,7 +91,7 @@ type Wait = Waited & { kind: WaitKind; fixes: boolean };
 /**
  * The kind of wait a step is on its row: its state's (`waitKindOf`), but `unfinished` where its check did not finish (its verdict's
  * `unfinished`), which refused nothing, and `condition` where it waits on one past its hour, which asks no question to answer, and `part`
- * for a join that asks about a stopped part, which is that part's run to try again or release.
+ * for a join that asks about a stopped part, whose fixes are that part's.
  */
 function kindOn(row: WaitingRow, step: CodedStep) {
   if (step.reason === 'AwaitingCondition' && waitKindOf[stateOn(row, step)] !== null) return 'condition';

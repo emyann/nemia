@@ -1,21 +1,10 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { CHOICE } from '@/lib/classes';
-import {
-  Button,
-  Disclosure,
-  DisclosurePanel,
-  DisclosureTrigger,
-  Radio,
-  RadioGroup,
-  Select,
-  SelectItem,
-  TextField,
-} from '@/components/ui/ds';
+import { Button, Disclosure, DisclosurePanel, DisclosureTrigger, Radio, RadioGroup, Select, SelectItem } from '@/components/ui/ds';
 import type { AgentListing, AgentRoleKey } from '../../lib/api/agents.ts';
 import type { KeyForm } from '../../lib/api/builder.ts';
 import type { HarnessModels } from '../../lib/api/models.ts';
 import { Skills } from './AgentParts';
-import { cn } from '../../lib/utils';
 import { SkillPicker } from './SkillPicker';
 import {
   choicesOf,
@@ -33,9 +22,9 @@ import {
   HARNESS_PROMPT_CHOICES,
   harnessPromptShown,
   toolsWithSkill,
-  type AgentForm as Form,
+  type AgentForm as Draft,
 } from '../../lib/agents';
-import { CutPress } from '@/components/look';
+import { Form, FormField, FormFields, FormSection } from '@/components/look';
 
 /**
  * The option of a choice that leaves the key unset: the agent then says nothing of it, and a step that names it runs on its own or the
@@ -53,7 +42,7 @@ const HINTS: Partial<Record<AgentRoleKey, string>> = {
 /**
  * An agent's form: its name, what it is for, what it says it can do, how its sessions run — each role key it sets — its result schema, and
  * its instructions. Every change is the draft's; nothing is judged here that the package judges on save, and a refusal of the last save is
- * shown above the fields in the package's words.
+ * shown beside Save in the package's words.
  *
  * `onSave` is handed the draft and resolves once written, or rejects with the refusal; the form keeps what was typed either way.
  */
@@ -81,14 +70,14 @@ export function AgentForm({
   onSkillCopied?: () => Promise<void>;
   footer?: ReactNode;
 }) {
-  const [form, setForm] = useState<Form>(() => formOf(listing));
+  const [form, setForm] = useState<Draft>(() => formOf(listing));
   const setKey = (key: AgentRoleKey, value: string) => setForm((f) => ({ ...f, keys: { ...f.keys, [key]: value } }));
   const changed = edited(form, listing);
   const harness = form.keys.harness;
   const modelIds = modelIdsOf(models, harness, keyForm?.defaultHarness);
 
   const text = (key: AgentRoleKey) => (
-    <Field
+    <FormField
       key={key}
       label={KEY_LABELS[key]}
       hint={HINTS[key] ?? meaningOf(keyForm, key)}
@@ -114,25 +103,28 @@ export function AgentForm({
   };
 
   return (
-    <form
-      aria-label={listing ? `Agent ${listing.name}` : 'New agent'}
+    <Form
+      label={listing ? `Agent ${listing.name}` : 'New agent'}
       data-agent-form={listing?.name ?? ''}
-      className="space-y-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave(draftOf(form));
+      refusal={refusal}
+      action={{
+        label: listing ? 'Save' : 'Create agent',
+        onSend: () => onSave(draftOf(form)),
+        pending: saving,
+        isDisabled: held || !changed,
+        onDiscard: listing && changed ? () => setForm(formOf(listing)) : undefined,
+        note: 'New runs use the saved version.',
+        beside: footer,
       }}
     >
-      {refusal}
-
       <Identity form={form} setForm={setForm} listing={listing} />
 
-      <Section legend="Capabilities" className="space-y-3">
+      <FormSection legend="Capabilities">
         <GeneratedCard listing={listing} />
-      </Section>
+      </FormSection>
 
-      <Section legend="Sessions" className="space-y-3">
-        <div className="grid gap-4 @md/page:grid-cols-2 @3xl/page:grid-cols-3">
+      <FormSection legend="Sessions">
+        <FormFields columns={3}>
           {choice('harness')}
           <ModelField ids={modelIds} value={form.keys.model} onChange={(v) => setKey('model', v)} />
           {choice('effort')}
@@ -142,7 +134,7 @@ export function AgentForm({
           {choice('remote')}
           {text('tools')}
           {text('disallowedTools')}
-          <Field
+          <FormField
             label="MCP servers"
             hint="Names from .mcp.json, comma-separated."
             value={form.mcp}
@@ -150,39 +142,30 @@ export function AgentForm({
             mono
             placeholder={listing ? undefined : 'playwright'}
           />
-        </div>
-      </Section>
+        </FormFields>
+      </FormSection>
 
       <ResultSchema form={form} setForm={setForm} listing={listing} />
 
-      <Section legend="Prompt" className="space-y-4">
+      <FormSection legend="Prompt">
         <AgentSkills form={form} setForm={setForm} listing={listing} onCopied={onSkillCopied} />
         <SkillToolNote form={form} setKey={setKey} />
         <HarnessPrompt
           value={form.harnessPrompt}
           onChange={(picked) => setForm((f) => ({ ...f, harnessPrompt: pickHarnessPrompt(picked, listing?.harnessPrompt ?? '') }))}
         />
-      </Section>
+      </FormSection>
 
-      <Field
+      <FormField
         label="Instructions"
         hint="Markdown."
         value={form.body}
         onChange={(body) => setForm((f) => ({ ...f, body }))}
-        markdown
-        area="min-h-72"
+        mono
+        area="large"
         placeholder={listing ? undefined : 'You write the notes of a change…'}
       />
-
-      <SaveRow
-        saving={saving}
-        held={held}
-        isNew={!listing}
-        changed={changed}
-        onDiscard={listing ? () => setForm(formOf(listing)) : undefined}
-        footer={footer}
-      />
-    </form>
+    </Form>
   );
 }
 
@@ -193,8 +176,8 @@ function AgentSkills({
   listing,
   onCopied,
 }: {
-  form: Form;
-  setForm: Dispatch<SetStateAction<Form>>;
+  form: Draft;
+  setForm: Dispatch<SetStateAction<Draft>>;
   listing: AgentListing | null;
   onCopied?: () => Promise<void>;
 }) {
@@ -211,38 +194,6 @@ function AgentSkills({
   );
 }
 
-/** The row under the form: Save (or Create agent), Discard where the agent is written and changed, and what a save does. */
-function SaveRow({
-  saving,
-  held,
-  isNew,
-  changed,
-  onDiscard,
-  footer,
-}: {
-  saving: boolean;
-  held: boolean;
-  isNew: boolean;
-  changed: boolean;
-  onDiscard: (() => void) | undefined;
-  footer: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <CutPress pending={saving} type="submit" isDisabled={held || !changed}>
-        {saving ? 'Saving…' : isNew ? 'Create agent' : 'Save'}
-      </CutPress>
-      {onDiscard && changed && (
-        <Button variant="outlined" onPress={onDiscard} isDisabled={saving || held}>
-          Discard changes
-        </Button>
-      )}
-      <p className="text-body-small text-on-surface-variant">New runs use the saved version.</p>
-      {footer}
-    </div>
-  );
-}
-
 /**
  * The agent's model: picked from the ids its harness lists (`ids`), an alias being refused where a step runs it (the load judges a step's
  * model on the step's own harness, which may not be the agent's); free text, said not checked, where no list of its harness is recorded.
@@ -251,7 +202,7 @@ function ModelField({ ids, value, onChange }: { ids: readonly string[] | undefin
   if (ids) {
     return <Choice label={KEY_LABELS.model} hint="Aliases such as opus are refused." value={value} choices={ids} onChange={onChange} />;
   }
-  return <Field label={KEY_LABELS.model} hint="Not checked: no model list for this harness." value={value} onChange={onChange} mono />;
+  return <FormField label={KEY_LABELS.model} hint="Not checked: no model list for this harness." value={value} onChange={onChange} mono />;
 }
 
 const HOW = "Generated from its skills' SKILL.md files.";
@@ -285,11 +236,11 @@ export function GeneratedCard({ listing }: { listing: AgentListing | null }) {
  * The result schema the agent's nodes declare: the file its `output:` names, beside the agent, and the schema's text, pasted. Each field
  * sets its line of `form` through `setForm`.
  */
-function ResultSchema({ form, setForm, listing }: { form: Form; setForm: Dispatch<SetStateAction<Form>>; listing: AgentListing | null }) {
+function ResultSchema({ form, setForm, listing }: { form: Draft; setForm: Dispatch<SetStateAction<Draft>>; listing: AgentListing | null }) {
   return (
-    <Section legend="Result schema" className="space-y-3">
-      <div className="grid gap-4 @md/page:grid-cols-3">
-        <Field
+    <FormSection legend="Result schema">
+      <FormFields>
+        <FormField
           label="Schema file"
           hint={`A JSON Schema file. Default: ${schemaFileFor(form.name)}.`}
           value={form.keys.output}
@@ -297,17 +248,16 @@ function ResultSchema({ form, setForm, listing }: { form: Form; setForm: Dispatc
           mono
           placeholder={listing ? undefined : schemaFileFor(form.name)}
         />
-        <Field
-          className="@md/page:col-span-2"
+        <FormField
           label="Fields"
           hint="Empty: none."
           value={form.schemaText}
           onChange={(schemaText) => setForm((f) => ({ ...f, schemaText }))}
           mono
-          area="min-h-24"
+          area="medium"
         />
-      </div>
-    </Section>
+      </FormFields>
+    </FormSection>
   );
 }
 
@@ -315,10 +265,10 @@ function ResultSchema({ form, setForm, listing }: { form: Form; setForm: Dispatc
  * Who the agent is, at the head of its form: its name, which is its file's and what a node names it by, the job it holds, and when to
  * attach it. Each field sets its line of `form` through `setForm`.
  */
-function Identity({ form, setForm, listing }: { form: Form; setForm: Dispatch<SetStateAction<Form>>; listing: AgentListing | null }) {
+function Identity({ form, setForm, listing }: { form: Draft; setForm: Dispatch<SetStateAction<Draft>>; listing: AgentListing | null }) {
   return (
-    <div className="grid gap-4 @md/page:grid-cols-2">
-      <Field
+    <FormFields columns={2}>
+      <FormField
         label="Name"
         hint={listing ? 'agents/<name>.md. Renamed only while unused.' : 'agents/<name>.md'}
         value={form.name}
@@ -326,64 +276,21 @@ function Identity({ form, setForm, listing }: { form: Form; setForm: Dispatch<Se
         mono
         placeholder={listing ? undefined : 'scribe'}
       />
-      <Field
+      <FormField
         label="Role"
-        hint={null}
         value={form.role}
         onChange={(role) => setForm((f) => ({ ...f, role }))}
         placeholder={listing ? undefined : 'Note writer'}
       />
-      <Field
+      <FormField
+        wide
         label="Description"
         hint="Starts “Use this when…”"
         value={form.description}
         onChange={(description) => setForm((f) => ({ ...f, description }))}
         placeholder={listing ? undefined : 'Use this when a change needs its notes written.'}
       />
-    </div>
-  );
-}
-
-/**
- * A text field, the kit's: a line, or a growing box of several at `area`'s least height, its hint beneath it. Read-only, it takes no
- * words. The skill's form draws its fields with it too. `markdown` says its words are written in markdown, typed in as written, in mono.
- */
-export function Field({
-  label,
-  hint,
-  value,
-  onChange,
-  readOnly = false,
-  mono = false,
-  markdown = false,
-  area,
-  placeholder,
-  className,
-}: {
-  label: string;
-  hint: string | null | undefined;
-  value: string;
-  onChange: (value: string) => void;
-  readOnly?: boolean;
-  mono?: boolean;
-  markdown?: boolean;
-  area?: string;
-  placeholder?: string;
-  className?: string;
-}) {
-  const font = mono || markdown ? 'font-mono text-body-small' : '';
-  return (
-    <TextField
-      label={label}
-      supportingText={hint || undefined}
-      value={value}
-      onChange={onChange}
-      isReadOnly={readOnly}
-      multiline={area !== undefined}
-      placeholder={readOnly ? undefined : placeholder}
-      inputClassName={cn(font, area)}
-      className={className}
-    />
+    </FormFields>
   );
 }
 
@@ -425,7 +332,7 @@ function Choice({
  * What the package refuses on save said before it: skills given, and tools that leave out `Skill` — the tool a session loads a skill with —
  * or deny it. One press puts it right.
  */
-function SkillToolNote({ form, setKey }: { form: Form; setKey: (key: AgentRoleKey, value: string) => void }) {
+function SkillToolNote({ form, setKey }: { form: Draft; setKey: (key: AgentRoleKey, value: string) => void }) {
   const gap = skillToolGap(form);
   if (!gap) return null;
   return (
@@ -477,7 +384,7 @@ function HarnessPrompt({ value, onChange }: { value: string; onChange: (value: s
   );
   return (
     <RadioGroup label="Claude Code's prompt" value={known ? shown : null} onChange={onChange} className="flex-col gap-2">
-      <div className="grid gap-2 @md/page:grid-cols-2">{HARNESS_PROMPT_CHOICES.filter((choice) => !choice.expert).map(radio)}</div>
+      <div className="grid gap-2 @md/form:grid-cols-2">{HARNESS_PROMPT_CHOICES.filter((choice) => !choice.expert).map(radio)}</div>
       {!known && (
         <p className="text-body-small text-failure">
           Its file says <code className="font-mono">harnessPrompt: {value}</code>, which is none of these.
@@ -487,22 +394,12 @@ function HarnessPrompt({ value, onChange }: { value: string; onChange: (value: s
         <DisclosureTrigger>For experts</DisclosureTrigger>
         <DisclosurePanel isUnstyled>
           {experts && (
-            <div className="grid gap-2 pt-2 @md/page:grid-cols-2">
+            <div className="grid gap-2 pt-2 @md/form:grid-cols-2">
               {HARNESS_PROMPT_CHOICES.filter((choice) => choice.expert).map(radio)}
             </div>
           )}
         </DisclosurePanel>
       </Disclosure>
     </RadioGroup>
-  );
-}
-
-/** A part of the form under its legend. */
-function Section({ legend, className, children }: { legend: string; className: string; children: ReactNode }) {
-  return (
-    <fieldset className={className}>
-      <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">{legend}</legend>
-      {children}
-    </fieldset>
   );
 }

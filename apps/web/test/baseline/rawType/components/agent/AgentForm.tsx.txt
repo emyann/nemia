@@ -1,2 +1,1 @@
 apps/web/src/components/agent/AgentForm.tsx#text-body-small
-apps/web/src/components/agent/AgentForm.tsx#text-label-medium

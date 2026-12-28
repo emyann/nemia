@@ -5,7 +5,7 @@
  * model's page. The commands page lists the CLI's verbs. The map page links the paths it cites to the repository. Every page carries
  * the script that counts its visits, and every HTML file, the 404 and the redirects included, the picture its link is shared with.
  * `robots.txt` names the sitemap. The home page is built too, its sample run at its gate, which a reader with no script answers
- * nothing but reads whole.
+ * nothing but reads whole, and each of its links into the docs lands: the links validator reads the docs' own pages alone.
  *
  * Run as `node built.ts [dist]` after `astro build`, it names each fault and exits 1; `faultsOf` is what
  * `test/built.test.ts` makes refuse.
@@ -62,9 +62,18 @@ const unshared = (dist: string) => {
   ];
 };
 
+/** The links of a built page into the docs that land nowhere: on no built page, or on an anchor their page does not hold. */
+const lostLinks = (dist: string, html: string) =>
+  [...new Set([...html.matchAll(/href="(\/docs\/[^"]*)"/g)].map((link) => link[1] ?? ''))].filter((href) => {
+    const { pathname, hash } = new URL(href, 'https://nemia.run');
+    const page = path.join(dist, pathname, 'index.html');
+    return !fs.existsSync(page) || (hash !== '' && !fs.readFileSync(page, 'utf8').includes(` id="${decodeURIComponent(hash.slice(1))}"`));
+  });
+
 /**
  * What the site built into `dist` is wrong about, each fault worded with its fix, or nothing: a page not built, a figure whose
  * style is printed as an attribute, a missing sequence, a map with no link to the repository, a page shared with no picture,
+ * a link of the home page that lands nowhere,
  * and a code-drawn diagram drawn on other than its one page.
  */
 export const faultsOf = (dist: string) => {
@@ -87,7 +96,13 @@ export const faultsOf = (dist: string) => {
   ]
     .filter(([, text]) => !text.includes(COUNTER.src))
     .map(([page]) => page);
+  const lost = lostLinks(dist, fs.readFileSync(home, 'utf8'));
   return [
+    ...(lost.length === 0
+      ? []
+      : [
+          `the home page links to ${lost.join(', ')}, which is no built page or anchor: correct it in src/pages/index.astro or src/landing/copy.ts`,
+        ]),
     ...(uncounted.length === 0 ? [] : [`no visit is counted on ${uncounted.join(', ')}: give its head the script of src/analytics.ts`]),
     ...unshared(dist),
     ...PAGES.filter((page) => (html.get(page) ?? '').includes('set:html')).map(

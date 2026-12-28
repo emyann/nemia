@@ -27,7 +27,7 @@ const [S, M] = [1_000, 60_000];
 
 const spent = (usd: number) => ({ usd, measured: 1, unmeasured: 0, said: `$${usd.toFixed(2)}` });
 
-/** A run at its last gate, as the api answers it: a clock whose five parts add up, a cost beyond its steps', tokens beyond their kinds. */
+/** A run at its last gate, as the api answers it: a clock whose six parts add up, a cost beyond its steps', tokens beyond their kinds. */
 const answered = () =>
   waitingRun(
     summary(
@@ -61,6 +61,7 @@ const answered = () =>
         checksMs: 6 * M + 40 * S,
         personMs: 2 * M + 40 * S,
         slotMs: 50 * S,
+        runsMs: 0,
         restMs: 40 * S,
       },
       stepCosts: [
@@ -117,9 +118,16 @@ const centsOf = (said: string) => (said.startsWith('$') ? Math.round(Number(said
 describe('clockBreakdown, costBreakdown, tokensBreakdown: each breakdown adds up to its tile, its rest and rounding said', () => {
   test('REFUSED: a breakdown that does not add up to its tile: the clock, the cost and the tokens, each with its last line for the rest', async () => {
     const run = await decoded();
-    const clock = clockBreakdown(run.clock!, '17m', '13:11');
+    const clock = clockBreakdown(run.clock!, '23m', 'from 13:11');
     assert.equal(sum(clock), run.clock!.wallMs, "the clock's rows add up to the wall time");
-    assert.deepEqual(whats(clock), ['Sessions at work', 'Checks running', 'Waiting on you', 'Queued for a slot', CLOCK_REST]);
+    assert.deepEqual(whats(clock), [
+      'Sessions at work',
+      'Checks running',
+      'Waiting on you',
+      'Queued for a slot',
+      'Waiting on other runs',
+      CLOCK_REST,
+    ]);
     assert.equal(clock.rows.at(-1)!.amount, 40 * S, 'the last line is the rest');
 
     const cost = costBreakdown(run.cost!, run.stepCosts!);
@@ -138,14 +146,14 @@ describe('clockBreakdown, costBreakdown, tokensBreakdown: each breakdown adds up
     const run = await decoded({ ...model, wallMs: 50 * M, clock, waitingSince });
     assert.equal(run.waitingSince, waitingSince, 'the schema keeps the instant');
     assert.equal(presentWait(run, new Date(AS_OF)), '3m');
-    const row = clockBreakdown(run.clock!, '25m', '11:10').rows.find((r) => r.what === 'Waiting on you')!;
+    const row = clockBreakdown(run.clock!, '23m', 'from 11:10').rows.find((r) => r.what === 'Waiting on you')!;
     assert.equal(row.amount, 25 * M + 10 * S);
     assert.equal(row.said, '25m');
   });
   test('the last line is absent when the rest is nothing', async () => {
     const run = await decoded();
-    const clock = clockBreakdown({ ...run.clock!, wallMs: run.clock!.wallMs - 40 * S, restMs: 0 }, '17m', '13:11');
-    assert.deepEqual(whats(clock), ['Sessions at work', 'Checks running', 'Waiting on you', 'Queued for a slot']);
+    const clock = clockBreakdown({ ...run.clock!, wallMs: run.clock!.wallMs - 40 * S, restMs: 0 }, '23m', 'from 13:11');
+    assert.deepEqual(whats(clock), ['Sessions at work', 'Checks running', 'Waiting on you', 'Queued for a slot', 'Waiting on other runs']);
     assert.equal(sum(clock), run.clock!.wallMs - 40 * S);
     const cost = costBreakdown(spent(1.884 + 3.614), run.stepCosts!);
     assert.deepEqual(whats(cost), ['design', 'implement', 'land']);
@@ -155,12 +163,12 @@ describe('clockBreakdown, costBreakdown, tokensBreakdown: each breakdown adds up
   });
   test('REFUSED: rows that say a minute or a cent less than their tile: what plain rounding down would lose is shared out', async () => {
     const run = await decoded();
-    const clock = clockBreakdown(run.clock!, '17m', '13:11');
-    assert.equal(durationWords(run.clock!.wallMs, 'minute'), '27m', 'the tile');
+    const clock = clockBreakdown(run.clock!, '23m', 'from 13:11');
+    assert.equal(durationWords(run.clock!.wallMs, 'minute'), '27m', 'the foot');
     assert.deepEqual(
       clock.rows.map((row) => row.said),
-      ['17m', '7m', '2m', '1m', 'under 1m'],
-      'floored they would say 16, 6, 2, 0 and 0, three minutes short of the tile',
+      ['17m', '6m', '3m', '1m', 'none', 'under 1m'],
+      'floored they would say 16, 6, 2, 0 and 0, three minutes short of the foot',
     );
     assert.equal(
       clock.rows.reduce((total, row) => total + minutesOf(row.said), 0),
@@ -178,32 +186,50 @@ describe('clockBreakdown, costBreakdown, tokensBreakdown: each breakdown adds up
     );
     assert.deepEqual(shared([1.5, 1.5, 1], 1, 4), [2, 1, 1], 'among equals the earliest takes the unit owed');
   });
+  test('REFUSED: a run’s sessions and checks that do not add up to the time it says: those two share its minutes, the waits the rest of the wall’s', () => {
+    const clock = {
+      wallMs: 53 * M + 25 * S,
+      sessionsMs: 35 * M + 25 * S,
+      checksMs: 14 * M + 21 * S,
+      personMs: 18 * S,
+      slotMs: 6 * S,
+      runsMs: 0,
+      restMs: 3 * M + 15 * S,
+    };
+    const rows = clockBreakdown(clock, '49m', 'from 13:11').rows.map((row) => minutesOf(row.said));
+    assert.equal(rows[0] + rows[1], 49);
+    assert.equal(
+      rows.reduce((total, minutes) => total + minutes, 0),
+      53,
+    );
+  });
   test('a part of nothing says so, a step nothing was measured of says so, and the headline and the note are plain', async () => {
     const run = await decoded();
     const clock = clockBreakdown(
-      { wallMs: 6 * M, sessionsMs: 6 * M - 20 * S, checksMs: 0, personMs: 20 * S, slotMs: 0, restMs: 0 },
+      { wallMs: 6 * M, sessionsMs: 6 * M - 20 * S, checksMs: 0, personMs: 20 * S, slotMs: 0, runsMs: 0, restMs: 0 },
       '5m',
-      'Tue 13:32',
+      'from Tue 13:32',
     );
     assert.deepEqual(
       clock.rows.map((row) => [row.said, row.none]),
       [
-        ['6m', false],
+        ['5m', false],
         ['none', true],
-        ['under 1m', false],
+        ['1m', false],
+        ['none', true],
         ['none', true],
       ],
     );
     assert.equal(clock.head, '5m', 'the head is verbatim the words the tile or the cell shows, never a figure of its own');
     assert.equal(clock.foot, 'Wall time 6m, from Tue 13:32.', 'the rows add up to the foot, which the head is a part of');
     const long = clockBreakdown(
-      { wallMs: 90 * M, sessionsMs: 65 * M, checksMs: 0, personMs: 25 * M, slotMs: 0, restMs: 0 },
+      { wallMs: 90 * M, sessionsMs: 65 * M, checksMs: 0, personMs: 25 * M, slotMs: 0, runsMs: 0, restMs: 0 },
       '1h 05m',
-      'Tue 13:32',
+      'on average',
     );
     assert.deepEqual(
       [long.rows[0].said, long.foot],
-      ['1h 05m', 'Wall time 1h 30m, from Tue 13:32.'],
+      ['1h 05m', 'Wall time 1h 30m, on average.'],
       'past an hour, a row and the foot say their minutes as every duration is said',
     );
     const cost = costBreakdown(run.cost!, run.stepCosts!);

@@ -6,9 +6,9 @@ const meta: Meta = { title: 'Look/Sticker' };
 export default meta;
 
 /** A time, in the hue of a session at work. */
-export const Clock: StoryObj = {
+export const Time: StoryObj = {
   render: () => (
-    <Sticker hue="alive" label="Clock">
+    <Sticker hue="alive" label="Time">
       27m
     </Sticker>
   ),

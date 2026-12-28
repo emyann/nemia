@@ -83,6 +83,7 @@ const statsOf = (merged: number) =>
       spentUsd: null,
       costPerRun: null,
       timePerRun: null,
+      clock: null,
     },
     marks: [],
   }) satisfies StatsHeadlineView;

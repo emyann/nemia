@@ -186,6 +186,7 @@ export function StatsOverview({ factory, ...asked }: StatsTabProps) {
                 label={card.label}
                 figure={card.figure}
                 line={card.line}
+                breakdown={card.breakdown}
                 before={data.days.filter((day) => day.day < span.from).map(card.day)}
                 now={data.days.filter((day) => day.day >= span.from).map(card.day)}
               />

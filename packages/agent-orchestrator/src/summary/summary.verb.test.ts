@@ -123,7 +123,7 @@ test("a run's judged fields: the judgement's run-level words, its time at work a
     toDecide: null,
     assignee: null,
   } as const;
-  const fields = judgedFields(run, judged, new Map());
+  const fields = judgedFields(run, { ...judged, waitingOnYou: [] }, new Map(), []);
   assert.deepEqual(fields, { ...judged, atWork: { ms: 0, since: null, endedAt: null }, tokens: null }, 'no view read: no time, no tokens');
   assert.deepEqual(Object.keys(unjudgedFields()).sort(), Object.keys(fields).sort(), 'a run left unjudged carries the same fields');
 

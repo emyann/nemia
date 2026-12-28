@@ -3,26 +3,30 @@
  * hold, asks `settleDue` which tries the views now give a fact the rows lack (a session ended, a check's verdict, a gate's wait), and
  * only then reads the run's facts (`factsRead`, over `everyTryOf`'s views) and builds the rows the pass hands the Run door's settle, in
  * the transaction of the record write it already makes. A quiet pass reads no journal. Once the run is over its `run_facts` row is
- * written beside them on the first pass that reads it, whether or not every task settled, and again with each later write of its tries.
+ * written beside them on the first pass that reads it, whether or not every task settled, and again with each later write of its tries or
+ * where it holds another clock than the run now has.
  * Level-triggered: what is due is read from the rows and the views on every pass, so a restart writes nothing twice and misses nothing.
  * `statsRecorded` writes every run's rows from its journals at once, for a test that plants finished runs and a session's measure.
  */
-import { Effect, Result } from 'effect';
+import { Cause, Effect, Result } from 'effect';
 import type { Run, SpentRows } from '../record/record.ts';
+import type { StepSpec } from '../step/step.ts';
+import { clockAtEndOf, type RunClock } from '../timeline/index.ts';
 import { RunId } from '../record/record.model.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
-import { EngineService, type Engine, type TaskView } from '../runtime-client.ts';
+import { EngineService, unreadableJournal, type Engine, type TaskView } from '../runtime-client.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { viewedOnce } from '../views/views.verb.ts';
+import { everyTryOf, viewedOnce } from '../views/views.verb.ts';
 import { rowsHeldOf } from './rows.store.ts';
 import { keysOf } from './stats.ts';
 import { factsRead, sayOnStderr } from './stats.verb.ts';
-import { checkRowsOf, filedOf, runFactsDue, runFactsRowOf, settleDue, tryKey, tryRowOf } from './try-rows.ts';
+import { checkRowsOf, filedOf, runFactsDue, runFactsRowOf, sameClock, settleDue, tryKey, tryRowOf } from './try-rows.ts';
 
-/** What the pass hands of a run: its tasks' views, whether the run is over, and whether a gate wait was timed on this pass. */
+/** What the pass hands of a run: its tasks' views, its steps, whether it is over, and whether a gate wait was timed on this pass. */
 export type RowsRead = {
   readonly views: ReadonlyMap<string, TaskView>;
+  readonly steps: readonly StepSpec[];
   readonly over: boolean;
   readonly gatesTimedNow: boolean;
 };
@@ -33,14 +37,22 @@ const rowsOf = (
   facts: NonNullable<Effect.Success<ReturnType<typeof factsRead>>>,
   due: ReadonlySet<string> | null,
   runDue: boolean,
+  clock: RunClock | null,
 ) => {
   const tries = facts.facts.tries.filter((t) => due === null || due.has(tryKey(t.step, t.try)));
   return {
     tries: tries.map(tryRowOf),
     checks: tries.flatMap(checkRowsOf),
-    ...(runDue ? { runFacts: runFactsRowOf(keysOf(run), facts.facts.frozen, facts.facts.runs[0] ?? null, facts.unreadable) } : {}),
+    ...(runDue ? { runFacts: runFactsRowOf(keysOf(run), facts.facts.frozen, facts.facts.runs[0] ?? null, facts.unreadable, clock) } : {}),
   } satisfies SpentRows;
 };
+
+/** The clock of a run that is over (`clockAtEndOf`), off every try's views; null where a journal of it does not read. */
+const clockRead = (e: Engine, run: Run, read: RowsRead) =>
+  everyTryOf(e, run, read.views).pipe(
+    Effect.map((views) => clockAtEndOf(run, views, read.steps) satisfies RunClock as RunClock | null),
+    Effect.catchCause((cause) => (unreadableJournal(Cause.squash(cause)) === undefined ? Effect.failCause(cause) : Effect.succeed(null))),
+  );
 
 /**
  * The rows the pass writes of `run` beside its record: undefined where the rows hold every fact the views give.
@@ -77,8 +89,6 @@ export const rowsDue = Effect.fnUntraced(function* (e: Engine, run: Run, read: R
       };
     });
   const due = new Set(settleDue(tries));
-  const runDue = runFactsDue({ over: read.over, held: held.facts, triesDue: due.size });
-  if (due.size === 0 && !runDue) return undefined;
   const known: Engine = {
     ...e,
     view: (task) => {
@@ -86,9 +96,13 @@ export const rowsDue = Effect.fnUntraced(function* (e: Engine, run: Run, read: R
       return seen ? Effect.succeed(seen) : e.view(task);
     },
   };
+  const clock = read.over ? yield* clockRead(known, run, read) : null;
+  const clockHeld = held.facts && (clock === null || sameClock(held.clock, clock));
+  const runDue = runFactsDue({ over: read.over, held: held.facts, clockHeld, triesDue: due.size });
+  if (due.size === 0 && !runDue) return undefined;
   const facts = yield* Effect.exit(factsRead(known, run, sayOnStderr, read.over));
   if (facts._tag === 'Failure' || facts.value === null) return undefined;
-  const rows = rowsOf(run, facts.value, runDue ? null : due, runDue);
+  const rows = rowsOf(run, facts.value, runDue ? null : due, runDue, clock);
   return rows.tries.length === 0 && rows.checks.length === 0 && !('runFacts' in rows) ? undefined : rows;
 });
 
@@ -113,7 +127,7 @@ export const statsRecorded = Effect.fn('statsRecorded')(function* () {
     const over = statuses.get(id)?.record.status.state === 'finished';
     const facts = yield* factsRead(e, run.success, sayOnStderr, over);
     if (facts === null) continue;
-    const rows = rowsOf(run.success, facts, null, over || facts.keeps);
+    const rows = rowsOf(run.success, facts, null, over || facts.keeps, facts.clock);
     yield* door.settle(run.success, { write: false, asks: [], rounds: [], rows });
     written.push(id);
   }

@@ -64,6 +64,9 @@ const pass = ({ id, e }: Walk) => runWith(e, advanceRun(runRecord(ROOT, id)));
 /** The tasks filed for a check of the wait node. */
 const checks = ({ b }: Walk) => b.filings.filter((f) => f.includes('-ready-check') || f.includes('-ready-try'));
 
+/** When the wait node's checks were laid, as its record says. */
+const laidAt = ({ id }: Walk) => runRecord(ROOT, id).steps.ready?.check?.laidAt;
+
 /** What the writer says of the condition `ready` for the try `n` of the wait node. */
 const write = ({ id, e }: Walk, status: 'True' | 'False' | 'Unknown', n: number, message: string) =>
   runWith(e, CONDITION.handler({ runId: id, step: 'ready', condition: 'ready', status, try: n, message, caller: OWNER }));
@@ -91,6 +94,7 @@ test('a wait node files no task: it reads checking, its row naming the condition
   await write(w, 'Unknown', 1, 'queued');
   await pass(w);
   assert.deepEqual(checks(w), [], 'Unknown decides nothing');
+  assert.ok(record?.check?.laidAt, 'its record says when its checks were laid');
 });
 
 test('a True written for its try passes it, and the pass after files the review', async () => {
@@ -99,6 +103,7 @@ test('a True written for its try passes it, and the pass after files the review'
   await write(w, 'True', 1, 'go');
   await pass(w);
   assert.equal(checks(w).length, 1);
+  assert.ok(laidAt(w), 'when its checks were laid outlives their filing');
   w.b.settle(checks(w)[0] ?? '', 'succeeded', { exitCode: 0 });
   assert.deepEqual((await pass(w)).filed, ['review']);
 });
@@ -106,6 +111,7 @@ test('a True written for its try passes it, and the pass after files the review'
 test('a False refuses it, files no try on the run’s word, and a person’s recheck is a new try the False of the one before does not decide', async () => {
   const w = await signedOff();
   await pass(w);
+  const laid = laidAt(w);
   await write(w, 'False', 1, 'not yet');
   await pass(w);
   w.b.settle(checks(w)[0] ?? '', 'failed', { exitCode: 1 });
@@ -116,6 +122,8 @@ test('a False refuses it, files no try on the run’s word, and a person’s rec
   await pass(w);
   const record = runRecord(ROOT, w.id).steps.ready;
   assert.deepEqual([record?.tries?.length, record?.tries?.[0]?.taskId, record?.taskId], [1, null, null]);
+  assert.equal(record?.tries?.[0]?.check?.laidAt, laid, 'the try behind keeps when its own checks were laid');
+  assert.ok(laid && (record?.tries?.[0]?.recheckedAt ?? '') > laid, 'and when the recheck after it was filed');
   assert.equal((await rowOf(w))?.message, 'checking', 'the False written for try 1 decides nothing of try 2');
   await write(w, 'True', 2, 'go');
   await pass(w);

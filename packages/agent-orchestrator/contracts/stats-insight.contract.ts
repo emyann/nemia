@@ -23,7 +23,8 @@ export type AgentBlockedSignal = {
   readonly beforeDenied: number;
 };
 
-/** The runs finished in the range and in the window before, and the whole ms each took on average, null where nothing measured it. */
+/** The runs finished in the range and in the window before, and the whole ms each was at work on average (its sessions and its
+ * checks), null where nothing measured it. */
 export type RunsSlowerSignal = {
   readonly rule: 'runs-slower';
   readonly runs: number;

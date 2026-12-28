@@ -15,6 +15,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 17 | `factory_ledgers` |
 | 18 | `run_duties` |
 | 19 | `session_attempts` |
+| 20 | `run_clock_recounted` |
 
 ## access
 
@@ -574,7 +575,7 @@ The duties each run holds of its factory’s programs, one row for each, with ho
 
 ## run_facts
 
-The figures of each run that is over, one row for each: what it froze, its cost, its wall time and whether it merged, which the stats and the costs read.
+The figures of each run that is over, one row for each: what it froze, its cost, its clock and whether it merged, which the stats and the costs read.
 
 ### Columns
 
@@ -588,7 +589,6 @@ The figures of each run that is over, one row for each: what it froze, its cost,
 | `day` | TEXT | no |  |  |
 | `unreadable` | INTEGER | no |  |  |
 | `cost_usd` | REAL | yes |  |  |
-| `wall_ms` | INTEGER | yes |  |  |
 | `merged` | INTEGER | yes |  |  |
 | `doc` | TEXT | no |  |  |
 

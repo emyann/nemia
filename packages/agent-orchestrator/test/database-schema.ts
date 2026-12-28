@@ -90,7 +90,7 @@ export const TABLE_ABOUT: Record<string, string> = {
     'The tries of each run, one row for each try of a step, with the task it filed and, once it ended, its figures: cost, time, the verdict of its checks, the wait at its gate and the calls refused.',
   checks: 'The checks of each try, one row for each, with the task that ran it, how long it ran and its verdict.',
   run_facts:
-    'The figures of each run that is over, one row for each: what it froze, its cost, its wall time and whether it merged, which the stats and the costs read.',
+    'The figures of each run that is over, one row for each: what it froze, its cost, its clock and whether it merged, which the stats and the costs read.',
   session_attempts:
     'The attempts of each long-lived session run under a memory limit, one row for each: who the session is, whether the attempt ended and on which day, what it asked and the most memory it used.',
   run_children: 'The runs a run started from a node of its own, one row for each, with the node and the run it started.',

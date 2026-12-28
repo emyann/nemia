@@ -536,10 +536,10 @@ async function finger(page: Page, open: OpenRuns, finished: FinishedPage) {
 }
 
 /**
- * The Clock column of both tables says the run's time at work, which is what `runClock` writes for a row at the instant of the answer
+ * The Time column of both tables says the run's time at work, which is what `runClock` writes for a row at the instant of the answer
  * the page drew it from (`given`; the finished page's clocks stand still), and never its wall time: a run
  * that waited an hour for others to land said `1h 33m` while it had worked for minutes, and one that has filed nothing says `not
- * started`. A preview over the words breaks that clock down — the rows the waiting card's Clock tile shows, with the wall time as the
+ * started`. A preview over the words breaks that clock down — the rows the run page's Took tile shows, with the wall time as the
  * foot — opened by the keyboard alone, with no request heard, and closed by Escape. Both tables, and the open preview, are pictured.
  */
 async function clocksSay(page: Page, finished: FinishedPage, given: () => Given) {
@@ -571,7 +571,7 @@ async function clocksSay(page: Page, finished: FinishedPage, given: () => Given)
       said = { words, runs: drawn.runs };
       const want = drawn.runs.map((run) => runClock(run, drawn.at, drawn.done, 'row').words);
       return words.join('|') === want.join('|') ? null : `expected ${want.join(', ')}, found ${words.join(', ')}`;
-    }, `the ${where} Clock column says the time at work, against the instant of the answer the page drew`);
+    }, `the ${where} Time column says the time at work, against the instant of the answer the page drew`);
     wallsDiffered += said.runs.filter((run, i) => said.words[i] !== durationWords(run.wallMs, 'minute')).length;
     await photograph(section(page, where), path.join(OUT, `runs-table-${where}-${await themeOf(page)}.png`));
   }
@@ -587,12 +587,12 @@ async function clocksSay(page: Page, finished: FinishedPage, given: () => Given)
     await page.mouse.move(0, 0);
     page.on('request', hear);
     await row.locator('[data-clock] button').hover();
-    await expectVisible(tooltip(page), `the Clock cell of a ${where} row opens its preview on a resting pointer`);
+    await expectVisible(tooltip(page), `the Time cell of a ${where} row opens its preview on a resting pointer`);
     const rows = await tooltip(page)
       .locator('[data-breakdown-row]')
       .evaluateAll((all) => all.map((row) => row.getAttribute('data-breakdown-row') ?? ''));
-    for (const what of ['Sessions at work', 'Checks running', 'Waiting on you', 'Queued for a slot'])
-      if (!rows.includes(what)) throw new Refused(`the ${where} preview holds the waiting card's own rows — it holds ${rows.join(', ')}`);
+    for (const what of ['Sessions at work', 'Checks running', 'Waiting on you', 'Queued for a slot', 'Waiting on other runs'])
+      if (!rows.includes(what)) throw new Refused(`the ${where} preview holds the run page's own rows — it holds ${rows.join(', ')}`);
     await expectVisible(tooltip(page).locator('[data-breakdown-row="Waiting on you"] dd'), 'each row with its figure');
     page.off('request', hear);
     if (asked.length)
@@ -603,7 +603,7 @@ async function clocksSay(page: Page, finished: FinishedPage, given: () => Given)
     await reachClock(page, row, where);
     await expectVisible(tooltip(page), `and the ${where} row's clock opens it on focus too, with no pointer`);
     const described = await focused(page).getAttribute('aria-describedby');
-    if (!described) throw new Refused(`the ${where} Clock cell is described by its preview while it shows`);
+    if (!described) throw new Refused(`the ${where} Time cell is described by its preview while it shows`);
     await photograph(page, path.join(OUT, `runs-clock-preview-${where}-${await themeOf(page)}.png`));
     await page.keyboard.press('Escape');
     await expectCount(tooltip(page), 0, 'Escape closes it');
@@ -802,7 +802,7 @@ async function rowsSay(page: Page, open: OpenRuns, finished: FinishedPage, given
   await expectTexts(section(page, 'in-flight').locator('th'), ['Run', 'Now'], 'the table in flight has its two columns');
   await expectTexts(
     section(page, 'finished').locator('th'),
-    ['Run', 'Finished', 'Clock', 'Cost', 'Outcome'],
+    ['Run', 'Finished', 'Time', 'Cost', 'Outcome'],
     'the finished table has its columns',
   );
   const inks = await section(page, 'finished')

@@ -8,6 +8,7 @@
  */
 import { Schema } from 'effect';
 import { describedNumber } from './meta.ts';
+import { RunClock } from './run-frame.ts';
 
 const KI = 1024;
 const MI = KI * KI;
@@ -34,7 +35,7 @@ export const StatsHeadline = Schema.Struct({
   rounds: Measured.annotate({ description: 'The mean rounds a loop took to its approval; null where no loop ended.' }),
   costPerMerged: Measured.annotate({ description: 'The mean cost of a merged run, in US dollars; null where none was measured.' }),
   timePerMerged: Measured.annotate({
-    description: 'The mean ms a merged run took, its first filing to its last end; null where none was measured.',
+    description: 'The mean ms a merged run was at work, its sessions and its checks; null where none was measured.',
   }),
   tries: describedNumber('The tries that ended on the days counted.'),
   refused: describedNumber('How many of those had a check that refused.'),
@@ -48,7 +49,10 @@ export const StatsHeadline = Schema.Struct({
   }),
   costPerRun: Measured.annotate({ description: 'The mean cost of a finished run in range, in US dollars; null where none was measured.' }),
   timePerRun: Measured.annotate({
-    description: 'The mean ms from the first filing to the last end of a finished run in range; null where none was measured.',
+    description: 'The mean ms a finished run in range was at work, its sessions and its checks; null where none was measured.',
+  }),
+  clock: Schema.NullOr(RunClock).annotate({
+    description: 'Where the wall time of the finished runs in range went, the mean of each part; null where none was measured.',
   }),
 });
 export type StatsHeadline = typeof StatsHeadline.Type;

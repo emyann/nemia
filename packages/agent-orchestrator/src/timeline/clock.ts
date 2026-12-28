@@ -1,6 +1,6 @@
 /**
- * Where a run's wall time went, in five parts that add up to it (`RunClock`): sessions at work, checks running, a wait on a person, a
- * wait for a slot, and the rest.
+ * Where a run's wall time went, in six parts that add up to it (`RunClock`): sessions at work, checks running, a wait on a person, a
+ * wait for a slot, a wait on other runs, and the rest.
  *
  * Pure, as `took.ts` is: a run and the views of its tasks, each saying when it was filed, in, the parts out. Each instant of the wall
  * belongs to the first part that covers it, in that order, so two sessions side by side count once, and a session at work while another
@@ -12,18 +12,28 @@ import { runTasks, type Run } from '../record/record.ts';
 import { hasGate, sessionTasks } from '../status/status.ts';
 import type { StepSpec } from '../step/step.ts';
 import { hasStarted } from '../wait/wait.ts';
-import { timeline, type TaskClock, type TaskSpan, type Timeline, type TimelineTry } from './timeline.ts';
-import { conditionWaitsOf, gateWaitOf, ranIn, tryEndOf, unionMs, type Ran } from './took.ts';
+import { finishedAtOf } from '../run-state/run-state.ts';
+import { firstFiledAt, timeline, type TaskClock, type TaskSpan, type Timeline, type TimelineTry } from './timeline.ts';
+import { atWork, checkWaitsOf, gateWaitOf, ranIn, tryEndOf, unionMs, type Ran } from './took.ts';
 
 /**
- * A run's wall time and its parts, in ms: `wallMs` is created → `until`, and the five others add up to it exactly. `sessionsMs` is the
- * time any session of it ran; `checksMs` the time a check ran, or waited on its condition (`conditionWaitsOf`: a verdict a program
- * writes), and no session did; `personMs` the time it waited on a person and nothing
- * ran — at a gate until its approval, on a blocked sign-off until its answer, on a step that waits on a person still; `slotMs` the time a
- * task, or the run itself, waited for a slot and none of the three before held; `restMs` what none of the four covers: a wait on another
- * run, a hold, the passes between two steps, and a wait of the run itself on a person, which the record does not date.
+ * A run's wall time and its parts, in ms: `wallMs` is created → `until`, and the six others add up to it exactly. `sessionsMs` is the
+ * time any session of it ran; `checksMs` the time a check ran, or waited on its condition (`checkWaitsOf`: a verdict a program
+ * writes), and no session did; `personMs` the time it waited on a person and nothing ran — at a gate until its approval, on a blocked
+ * sign-off until its answer, on a step that waits on a person still, on a condition of a wait node they decide; `slotMs` the time a
+ * task, or the run itself, waited for a slot and none of the three before held; `runsMs` the time it waited on the runs it was started
+ * after (`after`) and none of the four before held; `restMs` what none of the five covers: a hold, the passes between two steps, and a
+ * wait of the run itself on a person, which the record does not date.
  */
-export type RunClock = { wallMs: number; sessionsMs: number; checksMs: number; personMs: number; slotMs: number; restMs: number };
+export type RunClock = {
+  wallMs: number;
+  sessionsMs: number;
+  checksMs: number;
+  personMs: number;
+  slotMs: number;
+  runsMs: number;
+  restMs: number;
+};
 
 /** An interval that ended, in epoch milliseconds. */
 type Span = { from: number; to: number };
@@ -109,12 +119,22 @@ const slotWaits = (run: Run, tl: Timeline) => {
   return [...tasks, ...(tl.slot.filedAt ? spanOf(tl.slot.from, tl.slot.filedAt) : [])];
 };
 
+/**
+ * The wait on the runs a run was started after (`after`): from its creation until the cap held it for a slot, or, where it never did, its
+ * first filing, and open until then; none where it has started and no view says when.
+ */
+const runsWaits = (run: Run, views: ReadonlyMap<string, TaskClock>) => {
+  if (!run.after?.length) return [];
+  const until = run.slotHeldAt ?? firstFiledAt(run, views);
+  return until === null && hasStarted(run) ? [] : spanOf(run.createdAt, until);
+};
+
 /** Whether an interval of `spans` is still open. */
 const anyOpen = (spans: readonly Ran[]) => spans.some((s) => s.to === null);
 
 /**
  * A run's clock (`RunClock`) from its creation to `until`, never before it, with the one part of it that grows at that instant: the first
- * of the sessions, the checks, the person's turn and the slot whose time is open, else the rest.
+ * of the sessions, the checks, the person's turn, the slot and the runs it waits on whose time is open, else the rest.
  *
  * @param run The run whose clock is read.
  * @param views The engine's view of every task of the run (`runTasks`), each saying when it was filed (`State.filedAt`); a task it does
@@ -136,18 +156,21 @@ export function clockReadingOf(
   const sessionIds = new Set(Object.values(run.steps).flatMap((record) => sessionTasks(record)));
   const checkIds = [...new Set(runTasks(run))].filter((id) => !sessionIds.has(id));
   const sessionRan = ranOf([...sessionIds], views);
-  const waited = conditionWaitsOf(run, tl, steps, (id) => views.get(id)?.state.settled === 'succeeded');
-  const checkRan = [...ranOf(checkIds, views), ...waited.map(({ from, to }) => ({ from, to }) satisfies Ran)];
-  const personWaits = [...gateWaits(run, tl, steps), ...answerWaits(tl), ...openWaits(run, tl, steps, waiting)];
+  const waited = checkWaitsOf(run, views, steps, waiting);
+  const checkRan = [...ranOf(checkIds, views), ...waited.checks];
+  const personWaits = [...gateWaits(run, tl, steps), ...answerWaits(tl), ...openWaits(run, tl, steps, waiting), ...waited.person];
   const slotSpans = slotWaits(run, tl);
+  const runsSpans = runsWaits(run, views);
   const sessions = clipped(sessionRan, wall);
   const checks = [...sessions, ...clipped(checkRan, wall)];
   const person = [...checks, ...clipped(personWaits, wall)];
   const slot = [...person, ...clipped(slotSpans, wall)];
+  const runs = [...slot, ...clipped(runsSpans, wall)];
   const sessionsMs = unionMs(sessions);
   const checksReach = unionMs(checks);
   const personReach = unionMs(person);
   const slotReach = unionMs(slot);
+  const runsReach = unionMs(runs);
   const wallMs = wall.to - wall.from;
   const growing: ClockPart = anyOpen(sessionRan)
     ? 'sessionsMs'
@@ -157,14 +180,17 @@ export function clockReadingOf(
         ? 'personMs'
         : anyOpen(slotSpans)
           ? 'slotMs'
-          : 'restMs';
+          : anyOpen(runsSpans)
+            ? 'runsMs'
+            : 'restMs';
   const clock: RunClock = {
     wallMs,
     sessionsMs,
     checksMs: checksReach - sessionsMs,
     personMs: personReach - checksReach,
     slotMs: slotReach - personReach,
-    restMs: wallMs - slotReach,
+    runsMs: runsReach - slotReach,
+    restMs: wallMs - runsReach,
   };
   return { clock, growing };
 }
@@ -185,6 +211,27 @@ export const clockOf = (
   waiting: readonly string[],
   until: number,
 ) => clockReadingOf(run, views, steps, waiting, until).clock;
+
+/**
+ * The clock of a run that is over, read at the instant its work stopped (`finishedAtOf`), as a list frames a finished run: what the stats
+ * keep of it.
+ *
+ * @param run The run, finished or cancelled, so none of its steps waits on a person.
+ * @param views The engine's view of every task of the run, as `clockReadingOf` takes them.
+ * @param steps The workflow the run is judged by.
+ */
+export function clockAtEndOf(run: Run, views: ReadonlyMap<string, TaskClock>, steps: readonly StepSpec[]) {
+  const worked = atWork(run, views, checkWaitsOf(run, views, steps, []).checks);
+  const ended = finishedAtOf({ atWork: worked, cancelledAt: run.cancelledAt ?? null, createdAt: run.createdAt });
+  return clockOf(run, views, steps, [], Date.parse(ended));
+}
+
+/**
+ * The time a run was at work, in ms, off its clock: its sessions and its checks, and none of its waits.
+ *
+ * @param clock The clock, or the part of one that holds the two.
+ */
+export const workedMs = (clock: Pick<RunClock, 'sessionsMs' | 'checksMs'>) => clock.sessionsMs + clock.checksMs;
 
 /**
  * When a run's present wait on a person began, as an ISO instant: the earliest start among the waits open on one — each step of

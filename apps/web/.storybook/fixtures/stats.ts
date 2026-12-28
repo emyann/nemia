@@ -23,6 +23,7 @@ const NOTHING = {
   spentUsd: null,
   costPerRun: null,
   timePerRun: null,
+  clock: null,
 } satisfies StatsOverview['range'];
 
 /** The runs of each day, the window before and then the week; the figures of a card's line follow them. */
@@ -30,13 +31,30 @@ const RUNS_PER_DAY = [30, 28, 25, 31, 24, 22, 10, 14, 12, 20, 8, 15, 9, 13] as c
 
 const MINUTE = 60_000;
 
+/** A headline's time over `minutes` at work: its clock, a fifth of them checks, an hour of waits beside them, and the time per run. */
+const worked = (minutes: number) => {
+  const checksMs = Math.floor(minutes / 5) * MINUTE;
+  return {
+    timePerRun: minutes * MINUTE,
+    clock: {
+      wallMs: (minutes + 60) * MINUTE,
+      sessionsMs: minutes * MINUTE - checksMs,
+      checksMs,
+      personMs: 12 * MINUTE,
+      slotMs: 5 * MINUTE,
+      runsMs: 40 * MINUTE,
+      restMs: 3 * MINUTE,
+    },
+  } satisfies Pick<StatsOverview['range'], 'timePerRun' | 'clock'>;
+};
+
 /** The days of the two windows, 28 Nov to 4 Dec before and 5 to 11 Dec now, each with the figures a card draws a line of. */
 const DAYS = RUNS_PER_DAY.map((runs, at) => ({
   ...NOTHING,
   day: new Date(Date.UTC(2026, 10, 28 + at)).toISOString().slice(0, 10),
   runs,
   costPerRun: at < 7 ? 12 + at : 14 + (at % 4) * 2,
-  timePerRun: (at < 7 ? 100 + at * 10 : 200 + (at % 5) * 60) * MINUTE,
+  ...worked(at < 7 ? 100 + at * 10 : 200 + (at % 5) * 60),
   gateWaitMs: at < 7 ? 3 * MINUTE : (at % 3) * 40 * MINUTE,
 })) satisfies StatsOverview['days'];
 
@@ -56,11 +74,11 @@ export const statsOverviewWeek = {
     refused: 120,
     spentUsd: 1496,
     costPerRun: 16.39,
-    timePerRun: 306 * MINUTE,
+    ...worked(306),
     gateWaitMs: 70 * MINUTE,
     deniedPerTry: 0.82,
   },
-  previous: { ...NOTHING, runs: 175, merged: 160, tries: 1200, spentUsd: 2347, costPerRun: 13.43, timePerRun: 137 * MINUTE, gateWaitMs: 3 * MINUTE },
+  previous: { ...NOTHING, runs: 175, merged: 160, tries: 1200, spentUsd: 2347, costPerRun: 13.43, ...worked(137), gateWaitMs: 3 * MINUTE },
   days: DAYS,
   steps: [
     { step: 'intake', agent: 'iris', tries: 49, costUsd: 118, checks: { passed: 0, refused: 0, unfinished: 0 } },
@@ -214,7 +232,7 @@ const factoryWeek = (runs: number, cost: number | null, minutes: number) =>
     tries: runs * 8,
     spentUsd: cost === null ? null : Math.round(runs * cost),
     costPerRun: cost,
-    timePerRun: minutes * MINUTE,
+    ...worked(minutes),
     gateWaitMs: 12 * MINUTE,
   }) satisfies StatsFactories['range'];
 

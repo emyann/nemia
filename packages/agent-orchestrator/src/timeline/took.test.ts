@@ -155,6 +155,13 @@ describe("`atWork`, `unionMs` and `ranMs`: a run's time at work is the union of 
     assert.equal(ranMs(task(turns, null)), 20 * MIN, 'the second turn still runs');
     assert.equal(ranMs(task([attempt(at(9), at(9, 1), { reason: 'unstartable' })])), 0, 'an attempt that never started');
   });
+  test("a check's wait on its condition is time at work: ended, it joins the union; open, `since` is when it began", () => {
+    const r = run({ a: { taskId: 'a' } });
+    const views = new Map([['a', task([attempt(at(10), at(10, 20))])]]);
+    const [from, to] = [Date.parse(at(10, 15)), Date.parse(at(10, 45))];
+    assert.deepEqual(atWork(r, views, [{ from, to }]), { ms: 45 * MIN, since: null, endedAt: at(10, 45) });
+    assert.deepEqual(atWork(r, views, [{ from, to: null }]), { ms: 15 * MIN, since: at(10, 15), endedAt: null });
+  });
   test('nothing ran: no time at work, and no end', () => {
     assert.deepEqual(atWork(run({ a: { taskId: null } }), new Map()), { ms: 0, since: null, endedAt: null });
   });

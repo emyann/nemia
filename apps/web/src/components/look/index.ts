@@ -2,7 +2,7 @@
  * The door of the look's own parts: what the board draws beside the kit's components, each shown in its stories beside it. A file
  * outside this folder takes a part from here, never from the part's own file.
  */
-export { BreakdownPreview, BreakdownRows } from './Breakdown';
+export { BreakdownButton, BreakdownPreview, BreakdownRows } from './Breakdown';
 export { ConditionLine, ConditionSubject, ConditionTag } from './ConditionLine';
 export { CopyId } from './CopyId';
 export { type CutSize } from './cut';

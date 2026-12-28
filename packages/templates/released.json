@@ -13,7 +13,7 @@
   },
   "sdlc": {
     "version": "21.0.2",
-    "digest": "sha256:0a9297af4ce9fe09c8fede697c04b444e0c1efdd41ca354357fba77461d4afd2"
+    "digest": "sha256:f5620aad1c79e0969a47f7e655f435a3add3984ce656bc168d239908f5fa9585"
   },
   "add-ons/github-landing": {
     "version": "3.0.1",

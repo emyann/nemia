@@ -433,7 +433,7 @@ export function standsIn(pr: Pr, onto: string, entry: Queued['entry']) {
     AWAITING_CHECKS: `Testing #${pr.number} before it merges into ${onto}`,
     MERGEABLE: `Merging #${pr.number} into ${onto}`,
     LOCKED: `Merging #${pr.number} into ${onto}`,
-    UNMERGEABLE: `GitHub cannot merge #${pr.number} into ${onto} now, and may remove it from the queue`,
+    UNMERGEABLE: `GitHub cannot merge #${pr.number} into ${onto} now and may remove it`,
   }[entry.state];
   return `${doing}, position ${entry.position} in the queue${eta}: ${pr.url}`;
 }

@@ -20,11 +20,6 @@
       "type": "AskAbout"
     },
     {
-      "term": "Ask's stand",
-      "meaning": "how the line of one thing a step asks around its gate reads (`askStandsOf`, `packages/ui/src/facts/askStands.ts`, proved by `packages/ui/contracts/ask-stands.contract.ts`): a thing to do, open or done; a wait met, never met without the person, on work that asks the person, or going on. Drawn by `packages/ui/src/parts/Asks.tsx` at the gate, under the approval and in a closeout's view. Neither a question to Nemia (Ask) nor the run's Asks of you, which is every step of a run that waits on the person.",
-      "type": "AskStands"
-    },
-    {
       "term": "Wait line",
       "meaning": "one condition a step waits on, as the runs list, the step's row, its head and its glance draw it (`ConditionLine`): its name, the writer's state as a tag (the status where it gave none), what it is about as a link, and its whole message on demand, from `apps/web/src/lib/waitLine.ts` (`waitLineOf`), proved by `apps/web/contracts/wait-line.contract.ts`.",
       "type": "WaitLine"
@@ -38,11 +33,6 @@
       "term": "Setting's stand",
       "meaning": "where a save finds a factory's setting, read again just before it is written: `done`, the factory already holds what is asked; `write`, it holds what the person was shown; `changed`, somebody else moved it, so it is shown and never written over. Decided by `settingStands` beside what a draft asks (`settingDraft`), `apps/web/src/lib/settingEdit.ts`, proved by `apps/web/contracts/setting-edit.contract.ts`; the save is `saveSetting` (`apps/web/src/lib/saveSetting.ts`) and the row `apps/web/src/components/setting/SettingEdit.tsx`.",
       "type": "SettingStanding"
-    },
-    {
-      "term": "Diff row",
-      "meaning": "one row of a diff as the look's `DiffLines` draws it: its kind (added, removed, kept, a hunk's header or a header), its number on each side it stands on, and its words, those that changed inside the line lit, from `packages/ui/src/facts/diffRows.ts`, and a proposal's fields from `packages/objects/src/proposal-diff.ts`, its laws in `packages/ui/contracts/diff-rows.contract.ts`.",
-      "type": "DiffRow"
     },
     {
       "term": "Brought",
@@ -261,16 +251,6 @@
       "meaning": "a folded record at the foot of a run's page, read when a person wants to check rather than act: its timeline, its checks, its specs, its tokens, and where it ran."
     },
     {
-      "term": "Viewer",
-      "meaning": "what draws a step's file, or one its gate asks a yes for, in a sheet with an address of its own (`?view=<step>/<path>`, and `?view=.gate/<step>/<path>` for a gate's, `apps/web/src/lib/viewAddress.ts`, proved by `apps/web/contracts/view-address.contract.ts`), which Back closes: a tree of the step's files, or of the gate's changed files (`runFileRows`, `apps/web/src/lib/runFiles.ts`) beside the one the address names, an answered gate's files opening there as the ones it still asks for do (`gateFilesOf`, `apps/web/src/lib/gateAnswered.ts`), a picture or a pair in the look's files frame, moved through by the arrows without a page added to Back, the address of a pair's before opening its pair (`filesShown`, `packages/ui/src/facts/filesShown.ts`), and any other file in the board's one file reader (`runFileOpens`, proved by `apps/web/contracts/run-file.contract.ts`). It draws a picture, markdown, JSON, a log or text, by the kind the api serves it as and its extension, never its bytes, and none for a file it cannot draw, offered by its link (`viewerOf`, `packages/ui/src/facts/viewers.ts`, proved by `packages/ui/contracts/artifact-viewer.contract.ts`).",
-      "type": "Viewer"
-    },
-    {
-      "term": "Compare mode",
-      "meaning": "how the files frame compares a pair, a before and an after of one thing (`PairCompare`, `packages/ui/src/parts/PairCompare.tsx`): Wipe, a line that uncovers one from the other; Side, both side by side; Blink, one in the other's place, swapped by a press or by B (`blinked`, `packages/ui/src/facts/filesFrame.ts`, proved by `packages/ui/contracts/files-frame.contract.ts`).",
-      "type": "CompareMode"
-    },
-    {
       "term": "Sidebar",
       "meaning": "the one sidebar at the window's left on every page: her face, which opens her chat, and her role line, which opens her own page (`/nemia`), Home and Waiting, every factory as a line with its mark, its at-work sign and its count of runs waiting on the person, the open factory's places on a hairline (Inbox, Runs, Proposals, Workflows, Agents, Skills, MCP, with Settings at the end of its line), the + beside Factories, which opens the New factory page, Library and Stats at the foot, and the account block that opens Settings (its first tab Server), Setup, Tokens and Roles (`STORE_LINES`, `FACTORY_PLACES`, `apps/web/src/components/nav/nav.ts`; drawn by `apps/web/src/components/frame/Sidebar.tsx`). How it stands — docked, folded to a rail of marks by the menu button or Ctrl+B and kept in the `sidebar_state` cookie, folded while the side sheet is open under 1600 pixels, or the drawer under 768 — is `frameFold`'s `sidebar` (`apps/web/src/lib/frameFold.ts`, proved by `apps/web/contracts/frame-fold.contract.ts`).",
       "type": "SidebarForm",
@@ -364,27 +344,12 @@
       "meaning": "a story approved in the light theme too, `apps/web/test/approved/light/<story id>.png`, one of the few that draw what the board writes for one scheme outside the theme's roles (`LIGHT_CANARIES`, `apps/web/.storybook/approved.ts`): light is held by the theme otherwise, its contrast pairs in both schemes (`packages/ui/test/theme-contrast.test.ts`) and the palette guard, not by a picture of every story."
     },
     {
-      "term": "Way out",
-      "meaning": "one of the two answers the board supplies on every question a step asks, after its options, as the Agent SDK's `AskUserQuestion` supplies \"Other\": \"Something else\" (`else`), which needs the person's words, and \"None of these\" (`none`), which stands without words, chooses no option and is sent as `none: true`. Held in the draft the questions write (`packages/ui/contracts/question-draft.contract.ts`, `packages/ui/src/facts/question-draft/questionDraft.ts`), drawn by `Questions` (`packages/ui/src/parts/Questions.tsx`).",
-      "type": "WayOut"
-    },
-    {
-      "term": "View state",
-      "meaning": "how what a closeout's view draws stands: `pending`, nothing given yet; `open`, it waits for a person's answer; `settled`, given or answered, and it stands; `superseded`, from another try than the one that stands. Worked out with whether the viewer may answer it (`viewStandOf`, `packages/ui/src/facts/viewStand.ts`, proved by `packages/ui/contracts/view-state.contract.ts`), and told to each part of the view in its context (`apps/web/src/lib/viewContext.ts`), which names no place and no size.",
-      "type": "ViewState"
-    },
-    {
       "term": "Gate draft",
       "meaning": "the answers a person is giving to the questions of one gate, one draft for each run, step and try, kept in the page alone (`apps/web/src/lib/useGateDraft.ts`): a question drawn at the gate or on its chip of the step's page writes it, the gate's one press sends it, and it is dropped once the api has taken it."
     },
     {
       "term": "Factory mark",
       "meaning": "a factory's initial in the brand face on a tile with its top right corner cut, at rest, open, at work and waiting; its first two letters where another factory shown beside it has the same initial (`apps/web/src/lib/factoryMark.ts`, proved by `apps/web/contracts/factory-mark.contract.ts`), drawn by `apps/web/src/components/look/FactoryMark.tsx`."
-    },
-    {
-      "term": "Glyph",
-      "meaning": "one of the navigation's drawn signs, on a grid of 24 with a stroke of 1.5, square ends and mitred joins, named by its `GlyphName` and drawn by `packages/ui/src/parts/Glyph.tsx`.",
-      "type": "GlyphName"
     },
     {
       "term": "View",

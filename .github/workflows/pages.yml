@@ -35,7 +35,7 @@ on:
       - apps/web/test/approved/pages-workflow--in-a-factory.png
       - apps/web/test/approved/pages-workflow-steps--wide.png
       - apps/web/test/approved/run-checkoutput--the-end.png
-      - apps/web/test/approved/run-gatebudgets--approved.png
+      - apps/web/test/approved/run-budgets--approved.png
       - apps/web/test/approved/run-steppage--at-its-gate.png
       - apps/web/test/approved/run-steppage--with-a-closeout.png
       - apps/web/test/approved/run-steppagenode--route-taken.png

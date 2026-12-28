@@ -295,7 +295,8 @@ const causeOf = ({ by, mode }: Retry) => (by !== 'condition' && (by === 'ask' ||
 /**
  * A step's record once a try is filed: the current try moved behind, with what replaced it, and the new one in
  * its place — the re-filed step's task, or for a recheck the same task, with its check still to file and what was read of its files
- * (`StepRecord.filesRead`) kept; and the files accepted at its gate where the try is work sent back from one that lists files. Pure.
+ * (`StepRecord.filesRead`) kept; and the files accepted at its gate, with the answer whole, where the try is work sent back from one that
+ * lists files. Pure.
  * @param record The step's record, whose current try is moved behind.
  * @param retry The try filed.
  * @param taskId The new task's id; absent for a recheck, which keeps the same task.
@@ -324,7 +325,7 @@ export function nextTry(record: StepRecord, retry: Retry, taskId?: string) {
     taskId: next,
     tries: [...tries, over],
   };
-  return filesKept(filed, retry.files?.accepted ?? []);
+  return filesKept(filed, retry.files?.accepted ?? [], retry.files?.answer);
 }
 
 /**

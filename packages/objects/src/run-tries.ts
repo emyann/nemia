@@ -9,7 +9,20 @@ import { describedOne } from './meta.ts';
 import { BODY_PAGE, SHORT_FIELD } from './reads.ts';
 import { STEP_CODES } from './run.ts';
 import { StepArtifact, StepAttempts, StepCheck } from './run-step.ts';
-import { ANSWER_VIA, FIELD_SHAPES, OUTCOMES, STEP_PHASES, STEP_REASONS, TRY_CAUSES, VIEW_PARTS, VIEW_SOURCES, WAIT_ON } from './words.ts';
+import {
+  ANSWER_VIA,
+  ARTIFACT_KINDS,
+  FIELD_SHAPES,
+  GATE_FILE_ANSWERS,
+  GATE_FILE_CHANGES,
+  OUTCOMES,
+  STEP_PHASES,
+  STEP_REASONS,
+  TRY_CAUSES,
+  VIEW_PARTS,
+  VIEW_SOURCES,
+  WAIT_ON,
+} from './words.ts';
 import type { FieldUnheld } from '../contracts/field-unheld.contract.ts';
 
 /** An array as the package's types hold one, mutable, so a page built off the object keeps their types. */
@@ -265,6 +278,36 @@ export const StepUnreadable = Schema.Struct({
 }).annotate({ identifier: 'StepUnreadable' });
 export type StepUnreadable = typeof StepUnreadable.Type;
 
+/** One answer of a gate that lists files (`filesAnsweredServed`, gate-files.ts): who, when, and each file with what was said of it. */
+export const FilesAnswered = Schema.Struct({
+  at: Schema.String.annotate({ description: 'When the answer was given.' }),
+  actor: Schema.optionalKey(Actor),
+  base: Schema.String.annotate({ description: 'The commit of the base branch the files were compared with.' }),
+  head: Schema.String.annotate({ description: "The commit of the run's branch the answer is about." }),
+  message: Schema.optionalKey(Schema.String.annotate({ description: 'The words given for the whole answer; absent where none were.' })),
+  items: Schema.Array(
+    Schema.Struct({
+      path: Schema.String.annotate({ description: "The file's path from the root of the repository." }),
+      change: Schema.Literals(GATE_FILE_CHANGES).annotate({ description: 'How the branch changed the file.' }),
+      content: NullString.annotate({ description: "What names the file's content as it was answered; null for a removed file." }),
+      kind: Schema.Literals(ARTIFACT_KINDS).annotate({
+        description: 'How a client shows the file, by its extension: image, text or other.',
+      }),
+      before: NullString.annotate({
+        description: 'The address the file is read at as it was on the base (steps.gateFile); null for an added file.',
+      }),
+      after: NullString.annotate({
+        description: 'The address the file is read at as it was answered (steps.gateFile); null for a removed file.',
+      }),
+      answer: Schema.Literals(GATE_FILE_ANSWERS).annotate({ description: 'Whether the file was accepted or declined.' }),
+      message: Schema.optionalKey(
+        Schema.String.annotate({ description: 'What was wrong with the file, in the words given for it alone; absent where none were.' }),
+      ),
+    }),
+  ).annotate({ description: 'The files the gate listed, each with its answer.' }),
+}).annotate({ identifier: 'FilesAnswered' });
+export type FilesAnswered = typeof FilesAnswered.Type;
+
 /**
  * One try of a step whole (`StepTry`, tries.verb.ts): its number, round and why it was moved behind (null for the current), its task, where
  * it stands as codes and in words, its attempts, check, closeout or why that does not read, and a person's answer to it.
@@ -328,6 +371,12 @@ export const StepTry = Schema.Struct({
       'What a person said to this try when they asked for it (nemia retry --message); null for a try nobody answered, and for every first try.',
   }),
   answeredBy: Schema.optionalKey(Actor),
+  filesAnswered: Schema.optionalKey(
+    Schema.Array(FilesAnswered).annotate({
+      description:
+        'The answers the try was given at a gate that lists files, oldest first: more than one where the branch moved after a yes. Absent where it was given none, and for files declined before answers were kept.',
+    }),
+  ),
 })
   .check(STEP_CODES)
   .annotate({ identifier: 'StepTry' });

@@ -37,6 +37,7 @@ import type { OwnStatus, WhereAStepStands } from '../../contracts/standing.contr
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { noFileOwed } from '../gate-files/gate-files.ts';
 import type { FileAt } from '../../contracts/gate-files.contract.ts';
+import type { FilesAnswer } from '../../contracts/files-answered.contract.ts';
 import { isJoin, partsJoined } from '../joined/index.ts';
 import { waitFiled } from '../wait-node/index.ts';
 import { satisfiesAfter, stepMeaningOf, takesATry } from '../step-meaning/step-meaning.ts';
@@ -789,8 +790,11 @@ export type MergeOf = {
   files?: FilesSentBack;
 };
 
-/** What a no at a gate of files keeps of it: the gated step, and each file accepted beside the ones declined, at its content. */
-export type FilesSentBack = { readonly gate: string; readonly accepted: readonly FileAt[] };
+/**
+ * What a no at a gate of files keeps of it: the gated step, each file accepted beside the ones declined, at its content, and the answer
+ * whole, absent where no file was declined and on an ask older code wrote.
+ */
+export type FilesSentBack = { readonly gate: string; readonly accepted: readonly FileAt[]; readonly answer?: FilesAnswer };
 
 /**
  * A person's `nemia retry --round`, as its ask file says it: the looping step, the round it asks for, the cap `--budget` raises, and when.

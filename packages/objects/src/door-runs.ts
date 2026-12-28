@@ -52,6 +52,7 @@ export {
   StepCloseout,
   type BodyPage,
   closeoutNarrowed,
+  FilesAnswered,
   fieldsNamed,
   fieldUnheld,
   StepTries,

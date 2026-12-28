@@ -12,7 +12,7 @@ import { answerJudged } from '../gate/answer.verb.ts';
 import { mergeMoves } from '../merge/merge.ts';
 import { mergeRun } from '../merge/merge.verb.ts';
 import { RunId } from '../record/record.model.ts';
-import type { Run } from '../record/record.ts';
+import { tryOf, type Run } from '../record/record.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
 import type { RetryHow } from '../retry/index.ts';
 import { retryRun } from '../retry/retry.verb.ts';
@@ -24,7 +24,15 @@ import { stepsOf } from '../steps/steps.verb.ts';
 import { closeoutAsked, closeoutReader, spendReader, taskPhasesRead } from '../views/views.verb.ts';
 import { waitFiled } from '../wait-node/index.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
-import { declinedWords, fileAnswersRefused, filesAnswered, filesReadOf, loopBefore, type FileDeclined } from './gate-files.ts';
+import {
+  declinedWords,
+  fileAnswersRefused,
+  filesAnswered,
+  filesAnswerOf,
+  filesReadOf,
+  loopBefore,
+  type FileDeclined,
+} from './gate-files.ts';
 
 /** One file's answer as a caller gives it: accepted or declined, at the content it saw where it says it, with words where it has them. */
 export type FileSaid = NonNullable<(typeof RunApprove.Type)['files']>[number];
@@ -155,9 +163,9 @@ export const filesAnsweredAt = Effect.fnUntraced(function* (
 });
 
 /**
- * Send a gate's work back: the ask of the loop before it, on the round it is on, with the files accepted beside it, kept once a pass
- * files it; or, with no loop before it, a try of the gated step itself. Written only while the run is at the stamp the gate was judged at,
- * and refused as raced otherwise (`unlessRaced`): what follows the gate may have been filed, and finished, since.
+ * Send a gate's work back: the ask of the loop before it, on the round it is on, with the files accepted beside it and the answer whole,
+ * kept once a pass files it; or, with no loop before it, a try of the gated step itself. Written only while the run is at the stamp the
+ * gate was judged at, and refused as raced otherwise (`unlessRaced`): what follows the gate may have been filed, and finished, since.
  * @param run The run's record.
  * @param steps The run's steps.
  * @param gate The gated step.
@@ -174,8 +182,10 @@ export const sentBackWith = Effect.fnUntraced(function* (
   stamp: string | undefined,
 ) {
   const message = declinedWords(gate, said.message, said.declined);
-  const files = { gate, accepted: said.accepted };
   const by = caller === undefined ? {} : { actor: actorOf(caller) };
+  const given = { try: tryOf(run, gate), at: new Date().toISOString(), ...by, ...(said.message?.trim() ? { message: said.message } : {}) };
+  const answer = said.declined.length ? filesAnswerOf(filesReadOf(run.steps[gate]), { ...given, declined: said.declined }) : undefined;
+  const files = { gate, accepted: said.accepted, ...(answer === undefined ? {} : { answer }) };
   const looping = loopBefore(steps, gate);
   if (looping !== undefined) {
     const { ask, file } = yield* mergeRun(run.id, looping.name, { message, files, ...by }, stamp);

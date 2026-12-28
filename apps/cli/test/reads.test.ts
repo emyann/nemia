@@ -745,7 +745,7 @@ const bare: StepCloseout = {
  */
 const CLOSEOUT_PRINTED: readonly {
   what: string;
-  read: Pick<StepTry, 'try' | 'closeout' | 'unreadable'>;
+  read: Pick<StepTry, 'try' | 'closeout' | 'unreadable' | 'filesAnswered'>;
   said: readonly string[];
   under?: readonly (readonly [string, string])[];
   lines?: number;
@@ -885,6 +885,37 @@ const CLOSEOUT_PRINTED: readonly {
     what: 'what it left out and what it was refused',
     read: { try: 2, unreadable: null, closeout: { ...bare, missing: ['verdict', 'findings'], refused: ['Bash(git push)'] } },
     said: ['verdict', 'findings', 'refused:', '  Bash(git push)'],
+  },
+  {
+    what: 'each file answered at its gate with its answer and the words of a no, of a try with no closeout',
+    read: {
+      try: 1,
+      unreadable: null,
+      closeout: null,
+      filesAnswered: [
+        {
+          at: '2026-12-27T18:48:00.000Z',
+          actor: { kind: 'user', user: 'owner' },
+          base: 'b',
+          head: 'h',
+          message: 'nearly',
+          items: [
+            { path: 'a.png', change: 'modified', content: '1', kind: 'image', before: '/b', after: '/a', answer: 'accept' },
+            {
+              path: 'b.md',
+              change: 'added',
+              content: '2',
+              kind: 'text',
+              before: null,
+              after: '/a',
+              answer: 'decline',
+              message: 'too long',
+            },
+          ],
+        },
+      ],
+    },
+    said: ['no closeout yet', '2026-12-27T18:48:00.000Z', 'nearly', 'accepted  modified  a.png', 'declined  added  b.md: too long'],
   },
 ];
 

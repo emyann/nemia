@@ -1,11 +1,11 @@
 /**
  * `nemia step <run> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>]
- * [--json]`, its words parsed against `objects`'
- * `STEP_WORDS`, read from the api through the objects' client (`GET /api/runs/:runId/steps/:step`). Bare, it prints what a try of the
- * step signed off with — the one `--try` names, else its latest, the last of its tries — a field a line (`closeoutPrinted`). With
- * `--include`, `--keys` or `--json` it prints the parts named (the tries where none) as YAML, or as JSON, the closeout's fields `--fields`
- * names whole and the page of its body `--body-from` and `--body-limit` ask, or the keys `--keys` names alone; the bare command prints
- * every field and the body whole already, and refuses those.
+ * [--json]`, its words parsed against `objects`' `STEP_WORDS`, read from the api through the objects' client (`GET
+ * /api/runs/:runId/steps/:step`). Bare, it prints what a try of the step signed off with, and the answers it was given at a gate that
+ * lists files — the one `--try` names, else its latest, the last of its tries — a field a line (`closeoutPrinted`). With `--include`,
+ * `--keys` or `--json` it prints the parts named (the tries where none) as YAML, or as JSON, the closeout's fields `--fields` names whole
+ * and the page of its body `--body-from` and `--body-limit` ask, or the keys `--keys` names alone; the bare command prints every field
+ * and the body whole already, and refuses those.
  *
  * The api answers a closeout's short output fields and a page of its body unless asked for more: the bare command prints it whole, so it
  * asks every field (`fields=*`) and the files it handed on (`artifacts`), and reads the body on from each page's `bodyNext` until none is
@@ -13,7 +13,7 @@
  * step of many tries is never asked whole.
  */
 import { Effect } from 'effect';
-import { type Args, BODY_PAGE, type StepCloseout, type StepTry, wholeOf } from 'objects';
+import { actorWords, type Args, BODY_PAGE, type FilesAnswered, type StepCloseout, type StepTry, wholeOf } from 'objects';
 import { Refused } from '../client.ts';
 import { answered } from '../commands/answer.ts';
 import { switchArg, textArg } from '../commands/requests.ts';
@@ -41,14 +41,30 @@ const closeoutLines = (n: number, c: StepCloseout) => [
   ...(c.refused.length ? ['', 'refused:', ...c.refused.map((r) => `  ${r}`)] : []),
 ];
 
+/** An answer the try was given at a gate that lists files: when and by whom, its words, and a line a file with what was said of it. */
+const answerLines = ({ at, actor, message, items }: FilesAnswered) => [
+  '',
+  `files answered at ${at}${actor === undefined ? '' : ` by ${actorWords(actor)}`}:`,
+  ...(message === undefined ? [] : [`  ${message}`]),
+  ...items.map(
+    (f) => `  ${f.answer === 'accept' ? 'accepted' : 'declined'}  ${f.change}  ${f.path}${f.message === undefined ? '' : `: ${f.message}`}`,
+  ),
+];
+
+/** What the command prints of a try. */
+type Printed = Pick<StepTry, 'try' | 'closeout' | 'unreadable' | 'filesAnswered'>;
+
 /**
- * What the command prints of a try: its closeout, or that it has none yet, or why it does not read.
+ * What the command prints of a try: its closeout, or that it has none yet, or why it does not read; then each answer it was given at a gate
+ * that lists files.
  * @param step The step's name, said where the try has no closeout to print.
  */
-export const closeoutPrinted = ({ try: n, closeout, unreadable }: Pick<StepTry, 'try' | 'closeout' | 'unreadable'>, step: string) =>
-  closeout
+export const closeoutPrinted = ({ try: n, closeout, unreadable, filesAnswered = [] }: Printed, step: string) => [
+  ...(closeout
     ? closeoutLines(n, closeout)
-    : [`try ${n} of ${step}: ${unreadable ? `its closeout does not read: ${unreadable.error}` : 'no closeout yet'}`];
+    : [`try ${n} of ${step}: ${unreadable ? `its closeout does not read: ${unreadable.error}` : 'no closeout yet'}`]),
+  ...filesAnswered.flatMap(answerLines),
+];
 
 /** What a closeout is asked with to be read whole: every output field, and the body in pages of the most the api answers. */
 const WHOLE = { fields: '*', bodyLimit: String(BODY_PAGE.most) } as const;

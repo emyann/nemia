@@ -78,7 +78,7 @@ export type Held = { took: number; held: number };
  * `work` run once, timed, with the longest stretch the loop could not turn while it ran: the gap between two turns of `setImmediate`.
  * @param work The work, started once the loop is being watched.
  */
-export async function heldBy(work: () => Promise<unknown>) {
+async function heldBy(work: () => Promise<unknown>) {
   let live = true;
   let last = performance.now();
   let held = 0;

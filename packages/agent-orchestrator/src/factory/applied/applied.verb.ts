@@ -12,6 +12,7 @@
  * again only by an upgrade's merge, and never over a write of theirs made since the merge read it.
  */
 import fs from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { Cause, Clock, Effect } from 'effect';
 import { tried } from '../../runtime-client.ts';
 import { shellArg, type Args } from '../../command/command.ts';
@@ -567,7 +568,8 @@ const cameByUpgrade = (last: Status | undefined, version: string) =>
  * wherever the base is its render, else the one last written, else unknown, said by its own condition. The proposals the upgrade's
  * resolutions name are read as they are now (`phasesNamed`), so an owner's conflicts are taken once its proposal applied. The status it
  * observed. The builtin skills its tree's agents give are added to its record of library adds, where it keeps one
- * (`addTemplateBuiltins`).
+ * (`addTemplateBuiltins`). Reading the template gives the thread up, so the factory is read again before anything is written
+ * (`stillFiled`).
  */
 export const reconcileFactory = Effect.fn('reconcileFactory')(function* (factory: Factory & { template: FactoryTemplate }) {
   const home = yield* StoreRoot;
@@ -577,6 +579,7 @@ export const reconcileFactory = Effect.fn('reconcileFactory')(function* (factory
   const last = yield* door.status.read(name);
   const recorded = yield* recordedOf(factory, now, last);
   const phases = yield* phasesNamed(factory.name, readResolutions(home, factory.name)?.proposals ?? {});
+  yield* stillFiled(factory);
   const at = new Date(yield* Clock.currentTimeMillis).toISOString();
   const settled = yield* reconciledWith(home, factory, now, named, at, recorded, phases, last);
   const access = factory.tree === undefined ? undefined : yield* accessKept(factory.name, factory.tree);
@@ -584,6 +587,21 @@ export const reconcileFactory = Effect.fn('reconcileFactory')(function* (factory
   if (status !== last) yield* door.status.write(name, status);
   if (factory.tree !== undefined) addTemplateBuiltins(home, factory.name, factory.tree);
   return status;
+});
+
+/**
+ * That the store holds `factory` as the pass read it. Refused, so nothing is written of what it was: one removed since, whose folder a
+ * write would bring back (`NotFound`), and one whose spec was written since (`Conflict`), which that write's own wake reconciles.
+ */
+const stillFiled = Effect.fnUntraced(function* (factory: Factory & { template: FactoryTemplate }) {
+  const held = yield* factoryOrNone(factory.name);
+  if (held !== undefined && generationOf(held) === generationOf(factory) && isDeepStrictEqual(held.template, factory.template)) return;
+  return yield* Effect.fail(
+    new Conflicted({
+      message: `${factory.name} was written while its template was read, so nothing was written of it: the next pass reads it as it is now.`,
+      details: { kind: 'Factory', name: factory.name },
+    }),
+  );
 });
 
 /**

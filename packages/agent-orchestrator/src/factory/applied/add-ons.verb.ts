@@ -75,10 +75,12 @@ type TreesRead = Effect.Success<ReturnType<typeof treesRead>>;
  * where a tree has no digest to be known by.
  * @param read The trees read.
  */
-export const treesKey = ({ place, tree, pins }: TreesRead) =>
-  [tree, ...pins.flatMap((one) => one.tree ?? [])].some((one) => one.digest === undefined)
+export const treesKey = (read: TreesRead) => {
+  const { place, tree, pins } = read;
+  return [tree, ...pins.flatMap((one) => one.tree ?? [])].some((one) => one.digest === undefined)
     ? undefined
     : [place, treeKey(tree), pins.map((one) => [one.pin, one.tree === undefined ? null : treeKey(one.tree), one.read])];
+};
 
 /**
  * The template of `read` with its add-ons in it, opened as one template, and the digest of the template's own files; or every problem, a
@@ -92,9 +94,10 @@ export const treesKey = ({ place, tree, pins }: TreesRead) =>
 export const assembledFrom = Effect.fn('assembledFrom')(function* (
   template: TemplateAt,
   addOns: readonly FactoryAddOn[],
-  { place, tree, pins }: TreesRead,
+  read: TreesRead,
   reads: TemplateReads,
 ) {
+  const { place, tree, pins } = read;
   const digest = tree.digest ?? '';
   if (addOns.length === 0) return { opened: openedTree(place, yield* tried(() => reads.checked(tree))), digest };
   const unready = addOnsUnready(pins);

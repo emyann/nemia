@@ -16,7 +16,9 @@ import { StoreRoot } from '../../config/root.store.ts';
 import { TemplateReadings, templateReadingsMemo, type TemplateReadingsMemo } from '../../template/readings.verb.ts';
 import { START_CALL } from '../../fixes/index.ts';
 import { addOnsWanted } from './add-ons.verb.ts';
-import { treeDir } from './applied.store.ts';
+import { appliedDir, treeDir } from './applied.store.ts';
+import { FactoryDoor, factoryOrNone } from '../door/factories.store.ts';
+import { FactoryName } from '../factory.model.ts';
 import { reconcileOnce } from './applied.verb.ts';
 import { renderedAt } from './rendered.verb.ts';
 import type { TemplateAt } from '../factory.ts';
@@ -103,6 +105,40 @@ describe('a render is kept by each part it is made from', () => {
     await run(renderedAt({ source: 'mill' }, { ...asked, addOns }));
     await run(renderedAt({ source: path.join(builtins, 'mill') }, { ...asked, addOns }));
     assert.deepEqual([memo.made.assembled, memo.made.rendered], [2, 2]);
+  });
+});
+
+describe('a factory that moves while a pass reads its template, which gives the thread up, is left to the next pass', () => {
+  /** A pass over a factory `press` whose template no reading is kept of, and `write` made while the pass reads it. */
+  const during = (write: Effect.Effect<unknown, unknown, StoreRoot>) =>
+    run(Effect.all([reconcileOnce(), Effect.andThen(Effect.yieldNow, write)], { concurrency: 'unbounded' }));
+
+  test('one removed gets no base and no tree back', async () => {
+    await filed('press', 'make proof');
+    await during(
+      Effect.gen(function* () {
+        const door = yield* FactoryDoor;
+        yield* door.factories.remove(FactoryName.read('press'));
+        yield* door.folder.remove(FactoryName.read('press'));
+      }),
+    );
+    assert.ok(memo.made.rendered > 0, 'the pass had read the factory before it was removed');
+    assert.deepEqual([fs.existsSync(treeDir(root, 'press')), fs.existsSync(appliedDir(root, 'press'))], [false, false]);
+  });
+
+  test('one whose settings were written is rendered with them by the next, never with those it had', async () => {
+    await filed('press', 'make proof');
+    const text = () => fs.readFileSync(path.join(treeDir(root, 'press'), 'workflows', 'agents', 'proof-agent.md'), 'utf8');
+    await during(
+      Effect.gen(function* () {
+        const held = yield* factoryOrNone('press');
+        assert.ok(held !== undefined);
+        yield* (yield* FactoryDoor).factories.rewrite({ ...held, settings: { proofCommand: 'make sure' } });
+      }),
+    );
+    assert.equal(fs.existsSync(treeDir(root, 'press')), false);
+    await run(reconcileOnce());
+    assert.ok(text().includes('make sure'), text());
   });
 });
 

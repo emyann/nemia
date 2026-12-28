@@ -88,24 +88,19 @@ export const Wide: Story = {
   },
 };
 
-/** At a month the card's link to the agent's page carries the range, so its page opens on the same days. */
-export const LinkKeepsRange: Story = {
+/**
+ * A press on a card, away from its name, moves the address's row and the panel to that agent; at a month, the card's link to the agent's
+ * page carries the range, so its page opens on the same days.
+ */
+export const PressACard: Story = {
   render: () => <Routed width={1136} />,
-  parameters: { at: '/factories/acme/stats?tab=agents&range=30' },
+  parameters: { at: '/factories/acme/stats?tab=agents&range=30&row=interviewer' },
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
     await expect(within(canvasElement).getByRole('link', { name: 'implementer' })).toHaveAttribute(
       'href',
       expect.stringContaining('range=30'),
     );
-  },
-};
-
-/** A press on a card, away from its name, moves the address's row and the panel to that agent. */
-export const PressACard: Story = {
-  render: () => <Routed width={1136} />,
-  play: async ({ canvasElement }) => {
-    await loaded(canvasElement);
     await userEvent.click(canvasElement.querySelector('[data-stats-agent="implementer"]') as HTMLElement);
     await waitFor(() => expect(at(canvasElement)).toContain('row=implementer'));
     await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'implementer');

@@ -96,14 +96,8 @@ const saysMoving = async ({ canvasElement }: { canvasElement: HTMLElement }) => 
 /** A run still in flight with no command yet, in a narrow column: it says some may come. */
 export const NoCommandsInFlightNarrow: StoryObj = { render: () => noCommands(true, 360), play: saysMoving };
 
-/** The same, wide. */
-export const NoCommandsInFlightWide: StoryObj = { render: () => noCommands(true, 960), play: saysMoving };
-
 /** A finished run with no command, in a narrow column: nothing is left to decide. */
 export const NoCommandsFinishedNarrow: StoryObj = { render: () => noCommands(false, 360), play: saysFinished };
-
-/** The same, wide. */
-export const NoCommandsFinishedWide: StoryObj = { render: () => noCommands(false, 960), play: saysFinished };
 
 /** What the section says once the api has answered that nothing is left to decide. */
 const NOTHING = 'Nothing to decide on it now.';

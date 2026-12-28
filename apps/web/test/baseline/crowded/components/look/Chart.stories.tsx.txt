@@ -1,5 +1,4 @@
 apps/web/src/components/look/Chart.stories.tsx#SparklineWide
-apps/web/src/components/look/Chart.stories.tsx#SparklineNarrow
 apps/web/src/components/look/Chart.stories.tsx#SparklineEmpty
 apps/web/src/components/look/Chart.stories.tsx#SplitBarWide
 apps/web/src/components/look/Chart.stories.tsx#SplitBarNarrow

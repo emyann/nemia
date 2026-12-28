@@ -143,6 +143,10 @@ main > section {
   font-size: 1.1875rem;
 }
 
+.lede + .lede {
+  margin-top: 1rem;
+}
+
 .skip {
   position: absolute;
   left: 1rem;
@@ -319,6 +323,12 @@ nav a:hover {
   align-items: center;
   min-height: 44px;
   margin-top: 1.25rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2rem;
 }
 
 /* A box in the board's cut frame, its hairline drawn along the cuts. */
@@ -855,7 +865,7 @@ nav a:hover {
   letter-spacing: 0.04em;
 }
 
-/* The workflow's files: a tab for each, its text beside what its keys mean. */
+/* Words beside what they speak of. */
 .two {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -863,6 +873,7 @@ nav a:hover {
   align-items: center;
 }
 
+/* The workflow's files: a tab for each, its text beside what its keys mean. */
 .tabs {
   display: flex;
   padding: 0 1.5rem 0 0;
@@ -946,6 +957,51 @@ nav a:hover {
   font: 400 0.875rem/1.7 var(--mono);
 }
 
+/* What can be changed, part by part: a plain list, each part under a rule. */
+.parts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2rem;
+  margin: clamp(3rem, 6vw, 4.5rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parts li {
+  padding-top: 1rem;
+  border-top: 1px solid var(--edge);
+}
+
+.parts a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.parts p {
+  margin-top: 0.25rem;
+  color: color-mix(in srgb, var(--ink) 82%, var(--quiet));
+}
+
+/*
+ * The board's stats, cut to the first 830 by 333 pixels of a picture 1200 wide: the table, down to the line under its fourth step. A
+ * phone keeps the table's first columns at a size that is read.
+ */
+.stats {
+  --drawn: calc(100% * 1200 / 830);
+
+  overflow: hidden;
+  aspect-ratio: 830 / 333;
+  border: 1px solid var(--edge);
+}
+
+.stats img {
+  display: block;
+  width: var(--drawn);
+  max-width: none;
+  height: auto;
+}
+
 /* The board itself, raised as it comes into view. */
 .board {
   perspective: 1400px;
@@ -1009,7 +1065,8 @@ footer nav {
   }
 
   .cards,
-  .team {
+  .team,
+  .parts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -1053,6 +1110,29 @@ footer nav {
     flex: 1;
     padding-inline: 0.25rem;
     font-size: 0.8125rem;
+  }
+
+  .parts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .parts li {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding-block: 0.375rem;
+  }
+
+  .parts p {
+    margin-top: 0.5rem;
+  }
+
+  .stats {
+    --drawn: 54rem;
+
+    height: calc(var(--drawn) * 333 / 1200);
+    aspect-ratio: auto;
   }
 
   .screen {

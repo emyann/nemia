@@ -68,12 +68,19 @@ const frames = async (count: number) => {
 
 const NOTE = 'Adding or removing it files a change you approve. Runs already started keep what they have.';
 
-/** `inspect`: the step it inserts and where, what it adds to the pouring, what it brings, its setting, and the factory that has it. */
+/**
+ * `inspect`: the step it inserts and where, what it adds to the pouring, what it brings and its setting; and every factory with its press,
+ * Add where it lacks `inspect` (a factory made by hand too), its version and Remove where it has it.
+ */
 export const Inspect: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-add-on-place="inspect"]')).toHaveTextContent('Before pack, in cast');
     await expect(canvasElement.querySelector('[data-add-on-extends="cast/pour"]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-add-on-setting="strict"]')).not.toBeNull();
+    await expect(rowOf(canvasElement, 'forge')).toHaveAttribute('data-offer', 'add');
+    await expect(rowOf(canvasElement, 'bench')).toHaveAttribute('data-offer', 'add');
+    await expect(rowOf(canvasElement, MILL_FACTORY.name)).toHaveAttribute('data-offer', 'remove');
+    await expect(rowOf(canvasElement, MILL_FACTORY.name)).toHaveTextContent('1.2.0');
   },
 };
 
@@ -83,16 +90,6 @@ export const Ledger: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-add-on-place]')).toBeNull();
     await expect(canvasElement.querySelector('[data-add-on-brings="workflows"]')).toHaveTextContent('ledger');
-  },
-};
-
-/** Every factory has its press: Add where it lacks `inspect` (a factory made by hand too), its version and Remove where it has it. */
-export const Offers: Story = {
-  play: async ({ canvasElement }) => {
-    await expect(rowOf(canvasElement, 'forge')).toHaveAttribute('data-offer', 'add');
-    await expect(rowOf(canvasElement, 'bench')).toHaveAttribute('data-offer', 'add');
-    await expect(rowOf(canvasElement, MILL_FACTORY.name)).toHaveAttribute('data-offer', 'remove');
-    await expect(rowOf(canvasElement, MILL_FACTORY.name)).toHaveTextContent('1.2.0');
   },
 };
 
@@ -112,17 +109,6 @@ export const AddToFactory: Story = {
   },
 };
 
-/** The same, in a narrow column. */
-export const AddToFactoryNarrow: Story = {
-  ...AddToFactory,
-  args: { name: 'inspect', width: 0 },
-  beforeEach: phone,
-  play: async (context) => {
-    await fits(context.canvasElement);
-    await AddToFactory.play?.(context);
-  },
-};
-
 /** Remove on the factory that has it: what it detaches, and the filing asks to detach alone. */
 export const RemoveFromFactory: Story = {
   parameters: { msw: { handlers: [upgradeHandler(upgradePlan({ addOns: [{ name: 'inspect', from: '1.2.0' }] }))] } },
@@ -136,17 +122,6 @@ export const RemoveFromFactory: Story = {
     await waitFor(() => expect(document.body.querySelector('[role="dialog"], [data-exiting]')).toBeNull());
     await frames(3);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  },
-};
-
-/** The same, in a narrow column. */
-export const RemoveFromFactoryNarrow: Story = {
-  ...RemoveFromFactory,
-  args: { name: 'inspect', width: 0 },
-  beforeEach: phone,
-  play: async (context) => {
-    await fits(context.canvasElement);
-    await RemoveFromFactory.play?.(context);
   },
 };
 

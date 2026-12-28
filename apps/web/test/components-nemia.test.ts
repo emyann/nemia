@@ -406,6 +406,16 @@ test("her chat draws a proposal she links as the page's own part, in her frame",
   assert.match(html, /data-proposal-widens/);
   assert.doesNotMatch(html, /data-proposal-diff/, 'her card draws no diff of its own');
   assert.match(html, /<a [^>]*href="\/factories\/acme\/proposals\/nemia-ab12c"[^>]*>Full diff</, 'it links the page that draws it whole');
+  assert.match(
+    html,
+    /<p [^>]*(?:data-proposal-title[^>]*class="[^"]*\bline-clamp-3\b|class="[^"]*\bline-clamp-3\b[^>]*data-proposal-title)/,
+    'its title is cut at three lines',
+  );
+  assert.match(html, /data-proposal-approve/);
+  assert.doesNotMatch(html, /data-proposal-undo/);
+  const applied = await withProposal(proposalIn('applied', true), createElement(ChatProposal, { factory: 'acme', name: 'nemia-ab12c' }));
+  assert.match(applied, /data-proposal-undo/, 'an applied one offers Propose undo');
+  assert.doesNotMatch(applied, /data-proposal-approve|data-proposal-decline/, 'in place of a judgement');
 });
 
 test('her policy lists her rules over proposals: in force with a Drop, and proposed with a Confirm until it is in force', async () => {

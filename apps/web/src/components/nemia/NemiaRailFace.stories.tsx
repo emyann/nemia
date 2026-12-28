@@ -1,9 +1,10 @@
-import type { Meta } from '@storybook/react-vite';
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { UP, type Presence } from '@/lib/presence';
+import { NemiaFace } from './NemiaFace';
 import { NemiaRailFace } from './NemiaRailFace';
 
-/** Nemia's face as the rail draws it: closed, with cues in its tooltip, open and ringed, and on her own page. */
+/** Nemia's face as the rail draws it: closed, with cues in its tooltip, open and ringed, and on her own page; and each face she wears. */
 const meta: Meta = { title: 'Frame/NemiaRailFace' };
 export default meta;
 
@@ -39,3 +40,28 @@ export const Down = at({ ...UP, down: true }, false);
 
 /** On her own page: ringed, a link to the page it is. */
 export const OnHerPage = at(UP, false, true);
+
+/** Each of her six expressions, by the presence that gives it: up, answering, a run waiting, an answer unread, down, a message not sent. */
+export const EveryExpression: StoryObj<{ presences: readonly Presence[] }> = {
+  args: {
+    presences: [
+      UP,
+      { ...UP, answering: true },
+      { ...UP, runsWaiting: 2 },
+      { ...UP, unread: 1 },
+      { ...UP, down: true },
+      { ...UP, notSent: true },
+    ],
+  },
+  render: ({ presences }) => (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, padding: 24, background: 'var(--surface)' }}>
+      {presences.map((presence, k) => (
+        <NemiaFace key={k} presence={presence} />
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const faces = [...canvasElement.querySelectorAll('[data-nemia-face]')].map((face) => face.getAttribute('data-nemia-face'));
+    await expect(faces).toEqual(['idle', 'thinking', 'surprised', 'happy', 'sleepy', 'unsure']);
+  },
+};

@@ -47,6 +47,7 @@ export const Everything: Story = {
   play: async ({ canvasElement }) => {
     const aside = within(canvasElement);
     await expect(aside.getByRole('link', { name: 'fix-it-r1' })).toBeVisible();
+    await expect(aside.getByRole('link', { name: 'route-it-s1s1' })).toBeVisible();
     await expect(aside.getByRole('link', { name: 'Write the brief' })).toBeVisible();
     await expect(canvasElement.querySelector('[data-card-chain="gone-card-x1x1"]')).toHaveTextContent('not read');
     await settled(canvasElement);

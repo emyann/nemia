@@ -73,6 +73,12 @@ const ALPHABET = {
   ] satisfies MarkEdge[],
 };
 
+/** Nine steps, each after the one before it. */
+const CHAIN = {
+  nodes: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'].map((name) => ({ name, kind: 'step' as const, word: name })),
+  edges: ['b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'].map((to, at) => ({ from: 'abcdefgh'[at], to, kind: 'after' as const })),
+};
+
 const SIZES: MarkSize[] = ['xs', 's', 'm'];
 
 type Segment = { horizontal: boolean; fixed: number; from: number; to: number };
@@ -211,7 +217,7 @@ describe('the tested laws of markLayout', () => {
 });
 
 describe('markLayout on the graphs the board draws', () => {
-  for (const [name, graph] of Object.entries({ BUILD, FRONT_DOOR, ALPHABET })) {
+  for (const [name, graph] of Object.entries({ BUILD, FRONT_DOOR, ALPHABET, CHAIN })) {
     for (const size of SIZES) {
       test(`${name} at ${size}: every node drawn once, none folded, none on another, all inside the room`, () => {
         const layout = markLayout(graph.nodes, graph.edges, size);

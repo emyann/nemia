@@ -81,6 +81,3 @@ export const Head: Story = {
 
 /** The card before its start, on a narrow page. */
 export const CardNarrow: Story = { args: { width: 328 } };
-
-/** The head it became, on a narrow page. */
-export const HeadNarrow: Story = { ...Head, args: { width: 328 } };

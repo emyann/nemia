@@ -254,26 +254,6 @@ export const LOCAL_OOM = failedCheck(
   }),
 );
 
-/** A check that waits on a condition its writer wrote False. */
-export const CI_RED = failedCheck(
-  checkOf('ci', {
-    command: 'condition: ci',
-    blocker: stoppedBy('e2e shard 4 failed. Read the Actions run for its lines.'),
-    condition: {
-      name: 'ci',
-      try: 1,
-      status: 'False',
-      message: 'e2e shard 4 failed. Read the Actions run for its lines.',
-      writtenAt: '2026-10-12T16:40:00.000Z',
-      lastTransitionTime: '2026-10-12T16:40:00.000Z',
-      reason: null,
-      subject: null,
-      link: null,
-      unblock: null,
-    },
-  }),
-);
-
 /** A condition whose writer's sentence runs past the card's line. */
 export const TURN_UNFINISHED = failedCheck(
   checkOf('turn', {

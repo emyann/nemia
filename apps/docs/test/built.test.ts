@@ -134,3 +134,17 @@ test('REFUSED: a page, a 404 or a redirect with no picture to share, two of them
   assert.equal(faults('robots.txt', 'User-agent: *\nAllow: /\n').length, 1, 'a robots.txt with no sitemap');
   assert.equal(faults('sitemap-index.xml').length, 1, 'a sitemap that is not built');
 });
+
+test('REFUSED: a home page that links to a page not built, or to an anchor its page does not hold', () => {
+  const faults = (href: string) => {
+    const dist = built();
+    fs.appendFileSync(path.join(dist, 'index.html'), `<a class="more" href="${href}">More</a>`);
+    return faultsOf(dist);
+  };
+  for (const landed of ['/docs/', '/docs/cli/', '/docs/cli/#nemia-start']) assert.deepEqual(faults(landed), [], landed);
+  for (const lost of ['/docs/lost/', '/docs/lost/#nemia-start', '/docs/cli/#lost']) {
+    const said = faults(lost);
+    assert.equal(said.length, 1, lost);
+    assert.ok(said[0]?.includes(lost), `${lost}: the link is named`);
+  }
+});

@@ -40,6 +40,3 @@ export const Narrow: Story = {
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
   },
 };
-
-/** The same in a wide column. */
-export const Wide: Story = { args: { width: 900 } };

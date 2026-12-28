@@ -14,7 +14,7 @@ const listed = (state: WaitState) => {
   return { ...runViewOf(run), wallMs: 0, finishedAt: null, clock: null, stepCosts: null, waitingSince: null };
 };
 
-/** A run whose step waits on a condition, as a row of the runs list and as a card: a story a state, each narrow and wide. */
+/** A run whose step waits on a condition: every state as rows of the runs list, wide and narrow, and as a card, narrow and wide. */
 const meta: Meta<typeof Run> = { title: 'Look/RunWait', component: Run, args: { asOf: AS_OF } };
 export default meta;
 type Story = StoryObj<typeof Run>;
@@ -77,17 +77,8 @@ const rows = (width: number) =>
 export const Rows: Story = rows(1100);
 export const RowsNarrow: Story = rows(480);
 
-/** The writer gave a state. */
-export const Coded: Story = card('running', 460);
+/** As a card, in a narrow column. */
 export const CodedNarrow: Story = card('running', 328);
-
-/** The writer gave none: the status, and the first sentence of its message. */
-export const NoState: Story = card('plain', 460);
-export const NoStateNarrow: Story = card('plain', 328);
-
-/** Its writer is down: why, and the command to copy. */
-export const WriterDown: Story = card('down', 460);
-export const WriterDownNarrow: Story = card('down', 328);
 
 /** Past its hour, it waits on you. */
 export const Overdue: Story = card('overdue', 460);

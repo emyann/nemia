@@ -14,7 +14,7 @@
  * inspector's sampling heap profiler, `allocation.ts`, and resident memory over a window): what each refuses to be called with, its report
  * on an empty store, the reading of a start's lines, and the allocation of a heap planted by `fixtures/allocation-planted.ts`.
  */
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -48,7 +48,7 @@ import {
 } from '../../store-measure/daemon.ts';
 import { seedArgsOf, type SeedRecord } from '../../store-measure/seed.ts';
 import { tasksIn } from '../../store-measure/served.ts';
-import { entriesIn, taskEntriesWritten, taskIdsIn, taskStoreOps } from '../../store-measure/test/store.ts';
+import { entriesIn, programsForgotten, taskEntriesWritten, taskIdsIn, taskStoreOps } from '../../store-measure/test/store.ts';
 import { roundsRefusal } from '../../store-measure/rounds.ts';
 import { pageArgsOf } from '../../store-measure/page.ts';
 import { watchArgsOf, type WatchMeasure } from '../../store-measure/watch.ts';
@@ -65,7 +65,7 @@ import { sitesOf, type Profile } from '../../store-measure/allocation.ts';
 import { snapshotRead } from '../../store-measure/graph.ts';
 import { findingsRendered, heapFindings, REGISTRY } from '../../store-measure/snapshot.ts';
 import { RESIDENT_KINDS, residentOf } from '../../store-measure/smaps.ts';
-import type { Place } from 'agent-orchestrator';
+import { engine, type Place } from 'agent-orchestrator';
 
 const REPORT = path.join(import.meta.dirname, '..', '..', 'store-measure', 'report.ts');
 const LOOP = path.join(import.meta.dirname, '..', '..', 'store-measure', 'loop.ts');
@@ -150,6 +150,8 @@ test('the copy leaves the checkouts, the logs, the daemon file and the holder to
     'runs/r-1/artifacts/a.md',
     'engine/tasks/t-1.jsonl',
     'engine/a2a/holder-token',
+    'engine/runs/program/ae_program_1.json',
+    'engine/runs/claude/ae_r_1.json',
     'daemon.json',
     'api.log',
     'feed.jsonl',
@@ -157,12 +159,13 @@ test('the copy leaves the checkouts, the logs, the daemon file and the holder to
     plant(file);
   const to = path.join(scratch('store-measure-copy-'), 'wf');
   const copied = copyStore(from, to);
-  for (const kept of ['runs/r-1.json', 'runs/r-1/artifacts/a.md', 'engine/tasks/t-1.jsonl', 'feed.jsonl'])
+  for (const kept of ['runs/r-1.json', 'runs/r-1/artifacts/a.md', 'engine/tasks/t-1.jsonl', 'engine/runs/claude/ae_r_1.json', 'feed.jsonl'])
     assert.ok(fs.existsSync(path.join(to, kept)), `kept ${kept}`);
-  for (const out of ['worktrees', 'engine/a2a', 'daemon.json', 'api.log']) assert.ok(!fs.existsSync(path.join(to, out)), `left ${out} out`);
+  for (const out of ['worktrees', 'engine/a2a', 'engine/runs/program', 'daemon.json', 'api.log'])
+    assert.ok(!fs.existsSync(path.join(to, out)), `left ${out} out`);
   assert.ok(LEFT_OUT.some((l) => l.path === 'worktrees'));
-  assert.equal(copied.files, 4);
-  assert.deepEqual([...copied.leftOut].sort(), ['api.log', 'daemon.json', 'engine/a2a', 'worktrees']);
+  assert.equal(copied.files, 5);
+  assert.deepEqual([...copied.leftOut].sort(), ['api.log', 'daemon.json', 'engine/a2a', 'engine/runs/program', 'worktrees']);
 });
 
 test('the keyspace is copied as one snapshot SQLite takes, what its log holds included, and its log and index files left', () => {
@@ -1264,6 +1267,47 @@ test("on a small seed the warm measure's daemon idles, starts probes and answers
     });
   assert.deepEqual(alive, [], 'no process of the copy is left running');
   assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
+});
+
+test("the copy's tasks of the factories' programs are forgotten, and no run's, whatever its run is named", async () => {
+  const wf = path.join(scratch('store-measure-programs-'), 'wf');
+  const at = '2026-12-28T00:00:00.000Z';
+  taskEntriesWritten(wf, 'program-mill-land-0a1b2c3d', [{ kind: 'filed', at, harness: 'program' }]);
+  taskEntriesWritten(wf, 'program-notes-x5bj-implement', [{ kind: 'filed', at, harness: 'claude' }]);
+  taskEntriesWritten(wf, 'r-1-implement', [{ kind: 'filed', at, harness: 'claude' }]);
+  assert.deepEqual(await programsForgotten(wf), ['program-mill-land-0a1b2c3d']);
+  assert.deepEqual([...(await taskIdsIn(wf))].sort(), ['program-notes-x5bj-implement', 'r-1-implement']);
+});
+
+test("a program at work on the store is neither signalled nor started again by the measure's daemon on the copy", async () => {
+  const { out } = seeded(2, 0);
+  const wf = path.join(out, 'wf');
+  const env = { ...process.env, WF_ROOT: wf, WF_MEMORY_LIMIT: undefined, WF_MEMORY_RESERVED: '0' };
+  const id = 'program-measure-watcher-0a1b2c3d';
+  const starts = path.join(scratch('store-measure-program-'), 'starts');
+  const command = ['sh', '-c', `echo $$ >> '${starts}'; exec sleep 600`];
+  const live = engine(env);
+  await Effect.runPromise(live.file({ id, brief: id, cwd: out, harness: 'program', restartPolicy: 'Always', config: { command } }));
+  fs.writeFileSync(path.join(wf, 'programs.json'), JSON.stringify([id]));
+  await Effect.runPromise(live.tick());
+  await Effect.runPromise(live.tick());
+  const pids = () => (fs.existsSync(starts) ? fs.readFileSync(starts, 'utf8').trim().split('\n').map(Number) : []);
+  await vi.waitUntil(() => pids().length === 1, { timeout: 30_000 });
+  const json = path.join(scratch('store-measure-program-json-'), 'warm.json');
+  const asked = ['--warmup', '0', '--passes', '1', '--idle', '12', '--probes', '0', '--lists', '1', '--json', json];
+  const ran = report(
+    ['--from', wf, '--engine', path.join(out, 'ae'), ...asked],
+    { TMPDIR: scratch('store-measure-program-tmp-') },
+    false,
+    WARM,
+  );
+  assert.equal(ran.status, 0, ran.stderr);
+  const written = JSON.parse(fs.readFileSync(json, 'utf8')) as WarmMeasure;
+  assert.equal(written.daemon?.ended, 'answered');
+  assert.deepEqual(written.refusals, []);
+  assert.equal(pids().length, 1, 'the idle window outlasts the back-off of a lost program, and the copy started none');
+  process.kill(pids()[0] ?? 0, 0);
+  assert.equal((await Effect.runPromise(live.view(id))).state.settled, null, "the store's own task goes on");
 });
 
 test('the watch measure refuses what it cannot be called with, exit 2, before it copies anything, and takes its defaults', () => {

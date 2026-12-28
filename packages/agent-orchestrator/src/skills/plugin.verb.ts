@@ -298,7 +298,7 @@ export const PLUGINS_INSTALL: Served<PluginInstalled, PluginAddInput> = {
     }),
 };
 
-/** The details of a refusal about the plugin `plugin` of the catalog `catalog`: the catalog and the plugin by its field, refused as `reason`. */
+/** The details of a refusal about the plugin `plugin` of the catalog `catalog`: the catalog, and the plugin's field with its code. */
 const pluginAbout = (catalog: string, plugin: string, reason: StatusCause['reason']) =>
   ({ kind: 'Catalog', name: catalog, causes: [{ reason, field: `plugins[${plugin}]` }] }) satisfies StatusDetails;
 

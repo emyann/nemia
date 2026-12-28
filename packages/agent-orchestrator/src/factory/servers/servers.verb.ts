@@ -23,6 +23,7 @@ import { DEFAULT_HARNESS } from '../../harness/harness.ts';
 import { doorAt, FactoryDoor } from '../door/factories.store.ts';
 import { type Handled } from '../../command/entry.verb.ts';
 import { noFactoryLine } from '../factory.ts';
+import { libraryServerFixes } from '../../fixes/index.ts';
 import { Invalid, NotFound } from '../../refusal/refusal.ts';
 import { serversKey } from '../door/index.ts';
 import { addedServersReadable } from '../../library/library.verb.ts';
@@ -300,8 +301,8 @@ export const FACTORY_SERVER_RM: Handled<{ file: string; removed: string }, Serve
         if (addedNotRecorded(home, factory, record).some((a) => a.name === name))
           return yield* Effect.fail(
             new NotFound({
-              message: `${factory} added \`${name}\` from the library and records none of its own: take it off with nemia library rm McpServer ${name} --factory ${factory}. Nothing was removed.`,
-              details: { kind: 'McpServer', name },
+              message: `${factory} added \`${name}\` from the library and records none of its own. Nothing was removed.`,
+              details: { kind: 'McpServer', name, remedies: libraryServerFixes(factory, name) },
             }),
           );
         const names = Object.keys(record);

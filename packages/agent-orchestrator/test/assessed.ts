@@ -88,11 +88,15 @@ export const names = (said: string | null | undefined, ...facts: string[]) => na
 
 /**
  * A refusal of the class `tag`, exit 2, whose `details` name the served object `kind` (and its `name`, where given) and whose first
- * cause is `reason` (on `field`, where given; `undefined` for a refusal with no cause, such as a run that is not there): what a
- * caller reads, never the words. For `assert.rejects`.
+ * cause is `reason` (on `field` and at `line`, where given; `undefined` for a refusal with no cause, such as a run that is not there):
+ * what a caller reads, never the words. For `assert.rejects`.
  */
 export const refusedFor =
-  (tag: string, reason: string | undefined, about: { kind?: string; name?: string; field?: string; fixes?: readonly string[] } = {}) =>
+  (
+    tag: string,
+    reason: string | undefined,
+    about: { kind?: string; name?: string; field?: string; line?: number; fixes?: readonly string[] } = {},
+  ) =>
   (
     err: Error & {
       exitCode?: number;
@@ -100,7 +104,7 @@ export const refusedFor =
       details?: {
         readonly kind?: string;
         readonly name?: string;
-        readonly causes?: readonly { readonly reason: string; readonly field?: string }[];
+        readonly causes?: readonly { readonly reason: string; readonly field?: string; readonly line?: number }[];
         readonly remedies?: readonly { readonly name: string }[];
       };
     },
@@ -117,6 +121,7 @@ export const refusedFor =
     if (about.kind !== undefined) assert.equal(err.details?.kind, about.kind);
     if (about.name !== undefined) assert.equal(err.details?.name, about.name);
     if (about.field !== undefined) assert.equal(err.details?.causes?.[0]?.field, about.field);
+    if (about.line !== undefined) assert.equal(err.details?.causes?.[0]?.line, about.line);
     return true;
   };
 

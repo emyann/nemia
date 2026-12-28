@@ -22,6 +22,7 @@ export {
 export { consumedOf, flowOrdered, writtenAfter } from './flow.ts';
 export { handingRefusal, handingWords } from './gap.ts';
 export { harnessModelJudged, listedFor, modelWords, stepModelJudged, stepModelRefusal, type ModelLists } from './model-words.ts';
+export { modelFault } from './models.ts';
 export { headedLayers } from './layers.ts';
 export type { ComposedLayer } from './layers.ts';
 export { unallowedRefusal } from './unallowed.ts';

@@ -40,7 +40,7 @@ import { AgentDoor } from '../agents/agent-door.store.ts';
 import { agentDoorMemory } from '../agents/agent-memory.store.ts';
 import { AgentName } from '../agents/agents.model.ts';
 import type { Env } from '../config/config.store.ts';
-import { refusedFor, refusedAbout } from '../../test/assessed.ts';
+import { refusedFor } from '../../test/assessed.ts';
 
 const ROOT = scratch('wf-template-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -333,7 +333,7 @@ describe('what export writes from a repository and a factory, read back as it wa
     const refused = target();
     assert.throws(
       () => exportTemplate({ dir: refused, from: repo, factory: 'ruled' }),
-      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Template', name: 'team', field: 'rules' }),
     );
     assert.equal(fs.existsSync(refused), false);
   });
@@ -345,13 +345,27 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     fs.writeFileSync(path.join(outside, 'SKILL.md'), '---\ndescription: Outside.\n---\nSecret.\n');
     const repo = repoGivenLinked(() => outside);
     const dir = target();
-    assert.throws(() => exportTemplate({ dir, from: repo }), refusedAbout('Invalid', { kind: 'Template', name: 'team' }));
+    assert.throws(
+      () => exportTemplate({ dir, from: repo }),
+      refusedFor('Invalid', 'LinkLeaves', {
+        kind: 'Template',
+        name: 'team',
+        field: `files[${path.join(repo, 'workflows', 'dev', 'implement.md')}].skills`,
+      }),
+    );
     assert.equal(fs.existsSync(dir), false);
   });
   test('REFUSED: an export of a workflow given a skill named with its folder that the repository lacks, by name, nothing written', () => {
     const repo = repoGivenNested(false);
     const dir = target();
-    assert.throws(() => exportTemplate({ dir, from: repo }), refusedAbout('Invalid', { kind: 'Template', name: 'team' }));
+    assert.throws(
+      () => exportTemplate({ dir, from: repo }),
+      refusedFor('Invalid', 'FieldValueNotFound', {
+        kind: 'Template',
+        name: 'team',
+        field: `files[${path.join(repo, 'workflows', 'dev', 'implement.md')}].skills`,
+      }),
+    );
     assert.equal(fs.existsSync(dir), false);
   });
   test('a key a template has no place for is refused by name, and nothing is written', () => {
@@ -359,7 +373,10 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     const review = path.join(repo, 'workflows', 'dev', 'review.md');
     fs.writeFileSync(review, fs.readFileSync(review, 'utf8').replace('budget: 20', 'budget: 20\nremote: true\nslot: night'));
     const dir = target();
-    assert.throws(() => exportTemplate({ dir, from: repo }), refusedAbout('Invalid', { kind: 'Template', name: 'team' }));
+    assert.throws(
+      () => exportTemplate({ dir, from: repo }),
+      refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Template', name: 'team', field: `files[${review}].remote` }),
+    );
     assert.equal(fs.existsSync(dir), false);
     assert.deepEqual(fs.readdirSync(path.dirname(dir)), [], 'no staging folder is left beside it');
   });
@@ -369,7 +386,10 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     const written = fs.readFileSync(reviewer, 'utf8').replace('harness: claude', 'harness: claude\nharnessPrompt: replace\nremote: true');
     fs.writeFileSync(reviewer, written);
     const dir = target();
-    assert.throws(() => exportTemplate({ dir, from: repo }), refusedAbout('Invalid', { kind: 'Template', name: 'team' }));
+    assert.throws(
+      () => exportTemplate({ dir, from: repo }),
+      refusedFor('Invalid', 'FieldValueNotSupported', { kind: 'Template', name: 'team', field: `files[${reviewer}].remote` }),
+    );
     assert.equal(fs.existsSync(dir), false);
   });
   test('with --factory: a workflow it attaches that the repository lacks, a step hired and filled by its own agent:, and another repository', () => {
@@ -382,7 +402,19 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
       JSON.stringify({ ...record, workflows: [...record.workflows, 'dev'], hires: { ...record.hires, 'dev/review': 'shipper' } }),
     );
     const dir = target();
-    assert.throws(() => exportTemplate({ dir, from: repo, factory: 'gaps' }), refusedAbout('Invalid', { kind: 'Template', name: 'team' }));
+    assert.throws(
+      () => exportTemplate({ dir, from: repo, factory: 'gaps' }),
+      (err: Parameters<ReturnType<typeof refusedFor>>[0]) => {
+        assert.deepEqual(
+          err.details?.causes?.map(({ reason, field }) => [reason, field]),
+          [
+            ['FieldValueNotFound', 'workflows[ghost]'],
+            ['FieldValueDuplicate', `files[${path.join(repo, 'workflows', 'dev', 'review.md')}].agent`],
+          ],
+        );
+        return refusedFor('Invalid', 'FieldValueNotFound', { kind: 'Template', name: 'team' })(err);
+      },
+    );
     assert.equal(fs.existsSync(dir), false);
     assert.throws(
       () => exportTemplate({ dir, from: repoWithTeam(), factory: 'gaps' }),
@@ -396,7 +428,7 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     fs.writeFileSync(path.join(dir, 'nemia.yaml'), fs.readFileSync(path.join(dir, 'nemia.yaml'), 'utf8').replace('v1alpha1', 'v2'));
     await assert.rejects(
       main(['template', 'lint', dir], engineOf(engine().layer), undefined, undefined, ENV),
-      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Template', name: 'team', field: 'files[nemia.yaml]', line: 1 }),
     );
   });
   test('pack refuses a folder that does not pass, at its line, and a file that is no folder, and writes nothing', () => {
@@ -405,7 +437,10 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     const manifest = path.join(dir, 'nemia.yaml');
     const text = fs.readFileSync(manifest, 'utf8');
     fs.writeFileSync(manifest, text.replace('v1alpha1', 'v2'));
-    assert.throws(() => packTemplate({ dir, cwd }), refusedDetails('Invalid', { kind: 'Template', name: path.basename(dir) }));
+    assert.throws(
+      () => packTemplate({ dir, cwd }),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Template', name: path.basename(dir), field: 'files[nemia.yaml]', line: 1 }),
+    );
     assert.deepEqual(fs.readdirSync(cwd), []);
     fs.writeFileSync(path.join(cwd, 'mine.tgz'), 'mine');
     assert.throws(
@@ -479,7 +514,7 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     fs.writeFileSync(archive, packArchive('team', files).archive);
     await assert.rejects(
       main(['template', 'lint', archive], engineOf(engine().layer), undefined, undefined, ENV),
-      refusedAbout('Invalid', { kind: 'Template', name: 'team' }),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Template', name: 'team', field: 'files[nemia.yaml]', line: 1 }),
     );
     await assert.rejects(
       main(['template', 'lint', path.join(dir, 'none')], engineOf(engine().layer), undefined, undefined, ENV),
@@ -649,7 +684,14 @@ describe("a template's workflow is a factory's folder: export copies it, render 
     const repo = repoWithFolder();
     fs.writeFileSync(path.join(repo, 'workflows', 'w', 'a.md'), '---\nkind: step\nwritable: app\n---\nDo it.\n');
     const dir = target();
-    assert.throws(() => exportTemplate({ dir, from: repo }), refusedAbout('Invalid', { kind: 'Template', name: 'team' }));
+    assert.throws(
+      () => exportTemplate({ dir, from: repo }),
+      refusedFor('Invalid', 'FieldValueNotSupported', {
+        kind: 'Template',
+        name: 'team',
+        field: `files[${path.join(repo, 'workflows', 'w', 'a.md')}].writable`,
+      }),
+    );
     assert.equal(fs.existsSync(dir), false);
   });
 });

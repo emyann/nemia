@@ -16,6 +16,7 @@ import {
   type McpServerWrite,
   type PluginInstalled,
   type PluginUpdated,
+  type StatusCause,
   type StatusDetails,
 } from 'objects';
 import { PLUGIN_MARKETPLACE_FILE } from 'agent-runtime/vocabulary';
@@ -110,7 +111,7 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
       return yield* Effect.fail(
         new NotFound({
           message: `${plugin} is gone from the catalog ${record.name}'s marketplace at ${record.read.commit.slice(0, 7)}: list its plugins with nemia get catalog ${record.name}.`,
-          details: pluginAbout(record.name, plugin),
+          details: pluginAbout(record.name, plugin, 'FieldValueNotFound'),
         }),
       );
     const source = pluginSourceOf(sourceReadOf(found.entry.source, found.root), { url: record.read.url, commit: record.read.commit });
@@ -118,7 +119,7 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
       return yield* Effect.fail(
         new Invalid({
           message: `${plugin}: ${source.message}`,
-          details: pluginAbout(record.name, plugin),
+          details: pluginAbout(record.name, plugin, 'FieldValueInvalid'),
         }),
       );
     const fromCatalog = source.url === record.read.url && source.commit === record.read.commit;
@@ -131,7 +132,7 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
       return yield* Effect.fail(
         new Invalid({
           message: `${plugin}'s folder ${source.path || '.'} is not in ${source.url} at ${fetched.commit.slice(0, 7)}: fix its source in the marketplace file.`,
-          details: pluginAbout(record.name, plugin),
+          details: pluginAbout(record.name, plugin, 'FieldValueNotFound'),
         }),
       );
     const read = pluginFolderRead(root, plugin, found.entry, (file) => keyOf(file, 'name'));
@@ -139,7 +140,7 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
       return yield* Effect.fail(
         new Invalid({
           message: `${plugin} has a plugin.json and its marketplace entry says strict: false yet declares ${read.conflict.join(', ')}, so the plugin standard refuses to load it: ask the marketplace to remove those keys from the entry or set strict to true.`,
-          details: pluginAbout(record.name, plugin),
+          details: pluginAbout(record.name, plugin, 'FieldValueInvalid'),
         }),
       );
     const contents = pluginContentsOf(read.read);
@@ -150,14 +151,14 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
         return yield* Effect.fail(
           new Invalid({
             message: `${bad} ${plugin}'s skill in ${skill.path || '.'} is named so by its SKILL.md: ask the plugin to fix its name: line.`,
-            details: pluginAbout(record.name, plugin),
+            details: pluginAbout(record.name, plugin, 'FieldValueInvalid'),
           }),
         );
       if (staged[skill.name] !== undefined)
         return yield* Effect.fail(
           new Invalid({
             message: `${plugin} holds two skills named ${skill.name}, and the library's names are flat: ask the plugin to rename one in its SKILL.md name: line.`,
-            details: pluginAbout(record.name, plugin),
+            details: pluginAbout(record.name, plugin, 'FieldValueDuplicate'),
           }),
         );
       if (contents.kind === 'installs')
@@ -245,21 +246,21 @@ export const PLUGINS_INSTALL: Served<PluginInstalled, PluginAddInput> = {
         return yield* Effect.fail(
           new Invalid({
             message: `${catalog} is a repository of skills, not a plugin marketplace: install a skill of it with nemia skills add <source> --skill <name>.`,
-            details: pluginAbout(catalog, plugin),
+            details: { kind: 'Catalog', name: catalog, causes: [{ reason: 'FieldValueNotSupported', field: 'catalog' }] },
           }),
         );
       if (installedPlugins(root)[id] !== undefined)
         return yield* Effect.fail(
           new AlreadyExists({
             message: `${id} is installed already: update it with nemia plugins update ${id}.`,
-            details: pluginAbout(catalog, plugin),
+            details: pluginAbout(catalog, plugin, 'FieldValueDuplicate'),
           }),
         );
       if (!record.read.items.some((item) => item.name === plugin))
         return yield* Effect.fail(
           new NotFound({
             message: `the catalog ${catalog} lists no plugin ${plugin}: list them with nemia get catalog ${catalog}.`,
-            details: pluginAbout(catalog, plugin),
+            details: pluginAbout(catalog, plugin, 'FieldValueNotFound'),
           }),
         );
       return yield* inWork(root, (work) =>
@@ -269,7 +270,7 @@ export const PLUGINS_INSTALL: Served<PluginInstalled, PluginAddInput> = {
             return yield* Effect.fail(
               new Invalid({
                 message: `${f.contents.message}${leftWords(f.contents)}`,
-                details: pluginAbout(catalog, plugin),
+                details: pluginAbout(catalog, plugin, 'FieldValueNotSupported'),
               }),
             );
           const door = (yield* SkillDoor).skills;
@@ -297,9 +298,9 @@ export const PLUGINS_INSTALL: Served<PluginInstalled, PluginAddInput> = {
     }),
 };
 
-/** The details of a refusal about the plugin `plugin` of the catalog `catalog`: the catalog, and the plugin by its field. */
-const pluginAbout = (catalog: string, plugin: string) =>
-  ({ kind: 'Catalog', name: catalog, causes: [{ reason: 'FieldValueInvalid', field: `plugins[${plugin}]` }] }) satisfies StatusDetails;
+/** The details of a refusal about the plugin `plugin` of the catalog `catalog`: the catalog, and the plugin's field with its code. */
+const pluginAbout = (catalog: string, plugin: string, reason: StatusCause['reason']) =>
+  ({ kind: 'Catalog', name: catalog, causes: [{ reason, field: `plugins[${plugin}]` }] }) satisfies StatusDetails;
 
 /**
  * The skills and the servers of a plugin fetched `f` that the library holds already.
@@ -436,7 +437,7 @@ export const PLUGINS_UPDATE: Served<PluginUpdated, PluginUpdateInput> = {
         return yield* Effect.fail(
           new NotFound({
             message: `${id} is not installed: install it with nemia plugins add ${id}, and update only a plugin installed that way.`,
-            details: pluginAbout(catalog, plugin),
+            details: pluginAbout(catalog, plugin, 'FieldValueNotFound'),
           }),
         );
       const record = yield* heldCatalog(catalog);

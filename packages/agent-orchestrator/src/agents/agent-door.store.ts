@@ -119,6 +119,9 @@ const agentChecked = checked(AgentRecord, (agent: { name: string }) => ({
  */
 const unread = (draft: AgentDraft) => ({ ...draft, keys: { ...draft.keys, output: null, view: null, gateView: null } });
 
+/** The cause of a rename or a removal given no version: the one refusal of a version that is `Invalid` (`definitionVersionRefusal`). */
+const UNVERSIONED = { reason: 'FieldValueRequired', field: 'version' } as const;
+
 /**
  * The door over `layer`: each method as `doorOf` makes it, each name and each write checked before the layer acts.
  * @param layer The layer the door acts on: the store's files, or the memory stand-in.
@@ -130,7 +133,12 @@ export function agentDoorOver(layer: AgentLayer) {
       const refused = definitionVersionRefusal('agent', name, does, there, version);
       return refused === null
         ? Effect.void
-        : Effect.fail(refusalOf(refused.kind, { message: refused.message, details: { kind: 'Agent', name } }));
+        : Effect.fail(
+            refusalOf(refused.kind, {
+              message: refused.message,
+              details: { kind: 'Agent', name, ...(refused.kind === 'Invalid' && { causes: [UNVERSIONED] }) },
+            }),
+          );
     });
   return {
     agents: {
@@ -154,7 +162,7 @@ export function agentDoorOver(layer: AgentLayer) {
             return yield* Effect.fail(
               new Invalid({
                 message: `a new agent is not renamed from another: to rename ${AGENTS_FOLDER}/${name}.md to ${draft.name}, give the version it was read at.`,
-                details: { kind: 'Agent', name: draft.name },
+                details: { kind: 'Agent', name: draft.name, causes: [UNVERSIONED] },
               }),
             );
           yield* agentChecked(yield* fromThrow(() => parseAgent(draft.name, renderAgent(unread(draft)))));

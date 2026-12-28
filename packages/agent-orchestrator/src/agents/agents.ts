@@ -339,12 +339,7 @@ export function parseAgent(name: string, text: string, read?: (file: string) => 
   const step = stepFrom(file, others, body, read, spelled);
   const skills = skillNamesOf(file, listed);
   const harnessPrompt = harnessPromptOf(file, prompt, former);
-  if (harnessPrompt === 'replace' && !body.trim()) {
-    refuse({
-      reason: 'FieldValueInvalid',
-      message: `${file}: \`${prompt === undefined ? `systemPrompt: ${former}` : 'harnessPrompt: replace'}\` puts the agent's instructions in place of Claude Code's own prompt, and this agent has none: its sessions would start with no prompt at all. Write its instructions below the frontmatter, or delete the line.`,
-    });
-  }
+  if (harnessPrompt === 'replace' && !body.trim()) refuseEmptyPrompt(file, former);
   const mcp = serverNamesOf(file, servers);
   const composed = composedRefusal(file, skills, harnessPrompt, step) ?? serversRefusal(file, mcp, step);
   if (composed !== undefined) refuse({ reason: 'FieldValueInvalid', field: composed.key, message: composed.message });
@@ -361,6 +356,19 @@ export function parseAgent(name: string, text: string, read?: (file: string) => 
     body,
     read: read ?? (() => undefined),
   } satisfies Agent as Agent;
+}
+
+/**
+ * An agent whose prompt replaces the harness's own, and whose file holds no instructions: refused at the line that says so, the former
+ * `systemPrompt:` where it was written (the two are never both set, `harnessPromptOf`).
+ */
+function refuseEmptyPrompt(file: string, former: string | undefined) {
+  const [field, said] = former === undefined ? ['harnessPrompt', 'replace'] : ['systemPrompt', former];
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field,
+    message: `${file}: \`${field}: ${said}\` puts the agent's instructions in place of Claude Code's own prompt, and this agent has none: its sessions would start with no prompt at all. Write its instructions below the frontmatter, or delete the line.`,
+  });
 }
 
 /**
@@ -477,12 +485,14 @@ function refuseStale(file: string, draft: AgentDraft) {
   const sent = (draft as { card?: unknown }).card;
   if (sent != null)
     refuse({
-      reason: 'FieldValueInvalid',
+      reason: 'FieldValueNotSupported',
+      field: 'card',
       message: `${cardRetired(file, 'card', typeof sent === 'string' ? sent : JSON.stringify(sent))} A page that sends it is stale: reload it, and save again.`,
     });
   if (draft.skills != null && isCardFile(String(draft.skills))) {
     refuse({
-      reason: 'FieldValueInvalid',
+      reason: 'FieldValueNotSupported',
+      field: 'skills',
       message: `${cardRetired(file, 'skills', String(draft.skills))} A page that sends it is stale: reload it, and save again.`,
     });
   }
@@ -522,7 +532,7 @@ export function renderAgent(draft: AgentDraft) {
     if (Object.hasOwn(FORMER_KEYS, key) || Object.hasOwn(FORMER_OWN_KEYS, key))
       refuse({ reason: 'FieldValueNotSupported', field: key, message: formerKeyWritten(file, key) });
     const refused = agentKeyRefusal(file, key);
-    if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', message: refused });
+    if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', field: key, message: refused });
   }
   if (fenceKeyOf(keys.harness ?? undefined) === 'sandbox' && keys.permissionMode != null)
     refuse(codexModeWritten(file, keys.permissionMode));

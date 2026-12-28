@@ -3,9 +3,9 @@
  * field and holds no value: its props are read from the closeout's output (objects' `partPropsOf`), and where the output holds none for
  * them the field's JSON is drawn. A part of a shaped field is drawn from what the machinery made of the field, which its context holds
  * (`facts/viewContext.ts`): the questions of the closeout, the gate's budgets, the step's asks with their state, the gate's changes with
- * each definition's diff; where there is none, what the field itself says, or its JSON. The files the step handed on, and those its gate asks
- * a yes for, are in no field: a node of them draws nothing where there is none. A view names no part the registry lacks: one another version froze is given its field's
- * own part before it is served (objects' `knownViewOf`).
+ * each definition's diff; where there is none, what the field itself says, or its JSON. The files the step handed on, and those its gate
+ * asks a yes for, are in no field: a node of them draws nothing where there is none. A view names no part the registry lacks: one another
+ * version froze is given its field's own part before it is served (objects' `knownViewOf`).
  *
  * A part that waits for a person's answer, held in a view, stands under a heading of its own (`Asked`) at the column's whole width, until
  * the answer is given.

@@ -2,9 +2,9 @@
  * What a gate shows of one closeout, as one view: the one its step's author wrote (`gateViewOf`), or else the one Nemia makes
  * (`defaultGateViewOf`), and after either whatever approving acts on that it does not show (`gateWithAsked`): each question, file asked
  * about, budget, change and thing to do. An author chooses what is said and in which order, and a field they leave out is not added, but
- * nothing a person approves can be hidden. What is added is added over the view as it is served, last, since serving may drop a node with all
- * it held. Which nodes are drawn is `gateDrawnOf` and what is added `gateAddedOf`, both by `contracts/gate-view.contract.ts`. Everything
- * here takes plain data, never a run, so a view can be filled for a closeout no run holds. Pure.
+ * nothing a person approves can be hidden. What is added is added over the view as it is served, last, since serving may drop a node with
+ * all it held. Which nodes are drawn is `gateDrawnOf` and what is added `gateAddedOf`, both by `contracts/gate-view.contract.ts`.
+ * Everything here takes plain data, never a run, so a view can be filled for a closeout no run holds. Pure.
  */
 import type { FieldNode } from '../contracts/authored-view.contract.ts';
 import type { GateAddedOf, GateAsked, GateDrawnOf, GateNode, GateReads } from '../contracts/gate-view.contract.ts';
@@ -58,13 +58,14 @@ export const gateDrawnOf: GateDrawnOf = (root, nodes) => {
  * The keys of what is added after a gate's view: a node for each thing approving acts on that nothing served shows, in the order handed.
  * @param shown What the view as it is served shows of what approving acts on.
  * @param asked Each thing approving acts on, with the key of the node Nemia adds for it.
+ * @public tsverify proves it by its name.
  */
 export const gateAddedOf: GateAddedOf = (shown, asked) => asked.filter((one) => !shown.includes(one.shows)).map((one) => one.key);
 
 /**
  * What approving a gate acts on, as facts: the fields that ask a question, the fields that hold a thing to do, and whether the gate asks a
- * yes for files, lists changes and proposes budgets. The changes may be another step's list, and the files are in no closeout, so a closeout
- * alone does not say it.
+ * yes for files, lists changes and proposes budgets. The changes may be another step's list, and the files are in no closeout, so a
+ * closeout alone does not say it.
  */
 export type GateAsks = {
   readonly questions: readonly string[];
@@ -75,8 +76,8 @@ export type GateAsks = {
 };
 
 /**
- * What a gate's view is filled from: the step's declared fields, each with the node Nemia draws it by where it is placed by name (null where
- * it holds nothing), the closeout's output, whether the step handed on a file, and what approving acts on.
+ * What a gate's view is filled from: the step's declared fields, each with the node Nemia draws it by where it is placed by name (null
+ * where it holds nothing), the closeout's output, whether the step handed on a file, and what approving acts on.
  */
 export type GateFill = {
   readonly fields: readonly FieldNode[];
@@ -102,8 +103,8 @@ const showsOf = ({ type, props }: Pick<GateElement, 'type' | 'props'>, asks: Gat
 };
 
 /**
- * What a node reads of a closeout. One that shows what approving acts on is held; the step's files are where it handed one on; the budgets of
- * a gate that proposes none are their field's; any other node by what its props are bound to. A field of asks that only waits reads as
+ * What a node reads of a closeout. One that shows what approving acts on is held; the step's files are where it handed one on; the budgets
+ * of a gate that proposes none are their field's; any other node by what its props are bound to. A field of asks that only waits reads as
  * empty: what a run waits on is said beside the view, never in it.
  */
 const readsOf = (key: string, element: GateElement, { output, handed, asks }: GateFill) => {
@@ -116,7 +117,9 @@ const readsOf = (key: string, element: GateElement, { output, handed, asks }: Ga
   return reads;
 };
 
-/** The node Nemia adds for each thing approving acts on, in the order a gate asks them: files, things to do, changes, questions, budgets. */
+/**
+ * The node Nemia adds for each thing approving acts on, in the order a gate asks them: files, things to do, changes, questions, budgets.
+ */
 const askedOf = ({ fields, asks }: Pick<GateFill, 'fields' | 'asks'>) => {
   const own = (type: 'Changes' | 'Budgets') => fields.find(({ node }) => node?.type === type);
   const [changes, budgets] = [own('Changes'), own('Budgets')];
@@ -216,8 +219,8 @@ const handsOnOf = (fields: readonly ViewField[]) => {
 
 /**
  * The view of a gate whose step's author wrote none, or whose view finds nothing: what approving acts on and what the step hands on, each
- * left out where there is none, in one order: the changed files, the files handed on, the things to do, the changes, the questions, the first
- * text with a count for each list, the budgets.
+ * left out where there is none, in one order: the changed files, the files handed on, the things to do, the changes, the questions, the
+ * first text with a count for each list, the budgets.
  * @param declared The step's declared fields in the schema's order, each with its schema and what it holds.
  * @param fill What it is filled from.
  */

@@ -149,7 +149,9 @@ export const FILES_VIEW = {
   },
 };
 
-/** A view that places every part a person answers, each by its name and in an order of its own, with the approach and the files among them. */
+/**
+ * A view that places every part a person answers, each by its name and in an order of its own, with the approach and the files among them.
+ */
 export const EVERY_VIEW = {
   root: 'root',
   elements: {
@@ -169,7 +171,7 @@ export const EVERY_VIEW = {
 type Written = { view: Parameters<typeof gateViewOf>[0]; fields: Parameters<typeof gateViewOf>[1]['fields'] };
 
 /** A closeout whose gate has a view its author wrote, which the gate's asks fill (`gateRun`). */
-export type ViewedCloseout = StepCloseout & { written?: Written };
+type ViewedCloseout = StepCloseout & { written?: Written };
 
 /**
  * A closeout whose gate shows the view `view`; `empty`, the lists it gave nothing in; `artifacts`, the files it named.

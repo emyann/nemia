@@ -42,8 +42,15 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     await compared(canvasElement);
     await expect(drawnIn(canvasElement)).toEqual([
-      ...['ChangedFiles', 'Files', 'Asks', 'Changes', 'Questions', 'It hands on', 'Budgets'],
-      ...['waits', 'word'],
+      'ChangedFiles',
+      'Files',
+      'Asks',
+      'Changes',
+      'Questions',
+      'It hands on',
+      'Budgets',
+      'waits',
+      'word',
     ]);
     await expect(canvasElement.querySelector('[data-gate-view]')).not.toHaveTextContent(ASKS.open.words);
     await expect(canvasElement.querySelectorAll('[data-gate-section="waits"] [data-ask]')).toHaveLength(1);
@@ -57,8 +64,15 @@ export const EveryPartPlaced: Story = {
   play: async ({ canvasElement }) => {
     await compared(canvasElement);
     await expect(drawnIn(canvasElement)).toEqual([
-      ...['Budgets', 'Before you answer', 'Questions', 'Changes', 'ChangedFiles', 'Files to look at', 'Asks'],
-      ...['waits', 'word'],
+      'Budgets',
+      'Before you answer',
+      'Questions',
+      'Changes',
+      'ChangedFiles',
+      'Files to look at',
+      'Asks',
+      'waits',
+      'word',
     ]);
   },
 };

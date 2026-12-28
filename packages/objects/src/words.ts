@@ -385,37 +385,6 @@ export const STEP_ASK_STATES = ['open', 'met'] as const;
 export const STEP_ASK_TARGETS = ['Run', 'Card'] as const;
 
 /**
- * What one node of a closeout's view or its gate's is drawn by (`CloseoutView`, `GateView`, run-tries.ts): a stack of nodes, the part a
- * field's widget picks (`defaultViewOf`, view.ts), or a part an author alone writes: a table (`Table`), how many items a list holds
- * (`Count`), its first few (`First`), the files the step handed on (`Files`), those its gate asks a yes for (`ChangedFiles`). Each surface draws a
- * part with its own component.
- */
-export const VIEW_PARTS = [
-  'Stack',
-  'Group',
-  'Prose',
-  'Tag',
-  'Figure',
-  'YesNo',
-  'List',
-  'Count',
-  'First',
-  'Items',
-  'Table',
-  'Rows',
-  'Link',
-  'CopyId',
-  'Parts',
-  'Changes',
-  'Questions',
-  'Budgets',
-  'Asks',
-  'Files',
-  'ChangedFiles',
-  'Json',
-] as const;
-
-/**
  * What one item of a step's changes asks of what it acts on (`action`): add a card (`create`), edit one's labels and body (`patch`), or
  * remove one that is not started (`delete`), as Kubernetes' verbs name them.
  */
@@ -475,15 +444,6 @@ export type StepAskState = (typeof STEP_ASK_STATES)[number];
 
 /** One of `STEP_ASK_TARGETS`. */
 export type StepAskTarget = (typeof STEP_ASK_TARGETS)[number];
-
-/** Who wrote a closeout's view: Nemia's default one, or the step's author. */
-export const VIEW_SOURCES = ['default', 'authored'] as const;
-
-/** One of `VIEW_SOURCES`. */
-export type ViewSource = (typeof VIEW_SOURCES)[number];
-
-/** One of `VIEW_PARTS`. */
-export type ViewPart = (typeof VIEW_PARTS)[number];
 
 /**
  * Where a part of a step's task came from (`TaskPart`'s `source`, handed.ts): a person (what was asked, approved, answered or said), a

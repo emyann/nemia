@@ -526,7 +526,7 @@ describe("closeoutIn: a step's gate view", () => {
 
 describe('gateAsksOf: what approving a gate acts on, as the gate lists it', () => {
   const plan = { ...STEP, name: 'plan', gate: true, after: ['find'] } as StepSpec;
-  const find = { ...STEP, name: 'find' } as StepSpec;
+  const find = { ...STEP, name: 'find' };
   const file = { kind: 'card', name: 'file', after: ['plan'], forEach: 'find.cards' } as unknown as StepSpec;
   const run = { id: 'r1', steps: {} } as unknown as Run;
   const cards = [{ kind: 'Card', name: 'fix-it', action: 'create', body: 'Fix it.', files: [], labels: [], resourceVersion: null }];

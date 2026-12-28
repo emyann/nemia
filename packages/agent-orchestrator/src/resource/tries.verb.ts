@@ -133,8 +133,8 @@ export type StepReply = { finding: string; answer: string; why: string };
  * it draws nothing. A node names its field and repeats no value: a surface reads it from `output` (objects' `partPropsOf`).
  *
  * `gateView` is what its gate shows of it: the view the step's author wrote for it (`gateView:`), filled for this closeout (objects'
- * `gateViewOf`), or else Nemia's (`defaultGateViewOf`), checked and resolved the same, with what approving acts on added where it shows none
- * of it (`gateWithAsked`), and its `source`; absent on a step with no gate and on an earlier try.
+ * `gateViewOf`), or else Nemia's (`defaultGateViewOf`), checked and resolved the same, with what approving acts on added where it shows
+ * none of it (`gateWithAsked`), and its `source`; absent on a step with no gate and on an earlier try.
  */
 export type StepCloseout = {
   apiVersion: string | null;
@@ -359,8 +359,9 @@ export function commandWordsIn(step: StepSpec, taskId: string | null, views: Vie
 }
 
 /**
- * The views a closeout serves of the `fields` it gave, each read by its schema and its shape: the closeout's (`viewOf`), and, for a step at a
- * gate, its gate's (`gateViewIn`), which also says whether the step handed on a file (`handed`) and shows what approving acts on (`asks`).
+ * The views a closeout serves of the `fields` it gave, each read by its schema and its shape: the closeout's (`viewOf`), and, for a step
+ * at a gate, its gate's (`gateViewIn`), which also says whether the step handed on a file (`handed`) and shows what approving acts on
+ * (`asks`).
  */
 function viewsOf(
   fields: readonly string[],

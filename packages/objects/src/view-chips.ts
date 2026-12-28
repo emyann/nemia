@@ -6,7 +6,7 @@
  */
 import type { ChipPlaceOf } from '../contracts/view-chips.contract.ts';
 import { boundValuesOf, fieldKey, holdsNothing, partPropsOf } from './view.ts';
-import type { ViewPart, ViewSource } from './words.ts';
+import type { ViewPart, ViewSource } from './words-view.ts';
 
 /** Whether a part draws a list of objects, or a field the machinery reads by its shape as a list. */
 const listsObjects = (part: ViewPart) =>

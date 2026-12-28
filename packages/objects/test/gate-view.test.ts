@@ -74,13 +74,14 @@ const fieldsOf = (output: Record<string, unknown>, shapes: Record<string, FieldS
 const NOTHING: GateAsks = { questions: [], asks: [], files: false, changes: false, budgets: false };
 
 /** What a view is filled from, over `output`, whatever else is given. */
-const fillOf = (output: Record<string, unknown>, given: Partial<GateFill> = {}): GateFill => ({
-  fields: fieldsOf(output),
-  output,
-  handed: false,
-  asks: NOTHING,
-  ...given,
-});
+const fillOf = (output: Record<string, unknown>, given: Partial<GateFill> = {}) =>
+  ({
+    fields: fieldsOf(output),
+    output,
+    handed: false,
+    asks: NOTHING,
+    ...given,
+  }) satisfies GateFill;
 
 /** A view of a stack holding `children`, and the nodes `more`. */
 const viewOf = (children: string[], more: Record<string, unknown> = {}) => ({

@@ -14,7 +14,9 @@ import { ViewNode } from './ViewNode.tsx';
 /** The default view of the reviewing step's closeout, which holds a node of every part a field is drawn by. */
 const BY_FIELD = shaped.view as unknown as View;
 
-/** That view with the parts only an author places, a table, a count, the first few of a list, the step's files and those a gate asks about. */
+/**
+ * That view with the parts only an author places, a table, a count, the first few of a list, the step's files and those a gate asks about.
+ */
 const VIEW = {
   root: 'root',
   elements: {

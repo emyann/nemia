@@ -1,6 +1,6 @@
 /**
- * What a step's closeout is said as, read from its declared fields alone and never from the step's name: its digest (`digestOf`),
- * proved by contracts/closeout-digest.contract.ts, and the reading of a field the verifier does not read (`digestFieldOf`), which the rows of
+ * What a step's closeout is said as, read from its declared fields alone and never from the step's name: its digest (`digestOf`), proved
+ * by contracts/closeout-digest.contract.ts, and the reading of a field the verifier does not read (`digestFieldOf`), which the rows of
  * test/closeout-digest.test.ts hold.
  */
 import type { DigestField, DigestOf } from '../contracts/closeout-digest.contract.ts';

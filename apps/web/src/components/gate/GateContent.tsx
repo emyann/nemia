@@ -1,7 +1,8 @@
 /**
  * What a gate shows between its head and the person's word: one view, drawn through the catalog as every surface draws it, its author's or
  * Nemia's own, with whatever approving acts on in it (`gateViewOfStep`). A text or a list cut for want of room ends with a way to the
- * step's page, on the chip that holds it. The frame around it says what the steps after wait for, so the view says only what there is to do.
+ * step's page, on the chip that holds it. The frame around it says what the steps after wait for, so the view says only what there is to
+ * do.
  */
 import { useNavigate } from '@tanstack/react-router';
 import { Body } from 'ui/ds';

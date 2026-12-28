@@ -3,7 +3,7 @@
  * widget picks (`widgetOf`, field-widget.ts), under one stack. A node names its field and carries no copy of what the field
  * holds: a prop the field fills is bound to it (`{ "$state": "/output/<field>" }`, json-render's own form), and whoever draws
  * the node reads it from the closeout's `output` (`partPropsOf`). It is a view like one a step's author would write, built of
- * the catalog's parts alone (`VIEW_PARTS`, words.ts; `ViewPartProps`, the props each takes), so the orchestrator checks and
+ * the catalog's parts alone (`VIEW_PARTS`, words-view.ts; `ViewPartProps`, the props each takes), so the orchestrator checks and
  * serves it as it would theirs, and every surface draws a field the same way. A part of a shaped field names the field and
  * leaves what the machinery made of it (its questions, the gate's changes and budgets) to the surface, which reads it where it
  * is served. Pure.
@@ -12,7 +12,8 @@ import { escapeToken, unescapeToken } from 'effect/JsonPointer';
 import { isObject } from 'effect/Predicate';
 import { fieldReadOf, widgetOf, type FieldWidget } from './field-widget.ts';
 import { itemKeysOf, keysDeclared } from './item-keys.ts';
-import type { FieldShape, ViewPart } from './words.ts';
+import type { FieldShape } from './words.ts';
+import type { ViewPart } from './words-view.ts';
 
 /** One part a step cut its work into: its name, its title, and the parts it waits on. */
 type CutPart = { name: string; title: string; after: readonly string[] };

@@ -1,6 +1,6 @@
 /**
- * What src/closeout-digest.ts does that contracts/closeout-digest.contract.ts does not prove: `digestFieldOf`, which reads a value (the verifier
- * does not read `trim` or an object's keys).
+ * What src/closeout-digest.ts does that contracts/closeout-digest.contract.ts does not prove: `digestFieldOf`, which reads a value (the
+ * verifier does not read `trim` or an object's keys).
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

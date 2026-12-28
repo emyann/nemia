@@ -1,8 +1,8 @@
 /**
  * A step waiting at its gate, as the one component every place draws it with: a frame around one view. The frame is Nemia's: who asks and
- * what it cost, the way to all the step hands on, the person's earlier answer, what the steps after it wait for, then their word and the one
- * press, with Send back beside it. The view is what the gate shows (`GateContent`), its author's or Nemia's own. The place says only how
- * much of either it draws (`SECTIONS`), so no page composes a gate of its own.
+ * what it cost, the way to all the step hands on, the person's earlier answer, what the steps after it wait for, then their word and the
+ * one press, with Send back beside it. The view is what the gate shows (`GateContent`), its author's or Nemia's own. The place says only
+ * how much of either it draws (`SECTIONS`), so no page composes a gate of its own.
  *
  * Approve files the steps after the gate, each handed the words under `## Approved` (the CLI's `approve --message`), with the answers to
  * what the step asks, the caps the person changed and the changes they declined or, of those that widen access, accepted

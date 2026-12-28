@@ -19,10 +19,9 @@ import {
   STEP_PHASES,
   STEP_REASONS,
   TRY_CAUSES,
-  VIEW_PARTS,
-  VIEW_SOURCES,
   WAIT_ON,
 } from './words.ts';
+import { VIEW_PARTS, VIEW_SOURCES } from './words-view.ts';
 import type { FieldUnheld } from '../contracts/field-unheld.contract.ts';
 
 /** An array as the package's types hold one, mutable, so a page built off the object keeps their types. */

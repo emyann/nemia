@@ -1,10 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { http, HttpResponse } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
 import { RunOverview } from './RunPage';
 import type { JoinState } from '../../../.storybook/fixtures/join';
-import { atJoin, clientFor } from '../../../.storybook/fixtures/runPage';
+import { answersChanged, atJoin, clientFor } from '../../../.storybook/fixtures/runPage';
 
 /**
  * The page of a run open at its join, at a wide window (1280 px) and a narrow column (360 px): it stands as joining, with how many of its
@@ -14,7 +13,7 @@ const meta: Meta<{ state: JoinState; width: number }> = {
   title: 'Pages/Run/Join',
   tags: ['network'],
   parameters: {
-    msw: [http.get('/api/runs/:runId/decision', () => HttpResponse.json({ nothing: 'it is not finished' }))],
+    msw: [answersChanged()],
   },
   render: ({ state, width }) => (
     <QueryClientProvider client={clientFor(atJoin(state))}>

@@ -34,7 +34,7 @@ svg { position: absolute; left: 0; top: 0; }
 </svg>
 <h1>Nemia Design System</h1>
 <p>Hardware is cut, labels are stuck on.</p>
-<script>window.__cells = []; window.__drawn = true;</script>
+<script>window.__cells = () => []; window.__drawn = true;</script>
 </body>
 </html>
 `;

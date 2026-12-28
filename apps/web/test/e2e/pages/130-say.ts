@@ -102,9 +102,12 @@ export default {
         status: { steps: Array<{ name: string; said?: unknown }> };
       };
       const onRecord = object.status.steps.find((s) => s.name === SAYING.step)?.said;
+      const [{ by = undefined, ...carried } = {}, ...others] = Array.isArray(onRecord) ? (onRecord as Array<{ by?: string }>) : [];
       const { try: _try, taskId: _task, ...journalled } = entry;
-      if (JSON.stringify(onRecord) !== JSON.stringify([journalled])) {
-        throw new Refused(`the step's detail carries what was said, off the engine's journal — it carries ${JSON.stringify(onRecord)}`);
+      if (by === undefined || others.length > 0 || JSON.stringify(carried) !== JSON.stringify(journalled)) {
+        throw new Refused(
+          `the step's detail carries what was said and by whom, off the engine's journal — it carries ${JSON.stringify(onRecord)}`,
+        );
       }
       const told = talk.locator('[data-session-message="told"]', { hasText: SAYING.words });
       await expectVisible(told, 'the words, a turn of their own in the conversation');

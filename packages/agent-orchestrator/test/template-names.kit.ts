@@ -14,7 +14,7 @@ import { ours } from 'test-kit/repo';
 
 export const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 
-/** The folders of a package or an app the rule reads: the core's own source. The docs site imports no package and is no layer. */
+/** The folders of a package or an app the rule reads: the core's own source. The docs site is no layer. */
 const SOURCE_DIRS = ['src', 'bin', 'place'];
 
 /** The core's folders: each package's and each app's source, but the templates package and the documentation site. */

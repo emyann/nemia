@@ -11,7 +11,7 @@ on:
   push:
     branches: [main]
     # What the build reads: the site, and the text its pages take from the packages (their diagrams, generated documents, glossary
-    # tables and example files) and the theme and the board's pictures, with the dependencies it is built by.
+    # tables and example files) and the board's pictures, the packages a closeout's parts are drawn with, and the dependencies it is built by.
     paths:
       - apps/docs/**
       - apps/*/glossary.json
@@ -50,8 +50,12 @@ on:
       - packages/templates/sdlc/roles/**
       - packages/templates/sdlc/workflows/**
       - packages/**/glossary.json
-      - packages/ui/styles/meanings.css
-      - packages/ui/theme/theme.css
+      - packages/objects/package.json
+      - packages/objects/src/**
+      - packages/ui/package.json
+      - packages/ui/src/**
+      - packages/ui/styles/**
+      - packages/ui/theme/**
       - package-lock.json
       - .github/workflows/pages.yml
   workflow_dispatch:

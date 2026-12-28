@@ -16,15 +16,16 @@ broken. This page says what the tests hold; the tests are the rules.
 | `apps/web` | The board people look at. It talks to the api over HTTP, decodes each answer it reads with a schema of its own (`effect`), imports none of our packages but `objects` and `ui`, names no store path, and builds no command of its own: a command or a store folder it shows is text the api answered (`STORE_PATHS` and `COMMAND_TEXT` in `apps/web/test/structure.test.ts`, both empty). | Its pages. |
 | `apps/cli` | `nemia` and `wf`, as a client of the api, beside the board: every store verb is the client's, its words `objects`' (`COMMAND_WORDS`, the names `MOVED_COMMANDS`), parsed, helped, run and printed here through the api serving the store over HTTP under every context, the person's files read here, a daemon started on demand where none serves; its reads (`doctor`, `daemon`, `READ_VERBS` in `apps/cli/src/route.ts`) and its own verbs (`CLIENT_VERBS`) ask the api too; a verb about this machine (`MACHINE_VERBS`) and a help of one run on the orchestrator's own CLI, spawned with the same words. `--local` is refused, naming the command without it, and a daemon of another release than the client's is refused, naming `nemia version`. A context of the client's own config (`apps/cli/src/context.ts`, kubectl's way, `nemia config …`, `NEMIA_CONTEXT`) names a remote daemon and a person's token for it: every command asks that daemon, a verb about the machine still runs here, and a word that is neither is refused, naming `nemia --help` and `NEMIA_CONTEXT=local`: nothing is forwarded. It imports no package of ours but `objects`, and nothing of the api. | Its commands. |
 
-`apps/docs`, the documentation site, sits beside the layers and is none of them: it imports no workspace package and depends on
-none (`apps/docs/test/structure.test.ts`), and reads the repository's text at build, by path from its root. Its pages draw each state
+`apps/docs`, the documentation site, sits beside the layers and is none of them: it imports `ui`, by its entries, to draw a
+closeout's parts as the board does, and no other workspace package (`apps/docs/test/structure.test.ts`); the rest it reads as the
+repository's text at build, by path from its root. Its pages draw each state
 machine from between its `diagram:<name>` markers in the package docs, never from a copy (`apps/docs/src/mermaid.ts`).
 
 The order is `web, cli → api → orchestrator → runtime`, with `objects` and `ui` at the bottom beside the runtime. Each layer reaches exactly the
 one below it, and nothing reaches up or skips one; the objects are the one exception, the words every layer above the runtime shares:
 the web, the cli, the api and the orchestrator each import them through their one entry, `objects`, values included, and never a path
 into them, and the runtime never imports them (`packages/agent-orchestrator/test/imports.boundary.test.ts`, the orchestrator's and the
-runtime's `contract.test.ts`, the web's and the cli's `structure.test.ts`). `ui` is reached by a surface alone: the web imports it by its
+runtime's `contract.test.ts`, the web's and the cli's `structure.test.ts`). `ui` is reached by a surface alone: the web and the docs import it by its
 entries, and the cli, the api, the orchestrator and the runtime never do (each one's lint block and `imports.boundary.test.ts`; the
 entries: the orchestrator's `contract.test.ts`):
 

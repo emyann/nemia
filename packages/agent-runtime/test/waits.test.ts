@@ -3,7 +3,7 @@
  * package's tests (`DEADLINES`).
  *
  * `src/waits/waits.ts` is the one copy: a test of a layer above takes it from `agent-runtime/testing`, and the board and the
- * documentation site, which import no package, each keep a copy this file holds to it byte for byte, since a test of theirs builds no
+ * documentation site, which never import it, each keep a copy this file holds to it byte for byte, since a test of theirs builds no
  * path into a package's `src`. A wait asks at
  * once, on each ring and at its pace, and ends at its test's timeout saying what never came: that is read off a nested Vitest of
  * `test/fixtures/waits/never.ts`, since a test's timeout is reported only outside it. `DEADLINES` counts, file by file, each `now()` of
@@ -206,7 +206,7 @@ test("the copies of the helper outside the packages are this package's, byte for
     fs.readFileSync(path.join(ROOT, 'apps', 'docs', 'test', 'waits.ts'), 'utf8'),
     one,
     'copy packages/agent-runtime/src/waits/waits.ts over apps/docs/test/waits.ts: a change to the wait is made here, and the ' +
-      'documentation site, which imports no package, keeps a copy of it',
+      'documentation site, which does not import this package, keeps a copy of it',
   );
 });
 

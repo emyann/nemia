@@ -9,7 +9,7 @@ HttpApi that serves them, importing only `effect`. `packages/ui` holds what a su
 
 The order is `web, cli → api → orchestrator → runtime`, with `objects` and `ui` at the bottom beside the runtime: each layer reaches exactly the
 one below it, and nothing reaches up or skips one, but that every layer above the runtime imports `objects` by its entry and the runtime
-never does, and the web alone imports `ui`, by its entries. Which layer owns what, the public contract of each and
+never does, and only what draws imports `ui`, by its entries: the web and the docs. Which layer owns what, the public contract of each and
 the rules and the tests that hold them are in `docs/architecture.md`: read it before you place a change. Read `docs/working-on-nemia.md` and each
 package's README for the model before changing behaviour. `wf` becomes `nemia` (the Nemia intent), and both bins live in `apps/cli`; `ae` stays the runtime's CLI. The stores
 `~/.agent-workflows` (`WF_ROOT`) and `~/.agent-engine` (`AE_ROOT`) keep their names on purpose: a new default would orphan every
@@ -201,7 +201,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
 - `apps/cli/` — `nemia` and `wf`, the client of the api: the moved reads over HTTP, every other verb and `--local` on the
   orchestrator's own CLI, spawned (`apps/cli/CLAUDE.md`).
 - `apps/docs/` — the documentation site (Astro Starlight) for a person who will use Nemia: landed material only, the state diagrams read
-  from their markers at build; it imports no package (`apps/docs/CLAUDE.md`).
+  from their markers at build; it imports `ui` to draw a closeout's parts, and no other package (`apps/docs/CLAUDE.md`).
 - `tools/guards/` — the repository's own guards, never shipped: the tests that hold its CI, docs, workflows and test infrastructure
   rather than a layer's code, a workspace of their own (`guards`) whose `ci` job runs them only when `tools/guards/due.ts` says a push
   touched what they read, as it says for every job of `ci` (`tools/guards/CLAUDE.md`), the repository-wide ones among them (`names`, `others`, `local-paths`,

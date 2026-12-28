@@ -1,7 +1,7 @@
 # packages/ui — what a surface draws with
 
-`packages/ui` (npm name `ui`) holds the design system kit, the theme made from `DESIGN.md`, and the colours beside it. The board imports
-it, and the Design System artifact reads it; the api, the client, the orchestrator and the runtime never do (`docs/architecture.md`,
+`packages/ui` (npm name `ui`) holds the design system kit, the theme made from `DESIGN.md`, and the colours beside it. The board and
+the documentation site import it, and the Design System artifact reads it; the api, the client, the orchestrator and the runtime never do (`docs/architecture.md`,
 *The layers*). Nemia's own parts are here when they reach more than one surface; the rest of the board's look,
 `apps/web/src/components/look`, stays the board's (`apps/web/CLAUDE.md`, *The ladder*).
 
@@ -35,7 +35,8 @@ it, and the Design System artifact reads it; the api, the client, the orchestrat
   themselves; once settled, a field's title heads the part as any other.
 - **What needs a router or an api is lent**, as a component in `lends`: a link to a run or a card, the text of a file, a tick. Null draws
   the simpler thing: words, a link to the file, no box. The board's are `apps/web/src/components/closeout/viewLends.tsx`.
-- `WholeView` draws a view from plain data (`ViewPlain`), which passes through JSON; `test/server-page.boundary.test.ts` holds it.
+- `WholeView` draws a view from plain data (`ViewPlain`), which passes through JSON; `test/server-page.boundary.test.ts` holds it. `TriedView`
+  draws the same and is answered, its answers kept in its own state and sent nowhere: the docs' and any page with no run behind it.
 - **A story stands beside its part**, titled `Run/` or `Look/`, and draws from `stories/`, which only stories and tests import. The board's
   Storybook runs it: from `apps/web`, `npm run stories -- ../../packages/ui/src/parts/<file>.stories.tsx`, and its approved picture is in
   `apps/web/test/approved`.
@@ -59,4 +60,5 @@ it, and the Design System artifact reads it; the api, the client, the orchestrat
 - **It is reached by its entries alone** (`exports`), a part by its name: `agent-orchestrator/test/contract.test.ts` refuses any other path,
   and the lint block for `packages/ui/src` in `.oxlintrc.json` keeps every layer's code out of it.
 - **Run one test** from this folder: `npx vitest run test/<file>.test.ts`; the whole package:
-  `npx turbo run test --force --continue --filter=ui`. A change here reaches the board: its e2e and its stories are due.
+  `npx turbo run test --force --continue --filter=ui`. A change here reaches the board: its e2e and its stories are due. A
+  new part of the catalog also needs an example in `apps/docs/src/views/examples.ts`.

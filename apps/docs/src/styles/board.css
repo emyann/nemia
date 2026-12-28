@@ -73,6 +73,11 @@
   );
 }
 
+/*
+ * A drawing of a closeout's parts (`[data-parts]`, `src/views/Drawn.astro`) has a sheet of its own, whose rules stand in layers: a rule of
+ * this file that could reach into one leaves it out, `:not(:where([data-parts] *))`, which adds no weight.
+ */
+
 /* The board's ground: a glow from the top left corner, and a faint line every four pixels. */
 body {
   background-image:
@@ -80,15 +85,15 @@ body {
     repeating-linear-gradient(to bottom, color-mix(in srgb, var(--ink) 4%, transparent) 0 1px, transparent 1px 4px);
 }
 
-:focus-visible {
+:focus-visible:not(:where([data-parts] *)) {
   outline: 3px solid var(--md-sys-color-secondary);
   outline-offset: 2px;
 }
 
 /* The lettering: a page's name, a section's, and the site's. */
 .site-title span,
-h1,
-.sl-markdown-content h2 {
+h1:not(:where([data-parts] *)),
+.sl-markdown-content h2:not(:where([data-parts] *)) {
   font-family: var(--lettering);
   font-weight: 400;
   text-transform: uppercase;
@@ -115,7 +120,7 @@ h1,
   border-bottom: 1px solid var(--hairline);
 }
 
-:is(h1, h2, h3) code {
+:is(h1, h2, h3) code:not(:where([data-parts] *)) {
   text-transform: none;
 }
 
@@ -151,7 +156,7 @@ h1,
 /* The labels: what is short, in the squared face and in capitals. */
 .sidebar-content .large,
 .right-sidebar h2,
-.sl-markdown-content th,
+.sl-markdown-content th:not(:where([data-parts] *)),
 .pagination-links span:not(.link-title),
 starlight-theme-select select {
   font-family: var(--label);
@@ -166,7 +171,7 @@ starlight-theme-select select {
   color: var(--ink-quiet);
 }
 
-.sl-markdown-content th {
+.sl-markdown-content th:not(:where([data-parts] *)) {
   font-size: var(--sl-text-2xs);
   color: var(--ink-quiet);
 }
@@ -207,8 +212,8 @@ site-search kbd,
 mobile-starlight-toc .toggle,
 .sl-menu-button,
 .pagination-links a,
-dialog,
-.sl-markdown-content code {
+dialog:not(:where([data-parts] *)),
+.sl-markdown-content code:not(:where([data-parts] *)) {
   border-radius: 0;
 }
 
@@ -222,7 +227,7 @@ dialog,
 }
 
 /* What is typed is shown as typed: the mono face joins `|-` and `--` into one sign otherwise. */
-:is(code, pre, kbd) {
+:is(code, pre, kbd):not(:where([data-parts] *)) {
   font-variant-ligatures: none;
 }
 

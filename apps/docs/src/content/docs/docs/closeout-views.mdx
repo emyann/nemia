@@ -3,6 +3,8 @@ title: Closeout views
 description: How to write how a step's closeout reads on the board, and what its gate shows.
 ---
 
+import Drawn from '../../../views/Drawn.astro';
+
 A step's [closeout](/docs/closeouts/) shows each field its `output` declares, in the order of its schema. To arrange them yourself, write a view: a JSON file named by a `view:` line beside the `output:` line, on the agent or on the step.
 
 ```yaml
@@ -18,16 +20,7 @@ You write an agent's views with the agent, as you write its schema: in `spec.vie
 
 A view is a [json-render](https://json-render.dev) spec: a `root`, and `elements` by key. Each element names a part (the catalog, below), its props and its children. Place a field by naming `field:<name>` as a child, and Nemia draws it with the part its schema picks. Hold nodes together under a `Group`, which heads its children with a title.
 
-```json
-{
-  "root": "root",
-  "elements": {
-    "root": { "type": "Stack", "props": {}, "children": ["field:report", "findings"] },
-    "field:report": { "type": "Prose", "props": { "text": { "$state": "/output/report" } }, "children": [] },
-    "findings": { "type": "Group", "props": { "title": "Findings" }, "children": ["field:findings"] }
-  }
-}
-```
+<Drawn view="closeout" />
 
 ## Show the files
 
@@ -116,6 +109,9 @@ A step read with `fields=*` serves its closeout's `view`, and its `gateView` whe
 
 ## The catalog
 
+Each part is drawn with its view and its output. Try the ones that take an answer: here, an answer goes nowhere.
+
 ```generated
 packages/agent-orchestrator/docs/view-catalog.md
+drawn
 ```

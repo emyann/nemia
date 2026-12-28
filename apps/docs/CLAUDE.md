@@ -2,8 +2,8 @@
 
 Pages for a person who will use Nemia, on Astro Starlight: getting started, a short page for each thing met day to day (nodes, gates, checks,
 cards …), the ideas (factories, workflows, agents, how a run lives, Nemia), the guides, the reference, how Nemia works inside, and a glossary. It sits beside the
-layers, not among them: it imports no workspace package and depends on none, and reads the repository's text at build, by path from
-its root. A page holds built material only; a term designed and not built sits in the glossary under its `planned` badge.
+layers, not among them: it imports `ui`, by its entries, to draw a closeout's parts, and no other workspace package
+(`test/structure.test.ts`); the rest is the repository's text, read at build by path from its root. A page holds built material only; a term designed and not built sits in the glossary under its `planned` badge.
 
 One Astro app serves both at https://nemia.run: the home page at `/` (`src/pages/index.astro`) and the docs under `/docs/`, which Starlight
 draws from `src/content/docs/docs/`. The addresses the docs had at the root are redirects (`astro.config.mjs`).
@@ -29,7 +29,7 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
 ## Pages and diagrams
 
 - **A page shows more than it says**: at most 120 words before its first block of code, picture or diagram, one such visual for every 400
-  words, and 2,500 words in all, held by `test/bound.test.ts` for every sidebar group but Reference, How it works inside and the
+  words (a view drawn beside its JSON is one), and 2,500 words in all, held by `test/bound.test.ts` for every sidebar group but Reference, How it works inside and the
   Glossary (`OUTSIDE`). A block of one or two lines ends the opening and counts for no visual, and a table is words. A page past it moves
   what is looked up to a Reference page.
 - **A file of the repository is shown by a ```` ```snippet ```` fence** holding its path, and `frontmatter` on a second line to show that alone
@@ -74,10 +74,28 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
 - **A link is to a page or an anchor that is there**: `starlight-links-validator` fails the build on one that is not, its heading's slug
   included.
 
+## Drawings of a closeout
+
+- **`<Drawn view="…" />`** (`src/views/Drawn.astro`) draws a view beside its JSON, with the parts the board draws with (`ui/parts`). It names
+  an example of `src/views/examples.ts`, the one place they are written: one for each part of the catalog, and `closeout`, a whole one. A
+  `generated` fence whose second line is `drawn` draws each section's.
+- **A new part of the catalog needs an example** (`test/examples.test.ts`), and an example is a view Nemia loads: an unknown part or a wrong
+  prop is refused by `tools/guards/test/docs-views.test.ts`, since the docs import no layer. `built.ts` refuses a part drawn empty.
+- **What is only read is HTML and sends no script** (`draws: 'reads'`). A part that moves on a press, or is answered, is hydrated once it is in
+  view; an answered one is drawn twice, read and then answered (`TriedView`), and an answer goes nowhere. Its props are plain data.
+- **The drawings' sheet is theirs alone.** Tailwind builds `src/views/views.css`, and `src/views/scoped.ts` puts each rule under
+  `[data-parts]` and reads dark from the docs' theme select; the board keeps following the system. The other way, a rule of `board.css` that
+  reaches a tag anywhere on a page ends in `:not(:where([data-parts] *))`. `test/views-sheet.test.ts` holds both.
+- **A page that draws nothing loads nothing of it**, and no page is given a face twice: `views.css` loads only the weights `board.css` does not
+  (`built.ts`).
+- **What it costs**, gzipped, on the closeout views page: 80 KB of styles (29 KB on any other page), the same 6 KB of script at first, then
+  350 KB as the first part that moves comes into view. The build peaks near 1.4 GB, from 1 GB. What the parts are drawn with is left out of the
+  prerender bundle (`drawnWith` in `astro.config.mjs`), which saves 400 MB. A part hydrated for no reason is weight: draw it `reads`.
+
 ## Publishing
 
 `.github/workflows/pages.yml` builds the site and publishes it to GitHub Pages, at https://nemia.run, on each push to main
-that changes what the build reads: this folder, the board's theme and pictures, and the packages' docs, glossary tables and example files. A plugin that reads the
+that changes what the build reads: this folder, `packages/ui` and the `packages/objects` it draws from, the board's pictures, and the packages' docs, glossary tables and example files. A plugin that reads the
 repository somewhere new adds that path to the workflow's `paths`.
 
 Visits are counted by Cloudflare Web Analytics, with no cookie: `src/analytics.ts` is the script every page carries, and `built.ts` refuses
@@ -90,7 +108,8 @@ a page without it. They are read in the owner's Cloudflare account.
 - `npx vitest run test/<file>.test.ts` from here runs one test file. **No test builds the real site**: `npm run build` runs `astro build`
   and then `built.ts` over `dist/`, which is where the pages and the one home of each code-drawn machine are asserted.
   `test/build.test.ts` builds this site's own configuration pointed at scratch pages with a broken link (`srcDir`) and nothing else;
-  that build is a child process near 1.2 GB, apart from the test's own process. That is the
+  it needs the temporary folder on the checkout's own mount, since Astro renames files into it: behind a run's wall, where it is not, give it
+  `TMPDIR="$PWD/.astro/tmp"`. That build is a child process near 1.2 GB, apart from the test's own process. That is the
   toolchain's native floor, not the site's: search off, the mermaid plugin off or a heap cap leaves it over 1 GB, and the links
   validator has no entry to call outside a build.
 - That build writes this folder's `.astro/`, ignored: a test build and a `npm run dev` at once overwrite each other's types. A test

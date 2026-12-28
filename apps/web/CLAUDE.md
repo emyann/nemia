@@ -108,7 +108,7 @@ nothing. `crowded` owes eight files, each story of them a state, a size or a var
 
 - `look/GraphMark`: three sizes, a run or a workflow, what starts it and its hand-offs.
 - `look/CutFrame`: a hue, a cut, a ground or a table form each, many opened by a browser test.
-- `stats/Chart`: five charts, each wide and narrow.
+- `look/Chart`: five charts, each but the sparkline wide and narrow, with its edge cases (empty, long names, many rows, past its range).
 - `gate/ProposalCard`: eight phases, two widths, the read and two presses.
 - `inbox/InboxCard`: eight states, its sizes, and the list at three widths.
 - `library/AddLibrarySkill`: three ways to add a skill, each with its answers.

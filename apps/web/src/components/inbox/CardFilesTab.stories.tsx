@@ -57,7 +57,7 @@ export const NoFiles: Story = {
 export const OpenedSource: Story = {
   args: { open: 'page.css' },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-source]')).toHaveAttribute('data-language', 'css');
+    await expect(within(canvasElement).getByRole('region', { name: 'Source of page.css' })).toHaveAttribute('data-language', 'css');
     await settled(canvasElement);
   },
 };

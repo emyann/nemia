@@ -89,7 +89,9 @@ export const NoRules: Story = {
 export const DoesNotRead: Story = {
   render: over(rulesAnswer('---\ntools: Bash\n---\nUse Bash.', 'RULES.md opens with a frontmatter block.')),
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-rules-error]')).not.toBeNull();
+    const error = canvasElement.querySelector('[data-rules-error]');
+    await expect(error, 'announced aloud').toHaveAttribute('role', 'alert');
+    await expect(error).toHaveTextContent('RULES.md opens with a frontmatter block.');
     await expect(within(canvasElement).getByRole('textbox', { name: 'Words' })).toBeVisible();
   },
 };

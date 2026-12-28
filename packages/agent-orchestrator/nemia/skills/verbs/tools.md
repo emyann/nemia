@@ -1899,7 +1899,7 @@ Its arguments:
     propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
 ```
 
-Proposes a change of a factory's definitions or wiring, from any caller of the factory, who is read off the request's session token and never off the body. With ?dryRun=All every check runs and nothing is filed: the answer is the Proposal as it would be filed, or the same refusal. Answers the Proposal with a 201.
+Proposes a change of a factory's definitions or wiring, from any caller of the factory, who is read off the request's session token and never off the body. An object carries its spec whole or, for a Workflow, an Agent or a Skill, edits in its place: exact replacements the server makes on the definition's text at the resourceVersion named, an old text absent or found twice refused with nothing filed. The proposal answered holds each object whole. With ?dryRun=All every check runs and nothing is filed: the answer is the Proposal as it would be filed, or the same refusal. Answers the Proposal with a 201.
 
 Calls `POST /api/namespaces/:namespace/proposals`.
 
@@ -1907,7 +1907,7 @@ Its arguments:
 
 - namespace (-n, --namespace at a shell): The factory's namespace.
 - dryRun (--dry-run at a shell): All previews the call: nothing is written, and the answer is the plan.
-- objects (-f, --filename, --objects at a shell): The objects the proposal applies, each as apply takes it.
+- objects (-f, --filename, --objects at a shell): The objects the proposal applies, each as apply takes it, or with edits in place of its spec.
 - applyAt (--at at a shell): When the proposal applies; absent: at approval.
 - title (--title at a shell): The title: one line that says what the proposal changes.
 - body (--body at a shell): What it is and why it is proposed, as Markdown, in the proposer's words; absent where the title says it.
@@ -2237,6 +2237,32 @@ Calls `GET /api/factories/:name/permissions`.
 Its arguments:
 
 - name (<factory> at a shell): The factory's name.
+
+## factory_search
+
+```text
+  nemia factory search <factory> <pattern> [--fixed] [--ignore-case] [--kind <kind>] [--limit <n>] [--continue <token>]
+    the lines of a factory's own workflows, agents and skills that match <pattern>,
+    each by its object, its step or file and its line, as an edit of nemia propose
+    names them; the pattern is JavaScript's regular expression, or with --fixed the
+    text itself; --ignore-case: any case; --kind Workflow|Agent|Skill: that kind alone
+```
+
+Searches a factory's own workflows, agents and skills, those a proposal can change, for the lines that match, a page at a time: a builtin's, the library's and a repository's are not searched. The regular expressions are JavaScript's, where a repository's search reads git's. Answers DefinitionMatches, each line by its definition's kind, name and version and the step or file that holds it, as an edit of a proposal names them.
+
+Calls `GET /api/factories/:name/search`.
+
+Its arguments:
+
+- name (<factory> at a shell): The factory's name.
+- pattern (<pattern> at a shell): What a line holds to match: a regular expression as JavaScript's RegExp reads it, \d, \b and lookarounds among them; or the text itself with fixed.
+- fixed (--fixed at a shell): true to read pattern as the text itself, no character special.
+- ignoreCase (--ignore-case at a shell): true to match upper and lower case alike.
+- kind (--kind at a shell): Searches the definitions of this kind alone; absent, all three.
+- limit (--limit at a shell): The most items a page holds, a whole number from 1.
+- continue (--continue at a shell): The token the page before answered, to read the page after it; absent, the first page.
+
+- On the port: Answers 20 at most unless limit is given; to read on, give its answer's metadata.continue as continue.
 
 ## factory_server_sign-in
 

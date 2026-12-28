@@ -29,6 +29,8 @@ Start with:
 - `nemia approve` to let a step waiting at its gate hand on, `nemia retry` to try it again.
 - `nemia inbox add` to file a card, `nemia start <card>` to start a run from one.
 - `nemia apply -f` to change an object: `nemia get <resource> <name> -o yaml`, edit it, and apply the file whole.
+- `nemia factory search <factory> <pattern>` for the lines of a factory's workflows, agents and skills that match, and `nemia propose`
+  with edits to change them: a few lines of a definition are changed without reading or sending it whole.
 - `nemia say` to tell a running step's session something.
 - `nemia step <runId> <step>` for what a step's try signed off with, `--try <n>` for an earlier one.
 - `nemia repo search <factory> <volume> <pattern>` and `nemia repo lines` for the code of a factory's repository, at its base branch,
@@ -333,6 +335,13 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                as YAML;
                                --json: as JSON
                                on the port: through get
+  nemia factory search <factory> <pattern> [--fixed] [--ignore-case] [--kind <kind>] [--limit <n>] [--continue <token>]
+                               the lines of a factory's own workflows, agents and skills that match <pattern>,
+                               each by its object, its step or file and its line, as an edit of nemia propose
+                               names them; the pattern is JavaScript's regular expression, or with --fixed the
+                               text itself; --ignore-case: any case; --kind Workflow|Agent|Skill: that kind alone
+                               each tool's words: tools.md#factory_search
+                               on the port: factory_search
   nemia factory server sign-in <factory> <server> [--json]
                                where the sign-in of a factory's MCP server stands, as YAML;
                                --json: as JSON

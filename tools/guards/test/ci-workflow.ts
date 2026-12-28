@@ -145,6 +145,7 @@ export type Job = {
   name?: string;
   if?: string;
   needs?: string[];
+  'runs-on'?: string;
   outputs?: Record<string, string>;
   permissions?: Record<string, string>;
   concurrency?: { group?: string; 'cancel-in-progress'?: unknown };
@@ -226,7 +227,7 @@ export const allowlistStep = (workflow: Workflow) =>
  * GitHub's own action, taken by major tag: the pointer floats to its latest release, and a third party's never matches. This clause and
  * those below it hold every workflow of the repository, each taking the file's name for the sentence that names it.
  */
-const OWN_ACTION = /^actions\/[a-z][a-z\d-]*@v\d+$/;
+const OWN_ACTION = /^actions\/[a-z][a-z\d-]*(?:\/[a-z][a-z\d-]*)?@v\d+$/;
 
 /** A step that takes an action this workflow may not take. */
 export function actionDrift(workflow: Workflow, file: string = FILE) {
@@ -236,6 +237,23 @@ export function actionDrift(workflow: Workflow, file: string = FILE) {
       .map(
         (step) =>
           `the ${name} job in ${file} takes ${String(step.uses)}: this workflow takes GitHub's own actions by major tag alone, so write it actions/<name>@v<major>, and take a third party's code as a pinned download in a run step instead`,
+      ),
+  ) satisfies string[];
+}
+
+/**
+ * A step that sets up node and leaves its own cache on. Unasked, `setup-node` caches npm's downloads wherever `package.json`'s
+ * packageManager field names npm, and saves them as the job ends whether or not the job installed: one that installs nothing then saves an
+ * empty entry under a key every job of its platform shares, and a key is never written twice.
+ */
+export function setupCacheDrift(workflow: Workflow, file: string = FILE) {
+  return Object.entries(workflow.jobs).flatMap(([name, job]) =>
+    (job.steps ?? [])
+      .filter((step) => step.uses?.startsWith('actions/setup-node@') === true)
+      .filter((step) => step.with?.['package-manager-cache'] !== false || step.with.cache !== undefined)
+      .map(
+        () =>
+          `the ${name} job in ${file} leaves setup-node's own cache on: give the step with package-manager-cache: false and no cache:, or a job that installs nothing saves an empty cache under the key the others read`,
       ),
   ) satisfies string[];
 }

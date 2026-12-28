@@ -1,10 +1,29 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import type { ResourceAttributes } from 'objects';
 import type { ReactNode } from 'react';
 import { Reading, ReadingLines, SectionHead, ReadTrouble } from '@/components/look';
 import { Title } from 'ui/ds';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
-import { heldBindingOf, heldRoleOf, ungrantedOrder } from '@/lib/roles';
-import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQuery, ungrantedQuery } from '@/lib/api/roles';
+import {
+  bindOffered,
+  handOnAsksOf,
+  heldBindingOf,
+  heldRoleOf,
+  rolesToBind,
+  ungrantedOrder,
+  type HeldBinding,
+  type HeldRole,
+} from '@/lib/roles';
+import {
+  clusterRoleBindingsQuery,
+  clusterRolesQuery,
+  mayKey,
+  mayQuery,
+  roleBindingsQuery,
+  rolesQuery,
+  ungrantedQuery,
+} from '@/lib/api/roles';
+import { AddAccess } from './AddAccess';
 import { RoleBindings } from './RoleBindings';
 import { RoleRules } from './RoleRules';
 import { UngrantedCalls } from './UngrantedCalls';
@@ -107,11 +126,58 @@ function useRolesRead(factory: string | undefined) {
 }
 
 /**
+ * What the page offers the viewer in `factory`, asked of the api in one review once the roles and bindings are read, and nothing before it
+ * answers: the roles they may bind, whether they may create one, and whether they may hand on what a binding grants. The answers before
+ * stand while a write's new ones are read, so an action never goes and comes back.
+ */
+function useOffers(factory: string, read: ReturnType<typeof useRolesRead>, bindings: readonly HeldBinding[]) {
+  const ready = !read.roles.waiting && !read.bindings.waiting && !read.roles.error && !read.bindings.error;
+  const roles = ready ? rolesToBind(factory, read.roles.items) : [];
+  const granted = ({ kind, name }: HeldBinding['roleRef']) =>
+    read.roles.items.find((role) => role.kind === kind && role.name === name && (role.namespace ?? factory) === factory);
+  const createAsk = { verb: 'update', resource: 'roles', namespace: factory } satisfies ResourceAttributes;
+  const bindAsks = (role: HeldRole) => handOnAsksOf(factory, role.name, role);
+  const holdAsks = (binding: HeldBinding) => handOnAsksOf(factory, binding.name, granted(binding.roleRef));
+  const may = useQuery({
+    ...mayQuery(ready ? [createAsk, ...roles.flatMap(bindAsks), ...bindings.flatMap(holdAsks)] : []),
+    placeholderData: keepPreviousData,
+  });
+  const offered = (asks: readonly ResourceAttributes[]) =>
+    ready && bindOffered(asks.map((ask) => (may.isError ? 'unread' : (may.data?.[mayKey(ask)]?.may ?? 'reading'))));
+  return {
+    roles: roles.filter((role) => offered(bindAsks(role))),
+    mayCreate: offered([createAsk]),
+    mayHandOn: (binding: HeldBinding) => offered(holdAsks(binding)),
+  };
+}
+
+/** The factory's bindings and the floating action that adds to them, each with what the viewer may do. */
+function FactoryAccess({
+  factory,
+  read,
+  bindings,
+}: {
+  factory: string;
+  read: ReturnType<typeof useRolesRead>;
+  bindings: readonly HeldBinding[];
+}) {
+  const offers = useOffers(factory, read, bindings);
+  const taken = read.roles.items.filter((role) => role.namespace === factory).map((role) => role.name);
+  return (
+    <>
+      <RoleBindings bindings={bindings} mayHandOn={offers.mayHandOn} />
+      <AddAccess factory={factory} roles={offers.roles} bindings={bindings} taken={taken} mayCreate={offers.mayCreate} />
+    </>
+  );
+}
+
+/**
  * Who may do what, and what was tried that nobody granted, at the store's level (`factory` none): the ClusterRoles and
  * ClusterRoleBindings and every call no role granted; at a factory's level: its Roles and RoleBindings beside the ClusterRoles its
  * bindings name, and the calls that reached it. Each rule shows the command word that serves it; each call no role
- * granted is offered as a rule to add (`UngrantedCalls`), a write of the person's own, since no agent may write one.
- *  */
+ * granted is offered as a rule to add (`UngrantedCalls`), a write of the person's own, since no agent may write one. A factory's page also
+ * binds a role, takes one back and creates one, each for a viewer who may (`FactoryAccess`).
+ */
 export function RolesPage({ factory }: { factory?: string }) {
   const read = useRolesRead(factory);
   const listed = listedAt(factory, read.roles.items, read.bindings.items);
@@ -145,7 +211,11 @@ export function RolesPage({ factory }: { factory?: string }) {
         waiting={read.bindings.waiting}
         label="Reading bindings…"
       >
-        <RoleBindings bindings={listed.bindings} />
+        {factory === undefined ? (
+          <RoleBindings bindings={listed.bindings} />
+        ) : (
+          <FactoryAccess factory={factory} read={read} bindings={listed.bindings} />
+        )}
       </Section>
       <Section
         name="ungranted"

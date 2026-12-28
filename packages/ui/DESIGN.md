@@ -592,8 +592,8 @@ Three small rules hold for every page.
 
 A step's files are looked at in one frame, one at a time (`FilesFrame`): cut
 at its top right, a tick at each other corner, 16 by 9 and at most 70% of the
-window tall. Under it stand, in mono, the file's place, its whole name and its
-size or its lines, then the step's sentence. A strip of plates follows, and a
+window tall. Under it stand, in mono, the file's place, its whole name, its
+size or its lines and a link to a picture's full size, then the step's sentence. A strip of plates follows, and a
 chip for each file that cannot be shown.
 
 The same frame stands in the step's panel and at its gate right after the head.
@@ -609,6 +609,9 @@ places no files.
 
 - **Nothing is drawn over a picture**: no scan line, glow, tint or state layer.
   A pair's line and its two tags are the only things that lie on one.
+- **The frame draws a preview**, light enough for a slow road, and says the
+  original's size. Full size under it opens the original in a new tab; a pair
+  has Full before and Full after, and its two previews are made at one size.
 - **A picture is whole**, never cropped and never enlarged. A plate is a
   thumbnail and may crop.
 - **The picture shown is read first**, then the one to come: the next one, or at
@@ -799,6 +802,13 @@ machine bar and beside a docked sheet, at every width. The layer leaves room
 under the page, so the last of it is read clear of the FAB. One action is
 never a menu.
 
+Two actions that both add to the page are a FAB menu: its button is its icon
+alone, named to a screen reader, and turns into the cross that closes it. Its
+items stand over it, on the grown plate's neutral ground with their words, so
+the button is still the page's one filled action. Each opens a dialog, since
+the menu folds as an item is pressed. A viewer who may do one of the two is
+given the plain FAB with its words.
+
 What floats has one elevation, level 3, an `outline` hairline: at rest, under
 the pointer and grown.
 
@@ -840,6 +850,7 @@ press: a step that newly waits on the person, and a count that changed.
 | It closes | back into its press | 200 | emphasized accelerate |
 | A FAB or a button grows into its form or its question | from its own box, corners and colour, where it stands | 300 | emphasized decelerate |
 | It folds back | into the FAB or the button | 200 | emphasized accelerate |
+| A FAB menu opens or closes | its items come out from behind the button, the nearest first, and go back; the icon fades into the cross | 350 at most, its delays included | emphasized decelerate |
 | A menu or a list of options | unrolls from its control | 200, and 150 to close | the kit's |
 | A card becomes the run it started | from the card's box to the run's head | 300 | emphasized |
 | A card or a row comes | up 8 pixels, fading in | 180 | standard decelerate |

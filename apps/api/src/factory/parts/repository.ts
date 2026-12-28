@@ -78,7 +78,7 @@ export const repositoryContent = (input: Parameters<typeof REPOSITORY_CONTENT.ha
     return HttpApiSchema.withHeaders({
       body: new Uint8Array(bytes),
       headers: {
-        ...servedHeaders(file),
+        ...servedHeaders(file, 'no-store'),
         'content-location': address,
         'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(path.posix.basename(file)).replace(/['()*]/g, escaped)}`,
         ...(at.fetchedAt === undefined ? {} : { 'nemia-fetched-at': at.fetchedAt }),

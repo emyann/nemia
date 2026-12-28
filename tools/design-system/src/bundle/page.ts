@@ -95,27 +95,81 @@ export const englishStrings: Plugin = {
   },
 };
 
-/**
- * A description as an Effect schema or endpoint writes one: first in `annotate`, or after an `identifier`, and one literal that substitutes
- * nothing.
- */
-const DESCRIBED =
-  /(\bannotate(?:Encoded)?\((?:\{\s*(?:identifier: '\w+',\s*)?description:|OpenApi\.Description,)\s*)(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\$]|\\.|\$(?!\{))*`)(?=\s*[,})])/g;
+/** One literal that substitutes nothing, as a description is written. */
+const LITERAL = /(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\$]|\\.|\$(?!\{))*`)/.source;
 
 /**
- * A source with each description its schemas and endpoints carry emptied, every other word kept.
+ * A call that annotates a schema with a description and nothing else. `Schema.annotate`, the function a `pipe` takes, is not one: with
+ * the call gone, the `pipe` would be handed the module.
+ */
+const ONLY_DESCRIBED = new RegExp(`(?<!\\bSchema\\s*)\\s*\\.annotate(?:Encoded)?\\(\\{\\s*description:\\s*${LITERAL}\\s*,?\\s*\\}\\)`, 'g');
+
+/** A description as an Effect schema or endpoint writes one beside another word: first in `annotate`, or after an `identifier`. */
+const DESCRIBED = new RegExp(
+  `(\\bannotate(?:Encoded)?\\((?:\\{\\s*(?:identifier: '\\w+',\\s*)?description:|OpenApi\\.Description,)\\s*)${LITERAL}(?=\\s*[,})])`,
+  'g',
+);
+
+/**
+ * A source without the descriptions its schemas and endpoints carry: a call that says a description alone is dropped, one that says
+ * another word too keeps it and an empty description.
  * @param text the source's text.
  */
-export const undescribed = (text: string) => text.replace(DESCRIBED, "$1''");
+export const undescribed = (text: string) => text.replace(ONLY_DESCRIBED, '').replace(DESCRIBED, "$1''");
+
+/** The folder Effect's modules are published in. */
+const EFFECT = path.join(REPO, 'node_modules', 'effect', 'dist');
+
+/** The names one of Effect's barrels re-exports as a whole module, each with the module it names, read from the installed barrel. */
+const modulesOf = (barrel: string) => {
+  const folder = barrel.slice('effect'.length);
+  const text = fs.readFileSync(path.join(EFFECT, folder, 'index.js'), 'utf8');
+  return new Map(
+    [...text.matchAll(/^export \* as (\w+) from "\.\/([\w/]+)\.js";$/gm)].map(([, name = '', module = '']) => [
+      name,
+      `${barrel}/${module}`,
+    ]),
+  );
+};
+
+const BARRELS = new Map(['effect', 'effect/http', 'effect/http-api'].map((barrel) => [barrel, modulesOf(barrel)]));
+
+const BARREL_IMPORT = /^import \{([^}]*)\} from '(effect(?:\/http(?:-api)?)?)';$/gm;
 
 /**
- * Every schema and endpoint without its description, which only the api's OpenAPI document reads: those of `objects` are a fifth of a
- * megabyte of the script that no card reads. A module is told by what it writes, never by where it lies.
+ * A source that takes each of Effect's modules from its own file, not from the barrel: esbuild keeps every export of a module a barrel
+ * re-exports by `export * as`, and what they reach. A type, and a name the barrel does not re-export so, stay on the barrel.
+ * @param text the source's text.
  */
-export const plainSchemas: Plugin = {
-  name: 'plain-schemas',
+export const direct = (text: string) =>
+  text.replace(BARREL_IMPORT, (_, names: string, barrel: string) => {
+    const taken = names
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .map((name) => {
+        const [from = '', to = from] = name.split(/\s+as\s+/);
+        const module = BARRELS.get(barrel)?.get(from);
+        return module === undefined ? { kept: name } : { moved: `import * as ${to} from '${module}';` };
+      });
+    const kept = taken.flatMap((one) => one.kept ?? []);
+    return [...(kept.length ? [`import { ${kept.join(', ')} } from '${barrel}';`] : []), ...taken.flatMap((one) => one.moved ?? [])].join(
+      ' ',
+    );
+  });
+
+/**
+ * Every source of the repository as the script takes it: Effect's modules from their own files, and in a `.ts` file each schema and
+ * endpoint without its description, which only the api's OpenAPI document reads. Together they are over half a megabyte of the script
+ * that no card reads. A module is told by what it writes, never by where it lies.
+ */
+export const plainSources: Plugin = {
+  name: 'plain-sources',
   setup(build) {
-    build.onLoad({ filter: /\.ts$/ }, (asked) => ({ contents: undescribed(fs.readFileSync(asked.path, 'utf8')), loader: 'ts' }));
+    build.onLoad({ filter: /\.tsx?$/ }, (asked) => {
+      const text = direct(fs.readFileSync(asked.path, 'utf8'));
+      return asked.path.endsWith('x') ? { contents: text, loader: 'tsx' } : { contents: undescribed(text), loader: 'ts' };
+    });
   },
 };
 
@@ -138,20 +192,6 @@ export const drawnFlags: Plugin = {
       contents: `import { ${FLAGS.join(', ')} } from 'country-flag-icons/react/3x2';\nexport default { ${FLAGS.join(', ')} };\n`,
       loader: 'js',
       resolveDir: asked.pluginData,
-    }));
-  },
-};
-
-/**
- * The Java grammar shiki's XML grammar brings for the Java of a JSP page, named and empty: the XML grammar still finds it, tags and
- * attributes are drawn as before, and the script leaves out 27 KB no card reads.
- */
-export const noJava: Plugin = {
-  name: 'no-java',
-  setup(build) {
-    build.onLoad({ filter: /\/@shikijs\/langs\/dist\/java\.mjs$/ }, () => ({
-      contents: "export default [{ name: 'java', scopeName: 'source.java', patterns: [], repository: {} }];",
-      loader: 'js',
     }));
   },
 };

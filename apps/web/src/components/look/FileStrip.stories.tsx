@@ -5,9 +5,18 @@ import { FileStrip, type FrameFile } from './FileStrip';
 import { NO_PICTURE, ON_CARD, PAGE_BEFORE, PAGE_PICTURE, PHONE_PICTURE } from './stories.fixture';
 
 const KINDS: FrameFile[] = [
-  { id: 'page', kind: 'picture', name: 'page.png', src: PAGE_PICTURE, thumb: PAGE_PICTURE, says: null },
-  { id: 'pair', kind: 'pair', name: 'page at rest', before: PAGE_BEFORE, after: PAGE_PICTURE, thumb: PAGE_PICTURE, says: null },
-  { id: 'phone', kind: 'picture', name: 'phone.png', src: PHONE_PICTURE, thumb: PHONE_PICTURE, says: null },
+  { id: 'page', kind: 'picture', name: 'page.png', src: PAGE_PICTURE, thumb: PAGE_PICTURE, full: PAGE_PICTURE, says: null },
+  {
+    id: 'pair',
+    kind: 'pair',
+    name: 'page at rest',
+    before: PAGE_BEFORE,
+    after: PAGE_PICTURE,
+    thumb: PAGE_PICTURE,
+    full: { before: PAGE_BEFORE, after: PAGE_PICTURE },
+    says: null,
+  },
+  { id: 'phone', kind: 'picture', name: 'phone.png', src: PHONE_PICTURE, thumb: PHONE_PICTURE, full: PHONE_PICTURE, says: null },
   { id: 'notes', kind: 'text', name: 'notes.md', says: null },
   { id: 'check', kind: 'text', name: 'check.stdout', says: null },
 ];
@@ -19,6 +28,7 @@ const FIFTY: FrameFile[] = Array.from({ length: 50 }, (_, i) => ({
   name: `page-${i + 1}.png`,
   src: `${PAGE_PICTURE}#${i + 1}`,
   thumb: `${PAGE_PICTURE}#${i + 1}`,
+  full: PAGE_PICTURE,
   says: null,
 }));
 
@@ -138,7 +148,9 @@ export const Answered: Story = {
 
 /** A picture that could not be read: its extension in its place. */
 export const PlateFailed: Story = {
-  args: { files: [KINDS[0], { id: 'gone', kind: 'picture', name: 'gone.png', src: NO_PICTURE, thumb: NO_PICTURE, says: null }] },
+  args: {
+    files: [KINDS[0], { id: 'gone', kind: 'picture', name: 'gone.png', src: NO_PICTURE, thumb: NO_PICTURE, full: NO_PICTURE, says: null }],
+  },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(wordsOf(canvasElement)).toEqual(['01', '02 png']));
   },

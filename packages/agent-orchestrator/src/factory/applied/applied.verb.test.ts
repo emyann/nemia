@@ -138,15 +138,18 @@ describe('what apply and a start of a templated factory refuse, by kind and exit
     const before = filed();
     await assert.rejects(
       apply('refused', dir, repo, '--set', 'colour=red', '--set', 'model=x'),
-      refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }),
+      refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }, ['Leave colour out', 'Set budget']),
     );
     await assert.rejects(
       apply('refused', dir, repo, '--set', 'budget=lots'),
-      refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }),
+      refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }, ['Set budget']),
     );
-    await assert.rejects(apply('refused', dir, repo), refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }));
+    await assert.rejects(apply('refused', dir, repo), refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }, ['Set budget']));
     fs.writeFileSync(path.join(dir, 'nemia.yaml'), fs.readFileSync(path.join(dir, 'nemia.yaml'), 'utf8').replace('v1alpha1', 'v2'));
-    await assert.rejects(apply('refused', dir, repo, '--set', 'budget=3'), refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }));
+    await assert.rejects(
+      apply('refused', dir, repo, '--set', 'budget=3'),
+      refusedAbout('Invalid', { kind: 'Factory', name: 'refused' }, ['Name another template', 'Mend the template']),
+    );
     assert.deepEqual(filed(), before);
   });
   test('REFUSED: add with --set and no --template is Invalid, and files nothing', async () => {
@@ -846,9 +849,13 @@ describe('a factory made from a template starts with the add-ons it lists, those
     assert.equal(recordOf('unlisted').template.addOns, undefined);
   });
   test('REFUSED Invalid, nothing filed: a listed add-on Nemia does not ship, and two that clash', async () => {
+    const OTHER = ['Name another template', 'Mend the template'];
     const before = filed();
-    await assert.rejects(made('nope', [{ name: 'gone' }]), refusedAbout('Invalid', { kind: 'Factory', name: 'nope' }));
-    await assert.rejects(made('nope', [{ name: 'proof' }, { name: 'rival' }]), refusedAbout('Invalid', { kind: 'Factory', name: 'nope' }));
+    await assert.rejects(made('nope', [{ name: 'gone' }]), refusedAbout('Invalid', { kind: 'Factory', name: 'nope' }, OTHER));
+    await assert.rejects(
+      made('nope', [{ name: 'proof' }, { name: 'rival' }]),
+      refusedAbout('Invalid', { kind: 'Factory', name: 'nope' }, OTHER),
+    );
     assert.deepEqual(filed(), before);
   });
   test('by origin: a factory whose first writable volume was cloned from github.com gets one add-on, and one on a folder the other', async () => {

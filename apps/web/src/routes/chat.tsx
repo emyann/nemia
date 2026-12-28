@@ -31,7 +31,7 @@ function ChatPage() {
           chat={chat}
           nemia={nemia}
           presence={presence}
-          atWork={open ? atWork(open).runs : 0}
+          atWork={open ? atWork(open).sessions : 0}
           now={now}
           mode="page"
           onClose={() => undefined}

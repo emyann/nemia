@@ -184,11 +184,11 @@ export const Alphabet: Story = {
   },
 };
 
-/** Each kind of node at each of the eight marks, a row a mark. */
+/** Each kind of node at each of the nine marks, a row a mark. */
 export const States: Story = {
   args: { size: 's' },
   render: ({ size }) => {
-    const marks: Mark[] = ['done', 'alive', 'yours', 'failure', 'waits', 'todo', 'off'];
+    const marks: Mark[] = ['done', 'alive', 'half', 'yours', 'failure', 'waits', 'todo', 'off'];
     const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
     const all = {
       roots: ['a'],
@@ -216,7 +216,8 @@ export const States: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-step-pulse]').length, 'only a node at work is ringed').toBe(7);
-    await expect(canvasElement.querySelectorAll('[data-step]').length).toBe(56);
+    await expect(canvasElement.querySelectorAll('[data-step]').length).toBe(63);
+    await expect(canvasElement.querySelectorAll('[data-mark="half"] [data-half]').length, 'each kind has its own half fill').toBe(7);
   },
 };
 

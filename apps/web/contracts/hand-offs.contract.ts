@@ -30,8 +30,9 @@ const markOf = (marks: readonly NodeMark[], name: string) => {
   return mark;
 };
 
-/** The run has reached the node: it is done, at work, waiting on a person, failed or stopped. */
-const started = (mark: StepMark) => mark === 'done' || mark === 'alive' || mark === 'yours' || mark === 'failure' || mark === 'rest';
+/** The run has reached the node: it is done, at work, its check waiting on a condition, waiting on a person, failed or stopped. */
+const started = (mark: StepMark) =>
+  mark === 'done' || mark === 'alive' || mark === 'half' || mark === 'yours' || mark === 'failure' || mark === 'rest';
 
 /** A node the run skipped: nothing passes into or out of it. */
 const skipped = (marks: readonly NodeMark[], name: string) => markOf(marks, name) === 'off';

@@ -511,7 +511,7 @@ describe('Run: each size draws what its ladder says and no more, in its tone, an
     asOf = new Date('2026-11-15T18:00:00.000Z');
     among = Object.values(TARGET_RUNS).map((one) => ({ ...runViewOf(one), clock: null }));
     const listed = among.find((one) => one.id.endsWith('1sw7'))!;
-    const inUse = { memoryBytes: 3 * 2 ** 30, cpuSeconds: 600, at: asOf.toISOString() };
+    const inUse = { memoryBytes: 3 * 2 ** 30, cpuSeconds: 600, at: asOf.toISOString(), tasks: ['t-1'] };
     run = { ...listed, steps: listed.steps.map((step) => (step.phase === 'running' ? { ...step, inUse } : step)) };
     none = new Set(['words']);
   });

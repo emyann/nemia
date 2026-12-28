@@ -12,11 +12,12 @@ import { stepState } from './status.ts';
 export type { Activity, AtWorkRow };
 
 /**
- * Whether a step of `run` is at work: a session working or the run's check of it, as the board draws its state (`stepState`).
+ * Whether a step of `run` is at work: a session of it or a command of its check runs on this machine, as the board draws its state
+ * (`stepState`).
  * @param run The run the step is of.
  * @param step The step.
  */
-export const working = (run: RunView, step: RunView['steps'][number]) => {
+export const working = (run: Pick<RunView, 'holding'>, step: Parameters<typeof stepState>[0]) => {
   const state = stepState(step, false, run.holding != null);
   return state === 'working' || state === 'checking';
 };

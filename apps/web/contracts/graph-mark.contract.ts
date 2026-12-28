@@ -231,8 +231,9 @@ export type LineInk = 'gone' | 'ahead' | 'alive';
 /** How a line is drawn: dashed or solid, its ink, and whether it fades to 35%. */
 export type LineDrawn = { dashed: boolean; ink: LineInk; faded: boolean };
 
-/** The marks of a node the run has reached: done, at work, waiting on you, failed or stopped. */
-const started = (mark: StepMark | null) => mark === 'done' || mark === 'alive' || mark === 'yours' || mark === 'failure' || mark === 'rest';
+/** The marks of a node the run has reached: done, at work, its check waiting on a condition, waiting on you, failed or stopped. */
+const started = (mark: StepMark | null) =>
+  mark === 'done' || mark === 'alive' || mark === 'half' || mark === 'yours' || mark === 'failure' || mark === 'rest';
 
 /** The run walked the edge: the node it leaves is done and the one it enters has started. */
 const walked = (line: MarkLineFacts) => line.from === 'done' && started(line.to);

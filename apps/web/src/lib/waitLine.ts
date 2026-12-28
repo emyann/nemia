@@ -7,8 +7,8 @@ import type { WaitLine, WaitLineOf } from '../../contracts/wait-line.contract.ts
 import type { RunView } from './api/judged.ts';
 import type { Frozen } from './frozen.ts';
 
-/** The tone of each written status: the wait goes on, it is met, it is refused. */
-const TONES = { True: 'good', False: 'bad', Unknown: 'atWork' } as const;
+/** The tone of each written status: not decided yet, it is met, it is refused. */
+const TONES = { True: 'good', False: 'bad', Unknown: 'undecided' } as const;
 
 /**
  * A condition's line: its name, its tag and the tag's tone, what it is about and the writer's whole message.
@@ -47,14 +47,14 @@ export function unlinked(message: string, link: string | null) {
 /** A condition as its line is drawn: the line, and the command that writes it by hand where that is offered. */
 export type Awaited = { readonly line: WaitLine; readonly byHand: ConditionByHand | null };
 
-/** What is read of a step to say the conditions it waits on: its reason and its checks. */
-type Awaiting = Pick<RunView['steps'][number], 'reason'> & Partial<Frozen<Pick<RunView['steps'][number], 'check' | 'checks'>>>;
+/** What is read of a step to say the conditions it waits on: its reason, what its checks are on, and its checks. */
+type Awaiting = Pick<RunView['steps'][number], 'reason'> & Partial<Frozen<Pick<RunView['steps'][number], 'checking' | 'check' | 'checks'>>>;
 
 /**
  * The checks a step or a try of it is judged by, in their order: each of several, its one, or none.
  * @param step The step or the try: its check and its checks.
  */
-export const checksOf = (step: Omit<Awaiting, 'reason'>) => step.checks ?? (step.check ? [step.check] : []);
+export const checksOf = (step: Omit<Awaiting, 'reason' | 'checking'>) => step.checks ?? (step.check ? [step.check] : []);
 
 /** The conditions the checks of `step` wait on, in their order. */
 const conditionsOf = (step: Omit<Awaiting, 'reason'>) =>
@@ -74,12 +74,13 @@ export const awaitedOf = (names: readonly string[], step: Omit<Awaiting, 'reason
 };
 
 /**
- * The one condition said of a step whose checks wait on some (`waitShownOf`), as its line is drawn: null for a step at anything else, and
- * where every condition is decided.
- * @param step The step: its reason and its checks.
+ * The one condition said of a step whose checks wait on some (`waitShownOf`), as its line is drawn: null for a step at anything else, a
+ * command of its checks that runs or has yet to start among them, and where every condition is decided.
+ * @param step The step: its reason, what its checks are on, and its checks.
  */
 export const awaitedNow = (step: Awaiting) => {
-  if (step.reason !== 'Checking' && step.reason !== 'AwaitingCondition') return null;
+  const waits = step.reason === 'Checking' ? step.checking === 'condition' : step.reason === 'AwaitingCondition';
+  if (!waits) return null;
   const conditions = conditionsOf(step);
   const at = waitShownOf(conditions.map(({ status, byHand }) => ({ status, byHand: byHand !== undefined })));
   const shown = at === null ? undefined : conditions[at];

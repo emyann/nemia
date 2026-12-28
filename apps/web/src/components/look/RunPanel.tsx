@@ -130,7 +130,7 @@ export function Facts({
   const gates = gatesUnder(run);
   const memory = runMemoryOf(run.steps);
   const one = memory?.held.length === 1 ? memory.held[0] : null;
-  const holds = one ? one.step : `${memory?.held.length} sessions`;
+  const holds = one ? one.step : `${memory?.held.length} steps`;
   const started = run.startedAt ? `since ${instantWords(new Date(run.startedAt), asOf)}` : 'not started';
   const step = now?.budget ? `step ${dollars(now.budget.spent)} of ${now.budget.capSaid}` : null;
   return (

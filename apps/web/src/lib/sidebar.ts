@@ -28,7 +28,7 @@ export const factorySigns: FactorySignsOf = (factory, runs) => {
 /**
  * The runs of the store-wide read as the sidebar counts them: those that wait on the person, those in flight, which wait on nobody, and
  * those open on the runs they started, each part of which is a run of its own beside them. A run is working where it is judged, not
- * called off, and a step of it works or is checked.
+ * called off, and a session or a check's command of a step of it runs.
  * @param open The runs not finished, every factory's.
  */
 export function sidebarRunsOf(open: Pick<OpenRuns, 'waiting' | 'inFlight' | 'onParts'>) {

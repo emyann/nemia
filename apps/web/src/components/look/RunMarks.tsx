@@ -13,7 +13,7 @@ import { HeldTooltip } from './HeldTooltip';
 import { CutTag } from './CutTag';
 import { PartNeeds } from './JoinMark';
 import { MeaningTag } from './MeaningTag';
-import { MarkDiamond } from './GraphMark';
+import { MarkDiamond } from './NodeShape';
 import { TextLink } from './TextLink';
 
 /** A run another names, as the mark finds it among the surface's runs: what its mark and its title are read from. */

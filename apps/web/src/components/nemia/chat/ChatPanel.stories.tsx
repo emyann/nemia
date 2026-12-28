@@ -29,6 +29,16 @@ export const Resting: StoryObj<typeof ChatPanel> = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-band="cannot-start"]')).toBeNull();
     await expect(canvasElement.querySelector('[placeholder]')?.getAttribute('placeholder')).toBe('Write to wake her');
+    await expect(canvasElement.querySelector('[data-chat-tag="work"]'), 'nothing runs, so no tag is violet').toBeNull();
+  },
+};
+
+/** Two sessions run: her greeting's tag says so in violet. */
+export const AtWork: StoryObj<typeof ChatPanel> = {
+  args: { chat: CHAT, nemia: RESTING, presence: UP, atWork: 2 },
+  render,
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-chat-tag="work"]')).toHaveTextContent('2 at work');
   },
 };
 

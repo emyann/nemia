@@ -381,13 +381,16 @@ const answeredWith = (...items: FilesAnswered['items']) =>
     { at: '2026-10-12T17:09:00.000Z', actor: { kind: 'user', user: 'operator' }, base: 'a1b2', head: 'b2c3', items },
   ] satisfies FilesAnswered[];
 
-/** The answers of a try sent back: a pair accepted, one declined with words, one accepted with its before gone, a file with no preview. */
+/**
+ * The answers of a try sent back, with words for the whole: a pair accepted, one declined with words of its own, one accepted with its
+ * before gone, and a file with no preview, declined with none of its own.
+ */
 export const ANSWERED = answeredWith(
   answeredAs(OWED.home),
   answeredAs(OWED.runs, 'The action is under the fold.\nPut it beside the title, where the board has it on every other page.'),
   answeredAs({ ...OWED.phone, before: GONE }),
-  answeredAs(OWED.font),
-);
+  { ...answeredAs(OWED.font), answer: 'decline' },
+).map((answer) => ({ ...answer, message: 'Put the action beside the title.' }));
 
 /** The answer of a try approved: two pairs accepted. */
 export const ACCEPTED = answeredWith(answeredAs(OWED.home), answeredAs(OWED.runs));

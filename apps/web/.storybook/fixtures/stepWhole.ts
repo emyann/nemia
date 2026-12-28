@@ -223,7 +223,7 @@ const published = {
 
 /** The design step at its gate again, showing the try its files were declined at, which went back. */
 const declinedBefore = (() => {
-  const run = gateRun({ files: owed(OWED.runs), answered: 'Put the action beside the title.' });
+  const run = gateRun({ files: owed(OWED.runs), answered: ANSWERED[0].message });
   const [step, ...others] = run.steps;
   const [first, ...later] = step.tries;
   return { ...run, steps: [{ ...step, tries: [{ ...first, filesAnswered: ANSWERED }, ...later], closeout: first.closeout, shown: 1 }, ...others] } as RunDetail;

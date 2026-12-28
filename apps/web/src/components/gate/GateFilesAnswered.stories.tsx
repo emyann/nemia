@@ -40,17 +40,21 @@ const answerOf = (root: HTMLElement, path: string) => root.querySelector<HTMLEle
 const plate = (root: HTMLElement, path: string, said: string) => within(root).getByRole('button', { name: `${path}, ${said}` });
 
 /**
- * A pair accepted, one declined with words, one accepted whose before is gone, and a file with no preview. Each says its answer, who and
- * when; the pair is compared side by side and in turn, and the version that is gone is said in its place.
+ * A pair accepted, one declined with words of its own, one accepted whose before is gone, and a file with no preview, declined with the
+ * words given for the whole. Each says its answer, who and when; the pair is compared side by side and in turn, and the version that is
+ * gone is said in its place.
  */
 export const Answered: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await compared(canvasElement);
-    await expect(canvas.getByText('3 accepted · 1 declined')).toBeVisible();
+    await expect(canvas.getByText('2 accepted · 2 declined')).toBeVisible();
     const yes = answerOf(canvasElement, OWED.home.path);
     await expect(yes).toHaveAttribute('data-answered', 'accept');
     await expect(yes).toHaveTextContent(/operator.*\d:\d\d/);
-    await expect(answerOf(canvasElement, OWED.font.path)).toHaveAttribute('data-answered', 'accept');
+    await expect(yes).not.toHaveTextContent(ANSWERED[0].message);
+    const whole = answerOf(canvasElement, OWED.font.path);
+    await expect(whole).toHaveAttribute('data-answered', 'decline');
+    await expect(whole).toHaveTextContent(ANSWERED[0].message);
     await userEvent.click(canvas.getByRole('radio', { name: 'Side' }));
     await waitFor(() => expect(canvas.getByRole('radio', { name: 'Side' })).toBeChecked());
     await userEvent.click(canvas.getByRole('radio', { name: 'Blink' }));
@@ -62,6 +66,7 @@ export const Answered: Story = {
     await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent(OWED.runs.path));
     await compared(canvasElement);
     await expect(answerOf(canvasElement, OWED.runs.path)).toHaveTextContent('The action is under the fold.');
+    await expect(answerOf(canvasElement, OWED.runs.path)).not.toHaveTextContent(ANSWERED[0].message);
     await expect(canvas.queryByRole('radio', { name: /Accept|Decline/ })).toBeNull();
     await expect(canvasElement.querySelector('[data-file-answer], [data-gate-press], [data-accept-all]')).toBeNull();
     await holds(canvasElement.querySelector<HTMLElement>('[data-column]')!);

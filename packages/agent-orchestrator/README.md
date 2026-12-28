@@ -3383,7 +3383,8 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
     two commits it was read at (`filesAnswered` on the step's record, `answersKept`, proved by `contracts/files-answered.contract.ts`). A
     step's tries serve the answers each try was given (`filesAnswered`, with `before` and `after` as the gate gave them), on the page, by
     `nemia step <run> <step>` and on the MCP port, never the run. A picture stays readable after the landing for as long as git holds the
-    commit. An answer given before Nemia kept them is not made up: the try serves none.
+    commit. Of an answer given before Nemia kept them, a yes that still stands is served from the files last read for its try, those the
+    list still has; a no, or a yes already spent, serves none.
   - *Paths from a setting.* `paths`, `changes` and `role` may each be written as a setting's expression, quoted: it is filled as the workflow
     is loaded, and a draft of the workflow writes it back as it was.
   - *A branch that moves after the yes.* An approval that covers what the branch holds now stands; one that does not is spent, and the gate

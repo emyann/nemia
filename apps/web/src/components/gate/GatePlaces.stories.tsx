@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent } from 'storybook/test';
-import { ANSWERED, CARDS_ASKS, gateIn, narrow, Placed, pressIn, saysPress, type GateArgs } from '../../../.storybook/gate';
+import { ANSWERED, CARDS_ASKS, drawnIn, gateIn, narrow, Placed, pressIn, saysPress, type GateArgs } from '../../../.storybook/gate';
 import { settled } from 'ui/stories/play';
 import { budgets, gateHandlers } from '../../../.storybook/fixtures/gate';
 import { CARDS } from 'ui/stories/asked';
@@ -42,10 +42,10 @@ export const InTheChat: Story = {
 
 /** In a step's part, which says the rest itself: what to do, what to decide, the budgets and the word. */
 export const InAPart: Story = {
-  args: { ...CARDS_ASKS, place: 'part', width: 560, answered: ANSWERED },
+  args: { ...CARDS_ASKS, questions: [KEEP], place: 'part', width: 560, answered: ANSWERED },
   play: async ({ canvasElement }) => {
-    const drawn = [...canvasElement.querySelectorAll('[data-gate-section]')].map((s) => s.getAttribute('data-gate-section'));
-    await expect(drawn).toEqual(['to-do', 'decide', 'budgets', 'word']);
+    await expect(drawnIn(canvasElement)).toEqual(['Changes', 'Questions', 'Budgets', 'word']);
+    await expect(canvasElement.querySelector('[data-view-text], [data-count], [data-closeout-read]')).toBeNull();
     await expect(canvasElement.querySelector('[data-gate-head]')).toBeNull();
   },
 };

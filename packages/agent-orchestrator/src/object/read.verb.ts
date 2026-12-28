@@ -25,7 +25,7 @@ import type { BranchReader } from '../branches/branches.store.ts';
 import type { StepSpec } from '../step/step.ts';
 import { type CheckStderr, checksOf, decidingCheck, refusedStderr, severalChecks, type StepCheck } from '../resource/checks.verb.ts';
 import { commandPrinted, type CommandPrintedRead } from '../command-node/command-node.verb.ts';
-import { attemptsIn, closeoutIn, type StepTry, triesOf, unreadableIn } from '../resource/tries.verb.ts';
+import { attemptsIn, closeoutIn, gateAsksOf, type StepTry, triesOf, unreadableIn } from '../resource/tries.verb.ts';
 
 /**
  * What the package judges of `run` (`Judgement`): read through this process's informer, this run's stamp alone, where it keeps
@@ -235,12 +235,13 @@ export const raiseReads = (run: Run, views: Views, steps: readonly StepSpec[]) =
  */
 export const currentOf = (home: string, { run, source, steps, views, judged, checks, printed, releases }: TriesReading, name: string) => {
   const taskId = run.steps[name]?.taskId ?? null;
-  const step = source?.find((s) => s.name === name);
+  const step = source?.find((s) => s.name === name) ?? bare(name);
+  const asks = gateAsksOf(run, step, steps, raiseReads(run, views, steps).closeoutOf, judged.spendOf);
   return {
     ...stepSaid(judged, name),
     check: decidingCheck(checks.get(name) ?? []),
     ...severalChecks(checks.get(name) ?? []),
-    closeout: closeoutIn(home, run, name, step ?? bare(name), taskId, views, steps, printed),
+    closeout: closeoutIn(home, run, name, step, taskId, views, steps, printed, asks),
     unreadable: unreadableIn(taskId, views),
     attempts: attemptsIn(taskId, views, releases),
   };

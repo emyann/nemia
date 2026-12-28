@@ -142,7 +142,9 @@ export { RUN_PHASE_OF, runCodesLegal, STEP_PHASE_OF, stepCodesLegal, tryCodesLeg
 export type { RunCodes, StepCodes, TryCodes } from './codes.ts';
 export { fieldReadOf, widgetOf, type FieldWidget } from './field-widget.ts';
 export { authoredViewOf } from './authored-view.ts';
-export { gateViewOf } from './gate-view.ts';
+export { digestFieldOf, digestOf } from './closeout-digest.ts';
+export { defaultGateViewOf, filesHandedOf, gateDrawnOf, gateViewOf, gateWithAsked, gateWrittenOf } from './gate-view.ts';
+export type { FilesHanded, GateAsks, GateFill } from './gate-view.ts';
 export { knownViewOf } from './view-known.ts';
 export { viewChipsOf, type ViewChip } from './view-chips.ts';
 export type { FieldNode } from '../contracts/authored-view.contract.ts';
@@ -151,6 +153,7 @@ export {
   fieldKey,
   fieldNodeOf,
   fieldPartOf,
+  fieldWords,
   holdsNothing,
   partPropsOf,
   type ViewElement,

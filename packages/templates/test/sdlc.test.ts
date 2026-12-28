@@ -30,7 +30,7 @@ import {
   writtenAfter,
 } from 'agent-orchestrator/workflow';
 import { assess, ranShape, workspacePlan } from 'agent-orchestrator/run';
-import { fieldsNamed, fieldUnheld } from 'objects';
+import { fieldNodeOf, fieldsNamed, fieldUnheld, gateViewOf, gateWithAsked } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { STATES } from '../add-ons/github-landing/carried/states.ts';
 import { LAND_STATES } from '../sdlc/carried/land-states.ts';
@@ -981,6 +981,25 @@ test("build's design, read with Seldon, declares its asks and its cards by their
   const spec = output?.gateView?.spec;
   const root = spec?.elements[spec.root] as { children?: string[] } | undefined;
   assert.deepEqual(root?.children, ['approach', 'files', 'steps', 'tests', 'risks', 'field:parts', 'handed']);
+});
+
+test("Seldon's gate view leaves out his questions and his budgets, and both are added after it", () => {
+  const { schema, shapes, gateView } = designIn(treeOf('set')).output ?? {};
+  assert.ok(schema && gateView);
+  const said: Record<string, unknown> = {
+    approach: 'One layer decides.',
+    open: [{ title: 'Which layer?' }],
+    budgets: [{ step: 'implement', usd: 5, why: 'small' }],
+  };
+  const fields = Object.entries(schema.properties).map(([name, of]) => ({
+    name,
+    node: fieldNodeOf({ name, schema: of, shape: shapes?.[name] ?? null, value: said[name] }, ['open']),
+  }));
+  const asks = { questions: ['open'], asks: [], files: false, changes: false, budgets: true };
+  const filled = gateViewOf(gateView.spec, { fields, output: said, handed: { any: false, framed: false }, asks });
+  assert.ok(filled);
+  const served = gateWithAsked(filled, { fields, asks });
+  assert.deepEqual(served.elements.root?.children, ['approach', 'field:open', 'field:budgets']);
 });
 
 test("REFUSED: Seldon's gate view with a field misspelt, which names no field of his schema", () => {

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
-import { CARDS_ASKS, gateIn, narrow, Placed, pressIn, QUESTIONS_ASKS, saysPress, type GateArgs } from '../../../.storybook/gate';
+import { CARDS_ASKS, drawnIn, gateIn, narrow, Placed, pressIn, QUESTIONS_ASKS, saysPress, type GateArgs } from '../../../.storybook/gate';
 import { settled } from 'ui/stories/play';
 import { gateHandlers, REFUSED } from '../../../.storybook/fixtures/gate';
 import { CARDS, WIDENING } from 'ui/stories/asked';
@@ -22,8 +22,7 @@ export const Cards: Story = {
   args: CARDS_ASKS,
   play: async ({ canvasElement }) => {
     await saysPress(canvasElement, 'Approve and file 2 cards');
-    const order = [...canvasElement.querySelectorAll('[data-gate-section]')].map((s) => s.getAttribute('data-gate-section'));
-    await expect(order).toEqual(['to-do', 'decide', 'hands-on', 'budgets', 'word']);
+    await expect(drawnIn(canvasElement)).toEqual(['Changes', 'It hands on', 'Budgets', 'word']);
     await expect(canvasElement.querySelectorAll('[data-cut-frame]')).toHaveLength(1);
     await expect(canvasElement.querySelector('[data-layer="policy"]'), 'no policy').toBeNull();
     await expect(canvasElement.textContent, 'no command line').not.toMatch(/approve r-1 design/);
@@ -48,8 +47,7 @@ export const NothingAsked: Story = {
   play: async ({ canvasElement }) => {
     const gate = gateIn(canvasElement);
     await saysPress(canvasElement, 'Approve');
-    await expect(canvasElement.querySelector('[data-gate-section="to-do"]')).toBeNull();
-    await expect(canvasElement.querySelector('[data-gate-section="budgets"]')).toBeNull();
+    await expect(drawnIn(canvasElement)).toEqual(['decide', 'It hands on', 'word']);
     await userEvent.click(gate.getByRole('button', { name: 'Session' }));
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-gate-session] [data-fact]')).toHaveLength(5));
     await userEvent.click(gate.getByRole('button', { name: 'Session' }));

@@ -1,41 +1,20 @@
 import { useState } from 'react';
-import { useRouter, useRouterState } from '@tanstack/react-router';
-import { Maximize2 } from 'lucide-react';
 import type { StepArtifact, StepValue } from '../../lib/api/tries.ts';
 import { countsSaid, filesShown, type ServedFile } from '../../lib/filesShown';
 import { fileKey } from '../../lib/stepPart';
 import { bytesWord } from '../../lib/runFiles';
 import { useFileRead } from '../../lib/useFileRead';
 import { useViewedRun } from '../../lib/useViewedRun';
-import { viewOpened, viewValue } from '../../lib/viewAddress';
-import { Body, Chip as KitChip, IconButton, Label, Tooltip, TooltipTrigger } from '../ui/ds';
+import { linked, useViewer } from '../../lib/useViewer';
+import { type ViewedAt, viewOpened, viewValue } from '../../lib/viewAddress';
+import { Body, Chip as KitChip, Label } from '../ui/ds';
 import { Markdown } from '../markdown/Markdown';
 import { when } from '../step/Facts';
+import { OpenWide } from '../view/OpenWide';
 import { FileLabel, FilesFrame, TextLink } from '@/components/look';
 
 /** The step whose files are drawn, and its run. */
 type Of = { run: string; step: string };
-
-/**
- * Where a file of the step opens in the viewer's sheet, as a link takes it: over this page by its address (`?view=<step>/<path>`, a push
- * that keeps the page's scroll, so Back closes it) where the address names the step's run, and else, at a gate on a page that is no
- * page of its run, on the run's own page in a new tab, so an answer not yet sent is kept.
- */
-function useViewer({ run, step }: Of) {
-  const router = useRouter();
-  const here = useViewedRun() === run;
-  const search = useRouterState({ select: (state) => state.location.search as Record<string, unknown> });
-  return (path: string) => {
-    const view = { step, path };
-    return here
-      ? ({ opens: 'here', href: router.buildLocation({ to: '.', search: viewOpened(search, view) } as never).href } as const)
-      : ({ opens: 'tab', href: `/runs/${encodeURIComponent(run)}?view=${encodeURIComponent(viewValue(view))}` } as const);
-  };
-}
-
-/** The props of a link the kit draws, by where it opens. */
-const linked = ({ opens, href }: { opens: 'here' | 'tab'; href: string }) =>
-  opens === 'here' ? { href, routerOptions: { resetScroll: false } } : { href, target: '_blank', rel: 'noreferrer' };
 
 /**
  * The files a step's closeout named, looked at one at a time in the look's frame (`filesShown` says how each is shown): a line that
@@ -51,7 +30,7 @@ export function Artifacts({ artifacts, run, step }: { artifacts: readonly StepAr
   const { framed, chips, lines } = filesShown(artifacts, 'panel');
   const shown = framed.find((file) => file.id === picked) ?? framed[0];
   const read = useFileRead(shown);
-  const viewer = useViewer({ run, step });
+  const viewer = useViewer({ run, of: 'step', step });
   const counts = countsSaid(framed);
   return (
     <div data-artifacts className="flex min-w-0 flex-col gap-4">
@@ -73,21 +52,7 @@ export function Artifacts({ artifacts, run, step }: { artifacts: readonly StepAr
             </Body>
           )
         }
-        action={
-          shown && (
-            <TooltipTrigger>
-              <IconButton
-                variant="standard"
-                size="small"
-                icon={Maximize2}
-                aria-label="Open wide"
-                data-opens-view={shown.id}
-                {...linked(viewer(shown.id))}
-              />
-              <Tooltip>Open wide</Tooltip>
-            </TooltipTrigger>
-          )
-        }
+        action={shown && <OpenWide id={shown.id} link={viewer(shown.id)} />}
       />
       <Unserved files={lines} />
     </div>
@@ -119,7 +84,7 @@ function Unserved({ files }: { files: readonly StepArtifact[] }) {
  * @param props.step The step's name.
  */
 export function FileChips({ files, run, step }: { files: readonly StepArtifact[] } & Of) {
-  const viewer = useViewer({ run, step });
+  const viewer = useViewer({ run, of: 'step', step });
   const served = files.filter((file): file is ServedFile => 'url' in file);
   return (
     <div data-file-chips className="flex min-w-0 flex-col gap-2">
@@ -161,7 +126,7 @@ export function FolderLine({ files, run, step }: { files: readonly StepArtifact[
       {served.length > 0 && <> · {bytesWord(served.reduce((sum, file) => sum + file.size, 0))}</>}
       {served[0] && (
         <span data-opens-view={fileKey(served[0])} className="font-medium underline underline-offset-4">
-          <OpensFolder run={run} view={{ step, path: fileKey(served[0]) }} />
+          <OpensFolder run={run} view={{ of: 'step', step, path: fileKey(served[0]) }} />
         </span>
       )}
     </span>
@@ -169,7 +134,7 @@ export function FolderLine({ files, run, step }: { files: readonly StepArtifact[
 }
 
 /** The link that opens a folder in the viewer at the file `view` names, where `useViewer` opens it. */
-function OpensFolder({ run, view }: { run: string; view: { step: string; path: string } }) {
+function OpensFolder({ run, view }: { run: string; view: ViewedAt }) {
   return useViewedRun() === run ? (
     <TextLink to="." search={(prev) => viewOpened(prev, view)} routerOptions={{ resetScroll: false }}>
       Open

@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import { compared, holds } from '../../../.storybook/filesFrame';
+import { gateHandlers, OWED } from '../../../.storybook/fixtures/gate';
 import { phone } from '../../../.storybook/phone';
 import { atRest } from '../../../.storybook/play';
-import { openOn, sheetOpen, ViewerPage } from '../../../.storybook/viewer';
+import { GatePage, gateOn, gateSheetOpen, openOn, sheetOpen, ViewerPage } from '../../../.storybook/viewer';
 import { ViewerSheet } from './ViewerSheet';
 
 /** The viewer's sheet in a phone's window, apart from its other stories: the window's size is Vitest's to set, and Storybook has it not. */
@@ -27,6 +28,23 @@ export const Pair: StoryObj<typeof ViewerSheet> = {
     await expect(sheet.getBoundingClientRect().width).toBe(360);
     await expect(sheet.querySelector('[data-file-picker]')).toBeVisible();
     await expect(sheet.querySelector('[data-file-tree]')).not.toBeVisible();
+    atRest();
+  },
+};
+
+/** A file a gate asks about, its before against its after under the picker of the gate's files. */
+export const GatePair: StoryObj<typeof ViewerSheet> = {
+  tags: ['network'],
+  parameters: { at: gateOn(OWED.runs.path), msw: gateHandlers() },
+  render: () => <GatePage />,
+  play: async () => {
+    const sheet = await gateSheetOpen();
+    await compared(sheet);
+    await holds(sheet);
+    await expect(sheet.getBoundingClientRect().width).toBe(360);
+    await expect(sheet.querySelector('[data-file-picker]')).toBeVisible();
+    await expect(sheet.querySelector('[data-file-tree]')).not.toBeVisible();
+    await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
     atRest();
   },
 };

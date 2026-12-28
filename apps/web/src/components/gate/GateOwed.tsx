@@ -10,7 +10,9 @@ import { Body, Button, Chip, Disclosure, DisclosurePanel, TextField } from '@/co
 import { filesShown } from '@/lib/filesShown';
 import { answersStanding, draftOf, type FileAnswers, type FileDraft, fileNext, filesLeft, type OwedFiles, owedFiles } from '@/lib/gateOwed';
 import { useFileRead } from '@/lib/useFileRead';
+import { useViewer } from '@/lib/useViewer';
 import { Markdown } from '../markdown/Markdown';
+import { OpenWide } from '../view/OpenWide';
 import { GateSection } from './GateSection';
 
 /** A person's yes or no. */
@@ -223,14 +225,18 @@ function OwedRow({ path, url, says, children }: { path: string; url: string; say
 }
 
 /**
- * The section of the files a gate asks about: how many are left, the frame, and a row for each file with no preview.
+ * The section of the files a gate asks about: how many are left, the frame, whose file opens wide in the viewer's sheet whoever looks, and
+ * a row for each file with no preview.
+ * @param props.run The run's id.
+ * @param props.step The gated step's name.
  * @param props.files The files the gate lists, and why they are not read where they are not.
  * @param props.answers What the person said so far, and the words they are still writing.
  * @param props.onAnswers Told both each time one changes; null for a viewer who may not answer, who sees the files alone.
  */
-export function GateOwed({ files, answers, onAnswers }: Owed) {
+export function GateOwed({ run, step, files, answers, onAnswers }: Owed & { run: string; step: string }) {
   const { section, framed, chips, left, free, shown, onward, show, said, answering, acceptAll } = useJudging({ files, answers, onAnswers });
   const read = useFileRead(shown);
+  const viewer = useViewer({ run, of: 'gate', step });
   const marked = framed.map((file) => {
     const draft = said(file.id);
     return draft === undefined ? file : { ...file, answered: ANSWERED[draft.answer] };
@@ -266,6 +272,7 @@ export function GateOwed({ files, answers, onAnswers }: Owed) {
             read={read}
             markdown={(source) => <Markdown>{source}</Markdown>}
             others={[]}
+            action={<OpenWide id={shown.id} link={viewer(shown.id)} />}
           />
         )}
         {shown && answerOf(shown.id, IN_FRAME)}

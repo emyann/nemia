@@ -151,7 +151,9 @@ function GateOfTry({ place, onClose, now }: Omit<GateProps, 'run' | 'step'>) {
     <Body size="medium" component="div" className="contents">
       <section aria-label={`The gate of ${step.name}`} data-gate="awaiting" data-gate-place={place} className="@container/gate min-w-0">
         <GateTop run={run} step={step} place={place} head={part.head} onClose={onClose} />
-        {owed.files && <GateOwed files={owed.files} answers={owed.answers} onAnswers={hears && owed.setAnswers} />}
+        {owed.files && (
+          <GateOwed run={run.id} step={step.name} files={owed.files} answers={owed.answers} onAnswers={hears && owed.setAnswers} />
+        )}
         {shows.has('files') && <GateFiles run={run.id} step={step} />}
         <Asked run={run.id} step={step} so={so} hears={hears} />
         <Decide questions={so.questions} asksFiles={owed.files !== null} answers={hears !== null} context={context} />

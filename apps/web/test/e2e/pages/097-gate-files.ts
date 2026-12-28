@@ -16,8 +16,10 @@ export default {
   /**
    * A gate that asks a yes for each file its branch changed: REGATED is written with two pictures its build changed in a repository of its
    * own. Each is drawn before against after, both read from the api at the gate's two commits. The first is accepted, which shows the
-   * second; that one is declined with words, and the press, which waited, then sends the work back. The store holds the ask for build's
-   * next try, with the words, the path declined and the file accepted. The run is then taken back, from the runs page.
+   * second; Open wide shows that pair in the viewer's sheet, at an address of its own, and one Back closes it on the gate with its one
+   * file still left: on the run's page, and in the window its card opens on the runs page with the same run in the side sheet beside it.
+   * On the run's page the second is then declined with words, and the press, which waited, then sends the work back. The store holds the
+   * ask for build's next try, with the words, the path declined and the file accepted. The run is then taken back, from the runs page.
    */
   name: 'gate-files',
   route: '/runs',
@@ -32,9 +34,32 @@ export default {
     const answer = owed.locator('[data-file-answer="frame"]');
     const pair = (name: string) =>
       owed.locator('[data-pair-state="compared"]', { has: page.locator(`img[src*="${encodeURIComponent(name)}"]`) });
+    const opensWide = async (from: typeof gate) => {
+      await from.getByRole('link', { name: 'Open wide' }).click();
+      const sheet = page.locator(`[data-viewer-sheet=".gate/build/${second}"]`);
+      await expectVisible(sheet.locator(':not([data-ahead]) > [data-pair-state="compared"]'), `${second} is compared in the sheet`);
+      const view = new URL(page.url()).searchParams.get('view');
+      if (view !== `.gate/build/${second}`) throw new Refused(`the address names the gate's file — it says view=${view}`);
+      await page.goBack();
+      await expectCount(page.locator('[data-viewer-sheet]'), 0, 'one Back closes the sheet');
+      await expectVisible(from.locator('[data-files-left="1"]'), 'the answer not sent is kept: one file is still left');
+    };
+    const size = page.viewportSize();
     try {
       writeRegated(store!, Date.now(), undefined, true);
       fed(REGATED.id, 'filed');
+      await page.setViewportSize({ width: 1720, height: 1000 });
+      await goTo(`/runs?bar=run:${REGATED.id}`);
+      await expectVisible(page.locator('[data-bar]').first(), 'the run is open in the side sheet');
+      await page.locator(`section[data-section="waiting"] article[data-run="${REGATED.id}"] [data-approve="build"]`).click();
+      const sheeted = page.locator('[data-approve-modal]');
+      await expectVisible(sheeted.locator('[data-files-left="2"]'), 'the window asks for the two files');
+      await atRest(sheeted, 'the window has grown');
+      await sheeted.locator('[data-file-answer="frame"]').getByText('Accept', { exact: true }).click();
+      await expectVisible(sheeted.locator('[data-files-left="1"]'), 'accepted in the window, one is left');
+      await opensWide(sheeted);
+      if (size) await page.setViewportSize(size);
+
       await goTo(`/runs/${REGATED.id}`);
       await expectVisible(owed.locator('[data-files-left="2"]'), 'the gate says two files are left');
       await expectVisible(pair(first), `${first} is drawn before against after, both read`);
@@ -43,6 +68,7 @@ export default {
 
       await answer.getByText('Accept', { exact: true }).click();
       await expectVisible(pair(second), `accepted, the gate goes on to ${second}`);
+      await opensWide(gate);
       const press = gate.locator('[data-gate-press]');
       if (await press.isEnabled()) throw new Refused('the press waits while a file is left — it was enabled with one left');
       await answer.getByText('Decline', { exact: true }).click();
@@ -64,6 +90,7 @@ export default {
         );
       await goTo('/runs');
     } finally {
+      if (size) await page.setViewportSize(size);
       dropStoredAsks(REGATED.id);
       await takeBackRegated(store!, () => passTaken(page));
       fed(REGATED.id, 'gone');

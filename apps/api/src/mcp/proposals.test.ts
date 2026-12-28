@@ -45,12 +45,14 @@ const filedFactory = () => {
 
 beforeAll(filedFactory);
 
+/** Past the 200,000 characters a session can neither read whole nor send back. */
+const LONG = Array.from({ length: 4_000 }, (_, i) => `Line ${i}: read the code this change is about, then plan.\n`).join('');
+
 /** Two workflows and a skill that name a site to be renamed, on seven lines in all: each file's path in the tree, and its text. */
 const NAMING: Readonly<Record<string, string>> = {
   'workflows/press/WORKFLOW.md': '---\ndescription: Press.\n---\n# press\n',
   'workflows/mend/WORKFLOW.md': '---\ndescription: Mend.\n---\n# mend\n',
-  'workflows/press/plan.md':
-    '---\nkind: step\nplace: folder\n---\nRead the page at docs.old-mill.example/plan first.\nThen say what docs.old-mill.example/plan leaves out.\n',
+  'workflows/press/plan.md': `---\nkind: step\nplace: folder\n---\nRead the page at docs.old-mill.example/plan first.\nThen say what docs.old-mill.example/plan leaves out.\n${LONG}`,
   'workflows/press/ship.md': '---\nkind: step\nplace: folder\nafter: [plan]\n---\nShip it, and link docs.old-mill.example/ship.\n',
   'workflows/mend/fix.md':
     '---\nkind: step\nplace: folder\n---\nFix what docs.old-mill.example/fix lists.\nClose the row at docs.old-mill.example/rows.\n',
@@ -99,11 +101,14 @@ async function proposed(body: string) {
   return proposal.metadata.name;
 }
 
-/** The phase the api reads `name` at now. */
-const phaseOf = async (name: string) => {
+/** The proposal `name` as the api reads it whole now. */
+const readOf = async (name: string) => {
   const read = await app().request(`${ns}/proposals/${name}`, { headers: { authorization: `Bearer ${personToken}` } });
-  return ((await read.json()) as Proposal).status.phase;
+  return (await read.json()) as Proposal;
 };
+
+/** The phase the api reads `name` at now. */
+const phaseOf = async (name: string) => (await readOf(name)).status.phase;
 
 /** The SDK's client connected to `/mcp`, presenting `token`. */
 async function connected(token: string) {
@@ -178,7 +183,8 @@ test('a line found by factory_search is proposed by an edit of it alone, propose
   assert.notEqual(made.isError, true, JSON.stringify(made.content));
   const proposal = made.structuredContent as Proposal;
   assert.equal(proposal.status.proposedBy.user, 'pport-editor');
-  assert.equal(JSON.stringify(proposal.spec).includes('"edits"'), false, 'the proposal holds the whole object');
+  const [held] = (await readOf(proposal.metadata.name)).spec.objects;
+  assert.ok(held?.spec !== undefined && !('edits' in held), 'the proposal holds the whole object, and no edit');
   const person = await connected(personToken);
   const approved = await person.callTool({ name: 'proposals_approve', arguments: { namespace: FACTORY, name: proposal.metadata.name } });
   await person.close();
@@ -210,7 +216,9 @@ test('a name said on seven lines of two workflows and a skill is found in one ca
   const made = await client.callTool(call);
   await client.close();
   assert.notEqual(made.isError, true, JSON.stringify(made.content));
-  const { spec, status } = made.structuredContent as Proposal;
+  assert.ok(JSON.stringify(made.content).length < 4_000, 'nor is the whole workflow sent back');
+  const { spec, status } = await readOf((made.structuredContent as Proposal).metadata.name);
   assert.deepEqual([status.phase, status.widens, spec.objects.length], ['waiting', false, 3]);
-  assert.equal(JSON.stringify(spec).includes(old), false, 'no object still says the old name');
+  const said = JSON.stringify(spec);
+  assert.deepEqual([said.includes(old), said.split('docs.mill.example').length - 1], [false, 7], 'each line says the new name');
 });

@@ -59,7 +59,7 @@ test('a stamped build carried to another checkout of the same files is taken the
   const other = path.join(scratch('nemia-e2e-handed-'), 'repo');
   fs.cpSync(repo, other, { recursive: true });
   const old = new Date('2020-01-01T00:00:00Z');
-  for (const file of ['apps/web/src/main.tsx', 'packages/ui/src/ds/index.ts']) fs.utimesSync(path.join(other, file), old, old);
+  for (const file of ['apps/web/src/main.tsx', 'package-lock.json']) fs.utimesSync(path.join(other, file), old, old);
   const there = path.join(other, 'apps', 'web');
   assert.equal(takes(there, inputsOf(there, other), true), true);
 });

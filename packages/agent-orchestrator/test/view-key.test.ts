@@ -216,6 +216,16 @@ describe("the step's files, which a view places by a part of their own", () => {
   }
 });
 
+describe('what only a gate asks, in either view', () => {
+  const refused = (key: 'view' | 'gateView', text: string) =>
+    assert.throws(() => withKey(key, text), refusedFor('Invalid', 'FieldValueInvalid', { field: key }));
+  const written = viewOf(['field:open'], { 'field:open': { type: 'Json', props: { value: { $state: '/output/open' } }, children: [] } });
+  for (const key of ['view', 'gateView'] as const)
+    test(`REFUSED in \`${key}\`: a field a person answers, written out`, () => refused(key, written));
+  test('REFUSED in `view`: the changed files, which only a gate asks about', () =>
+    refused('view', viewOf(['f'], { f: { type: 'ChangedFiles', props: {}, children: [] } })));
+});
+
 /** That loading refuses with a cause on `gateView`. */
 const refusesGateView = (load: () => unknown) => assert.throws(load, refusedFor('Invalid', 'FieldValueInvalid', { field: 'gateView' }));
 
@@ -228,12 +238,12 @@ describe("a step's gate view", () => {
   });
   test('is accepted on a step with no gate, which a start may give one, and may place the parts a step cuts', () =>
     assert.equal(withKey('gateView', viewOf(['field:cut']), false).output?.gateView?.file, 'x.json'));
+  test('may place all a person answers there by name, in any order, and the changed files under a key of their own', () => {
+    const placed = ['field:caps', 'field:open', 'f', 'field:asks', 'n', 'field:changes'];
+    const view = viewOf(placed, { f: { type: 'ChangedFiles', props: {}, children: [] }, n: count('changes') });
+    assert.notEqual(withKey('gateView', view).output?.gateView, undefined);
+  });
   const REFUSED: Record<string, string> = {
-    'the questions, which the gate asks under Decide': viewOf(['field:open']),
-    'the changes, which the gate lists under For you to do': viewOf(['field:changes']),
-    'the asks, which the gate lists under For you to do': viewOf(['field:asks']),
-    'the budgets, which the gate draws under Budgets': viewOf(['field:caps']),
-    'a count of the changes': viewOf(['n'], { n: count('changes') }),
     'a count of a text': viewOf(['n'], { n: count('report') }),
     'the first none of a list': viewOf(['r'], { r: first('risks', 0) }),
     'the first few by a part of one': viewOf(['r'], { r: first('risks', 1.5) }),

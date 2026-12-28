@@ -27,6 +27,7 @@ const PARTS = [
   'Budgets',
   'Asks',
   'Files',
+  'ChangedFiles',
   'Json',
 ];
 
@@ -39,8 +40,11 @@ const HOLDERS = ['Stack', 'Group'];
 /** The parts that show only some of the list they read. */
 const PARTIAL = ['Count', 'First'];
 
-/** The part that draws no field: the files the step handed on, which its output does not hold. */
-const FIELDLESS = 'Files';
+/** The part of the files a gate asks a yes for. */
+const GATES = 'ChangedFiles';
+
+/** The parts that draw no field: the files the step handed on and those its gate asks a yes for, which its output does not hold. */
+const FIELDLESS = ['Files', GATES];
 
 /** The fix of an agent's view that reads what the agent does not declare. */
 const STEPS_OWN = "An agent's view reads its agent's own fields: a view of a field a step adds is written on that step.";
@@ -58,24 +62,14 @@ const declaredKey = (fields: readonly DeclaredField[], key: string) => fields.so
 const declaredPath = (fields: readonly DeclaredField[], path: string) =>
   fields.some((field) => path === '/output/' + field.name || path.startsWith('/output/' + field.name + '/'));
 
-/** Whether a `$state` path is `field`'s, or a value's under it. */
-const underField = (field: DeclaredField, path: string) =>
-  path === '/output/' + field.name || path.startsWith('/output/' + field.name + '/');
-
-/** Whether `node` reads `field`: it is keyed to draw it, places it by name, or binds a prop to it or to a value under it. */
-const reads = (node: WrittenNode, field: DeclaredField) =>
-  node.key === keyOf(field.name) || node.children.includes(keyOf(field.name)) || node.bound.some((path) => underField(field, path));
-
-/** Whether `node` reads a field the gate draws in a section of its own. */
-const readsSection = (fields: readonly DeclaredField[], node: WrittenNode) =>
-  fields.some((field) => field.section !== null && reads(node, field));
+/** Whether `key` draws a declared field that a person answers at a gate. */
+const answeredKey = (fields: readonly DeclaredField[], key: string) => fields.some((field) => field.answered && keyOf(field.name) === key);
 
 /** Whether the view has a node keyed `key`. */
 const hasNode = (view: WrittenView, key: string) => view.nodes.some((node) => node.key === key);
 
 /**
- * The refusals a node earns by the list it counts or cuts, by a part that shows its field in part or not at all, and by what the view is
- * drawn for.
+ * The refusals a node earns by the list it counts or cuts, and by a part that shows its field in part or not at all.
  */
 const listRefusals = (view: WrittenView, fields: readonly DeclaredField[], node: WrittenNode) => [
   ...(node.listed.every((path) => !fields.some((field) => !field.list && path === '/output/' + field.name))
@@ -96,27 +90,37 @@ const listRefusals = (view: WrittenView, fields: readonly DeclaredField[], node:
           message: `node \`${node.key}\` draws its field by a \`${node.type}\`, which shows only some of it, and a closeout's view shows each field whole: give the node a key of its own, and the field is drawn beside it.`,
         },
       ]),
-  ...(!drawsField(node.key) || node.type !== FIELDLESS
+  ...(!drawsField(node.key) || !FIELDLESS.includes(node.type)
     ? []
     : [
         {
           key: node.key,
           reason: 'PartFieldless' as const,
-          message: `node \`${node.key}\` draws its field by \`${FIELDLESS}\`, which shows the files the step handed on and nothing of a field: give the node a key of its own, and place the field by name (a child \`${node.key}\`).`,
+          message: `node \`${node.key}\` draws its field by \`${node.type}\`, which shows files and nothing of a field: give the node a key of its own, and place the field by name (a child \`${node.key}\`).`,
         },
       ]),
-  ...(view.use !== 'gate' || !readsSection(fields, node)
-    ? []
-    : [
+];
+
+/** The refusals a node earns by what a gate alone asks: a field a person answers there, written out, and the files it asks a yes for. */
+const gateRefusals = (view: WrittenView, fields: readonly DeclaredField[], node: WrittenNode) => [
+  ...(answeredKey(fields, node.key)
+    ? [
         {
           key: node.key,
-          reason: 'SectionDrawn' as const,
-          message: `node \`${node.key}\` reads ${fields
-            .filter((field) => field.section !== null && reads(node, field))
-            .map((field) => `\`${field.name}\`, which the gate draws under "${field.section}"`)
-            .join(', and ')}: take it out of the gate's view.`,
+          reason: 'FieldAnswered' as const,
+          message: `node \`${node.key}\` writes out a field a person answers at a gate, which Nemia draws itself: delete the node, and keep the field placed by name (a child \`${node.key}\`).`,
         },
-      ]),
+      ]
+    : []),
+  ...(view.use === 'closeout' && node.type === GATES
+    ? [
+        {
+          key: node.key,
+          reason: 'GateAlone' as const,
+          message: `node \`${node.key}\` is a \`${GATES}\`, the files a gate asks a yes for, and this view is of the closeout: move the node to the view \`gateView:\` names, or delete it.`,
+        },
+      ]
+    : []),
 ];
 
 /**
@@ -198,6 +202,7 @@ export const nodeRefusals: NodeRefusals = (view, fields, node) => [
         },
       ]),
   ...listRefusals(view, fields, node),
+  ...gateRefusals(view, fields, node),
 ];
 
 /**

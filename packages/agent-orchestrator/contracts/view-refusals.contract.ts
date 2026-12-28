@@ -207,12 +207,13 @@ const nodeRefusalsSpec = spec<(view: WrittenView, fields: readonly DeclaredField
         view.use !== 'closeout' || !drawsField(node.key) || !PARTIAL.includes(node.type) || has(output, node.key, 'PartPartial'),
     },
     partFieldless: {
-      description: "In either view, a node keyed to draw a field by a part of files is refused: it shows nothing of the field",
+      description: 'In either view, a node keyed to draw a field by a part of files is refused: it shows nothing of the field',
       condition: ({ input: [, , node], output }) =>
         !drawsField(node.key) || !FIELDLESS.includes(node.type) || has(output, node.key, 'PartFieldless'),
     },
     fieldAnswered: {
-      description: 'In either view, a node keyed to draw a field a gate answers is refused: the author places it by name, and Nemia draws it',
+      description:
+        'In either view, a node keyed to draw a field a gate answers is refused: the author places it by name, and Nemia draws it',
       condition: ({ input: [, fields, node], output }) => !answeredKey(fields, node.key) || has(output, node.key, 'FieldAnswered'),
     },
     gateAlone: {
@@ -327,12 +328,13 @@ export const viewRefusalsTestedSpec = spec<(view: WrittenView, fields: readonly 
         view.nodes.every((node) => !drawsField(node.key) || !PARTIAL.includes(node.type) || has(output, node.key, 'PartPartial')),
     },
     partFieldless: {
-      description: "In either view, a node keyed to draw a field by a part of files is refused: it shows nothing of the field",
+      description: 'In either view, a node keyed to draw a field by a part of files is refused: it shows nothing of the field',
       condition: ({ input: [view], output }) =>
         view.nodes.every((node) => !drawsField(node.key) || !FIELDLESS.includes(node.type) || has(output, node.key, 'PartFieldless')),
     },
     fieldAnswered: {
-      description: 'In either view, a node keyed to draw a field a gate answers is refused: the author places it by name, and Nemia draws it',
+      description:
+        'In either view, a node keyed to draw a field a gate answers is refused: the author places it by name, and Nemia draws it',
       condition: ({ input: [view, fields], output }) =>
         view.nodes.every((node) => !answeredKey(fields, node.key) || has(output, node.key, 'FieldAnswered')),
     },

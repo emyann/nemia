@@ -1,11 +1,11 @@
 /**
  * What a step's closeout is said as, read from its declared fields alone and never from the step's name: its digest (`digestOf`,
- * src/lib/closeoutDigest.ts): the lead field, a count per list, its choice and its values that are links. A field is read as
+ * src/closeout-digest.ts): the lead field, a count per list, its choice and its values that are links. A field is read as
  * `digestFieldOf` hands it: by its widget (`widgetOf`, contracts/field-widget.contract.ts), whether it was given, whether it holds
  * nothing, its text where its value is a string and its length where its value is a list.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { FieldWidget } from 'objects';
+import type { FieldWidget } from './field-widget.contract.ts';
 
 /**
  * A declared field of a closeout, as the digest reads it: its name, the widget that draws it, whether the closeout gave
@@ -98,5 +98,5 @@ const digestOfSpec = spec<(fields: readonly DigestField[], values: readonly Dige
   },
 });
 
-/** `digestOf`'s type, which src/lib/closeoutDigest.ts takes. */
+/** `digestOf`'s type, which src/closeout-digest.ts takes. */
 export type DigestOf = Implementation<typeof digestOfSpec>;

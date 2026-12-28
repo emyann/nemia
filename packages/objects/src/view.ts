@@ -26,7 +26,8 @@ type ListedChange = { name: string; action: string; title: string; labels: reado
  * (`tag`, null for none), chosen from the items' schema (`itemKeysOf`, item-keys.ts); `Count` takes the list it counts and the words for
  * one item and for any other number; `First` takes the list's title, the list whole and the most items it shows; `Questions` and `Asks`
  * name the field they were asked under; `Budgets` takes none: the gate holds them; `Files` takes its title alone, and the surface reads the
- * files the step handed on where the closeout serves them, beside its output.
+ * files the step handed on where the closeout serves them, beside its output; `ChangedFiles` takes none: the gate lists those it asks a yes
+ * for.
  */
 export type ViewPartProps = {
   Stack: Record<string, never>;
@@ -49,6 +50,7 @@ export type ViewPartProps = {
   Budgets: Record<string, never>;
   Asks: { field: string };
   Files: { title: string };
+  ChangedFiles: Record<string, never>;
   Json: { value: unknown };
 };
 
@@ -68,6 +70,18 @@ export type ViewField = { name: string; schema: unknown; shape: FieldShape | nul
  * @param name The field's name.
  */
 export const fieldKey = (name: string) => `field:${name}`;
+
+/**
+ * A name written by a machine as lower-case words, a field's name or a reason code: split before a capital that follows a lower-case letter
+ * or a digit, and before the last capital of a run of capitals that a lower-case letter follows. No contract proves it: the verifier does
+ * not read `replace` or `toLowerCase`, so the rows of test/view.test.ts hold it.
+ * @param name The name.
+ */
+export const fieldWords = (name: string) =>
+  name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .toLowerCase();
 
 /** A value as one line of text: a string as it is, anything else as its JSON. */
 const textOf = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
@@ -136,6 +150,7 @@ const READS: { [K in ViewPart]: (given: Readonly<Record<string, unknown>>) => Vi
   Budgets: () => ({}),
   Asks: ({ field }) => (typeof field === 'string' ? { field } : null),
   Files: ({ title }) => (typeof title === 'string' ? { title } : null),
+  ChangedFiles: () => ({}),
   Json: ({ value }) => ({ value }),
 };
 

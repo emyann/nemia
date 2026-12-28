@@ -61,12 +61,15 @@ const ROWS: Record<string, { elements: Record<string, unknown>; root?: string; c
   },
 };
 
+/** A gate that asks nothing. */
+const NOTHING = { questions: [], asks: [], files: false, changes: false, budgets: false };
+
 for (const [row, { elements, root = 'root', closeout, gate, drawn }] of Object.entries(ROWS))
   test(row, () => {
     const known = knownViewOf({ root, elements });
     const filled = authoredViewOf(known, FIELDS);
     assert.deepEqual(filled.elements[filled.root]?.children, closeout);
-    const shown = gateViewOf(known, FIELDS, OUTPUT, false);
+    const shown = gateViewOf(known, { fields: FIELDS, output: OUTPUT, handed: false, asks: NOTHING });
     assert.deepEqual(shown?.elements[shown.root]?.children, gate);
     assert.deepEqual(
       [filled, shown].map((view) => view?.elements.drawn?.children),

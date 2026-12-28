@@ -55,10 +55,15 @@ import {
   defaultViewOf,
   fieldKey,
   fieldNodeOf,
+  defaultGateViewOf,
   gateViewOf,
+  gateWithAsked,
+  gateWrittenOf,
   knownViewOf,
   type Actor,
   type FieldShape,
+  type GateAsks,
+  type GateFill,
   type Outcome,
   type ViewField,
   type ViewSource,
@@ -127,8 +132,9 @@ export type StepReply = { finding: string; answer: string; why: string };
  * `authoredViewOf`), or else the default view of its given fields (`defaultViewOf`), checked and resolved, with its `source`; absent where
  * it draws nothing. A node names its field and repeats no value: a surface reads it from `output` (objects' `partPropsOf`).
  *
- * `gateView` is what its gate shows of it, as the step's author wrote it (`gateView:`), filled for this closeout (objects' `gateViewOf`),
- * checked and resolved the same; absent where the author wrote none and where every field it reads is empty.
+ * `gateView` is what its gate shows of it: the view the step's author wrote for it (`gateView:`), filled for this closeout (objects'
+ * `gateViewOf`), or else Nemia's (`defaultGateViewOf`), checked and resolved the same, with what approving acts on added where it shows none
+ * of it (`gateWithAsked`), and its `source`; absent on a step with no gate and on an earlier try.
  */
 export type StepCloseout = {
   apiVersion: string | null;
@@ -148,7 +154,7 @@ export type StepCloseout = {
   questions: Asked[];
   raw: unknown;
   view?: NonNullable<ReturnType<typeof viewServed>> & { source: ViewSource };
-  gateView?: NonNullable<ReturnType<typeof viewServed>>;
+  gateView?: NonNullable<ReturnType<typeof viewServed>> & { source: ViewSource };
 };
 
 /**
@@ -259,6 +265,7 @@ const attemptsOn = (state: TaskView['state'] | undefined, turn?: number) =>
  * @param views The engine's views of the run's tasks, by task id.
  * @param steps The run's steps, which a closeout's refusals are judged against.
  * @param printed What each ended command try printed last (`commandPrinted`), which a command's summary says where its answer gives none.
+ * @param asks What approving its gate acts on (`gateAsksOf`), which its gate's view shows; null for a step with no gate and an earlier try.
  * @param turn The turn of its task the try was, the task's current one where absent.
  */
 export function closeoutIn(
@@ -270,6 +277,7 @@ export function closeoutIn(
   views: Views,
   steps: readonly StepSpec[],
   printed: CommandPrintedRead,
+  asks: GateAsks | null,
   turn?: number,
 ) {
   const { said, c } = signedOffIn(step, taskId, taskId ? lastAttempt(views.get(taskId)?.state, turn) : undefined, printed);
@@ -299,7 +307,7 @@ export function closeoutIn(
     tallies: (step.tally ?? []).flatMap((tally) => tallyValuesIn(tally, c.output)),
     questions,
     raw: said,
-    ...viewsOf(fields, declared, step.output, given, questions, artifacts.length > 0),
+    ...viewsOf(fields, declared, step.output, given, questions, { handed: artifacts.length > 0, asks }),
   } satisfies StepCloseout | null;
 }
 
@@ -351,8 +359,8 @@ export function commandWordsIn(step: StepSpec, taskId: string | null, views: Vie
 }
 
 /**
- * The views a closeout serves of the `fields` it gave, each read by its schema and its shape: the closeout's (`viewOf`), and its gate's,
- * which also says whether the step handed on a file (`handed`).
+ * The views a closeout serves of the `fields` it gave, each read by its schema and its shape: the closeout's (`viewOf`), and, for a step at a
+ * gate, its gate's (`gateViewIn`), which also says whether the step handed on a file (`handed`) and shows what approving acts on (`asks`).
  */
 function viewsOf(
   fields: readonly string[],
@@ -360,12 +368,12 @@ function viewsOf(
   output: StepOutput | undefined,
   given: Readonly<Record<string, unknown>>,
   questions: readonly Asked[],
-  handed: boolean,
+  { handed, asks }: { handed: boolean; asks: GateAsks | null },
 ) {
   const asked = questions.map((q) => q.field);
   const read = fields.map((name) => ({ name, schema: declared[name], shape: output?.shapes?.[name] ?? null, value: given[name] }));
   const nodes = read.map((field) => ({ name: field.name, node: fieldNodeOf(field, asked) }));
-  const gateView = output?.gateView === undefined ? null : gateViewIn(output.gateView, nodes, given, handed);
+  const gateView = asks && gateViewIn(output?.gateView, read, { fields: nodes, output: given, handed, asks });
   return { ...viewOf(read, nodes, asked, given, output?.view), ...(gateView !== null && { gateView }) };
 }
 
@@ -373,23 +381,34 @@ function viewsOf(
 type Nodes = readonly { name: string; node: ReturnType<typeof fieldNodeOf> }[];
 
 /** The nodes of `nodes` that Nemia made for the view `spec`: those of the fields it places by name, and writes no node of. */
-const pickedIn = (spec: StepView['spec'], nodes: Nodes) => nodes.filter(({ name }) => !Object.hasOwn(spec.elements, fieldKey(name)));
+const pickedIn = (spec: Pick<StepView['spec'], 'elements'>, nodes: Nodes) =>
+  nodes.filter(({ name }) => !Object.hasOwn(spec.elements, fieldKey(name)));
 
 /**
- * What the gate shows of a closeout, by the view `written` for it; null where nothing it reads is held, the files the step
- * handed on (`handed`) among it. A node whose value turned out
- * not to be what its part takes is left out at serving, and the view is filled again without it, so no heading is left over nothing.
+ * What the gate shows of a closeout by the view `written` for it; null where nothing it reads is held, the files the step handed on among
+ * it. A node whose value turned out not to be what its part takes is left out at serving, and the view is filled again without it, so no
+ * heading is left over nothing.
  */
-function gateViewIn(written: StepView, nodes: Nodes, given: Readonly<Record<string, unknown>>, handed: boolean) {
-  const spec = knownViewOf(written.spec);
-  const picked = pickedIn(spec, nodes);
-  const filled = gateViewOf(spec, nodes, given, handed);
-  const served = filled && viewServed(filled, given, picked);
+function gateAuthoredIn(written: StepView, fill: GateFill) {
+  const spec = gateWrittenOf(knownViewOf(written.spec), fill.fields);
+  const picked = pickedIn(spec, fill.fields);
+  const filled = gateViewOf(spec, fill);
+  const served = filled && viewServed(filled, fill.output, picked);
   if (!filled || !served) return null;
   const kept = Object.entries(filled.elements).filter(([key]) => Object.hasOwn(served.elements, key));
   if (kept.length === Object.keys(filled.elements).length) return served;
-  const again = gateViewOf({ root: filled.root, elements: Object.fromEntries(kept) }, [], given, handed);
-  return again && viewServed(again, given, picked);
+  const again = gateViewOf({ root: filled.root, elements: Object.fromEntries(kept) }, { ...fill, fields: [] });
+  return again && viewServed(again, fill.output, picked);
+}
+
+/**
+ * What the gate shows of a closeout: the view its step's author wrote for it, or else Nemia's default, checked and resolved, then what
+ * approving acts on and neither shows (`gateWithAsked`), added over what was served, since a node left out there takes all it held with it.
+ */
+function gateViewIn(written: StepView | undefined, read: readonly ViewField[], fill: GateFill) {
+  const authored = written === undefined ? null : gateAuthoredIn(written, fill);
+  const served = authored ?? viewServed(defaultGateViewOf(read, fill), fill.output, fill.fields);
+  return served && { ...gateWithAsked(served, fill), source: authored === null ? ('default' as const) : ('authored' as const) };
 }
 
 /**
@@ -551,7 +570,7 @@ export function triesOf(
           ...earlierSaid(t, i),
           attempts: attemptsIn(t.taskId, views, releases, turnAt(t, i)),
           ...checksAt(t, i + 1),
-          closeout: closeoutIn(home, run, name, step, t.taskId, views, steps, printed, turnAt(t, i)),
+          closeout: closeoutIn(home, run, name, step, t.taskId, views, steps, printed, null, turnAt(t, i)),
           asked: askedAt(t.taskId, turnAt(t, i)),
           unreadable: unreadableIn(t.taskId, views, turnAt(t, i)),
           answer: answerAt(i + 1),
@@ -630,6 +649,39 @@ const answeredIn = (approved: ReturnType<typeof approvalOf>) => ({
   ...(approved?.note === undefined ? {} : { note: approved.note }),
 });
 
+/** Whether a person decides at `step`: at its gate, or, for a loop, by the acceptance of the try it is on. */
+const decidedAt = (run: Run, step: StepSpec) =>
+  hasGate(step, run) || (step.loop !== undefined && acceptanceOf(run, step.name) !== undefined);
+
+/**
+ * What approving `step`'s gate acts on (`GateAsks`), which its view may not leave out: null for a step with no gate. The budgets, the
+ * changes and the files are read as `gateOf` reads them, so nothing a gate lists is missing from its view; the questions and the things to
+ * do are its own closeout's.
+ * @param run The run's record.
+ * @param step The step's spec.
+ * @param steps The run's steps.
+ * @param closeoutOf The closeout of a step by its name, or undefined where it has none.
+ * @param spendOf What a task's sessions cost, by its id.
+ */
+export function gateAsksOf(
+  run: Run,
+  step: StepSpec,
+  steps: readonly StepSpec[],
+  closeoutOf: (step: string) => Closeout | { error: string } | undefined,
+  spendOf: SpendOf,
+) {
+  if (!decidedAt(run, step)) return null;
+  const said = closeoutOf(step.name);
+  const files = gateFilesServed(run, step, undefined);
+  return {
+    questions: askedQuestions(step, said).flatMap(({ field, questions }) => (questions.length > 0 ? [field] : [])),
+    asks: [...new Set(stepAsksOf(step, said).flatMap((ask) => (ask.kind === 'do' ? [ask.field] : [])))],
+    files: files !== undefined && (files.items.length > 0 || files.message !== null),
+    changes: gateChanges(run, step, steps, closeoutOf) !== undefined,
+    budgets: gateBudgets(run, step, steps, said, spendOf)?.from === 'proposed',
+  } satisfies GateAsks;
+}
+
 /**
  * A step's gate (`StepGate`), or null for a step with none: whether it waits at it, by its reason (`AwaitingApproval`), and the approval of
  * the try it is on — or, for a looping step, the acceptance of that try as it stands (`acceptanceOf`), which `nemia approve` of a loop
@@ -656,7 +708,7 @@ export function gateOf(
   costs: readonly StepCost[] = [],
 ) {
   const accepted = step.loop ? acceptanceOf(run, step.name) : undefined;
-  if (!hasGate(step, run) && accepted === undefined) return null;
+  if (!decidedAt(run, step)) return null;
   const approved = approvalOf(run, step.name);
   const given = approved ?? accepted;
   const role = gateRoleNamed(step);

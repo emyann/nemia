@@ -87,9 +87,16 @@ export const CloseoutView = Schema.Struct({
 
 /**
  * A gate's view, resolved (`GateView`, the orchestrator's view.ts): what a surface draws of the closeout where a person decides at its
- * gate, as its step's author wrote it (`gateView:`), in the same nodes as `CloseoutView`, read from the same `output`.
+ * gate, as its step's author wrote it (`gateView:`) or as Nemia makes it, with whatever approving acts on that it left out at its end, in
+ * the same nodes as `CloseoutView`, read from the same `output`.
  */
-export const GateView = Schema.Struct(VIEW_NODES);
+export const GateView = Schema.Struct({
+  source: Schema.Literals(VIEW_SOURCES).annotate({
+    description:
+      "Who wrote the view: Nemia's default, or the step's author, after whose nodes Nemia adds what approving acts on and they left out.",
+  }),
+  ...VIEW_NODES,
+});
 
 /**
  * What a try signed off with, as the page reads it (`StepCloseout`, tries.verb.ts): its outcome, summary, body and needs, the files and
@@ -158,7 +165,7 @@ export const StepCloseout = Schema.Struct({
   gateView: Schema.optionalKey(
     GateView.annotate({
       description:
-        "What a surface draws of the closeout at the step's gate, as the step's author wrote it, on a read that names every field (?fields=*); absent otherwise, where the author wrote none, and where every field it reads is empty.",
+        "What a surface draws of the closeout at the step's gate: the view the step's author wrote or Nemia's default, with everything approving acts on, on a read that names every field (?fields=*); absent otherwise, on a step with no gate, and on an earlier try.",
     }),
   ),
   /**

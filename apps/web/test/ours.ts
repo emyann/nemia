@@ -1,7 +1,7 @@
 /**
- * Which of the board's files its guards read: those `.gitattributes` does not mark another project's (the design system kit, vendored
- * unchanged) or a tool's output (the route tree, the theme). Git says it (`ours` of `test-kit/repo`), so no guard over the board's
- * source keeps a folder of its own to skip, and a vendored folder the board takes in is one line of `.gitattributes`.
+ * Which of the board's files its guards read: those `.gitattributes` does not mark another project's or a tool's output (the route
+ * tree). Git says it (`ours` of `test-kit/repo`), so no guard over the board's source keeps a folder of its own to skip, and a vendored
+ * folder the board takes in is one line of `.gitattributes`.
  */
 import path from 'node:path';
 import { ours as oursInRepo, REPO } from 'test-kit/repo';

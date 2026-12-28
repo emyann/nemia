@@ -30,7 +30,7 @@ export function ratio(a: Rgb, b: Rgb) {
  */
 export const rgbOf = (hsl: string) => {
   const parts = /^hsl\(\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%\s*\)$/.exec(hsl.trim());
-  if (!parts) throw new Error(`${hsl} is no hsl(h s% l%): regenerate the theme, npm run theme:generate in apps/web`);
+  if (!parts) throw new Error(`${hsl} is no hsl(h s% l%): regenerate the theme, npm run theme:generate in packages/ui`);
   const [h, s, l] = [Number(parts[1]), Number(parts[2]) / 100, Number(parts[3]) / 100];
   const a = s * Math.min(l, 1 - l);
   const channel = (n: number) => {

@@ -1,8 +1,7 @@
 /**
  * The board's source writes no radius of its own but the few that are round by what they draw: the kit's corners are all square
  * (DESIGN.md, *Shape*), so a frame, a panel, a button, a tag, a field and a node write none. A sticker's corner is `rounded-sticker`, her
- * face's `rounded-face`, and a dot, a face, a ring or a spinner is `rounded-full`, each `KEPT` in its file alone with its reason. The
- * vendored kit (`src/components/ui/ds`) stays out, and nothing else does.
+ * face's `rounded-face`, and a dot, a face, a ring or a spinner is `rounded-full`, each `KEPT` in its file alone with its reason.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

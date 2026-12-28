@@ -48,8 +48,9 @@
       ]
     },
     "packages/ui": {
-      // The `designmd` linter the kit's `ds-identity` skill runs on DESIGN.md (`npx designmd lint`).
-      "ignoreDependencies": ["@google/design.md"]
+      // The `designmd` linter the kit's `ds-identity` skill runs on DESIGN.md (`npx designmd lint`), the `tsx` its commands run by, and the
+      // Tailwind a surface's sheet imports, which `test/stylesheet.test.ts` compiles.
+      "ignoreDependencies": ["@google/design.md", "tsx", "tailwindcss"]
     },
     "tools/guards": {
       // The fixtures the guards hand a tool by path.

@@ -9,7 +9,7 @@ import { linked, useViewer } from '../../lib/useViewer';
 import { type ViewedAt, viewOpened, viewValue } from '../../lib/viewAddress';
 import { Body, Chip as KitChip, Label } from '../ui/ds';
 import { Markdown } from '../markdown/Markdown';
-import { when } from '../step/Facts';
+import { when } from '../step/StepFacts';
 import { FileLabel, FilesFrame, TextLink, OpenWide } from '@/components/look';
 
 /** The step whose files are drawn, and its run. */

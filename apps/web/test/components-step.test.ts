@@ -60,7 +60,7 @@ const { sessionItems } = await import('../src/lib/sessionItems.ts');
 type TranscriptEvent = import('../src/lib/api/steps.ts').TranscriptEvent;
 type WorkflowStepSpec = import('../src/lib/api/library.ts').WorkflowStepSpec;
 const { Artifacts } = await import('../src/components/run/Artifacts.tsx');
-const facts = await import('../src/components/step/Facts.tsx');
+const facts = await import('../src/components/step/StepFacts.tsx');
 const { Facts } = await import('../src/components/look/Facts.tsx');
 type StepCloseout = import('../src/lib/api/tries.ts').StepCloseout;
 type StepSpec = import('../src/lib/api/judged.ts').StepSpecView;
@@ -2308,7 +2308,7 @@ test('on the node, a file a step gave first is cut in its middle and said whole'
 });
 
 test('Check offers a fold that reads all its check printed where the check was filed, and none where it was not', async () => {
-  const { Check } = await import('../src/components/step/Facts.tsx');
+  const { Check } = await import('../src/components/step/StepFacts.tsx');
   const check = {
     name: 'check',
     command: 'npm test',

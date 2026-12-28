@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { settled } from '../../../.storybook/play';
 import { Body } from '@/components/ui/ds';
 import { Fold } from './Fold';
@@ -26,7 +26,7 @@ export const Closed: Story = {
 export const Opened: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Three crates' }));
-    await expect(await canvas.findByText('Bread, milk and apples.')).toBeVisible();
+    await waitFor(() => expect(canvas.getByText('Bread, milk and apples.')).toBeVisible());
     await settled(canvasElement);
   },
 };

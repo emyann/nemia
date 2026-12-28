@@ -284,30 +284,30 @@ describe("REFUSED, refusals: a second writer of an hour, a formatter, date-fns o
     assert.equal(wrong.length, 0, wrong.map(worded).join('\n'));
     const back = findings({
       ...files,
-      'src/components/step/Facts.tsx': `${files['src/components/step/Facts.tsx']}\nnew Date(iso).toLocaleString();\n`,
+      'src/components/step/StepFacts.tsx': `${files['src/components/step/StepFacts.tsx']}\nnew Date(iso).toLocaleString();\n`,
     });
     assert.deepEqual(
       back.map(({ rule, file }) => [rule, file]),
-      [['Locale', 'src/components/step/Facts.tsx']],
+      [['Locale', 'src/components/step/StepFacts.tsx']],
       'a toLocaleString() written back is refused',
     );
     const built = findings({
       ...files,
-      'src/components/step/Facts.tsx': `${files['src/components/step/Facts.tsx']}\nIntl.DateTimeFormat('en-US').format(d);\n`,
+      'src/components/step/StepFacts.tsx': `${files['src/components/step/StepFacts.tsx']}\nIntl.DateTimeFormat('en-US').format(d);\n`,
     });
     assert.deepEqual(
       built.map(({ rule, file }) => [rule, file]),
-      [['Formatter', 'src/components/step/Facts.tsx']],
+      [['Formatter', 'src/components/step/StepFacts.tsx']],
       'a formatter written back',
     );
     assert.equal(built[0]?.rule === 'Formatter' && built[0].words, 'Intl.DateTimeFormat');
     const took = findings({
       ...files,
-      'src/components/step/Facts.tsx': `import { format } from 'date-fns';\n${files['src/components/step/Facts.tsx']}`,
+      'src/components/step/StepFacts.tsx': `import { format } from 'date-fns';\n${files['src/components/step/StepFacts.tsx']}`,
     });
     assert.deepEqual(
       took,
-      [{ rule: 'Library', file: 'src/components/step/Facts.tsx', at: '1:24', words: "'date-fns'" }],
+      [{ rule: 'Library', file: 'src/components/step/StepFacts.tsx', at: '1:24', words: "'date-fns'" }],
       'the library taken up',
     );
     assert.ok(

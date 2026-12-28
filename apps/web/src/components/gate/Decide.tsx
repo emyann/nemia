@@ -20,7 +20,7 @@ import { readShown } from '../../lib/readShown';
 import { cn } from '../../lib/utils';
 import { type AnswerMode, useAsk } from './Ask';
 import { CommandLine } from '../command/CommandLine';
-import { HEADING, pathRow, readRows, TrialMerges } from '../step/Facts';
+import { HEADING, pathRow, readRows, TrialMerges } from '../step/StepFacts';
 import { AskedRow, Asks, ModeChoice, QuestionsForm } from './QuestionsForm';
 import { RaiseRow } from './Raise';
 import { StepFixes } from './StepFixes';

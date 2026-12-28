@@ -20,7 +20,7 @@ import type { StepPartModel } from '@/lib/stepPart';
 import { gateWord } from '../../gate/Gate';
 import { AsItCame, attemptsWord, CheckVerdictWords, tryLabel } from '../Closeout';
 import { DebugPanel } from '../DebugPanel';
-import { Checks, code, pathRow, readRows, specRows, spentRows, unreadRows, when } from '../Facts';
+import { Checks, code, pathRow, readRows, specRows, spentRows, unreadRows, when } from '../StepFacts';
 import { Facts, Fold } from '@/components/look';
 import { OutcomeHead } from '../Outcome';
 import { StepNote } from '../StepNote';

@@ -8,7 +8,7 @@ import type { StepPartModel } from '@/lib/stepPart';
 import { stepAnchor } from '@/lib/asks';
 import { RouteLink, Fold } from '@/components/look';
 import { Markdown } from '../../markdown/Markdown';
-import { LINK } from '../Facts';
+import { LINK } from '../StepFacts';
 import { packetWords } from '../PacketChip';
 import { Body, Label } from '@/components/ui/ds';
 

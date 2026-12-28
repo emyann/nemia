@@ -9,7 +9,7 @@ import { waitedMs } from '@/lib/factory';
 import { bytesWord } from '@/lib/runFiles';
 import type { RunDetail } from '@/lib/runView';
 import { ENDED, loadedSkillWord } from '@/lib/words';
-import { Checks as TryChecks, code, pathRow, Read, readRows, specRows, spentRows, when } from '../step/Facts';
+import { Checks as TryChecks, code, pathRow, Read, readRows, specRows, spentRows, when } from '../step/StepFacts';
 import { Markdown } from '../markdown/Markdown';
 import { TextLink, Facts, Actor } from '../look';
 import { useLocation, useNavigate, useRouter, useSearch } from '@tanstack/react-router';

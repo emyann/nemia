@@ -5,7 +5,7 @@ import { Actor } from './Actor';
 const meta: Meta<typeof Actor> = {
   title: 'Look/Actor',
   component: Actor,
-  args: { actor: { kind: 'user', user: 'ada', token: 'laptop' } },
+  args: { actor: { kind: 'user', user: 'robin', token: 'laptop' } },
 };
 export default meta;
 

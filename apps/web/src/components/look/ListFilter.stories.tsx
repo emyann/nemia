@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { settled } from '../../../.storybook/play';
 import { Body } from '@/components/ui/ds';
 import { ListFilter, NothingMatches } from './ListFilter';
@@ -40,7 +40,7 @@ export const Cleared: Story = {
   args: { text: 'candles' },
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Clear the filter' }));
-    await expect(await canvas.findByText('Bread, Milk')).toBeVisible();
+    await waitFor(() => expect(canvas.getByText('Bread, Milk')).toBeVisible());
     await expect(canvas.getByRole('searchbox')).toHaveValue('');
     await settled(canvasElement);
   },

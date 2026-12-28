@@ -16,7 +16,7 @@ import { ink } from '../../lib/meaning';
 import { useTick, type Ticked } from '../../lib/useTick';
 import { cn } from '../../lib/utils';
 import type { ViewState } from '../../lib/viewStand';
-import { when } from '../step/Facts';
+import { when } from '../step/StepFacts';
 
 /** Where a thing to do is ticked: its run, its step and the try the step is on. */
 export type TickAt = Omit<Ticked, 'ask'>;

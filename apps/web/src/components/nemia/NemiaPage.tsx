@@ -5,7 +5,7 @@ import { nemiaFactQuery, nemiaMemoryQuery, nemiaQuery, type NemiaStatus } from '
 import { type Bridge } from '../../lib/api/bridge.ts';
 import { isTurnOnRole, NEMIA_STATE_WORDS, OUTDATED_WORDS, PRUNE_WORDS, roleLine, roleWord, spendWords } from '../../lib/nemia';
 import { PolicyRules } from './PolicyRules';
-import { BridgeWords } from '../step/Facts';
+import { BridgeWords } from '../step/StepFacts';
 import { TrustLine } from './NemiaTrust';
 import { NemiaTurnOn } from './NemiaTurnOn';
 import { CutTag, MeaningTag, Reading, ReadingLines, TextLink, CopyButton, ReadTrouble } from '@/components/look';

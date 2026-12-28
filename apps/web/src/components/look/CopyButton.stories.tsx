@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { settled } from '../../../.storybook/play';
 import { COPY_REST_MS } from '@/lib/useCopy';
 import { CopyButton } from './CopyButton';
@@ -30,7 +30,7 @@ export const Copied: Story = {
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Copy: shop open the-corner' }));
-    await expect(await canvas.findByTitle('Copied')).toBeVisible();
+    await waitFor(() => expect(canvas.getByTitle('Copied')).toBeVisible());
     await settled(canvasElement);
   },
 };

@@ -7,7 +7,7 @@ import { NODE_KINDS } from 'objects';
 import { atRest } from '../../../.storybook/play';
 import { cn, focusRing } from 'ui/ds/utils';
 import type { MarkSize } from '../../../contracts/graph-mark.contract';
-import { GraphMark, pressStep, type GraphRun } from './GraphMark';
+import { GraphMark, MarkDiamond, pressStep, type GraphRun } from './GraphMark';
 import { CODES, ON_CARD } from './stories.fixture';
 
 /**
@@ -184,11 +184,11 @@ export const Alphabet: Story = {
   },
 };
 
-/** Each kind of node at each of the eight marks, a row a mark. */
+/** Each kind of node at each of the nine marks, a row a mark. */
 export const States: Story = {
   args: { size: 's' },
   render: ({ size }) => {
-    const marks: Mark[] = ['done', 'alive', 'yours', 'failure', 'waits', 'todo', 'off'];
+    const marks: Mark[] = ['done', 'alive', 'half', 'yours', 'failure', 'waits', 'todo', 'off'];
     const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
     const all = {
       roots: ['a'],
@@ -216,7 +216,35 @@ export const States: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-step-pulse]').length, 'only a node at work is ringed').toBe(7);
-    await expect(canvasElement.querySelectorAll('[data-step]').length).toBe(56);
+    await expect(canvasElement.querySelectorAll('[data-step]').length).toBe(63);
+    await expect(canvasElement.querySelectorAll('[data-mark="half"] [data-half]').length, 'each kind has its own half fill').toBe(7);
+  },
+};
+
+/**
+ * Steps whose checks wait on a condition, at xs, s and m, then the mark alone at 12 pixels: outlined in sage with the left half filled,
+ * a hand-off's left chevron drawn full, and none of them ringed, since nothing of them runs here.
+ */
+export const WaitsOnACondition: Story = {
+  render: () => (
+    <div style={{ ...ON_CARD, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {(['xs', 's', 'm'] as const).map((size) => (
+        <GraphMark key={size} size={size} run={runOf('main', { outline: 'done', sort: 'done', draft: 'half', chapters: 'half' })} />
+      ))}
+      <span data-alone>
+        <MarkDiamond mark="half" />
+      </span>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const steps = [...canvasElement.querySelectorAll('[data-step][data-mark="half"]')];
+    await expect(steps.length, 'two steps at three sizes').toBe(6);
+    await expect(
+      steps.every((step) => step.querySelector('[data-half]') !== null),
+      'each with its left half',
+    ).toBe(true);
+    await expect(canvasElement.querySelectorAll('[data-step-pulse]').length, 'nothing of it runs, so nothing is ringed').toBe(0);
+    await expect(canvasElement.querySelector('[data-alone] [data-half]')).not.toBeNull();
   },
 };
 

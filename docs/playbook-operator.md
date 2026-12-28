@@ -450,8 +450,8 @@ memory: the room told is the room left to that task, less what is held ahead of 
 a routing call is admitted while heavy sessions wait; its implement steps, which build, typecheck and run tests, name `implementMemoryRequest`, `4Gi` by default, so admission counts what they use. Keep that ask within the machine's idle room (its available memory, less `WF_MEMORY_RESERVED` and the room kept for a person's turn): an ask that never fits waits in the queue with no word to anyone. `--set lightMemoryRequest=` or `--set implementMemoryRequest=` asks the daemon's default again. Pick each number from
 the peaks measured, never by guess: `nemia stats` says, for each workflow step, the median, p90 and highest peak its sessions reached,
 what they asked and how many peaked above it, and a run's step page says each try's peak beside its request and limit. A peak is kept
-only for a session run under a memory limit (`WF_MEMORY_LIMIT`, or a step's `memory:`); Nemia sets no number from it. What a session
-holds now is on its step while it is at work: `nemia get runs/<run> --keys status.steps.inUse`, or the `get` tool of the MCP port with the same
+only for a session run under a memory limit (`WF_MEMORY_LIMIT`, or a step's `memory:`); Nemia sets no number from it. What a session, or a check's
+command, holds now is on its step while it is at work: `nemia get runs/<run> --keys status.steps.inUse`, or the `get` tool of the MCP port with the same
 keys, says its memory in use and the CPU time it has used, limit or not, and the runs' lists say it too. It comes with isolation, the
 recommended way to run Nemia: a session in no cgroup of its own (a laptop with no systemd user manager) says none, and nothing is
 estimated. To size it:

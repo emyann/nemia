@@ -488,7 +488,7 @@
     },
     {
       "term": "Watch event",
-      "meaning": "what a watch of a list (`?watch=true`) sends, one per server-sent message: an object `ADDED`, `MODIFIED` or `DELETED`, or a `BOOKMARK` (`WATCH_EVENT_TYPES`, `watchEventOf`, `packages/objects/src/watch.ts`). Where the watch is asked as a `Table`, the object is a `Table` of its one row. A watch keeps nothing between connections: a reconnect is sent every object `ADDED` again, so a reader takes `ADDED` as an upsert.",
+      "meaning": "what a watch of a list (`?watch=true`) sends, one per server-sent message: an object `ADDED`, `MODIFIED` or `DELETED`, or a `BOOKMARK` (`WATCH_EVENT_TYPES`, `watchEventOf`, `packages/objects/src/watch.ts`). A watch that fails ends with one `ERROR`, whose object is the refusal's `Status`. Where the watch is asked as a `Table`, the object is a `Table` of its one row. A watch keeps nothing between connections: a reconnect is sent every object `ADDED` again, so a reader takes `ADDED` as an upsert.",
       "type": "WatchEventType"
     },
     {

@@ -79,6 +79,9 @@ to correct its list before you see the gate. If the factory stops taking a value
 other cards are filed, and the run goes on. You then file the refused card yourself. One with `delete` removes a card that is not started, and never the run's own card. A card that is gone, started, written since the
 step read it, or the run's own is skipped with a line, never failed. The node's record says one line for each card.
 
+An edit of a card that changed since the step read it goes back to the step before you see the gate. If the card changes while the gate waits,
+the edit is skipped, and the run's record names the version the card is at now.
+
 ### Proposals in a list
 
 An item of kind `Proposal` is a change to definitions (agents, workflows, skills, settings), said as the objects `nemia propose` takes, with a

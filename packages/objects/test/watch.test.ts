@@ -1,11 +1,12 @@
 /**
  * A watch's events (`src/watch.ts`): an ADDED of a Card and a BOOKMARK decoded through `watchEventOf(WatchedObject)` and encoded back
- * equal, the object's own keys kept; and a type out of `WATCH_EVENT_TYPES` refused.
+ * equal, the object's own keys kept; an ERROR carrying a Status whole, and refused carrying anything else; and a type out of
+ * `WATCH_EVENT_TYPES` refused.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Schema } from 'effect';
-import { API_VERSION, WatchedObject, watchEventOf } from 'objects';
+import { API_VERSION, Table, WatchedObject, watchEventOf } from 'objects';
 
 const WatchEvent = watchEventOf(WatchedObject);
 
@@ -29,6 +30,25 @@ test('a BOOKMARK carries its kind and a resourceVersion alone, and decodes and e
   assert.deepEqual(Schema.encodeSync(WatchEvent)(decoded), bookmark);
 });
 
-test("a type out of WATCH_EVENT_TYPES ('ERROR') is refused", () => {
+const refused = {
+  kind: 'Status',
+  apiVersion: API_VERSION,
+  status: 'Failure',
+  code: 422,
+  reason: 'Invalid',
+  message: 'the run is longer than the api answers',
+  details: { causes: [{ reason: 'AnswerTooLong' }] },
+};
+
+test('an ERROR carries a Status whole, of a watch of objects and of one asked as a Table, and decodes and encodes back equal', () => {
+  const error = { type: 'ERROR', object: refused };
+  for (const Event of [WatchEvent, watchEventOf(Table)]) {
+    const decoded = Schema.decodeUnknownSync(Event)(error);
+    assert.deepEqual(Schema.encodeSync(Event)(decoded), error);
+  }
+});
+
+test('an ERROR carrying a Card, and a type out of WATCH_EVENT_TYPES, are refused', () => {
   assert.throws(() => Schema.decodeUnknownSync(WatchEvent)({ type: 'ERROR', object: card }));
+  assert.throws(() => Schema.decodeUnknownSync(WatchEvent)({ type: 'CLOSED', object: card }));
 });

@@ -1,12 +1,13 @@
 /**
  * A card a step lists that its factory would not take, told on the stage (`story.ts`): a label value the factory does not take for its
- * key, or a file the run's own card does not carry, leaves the step unsigned and continues it in its own session, before a person sees the
- * gate; a value the factory stops taking after the sign-off is recorded `refused` on that card alone, the rest of the list is carried
- * out, and the run goes on to its end.
+ * key, a file the run's own card does not carry, or an edit of a card written since the step read it, leaves the step unsigned and
+ * continues it in its own session, before a person sees the gate; a value the factory stops taking after the sign-off is recorded
+ * `refused` on that card alone, and a card written after it `written` with the version it stands at, the rest of the list is carried out,
+ * and the run goes on to its end.
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { addFactoryAt, cardNames, cardText, factoryText, plantFactory, rewriteRun, runRecord } from '../testing.ts';
+import { addFactoryAt, cardNames, cardText, factoryText, plantCard, plantFactory, rewriteRun, runRecord } from '../testing.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -155,6 +156,59 @@ describe('a label value its factory does not take is refused as the step that li
     });
     await pass(id);
     assert.deepEqual(askedAgain(id), ['signoff']);
+  });
+});
+
+/** The card `name` written by hand, its body `Written by hand.`. */
+const writtenByHand = (name: string) => plantCard(ROOT, name, (cardText(ROOT, name) ?? '').replace('Old body.', 'Written by hand.'));
+
+describe('REFUSED: an edit of a card written since the step read it', () => {
+  test('as the step signs off: it is asked again, told the card and the version it stands at, and nothing is filed or written', async () => {
+    const of = factory('strict', ['feature', 'fix']);
+    const name = filed('stale-d4', of, 'fix');
+    const stale = await patch(name, ['work=feature']);
+    writtenByHand(name);
+    const text = cardText(ROOT, name);
+    const now = await versionOf(name);
+    assert.notEqual(now, stale.resourceVersion);
+    const inbox = cardNames(ROOT);
+    const id = await signed(of, [stale]);
+    await pass(id);
+    assert.deepEqual(askedAgain(id), ['signoff']);
+    for (const fact of [name, `resourceVersion ${stale.resourceVersion}`, `resourceVersion ${now}`])
+      assert.ok(told(id).includes(fact), fact);
+    assert.deepEqual(cardNames(ROOT), inbox);
+    assert.equal(cardText(ROOT, name), text);
+  });
+  test('with a label value its factory does not take: one refusal says both', async () => {
+    const of = factory('strict', ['feature', 'fix']);
+    const name = filed('stale-e5', of, 'fix');
+    const stale = await patch(name, ['work=chore']);
+    writtenByHand(name);
+    const now = await versionOf(name);
+    const id = await signed(of, [stale]);
+    await pass(id);
+    for (const fact of ['work=chore', `resourceVersion ${now}`]) assert.ok(told(id).includes(fact), fact);
+  });
+  test('while the gate waits: the card is left as written, with the version it stands at, and no card is filed', async () => {
+    const of = factory('strict', ['feature', 'fix']);
+    const name = filed('stale-f6', of, 'fix');
+    const id = await signed(of, [await patch(name, ['work=feature'])]);
+    await pass(id);
+    assert.deepEqual(askedAgain(id), []);
+    writtenByHand(name);
+    const text = cardText(ROOT, name);
+    const now = await versionOf(name);
+    const inbox = cardNames(ROOT);
+    await approve(id);
+    await pass(id);
+    assert.deepEqual(
+      sentOf(id).map(({ card, act }) => [card, act]),
+      [[name, 'written']],
+    );
+    assert.ok(sentOf(id)[0]?.message?.includes(`resourceVersion ${now}`));
+    assert.deepEqual(cardNames(ROOT), inbox);
+    assert.equal(cardText(ROOT, name), text);
   });
 });
 

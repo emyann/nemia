@@ -2,18 +2,19 @@
  * What a watch writes on its stream (`watch.ts`): each event as its frame, the JSON of its Schema's encoding (`watchEventOf`, `objects`).
  * A watch of a list's objects writes the object. One asked as a `Table` writes, as Kubernetes does, a `Table` of one row: the object's
  * cells and metadata, the columns on the first event that has them and none after, and, of an object whose record is gone, its metadata
- * with no cells. A BOOKMARK is the same in both. One framer (`framer`) is made for each stream, since what was sent once is the stream's.
+ * with no cells. A BOOKMARK is the same in both, and so is the ERROR a watch that failed ends with, a Status. One framer (`framer`) is
+ * made for each stream, since what was sent once is the stream's.
  */
 import { Schema } from 'effect';
 import { feedCursorText } from 'agent-orchestrator';
-import { API_VERSION, type PartialObjectMetadata, type Table, type WatchedObject, watchEventOf } from 'objects';
+import { API_VERSION, type PartialObjectMetadata, type Status, type Table, type WatchedObject, watchEventOf } from 'objects';
 import type { RowSeen, Seen } from './pages.ts';
 
 /** One event of a watch, encoded by the package's Schema. */
 const WatchEvent = watchEventOf(Schema.Unknown);
 
-/** What happened to an object: an event's type but BOOKMARK, which is of no object. */
-type Change = Exclude<(typeof WatchEvent.Type)['type'], 'BOOKMARK'>;
+/** What happened to an object: an event's type but BOOKMARK and ERROR, which are of no object. */
+type Change = Exclude<(typeof WatchEvent.Type)['type'], 'BOOKMARK' | 'ERROR'>;
 
 /** The frames of one stream. */
 export type Framer = ReturnType<typeof framer>;
@@ -38,6 +39,12 @@ export const bookmarkOf = (kind: string, version: string) =>
  * @param id The id of the row.
  */
 export const feedBookmarkOf = (kind: string, id: number) => bookmarkOf(kind, feedCursorText(id));
+
+/**
+ * The ERROR a watch that failed ends with, whatever form it was asked in.
+ * @param status The Status of what it failed with.
+ */
+export const errorFrameOf = (status: Status) => frameOf({ type: 'ERROR', object: status });
 
 /** A `Table` of the one row `row`. */
 const tableOf = (columnDefinitions: Table['columnDefinitions'], row: Table['rows'][number]) =>

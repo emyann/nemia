@@ -77,6 +77,7 @@ GET /api/namespaces/<factory>/runs?watch=true&fieldSelector=status.owes%3Ddataba
 ```
 
 Treat an event as a reason to read the list again, and read it every minute or so as well. A program that restarts then misses nothing.
+An `ERROR` event is the watch's last and says why it ended: open the watch again.
 
 ## Answer
 

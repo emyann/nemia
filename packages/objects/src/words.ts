@@ -1039,9 +1039,9 @@ export type SettingReaderKind = (typeof SETTING_READERS)[number];
 /**
  * What a watch of a list says, in Kubernetes' words: an object it holds that the watcher was not sent (`ADDED`), one sent that changed
  * (`MODIFIED`), one sent that it no longer holds (`DELETED`), and a mark that every change up to a `resourceVersion` was sent
- * (`BOOKMARK`), the first of which ends the initial state.
+ * (`BOOKMARK`), the first of which ends the initial state; and why a watch that failed ends (`ERROR`), its last event.
  */
-export const WATCH_EVENT_TYPES = ['ADDED', 'MODIFIED', 'DELETED', 'BOOKMARK'] as const;
+export const WATCH_EVENT_TYPES = ['ADDED', 'MODIFIED', 'DELETED', 'BOOKMARK', 'ERROR'] as const;
 
 /** One of `WATCH_EVENT_TYPES`. */
 export type WatchEventType = (typeof WATCH_EVENT_TYPES)[number];

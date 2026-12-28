@@ -339,7 +339,8 @@ function itemRefusal(item: ChangeEntry, at: string) {
     if (!NAME.test(item.name)) return `${at}'s \`name\` is not a lowercase word (letters, digits, dashes) to file a card under`;
     if (item.body === null || !item.body.trim())
       return `${at}'s \`body\` is empty: a card's body is its run's brief, so write what the run is asked to do`;
-    if (item.resourceVersion !== null) return `${at}'s \`resourceVersion\` is set, and a card to file has none yet: write null`;
+    if (item.resourceVersion !== null)
+      return `${at}'s \`resourceVersion\` is set, and a card to file has none yet: to edit that card, write \`action\` patch and the card's own \`name\`; to file a new one, write null`;
     if (parsed.edits.some((e) => e.op === 'remove'))
       return `${at}'s \`labels\` removes a key, and a card to file has none to remove: write key=value edits`;
     return null;

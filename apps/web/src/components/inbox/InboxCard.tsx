@@ -4,12 +4,22 @@ import { Paperclip } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { Body, Cell, Column, Label, Link, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
-import { CopyId, CutFrame, CutTag, FRAMED_ROW, FRAMED_TABLE, MeaningTag, Moving, MovingGroup, TableAtCut } from '@/components/look';
+import {
+  CopyId,
+  CutFrame,
+  CutTag,
+  FRAMED_ROW,
+  FRAMED_TABLE,
+  MeaningTag,
+  Moving,
+  MovingGroup,
+  TableAtCut,
+  Instant,
+} from '@/components/look';
 import { factoriesQuery } from '@/lib/api/factories';
 import { workflowNameOf } from '@/lib/api/workflows';
 import type { InboxEntry } from '@/lib/api/inbox';
 import { cardTag, clashWords, factoryRepoOf, labelsMissingSaid, triedShown, waitWords, type CardRefusal } from '@/lib/inbox';
-import { Instant } from '../time/Instant';
 import { CardActions, CardLink } from './CardActions';
 import { CardAsks } from './CardAsks';
 import { Refused, Tried } from './InboxParts';

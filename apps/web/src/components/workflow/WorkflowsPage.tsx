@@ -1,12 +1,19 @@
 import type { ReactNode } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { RouteLink } from '../agent/AgentParts';
-import { ListFilter, NothingMatches } from '../filter/ListFilter';
-import { FactoryTags } from '../factory/FactoryTag';
 import { FromBadge, Unplaced } from './WorkflowParts';
-import { BuiltinTag } from '../library/BuiltinTag';
-import { CutFrame, Glyph, GraphMark, MarkLegend, markWidthOf } from '@/components/look';
+import {
+  CutFrame,
+  Glyph,
+  GraphMark,
+  MarkLegend,
+  markWidthOf,
+  RouteLink,
+  ListFilter,
+  NothingMatches,
+  FactoryTags,
+  BuiltinTag,
+} from '@/components/look';
 import { factoriesQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { gatesOf } from '@/lib/stepTags';
 import { startsOf, type Start } from '@/lib/triggers';

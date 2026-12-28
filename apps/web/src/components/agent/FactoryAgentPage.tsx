@@ -2,8 +2,19 @@ import { useState, type CSSProperties } from 'react';
 import { NetworkIcon } from 'lucide-react';
 import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Body, Button, Label, Skeleton, Tag, Title } from '@/components/ui/ds';
-import { CopyId, CutFrame, CutTag, FileName, Level, Reading, SectionHead, Sticker } from '@/components/look';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import {
+  CopyId,
+  CutFrame,
+  CutTag,
+  FileName,
+  Level,
+  Reading,
+  SectionHead,
+  Sticker,
+  ReadTrouble,
+  AgentFace,
+  RouteLink,
+} from '@/components/look';
 import { agentQuery, readAgent } from '@/lib/api/agents';
 import { openRows } from '@/lib/factory';
 import { keyFormQuery } from '@/lib/api/builder';
@@ -35,7 +46,7 @@ import { AgentStatsSection } from '@/components/stats/AgentStats';
 import type { StatsRange } from '@/lib/stats';
 import { ActivityLine, useAgentActivity, WorkingSection } from './AgentActivity';
 import { AgentFile } from './AgentFile';
-import { AgentFace, nodesOf, RouteLink } from './AgentParts';
+import { nodesOf } from './AgentParts';
 import { usePagePlace } from '../nav/useSeat';
 import { workflowLink } from '@/lib/factoryAddress';
 import { readGone } from '@/lib/api/gone';

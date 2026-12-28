@@ -2,7 +2,7 @@
 import { Factory } from 'lucide-react';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { cn } from '@/lib/utils';
-import { RouteLink } from '../agent/AgentParts';
+import { RouteLink } from './RouteLink';
 import { focusRing } from '@/components/ui/ds/utils';
 import { Body } from '@/components/ui/ds';
 

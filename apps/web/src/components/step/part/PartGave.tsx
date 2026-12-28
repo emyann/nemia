@@ -7,8 +7,7 @@ import type { RunDetail, StepView } from '@/lib/runView';
 import { fileKey, stepFilesOf, type PartGave as Gave, type PartSize } from '@/lib/stepPart';
 import { Artifacts, FileChips } from '../../run/Artifacts';
 import { CloseoutDigest } from '../../closeout/CloseoutDigest';
-import { Fold } from './Fold';
-import { FileName } from '@/components/look';
+import { FileName, Fold } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
 
 /** A value on one line: a string as it is, anything else as its JSON. */

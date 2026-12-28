@@ -3,7 +3,7 @@ import { YouAreSet } from '@/components/welcome/YouAreSet';
 import { factoriesQuery } from '@/lib/api/factories';
 import { ensured } from '@/lib/ensured';
 import { milestonesQuery } from '@/lib/api/readiness';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * The welcome's last page, "You are set", at /welcome/next: `welcome_` draws it on its own. Reached by the succeeded hint of a first card's

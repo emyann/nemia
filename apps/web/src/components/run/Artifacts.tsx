@@ -10,8 +10,7 @@ import { type ViewedAt, viewOpened, viewValue } from '../../lib/viewAddress';
 import { Body, Chip as KitChip, Label } from '../ui/ds';
 import { Markdown } from '../markdown/Markdown';
 import { when } from '../step/Facts';
-import { OpenWide } from '../view/OpenWide';
-import { FileLabel, FilesFrame, TextLink } from '@/components/look';
+import { FileLabel, FilesFrame, TextLink, OpenWide } from '@/components/look';
 
 /** The step whose files are drawn, and its run. */
 type Of = { run: string; step: string };

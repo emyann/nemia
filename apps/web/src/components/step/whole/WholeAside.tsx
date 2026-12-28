@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import type { NodeKind } from 'objects';
-import { CutButton, CutFrame, LimitBar, TextLink } from '@/components/look';
+import { CutButton, CutFrame, LimitBar, TextLink, ToChip, type ChipWay } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
 import { durationWords } from '@/lib/duration';
@@ -28,7 +28,6 @@ import { RankWord } from '../../agent/RankWord';
 import { Approved, nextOf } from '../../gate/Gate';
 import { GateAside } from '../../gate/GateAside';
 import { StateTag } from '../part/PartHead';
-import { ToChip, type ChipWay } from './ToChip';
 import { toViewLine } from './ViewLine';
 
 /** Whether the page shows a try before the step's current one, whose memory, effort and filed model the store does not keep apart. */

@@ -7,8 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Reading, TextLink, PendingButton, PendingIconButton } from '@/components/look';
+import { Reading, TextLink, PendingButton, PendingIconButton, ReadTrouble } from '@/components/look';
 import { Body, Button, Menu, Skeleton, TextField, Title } from '@/components/ui/ds';
 import {
   clearInstruction,

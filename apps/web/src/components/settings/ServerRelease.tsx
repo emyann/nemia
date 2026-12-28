@@ -14,10 +14,9 @@ import {
   type UpgradesRead,
   type VersionAnswer,
 } from 'objects';
-import { CutFrame, CutPress, Pending, Reading, ReadingLines, type FrameHue, PendingButton } from '@/components/look';
+import { CutFrame, CutPress, Pending, Reading, ReadingLines, type FrameHue, PendingButton, Instant } from '@/components/look';
 import { FollowedFix } from '@/components/setup/FollowedFix';
 import { ReadinessList } from '@/components/setup/ReadinessList';
-import { Instant } from '@/components/time/Instant';
 import { Button } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { readinessQuery, startFix } from '@/lib/api/readiness';

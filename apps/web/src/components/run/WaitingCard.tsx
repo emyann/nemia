@@ -6,10 +6,9 @@ import { waitActionOf } from '@/lib/waitAction';
 import { waitOf } from '@/lib/runWords';
 import { sentOf } from '@/lib/sent';
 import { ANY_WAIT, OPENS } from '@/lib/words';
-import { SentWord } from '../gate/SentAsk';
 import { WaitAction } from './ApproveModal';
 import { previewBar } from '../step/StepPreview';
-import { CopyId, CutButton, CutFrame, CutTag, Run, TextLink } from '../look';
+import { CopyId, CutButton, CutFrame, CutTag, Run, TextLink, SentWord } from '../look';
 
 /**
  * A run that waits on a person, as a card: the run part at lg (`Run`) — its meta line, its title, its step now and how long it has waited

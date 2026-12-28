@@ -10,14 +10,13 @@ import type { ReactNode } from 'react';
 import { Check, CircleAlert, Clock, type LucideIcon } from 'lucide-react';
 import { actorWords } from 'objects';
 import { Body, Checkbox, Label, Title } from '@/components/ui/ds';
-import { Moving, MovingGroup, TextLink } from '@/components/look';
+import { Moving, MovingGroup, TextLink, Refusal } from '@/components/look';
 import { askStandsOf, waitWords, type AskView } from '../../lib/askStands';
 import { ink } from '../../lib/meaning';
 import { useTick, type Ticked } from '../../lib/useTick';
 import { cn } from '../../lib/utils';
 import type { ViewState } from '../../lib/viewStand';
 import { when } from '../step/Facts';
-import { Refusal } from './Ask';
 
 /** Where a thing to do is ticked: its run, its step and the try the step is on. */
 export type TickAt = Omit<Ticked, 'ask'>;

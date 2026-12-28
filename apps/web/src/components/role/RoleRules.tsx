@@ -1,7 +1,6 @@
 import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader, Tag } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
-import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut } from '@/components/look';
-import { Fold } from '@/components/step/part/Fold';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut, Fold } from '@/components/look';
 import { roleKey, ruleCommandsOf, type HeldRole } from '@/lib/roles';
 
 /** A column's heading, in the look's small caps. */

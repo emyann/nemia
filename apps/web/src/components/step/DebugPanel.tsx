@@ -8,7 +8,7 @@ import { clockWord } from '@/lib/quota';
 import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
 import { MachineCanvas } from './MachineCanvas';
-import { Reading, ReadingLines, Rereading } from '@/components/look';
+import { Reading, ReadingLines, Rereading, ReadTrouble } from '@/components/look';
 import {
   Body,
   Button,
@@ -21,7 +21,6 @@ import {
   Slider,
   Title,
 } from '@/components/ui/ds';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 type Step = StepView;
 

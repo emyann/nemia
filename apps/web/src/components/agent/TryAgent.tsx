@@ -8,15 +8,12 @@ import { useRunRead } from '../../lib/runView';
 import { pace } from '../../lib/feed.ts';
 import { latestTryOf, TRY_FENCE, TRY_TERMS, tryHeld } from '../../lib/agents';
 import { costText } from '../../lib/cost';
-import { AgentRefused, RouteLink } from './AgentParts';
+import { AgentRefused } from './AgentParts';
 import { FileChips } from '../run/Artifacts';
-import { CopyButton } from '../command/CopyButton';
-import { StatusChip } from '../step/StatusChip';
 import { runsMoved } from '@/lib/runWrites';
 import { openRows } from '@/lib/factory';
-import { Reading, ReadingLines, PendingButton } from '@/components/look';
+import { Reading, ReadingLines, PendingButton, RouteLink, CopyButton, StatusChip, ReadTrouble } from '@/components/look';
 import { TextField } from '@/components/ui/ds';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 const code = (text: string) => <code className="font-mono text-body-small break-all">{text}</code>;
 

@@ -5,7 +5,7 @@ import { BuiltinTag } from './BuiltinTag';
 
 /** The tag a factory's list puts on a definition Nemia comes with: linked to the definition's page in the Library. */
 const meta: Meta<typeof BuiltinTag> = {
-  title: 'Store/BuiltinTag',
+  title: 'Look/BuiltinTag',
   component: BuiltinTag,
   args: { kind: 'workflow', name: 'stats-review' },
   render: (args) => (

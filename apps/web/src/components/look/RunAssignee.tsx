@@ -5,7 +5,7 @@ import { assigneeName } from '@/lib/runWords';
 import { timeOfDay } from '@/lib/timeOfDay';
 import { NOW_WORDS } from '@/lib/words';
 import { cn } from '@/components/ui/ds/utils';
-import { Actor } from '../actor/Actor';
+import { Actor } from './Actor';
 import { cutShape } from './cut';
 
 /** The cut of the assignee line's top-right corner, as the hold line's. */

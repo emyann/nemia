@@ -5,14 +5,13 @@
  * and the words of a decline unfold. The pictures never do.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Choice, ChoiceGroup, FilesFrame, RollingCount } from '@/components/look';
+import { Choice, ChoiceGroup, FilesFrame, RollingCount, OpenWide } from '@/components/look';
 import { Body, Button, Disclosure, DisclosurePanel, TextField } from '@/components/ui/ds';
 import { filesShown } from '@/lib/filesShown';
 import { answersStanding, draftOf, type FileAnswers, type FileDraft, fileNext, filesLeft, type OwedFiles, owedFiles } from '@/lib/gateOwed';
 import { useFileRead } from '@/lib/useFileRead';
 import { useViewer } from '@/lib/useViewer';
 import { Markdown } from '../markdown/Markdown';
-import { OpenWide } from '../view/OpenWide';
 import { GateSection } from './GateSection';
 import { OwedRow } from './OwedRow';
 

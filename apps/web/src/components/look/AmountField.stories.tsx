@@ -9,7 +9,7 @@ import { AmountField } from './AmountField';
  * heard (`data-heard`), so a play proves the form hears each keystroke, before the field commits on blur or Enter.
  */
 const meta: Meta<typeof AmountField> = {
-  title: 'Run/AmountField',
+  title: 'Look/AmountField',
   component: AmountField,
   args: { 'aria-label': 'The budget of implement, in dollars', value: 20, kind: 'dollars', className: 'w-36' },
   render: (args) => <Heard {...args} />,

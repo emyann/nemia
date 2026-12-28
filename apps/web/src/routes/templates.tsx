@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { TemplatesPage } from '@/components/library/TemplatesPage';
 import { LibraryReading } from '@/components/library/LibraryReading';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 import { templatesQuery } from '@/lib/api/templates';
 
 /** The Library's Templates, at /templates: the templates Nemia builds in that a factory is made from (`TemplatesPage`). */

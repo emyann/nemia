@@ -4,7 +4,7 @@ import { storeQuery } from '../lib/api/store.ts';
 import { pagePlaceOf } from '../lib/factories';
 import { filterOf } from '../lib/listFilter';
 import { loadWorkflowsIn } from '../lib/placed';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /** The workflows, read on the repository its search names (`?repo=`). */
 export const Route = createFileRoute('/workflows')({

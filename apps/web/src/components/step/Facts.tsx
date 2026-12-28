@@ -12,14 +12,11 @@ import { costText, pastBudget } from '../../lib/cost';
 import { collisionFacts, type GateFact } from '../../lib/gate';
 import { durationWords } from '../../lib/duration';
 import { cn } from '../../lib/utils';
-import { RouteLink } from '../agent/AgentParts';
+import { CopyButton, Facts, Fold, Instant, RouteLink } from '@/components/look';
 import { RankWord } from '../agent/RankWord';
-import { CopyButton } from '../command/CopyButton';
-import { Instant } from '../time/Instant';
 import type { Frozen } from '../../lib/frozen';
 import { focusRing } from '../ui/ds/utils';
 import { CheckOutput, type CheckRead } from './CheckOutput';
-import { Fold } from './part/Fold';
 import { Body, Label } from '@/components/ui/ds';
 
 /** A section's heading, set in the kit's small body role (`<Body size="small" component="h3">`): medium weight, in the full ink. */
@@ -74,22 +71,6 @@ export function TrialMerges({ runId, collisions }: { runId: string; collisions: 
       </Label>
       <FactList runId={runId} facts={collisionFacts(collisions)} label="Merges" />
     </section>
-  );
-}
-
-/** Label and value, one per row. A value that is not set reads as a dash. */
-export function Facts({ rows }: { rows: Array<[label: string, value: ReactNode]> }) {
-  return (
-    <Body size="medium" component="div" className="contents">
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
-        {rows.map(([label, value]) => (
-          <div key={label} data-fact={label} className="contents">
-            <dt className="text-on-surface-variant">{label}</dt>
-            <dd className="min-w-0 break-words">{value ?? '—'}</dd>
-          </div>
-        ))}
-      </dl>
-    </Body>
   );
 }
 

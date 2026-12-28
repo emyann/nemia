@@ -3,7 +3,7 @@ import { WorkflowStepEdit } from '../components/workflow/WorkflowStepEdit';
 import { WorkflowTrail } from '../components/workflow/WorkflowPage';
 import { stepQuery, workflowQuery } from '../lib/api/workflows.ts';
 import { pagePlaceOf } from '../lib/factories';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * The page that edits a workflow's step file, at /workflows/$from/$workflow/$step/edit: `$step_` draws it on its own, as the step's page

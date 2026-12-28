@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { Actor as ActorRead } from 'objects';
 import { container, edged } from '../../lib/meaning';
-import { Actor } from '../actor/Actor';
+import { Actor } from '@/components/look';
 import { Body } from '@/components/ui/ds';
 
 /** What a run waits on other runs for, in the package's words: a start `--after` runs (`waiting`) or a person's hold (`holding`). */

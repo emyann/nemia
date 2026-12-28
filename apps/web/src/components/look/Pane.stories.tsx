@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { Count, Note, Pane } from './Pane';
-import { StepGround } from '../../../../.storybook/fixtures/stepPage';
+import { Count } from '../step/page/Count';
+import { Note, Pane } from './Pane';
+import { StepGround } from '../../../.storybook/fixtures/stepPage';
 
 /** A part of a step's tab: a small heading over one short line and its content. */
 const meta: Meta<typeof Pane> = {
-  title: 'Pages/StepPage/Pane',
+  title: 'Look/Pane',
   component: Pane,
   args: { title: 'Skills', note: "The skills this step's own file adds." },
   render: (args) => (

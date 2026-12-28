@@ -4,7 +4,7 @@
  */
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui/ds';
 import type { StepView } from '@/lib/runView';
-import { Actor } from '../actor/Actor';
+import { Actor } from '@/components/look';
 
 /**
  * The earlier answer of the gate of `step`, that its shown try was asked with.

@@ -3,7 +3,7 @@
  * caller does, where the view is kept beside the address. And the way drawn as a text, the same in both.
  */
 import type { ReactNode } from 'react';
-import { TEXT_LINK, TextLink } from '@/components/look';
+import { TEXT_LINK, TextLink } from './TextLink';
 import { Pressable } from '@/components/ui/ds';
 import { setChip } from '@/lib/chipAddress';
 import { setTry } from '@/lib/tryAddress';

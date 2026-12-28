@@ -31,7 +31,7 @@ const drawn = ({ what, failed }: Args) => (
  * The one line every page says where a read failed, a story a kind: the api's refusal in its words, an answer this board does not read
  * with its message, and nothing having answered, with why and to reload. Each is marked by its kind.
  */
-const meta: Meta<Args> = { title: 'Frame/ReadTrouble', args: { what: 'the agents', failed: 'refused' }, render: drawn };
+const meta: Meta<Args> = { title: 'Look/ReadTrouble', args: { what: 'the agents', failed: 'refused' }, render: drawn };
 export default meta;
 
 type Story = StoryObj<Args>;

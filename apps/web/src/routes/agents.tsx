@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { AgentsPage } from '../components/agent/AgentsPage';
 import { loadAgents } from '@/lib/routeLoads';
 import { filterOf } from '../lib/listFilter';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /** Your agents and the skills an agent can be given. */
 export const Route = createFileRoute('/agents')({

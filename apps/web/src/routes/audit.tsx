@@ -3,9 +3,8 @@ import { useInfiniteQuery, type InfiniteData, type UseInfiniteQueryResult } from
 import type { AuditEventList } from 'objects';
 import { createFileRoute } from '@tanstack/react-router';
 import { Body, Title } from '@/components/ui/ds';
-import { Refusal } from '@/components/gate/Ask';
 import { AuditReading, AuditFeed } from '@/components/audit/AuditFeed';
-import { CutSelect, CutTextField, Rereading } from '@/components/look';
+import { CutSelect, CutTextField, Rereading, Refusal } from '@/components/look';
 import { AUDIT_WINDOWS, auditQuery, type AuditWindow } from '@/lib/api/audit';
 import { readShown } from '@/lib/readShown';
 import { useSettled } from '@/lib/useSettled';

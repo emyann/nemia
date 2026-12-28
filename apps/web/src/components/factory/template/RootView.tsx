@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Template } from 'objects';
 import { Body, Tag, Title } from '@/components/ui/ds';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Pending } from '@/components/look';
+import { Pending, ReadTrouble } from '@/components/look';
 import { type Applied, hireRows, settingReads } from './model';
 import { NodeLink, Section, ViewHead } from './parts';
 import { conditionAmiss } from '@/lib/factories';

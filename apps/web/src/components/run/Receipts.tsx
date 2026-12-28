@@ -9,13 +9,12 @@ import { waitedMs } from '@/lib/factory';
 import { bytesWord } from '@/lib/runFiles';
 import type { RunDetail } from '@/lib/runView';
 import { ENDED, loadedSkillWord } from '@/lib/words';
-import { Checks as TryChecks, code, Facts, pathRow, Read, readRows, specRows, spentRows, when } from '../step/Facts';
+import { Checks as TryChecks, code, pathRow, Read, readRows, specRows, spentRows, when } from '../step/Facts';
 import { Markdown } from '../markdown/Markdown';
-import { TextLink } from '../look';
+import { TextLink, Facts, Actor } from '../look';
 import { useLocation, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { Timeline } from './Timeline';
 import { StartedFrom } from './TryTag';
-import { Actor } from '../actor/Actor';
 import { Body, Label, SideSheet } from '@/components/ui/ds';
 
 /** The receipts, in the page's order. */

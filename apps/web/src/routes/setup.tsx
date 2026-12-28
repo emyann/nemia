@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import type { ReadinessPiece } from 'objects';
-import { CutFrame } from '@/components/look';
+import { CutFrame, ReadTrouble } from '@/components/look';
 import { failedInstallOf, FollowedFix } from '@/components/setup/FollowedFix';
 import { HarnessChecks } from '@/components/setup/HarnessChecks';
 import { HarnessChoice, HarnessSkipped } from '@/components/setup/HarnessChoice';
@@ -16,7 +16,6 @@ import { quotaTitle } from '@/lib/quota';
 import { harnessAsked } from '@/lib/setup';
 import { useHarnessActivation } from '@/lib/useHarnessActivation';
 import { useNow } from '@/lib/useNow';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /** Settings' Setup, at /setup: what the server needs to run its factories. Its loader reads the readiness, and the
  * wall beside it, asked once: where the wall does not read, the readiness still draws the page. */

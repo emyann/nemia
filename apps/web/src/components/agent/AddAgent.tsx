@@ -9,9 +9,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
-import { Refusal } from '@/components/gate/Ask';
-import { CutFrame, CutPress, RadioTile, RadioTileGroup, Reading, ReadingLines } from '@/components/look';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { CutFrame, CutPress, RadioTile, RadioTileGroup, Reading, ReadingLines, Refusal, ReadTrouble } from '@/components/look';
 import { Body, Button, IconButton, Label, ModalDialog, Title } from '@/components/ui/ds';
 import { CUT_MODAL } from '@/lib/classes';
 import { agentAddOfferOf } from '@/lib/agents';

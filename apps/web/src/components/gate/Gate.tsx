@@ -49,7 +49,7 @@ import { GateRole } from './GateRole';
 import { GateSection } from './GateSection';
 import { Body, Label } from '@/components/ui/ds';
 import { Questions } from '@/components/catalog';
-import { Actor } from '../actor/Actor';
+import { Actor } from '@/components/look';
 
 /** A gated step's gate, as its object's status holds it. */
 type StepGate = NonNullable<StepView['gate']>;

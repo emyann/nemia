@@ -9,7 +9,7 @@ import { StepWritten } from '../step/StepParts';
 import { StepAgentTab } from '../step/page/StepAgentTab';
 import { StepHead } from '../step/page/StepHead';
 import { StepOverview } from '../step/page/StepOverview';
-import { Count } from '../step/page/Pane';
+import { Count } from '../step/page/Count';
 import { StepMcp, StepSkills } from '../step/page/StepOwn';
 import { StepTools } from '../step/page/StepTools';
 import { WorkflowTrail } from './WorkflowPage';

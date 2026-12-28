@@ -15,7 +15,7 @@ import { refusal } from '../.storybook/fixtures/refusal';
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { actorWords } = await import('objects');
-const { Actor } = await import('../src/components/actor/Actor.tsx');
+const { Actor } = await import('../src/components/look/Actor.tsx');
 const { Approved } = await import('../src/components/gate/Gate.tsx');
 const { PartSaid } = await import('../src/components/step/part/PartSaid.tsx');
 const { RunWait } = await import('../src/components/run/RunWait.tsx');

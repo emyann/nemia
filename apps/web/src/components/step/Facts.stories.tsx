@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import type { StepFiledView, StepSpecView } from '@/lib/api/judged';
-import { Facts, specRows } from './Facts';
+import { specRows } from './Facts';
+import { Facts } from '@/components/look';
 import { scaled } from '../../../.storybook/scales';
 
 /**

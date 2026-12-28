@@ -1,36 +1,18 @@
-import { Blobatar } from '@blobatar/react';
-import { useGaze } from '@blobatar/react/gaze';
-import type { Expression } from 'blobatar';
 import type { ReactNode } from 'react';
 import { sourceOf, type AgentSkill, type GivenSkill, type SkillSource } from '../../lib/api/library.ts';
 import { type AgentFill, type AgentListing, type AgentUser } from '../../lib/api/agents.ts';
 import { type PagePlace } from '../../lib/api/workflows.ts';
 import { costWords, SOURCE_BADGES } from '../../lib/skills';
 import { cn } from '../../lib/utils';
-import { personOf } from '../../lib/agentName';
 import { linkOptions } from '@tanstack/react-router';
-import { routeLink } from '../nav/routeLink';
 import { factoryLevel, Trail } from '../nav/Trail';
 import { usePagePlace } from '../nav/useSeat';
 import { definitionLink, workflowLink } from '../../lib/factoryAddress';
 import { container, hairline } from '../../lib/meaning';
-import { Body, composeTailwindRenderProps, Link, type LinkProps } from '../ui/ds';
-
-/**
- * A link to a route, as the kit draws one (`routeLink`), in the colour of the text around it: what the Agents pages link a node and an
- * agent with.
- */
-export const RouteLink = routeLink(InheritedLink);
+import { AgentFace, RouteLink } from '@/components/look';
+import { Body } from '../ui/ds';
 
 const LINK = 'underline decoration-outline hover:decoration-on-surface';
-
-/**
- * The kit's link in the colour of the text around it, and with no underline unless the caller's classes give one: the board's route
- * links are pills, rows and words alike, and each says its own underline, as the bare link they were drawn with did.
- */
-function InheritedLink({ className, ...props }: LinkProps) {
-  return <Link color="inherit" {...props} className={composeTailwindRenderProps(className, 'no-underline')} />;
-}
 
 /** The word for each origin an agent is read from. */
 const AGENT_FROM: Readonly<Record<AgentListing['from'], string>> = {
@@ -180,59 +162,6 @@ function CompactSkill({ skill }: { skill: AgentSkill }) {
         {skill.description}
       </Body>
     </Body>
-  );
-}
-
-const FACE = 'shrink-0 rounded-full bg-surface-container-highest';
-
-const PLATE = 'shrink-0 dark:[&>path]:opacity-25';
-
-type FaceProps = { name: string; size: number; follows?: boolean; plate?: boolean; expression?: Expression; className?: string };
-
-/**
- * An agent's face: a Blobatar drawn from its name, so the same agent has the same face wherever it shows, and no two names share one by
- * design. Named as a person is, for a screen reader: by its label, so the name is no text of the line it stands in and no tooltip, or with
- * `follows` by its title. `size` in pixels. It is an inline drawing alive at all times — it breathes, bobs, blinks and glances with nothing
- * hovering it — and with `follows` its eyes also turn toward the pointer; still where the person asked for reduced motion, and with no eyes
- * following where there is no fine pointer. It stands on a grey round, or with `plate` on Blobatar's own backdrop, in its face's colours,
- * dimmed in the dark theme. With `expression` it wears that pose of the library's, still breathing under it.
- */
-export function AgentFace({ name, size, follows, plate, expression, className }: FaceProps) {
-  if (follows) return <FollowingFace name={name} size={size} plate={plate} expression={expression} className={className} />;
-  return (
-    <Blobatar
-      animate="always"
-      name={name}
-      size={size}
-      expression={expression}
-      background={plate ? 'squircle' : false}
-      role="img"
-      aria-label={personOf(name)}
-      aria-hidden={false}
-      data-agent-face={name}
-      className={cn(plate ? PLATE : FACE, className)}
-    />
-  );
-}
-
-/**
- * An agent's face, alive at all times, whose eyes follow the pointer: Blobatar's gaze driver on its drawing, three units of a hundred at
- * most.
- */
-function FollowingFace({ name, size, plate, expression, className }: Omit<FaceProps, 'follows'>) {
-  const { ref } = useGaze({ travel: 3, lookAt: 'pointer' });
-  return (
-    <Blobatar
-      ref={ref}
-      animate="always"
-      name={name}
-      size={size}
-      expression={expression}
-      background={plate ? 'squircle' : false}
-      title={personOf(name)}
-      data-agent-face={name}
-      className={cn(plate ? PLATE : FACE, className)}
-    />
   );
 }
 

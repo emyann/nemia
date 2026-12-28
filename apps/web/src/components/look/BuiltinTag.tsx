@@ -3,7 +3,7 @@ import { Body } from '@/components/ui/ds';
 import { focusRing } from '@/components/ui/ds/utils';
 import { cn } from '@/lib/utils';
 import { definitionLink, workflowLink } from '@/lib/factoryAddress';
-import { RouteLink } from '../agent/AgentParts';
+import { RouteLink } from './RouteLink';
 
 /** What a builtin tag links to: a kind of definition Nemia comes with, and its name. */
 type Builtin = { kind: 'workflow' | 'agent' | 'skill'; name: string };

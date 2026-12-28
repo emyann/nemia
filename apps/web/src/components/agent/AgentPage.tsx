@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Button, Title } from '@/components/ui/ds';
 import { AgentFile } from './AgentFile';
 import { AgentForm, GeneratedCard } from './AgentForm';
-import { DefinitionTrail, AgentFace, AgentRefused, FromBadge, GivenSkills, UsedBy } from './AgentParts';
+import { DefinitionTrail, AgentRefused, FromBadge, GivenSkills, UsedBy } from './AgentParts';
 import { personOf } from '@/lib/agentName';
 import { CustomInstructions } from '../step/CustomInstructions';
 import { TryAgent, TryYours } from './TryAgent';
@@ -15,7 +15,7 @@ import { formKeyOf, keptAfterCopy, keptAfterSave, settleSave, type KeptForm } fr
 import { invalidateAgents } from '@/lib/agentWrites';
 import type { PagePlace } from '@/lib/api/workflows';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
-import { PendingButton } from '@/components/look';
+import { PendingButton, AgentFace } from '@/components/look';
 
 const code = (text: string) => <code className="font-mono text-body-small wrap-anywhere">{text}</code>;
 

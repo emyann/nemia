@@ -3,7 +3,7 @@ import { DefinitionTrail } from '../components/agent/AgentParts';
 import { AgentPage } from '../components/agent/AgentPage';
 import { loadAgent } from '@/lib/routeLoads';
 import { pagePlaceOf } from '../lib/factories';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * The page of an agent, at /agents/$from/$agent: `agents_` draws it on its own, not inside the Agents page, which has no outlet for it. A

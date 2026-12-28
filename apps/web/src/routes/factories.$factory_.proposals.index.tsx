@@ -5,7 +5,7 @@ import { factoriesQuery } from '@/lib/api/factories';
 import { ensured } from '@/lib/ensured';
 import { proposalsQuery } from '@/lib/api/proposals';
 import { proposalsSearch } from '@/lib/proposals';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * A factory's proposals, at /factories/$factory/proposals: a place of its pane, named in the page's head, its filter's choices

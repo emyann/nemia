@@ -7,13 +7,12 @@ import { useNavigate } from '@tanstack/react-router';
 import { X } from 'lucide-react';
 import { CARD_FILES_MOST } from 'objects';
 import { Body, Checkbox, IconButton, SideSheet } from '@/components/ui/ds';
-import { CutComboBox, CutPress, CutSelect, CutTextArea, CutTextField } from '@/components/look';
+import { CutComboBox, CutPress, CutSelect, CutTextArea, CutTextField, ReadTrouble } from '@/components/look';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { fileCard, inboxPageQuery, queueCard } from '@/lib/api/inbox';
 import { cardFiling, factoriesOffered, factoryPreset, labelsMissingSaid } from '@/lib/inbox';
 import { inputsAdded } from '@/lib/startInputs';
 import { sayWritten } from '@/lib/written';
-import { ReadTrouble } from '../frame/ReadTrouble';
 import { StartInputs } from '../run/StartInputs';
 import { useCardsFound } from './useCardsFound';
 

@@ -3,7 +3,7 @@ import { expect } from 'storybook/test';
 import { NOW } from '../../../../.storybook/fixtures/steps';
 import type { PAGES } from '../../../../.storybook/fixtures/stepWhole';
 import { Region, stepAt } from '../../../../.storybook/stepWhole';
-import { linksOf } from './ToChip';
+import { linksOf } from '@/components/look';
 import { WholeAside } from './WholeAside';
 
 /** What a story draws: the place the step stands in, and the width of the region. */

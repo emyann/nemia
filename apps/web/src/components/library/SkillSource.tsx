@@ -6,13 +6,22 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { CatalogTrust, SkillInstallPlan } from 'objects';
 import type { CatalogChoice } from '../../../contracts/library-skill.contract';
-import { CopyId, CutSelect, CutTextField, PendingButton, PendingLine, RadioTile, RadioTileGroup, TextLink } from '@/components/look';
-import { Refusal } from '@/components/gate/Ask';
+import {
+  CopyId,
+  CutSelect,
+  CutTextField,
+  PendingButton,
+  PendingLine,
+  RadioTile,
+  RadioTileGroup,
+  TextLink,
+  Refusal,
+  TrustTag,
+} from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
 import type { InstallSource } from '@/lib/api/skills';
 import { definitionLink } from '@/lib/factoryAddress';
 import { catalogSkillOfferOf } from '@/lib/skills';
-import { TrustTag } from './TrustTag';
 
 /** A catalog the box offers, with the items it holds as the box reads them. */
 export type CatalogOption = {

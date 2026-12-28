@@ -10,8 +10,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Reading, ReadingLines, TextLink, PendingButton } from '@/components/look';
+import { Reading, ReadingLines, TextLink, PendingButton, ReadTrouble } from '@/components/look';
 import { Body, SideSheet, Tag, Title } from '@/components/ui/ds';
 import { invalidateSkills } from '@/lib/agentWrites';
 import { proposalsKey } from '@/lib/api/proposals';

@@ -12,8 +12,7 @@
  */
 import { useState } from 'react';
 import { CheckIcon } from 'lucide-react';
-import { Refusal } from '@/components/gate/Ask';
-import { PendingButton } from '@/components/look';
+import { PendingButton, Refusal } from '@/components/look';
 import { Button, Radio, RadioGroup, TextField } from '@/components/ui/ds';
 import type { AskPick, AskQuestion } from '@/lib/api/chat';
 import { askAnswered, askLeft, askState, type ChatAsk as Ask } from '@/lib/chatFollowing';

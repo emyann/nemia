@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { CatalogPage } from '@/components/library/CatalogPage';
 import { LibraryReading } from '@/components/library/LibraryReading';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 import { catalogQuery } from '@/lib/api/catalogs';
 
 /** One catalog, at /catalogs/$catalog: its source, its items and its trust label (`CatalogPage`). */

@@ -1,19 +1,17 @@
 import { useState } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { CatalogItem, CatalogTrust } from 'objects';
-import { CutFrame, CutPress, Glyph, TextLink, type GlyphName } from '@/components/look';
+import { CutFrame, CutPress, Glyph, TextLink, type GlyphName, ListFilter, NothingMatches, TrustTag } from '@/components/look';
 import { Body, Button, Chip, ChipGroup, Tag } from '@/components/ui/ds';
 import { catalogsQuery } from '@/lib/api/catalogs';
 import { libraryQuery, type LibraryItem, type LibraryKind } from '@/lib/api/storeLibrary';
 import { definitionLink, workflowLink } from '@/lib/factoryAddress';
 import { matches, useFilterText } from '@/lib/listFilter';
 import { store } from '@/lib/stored';
-import { ListFilter, NothingMatches } from '../filter/ListFilter';
 import { AddLibrarySkill } from './AddLibrarySkill';
 import { CatalogAddSheet } from './CatalogAddSheet';
 import { HarnessImport } from './HarnessImport';
 import { keptLayout, LayoutChoice, type Layout } from './LayoutChoice';
-import { TrustTag } from './TrustTag';
 
 /** The kinds of block the tab filters by, in the order they are listed. */
 export const BLOCK_KINDS = ['workflow', 'agent', 'skill', 'mcp'] as const;

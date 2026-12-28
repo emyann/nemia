@@ -17,8 +17,7 @@ import { GateRole } from './GateRole';
 import { GateSection } from './GateSection';
 import { GateWord } from './GateWord';
 import { Body } from '@/components/ui/ds';
-import { RollingCount } from '@/components/look';
-import { ToChip, type ChipWay } from '../step/whole/ToChip';
+import { RollingCount, ToChip, type ChipWay } from '@/components/look';
 
 /**
  * Why Approve waits, a line each: the files left or not read, the questions not answered, the caps with no amount, and the changes that

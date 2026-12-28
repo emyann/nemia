@@ -1,4 +1,4 @@
-import { Button, SearchBar } from '@/components/ui/ds';
+import { Body, Button, SearchBar } from '@/components/ui/ds';
 
 /**
  * The filter over a whole list: the kit's search bar, named by its hint (`label`, "Filter workflows"), holding `text` and handing each
@@ -15,9 +15,9 @@ export function ListFilter({ label, text, onText }: { label: string; text: strin
 export function NothingMatches({ text, onClear }: { text: string; onClear: () => void }) {
   return (
     <div data-nothing-matches className="flex flex-wrap items-center gap-3">
-      <p className="text-body-medium text-on-surface-variant">
+      <Body size="medium" colorRole="on-surface-variant">
         Nothing matches <span className="font-mono text-on-surface">{text.trim()}</span>.
-      </p>
+      </Body>
       <Button variant="outlined" onPress={onClear}>
         Clear the filter
       </Button>

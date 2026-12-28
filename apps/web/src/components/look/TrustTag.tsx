@@ -1,5 +1,5 @@
 import type { CatalogTrust } from 'objects';
-import { RankTag } from '@/components/look';
+import { RankTag } from './RankTag';
 import { rankOn } from '@/lib/rank';
 
 /** What a trust label means, on hover: it is the person's word, and an install is the same at every level. */

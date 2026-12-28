@@ -12,7 +12,7 @@ import { startedCard } from '../lib/inbox';
 import type { Hue } from '../lib/meaning';
 import { dollars } from '../lib/money';
 import { ensured } from '../lib/ensured';
-import { FrameGrid } from '../components/frame/FrameGrid';
+import { FrameGrid } from '@/components/look';
 
 /** A bucket a run of the label page is counted in, by its phase and whether it waits on a person. */
 type Bucket = 'waiting' | 'running' | 'needs a person' | 'succeeded' | 'failed' | 'stopped';

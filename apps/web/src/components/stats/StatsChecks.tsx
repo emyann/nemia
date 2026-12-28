@@ -1,7 +1,17 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useAskNemia } from '@/components/frame/HerSheet';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, CutPress, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, RangeBar, Reading, Sticker, Rereading } from '@/components/look';
+import {
+  CutFrame,
+  CutPress,
+  FRAMED_BOX,
+  FRAMED_ROW,
+  FRAMED_TABLE,
+  RangeBar,
+  Reading,
+  Sticker,
+  Rereading,
+  ReadTrouble,
+} from '@/components/look';
 import { Body, Cell, Column, Headline, Label, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { durationWords } from '@/lib/duration';

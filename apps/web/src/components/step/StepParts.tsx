@@ -3,13 +3,12 @@
  */
 import { Body } from '@/components/ui/ds';
 import { NODE_KINDS, type StepOutputServed } from 'objects';
-import { FileView, MarkOutline } from '@/components/look';
+import { FileView, MarkOutline, RouteLink } from '@/components/look';
 import { stepFileKeys } from '../../lib/fileKeys.ts';
 import type { PagePlace, WorkflowStepPage } from '../../lib/api/workflows.ts';
 import type { WorkflowPageAddress } from '../../lib/api/address.ts';
 import { placeOfAddress } from '../../lib/factories';
 import { workflowLink } from '../../lib/factoryAddress';
-import { RouteLink } from '../agent/AgentParts';
 import { Markdown } from '../markdown/Markdown';
 import { SignsOffWith } from './SignsOffWith';
 

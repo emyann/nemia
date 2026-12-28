@@ -10,12 +10,12 @@ import { askedSaid, type Answer } from '../../lib/asks';
 import { OFFERS } from '../../lib/words';
 import { answersFrom, recommendedDraft, recommendedOf, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
 import { formContextOf } from '../../lib/viewContext';
-import { ANSWER_MODES, type AnswerMode, MODES, Refusal, useAsk } from './Ask';
+import { ANSWER_MODES, type AnswerMode, MODES, useAsk } from './Ask';
 import { Markdown } from '../markdown/Markdown';
 import type { Frozen } from '../../lib/frozen';
 import { Body, Button, Radio, RadioGroup, TextField } from '@/components/ui/ds';
 import { Questions } from '@/components/catalog';
-import { PendingButton } from '@/components/look';
+import { PendingButton, Refusal } from '@/components/look';
 
 /**
  * A question a step asks, as its agent wrote it, in a box that scrolls once it is long: under `asks:`, which the CLI's `decide` puts before

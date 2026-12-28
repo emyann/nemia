@@ -6,11 +6,10 @@ import { useRunNamespace } from '@/lib/runNamespace';
 import { titleOf } from '../../lib/factory';
 import { holdCandidates } from '../../lib/hold.ts';
 import { usePickerRuns } from '../../lib/pickerRuns.ts';
-import { Refusal } from '../gate/Ask';
 import { ShowOlder } from '../agent/ContextPicker';
 import { runsMoved } from '@/lib/runWrites';
 import { sayWritten } from '@/lib/written';
-import { Reading, CutPress } from '@/components/look';
+import { Reading, CutPress, Refusal } from '@/components/look';
 import { Button, Checkbox, CheckboxGroup, Skeleton, TextField, Title } from '@/components/ui/ds';
 
 /**

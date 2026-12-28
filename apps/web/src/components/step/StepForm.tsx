@@ -16,7 +16,7 @@ import {
 } from '../../lib/builder';
 import { Button, Checkbox, Select, SelectItem, TextField } from '@/components/ui/ds';
 import { Markdown } from '../markdown/Markdown';
-import { AmountField } from '../field/AmountField';
+import { AmountField } from '@/components/look';
 import { AgentLayers, PolicyLayer } from './StepLayers';
 import { SkillPicker } from '../agent/SkillPicker';
 

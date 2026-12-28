@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
 import { Dialog, IconButton, Modal, Title } from '@/components/ui/ds';
-import { CutFrame, CutPress, type FrameHue } from '@/components/look';
+import { CutFrame, CutPress, type FrameHue, Unread } from '@/components/look';
 import { agentsQuery } from '@/lib/api/agents';
 import { CUT_MODAL, CUT_PANEL } from '@/lib/classes';
 import { gateOfStep } from '@/lib/gate';
@@ -12,7 +12,6 @@ import type { WaitAction as Action } from '../../../contracts/wait-action.contra
 import { Answered } from '../gate/Ask';
 import { Gate } from '../gate/Gate';
 import { StepPart } from '../step/part/StepPart';
-import { Unread } from '../step/StepBar';
 
 /** How wide a gate's sheet is, read or not: the kit measures where the panel grows from on its first frame. */
 const GATE_WIDE = 'w-[min(46rem,calc(100vw-2rem))]';

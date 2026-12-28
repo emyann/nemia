@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { CutPress } from '@/components/look';
+import { CutPress, type ChipPress } from '@/components/look';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
 import { stepFieldLink } from '@/lib/factoryAddress';
 import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
 import { setTry } from '@/lib/tryAddress';
 import { GateHeld } from '../gate/GateHeld';
 import { AsksBand } from './whole/AsksBand';
-import type { ChipPress } from './whole/ToChip';
 import { useWhole } from './whole/useWhole';
 import { WholeAside } from './whole/WholeAside';
 import { WholeMain } from './whole/WholeMain';

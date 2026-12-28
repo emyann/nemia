@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { FirstCard } from '@/components/welcome/FirstCard';
 import { factoriesQuery } from '@/lib/api/factories';
 import { ensured } from '@/lib/ensured';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * The welcome's first card, at /welcome/card: `welcome_` draws it on its own, not inside the welcome. Reached by the volume step's Next;

@@ -5,8 +5,7 @@
  */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Reading, ReadingLines, TextLink, PendingButton } from '@/components/look';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { Reading, ReadingLines, TextLink, PendingButton, ReadTrouble } from '@/components/look';
 import { Body, Card, CardContent, Label, Select, SelectItem, Tag, Title } from '@/components/ui/ds';
 import type { TurnOnRole } from '../../../contracts/nemia-turn-on.contract.ts';
 import { factoryInstructionQuery } from '@/lib/api/factories';

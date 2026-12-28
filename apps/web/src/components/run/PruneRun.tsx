@@ -6,10 +6,9 @@ import { runNamespace } from '@/lib/runNamespace';
 import { decidableRun, decisionStamp } from '../../lib/decide';
 import { awaitingOf, firstChoice, pruneOffer, pruneQuestion, type PruneChoice, type PruneOffer } from '../../lib/prune.ts';
 import { cn } from '../../lib/utils';
-import { Refusal } from '../gate/Ask';
 import { runsMoved } from '@/lib/runWrites';
 import { sayWritten } from '@/lib/written';
-import { PendingButton, PendingLine } from '@/components/look';
+import { PendingButton, PendingLine, Refusal } from '@/components/look';
 import { Button, Radio, RadioGroup, Title } from '@/components/ui/ds';
 import { CHOICE } from '@/lib/classes';
 

@@ -2,13 +2,12 @@ import type { ReactNode } from 'react';
 import type { OutputDeclarer, StepOutputServed } from 'objects';
 import { Body, Title } from '@/components/ui/ds';
 import { focusRing } from '../ui/ds/utils';
-import { Glyph } from '@/components/look';
+import { Glyph, RouteLink } from '@/components/look';
 import type { ListedStep } from '@/lib/api/workflows';
 import type { PagePlace } from '@/lib/api/workflows';
 import { workflowLink } from '@/lib/factoryAddress';
 import { signsOffRows } from '@/lib/signsOff';
 import { cn } from '@/lib/utils';
-import { RouteLink } from '../agent/AgentParts';
 import { RankWord } from '../agent/RankWord';
 
 const LINK = cn('underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());

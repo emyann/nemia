@@ -14,11 +14,10 @@
 import { useState } from 'react';
 import { CheckIcon } from 'lucide-react';
 import { Body, Checkbox, Radio, RadioGroup } from '@/components/ui/ds';
-import { CutBubble, CutTag, TEXT_LINK, Pending, PendingButton } from '@/components/look';
+import { CutBubble, CutTag, TEXT_LINK, Pending, PendingButton, Refusal } from '@/components/look';
 import { container } from '@/lib/meaning';
 import { askAnswered, askState, linksOf, type ChatAsk as Ask } from '@/lib/chatFollowing';
 import type { ChatAnswering } from '@/lib/useNemiaChat';
-import { Refusal } from '@/components/gate/Ask';
 import type { AskPick, AskQuestion, PermissionFacts } from '@/lib/api/chat';
 import { timeOfDay } from '@/lib/timeOfDay';
 import { ASKING } from '@/lib/words';

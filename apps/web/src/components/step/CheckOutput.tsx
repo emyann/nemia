@@ -8,11 +8,10 @@ import { useQuery } from '@tanstack/react-query';
 import type { CheckOutput as Printed, OutputStream } from 'objects';
 import { steps } from '@/lib/api/objects';
 import { PATH_POLL_MS } from '@/lib/lifecyclePath';
-import { Choice, ChoiceGroup, Reading, ReadingLines, Rereading } from '@/components/look';
+import { Choice, ChoiceGroup, Reading, ReadingLines, Rereading, ReadTrouble } from '@/components/look';
 import { Body, Button, SearchBar } from '@/components/ui/ds';
 import { focusRing } from '@/components/ui/ds/utils';
 import { cn } from '@/lib/utils';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /** How many lines a page of the reader holds. */
 const PAGE = 200;

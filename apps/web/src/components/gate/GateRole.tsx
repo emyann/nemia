@@ -6,8 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type RefObject, useRef, useState } from 'react';
 import { type BindWay, type RoleSubject } from 'objects';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutComboBox, CutPress, Glyph, Moving, MovingGroup, PendingButton, TextLink } from '@/components/look';
+import { CutComboBox, CutPress, Glyph, Moving, MovingGroup, PendingButton, TextLink, ReadTrouble, Refusal } from '@/components/look';
 import { subjectWords } from '@/components/role/RoleBindings';
 import { Body, Button, GrowSurface, GrowTrigger } from '@/components/ui/ds';
 import { ReadRefusal, WriteRefusal } from '@/lib/api/read';
@@ -19,7 +18,6 @@ import { mayAnswer } from '@/lib/gateOwed';
 import { runsMoved } from '@/lib/runWrites';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { cn } from '@/lib/utils';
-import { Refusal } from './Ask';
 
 /** The role a gate names, with its holders where the read carries them. */
 type NamedRole = NonNullable<NonNullable<StepView['gate']>['role']>;

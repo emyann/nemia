@@ -5,10 +5,10 @@ import type { PagePlace, WorkflowStepPage } from '@/lib/api/workflows';
 import { workflowLink } from '@/lib/factoryAddress';
 import { focusRing } from '../../ui/ds/utils';
 import { cn } from '@/lib/utils';
-import { AgentLink, RouteLink } from '../../agent/AgentParts';
+import { AgentLink } from '../../agent/AgentParts';
+import { RouteLink, Pane } from '@/components/look';
 import { StepHire } from '../StepHire';
 import { LayerRead } from './LayerRead';
-import { Pane } from './Pane';
 import { ServerList, SkillList } from './StepOwn';
 import { RuleSections } from './StepTools';
 

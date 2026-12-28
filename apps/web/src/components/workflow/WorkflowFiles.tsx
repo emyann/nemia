@@ -3,8 +3,19 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { NODE_KINDS } from 'objects';
 import { Body } from '@/components/ui/ds';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { FileTree, FileView, Glyph, GraphMark, MarkOutline, pressStep, Reading, ReadingLines, type FileTreeRow } from '@/components/look';
+import {
+  FileTree,
+  FileView,
+  Glyph,
+  GraphMark,
+  MarkOutline,
+  pressStep,
+  Reading,
+  ReadingLines,
+  type FileTreeRow,
+  ReadTrouble,
+  RouteLink,
+} from '@/components/look';
 import { agentQuery } from '@/lib/api/agents';
 import { keyFormQuery } from '@/lib/api/builder';
 import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
@@ -14,7 +25,6 @@ import { agentFileKeys, pageFileKeys, stepFileKeys } from '@/lib/fileKeys';
 import { gatesOf } from '@/lib/stepTags';
 import { nodeUsesOf, openedFile, workflowFilesTree } from '@/lib/workflowFiles';
 import type { FileAsked, FileRow } from '../../../contracts/workflow-files.contract.ts';
-import { RouteLink } from '../agent/AgentParts';
 import { Markdown } from '../markdown/Markdown';
 import { InThisFactory, SignsOffWith, type Folder } from '../step/SignsOffWith';
 

@@ -6,8 +6,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { Body, Label } from '@/components/ui/ds';
-import { CutFrame, Plate, Reading, ReadingLines } from '@/components/look';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { CutFrame, Plate, Reading, ReadingLines, ReadTrouble } from '@/components/look';
 import { factoryPermissionsQuery, type FactoryPermissions } from '@/lib/api/factories';
 
 type Source = FactoryPermissions['sources'][number];

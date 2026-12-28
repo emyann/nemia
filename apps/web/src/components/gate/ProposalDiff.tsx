@@ -9,8 +9,7 @@
  */
 import { useState } from 'react';
 import type { Proposal, ProposalChange } from 'objects';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, DiffCount, Reading, ReadingLines, WidensMark } from '@/components/look';
+import { CutFrame, DiffCount, Reading, ReadingLines, WidensMark, ReadTrouble } from '@/components/look';
 import { Body, Button, Label } from '@/components/ui/ds';
 import { staleAtDiffs } from '@/lib/proposalStatus';
 import type { ProposalFields } from '@/lib/useProposalFields';

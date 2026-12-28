@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { AgentLink, RouteLink } from '../agent/AgentParts';
+import { AgentLink } from '../agent/AgentParts';
 import { RankWord } from '../agent/RankWord';
-import { Glyph, MarkOutline, TextLink } from '@/components/look';
+import { Glyph, MarkOutline, TextLink, RouteLink } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
 import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
 import { workflowLink } from '@/lib/factoryAddress';

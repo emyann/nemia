@@ -1,6 +1,5 @@
 import type { StatsOverview as OverviewRead } from 'objects';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CompareBars, CutFrame, Reading, SplitBar, Rereading } from '@/components/look';
+import { CompareBars, CutFrame, Reading, SplitBar, Rereading, ReadTrouble } from '@/components/look';
 import { Body, Headline, Label, Skeleton } from '@/components/ui/ds';
 import { dollars } from '@/lib/money';
 import { BLOCKED_MEANS, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';

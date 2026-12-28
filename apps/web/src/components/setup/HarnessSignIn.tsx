@@ -11,8 +11,7 @@ import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { HarnessSignIn as HarnessSignInState } from 'objects';
 import { Body, TextField } from '@/components/ui/ds';
-import { CutPress, TEXT_LINK, PendingButton } from '@/components/look';
-import { Instant } from '../time/Instant';
+import { CutPress, TEXT_LINK, PendingButton, Instant } from '@/components/look';
 import {
   cancelHarnessSignIn,
   harnessSignInQuery,

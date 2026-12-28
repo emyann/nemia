@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
-import type { PageSpan } from './components/frame/FrameGrid';
+import type { PageSpan } from '@/components/look';
 import { TokenPage } from './components/frame/TokenPage';
 import { tokenAsked } from './lib/api/read';
 import { claimLinkOnLoad } from './lib/linkClaim';

@@ -7,7 +7,7 @@ import { readinessQuery } from '@/lib/api/readiness';
 import { openRunsQuery } from '@/lib/api/runs';
 import { ensured } from '@/lib/ensured';
 import { useHomeEntry } from '@/lib/useHomeEntry';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /** Home, inert until the readiness read says whether a fresh store goes on to the welcome (`useHomeEntry`). */
 function Home() {

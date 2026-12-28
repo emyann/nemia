@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { StatsFactories } from 'objects';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, Reading, Rereading, TextLink } from '@/components/look';
+import { CutFrame, Reading, Rereading, TextLink, ReadTrouble } from '@/components/look';
 import { Body, Headline, Label, Skeleton } from '@/components/ui/ds';
 import { quotaQuery } from '@/lib/api/quota';
 import { durationWords } from '@/lib/duration';

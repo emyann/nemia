@@ -2,14 +2,11 @@ import { useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CATALOG_SHAPE_WORDS, type Catalog } from 'objects';
-import { CutFrame, Glyph, PendingButton, TextLink } from '@/components/look';
-import { Refusal } from '@/components/gate/Ask';
+import { CutFrame, Glyph, PendingButton, TextLink, Refusal, Instant, TrustTag } from '@/components/look';
 import { Body, Button, GrowSurface, type GrowSurfacePlacement, GrowTrigger } from '@/components/ui/ds';
 import { catalogQuery, CATALOGS_KEY, catalogsQuery, removeCatalog, updateCatalog } from '@/lib/api/catalogs';
 import { countsLine, staysLine } from '@/lib/catalogWords';
 import { cn } from '@/lib/utils';
-import { Instant } from '@/components/time/Instant';
-import { TrustTag } from './TrustTag';
 
 /** Which way the question grows out of Remove, whose edge it keeps: up from a card's foot, down from a page's head. */
 const GROWS = { up: 'top end', down: 'bottom start' } as const satisfies Record<string, GrowSurfacePlacement>;

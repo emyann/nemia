@@ -3,7 +3,7 @@ import type { RunView } from '@/lib/api/judged';
 import { container } from '@/lib/meaning';
 import { NOW_WORDS } from '@/lib/words';
 import { cn } from '@/components/ui/ds/utils';
-import { Actor } from '../actor/Actor';
+import { Actor } from './Actor';
 import { cutShape } from './cut';
 
 /** The cut of the hold line's top-right corner, as a tag's. */

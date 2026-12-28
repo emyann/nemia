@@ -33,7 +33,7 @@ import {
 
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
-const { RunGone } = await import('../src/components/run/RunGone.tsx');
+const { RunGone } = await import('../src/components/look/RunGone.tsx');
 const { KindsBehind } = await import('../src/components/run/KindsBehind.tsx');
 const { RunClock: RunClockCell, RunCost: RunCostCell } = await import('../src/components/look/RunFigures.tsx');
 const { BreakdownRows } = await import('../src/components/look/Breakdown.tsx');

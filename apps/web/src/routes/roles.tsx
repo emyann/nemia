@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 import { RolesPage } from '@/components/role/RolesPage';
 import { clusterRoleBindingsQuery, clusterRolesQuery, ungrantedQuery } from '@/lib/api/roles';
 

@@ -3,7 +3,7 @@ import type { WorkflowStepPage } from 'objects';
 import type { PagePlace } from '@/lib/api/workflows';
 import { SOURCE_BADGES } from '@/lib/skills';
 import { SkillLink } from '../../agent/AgentParts';
-import { Note, Pane } from './Pane';
+import { Note, Pane } from '@/components/look';
 
 /** One skill as a step's page serves it, with where it is found. */
 type FoundSkill = WorkflowStepPage['shares']['step']['skills'][number];

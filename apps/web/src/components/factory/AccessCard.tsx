@@ -7,9 +7,19 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
-import { Refusal } from '@/components/gate/Ask';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, CutPress, PendingLine, RadioTile, RadioTileGroup, RankTag, Reading, ReadingLines, TextLink } from '@/components/look';
+import {
+  CutFrame,
+  CutPress,
+  PendingLine,
+  RadioTile,
+  RadioTileGroup,
+  RankTag,
+  Reading,
+  ReadingLines,
+  TextLink,
+  Refusal,
+  ReadTrouble,
+} from '@/components/look';
 import { Body, Button, Card, CardContent, IconButton, ModalDialog, Title } from '@/components/ui/ds';
 import { setAccess, type Factory } from '@/lib/api/factories';
 import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQuery } from '@/lib/api/roles';

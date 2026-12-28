@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
-import { settled } from '../../../../.storybook/play';
-import { stepAt } from '../../../../.storybook/stepWhole';
+import { settled } from '../../../.storybook/play';
+import { stepAt } from '../../../.storybook/stepWhole';
 import { Body } from '@/components/ui/ds';
 import { linksOf, ToChip, type ChipWay } from './ToChip';
 
@@ -10,7 +10,7 @@ const show = fn();
 
 /** The way to one view of a step, as a text. */
 const meta: Meta<{ way: ChipWay }> = {
-  title: 'Run/StepToChip',
+  title: 'Look/ToChip',
   parameters: { at: `${stepAt('design')}?try=design:1` },
   render: ({ way }) => (
     <Body size="medium" component="div">

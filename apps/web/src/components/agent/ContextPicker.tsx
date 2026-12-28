@@ -6,9 +6,8 @@ import type { RunView } from '../../lib/api/judged.ts';
 import { standingOf, titleOf } from '../../lib/factory';
 import { usePickerRuns } from '../../lib/pickerRuns.ts';
 import { Markdown } from '../markdown/Markdown';
-import { Pending, PendingButton, Reading, ReadingLines } from '@/components/look';
+import { Pending, PendingButton, Reading, ReadingLines, ReadTrouble } from '@/components/look';
 import { Body, Checkbox, Skeleton, Tag } from '@/components/ui/ds';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * The runs a run reads as context (the CLI's `start --from`, a card's `from:`): the runs not finished, newest created first, then the

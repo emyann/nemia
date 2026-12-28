@@ -85,7 +85,8 @@ by `contracts/story-ladder.contract.ts`):
 
 - **The kit**, `src/components/ui/ds`: the design system's own primitives. A generic part it lacks is asked for upstream.
 - **The look**, `src/components/look`: Nemia's own parts, drawn from their props alone, which ask the api and the router nothing and name no
-  workflow, step or agent. A feature's part that is so drawn and that three or more files import belongs here.
+  workflow, step or agent. A feature's part that is so drawn and that three or more files, from two or more features, import belongs
+  here: judged export by export, its stories and tests not counted. A part that only draws a link to a route asks the router nothing.
 - **A feature**, every other folder of `src/components`: what may read the api. A shared part that reads it stays in its feature.
 
 shadcn's `components/ui/*` and `components/ai-elements` are vendored, and no rung to build on.
@@ -222,7 +223,21 @@ what an agent did, a line a step (`TraceLine`, with `TraceIcon`, `TraceTitle` an
 `TraceCollapsibleTrigger` and `TraceCollapsibleContent`, for a step that opens), and `Marker` for a quiet line across a conversation, and `DiffLines` for a diff (green for what was added, rose for what was removed, the words that
 changed inside a line on a stronger band, the mark in a column of its own, both line numbers, lines that wrap; its rows are `DiffRow`s, from
 `lib/diffRows.ts` for a file's unified diff and `fieldChanges` of `objects` for a proposal's fields), with `DiffCount` for its `+n −n` and
-`DiffBar` for its bar and `DiffSquares` for its five squares (`squaresOf`, `lib/diffSquares.ts`, proved by `contracts/diff-squares.contract.ts`); `FenceCount` for a fence's rules counted, a check and the allowed in green, a ban and the denied in rose, and `FigureMove` for a measure's move, its arrow and words green or rose by the way that is good for the figure (`good`), ink when neither (`DESIGN.md`, *For and against*); `ObjectChip` for one object a proposal touches (its kind's glyph, name, counts and squares, NEW or REMOVED, WIDENS yellow while the proposal waits and grey after, NARROWS), `WidensMark` for that WIDENS mark on its own (the chip, the proposal's page and its chat draw this one), `OutcomeTag` for a proposal's phase as a cut tag (applied ✓ in sage, declined ✕ in a hairline outline, failed ! in the failure hue), `CutTag`'s `edge` for a tag with no ground, its line along its whole cut: `"solid"` and `"dashed"` for a rank's two lowest rungs (`RankTag`), `MeaningTag`'s `ink` form for ink with no ground, and the `step` glyph. Each is shown in its stories beside it
+`DiffBar` for its bar and `DiffSquares` for its five squares (`squaresOf`, `lib/diffSquares.ts`, proved by `contracts/diff-squares.contract.ts`); `FenceCount` for a fence's rules counted, a check and the allowed in green, a ban and the denied in rose, and `FigureMove` for a measure's move, its arrow and words green or rose by the way that is good for the figure (`good`), ink when neither (`DESIGN.md`, *For and against*); `ObjectChip` for one object a proposal touches (its kind's glyph, name, counts and squares, NEW or REMOVED, WIDENS yellow while the proposal waits and grey after, NARROWS), `WidensMark` for that WIDENS mark on its own (the chip, the proposal's page and its chat draw this one), `OutcomeTag` for a proposal's phase as a cut tag (applied ✓ in sage, declined ✕ in a hairline outline, failed ! in the failure hue), `CutTag`'s `edge` for a tag with no ground, its line along its whole cut: `"solid"` and `"dashed"` for a rank's two lowest rungs (`RankTag`), `MeaningTag`'s `ink` form for ink with no ground, and the `step` glyph;
+`ReadTrouble` for the line that says why a read failed, `Unread` for a side panel's body while its run is read or could not be,
+`RunGone` in place of a run the store no longer has, and `Refusal` for the api's refusal of an ask, in its words (one with ways out is
+`RefusalBox`'s, below);
+`SentAsk` for an ask sent and not picked up yet, on its step's own surface, and `SentWord` for its one word in a row or a card;
+`RouteLink` for a link to a route in the ink of the text around it, its underline the caller's (`TextLink` brings its own), and `ToChip`
+for a way to one view of a step, a link or a press by the `ChipWay` it is handed (`linksOf` makes the links);
+`Instant` for a moment, `Actor` for who made a write, and `AgentFace` for an agent's face, drawn from the name it is given;
+`StatusChip` for a step's state in a word, `TrustTag` for a catalog's trust label, `BuiltinTag` for a definition Nemia comes with, and
+`FactoryTags` for the factories a row names, `FactoryTag` for one;
+`FrameGrid` for the one grid every page's column lays out on, `Pane` for a part of a tab under a small heading, with `Note` for its quiet
+line, `Facts` for labels and their values, a row each, and `Fold` for a line that opens to what it holds, drawn only while open;
+`AmountField` for an amount typed (dollars, a count, a number), `ListFilter` for the filter over a whole list, with `NothingMatches` for
+what it says when it keeps none, `CopyButton` for the press that copies a line, and `OpenWide` for the one that opens a file in the
+viewer. Each is shown in its stories beside it
 (`<Part>.stories.tsx`): `npm run storybook`, from `apps/web`, serves them to a person on port 6007, and a step looks at them
 through `storybook dev` on a port of its own (*Build and e2e*). A new part of the look gets its stories in the same change, and its name
 here.
@@ -440,7 +455,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   `contracts/run-file.contract.ts`): a picture or a pair in the files frame, any other in `FileView`, beside a tree of them all
   (`runFileRows`). A gate's changed file opens in the same sheet, its address `?view=.gate/<step>/<path>` (`lib/viewAddress.ts`, proved by
   `contracts/view-address.contract.ts`), its files the gate's own list and those it was answered on (`gateFilesOf`, `lib/gateAnswered.ts`). Where a file opens, over the page or in a new tab, is
-  `useViewer` (`lib/useViewer.ts`), and the button is `OpenWide` (`components/view/OpenWide.tsx`), for a step's files and a gate's alike.
+  `useViewer` (`lib/useViewer.ts`), and the button is `OpenWide` (`components/look/OpenWide.tsx`), for a step's files and a gate's alike.
 - An agent's file is read by `AgentFile` (`components/agent/AgentFile.tsx`), on its own page and in a factory; a skill the board does not
   write is read in `FileView` on its page, from the `source` the api serves.
 - A loader's read is taken by the readers that mount just after it (`askOnMount`, `lib/api/mounted.ts`, proved by
@@ -453,7 +468,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
 - The machine's wall in a word (Walled, Missing, Bare) and what the person's switch does have one writer, `wallShown` (`lib/wall.ts`,
   proved by `contracts/wall-shown.contract.ts`), and one table of how a word is drawn, `WALL_WORDS`: Setup's row reads both
   (`components/setup/WallRow.tsx`), and the standing mark in the machine bar (`components/frame/WallMark.tsx`) is drawn at Bare alone.
-- A failed read has one writer: a page draws it with `ReadTrouble` (`components/frame/ReadTrouble.tsx`), and a string or a frame of its
+- A failed read has one writer: a page draws it with `ReadTrouble` (`components/look/ReadTrouble.tsx`), and a string or a frame of its
   own takes `troubleLine` or `troubleOf` (`lib/api/read.ts`, its words `troubleWords`, proved by `contracts/read-trouble.contract.ts`),
   by the kind of failure: the api's words where it refused, the answer's message where it answered what the board does not read, and
   that Nemia's api did not answer, why, and to reload where nothing answered. No line spells a checkout's command, nor words a failed
@@ -465,7 +480,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   (`isSameDay`, `isSameYear`) and take the time from it; `agoWords` decides no day and takes no zone, a distance having neither.
 - A whole instant has one writer, `lib/instant.ts`: text on a page is `instantWords` (`7:08 PM` today, `9 Oct 5:30 PM`, `31 Dec 2025,
   4:10 PM`: a comma after a year alone), a `title` is `instantWhole` (`12 Oct 2026, 7:08:53 PM`), the Timeline's cell is
-  `timeToTheSecond`; a component draws one with `Instant` (`components/time/Instant.tsx`). date-fns is imported only in the four files that
+  `timeToTheSecond`; a component draws one with `Instant` (`components/look/Instant.tsx`). date-fns is imported only in the four files that
   write a moment (`lib/timeOfDay.ts`, `lib/instant.ts`, `lib/runWords.ts`, `lib/quota.ts`); a fifth that needs it joins the list with
   its reason.
 - A time on the runs page is `whenWords`, and how long ago something was, in a table's column, is `agoWords` (`3 minutes ago`, `4 months
@@ -561,7 +576,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   holds is `lib/stepChips.ts`, and the gate's state stands over both columns (`gate/GateHeld.tsx`), so its questions are answered in
   the main view and its one press is in the side section. The panel beside a run (`StepInspector`, in `StepBar`) is the same regions in one
   column, both over `step/whole/useWhole.ts`: its chip is its own state, keyed by run and step, never the address's, so each region is
-  handed where a press on a view leads (`ChipWay`, `step/whole/ToChip.tsx`), links on the page and a press in the panel, and what opens
+  handed where a press on a view leads (`ChipWay`, `look/ToChip.tsx`), links on the page and a press in the panel, and what opens
   the step's page at a field it cut (`opens`), null on the page. A step's state is said once, by its head: the main view draws only what the
   head does not say (`newsOf`, `lib/stepNews.ts`), and no band where that is nothing; the way to the session is the side section's one
   press. An answer the api took changes the tag and the edge at once, before the next read, on the page and in the panel (`step/useAnswered.ts`). A condition and a wait have a chip of their own first (`nodeChipsOf`), `route` or

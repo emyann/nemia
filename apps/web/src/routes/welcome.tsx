@@ -3,7 +3,7 @@ import { WelcomePage } from '@/components/welcome/WelcomePage';
 import { readinessQuery } from '@/lib/api/readiness';
 import { readHarnessSkipped } from '@/lib/harnessSkip';
 import { welcomeAsked } from '@/lib/welcome';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * The welcome, at /welcome, where a fresh store opens (`welcomeAsked`): a store that already has its harness or a factory, or whose

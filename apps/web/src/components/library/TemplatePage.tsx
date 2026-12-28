@@ -1,6 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutButton, GraphMark, Reading, TextLink } from '@/components/look';
+import { CutButton, GraphMark, Reading, TextLink, ReadTrouble } from '@/components/look';
 import { Body, Skeleton } from '@/components/ui/ds';
 import { addOnsQuery } from '@/lib/api/addOns';
 import { factoriesQuery } from '@/lib/api/factories';

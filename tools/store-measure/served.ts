@@ -73,6 +73,17 @@ export async function listedWithin(s: Served) {
 }
 
 /**
+ * Whether the workflows' store `wf` holds the factory `name`.
+ * @param wf The copy of the workflows' store, which the read opens as a daemon does, never the store itself.
+ * @param name The factory's name.
+ */
+export async function factoryHeld(wf: string, name: string) {
+  const orch = await import('agent-orchestrator');
+  const listed = await Effect.runPromise(orch.doorAt(wf, (door) => door.factories.listed()));
+  return listed.some((factory) => factory.name === name);
+}
+
+/**
  * How many tasks the engine's store holds: the rows of the store's `tasks`, and the journals of the `ae` folder, none where it has none.
  * @param root The folder holding the copy's `wf` and `ae`.
  */

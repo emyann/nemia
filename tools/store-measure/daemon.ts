@@ -2,7 +2,8 @@
  * The real daemon's loop, measured in a child on a copy of the store, which `start.ts` and `warm.ts` both run: `up` (the daemon of
  * `nemia up`) on the copy, with the api's app beside it in the same process, as the api's own process runs both.
  *
- * The child (`--child <root> <json>`) installs the fence over the copy first (`installFence`, armed for a read, so the runtime's
+ * The child (`--child <root> <json>`) forgets the copy's tasks of the factories' programs (`programsForgotten`), which the real daemon
+ * keeps at work, and installs the fence over the copy (`installFence`, armed for a read, so the runtime's
  * workers may spawn and a write outside the copy, a git that writes or a signal to a process it did not start is refused), then
  * builds the app (`serving`) and runs `up` on it with its own interval (`DEFAULT_EVERY_MS`), a quota that is never asked and
  * models that list none, so no harness is asked anything. It appends a line to `<root>/daemon.jsonl` for each of its phases, each
@@ -502,7 +503,7 @@ async function sessionsPhase(c: Child, open: readonly string[]) {
     spawned = await spawnedOf();
   }
   const all = spawned === open.length;
-  const named = `/api/namespaces/${SEEDED_FACTORY}/runs/${open[0]}`;
+  const named = `/api/runs/${open[0]}`;
   const why = all ? undefined : stepsSaid(((await getJson(c.s.built.app, named, c.s.token)) as { status: unknown }).status);
   c.append({ kind: 'sessions', ms: all ? performance.now() - began : null, spawned, wanted: open.length, ...(why ? { why } : {}) });
 }
@@ -635,6 +636,8 @@ export async function daemonIn(root: string, asked: DaemonAsked) {
   const control = new AbortController();
   let upExit: Promise<unknown> = Promise.resolve();
   try {
+    const { programsForgotten } = await import('./test/store.ts');
+    await programsForgotten(path.join(root, 'wf'));
     const s = await serving(root, fence, true);
     try {
       s.orch.awaitingFirstPass(s.informer);

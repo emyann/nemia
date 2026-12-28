@@ -28,6 +28,10 @@ export const LEFT_OUT: readonly { path: string; why: string }[] = [
     why: 'the live daemon, named as the holder of the store: a copy holding it would follow its sessions through the live process',
   },
   { path: 'engine/a2a', why: "the holder's token, a secret no read needs" },
+  {
+    path: 'engine/runs/program',
+    why: "the factories' programs at work, each named by its live worker's pid: a daemon on the copy would stop them",
+  },
 ];
 
 /** What a copy of the runtime's own store (`AE_ROOT`) leaves out: the holder's token. */

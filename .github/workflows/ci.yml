@@ -54,11 +54,17 @@ concurrency:
 #
 # A push to main that stands runs none of those jobs. Where a merge has the tree of the head it merged, and that head held main, the
 # head's own run judged the very files main now has, and judging them again held 29 runners for up to 20 minutes on half of main's
-# merges. The job stand decides it (tools/guards/stand.ts), on a push alone, and every job of work carries one job-level if: on its
+# merges. The job stand decides it (tools/guards/stand.ts), and every job of work carries one job-level if: on its
 # answer, so that no runner starts for it. The !cancelled() in it matters: with no status function GitHub adds success(), and a job that needs a
 # skipped or failed one is skipped with it, so a pull request, where stand is skipped, would run nothing. Whatever stand cannot read
 # leaves its answer other than true, and the jobs run. gitleaks waits on nothing and always scans: it reads commits, and equal trees
-# say nothing of a secret added on the way and taken out again. A re-run of a push that stands stands again: dispatch the workflow to run every job.
+# say nothing of a secret added on the way and taken out again. A re-run of a push that stands stands again: dispatch the workflow on main to run
+# every job.
+#
+# The release branch's head stands too, on main's own run: it is one commit writing the version on a commit of main, which the release
+# workflows dispatch this one on once main's run of that commit has ended. Where that run was green and the version alone changed, stand
+# also names the one job the version reaches, guards, whose if: lets it run; anything else on that branch, a red main included, runs every
+# job. A dispatch on any other ref skips stand, and so runs every job.
 #
 # A checkout fetches the commit under test and the commits it descends from, and no other branch or tag. due.ts diffs from the commit
 # before this push, the pull request's base or the merge group's base, each of which the commit descends from; the shallow default has
@@ -70,10 +76,10 @@ concurrency:
 # for both. ci-workflow.test.ts holds each job's fetch and its second try.
 jobs:
   stand:
-    # Whether this push stands on a judgement ci already gave, which every job of work below reads. Its line on the run's summary names
-    # the commit and the run it stands on, or why it stands on none. actions: read lists the runs of the merged head, and no other job
-    # is granted it.
-    if: github.event_name == 'push'
+    # Whether this push, or this dispatch on the release branch, stands on a judgement ci already gave, which every job of work below
+    # reads, and the one of them that runs where it does. Its line on the run's summary names the commit and the run it stands on, or why
+    # it stands on none. actions: read lists the runs of that commit, and no other job is granted it.
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -81,6 +87,7 @@ jobs:
       actions: read
     outputs:
       stands: ${{ steps.stand.outputs.stands }}
+      runs: ${{ steps.stand.outputs.runs }}
     steps:
       - name: Check out the commit
         id: checkout
@@ -101,7 +108,7 @@ jobs:
         timeout-minutes: 5
         with:
           node-version: '26.15.1'
-      - name: Decide whether this push stands on its merged head's run
+      - name: Decide whether this run stands on one before it
         id: stand
         env:
           BEFORE: ${{ github.event.before }}
@@ -943,8 +950,9 @@ jobs:
   guards:
     # The repository's own guards (tools/guards): tests of this file, the docs and the skills, run only when the push or the pull
     # request touched what they read — the guards#test inputs in turbo.json, or a workspace they depend on — as every job's work is.
+    # A release's version reaches them alone, so they run where the stand job names them.
     needs: [stand]
-    if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
+    if: ${{ !cancelled() && (needs.stand.outputs.stands != 'true' || needs.stand.outputs.runs == 'guards') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -1041,7 +1049,7 @@ jobs:
 
   # The one context branch protection requires. It needs every other job, so protection is configured once and never touched as the job
   # list changes, and always() makes it run even when one of them fails, is skipped or is cancelled — each of which it reads as a failure,
-  # but on a push that stands, where the jobs of work must read skipped.
+  # but on a run that stands, where the jobs of work must read skipped, all but the one the stand job names.
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1072,10 +1080,11 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           STANDS: ${{ needs.stand.outputs.stands }}
-        # A whitelist, never a list of the words that mean failure: every result must read success, or, on a push that stands, stand's and
-        # gitleaks' success and every other skipped, so a skipped job is red wherever stand did not say why. With no such answer stand's own
-        # result is printed and not judged: the jobs ran whatever became of it. A job that ends in a state nobody
-        # here foresaw, and a RESULTS that arrives empty or in another shape, are failures too — they are the cases a list of known
+          RUNS: ${{ needs.stand.outputs.runs }}
+        # A whitelist, never a list of the words that mean failure: every result must read success, or, on a run that stands, the success of
+        # stand, gitleaks and the job RUNS names, which must be one of them, and every other skipped, so a skipped job is red wherever stand
+        # did not say why. With no such answer stand's own result is printed and not judged: the jobs ran whatever became of it. A job that
+        # ends in a state nobody here foresaw, and a RESULTS that arrives empty or in another shape, are failures too — they are the cases a list of known
         # bad words would wave through, green, on a landing nothing tested.
         run: |
           echo "$RESULTS"
@@ -1088,18 +1097,26 @@ jobs:
             exit 1
           fi
           if [ "$STANDS" = true ]; then
+            unread="$RUNS"
             for each in $results; do
-              case "$each" in
-                stand=* | gitleaks=*) wanted=success ;;
+              job="${each%%=*}"
+              case "$job" in
+                stand | gitleaks | "$RUNS") wanted=success ;;
                 *) wanted=skipped ;;
               esac
               if [ "${each#*=}" != "$wanted" ]; then
-                echo "ci: this push stands on a run that judged its tree, yet ${each%%=*} ended ${each#*=}, not $wanted. Open this run's" >&2
-                echo "ci: summary, read that job's log, and fix what it names, or dispatch this workflow to run every job." >&2
+                echo "ci: this run stands on one before it, yet $job ended ${each#*=}, not $wanted. Open this run's summary, read that" >&2
+                echo "ci: job's log, and fix what it names, or dispatch this workflow on main to run every job." >&2
                 exit 1
               fi
+              if [ "$job" = "$RUNS" ]; then unread=''; fi
             done
-            echo "ci: this push stands on a run that judged its tree green, which this run's summary names."
+            if [ -n "$unread" ]; then
+              echo "ci: this run stands on one before it and runs $unread, which no needed job is named. Give REACHED, beside the" >&2
+              echo "ci: stand job's program, the name of a job of .github/workflows/ci.yml that is in the ci job's needs." >&2
+              exit 1
+            fi
+            echo "ci: this run stands on one that ended green, which this run's summary names."
             exit 0
           fi
           for each in $work; do

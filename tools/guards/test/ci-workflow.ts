@@ -228,7 +228,7 @@ export function actionDrift(workflow: Workflow, file: string = FILE) {
 
 /**
  * A step that sets up node and leaves its own cache on. Unasked, `setup-node` caches npm's downloads wherever `package.json`'s
- * `packageManager` names npm, and saves them as the job ends whether or not the job installed: one that installs nothing then saves an
+ * packageManager field names npm, and saves them as the job ends whether or not the job installed: one that installs nothing then saves an
  * empty entry under a key every job of its platform shares, and a key is never written twice.
  */
 export function setupCacheDrift(workflow: Workflow, file: string = FILE) {

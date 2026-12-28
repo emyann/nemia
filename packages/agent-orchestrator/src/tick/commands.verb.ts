@@ -1,6 +1,6 @@
 /** `nemia tick` and `nemia up`, which the CLI alone serves and runs itself: their specs, refusals and help, with no handler. */
 import { HOLDS_DAEMON } from 'objects';
-import { everyOf } from '../daemon/daemon.ts';
+import { everyOf } from '../daemon/index.ts';
 import type { Args } from '../command/command.ts';
 import type { Ran } from '../command/entry.verb.ts';
 

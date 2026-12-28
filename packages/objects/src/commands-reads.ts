@@ -76,7 +76,9 @@ export const STEP_WORDS = {
     '* for all, where a long one is left out otherwise; --body-from <n> and',
     '--body-limit <n>: the characters of its body to answer;',
     '--keys <names>, comma-separated: those keys of the answer alone, as',
-    'tries.check or tries.closeout.summary, as YAML, or JSON with --json',
+    'tries.check or tries.closeout.summary, as YAML, or JSON with --json;',
+    'a name --fields or --keys gives that the answer does not hold is refused,',
+    'naming those it does, and each try says how much it asks of you (asked)',
   ],
   spec: {
     positionals: [

@@ -308,7 +308,7 @@ test('the routes the actions replace are gone: a write on /api/runs/:runId/… a
   assert.equal((listed as { kind?: unknown }).kind, 'RunList');
 });
 
-test('a run list asked for as a Table answers one, a row for each run with its name, and a watch of the list is never one', async () => {
+test('a run list asked for as a Table answers one, a row for each run with its name', async () => {
   seed();
   for (const address of ['/api/runs', '/api/namespaces/default/runs']) {
     const table = (await (await app().request(address, { headers: { accept: TABLE_ACCEPT } })).json()) as {

@@ -67,22 +67,20 @@ export const nameCut: NameCutOf = (name, extension) => {
 };
 
 /**
- * A name's extension with its dot: from its last dot to its end, where a dot stands after its first character; else none.
- * @param name The file's name.
+ * A name's extension with its dot: from its last dot to its end, where a dot stands after its first character; else none. Of a path, its
+ * last part's alone, so a dot in a folder's name is no extension.
+ * @param name The file's name, or its path.
  */
 export const dottedExtensionOf = (name: string) => {
   const dot = name.lastIndexOf('.');
-  return dot > 0 ? name.slice(dot) : '';
+  return dot > name.lastIndexOf('/') + 1 ? name.slice(dot) : '';
 };
 
 /**
  * A name's extension, lower case and without its dot; none for a name with no dot after its first character.
- * @param name The file's name.
+ * @param name The file's name, or its path.
  */
-export const extensionOf = (name: string) => {
-  const dot = name.lastIndexOf('.');
-  return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
-};
+export const extensionOf = (name: string) => dottedExtensionOf(name).slice(1).toLowerCase();
 
 /**
  * A file's bytes as text: null where they hold a NUL byte or are not UTF-8, a leading byte order mark taken off.

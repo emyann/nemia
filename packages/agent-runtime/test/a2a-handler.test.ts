@@ -7,6 +7,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import type { OutputPageAsk } from '../src/core/index.ts';
 import { Effect } from 'effect';
 import { Role, TaskState, type Message, type SendMessageRequest } from '@a2a-js/sdk';
 import { ServerCallContext } from '@a2a-js/sdk/server';
@@ -122,6 +123,11 @@ const harness = (
             Effect.suspend(() => {
               asked.push(['output', [name, stream, lastBytes]]);
               return Effect.succeed(sessions.has(name) ? `${stream} of ${name}` : undefined);
+            }),
+          outputPage: (name: string, stream: 'stdout' | 'stderr', ask: OutputPageAsk) =>
+            Effect.suspend(() => {
+              asked.push(['outputPage', [name, stream, ask]]);
+              return Effect.succeed(sessions.has(name) ? { text: 'last\n', from: 3, to: 8, size: 8 } : undefined);
             }),
           forget: (session: { name: string; nativeId?: string }, options: { dry: boolean }) =>
             Effect.suspend(() => {
@@ -456,6 +462,27 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
     { bare: true },
   ],
   [
+    'a page of a stream on a harness that keeps none',
+    (h) => h.handler.sessionOutputPage({ name: 'ae/t-1/1', stream: 'stdout', ask: { lines: 1, bytes: 1 } }, ctx),
+    refusedWith(UnsupportedOperationError),
+    { bare: true },
+  ],
+  [
+    'a page of a stream of a name that is not a session name',
+    (h) => h.handler.sessionOutputPage({ name: 'ae/t-1/0', stream: 'stdout', ask: { lines: 1, bytes: 1 } }, ctx),
+    refusedWith(RequestMalformedError),
+  ],
+  [
+    'a page of a stream that is neither stdout nor stderr',
+    (h) => h.handler.sessionOutputPage({ name: 'ae/t-1/1', stream: 'both' as never, ask: { lines: 1, bytes: 1 } }, ctx),
+    refusedWith(RequestMalformedError),
+  ],
+  [
+    'a page of no line',
+    (h) => h.handler.sessionOutputPage({ name: 'ae/t-1/1', stream: 'stdout', ask: { lines: 0, bytes: 1 } }, ctx),
+    refusedWith(RequestMalformedError),
+  ],
+  [
     'the output of a name that is not a session name',
     (h) => h.handler.sessionOutput({ name: 'ae/t-1/0', stream: 'stdout' }, ctx),
     refusedWith(RequestMalformedError),
@@ -586,6 +613,19 @@ describe("the card and the runtime's extension: each method offered as the drive
       ['output', ['ae/t-2/1', 'stdout', undefined]],
     ]);
   });
+  test('a page of a stream is the driver’s, asked as it was asked, and null for a session it keeps none of', async () => {
+    const h = harness();
+    h.sessions.set('ae/t-1/1', { sessionId: 's-1', state: 'completed' });
+    const ask = { before: 8, lines: 1, bytes: 5 };
+    assert.deepEqual(await h.handler.sessionOutputPage({ name: 'ae/t-1/1', stream: 'stdout', ask }, ctx), {
+      page: { text: 'last\n', from: 3, to: 8, size: 8 },
+    });
+    assert.deepEqual(await h.handler.sessionOutputPage({ name: 'ae/t-2/1', stream: 'stdout', ask }, ctx), { page: null });
+    assert.deepEqual(h.acted(), [
+      ['outputPage', ['ae/t-1/1', 'stdout', ask]],
+      ['outputPage', ['ae/t-2/1', 'stdout', ask]],
+    ]);
+  });
   test("the harness's card: its name, no streaming, no notifications, text in and out, and the runtime's extension", async () => {
     const card = await harness().handler.getAgentCard();
     assert.equal(card.name, 'fake');
@@ -602,6 +642,7 @@ describe("the card and the runtime's extension: each method offered as the drive
               'findSession',
               'sessionLogs',
               'sessionOutput',
+              'sessionOutputPage',
               'releaseSession',
               'sessionTranscript',
               'observeSessions',

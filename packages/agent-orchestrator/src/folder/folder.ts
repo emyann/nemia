@@ -406,14 +406,17 @@ const PAGE_SETTINGS = "WORKFLOW.md's settings:";
 
 /**
  * The settings a workflow's page declares, none where it has no page or none declared. A declaration that does not read is refused,
- * naming the key to mend.
+ * at the setting to mend (`page.settings.<name>`), or at `page.settings` where it is no map.
  * @param page The text of the folder's WORKFLOW.md, or undefined where it has none.
  */
 export function pageSettings(page: string | undefined) {
   if (page === undefined) return {} as SettingsDeclared;
   const given = workflowPageParts(page).settings;
   const read = declarationsOf(given, PAGE_SETTINGS);
-  if (read.error !== undefined) refuse({ reason: 'FieldValueInvalid', message: read.error });
+  if (read.error !== undefined) {
+    const field = read.setting === undefined ? 'page.settings' : `page.settings.${read.setting}`;
+    refuse({ reason: 'FieldValueInvalid', field, message: read.error });
+  }
   return read.declared;
 }
 

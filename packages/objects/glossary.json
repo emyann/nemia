@@ -31,7 +31,7 @@
     },
     {
       "term": "Tool words",
-      "meaning": "what a tool of the MCP port says, read once off the command table's links and the `Api` for both of Nemia's seats: its name, input, method and path, whether it answers a `Table`, the defaults its link sends, its endpoint's description and each key's (`toolWordsOf`); the port describes each tool by them (`toolDescriptionOf`) and Nemia's verbs skill says them to her shell seat (`packages/objects/src/tool-words.ts`).",
+      "meaning": "what a tool of the MCP port says, read once off the command table's links and the `Api` for both of Nemia's seats: its name, input, method and path, whether it answers a `Table`, the ways to its other pages, the defaults its link sends, its endpoint's description and each key's (`toolWordsOf`); the port describes each tool by them (`toolDescriptionOf`) and Nemia's verbs skill says them to her shell seat (`packages/objects/src/tool-words.ts`).",
       "type": "ToolWords"
     },
     {
@@ -97,7 +97,7 @@
     },
     {
       "term": "File content",
-      "meaning": "a field of an object that is a file's text — an agent's instructions and source, a skill's body, a workflow's body and its steps' notes, a template's instruction and rules, a proposal's objects' specs, a card's idea: left out of every list's items (each kind's `<Kind>Listed`) and served by a read of one object, each file reached by a path of its own (`LISTED_WITHOUT`, `filesLeftOut`, `packages/objects/src/listed.ts`).",
+      "meaning": "a field of an object that is a file's text — an agent's instructions and source, a skill's body and source, a workflow's body and its steps' notes, a template's instruction and rules, a proposal's objects' specs, a card's idea: left out of every list's items (each kind's `<Kind>Listed`) and served by a read of one object, each file reached by a path of its own (`LISTED_WITHOUT`, `filesLeftOut`, `packages/objects/src/listed.ts`).",
       "type": "LISTED_WITHOUT"
     },
     {
@@ -488,7 +488,7 @@
     },
     {
       "term": "Watch event",
-      "meaning": "what a watch of a list (`?watch=true`) sends, one per server-sent message: an object `ADDED`, `MODIFIED` or `DELETED`, or a `BOOKMARK` (`WATCH_EVENT_TYPES`, `watchEventOf`, `packages/objects/src/watch.ts`). A watch keeps nothing between connections: a reconnect is sent every object `ADDED` again, so a reader takes `ADDED` as an upsert.",
+      "meaning": "what a watch of a list (`?watch=true`) sends, one per server-sent message: an object `ADDED`, `MODIFIED` or `DELETED`, or a `BOOKMARK` (`WATCH_EVENT_TYPES`, `watchEventOf`, `packages/objects/src/watch.ts`). Where the watch is asked as a `Table`, the object is a `Table` of its one row. A watch keeps nothing between connections: a reconnect is sent every object `ADDED` again, so a reader takes `ADDED` as an upsert.",
       "type": "WatchEventType"
     },
     {
@@ -731,8 +731,16 @@
     },
     {
       "term": "Partial answer",
-      "meaning": "a run's or a step's read narrowed by its `keys`: the keys asked, and under `answer` those alone of what the whole read answers, each row of a list keeping the name that says which it is (`keysPicked`, `packages/objects/src/keys-asked.ts`).",
+      "meaning": "a run's or a step's read narrowed by its `keys`: the keys asked, and under `answer` those alone of what the whole read answers, each row of a list keeping the name that says which it is (`keysPicked`, `packages/objects/src/keys-asked.ts`), and a step's try keeping what it asks a person (`asked`) and the fields its closeout left out.",
       "type": "PartialAnswer"
+    },
+    {
+      "term": "What a try asks",
+      "meaning": "how many questions and things to do a try of a step asks a person, served as its `asked` whatever the read is narrowed to; null where it has not signed off, or its run's steps do not read (`tryAskedOf`, `packages/agent-orchestrator/src/resource/try-asked.ts`)."
+    },
+    {
+      "term": "Unanswered",
+      "meaning": "the questions a step asks that an act on it left with no answer, by title: an approval is refused over them, and another try, work sent back or a loop ended is taken and names them (`leftUnanswered`, `packages/agent-orchestrator/src/question/left-unanswered.ts`)."
     },
     {
       "term": "Artifacts part",
@@ -1330,12 +1338,12 @@
     },
     {
       "term": "NotAcceptable",
-      "meaning": "406: a read asked in a form the api does not answer it in, a watch asked as a Table.",
+      "meaning": "406: a read asked in a form the api does not answer it in, a watch asked as a Table of a list that answers none.",
       "type": "StatusReason"
     },
     {
       "term": "Cause code",
-      "meaning": "what a cause says, a closed word (`CAUSE_CODES`, `packages/objects/src/words.ts`): Kubernetes' cause types (`FieldValueRequired`, `FieldValueInvalid`, `FieldValueNotSupported`, `FieldValueDuplicate`, `FieldValueNotFound`), then Nemia's where those cannot tell two refusals a caller handles differently apart.",
+      "meaning": "what a cause says, a closed word (`CAUSE_CODES`, `packages/objects/src/words.ts`): Kubernetes' cause types (`FieldValueRequired`, `FieldValueInvalid`, `FieldValueNotSupported`, `FieldValueDuplicate`, `FieldValueNotFound`), then Nemia's where those cannot tell two refusals a caller handles differently apart, as `AnswerTooLong`: the answer is longer than the api sends, so ask a smaller page or fewer keys.",
       "type": "CauseCode"
     },
     {

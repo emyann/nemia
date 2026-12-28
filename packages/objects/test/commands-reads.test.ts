@@ -9,8 +9,10 @@ import assert from 'node:assert/strict';
 import {
   CHECK_OUTPUT_WORDS,
   CommandRefused,
+  DAEMON_LOG_WORDS,
   INBOX_ADD_WORDS,
   parseArgv,
+  PROGRAMS_LOG_WORDS,
   READ_WORDS,
   RECORD_WORDS,
   selectorFlag,
@@ -177,5 +179,28 @@ describe('watch: a cursor and every flag read; REFUSED: a cursor that is empty, 
       'source',
       'and any label a person put',
     ]);
+  });
+});
+
+describe('daemon log', () => {
+  test('the position to read before, and how many lines', () =>
+    assert.deepEqual(argsOf(DAEMON_LOG_WORDS, ['--before', '0a1b2c3d.40', '--limit', '20']), { before: '0a1b2c3d.40', limit: '20' }));
+  test('REFUSED: two positions at once, each named, and a flag given twice', () => {
+    refused(DAEMON_LOG_WORDS, ['--before', '0a1b2c3d.40', '--from', '0a1b2c3d.40'], '--before', '--from');
+    refused(DAEMON_LOG_WORDS, ['--limit', '1', '--limit', '2'], '--limit');
+  });
+});
+
+describe('programs log', () => {
+  test('a program, the place to read and how many lines', () =>
+    assert.deepEqual(argsOf(PROGRAMS_LOG_WORDS, ['mill', 'writer', '--before', '0a1b2c3d.1.40', '--limit', '20']), {
+      factory: 'mill',
+      program: 'writer',
+      before: '0a1b2c3d.1.40',
+      limit: '20',
+    }));
+  test('REFUSED: two places at once, each named', () => {
+    refused(PROGRAMS_LOG_WORDS, ['mill', 'writer', '--attempt', '1', '--from', '0a1b2c3d.1.40'], '--attempt', '--from');
+    refused(PROGRAMS_LOG_WORDS, ['mill', 'writer', '--before', 'a', '--from', 'b'], '--before', '--from');
   });
 });

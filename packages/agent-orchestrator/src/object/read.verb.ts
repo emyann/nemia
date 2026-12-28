@@ -265,4 +265,5 @@ export const triesIn = (home: string, at: TriesReading, name: string, current = 
     at.stderr,
     at.printed,
     at.releases,
+    at.source !== null,
   ) satisfies StepTry[] as StepTry[];

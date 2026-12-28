@@ -70,7 +70,7 @@ const QUIET = { tasks: 0, actions: [], running: {}, views: [] };
 /** The stage's engine with a pass of its own that does nothing, and no tally: what a whole-store pass asks of the engine first. */
 const engine = () => Object.assign(stage.board().e, { tick: () => Effect.succeed(QUIET), tallied: undefined });
 /** A task still at work, which the daemon's controller ticks the runtime for on each interval. */
-const unsettled = [{ id: 'at-work', phase: 'running' }] as unknown as (typeof QUIET)['views'];
+const unsettled = [{ id: 'at-work', phase: 'running', state: { attempts: [] } }] as unknown as (typeof QUIET)['views'];
 /** The stage's engine, with a pass that leaves a task at work: a daemon that passes more than once. */
 const engineAtWork = () => Object.assign(engine(), { tick: () => Effect.succeed({ ...QUIET, views: unsettled }) });
 
@@ -537,6 +537,16 @@ describe('an ended run gives back its worktree once it is due, and says what it 
       assert.equal(fs.existsSync(besideOf(id)), false, 'nemia prune --artifacts removes them with the rest');
     },
   );
+  s.test('a run whose worktree was already gone, torn down with no mark, is listed with no folder of worktrees', async () => {
+    const { id } = await failed();
+    fs.rmSync(lane(id), { recursive: true });
+    fs.writeFileSync(path.join(ROOT, 'worktrees', id, 'check.log'), 'a log');
+    const before = (await statusOf(id)).onDisk.worktrees;
+    await sweep(inDays(7.1));
+    await tick();
+    assert.deepEqual([gone(id), besideFiles(id), runRecord(ROOT, id).pruned], [true, ['check.log: a log'], undefined]);
+    assert.deepEqual([before, await stands(id), (await statusOf(id)).onDisk], [true, ['done', null], { worktrees: false, files: true }]);
+  });
   s.test('a prune moves what is in a folder of worktrees with none listed only once the run is over and not held', async () => {
     const { id } = await started(WORK);
     const log = path.join(ROOT, 'worktrees', id, 'check.log');

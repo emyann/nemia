@@ -98,6 +98,9 @@ export const stateOfWord = (word: string) => (Object.hasOwn(WORKER_STATES, word)
 export const detachedStateOf = (run: Beaten, now: Instant, worker: WorkerSeen | (() => WorkerSeen)) =>
   stateOfWord(leased(run, now, worker));
 
+/** The size of a part of an output, in bytes (`OutputPartBounds`). */
+const PartBounds = Schema.Struct({ least: Schema.Finite, most: Schema.Finite });
+
 /**
  * A run file as the worker (`bin/ae-worker.ts`) and the spawn write it: what the worker writes about one session, and the
  * whole of what a detached harness knows of it.
@@ -219,6 +222,11 @@ const RunFileSchema = Schema.StructWithRest(
     /** The worker's stop grace and heartbeat, as the spawn wrote them (`DetachedOptions`); absent from a run file written before. */
     stopGraceMs: Schema.optionalKey(Schema.Finite),
     beatMs: Schema.optionalKey(Schema.Finite),
+    /**
+     * The size the run's output is kept within, written by the spawn of a long-lived run (`boundedOutput`): its log and its streams are in
+     * parts (`kept-output.ts`). Absent: each is one file, kept whole.
+     */
+    keep: Schema.optionalKey(Schema.Struct({ stream: PartBounds, log: PartBounds })),
     /** The socket the worker wakes the engine on at its end (`wakeSocketOf`); absent from one spawned before. */
     wake: Schema.optionalKey(Schema.String),
     /** The harness printed the line that closes its input, and the worker ended its stdin: words said now reach nobody. */

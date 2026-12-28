@@ -7,7 +7,8 @@
  * of the same seed before they were deleted. `nemia get runs` and `nemia get cards` print the server's `Table` of the runs and of the
  * cards (fc2e), asked with `TABLE_ACCEPT`, with `-l`, `--show-labels` and `-L` on a labelled run and card. Each read is seen asking the
  * api, by the request line the api says. `nemia get runs` over a runs list the api answers in pages, each but the last with a `continue`,
- * prints a line per run of every page (`everyPage`), the api's table cut into pages of two rows by a stand-in in front of it. A bare 404
+ * prints a line per run of every page (`everyPage`), the api's table cut into pages of two rows by a stand-in in front of it, and
+ * `nemia get runs -A -o json|yaml` lists every run where the stand-in refuses a longer page as past the answer bound. A bare 404
  * — an api older than this client — exits 2 naming the restart; an unknown run exits 2 with the api's refusal; no api serving the store,
  * and none started (`NEMIA_DAEMON_START=off`), exits 2 naming `nemia up` and never `--local`.
  *
@@ -37,6 +38,7 @@ import { configWritten } from '../src/context.ts';
 import { checkOutputPrinted } from '../src/reads/check-output.ts';
 import { closeoutPrinted } from '../src/reads/step.ts';
 import { scratch } from 'test-kit/scratch';
+import { parse } from 'yaml';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 const API = path.join(import.meta.dirname, '..', '..', 'api');
@@ -336,9 +338,15 @@ test("`nemia get runs` prints the server's table of the runs: its columns of pri
   );
 });
 
-test('`nemia get runs` over a runs list answered in pages prints a line per run of every page, asking the most a page holds', async (t) => {
-  const asks: Array<{ limit: string | null; continue: string | null }> = [];
-  const ROWS = 2;
+/** What a list of runs was asked for a page: its `limit` and its `continue`. */
+type PageAsk = { limit: string | null; continue: string | null };
+
+/**
+ * A stand-in in front of the api, the lease naming it until the test ends, which cuts the api's runs list into pages of `rows` at most
+ * and refuses 422 one asked for more than `fits`, as the api does a page past its answer bound; each page asked of it is kept.
+ */
+const pagedRuns = async (t: { onTestFinished: (done: () => Promise<void>) => void }, rows: number, fits: number) => {
+  const asks: PageAsk[] = [];
   const paging = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', api.url);
     const headers = Object.fromEntries(
@@ -348,22 +356,42 @@ test('`nemia get runs` over a runs list answered in pages prints a line per run 
     );
     const runs = url.pathname === '/api/runs';
     const at = runs ? Number(url.searchParams.get('continue')?.slice('at-'.length) ?? 0) : 0;
+    const limit = Number(url.searchParams.get('limit') ?? LIST_PAGE.byDefault);
     if (runs) {
       asks.push({ limit: url.searchParams.get('limit'), continue: url.searchParams.get('continue') });
       url.searchParams.delete('limit');
       url.searchParams.delete('continue');
     }
+    if (runs && limit > fits) {
+      const details = { causes: [{ reason: 'AnswerTooLong', field: 'query.limit' }] };
+      res.writeHead(422, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          kind: 'Status',
+          apiVersion: 'nemia/v1',
+          status: 'Failure',
+          code: 422,
+          reason: 'Invalid',
+          message: 'Too long.',
+          details,
+        }),
+      );
+      return;
+    }
     void fetch(url, { headers }).then(async (answered) => {
       const text = await answered.text();
-      const table: unknown = runs && answered.ok ? JSON.parse(text) : undefined;
-      if (table === undefined || typeof table !== 'object' || table === null || !('rows' in table) || !Array.isArray(table.rows)) {
+      const list: unknown = runs && answered.ok ? JSON.parse(text) : undefined;
+      const key = typeof list === 'object' && list !== null ? ('rows' in list ? 'rows' : 'items') : undefined;
+      const held: unknown = key === undefined ? undefined : (list as Record<string, unknown>)[key];
+      if (key === undefined || !Array.isArray(held)) {
         res.writeHead(answered.status, { 'content-type': answered.headers.get('content-type') ?? 'application/json' });
         res.end(text);
         return;
       }
-      const next = at + ROWS < table.rows.length ? { continue: `at-${at + ROWS}` } : {};
+      const to = at + Math.min(rows, limit);
+      const next = to < held.length ? { continue: `at-${to}` } : {};
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ...table, metadata: { ...next }, rows: table.rows.slice(at, at + ROWS) }));
+      res.end(JSON.stringify({ ...(list as object), metadata: next, [key]: held.slice(at, to) }));
     });
   });
   await new Promise<void>((resolve) => paging.listen(0, '127.0.0.1', resolve));
@@ -375,6 +403,12 @@ test('`nemia get runs` over a runs list answered in pages prints a line per run 
     paging.closeAllConnections();
     await new Promise((resolve) => paging.close(resolve));
   });
+  return asks;
+};
+
+test('`nemia get runs` over a runs list answered in pages prints a line per run of every page, asking the most a page holds', async (t) => {
+  const ROWS = 2;
+  const asks = await pagedRuns(t, ROWS, LIST_PAGE.most);
   const listed = await nemia(['get', 'runs']);
   assert.equal(listed.code, 0, listed.err);
   for (const run of ['r-parity', 'r-after', 'r-held', 'r-parked', 'r-cancelled', 'r-working', 'r-merged', 'r-unread', 'r-asking'])
@@ -391,6 +425,32 @@ test('`nemia get runs` over a runs list answered in pages prints a line per run 
     [null, ...asks.slice(1).map((_, i) => `at-${(i + 1) * ROWS}`)],
     'each page after the first asked with the continue the page before answered',
   );
+});
+
+test('`nemia get runs -A -o json` and `-o yaml` list every run past the answer bound, asking a smaller page', async (t) => {
+  const whole = await nemia(['get', 'runs', '-A', '-o', 'name']);
+  assert.equal(whole.code, 0, whole.err);
+  const asks = await pagedRuns(t, LIST_PAGE.most, 4);
+  for (const output of ['json', 'yaml']) {
+    asks.length = 0;
+    const listed = await nemia(['get', 'runs', '-A', '-o', output]);
+    assert.equal(listed.code, 0, listed.err);
+    const { items } = (output === 'json' ? JSON.parse(listed.out) : parse(listed.out)) as { items: Array<{ metadata: { name: string } }> };
+    assert.deepEqual(
+      items.map((run) => `runs/${run.metadata.name}`),
+      whole.out.trim().split('\n'),
+      `every run once, in the list's order, with -o ${output}`,
+    );
+    const limits = asks.map((ask) => Number(ask.limit));
+    assert.equal(limits[0], LIST_PAGE.most, 'the most a page holds is asked first');
+    const fitted = asks.filter((ask) => Number(ask.limit) <= 4);
+    assert.ok(fitted.length > 1, 'more than one page fitted');
+    assert.deepEqual(
+      limits.slice(-fitted.length),
+      Array.from({ length: fitted.length }, () => limits.at(-1)),
+      'the size that fitted is kept',
+    );
+  }
 });
 
 test('`nemia get runs` says what waits on you: a step blocked in its word, with `nemia decide <run>`; a hold with what lifts it', async () => {
@@ -611,7 +671,9 @@ test('each flag that narrows a read reaches the key it names, and `nemia step` l
   const counted = (await json('step', RUN, 'build', '--try', '2')).tries[0]?.closeout;
   assert.deepEqual([counted?.artifacts, counted?.artifactsLeftOut], [[], 1]);
   const narrowed = await json('step', RUN, 'build', '--try', '2', '--keys', 'tries.closeout.summary');
-  assert.deepEqual(narrowed.answer, { tries: [{ try: 2, closeout: { summary: 'Built it.' } }] });
+  assert.deepEqual(narrowed.answer, {
+    tries: [{ try: 2, asked: { questions: 0, toDo: 0 }, closeout: { summary: 'Built it.', outputLeftOut: [], missing: [] } }],
+  });
   const asked: string[] = [];
   const watching = http.createServer((req, res) => {
     asked.push(req.url ?? '');
@@ -1067,4 +1129,33 @@ test('REFUSED: with no api serving the store and none started, each read exits 2
     assert.doesNotMatch(read.err, /--local/, argv.join(' '));
     assert.equal(read.out, '', argv.join(' '));
   }
+});
+
+test('`nemia step --keys tries.closeout.output --fields <name>` prints how many questions the step asks beside it, and `nemia approve` of it with no answer is refused, exit 2, naming each and the answer to type', async () => {
+  plantRun(
+    root,
+    'r-gated',
+    JSON.stringify({
+      id: 'r-gated',
+      place: { kind: 'folder' },
+      workspace: root,
+      brief: 'The run r-gated',
+      workflowDir: asker,
+      stepsFiles: freezeFolder(root, asker),
+      createdAt: at(300),
+      gates: ['plan'],
+      steps: { plan: { taskId: 't-gated' } },
+    }),
+  );
+  settled('t-gated', { outcome: 'done', summary: 'Half.', needs: null, artifacts: [], open: [question('How?'), question('Where?')] }, 310);
+  const read = await nemia(['step', 'r-gated', 'plan', '--keys', 'tries.closeout.output', '--fields', 'open', '--json']);
+  assert.equal(read.code, 0, read.err);
+  const { answer } = JSON.parse(read.out) as { answer: { tries: { asked: unknown }[] } };
+  assert.deepEqual(answer.tries[0]?.asked, { questions: 2, toDo: 0 });
+  const unheld = await nemia(['step', 'r-gated', 'plan', '--fields', 'questions', '--json']);
+  assert.equal(unheld.code, 2, unheld.err);
+  assert.match(unheld.err, /\bopen\b/, 'the field it holds');
+  const approved = await nemia(['approve', 'r-gated', 'plan']);
+  assert.equal(approved.code, 2, approved.err);
+  for (const said of ['How?', 'Where?', 'nemia decide r-gated', '--answer']) assert.ok(approved.err.includes(said), approved.err);
 });

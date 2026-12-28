@@ -7,7 +7,7 @@
  * are the commands.
  */
 import path from 'node:path';
-import type { DaemonStanding, LeaseRelease } from '../daemon/daemon.ts';
+import type { DaemonStanding, LeaseRelease } from '../daemon/index.ts';
 
 /** The pointer's name under `releases/`: never a tag. */
 export const CURRENT = 'current';

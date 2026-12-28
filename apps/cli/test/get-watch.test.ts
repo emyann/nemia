@@ -11,6 +11,7 @@ import { servedStore, write } from './served.ts';
 const store = await servedStore('nemia-cli-get-watch-', (root) => {
   write(path.join(root, 'inbox', 'cache-the-views.md'), '---\nlabels:\n  team: core\n---\nCache the views.\n');
   write(path.join(root, 'inbox', 'tidy-the-docs.md'), '---\nlabels:\n  team: docs\n---\nTidy the docs.\n');
+  write(path.join(root, 'inbox', 'sweep-the-quay.md'), '---\nlabels:\n  team: quay\n---\nSweep the quay.\n');
 });
 afterAll(() => store.stop());
 
@@ -56,6 +57,42 @@ test('the table prints its header once, a row each, and a changed card as one mo
   watch.stop('SIGTERM');
   const done = await watch.ended;
   assert.equal(done.out.match(/^NAME /gm)?.length, 1);
+});
+
+test('the table prints a removed card as the row last had of it, and a changed one as its new row', async () => {
+  const watch = store.following(['get', 'cards', '-w', '-L', 'team', '-l', 'team in (quay, pier)']);
+  await watch.seen(/^sweep-the-quay .* quay$/m);
+  const moved = await store.nemia(['label', 'cards', 'sweep-the-quay', 'team=pier', '--overwrite']);
+  assert.equal(moved.code, 0, moved.err);
+  await watch.seen(/^sweep-the-quay .* pier$/m);
+  const gone = await store.nemia(['delete', 'cards', 'sweep-the-quay']);
+  assert.equal(gone.code, 0, gone.err);
+  await watch.seen(/^sweep-the-quay .* pier$/m, 2);
+  watch.stop('SIGTERM');
+  const done = await watch.ended;
+  assert.equal(done.out.match(/^NAME /gm)?.length, 1, 'one header for the watch');
+});
+
+test('across every namespace, a row printed after the first table keeps its NAMESPACE cell', async () => {
+  const watch = store.following(['get', 'cards', '-A', '-w']);
+  await watch.seen(/^NAMESPACE +NAME /m);
+  await watch.seen(/^default +tidy-the-docs /m);
+  await relabel('everywhere');
+  await watch.seen(/^default +tidy-the-docs /m, 2);
+  watch.stop('SIGTERM');
+  await watch.ended;
+});
+
+test('a watch of an empty list prints the header with its first row', async () => {
+  const watch = store.following(['get', 'cards', '-w', '-l', 'team=nobody-yet']);
+  const names = store.following(['get', 'cards', '-w', '-o', 'name', '-l', 'team=nobody-yet']);
+  await relabel('nobody-yet');
+  await names.seen(/cards\/tidy-the-docs/);
+  await watch.seen(/^NAME .*\ntidy-the-docs /m);
+  watch.stop('SIGTERM');
+  names.stop('SIGTERM');
+  await names.ended;
+  assert.equal((await watch.ended).out.match(/^NAME /gm)?.length, 1);
 });
 
 test('a refused watch exits 2 and names a command', async () => {

@@ -10,6 +10,7 @@ import { tried } from '../runtime-client.ts';
 import { type Acceptance, type Run } from '../record/record.ts';
 import { type RoundAsk } from '../status/status.ts';
 import { acceptAsk, acceptWordsRefusal, roundAsk } from './round.ts';
+import { unansweredAtEnd } from '../question/asked.verb.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { strayAsk } from '../say/say.verb.ts';
 import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRead } from '../views/views.verb.ts';
@@ -105,7 +106,8 @@ export const roundRun = Effect.fn('round')(function* (id: string, stepName?: str
   return { run, ask, file } satisfies RoundAsked;
 });
 
-export type Accepted = { run: Run; acceptance: Acceptance; file: string };
+/** A loop ended: its run, the acceptance and its file, and the titles of the questions its last round asked that it leaves open. */
+export type Accepted = { run: Run; acceptance: Acceptance; file: string; unanswered?: readonly string[] };
 
 /**
  * End a loop out of rounds on a person's word, with what they said — `nemia approve` — by writing the acceptance, and nothing else. From
@@ -165,6 +167,7 @@ export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: s
     message,
     ...(actor ? { actor } : {}),
   };
+  const left = unansweredAtEnd(run, first.step, steps, views);
   const mark = yield* broughtBack(run);
   const written = yield* unlessRaced(
     id,
@@ -179,7 +182,7 @@ export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: s
     const why = yield* tried(() => acceptedAlready(file, stray, acceptance, answer(now, rounds), id));
     return yield* Effect.fail(refused(id, why));
   }
-  return { run, acceptance, file } satisfies Accepted;
+  return { run, acceptance, file, ...left } satisfies Accepted;
 });
 
 /**

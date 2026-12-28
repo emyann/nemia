@@ -13,6 +13,7 @@ import {
   unknownTask,
   type Input,
   type LifecycleTransition,
+  type OutputPage,
   type Said,
   type Sighting,
   type State,
@@ -72,7 +73,8 @@ import {
 } from '../core/engine/index.ts';
 import { DrainRefused, drainChecked, drainSessionsChecked, passReadsOf } from './drain.ts';
 export { DrainRefused, drainChecked, drainSessionsChecked } from './drain.ts';
-import { OutputRefused, outputVerbOf } from './output.ts';
+import { attemptRefusal } from './attempt-asked.ts';
+import { OutputRefused, outputPageVerbOf, outputVerbOf, type OutputPageRead } from './output.ts';
 import { inUseVerbOf } from './in-use.ts';
 import type { SessionInUse } from '../harness/cgroup.ts';
 import { followVerbOf, type FollowRefused } from './follow.ts';
@@ -152,18 +154,6 @@ export class QuotaRefused extends Schema.TaggedError<QuotaRefused>()('QuotaRefus
   reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
-
-/**
- * Why a transcript read refuses the attempt it names, or `undefined` where it names none or one the task has: `attempt` a whole number
- * among `attempts`' `n`.
- * @param attempts The task's attempts, each by its number `n`.
- * @param attempt The attempt the read names, or undefined where it names none (the latest).
- */
-export const attemptRefusal = (attempts: readonly { readonly n: number }[], attempt: unknown) => {
-  if (attempt === undefined || attempts.some((a) => a.n === attempt)) return undefined;
-  const has = attempts.length ? `its attempts are ${attempts.map((a) => a.n).join(', ')}` : 'it has no attempt yet';
-  return `\`attempt: ${JSON.stringify(attempt)}\` is no attempt of this task: ${has}. Name one of them, or none to read the latest.`;
-};
 
 /** The real reader's cursor and its check, for the engine's stand-in, which reads no transcript of its own. */
 export { cursorOf, isTranscriptCursor };
@@ -340,8 +330,9 @@ export type EngineShape = {
   ) => Effect.Effect<Transcript, TranscriptRefused | JournalError | RunnerError>;
   /**
    * One stream of the task's latest attempt, `stdout` or `stderr`, as its harness kept it whole, or its last `lastBytes` bytes:
-   * read from that stream alone, never the log both are mixed in. `undefined` before an attempt, or when the harness kept none
-   * for it. Observes nothing. Refused — `OutputRefused` — for a `stream` that is neither, a
+   * read from that stream alone, never the log both are mixed in. Of a long-lived command (`restartPolicy: 'Always'`), what is still
+   * kept: its latest part, which `outputPage` says is no more than that and this does not. `undefined` before an attempt, or when the
+   * harness kept none for it. Observes nothing. Refused — `OutputRefused` — for a `stream` that is neither, a
    * `lastBytes` that is not a positive whole number, a task this engine has no record of, and a harness that keeps no whole
    * streams (any but a `HarnessSpec` with `streams`, or a `RunnerOps` with `output`).
    */
@@ -350,6 +341,23 @@ export type EngineShape = {
     stream: 'stdout' | 'stderr',
     lastBytes?: number,
   ) => Effect.Effect<string | undefined, OutputRefused | JournalError | RunnerError>;
+  /**
+   * A page of one stream of one of the task's attempts, the latest where `attempt` names none: at most `lines` lines out of one window
+   * of at most `bytes` bytes, whatever the stream holds, so a process kept running is read without reading all it ever printed. The last
+   * lines where the read names no place; those before the byte `before`, or on from the byte `from`, each a page's `from` or `to`. A page
+   * holds whole lines, but for the stream's last while it is written and a line longer than the window, which it is given a part of; its
+   * ends never fall inside a character, and `size` is how many bytes the stream had printed. A long-lived command
+   * (`restartPolicy: 'Always'`) keeps the latest part of what it prints, and that of its last five attempts: a place whose bytes are gone
+   * is read as the first byte kept, and a page there, or of an attempt no longer kept, empty, says `gone`. `undefined` before an attempt,
+   * or when the harness kept no stream for it. Observes nothing. Refused — `OutputRefused` — for a `stream` that is neither, `from`
+   * with `before`, a place that is no whole number from 0, a `lines` or a `bytes` that is none from 1, a task this engine has no record
+   * of, a harness that reads no page of its streams, and an `attempt` the task has not.
+   */
+  readonly outputPage: (
+    taskId: string,
+    stream: 'stdout' | 'stderr',
+    ask: OutputPageRead,
+  ) => Effect.Effect<OutputPage | undefined, OutputRefused | JournalError | RunnerError>;
   /**
    * What the session of the task's attempt in flight holds of the machine now: its memory in use, file cache left out, and the CPU time
    * it has used, read off its own scope when asked and kept nowhere. `undefined` where the task has no record or no attempt in flight, or
@@ -1053,8 +1061,12 @@ const tickVerbOf = <A extends Pick<TickReport, 'views' | 'dueInMs'>, E, R>(
     return { ...report, ...due, ms: performance.now() - t0, observed: during };
   });
 
-/** The verbs that read the session of a task's latest attempt where its harness keeps it, observing nothing: its streams, what it holds. */
-const sessionReadsOf = (...given: Parameters<typeof outputVerbOf>) => ({ output: outputVerbOf(...given), inUse: inUseVerbOf(...given) });
+/** The verbs that read a task's session where its harness keeps it, observing nothing: its streams, whole or by page, what it holds. */
+const sessionReadsOf = (...given: Parameters<typeof outputVerbOf>) => ({
+  output: outputVerbOf(...given),
+  outputPage: outputPageVerbOf(...given),
+  inUse: inUseVerbOf(...given),
+});
 
 const make = (options: EngineOptions) =>
   Effect.gen(function* () {

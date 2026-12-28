@@ -44,7 +44,8 @@ import { SkillUse, SkillUseList, SkillUseSpec } from './skill-use.ts';
 import { McpServer, McpServerList, McpServerWrite, SignInCallback, SignInStarted, SignInState, SignedOut } from './mcp-server.ts';
 import { Schedule, ScheduleList, ScheduleWrite } from './schedule.ts';
 import { Trigger, TriggerList, TriggerWrite } from './trigger.ts';
-import { Program, ProgramList } from './program.ts';
+import { Program, ProgramList, ProgramLog } from './program.ts';
+import { PROGRAM_LOG_PAGE } from './reads.ts';
 import { Volume, VolumeApply, VolumeList } from './volume.ts';
 import {
   cardParams,
@@ -781,4 +782,31 @@ export class ProgramsGroup extends HttpApiGroup.make('programs').add(
     success: Program,
     error: objectErrors,
   }).annotate(OpenApi.Description, "Reads one of a factory's programs by its name, with where its task runs now. Answers the Program."),
+  HttpApiEndpoint.get('log', '/api/namespaces/:namespace/programs/:name/log', {
+    params: cardParams,
+    query: {
+      attempt: Schema.optionalKey(
+        Schema.String.annotate({
+          description:
+            'The start of the program to read the last lines of, a whole number from 1; absent, the latest. Not with from or before.',
+        }),
+      ),
+      from: Schema.optionalKey(
+        Schema.String.annotate({ description: "The position to read on from, a page's next. Not with attempt or before." }),
+      ),
+      before: Schema.optionalKey(
+        Schema.String.annotate({ description: "The position to read the lines before, a page's before. Not with attempt or from." }),
+      ),
+      limit: Schema.optionalKey(
+        Schema.String.annotate({
+          description: `The most lines to answer, a whole number from 1: ${PROGRAM_LOG_PAGE.byDefault} where absent, and never more than ${PROGRAM_LOG_PAGE.most}.`,
+        }),
+      ),
+    },
+    success: ProgramLog,
+    error: [...objectErrors, ReadFailed],
+  }).annotate(
+    OpenApi.Description,
+    "Reads what one of a factory's programs printed, its standard output and error as one, a page at a time: the last lines of its latest start where no place is named, those before or after a position a page gave, or the last lines of an earlier start. A read takes at most 256 KiB, so a page of long lines holds fewer than it asked. The latest output is kept, a few MiB of each of the last five starts, and older output is deleted: a read of a place whose lines are gone answers the first ones kept, and gone says so. Answers ProgramLog. Invalid for a position given before the program's declaration or its factory changed, since what it printed until then is not kept.",
+  ),
 ) {}

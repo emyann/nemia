@@ -1,20 +1,37 @@
 /**
- * A list's watch (`?watch=true`) followed over the api's stream: the request opened with the caller's token, each server-sent block
- * decoded by `objects`' `watchEventOf`, and each chunk's events handed to the printer in order, as one burst. It holds no timer: a
- * frame is handed on as it arrives. It answers how the stream ended, or why it never opened. `nemia get -w` prints it
- * (`objects/get-watch.ts`); the channel reads its frames with the same `framesOf`.
+ * A list's watch (`?watch=true`) followed over the api's stream: the request opened with the caller's token, asked for the list's objects
+ * (`OBJECTS`) or its `Table` a row an event (`ROWS`), each server-sent block decoded by `objects`' `watchEventOf`, and each chunk's
+ * events handed to the printer in order, as one burst. It holds no timer: a frame is handed on as it arrives. It answers how the stream
+ * ended, or why it never opened. `nemia get -w` prints it (`objects/get-watch.ts`); the channel reads its frames with the same `framesOf`.
  */
 import { Option, Schema } from 'effect';
-import { watchEventOf, WatchedObject } from 'objects';
+import { Table, TABLE_ACCEPT, watchEventOf, WatchedObject } from 'objects';
 import { sessionHeaders } from '../client.ts';
 import { statusIn } from '../refused.ts';
 
+/** What a list's watch is asked to send: the `Accept` that asks it, and how a frame's data is read as an event of it. */
+type Asked<Event> = { readonly accept: string; readonly decoded: (data: string) => Option.Option<Event> };
+
+const ObjectEvent = watchEventOf(WatchedObject);
+const RowEvent = watchEventOf(Table);
+
 /** One event of a list's watch, its object any kind's. */
-export type Watching = typeof WatchedEvent.Type;
+export type ObjectWatched = typeof ObjectEvent.Type;
 
-const WatchedEvent = watchEventOf(WatchedObject);
+/** One event of a list's watch asked as a `Table`, its object a `Table` of one row. */
+export type RowWatched = typeof RowEvent.Type;
 
-const decodeEvent = Schema.decodeUnknownOption(Schema.fromJsonString(WatchedEvent));
+/** A list's watch asked for its objects. */
+export const OBJECTS = {
+  accept: 'text/event-stream',
+  decoded: Schema.decodeUnknownOption(Schema.fromJsonString(ObjectEvent)),
+} satisfies Asked<ObjectWatched>;
+
+/** A list's watch asked as a `Table`. */
+export const ROWS = {
+  accept: `text/event-stream, ${TABLE_ACCEPT}`,
+  decoded: Schema.decodeUnknownOption(Schema.fromJsonString(RowEvent)),
+} satisfies Asked<RowWatched>;
 
 /**
  * The `data` of each whole server-sent block of `text`, and what is left after them.
@@ -36,13 +53,19 @@ export type Followed = { kind: 'ended' } | { kind: 'refused'; status: number; sa
 /**
  * Follows the watch at `url` until its stream ends or `signal` aborts.
  * @param url The list's watch URL.
+ * @param asked What the watch is asked to send: `OBJECTS` or `ROWS`.
  * @param onBurst Called with the events one read of the stream held, in order.
  * @param signal Aborts the request: an abort is thrown, not answered.
  */
-export async function followList(url: string, onBurst: (events: readonly Watching[]) => void | Promise<void>, signal: AbortSignal) {
+export async function followList<Event>(
+  url: string,
+  asked: Asked<Event>,
+  onBurst: (events: readonly Event[]) => void,
+  signal: AbortSignal,
+) {
   let response: Response;
   try {
-    response = await fetch(url, { headers: { accept: 'text/event-stream', ...sessionHeaders() }, signal });
+    response = await fetch(url, { headers: { accept: asked.accept, ...sessionHeaders() }, signal });
   } catch (err) {
     if (signal.aborted) throw err;
     const cause = (err as { cause?: { code?: string } }).cause;
@@ -76,12 +99,12 @@ export async function followList(url: string, onBurst: (events: readonly Watchin
       const { data, rest } = framesOf(text + decoder.decode(value, { stream: true }));
       text = rest;
       const events = data.flatMap((one) => {
-        const event = decodeEvent(one);
+        const event = asked.decoded(one);
         if (Option.isSome(event)) return [event.value];
         console.error('nemia get: a frame of the watch is no event this nemia reads, and is left out; the watch goes on.');
         return [];
       });
-      if (events.length) await onBurst(events);
+      if (events.length) onBurst(events);
     }
   } finally {
     await reader.cancel().catch(() => undefined);

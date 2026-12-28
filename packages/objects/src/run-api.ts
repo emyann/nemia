@@ -61,7 +61,7 @@ const runListQuery = {
   ),
 };
 
-/** What a list of runs answers: the `RunList`, or, asked with `TABLE_ACCEPT`, the `Table` of its page (never on a watch). */
+/** What a list of runs answers: the `RunList`, or, asked with `TABLE_ACCEPT`, the `Table` of its page. */
 const runListed = Schema.Union([RunList, Table]);
 
 /** A run, by its name. */

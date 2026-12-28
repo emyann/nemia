@@ -1,0 +1,29 @@
+What a watched table of every run (`nemia get runs -A -w`) costs for each change, before and after the watch sends each change as its row.
+
+Before, the CLI followed `/api/runs?watch=true` for the objects and, for each burst of changes, asked every page of the list again as a
+Table. After, it follows the same watch asked as a Table (`--table`) and asks no list.
+
+Taken with `node tools/store-measure/watch.ts --table --from <dir>/wf --engine <dir>/ae --json <file>`, 10 writes of each kind, on seeds of
+`seed.ts --finished 1000 --open 10` and `--finished 0 --open 10`, on 0876f4d608: watch2-table.json, watch2-table-open-only.json. The two
+"before" columns have no baseline: they are the same measure without `--table`, on the same commit and seeds, edited for that one run to
+ask every page of `/api/runs` as a Table (`limit=500`) after each change's event, as the CLI did. The object watch and the list it asks are
+the ones of before this change. 1,000 finished runs is the most the operator lets a measure take on the server (seed2.txt).
+
+| | before | before, no finished run | after | after, no finished run |
+|---|---|---|---|---|
+| finished runs, open runs | 1000, 10 | 0, 10 | 1000, 10 | 0, 10 |
+| the watch sends | objects | objects | rows (Table) | rows (Table) |
+| open: time to the BOOKMARK | 424 ms | 16 ms | 179 ms | 12 ms |
+| open: processor time | 523 ms | 34 ms | 279 ms | 25 ms |
+| open: runs sent | 1010 | 10 | 1010 | 10 |
+| open: sent | 7.8 MB | 0.0 MB | 0.7 MB | 0.0 MB |
+| open: heap at its peak | 218 MB | 129 MB | 179 MB | 146 MB |
+| a write to a run finished, watched: rows of runs read | p50 2026, max 2026 | — | p50 4, max 4 | — |
+| the same: processor time | p50 172.8 ms, max 213.7 ms | — | p50 9.0 ms, max 15.9 ms | — |
+| the same: sent | p50 528160 bytes, max 528160 bytes | — | p50 647 bytes, max 647 bytes | — |
+| a write to a run open, watched: rows of runs read | p50 2026, max 2026 | p50 24, max 24 | p50 4, max 4 | p50 4, max 4 |
+| the same: processor time | p50 180.5 ms, max 386.7 ms | p50 15.9 ms, max 29.7 ms | p50 8.8 ms, max 171.1 ms | p50 12.6 ms, max 20.8 ms |
+| the same: sent | p50 522795 bytes, max 522795 bytes | p50 7592 bytes, max 7592 bytes | p50 523 bytes, max 523 bytes | p50 521 bytes, max 521 bytes |
+
+One change read two rows for each run the store holds, and now reads 4 with 1,000 finished runs or none. The write itself is in every
+figure. The first table is not in the "before" open: the CLI asked the whole list once more at the first BOOKMARK, which is gone too.

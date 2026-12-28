@@ -37,7 +37,7 @@ export const stepClock = (t: TestContext, ms: number) => {
  * clock does not move with it: a worker beating now reads as beaten `ms` ago, so a step is taken back once the pass that reads past
  * the bound has run.
  */
-export const stepMono = (t: TestContext, ms: number) => {
+export const stepMono = (t: Pick<TestContext, 'onTestFinished'>, ms: number) => {
   const real = Object.getOwnPropertyDescriptor(process.hrtime, 'bigint');
   const read = process.hrtime.bigint.bind(process.hrtime);
   const by = BigInt(ms) * 1_000_000n;

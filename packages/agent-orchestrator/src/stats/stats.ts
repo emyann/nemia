@@ -17,6 +17,8 @@ import { Invalid } from '../refusal/refusal.ts';
 import { checkTasksOf, tryOf, type Run } from '../record/record.ts';
 import { medianOf, p90Of } from '../costs/index.ts';
 import type { TryMemory } from '../out-of-memory/index.ts';
+import { memoryOf, type MemorySummary, type TryMemoryFact } from './memory.ts';
+import { sessionsOf, type SessionAttemptRow, type StatsSession } from './session-attempts.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { conditionOf, hasChecks, routesTo, type StepSpec } from '../step/step.ts';
 import { isWaitNode, waitFiled } from '../wait-node/index.ts';
@@ -55,9 +57,6 @@ import {
 } from './discipline.ts';
 import type { SkillRule } from '../skills/index.ts';
 import { boundedTallies, tallyValuesIn, tallyRowsOf, type TallyFact, type TallyLeft, type TallyRow } from '../tally/tally.ts';
-
-/** What a try's session peaked at in memory and what admission counted it at, in bytes, each null where not said (`TryFact.memory`). */
-export type TryMemoryFact = { peakBytes: number | null; inUsePeakBytes: number | null; askedBytes: number | null };
 
 /** What a breakdown or a filter goes by: the step's agent, the step, the run's factory, its workflow's folder and its repository. */
 const BY_KEYS = ['agent', 'step', 'factory', 'workflow', 'repo'] as const;
@@ -211,19 +210,6 @@ type MemoryRow = {
 };
 
 /**
- * The summary of one figure of a set of tries' sessions (`MemoryRow`'s peak, and its `inUse`, the most held in use with file cache left
- * out): how many tries measured it, their median, p90 and highest in bytes, each null where none did, and how many measured above what
- * admission counted them at.
- */
-type MemorySummary = {
-  measured: number;
-  medianBytes: number | null;
-  p90Bytes: number | null;
-  maxBytes: number | null;
-  aboveAsked: number;
-};
-
-/**
  * A row per workflow step whose tries ran a session of their own (`MemoryRow`), in the order met: what a person reads to pick a step's
  * `memoryRequest:` from the peaks measured, and to see a step whose sessions pass what they ask as plainly as one asking far more.
  * @param tries The facts of the tries, in their order.
@@ -238,45 +224,6 @@ export function memoryRowsOf(tries: readonly TryFact[]) {
     rows.set(key, row);
   }
   return [...rows.values()].map(({ of, ...row }) => ({ ...row, ...memoryOf(of) }) satisfies MemoryRow);
-}
-
-/**
- * The memory of a set of tries' sessions (`MemoryRow` but its workflow and step): the peaks measured, their median, p90 and highest,
- * what the
- * latest was counted at and how many passed it.
- * @param of The memory of each try that ran a session of its own, in their order.
- */
-export function memoryOf(of: readonly TryMemoryFact[]) {
-  const asked = of.flatMap((m) => (m.askedBytes === null ? [] : [m.askedBytes]));
-  const peak = memorySummaryOf(of, (m) => m.peakBytes);
-  return {
-    tries: of.length,
-    ...peak,
-    askedBytes: asked.at(-1) ?? null,
-    inUse: memorySummaryOf(of, (m) => m.inUsePeakBytes),
-  };
-}
-
-/**
- * One figure of each try's memory summarised (`MemorySummary`), the same way for each, so that no figure drifts from another.
- * @param of The memory of each try that ran a session of its own.
- * @param figure The figure of a try's memory to summarise, null where it was not measured.
- */
-function memorySummaryOf(of: readonly TryMemoryFact[], figure: (m: TryMemoryFact) => number | null) {
-  const values = of.flatMap((m) => {
-    const v = figure(m);
-    return v === null ? [] : [v];
-  });
-  return {
-    measured: values.length,
-    medianBytes: medianOf(values),
-    p90Bytes: p90Of(values),
-    maxBytes: values.length ? Math.max(...values) : null,
-    aboveAsked: of.filter((m) => {
-      const v = figure(m);
-      return v !== null && m.askedBytes !== null && v > m.askedBytes;
-    }).length,
-  } satisfies MemorySummary;
 }
 
 /**
@@ -310,8 +257,11 @@ export type RunFact = RunKeys & {
   wallMs: number | null;
 };
 
-/** What a store's runs give: a fact per try that ended, one per run that finished, and what each run froze (`RunFrozen`, `marks.ts`). */
-export type Facts = { tries: TryFact[]; runs: RunFact[]; frozen: RunFrozen[] };
+/**
+ * What a store's runs give: a fact per try that ended, one per run that finished, and what each run froze (`RunFrozen`, `marks.ts`).
+ * `sessions` are the attempts of the long-lived sessions, which are of no run: handed only where the view asked answers them.
+ */
+export type Facts = { tries: TryFact[]; runs: RunFact[]; frozen: RunFrozen[]; sessions?: readonly SessionAttemptRow[] };
 
 /**
  * A run's timeline and record, and what `factsOf` reads beyond them: whether a task succeeded, each check's verdict, what each task's
@@ -656,8 +606,9 @@ type Group = {
 /**
  * What `nemia stats` and `GET /api/stats` answer: the days asked for, the filters and the key, the numbers of every fact kept (`all`), and,
  * with a key, one group per value of it (`key`, null for a step with no agent or a run with no repository). `unreadable` names each run
- * left out because a journal of it does not read. `health` is the system's over the same days, off the series' hour lines (`Health`).
- * `tally` is the tally key asked whole, null where every key is bounded.
+ * left out because a journal of it does not read. `sessions` are the long-lived sessions of no run and their memory. `health` is the
+ * system's over the same days, off the series' hour lines (`Health`). `tally` is the tally key asked whole, null where every key is
+ * bounded.
  */
 export type Stats = {
   view: 'all';
@@ -668,6 +619,7 @@ export type Stats = {
   filters: Partial<Record<ByKey, string>>;
   all: Group;
   groups: Array<Group & { key: string | null }>;
+  sessions: StatsSession[];
   unreadable: string[];
   health: Health;
 };
@@ -844,6 +796,23 @@ function valuesOf(fact: TryFact | RunFact | Mark, key: ByKey) {
   return [fact[key]];
 }
 
+/**
+ * The long-lived sessions a query keeps (`sessionsOf`): those with an attempt that ended on the days it answers, none where it filters by
+ * what only a run has, a step, an agent, a workflow, a repository or a label.
+ * @param facts The store's facts, whose `sessions` are read.
+ * @param query The filters.
+ * @param from The first day answered, null where no fact has a day.
+ * @param to The last day answered.
+ */
+export const sessionsKept = (facts: Facts, query: StatsQuery, from: string | null, to: string) =>
+  sessionsOf(
+    (facts.sessions ?? []).filter((s) => s.day >= (from ?? '0000-00-00') && s.day <= to),
+    {
+      factory: query.factory ?? null,
+      ofRuns: BY_KEYS.some((key) => key !== 'factory' && query[key] !== undefined) || Boolean(query.selectors?.length),
+    },
+  );
+
 /** The facts and marks that have `value` for `key`. */
 const having = (f: Kept, key: ByKey, value: string | null) => ({
   tries: f.tries.filter((t) => valuesOf(t, key).includes(value)),
@@ -893,6 +862,7 @@ export function statsOf(
     filters,
     all: groupOf(kept, from, to, query.tally),
     groups: by ? keys.map((key) => ({ key, ...groupOf(having(kept, by, key), from, to, query.tally) })) : [],
+    sessions: sessionsKept(facts, query, from, to),
     unreadable: [...unreadable],
     health: healthOver(from, to),
   };

@@ -43,7 +43,7 @@ import { deniedCallsOf, filesTouchedOf, refusedOf, skillsLoadedOf, skillsOffered
 import { metadataLabels, type Labels } from '../labels/labels.ts';
 import { selectsLabels } from '../watch/selector.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { statsRowsRead } from './rows.store.ts';
+import { sessionRowsRead, statsRowsRead } from './rows.store.ts';
 
 /**
  * What a run froze (`frozenOf`): its steps, and each skill by the version of its rendered copy (`renderedSkillVersions`), where the copy
@@ -244,11 +244,14 @@ const mergedNow = Effect.fnUntraced(function* (id: string, git: BranchReader) {
 /**
  * The stats of every run in the store for `query`, as of `now` (`statsOf`), each run's facts off its rows (`statsRowsRead`). A run whose
  * row says a journal of it did not read is left out of the facts and named in `unreadable`, and what it froze is still compared. A selector
- * is judged on the labels each run holds (`selectsLabels`). The system's health is read over the days answered (`seriesHealth`).
+ * is judged on the labels each run holds (`selectsLabels`). The long-lived sessions' rows are read for the views that answer them alone.
+ * The system's health is read over the days answered (`seriesHealth`).
  */
 const statsOver = Effect.fnUntraced(function* (query: StatsQuery, now: Date, { series }: StatsOptions) {
   const home = yield* StoreRoot;
   const { facts, unreadable } = yield* statsRowsRead();
+  if (query.view === undefined || query.view === 'all' || query.view === 'steps')
+    facts.sessions = yield* sessionRowsRead(query.from ?? null, query.to ?? now.toISOString().slice(0, 10));
   const selectors = query.selectors ?? [];
   const ids = new Set<string>();
   if (selectors.length) {

@@ -187,6 +187,9 @@ const blockedCloseout = {
   outputLeftOut: [],
 };
 
+/** What a try whose closeout reads and asks a person nothing serves as its `asked`. */
+const ASKS_NONE = { questions: 0, toDo: 0 };
+
 /** What a step on its first try says of it, as its one entry in `tries`: the current try, reached by nothing. */
 const firstTry = (step: {
   taskId: string | null;
@@ -217,6 +220,7 @@ const firstTry = (step: {
     closeout: step.closeout,
     unreadable: null,
     answer: null,
+    asked: step.closeout === null ? null : ASKS_NONE,
   },
 ];
 
@@ -2241,6 +2245,7 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
             closeout: closeout(said.implement),
             unreadable: null,
             answer: null,
+            asked: ASKS_NONE,
           },
           {
             try: 2,
@@ -2259,6 +2264,7 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
             closeout: closeout(said.implement2),
             unreadable: null,
             answer: null,
+            asked: ASKS_NONE,
           },
           {
             try: 3,
@@ -2277,6 +2283,7 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
             closeout: closeout(said.implement3, { replies }),
             unreadable: null,
             answer: null,
+            asked: ASKS_NONE,
           },
         ],
         "each closeout answers its replies in the api's shape",
@@ -2309,6 +2316,7 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
           closeout: closeout(said.review, { output: { again: true, findings }, schema: reviewOutput.properties }),
           unreadable: null,
           answer: null,
+          asked: ASKS_NONE,
         },
         {
           try: 2,
@@ -2327,6 +2335,7 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
           closeout: closeout(said.review2, { output: { again: false, findings: [] }, schema: reviewOutput.properties }),
           unreadable: null,
           answer: null,
+          asked: ASKS_NONE,
         },
       ]);
       assert.equal(review.message, 'unverified · done');

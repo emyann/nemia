@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ReactNode } from 'react';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { settled } from '../../../.storybook/play';
 import { FileTree, type FileTreeRow } from './FileTree';
 
@@ -54,10 +54,11 @@ export const Wide: Story = {
     const tree = canvasElement.querySelector<HTMLElement>('[data-file-tree]')!;
     await expect(tree).toBeVisible();
     await expect(canvasElement.querySelector('[data-file-picker]')).not.toBeVisible();
-    const names = [...tree.querySelectorAll('[data-file-name]')].map((name) => name.textContent);
+    const names = [...tree.querySelectorAll('[data-file-name]')].map((name) => name.getAttribute('title'));
     await expect(names).toEqual(ROWS.map((row) => row.name));
     const words = [...tree.querySelectorAll('[data-file-word]')].map((word) => word.textContent);
     await expect(words).toEqual(['step', 'output', 'hired', 'output', 'step', 'output']);
+    await expect(within(tree).getAllByRole('row', { name: /draft\.schema\.json/ })).toHaveLength(2);
     await userEvent.click(within(tree).getByRole('row', { name: /review\.md/ }));
     await expect(args.onOpen).toHaveBeenCalledWith('review.md');
     await expect(tree.querySelector('[data-file-row="review.md"]')).toHaveAttribute('aria-selected', 'true');
@@ -143,6 +144,56 @@ export const LongNamesWide: Story = {
   play: async ({ canvasElement }) => {
     await expectTailsWhole(canvasElement);
     await settled(canvasElement);
+  },
+};
+
+const DEEP: FileTreeRow[] = [
+  { id: 'notes.md', name: 'notes.md', glyph: 'step', word: '8.9 KB', depth: 0 },
+  { id: 'shots/', name: 'shots', glyph: 'folder', word: '3', depth: 0, opens: false },
+  { id: 'shots/a.png', name: 'the-files-of-a-step-opened-wide-dark.png', glyph: 'picture', word: '178 KB', depth: 1 },
+  { id: 'shots/narrow/', name: 'narrow', glyph: 'folder', word: '2', depth: 1, opens: false },
+  { id: 'shots/narrow/b.png', name: 'b.png', glyph: 'picture', word: '20 KB', depth: 2 },
+  { id: 'shots/narrow/old.png', name: 'old.png', glyph: 'picture', word: 'pruned', depth: 2 },
+  { id: 'trace.zip', name: 'trace.zip', glyph: 'doc', word: '2.3 MB', depth: 0 },
+];
+
+/** Folders in folders, each with its count, each file with its size. A press on a folder folds it, opens nothing, and unfolds it again. */
+export const Folders: Story = {
+  render: (args) => column(1280, <Kept rows={DEEP} first="notes.md" onOpen={args.onOpen} />),
+  play: async ({ canvasElement, args, userEvent }) => {
+    const tree = canvasElement.querySelector<HTMLElement>('[data-file-tree]')!;
+    const shown = () =>
+      [...tree.querySelectorAll('[data-file-row]:not([inert] *, [inert])')].map((row) => row.getAttribute('data-file-row'));
+    await expect(shown()).toEqual(DEEP.map((row) => row.id));
+    await userEvent.click(within(tree).getByRole('row', { name: /^shots/ }));
+    await waitFor(() => expect(shown()).toEqual(['notes.md', 'shots/', 'trace.zip']));
+    await userEvent.click(within(tree).getByRole('row', { name: /^shots/ }));
+    await waitFor(() => expect(shown()).toEqual(DEEP.map((row) => row.id)));
+    await expect(args.onOpen).not.toHaveBeenCalled();
+    await expect(tree.querySelector('[data-file-row="notes.md"]')).toHaveAttribute('aria-selected', 'true');
+    await settled(canvasElement);
+  },
+};
+
+/** The same at 360 px, the picker open: the files alone, each with the folders it is in and its size. */
+export const FoldersNarrow: Story = {
+  tags: ['overlay'],
+  render: (args) =>
+    column(
+      360,
+      <div style={{ minHeight: 400 }}>
+        <Kept rows={DEEP} first="notes.md" onOpen={args.onOpen} />
+      </div>,
+    ),
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: /File/ }));
+    const options = await within(document.body).findAllByRole('option');
+    await expect(options).toHaveLength(5);
+    await expect(options[2]).toHaveTextContent('shots/narrow · 20 KB');
+    await expect(options[1]).toHaveAccessibleName(/the-files-of-a-step-opened-wide-dark\.png/);
+    const long = options[1].querySelector('[data-file-name]')!.lastElementChild!;
+    await expect(long).toHaveTextContent('e-dark.png');
+    await expect(long.getBoundingClientRect().right).toBeLessThanOrEqual(options[1].getBoundingClientRect().right);
   },
 };
 

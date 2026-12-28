@@ -171,12 +171,13 @@ async function heldIn(s: Served, named?: readonly string[]) {
 /**
  * A SKILL.md as the object's spec and why it does not read (`unread`): its draft, or its body alone and the package's words
  * (`skillSpecOf`); nothing read through a link refused, whose refusal the row says; and an empty body where the file cannot be read, with
- * the disk's words.
+ * the disk's words. The file's text is its `source`, null where it was not read.
  */
 function specOf({ dir, error }: Row, name: string) {
+  type Said = { spec: SkillSpec; unread: string | null; source: string | null };
   const read = skillTextOf(dir, error !== null);
-  if ('unread' in read) return { spec: { body: '' }, unread: read.unread } satisfies { spec: SkillSpec; unread: string | null };
-  return skillSpecOf(path.join(dir, 'SKILL.md'), name, read.text) satisfies { spec: SkillSpec; unread: string | null };
+  if ('unread' in read) return { spec: { body: '' }, unread: read.unread, source: null } satisfies Said;
+  return { ...skillSpecOf(path.join(dir, 'SKILL.md'), name, read.text), source: read.text } satisfies Said;
 }
 
 /** The `installed` key of the status of the skill in `dir`, where the library's lock pins it; none for any other skill. */
@@ -212,7 +213,7 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
         const { dir, entry, error, preload, cost } = row;
         const version = shown.get(dir)?.version ?? '';
         const files = shown.get(dir)?.files ?? [];
-        const { spec: read, unread } = specOf(row, name);
+        const { spec: read, unread, source } = specOf(row, name);
         const spec: SkillSpec = files.length > 0 ? { ...read, files } : read;
         const bare = name.split('@')[0] ?? name;
         const usedBy = yield* skillUsers(dir, bare, repo, s.home, s.factory?.tree);
@@ -240,6 +241,7 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
             origin,
             ...(shadowedBy !== null && { shadowedBy }),
             dir,
+            source,
             entry,
             error: error ?? unread,
             preload,
@@ -458,6 +460,7 @@ async function libraryPreviewed(
     status: {
       origin: 'user' as const,
       dir: wrote.dir,
+      source: wrote.text,
       entry: read.entry,
       error: read.error ?? unread,
       preload: read.preload,

@@ -33,13 +33,17 @@ const stepOn = (lines: string, agent = AGENT) =>
     new Map([['writer', parseAgent('writer', agent)]]),
   );
 
-/** The reason of the first cause of the refusal `run` throws, its type and exit code held. */
-const refusal = (run: () => unknown) => {
+/** The reason of the one cause of the refusal `run` throws, its type and exit code held, at `field`: the harness's block. */
+const refusal = (run: () => unknown, field = 'claude') => {
   try {
     run();
   } catch (e) {
     assert.ok(e instanceof WorkflowError, String(e));
     assert.equal(e.exitCode, 2);
+    assert.deepEqual(
+      e.causes.map((cause) => cause.field),
+      [field],
+    );
     return e.causes[0].reason;
   }
   return assert.fail('refused nothing');
@@ -63,7 +67,7 @@ describe('a harness block passes its variables and flags through, with no word o
 
   test("a step that runs on another harness than the agent's block passes to is refused, naming the agent's file", () => {
     assert.equal(
-      refusal(() => stepOn('harness: codex\n')),
+      refusal(() => stepOn('harness: codex\n'), 'env'),
       'FieldValueInvalid',
     );
   });
@@ -120,10 +124,17 @@ describe('what the runtime owns, what Nemia sets and what widens the fence are r
     assert.match(refusal(inAgent('  options:\n    fallbackModel:\n      a: b\n')), /^FieldValue/);
   });
 
+  test('a name no shell takes, a variable that is a list, a flag in no camelCase, and an `env` that is no map', () => {
+    assert.equal(refusal(inAgent("  env:\n    a-b: '1'\n")), 'FieldValueInvalid');
+    assert.equal(refusal(inAgent('  env:\n    SOME_HARNESS_SWITCH: [a, b]\n')), 'FieldValueInvalid');
+    assert.equal(refusal(inAgent('  options:\n    fallback-model: x\n')), 'FieldValueNotSupported');
+    assert.equal(refusal(inAgent('  env: none\n')), 'FieldValueInvalid');
+  });
+
   test('codex reads no option at all, trustFrom included', () => {
     for (const name of ['trustFrom', 'anything'])
       assert.equal(
-        refusal(() => parseAgent('writer', `---\nharness: codex\ncodex:\n  options:\n    ${name}: x\n---\nYou write.\n`)),
+        refusal(() => parseAgent('writer', `---\nharness: codex\ncodex:\n  options:\n    ${name}: x\n---\nYou write.\n`), 'codex'),
         'FieldValueInvalid',
       );
   });

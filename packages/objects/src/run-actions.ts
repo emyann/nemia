@@ -333,6 +333,12 @@ export const RunAsked = Schema.Struct({
   ),
   round: Schema.optionalKey(Schema.Finite.annotate({ description: 'The round asked for, for a round.' })),
   budget: Schema.optionalKey(Schema.Finite.annotate({ description: 'The raise of the cap the ask carries, in dollars; absent for none.' })),
+  unanswered: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        "The titles of the questions the step's try asked that the ask leaves without an answer; absent where none is left, and for a recheck, a round or an ask taken back.",
+    }),
+  ),
   hint: Schema.optionalKey(Schema.String.annotate({ description: 'The spelling to send, where the body said a former one (nudge).' })),
   takenBack: Schema.optionalKey(
     TakenBack.annotate({

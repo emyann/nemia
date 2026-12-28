@@ -110,6 +110,7 @@ export const tryOf = (n: number, codes: Codes, ended: boolean, closeout: StepClo
   message: codes.message,
   check: codes.verdict === null ? null : { name: 'check', command: 'npm test', started: null, ended: null, taskId: `t-design-${n}-check`, verdict: codes.verdict, unblock: null, oomKilled: null, refused: null },
   closeout,
+  asked: closeout === null ? null : { questions: closeout.questions.flatMap((one) => one.questions).length, toDo: 0 },
   unreadable: null,
   answer: null,
   attempts:

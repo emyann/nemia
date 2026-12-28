@@ -6,6 +6,7 @@
  */
 import { NODE_KEY_FORM, NODE_KEYS, NODE_KINDS, type KeyForm, type NodeKind } from 'objects';
 import type { AgentListing } from './api/agents.ts';
+import type { SkillDraft } from './api/skills.ts';
 import type { WorkflowListing } from './api/workflows.ts';
 
 /**
@@ -132,4 +133,20 @@ export const agentFileKeys = (
     const row: FileKey = { key, meaning: meaning === undefined ? null : meaningLine(meaning), value };
     return [row];
   });
+};
+
+/**
+ * The rows of a skill's SKILL.md: its title, description, tags and examples, each where it sets it, and `preload` where it is on. Their
+ * meaning is not served, nor a key Nemia does not read, which the file as written shows.
+ * @param draft What its SKILL.md says; null where it does not read, which has no row.
+ */
+export const skillFileKeys = (draft: SkillDraft | null) => {
+  const rows: FileKey[] = [];
+  if (draft?.title) rows.push({ key: 'title', meaning: null, value: { type: 'text', text: draft.title } });
+  if (draft?.description) rows.push({ key: 'description', meaning: null, value: { type: 'text', text: draft.description } });
+  if (draft?.tags?.length) rows.push({ key: 'tags', meaning: null, value: { type: 'chips', items: draft.tags, many: 'tags' } });
+  if (draft?.examples?.length)
+    rows.push({ key: 'examples', meaning: null, value: { type: 'chips', items: draft.examples, many: 'examples' } });
+  if (draft?.preload) rows.push({ key: 'preload', meaning: null, value: { type: 'text', text: 'true', mono: true } });
+  return rows;
 };

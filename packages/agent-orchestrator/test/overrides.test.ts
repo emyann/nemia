@@ -82,7 +82,7 @@ describe('REFUSED at load: a fence block the file cannot hold', () => {
     [
       'a claude block on a codex step',
       '---\nkind: step\nplace: git\nharness: codex\nclaude:\n  fence:\n    permissionMode: plan\n---\nR.\n',
-      { reason: 'FieldValueInvalid', field: undefined },
+      { reason: 'FieldValueInvalid', field: 'claude' },
     ],
     [
       'a key both at the top level and in the block',
@@ -92,17 +92,22 @@ describe('REFUSED at load: a fence block the file cannot hold', () => {
     [
       "a key the harness's fence does not take",
       '---\nkind: step\nplace: git\nclaude:\n  fence:\n    sandbox: read-only\n---\nR.\n',
-      { reason: 'FieldValueNotSupported', field: undefined },
+      { reason: 'FieldValueNotSupported', field: 'claude' },
     ],
     [
       'a block holding more than its fence',
       '---\nkind: step\nplace: git\nclaude:\n  model: opus\n---\nR.\n',
-      { reason: 'FieldValueNotSupported', field: 'model' },
+      { reason: 'FieldValueNotSupported', field: 'claude' },
     ],
     [
       'two blocks',
       '---\nkind: step\nplace: git\nclaude:\n  fence:\n    tools: Read\ncodex:\n  fence:\n    sandbox: read-only\n---\nR.\n',
-      { reason: 'FieldValueDuplicate', field: undefined },
+      { reason: 'FieldValueDuplicate', field: 'codex' },
+    ],
+    [
+      'a fence that is no map',
+      '---\nkind: step\nplace: git\nclaude:\n  fence: read-only\n---\nR.\n',
+      { reason: 'FieldValueInvalid', field: 'claude' },
     ],
   ];
   for (const [name, text, cause] of rows)

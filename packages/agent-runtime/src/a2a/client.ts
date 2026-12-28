@@ -29,7 +29,7 @@ import { Client, type Transport } from '@a2a-js/sdk/client';
 import { ServerCallContext, type A2ARequestHandler } from '@a2a-js/sdk/server';
 import { A2AError, TaskNotCancelableError } from '@a2a-js/sdk/errors';
 import { randomUUID } from 'node:crypto';
-import type { Event, Sighting } from '../core/index.ts';
+import type { Event, OutputPageAsk, Sighting } from '../core/index.ts';
 import { Journal } from '../core/engine/index.ts';
 import {
   Runner,
@@ -49,6 +49,7 @@ import {
   type KeptRequest,
   type RuntimeExtensionParams,
   type SessionMethods,
+  type OutputPageRequest,
   type OutputRequest,
   type TranscriptRequest,
 } from './handler.ts';
@@ -139,6 +140,9 @@ export class InProcessTransport implements Transport {
 
   sessionOutput(params: OutputRequest) {
     return this.handler.sessionOutput(params, new ServerCallContext());
+  }
+  sessionOutputPage(params: OutputPageRequest) {
+    return this.handler.sessionOutputPage(params, new ServerCallContext());
   }
 
   releaseSession(params: { session: Sighting; task: { worktree?: string | boolean } }) {
@@ -232,6 +236,10 @@ const inUseThrough = (transport: InProcessTransport) => (name: string) =>
 const outputThrough = (transport: InProcessTransport) => (name: string, stream: 'stdout' | 'stderr', lastBytes?: number) =>
   call('output', () => transport.sessionOutput({ name, stream, lastBytes })).pipe(Effect.map((r) => r.output ?? undefined));
 
+/** A page of one stream of the session under a name, through the transport: `undefined` when the harness kept none. */
+const outputPageThrough = (transport: InProcessTransport) => (name: string, stream: 'stdout' | 'stderr', ask: OutputPageAsk) =>
+  call('outputPage', () => transport.sessionOutputPage({ name, stream, ask })).pipe(Effect.map((r) => r.page ?? undefined));
+
 /**
  * What the driver left unread (`observeSessions`), and why each session alone was: only words that are a string, for a name among
  * `unread`. An answer without them, a driver's from before they were answered, is none.
@@ -252,6 +260,7 @@ const askedOfTransport = (offered: RuntimeExtensionParams, transport: InProcessT
   ...(streaming ? { follow: followThrough((params) => transport.resubscribeTask(params)) } : {}),
   ...(offered.methods.includes('findSession') ? { find: findThrough(transport) } : {}),
   ...(offered.methods.includes('sessionOutput') ? { output: outputThrough(transport) } : {}),
+  ...(offered.methods.includes('sessionOutputPage') ? { outputPage: outputPageThrough(transport) } : {}),
   ...(offered.methods.includes('sessionInUse') ? { inUse: inUseThrough(transport) } : {}),
   ...(offered.methods.includes('harnessQuota') ? { quota: call('quota', () => transport.harnessQuota({})) } : {}),
   ...(offered.methods.includes('harnessModels') ? { models: call('models', () => transport.harnessModels({})) } : {}),

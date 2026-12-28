@@ -144,7 +144,7 @@ const toReview = async (id: string, again: boolean, implementSaid: object = ANSW
   stage.board().settle(implement, 'succeeded', implementSaid);
   assert.deepEqual((await tick(id)).checked, ['implement'], `${implement}'s check`);
   stage.board().settle(`${implement}-check`, 'succeeded', undefined, 0);
-  stage.board().tasks.get(`${implement}-check`)!.printed = { stdout: printed };
+  stage.board().tasks.get(`${implement}-check`)!.printed.set(1, { stdout: printed });
   assert.deepEqual((await tick(id)).filed, ['review'], `review after ${implement}`);
   const review = taskOf(id, 'review');
   stage.board().settle(review, 'succeeded', reviewSays(again));

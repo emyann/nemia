@@ -1273,6 +1273,7 @@ export const CAUSE_CODES = [
   'PersonOnly',
   'LinkLeaves',
   'AddOnMoved',
+  'AnswerTooLong',
 ] as const;
 
 /** One of `CAUSE_CODES`. */
@@ -1376,6 +1377,9 @@ export const WALL_NEED = 'wall';
 export const WALL_STATES = ['walls', 'missing'] as const;
 export type WallState = (typeof WALL_STATES)[number];
 
+/** Where the daemon's log is kept: systemd's journal, or a file. */
+export const DAEMON_LOG_SOURCES = ['journal', 'file'] as const;
+
 /** What a pause at once cuts: a step's session or its check. */
 export const INTERRUPT_KINDS = ['session', 'check'] as const;
 export type InterruptKind = (typeof INTERRUPT_KINDS)[number];
@@ -1423,6 +1427,13 @@ export type StatsInsightRule = (typeof STATS_INSIGHT_RULES)[number];
 /** What an Insight is of: access (calls refused), speed (time taken) or quality (checks refusing). */
 export const STATS_INSIGHT_KINDS = ['access', 'speed', 'quality'] as const;
 export type StatsInsightKind = (typeof STATS_INSIGHT_KINDS)[number];
+
+/**
+ * What a long-lived session the stats count is, by its token: a factory's or Nemia's own `agent`, a factory's `program`, or a `task` filed
+ * with no token of the store's.
+ */
+export const STATS_SESSION_KINDS = ['agent', 'program', 'task'] as const;
+export type StatsSessionKind = (typeof STATS_SESSION_KINDS)[number];
 
 /** What an Insight offers to do: see the runs or the checks (links), review an agent's access, or allow one call (the page wires these). */
 export const STATS_INSIGHT_ACTIONS = ['see-runs', 'see-checks', 'review-access', 'allow'] as const;

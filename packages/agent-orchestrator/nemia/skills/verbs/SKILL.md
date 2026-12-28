@@ -248,7 +248,9 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                * for all, where a long one is left out otherwise; --body-from <n> and
                                --body-limit <n>: the characters of its body to answer;
                                --keys <names>, comma-separated: those keys of the answer alone, as
-                               tries.check or tries.closeout.summary, as YAML, or JSON with --json
+                               tries.check or tries.closeout.summary, as YAML, or JSON with --json;
+                               a name --fields or --keys gives that the answer does not hold is refused,
+                               naming those it does, and each try says how much it asks of you (asked)
                                each tool's words: tools.md#step
                                on the port: step
   nemia repo files <factory> <volume> [<path>] [--match <glob>] [--ref <ref> | --run <runId>] [--limit <n>] [--continue <token>]
@@ -274,6 +276,18 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                <path> alone where one is given; back from the base branch, --ref or --run
                                each tool's words: tools.md#repo_log
                                on the port: repo_log
+  nemia programs log <factory> <program> [--attempt <n> | --before <position> | --from <position>] [--limit <n>]
+                               what a factory's program printed, its last lines by default; --before or --from
+                               <position>: the lines before or after a page, as that page says it;
+                               --attempt <n>: the last lines of an earlier start; --limit <n>: that many
+                               each tool's words: tools.md#programs_log
+                               on the port: programs_log
+  nemia daemon log [--before <position> | --from <position>] [--limit <n>]
+                               the daemon's log, its last lines by default, wherever it is kept; --before or
+                               --from <position>: the lines before or after a page, as that page says it;
+                               --limit <n>: that many
+                               each tool's words: tools.md#daemon_log
+                               on the port: daemon_log
   nemia watch [cursor] [--once] [-l <key>=<value>]... [--cursor-file <path>] [--json]
                                the feed's lines, followed as the tick writes them, until ^C, and a
                                daemon down line when nothing ticks the store, daemon up when it does
@@ -923,6 +937,7 @@ Each answers what waits on the person. Bring the matter first, with the `bring-w
                                for a step that signed off blocked, the answer to its needs — or
                                what you have to say to any step you try again; not with --recheck
                                or --round. The next argument is the answer, whatever it starts with;
+                               where the step asks questions, those you leave unanswered are named;
                                an answer that is only one of these flags' names goes as --message=<answer>;
                                --budget <amount>: for a step with a budget that waits on you, its
                                cap raised to that many dollars, above its cap and what it has cost;
@@ -941,7 +956,10 @@ Each answers what waits on the person. Bring the matter first, with the `bring-w
   nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] | <runId> <step> --off
                                let a step waiting at its gate hand on: what waits on it is filed on
                                the next tick, and every step after the gate is handed your words
-                               under ## Approved. To send it back instead, with what to change:
+                               under ## Approved. A step that asks questions is not approved until each
+                               has its --answer, whatever --message says, and nothing recommended is
+                               taken for you: nemia decide <runId> prints what it asks.
+                               To send it back instead, with what to change:
                                nemia retry <runId> <step> --message "<objection>"
                                Of a loop out of rounds — the step that closes it, or the run alone
                                where it has one loop — enough: the loop ends on your words, with its

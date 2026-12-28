@@ -1,11 +1,15 @@
 /**
- * The SQL the access control's and the tokens' doors read their tables by: a session token's, a standing token's, a page of the
- * session tokens and the bindings that name a subject, each over the primary key or the index its table keeps (`schema.store.ts`).
+ * The SQL the access control's and the tokens' doors read their tables by: a session token's, by its digest or by its task, a standing
+ * token's, a page of the session tokens and the bindings that name a subject, each over the primary key or the index its table keeps
+ * (`schema.store.ts`).
  */
 
 /** The SQL of a session token's read: one row by its primary key, its digest. */
 export const SESSION_TOKEN_SQL =
   'SELECT task, run, factory, workflow, step, attempt, agent, holds, asks FROM session_tokens WHERE digest = ?';
+
+/** The SQL of the session token of a task: one row, over the task's index. A token is derived from its task, so a task has one. */
+export const SESSION_TASK_SQL = 'SELECT task, run, factory, workflow, step, attempt, agent, holds, asks FROM session_tokens WHERE task = ?';
 
 /** The SQL of a standing token's read: one row by its primary key, its digest. */
 export const STANDING_TOKEN_SQL = 'SELECT name, user, minted_by, created_at, expires_at FROM standing_tokens WHERE digest = ?';

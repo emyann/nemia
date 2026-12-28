@@ -170,6 +170,7 @@ export { HARNESS_ARGS, TAKEN_ARGS, TURN_ARGS, argsRefusalOf } from './harness/in
 export type { Admission, AdmissionAnswer, AdmissionCall, CodexArgs, HarnessArgs, Mount } from './harness/index.ts';
 export type { ClaudeFlags } from './harness/claude/index.ts';
 export { detachedOps, STALE_MS } from './harness/detached/detached.ts';
+export { filePage } from './harness/detached/output-page.ts';
 export type { HarnessSpec } from './harness/detached/detached.ts';
 export { remoteOps } from './a2a/index.ts';
 export type { Credentials, MissingCredential, RemoteAgent } from './a2a/index.ts';

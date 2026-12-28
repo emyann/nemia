@@ -10,8 +10,9 @@
  * by `answeredIn` (refused.ts), never by a route.
  *
  * Every list the `Api` serves is watched (`watchable`, src/watch/watch.ts): a GET whose endpoint's success is a `<Kind>List`, read off the
- * `Api` (`listAt`, `endpointOf` in endpoints.ts), never off a hand list. The Event lists' watch follows the feed instead of reading it
- * again (`eventsFollowed`); the Run lists are a watched kind, served from the runs' status records, like any other.
+ * `Api` (`listAt`, `endpointOf` in endpoints.ts), never off a hand list, and so is whether it answers a `Table`. The Event lists'
+ * watch follows the feed instead of reading it again (`eventsFollowed`); the Run lists are a watched kind, served from the runs' status
+ * records, like any other.
  *
  * What HttpApi answers on its own is said in the api's words, as every other refusal of the api: a request its decoding refuses — a path's
  * name, a query or a body its endpoint's Schema does not take — is a 400 `BadRequest` naming the refused key (`field`,
@@ -28,7 +29,6 @@ import { ByteSize, Context, Effect, ErrorReporter, Layer, Option } from 'effect'
 import { HttpIncomingMessage, HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder, HttpApiError } from 'effect/http-api';
 import type { Context as RequestContext } from 'hono';
-import { isWatchedKind } from 'agent-orchestrator';
 import { Api, BadRequest, Invalid, NotFound, PATH_NAME_MOST, refusedIn, RequestEntityTooLarge, UnsupportedMediaType } from 'objects';
 import { type ApiEnv, type ApiRuntime, served } from '../layer.ts';
 import { cardsHandlers } from './cards.ts';
@@ -63,7 +63,7 @@ import { answeredWith, bodyOf, ServedNow } from './refused.ts';
 import { runsHandlers } from './runs.ts';
 import { filesHandlers } from '../files/files.ts';
 import { stepsHandlers } from '../steps/index.ts';
-import { type Listed, watchable } from '../watch/watch.ts';
+import { type Listed, ListedNames, type NamedList, watchable } from '../watch/index.ts';
 import { discoveryHandlers } from '../discovery/discovery.ts';
 import { eventsFollowed, eventsHandlers, subscriptionsHandlers } from '../feed-objects/index.ts';
 import { addOnsHandlers, factoryTemplateHandlers, templatesHandlers } from '../template-objects/index.ts';
@@ -162,13 +162,25 @@ const decodeRefused = HttpRouter.middleware(
 
 /**
  * An answer its handler measured past the app's bound (`AnswerPastBound`, `readHandled` in answer-bound.ts), never encoded: answered 422
- * with the words that say how to narrow the read (its keys in `READS`).
+ * with the words that say how to narrow the read (its keys in `READS`) and the cause `AnswerTooLong`, at `query.limit` where the read is a
+ * page. Whoever reads a list whole knows that cause by `objects`' `pageRefusedAs` and asks the page again shorter: a watch (`pagesOf`,
+ * watch/pages.ts) and the client (`everyPage`, apps/cli).
  */
 const answerRefused = HttpRouter.middleware(
   (httpEffect) =>
     Effect.catchDefect(httpEffect, (defect) =>
       defect instanceof AnswerPastBound
-        ? Effect.succeed(HttpServerResponse.jsonUnsafe(bodyOf(new Invalid({ message: defect.message })), { status: 422 }))
+        ? Effect.succeed(
+            HttpServerResponse.jsonUnsafe(
+              bodyOf(
+                new Invalid({
+                  message: defect.message,
+                  details: { causes: [{ reason: 'AnswerTooLong', ...(defect.paged ? { field: 'query.limit' } : {}) }] },
+                }),
+              ),
+              { status: 422 },
+            ),
+          )
         : Effect.die(defect),
     ),
   { global: true },
@@ -243,10 +255,15 @@ async function inApiWords(c: RequestContext<ApiEnv>, response: Response) {
 }
 
 /**
- * The kind of list a GET of `path` answers — its endpoint's success a `<Kind>List` — or none where it is no list's.
+ * The list a GET of `path` answers — its endpoint's success a `<Kind>List` — as the kind of its items and whether it answers a `Table` too,
+ * or none where it is no list's.
  * @param path The request's path.
  */
-const listAt = (path: string) => endpointOf('GET', path)?.kinds.find((kind) => kind.endsWith('List'));
+const listAt = (path: string) => {
+  const kinds = endpointOf('GET', path)?.kinds ?? [];
+  const list = kinds.find((kind) => kind.endsWith('List'));
+  return list === undefined ? undefined : { kind: list.replace(/List$/, ''), table: kinds.includes('Table') };
+};
 
 /**
  * The web handler of the `Api`, its layer built in the app runtime's memo map: every group's handlers, so a group left out does not
@@ -310,30 +327,34 @@ const objectsHandler = (runtime: ApiRuntime) =>
 
 /**
  * The mount over the app's runtime: each request in `served`, handed to the `Api`'s web handler with the request's services
- * (`ServedNow`), its answer in the api's words (`inApiWords`); a GET of a list through `watchable`; a write asked
+ * (`ServedNow`), its answer in the api's words (`inApiWords`); a GET of a list through `watchable`, the
+ * runs' a change of which is read by its names (`ListedNames`); a write asked
  * `Prefer: return=minimal` answered without its files' content (`minimalAnswered`).
  * @param runtime The app's runtime, whose handler serves the Api.
  */
 export function mount(runtime: ApiRuntime) {
   const { handler } = objectsHandler(runtime);
-  const handed: Listed = (c, request = c.req.raw) =>
+  const answeredBy = (c: RequestContext<ApiEnv>, request: Request, names?: readonly string[]) =>
     served(c, async (s) => {
       const causes: Error[] = [];
-      const response = await handler(request, Context.make(ServedNow, s).pipe(Context.add(RequestCauses, causes)));
+      const response = await handler(
+        request,
+        Context.make(ServedNow, s).pipe(Context.add(RequestCauses, causes), Context.add(ListedNames, names)),
+      );
       if (response.status === 500) await s.inRequest(causesSaid(request, causes));
       return inApiWords(c, response);
     });
+  const handed: Listed = (c, request = c.req.raw) => answeredBy(c, request);
+  const named: NamedList = answeredBy;
   const stamped = revisioned(handed, (method, path) => endpointOf(method, path)?.kinds ?? []);
   const answered = minimalAnswered(stamped);
-  const watched = {
-    plain: watchable(handed),
-    EventList: watchable(handed, { follow: eventsFollowed }),
-  };
   return (async (c) => {
-    const kind = c.req.method === 'GET' ? listAt(new URL(c.req.url).pathname) : undefined;
-    if (kind === undefined) return answered(c);
-    if (kind === 'EventList') return watched[kind](c);
-    const of = kind.replace(/List$/, '');
-    return isWatchedKind(of) ? watchable(stamped, { kind: of })(c) : watched.plain(c);
+    const list = c.req.method === 'GET' ? listAt(new URL(c.req.url).pathname) : undefined;
+    if (list === undefined) return answered(c);
+    return watchable(stamped, {
+      ...list,
+      ...(list.kind === 'Event' ? { follow: eventsFollowed } : {}),
+      ...(list.kind === 'Run' ? { named } : {}),
+    })(c);
   }) satisfies (c: RequestContext<ApiEnv>) => Promise<Response>;
 }

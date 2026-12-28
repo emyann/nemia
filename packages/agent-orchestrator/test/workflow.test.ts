@@ -12,7 +12,14 @@ import path from 'node:path';
 import { fansOut, parseWorkflow, WorkflowError } from '../src/workflow.ts';
 import { workflowBody, workflowDescription, workflowFolder, workflowPageRefused } from '../src/folder/folder.store.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
-import { pageHanding, stepNameRefusal, workflowPageComposed, workflowPageParts, workflowPageRefusal } from '../src/folder/folder.ts';
+import {
+  pageHanding,
+  pageSettings,
+  stepNameRefusal,
+  workflowPageComposed,
+  workflowPageParts,
+  workflowPageRefusal,
+} from '../src/folder/folder.ts';
 import { stepSetRefusal } from '../src/workflow/index.ts';
 import { CLOSEOUT_FIELDS, outputFields, NODE_KEY_MEANINGS, NODE_KEYS, type NodeKey } from '../src/workflow.ts';
 import { agentsDir, parseFolder, renderStep, writtenAfter, type StepDraft } from '../src/workflow.ts';
@@ -206,6 +213,19 @@ test('what a run takes and hands back, read from the page and written back item 
   assert.deepEqual(pageHanding(written), { takes: [{ name: 'other', description: '', optional: false }], handsBack: [] });
   assert.throws(() => pageHanding('---\ndescription: x\ntakes: [intent]\n---\n'), codesAre([['FieldValueInvalid', 'page.takes']]));
   assert.throws(() => pageHanding('---\ndescription: x\nhandsBack: {a: b}\n---\n'), codesAre([['FieldValueInvalid', 'page.handsBack']]));
+});
+
+test("a page's settings: that does not read is refused at the setting to mend, or at settings: where it is no map", () => {
+  const page = (settings: string) => () => pageSettings(`---\ndescription: x\nsettings:${settings}\n---\n`);
+  assert.throws(page(' [paths]'), codesAre([['FieldValueInvalid', 'page.settings']]));
+  const good = '\n  paths:\n    type: string\n    description: Which paths.';
+  for (const bad of [
+    'type: text',
+    'type: string',
+    'type: number\n    description: d\n    default: x',
+    'type: string\n    description: d\n    group: 3',
+  ])
+    assert.throws(page(`${good}\n  added:\n    ${bad}`), codesAre([['FieldValueInvalid', 'page.settings.added']]), bad);
 });
 
 test("a README or a WORKFLOW.md is never a step's name", () => {

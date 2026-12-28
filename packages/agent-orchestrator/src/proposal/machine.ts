@@ -8,7 +8,7 @@
  * leaves it failed. `proposalDiagram` prints it for the package's README, between `diagram:proposal` markers, by asking
  * `proposalMove` of every phase and event. Pure.
  */
-import type { Identity } from '../daemon/daemon.ts';
+import type { Identity } from '../daemon/index.ts';
 import { PROPOSAL_PHASES, type ProposalPhase } from 'objects';
 import type { ProposalEvent, ProposalMoved } from '../../contracts/proposal-machine.contract.ts';
 import type { ApplyAction } from '../../contracts/proposal-apply.contract.ts';

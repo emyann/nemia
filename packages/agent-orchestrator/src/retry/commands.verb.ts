@@ -6,7 +6,7 @@ import { Effect, Schema } from 'effect';
 import { type Actor, RunRetry, RETRY_WORDS } from 'objects';
 import { CallerGiven } from '../caller/caller.model.ts';
 import { actorOf } from '../caller/index.ts';
-import { givenAnswers, recheckAnswerRefusal, typedAnswers, typedOf } from '../question/asked.verb.ts';
+import { givenAnswers, recheckAnswerRefusal, typedAnswers, typedOf, unansweredBy } from '../question/asked.verb.ts';
 import { messageRefusal, type RetryHow } from './index.ts';
 import { retryRun, takeBackTry } from './retry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -142,7 +142,8 @@ const takenBackOf = Effect.fnUntraced(function* (input: RetryInput) {
  * `nemia retry`: another try of a step asked for, the next tick files it once, and the file the ask is written to; or, with `--round`,
  * another round of a loop out of rounds (what `nemia round` was, decision 7), its cap raised with `--budget`. A person's `answers` are
  * checked against the questions the step's current closeout asks and written as the try's message (`givenAnswers`), as `--answer`s are
- * (`typedAnswers`); a former spelling of the way is taken as the one it now is, and `hint` names the one to send.
+ * (`typedAnswers`), and where none came the questions left are named (`unanswered`); a former spelling of the
+ * way is taken as the one it now is, and `hint` names the one to send.
  */
 export const RETRY: Served<
   {
@@ -155,6 +156,7 @@ export const RETRY: Served<
     hint?: string;
     takenBack?: { at: string; actor?: Actor };
     stray?: true;
+    unanswered?: readonly string[];
   },
   RetryInput
 > = {
@@ -183,11 +185,14 @@ export const RETRY: Served<
         : typed.length
           ? { message: (yield* typedAnswers(runId, at, typed, { note: how.message, actor })).message }
           : {};
+    const left = yield* unansweredBy(runId, at, how.mode === 'recheck' ? 'recheck' : 'retry', 'message' in message).pipe(
+      Effect.provideService(StoreRoot, home),
+    );
     const back = yield* retryAtGate(runId, at, { ...how, ...message }, caller).pipe(Effect.provideService(StoreRoot, home));
-    if (back !== undefined) return { step: back.to.step, try: back.to.try, file: back.file, stopFirst: false, ...hinted };
+    if (back !== undefined) return { step: back.to.step, try: back.to.try, file: back.file, stopFirst: false, ...left, ...hinted };
     const { ask, file, stopFirst } = yield* retryRun(runId, at, { ...how, ...message }, { stopBlocked: true, caller }).pipe(
       Effect.provideService(StoreRoot, home),
     );
-    return { try: ask.try, file, stopFirst, ...hinted };
+    return { try: ask.try, file, stopFirst, ...left, ...hinted };
   }),
 };

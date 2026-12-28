@@ -542,7 +542,8 @@ names no `memory:`. Absent, a session asks the daemon's `WF_MEMORY_REQUEST`, els
 typecheck asks little, and starts while a heavy one waits for room. Pick it from the peaks measured: `nemia stats` says, for each
 workflow step, the median, p90 and highest peak its sessions reached, what they asked and how many passed it, and a run's step page says
 the peak of each try beside its request and limit (`tryPeakOf`); a peak is kept only for a session run under a memory limit, and Nemia
-sets no request from it. A daemon started with `WF_MEMORY_LIMIT` on a host where the runtime cannot make such a scope refuses to start, naming the
+sets no request from it. It says the same of each long-lived session of no step (Nemia's own, a factory's program), over its attempts
+that ended: read it before setting the daemon's `WF_MEMORY_REQUEST` or `WF_KEPT_TURNS`. A daemon started with `WF_MEMORY_LIMIT` on a host where the runtime cannot make such a scope refuses to start, naming the
 variable to unset (`limitRefusal`). A session or a check the kernel killed a process of at its limit says so in its step's note — on the
 feed, `nemia get runs` and the run page — with the limit, the peak, and the knob to raise: the step's `memory:` where it names one, else
 `WF_MEMORY_LIMIT` (`outOfMemoryWords`). One whose start was refused, as the wall refuses a folder that is not there, says why
@@ -2831,6 +2832,14 @@ spec:
   `programObject`): its phase (`Pending`, `Waiting` with why the runtime has not admitted it, `Running`, `Down`), the times the runtime started it again and since when, read off the engine's
   task (`programStatus`), and, where it is `Down`, what to type. The factory's settings page draws a row of it. A step that waits on a
   condition whose program is down, not started or absent is served with the command that writes it by hand (`writerOfIn`, `byHandOffers`); the daemon's log says a settled task too.
+- **What a program printed is read by the page** (`nemia programs log <factory> <program>`, the port's `programs_log`, `GET
+  /api/namespaces/<factory>/programs/<name>/log`; `programLog`, `src/factory/object/program-log.verb.ts`): the last lines of its latest start, both
+  streams as one, 200 unless `limit` says otherwise and 2,000 at most (`PROGRAM_LOG_PAGE`), out of 256 KiB at most, off the engine's `outputPage`. A
+  page gives the position of the lines before it and of those to come, spelled with the filing, the start and the byte
+  (`programPositionText`, `src/program/log.ts`): one kept across a restart reads on in its own start, and one of an earlier filing is refused. `attempt`
+  reads an earlier start. The runtime keeps the last 4 to 10 MiB of a start, and the last five starts: a read of a place whose lines are gone
+  answers the first ones kept, or none for a start no longer kept, and says `gone`. Which start and how many lines is `programLogAsked`, proved by `contracts/program-log-asked.contract.ts`. A role grants it as
+  `programs/log`, apart from `programs`: what a program prints is whatever its author printed.
 - **A program may declare the states it writes**, in `states:`: for a condition of its `writes:`, the reasons it gives it, each a
   CamelCase code. Every write the program makes of that condition must then give one of them, its answer to a duty of that name included:
   a write with none, or with another, is refused `Invalid` on `payload.reason`, naming the declared ones, and writes nothing. A
@@ -4783,6 +4792,17 @@ screen of the board.
   `$WF_ROOT/daemon.log`, waited for up to 60 s and named in one line with `kill <pid>`. It has the service's environment, not the shell's:
   `PORT`, `WF_MAX_CONCURRENT`, `WF_MAX_RUNS` and `OTEL_EXPORTER_OTLP_ENDPOINT` come from `nemia service install --env`. A daemon that ticks is
   left alone; `NEMIA_DAEMON_START=off` starts none, and says so.
+- **The daemon's log is read by the page, however the daemon was started** (`nemia daemon log`, the port's `daemon_log`, `GET
+  /api/daemon/log`; `daemonLog`, `src/daemon/log.verb.ts`): its last lines, 200 unless `limit` says otherwise and 2,000 at most
+  (`DAEMON_LOG_PAGE`), out of 256 KiB at most. The process that answers is the daemon, so it finds the log by its own output and never by
+  what is installed (`daemonLogPlace`, proved by `contracts/daemon-log-place.contract.ts`): systemd's journal where `JOURNAL_STREAM` is the
+  identity of its stdout or stderr, read by `journalctl` under the unit its cgroup names and stopped once the page is full; else the file its
+  stdout is, the store's `daemon.log` or the one launchd writes among them, read by the runtime's `filePage`. A page gives the position of the
+  lines before it and of those to come: the place's digest, then the file's byte or the journal's own cursor, so one kept after the log moved
+  is refused (`daemonLogAsked`, `contracts/daemon-log-asked.contract.ts`), and so is one past the end of a file emptied in place; a file emptied
+  and already grown past the position again cannot be told apart, and is read from that byte. A daemon that prints to a terminal or a pipe has no
+  log to read, nor, on macOS, which does not say what file a stdout is, one that prints to a file other than those two, and an api beside another daemon
+  names that daemon instead. The log shows every factory's work, so `daemon/log` is an access resource: `admin` reads it, and `view` and `edit` do not.
 - **`nemia service restart` restarts the service's daemon gracefully** (`src/service/restart.verb.ts`), as `nemia service install
   --take-over` and `nemia upgrade` take a daemon over (`takeOver`, `src/service/takeover.verb.ts`): it pauses the store unless a person's
   pause stands, waits up to the timeout for the calls in flight of the daemon's own sessions, sends SIGTERM to the pid it confirmed,
@@ -5329,7 +5349,8 @@ end, a retry, an approval, a condition. What a prune or the teardown writes is n
   force and no branch is deleted. What git ignores in it does not come back. `nemia doctor` counts the worktrees kept for unsaved work and their disk.
 - **Files left beside a worktree are kept.** What is in `worktrees/<id>` and in no worktree moves to `runs/<id>/artifacts/.beside-worktree/<time>/`
   once the place says no worktree is left there and no process works there (`keepBeside`, `src/record/files.store.ts`), and the message says so.
-  `nemia prune <id> --artifacts` removes them with the run's files.
+  `nemia prune <id> --artifacts` removes them with the run's files. Such a teardown marks nothing on the run, so a list reads that its folder is
+  gone (`onDisk.worktrees`) off the teardown, never off the status recorded before it.
 - **A run that waits is not in the daemon's memory.** Its row holds its last activity, what the last look found and when to look again, so it
   comes due by the clock. A look that finds a worktree kept is repeated after 10 minutes, or at once when the run is written: a merge on the base
   or a worktree a person cleaned writes nothing to the store.
@@ -5628,6 +5649,9 @@ holding a concurrency slot forever.
 | `src/watch/selector.ts` | the feed's selector grammar — pure: the keys a selector may name (`SELECTABLE_KEYS`, the labels and the five reserved, which no label may take: `labelKeysRefusal`), every malformed form refused by name (`selectorsRefusal`), the parse of checked text (`parseSelectors`), what a line offers a selector (`selectableOf`) and whether it is selected (`selects`) |
 | `src/cli/main.ts` | the verbs' table: `main`, which looks up the command in the table and runs it, or prints the help; and the runners of the commands the CLI runs itself (`RUNS`): `wf tick`, `wf up` and `wf watch` — with its liveness (`livenessLines`) — and `wf rm` and `wf prune` |
 | `src/controller/run.verb.ts`, `factory.verb.ts`, `program.verb.ts`, `nemia.verb.ts`, `subscription.verb.ts` | the controllers, one loop and its pace per kind they own (`runController`, `factoryController`, `programController`, `nemiaController`, `subscriptionController`), each calling the pass that stays in its kind's folder; started by `up`, listed in `docs/architecture.md`, *The controllers* |
+| `src/daemon/log.ts` | where the daemon's log is kept and what a read of it is of — pure: the place (`daemonLogPlace`), the unit off a cgroup (`unitOf`), how many lines or the refusal (`daemonLogAsked`), a position's spelling and what `journalctl` is given |
+| `src/daemon/log.store.ts` | what this process sees of its own output (`outputSeen`), and a page of systemd's journal by `journalctl`, stopped once it is full (`journalRead`) |
+| `src/daemon/log.verb.ts` | a page of the daemon's log (`daemonLog`), the machine it reaches given as `DaemonLogHost` |
 | `src/daemon/up.verb.ts` | the daemon's loop, one for its two kinds, the api's process and `wf up`: `up`, which takes the store's lease in its scope and lets it go as the scope closes; `holdUrl`, which writes into the lease where the api serves; and `runMain`, which runs either as the process's command |
 | `src/cli/flags.ts`, `src/cli/start.ts`, `src/cli/runs.ts` | what the CLI's verbs and runners share: the help, a usage refusal, a person's yes; the runners of `wf start` (a brief, or a folder of cards) and `wf inbox add`, which read the files and folders their command line names; and the runners of `wf agents custom`, `wf rm` and `wf prune` |
 | `src/command/commands.verb.ts`, `src/command/entry.verb.ts` | the command table, the in-process CLI's: every entry listed once in `nemia`'s help order (`COMMANDS`, `TABLE`, `RAN`), each defined in its feature's folder (`src/<feature>/commands.verb.ts`: `retry`, `revisions`, `say`, `list`, `cap`, `roster`, `object`, `stats`, `series`, `steps`, `cancel`, `wait`, `forget`, `pause`, `tick`, `watch`, beside `gate`, `inbox`, `labels` and `start`); an entry's two shapes (`Command`, `Ran`) and what the entries share (`checked`, the selector and label flags) |

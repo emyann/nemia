@@ -1,9 +1,9 @@
 /**
  * The group of the server and the machine (`ServerGroup`), added to the one `Api` (`api.ts`) beside the objects: whether the api answers
- * and what it runs, what the repository offers a step, your store, the floor's gauges (the run slots, the passes, the series, the
- * metrics, the daemon, the quota), the store's pause read, put and lifted and its timeout read and set, the machine's wall read and the
- * person's word that sessions run bare given and taken back, the flow numbers, and the feed followed as server-sent events.
- * None of them is a kind, so discovery lists none (`resourcesOf` skips a group no kind has).
+ * and what it runs, what the repository offers a step, your store, the floor's gauges (the run slots, the passes, the series, the metrics,
+ * the daemon and its log, the quota), the store's pause read, put and lifted and its timeout read and set, the machine's wall read and the
+ * person's word that sessions run bare given and taken back, the flow numbers, and the feed followed as server-sent events. None of them
+ * is a kind, so discovery lists none (`resourcesOf` skips a group no kind has).
  *
  * Each answer is a plain Schema of JSON here. Where an answer holds a deep part another reader owns — a pass's phases, a group of the flow
  * numbers — the part is said as JSON (`Schema.Unknown`) and its own reader types it; every key at the top is declared,
@@ -15,11 +15,13 @@ import { describedNumber, describedOne } from './meta.ts';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { BadRequest, Conflict, Forbidden, InternalError, Invalid, NotFound } from './api-errors.ts';
 import { DRY_RUN_ALL } from './commands-flags.ts';
+import { DAEMON_LOG_PAGE } from './reads.ts';
 import { HarnessModels } from './models.ts';
 import { Milestones } from './milestones.ts';
 import { UpgradesRead } from './upgrade.ts';
 import { Ceilings, Daemon, Metrics, PassesRead, Quota, SeriesRead } from './server-machine.ts';
 import {
+  DAEMON_LOG_SOURCES,
   FEED_LINE_EVENTS,
   type FeedStreamEventName,
   FINISHING_KINDS,
@@ -28,7 +30,16 @@ import {
   STATS_VIEWS,
   WALL_STATES,
 } from './words.ts';
-import { StatsAgents, StatsChecks, StatsFactories, StatsHeadlineView, StatsOverview, StatsSkills, StatsSteps } from './stats-views.ts';
+import {
+  StatsAgents,
+  StatsChecks,
+  StatsFactories,
+  StatsHeadlineView,
+  StatsOverview,
+  StatsSkills,
+  StatsSteps,
+  statsSessions,
+} from './stats-views.ts';
 import { SubscriptionScope } from './subscription.ts';
 import { SessionReleaseSchema } from './run.ts';
 import { Event, eventBlockers, eventQuestions, eventToDo } from './event.ts';
@@ -304,9 +315,8 @@ export const StatsQuery = {
 
 /**
  * `GET /api/stats` with `view` all: the flow numbers of every run in the store, as `nemia stats --json` prints them — the range, what
- * the rows go by,
- * the filters, every run's group and each group's, the runs that did not read, and the system's health over the range. A group is read
- * by the board's own reader.
+ * the rows go by, the filters, every run's group and each group's, the long-lived sessions, the runs that did not read, and the system's
+ * health over the range. A group is read by the board's own reader.
  */
 export const StatsAll = Schema.Struct({
   view: Schema.Literal('all').annotate({ description: 'The view this answer is of: the whole read.' }),
@@ -321,6 +331,7 @@ export const StatsAll = Schema.Struct({
   groups: Schema.Array(Schema.Unknown).annotate({
     description: 'Each group of runs the rows go by, under its key, as the board reads it.',
   }),
+  sessions: statsSessions,
   unreadable: Schema.Array(Schema.String).annotate({ description: 'The ids of the runs that did not read.' }),
   health: Json("The system's health over the range: a pass's time, the store, the queue, the load and the quota windows."),
 });
@@ -570,6 +581,33 @@ export const DaemonRead = Schema.Struct({
 }).annotate({ identifier: 'DaemonRead' });
 export type DaemonRead = typeof DaemonRead.Type;
 
+/** A page of the daemon's log. */
+export const DaemonLog = Schema.Struct({
+  source: Schema.Literals(DAEMON_LOG_SOURCES).annotate({
+    description: "Where the log is kept: journal, systemd's, or file, one the daemon's output is written to.",
+  }),
+  name: Schema.String.annotate({ description: "The unit the journal keeps the log under, or the file's path." }),
+  lines: Schema.Array(Schema.String.annotate({ description: 'A line as it was printed, with no line end.' })).annotate({
+    description:
+      'The lines of the page, in the order they were printed. The last one of a file may be a line still being written; a line too long for one read of a file is answered in parts, a page each.',
+  }),
+  before: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'The position to read the lines before this page from, as before; absent where no earlier line is kept.',
+    }),
+  ),
+  next: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'The position to read on from, as from, for what is printed after this page; a read there answers no line where there is none yet.',
+    }),
+  ),
+}).annotate({
+  identifier: 'DaemonLog',
+  description: 'A page of what the daemon printed, about every factory of the machine.',
+});
+export type DaemonLog = typeof DaemonLog.Type;
+
 /** The parts of the pause read (`GET /api/pause?include=`): the pause, its timeout and what a pause at once would cut. */
 export const PAUSED_PARTS = ['paused', 'timeout', 'now'] as const;
 
@@ -642,6 +680,24 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   }).annotate(
     OpenApi.Description,
     "Reads the store's daemon, as its file says itself (where it stands, who started it, where it serves and when it last moved) and, by `include`, the subscription's quota, the run slots and the recent passes. daemon alone where none is named; the quota is asked only where named. Answers DaemonRead.",
+  ),
+  HttpApiEndpoint.get('daemonLog', '/api/daemon/log', {
+    query: {
+      from: Schema.optionalKey(Schema.String.annotate({ description: "The position to read on from, a page's next. Not with before." })),
+      before: Schema.optionalKey(
+        Schema.String.annotate({ description: "The position to read the lines before, a page's before. Not with from." }),
+      ),
+      limit: Schema.optionalKey(
+        Schema.String.annotate({
+          description: `The most lines to answer, a whole number from 1: ${DAEMON_LOG_PAGE.byDefault} where absent, and never more than ${DAEMON_LOG_PAGE.most}.`,
+        }),
+      ),
+    },
+    success: DaemonLog,
+    error: [NotFound, Conflict, ...readErrors],
+  }).annotate(
+    OpenApi.Description,
+    "Reads what the daemon printed, wherever its log is kept, a page at a time: its last lines where no position is named, else those before or after a position a page gave. The log is of every factory of the machine, so only the built-in admin role reads it, or a ClusterRole that names daemon/log. A read takes at most 256 KiB, so a page of long lines holds fewer than it asked. Answers DaemonLog. NotFound where the daemon's output goes to no log that can be found, as to a terminal or a pipe, Conflict where this api is not the store's daemon, and Invalid for a position given before the log moved.",
   ),
   HttpApiEndpoint.get('models', '/api/models', { success: HarnessModels, error: readErrors }).annotate(
     OpenApi.Description,

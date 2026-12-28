@@ -31,11 +31,13 @@ export type End = {
 
 /**
  * One side of the contract: an engine, and `settle`, which leaves the task `id` in `moved` — on the real engine by moving its session
- * and running the passes that read it, on the stand-in by hand. `stopped` is asked after a `stop`.
+ * and running the passes that read it, on the stand-in by hand. `stopped` is asked after a `stop`. And `restart`, which ends the session
+ * of a long-lived task and leaves its next attempt at work.
  */
 export type Side = {
   readonly engine: EngineShape;
   readonly settle: (id: string, moved: Moved, end?: End) => Promise<void>;
+  readonly restart: (id: string) => Promise<void>;
 };
 
 /** One walk: what it shows, the sequence it asks of a side, and the one answer both sides give, as `told` tells it. */
@@ -384,6 +386,76 @@ const OUTPUT: readonly Walk[] = [
       return asked(engine.output('a', 'stdout'));
     },
     says: { refused: 'OutputRefused' },
+  },
+];
+
+/** What a page of a stream asks that each walk of `outputPage` lays its own places over. */
+const PAGE = { lines: 2, bytes: 1000 } as const;
+
+const OUTPUT_PAGE: readonly Walk[] = [
+  {
+    name: 'a page of a stream of a task nothing was filed under is refused',
+    walk: ({ engine }) => asked(engine.outputPage('nope', 'stdout', PAGE)),
+    says: { refused: 'OutputRefused' },
+  },
+  {
+    name: 'before an attempt, and of a session that printed nothing, there is no page',
+    walk: async ({ engine, settle }) => {
+      await asked(engine.file(task('a')));
+      const before = await asked(engine.outputPage('a', 'stdout', PAGE));
+      await settle('a', 'working');
+      return [before, await asked(engine.outputPage('a', 'stdout', PAGE))];
+    },
+    says: [null, null],
+  },
+  {
+    name: 'the last lines of a task at work, the ones before them, and, once it printed more, the ones since',
+    walk: async ({ engine, settle }) => {
+      await asked(engine.file(task('a')));
+      await settle('a', 'working', { printed: { stdout: 'one\ntwo\nthree\n' } });
+      const last = await asked(engine.outputPage('a', 'stdout', PAGE));
+      const earlier = await asked(engine.outputPage('a', 'stdout', { ...PAGE, before: 4 }));
+      await settle('a', 'working', { printed: { stdout: 'one\ntwo\nthree\nfour\n' } });
+      return [last, earlier, await asked(engine.outputPage('a', 'stdout', { ...PAGE, from: 14 }))];
+    },
+    says: [
+      { text: 'two\nthree\n', from: 4, to: 14, size: 14 },
+      { text: 'one\n', from: 0, to: 4, size: 14 },
+      { text: 'four\n', from: 14, to: 19, size: 19 },
+    ],
+  },
+  {
+    name: 'an earlier attempt is read by its number, and the latest where none is named',
+    walk: async ({ engine, settle }) => {
+      await asked(engine.file(heldOpen('a')));
+      await settle('a', 'succeeded', { exitCode: 0, printed: { stdout: 'first\n' } });
+      await asked(engine.answer('a', 'go on'));
+      await settle('a', 'working', { printed: { stdout: 'second\n' } });
+      return [
+        await asked(engine.outputPage('a', 'stdout', { ...PAGE, attempt: 1 })),
+        await asked(engine.outputPage('a', 'stdout', PAGE)),
+        await asked(engine.outputPage('a', 'stdout', { ...PAGE, attempt: 3 })),
+      ];
+    },
+    says: [{ text: 'first\n', from: 0, to: 6, size: 6 }, { text: 'second\n', from: 0, to: 7, size: 7 }, { refused: 'OutputRefused' }],
+  },
+  {
+    name: 'a long-lived task keeps what its last five attempts printed, and says that of an earlier one is gone',
+    walk: async ({ engine, settle, restart }) => {
+      await asked(engine.file({ ...task('a'), restartPolicy: 'Always' }));
+      await settle('a', 'working', { printed: { stdout: 'first\n' } });
+      await restart('a');
+      await settle('a', 'working', { printed: { stdout: 'second\n' } });
+      for (let n = 3; n <= 6; n++) await restart('a');
+      return [
+        await asked(engine.outputPage('a', 'stdout', { ...PAGE, attempt: 1 })),
+        await asked(engine.outputPage('a', 'stdout', { ...PAGE, attempt: 2 })),
+      ];
+    },
+    says: [
+      { text: '', from: 0, to: 0, size: 0, gone: true },
+      { text: 'second\n', from: 0, to: 7, size: 7 },
+    ],
   },
 ];
 
@@ -898,6 +970,7 @@ export const WALKS = {
   logs: LOGS,
   feed: FEED,
   output: OUTPUT,
+  outputPage: OUTPUT_PAGE,
   inUse: IN_USE,
   list: LIST,
   unfinished: UNFINISHED,

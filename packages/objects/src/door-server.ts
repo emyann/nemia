@@ -2,6 +2,7 @@
 export {
   Ceilings,
   Daemon,
+  DaemonLog,
   FeedQuery,
   FeedStreamEvent,
   FeedStreamHint,
@@ -68,6 +69,7 @@ export {
   StatsInsight,
   StatsMark,
   StatsOverview,
+  StatsSession,
   StatsSkills,
   StatsSteps,
 } from './stats-views.ts';

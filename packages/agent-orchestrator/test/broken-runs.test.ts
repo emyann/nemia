@@ -389,7 +389,7 @@ describe('one broken run does not stop the others: each left out and said once, 
             ? Effect.die(STOP)
             : Effect.map(e.tick(), (report) => ({
                 ...report,
-                views: [{ id: 'at-work', phase: 'running' }] as unknown as typeof report.views,
+                views: [{ id: 'at-work', phase: 'running', state: { attempts: [] } }] as unknown as typeof report.views,
               })),
       },
     );

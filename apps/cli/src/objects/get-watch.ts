@@ -1,23 +1,25 @@
 /**
  * `nemia get <resource> -w`: the api's watch of a list (`?watch=true`) followed and printed in the output asked, each change as its
  * frame arrives (`followList`, which holds no timer). `-o name` prints `<plural>/<name>` per change, `-o json` and `-o yaml` each
- * object, or with `--output-watch-events` each `{type, object}`; a BOOKMARK is never printed. The api sends no Table on a watch, so
- * the table is printed whole at the first BOOKMARK, from the list's own Table, and after that each burst of changes asks the Table
- * again and prints the rows of the objects that changed (for a removal, the row last printed), without the header.
+ * object, or with `--output-watch-events` each `{type, object}`; a BOOKMARK is never printed. For the table the watch is asked as a
+ * `Table`: each event carries its object's row, so no list is asked again. The table is printed whole at the first BOOKMARK, and after that
+ * each burst of changes prints a line for each object that changed, without the header: its new row, or for a removal the row last had of
+ * it (`rowPrintedOf`), since the api keeps no row of what is gone.
  *
  * It runs until a signal, which answers 128 and its number, or until the stream ends, which is refused with exit `WATCH_ENDED`, naming
  * the command to type again: a watch never ends by success.
  */
 import { Effect } from 'effect';
 import { isObject } from 'effect/Predicate';
-import { type Table, type TableAsked, tableLines } from 'objects';
+import { type Table, type TableAsked, type TableRow, tableLines } from 'objects';
 import { stringify } from 'yaml';
 import { olderThanThis, unanswered } from '../client.ts';
 import { served } from '../daemon.ts';
 import { type ObjectsUrls, urlsAt } from '../objects.ts';
 import { Refused } from '../refused.ts';
-import { followList, type Followed, type Watching } from '../watch/list.ts';
+import { followList, type Followed, OBJECTS, type ObjectWatched, ROWS, type RowWatched } from '../watch/list.ts';
 import { runMain } from '../watch/watch.ts';
+import type { RowPrintedOf } from '../../contracts/watched-row.contract.ts';
 
 /** The exit code of a watch whose stream ended: apart from 2, a usage refusal, and 128 and a signal's number. */
 const WATCH_ENDED = 3;
@@ -33,8 +35,8 @@ type WatchedList = {
   readonly how: TableAsked;
   /** The list's watch URL, built from the `Api`. */
   readonly url: (urls: ObjectsUrls) => string;
-  /** The list's Table, asked again. */
-  readonly table: () => Promise<Table>;
+  /** The table as it is printed: with a NAMESPACE column where the list is across all. */
+  readonly shown: (table: Table) => Table;
   /** The command that follows the same list, named where the stream ends. */
   readonly again: string;
 };
@@ -46,11 +48,26 @@ const keyOf = (object: unknown) => {
   return `${typeof metadata.namespace === 'string' ? metadata.namespace : ''}/${typeof metadata.name === 'string' ? metadata.name : ''}`;
 };
 
-/** The state a printed table is in: the rows last read, by their object's key, and whether the header was printed. */
-type Printed = { rows: Map<string, Table['rows'][number]>; headed: boolean; first: boolean };
+/**
+ * What a watched table holds: the columns last sent, the row last had of each object by its key (a row of no object by a key of its own),
+ * whether the first state was printed, and whether the header was.
+ */
+type Held = { columns: Table['columnDefinitions']; readonly rows: Map<string, TableRow>; stated: boolean; headed: boolean };
+
+/**
+ * Which row a change of a watched table prints, or none (`watched-row.contract.ts`).
+ * @param change What happened to the object.
+ * @param carried Whether its event carries the object's cells.
+ * @param held Whether the row last had of it is held.
+ * @public
+ */
+export const rowPrintedOf: RowPrintedOf = (change, carried, held) => {
+  if (change === 'DELETED' && held) return 'held';
+  return carried ? 'sent' : 'none';
+};
 
 /** What the objects of a burst print as, in the object outputs. */
-function objectsPrinted(list: WatchedList, events: readonly Watching[], state: Printed) {
+function objectsPrinted(list: WatchedList, events: readonly ObjectWatched[], state: { first: boolean }) {
   for (const event of events) {
     if (event.type === 'BOOKMARK') continue;
     if (list.output === 'name') {
@@ -64,28 +81,40 @@ function objectsPrinted(list: WatchedList, events: readonly Watching[], state: P
   }
 }
 
-/** The table's lines for `rows`, the header only the first time. */
-function rowsPrinted(list: WatchedList, table: Table, rows: Table['rows'], state: Printed) {
-  const lines = tableLines({ ...table, rows }, list.how);
-  for (const line of state.headed ? lines.slice(1) : lines) process.stdout.write(`${line}\n`);
-  state.headed = state.headed || lines.length > 0;
+/** The lines of `rows` under the columns `held`, the header only the first time. */
+function rowsPrinted(list: WatchedList, rows: readonly TableRow[], held: Held) {
+  const table = { kind: 'Table', apiVersion: 'meta.k8s.io/v1', metadata: {}, columnDefinitions: held.columns, rows } satisfies Table;
+  const lines = tableLines(list.shown(table), list.how);
+  for (const line of held.headed ? lines.slice(1) : lines) process.stdout.write(`${line}\n`);
+  held.headed = held.headed || lines.length > 0;
 }
 
-/** A burst's table rows: the rows of each object that changed, or the row last printed of one removed; the table's rows are then kept. */
-async function tablePrinted(list: WatchedList, events: readonly Watching[], state: Printed, bookmarked: boolean) {
-  const changed = events.filter((event) => event.type !== 'BOOKMARK');
-  if (!bookmarked && !events.some((event) => event.type === 'BOOKMARK')) return;
-  if (changed.length === 0 && state.headed) return;
-  const table = await list.table();
-  const now = new Map(table.rows.map((row) => [keyOf(row.object), row]));
-  const keys = new Set(changed.map((event) => keyOf(event.object)));
-  const wanted = bookmarked ? [...keys] : [...now.keys()];
-  const rows = wanted.flatMap((key) => {
-    const row = now.get(key) ?? state.rows.get(key);
-    return row === undefined ? [] : [row];
-  });
-  rowsPrinted(list, table, rows, state);
-  state.rows = now;
+/** The rows `held` moved by the change `event`, each line it prints kept in `lines` under its object's key. */
+function rowsMoved(event: Exclude<RowWatched, { type: 'BOOKMARK' }>, held: Held, lines: Map<string, TableRow>) {
+  if (event.object.columnDefinitions.length > 0) held.columns = event.object.columnDefinitions;
+  for (const row of event.object.rows) {
+    const key = row.object === undefined ? `#${held.rows.size}` : keyOf(row.object);
+    const last = held.rows.get(key);
+    const which = rowPrintedOf(event.type, row.cells.length > 0, last !== undefined);
+    const printed = which === 'held' ? last : which === 'sent' ? row : undefined;
+    if (printed !== undefined) lines.set(key, printed);
+    if (event.type === 'DELETED') held.rows.delete(key);
+    else held.rows.set(key, row);
+  }
+}
+
+/** A burst's rows: the whole table at the first BOOKMARK, then a line for each object that changed, in the order they first did. */
+function burstPrinted(list: WatchedList, events: readonly RowWatched[], held: Held) {
+  const lines = new Map<string, TableRow>();
+  for (const event of events) {
+    if (event.type !== 'BOOKMARK') rowsMoved(event, held, lines);
+    else if (!held.stated) {
+      rowsPrinted(list, [...held.rows.values()], held);
+      held.stated = true;
+      lines.clear();
+    }
+  }
+  if (held.stated) rowsPrinted(list, [...lines.values()], held);
 }
 
 /** What the stream's end was, as the refusal that exits with it. */
@@ -107,19 +136,17 @@ function endedAs(list: WatchedList, base: string, url: string, got: Followed) {
 export async function watched(list: WatchedList) {
   const base = await served('get');
   const url = list.url(urlsAt(base));
-  const state: Printed = { rows: new Map(), headed: false, first: true };
-  let bookmarked = false;
+  const follow = (signal: AbortSignal) => {
+    if (list.output === 'table') {
+      const held: Held = { columns: [], rows: new Map(), stated: false, headed: false };
+      return followList(url, ROWS, (events) => burstPrinted(list, events, held), signal);
+    }
+    const state = { first: true };
+    return followList(url, OBJECTS, (events) => objectsPrinted(list, events, state), signal);
+  };
   const program = Effect.tryPromise({
     try: async (signal) => {
-      const got = await followList(
-        url,
-        async (events) => {
-          if (list.output === 'table') await tablePrinted(list, events, state, bookmarked);
-          else objectsPrinted(list, events, state);
-          bookmarked = bookmarked || events.some((event) => event.type === 'BOOKMARK');
-        },
-        signal,
-      );
+      const got = await follow(signal);
       throw endedAs(list, base, url, got);
     },
     catch: (err) => err,

@@ -7,10 +7,12 @@
  */
 import { type Args, COMMAND_WORDS, CommandRefused, helpOf, type MovedCommand, parseArgv } from 'objects';
 import { Refused, refusedAsTyped } from '../refused.ts';
+import { DAEMON_RUNNERS } from './daemon/runners.ts';
 import { DEFINITION_RUNNERS } from './definitions/runners.ts';
 import { LIBRARY_RUNNERS } from './library/runners.ts';
 import { FACTORY_RUNNERS } from './factories/runners.ts';
 import { INBOX_RUNNERS } from './inbox/runners.ts';
+import { PROGRAM_RUNNERS } from './programs/runners.ts';
 import { READ_RUNNERS } from './reads/runners.ts';
 import { REPO_RUNNERS } from './repo/runners.ts';
 import { REST_RUNNERS } from './rest/runners.ts';
@@ -26,6 +28,8 @@ const RUNNERS: Readonly<Record<MovedCommand, Runner>> = {
   ...LIBRARY_RUNNERS,
   ...READ_RUNNERS,
   ...REPO_RUNNERS,
+  ...PROGRAM_RUNNERS,
+  ...DAEMON_RUNNERS,
   ...REST_RUNNERS,
 };
 

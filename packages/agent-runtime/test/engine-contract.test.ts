@@ -21,6 +21,7 @@ function standIn() {
   return {
     engine: builtEngine(made.layer),
     settle: async (id, moved, end) => void made.settle(id, phaseOf(id, moved), end),
+    restart: async (id) => void made.restart(id),
   } satisfies Side;
 }
 
@@ -37,6 +38,7 @@ const LIES: { readonly [V in Kept]: (answer: Answer) => Answer } = {
   logs: Effect.map(() => 'elsewhere'),
   feed: Effect.map((feed) => ({ ...(feed as object), cursor: 1 })),
   output: Effect.catch(() => Effect.succeed('elsewhere')),
+  outputPage: Effect.catch(() => Effect.succeed('elsewhere')),
   inUse: Effect.map(() => 'elsewhere'),
   list: Effect.map((list) => ({ ...(list as object), unreadable: [{ taskId: 'elsewhere', why: 'elsewhere' }] })),
   unfinished: Effect.map((list) => ({ ...(list as object), unreadable: [{ taskId: 'elsewhere', why: 'elsewhere' }] })),

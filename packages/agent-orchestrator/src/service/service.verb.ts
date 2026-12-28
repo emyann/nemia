@@ -10,7 +10,7 @@ import { isIP } from 'node:net';
 import { Effect } from 'effect';
 import type { Command } from '../command/entry.verb.ts';
 import type { Args, Flag } from '../command/command.ts';
-import { daemonLine } from '../daemon/daemon.ts';
+import { daemonLine } from '../daemon/index.ts';
 import { daemonStanding, thisProcess } from '../daemon/daemon.store.ts';
 import { putPause, readPause, resumePause } from '../pause/pause.store.ts';
 import { Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';

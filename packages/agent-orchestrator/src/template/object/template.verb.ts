@@ -18,7 +18,7 @@ import path from 'node:path';
 import { Context, Effect, Result, Schema } from 'effect';
 import { API_VERSION, type Program, type Template, TemplateSpec, type TemplateStatus } from 'objects';
 import type { Program as FactoryProgram } from '../../factory/factory.ts';
-import { programSpecOf } from '../../program/program.ts';
+import { programSpecOf } from '../../program/index.ts';
 import { digestOf, entriesIn, stageFolder, treeWiringOf, type Entry } from '../../factory/applied/applied.store.ts';
 import { renderedAt } from '../../factory/applied/applied.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';

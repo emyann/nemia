@@ -305,7 +305,16 @@ test("REFUSED: approve through the port is held to the role the gate names, an a
     const client = await connected(app, 'legacy', token);
     const result = await client.callTool({
       name: 'approve',
-      arguments: { namespace: 'default', name: id, step: 'design', message: 'Go.' },
+      arguments: {
+        namespace: 'default',
+        name: id,
+        step: 'design',
+        message: 'Go.',
+        answers: [
+          { question: 'How is the card cut?', chose: ['small'] },
+          { question: 'Where do the answers go?', chose: ['gate'] },
+        ],
+      },
     });
     await client.close();
     return result;
@@ -330,7 +339,9 @@ test('step carries no list of the files a try handed on, only how many, and with
   const whole = (await stepped({})) as { tries: { closeout: { artifacts: unknown[]; artifactsLeftOut: number } }[] };
   assert.deepEqual([whole.tries[0]?.closeout.artifacts, whole.tries[0]?.closeout.artifactsLeftOut], [[], 1]);
   const narrow = await stepped({ keys: 'tries.check.verdict' });
-  assert.deepEqual(narrow.answer, { tries: [{ try: 1, check: { verdict: { result: 'passed', exit: 0 } } }] });
+  assert.deepEqual(narrow.answer, {
+    tries: [{ try: 1, asked: { questions: 2, toDo: 0 }, check: { verdict: { result: 'passed', exit: 0 } } }],
+  });
   await client.close();
 });
 
@@ -536,6 +547,48 @@ test("an agent answers a gate's questions over the port as the tools say: decide
   assert.notEqual(approved.isError, true, textOf(approved));
   const written = JSON.parse(askText(root, id, approvalAsk('design', 1)) ?? '') as { message: string };
   for (const q of answers) assert.ok(written.message.includes(q.question), `the approval carries the answer to ${q.question}`);
+  await client.close();
+});
+
+test('a gate that asks cannot be taken for one that does not over the port: the narrowest step read counts its questions, and an approval with no answers is refused with the calls that answer them', async () => {
+  const id = 'r-port-unanswered';
+  askingAtGate(id);
+  const client = await connected(app);
+  const read = async (more: object) => {
+    const answer = await client.callTool({
+      name: 'step',
+      arguments: { runId: id, step: 'design', keys: 'tries.closeout.output', ...more },
+    });
+    return { refused: answer.isError === true, said: textOf(answer), answer: answer.structuredContent };
+  };
+  const guessed = await read({ fields: 'summary,questions,budgets' });
+  assert.ok(
+    guessed.refused && guessed.said.includes('open'),
+    `a name it does not hold is refused, naming the one it does: ${guessed.said}`,
+  );
+  const narrow = await read({ fields: '' });
+  assert.ok(!narrow.refused, narrow.said);
+  const { tries } = (narrow.answer as { answer: { tries: { asked: unknown }[] } }).answer;
+  assert.deepEqual(tries[0]?.asked, { questions: 2, toDo: 0 });
+
+  const call = { namespace: 'default', name: id, step: 'design' };
+  const bare = await client.callTool({ name: 'approve', arguments: { ...call, message: 'Approved as written.' } });
+  assert.equal(bare.isError, true, 'the questions are open');
+  const said = textOf(bare);
+  for (const title of ['How is the card cut?', 'Where do the answers go?']) assert.ok(said.includes(title), said);
+  const [first, second] = [said.indexOf('call decide with'), said.indexOf('call approve again with answers')];
+  assert.ok(first >= 0 && first < second, `decide first, then the approval again: ${said}`);
+  assert.ok(
+    said.includes('"question"') && said.includes('"chose"') && !said.includes('letter'),
+    `an answer as the tool takes one: ${said}`,
+  );
+  assert.equal(askText(root, id, approvalAsk('design', 1)), undefined, 'nothing was approved');
+  const answers = [
+    { question: 'How is the card cut?', chose: ['small'] },
+    { question: 'Where do the answers go?', chose: ['gate'] },
+  ];
+  const taken = await client.callTool({ name: 'approve', arguments: { ...call, answers } });
+  assert.notEqual(taken.isError, true, textOf(taken));
   await client.close();
 });
 

@@ -24,7 +24,7 @@ import {
 } from './command.ts';
 import { COMMAND_WORDS } from './commands.ts';
 import { EDIT_WORDS } from './commands-client.ts';
-import { COPY_WORDS, DELETE_WORDS, LABEL_WORDS } from './commands-general.ts';
+import { COPY_WORDS, DECIDE_WORDS, DELETE_WORDS, LABEL_WORDS } from './commands-general.ts';
 import { runDeleteQuery } from './delete-switches.ts';
 import { kindRoutesOf } from './discovery.ts';
 import { kindRouteOf } from './kind-route.ts';
@@ -37,8 +37,11 @@ import { type GeneralVerb, routeToolOf, type ToolWords, toolWordsOf } from './to
 /** The commands an act may name: a table of their words. */
 export type ActTable = readonly CommandWords[];
 
-/** The commands an act names: every one the client holds, the general verbs on one object that change it, and `edit`. */
-export const ACT_WORDS: ActTable = [...COMMAND_WORDS, LABEL_WORDS, DELETE_WORDS, COPY_WORDS, EDIT_WORDS];
+/**
+ * The commands an act names: every one the client holds, the general verbs on one object that change it, `edit`, and `decide`, which says
+ * what a run asks before it is answered.
+ */
+export const ACT_WORDS: ActTable = [...COMMAND_WORDS, LABEL_WORDS, DELETE_WORDS, COPY_WORDS, EDIT_WORDS, DECIDE_WORDS];
 
 /** The arguments of an act by key, each a value: what is typed once every choice is made and every open one filled. */
 type Filled = Readonly<Record<string, ActValue>>;

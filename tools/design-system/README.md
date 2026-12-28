@@ -121,8 +121,8 @@ phone field a release draws on another country needs its flag in `FLAGS`, or its
 
 ## What it does not show
 
-A story file whose meta names MSW handlers is tagged `network` whole, and has no card: nine cards of the 2026-11-21 build have
-none (AddressPick, ContextPicker, FolderPick, FolderTree, ForgetToken, PairBrowser, Raise, ResendCard, StartRun), nor have Sidebar
+A story file whose meta names MSW handlers is tagged `network` whole, and has no card: eight cards of the 2026-11-21 build have
+none (AddressPick, ContextPicker, FolderPick, ForgetToken, PairBrowser, Raise, ResendCard, StartRun), nor have Sidebar
 and FactoryForm, added since; most of their stories name the handlers only for what a press asks. Such
 a file gains a card when its handlers move from its meta onto the stories that read the api at rest, the rest left untagged.
 

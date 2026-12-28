@@ -50,7 +50,8 @@ export { runNamespace };
 /**
  * What a list of runs is asked: its namespace (none for every run), `?limit=`, `?continue=`, its label selectors, OR'd, and its
  * `?fieldSelector=`, the runs in one state (`runStateSelector`) the finished runs of one outcome (`runOutcomeSelector`) or those that owe
- * a duty (`runOwesSelector`).
+ * a duty (`runOwesSelector`); and the `names` of the runs it keeps to, none of them for an empty list, which a watch that knows what
+ * moved asks alone.
  */
 export type RunQuery = {
   readonly namespace?: string | undefined;
@@ -58,6 +59,7 @@ export type RunQuery = {
   readonly continue?: string | undefined;
   readonly labelSelector?: readonly string[] | undefined;
   readonly fieldSelector?: string | undefined;
+  readonly names?: readonly string[] | undefined;
 };
 
 /** The words of `words` said as a person lists them: `a, b or c`. */
@@ -93,8 +95,8 @@ type PageRow = {
 };
 
 /**
- * The condition and parameters that keep the runs of `query.namespace` its label selectors take and that have a status, or `Invalid`
- * for a selector that is not one.
+ * The condition and parameters that keep the runs of `query.namespace` its label selectors take and that have a status, among
+ * `query.names` where they are given, or `Invalid` for a selector that is not one.
  */
 const keptOf = (query: RunQuery) => {
   const selectors = query.labelSelector ?? [];
@@ -107,6 +109,10 @@ const keptOf = (query: RunQuery) => {
     parts.push('runs.run_namespace = ?');
     params.push(query.namespace);
   }
+  if (query.names !== undefined) {
+    parts.push("runs.namespace = '' AND runs.name IN (SELECT value FROM json_each(?))");
+    params.push(JSON.stringify(query.names));
+  }
   parts.push(labels.text);
   params.push(...labels.params);
   return { text: parts.join(' AND '), params };
@@ -118,10 +124,15 @@ type Answered = { readonly item: RunObject } | { readonly unjudged: RunUnjudged 
 /** The names the `owes` column holds. */
 const namesIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)));
 
+/** Whether a run's `teardown` says Nemia's own duty of its worktrees is done: none of them is on disk. */
+const worktreesGone = (teardown: RunObject['status']['teardown']) =>
+  teardown !== null && teardown.duties.some((duty) => duty.name === 'worktree' && duty.holder === 'nemia' && duty.state === 'done');
+
 /**
  * One run of a page answered off its row: a status decoded and served as the list says it (`servedStatus`, the frame laid where `asOf`
  * is given) with where its teardown stands, what it owes and what a person asked of its steps laid over it, or a run left unjudged named
- * with why.
+ * with why. Its worktrees are off the disk once the teardown's duty of them is done (`worktreesGone`), whatever the status recorded: a
+ * teardown moves no stamp, so a run at rest is not judged again after it.
  * @param row The run's row.
  * @param asOf The instant a list asked by state is read at, in epoch ms, or undefined for a plain list.
  * @param told What the duties of its factory's programs are told against.
@@ -138,6 +149,16 @@ const answeredOf = (row: PageRow, asOf: number | undefined, told: DutyTold) => {
         ...(asOf === undefined ? {} : { state: row.state }),
       },
     } satisfies Answered;
+  const status = servedStatus(record, asOf);
+  const teardown = teardownOf(
+    {
+      ended: row.ended === 1,
+      cuts: record.spec.isolate === true,
+      found: teardownIn(row.teardown),
+      duties: dutiesFrom(row.duties),
+    },
+    told,
+  );
   return {
     item: {
       apiVersion: 'nemia/v1',
@@ -145,17 +166,10 @@ const answeredOf = (row: PageRow, asOf: number | undefined, told: DutyTold) => {
       metadata: { ...record.metadata, resourceVersion: String(row.revision) },
       spec: record.spec,
       status: {
-        ...servedStatus(record, asOf),
+        ...status,
         ...(row.asks === null ? {} : { steps: [...stepsAsked(record.status.steps, row.asks)] }),
-        teardown: teardownOf(
-          {
-            ended: row.ended === 1,
-            cuts: record.spec.isolate === true,
-            found: teardownIn(row.teardown),
-            duties: dutiesFrom(row.duties),
-          },
-          told,
-        ),
+        ...(worktreesGone(teardown) ? { onDisk: { ...status.onDisk, worktrees: false } } : {}),
+        teardown,
         owes: [...namesIn(row.owes)],
       },
     },
@@ -256,7 +270,7 @@ const pagedOf = Effect.fnUntraced(function* (
  * the status of each run of the page decoded. `Invalid` for a selector, a limit or a token that is not one. Asked by a field
  * (`fieldSelector`), every run the namespace and labels keep is counted by state, then those the selector takes are ordered and paged, and
  * each of the page is laid with the frame.
- * @param query What the list is asked: its namespace, limit, continue token, label selectors and field selector.
+ * @param query What the list is asked: its namespace, limit, continue token, label selectors, field selector and names.
  */
 export const runList = Effect.fn('runList')(function* (query: RunQuery) {
   const field = fieldSelectorOf(query);

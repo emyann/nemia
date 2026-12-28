@@ -66,7 +66,7 @@ describe('nemia start of a step that declares a tally: refused where its closeou
           reason,
           field,
         ]),
-        [['FieldValueInvalid', 'steps[triage]']],
+        [['FieldValueInvalid', 'steps[triage].tally']],
       );
       return true;
     });

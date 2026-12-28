@@ -40,7 +40,7 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   `WF_VERIFY_REST=1` (set by the harness) judges every kept answer afresh and reads every record afresh (the door keeps nothing served), so every record is read
   again; a test that counts reads turns that off for its request (`unverified`). Requests overlap
   and share the feed cursor: a request keeps nothing once another has read the feed past where it read to.
-- **`GET /api/stats` answers each run from its rows** (`tries`, `checks` and `run_facts`, the package's `stats/rows.store.ts`) and reads nothing else of it but the run's labels, where they live: it opens no journal and writes nothing. A run with no `run_facts` row is not counted yet. The daemon's pass writes the rows as each try settles and once the run is over, and a test that plants finished runs writes them first (`statsRecorded`, the package's entry). A new figure of a run's facts is a migration of the tables; `WF_VERIFY_REST` has nothing to judge of it.
+- **`GET /api/stats` answers each run from its rows** (`tries`, `checks` and `run_facts`, the package's `stats/rows.store.ts`) and reads nothing else of it but the run's labels, where they live: it opens no journal and writes nothing. A run with no `run_facts` row is not counted yet. The long-lived sessions, which are of no run, are answered from `session_attempts` in the whole read and the steps view. The daemon's pass writes the rows as each try settles and once the run is over, and a test that plants finished runs writes them first (`statsRecorded`, the package's entry). A new figure of a run's facts is a migration of the tables; `WF_VERIFY_REST` has nothing to judge of it.
 - **A run's tasks are every step's, every check's, and every earlier try's and its check's** (`runTasks` in the package's `record/record.ts`); `list(taskIds)`
   looks at no harness when nothing among them is in flight.
 - **A run whose task's journal does not read is answered off its record** (`judgedOrNot` in the package's `summary/summary.verb.ts`), never judged, and not kept:
@@ -72,7 +72,7 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   tool is a link of the command table (`served` on the entry, `toolsOf`), never added here, its words and input read once in `objects`
   for both of Nemia's seats (`toolWordsOf`, `toolDescriptionOf`), the hints alone the port's; a non-GET call always sends a JSON body, which
   the write guard asks for, and `Prefer: return=minimal` (`objects`' `RETURN_MINIMAL`). An answer fits what a host reads
-  (`src/mcp/bound.ts`): a link's `query` gives the defaults a call is sent with, a list is asked a page of `PORT_PAGE`, a `Table`
+  (`src/mcp/bound.ts`): a link's `query` gives the defaults a call is sent with, a list whose link gives no `limit` is asked a page of `PORT_PAGE`, a `Table`
   endpoint is asked for its Table and answered as its lines (`objects`' `tableLines`), and no answer passes `ANSWER_BOUND`: a read's
   page past it asked again shorter and any other read answered in parts (`answerFit`, `answerPartOf`): a note and a slice, each part within the bound and naming the `answerPart` of the next, which the port cuts from the answer fetched again (it keeps nothing), its digest refusing a part of an answer that changed, never cut; a file link read past the bound is served the same way by `fileRead` (`src/mcp/links.ts`), the token as `answerPart` in the URI's query, stripped before the api is called, and a file read at one commit of a repository (its answer has `content-location`) opens with a note of that commit (`commitNote`), its parts read on at it; a write is sent once and never refused for its
   answer's size, one past the bound answered as done, naming its kind, name, namespace and `resourceVersion` and the `get` that reads it
@@ -123,11 +123,16 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   a test whose app reads a store of its own calls `seatPerson(home)`, one that means no token sends `NO_TOKEN`, and one that starts a
   real api mints a token into that api's store and sends it (`test/main.test.ts`).
 - **Every list is watched by `watchable`** (`src/watch/watch.ts`, `?watch=true`): a GET whose success is a `<Kind>List` is watched by
-  the mount with nothing to add (`src/objects/serve.ts`), which `src/watch/watch.test.ts` holds for every such endpoint of the `Api`; a
-  watch asked for a `Table` is refused 406 (`NotAcceptable`). A list of a kind the keyspace watches (`isWatchedKind`, `WATCHED_KINDS` in the
+  the mount with nothing to add (`src/objects/serve.ts`), which `src/watch/watch.test.ts` holds for every such endpoint of the `Api`. A
+  watch asked for a `Table` sends one row an event (`framer`, `src/watch/frames.ts`), read off the list's own table at the same cost, the
+  columns once, a removal's metadata with no cells where the record is gone; only a list that answers no `Table` refuses it, 406
+  (`NotAcceptable`). A list of a kind the keyspace watches (`isWatchedKind`, `WATCHED_KINDS` in the
   orchestrator's `src/list-watch/kind-watch.ts`) is served at its revisions (`src/objects/revisioned.ts`: each object's
   `resourceVersion` the highest revision of the records it is made of, the list's the keyspace head read before its items) and its watch
-  replays the keyspace from a `resourceVersion` (`kindReplay`) and follows the head on `Beats.feed`, sending no state to a resume; 410
+  replays the keyspace from a `resourceVersion` (`kindReplay`) and follows the head on `Beats.feed`, sending no state to a resume. A watch
+  asks a page past the answer bound (the cause `AnswerTooLong`) again at half (`pagesOf`, `src/watch/pages.ts`, by `objects`' `pageJudged`),
+  sends its first state page by page, and reads a change of the runs by the names it says (`ListedNames`, `src/watch/named.ts`), never the list whole; one object past
+  the bound by itself ends the stream, and the next watch of that list is refused 422 before one (`stillTooLong`). It answers 410
   where compaction removed the revision (the daemon keeps the last 5 minutes at least), 400 past the head or for no version
   (`watchStartOf`, proved by `contracts/watch-start.contract.ts`). Where a kind's status is judged by the informer from other records
   (a card's `status.state` and `runs`, from its run), it moves without a revision until the run's observed status is a record of the
@@ -162,8 +167,9 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   the read's narrowing keys (`objects`' `READS`). `test/bounded.test.ts` reads every GET of the `Api` at a bound of 1 and names one that
   answers; `test/paged.test.ts` holds every `page` read to `LIST_PAGE`.
 - **`keys` narrows a run's and a step's read** (`src/objects/keys.ts`, over `objects`' `keysPicked`): a key the answer's Schema lacks is a
-  422 at `query.keys` naming the keys beside it. The port's `get` refuses it, asking the app nothing, on a list or a kind whose read
-  takes none (`src/mcp/general.ts`).
+  422 at `query.keys` naming the keys beside it, and so is a key this answer does not hold (`keyUnheld`), as a name of a step's `fields`
+  no closeout knows is at `query.fields` (`fieldUnheld`). A step's try keeps what it asks a person (`asked`) beside any key.
+  The port's `get` refuses `keys`, asking the app nothing, on a list or a kind whose read takes none (`src/mcp/general.ts`).
 - **A 500 says its cause beside its request line** (`causesKept` and `causesSaid`, `src/objects/serve.ts`): the `Api`'s handler is
   built with an Effect `ErrorReporter` that keeps what each request failed or died of, and the mount logs it at Error, its stack whole,
   where the answer is a 500. Effect reports a refusal too, so a 4xx says nothing more. The handler's own logger stays off

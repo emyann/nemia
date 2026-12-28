@@ -523,6 +523,32 @@ test('GET /api/stats opens no journal: a label put on a run sends no read to a j
   assert.equal(labelled.value.body.all.total.tries, 1, 'the run is taken by the label it was given after its rows were written');
 });
 
+test("GET /api/stats answers a long-lived session's memory off its rows, in the whole read and the steps view, and opens no journal", async () => {
+  await asked('');
+  const db = new DatabaseSync(path.join(root, 'db', 'state.db'));
+  try {
+    db.exec(
+      `INSERT INTO session_attempts (task, filed_at, attempt, kind, name, factory, ended, day, asked_bytes, peak_bytes, in_use_peak_bytes) VALUES
+        ('watch-1', '${at}', 1, 'program', 'watch', 'mill', 1, '2026-09-28', 100, 90, 50),
+        ('watch-1', '${at}', 2, 'program', 'watch', 'mill', 0, NULL, 100, NULL, NULL)`,
+    );
+  } finally {
+    db.close();
+  }
+  for (const view of ['all', 'steps']) {
+    const { value, asked: journals } = await journalsAsked(async () =>
+      app.request(`/api/stats?view=${view}&from=2026-09-28&to=2026-09-28&ofFactory=mill`),
+    );
+    assert.equal(value.status, 200);
+    const answer = Schema.decodeUnknownSync(StatsServed)(await value.json());
+    assert.deepEqual(
+      'sessions' in answer ? answer.sessions.map((s) => [s.kind, s.name, s.factory, s.memory.tries, s.memory.inUse.maxBytes]) : view,
+      [['program', 'watch', 'mill', 1, 50]],
+    );
+    assert.equal(journals, 0, view);
+  }
+});
+
 describe('GET /api/stats over a session recorded before the in-use figure, and one after', () => {
   const read = async (query: string) => {
     const res = await app.request(`/api/stats?from=${MEMORY_DAY}&to=${MEMORY_DAY}&ofFactory=memory${query}`);

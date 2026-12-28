@@ -8,7 +8,7 @@
  * login, and is stopped by SIGTERM, which the api answers by writing `stoppedAt` into the lease. Only its main process is signalled
  * (`KillMode=process`, `AbandonProcessGroup`): the runtime's detached sessions and checks live on through a restart.
  */
-import { DAEMON_FILE, holderWords, lastPassWords, type DaemonStanding } from '../daemon/daemon.ts';
+import { DAEMON_FILE, holderWords, lastPassWords, type DaemonStanding } from '../daemon/index.ts';
 import { pauseWords, type Pause } from '../pause/pause.ts';
 import type { UnitRunningOf } from '../../contracts/unit-running.contract.ts';
 import type { UnitState } from '../../contracts/unit-running.contract.ts';

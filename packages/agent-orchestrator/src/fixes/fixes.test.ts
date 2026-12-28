@@ -19,6 +19,7 @@ import {
   noCardFixes,
   noFactoryFixes,
   noHandedCardFixes,
+  noLogFixes,
   noRunFixes,
   noWorkflowFixes,
   unknownRunFixes,
@@ -34,6 +35,7 @@ import {
   START_CALL,
   startCallOf,
   startedFixes,
+  unansweredFixes,
   unfilledFixes,
   unofferedFixes,
   untrustedFixes,
@@ -142,6 +144,7 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
     [["nemia start '<brief>' --label '<team=core|team=board>'"], ["nemia start '<brief>' --label '<area=core|area=board>'"]],
   ],
   "labelFixes('dev', [TEAM])": [labelFixes('dev', [TEAM]), [[]]],
+  "noLogFixes('/store/daemon.log')": [noLogFixes('/store/daemon.log'), [[]]],
   'cardlessFixes()': [cardlessFixes(), [["nemia inbox add '<idea>'"]]],
   "rulesFixes('dev', START_CALL)": [rulesFixes('dev', START_CALL), [['nemia factory words dev --clear-rules', "nemia start '<brief>'"]]],
   "untrustedFixes('dev', cardStartCall('fix-it'))": [
@@ -161,6 +164,14 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
   "cardRepoFixes('dev')": [cardRepoFixes('dev'), [['nemia edit factories/dev']]],
   'cardRepoFixes(undefined)': [cardRepoFixes(undefined), [[]]],
   "resendCardFixes('fix-it', 'build')": [resendCardFixes('fix-it', 'build'), [['nemia inbox resend fix-it --workflow build']]],
+  "unansweredFixes('r-1', 'plan', 1, 'dev')": [
+    unansweredFixes('r-1', 'plan', 1, 'dev'),
+    [['nemia decide r-1', "nemia approve r-1 plan --answer '<1=letter>'"]],
+  ],
+  "unansweredFixes('r-1', 'plan', 2)": [
+    unansweredFixes('r-1', 'plan', 2),
+    [['nemia decide r-1', "nemia approve r-1 plan --answer '<n=letter, once for each question>'"]],
+  ],
   'a start no person made has the commands alone': [
     rulesFixes('dev', startCallOf({ startedBy: {} })),
     [['nemia factory words dev --clear-rules']],

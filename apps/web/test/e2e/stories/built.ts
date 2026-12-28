@@ -117,10 +117,10 @@ export const builtShown = (dir: string) => {
 };
 
 /**
- * What a story is drawn in by `openStory`: pixels of a picture to one of the page, whether nothing may move, and the theme Storybook's
- * toolbar is set to, where it is not the page's own.
+ * What a story is drawn in by `openStory`: pixels of a picture to one of the page, whether nothing may move, the theme Storybook's
+ * toolbar is set to, where it is not the page's own, and whether the page's clock is the test's to hold.
  */
-export type Look = { scale?: number; still?: boolean; toolbar?: 'light' | 'dark' };
+export type Look = { scale?: number; still?: boolean; toolbar?: 'light' | 'dark'; clock?: boolean };
 
 /**
  * A 1280 × 800 page in `theme`, open on the story `id` of the static build served at `at`, alone in Storybook's frame (`iframe.html`),
@@ -132,8 +132,9 @@ export type Look = { scale?: number; still?: boolean; toolbar?: 'light' | 'dark'
  * @param theme The colour scheme the page asks for.
  * @param id Storybook's id of the story.
  * @param look `scale`, how many pixels of a picture draw one of the page, for a picture enlarged with the pointer's state kept; and
- *   `still`, whether the page is told nothing may move, so that a colour is read with no transition to wait out; and `toolbar`, the
- *   theme Storybook's toolbar is set to, where it is not `theme`
+ *   `still`, whether the page is told nothing may move, so that a colour is read with no transition to wait out; `toolbar`, the
+ *   theme Storybook's toolbar is set to, where it is not `theme`; and `clock`, whether the page's timers and frames run on
+ *   Playwright's clock (`page.clock`), put there before the page's own code keeps the browser's, so that a test can hold them
  */
 export async function openStory(browser: Browser, at: string, theme: 'light' | 'dark', id: string, look: Look = {}) {
   const context = await browser.newContext({
@@ -143,6 +144,7 @@ export async function openStory(browser: Browser, at: string, theme: 'light' | '
     reducedMotion: look.still ? 'reduce' : 'no-preference',
   });
   const page = await context.newPage();
+  if (look.clock) await page.clock.install();
   await page.goto(`${at}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story&globals=theme:${look.toolbar ?? theme}`);
   await page.locator('#storybook-root [data-story-ground], #storybook-root [data-broken]').first().waitFor();
   await page.locator(`body[data-story-finished="${id}"]`).waitFor({ state: 'attached' });

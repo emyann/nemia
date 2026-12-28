@@ -20,7 +20,7 @@ import {
   writtenFor,
 } from '../condition/condition.ts';
 import type { RunDuty } from '../duty/index.ts';
-import type { ConditionWriter } from '../program/program.ts';
+import type { ConditionWriter } from '../program/index.ts';
 import type { AttemptMemory, EnginePhase } from '../views/views-words.ts';
 import { memoryBytesWord, outOfMemory, outOfMemoryWords } from '../out-of-memory/index.ts';
 import { DENIED_CAP, DENIED_SHOWN, firstSentence, honoursAsks, oneLine, type Run, type StepStatus } from '../record/record.ts';
@@ -51,7 +51,7 @@ import { saidBeforeWord, saidWord } from '../say/say.ts';
 import { askedQuestions } from '../question/index.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import { filesGoneWords } from '../forget/prune/prune.ts';
-import { staleAfterMs, type DaemonStanding } from '../daemon/daemon.ts';
+import { staleAfterMs, type DaemonStanding } from '../daemon/index.ts';
 import type { Paused } from '../pause/pause.ts';
 import type { ConditionByHand, QueuedFor } from 'objects';
 import { joinWords } from '../joined/index.ts';

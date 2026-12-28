@@ -97,6 +97,7 @@ const skillDetail = (extra: Partial<SkillDetail> = {}) =>
       body: 'Read the diff.',
     },
     body: 'Read the diff.',
+    source: '---\ntitle: Review a change\n---\nRead the diff.\n',
     users: [{ from: 'repo', name: 'agora' }],
     copyHint: 'cp -r a b',
     installed: null,
@@ -331,6 +332,7 @@ export const skillObject = (detail: SkillDetail = consistentSkill(), namespace =
     status: {
       origin: detail.skill.from,
       dir: detail.skill.dir,
+      source: detail.source,
       entry: detail.skill.entry,
       error: detail.skill.error,
       preload: detail.skill.preload,

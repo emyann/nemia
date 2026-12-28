@@ -19,7 +19,7 @@
  * `RunnerError` is in `error.ts`, beneath this file and every runner that builds one, so no runner imports the seam for it.
  */
 import { Context, Effect, Layer, type Stream } from 'effect';
-import type { SessionState, Sighting, Usage } from '../core/index.ts';
+import type { OutputPage, OutputPageAsk, SessionState, Sighting, Usage } from '../core/index.ts';
 import type { SessionInUse } from './cgroup.ts';
 import { own } from '../core/own.ts';
 import { argsRefusalOf, type HarnessArgs } from './args.ts';
@@ -306,11 +306,21 @@ export type RunnerOps = {
   readonly stop: (sessionId: string) => Effect.Effect<void, RunnerError>;
   readonly logs: (sessionId: string) => Effect.Effect<string, RunnerError>;
   /**
-   * One stream of the session under `name`, `stdout` or `stderr`, as the harness kept it whole — or its last `lastBytes` bytes —
+   * One stream of the session under `name`, `stdout` or `stderr`, all that the harness keeps of it — or its last `lastBytes` bytes —
    * read from that stream alone; `undefined` when it kept none under the name. Optional: a harness that keeps no stream apart
    * from the other has `logs`, and that is all.
    */
   readonly output?: (name: string, stream: 'stdout' | 'stderr', lastBytes?: number) => Effect.Effect<string | undefined, RunnerError>;
+  /**
+   * A page of one stream of the session under `name` (`OutputPageAsk`), read by a window of the bytes asked and never whole
+   * (`outputWindowOf`, `outputPageIn`), `gone` where what was before it is no longer kept; `undefined` when it kept none under the name.
+   * Optional: a harness that keeps no stream apart has no page of one.
+   */
+  readonly outputPage?: (
+    name: string,
+    stream: 'stdout' | 'stderr',
+    ask: OutputPageAsk,
+  ) => Effect.Effect<OutputPage | undefined, RunnerError>;
   /**
    * What the session under `name` holds of the machine now, read off its own scope (`inUseIn`); `undefined` where it runs in none, or has
    * ended. Optional: a harness whose process is not this host's has none. Read when a person's page asks, never by a pass.
@@ -442,7 +452,7 @@ export type SessionForgotten = { files: string[]; left: string[] };
 /**
  * Where a harness keeps what it has of a session (`RunnerOps.kept`), by path: `files`, what its `forget` would remove, and
  * `records`, its own record of the session, which `forget` leaves, a file or a folder found by the session's id; and `output`, the
- * session's streams the runtime keeps whole, which its `forget` removes too and which are in no `files`, absent from a harness that
+ * session's streams as the runtime keeps them, which its `forget` removes too and which are in no `files`, absent from a harness that
  * keeps none apart.
  */
 export type SessionKept = { files: string[]; records: string[]; output?: string[] };

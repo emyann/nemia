@@ -26,7 +26,7 @@ import { StepNote } from '../StatusChip';
 import { StepPageLink } from '../StepParts';
 import { StepBody, Told } from '../Told';
 import { Fold } from './Fold';
-import { FolderTree } from '../../run/FolderTree';
+import { FolderLine } from '../../run/Artifacts';
 import { Body, Label } from '@/components/ui/ds';
 
 /** The detail, as its part's model has it. */
@@ -127,18 +127,15 @@ function useDeniedCause(run: RunDetail, asked: boolean) {
 }
 
 /**
- * A folder step's files: what it left in its folder, which is the whole of what it made — the files its closeout named and the ones it
- * forgot to, each with its size — so *the folder is empty* is said of an empty folder and of nothing else. A folder the api could not
- * read says so instead, where an empty list would say the step made nothing when nobody could look.
+ * A folder step's files in one line (`FolderLine`): what it left in its folder, which is the whole of what it made, so *its folder is
+ * empty* is said of an empty folder and of nothing else. A folder the api could not read says so instead, where an empty one would say the
+ * step made nothing when nobody could look.
  */
-function FolderFiles({ step }: { step: StepView }) {
+function FolderFiles({ run, step }: { run: string; step: StepView }) {
   return (
     <Body size="small" component="div" colorRole="on-surface-variant" aria-label="Files" data-files>
       {step.filesError === null ? (
-        <>
-          Files in its folder:
-          <FolderTree files={step.files} step={step.name} />
-        </>
+        <FolderLine files={step.files} run={run} step={step.name} />
       ) : (
         <span data-files-error>{step.filesError}</span>
       )}
@@ -256,7 +253,7 @@ export function PartDetail({ run, step, detail, open = false }: { run: RunDetail
         <ShownTry step={step} />
         <NowFacts step={step} />
         <StepFacts run={run} step={step} />
-        {run.place === 'folder' && step.taskId !== null && <FolderFiles step={step} />}
+        {run.place === 'folder' && step.taskId !== null && <FolderFiles run={run.id} step={step} />}
         {step.check && <Checks check={step.check} checks={step.checks} read={checkRead(run, step)} />}
         <Fold name="spec" title="Its spec" open={open}>
           {detail.spec && <Facts rows={specRows(detail.spec, step.filed)} />}

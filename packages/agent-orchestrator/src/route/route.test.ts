@@ -1,7 +1,7 @@
 /**
  * What load refuses of a workflow's routing (`routeRefusal` and `startsRefusal`, called by `validate`), one row per refusal, each a
- * `WorkflowError` (an `Invalid`, exit code 2) — never its sentence; then the shapes of `routes:` and `route:` a node file reads
- * (`parseWorkflow`), and the keys a kind does not take.
+ * `WorkflowError` (an `Invalid`, exit code 2) at the step and the key to mend — never its sentence; then the shapes of `routes:` and
+ * `route:` a node file reads (`parseWorkflow`), and the keys a kind does not take.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -84,10 +84,22 @@ const cut = (forEach: string, keys: Partial<StepSpec> = {}) => [
   { ...step('to-build'), kind: 'workflow' as const, workflow: 'build', forEach, ...keys },
 ];
 
-const refusedAtLoad = (steps: StepSpec[]) => {
+/** A page that hands back `scope` where a step of `steps` produces it, so a workflow that reads it nowhere leaves no gap. */
+const page = (steps: StepSpec[]) => ({ takes: [], handsBack: steps.some((s) => s.produces === 'scope') ? ['scope'] : [] });
+
+/** That load refuses `steps` for an invalid value at each of `fields`, in the order found, and nothing else. */
+const refusedAtLoad = (steps: StepSpec[], ...fields: string[]) => {
   assert.throws(
-    () => validate(steps),
-    (e: unknown) => e instanceof WorkflowError && e.exitCode === 2,
+    () => validate(steps, page(steps)),
+    (e: unknown) => {
+      assert.ok(e instanceof WorkflowError);
+      assert.equal(e.exitCode, 2);
+      assert.deepEqual(
+        e.causes.map((cause) => [cause.reason, cause.field]),
+        fields.map((field) => ['FieldValueInvalid', field]),
+      );
+      return true;
+    },
   );
 };
 
@@ -98,63 +110,88 @@ describe('load refuses a workflow whose routes do not close', () => {
     routes: { web: ['build-web'], docs: [] as string[] },
     route: TABLE,
   };
-  const rows: Array<[string, StepSpec[]]> = [
-    ['a judge whose agent runs in a mode that writes', judged({ permissionMode: 'acceptEdits' })],
-    ['a judge whose agent writes with its tools, unasked', judged({ permissionMode: 'auto', tools: ['Read', 'Edit'] })],
-    ['a judge with no agent whose own fence writes', judged({ agent: undefined, permissionMode: 'auto' })],
-    ['a judge on codex in a sandbox that writes', judged({ harness: 'codex', permissionMode: undefined, sandbox: 'workspace-write' })],
+  const rows: Array<[string, string, StepSpec[]]> = [
+    ['a judge whose agent runs in a mode that writes', 'steps[triage].route', judged({ permissionMode: 'acceptEdits' })],
+    [
+      'a judge whose agent writes with its tools, unasked',
+      'steps[triage].route',
+      judged({ permissionMode: 'auto', tools: ['Read', 'Edit'] }),
+    ],
+    ['a judge with no agent whose own fence writes', 'steps[triage].route', judged({ agent: undefined, permissionMode: 'auto' })],
+    [
+      'a judge on codex in a sandbox that writes',
+      'steps[triage].route',
+      judged({ harness: 'codex', permissionMode: undefined, sandbox: 'workspace-write' }),
+    ],
     [
       'a judge whose output declares route, which the run owes it',
+      'steps[triage].output',
       judged({ output: { file: 'o.json', schema: { ...PLAN_SCHEMA, properties: { route: { type: 'string' } }, required: ['route'] } } }),
     ],
-    ['a route that starts no node of the workflow', changed('triage', (s) => ({ ...s, routes: { ...s.routes, web: ['mobile'] } }))],
-    ['a node that waits on a condition no route of it starts', changed('notes', (s) => ({ ...s, after: ['build-web', 'triage'] }))],
-    ['a node that two conditions start', [...TRIAGE(), another]],
-    ['a node named end, the word a route ends the run by', [...TRIAGE(), step('end')]],
+    [
+      'a route that starts no node of the workflow',
+      'steps[triage].routes',
+      changed('triage', (s) => ({ ...s, routes: { ...s.routes, web: ['mobile'] } })),
+    ],
+    [
+      'a node that waits on a condition no route of it starts',
+      'steps[notes].after',
+      changed('notes', (s) => ({ ...s, after: ['build-web', 'triage'] })),
+    ],
+    ['a node that two conditions start', 'steps[again].routes', [...TRIAGE(), another]],
+    ['a node named end, the word a route ends the run by', 'steps[end]', [...TRIAGE(), step('end')]],
     [
       'a table row whose route is not in routes:',
+      'steps[triage].route',
       changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { ...TABLE.table, docs: 'mobile' } } })),
     ],
-    ['a forEach: reading a thing no node produces', cut('nothing.parts')],
-    ['a forEach: reading a field its step does not declare', cut('design.cut')],
-    ['a forEach: reading a field declared with another shape', cut('design.note')],
+    ['a forEach: reading a thing no node produces', 'steps[to-build].forEach', cut('nothing.parts')],
+    ['a forEach: reading a field its step does not declare', 'steps[to-build].forEach', cut('design.cut')],
+    ['a forEach: reading a field declared with another shape', 'steps[to-build].forEach', cut('design.note')],
     [
       'a workflow node over a field declared with the changes shape',
+      'steps[to-build].forEach',
       [
         { ...step('design'), produces: 'design', output: CHANGES_OUT },
         { ...step('to-build'), kind: 'workflow' as const, workflow: 'build', forEach: 'design.changes' },
       ],
     ],
-    ['a card node over a field declared with the parts shape', edits('design.parts')],
+    ['a card node over a field declared with the parts shape', 'steps[edit].forEach', edits('design.parts')],
     [
       'a table key outside the field’s enum',
+      'steps[triage].route',
       changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { ...TABLE.table, mobile: 'web' } } })),
     ],
     [
       'a value of the field’s enum with no row',
+      'steps[triage].route',
       changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { web: 'web', backend: 'backend' } } })),
     ],
     [
       'a table reading a field its producer does not declare',
+      'steps[triage].route',
       changed('triage', (s) => ({ ...s, route: { ...TABLE, from: 'scope.size' } })),
     ],
     [
       'a table over a field with no enum',
+      'steps[triage].route',
       changed('plan', (s) => ({
         ...s,
         output: { file: 'plan.schema.json', schema: { ...PLAN_SCHEMA, properties: { surface: { type: 'string' } } } },
       })),
     ],
-    ['a check: on a table condition', changed('triage', (s) => ({ ...s, check: 'npm test' }))],
-    ['a retries: on a table condition', changed('triage', (s) => ({ ...s, retries: 1 }))],
-    ['a resume: on a table condition', changed('triage', (s) => ({ ...s, resume: 'plan' }))],
-    ['a budget: on a table condition', changed('triage', (s) => ({ ...s, budget: 2 }))],
+    ['a check: on a table condition', 'steps[triage].check', changed('triage', (s) => ({ ...s, check: 'npm test' }))],
+    ['a retries: on a table condition', 'steps[triage].retries', changed('triage', (s) => ({ ...s, retries: 1 }))],
+    ['a resume: on a table condition', 'steps[triage].resume', changed('triage', (s) => ({ ...s, resume: 'plan' }))],
+    ['a budget: on a table condition', 'steps[triage].budget', changed('triage', (s) => ({ ...s, budget: 2 }))],
     [
       'a budget: on a script condition',
+      'steps[triage].budget',
       changed('triage', (s) => ({ ...s, route: { kind: 'script', script: 'routes/pick.ts' }, budget: 2 })),
     ],
     [
       'a loop whose span holds a condition other than the looping step',
+      'steps[review].loop',
       [
         { ...step('plan'), produces: 'scope', output: { file: 'plan.schema.json', schema: PLAN_SCHEMA } },
         {
@@ -168,7 +205,23 @@ describe('load refuses a workflow whose routes do not close', () => {
       ],
     ],
   ];
-  for (const [name, steps] of rows) test(`REFUSED: ${name}`, () => refusedAtLoad(steps));
+  for (const [name, field, steps] of rows) test(`REFUSED: ${name}`, () => refusedAtLoad(steps, field));
+  test('REFUSED: a loop whose span holds a node a route starts, other than its target, beside the node waiting on two', () =>
+    refusedAtLoad(
+      [
+        step('draft'),
+        {
+          ...step('ask'),
+          kind: 'condition' as const,
+          routes: { go: ['polish'], stop: [] },
+          route: { kind: 'script', script: 'routes/pick.ts' },
+        },
+        step('polish', ['draft']),
+        { ...step('review', ['polish']), loop: 'draft', rounds: DEFAULT_ROUNDS },
+      ],
+      'steps[polish].after',
+      'steps[review].loop',
+    ));
 });
 
 describe('load takes a workflow whose routes close', () => {
@@ -192,7 +245,6 @@ describe('load takes a workflow whose routes close', () => {
     ['a card node over a field declared with the changes shape', edits('design.changes')],
     ['a workflow without a condition', [step('implement'), step('review', ['implement'])]],
   ];
-  const page = (steps: StepSpec[]) => ({ takes: [], handsBack: steps.some((s) => s.produces === 'scope') ? ['scope'] : [] });
   for (const [name, steps] of rows) test(name, () => validate(steps, page(steps)));
 });
 

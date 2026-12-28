@@ -15,6 +15,26 @@ type User = { tab: (options?: { shift?: boolean }) => Promise<void> };
 export const atRest = () => (document.activeElement as HTMLElement | null)?.blur();
 
 /**
+ * What `find` finds, once the page draws it: asked at once, then at each change of the page. It keeps no clock of its own, so a slow
+ * machine is waited for, whatever the page still loads; the runner's timeout alone bounds it, and the wait ends with its story.
+ * @param root The story's canvas.
+ * @param find Reads the page: what is waited for, or null while it is not there.
+ */
+export const onceDrawn = <T>(root: HTMLElement, find: () => T | null) =>
+  new Promise<T>((done, fail) => {
+    const watch = new MutationObserver(() => look());
+    const look = () => {
+      const found = find();
+      if (found === null && root.isConnected) return;
+      watch.disconnect();
+      if (found === null) fail(new Error('the story ended before the page drew what it waits for'));
+      else done(found);
+    };
+    watch.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+    look();
+  });
+
+/**
  * Puts the focus down once a press has settled, as `atRest` does, and waits until nothing in `root` draws the focus ring: whether the
  * ring of a button pressed by a script is drawn when the picture is taken is the browser's timing, and a person who presses it with the
  * mouse sees none, nor one with the keyboard once its write took the button off and gave it back.

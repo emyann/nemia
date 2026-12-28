@@ -3,7 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import { SkillForm } from './SkillForm';
 import { skillDetail } from '../../../.storybook/fixtures/agents';
 
-/** A skill's form: one of yours to write, the same read-only, and a new one. */
+/** A skill's form: one of yours to write, and a new one. */
 const meta: Meta<typeof SkillForm> = {
   title: 'Store/SkillForm',
   component: SkillForm,
@@ -23,9 +23,6 @@ export const Yours: Story = {
     await expect(form.getByRole('button', { name: 'Discard changes' })).toBeVisible();
   },
 };
-
-/** Read-only: no Save. */
-export const ReadOnly: Story = { args: { readOnly: true } };
 
 /** A new skill. */
 export const New: Story = { args: { detail: null } };

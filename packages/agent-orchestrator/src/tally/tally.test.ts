@@ -102,7 +102,15 @@ describe("`tallyOf` reads a `tally:` line against the step's `output:` schema, a
       if (row.reads !== 'refused') return assert.deepEqual(tallyOf('triage', row.written, row.output), row.reads);
       assert.throws(
         () => tallyOf('triage', row.written, row.output),
-        (err: unknown) => err instanceof Invalid && err._tag === 'Invalid' && err.exitCode === 2,
+        (err: unknown) => {
+          assert.ok(err instanceof Invalid);
+          assert.equal(err.exitCode, 2);
+          assert.deepEqual(
+            err.details?.causes?.map((cause) => cause.field),
+            [row.output === undefined ? 'output' : 'tally'],
+          );
+          return true;
+        },
       );
     });
 });
@@ -172,7 +180,7 @@ describe('`field.key=*` counts the items by each distinct value of their key, on
     for (const written of ['issues.open=*', 'issues.closed=*', 'score.kind=*', 'issues=*'])
       assert.throws(
         () => tallyOf('triage', written, triage),
-        (err: unknown) => err instanceof Invalid && err.exitCode === 2,
+        (err: unknown) => err instanceof Invalid && err.exitCode === 2 && err.details?.causes?.[0]?.field === 'tally',
         written,
       );
   });

@@ -476,6 +476,7 @@ Its arguments:
     for a step that signed off blocked, the answer to its needs — or
     what you have to say to any step you try again; not with --recheck
     or --round. The next argument is the answer, whatever it starts with;
+    where the step asks questions, those you leave unanswered are named;
     an answer that is only one of these flags' names goes as --message=<answer>;
     --budget <amount>: for a step with a budget that waits on you, its
     cap raised to that many dollars, above its cap and what it has cost;
@@ -515,7 +516,10 @@ Its arguments:
   nemia approve <runId> [<step>] [--answer <n>=<letter>]... [--budget <step>=<amount>]... [--accept <node>/<name>]... [--decline <node>/<name>]... [--accept-file <path>]... [--decline-file <path>=<words>]... [--message "<words>"] | <runId> <step> --off
     let a step waiting at its gate hand on: what waits on it is filed on
     the next tick, and every step after the gate is handed your words
-    under ## Approved. To send it back instead, with what to change:
+    under ## Approved. A step that asks questions is not approved until each
+    has its --answer, whatever --message says, and nothing recommended is
+    taken for you: nemia decide <runId> prints what it asks.
+    To send it back instead, with what to change:
     nemia retry <runId> <step> --message "<objection>"
     Of a loop out of rounds — the step that closes it, or the run alone
     where it has one loop — enough: the loop ends on your words, with its
@@ -572,7 +576,7 @@ Its arguments:
 - step (<step> at a shell): The step's name.
 - off (--off at a shell): Takes back the approval of a step that stands approved while nothing it approved has been filed (--off), with none of the keys below.
 - message (--message at a shell): The words given with the approval, which the steps after it are told.
-- answers (--answer at a shell): One answer to each question the step asks now, as the run's decision lists them under questions (GET /api/runs/:runId/decision): question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its options fits, with chose empty and own, if given, saying why.
+- answers (--answer at a shell): One answer to each question the step asks now, without which its approval is refused, whatever its message says: no option is taken for you, not even the recommended one. The run's decision lists them under questions (GET /api/runs/:runId/decision): question is the question's title, word for word; chose the labels of the options chosen, never their letters, several only where the question takes several (multiple); own your own words, beside a choice or instead of one; none true where none of its options fits, with chose empty and own, if given, saying why.
 - budgets (--budget at a shell): The caps the approval sets on the steps after it, each a step and its dollars.
 - declined (--decline at a shell): The changes the person declines at the gate; every change not named stands as a yes, but one that widens access.
 - accepted (--accept at a shell): The changes that widen access the person accepts at the gate; one that widens access stands unanswered until accepted or declined.
@@ -741,7 +745,7 @@ Its arguments:
 - stream (--stderr at a shell): The stream to read, stdout or stderr; stdout where not given.
 - from (--from at a shell): The line number to read on from, from 1, as a page's next says it; never with before or last.
 - before (--before at a shell): The line number the lines answered end before, from 1, as a page's before says it: the limit lines held just before it; never with from or last.
-- limit (--limit at a shell): How many lines to answer from there, or before it; never with last.
+- limit (--limit at a shell): How many lines to answer from there, or before it: 200 where absent, and never more than 2000; never with last.
 - last (--last at a shell): How many of the last lines to answer; never with from, before or limit.
 - match (--match at a shell): A text the lines answered contain, as it is, compared case-insensitively; every line where not given.
 
@@ -835,7 +839,7 @@ Its arguments:
 - last (--last at a shell): How many of the last events to answer; never with limit.
 - kinds (--kinds at a shell): The kinds of event to answer, comma-separated; every one where not given.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Answers 20 at most unless limit or last is given; to read on, give its answer's cursor as after.
 
 ## series
 
@@ -1611,7 +1615,7 @@ Its arguments:
 - user (--user at a shell): Keeps one user's writes, by the username, and leaves out the edits made outside Nemia, which name nobody; absent, every entry.
 - since (--since, --since-time at a shell): Keeps the entries dated at or after this ISO 8601 time; absent, every entry kept.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Answers 20 at most unless limit is given; to read on, give its answer's metadata.continue as continue.
 
 ## pairings_ls
 
@@ -1805,7 +1809,7 @@ Its arguments:
 - orderBy (--sort at a shell): Cards only: the order of the list: metadata.creationTimestamp desc, metadata.creationTimestamp, metadata.name.
 
 - On the port: Answers a line per item, as `get -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Answers 20 at most unless limit is given; to read on, give the token its last line names as continue.
 
 ## apply
 
@@ -2008,7 +2012,9 @@ Its arguments:
     * for all, where a long one is left out otherwise; --body-from <n> and
     --body-limit <n>: the characters of its body to answer;
     --keys <names>, comma-separated: those keys of the answer alone, as
-    tries.check or tries.closeout.summary, as YAML, or JSON with --json
+    tries.check or tries.closeout.summary, as YAML, or JSON with --json;
+    a name --fields or --keys gives that the answer does not hold is refused,
+    naming those it does, and each try says how much it asks of you (asked)
 ```
 
 Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked, its body a page at a time, and its files counted unless include names artifacts) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead, or the keys of it ?keys= names alone as a PartialAnswer.
@@ -2021,8 +2027,8 @@ Its arguments:
 - step (<step> at a shell): The step's name.
 - try (--try at a shell): The try's number, from 1: its tries part holds that one try, and its path part is that try's; every try and the latest try's path where not given.
 - include (--include at a shell): The parts the read answers, comma-separated: tries, artifacts (the tries, each closeout with the files it handed on), told, path; tries where none is named, each closeout saying how many files it left out.
-- keys (--keys at a shell): The keys of the answer to give alone, comma-separated, each a dotted path from its root, a list read through to each item: tries.check, tries.checks (a step with several), tries.closeout.artifacts. Each try answers its number beside them. It alone says which parts are read, include aside, and a closeout's output is whole unless fields names some. Every key of the parts asked where not given.
-- fields (--fields at a shell): The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
+- keys (--keys at a shell): The keys of the answer to give alone, comma-separated, each a dotted path from its root, a list read through to each item: tries.check, tries.checks (a step with several), tries.closeout.artifacts. Each try answers beside them its number and what it asked of a person (asked), and a closeout read in part the fields it left out (outputLeftOut, missing). A key the answer does not hold is refused, naming those it does. It alone says which parts are read, include aside, and a closeout's output is whole unless fields names some. Every key of the parts asked where not given.
+- fields (--fields at a shell): The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short. A name no closeout of the answer knows is refused, naming those they do, and so is any on a read that asks no tries.
 - bodyFrom (--body-from at a shell): The character the closeout body starts at; 0 where not given.
 - bodyLimit (--body-limit at a shell): How many characters of the closeout body to answer.
 
@@ -2052,7 +2058,7 @@ Its arguments:
 - limit (--limit at a shell): The most items a page holds, a whole number from 1.
 - continue (--continue at a shell): The token the page before answered, to read the page after it, at the same commit; absent, the first page.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Answers 20 at most unless limit is given; to read on, give its answer's metadata.continue as continue.
 
 ## repo_lines
 
@@ -2076,8 +2082,7 @@ Its arguments:
 - ref (--ref at a shell): The branch, tag or commit to read, any the machine's copy holds; absent, the base branch, fetched first where it was not in the last minute. Not taken with run.
 - run (--run at a shell): A run of this factory on this repository, to read its work at its one branch, by the run's id. Not taken with ref.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-- On the port: Sends limit=200 where the call gives no limit: give it to ask otherwise.
+- On the port: Answers 200 at most unless limit is given; to read on, give its answer's next as from.
 
 ## repo_search
 
@@ -2106,7 +2111,7 @@ Its arguments:
 - limit (--limit at a shell): The most items a page holds, a whole number from 1.
 - continue (--continue at a shell): The token the page before answered, to read the page after it, at the same commit; absent, the first page.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Answers 20 at most unless limit is given; to read on, give its answer's metadata.continue as continue.
 
 ## repo_log
 
@@ -2130,7 +2135,52 @@ Its arguments:
 - limit (--limit at a shell): The most items a page holds, a whole number from 1.
 - continue (--continue at a shell): The token the page before answered, to read the page after it, at the same commit; absent, the first page.
 
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+- On the port: Answers 20 at most unless limit is given; to read on, give its answer's metadata.continue as continue.
+
+## programs_log
+
+```text
+  nemia programs log <factory> <program> [--attempt <n> | --before <position> | --from <position>] [--limit <n>]
+    what a factory's program printed, its last lines by default; --before or --from
+    <position>: the lines before or after a page, as that page says it;
+    --attempt <n>: the last lines of an earlier start; --limit <n>: that many
+```
+
+Reads what one of a factory's programs printed, its standard output and error as one, a page at a time: the last lines of its latest start where no place is named, those before or after a position a page gave, or the last lines of an earlier start. A read takes at most 256 KiB, so a page of long lines holds fewer than it asked. The latest output is kept, a few MiB of each of the last five starts, and older output is deleted: a read of a place whose lines are gone answers the first ones kept, and gone says so. Answers ProgramLog. Invalid for a position given before the program's declaration or its factory changed, since what it printed until then is not kept.
+
+Calls `GET /api/namespaces/:namespace/programs/:name/log`.
+
+Its arguments:
+
+- namespace (<factory> at a shell): The namespace the object is in: the name of its factory, default for one that names none.
+- name (<program> at a shell): The object's name, unique in its namespace for its kind.
+- attempt (--attempt at a shell): The start of the program to read the last lines of, a whole number from 1; absent, the latest. Not with from or before.
+- from (--from at a shell): The position to read on from, a page's next. Not with attempt or before.
+- before (--before at a shell): The position to read the lines before, a page's before. Not with attempt or from.
+- limit (--limit at a shell): The most lines to answer, a whole number from 1: 200 where absent, and never more than 2000.
+
+- On the port: Answers 200 at most unless limit is given; to read on, give its answer's next as from; to read back, give its answer's before as before.
+
+## daemon_log
+
+```text
+  nemia daemon log [--before <position> | --from <position>] [--limit <n>]
+    the daemon's log, its last lines by default, wherever it is kept; --before or
+    --from <position>: the lines before or after a page, as that page says it;
+    --limit <n>: that many
+```
+
+Reads what the daemon printed, wherever its log is kept, a page at a time: its last lines where no position is named, else those before or after a position a page gave. The log is of every factory of the machine, so only the built-in admin role reads it, or a ClusterRole that names daemon/log. A read takes at most 256 KiB, so a page of long lines holds fewer than it asked. Answers DaemonLog. NotFound where the daemon's output goes to no log that can be found, as to a terminal or a pipe, Conflict where this api is not the store's daemon, and Invalid for a position given before the log moved.
+
+Calls `GET /api/daemon/log`.
+
+Its arguments:
+
+- from (--from at a shell): The position to read on from, a page's next. Not with before.
+- before (--before at a shell): The position to read the lines before, a page's before. Not with from.
+- limit (--limit at a shell): The most lines to answer, a whole number from 1: 200 where absent, and never more than 2000.
+
+- On the port: Answers 200 at most unless limit is given; to read on, give its answer's next as from; to read back, give its answer's before as before.
 
 ## server
 

@@ -10,6 +10,7 @@ import { EngineService, asked } from '../runtime-client.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { stepTry } from '../object/run.verb.ts';
 import { checkOutputCut, checkOutputLines } from './check-output.ts';
+import { countOf } from '../transcript-page/transcript-page.ts';
 
 /** What a read of a try's check's output asks, as its query or its command line spells it. */
 export type CheckOutputAsked = {
@@ -22,10 +23,6 @@ export type CheckOutputAsked = {
   /** The check to read, by its name: the step's only check where absent. */
   readonly check?: string | undefined;
 };
-
-/** A count as a query carries it: null where none is given; the number a whole decimal spells; NaN, which no read takes, otherwise. */
-const countOf = (text: string | undefined) =>
-  text === undefined || text === '' ? null : /^[0-9]+$/.test(text) ? Number(text) : Number.NaN;
 
 /** The refusal of a page asked wrong, naming the key to change. */
 const refusedPage = (refused: 'limit' | 'last' | 'both', asked: CheckOutputAsked) =>

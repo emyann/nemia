@@ -87,6 +87,7 @@ import { readsBounded } from './answer-bound.ts';
 import { partsOf } from './included.ts';
 import { keysIn, partialOf } from './keys.ts';
 import { fittedTo } from './fitted.ts';
+import { ListedNames } from '../watch/index.ts';
 
 /**
  * `program` over the app's informer of each run's judgement (`Informer`, the package's), which the store's daemon's pass fills: what the
@@ -105,7 +106,6 @@ type ListQuery = {
   readonly labelSelector?: string | readonly string[];
   readonly selector?: string | readonly string[];
   readonly fieldSelector?: string;
-  readonly watch?: string;
 };
 
 /**
@@ -171,17 +171,19 @@ const workflowsPaged = async (s: Served, items: RunList['items']) => {
 /**
  * A page of the runs of `namespace` (every run for none) the query asks for, `?selector=` read as `?labelSelector=`: a limit, a token or a
  * selector the package refuses is its `Invalid`, a 422. `?fieldSelector=status.state…` or `status.outcome…` asks the board's list by a
- * field (`runList`). Each run is served fitted to the `Run` (`fittedList`). Asked for a `Table` (`wantsTable`), the page's table
- * (`runTable`), the orchestrator's columns and cells; never on a watch, whose events carry the runs themselves. Else each run says what
- * its sessions at work hold of the machine now (`runInUse`), and a finished run of a list asked by a field where its workflow's page is
- * (`workflowsPaged`), which neither a table nor a watch carries.
+ * field (`runList`). A watch reading what changed keeps the page to the runs it names (`ListedNames`). Each run is served fitted to the
+ * `Run` (`fittedList`). Asked for a `Table` (`wantsTable`), the page's table (`runTable`), the orchestrator's columns and cells, which
+ * a watch asked as one reads its rows off. Else each run says what its sessions at work hold of the machine now (`runInUse`), and
+ * a finished run of a list asked by a field where its workflow's page is (`workflowsPaged`), which a table does not carry.
  */
 const page = (namespace: string | undefined, query: ListQuery) =>
   Effect.gen(function* () {
+    const names = yield* ListedNames;
     const read = yield* answered((s) =>
       s.inRequest(
         runList({
           namespace,
+          names,
           limit: query.limit === undefined ? null : Number(query.limit),
           continue: query.continue,
           labelSelector: [...listOf(query.labelSelector), ...listOf(query.selector)],
@@ -190,7 +192,6 @@ const page = (namespace: string | undefined, query: ListQuery) =>
       ),
     );
     const listed = fittedList(read);
-    if (query.watch === 'true') return listed;
     if (yield* wantsTable) return runTable(listed);
     const items = yield* answered((s) => s.inRequest(Effect.forEach(listed.items, (run) => runInUse(run))));
     return { ...listed, items: yield* answered((s) => workflowsPaged(s, items)) } satisfies RunList;
@@ -235,7 +236,7 @@ const oneRead = (name: string, keys: string | undefined, namespace?: string) =>
   Effect.gen(function* () {
     const asked = yield* answered(async () => keysIn(keys, Run));
     const run = yield* one(name, namespace);
-    return asked === undefined ? run : partialOf(run, asked, RUN_ROWS);
+    return asked === undefined ? run : partialOf(Run, run, asked, RUN_ROWS);
   });
 
 /** The run `name` the store at `home` has, or `NotFound` in the store's words. */
@@ -364,6 +365,7 @@ const retried = (at: At & { readonly step: string }, payload: RunRetry) =>
       ...given('step', asked.step),
       ...given('round', asked.round),
       ...given('budget', asked.budget),
+      ...given('unanswered', asked.unanswered),
       ...given('hint', asked.hint),
       ...given('takenBack', asked.takenBack),
       ...given('stray', asked.stray),
@@ -377,7 +379,7 @@ const retried = (at: At & { readonly step: string }, payload: RunRetry) =>
 const approved = (at: At & { readonly step: string }, payload: RunApprove) =>
   acted(at, async (s) => {
     const done = await s.inRequest(APPROVE.handler({ runId: at.name, step: at.step, ...payload, caller: s.caller }));
-    const { step, try: tried, at: when, message, file, actor, loop, next, caps, takenBack, stray, hold, sentBack } = done;
+    const { step, try: tried, at: when, message, file, actor, loop, next, caps, takenBack, stray, hold, sentBack, unanswered } = done;
     return {
       step,
       try: tried,
@@ -390,6 +392,7 @@ const approved = (at: At & { readonly step: string }, payload: RunApprove) =>
       caps,
       ...given('hold', hold ?? undefined),
       ...given('sentBack', sentBack),
+      ...given('unanswered', unanswered),
       ...given('takenBack', takenBack),
       ...given('stray', stray),
     };

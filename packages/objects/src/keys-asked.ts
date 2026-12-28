@@ -2,7 +2,8 @@
  * The keys a read of one object is narrowed to (`?keys=`, of a run's read and a step's): each a dotted path from the answer's root
  * (`status.steps.check`, `tries.checks`), a list on the way read through to each of its items. How a key of the answer stands to those
  * asked (`keyStanding`, proved by its contract), the answer cut to them (`keysPicked`), the names that say which row is which kept
- * beside what was asked (`keysWith`), and whether a key is one the answer may hold, read off its Schema (`keyUnknown`). Pure.
+ * beside what was asked (`keysWith`), whether a key is one the answer may hold, read off its Schema (`keyUnknown`), and whether it is
+ * one it does hold, where its names are their writer's (`keyUnheld`). Pure.
  */
 import { Schema } from 'effect';
 import type { KeyStandingOf } from '../contracts/key-standing.contract.ts';
@@ -104,23 +105,81 @@ const holdsAnyKey = (form: JsonSchema) =>
 /** A key asked that an answer has not: the key above the part that is none (empty at the root), and the keys that one takes, if any. */
 type KeyUnknown = { readonly above: string; readonly takes: readonly string[] };
 
+/** `names`, each once, in order. */
+const inOrder = (names: readonly string[]) => [...new Set(names)].sort();
+
+/** The dotted path of `name` under `above`, which is empty at the root. */
+const under = (above: string, name: string) => (above === '' ? name : `${above}.${name}`);
+
+/**
+ * Where the path `key` leaves the Schema `answer`: the path above, the part of `key` beneath it, the names it says there, and whether a
+ * name of any writer's may stand there (`open`); undefined where it says the whole path.
+ */
+const leftAt = (answer: Schema.Top, key: string) => {
+  const { root, definitions } = documentOf(answer);
+  let forms = formsOf(root, definitions);
+  let above = '';
+  const parts = key.split('.');
+  for (const [at, part] of parts.entries()) {
+    const held = forms.flatMap(keysOfForm);
+    const next = held.flatMap(([name, schema]) => (name === part ? [schema] : []));
+    if (next.length === 0)
+      return { above, rest: parts.slice(at).join('.'), takes: inOrder(held.map(([name]) => name)), open: forms.some(holdsAnyKey) };
+    forms = next.flatMap((schema) => formsOf(schema, definitions));
+    above = under(above, part);
+  }
+  return undefined;
+};
+
 /**
  * Why `key` is none an answer of `answer` may hold: where its path leaves the Schema, and the keys there — or undefined where it is one.
  * A key under a record, whose names are its writer's, or under a value of any shape, is one. Pure.
  * @param answer The Schema of the answer read whole.
  * @param key The key asked, a dotted path from the answer's root.
  */
-export function keyUnknown(answer: Schema.Top, key: string) {
-  const { root, definitions } = documentOf(answer);
-  let forms = formsOf(root, definitions);
-  let above = '';
-  for (const part of key.split('.')) {
-    const held = forms.flatMap(keysOfForm);
-    const next = held.flatMap(([name, schema]) => (name === part ? [schema] : []));
-    if (next.length === 0)
-      return forms.some(holdsAnyKey) ? undefined : ({ above, takes: [...new Set(held.map(([name]) => name))].sort() } satisfies KeyUnknown);
-    forms = next.flatMap((schema) => formsOf(schema, definitions));
-    above = above === '' ? part : `${above}.${part}`;
-  }
-  return undefined;
-}
+export const keyUnknown = (answer: Schema.Top, key: string) => {
+  const left = leftAt(answer, key);
+  return left === undefined || left.open ? undefined : ({ above: left.above, takes: left.takes } satisfies KeyUnknown);
+};
+
+/** The values `value` stands for: a list's items, each read through, none for null or what is not there, else itself. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- recursive: its type cannot be inferred through its own call
+const valuesOf = (value: unknown): readonly unknown[] =>
+  Array.isArray(value) ? value.flatMap(valuesOf) : value === null || value === undefined ? [] : [value];
+
+/** The values under the Schema's own path `path` in `answer`, each list on the way read through. */
+const valuesAt = (answer: object, path: string) =>
+  (path === '' ? [] : path.split('.')).reduce<readonly unknown[]>(
+    (values, part) => values.flatMap((value) => (isRecord(value) ? valuesOf(value[part]) : [])),
+    [answer],
+  );
+
+/** Why none of `values`, found at `above`, holds the path `rest`, whose names may have dots; undefined where one does, or there is none. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- recursive: its type cannot be inferred through its own call
+const unheldIn = (values: readonly unknown[], above: string, rest: string): KeyUnknown | undefined => {
+  if (values.length === 0) return undefined;
+  const entries = values.flatMap((value) => (isRecord(value) ? Object.entries(value) : []));
+  if (entries.some(([name]) => name === rest)) return undefined;
+  const beneath = inOrder(entries.flatMap(([name]) => (rest.startsWith(`${name}.`) ? [name] : [])));
+  const why = beneath.map((name) =>
+    unheldIn(
+      entries.flatMap(([one, value]) => (one === name ? valuesOf(value) : [])),
+      under(above, name),
+      rest.slice(name.length + 1),
+    ),
+  );
+  return why.length === 0 ? { above, takes: inOrder(entries.map(([name]) => name)) } : why.includes(undefined) ? undefined : why[0];
+};
+
+/**
+ * Why `answer` does not hold `key`, asked under a record whose names are their writer's, where the Schema cannot judge it: the path above
+ * what is none, and the names held there. Undefined where the Schema says the whole path (a key left out is then said absent by it), where
+ * some row of the answer holds it, and where there is no value above it to judge by. Pure.
+ * @param schema The Schema of the answer read whole, whose key it is (`keyUnknown`).
+ * @param answer The answer read whole.
+ * @param key The key asked, a dotted path from the answer's root.
+ */
+export const keyUnheld = (schema: Schema.Top, answer: object, key: string) => {
+  const left = leftAt(schema, key);
+  return left === undefined ? undefined : unheldIn(valuesAt(answer, left.above), left.above, left.rest);
+};

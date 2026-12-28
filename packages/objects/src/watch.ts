@@ -2,11 +2,17 @@
  * What a watch of a list sends (`?watch=true`), one event per server-sent `message`, its data the JSON of `watchEventOf(item)`: an
  * object ADDED, MODIFIED or DELETED, or a BOOKMARK whose object is the list's kind carrying a `resourceVersion` alone, as Kubernetes'
  * watch says them. A watch keeps nothing between connections: a reconnect is sent the state whole again, each object ADDED, then a
- * BOOKMARK, so a reader takes ADDED as an upsert and the first BOOKMARK as the end of the initial state. A watch asked a
+ * BOOKMARK, so a reader takes ADDED as an upsert and the first BOOKMARK as the end of the initial state; one cut before that BOOKMARK
+ * holds part of the state, and opens the watch again without `resourceVersion`. A watch asked a
  * `resourceVersion` (the last event's, a BOOKMARK's, or a list's `metadata`) is sent no state, only each change after it, so a reader
  * resumes where it stopped and loses no change: of a list of a kind the store watches, the objects that changed after that revision,
  * refused 410 where compaction removed it and 400 past the latest or for no version; of the Event lists, each line after that byte of
- * the feed. The runs' list keeps no old versions yet, and is sent its state whole.
+ * the feed.
+ *
+ * A watch asked as a `Table` (`TABLE_ACCEPT`) sends `watchEventOf(Table)`, as Kubernetes does: each event's object is a `Table` of one row,
+ * its object the metadata of what changed. The columns come with the first event that has them, and `columnDefinitions` is empty after, so
+ * a reader keeps them. A row DELETED whose object is gone has its metadata and no cells, so a reader that prints it keeps the row it last
+ * had. A run that could not be judged is a row with no object, sent in the first state alone. A BOOKMARK is the same.
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta } from './meta.ts';

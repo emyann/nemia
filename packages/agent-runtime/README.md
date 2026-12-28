@@ -375,7 +375,7 @@ Bring your own harness — three ways, in order of how much you have to write:
 |---|---|
 | `'claude'` | Claude Code as the engine runs it: every session on the Agent SDK — a task as a job, always in a process of its own, and a long-lived session (`restartPolicy: 'Always'`) attached in the daemon's holder |
 | a `HarnessSpec` | any CLI that runs a prompt and exits — a command and an exit code |
-| a `RunnerOps` | four Effect methods, and seven optional ones, `find`, `output`, `inUse`, `release`, `transcript`, `say` and `refuses`, for anything else at all; its own `refuses` is asked by `file` |
+| a `RunnerOps` | four Effect methods, and eight optional ones, `find`, `output`, `outputPage`, `inUse`, `release`, `transcript`, `say` and `refuses`, for anything else at all; its own `refuses` is asked by `file` |
 
 **`src/cli/main.ts` builds its engine from `Engine.layer(…)` once and runs each verb as an Effect**, a refusal worded by the runtime's
 `refusalWords` — a `WordedRefusal`: exit code 2, the message led by the verb, the refusal's `reason` kept (`REFUSAL_REASONS`, `src/core/refusal-reasons.ts`), which `ae` prints in brackets after the sentence — through the entries alone. `test/verb-refusals.test.ts` pins the
@@ -528,7 +528,8 @@ argument (`model`, `permissionMode`, …), a `closeoutSchema` and a `resumeFrom`
 
 Its exit code is its verdict, on the attempt: 0 succeeded, anything else failed. A command a stop ended has none, whatever it
 exited with. Its stdout and its stderr each go whole to a file of their own beside the run's log (a spec that says
-`streams: true`), cleared when the name is spawned again, and are read by `output`, never off the run directory:
+`streams: true`; a long-lived command's in parts, below), cleared when the name is spawned again, and are read by `output`, never off
+the run directory:
 
 ```ts
 const id = yield* engine.file({ brief: 'test', cwd, harness: 'command', config: { command: ['npm', 'test'], niceness: 10 } });
@@ -541,6 +542,30 @@ yield* engine.output(id, 'stderr', 4096);  // its last 4096 bytes, starting on a
 no streams. It refuses (`OutputRefused`, exit 2 in `refusalWords`) a stream that is neither, a `lastBytes` that is not a whole
 number above 0, a task the board does not have, and a harness that keeps no whole streams, whose `logs` is what it has. On
 the command line, `ae output <task> [stdout|stderr]`, which says on stderr when there is nothing kept to print.
+
+A process kept running (`restartPolicy: 'Always'`) prints for as long as it lives, so the runtime keeps the latest part of its output, as
+a kubelet does with a container's log. The worker writes each stream in parts (`src/harness/detached/kept-output.ts`): one is closed at the
+first line end from 4 MiB on, or at 5 MiB where no line ends (`outputPartCut`, `OUTPUT_BOUNDS`), and the newest two are kept, so a stream
+holds its last 4 to 10 MiB; the log's parts are 64 to 128 KiB. The first is `<run>.stdout`, and each later one ends with the position of
+its first byte (`<run>.stdout.4194310`). The attempts before the task's last five have theirs removed as the next one is spawned
+(`outputCleared`). The bounds are the runner's (`DetachedOptions.keep`), as a log's size is a kubelet's setting and no field of a Pod, and
+apply to a spec with `streams` and no `readOutput`, whose sessions' output nothing reads whole. `output` then answers what is still kept,
+and cannot say that it is no more than that. The page can, and is how such a stream is read:
+
+```ts
+const last = yield* engine.outputPage(id, 'stdout', { lines: 200, bytes: 262144 });            // its last lines
+yield* engine.outputPage(id, 'stdout', { lines: 200, bytes: 262144, before: last?.from });     // the 200 before them
+yield* engine.outputPage(id, 'stdout', { lines: 200, bytes: 262144, from: last?.to });         // what it printed since
+yield* engine.outputPage(id, 'stdout', { lines: 200, bytes: 262144, attempt: 1 });             // the last lines of its first start
+```
+
+`outputPage` reads one window of at most `bytes` bytes, whatever the file holds, and answers `{ text, from, to, size }`: whole lines, the
+bytes they are at and how many bytes the stream had printed. A byte keeps its place whatever is removed before it: a place whose bytes are
+gone is read as the first byte kept, and a page there carries `gone: true`, as the empty page of an attempt no longer kept does. Pages read from `to`, or back from `from`, join into the stream byte for byte: a
+line longer than the window is given a part at a time, never cut inside a character, and a last line still being written as far as it is.
+It names an earlier attempt by its number, and the latest by none. It answers `undefined` where `output` does, and refuses what `output`
+does (`OutputRefused`), and besides an attempt the task has not, `from` with `before`, a place that is no whole number from 0, and
+a `lines` or a `bytes` that is none from 1.
 
 `inUse` says what the session of a task's attempt in flight holds of the machine now: `memoryBytes`, its memory in use with the file
 cache left out, `cpuSeconds`, the CPU time it has used, and when it was read (`at`). It is read off the kernel's files of the session's
@@ -2305,6 +2330,8 @@ of pure code sits beside it.
 | `src/core/model.ts` | the runtime's model as Effect Schemas, a declaration nothing reads through yet (`docs/model.md`): its ids (`TaskId`, by `taskIdRefusal`; `AttemptNumber`; the harness's `SessionId`), its entities, the task's invariant (its attempts number from 1 with no gap) and its diagram (`runtimeModelDiagram`) |
 | `src/core/brand.ts` | an id of the model in its two forms, from Effect's `Brand` (`brandedId`, `brandedCount`, `foreignId`): checked on create, nominal on read |
 | `src/core/er.ts` | a model's entity-relation diagram, drawn from its schemas (`erDiagram`): a block per entity, then each relation, as Mermaid reads them — pure |
+| `src/core/output-page.ts` | a page of a stream cut from one window of its bytes, pure (`outputPageIn`): which bytes it takes of those kept (`outputWindowOf`, proved by `contracts/output-window.contract.ts`), which lines it holds (`outputPageCut`, proved by `contracts/output-page.contract.ts`), which attempts of a long-lived task keep theirs (`outputKept`), and what it asks refused (`outputPageRefusal`) |
+| `src/core/output-part.ts` | where the output of a long-lived run is cut into parts (`outputPartCut`, proved by `contracts/output-part-cut.contract.ts`), and the shipped sizes (`OUTPUT_BOUNDS`) |
 | `src/core/own.ts` | a dictionary read that names its miss (`own`): the value a record holds under a key as its own, or `undefined`, a prototype's key included — pure |
 | `src/core/text.ts` | the text before a separator, or the whole of it (`firstPiece`): `split(separator)[0]`, typed as the string it always is — pure |
 | `src/core/due.ts` | how long until the engine's next move by its own clock, pure (`dueIn`, proved by `contracts/due.contract.ts`): each duration `observe` judges (a deadline, the grace window, a respawn's gap, a restart's backoff) as a clock, and the soonest that counts, which a pass reports as `TickReport.dueInMs` |
@@ -2423,6 +2450,8 @@ of pure code sits beside it.
 | `src/harness/detached/run-file.ts` | a detached run's file as the worker and the spawn write it: its schema (`RunFileSchema`), its read (`runFileIn`), the first one a spawn writes, and its state as a sighting says it, its heartbeat's lease (`STALE_MS`, `leaseWord`, proved by `contracts/lease.contract.ts`) included |
 | `src/harness/detached/launched.ts` | who a detached run's worker is: the process the spawn launched, by its pid, start and boot (`writeLaunched`, `.launched`), and whether a look finds it running, gone or cannot tell (`workerSeen`) |
 | `src/harness/detached/left.ts` | what an ended detached run left in its harness's process group (`groupLeft`), the first time a stop was asked of it (`firstAsked`, `.stop`), and the signal it is sent (`leftSignal`, proved by `contracts/left.contract.ts`) |
+| `src/harness/detached/kept-output.ts` | the files a detached run's output is kept in: a long-lived run's written in parts (`keptWriter`), read across them (`keptRead`, `streamIn`), and removed for the attempts too old to keep theirs (`outputCleared`) |
+| `src/harness/detached/output-page.ts` | a page of a file that keeps growing, read by its window alone (`filePage`, exported for a caller with such a file of its own), and of a stream a detached runner keeps in one (`outputPageOf`) |
 | `src/harness/detached/said.ts` | what was read of a finished run's output, kept beside its log keyed by the log's size and mtime and the readers' version — or a former one they only added fields to (`SAID_EXTENDED`) — so each process reads a log once per change of it; and an ended run's capture rewritten there to what its spec keeps (`keepOutput`, `keepCapture`), only when it reads the same |
 | `src/harness/detached/sighted.ts` | the facts a detached sighting takes from what its output said — a limit, denials, skills, files, the model, the mode and the harness version — each only when said, an empty list kept (`sightedOf`) |
 | `src/harness/detached/compact.ts` | the captures already on disk rewritten once to what their readers read (`compactRuns`), a detached runner's `compact`: a run whose worker ended, one capture at a time, each left whole and named where it is at work, has no run file, or does not read the same |
@@ -2448,7 +2477,7 @@ of pure code sits beside it.
 | `src/a2a/index.ts` | the face of `a2a/`, as the face takes it: it imports no name of the SDK's |
 | `src/service/drain.ts` | the two drains' refusals (`DrainRefused`): the holder's (`drainRefusalOf`) and the jobs' (`drainSessionsRefusalOf`), and what each pass reads of the engine's options and store: its admission and whether the sessions' drain stands (`passReadsOf`) |
 | `src/service/engine.ts` | the engine as an Effect service, `Engine`: `Engine.layer(options)` assembles each harness behind its A2A agent, the store and the memo, and its verbs are Effects that fail with tagged errors (`ListRefused`, `TranscriptRefused`, `say.ts`'s `SayRefused` and `SayUnsent`, and the core's) |
-| `src/service/test-engine.ts` | the engine's stand-in, `testEngine()`: the `Engine` service kept by hand in a layer, with what it was asked to read back and `settle` to move a task; it keeps `file`, `view`, `list`, `unfinished`, `stop`, `logs`, `feed`, `output`, `inUse`, `say`, `answer`, `forget` and `kept`, held to the real engine by `test/engine-walks.ts`; an answer is the task's input, and the next `settle` begins its turn |
+| `src/service/test-engine.ts` | the engine's stand-in, `testEngine()`: the `Engine` service kept by hand in a layer, with what it was asked to read back and `settle` to move a task; it keeps `file`, `view`, `list`, `unfinished`, `stop`, `logs`, `feed`, `output`, `outputPage`, `inUse`, `say`, `answer`, `forget` and `kept`, held to the real engine by `test/engine-walks.ts`; an answer is the task's input, and the next `settle` begins its turn |
 | `src/service/forget.ts` | the engine's `forget` verb, `forgetVerbOf`, and `ForgetRefused`: every guard asked of every id first, then each session's files through its harness, the feed's lines and the journal; without `yes`, a count (`ForgetReport`) |
 | `src/service/kept.ts` | the engine's `kept` verb, `keptVerbOf`, and `KeptRefused`: what the store and the harnesses keep on the disk by task (`KeptReport`), each harness asked once with every session, a path counted once, nothing removed |
 | `src/service/compact.ts` | the engine's `compact` verb, `compactVerbOf`, and `CompactRefused`: each harness with a `compact` asked to count, or with `{ yes: true }` rewrite, its ended sessions' captures (`CompactReport`) |
@@ -2473,7 +2502,9 @@ of pure code sits beside it.
 | `src/service/transcript-end.ts` | `transcriptEndOf`: the last event of a session's transcript as a `TranscriptMark`, or null when there is none to read; never fails |
 | `src/service/follow.ts` | the engine's `follow` verb, `followVerbOf`, and `FollowRefused`: the session of a task's latest attempt, followed live by its harness |
 | `src/service/in-use.ts` | the engine's `inUse` verb, `inUseVerbOf`: what the session of a task at work holds of the machine now, read off its own scope |
-| `src/service/output.ts` | the engine's `output` verb, `outputVerbOf`, and `OutputRefused`: one stream of a task's latest attempt, kept whole by its harness |
+| `src/service/output.ts` | the engine's `output` and `outputPage` verbs and `OutputRefused`: one stream of a task's latest attempt, kept whole by its harness, and a bounded page of one of any attempt's |
+| `src/service/attempt-asked.ts` | why a read refuses the attempt it names (`attemptRefusal`), for a transcript and a page of a stream |
+| `src/service/test-output.ts` | the stand-in engine's `output` and `outputPage`, over the text each attempt's session was said to have printed |
 | `src/service/default-harnesses.ts` | `DEFAULT_HARNESSES`, the harnesses an engine runs when its options name none, where the options and the engine both read them |
 | `src/service/harnesses.ts` | `configRefusal`, what the default harnesses refuse of a task's configuration, exported for the layers above to ask before they file |
 | `src/core/refusal-reasons.ts` | `REFUSAL_REASONS`: the closed PascalCase reason every `*Refused` carries, chosen by fault, the runtime's own |
@@ -2661,7 +2692,7 @@ is no refusal: the pass lets a finished session go first. A store with no `forge
 `Engine.kept()` (`src/service/kept.ts`) answers, for every task the store lists, what is kept on the disk for it, in bytes as
 the file system counts them (`lstat().blocks * 512`), and removes nothing: `harness`, the harness its journal says it was filed
 on; `journal`, its journal's file; `bodies`, the bodies it is the first task in the store's order to name, each body counted
-once; `output`, its sessions' streams the runtime keeps whole (a detached session's `.log`, `.stdout` and `.stderr`,
+once; `output`, its sessions' streams the runtime keeps (a detached session's `.log`, `.stdout` and `.stderr`, their parts included,
 `SessionKept.output`); `files`, the rest its harness keeps of its sessions (a run file, what was read of it, a registry entry),
 both of which `forget` would remove; and `records`, the harness's own record of each session, which `forget` leaves. A harness says which paths are a session's through `RunnerOps.kept` (`sessionKept` across the A2A seam),
 asked once an ask with every session of its tasks, from the list its `forget` uses. A journal is read as the store holds it:

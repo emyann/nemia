@@ -445,6 +445,40 @@ export const resendCardFixes = (card: string, workflow: string | undefined, fact
   );
 
 /**
+ * An approval of a step whose questions it leaves open: the questions read, then the approval made again with an answer to each.
+ * @param run The run's id.
+ * @param step The step that asks.
+ * @param count How many questions it asks.
+ * @param factory The run's factory, undefined for none.
+ */
+export const unansweredFixes = (run: string, step: string, count: number, factory?: string) =>
+  served(
+    [
+      {
+        name: count === 1 ? 'Answer the question' : 'Answer each question',
+        acts: [{ command: 'decide', args: { runId: { value: run } } }],
+        ...again(
+          { command: 'approve', args: { runId: { value: run }, step: { value: step } } },
+          { answer: { open: count === 1 ? '1=letter' : 'n=letter, once for each question' } },
+        ),
+      },
+    ],
+    factory,
+  );
+
+/**
+ * The way out of a read of the log of a daemon that keeps none: start it where its output is kept.
+ * @param file The file a daemon's output is found in on every system: the store's own.
+ */
+export const noLogFixes = (file: string) =>
+  served([
+    {
+      name: 'Keep the log',
+      hint: `On the daemon's machine, stop it and run nemia service install, which keeps what it prints; or start it with its output appended to ${file}.`,
+    },
+  ]);
+
+/**
  * The ways out of what was thrown, none where it carries none.
  * @param thrown What was thrown or failed with, of any shape.
  */

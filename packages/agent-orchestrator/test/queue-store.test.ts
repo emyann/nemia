@@ -930,7 +930,10 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
       tick: () =>
         ++passes > 1
           ? Effect.die(stop)
-          : Effect.succeed({ ...QUIET, views: [{ id: 'at-work', phase: 'running' }] as unknown as (typeof QUIET)['views'] }),
+          : Effect.succeed({
+              ...QUIET,
+              views: [{ id: 'at-work', phase: 'running', state: { attempts: [] } }] as unknown as (typeof QUIET)['views'],
+            }),
     });
     const printed: string[] = [];
     const log = vi.spyOn(console, 'log');

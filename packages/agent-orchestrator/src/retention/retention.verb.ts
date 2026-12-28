@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, type Duration } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
-import type { LeaseRelease } from '../daemon/daemon.ts';
+import type { LeaseRelease } from '../daemon/index.ts';
 import { alive } from '../process/alive.store.ts';
 import { asked, EngineService } from '../runtime-client.ts';
 import { sessionRelease, type Running } from '../release/index.ts';

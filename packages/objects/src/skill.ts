@@ -106,6 +106,7 @@ export type SkillInstalled = typeof SkillInstalled.Type;
 export const SkillStatus = Schema.Struct({
   ...definitionStatus,
   dir: Schema.String.annotate({ description: "The skill's folder." }),
+  source: Text.annotate({ description: "The text of the skill's SKILL.md; null where it could not be read." }),
   entry: Schema.NullOr(CardSkill).annotate({ description: 'Its card entry; null where it has none.' }),
   error: Text.annotate({ description: 'Why it has no card entry; null where it has one.' }),
   preload: Schema.Boolean.annotate({ description: 'Whether it is loaded whole every turn.' }),
@@ -153,6 +154,9 @@ export const SkillListed = Schema.Struct({
   })).annotate({
     description:
       "The skill as its SKILL.md says it, without its body or its files' text, which a read of the skill answers: its title, description, tags, examples, whether it is preloaded, and its folder's other files by path.",
+  }),
+  status: SkillStatus.mapFields(Struct.omit(['source'])).annotate({
+    description: "What Nemia reads of the skill, without its SKILL.md's text, which a read of the skill answers.",
   }),
 }).annotate({ description: "A skill as a list serves it, without its files' content (LISTED_WITHOUT)." });
 type SkillListed = typeof SkillListed.Type;

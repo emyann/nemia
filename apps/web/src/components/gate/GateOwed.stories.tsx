@@ -22,7 +22,7 @@ export default meta;
 type Story = StoryObj<GateArgs>;
 
 /** The section of the files, and what it says is left. */
-const sectionOf = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-gate-section="owed"]')!;
+const sectionOf = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-asked="ChangedFiles"]')!;
 const leftIn = (root: HTMLElement) => root.querySelector('[data-files-left]')!.getAttribute('data-files-left');
 
 /** The same story in a 360 px column, where nothing scrolls sideways and nothing of the frame is cut. */

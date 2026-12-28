@@ -30,7 +30,7 @@ export default {
       await idle(page);
     };
     const gate = page.locator('section[aria-label="The gate of build"]');
-    const owed = gate.locator('[data-gate-section="owed"]');
+    const owed = gate.locator('[data-asked="ChangedFiles"]');
     const answer = owed.locator('[data-file-answer="frame"]');
     const pair = (name: string) =>
       owed.locator('[data-pair-state="compared"]', { has: page.locator(`img[src*="${encodeURIComponent(name)}"]`) });

@@ -799,7 +799,7 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
   output: 'a JSON Schema file beside the step: what its closeout declares, for a node that produces a handoff',
   view: "a json-render spec file beside the step: how its closeout reads on the board, placing the fields its `output:` declares by name; the step's replaces its agent's whole",
   gateView:
-    "a json-render spec file beside the step: what its gate shows of its closeout under *It hands on*, short, in place of the plain form; the step's replaces its agent's whole",
+    "a json-render spec file beside the step: what its gate shows, short and in the author's order; what approving acts on and it leaves out is added after it; the step's replaces its agent's whole",
   tally:
     "what `nemia stats` counts of the step's closeouts, per day: fields its `output:` declares — an array's items, a number's value — or `field.flag`, an array's items whose boolean flag is true",
   loop: "the step to run again when this one's closeout says `again: true`: one it waits on",

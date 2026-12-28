@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { settled } from 'ui/stories/play';
 import { stepAt, viewDrawn, WholePage, type PageArgs } from '../../../../.storybook/stepWhole';
 
@@ -37,5 +37,22 @@ export const AskedByItsThing: Story = {
   play: async ({ canvasElement }) => {
     await expect(viewDrawn(canvasElement)).toBe('out:field:findings');
     await expect(canvasElement.querySelector('[data-step-main]')).toHaveTextContent('A pinned run is removed with the rest.');
+  },
+};
+
+/** What the gate asks beside its questions: an amount typed there is kept while another chip is shown. */
+export const AmountsAtItsGate: Story = {
+  args: { place: 'gate' },
+  parameters: { at: `${stepAt('design')}?chip=gate` },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const main = () => within(canvasElement.querySelector<HTMLElement>('[data-step-main]')!);
+    const field = main().getAllByRole('textbox')[0];
+    await userEvent.clear(field);
+    await userEvent.type(field, '18');
+    await userEvent.click(canvas.getByRole('radio', { name: 'spec' }));
+    await waitFor(() => expect(viewDrawn(canvasElement)).toBe('out:root'));
+    await userEvent.click(canvas.getByRole('link', { name: /Budgets/ }));
+    await waitFor(() => expect(main().getAllByRole('textbox')[0]).toHaveValue('$18.00'));
+    await settled(canvasElement);
   },
 };

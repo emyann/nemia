@@ -7,7 +7,19 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { checkoutAt, dirty, headOf, repositoryAt, treeOf, type Found } from './acts.ts';
 import { inside, isDirectory, readTree, real } from './disk.ts';
-import { ahead, baseOf, changesOf, commitAt, kindIn, merged, mergedFrom, within, type Held, type Repository, type Tree } from './world.ts';
+import {
+  ahead,
+  baseOf,
+  changesOf,
+  commitAt,
+  kindIn,
+  measuredFrom,
+  merged,
+  within,
+  type Held,
+  type Repository,
+  type Tree,
+} from './world.ts';
 import type { BranchStood, Held as Left, PathAt, PlaceAnswers, PlaceRequests, PlaceVerb, TrialMerge } from '../../src/place/place.ts';
 
 /** A refusal in the place's words, and whether what the answer was to be made from is gone. */
@@ -118,8 +130,7 @@ export function read(held: Held, { repo: dir, at, paths, most }: PlaceRequests['
 }
 
 /**
- * `report`: what each branch the repository has changed since the commit it is measured from: the one it shared with `onto` as a merge
- * brought it in, else the one it shares with the base.
+ * `report`: what each branch the repository has changed since the commit it is measured from (`measuredFrom`).
  */
 export function report(held: Held, request: PlaceRequests['report']) {
   const { repo: dir, baseRef, onto, branches, diffOf, atBase } = request;
@@ -132,11 +143,10 @@ export function report(held: Held, request: PlaceRequests['report']) {
   const measured = branches.flatMap((branch) => {
     const tip = commitAt(repo, branch);
     if (!tip) return [];
-    const from = (ontoNow && tip.id !== base.id ? mergedFrom(repo, tip.id, ontoNow.id) : undefined) ?? baseOf(repo, base.id, tip.id);
-    return [{ branch, tip, from }];
+    return [{ branch, tip, from: measuredFrom(repo, base.id, onto, tip.id) }];
   });
   const alone = measured.find(({ from }) => from === undefined);
-  if (alone) return refused(`${alone.branch} and ${baseRef} share no commit`) satisfies Reply<'report'>;
+  if (alone) return refused(`${alone.branch} shares no commit with ${baseRef} or ${onto}`) satisfies Reply<'report'>;
   const read = measured.flatMap((one) => (one.from ? [{ ...one, from: one.from, changes: changesOf(one.from.tree, one.tip.tree) }] : []));
   const by = <A>(of: (one: (typeof read)[number]) => A) => Object.fromEntries(read.map((one) => [one.branch, of(one)]));
   return {

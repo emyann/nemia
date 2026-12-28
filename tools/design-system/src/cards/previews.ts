@@ -96,7 +96,7 @@ const storiesScript = async (card: Card, given: CardBuild) => {
 
 /** The script of a text primitive's card: its three sizes. */
 const typeScript = (name: string) =>
-  `(function(){var h=React.createElement,T=window.Nemia.${name};ReactDOM.createRoot(document.getElementById("root")).render(["large","medium","small"].map(function(s){return h("div",{key:s,className:"cell","data-wide":""},h("span",{className:"name"},s),h(T,{size:s},"${name} "+s))}));window.__cells=[];window.__drawn=true})();`;
+  `(function(){var h=React.createElement,T=window.Nemia.${name};ReactDOM.createRoot(document.getElementById("root")).render(["large","medium","small"].map(function(s){return h("div",{key:s,className:"cell","data-wide":""},h("span",{className:"name"},s),h(T,{size:s},"${name} "+s))}));window.__cells=function(){return []};window.__drawn=true})();`;
 
 /**
  * A card's script.

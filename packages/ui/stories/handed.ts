@@ -44,7 +44,8 @@ export const CHANGES: StepArtifact[] = [
 
 const NOTE = served('notes.md', 'text', 9_120);
 const LOG = served('check.log', 'text', 52_400);
-const FINDINGS = served('findings.json', 'text', 48);
+/** JSON, which a panel leaves to a chip. */
+export const FINDINGS = served('findings.json', 'text', 48);
 
 /** The files whose bytes no viewer draws, or that are no longer served. */
 const REST: StepArtifact[] = [

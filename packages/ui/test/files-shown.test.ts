@@ -4,6 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { filesHandedOf } from 'objects';
 import type { StepArtifact } from '../src/facts/closeoutParts.ts';
 import { owedFiles, type OwedFile } from '../src/facts/gateOwed.ts';
 import { previewOf, thumbnailOf } from '../src/facts/servedPicture.ts';
@@ -43,6 +44,10 @@ test('pictures come before texts, a pair once at its after, and JSON is a chip i
   );
   assert.deepEqual(panel.lines, [{ path: 'RESPONSE.md' }]);
   assert.deepEqual(ids(filesShown(FILES, 'viewer').framed), ['rest-after.png', 'one.png', 'notes.md', 'run.log', 'data.json']);
+});
+
+test('a gate that places the files where a frame shows one judges each as the panel does', () => {
+  for (const file of FILES) assert.equal(filesHandedOf([file]).framed, filesShown([file], 'panel').framed.length > 0, file.path);
 });
 
 test('a pair is handed both its pictures, its shared name and the sentence of its after', () => {

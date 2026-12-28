@@ -43,7 +43,7 @@ export default {
         "the gated step's gate, the one the run's page draws",
       );
       await expectVisible(askedIn(gate), 'and what the step asks besides, a thing to do');
-      const asked = gate.locator('[data-gate-questions]');
+      const asked = gate.locator('[data-asked="Questions"]');
       await expectCount(asked.locator('fieldset[data-question]'), 2, 'a field for each question the step asks');
       const bubble = panel.locator('[data-chat-bubble="agent"]');
       for (const title of [cut.title, where.title])

@@ -104,8 +104,8 @@ instructions say what holds for the role everywhere, and nothing about one workf
 - A step reads a closeout with `consumes: <handoff>`, the handoff another step `produces:` (its closeout fields, typed by that step's `output:`); the order follows, so no `after:` is written for it. A step that loops (`loop:`)
   reads what came before the loop that way too (a reviewing step consumes the spec).
 - `view: <name>.view.json` lays the closeout out, and `gateView: <name>.gate-view.json` says what its gate shows: two more files beside the
-  agent, written with it as the schema is (`spec.view`, `spec.gateView`) and checked against that schema as they are written. They read the
-  agent's own fields; a view of a field one step adds is that step's.
+  agent, written with it as the schema is (`spec.view`, `spec.gateView`) and checked against that schema as they are written. A gate view
+  may place any field by name, in any order; what approving acts on and it leaves out is added after it. They read the agent's own fields; a view of a field one step adds is that step's.
 
 ## Its skills
 

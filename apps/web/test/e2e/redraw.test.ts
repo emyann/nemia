@@ -32,7 +32,6 @@ const UNNAMED = 'test/approved/other--moves.png';
 /** The scratch board's Vitest config: the board's comparison, in a browser as the stories project has it. */
 const CONFIG = `import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
-import { candidate } from '${WEB}/.storybook/candidates.ts';
 import { pictureMatcher } from '${WEB}/.storybook/pictures.ts';
 import { scheme } from '${WEB}/.storybook/schemeBuild.ts';
 
@@ -46,14 +45,14 @@ export default defineConfig({
           name: 'storybook',
           include: ['src/*.stories.tsx'],
           setupFiles: ['${WEB}/.storybook/compare.ts'],
-          provide: { approvedCompare: process.env.STORIES_PINNED === '1', drawCandidates: false },
+          provide: { approvedCompare: process.env.STORIES_PINNED === '1' },
           browser: {
             enabled: true,
             headless: true,
             provider: playwright({ contextOptions: { colorScheme: 'dark', reducedMotion: 'reduce' } }),
             instances: [{ browser: 'chromium' }],
-            commands: { scheme, candidate, resetMousePosition: async ({ page }) => page.mouse.move(0, 0) },
-            expect: { toMatchScreenshot: pictureMatcher(false) },
+            commands: { scheme, resetMousePosition: async ({ page }) => page.mouse.move(0, 0) },
+            expect: { toMatchScreenshot: pictureMatcher },
           },
         },
       },

@@ -45,7 +45,7 @@ export const LOOK_RUNS: readonly LookRun[] = [
     again:
       'run them again from apps/web, npm run stories -- <file>.stories.tsx; a story whose picture differs leaves its reference, actual ' +
       'and diff in .vitest/attachments/approved; for a change you meant, npm run stories -- --update <file>.stories.tsx redraws the approved ' +
-      'picture in place, and npm run stories -- --candidates <file>.stories.tsx draws a candidate beside it, which a review approves',
+      'picture in place',
   },
 ];
 

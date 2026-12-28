@@ -24,16 +24,12 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import vite from './vite.config.ts';
 import os from 'node:os';
 import { withoutTheRouter } from './.storybook/router.ts';
-import { candidate } from './.storybook/candidates.ts';
 import { pictureMatcher } from './.storybook/pictures.ts';
 import { scheme, schemePlugins } from './.storybook/schemeBuild.ts';
 import { STORIES_WORKERS, storiesWorkersOf } from './.storybook/workers.ts';
 
 /** The variable the pinned place sets (`test/e2e/stories/pinned.ts`): the stories are compared against their approved pictures. */
 const PINNED = 'STORIES_PINNED';
-
-/** The variable that has a run draw candidate pictures (`test/e2e/stories/pinned.ts`, `--candidates`) instead of comparing. */
-const CANDIDATES_RUN = 'STORIES_CANDIDATES';
 
 const bound = storiesWorkersOf({ ci: Boolean(process.env.CI), asked: process.env[STORIES_WORKERS], cores: os.availableParallelism() });
 if (bound.kind === 'refused') throw new Error(bound.message);
@@ -78,7 +74,7 @@ export default mergeConfig(
             maxWorkers: bound.workers,
             isolate: false,
             setupFiles: ['.storybook/compare.ts'],
-            provide: { approvedCompare: process.env[PINNED] === '1', drawCandidates: process.env[CANDIDATES_RUN] === '1' },
+            provide: { approvedCompare: process.env[PINNED] === '1' },
             browser: {
               enabled: true,
               headless: true,
@@ -87,8 +83,8 @@ export default mergeConfig(
               }),
               instances: [{ browser: 'chromium' }],
               viewport: { width: 1280, height: 800 },
-              commands: { scheme, candidate },
-              expect: { toMatchScreenshot: pictureMatcher(process.env[CANDIDATES_RUN] === '1') },
+              commands: { scheme },
+              expect: { toMatchScreenshot: pictureMatcher },
             },
           },
         },

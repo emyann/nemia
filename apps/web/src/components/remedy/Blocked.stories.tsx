@@ -7,18 +7,8 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { FIXES } from '@/lib/words';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { refusal } from '../../../.storybook/fixtures/refusal';
-import {
-  CHOICE,
-  EARLIER,
-  FOR_GOOD,
-  HINT,
-  mayAll,
-  NAMESPACE,
-  OPEN,
-  reviewed,
-  SEVERAL,
-  STOPPED,
-} from '../../../.storybook/fixtures/remedies';
+import { CHOICE, EARLIER, FOR_GOOD, HINT, mayAll, OPEN, reviewed, SEVERAL, STOPPED } from '../../../.storybook/fixtures/remedies';
+import { NAMESPACE } from '../../../.storybook/fixtures/served';
 import { settled } from '../../../.storybook/play';
 import { Blocked } from './Blocked';
 

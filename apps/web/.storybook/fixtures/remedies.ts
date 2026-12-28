@@ -1,25 +1,13 @@
 /**
  * What blocks a step and the fixes offered of it (`Blocker`), for the stories that draw one: each act served as the api serves it
- * (`actServed`), so a command renamed fails here first; and the handler that says what the caller may do of them.
+ * (`served.ts`), so a command renamed fails here first; and the handler that says what the caller may do of them.
  */
 import { http, HttpResponse } from 'msw';
-import { ACT_WORDS, actServed, refusalRemedies, type RefusalFix, type Act, type Blocker, type SelfSubjectAccessReviewSpec } from 'objects';
-
-/** The namespace every fix here acts in. */
-export const NAMESPACE = 'acme';
+import { ACT_WORDS, refusalRemedies, type RefusalFix, type Blocker, type SelfSubjectAccessReviewSpec } from 'objects';
+import { NAMESPACE, served } from './served.ts';
 
 /** The run every fix here is of, and its stopped step. */
 export const STOPPED = { run: 'add-the-search-4f2a', step: 'publish' } as const;
-
-/**
- * `act` as the api serves it.
- * @param act The command and its arguments.
- */
-export const served = (act: Act) => {
-  const one = actServed(ACT_WORDS, act, NAMESPACE);
-  if (one === null) throw new Error(`no command serves ${act.command}`);
-  return one;
-};
 
 /**
  * The ways out of a refusal as the api serves them, for the stories that draw one.

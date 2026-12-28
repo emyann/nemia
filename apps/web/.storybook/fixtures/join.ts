@@ -5,7 +5,7 @@
  */
 import { type Blocker, joinCountWords, type RunStepJoin } from 'objects';
 import type { RunView } from '../../src/lib/api/judged.ts';
-import { served } from './remedies.ts';
+import { served } from './served.ts';
 
 type Part = RunStepJoin['parts'][number];
 

@@ -14,11 +14,11 @@ import { extensionOf, viewerOf } from './viewers.ts';
 /** A file the api serves: its name, its link and its kind. */
 export type ServedFile = Extract<StepArtifact, { url: string }>;
 
-/** What is read of a file served to say how it is shown: its size is only its reader's, so a file listed with none is shown too. */
-type ServedFacts = Omit<ServedFile, 'size'>;
+/** What is read of a file served: its size is only its reader's, so a file listed with none, as a gate lists its files, is shown too. */
+type ServedFacts = Omit<ServedFile, 'size'> & { readonly size?: number | undefined };
 
 /** What is read of any file. */
-type FileFacts = ServedFacts | StepArtifact;
+export type FileFacts = ServedFacts | StepArtifact;
 
 /**
  * A file the frame shows, known by its key (`fileKey`), as the look's `FrameFile` takes it: a text's `src` is where it is read, and
@@ -135,10 +135,10 @@ export function filesShown<F extends FileFacts>(files: readonly F[], place: File
 /**
  * The file an address's path names: a pair's after for the path of either of its two; none for a path no file has, nor for a file
  * outside every folder of its step, which nothing addresses.
- * @param files The step's files.
- * @param path The path, from the step's folder.
+ * @param files The files among which it is looked for.
+ * @param path The path, as the address has it.
  */
-export function fileNamed(files: readonly StepArtifact[], path: string) {
+export function fileNamed<F extends FileFacts>(files: readonly F[], path: string) {
   const file = files.find((one) => fileKey(one) === path && (one.relativePath !== undefined || 'name' in one));
   return file && (afterOf(files, file) ?? file);
 }

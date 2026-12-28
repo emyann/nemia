@@ -44,6 +44,9 @@ export const One: Story = {
     await expect(leftIn(canvasElement)).toBe('1');
     await expect(section.getByRole('radio', { name: 'Accept' })).toBeEnabled();
     await expect(section.queryByRole('button', { name: 'Accept all' })).toBeNull();
+    const wide = section.getByRole('link', { name: 'Open wide' });
+    await expect(wide).toHaveAttribute('href', `/runs/r-1?view=${encodeURIComponent(`.gate/design/${OWED.home.path}`)}`);
+    await expect(wide).toHaveAttribute('target', '_blank');
     await expect(canvasElement.querySelector('[data-gate-waits]')).toHaveTextContent('Files left: 1');
     await expect(canvasElement.querySelector('[data-gate-section="decide"]')).toBeNull();
   },
@@ -95,6 +98,7 @@ export const NotYours: Story = {
     await expect(canvasElement.querySelector('[data-gate-holder]')).toHaveTextContent('owner');
     await expect(canvasElement.querySelector('[data-file-answer], [data-gate-press], [data-send-back], [data-accept-all]')).toBeNull();
     await expect(gate.getByRole('link', { name: OWED.font.path })).toBeVisible();
+    await expect(gate.getByRole('link', { name: 'Open wide' })).toBeVisible();
   },
 };
 export const NotYoursNarrow = inColumn(NotYours);

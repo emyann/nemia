@@ -1,35 +1,40 @@
 /**
- * A step's file opened in the viewer's sheet, kept in the address (`?view=<step>/<file path>`), so the sheet is a place of its own: a
- * link opens it, and Back closes it, since it is opened by a push (`viewOpened`). Validated at the root beside `bar` (`viewSearch`). Pure.
+ * A file opened in the viewer's sheet, kept in the address: one a step has (`?view=<step>/<path>`) or one its gate asks a yes for
+ * (`?view=.gate/<step>/<path>`), so the sheet is a place of its own: a link opens it, and Back closes it, since it is opened by a push
+ * (`viewOpened`). Validated at the root beside `bar` (`viewSearch`). Pure.
  */
+import type { ViewedAt, ViewOf } from '../../contracts/view-address.contract.ts';
 
-/** The file a sheet shows: the step that has it, and its path in that step's files. */
-type ViewedAt = { readonly step: string; readonly path: string };
+export type { ViewedAt } from '../../contracts/view-address.contract.ts';
+
+/** What a gate's address starts with, which no step's name does. */
+const GATE = '.gate/';
 
 /**
- * The file `value` names, `<step>/<path>`, split at its first `/` (the path keeps its own); none without a step or a path.
- * @param value The address's `view` value, as the router hands it.
+ * The file `value` names, split at the first `/` after what tells a gate's (the path keeps its own); none without a step or a path.
+ * @param value The address's `view`.
  */
-export function viewOf(value: unknown) {
-  if (typeof value !== 'string') return undefined;
-  const slash = value.indexOf('/');
-  const step = value.slice(0, slash);
-  const path = value.slice(slash + 1);
-  return slash > 0 && path ? { step, path } : undefined;
-}
+export const viewOf: ViewOf = (value) => {
+  const gates = value.startsWith(GATE);
+  const named = gates ? value.slice(GATE.length) : value;
+  const slash = named.indexOf('/');
+  if (slash <= 0) return undefined;
+  const path = named.slice(slash).slice(1);
+  return path === '' ? undefined : { of: gates ? 'gate' : 'step', step: named.slice(0, slash), path };
+};
 
 /**
  * How `view` is written in the address, which `viewOf` reads back.
  * @param view The file the sheet shows.
  */
-export const viewValue = (view: ViewedAt) => `${view.step}/${view.path}`;
+export const viewValue = (view: ViewedAt) => `${view.of === 'gate' ? GATE : ''}${view.step}/${view.path}`;
 
 /**
  * The root route's `view`: a value that names a file, and nothing else.
  * @param search The root route's search, as the router hands it.
  */
 export const viewSearch = (search: Record<string, unknown>) =>
-  (viewOf(search.view) ? { view: search.view as string } : {}) satisfies { view?: string } as { view?: string };
+  (typeof search.view === 'string' && viewOf(search.view) ? { view: search.view } : {}) satisfies { view?: string } as { view?: string };
 
 /**
  * The search that opens `view` over the page whose search is `search`, every other key kept: navigated to as a new entry of the history

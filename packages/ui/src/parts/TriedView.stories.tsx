@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import type { ViewPlain } from '../facts/viewContext.ts';
 import type { View } from '../facts/viewParts.ts';
+import { OWED, owed } from '../../stories/asked.ts';
 import { fits } from '../../stories/partAt.tsx';
 import { atRest } from '../../stories/play.ts';
 import { optionIn } from '../../stories/questions.ts';
@@ -11,14 +12,15 @@ import { TriedView } from './TriedView.tsx';
 const { view, ...data } = shaped;
 
 /** What the view reads, as it would come over a wire. */
-const PLAIN = { state: 'open', data: { run: 'r-1', ...data } } as unknown as ViewPlain;
+const PLAIN = { state: 'open', data: { run: 'r-1', ...data, owed: owed(OWED.home, OWED.runs) } } as unknown as ViewPlain;
 
-/** The fields a visitor answers, alone: the rest is `Run/WholeView`'s. */
+/** What a visitor answers, alone: the rest is `Run/WholeView`'s. */
 const ANSWERED: View = {
   root: 'root',
   elements: {
     ...(view as unknown as View).elements,
-    root: { type: 'Stack', props: {}, children: ['field:open', 'field:changes', 'field:budgets', 'field:asks'] },
+    root: { type: 'Stack', props: {}, children: ['changed', 'field:open', 'field:changes', 'field:budgets', 'field:asks'] },
+    changed: { type: 'ChangedFiles', props: {}, children: [] },
   },
 };
 
@@ -34,9 +36,11 @@ export default meta;
 
 type Story = StoryObj<typeof Tried>;
 
-/** A question answered, a cap typed, a change unticked and a thing ticked, then unticked: each is seen where it was given. */
+/** Every file accepted, a question answered, a cap typed, a change unticked, a thing ticked, then unticked: each is seen where given. */
 export const Answer: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Accept all' }));
+    await expect(canvasElement.querySelector('[data-files-left]')).toHaveAttribute('data-files-left', '0');
     await userEvent.click(optionIn(canvasElement, 'split'));
     await expect(optionIn(canvasElement, 'split')).toHaveAttribute('data-selected', 'true');
     const cap = canvas.getByRole('textbox', { name: 'The budget of land, in dollars' });

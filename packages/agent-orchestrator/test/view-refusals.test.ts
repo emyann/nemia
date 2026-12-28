@@ -28,10 +28,11 @@ const node = (key: string, type: string, extra: Partial<WrittenNode> = {}) =>
 
 const FIELDS: DeclaredField[][] = [
   [],
-  [{ name: 'a', list: false, section: null }],
+  [{ name: 'a', list: false, answered: false }],
+  [{ name: 'a', list: true, answered: true }],
   [
-    { name: 'a', list: true, section: null },
-    { name: 'changes', list: true, section: 'To do' },
+    { name: 'a', list: true, answered: false },
+    { name: 'changes', list: true, answered: true },
   ],
 ];
 
@@ -58,6 +59,9 @@ const OTHERS: (WrittenNode | null)[] = [
   node('x', 'Group', { children: ['field:changes'] }),
   node('x', 'Files'),
   node('field:a', 'Files'),
+  node('x', 'ChangedFiles'),
+  node('field:a', 'ChangedFiles'),
+  node('field:changes', 'Json'),
 ];
 
 const VIEWS: WrittenView[] = (['closeout', 'gate'] as const).flatMap((use) => [
@@ -79,7 +83,7 @@ test('the nodes together give each law, for every small view and field list', ()
 test('a view that breaks several rules is refused for each, naming its node', () => {
   const refusals = viewRefusals(
     { use: 'closeout', root: 'root', nodes: [node('root', 'Stack', { children: ['x', 'gone'] }), node('x', 'Chart', { acts: true })] },
-    [{ name: 'a', list: false, section: null }],
+    [{ name: 'a', list: false, answered: false }],
   );
   assert.deepEqual(
     refusals.map((r) => [r.key, r.reason]),

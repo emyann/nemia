@@ -65,6 +65,7 @@ const PROPS = {
   Budgets: NONE,
   Asks: z.object({ field: z.string() }),
   Files: z.object({ title: z.string() }),
+  ChangedFiles: NONE,
   Json: z.object({ value: z.unknown() }),
 } satisfies { [K in ViewPart]: z.ZodType<ViewPartProps[K]> };
 
@@ -91,6 +92,7 @@ const SAID: Record<ViewPart, string> = {
   Budgets: 'The budgets a step proposes for the steps after it.',
   Asks: 'What a step asks a person for around its gate.',
   Files: 'The files the step handed on, under a title, one at a time in a frame.',
+  ChangedFiles: "The changed files a gate asks a yes for. In a gate's view alone.",
   Json: 'A value as the JSON it came as.',
 };
 
@@ -208,19 +210,8 @@ const propFaults = (node: ReturnType<typeof writtenNodeOf>) => {
 /** The key that names the view of each use. */
 const VIEW_KEY = { closeout: 'view', gate: 'gateView' } as const satisfies Record<ViewUse, string>;
 
-/**
- * The heading of the gate's own section that draws a field of each shape, null for one no section draws: a gate's view leaves such a field
- * out, since the person reads it, and answers it, there.
- */
-const GATE_SECTIONS: Record<FieldShape, string | null> = {
-  questions: 'Decide',
-  changes: 'For you to do',
-  asks: 'For you to do',
-  budgets: 'Budgets',
-  parts: null,
-  link: null,
-  commit: null,
-};
+/** The shapes of a field a person answers at a gate, which a view places by name alone. */
+const ANSWERED: readonly FieldShape[] = ['questions', 'budgets', 'changes', 'asks'];
 
 /** The branches a schema's `anyOf` and `oneOf` hold. */
 const branchesIn = (schema: Record<string, unknown>) =>
@@ -300,7 +291,7 @@ export function viewChecked(step: string, view: StepView, output: StepOutput, us
   const nodes = elements.map(([node, element]) => writtenNodeOf(node, element));
   const fields = Object.entries(output.schema.properties).map(([name, schema]) => {
     const shape = output.shapes?.[name];
-    return { name, list: mayList(schema), section: shape === undefined ? null : GATE_SECTIONS[shape] };
+    return { name, list: mayList(schema), answered: shape !== undefined && ANSWERED.includes(shape) };
   });
   const circle = circling(nodes);
   refuseEach(key, [

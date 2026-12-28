@@ -48,7 +48,7 @@ export default {
     try {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      const gate = page.locator('[data-gate-section="files"]').first();
+      const gate = page.locator('[data-gate-view] [data-view-files]').first();
       await comparedIn(gate, "the gate on the run's page");
       await settled(page);
       await photograph(page, path.join(OUT, `viewer-sheet-gate-${await themeOf(page)}.png`));

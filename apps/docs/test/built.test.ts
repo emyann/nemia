@@ -10,10 +10,28 @@ import path from 'node:path';
 import { faultsOf, PAGES } from '../built.ts';
 import { COUNTER } from '../src/analytics.ts';
 import { REPOSITORY } from '../src/landing/copy.ts';
+import { PICTURE } from '../src/share.ts';
 import { scratch } from 'test-kit/scratch';
 
 /** The script that counts a page's visits, as the build writes it. */
 const COUNTED = `<script defer src="${COUNTER.src}"></script>`;
+
+/** Tags of a page's head, as the build writes them. */
+const tagged = (tags: { property: string; content: string }[]) =>
+  tags.map(({ property, content }) => `<meta property="${property}" content="${content}"/>`).join('');
+
+/** What every page's head holds: the script that counts it and the picture it is shared with. */
+const HEAD = `${COUNTED}${tagged(PICTURE)}`;
+
+/** The tags of the home page's own. */
+const OWN = tagged([
+  { property: 'og:url', content: 'https://nemia.run/' },
+  { property: 'og:type', content: 'website' },
+  { property: 'og:site_name', content: 'Nemia' },
+]);
+
+/** The home page's sample run, at its gate. */
+const RUN = '<div data-run data-state="gate"></div>';
 
 /** The map page's link to a file it cites, as the build writes it. */
 const LINKED = `<a href="${REPOSITORY}/blob/main/docs/architecture.md"><code>docs/architecture.md</code></a>`;
@@ -23,11 +41,11 @@ const WORDS: Record<string, string> = { cli: '<h2 id="nemia-start">nemia start</
 
 /** A built page holding `figures`, each the words of one SVG. */
 const page = (figures: string[], text = '') =>
-  `<html><head>${COUNTED}</head><body>${text}${figures.map((words) => `<svg viewBox="0 0 10 10"><title>${words}</title></svg>`).join('')}</body></html>`;
+  `<html><head>${HEAD}</head><body>${text}${figures.map((words) => `<svg viewBox="0 0 10 10"><title>${words}</title></svg>`).join('')}</body></html>`;
 
 /**
  * A fixture `dist/` as the build writes it: every page, the lifecycle on the runtime's, Nemia's machine on hers, a proposal's on its,
- * the models on theirs, a sequence.
+ * the models on theirs, a sequence, and beside them the 404, a redirect, the shared picture, the sitemap and `robots.txt`.
  */
 const built = (figuresOf: Record<string, string[]> = {}) => {
   const dist = scratch('docs-built-');
@@ -43,7 +61,12 @@ const built = (figuresOf: Record<string, string[]> = {}) => {
     fs.mkdirSync(path.join(dist, 'docs', name), { recursive: true });
     fs.writeFileSync(path.join(dist, 'docs', name, 'index.html'), page(drawn[name] ?? [], WORDS[name]));
   }
-  fs.writeFileSync(path.join(dist, 'index.html'), `${COUNTED}<div data-run data-state="gate"></div>`);
+  fs.writeFileSync(path.join(dist, 'index.html'), `${HEAD}${OWN}${RUN}`);
+  fs.writeFileSync(path.join(dist, '404.html'), page([]));
+  fs.mkdirSync(path.join(dist, 'install'));
+  fs.writeFileSync(path.join(dist, 'install', 'index.html'), `${tagged(PICTURE)}<body></body>`);
+  for (const file of ['share.png', 'sitemap-index.xml']) fs.writeFileSync(path.join(dist, file), '');
+  fs.writeFileSync(path.join(dist, 'robots.txt'), 'User-agent: *\nAllow: /\n\nSitemap: https://nemia.run/sitemap-index.xml\n');
   return dist;
 };
 
@@ -78,9 +101,36 @@ test('REFUSED: a page not built, one whose visits are not counted, a figure prin
   fs.writeFileSync(path.join(unlinked, 'docs', 'map', 'index.html'), page([], '<code>docs/architecture.md</code>'));
   assert.equal(faultsOf(unlinked).length, 1, 'a map page whose paths are no links is named');
   const uncounted = built();
-  fs.writeFileSync(path.join(uncounted, 'index.html'), '<div data-run data-state="gate"></div>');
+  fs.writeFileSync(path.join(uncounted, 'index.html'), `${tagged(PICTURE)}${OWN}${RUN}`);
   assert.deepEqual(faultsOf(uncounted), ['no visit is counted on the home page: give its head the script of src/analytics.ts']);
   const styled = built();
-  fs.writeFileSync(path.join(styled, 'docs', 'map', 'index.html'), `${COUNTED}${LINKED}<figure set:html="<svg/>"></figure>`);
+  fs.writeFileSync(path.join(styled, 'docs', 'map', 'index.html'), `${HEAD}${LINKED}<figure set:html="<svg/>"></figure>`);
   assert.deepEqual(faultsOf(styled), ["a figure of map prints its style as an attribute: draw it through the site's stylesheet"]);
+});
+
+test('REFUSED: a page, a 404 or a redirect with no picture to share, two of them, one that is not built or has no alt text, a home page with no address, and a robots.txt that names no built sitemap', () => {
+  const [picture, ...about] = PICTURE;
+  assert.ok(picture);
+  const faults = (file: string, text?: string) => {
+    const dist = built();
+    if (text === undefined) fs.rmSync(path.join(dist, file));
+    else fs.writeFileSync(path.join(dist, file), text);
+    return faultsOf(dist);
+  };
+  for (const [why, file, text] of [
+    ['a 404 with no picture', '404.html', COUNTED],
+    ['a redirect with no picture', 'install/index.html', '<body></body>'],
+    ['a docs page with no picture', 'docs/install/index.html', COUNTED],
+    ['a page with two pictures', '404.html', `${HEAD}${tagged([picture])}`],
+    ['a picture that is not built', '404.html', tagged([{ ...picture, content: 'https://nemia.run/lost.png' }, ...about])],
+    ['a picture with no alt text', '404.html', tagged(PICTURE.filter(({ property }) => property !== 'og:image:alt'))],
+  ] as const) {
+    const said = faults(file, text);
+    assert.equal(said.length, 1, why);
+    assert.ok(said[0]?.startsWith(file), `${why}: the page is named`);
+  }
+  assert.equal(faults('index.html', `${HEAD}${RUN}`).length, 1, 'a home page with no address, type or site name');
+  assert.equal(faults('robots.txt').length, 1, 'no robots.txt');
+  assert.equal(faults('robots.txt', 'User-agent: *\nAllow: /\n').length, 1, 'a robots.txt with no sitemap');
+  assert.equal(faults('sitemap-index.xml').length, 1, 'a sitemap that is not built');
 });

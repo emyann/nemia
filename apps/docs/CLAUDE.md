@@ -23,6 +23,7 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
 - The team's names are read from the template at build (`src/landing/team.ts`), by role.
 - The workflow it shows (`FILES`) is one Nemia loads, held by `tools/guards/test/home-page-workflow.test.ts`.
 - `public/share.png` is the picture a link to the site is shared with: the first screen at 1200 by 630, taken by hand after it changes.
+  Every page's head declares it (`src/share.ts`), the 404 and the redirects included, and `built.ts` refuses one that does not.
 
 ## Pages and diagrams
 

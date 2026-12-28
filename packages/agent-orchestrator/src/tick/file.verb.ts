@@ -655,7 +655,13 @@ const fileCheck = Effect.fnUntraced(function* (f: Filing, name: string) {
   const tasks = Object.fromEntries(plan.map((c) => [c.name, currentCheckTask(run, name, c.name)]));
   const shorthand = plan.length === 1 && first.name === SHORTHAND_CHECK;
   const tip = record.check?.tip ?? (record.branch ? f.heads?.()?.[record.branch] : undefined);
-  const check = { taskId: tasks[first.name] ?? checkTaskId(run, name), ...(tip ? { tip } : {}), ...(shorthand ? {} : { tasks }) };
+  const laidAt = record.check?.laidAt;
+  const check = {
+    taskId: tasks[first.name] ?? checkTaskId(run, name),
+    ...(tip ? { tip } : {}),
+    ...(laidAt ? { laidAt } : {}),
+    ...(shorthand ? {} : { tasks }),
+  };
   if (!filed && isDeepStrictEqual(record.check, check)) return false;
   run.steps[name] = { ...record, check };
   return true;

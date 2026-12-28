@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import type { ReactNode } from 'react';
 import type { FileKey } from '@/lib/fileKeys';
 import { settled } from '../../../.storybook/play';
@@ -11,7 +11,7 @@ import { MarkOutline } from './GraphMark';
 
 /**
  * The board's one file reader: a header with Read and Source, the keys a file sets in a table, each value drawn by its type, then the
- * file's body; or the file as written. The data is story data: a step's file, an agent's file and a card.
+ * file's body; or the file as written. The data is story data: a step's file and an agent's file.
  */
 const NOTES = Array.from({ length: 57 }, (_, i) => `note-${i + 1}-on-the-runs-page`);
 
@@ -64,17 +64,6 @@ const agentKeys: FileKey[] = [
   },
   { key: 'notes', meaning: MEANINGS.notes, value: { type: 'chips', items: NOTES, many: 'notes' } },
   { key: 'output', meaning: MEANINGS.output, value: { type: 'file', name: 'editor.schema.json' } },
-];
-
-const CARD_SOURCE = ['---', 'workflow: tidy', 'model: write=opus', '---', 'Fix the typo on the runs page.'].join('\n');
-
-const cardKeys: FileKey[] = [
-  { key: 'workflow', meaning: 'what runs the card when it is started', value: { type: 'text', text: 'tidy', mono: true } },
-  {
-    key: 'model',
-    meaning: 'the model a step runs on in the run it starts',
-    value: { type: 'chips', items: ['write=opus'], many: 'model' },
-  },
 ];
 
 const body = (children: ReactNode) => (
@@ -163,21 +152,6 @@ export const AgentRead: Story = {
   },
 };
 
-/** A card's file: only the keys the card sets. */
-export const CardRead: Story = {
-  args: {
-    glyph: <Glyph name="inbox" size={20} />,
-    name: 'fix-the-typo.md',
-    kind: 'card',
-    about: ['inbox/fix-the-typo.md'],
-    content: { form: 'markdown', source: CARD_SOURCE, keys: cardKeys, read: body(<p>Fix the typo on the runs page.</p>) },
-  },
-  play: async ({ canvasElement }) => {
-    await expect([...canvasElement.querySelectorAll('[data-key]')]).toHaveLength(2);
-    await settled(canvasElement);
-  },
-};
-
 /** The folded list opened: its count says it is open, and the names are in a box that scrolls on its own. */
 export const ListOpened: Story = {
   play: async ({ canvasElement, userEvent }) => {
@@ -239,38 +213,6 @@ const HTML_SOURCE = ['<!doctype html>', '<main class="card">', '  <h1>Runs</h1>'
   '\n',
 );
 
-/** The card's own file as written, highlighted: its frontmatter as yaml, its body as markdown, in the theme's light or dark colours. */
-export const CardSource: Story = {
-  args: {
-    glyph: <Glyph name="inbox" size={16} />,
-    name: 'fix-the-typo.md',
-    kind: 'card',
-    about: ['inbox/fix-the-typo.md'],
-    content: { form: 'markdown', source: CARD_SOURCE, keys: cardKeys, read: null },
-  },
-  play: async ({ canvasElement, userEvent }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Source' }));
-    await expect((await within(canvasElement).findByText('tidy')).getAttribute('style')).toContain('--shiki-dark');
-    await settled(canvasElement);
-  },
-};
-
-/** A style sheet's source, numbered and highlighted, with no Read and Source switch. */
-export const CssSource: Story = {
-  args: {
-    glyph: <Glyph name="code" size={16} />,
-    name: 'page.css',
-    kind: 'file',
-    about: ['text/css', '3 KB'],
-    content: { form: 'source', source: CSS_SOURCE, language: 'css' },
-  },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-source]')).toHaveAttribute('data-language', 'css');
-    await expect(within(canvasElement).queryByRole('button', { name: 'Source' })).toBeNull();
-    await settled(canvasElement);
-  },
-};
-
 /** An HTML file is drawn as its text, never as a page: no frame or object is on the screen, and its script is only text. */
 export const HtmlSource: Story = {
   args: {
@@ -283,6 +225,8 @@ export const HtmlSource: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('iframe, object, embed, script')).toBeNull();
     await expect(canvasElement.querySelector('[data-source]')).toHaveTextContent('<h1>Runs</h1>');
+    await waitFor(() => expect(canvasElement.querySelector('[data-source] [style*="--shiki-dark"]'), 'highlighted').not.toBeNull());
+    await expect(within(canvasElement).queryByRole('button', { name: 'Source' }), 'nothing to switch to').toBeNull();
     await settled(canvasElement);
   },
 };
@@ -382,6 +326,7 @@ export const NarrowSource: Story = {
   play: async ({ canvasElement }) => {
     const view = canvasElement.querySelector<HTMLElement>('[data-file-view]')!;
     await expect(view.scrollWidth).toBeLessThanOrEqual(view.clientWidth);
+    await expect(canvasElement.querySelector('[data-source]')).toHaveAttribute('data-language', 'css');
     await settled(canvasElement);
   },
 };

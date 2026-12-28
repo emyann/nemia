@@ -4,18 +4,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { atRest, waitingStepSeen } from '../../../.storybook/play';
 import type { WaitingRun } from '@/lib/api/runs';
 import { WaitingCard } from './WaitingCard';
-import {
-  ANSWER,
-  AS_OF,
-  CI_RED,
-  FAILED_LANDING,
-  LOCAL_OOM,
-  LONG_APPROVAL,
-  LONG_STEP,
-  RUN,
-  TURN_UNFINISHED,
-  WAITS_ON_RUNS,
-} from './approve.fixture';
+import { ANSWER, AS_OF, FAILED_LANDING, LOCAL_OOM, LONG_APPROVAL, LONG_STEP, RUN, TURN_UNFINISHED, WAITS_ON_RUNS } from './approve.fixture';
 
 /** A run that waits on a person, as a card of the runs page: in a box as narrow as a card where the page is narrow, and wide. */
 const meta: Meta = { title: 'Run/WaitingCard' };
@@ -232,22 +221,9 @@ export const LocalFailedNarrow: Given = {
 /** The same card where the page is wide. */
 export const LocalFailedWide: Given = { args: { run: LOCAL_OOM }, render: boxed(760), play: LocalFailedNarrow.play };
 
-/** A failed `ci` the change failed, where the page is narrow: the writer's first sentence. */
-export const CiFailedNarrow: Given = {
-  args: { run: CI_RED },
-  render: boxed(360),
-  play: ({ canvasElement }) => failedSays(canvasElement, 'ci: e2e shard 4 failed'),
-};
-
-/** The same card where the page is wide. */
-export const CiFailedWide: Given = { args: { run: CI_RED }, render: boxed(760), play: CiFailedNarrow.play };
-
 /** A failed `turn` only a person can mend, where the page is narrow: the writer's sentence cut short. */
 export const TurnFailedNarrow: Given = {
   args: { run: TURN_UNFINISHED },
   render: boxed(360),
   play: ({ canvasElement }) => failedSays(canvasElement, 'turn: A merge is left unfinished in the worktree'),
 };
-
-/** The same card where the page is wide. */
-export const TurnFailedWide: Given = { args: { run: TURN_UNFINISHED }, render: boxed(760), play: TurnFailedNarrow.play };

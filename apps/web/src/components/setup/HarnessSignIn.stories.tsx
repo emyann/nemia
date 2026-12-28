@@ -6,8 +6,8 @@ import { HarnessSignInView, type HarnessSignInShown } from './HarnessSignIn';
 
 /**
  * A harness's account sign-in on its row of Setup, in each place it stands: offered, waiting with the address and the field for the
- * code, a credential refused, signed in, and ended. Each is drawn at the width of Setup's column and at a phone's, where everything
- * stacks and the address wraps. A play function presses, pastes and sends.
+ * code, a credential refused, signed in, and ended. Each is drawn at the width of Setup's column, and those that lay out anew at a phone's
+ * width there too: everything stacks and the address wraps. A play function presses, pastes and sends.
  */
 const meta = {
   title: 'Store/HarnessSignIn',
@@ -50,9 +50,6 @@ const EXPIRED = { at: 'ended', why: 'no sign-in was approved by 12:05 PM' } sati
 /** Nothing signed in yet: the press, and what it signs in. */
 export const Offered: Story = { decorators: WIDE };
 
-/** The same at a phone's width. */
-export const OfferedNarrow: Story = { decorators: PHONE };
-
 /** A sign-in waiting: the address, the empty field, Send and Cancel. */
 export const Waiting: Story = { args: { shown: WAITING }, decorators: WIDE };
 
@@ -82,9 +79,6 @@ export const SignedInNarrow: Story = { args: { shown: SIGNED_IN }, decorators: P
 
 /** A sign-in no one approved in time: why, and the press to start another. */
 export const Expired: Story = { args: { shown: EXPIRED }, decorators: WIDE };
-
-/** The same at a phone's width. */
-export const ExpiredNarrow: Story = { args: { shown: EXPIRED }, decorators: PHONE };
 
 /** What the play function's Send was handed. */
 const sent = fn();

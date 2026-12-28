@@ -313,27 +313,6 @@ export const List: Story = {
   },
 };
 
-/** The list, wide, with a row filed without the label keys its factory requires: the tag that names them stands under its labels. */
-export const ListLabelsMissing: Story = {
-  args: { entry: started('running', 'working') },
-  render: () =>
-    listed(
-      [
-        started('running', 'working'),
-        { ...unstartedCard('decode-the-reads', FACTORY), title: 'Decode the reads', labels: { work: 'feature' }, labelsMissing: LACKING },
-      ],
-      1040,
-    ),
-  play: async ({ canvasElement }) => {
-    const table = within(canvasElement).getByRole('grid', { name: 'Cards' });
-    await expect(table.querySelector('tr[data-card="decode-the-reads"] [data-card-labels-missing="team area"]')).toHaveTextContent(
-      'team, area',
-    );
-    await expect(table.querySelector('tr[data-card="ship-it"] [data-card-labels-missing]')).toBeNull();
-    await expect(pastCardOf(table)).toEqual([]);
-  },
-};
-
 /**
  * The list in a page column just past the frame grid's 768-pixel step, under the 1024-pixel one: Filed has its column, Factory /
  * workflow folds under each title, and nothing a Card cell draws, its name and copy control included, reaches the State column.

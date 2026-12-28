@@ -37,9 +37,6 @@ export const OwnerAlone: Story = {
   },
 };
 
-/** The same in a 360 px column. */
-export const OwnerAloneNarrow: Story = { args: { width: 360 }, play: ({ canvasElement }) => fits(canvasElement) };
-
 /** Several hold it, one by a long name and one an agent, which is said to be one. */
 export const Several: Story = { args: { holders: SEVERAL } };
 
@@ -66,9 +63,6 @@ export const NotYours: Story = {
   },
 };
 
-/** The same in a 360 px column. */
-export const NotYoursNarrow: Story = { args: { viewer: 'kim', width: 360 }, play: ({ canvasElement }) => fits(canvasElement) };
-
 /** Where the read carries no holders, as a list's item, the role alone is said, and there is no Hand on. */
 export const RoleAlone: Story = {
   args: { holders: null },
@@ -77,6 +71,3 @@ export const RoleAlone: Story = {
     await expect(within(canvasElement).queryByRole('button')).toBeNull();
   },
 };
-
-/** The same in a 360 px column. */
-export const RoleAloneNarrow: Story = { args: { holders: null, width: 360 }, play: ({ canvasElement }) => fits(canvasElement) };

@@ -10,6 +10,7 @@ import { agentSourcesQuery, libraryQuery, type LibraryGroups, type LibraryItem }
 import { addPlan, OTHER_PACKAGES, PACKAGES } from '../../../.storybook/fixtures/catalogs';
 import { upgradeHandler } from '../../../.storybook/fixtures/applied';
 import { seeded } from '../../../.storybook/fixtures/proposals';
+import { atRest } from '../../../.storybook/play';
 import { BlocksPage } from './BlocksPage';
 
 /** One item of the library, the user library's and used by no factory. */
@@ -97,16 +98,30 @@ const cards = (canvasElement: HTMLElement) =>
 
 /** Unfiltered: the library's blocks, what Nemia comes with and each catalog's, each card with its source; Add on a catalog's alone. */
 export const Every: Story = {
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     const page = within(canvasElement);
     await expect(await page.findByRole('searchbox', { name: 'Filter' })).toHaveValue('');
+    await expect(page.queryByRole('button', { name: 'Clear search' }), 'nothing typed, nothing to clear').toBeNull();
     await expect(cards(canvasElement)).toContain('Workflow.stats-review');
-    await expect(cards(canvasElement)).toContain('workflow/writer@nemia-packages');
+    const writers = cards(canvasElement).filter((card) => card?.startsWith('workflow/writer@'));
+    await expect(writers, 'one name from two catalogs is two cards').toEqual([
+      'workflow/writer@alice-packages',
+      'workflow/writer@nemia-packages',
+    ]);
+    const theirs = canvasElement.querySelector('[data-block="workflow/writer@alice-packages"]');
+    await expect(theirs).toHaveTextContent('alice-packages');
+    await expect(theirs).toHaveTextContent('unreviewed');
+    const mine = canvasElement.querySelector('[data-block="workflow/writer@nemia-packages"]');
+    await expect(mine).toHaveTextContent('nemia-packages');
+    await expect(mine).toHaveTextContent('trusted');
     await expect(page.getByRole('link', { name: 'stats-review' })).toHaveAttribute('href', '/workflows/builtin/stats-review');
     await expect(canvasElement.querySelector('[data-library-item] [data-cut-button], [data-library-item] button')).toBeNull();
     await expect(canvasElement.querySelector('[data-block="workflow/writer@nemia-packages"] button')).not.toBeNull();
     await expect(canvasElement.querySelector('#McpServer\\.github')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-block="workflow/writer@nemia-packages"]')).toHaveTextContent('Used by 1');
+    await userEvent.click(page.getByRole('button', { name: 'Add a skill' }));
+    await expect(args.onAddSkill, 'the address keeps the box open').toHaveBeenCalledWith(true);
+    atRest();
   },
 };
 
@@ -119,46 +134,19 @@ export const EveryNarrow: Story = {
   },
 };
 
-/** Two workflows named writer, from two catalogs, are two cards, each named writer with its own source tag. */
-export const TwoWriters: Story = {
-  args: { query: 'writer' },
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(cards(canvasElement)).toEqual(['workflow/writer@alice-packages', 'workflow/writer@nemia-packages']));
-    const [theirs, mine] = [...canvasElement.querySelectorAll('[data-block]')];
-    await expect(mine).toHaveTextContent('nemia-packages');
-    await expect(mine).toHaveTextContent('trusted');
-    await expect(theirs).toHaveTextContent('alice-packages');
-    await expect(theirs).toHaveTextContent('unreviewed');
-  },
-};
-
-/** The kind chosen: only workflows, and the chip says which. */
+/** A kind and a source chosen: only the blocks that are both, the chips saying which; a chip pressed hands its choice to the address. */
 export const ByKind: Story = {
-  args: { view: { kind: 'workflow' } },
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(cards(canvasElement).length).toBeGreaterThan(0));
-    for (const card of canvasElement.querySelectorAll('[data-library-item], [data-block]'))
-      await expect(card).toHaveTextContent('Workflow');
-    await expect(within(canvasElement).getByRole('radio', { name: 'Workflows' })).toBeChecked();
-  },
-};
-
-/** The source chosen: only the second catalog's blocks. */
-export const BySource: Story = {
-  args: { view: { source: '@alice-packages' } },
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(cards(canvasElement)).toEqual(['workflow/writer@alice-packages', 'agent/editor@alice-packages']));
-  },
-};
-
-/** A chip pressed hands the view to the address, and the next press of All takes it back. */
-export const Chosen: Story = {
+  args: { view: { kind: 'workflow', source: '@alice-packages' } },
   play: async ({ canvasElement, args, userEvent }) => {
     const page = within(canvasElement);
-    await userEvent.click(await page.findByRole('radio', { name: 'Agents' }));
-    await expect(args.onView).toHaveBeenLastCalledWith({ kind: 'agent' });
-    await userEvent.click(page.getByRole('radio', { name: 'alice-packages' }));
-    await expect(args.onView).toHaveBeenLastCalledWith({ source: '@alice-packages' });
+    await waitFor(() => expect(cards(canvasElement)).toEqual(['workflow/writer@alice-packages']));
+    await expect(page.getByRole('radio', { name: 'Workflows' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'alice-packages' })).toBeChecked();
+    await userEvent.click(page.getByRole('radio', { name: 'Agents' }));
+    await expect(args.onView).toHaveBeenLastCalledWith({ kind: 'agent', source: '@alice-packages' });
+    await userEvent.click(page.getByRole('radio', { name: 'nemia-packages' }));
+    await expect(args.onView).toHaveBeenLastCalledWith({ kind: 'workflow', source: '@nemia-packages' });
+    atRest();
   },
 };
 
@@ -202,7 +190,8 @@ export const Filtered: Story = {
     const page = within(canvasElement);
     await waitFor(() => expect(cards(canvasElement)).toEqual(['Agent.scribe', 'Skill.write-a-note']));
     const field = page.getByRole('searchbox', { name: 'Filter' });
-    await userEvent.clear(field);
+    await userEvent.click(page.getByRole('button', { name: 'Clear search' }));
+    await expect(field).toHaveValue('');
     await userEvent.type(field, 'GIT');
     await expect(args.onQuery).toHaveBeenLastCalledWith('GIT');
   },
@@ -229,14 +218,6 @@ export const Shadowed: Story = {
   }),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(within(canvasElement).getByText('Your copy is used')).toBeVisible());
-  },
-};
-
-/** Add a skill opens the box that adds one to the library, by its caller: the address keeps it. */
-export const AddASkill: Story = {
-  play: async ({ canvasElement, args }) => {
-    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Add a skill' }));
-    await expect(args.onAddSkill).toHaveBeenCalledWith(true);
   },
 };
 

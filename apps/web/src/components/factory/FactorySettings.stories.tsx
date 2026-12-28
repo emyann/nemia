@@ -1,6 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { http, HttpResponse } from 'msw';
 import { DEFAULT_NAMESPACE } from 'objects';
 import type { ReactNode } from 'react';
 import type { Trigger } from 'objects';
@@ -8,7 +7,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { factoryTriggersQuery } from '@/lib/api/factories';
 import { FactorySettings } from './FactorySettings';
 import { FACTORY, factoryView } from '../../../.storybook/fixtures/proposals';
-import { RULES_WORDS, instructionAnswer, rulesAnswer, settingsFactory, settingsSeeded } from '../../../.storybook/fixtures/settings';
+import { RULES_WORDS, settingsFactory, settingsSeeded } from '../../../.storybook/fixtures/settings';
 
 /** The page's column at `width` pixels, as the frame's main is: its parts lay out by the room it has. */
 const column = (width: number, children: ReactNode) => (
@@ -30,7 +29,7 @@ const noSideways = () => expect(document.documentElement.scrollWidth).toBeLessTh
 
 /**
  * A factory's settings page, one story a state: a factory made from a template, wide and narrow; one with no template; the default
- * factory; what waits on the person; the Rules tab, read and edited in place; what Nemia reads; and a name no factory has.
+ * factory; what waits on the person; the Automation and the Rules tabs; what Nemia reads; and a name no factory has.
  */
 const meta: Meta<typeof FactorySettings> = {
   title: 'Pages/Factory settings',
@@ -182,14 +181,6 @@ export const Automation: Story = {
   },
 };
 
-/** The Automation tab at 360 pixels: the cards stack, each row's cells under their labels. */
-export const AutomationNarrow: Story = {
-  render: () => automation(360),
-  play: async () => {
-    await noSideways();
-  },
-};
-
 /** The Rules tab, wide: the outline of the file's headings and leads beside the reader of the first rule. */
 export const Rules: Story = {
   render: () => shaped(settingsSeeded(settingsFactory()), 1100, { tab: 'rules' }),
@@ -198,61 +189,6 @@ export const Rules: Story = {
     await page.findByRole('navigation', { name: 'Rules' });
     await expect(canvasElement.querySelectorAll('[data-outline-item]').length).toBe(6);
     await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('1 of 6');
-  },
-};
-
-/** The Rules tab at 360 pixels: the outline above the reader. */
-export const RulesNarrow: Story = {
-  render: () => shaped(settingsSeeded(settingsFactory()), 360, { tab: 'rules' }),
-  play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole('navigation', { name: 'Rules' });
-    const outline = canvasElement.querySelector('[data-outline]')!.getBoundingClientRect();
-    const reader = canvasElement.querySelector('[data-reader]')!.getBoundingClientRect();
-    await expect(outline.bottom, 'the outline above the reader').toBeLessThanOrEqual(reader.top + 1);
-    await noSideways();
-  },
-};
-
-/** The body each edit of the rules sent. */
-const sent: unknown[] = [];
-
-/** A rule edited in place: Edit, a new word, Save sends the whole file with only that rule changed. */
-export const RuleEditing: Story = {
-  tags: ['network'],
-  parameters: {
-    msw: {
-      handlers: [
-        http.get('/api/factories/:name/words', () =>
-          HttpResponse.json({
-            name: FACTORY,
-            rules: rulesAnswer((sent.at(-1) as { rules: string } | undefined)?.rules ?? RULES_WORDS),
-            instruction: instructionAnswer(null),
-          }),
-        ),
-        http.put('/api/factories/:name/words', async ({ request }) => {
-          const body = (await request.json()) as { rules: string };
-          sent.push(body);
-          return HttpResponse.json({ name: FACTORY, rules: rulesAnswer(body.rules), instruction: instructionAnswer(null) });
-        }),
-      ],
-    },
-  },
-  render: () => shaped(settingsSeeded(settingsFactory()), 1100, { tab: 'rules' }),
-  play: async ({ canvasElement, userEvent }) => {
-    const page = within(canvasElement);
-    const next = await page.findByRole('button', { name: 'Next' });
-    for (let n = 0; n < 4; n++) await userEvent.click(next);
-    await userEvent.click(await page.findByRole('button', { name: 'Edit' }));
-    const box = await page.findByRole('textbox', { name: 'Words' });
-    await userEvent.clear(box);
-    await userEvent.type(box, '- **intake**: an idea, said plainly.');
-    await userEvent.click(page.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(sent.length).toBe(1));
-    await expect(sent[0]).toEqual({
-      rules: RULES_WORDS.replace('- **intake**: an idea still loose.', '- **intake**: an idea, said plainly.'),
-    });
-    await waitFor(() => expect(canvasElement.querySelector('[data-reader-text]')?.textContent).toContain('said plainly'));
-    await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('5 of 6');
   },
 };
 

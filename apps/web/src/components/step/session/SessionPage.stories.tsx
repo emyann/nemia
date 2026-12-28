@@ -19,6 +19,12 @@ const ENDED = { ...runOf(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]))
 /** The address of that run's step, under its factory. */
 const ENDED_STEP = `/factories/${FACTORY}/runs/r-1/steps/design`;
 
+/** A step filed, its session kept waiting for memory: no attempt of it has started. */
+const QUEUED = runOf({
+  ...stepOf(CODES.work, [{ ...tryOf(1, CODES.work, false, null), attempts: { count: 0, latest: null } }]),
+  queuedFor: { task: 'session', wait: { for: 'memory', needBytes: 2 * 2 ** 30, roomBytes: 1.5 * 2 ** 30, keptBytes: 2.5 * 2 ** 30 } },
+});
+
 /** A command at work: a task of it filed and started, and no session. */
 const COMMAND = (() => {
   const run = runOf(stepOf(CODES.work, [tryOf(1, CODES.work, false, null)]));
@@ -98,7 +104,7 @@ const fits = async (canvas: HTMLElement) => {
   await expect(page.scrollHeight, 'and nothing is under its foot').toBeLessThanOrEqual(page.clientHeight);
 };
 
-/** A step's session on its page: at work, ended, and of a step that runs none, each at a wide width and at a phone's. */
+/** A step's session on its page: at work, ended, and of a step that runs none, each wide and at a phone's width; and one not started. */
 const meta: Meta<{ run: RunDetail }> = { title: 'Run/SessionPage', render: column(1152) };
 export default meta;
 
@@ -178,6 +184,18 @@ export const NoSession: Story = {
 
 /** The same on a phone. */
 export const NoSessionNarrow: Story = { ...NoSession, args: { run: COMMAND }, render: column(360) };
+
+/** Filed and not started: a band says what its session waits for, over a talk that has not begun. */
+export const WaitingToStart: Story = {
+  args: { run: QUEUED },
+  play: async ({ canvasElement, canvas }) => {
+    const band = canvasElement.querySelector('[data-band="queued"]');
+    await expect(band).toHaveAttribute('role', 'status');
+    await expect(band).toHaveTextContent('kept for a person’s turn');
+    await expect(canvas.getByText('No session yet.')).toBeVisible();
+    await fits(canvasElement);
+  },
+};
 
 /** The conversation still read: the shape of its turns. */
 export const ReadingTheConversation: Story = {

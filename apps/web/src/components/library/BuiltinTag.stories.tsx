@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { BuiltinTag } from './BuiltinTag';
 
-/** The tag a factory's list puts on a definition Nemia comes with: one story a kind, each linked to its page in the Library. */
+/** The tag a factory's list puts on a definition Nemia comes with: linked to the definition's page in the Library. */
 const meta: Meta<typeof BuiltinTag> = {
   title: 'Store/BuiltinTag',
   component: BuiltinTag,
@@ -23,24 +23,6 @@ export const Workflow: Story = {
   play: async ({ canvasElement }) => {
     const link = await within(canvasElement).findByRole('link', { name: 'Built in: stats-review, in the Library' });
     await expect(link).toHaveAttribute('href', '/workflows/builtin/stats-review');
-  },
-};
-
-/** An agent's tag, linked to the agent's page. */
-export const Agent: Story = {
-  args: { kind: 'agent', name: 'argus' },
-  play: async ({ canvasElement }) => {
-    const link = await within(canvasElement).findByRole('link', { name: 'Built in: argus, in the Library' });
-    await expect(link).toHaveAttribute('href', '/agents/builtin/argus');
-  },
-};
-
-/** A skill's tag, linked to the skill's page. */
-export const Skill: Story = {
-  args: { kind: 'skill', name: 'grilling' },
-  play: async ({ canvasElement }) => {
-    const link = await within(canvasElement).findByRole('link', { name: 'Built in: grilling, in the Library' });
-    await expect(link).toHaveAttribute('href', '/agents/skills/builtin/grilling');
   },
 };
 

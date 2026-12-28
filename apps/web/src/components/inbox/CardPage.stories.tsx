@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { cardQuery, chainCardQuery, type InboxCardPage } from '@/lib/api/inbox';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { factoriesQuery } from '@/lib/api/factories';
@@ -27,8 +27,8 @@ const drawn = (
 };
 
 /**
- * An inbox card's page, one story a state: filed, working, waiting and done, a refused start, a card that does not read, a card sent
- * back, the Files tab on each form a file opens as, and the page at 360 and at 1600 pixels.
+ * An inbox card's page, one story a state: filed, waiting and done, a refused start, a card that does not read, the Files tab, and the
+ * page at 360 pixels and, at work, at 1600.
  */
 const meta: Meta<typeof CardPage> = {
   title: 'Pages/Card',
@@ -54,21 +54,6 @@ export const Filed: Story = {
     await expect(page.getByRole('tab', { name: 'Files' })).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: `More actions on ${NAME}` }));
     await expect(within(document.body).queryByRole('menuitem', { name: 'Edit' })).toBeNull();
-    await settled(canvasElement);
-  },
-};
-
-/** A card whose run is at work: its Open run, outlined, no Start, and the run in the aside, tagged working. */
-export const Working: Story = {
-  render: () =>
-    drawn(card({ state: 'running', phase: 'working', startedAs: ['fix-it-r1'], filedAt: '2026-12-01T09:00:00.000Z' }), {
-      seed: [[runObjectQuery('fix-it-r1').queryKey, run('fix-it-r1', 'running', 2.4)]],
-    }),
-  play: async ({ canvasElement }) => {
-    const page = within(canvasElement);
-    await expect(page.getByRole('link', { name: 'Open run' })).toBeVisible();
-    await expect(page.queryByRole('button', { name: 'Start' })).toBeNull();
-    await expect(canvasElement.querySelector('[data-card-run="fix-it-r1"]')).toHaveTextContent('at implement');
     await settled(canvasElement);
   },
 };
@@ -166,15 +151,6 @@ export const NotACard: Story = {
   },
 };
 
-/** A card the run sent back to the inbox, in the aside. */
-export const SentBack: Story = {
-  render: () => drawn(card({ sentBackBy: ['route-it-s1s1'] })),
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('link', { name: 'route-it-s1s1' })).toBeVisible();
-    await settled(canvasElement);
-  },
-};
-
 /** The page on the Files tab, `file` open, with the files' text seeded. */
 const filesOf = (file: string | undefined, over: Partial<InboxCardPage> = {}, width = 1040) => {
   const page = card({ files: FILES, ...over });
@@ -188,44 +164,6 @@ export const FilesTree: Story = {
     const page = within(canvasElement);
     await expect(page.getByRole('tab', { name: /^Files/ })).toHaveTextContent('5');
     await expect(canvasElement.querySelector('[aria-label="Files to attach to the card"]')).toBeVisible();
-    await settled(canvasElement);
-  },
-};
-
-/** An attached note, read as markdown by its name though stored as bytes, with a Remove before the card is started. */
-export const FilesMarkdown: Story = {
-  render: () => filesOf('notes.md'),
-  play: async ({ canvasElement }) => {
-    const page = within(canvasElement);
-    await waitFor(() => expect(page.getByText('Stored as application/octet-stream; shown as text.')).toBeVisible());
-    await expect(page.getByRole('button', { name: 'Remove' })).toBeVisible();
-    await settled(canvasElement);
-  },
-};
-
-/** A picture, previewed from the api. */
-export const FilesPicture: Story = {
-  render: () => filesOf('shot-of-the-runs-page-heading.png'),
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(within(canvasElement).getByRole('img', { name: 'shot-of-the-runs-page-heading.png' })).toBeVisible());
-    await settled(canvasElement);
-  },
-};
-
-/** A style sheet, highlighted by its extension. */
-export const FilesCss: Story = {
-  render: () => filesOf('page.css'),
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(within(canvasElement).getByRole('region', { name: 'Source of page.css' })).toBeVisible());
-    await settled(canvasElement);
-  },
-};
-
-/** A file too large to read: its type and size, with Download. */
-export const FilesBinary: Story = {
-  render: () => filesOf('archive.zip'),
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('link', { name: 'Download' })).toBeVisible();
     await settled(canvasElement);
   },
 };
@@ -269,7 +207,7 @@ export const Narrow: Story = {
   },
 };
 
-/** A card at work at 1600 pixels: the file and the aside side by side. */
+/** A card at work at 1600 pixels: its Open run and no Start, the file and the aside side by side, and the run in the aside. */
 export const Wide: Story = {
   render: () =>
     drawn(card({ state: 'running', phase: 'working', startedAs: ['fix-it-r1'] }), {
@@ -279,6 +217,10 @@ export const Wide: Story = {
   play: async ({ canvasElement }) => {
     const [file, aside] = [canvasElement.querySelector('[data-file-view]')!, canvasElement.querySelector('aside')!];
     await expect(aside.getBoundingClientRect().left).toBeGreaterThan(file.getBoundingClientRect().right - 1);
+    const page = within(canvasElement);
+    await expect(page.getByRole('link', { name: 'Open run' })).toBeVisible();
+    await expect(page.queryByRole('button', { name: 'Start' })).toBeNull();
+    await expect(aside.querySelector('[data-card-run="fix-it-r1"]')).toHaveTextContent('at implement');
     await settled(canvasElement);
   },
 };

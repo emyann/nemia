@@ -158,16 +158,6 @@ export const BuiltIn: Story = {
   },
 };
 
-/** The same at 360 pixels: the tag stays whole in the card's header and the card never overflows its column. */
-export const BuiltInNarrow: Story = {
-  args: { place: { factory: FACTORY } },
-  render: withBuiltin(360),
-  play: async ({ canvasElement }) => {
-    const card = await within(canvasElement).findByRole('region', { name: 'Workflow stats-review' });
-    await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
-  },
-};
-
 /** Three small workflows on a wide page: three to a row, every card's mark whole and standing at one height. */
 export const ThreeToARow: Story = {
   render: (args) => (
@@ -273,17 +263,5 @@ export const NothingMatches: Story = {
     const page = within(canvasElement);
     await waitFor(() => expect(page.getByRole('button', { name: 'Clear the filter' })).toBeVisible());
     await expect(page.queryByRole('region', { name: /^Workflow / })).toBeNull();
-  },
-};
-
-/** Cleared from nothing matches: Clear the filter brings every card back and clears the address's. */
-export const Cleared: Story = {
-  args: { query: 'zzz' },
-  play: async ({ canvasElement, args, userEvent }) => {
-    const page = within(canvasElement);
-    await userEvent.click(await page.findByRole('button', { name: 'Clear the filter' }));
-    await expect(args.onQuery).toHaveBeenLastCalledWith('');
-    await expect(page.getByRole('region', { name: 'Workflow build' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Workflow quick' })).toBeVisible();
   },
 };

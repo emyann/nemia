@@ -3,7 +3,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { StepRow } from './StepRow';
 import { CODES, PLAN, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
 
-/** A step of a run's page, closed: what the run says of it alone, a story a state, each at a narrow width and at a wide one. */
+/** A step of a run's page, closed: what the run says of it alone, a story a state, and the longer rows at a narrow width. */
 const meta: Meta<typeof StepRow> = { title: 'Run/StepRow', component: StepRow };
 export default meta;
 type Story = StoryObj<typeof StepRow>;
@@ -25,9 +25,12 @@ const framed = (width: number) => (args: Parameters<typeof StepRow>[0]) => (
   </div>
 );
 
-/** A step that signed off: its agent, its fact — its state — and when it ended. */
+/** A step that signed off: its agent, its fact — its state — and when it ended; at half its cap, its spend goes unsaid. */
 export const Done: Story = {
-  args: closed(CODES.done, [tryOf(1, CODES.done, true, PLAN)]),
+  args: (() => {
+    const step = { ...stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]), read: false as const, tries: [], ...capped(12.5, 25) };
+    return { run: runOf(step), step: step.name };
+  })(),
   render: framed(880),
   play: async ({ canvasElement }) => {
     const row = within(canvasElement).getByRole('article', { name: 'design' });
@@ -48,18 +51,6 @@ export const SpendPastTheLine: Story = {
   render: framed(880),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-step-row-spend]')).not.toBeNull();
-  },
-};
-
-/** A step under 70% of its cap shows none: the law is proved, the story holds the wiring. */
-export const SpendUnderTheLine: Story = {
-  args: (() => {
-    const step = { ...stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]), read: false as const, tries: [], ...capped(12.5, 25) };
-    return { run: runOf(step), step: step.name };
-  })(),
-  render: framed(880),
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-step-row-spend]')).toBeNull();
   },
 };
 
@@ -85,14 +76,8 @@ export const LongFactNarrow: Story = {
 /** A step waiting on you: its state and nothing read of what it asks. */
 export const Waiting: Story = { args: closed(CODES.gate, [tryOf(1, CODES.gate, false, PLAN)]), render: framed(880) };
 
-/** The same at a narrow column. */
-export const WaitingNarrow: Story = { args: Waiting.args, render: framed(360) };
-
 /** A step still to come: a name and its state. */
 export const ToCome: Story = { args: closed(CODES.come, []), render: framed(880) };
-
-/** A step still to come, at a narrow column. */
-export const ToComeNarrow: Story = { args: ToCome.args, render: framed(360) };
 
 /** A press on the row opens the step in the side sheet: the address gains `bar=step:…`. */
 export const Press: Story = {

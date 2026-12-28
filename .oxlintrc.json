@@ -13,8 +13,8 @@
   // Nothing here shapes them, so no rule reads them. tools/guards/test/comments.test.ts holds this list to .gitattributes: a file of
   // code marked there that no glob here skips is refused, and so is a glob that skips a file of ours.
   "ignorePatterns": [
-    "apps/web/src/components/ui/ds/**",
-    "apps/web/.claude/**",
+    "packages/ui/src/ds/**",
+    "packages/ui/.claude/**",
     "apps/web/src/routeTree.gen.ts",
     "apps/web/.storybook/public/**"
   ],

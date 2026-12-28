@@ -9,7 +9,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { CONTRAST_PAIRS, CONTRAST_THRESHOLD } from '../src/components/ui/ds/tokens/design-md.mjs';
+import { CONTRAST_PAIRS, CONTRAST_THRESHOLD } from '../src/ds/tokens/design-md.mjs';
 import { ratio, rgbOf } from 'test-kit/contrast';
 
 /** The theme the kit generates from `DESIGN.md`. */

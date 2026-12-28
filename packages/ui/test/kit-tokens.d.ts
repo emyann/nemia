@@ -1,5 +1,5 @@
 /**
- * What the kit's token module (`src/components/ui/ds/tokens/design-md.mjs`, vendored as shipped, with no types of its own) exports that
+ * What the kit's token module (`src/ds/tokens/design-md.mjs`, vendored as shipped, with no types of its own) exports that
  * the board's tests read: the pairs of an ink and its ground the kit checks for contrast, and the ratio it holds them to.
  */
 declare module '*/tokens/design-md.mjs' {

@@ -20,8 +20,5 @@
     "hooks": "@/hooks"
   },
   "menuColor": "default",
-  "menuAccent": "subtle",
-  "registries": {
-    "@ds": "https://french-tech-homies.github.io/design-system/r/{name}.json"
-  }
+  "menuAccent": "subtle"
 }

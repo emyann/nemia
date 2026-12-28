@@ -751,7 +751,11 @@ is where the template is read from, `TemplateSource`, checked whole on a write a
 `Invalid`, and a place taken is `Conflict`. Its default is rooted, as the Factory door's, though its files are outside the store: one
 pattern for every definition door. The template's lint is the verbs', never the door's: `nemia template export` and `pack` check the
 tree (`checkedTree`, pure, in `src/template/template.store.ts`) before they write it, and `unpack` writes what an archive holds. The
-factory controller reads a template through the door on every pass (`renderedAt`), and a factory's `template` is the model's
+factory controller reads a template through the door on every pass (`renderedAt`). What was made of the files read is kept beside the door,
+never in it (`TemplateReadings`, `src/template/readings.verb.ts`): each tree checked, each template assembled with its add-ons and each
+render, by all it was made from — each tree's digest first, so a changed byte or mode is another reading — the 32 of each read last, in
+memory alone and empty after a restart. The api gives one for an app, which the controller's passes and the requests share; a program given
+none makes each reading anew. And a factory's `template` is the model's
 `AppliedTemplate`, whose source names the `Template` it was applied from. A builtin template is named by its folder's name alone
 (`--template sdlc`, and a factory's file records the name): `templatePlace` resolves it to a folder of the templates workspace
 (`BuiltinTemplates`, found by path) before the door, which reads whole paths alone, and the orchestrator imports nothing of that
@@ -891,7 +895,7 @@ within the pass that judged it — read by the run object, its sub-resources and
 `src/summary/summary.verb.ts`, every memo brought up to the feed by `src/rest/rest.verb.ts`. The `runs open`
 and `runs finished` entries (`src/runlist/runlist.verb.ts`) answer through the same memo and keep nothing of their own. The api holds
 both for an app; `wf stats` and `wf get runs` keep none, and the api's tests read every answer from them afresh as well (`WF_VERIFY_REST`).
-The informer is a cache of a pure function, in memory only, which a restart rebuilds; the rows of a run's tries are derived rows of the keyspace, written by the pass as each try settles.
+The informer is a cache of a pure function, in memory only, which a restart rebuilds, and so is the api's memory of template readings (`TemplateReadings`, *The Template door*); the rows of a run's tries are derived rows of the keyspace, written by the pass as each try settles.
 
 ## The rules
 

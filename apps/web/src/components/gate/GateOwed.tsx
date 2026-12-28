@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Choice, ChoiceGroup, FilesFrame, RollingCount, OpenWide } from '@/components/look';
-import { Body, Button, Disclosure, DisclosurePanel, TextField } from '@/components/ui/ds';
+import { Body, Button, Disclosure, DisclosurePanel, TextField } from 'ui/ds';
 import { filesShown } from '@/lib/filesShown';
 import { answersStanding, draftOf, type FileAnswers, type FileDraft, fileNext, filesLeft, type OwedFiles, owedFiles } from '@/lib/gateOwed';
 import { useFileRead } from '@/lib/useFileRead';

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /** Label and value, one per row. A value that is not set reads as a dash. */
 export function Facts({ rows }: { rows: Array<[label: string, value: ReactNode]> }) {

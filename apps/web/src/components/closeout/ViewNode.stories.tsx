@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { page } from 'vitest/browser';
-import { Label } from '@/components/ui/ds';
+import { Label } from 'ui/ds';
 import type { View } from '@/lib/viewParts';
 import { contextOf } from '../../../.storybook/fixtures/viewContext';
 import { CHANGES, HANDED_BY } from '../../../.storybook/fixtures/handed';

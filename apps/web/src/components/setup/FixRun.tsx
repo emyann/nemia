@@ -1,7 +1,7 @@
 import { CircleAlert, CircleCheck, type LucideIcon } from 'lucide-react';
 import { JOB_PHASE_MEANS, type FixPhase } from 'objects';
 import { CutFrame, Pending, type FrameHue } from '@/components/look';
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 import { container, ringed } from '@/lib/meaning';
 import { codeIn, linkedParts } from '@/lib/setup';
 import { CopyText } from './CopyText';

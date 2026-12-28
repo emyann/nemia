@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { InboxEntry } from '@/lib/api/inbox';
 import { cardWord } from '@/lib/inbox';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { StartChain } from './CardActions';
 import { InboxCard } from './InboxCard';
 

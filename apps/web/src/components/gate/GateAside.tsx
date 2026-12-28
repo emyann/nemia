@@ -16,7 +16,7 @@ import { approvalBody, backOf, gateCounts, useHeldGate, type AnswersSoFar, type 
 import { GateRole } from './GateRole';
 import { GateSection } from './GateSection';
 import { GateWord } from './GateWord';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { RollingCount, ToChip, type ChipWay } from '@/components/look';
 
 /**

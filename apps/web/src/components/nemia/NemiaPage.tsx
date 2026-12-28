@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Skeleton, Tag, Title } from '@/components/ui/ds';
+import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Skeleton, Tag, Title } from 'ui/ds';
 import { nemiaFactQuery, nemiaMemoryQuery, nemiaQuery, type NemiaStatus } from '../../lib/api/nemia.ts';
 import { type Bridge } from '../../lib/api/bridge.ts';
 import { isTurnOnRole, NEMIA_STATE_WORDS, OUTDATED_WORDS, PRUNE_WORDS, roleLine, roleWord, spendWords } from '../../lib/nemia';

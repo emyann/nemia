@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { Column, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { Column, Table, TableBody, TableHeader } from 'ui/ds';
 import { runViewOf } from '@/lib/api/judged';
 import { waitingRun, type WaitState } from '../../../.storybook/fixtures/waits';
 import { nowColumnWidth, noteColumnWidth, Run } from './Run';

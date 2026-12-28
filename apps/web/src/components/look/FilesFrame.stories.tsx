@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Copy } from 'lucide-react';
 import { useState } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
-import { Body, IconButton } from '@/components/ui/ds';
+import { Body, IconButton } from 'ui/ds';
 import { compared, holds, lineOf } from '../../../.storybook/filesFrame';
 import { Markdown } from '../markdown/Markdown';
 import type { FrameFile } from './FileStrip';

@@ -4,7 +4,7 @@
  * is the step's own; nothing of it to say, it draws nothing.
  */
 import { FileChips } from '@/components/run/Artifacts';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { newsOf, sentenceOf, standOf } from '@/lib/stepNews';
 import { stepFilesOf, type StepPartModel } from '@/lib/stepPart';

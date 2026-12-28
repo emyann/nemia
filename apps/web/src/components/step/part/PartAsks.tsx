@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { AnswerRow, Continue } from '../../gate/Decide';
 import { Gate } from '../../gate/Gate';
 import { Markdown } from '../../markdown/Markdown';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /** What the step asks, as its part's model has it. */
 type Asks = Exclude<StepPartModel['asks'], 'none'>;

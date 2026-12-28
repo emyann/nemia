@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { OwedRow } from './OwedRow';
 
 /** The row of a gate's file with no preview: a chip that opens it, how the branch changed it, and what is said of it. */

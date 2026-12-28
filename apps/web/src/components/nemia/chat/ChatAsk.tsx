@@ -13,7 +13,7 @@
  */
 import { useState } from 'react';
 import { CheckIcon } from 'lucide-react';
-import { Body, Checkbox, Radio, RadioGroup } from '@/components/ui/ds';
+import { Body, Checkbox, Radio, RadioGroup } from 'ui/ds';
 import { CutBubble, CutTag, TEXT_LINK, Pending, PendingButton, Refusal } from '@/components/look';
 import { container } from '@/lib/meaning';
 import { askAnswered, askState, linksOf, type ChatAsk as Ask } from '@/lib/chatFollowing';

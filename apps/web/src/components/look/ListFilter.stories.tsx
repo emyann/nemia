@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, waitFor } from 'storybook/test';
 import { settled } from '../../../.storybook/play';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { ListFilter, NothingMatches } from './ListFilter';
 
 /** What the filter is over here. */

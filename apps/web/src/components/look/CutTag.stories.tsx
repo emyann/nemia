@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { Label, Tag } from '@/components/ui/ds';
+import { Label, Tag } from 'ui/ds';
 import { atRest, tabTo } from '../../../.storybook/play';
 import { CutTag } from './CutTag';
 import { TextLink } from './TextLink';

@@ -30,7 +30,7 @@ import {
   ReadTrouble,
 } from '@/components/look';
 import { Markdown } from '@/components/markdown/Markdown';
-import { Body, Label, Skeleton, Title } from '@/components/ui/ds';
+import { Body, Label, Skeleton, Title } from 'ui/ds';
 import { approveProposal, declineProposal, proposalKey, proposalQuery, proposalsKey, undoProposal } from '@/lib/api/proposals';
 import { readGone } from '@/lib/api/gone';
 import { messageToneOf, statusBoxOf } from '@/lib/proposalStatus';

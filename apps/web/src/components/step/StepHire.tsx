@@ -6,14 +6,14 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PendingButton, RouteLink } from '@/components/look';
-import { Select, SelectItem } from '@/components/ui/ds';
+import { Select, SelectItem } from 'ui/ds';
 import { fireAgent, hireAgent } from '../../lib/api/factories.ts';
 import { stepQuery, type PagePlace, type WorkflowStepPage } from '../../lib/api/workflows.ts';
 import { invalidateHires } from '../../lib/agentWrites';
 import { AgentLink } from '../agent/AgentParts';
 import { YoursFolder } from '../workflow/WorkflowParts';
 import { cn } from '@/lib/utils';
-import { focusRing } from '@/components/ui/ds/utils';
+import { focusRing } from 'ui/ds/utils';
 
 const LINK = cn('underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());
 

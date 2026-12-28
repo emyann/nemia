@@ -9,8 +9,8 @@ import type { CheckOutput as Printed, OutputStream } from 'objects';
 import { steps } from '@/lib/api/objects';
 import { PATH_POLL_MS } from '@/lib/lifecyclePath';
 import { Choice, ChoiceGroup, Reading, ReadingLines, Rereading, ReadTrouble } from '@/components/look';
-import { Body, Button, SearchBar } from '@/components/ui/ds';
-import { focusRing } from '@/components/ui/ds/utils';
+import { Body, Button, SearchBar } from 'ui/ds';
+import { focusRing } from 'ui/ds/utils';
 import { cn } from '@/lib/utils';
 
 /** How many lines a page of the reader holds. */

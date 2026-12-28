@@ -1,6 +1,6 @@
 import type { Template } from 'objects';
-import { Body, Cell, Column, Focusable, Label, Row, Table, TableBody, TableHeader, Tag, Tooltip, TooltipTrigger } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Cell, Column, Focusable, Label, Row, Table, TableBody, TableHeader, Tag, Tooltip, TooltipTrigger } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import type { Factory } from '@/lib/api/factories';
 import { NODE_WORDS } from '@/lib/words';
 import { type AppliedWorkflow, hireRows, stepsOf } from './model';

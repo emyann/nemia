@@ -1,7 +1,7 @@
 import type { WorkflowPageAddress } from '../../lib/api/address.ts';
 import { AgentLink } from '../agent/AgentParts';
 import { WorkflowLink } from '../workflow/WorkflowLink';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 
 /** The tag a try's run wears on Runs and on its own page: started from an agent's page, and not from a workflow. */
 function TryTag({ agent }: { agent: string }) {

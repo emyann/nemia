@@ -2,7 +2,7 @@ import type { StatsSteps } from 'objects';
 import type { ReactNode } from 'react';
 import { useAskNemia } from '@/components/frame/HerSheet';
 import { CutFrame, CutPress, Sticker } from '@/components/look';
-import { Body, Headline, Label, Title } from '@/components/ui/ds';
+import { Body, Headline, Label, Title } from 'ui/ds';
 import { durationWords } from '@/lib/duration';
 import { dollars } from '@/lib/money';
 import { memoryWord } from '@/lib/queued';

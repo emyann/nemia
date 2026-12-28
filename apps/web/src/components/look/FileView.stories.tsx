@@ -3,7 +3,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import type { ReactNode } from 'react';
 import type { FileKey } from '@/lib/fileKeys';
 import { settled } from '../../../.storybook/play';
-import { Body, Title } from '@/components/ui/ds';
+import { Body, Title } from 'ui/ds';
 import { Markdown } from '../markdown/Markdown';
 import { FileView } from './FileView';
 import { Glyph } from './Glyph';

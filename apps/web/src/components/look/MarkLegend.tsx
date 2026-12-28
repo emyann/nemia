@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Info, Repeat } from 'lucide-react';
-import { Body, IconButton, Popover, PopoverTrigger } from '@/components/ui/ds';
+import { Body, IconButton, Popover, PopoverTrigger } from 'ui/ds';
 import { Glyph } from './Glyph';
 import { MarkOutline } from './GraphMark';
 

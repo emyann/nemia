@@ -1,6 +1,6 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { CHOICE } from '@/lib/classes';
-import { Button, Disclosure, DisclosurePanel, DisclosureTrigger, Radio, RadioGroup, Select, SelectItem } from '@/components/ui/ds';
+import { Button, Disclosure, DisclosurePanel, DisclosureTrigger, Radio, RadioGroup, Select, SelectItem } from 'ui/ds';
 import type { AgentListing, AgentRoleKey } from '../../lib/api/agents.ts';
 import type { KeyForm } from '../../lib/api/builder.ts';
 import type { HarnessModels } from '../../lib/api/models.ts';

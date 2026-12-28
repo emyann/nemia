@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
 import { expect, waitFor } from 'storybook/test';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { CompareBars, RangeBar, RuleBar, Sparkline, SplitBar, type CompareRow, type SplitPart } from './Chart';
 
 /**

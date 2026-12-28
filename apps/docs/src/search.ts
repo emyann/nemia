@@ -1,6 +1,7 @@
 /**
- * The search dialog grows out of its button and shrinks back into it, as the board's dialogs do (`apps/web/DESIGN.md`, *Motion*). Opened by
- * the keyboard it fades. Closing is CSS (`styles/board.css`), towards the start kept here as `--search-from`. Every page runs this.
+ * The search dialog grows out of its button and shrinks back into it, as the board's dialogs do (`packages/ui/DESIGN.md`, *Motion*).
+ * Opened by the keyboard it fades. Closing is CSS (`styles/board.css`), towards the start kept here as `--search-from`. Every page runs
+ * this.
  */
 
 /** Where a box stands in the window. */

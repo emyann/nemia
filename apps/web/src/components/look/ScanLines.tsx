@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 
 /** The ink of what is read, thinned to `percent` of itself over nothing: the ground says no meaning, so it takes no hue. */
 const thin = (percent: number) => `color-mix(in srgb, var(--md-sys-color-on-surface) ${percent}%, transparent)`;

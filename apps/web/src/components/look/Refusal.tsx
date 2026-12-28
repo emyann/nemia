@@ -1,4 +1,4 @@
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /**
  * The api's refusal of an ask, beside what made it, verbatim: the package's sentence, or the api's own about the request. `not` says what

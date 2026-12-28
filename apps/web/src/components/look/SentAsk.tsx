@@ -4,7 +4,7 @@
  * moves but the wait's own glyph: the action was there, and it goes when the run picks the ask up.
  */
 import { Pending } from './Pending';
-import { Body, Tag } from '@/components/ui/ds';
+import { Body, Tag } from 'ui/ds';
 import type { Sent } from '@/lib/sent';
 import { PERSON } from '@/lib/words';
 

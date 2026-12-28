@@ -1,7 +1,7 @@
 import { useContext, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Collection, ComboBoxStateContext, Header, ListBox, ListBoxItem, ListBoxSection } from 'react-aria-components';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { cn } from '@/lib/utils';
 import { CHOICE } from './CutSelect';
 import { ProgressLine } from './ProgressLine';

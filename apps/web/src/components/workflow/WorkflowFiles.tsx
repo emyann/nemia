@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { NODE_KINDS } from 'objects';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import {
   FileTree,
   FileView,

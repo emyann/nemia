@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import type { ProposalPhase } from 'objects';
-import { Label } from '@/components/ui/ds';
+import { Label } from 'ui/ds';
 import { ink } from '@/lib/meaning';
 import { widensHue } from '@/lib/proposals';
 import { cn } from '@/lib/utils';

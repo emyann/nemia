@@ -21,8 +21,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { actorWords, auditAt, isOutsideEdit } from 'objects';
-import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label, Skeleton } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label, Skeleton } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import {
   CopyId,
   CutFrame,

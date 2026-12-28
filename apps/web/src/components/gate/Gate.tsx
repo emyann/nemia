@@ -47,7 +47,7 @@ import { asksOf, GateHeld, useHeldGate } from './GateHeld';
 import { GateOwed } from './GateOwed';
 import { GateRole } from './GateRole';
 import { GateSection } from './GateSection';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { Questions } from '@/components/catalog';
 import { Actor } from '@/components/look';
 

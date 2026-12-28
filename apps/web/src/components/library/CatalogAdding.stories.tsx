@@ -3,7 +3,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
-import { Body, SnackbarRegion } from '@/components/ui/ds';
+import { Body, SnackbarRegion } from 'ui/ds';
 import { factoriesQuery, factoryNamesQuery } from '@/lib/api/factories';
 import { FORGE_FACTORY } from '../../../.storybook/fixtures/addOns';
 import { upgradeHandler } from '../../../.storybook/fixtures/applied';

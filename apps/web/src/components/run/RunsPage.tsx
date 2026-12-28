@@ -10,7 +10,7 @@ import { openRows } from '@/lib/factory';
 import { trailOf } from '@/lib/finished';
 import { ink } from '@/lib/meaning';
 import { Moving, MovingGroup, Reading, ScanLines, SectionHead, useArrivals, useEmptied, FrameGrid } from '../look';
-import { Body, Button, Skeleton } from '../ui/ds';
+import { Body, Button, Skeleton } from 'ui/ds';
 import { judged } from '@/lib/api/judged';
 import { useBar } from '@/lib/useBar';
 import type { RunsAt } from '@/lib/routeLoads';

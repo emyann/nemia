@@ -12,8 +12,8 @@ import {
   Rereading,
   ReadTrouble,
 } from '@/components/look';
-import { Body, Cell, Column, Headline, Label, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Cell, Column, Headline, Label, Row, Skeleton, Table, TableBody, TableHeader } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { durationWords } from '@/lib/duration';
 import { statsSearch } from '@/lib/routeLoads';
 import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';

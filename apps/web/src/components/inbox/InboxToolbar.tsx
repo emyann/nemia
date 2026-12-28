@@ -1,5 +1,5 @@
 import { ArrowUpDown, LayoutGrid, List } from 'lucide-react';
-import { Chip, ChipGroup } from '@/components/ui/ds';
+import { Chip, ChipGroup } from 'ui/ds';
 import { CLOSED_PHASES, OPEN_PHASES, PHASE_WORDS, type InboxView } from '@/lib/inbox';
 import type { InboxPage } from '@/lib/api/inbox';
 import { Choice, ChoiceGroup, RollingCount } from '@/components/look';

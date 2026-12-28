@@ -3,7 +3,7 @@ import { workflowNameOf } from '../../lib/api/workflows.ts';
 import { type WorkflowPageAddress } from '../../lib/api/address.ts';
 import { placeOfAddress } from '../../lib/factories';
 import { workflowLink } from '../../lib/factoryAddress';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 const LABEL = 'text-on-surface-variant hover:text-on-surface';
 

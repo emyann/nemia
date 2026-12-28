@@ -26,7 +26,7 @@ import { RaiseRow } from './Raise';
 import { StepFixes } from './StepFixes';
 import { container, dotted, ringed } from '../../lib/meaning';
 import { OFFERS } from '../../lib/words';
-import { Body, Tag, TextField } from '@/components/ui/ds';
+import { Body, Tag, TextField } from 'ui/ds';
 import {
   DiffBar,
   DiffCount,

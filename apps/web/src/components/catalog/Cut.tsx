@@ -4,7 +4,7 @@
  * moves: a cut and its control are drawn at once.
  */
 import type { ReactNode } from 'react';
-import { Body, Pressable } from '@/components/ui/ds';
+import { Body, Pressable } from 'ui/ds';
 import { useCut } from '@/lib/useCut';
 
 /** The cut of a text, four lines, and of one item of a list, three; whole once the container has 48rem. */

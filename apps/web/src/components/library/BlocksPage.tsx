@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { CatalogItem, CatalogTrust } from 'objects';
 import { CutFrame, CutPress, Glyph, TextLink, type GlyphName, ListFilter, NothingMatches, TrustTag } from '@/components/look';
-import { Body, Button, Chip, ChipGroup, Tag } from '@/components/ui/ds';
+import { Body, Button, Chip, ChipGroup, Tag } from 'ui/ds';
 import { catalogsQuery } from '@/lib/api/catalogs';
 import { libraryQuery, type LibraryItem, type LibraryKind } from '@/lib/api/storeLibrary';
 import { definitionLink, workflowLink } from '@/lib/factoryAddress';

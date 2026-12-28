@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { Skeleton } from '@/components/ui/ds';
+import { Skeleton } from 'ui/ds';
 import { Reading, ReadingLines } from './Reading';
 import { ON_CARD } from './stories.fixture';
 

@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { FactorySkills } from '@/components/factory/FactorySkills';
 import { ReadTrouble } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
 import { ensured } from '@/lib/ensured';
 import { factorySkillTableQuery } from '@/lib/api/skills';

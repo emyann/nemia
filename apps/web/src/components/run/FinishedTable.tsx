@@ -1,4 +1,4 @@
-import { Body, Cell, Column, Focusable, Label, Row, Table, TableBody, TableHeader, TooltipTrigger } from '@/components/ui/ds';
+import { Body, Cell, Column, Focusable, Label, Row, Table, TableBody, TableHeader, TooltipTrigger } from 'ui/ds';
 import { useNavigate } from '@tanstack/react-router';
 import { FINISHED_SIZE, type FinishedPage } from '@/lib/api/runs';
 import { titleOf } from '@/lib/factory';
@@ -6,7 +6,7 @@ import { ink } from '@/lib/meaning';
 import { agoWords } from '@/lib/runWords';
 import { ENDED } from '@/lib/words';
 import { instantWhole } from '@/lib/instant';
-import { cn, focusRing } from '@/components/ui/ds/utils';
+import { cn, focusRing } from 'ui/ds/utils';
 import { CutFrame, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, HeldTooltip, Pager, RunClock, RunCost, RunMeta, TextLink } from '../look';
 
 /** A column's heading, in the look's small caps. */

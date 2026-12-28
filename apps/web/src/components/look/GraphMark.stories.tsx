@@ -5,7 +5,7 @@ import { expect } from 'storybook/test';
 import type { RunView } from '@/lib/api/judged';
 import { NODE_KINDS } from 'objects';
 import { atRest } from '../../../.storybook/play';
-import { cn, focusRing } from '@/components/ui/ds/utils';
+import { cn, focusRing } from 'ui/ds/utils';
 import type { MarkSize } from '../../../contracts/graph-mark.contract';
 import { GraphMark, pressStep, type GraphRun } from './GraphMark';
 import { CODES, ON_CARD } from './stories.fixture';

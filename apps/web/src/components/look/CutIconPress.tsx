@@ -1,4 +1,4 @@
-import type { IconComponent } from '@/components/ui/ds';
+import type { IconComponent } from 'ui/ds';
 import { cutRing, cutShape, type CutSize } from './cut';
 import { PendingButton } from './PendingButton';
 

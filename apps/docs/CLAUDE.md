@@ -48,7 +48,7 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
   A state machine is drawn with one arrow from a state to another, its transitions' labels stacked (`bundled`). One far wider than the
   column (`data-zoom`) is drawn whole and zoomed by the reader (`src/zoom.ts`). A long row of a flowchart is unreadable in the column:
   write it `TD`. Every diagram a package's docs hold is read by Pele in `test/mermaid.test.ts`, drawn on a page or not.
-- **The look is the board's** (`apps/web/DESIGN.md`): `src/theme.ts` reads the colours from `apps/web/theme/theme.css` at build, so no
+- **The look is the board's** (`packages/ui/DESIGN.md`): `src/theme.ts` reads the colours from `packages/ui/theme/theme.css` at build, so no
   colour is written here, and `src/styles/board.css` sets them on Starlight's variables with the board's faces, its cut frame and its
   ground. A role the stylesheet starts to read is added to `ROLES`, which `test/theme.test.ts` holds equal to what it reads.
 - **The board is shown by its own approved pictures** (`apps/web/test/approved/`), on the docs' pages and on the home page, so they follow

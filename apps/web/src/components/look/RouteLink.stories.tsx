@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { RouteLink } from './RouteLink';
 
 /** A link to a route in the ink of the text around it, which brings no underline of its own. */

@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
 import type { Card, CardList } from 'objects';
-import { SnackbarRegion } from '@/components/ui/ds';
+import { SnackbarRegion } from 'ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
 import { inboxPageQuery } from '@/lib/api/inbox';
 import { FACTORY, factoryView, seeded } from '../../../.storybook/fixtures/proposals';

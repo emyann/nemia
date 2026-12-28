@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { CutFrame, CutTag, MeaningTag, SectionHead, TextLink } from '@/components/look';
 import { judged, type RunView } from '@/lib/api/judged';
 import { openRows } from '@/lib/factory';

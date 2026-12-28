@@ -10,7 +10,7 @@ import { agentsQuery } from '@/lib/api/agents';
 import { stepAnchor } from '@/lib/asks';
 import { factNodeOf, factOf, rowNodesOf, rowsOf } from '@/lib/runOverview';
 import type { RunDetail } from '@/lib/runView';
-import { Body, Pressable } from '@/components/ui/ds';
+import { Body, Pressable } from 'ui/ds';
 import { StepRow } from './StepRow';
 
 /** A folded node, said by its name and what it did. */

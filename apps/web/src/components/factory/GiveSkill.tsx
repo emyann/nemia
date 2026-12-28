@@ -11,7 +11,7 @@
 import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Reading, ReadingLines, TextLink, PendingButton, ReadTrouble } from '@/components/look';
-import { Body, SideSheet, Tag, Title } from '@/components/ui/ds';
+import { Body, SideSheet, Tag, Title } from 'ui/ds';
 import { invalidateSkills } from '@/lib/agentWrites';
 import { proposalsKey } from '@/lib/api/proposals';
 import { definitionLink, workflowLink } from '@/lib/factoryAddress';

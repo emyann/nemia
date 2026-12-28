@@ -1,8 +1,8 @@
 import { createContext, useContext, type CSSProperties, type ReactNode } from 'react';
-import { Button, ButtonGroup } from '@/components/ui/ds';
-import { ButtonRecipeContext } from '@/components/ui/ds/components/Button';
-import { CheckIcon, type IconComponent } from '@/components/ui/ds/icons';
-import { cn } from '@/components/ui/ds/utils';
+import { Button, ButtonGroup } from 'ui/ds';
+import { ButtonRecipeContext } from 'ui/ds/components/Button';
+import { CheckIcon, type IconComponent } from 'ui/ds/icons';
+import { cn } from 'ui/ds/utils';
 import { choiceRecipe } from './choice.recipe.ts';
 import { cutShape } from './cut';
 

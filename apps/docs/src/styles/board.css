@@ -1,5 +1,5 @@
 /*
- * The board's look on Starlight (apps/web/DESIGN.md): a graphite ground under scan lines, ink for what is read and selected, yellow for
+ * The board's look on Starlight (packages/ui/DESIGN.md): a graphite ground under scan lines, ink for what is read and selected, yellow for
  * the one thing that is yours to do, square corners and the cut one, and the board's four faces. The colours are the board's own roles,
  * given each page by `src/theme.ts`; this file holds no colour of its own. The faces are served from the site itself.
  */

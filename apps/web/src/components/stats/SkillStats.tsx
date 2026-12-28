@@ -1,7 +1,7 @@
 import type { StatsSkills as SkillsRead } from 'objects';
 import { useAskNemia } from '@/components/frame/HerSheet';
 import { CutPress, Sticker } from '@/components/look';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { loadChangeOf, loadPercentOf } from '@/lib/skillLoad';
 import { RANGE_WORDS, statsSpanOf, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { useNow } from '@/lib/useNow';

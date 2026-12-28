@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { OutputDeclarer, StepOutputServed } from 'objects';
-import { Body, Title } from '@/components/ui/ds';
-import { focusRing } from '../ui/ds/utils';
+import { Body, Title } from 'ui/ds';
+import { focusRing } from 'ui/ds/utils';
 import { Glyph, RouteLink } from '@/components/look';
 import type { ListedStep } from '@/lib/api/workflows';
 import type { PagePlace } from '@/lib/api/workflows';

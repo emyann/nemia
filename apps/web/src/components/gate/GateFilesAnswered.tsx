@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { FilesFrame, Actor, OpenWide } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { filesShown } from '@/lib/filesShown';
 import { ANSWERED, type AnsweredFile } from '@/lib/gateAnswered';
 import { whenWords } from '@/lib/runWords';

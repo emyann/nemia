@@ -1,5 +1,5 @@
 /**
- * The board's ladder (`apps/web/CLAUDE.md`, *The ladder*): which rung a file of `src/components` stands on (`rungOf`), whether it owes
+ * The board's ladder (`apps/web/CLAUDE.md`, *The ladder*): which rung a component stands on (`rungOf`), whether it owes
  * a story beside it (`owesAStory`), and whether Storybook's sidebar shows a story (`shelfTags`), each proved by
  * `contracts/story-ladder.contract.ts`. `main.ts` wraps Storybook's indexers with `shelved`, so the sidebar shows the look's stories
  * alone and no story file says whether it is shown; `test/stories.ts` and `test/e2e/stories/changed.ts` ask what owes a story.
@@ -11,16 +11,20 @@ import type { OwesAStory, RungOf, ShelfTags } from '../contracts/story-ladder.co
 /** The board's components, from the workspace root. */
 const COMPONENTS = 'apps/web/src/components/';
 
+/** The design system kit, from the workspace root. */
+const KIT = 'packages/ui/src/ds/';
+
 /** The workspace root, from this file. */
 const ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
 
 /**
- * The rung `file` stands on: the kit, what is vendored beside it, the look, a feature, or none for what is no component.
+ * The rung `file` stands on: the kit, what is vendored in the board, the look, a feature, or none for what is no component.
  * @param file The path from the workspace root.
  */
 export const rungOf: RungOf = (file) => {
-  if (!file.startsWith(COMPONENTS) || !file.endsWith('.tsx') || file.endsWith('.stories.tsx')) return 'none';
-  if (file.startsWith(COMPONENTS + 'ui/ds/')) return 'kit';
+  if (!file.endsWith('.tsx') || file.endsWith('.stories.tsx')) return 'none';
+  if (file.startsWith(KIT)) return 'kit';
+  if (!file.startsWith(COMPONENTS)) return 'none';
   if (file.startsWith(COMPONENTS + 'ui/') || file.startsWith(COMPONENTS + 'ai-elements/')) return 'vendored';
   return file.startsWith(COMPONENTS + 'look/') ? 'look' : 'feature';
 };

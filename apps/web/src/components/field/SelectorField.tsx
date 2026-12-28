@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Body, Button } from '@/components/ui/ds';
+import { Body, Button } from 'ui/ds';
 import { CutTextField } from '@/components/look';
 import { checkSelector } from '@/lib/api/inbox';
 

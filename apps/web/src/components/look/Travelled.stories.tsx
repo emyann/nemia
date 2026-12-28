@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
-import { Body, Button, Title } from '@/components/ui/ds';
+import { Body, Button, Title } from 'ui/ds';
 import { CutFrame } from './CutFrame';
 import { PageFade } from './Moving';
 import { Travelled, travelFrom } from './Travelled';

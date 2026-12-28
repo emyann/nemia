@@ -1,8 +1,8 @@
 import { Link as AriaLink } from 'react-aria-components';
 import { newerOf, olderTrailOf, pageSaid, rowsSaid, trailSearch, type PageAt } from '@/lib/finished';
-import { cn, focusRing } from '@/components/ui/ds/utils';
+import { cn, focusRing } from 'ui/ds/utils';
 import { routeLink } from '../nav/routeLink';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 
 const PageLink = routeLink(AriaLink);
 

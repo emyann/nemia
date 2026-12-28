@@ -18,7 +18,7 @@ import { NewerRelease } from '@/components/frame/NewerRelease';
 import { SetupBanner } from '@/components/frame/SetupBanner';
 import { ViewerSheet } from '@/components/view/ViewerSheet';
 import { FloatingColumn, MotionRoot, PageFade, ProgressLine, FrameGrid, type PageSpan } from '@/components/look';
-import { SnackbarRegion } from '@/components/ui/ds';
+import { SnackbarRegion } from 'ui/ds';
 import { barSearch } from '@/lib/bar';
 import { pageWayOf } from '@/lib/motion';
 import { trySearch } from '@/lib/tryAddress';

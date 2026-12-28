@@ -1,7 +1,7 @@
 import { Check, Copy, type LucideIcon } from 'lucide-react';
-import { Body, Focusable, IconButton, TooltipTrigger } from '@/components/ui/ds';
+import { Body, Focusable, IconButton, TooltipTrigger } from 'ui/ds';
 import { HeldTooltip } from './HeldTooltip';
-import { cn, focusRing } from '@/components/ui/ds/utils';
+import { cn, focusRing } from 'ui/ds/utils';
 import { ink } from '@/lib/meaning';
 import { useCopy, type CopySaid } from '@/lib/useCopy';
 

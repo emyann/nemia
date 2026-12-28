@@ -1,6 +1,6 @@
 import type { WorkflowRow } from '../../lib/api/workflows.ts';
 import { unreadWorkflows, workflowKey } from '../../lib/inbox';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /**
  * The workflows a list leaves out, each by name with why it does not read; nothing when every one reads. Drawn as

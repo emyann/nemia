@@ -15,7 +15,7 @@
  */
 import { useRef, type ComponentProps } from 'react';
 import { Radio } from 'react-aria-components';
-import { RadioGroup } from '@/components/ui/ds';
+import { RadioGroup } from 'ui/ds';
 import { useWaitSaid, WORKING } from './pressOut';
 import { TILE, TileFace, Tiles, type TileLayout, type TileRank, type TileWords } from './StillTile';
 

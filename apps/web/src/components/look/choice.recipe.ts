@@ -3,9 +3,9 @@
  * (`DESIGN.md`, *Choices*). Its ground is a layer under its words, clipped to `--choice-shape`, which the part sets: a clip on the button
  * itself would cut its focus ring and its 48 px target. The state layer takes the same clip.
  */
-import { extendButtonRecipe } from '@/components/ui/ds/components/Button';
+import { extendButtonRecipe } from 'ui/ds/components/Button';
 
-declare module '@/components/ui/ds/components/Button' {
+declare module 'ui/ds/components/Button' {
   interface ButtonVariants {
     choice: true;
   }

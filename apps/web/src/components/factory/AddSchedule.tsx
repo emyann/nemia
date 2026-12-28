@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
 import { CutFrame, CutPress, CutSelect, CutTextArea, CutTextField, Refusal } from '@/components/look';
-import { Body, Button, IconButton, ModalDialog, Title } from '@/components/ui/ds';
+import { Body, Button, IconButton, ModalDialog, Title } from 'ui/ds';
 import { factoryTriggersQuery } from '@/lib/api/factories';
 import { schedules } from '@/lib/api/objects';
 import { REFUSAL_WORDS, scheduleAddRefusal } from '@/lib/automation';

@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import { troubleLine, troubleOf } from '@/lib/api/read';
 import { cn } from '@/lib/utils';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /**
  * The line a page says where reading `what` (as a person names it: `the agents`, `the run r-1`) failed with `error`, `then` after it:

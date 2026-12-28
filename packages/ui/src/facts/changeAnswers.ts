@@ -17,7 +17,8 @@ type Listed = ViewChanges | null | undefined;
  * @param key The change, by its key (`keyOf`).
  * @param word Yes, no, or null for nothing any more.
  */
-export const changeSaid: ChangeSaid = ({ declined, accepted }, key, word) => {
+export const changeSaid: ChangeSaid = (answers, key, word) => {
+  const { declined, accepted } = answers;
   const others = (keys: readonly string[]) => keys.filter((one) => one !== key);
   return {
     declined: word === 'no' ? [...others(declined), key] : others(declined),

@@ -115,9 +115,9 @@ export type ViewPlain = {
  * The context of a view that is only read, from plain state: nothing is answered, nothing opens, and nothing is lent.
  * @param plain How the view stands, and what it reads.
  */
-export const readContextOf = ({ state, data }: ViewPlain) =>
+export const readContextOf = (plain: ViewPlain) =>
   ({
-    state,
+    state: plain.state,
     may: { answer: false, tick: false },
     data: {
       try: 1,
@@ -133,7 +133,8 @@ export const readContextOf = ({ state, data }: ViewPlain) =>
       files: [],
       owed: null,
       answered: [],
-      ...(Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)) as ViewPlain['data'] & Partial<ViewData>),
+      ...(Object.fromEntries(Object.entries(plain.data).filter(([, value]) => value !== undefined)) as ViewPlain['data'] &
+        Partial<ViewData>),
     } as ViewData,
     does: { answer: null, amounts: null, changes: null, files: null, readAll: null, opens: null },
     lends: { Linked: null, FileText: null, Ticking: null },

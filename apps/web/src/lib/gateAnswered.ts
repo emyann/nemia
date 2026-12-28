@@ -21,7 +21,7 @@ export const lastOfEach: LastOfEach = (paths) => paths.flatMap((path, i) => (pat
  * no, its own or those given for the whole.
  * @param answers The answers of the try, oldest first.
  */
-export function answeredFiles(answers: readonly Frozen<FilesAnswered>[]) {
+function answeredFiles(answers: readonly Frozen<FilesAnswered>[]) {
   const all = answers.flatMap(({ items, at, actor, message }) => items.map((item) => ({ item, at, actor, message })));
   return lastOfEach(all.map(({ item }) => item.path)).flatMap((place) =>
     all.slice(place, place + 1).flatMap(({ item, at, actor, message }) => {

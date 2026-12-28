@@ -5,7 +5,7 @@ import { useRunNamespace } from './runNamespace';
 import { runsMoved } from './runWrites';
 
 /** The thing to do a tick is of: its run, its step, the try the step is on, and its name among the step's asks. */
-export type Ticked = { run: string; step: string; try: number; ask: string };
+type Ticked = { run: string; step: string; try: number; ask: string };
 
 /**
  * A thing to do said done, or open again, through the api (`tickAsk`), apart from the approval. It is on its way until the run is read

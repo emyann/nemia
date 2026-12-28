@@ -98,7 +98,7 @@ const UNSAID: ChangeAnswers = { declined: [], accepted: [] };
  * A gate as it is held: its run and step at their current try, what is answered, the same as a view of the step takes it with what writes
  * it (`lib/heldAnswers.ts`), and what is sent.
  */
-export type HeldGate = {
+type HeldGate = {
   run: RunDetail;
   step: StepView;
   so: AnswersSoFar;

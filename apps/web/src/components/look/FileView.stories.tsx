@@ -7,7 +7,7 @@ import { Body, Title } from 'ui/ds';
 import { Markdown } from '../markdown/Markdown';
 import { FileView } from './FileView';
 import { Glyph } from './Glyph';
-import { MarkOutline } from './GraphMark';
+import { MarkOutline } from './NodeShape';
 
 /**
  * The board's one file reader: a header with Read and Source, the keys a file sets in a table, each value drawn by its type, then the

@@ -60,10 +60,11 @@ describe('sidebarRunsOf: what each run of the store-wide read counts as', () => 
       ],
     );
   });
-  test('a step working or checked is a session at work; one that asks a person is not', () => {
+  test('a step working or checked is a session at work; one that asks a person, or whose check waits on a condition, is not', () => {
     assert.equal(rowOf([moving('a', 'running (working)')])[1]?.working, true);
     assert.equal(rowOf([moving('a', 'checking')])[1]?.working, true);
     assert.equal(rowOf([moving('a', 'awaiting approval')])[1]?.working, false);
+    assert.equal(rowOf([moving('a', 'checking, on a condition')])[1]?.working, false);
     assert.equal(rowOf([])[0]?.working, false, 'a run that only waits at its gate');
   });
   test('REFUSED: a run called off is not at work, nor one the list could not judge', () => {

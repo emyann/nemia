@@ -27,7 +27,7 @@ const edgesOf = (goneRound: boolean, declaredToo: boolean) => {
   return edges;
 };
 
-const MARKS = ['done', 'alive', 'yours', 'failure', 'rest', 'waits', 'todo', 'off'] as const;
+const MARKS = ['done', 'alive', 'half', 'yours', 'failure', 'rest', 'waits', 'todo', 'off'] as const;
 const marksOf = (all: (typeof MARKS)[number], some: (typeof MARKS)[number]) => {
   const marks: NodeMark[] = NAMES.map((name, i) => ({ name, mark: i % 2 === 0 ? all : some }));
   return marks;

@@ -26,6 +26,11 @@
       "type": "RunChanged"
     },
     {
+      "term": "Checking on",
+      "meaning": "what a step whose reason is `Checking` is on, over all its checks, as its step says it (`RunStepStatus.checking`): `command` while a check's command runs on this machine, `start` while none runs and one has yet to start, `condition` once all that is left is a condition another writes. Worked out from where each check stands, never from a name, by `checkingOn` (`packages/agent-orchestrator/src/check/checking-on.ts`), proved by `packages/agent-orchestrator/contracts/checking-on.contract.ts`.",
+      "type": "CheckingOn"
+    },
+    {
       "term": "Queued for",
       "meaning": "why a task filed to start has not, as the engine last judged it: the machine's memory (its need, the room left to it and the memory kept for a person's turn), a slot (its pool at its ceiling), or the server paused; served on a step, naming its session or its check, and, for memory or a slot alone since no pause holds it, on an upgrade (`QueuedFor`, `packages/objects/src/run.ts`).",
       "type": "QueuedFor"

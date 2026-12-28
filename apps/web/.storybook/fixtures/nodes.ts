@@ -81,5 +81,5 @@ export type ConditionName = keyof typeof CONDITIONS;
 export const conditionsTold = (names: readonly ConditionName[]) => {
   const step = stepOf(CODES.checking, [tryOf(1, CODES.checking, false, null)]);
   const checks = names.map((name) => conditionCheck(name, CONDITIONS[name][0], CONDITIONS[name][1]));
-  return { step: 'publish', conditions: conditionsShownOf({ ...step, name: 'publish', spec: { waitsFor: [...names] } as never, checks }) };
+  return { step: 'publish', conditions: conditionsShownOf({ ...step, checking: 'condition', name: 'publish', spec: { waitsFor: [...names] } as never, checks }) };
 };

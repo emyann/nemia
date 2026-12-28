@@ -275,6 +275,15 @@ export const QUEUED_TASKS = ['session', 'check'] as const;
 /** One of `QUEUED_TASKS`. */
 export type QueuedTask = (typeof QUEUED_TASKS)[number];
 
+/**
+ * What a step under its checks is on: a check's command that runs on this machine, a command of a check that has yet to start, or a
+ * condition another writes.
+ */
+export const CHECKING_ON = ['command', 'start', 'condition'] as const;
+
+/** One of `CHECKING_ON`. */
+export type CheckingOn = (typeof CHECKING_ON)[number];
+
 /** How a raise of a step's cap is asked for: with a try, or with a round. */
 export const RAISE_BY = ['retry', 'round'] as const;
 

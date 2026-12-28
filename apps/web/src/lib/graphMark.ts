@@ -215,7 +215,7 @@ export const markLine: MarkLineOf = (line) => {
   if (line.untaken) return { dashed: true, ink: 'ahead', faded: true };
   const walked =
     line.from === 'done' &&
-    (line.to === 'done' || line.to === 'alive' || line.to === 'yours' || line.to === 'failure' || line.to === 'rest');
+    (line.to === 'done' || line.to === 'alive' || line.to === 'half' || line.to === 'yours' || line.to === 'failure' || line.to === 'rest');
   if (walked) return { dashed: false, ink: 'gone', faded: false };
   return { dashed: line.kind === 'route', ink: 'ahead', faded: false };
 };

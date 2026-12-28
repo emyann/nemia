@@ -197,7 +197,7 @@ const garbled = {
 /** The implement step at work, holding nearly all the memory it may. */
 const heavy = {
   ...remembered(working),
-  inUse: { at: NOW.toISOString(), memoryBytes: 3.8 * 2 ** 30, cpuSeconds: null },
+  inUse: { at: NOW.toISOString(), memoryBytes: 3.8 * 2 ** 30, cpuSeconds: null, tasks: [working.taskId] },
 } as unknown as StepView;
 
 /** The design step, its gate passed with a note. */
@@ -300,7 +300,7 @@ const passedOn = (at: 1 | 2) => {
 /** The design step signed off, whose check waits on a condition. */
 const judged = (() => {
   const check = conditionCheck('ci', 'Unknown', { reason: 'Running', message: 'The tests are still at work.' });
-  return { ...stepOf(CODES.checking, [tryOf(1, CODES.checking, true, null)]), checks: [check], check } satisfies StepView;
+  return { ...stepOf(CODES.checking, [tryOf(1, CODES.checking, true, null)]), checking: 'condition', checks: [check], check } satisfies StepView;
 })();
 
 /** The step's page in each place a step stands: the run, and the step whose page it is. */

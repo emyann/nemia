@@ -27,7 +27,7 @@ import type { Assessment } from '../tick/assess.ts';
 import type { RunRead } from '../tick/told.verb.ts';
 import type { Decision, Merged } from '../decide/decide.ts';
 import { inFlight } from '../cap/cap.ts';
-import { type Assignee, isRepositoryRun, type Run } from '../record/record.ts';
+import { type Assignee, checkTasksOf, isRepositoryRun, type Run } from '../record/record.ts';
 import { assigneeStanding, assigneeWord, type AssigneeStanding } from '../assignee/assignee.ts';
 import { asksOfAPerson, RUN_PHASE_IN_PLAY } from '../phase/phase.ts';
 import { waitingSinceOf } from '../timeline/index.ts';
@@ -751,8 +751,8 @@ export function needsOf(run: Run, name: string, views: Views, judged: Pick<Judge
 }
 
 /**
- * Why a step's current task waits to start, as the engine last judged it: its session's wait, else its check's (`queuedForOf`), with
- * which; null where neither waits.
+ * Why a step's current task waits to start, as the engine last judged it: its session's wait, else that of the first
+ * of its checks that waits (`queuedForOf`), with which; null where none waits.
  * @param run The run the step is of.
  * @param name The step's name.
  * @param views The engine's views of the tasks the request read.
@@ -762,6 +762,6 @@ const queuedOf = (run: Run, name: string, views: Views) => {
   const of = (taskId: string | null | undefined) => queuedForOf(taskId ? views.get(taskId)?.waits : undefined);
   const session = of(rec?.taskId);
   if (session) return { task: 'session', wait: session } satisfies StepNeeds['queuedFor'];
-  const check = of(rec?.check?.taskId);
+  const check = (rec?.check ? checkTasksOf(rec.check) : []).map(([, taskId]) => of(taskId)).find((wait) => wait !== null);
   return check ? ({ task: 'check', wait: check } satisfies StepNeeds['queuedFor']) : null;
 };

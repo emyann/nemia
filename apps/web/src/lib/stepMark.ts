@@ -17,6 +17,7 @@ const NOT_STARTED: ReadonlySet<StepState> = new Set(['waiting', 'waiting-for-slo
 const MARK: Record<Exclude<StepState, 'waiting' | 'waiting-for-slot' | 'held'>, StepMark> = {
   working: 'alive',
   checking: 'alive',
+  'waiting-on-condition': 'half',
   'asks-in-session': 'yours',
   blocked: 'yours',
   'awaiting-approval': 'yours',
@@ -40,7 +41,8 @@ const MARK: Record<Exclude<StepState, 'waiting' | 'waiting-for-slot' | 'held'>, 
 };
 
 /**
- * A step's mark on the graph: alive at work or checked, yours where it waits on a person, failure, done, off where its route passed it
+ * A step's mark on the graph: alive while a session or a check's command of it runs here, half filled while its check waits on a
+ * condition, yours where it waits on a person, failure, done, off where its route passed it
  * by or where it is a node whose list was empty or whose cards it left, at rest paused, its answer sent, called off or unknown; and a
  * step not started —
  * held among them — by its corners where it waits on something now, else hollow.

@@ -15,8 +15,8 @@ import { StepGlance } from './StepGlance';
 /** The run a rail belongs to, as its row on the list gives it. */
 type RailRun = Pick<RunView, 'id' | 'cancelledAt' | 'holding' | 'steps'>;
 
-/** A node of the graph as the graph hands it: its step's name, state and wait. */
-type RailStep = { name: string; state: StepState; on: WaitOn | null };
+/** A node of the graph as the graph hands it: its step's name, state, wait and awaited condition. */
+type RailStep = { name: string; state: StepState; on: WaitOn | null; awaits: string | null };
 
 /** A node's button, the kit's pressable: the whole of its holder on the graph, 24 pixels square on a row, its mark drawn in its middle. */
 const BAR_BUTTON = 'grid size-full place-items-center';
@@ -39,7 +39,7 @@ function Glanced({ run, step, asOf }: { run: RailRun; step: string; asOf: Date }
 function Bar({ run, step, asOf, children }: { run: RailRun; step: RailStep; asOf: Date; children: ReactNode }) {
   const bar = useBar();
   const sent = run.steps.find((one) => one.name === step.name)?.sent;
-  const said = barSaid(step.name, step.state, step.on, run.holding != null, sent);
+  const said = barSaid(step, run.holding != null, sent);
   return (
     <TooltipTrigger delay={300}>
       <Pressable

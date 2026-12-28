@@ -8,6 +8,7 @@
  * It reads where each check stands and which of the two kinds it is, never its name, nor a condition's or its writer's words.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
+import type { CheckingOn } from 'objects';
 
 /**
  * Where a check of the step's current try stands: its turn has not come, an earlier check it runs after not having passed (`later`); its
@@ -18,12 +19,6 @@ export type CheckStands = 'later' | 'due' | 'queued' | 'running' | 'settled';
 
 /** A check of the step as this choice reads it: whether it runs a command or waits on a condition, and where it stands. */
 export type CheckingCheck = { readonly on: 'command' | 'condition'; readonly stands: CheckStands };
-
-/**
- * What the step's checking is on: a command that runs here (`command`), a command that has yet to start (`start`), or a condition another
- * writes (`condition`). The closed words `objects` serves (`CHECKING_ON`), which the orchestrator's return is held to.
- */
-export type CheckingOn = 'command' | 'start' | 'condition';
 
 /** A check's command runs on this machine now. */
 const runs = (c: CheckingCheck) => c.on === 'command' && c.stands === 'running';

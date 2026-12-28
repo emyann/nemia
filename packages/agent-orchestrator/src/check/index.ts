@@ -43,5 +43,6 @@ export {
   type CheckFailurePolicy,
 } from './check-policy.ts';
 export { checksDue, checksPhase, checkStandings, currentCheckTask, decidingCheckTask, stepChecksDue } from './checks-due.ts';
+export { checkingOf } from './checking-on.ts';
 export { checksOf, checksWritten, waitChecksOf } from './checks-plan.ts';
 export { checkRemedies, remedyPressable } from './check-remedies.ts';

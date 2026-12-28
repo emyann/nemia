@@ -62,6 +62,7 @@ import {
   STEP_REASONS,
   STEP_STATUSES,
   WAIT_ON,
+  CHECKING_ON,
   QUEUED_TASKS,
 } from './words.ts';
 import { runCodesLegal, stepCodesLegal, tryCodesLegal, type RunCodes, type StepCodes, type TryCodes } from './codes.ts';
@@ -438,6 +439,12 @@ export const RunStepStatus = Schema.Struct({
     description:
       "Why the step's current task, its session or else its check, waits to start, as the engine last judged it; null where none waits.",
   }),
+  checking: Schema.optionalKey(
+    Schema.Literals(CHECKING_ON).annotate({
+      description:
+        "What a step whose reason is Checking is on, over all its checks: command while a check's command runs on this machine, start while none runs and one has yet to start, condition once all that is left is a condition another writes; absent for any other step.",
+    }),
+  ),
   lastLine: NullString.annotate({
     description:
       "What the step's session said last, on a run read alone, or, for a command step whose try exited non-zero, its exit and the last line it printed; null where nothing was read.",

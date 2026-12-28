@@ -870,8 +870,8 @@ Three things it is honest about. It is **not a valid Agent Card**: A2A marks `su
 interface is a transport and a URL, and there is no URL — nothing here answers A2A, there is no `/.well-known/agent-card.json`,
 and a card is left where a reader would have to be told it is only a description. That is why the last line goes to
 stderr, where a pipe does not carry it. `capabilities` in A2A is protocol features — streaming, push notifications,
-extensions — not reach, so all three are `false` and mean it. And `version` is the agent's revision in the definition index, not a semantic version: it moves when the agent's file, its result schema
-or one of its skills does, which is what the board needs it for.
+extensions — not reach, so all three are `false` and mean it. And `version` is the agent's revision in the definition index, not a semantic version: it moves when the agent's file, its result schema,
+a view of it or one of its skills does, which is what the board needs it for.
 
 `output:`, the result schema a step's closeout is held to, maps to no A2A field. A2A's nearest is a skill's
 `outputModes`, which names media types, not a schema; `output:` stays a key of its own.
@@ -1434,6 +1434,12 @@ element gives its `type`, `props` and `children` and no other key, and a prop is
 output, frozen with the step as `output.view`, and served with its `source`: `authored`, or `default` where the step wrote none. A served node names its
 field and repeats none of its value: each prop a field fills is served as its `$state` binding, a JSON Pointer into the same closeout's `output`, which
 whoever draws the node reads (`partPropsOf`, objects).
+
+An agent's two views are written as its schema is: each a file and its text on the Agent's spec, `spec.view` and `spec.gateView` beside `spec.output`
+(`agents/beside/beside.ts`), by every door that writes an agent. The write, and its dry run, check both against the schema the agent then has
+(`viewsJudged`), so a view that would be refused at a start is refused there, and so is a schema that breaks a view already written. An
+agent's view reads its agent's own fields: one that places a field only a step adds is refused, and is written on that step. An agent on disk is
+read unchecked, as before.
 
 A list of objects is drawn by `Items`: the list, and the item picked read whole. Its `name` and `tag` are the keys that name and tag an item, which
 Nemia picks from the items' schema alone (`itemKeysOf`, objects): the first text it declares, with a number declared right after it, and the first
@@ -5615,6 +5621,7 @@ holding a concurrency slot forever.
 | `src/check/check.ts` | the check — pure: the command the run files on the command harness, the verdict, the contract |
 | `src/workspace/workspace.ts` | what a worktree is given — pure: the `node_modules` plan, `.worktreeinclude`, and the line a step is told; where a step works and what a folder step is given (`workspacePlan`, `givenPlan`), where a step finds the run's inputs copied into its workspace, a folder or a worktree (`inputsGiven`), and which finished steps hand their work off on a pass (`handOffDue`) |
 | `src/record/record.store.ts` | the run store under `WF_ROOT`: a run's id (`runId`), its record read and written (`runRecord`, `listRuns`), the files a person owns beside it — a cancellation, a pruning, each ask, approval and acceptance — and where a check's stderr, a step's artifacts and a run's inputs are kept |
+| `src/agents/beside/beside.ts` | the files written beside an agent's, its result schema and its two views — pure: each by its key (`BESIDE`), read off an agent (`besideOf`), and the views checked against the schema the agent has (`viewsJudged`) |
 | `src/agents/agents.store.ts` | a run's agent files: where a step's rendered agent is kept in the frozen store (`agentFilesAt`), the render at `wf start` (`agentFilesOf`), and what the board's Agents page writes: an agent and its files (`writeAgent`, `removeAgent`, refused as `NotFound`, `Conflict` — with the steps that still name the agent as `details.users` — or `Invalid`), and the agents it lists (`agentPlaces`, `listAgents`, `findAgent`) |
 | `src/agents/read.store.ts` | the agents read: every agent a workflow's steps may name, in its own folder and its places (`agentsFor`), the agents of one folder (`loadAgents`) and an agent's version (`agentVersion`), with a person's custom instructions for each (`customInstructionsFile`, `readCustomInstructions`); one level above the bottom of the store's tree, on the skills read alone |
 | `src/daemon/daemon.store.ts` | `tick.json` (the two ceilings, `ceilings` and `lastCeilings`), `tick-stats.json` (what the last pass cost, `recordPassCost` and `lastPassCost`), `tick-recent.json` (the recent passes, `recordRecentPass` and `recentPasses`) and `daemon.json` read, judged by `src/daemon/daemon.ts`, and written: the store taken, held, beaten and let go (`takeStore`, `beat`, `releaseStore`), each stamp with its monotonic reading (`instantNow`) |

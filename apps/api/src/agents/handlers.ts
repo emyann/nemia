@@ -181,7 +181,7 @@ const agentObject = (home: string, namespace: string | undefined, origin: Origin
       harnessPrompt: a.harnessPrompt,
       mcp: a.mcp,
       overridable: a.overridable,
-      output: a.schema,
+      ...a.beside,
       instructions: a.body,
     },
     status: {
@@ -243,9 +243,8 @@ async function agentGot(s: Served, namespace: string, name: string, asked: Origi
 async function savePreviewed(s: Served, namespace: string, object: ProposedObject, version: string) {
   const { name } = object.metadata;
   const would = await s.inRequest(agentWouldBe({ home: s.home }, namespace, object));
-  const { output: schema } = object.spec as AgentSpec;
   const reading = await s.inRequest(
-    agentPreviewed(would.dir, name, { agent: would.agent, text: would.text, schema, version }, { repo: s.repo, home: s.home }),
+    agentPreviewed(would.dir, name, { agent: would.agent, text: would.text, version }, { repo: s.repo, home: s.home }),
   );
   const listing = await s.inRequest(listingOf(reading, repoLayer(s), s.home, s.factory?.tree));
   const served = servedNamed(await treeAgentsHeld(s, 'factory'), name, 'factory', listPath(namespace), 'Agent');
@@ -309,11 +308,15 @@ async function libraryAt(s: Served, name: string, asked?: Origin) {
   return one satisfies Agent as Agent;
 }
 
-/** A write's spec as the draft the package writes: `instructions` its body, `output` its schema. */
-const draftBodyOf = ({ output, instructions, ...lines }: AgentSpec) => ({
+/** A write's spec as the draft the package writes: `instructions` its body, its schema and views the files beside it. */
+const draftBodyOf = ({ output, view, gateView, instructions, ...lines }: AgentSpec) => ({
   ...lines,
   ...(instructions !== undefined && { body: instructions }),
-  ...(output !== undefined && { schema: output }),
+  beside: {
+    ...(output !== undefined && { output }),
+    ...(view !== undefined && { view }),
+    ...(gateView !== undefined && { gateView }),
+  },
 });
 
 /** `name` as an agent's, or `Invalid` in the package's words. */
@@ -406,15 +409,15 @@ const READ_ROUTE = 'POST /api/agents/read';
 
 /**
  * An agent's files read into its spec, as a GET of the same files written to yours answers it, writing nothing: the first file the
- * agent's, read by the package's reader (`agentDraftOf`), named `name`, else by its file without `.md`; the schema its `output:` names
- * read from the files sent beside it. Refused `Invalid`, naming the file, for a file that does not read and for a schema named and not
- * sent.
+ * agent's, read by the package's reader (`agentDraftOf`), named `name`, else by its file without `.md`; the schema and views its
+ * `output:`, `view:` and `gateView:` name read from the files sent beside it. Refused `Invalid`, naming the file, for a file that does not
+ * read and for one named and not sent.
  */
 function agentReadOf({ name, files }: DefinitionFiles) {
   const [file, ...beside] = files;
   if (file === undefined)
     throw new Invalid({
-      message: `${READ_ROUTE} reads an agent's file: send it first in \`files\`, then the schema its output: names.`,
+      message: `${READ_ROUTE} reads an agent's file: send it first in \`files\`, then the files its output:, view: and gateView: name.`,
       details: { causes: [{ reason: 'FieldValueRequired', field: 'payload.files' }] },
     });
   const agent = name ?? path.basename(file.path, '.md');
@@ -435,18 +438,22 @@ function agentReadOf({ name, files }: DefinitionFiles) {
       details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: 'payload.files' }] },
     });
   }
-  const named = draft.keys.output ?? null;
-  const text = named === null ? undefined : sent(named);
-  if (named !== null && text === undefined)
-    throw new Invalid({
-      message: `${READ_ROUTE}: ${file.path} names ${named} as its output:, which was not sent: send ${named} beside it in \`files\`.`,
-      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueNotFound', field: 'payload.files' }] },
-    });
+  const besideAt = (key: 'output' | 'view' | 'gateView') => {
+    const named = draft.keys[key] ?? null;
+    if (named === null) return null;
+    const text = sent(named);
+    if (text === undefined)
+      throw new Invalid({
+        message: `${READ_ROUTE}: ${file.path} names ${named} as its ${key}:, which was not sent: send ${named} beside it in \`files\`.`,
+        details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueNotFound', field: 'payload.files' }] },
+      });
+    return { file: named, text };
+  };
   const { role, description, keys, skills, harnessPrompt, mcp, overridable, body } = draft;
-  const output = named === null || text === undefined ? null : { file: named, text };
+  const named = { output: besideAt('output'), view: besideAt('view'), gateView: besideAt('gateView') };
   return {
     metadata: { name: agent },
-    spec: { role, description, keys, skills, harnessPrompt, mcp, overridable, output, instructions: body },
+    spec: { role, description, keys, skills, harnessPrompt, mcp, overridable, ...named, instructions: body },
   };
 }
 
@@ -456,21 +463,10 @@ function agentReadOf({ name, files }: DefinitionFiles) {
  * @param s The request's services.
  * @param name The agent's name once written.
  * @param wrote What the dry write answered.
- * @param schema The result schema the write sent, or null.
  */
-async function libraryPreviewed(
-  s: Served,
-  name: string,
-  wrote: Awaited<ReturnType<typeof saved>>,
-  schema: { file: string; text: string } | null,
-) {
+async function libraryPreviewed(s: Served, name: string, wrote: Awaited<ReturnType<typeof saved>>) {
   const reading = await s.inRequest(
-    agentPreviewed(
-      wrote.dir,
-      name,
-      { agent: wrote.agent, text: wrote.text, schema, version: wrote.version },
-      { repo: s.repo, home: s.home },
-    ),
+    agentPreviewed(wrote.dir, name, { agent: wrote.agent, text: wrote.text, version: wrote.version }, { repo: s.repo, home: s.home }),
   );
   const listing = await s.inRequest(listingOf(reading, repoLayer(s), s.home));
   const fills = await fillsIn(s);
@@ -492,14 +488,14 @@ async function libraryReplaced(s: Served, name: string, payload: AgentWrite, dry
     writeGoes({ kind: 'Agent', name }, 'library', 'create', there);
     const made = agentDraftOf(draftBodyOf(payload.spec), named(route, name));
     const wrote = await saved(s, { ...made, dryRun });
-    return dryRun ? libraryPreviewed(s, name, wrote, made.schema) : libraryAt(s, name, 'user');
+    return dryRun ? libraryPreviewed(s, name, wrote) : libraryAt(s, name, 'user');
   }
   writeGoes({ kind: 'Agent', name }, 'library', 'replace', there);
   const version = versioned(route, payload.metadata.resourceVersion);
   const to = payload.metadata.name === undefined ? name : named(route, payload.metadata.name);
   const given = agentDraftOf(draftBodyOf(payload.spec), to);
   const wrote = await saved(s, { ...given, version, name, dryRun });
-  return dryRun ? libraryPreviewed(s, to, wrote, given.schema) : libraryAt(s, to, 'user');
+  return dryRun ? libraryPreviewed(s, to, wrote) : libraryAt(s, to, 'user');
 }
 
 /** The library's agent `name` removed at the `resourceVersion` the query says it was read at, read back as it was. */

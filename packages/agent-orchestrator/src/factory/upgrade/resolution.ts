@@ -27,19 +27,16 @@ export const WIRING_FILE = 'factory.json';
 /** The key of the wiring that holds the hires, each `<workflow>/<step>` under it. */
 const HIRES = 'hires.';
 
+/** The endings of the files of an agent, which its proposal carries: its own, its result schema's and its two views'. */
+const AGENT_ENDINGS: readonly string[] = ['.md', '.schema.json', '.view.json', '.gate-view.json'];
+
 /**
- * The agent whose file `file`, directly in the agents' folder, is: `<agent>.md` or `<agent>.schema.json`; none for another, its view
- * and its gate's (`<agent>.view.json`, `<agent>.gate-view.json`) among them: an Agent's proposal carries its schema and no view, so a
- * proposal could not hold what a person chose for a view, and taking the agent from the tree would drop that choice. The person's
- * choice resolves it, and the merged tree, checked whole before it is written, refuses an agent whose `view:` line and view do not fit.
+ * The agent whose file `file`, directly in the agents' folder, is: `<agent>.md`, `<agent>.schema.json`, `<agent>.view.json` or
+ * `<agent>.gate-view.json`; none for another.
  */
 const agentOfFile = (file: string) => {
-  const name = file.endsWith('.schema.json')
-    ? file.slice(0, -'.schema.json'.length)
-    : file.endsWith('.md')
-      ? file.slice(0, -'.md'.length)
-      : '';
-  return name.length > 0 ? name : null;
+  const end = AGENT_ENDINGS.find((one) => file.endsWith(one));
+  return end !== undefined && file.length > end.length ? file.slice(0, -end.length) : null;
 };
 
 /** The hire a key of the wiring names, `<workflow>.<step>` for `hires.<workflow>/<step>`; none for another key. */
@@ -52,10 +49,10 @@ const hireOfKey = (key: string | null) => {
 
 /**
  * The object whose proposal resolves a conflict, by its path's segments, the key after its `#` (null where it has none), whether every
- * side of its file is text, and the factory's name: a file directly in a workflow's folder by that Workflow; an agent's file or its
- * result schema by that Agent; a file of a skill's folder at any depth by that Skill; a step's hire of the wiring by that Hire; the rules
- * and the instruction by the Factory. Null, the person's choice, for a file that is not text, a carried file, the wiring's other keys or
- * the wiring whole, a file nested deeper in a workflow's folder, and any other.
+ * side of its file is text, and the factory's name: a file directly in a workflow's folder by that Workflow; an agent's file, its
+ * result schema or one of its views by that Agent; a file of a skill's folder at any depth by that Skill; a step's hire of the wiring by
+ * that Hire; the rules and the instruction by the Factory. Null, the person's choice, for a file that is not text, a carried file, the
+ * wiring's other keys or the wiring whole, a file nested deeper in a workflow's folder, and any other.
  * @param segments The segments of the conflict's path in the tree.
  * @param key The key after the address's `#`, or null where it has none.
  * @param text Whether every side of the conflict's file is text.
@@ -202,9 +199,9 @@ function hiresTaken(theirs: TreeFile, ours: TreeFile | undefined, hires: readonl
 /**
  * The template's render `theirs` with each text file of the owners `owners` (by `ownerKey`) whose resolution applied given the tree's
  * file `ours` holds at its path: dropped where the tree has none, added where only the tree has it — a Workflow's files directly in its
- * folder, an Agent's `.md` and `.schema.json`, a Skill's folder at any depth, the Factory's rules and instruction — and a Hire's one key
- * of the wiring given the tree's value (`hiresTaken`). A file of another owner, a carried file, or one that is not text on either side,
- * is left as the render has it. For the merge alone: the base is still replaced by the true render.
+ * folder, an Agent's `.md`, `.schema.json`, `.view.json` and `.gate-view.json`, a Skill's folder at any depth, the Factory's rules and
+ * instruction — and a Hire's one key of the wiring given the tree's value (`hiresTaken`). A file of another owner, a carried file, or one
+ * that is not text on either side, is left as the render has it. For the merge alone: the base is still replaced by the true render.
  * @param theirs The files of the template's render.
  * @param ours The files of the factory's tree now.
  * @param owners The keys of the owners whose resolution applied (`ownerKey`).

@@ -292,7 +292,8 @@ export const settingsMerged = <A>(held: Readonly<Record<string, A | null>> | und
 /**
  * The spec the definition `kind` will hold once a proposal's `spec` is applied over `before`, as apply merges it: a Factory's parts it
  * names over those it holds, its settings name by name (`settingsMerged`); a Workflow's description, needs, body and other files, and an
- * Agent's `overridable:`, kept where the proposal leaves them out; any other spec as proposed. Undefined where the proposal removes the
+ * Agent's `overridable:`, kept where the proposal leaves them out, as is each file beside an Agent its line still names
+ * (`besideKept`); any other spec as proposed. Undefined where the proposal removes the
  * definition.
  * @param kind The definition's kind.
  * @param before Its spec as it stood; undefined where there was none.
@@ -308,8 +309,25 @@ export function proposedOf(kind: string, before: unknown, spec: unknown) {
   }
   const keptOut = kind === 'Workflow' ? ['description', 'needs', 'body', 'files'] : kind === 'Agent' ? ['overridable'] : [];
   const kept = Object.fromEntries(keptOut.filter((k) => now[k] === undefined && was[k] !== undefined).map((k) => [k, was[k]]));
-  return { ...now, ...kept };
+  return { ...now, ...kept, ...(kind === 'Agent' && besideKept(was, now)) };
 }
+
+/** The keys of an Agent that name a file beside it. */
+const BESIDE_KEYS = ['output', 'view', 'gateView'];
+
+/**
+ * The files beside an Agent that stood in `was` and stay once `now` is written over it: each `now` leaves out, or says null, while its
+ * key still names the file.
+ */
+const besideKept = (was: Readonly<Record<string, unknown>>, now: Readonly<Record<string, unknown>>) => {
+  const lines = recordOf(now.keys);
+  return Object.fromEntries(
+    BESIDE_KEYS.flatMap((key) => {
+      const file = recordOf(was[key])?.file;
+      return (now[key] ?? null) === null && typeof file === 'string' && lines?.[key] === file ? [[key, was[key]] as const] : [];
+    }),
+  );
+};
 
 /** The lines an object's proposed spec adds and removes, as its page counts them. */
 export type ObjectLines = { readonly added: number; readonly removed: number };

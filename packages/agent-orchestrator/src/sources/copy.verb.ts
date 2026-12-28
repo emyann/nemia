@@ -111,8 +111,8 @@ const judgedCopy = Effect.fnUntraced(function* (file: string, as: string | undef
 });
 
 /**
- * The parts of a copy judged by `copyAgent` written, in order — the skills through the Skill door, the views, which the agent's write
- * reads, the agent with its schema through the Agent door, a schema alone beside an agent the library holds, the record — and every file
+ * The parts of a copy judged by `copyAgent` written, in order — the skills through the Skill door, the agent with the files beside it
+ * through the Agent door, those files alone beside an agent the library holds, the record — and every file
  * this copy wrote removed if one fails, the record's write included. A part the library holds is not written, nor removed.
  */
 const writeCopy = (source: Source, skills: readonly SourceSkill[], parts: readonly Part[], home: string) =>
@@ -130,23 +130,19 @@ const writeCopy = (source: Source, skills: readonly SourceSkill[], parts: readon
         made.push(one.dir);
         copied.push(skill.name);
       }
-      for (const view of source.views) {
-        if (held(view.file)) continue;
-        made.push(yield* tried(() => writeBeside(home, view)));
-        copied.push(view.file);
-      }
-      const schema = source.schema && !held(source.schema.file) ? source.schema : null;
+      const beside = source.beside.filter((one) => !held(one.file));
+      const files = beside.map((one) => one.file);
       if (!held(`agents/${name}.md`)) {
         const wrote = yield* agents.write(AgentName.read(name), source.draft, undefined, {
           dir: yoursOf('agents', home),
           anywhere: true,
-          ...(schema && { schema }),
+          beside: Object.fromEntries(beside.map(({ key, file, text }) => [key, { file, text }])),
         });
         made.push(...wrote.written.map((f) => path.join(wrote.dir, f)));
-        copied.push(...(schema ? [schema.file] : []), `agents/${name}.md`);
-      } else if (schema) {
-        made.push(yield* tried(() => writeBeside(home, schema)));
-        copied.push(schema.file);
+        copied.push(...files, `agents/${name}.md`);
+      } else {
+        for (const one of beside) made.push(yield* tried(() => writeBeside(home, one)));
+        copied.push(...files);
       }
       const record = yield* tried(() => writeCopyRecord(home, name, source.file));
       return { name, copied, reused: parts.map((p) => p.part).filter((p) => !copied.includes(p)), record };

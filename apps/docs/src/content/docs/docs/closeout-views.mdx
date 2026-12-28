@@ -12,6 +12,8 @@ view: themis.view.json
 
 A step's own `view:` replaces its agent's whole, and a step may write one where its agent lets it write `output:`. In a template, an agent's view is `agents/<name>/view.json`, and a step's is a file of its workflow's folder.
 
+You write an agent's views with the agent, as you write its schema: in `spec.view` and `spec.gateView`, each with its `file` and `text`. Nemia checks them against the agent's schema when you save, and names what to fix. An agent's view can show only the agent's own fields. To show a field that a step adds, write the view on that step.
+
 ## Write one
 
 A view is a [json-render](https://json-render.dev) spec: a `root`, and `elements` by key. Each element names a part (the catalog, below), its props and its children. Place a field by naming `field:<name>` as a child, and Nemia draws it with the part its schema picks. Hold nodes together under a `Group`, which heads its children with a title.
@@ -41,7 +43,7 @@ The board shows them one at a time in a frame, as the step's panel does. Nemia f
 
 A field that holds something and that the view does not show is added at the end of the root, in the schema's order, so a view cannot hide a field. A field that holds nothing is not drawn.
 
-The workflow is refused, where it is checked, with the node and the fix, when a view:
+Saving the agent, or checking the workflow, is refused with the node and the fix when a view:
 
 - has no root, or a root that is not a `Stack` or a `Group`;
 - has an element without its `type`, its `props` or its list of `children`, or with any other key (`visible` and `repeat` could hide a field);

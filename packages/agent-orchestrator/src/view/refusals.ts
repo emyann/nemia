@@ -42,6 +42,9 @@ const PARTIAL = ['Count', 'First'];
 /** The part that draws no field: the files the step handed on, which its output does not hold. */
 const FIELDLESS = 'Files';
 
+/** The fix of an agent's view that reads what the agent does not declare. */
+const STEPS_OWN = "An agent's view reads its agent's own fields: a view of a field a step adds is written on that step.";
+
 /** The key of the node that draws a field. */
 const keyOf = (name: string) => 'field:' + name;
 
@@ -129,7 +132,12 @@ export const nodeRefusals: NodeRefusals = (view, fields, node) => [
         {
           key: node.key,
           reason: 'ChildUnknown' as const,
-          message: `node \`${node.key}\` lists a child that is no node of the view and no field the step declares: name a node of the view or \`field:<name>\` of a declared field.`,
+          message: `node \`${node.key}\` lists ${node.children
+            .filter((child) => !(hasNode(view, child) || declaredKey(fields, child)))
+            .map((child) => `\`${child}\``)
+            .join(
+              ', ',
+            )}, no node of the view and no declared field: name a node of the view or \`field:<name>\` of a declared field. ${STEPS_OWN}`,
         },
       ]),
   ...(PARTS.includes(node.type)
@@ -174,7 +182,7 @@ export const nodeRefusals: NodeRefusals = (view, fields, node) => [
         {
           key: node.key,
           reason: 'FieldUnknown' as const,
-          message: `node \`${node.key}\` draws a field the step does not declare: rename the node, or declare the field in the step's \`output:\`.`,
+          message: `node \`${node.key}\` draws a field that is not declared: rename the node, or declare the field in the \`output:\` beside the view. ${STEPS_OWN}`,
         },
       ]),
   ...(node.bound.every((path) => declaredPath(fields, path))
@@ -183,7 +191,10 @@ export const nodeRefusals: NodeRefusals = (view, fields, node) => [
         {
           key: node.key,
           reason: 'StateUnknown' as const,
-          message: `node \`${node.key}\` binds a \`$state\` path under no declared field: a path is \`/output/<field>\` of a field the step declares.`,
+          message: `node \`${node.key}\` binds ${node.bound
+            .filter((path) => !declaredPath(fields, path))
+            .map((path) => `\`${path}\``)
+            .join(', ')}, a \`$state\` path under no declared field: a path is \`/output/<field>\` of a declared field. ${STEPS_OWN}`,
         },
       ]),
   ...listRefusals(view, fields, node),

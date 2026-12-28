@@ -708,7 +708,7 @@
     {
       "files": ["packages/agent-orchestrator/src/agents/agents.store.ts"],
       "rules": {
-        "sonarjs/cognitive-complexity": ["error", 19]
+        "sonarjs/cognitive-complexity": ["error", 17]
       }
     },
     {

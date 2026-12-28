@@ -22,16 +22,17 @@ claude:
 Review the changes on this branch. Be specific about correctness, not style.
 ```
 
-| Key               | What it says                                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `description`     | one line on what the agent does                                                                                    |
-| `harness`         | what runs its sessions, `claude` or `codex`                                                                        |
-| `model`           | the model it runs on, beside `effort` and `context`                                                                |
-| `skills`          | the [skills](/docs/skills/) it has                                                                                 |
-| `mcp`             | the MCP servers it has                                                                                             |
-| `output`          | the schema of the fields it signs off with ([Closeouts](/docs/closeouts/#ask-for-more-fields))                     |
-| `overridable`     | what a step may override ([below](#what-a-step-may-override))                                                      |
-| `claude`, `codex` | the block of one harness: its `fence`, its `env` and its `options` ([below](#passing-variables-and-flags-through)) |
+| Key                | What it says                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `description`      | one line on what the agent does                                                                                    |
+| `harness`          | what runs its sessions, `claude` or `codex`                                                                        |
+| `model`            | the model it runs on, beside `effort` and `context`                                                                |
+| `skills`           | the [skills](/docs/skills/) it has                                                                                 |
+| `mcp`              | the MCP servers it has                                                                                             |
+| `output`           | the schema of the fields it signs off with ([Closeouts](/docs/closeouts/#ask-for-more-fields))                     |
+| `view`, `gateView` | the files that lay out its closeout, and what its gate shows ([Closeout views](/docs/closeout-views/))             |
+| `overridable`      | what a step may override ([below](#what-a-step-may-override))                                                      |
+| `claude`, `codex`  | the block of one harness: its `fence`, its `env` and its `options` ([below](#passing-variables-and-flags-through)) |
 
 ## How a value is written
 

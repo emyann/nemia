@@ -856,9 +856,10 @@ export type WorkflowCreate = typeof WorkflowCreate.Type;
 
 /**
  * A definition's files as a person keeps them, sent to be read into its spec (`POST /api/{workflows|agents|skills}/read`), which writes
- * nothing: a workflow's folder, its files directly in it; an agent's file first, then the files beside it its `output:` may name; a
- * skill's SKILL.md first, then its folder's other text files. Each by its path in the folder, with `/`, and its text. `name`, the name it
- * is read under where its files say none: a workflow's folder, an agent's file without `.md`, a skill whose SKILL.md names none.
+ * nothing: a workflow's folder, its files directly in it; an agent's file first, then the files beside it its `output:`, `view:` and
+ * `gateView:` name; a skill's SKILL.md first, then its folder's other text files. Each by its path in the folder, with `/`, and its text.
+ * `name`, the name it is read under where its files say none: a workflow's folder, an agent's file without `.md`, a skill whose SKILL.md
+ * names none.
  */
 export const DefinitionFiles = Schema.Struct({
   name: Schema.optionalKey(

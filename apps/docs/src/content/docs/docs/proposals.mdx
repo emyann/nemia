@@ -47,7 +47,7 @@ A Workflow's spec carries its description, needs, what a run takes and hands bac
 next to the steps. When given, `spec.files` is the complete set, so any text file it leaves out is removed. A file that isn't text is
 never touched. The Workflow's `resourceVersion` covers every file in the folder, so if a script is edited after the proposal read it,
 the proposal becomes stale. A Skill's spec carries its folder's other text files the same way (`spec.files`, at any depth). An
-Agent's spec carries the result schema its `output:` names (`spec.output`, its file and text), written next to it. Resolving a
+Agent's spec carries the result schema its `output:` names (`spec.output`, its file and text), and its two [views](/docs/closeout-views/) the same way (`spec.view` and `spec.gateView`), written next to it. Resolving a
 conflict in a factory upgrade produces this kind of proposal, for the object that owns the conflicted file (see
 [Factories](/docs/factories/)).
 

@@ -2,8 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { working } from '@/lib/atWork';
+import { container } from '@/lib/meaning';
 import type { RunDetail } from '@/lib/runView';
 import { LATE, owesClient } from '../../../.storybook/fixtures/owes';
+import { IN_FLIGHT } from '../../../.storybook/fixtures/runPage';
 import { settled } from '../../../.storybook/play';
 import { RunHeader } from './RunHeader';
 
@@ -46,5 +49,32 @@ export const LastSkipped: Story = {
       await expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
     }
     await settled(canvasElement);
+  },
+};
+
+/** Whether the run's tag is in the hue of what runs, at both widths. */
+const tagAlive = (canvasElement: HTMLElement) =>
+  [...canvasElement.querySelectorAll('[data-run-state]')].map((tag) =>
+    container.alive.split(' ').every((name) => tag.classList.contains(name)),
+  );
+
+/** A session is at work: the tag is violet. */
+export const AtWork: Story = {
+  args: { run: IN_FLIGHT },
+  play: async ({ canvasElement }) => {
+    await expect(tagAlive(canvasElement)).toEqual([true, true]);
+  },
+};
+
+/** The run goes on and its one step's check waits on a condition: nothing of it runs here, so the tag is at rest. */
+export const WaitsOnACondition: Story = {
+  args: {
+    run: {
+      ...IN_FLIGHT,
+      steps: IN_FLIGHT.steps.map((step) => (working(IN_FLIGHT, step) ? { ...step, reason: 'Checking', checking: 'condition' } : step)),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(tagAlive(canvasElement)).toEqual([false, false]);
   },
 };

@@ -348,7 +348,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 20);
+    assert.equal(KEYSPACE_SCHEMA, 21);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -362,6 +362,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     await Effect.runPromise(Scope.close(scope, Exit.void));
     for (const table of ['run_duties', 'session_attempts']) exec(file, `DROP TABLE ${table}`);
     exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
+    exec(file, 'ALTER TABLE runs DROP COLUMN lifted');
     exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id >= 18');
     const rows = raw(file, 'SELECT namespace, name, revision, doc FROM catalogs');
     const again = Scope.makeUnsafe();
@@ -379,6 +380,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     await Effect.runPromise(Scope.close(scope, Exit.void));
     exec(file, 'DROP TABLE session_attempts');
     exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
+    exec(file, 'ALTER TABLE runs DROP COLUMN lifted');
     exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id >= 19');
     const rows = raw(file, 'SELECT namespace, name, revision, doc FROM catalogs');
     const again = Scope.makeUnsafe();
@@ -539,7 +541,8 @@ describe('the runs held before a hold lifted was kept', () => {
     try {
       beforeLifted(db);
       db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 20');
-      for (const name of ['landed', 'called-off', 'going', 'held']) planted(db, name, 'succeeded', { day: '2026-12-01', clock });
+      for (const name of ['landed', 'called-off', 'going', 'held']) planted(db, name, 'succeeded', { day: '2026-12-01' });
+      db.prepare("UPDATE run_facts SET doc = json_set(doc, '$.clock', json(?)) WHERE run <> 'going'").run(JSON.stringify(clock));
       db.prepare("UPDATE runs SET open = 0, fingerprint = 'f', status = ?").run(JSON.stringify({ status: { clock } }));
       db.exec("UPDATE runs SET state = 'inFlight', outcome = NULL, open = 1 WHERE name IN ('going', 'held')");
       db.exec("UPDATE runs SET hold = '{}' WHERE name IN ('called-off', 'held')");
@@ -561,7 +564,10 @@ describe('the runs held before a hold lifted was kept', () => {
     );
     const [landed] = raw(file, "SELECT status FROM runs WHERE name = 'landed'");
     assert.deepEqual(JSON.parse(String(landed?.status)).status.clock, { ...clock, cardsMs: 0 });
-    for (const { doc } of raw(file, 'SELECT doc FROM run_facts')) assert.equal(JSON.parse(String(doc)).clock.cardsMs, 0);
+    assert.deepEqual(
+      raw(file, 'SELECT run, doc FROM run_facts ORDER BY run').map((r) => JSON.parse(String(r.doc)).clock?.cardsMs),
+      [0, undefined, 0, 0],
+    );
   });
 });
 

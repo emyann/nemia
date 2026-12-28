@@ -14,7 +14,7 @@ import type { Labels } from '../labels/labels.ts';
 import { dropFiles, filesAt, keepBeside, keptBeside } from '../record/files.store.ts';
 import { approvalHoldLifts } from '../step-asks/step-asks.ts';
 import { assigneeIn, cancelledIn, holdIn, labelsIn, liftedIn, prunedIn } from '../record/record.store.ts';
-import { liftedWith, type Assignee, type Hold, Pruned, Released, RunStore, SaidBefore } from '../record/record.ts';
+import { liftedWith, type Assignee, type Hold, type Pruned, type Released, type RunStore, type SaidBefore } from '../record/record.ts';
 import { fromThrow, type DoorOf } from '../door/door.store.ts';
 import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
 import type { RunId } from '../record/record.model.ts';

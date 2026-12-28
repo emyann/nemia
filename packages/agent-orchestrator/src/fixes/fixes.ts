@@ -305,6 +305,22 @@ export const rulesFixes = (factory: string, call?: RefusedCall) =>
   );
 
 /**
+ * A server the factory added from the library, which its record does not hold: the add taken off.
+ * @param factory The factory's name.
+ * @param server The server's name.
+ */
+export const libraryServerFixes = (factory: string, server: string) =>
+  served(
+    [
+      {
+        name: 'Take it off the factory',
+        acts: [{ command: 'library rm', args: { kind: { value: 'McpServer' }, name: { value: server }, factory: { value: factory } } }],
+      },
+    ],
+    factory,
+  );
+
+/**
  * A tool nothing allows, in a repository its harness does not trust: the tool allowed, then the trust, which may be all that was missing.
  * @param factory The factory whose places are trusted; undefined for a run in none, whose person trusts the folder at its harness's prompt.
  * @param call The start refused.

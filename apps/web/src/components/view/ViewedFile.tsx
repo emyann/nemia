@@ -33,7 +33,7 @@ const filesOf = (step: StepView | undefined, of: ViewedAt['of']) => {
 const missing = ({ of, path }: ViewedAt, step: StepView | undefined) =>
   of === 'step'
     ? `No file ${path}. Reopen it from the step.`
-    : (step?.gate?.files?.message ?? `The gate no longer lists ${path}. Open the run to see what it asks.`);
+    : (step?.gate?.files?.message ?? `The gate no longer lists ${path}. Open the run.`);
 
 /**
  * The file `at` names in the run `run`, beside the files it stands among: that step alone read for a step's, and the run alone for a

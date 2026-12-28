@@ -33,8 +33,8 @@ export const viewValue = (view: ViewedAt) => `${view.of === 'gate' ? GATE : ''}$
  * The root route's `view`: a value that names a file, and nothing else.
  * @param search The root route's search, as the router hands it.
  */
-export const viewSearch = ({ view }: Record<string, unknown>) =>
-  (typeof view === 'string' && viewOf(view) ? { view } : {}) satisfies { view?: string } as { view?: string };
+export const viewSearch = (search: Record<string, unknown>) =>
+  (typeof search.view === 'string' && viewOf(search.view) ? { view: search.view } : {}) satisfies { view?: string } as { view?: string };
 
 /**
  * The search that opens `view` over the page whose search is `search`, every other key kept: navigated to as a new entry of the history

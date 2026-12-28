@@ -14,7 +14,8 @@ export type Opens = { readonly opens: 'here' | 'tab'; readonly href: string };
  * run's own page in a new tab, so an answer not yet sent at a gate is kept.
  * @param files Whose files they are.
  */
-export function useViewer({ run, of, step }: Of) {
+export function useViewer(files: Of) {
+  const { run, of, step } = files;
   const router = useRouter();
   const here = useViewedRun() === run;
   const search = useRouterState({ select: (state) => state.location.search as Record<string, unknown> });
@@ -32,5 +33,7 @@ export function useViewer({ run, of, step }: Of) {
  * The props of a link the kit draws, by where it opens.
  * @param link Where the file opens (`useViewer`).
  */
-export const linked = ({ opens, href }: Opens) =>
-  opens === 'here' ? { href, routerOptions: { resetScroll: false } } : { href, target: '_blank', rel: 'noreferrer' };
+export const linked = (link: Opens) =>
+  link.opens === 'here'
+    ? { href: link.href, routerOptions: { resetScroll: false } }
+    : { href: link.href, target: '_blank', rel: 'noreferrer' };

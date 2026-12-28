@@ -53,22 +53,27 @@ function Subjects({
   offered: boolean;
   onTakeBack: (asked: Asked) => void;
 }) {
-  if (binding.subjects.length === 0) return '—';
+  if (binding.subjects.length === 0)
+    return (
+      <Body size="small" component="span" className="font-mono">
+        —
+      </Body>
+    );
   return (
-    <ul className="flex flex-col gap-0.5 py-1.5">
+    <ul className="flex flex-col gap-0.5 has-[button]:py-1.5 has-[li+li]:py-1.5">
       <MovingGroup>
         {binding.subjects.map((subject) => (
           <Moving key={subjectWords(subject)} as="li" moved="row">
-            <span className="flex flex-wrap items-center justify-between gap-x-3">
-              <span data-binding-subject className="min-w-0 break-all">
+            <div className="has-[button]:flex has-[button]:flex-wrap has-[button]:items-center has-[button]:justify-between has-[button]:gap-x-3">
+              <Body size="small" component="span" data-binding-subject className="min-w-0 font-mono break-words">
                 {subjectWords(subject)}
-              </span>
+              </Body>
               {takeBackOffered(subject, binding.origin, offered) && (
                 <PendingButton
                   variant="outlined"
                   size="xsmall"
                   aria-label={`Take back ${binding.roleRef.name} from ${subject.name}`}
-                  className="shrink-0 font-sans"
+                  className="shrink-0"
                   pending={asked !== null && keyOf(asked.binding) === keyOf(binding) && asked.user === subject.name}
                   isDisabled={asked !== null}
                   onPress={({ target }) => onTakeBack({ binding, user: subject.name, cell: target.closest<HTMLElement>('td') })}
@@ -76,7 +81,7 @@ function Subjects({
                   Take back
                 </PendingButton>
               )}
-            </span>
+            </div>
           </Moving>
         ))}
       </MovingGroup>
@@ -113,9 +118,7 @@ function BindingRow({ binding, ...subjects }: Parameters<typeof Subjects>[0]) {
         </Body>
       </Cell>
       <Cell data-binding-subjects>
-        <Body size="small" component="div" className="font-mono">
-          <Subjects binding={binding} {...subjects} />
-        </Body>
+        <Subjects binding={binding} {...subjects} />
       </Cell>
     </Moving>
   );

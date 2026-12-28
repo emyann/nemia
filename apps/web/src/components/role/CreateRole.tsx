@@ -84,6 +84,51 @@ function RuleFields({ rule, onChange }: { rule: Written; onChange: (rule: Writte
   );
 }
 
+/** The rules, each under its number, with Remove where there is another; then Add a rule, which takes the focus as one goes. */
+function Rules({ rules, onChange }: { rules: readonly Written[]; onChange: (rules: readonly Written[]) => void }) {
+  const add = useRef<HTMLButtonElement>(null);
+  return (
+    <ul className="flex flex-col">
+      <MovingGroup>
+        {rules.map((rule, at) => (
+          <Moving key={rule.key} as="li" moved="row" data-rule-draft>
+            <div className="border-t border-outline-variant py-4">
+              <FormSection legend={`Rule ${at + 1}`}>
+                <RuleFields rule={rule} onChange={(next) => onChange(rules.map((one) => (one.key === next.key ? next : one)))} />
+                {rules.length > 1 && (
+                  <div>
+                    <Button
+                      variant="outlined"
+                      size="xsmall"
+                      aria-label={`Remove rule ${at + 1}`}
+                      onPress={() => {
+                        onChange(rules.filter((one) => one.key !== rule.key));
+                        add.current?.focus({ preventScroll: true });
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                )}
+              </FormSection>
+            </div>
+          </Moving>
+        ))}
+      </MovingGroup>
+      <li>
+        <Button
+          ref={add}
+          variant="outlined"
+          size="xsmall"
+          onPress={() => onChange([...rules, blank(Math.max(...rules.map((one) => one.key)) + 1)])}
+        >
+          Add a rule
+        </Button>
+      </li>
+    </ul>
+  );
+}
+
 /** The form: the name, said where a role has it already; the rules, one at least; Create once the role is whole, and Cancel. */
 function CreateForm({
   taken,
@@ -100,7 +145,6 @@ function CreateForm({
 }) {
   const [words, setWords] = useState('');
   const [rules, setRules] = useState<readonly Written[]>([blank(1)]);
-  const add = useRef<HTMLButtonElement>(null);
   const name = words.trim();
   const drafts = rules.map(draftOf);
   const stand = roleDraftStand({ name, rules: drafts }, taken);
@@ -136,44 +180,7 @@ function CreateForm({
           </Body>
         )}
       </div>
-      <ul className="flex flex-col">
-        <MovingGroup>
-          {rules.map((rule, at) => (
-            <Moving key={rule.key} as="li" moved="row" data-rule-draft>
-              <div className="border-t border-outline-variant py-4">
-                <FormSection legend={`Rule ${at + 1}`}>
-                  <RuleFields rule={rule} onChange={(next) => setRules(rules.map((one) => (one.key === next.key ? next : one)))} />
-                  {rules.length > 1 && (
-                    <div>
-                      <Button
-                        variant="outlined"
-                        size="xsmall"
-                        aria-label={`Remove rule ${at + 1}`}
-                        onPress={() => {
-                          setRules(rules.filter((one) => one.key !== rule.key));
-                          add.current?.focus({ preventScroll: true });
-                        }}
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                  )}
-                </FormSection>
-              </div>
-            </Moving>
-          ))}
-        </MovingGroup>
-        <li>
-          <Button
-            ref={add}
-            variant="outlined"
-            size="xsmall"
-            onPress={() => setRules([...rules, blank(Math.max(...rules.map((one) => one.key)) + 1)])}
-          >
-            Add a rule
-          </Button>
-        </li>
-      </ul>
+      <Rules rules={rules} onChange={setRules} />
     </Form>
   );
 }

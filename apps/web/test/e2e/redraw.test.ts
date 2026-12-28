@@ -3,8 +3,10 @@
  * of its own, never the checkout's: its Vitest project `storybook` takes the board's own comparison (`.storybook/compare.ts`,
  * `pictureMatcher`) over story files that are plain tests drawing a ground. A missing picture is added, a light canary's too; one that
  * differs is written over; one that matches keeps its bytes, though a new drawing of it would be encoded otherwise; a story file not
- * named keeps its picture; and a run asked to draw nothing fails on a difference and writes none. `npm run e2e -- --look` runs this, and
- * a whole `npm run e2e` first; it launches Chromium, through Vitest.
+ * named keeps its picture; and a run asked to draw nothing fails on a difference and writes none. The scratch board's files share one
+ * page, as the board's do (`isolate: false`), so three files in one run prove that every file of a batch is compared and redrawn, and
+ * that a run whose later files are not compared fails (`everyCompared.ts`). `npm run e2e -- --look` runs this, and a whole `npm run e2e`
+ * first; it launches Chromium, through Vitest.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -33,6 +35,7 @@ const UNNAMED = 'test/approved/other--moves.png';
 const CONFIG = `import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 import { pictureMatcher } from '${WEB}/.storybook/pictures.ts';
+import { everyCompared } from '${WEB}/.storybook/everyCompared.ts';
 import { scheme } from '${WEB}/.storybook/schemeBuild.ts';
 
 export default defineConfig({
@@ -41,8 +44,11 @@ export default defineConfig({
     projects: [
       {
         extends: true,
+        plugins: [everyCompared()],
         test: {
           name: 'storybook',
+          maxWorkers: 1,
+          isolate: false,
           include: ['src/*.stories.tsx'],
           setupFiles: ['${WEB}/.storybook/compare.ts'],
           provide: { approvedCompare: process.env.STORIES_PINNED === '1' },
@@ -61,9 +67,10 @@ export default defineConfig({
 });
 `;
 
-/** A story file whose stories each draw a ground of one colour, by their ids. */
-const storyFile = (stories: Readonly<Record<string, string>>) =>
-  `import { test } from 'vitest';
+/** A story file whose stories each draw a ground of one colour, by their ids, after the lines `first` it opens with. */
+const storyFile = (stories: Readonly<Record<string, string>>, first = '') =>
+  `import { test, vi } from 'vitest';
+${first}
 for (const [id, colour] of Object.entries(${JSON.stringify(stories)}))
   test(id, ({ task }) => {
     task.meta.storyId = id;
@@ -97,17 +104,33 @@ const encodedAgain = (png: Buffer) => {
   ]);
 };
 
+/** A scratch board with no story yet, and what a test does with it. */
+const scratchBoard = () => {
+  const board = scratch('redraw-');
+  fs.mkdirSync(path.join(board, 'src'));
+  fs.symlinkSync(path.join(REPO, 'node_modules'), path.join(board, 'node_modules'));
+  fs.writeFileSync(path.join(board, 'package.json'), '{ "private": true, "type": "module" }');
+  fs.writeFileSync(path.join(board, 'vitest.config.ts'), CONFIG);
+  return {
+    board,
+    draw: (file: string, stories: Readonly<Record<string, string>>, first?: string) =>
+      fs.writeFileSync(path.join(board, file), storyFile(stories, first)),
+    read: (file: string) => fs.readFileSync(path.join(board, file)),
+  };
+};
+
+/** Three story files of one story each, which one page runs one after the other: Vitest chooses in which order. */
+const BATCH = ['one', 'two', 'three'].map((name) => ({
+  file: `src/${name}.stories.tsx`,
+  id: `batch--${name}`,
+  picture: `test/approved/batch--${name}.png`,
+}));
+
 test(
   "--update adds, writes over and leaves the named files' pictures as each compares, and a run that draws nothing writes none",
   WAITED,
   () => {
-    const board = scratch('redraw-');
-    fs.mkdirSync(path.join(board, 'src'));
-    fs.symlinkSync(path.join(REPO, 'node_modules'), path.join(board, 'node_modules'));
-    fs.writeFileSync(path.join(board, 'package.json'), '{ "private": true, "type": "module" }');
-    fs.writeFileSync(path.join(board, 'vitest.config.ts'), CONFIG);
-    const draw = (file: string, stories: Readonly<Record<string, string>>) => fs.writeFileSync(path.join(board, file), storyFile(stories));
-    const read = (file: string) => fs.readFileSync(path.join(board, file));
+    const { board, draw, read } = scratchBoard();
     const held = () => fs.readdirSync(path.join(board, 'test/approved'), { recursive: true, encoding: 'utf8' }).sort();
 
     draw(NAMED, { 'scratch--moves': 'red', 'scratch--stays': 'green', [CANARY]: 'blue' });
@@ -132,3 +155,34 @@ test(
     assert.deepEqual(held(), [...added, 'light'].sort(), 'nor adds one');
   },
 );
+
+test('every file of a batch in one page is compared, and redrawn', WAITED, () => {
+  const { board, draw, read } = scratchBoard();
+  const names = BATCH.map((one) => one.file);
+  for (const one of BATCH) {
+    draw(one.file, { [one.id]: 'red' });
+    assert.equal(runStories(board, ['--update', one.file], HERE), 0, 'each file is approved alone');
+  }
+  const approved = BATCH.map((one) => read(one.picture));
+  for (const one of BATCH) draw(one.file, { [one.id]: 'yellow' });
+
+  assert.notEqual(runStories(board, names, HERE), 0, 'the batch fails');
+  const differing = fs.readdirSync(path.join(board, '.vitest/attachments/approved')).filter((file) => file.endsWith('-diff.png'));
+  assert.deepEqual(differing.sort(), BATCH.map((one) => `${one.id}-diff.png`).sort(), 'on every story that differs');
+
+  assert.equal(runStories(board, ['--update', ...names], HERE), 0, 'the redraw of the batch passes');
+  const kept = BATCH.filter((one, at) => read(one.picture).equals(approved[at] ?? Buffer.alloc(0))).map((one) => one.id);
+  assert.deepEqual(kept, [], 'and writes over the picture of every file named');
+});
+
+test('REFUSED: a run whose later files were compared against nothing, though every story passed', WAITED, () => {
+  const { board, draw } = scratchBoard();
+  const names = BATCH.map((one) => one.file);
+  for (const one of BATCH) {
+    draw(one.file, { [one.id]: 'red' });
+    assert.equal(runStories(board, ['--update', one.file], HERE), 0, 'each file is approved alone');
+  }
+  assert.equal(runStories(board, names, HERE), 0, 'the batch matches');
+  for (const one of BATCH) draw(one.file, { [one.id]: 'red' }, 'vi.useRealTimers();\nDate.now = () => 1;');
+  assert.notEqual(runStories(board, names, HERE), 0, 'each file leaves the clock stopped, so the third is not compared');
+});

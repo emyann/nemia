@@ -10,11 +10,13 @@
  * locale are the config's, and it asks for reduced motion, which stops the canvases' one animation. Before each picture the pointer is
  * moved off the story, as the addon does before each test (`resetMousePosition`), since Chromium may keep a hover where nothing moved,
  * a read still out draws its skeleton at once, and the ground is painted again whole (`repainted`), so a part painted late never races
- * the picture. The comparison runs only in the pinned place (`test/e2e/stories/pinned.ts`, which
+ * the picture. The clock is given back after each file: Vitest runs this file again for the next one only because it imports it under an
+ * address that carries the time, so with the clock left stopped the files a page ran from the third on had no comparison registered, and
+ * passed whatever they drew (`everyCompared.ts` refuses such a run). The comparison runs only in the pinned place (`test/e2e/stories/pinned.ts`, which
  * provides `approvedCompare`):
  * anywhere else the stories run as before, and the first one says that nothing was compared.
  */
-import { afterEach, expect, inject, vi } from 'vitest';
+import { afterAll, afterEach, expect, inject, vi } from 'vitest';
 import { commands, page } from 'vitest/browser';
 import { LIGHT_CANARIES, pictureName } from './approved.ts';
 import { SCHEME_CLASSES, type Scheme } from './scheme.ts';
@@ -25,6 +27,8 @@ declare module 'vitest' {
   }
   interface TaskMeta {
     storyId?: string;
+    /** Whether the story was compared against its approved pictures and matched: read at the end of the run by `everyCompared.ts`. */
+    compared?: boolean;
   }
 }
 
@@ -44,6 +48,11 @@ vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 const AT_ONCE = document.createElement('style');
 AT_ONCE.textContent = '.reading-late { animation: none !important; }';
 document.head.append(AT_ONCE);
+
+afterAll(() => {
+  vi.useRealTimers();
+  AT_ONCE.remove();
+});
 
 /** What every picture is taken with: nothing moving, no caret. */
 const STILL = { screenshotOptions: { animations: 'disabled', caret: 'hide' } } as const;
@@ -96,6 +105,20 @@ const classFor = (theme: Scheme) => {
   root.classList.add(SCHEME_CLASSES[theme]);
 };
 
+/** Compares `ground` against the light picture of the canary `id`, and has the page back in the dark theme after. */
+const comparedLight = async (ground: HTMLElement, id: string) => {
+  await commands.scheme('light');
+  classFor('light');
+  try {
+    await tallEnough(ground);
+    await repainted(ground);
+    await compared(ground, pictureName(id, 'light'));
+  } finally {
+    await commands.scheme('dark');
+    classFor('dark');
+  }
+};
+
 afterEach(async ({ task }) => {
   const id = task.meta.storyId;
   if (typeof id !== 'string' || task.result?.state === 'fail' || (task.result?.errors?.length ?? 0) > 0) return;
@@ -110,15 +133,6 @@ afterEach(async ({ task }) => {
   await tallEnough(ground);
   await repainted(ground);
   await compared(ground, pictureName(id, 'dark'));
-  if (!LIGHT_CANARIES.includes(id)) return;
-  await commands.scheme('light');
-  classFor('light');
-  try {
-    await tallEnough(ground);
-    await repainted(ground);
-    await compared(ground, pictureName(id, 'light'));
-  } finally {
-    await commands.scheme('dark');
-    classFor('dark');
-  }
+  if (LIGHT_CANARIES.includes(id)) await comparedLight(ground, id);
+  task.meta.compared = true;
 });

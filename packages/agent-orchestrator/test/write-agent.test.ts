@@ -173,7 +173,7 @@ describe("write, rename and remove an agent at its version, as the board's Agent
   });
   s.test("a result schema is written with its agent, and is part of the agent's version", () => {
     fresh();
-    const done = writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: SCHEMA });
+    const done = writeAgent(ROOT, AGENTS, withOutput, { version: null, beside: { output: SCHEMA } });
     assert.deepEqual(done.written, ['scribe.schema.json', 'scribe.md']);
     assert.deepEqual((loadAgents(AGENTS).get('scribe') as Agent).read('scribe.schema.json'), FIELDS);
     fs.writeFileSync(path.join(AGENTS, 'scribe.schema.json'), FIELDS + '\n');
@@ -199,7 +199,7 @@ describe("write, rename and remove an agent at its version, as the board's Agent
         ROOT,
         AGENTS,
         { ...withOutput, keys: { ...withOutput.keys, [key]: `scribe.${ext}` } },
-        { version: null, schema: SCHEMA },
+        { version: null, beside: { output: SCHEMA } },
       );
       fs.writeFileSync(path.join(AGENTS, `scribe.${ext}`), view + '\n');
       assert.notEqual(agentVersion(AGENTS, 'scribe'), done.version, 'a change to the view moves the version');
@@ -210,18 +210,18 @@ describe("write, rename and remove an agent at its version, as the board's Agent
     });
   s.test("a key's line taken off, or pointed at another file, leaves the file it named: a save never deletes what a person wrote", () => {
     fresh();
-    const made = writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: SCHEMA });
+    const made = writeAgent(ROOT, AGENTS, withOutput, { version: null, beside: { output: SCHEMA } });
     const bare = writeAgent(ROOT, AGENTS, scribe, { version: made.version });
     assert.deepEqual(bare.removed, [], 'a field cleared on the board and saved removes nothing');
     assert.equal(fs.readFileSync(path.join(AGENTS, 'scribe.schema.json'), 'utf8'), FIELDS);
     assert.equal(parseAgent('scribe', fs.readFileSync(path.join(AGENTS, 'scribe.md'), 'utf8')).keys.output, undefined);
     fresh();
-    writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: SCHEMA });
+    writeAgent(ROOT, AGENTS, withOutput, { version: null, beside: { output: SCHEMA } });
     const moved = writeAgent(
       ROOT,
       AGENTS,
       { ...withOutput, keys: { ...withOutput.keys, output: 'scribe.notes.json' } },
-      { version: agentVersion(AGENTS, 'scribe')!, schema: { ...SCHEMA, file: 'scribe.notes.json' } },
+      { version: agentVersion(AGENTS, 'scribe')!, beside: { output: { ...SCHEMA, file: 'scribe.notes.json' } } },
     );
     assert.deepEqual(moved.removed, []);
     assert.ok(fs.existsSync(path.join(AGENTS, 'scribe.notes.json')), 'the new one written');
@@ -233,7 +233,7 @@ describe("write, rename and remove an agent at its version, as the board's Agent
   s.test('a write that fails leaves not behind the schema it wrote', () => {
     fresh();
     fs.mkdirSync(path.join(AGENTS, 'scribe.md'));
-    assert.throws(() => writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: SCHEMA }));
+    assert.throws(() => writeAgent(ROOT, AGENTS, withOutput, { version: null, beside: { output: SCHEMA } }));
     assert.equal(fs.existsSync(path.join(AGENTS, 'scribe.schema.json')), false);
     fs.rmdirSync(path.join(AGENTS, 'scribe.md'));
   });
@@ -281,11 +281,11 @@ describe("write, rename and remove an agent at its version, as the board's Agent
     "the board's entries: an agent written from its form reads back for its page, renamed from the name on its path, and removed",
     async () => {
       repo = scratch('wf-library-repo-');
-      const made = await board(AGENTS_WRITE.handler({ from: 'user', repo, draft: form('clerk'), schema: null }));
+      const made = await board(AGENTS_WRITE.handler({ from: 'user', repo, draft: form('clerk') }));
       assert.deepEqual(made.written, ['clerk.md']);
       assert.equal(made.version, await revisionOf('clerk'), 'a write answers the revision the agent stands at');
       const renamed = await board(
-        AGENTS_WRITE.handler({ from: 'user', name: 'clerk', repo, draft: form('archivist'), schema: null, version: made.version }),
+        AGENTS_WRITE.handler({ from: 'user', name: 'clerk', repo, draft: form('archivist'), version: made.version }),
       );
       assert.deepEqual([renamed.written, renamed.removed], [['archivist.md'], ['clerk.md']]);
       assert.equal(await read('clerk'), null, 'the name it was renamed from is gone');
@@ -297,21 +297,18 @@ describe("write, rename and remove an agent at its version, as the board's Agent
   s.test(
     "REFUSED: the board's write and removal of an agent changed since it was read, naming both versions, and the agent kept",
     async () => {
-      const made = await board(AGENTS_WRITE.handler({ from: 'user', repo, draft: form('archivist'), schema: null }));
+      const made = await board(AGENTS_WRITE.handler({ from: 'user', repo, draft: form('archivist') }));
       const edited = await board(
         AGENTS_WRITE.handler({
           from: 'user',
           name: 'archivist',
           repo,
           draft: form('archivist', 'high'),
-          schema: null,
           version: made.version,
         }),
       );
       await assert.rejects(
-        board(
-          AGENTS_WRITE.handler({ from: 'user', name: 'archivist', repo, draft: form('archivist'), schema: null, version: made.version }),
-        ),
+        board(AGENTS_WRITE.handler({ from: 'user', name: 'archivist', repo, draft: form('archivist'), version: made.version })),
         refusedAbout('Conflict', { kind: 'Agent', name: 'archivist' }),
       );
       await assert.rejects(
@@ -393,35 +390,51 @@ describe('REFUSED: a write or a removal the store will not make, by its kind and
     const outside = path.join(ROOT, 'outside.schema.json');
     fs.writeFileSync(outside, '{"mine":true}\n');
     fs.symlinkSync(outside, path.join(AGENTS, 'scribe.schema.json'));
-    refused(() => writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: { ...SCHEMA, text: '{"type":"object"}\n' } }), 'Invalid', {
-      reason: 'FieldValueInvalid',
-      field: 'schema.file',
-    });
+    refused(
+      () => writeAgent(ROOT, AGENTS, withOutput, { version: null, beside: { output: { ...SCHEMA, text: '{"type":"object"}\n' } } }),
+      'Invalid',
+      {
+        reason: 'FieldValueInvalid',
+        field: 'output.file',
+      },
+    );
     assert.equal(fs.readFileSync(outside, 'utf8'), '{"mine":true}\n');
     assert.equal(fs.existsSync(path.join(AGENTS, 'scribe.md')), false);
   });
   ok('a result schema not its own: another file than its line names, a path, another agent’s, no schema of fields', () => {
-    refused(() => writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: { file: 'other.schema.json', text: FIELDS } }), 'Invalid', {
-      reason: 'FieldValueInvalid',
-      field: 'schema.file',
-    });
-    refused(() => writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: { file: '../x.json', text: FIELDS } }), 'Invalid', {
-      reason: 'FieldValueInvalid',
-      field: 'schema.file',
-    });
+    refused(
+      () => writeAgent(ROOT, AGENTS, withOutput, { version: null, beside: { output: { file: 'other.schema.json', text: FIELDS } } }),
+      'Invalid',
+      {
+        reason: 'FieldValueInvalid',
+        field: 'output.file',
+      },
+    );
+    refused(
+      () => writeAgent(ROOT, AGENTS, withOutput, { version: null, beside: { output: { file: '../x.json', text: FIELDS } } }),
+      'Invalid',
+      {
+        reason: 'FieldValueInvalid',
+        field: 'output.file',
+      },
+    );
     refused(
       () =>
         writeAgent(
           ROOT,
           AGENTS,
           { ...scribe, keys: { output: 'review.schema.json' } },
-          { version: null, schema: { file: 'review.schema.json', text: FIELDS } },
+          { version: null, beside: { output: { file: 'review.schema.json', text: FIELDS } } },
         ),
       'Invalid',
-      { reason: 'FieldValueDuplicate', field: 'schema.file' },
+      { reason: 'FieldValueDuplicate', field: 'output.file' },
     );
     refused(
-      () => writeAgent(ROOT, AGENTS, withOutput, { version: null, schema: { file: 'scribe.schema.json', text: '{"type":"object"}' } }),
+      () =>
+        writeAgent(ROOT, AGENTS, withOutput, {
+          version: null,
+          beside: { output: { file: 'scribe.schema.json', text: '{"type":"object"}' } },
+        }),
       'Invalid',
       { reason: 'FieldValueInvalid', field: 'output' },
     );

@@ -71,9 +71,9 @@ fs.cpSync(path.join(TEAM, 'dev'), path.join(STORE, 'dev'), { recursive: true });
 const json = { 'content-type': 'application/json' };
 /**
  * A request this story wrote for the routes the Agent object replaced (`/api/agents/<from>[/<name>[/card]]`), sent to the object's path
- * in `default` (agents/handlers.ts): a draft's `body` and `schema` sent as the spec's `instructions` and `output`, its `version` and a
- * new `name` as `metadata`, a removal's `version` as `?resourceVersion=`, and a read's place as `?origin=`. An Agent answered is read as
- * `{ agent }`, the listing the story asserts on (`asListing`); a refusal as it is.
+ * in `default` (agents/handlers.ts): a draft's `body` sent as the spec's `instructions` and each file of its `beside` under its own key,
+ * its `version` and a new `name` as `metadata`, a removal's `version` as `?resourceVersion=`, and a read's place as `?origin=`. An Agent
+ * answered is read as `{ agent }`, the listing the story asserts on (`asListing`); a refusal as it is.
  */
 async function sentTo(
   on: { request: typeof app.request },
@@ -85,8 +85,8 @@ async function sentTo(
   const [, from, name, card] = /^\/api\/agents\/([^/]+)(?:\/([^/]+))?(\/card)?$/.exec(url) ?? [];
   const D = method === 'GET' ? '/api/namespaces/default/agents' : '/api/agents';
   const draft = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
-  const { name: named, version, body: instructions, schema, ...lines } = draft;
-  const spec = { ...lines, ...(instructions !== undefined && { instructions }), ...(schema !== undefined && { output: schema }) };
+  const { name: named, version, body: instructions, beside, ...lines } = draft;
+  const spec = { ...lines, ...(instructions !== undefined && { instructions }), ...(beside as object | undefined) };
   const raw = typeof body === 'string' || Array.isArray(body) || body === null;
   const at =
     method === 'GET'
@@ -167,8 +167,8 @@ describe('a person reads the agents: both places listed, one read by name, the c
     );
     assert.match(reviewer.description ?? '', /./);
     assert.equal(reviewer.keys.output, 'review.schema.json');
-    assert.equal(reviewer.schema?.file, 'review.schema.json');
-    assert.match(reviewer.schema?.text ?? '', /"properties"/);
+    assert.equal(reviewer.beside.output?.file, 'review.schema.json');
+    assert.match(reviewer.beside.output?.text ?? '', /"properties"/);
     assert.match(reviewer.version, /^[0-9]+$/);
     assert.deepEqual(reviewer.usedBy, [{ from: 'repo', workflow: 'dev', step: 'review' }]);
     assert.equal(reviewer.error, null);
@@ -432,7 +432,7 @@ describe('the listing of an agent that does not read: its refusal, and its lines
       const was = linked.version;
       fs.writeFileSync(outside, 'changed\n');
       assert.equal((await listed()).find((a) => a.name === 'linked')!.version, was, 'the version is not what the link points at');
-      assert.equal(agents.find((a) => a.name === 'schemed')!.schema, null);
+      assert.equal(agents.find((a) => a.name === 'schemed')!.beside.output, null);
     } finally {
       for (const f of ['linked.md', 'schemed.md', 'schemed.schema.json']) fs.rmSync(path.join(AGENTS, f));
     }
@@ -651,11 +651,11 @@ describe('a person makes an agent of theirs — with a result schema, skills, a 
       ...scribe,
       name: 'with-schema',
       keys: { output: 'with-schema.schema.json' },
-      schema: { file: 'with-schema.schema.json', text },
+      beside: { output: { file: 'with-schema.schema.json', text } },
     });
     const saved = (await res.json()) as AgentSaved;
     assert.equal(res.status, 200, JSON.stringify(saved));
-    assert.equal(saved.agent.schema?.text, text);
+    assert.equal(saved.agent.beside.output?.text, text);
     assert.equal(fs.readFileSync(path.join(AGENTS, 'with-schema.schema.json'), 'utf8'), text);
     const gone = await send('DELETE', '/api/agents/user/with-schema', { version: saved.agent.version });
     assert.equal(gone.status, 200);

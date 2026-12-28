@@ -78,7 +78,7 @@ const triedAgent = Effect.fnUntraced(function* ({ who, from, name, brief, repo, 
         details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid' }] },
       }),
     );
-  const untried = untriedOf({ ...reading, from: 'user', schemaFile: reading.schema?.file ?? null }, home);
+  const untried = untriedOf({ ...reading, from: 'user', schemaFile: reading.beside.output?.file ?? null }, home);
   if (untried) {
     const reason = workflowNameReason(name);
     return yield* Effect.fail(

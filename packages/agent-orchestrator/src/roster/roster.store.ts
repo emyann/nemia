@@ -20,7 +20,9 @@ import { SkillDoor } from '../skills/skill-door.store.ts';
 import { fromThrow } from '../door/door.store.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import { AgentName } from '../agents/agents.model.ts';
+import type { AgentSidecar } from '../agents/beside.ts';
 import {
+  besideRead,
   emptyReading,
   unreadReading,
   type AgentCopiedFrom,
@@ -210,14 +212,14 @@ export const agentRead = Effect.fn('agentRead')(function* (
  * @param empty The reading with only what the place says (`emptyReading`).
  * @param agent The agent as parsed.
  * @param source The agent's file as it reads.
- * @param sidecarOf The file an `output:` names, with what it holds, or null.
+ * @param sidecarOf The file a key names beside the agent, with what it holds, or null.
  * @param found The skills a card is made from.
  */
 function agentReadingOf(
   empty: AgentReading,
   agent: Agent,
   source: string,
-  sidecarOf: (named: string | undefined) => { file: string; text: string } | null,
+  sidecarOf: (named: string | undefined) => AgentSidecar | null,
   found: SkillsFound,
 ) {
   let card: AgentSkill[] | null = null;
@@ -233,7 +235,7 @@ function agentReadingOf(
     description: agent.description ?? null,
     keys: agent.keys,
     body: agent.body,
-    schema: sidecarOf(agent.keys.output),
+    beside: besideRead(agent.keys, sidecarOf),
     card,
     cardError,
     skills: agent.skills?.join(', ') ?? null,
@@ -249,13 +251,14 @@ function agentReadingOf(
  * the write would make.
  * @param dir The folder of agents the agent would be written in.
  * @param name The agent's name.
- * @param written What the write would leave: the agent as parsed, its file's text, the result schema sent, the version it was sent at.
+ * @param written What the write would leave: the agent as parsed, whose `read` finds the files sent beside it before the folder's, its
+ *   file's text, the version it was sent at.
  * @param readings Where it is read from: the repository, the store's root.
  */
 export const agentPreviewed = Effect.fn('agentPreviewed')(function* (
   dir: string,
   name: string,
-  written: { agent: Agent; text: string; schema: { file: string; text: string } | null | undefined; version: string },
+  written: { agent: Agent; text: string; version: string },
   { repo, home }: { repo: string | undefined; home: string },
 ) {
   const found = yield* agentSkillsFound(dir, repo, home);
@@ -269,14 +272,9 @@ export const agentPreviewed = Effect.fn('agentPreviewed')(function* (
     copied: copiedOf(home, name),
   };
   const sidecarOf = (named: string | undefined) => {
-    if (named === undefined) return null;
-    if (written.schema?.file === named) return written.schema;
-    if (path.isAbsolute(named) || /[\\/]/.test(named) || linked(path.join(dir, named))) return null;
-    try {
-      return { file: named, text: fs.readFileSync(path.join(dir, named), 'utf8') };
-    } catch {
-      return null;
-    }
+    if (named === undefined || path.isAbsolute(named) || /[\\/]/.test(named) || linked(path.join(dir, named))) return null;
+    const text = written.agent.read(named);
+    return text === undefined ? null : { file: named, text };
   };
   return agentReadingOf(empty, written.agent, written.text, sidecarOf, found);
 });

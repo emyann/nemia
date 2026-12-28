@@ -140,7 +140,7 @@ const writeCopy = (source: Source, skills: readonly SourceSkill[], parts: readon
         const wrote = yield* agents.write(AgentName.read(name), source.draft, undefined, {
           dir: yoursOf('agents', home),
           anywhere: true,
-          ...(schema && { schema }),
+          ...(schema && { beside: { output: schema } }),
         });
         made.push(...wrote.written.map((f) => path.join(wrote.dir, f)));
         copied.push(...(schema ? [schema.file] : []), `agents/${name}.md`);

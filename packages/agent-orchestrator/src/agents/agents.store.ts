@@ -57,6 +57,7 @@ import { isWorkflowsHolderAt } from '../folder/write.store.ts';
 import { NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { isDirectory } from '../record/record.store.ts';
 import { AlreadyExists, Conflict, NotFound } from '../refusal/refusal.ts';
+import { BESIDE, besideName, type AgentBeside, type AgentSidecar } from './beside.ts';
 
 /**
  * The manifest `manifest` written into the plugin folder `plugin`, where a harness reads a plugin's name from.
@@ -314,25 +315,6 @@ function refuseName(name: string) {
 export type AgentWritten = { dir: string; agent: Agent; text: string; version: string; written: string[]; removed: string[] };
 
 /**
- * A file written beside an agent, named by one of the agent's own keys: the result schema its `output:` names. Its file is a plain `.json`
- * name in the folder — no folder of its own, and not another agent's file.
- */
-export type AgentSidecar = { file: string; text: string };
-
-/** A result schema written with an agent: its file, beside the agent, and what it holds. */
-export type AgentSchema = AgentSidecar;
-
-/**
- * The agent keys that name a file beside the agent, and what a refusal calls each. `card:` is not one: an agent's card is generated from
- * its skills, and the load refuses a `card:` line, naming the file it points at as nobody's (`cardRetired`).
- */
-const SIDECARS = [
-  { key: 'output' as const, what: 'result schema', a: 'the result schema', suggest: (name: string) => `${name}.schema.json` },
-  { key: 'view' as const, what: 'closeout view', a: 'the closeout view', suggest: (name: string) => `${name}.view.json` },
-  { key: 'gateView' as const, what: 'gate view', a: 'the gate view', suggest: (name: string) => `${name}.gate-view.json` },
-];
-
-/**
  * Why no agent may be written to or removed from `dir`, or `undefined`: an agent is a file in `agents/` beside the workflows the board
  * lists — the store's (`<store>/workflows/agents`) or a repository's the store knows (`<repo>/workflows/agents`, for a factory's repo or
  * the `repo` the caller names). Anywhere else only with `{ anywhere: true }`.
@@ -423,7 +405,7 @@ function keptOffer(draft: AgentDraft, version: string | null, at: string) {
 type WriteOptions = {
   version: string | null;
   from?: string;
-  schema?: AgentSidecar | null;
+  beside?: AgentBeside;
   anywhere?: boolean;
   repo?: string;
   known?: Known;
@@ -431,7 +413,7 @@ type WriteOptions = {
 };
 
 /** One sidecar file a write sends, with the frontmatter key that names it in the agent's file. */
-type Given = (typeof SIDECARS)[number] & { sidecar: { file: string; text: string } | null; named: string | undefined };
+type Given = (typeof BESIDE)[number] & { sidecar: AgentSidecar | null; named: string | undefined };
 
 /**
  * Refuses each sidecar a write sends that is no name of the kind, that the agent's file does not name, that is a link, or that another
@@ -443,20 +425,20 @@ type Given = (typeof SIDECARS)[number] & { sidecar: { file: string; text: string
  */
 function refuseSidecars(given: readonly Given[], at: string, name: string, old: string) {
   const linked = (target: string) => Boolean(fs.lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink());
-  for (const { key, what, a, suggest, sidecar, named: mine } of given) {
+  for (const { key, what, suggest, sidecar, named: mine } of given) {
     if (!sidecar) continue;
-    const bad = typeof sidecar.file !== 'string' || !/^[^\\/]+\.json$/.test(sidecar.file) || sidecar.file.startsWith('.');
-    if (bad)
+    const field = `${key}.file`;
+    if (!besideName(sidecar.file))
       refuse(
         name,
-        `\`${sidecar?.file}\` is not a ${what}'s name: it is a .json file beside the agent, named with no folder — ${suggest(name)}, say.`,
-        { reason: 'FieldValueInvalid', field: 'schema.file' },
+        `\`${sidecar.file}\` is not a ${what}'s name: it is a .json file beside the agent, named with no folder — ${suggest(name)}, say.`,
+        { reason: 'FieldValueInvalid', field },
       );
     if (sidecar.file !== mine)
       refuse(
         name,
-        `${a} is ${sidecar.file}, and ${AGENTS_FOLDER}/${name}.md ${mine === undefined ? 'names none' : `names ${mine}`}: a ${what} travels with the agent whose \`${key}:\` names it. Set \`${key}: ${sidecar.file}\`, or send none.`,
-        { reason: 'FieldValueInvalid', field: 'schema.file' },
+        `the ${what} is ${sidecar.file}, and ${AGENTS_FOLDER}/${name}.md ${mine === undefined ? 'names none' : `names ${mine}`}: a ${what} travels with the agent whose \`${key}:\` names it. Set \`${key}: ${sidecar.file}\`, or send none.`,
+        { reason: 'FieldValueInvalid', field },
       );
     if (linked(path.join(at, sidecar.file)))
       refuse(
@@ -465,7 +447,7 @@ function refuseSidecars(given: readonly Given[], at: string, name: string, old: 
           path.join(at, sidecar.file),
           `a ${what} is its agent's own: a write follows a link, and would write into whatever it points at, outside the folder.`,
         ),
-        { reason: 'FieldValueInvalid', field: 'schema.file' },
+        { reason: 'FieldValueInvalid', field },
       );
     const others = (fs.existsSync(at) ? fs.readdirSync(at, { withFileTypes: true }) : [])
       .filter((e) => e.name.endsWith('.md') && e.name !== `${old}.md` && e.name !== `${name}.md`)
@@ -481,7 +463,7 @@ function refuseSidecars(given: readonly Given[], at: string, name: string, old: 
       refuse(
         name,
         `${sidecar.file} is the ${what} of ${others.join(', ')} too, and changing it here would change what ${others.length === 1 ? 'that agent' : 'those agents'} declare. Name one of this agent's own: ${suggest(name)}, say.`,
-        { reason: 'FieldValueDuplicate', field: 'schema.file' },
+        { reason: 'FieldValueDuplicate', field },
       );
   }
 }
@@ -498,7 +480,7 @@ function agentWriteJudged(
   home: string,
   dir: string,
   draft: AgentDraft,
-  { version, from, schema, anywhere = false, repo, known, ...rest }: WriteOptions,
+  { version, from, beside, anywhere = false, repo, known, ...rest }: WriteOptions,
 ) {
   const at = path.resolve(dir);
   const name = draft?.name;
@@ -537,11 +519,7 @@ function agentWriteJudged(
     refuseRepoUsers(home, at, old, repo, `renaming it to ${name}`);
   }
   const text = renderAgent(keptOffer(draft, version, file(old)));
-  const given = SIDECARS.map((kind) => ({
-    ...kind,
-    sidecar: kind.key === 'output' ? (schema ?? null) : null,
-    named: frontmatterKey(text, kind.key),
-  }));
+  const given = BESIDE.map((kind) => ({ ...kind, sidecar: beside?.[kind.key] ?? null, named: frontmatterKey(text, kind.key) }));
   refuseSidecars(given, at, name, old);
   const sending = given.flatMap(({ sidecar }) => sidecar ?? []);
   const read = (f: string) => {
@@ -628,10 +606,11 @@ function agentFilesWritten({ at, name, old, text, sending, file }: ReturnType<ty
  * is refused: the card is generated from the agent's skills, and a card file sent would be dropped unsaid. With `repo`, the version is read
  * with the skills a start on `repo` finds (`agentSkillsFound`), as the board lists it; without, with those beside the folder.
  *
- * `schema` is the result schema the agent's `output:` names, written beside it with it: a `.json` file's name with no folder, the one that
- * key names, not a link, and not a file another agent names — that one is its agent's to change. Without one, the file that key names is
- * read from the folder as it is. A key whose line is taken off, or pointed at another file, leaves the file it named where it is, so a
- * field cleared by mistake costs no one the schema they wrote; removing the agent takes its files with it (`removeAgent`).
+ * `beside` holds the files the agent's `output:`, `view:` and `gateView:` name (`AgentBeside`), each written beside it with it: a
+ * `.json` file's name with no folder, the one that key names, not a link, and not a file another agent names — that one is its agent's to
+ * change. Without one, the file that key names is read from the folder as it is. A key whose line is taken off, or pointed at another file,
+ * leaves the file it named where it is, so a field cleared by mistake costs no one the schema they wrote; removing the agent takes its
+ * files with it (`removeAgent`).
  *
  * Renamed by case where the filesystem does not tell case apart, the file it is renamed from is removed before the one it is renamed to
  * is written, as in `writeWorkflow`.
@@ -651,11 +630,10 @@ export function writeAgent(home: string, dir: string, draft: AgentDraft, options
 }
 
 /**
- * An agent removed: its file, and the file it names beside it — the result schema its `output:` names —
- * unless another agent names that one too. Refused, by name, as a write
- * is — the place, the name, a link, an agent not there or changed since `version` was read — and while any step of any workflow beside
- * it still names it, saying which: removed, each of those workflows would stop loading. An agent of the store is refused too while a step
- * of `repo`'s workflows is given it, the repository having none of that name (`repoUsers`); other repositories are not read, since the
+ * An agent removed: its file, and each file it names beside it (`BESIDE`) unless another agent names that one too. Refused, by name, as a
+ * write is — the place, the name, a link, an agent not there or changed since `version` was read — and while any step of any workflow
+ * beside it still names it, saying which: removed, each of those workflows would stop loading. An agent of the store is refused too while a
+ * step of `repo`'s workflows is given it, the repository having none of that name (`repoUsers`); other repositories are not read, since the
  * store does not know them, and one that named the agent refuses to load its workflow until given another.
  * @param home The store's root, whose place the folder must be in.
  * @param dir The folder of agents the agent is removed from.
@@ -689,14 +667,14 @@ export function removeAgent(
       return undefined;
     }
   };
-  const mine = SIDECARS.map(({ key }) => frontmatterKey(read(`${name}.md`) ?? '', key));
+  const mine = BESIDE.map(({ key }) => frontmatterKey(read(`${name}.md`) ?? '', key));
   fs.rmSync(file);
   const removed = [`${name}.md`];
   for (const named of mine) {
-    if (named === undefined || !/^[^\\/]+\.json$/.test(named)) continue;
+    if (named === undefined || !besideName(named)) continue;
     const shared = fs
       .readdirSync(at)
-      .some((f) => f.endsWith('.md') && SIDECARS.some(({ key }) => frontmatterKey(read(f) ?? '', key) === named));
+      .some((f) => f.endsWith('.md') && BESIDE.some(({ key }) => frontmatterKey(read(f) ?? '', key) === named));
     const sidecarAt = path.join(at, named);
     if (!shared && fs.lstatSync(sidecarAt, { throwIfNoEntry: false })?.isFile()) {
       fs.rmSync(sidecarAt);

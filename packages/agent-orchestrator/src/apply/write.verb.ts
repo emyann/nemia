@@ -197,7 +197,7 @@ const agentWrite = (place: ProposalPlace, factory: string, object: ProposedObjec
     return yield* (yield* AgentDoor).agents.write(name, agentDraftOf(name, spec), yield* digestNow(place, factory, object), {
       dir,
       anywhere: true,
-      ...(spec.output !== undefined && { schema: spec.output }),
+      beside: { output: spec.output },
       ...(dryRun && { dryRun }),
     });
   });

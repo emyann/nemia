@@ -49,7 +49,7 @@ export const asWorkflowListing = (o: Obj) => {
 /** An Agent as the listing the retired `GET /api/agents` answered (`LibraryAgent`): its spec's lines, and its status but the origin. */
 export const asAgentListing = (o: Obj) => {
   const { origin, shadowedBy: _shadowedBy, revision: _revision, ...status } = o.status;
-  const { instructions, output, ...lines } = o.spec;
+  const { instructions, output, view = null, gateView = null, ...lines } = o.spec;
   return {
     ...lines,
     ...status,
@@ -57,7 +57,7 @@ export const asAgentListing = (o: Obj) => {
     from: origin,
     version: o.metadata.resourceVersion,
     body: instructions,
-    schema: output,
+    beside: { output, view, gateView },
   };
 };
 

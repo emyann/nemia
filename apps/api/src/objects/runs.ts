@@ -3,7 +3,7 @@
  * page prints (`runTable`) where the request asks for one; a run in its namespace (`get`) and across them (`show`), the run object off the
  * app's informer (`runObject`), its revision and its wall time and clock off its row (`runRowOf`);
  * what is read beside it — its lines (`runLines`), what it concludes (`concludedOf`), where its
- * time went (`runTimelineOf`), its record (`recordOf`,
+ * time went (`runTimelineOf`), what it changed (`runChangedOf`), its record (`recordOf`,
  * raw), a file of its repository at its base (`baseFileOf`); its four sub-resources, the entries `tries`, `try`, `closeout` and `told`; a
  * run started (`create`, `runStart`); and the run's named actions, each its body decoded by its endpoint (`objects`' `RunRetry`,
  * `RunApprove`, …) and handed with the path's names to the orchestrator's typed entry `nemia` runs (`RETRY`, `APPROVE`, `ROUTE`, `SAY`,
@@ -48,6 +48,7 @@ import {
   runObject,
   runTable,
   runTimelineOf,
+  runChangedOf,
   SAY,
   recordOf,
   START_CALL,
@@ -477,6 +478,8 @@ const recordRead = (name: string, include: Parameters<typeof partsOf>[0]) =>
     const run = await found(s.home, name);
     const clock = parts.includes('timeline') ? await s.inRequest(informed(s, runTimelineOf(run))) : undefined;
     if (clock !== undefined && 'unjudged' in clock) throw new Unjudged({ message: clock.unjudged });
+    const changed = parts.includes('changed') ? await s.inRequest(runChangedOf(run)) : undefined;
+    if (changed !== undefined && 'unjudged' in changed) throw new Unjudged({ message: changed.unjudged });
     return {
       ...(parts.includes('record') ? { record: asJson(await s.inRequest(recordOf(name))) } : {}),
       ...(parts.includes('lines')
@@ -484,6 +487,7 @@ const recordRead = (name: string, include: Parameters<typeof partsOf>[0]) =>
         : {}),
       ...(concluded === undefined ? {} : { concluded }),
       ...(clock === undefined ? {} : { timeline: clock }),
+      ...(changed === undefined ? {} : { changed }),
     };
   });
 

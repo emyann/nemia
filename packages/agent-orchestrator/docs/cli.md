@@ -1408,9 +1408,10 @@ Flags: `--include`, `--json`
 nemia record <runId> [--include <parts>] [--json]
   a run's record and what is kept beside it, as YAML; --include <parts>,
   comma-separated: record (the default), lines (the decide and refresh lines,
-  each step's, the card it came from) and concluded (what a run started with
-  --from <runId> would be handed of it) and timeline (where its time went: each
-  round, the run in total, each step's tries); --json: as JSON
+  each step's, the card it came from), concluded (what a run started with
+  --from <runId> would be handed of it), timeline (where its time went: each
+  round, the run in total, each step's tries) and changed (the files and lines
+  each branch of its result changed, merged or not); --json: as JSON
 ```
 
 ## nemia refresh

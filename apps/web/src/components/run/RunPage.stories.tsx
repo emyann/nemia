@@ -4,7 +4,16 @@ import { http, HttpResponse } from 'msw';
 import { expect, waitFor } from 'storybook/test';
 import { RunOverview } from './RunPage';
 import type { RunDetail } from '@/lib/runView';
-import { clientFor, ENDS_ON_ITS_CLOSEOUT, FAILED, HANDS_ON, IN_FLIGHT, MERGED, WAITS_ON_YOU } from '../../../.storybook/fixtures/runPage';
+import {
+  answersChanged,
+  clientFor,
+  ENDS_ON_ITS_CLOSEOUT,
+  FAILED,
+  HANDS_ON,
+  IN_FLIGHT,
+  MERGED,
+  WAITS_ON_YOU,
+} from '../../../.storybook/fixtures/runPage';
 
 /**
  * A run's page at one height, a story a state, each at a narrow column (360 px) and a wide window (1280 px): its head, the ask where it
@@ -15,7 +24,10 @@ const meta: Meta<{ run: RunDetail; width: number }> = {
   title: 'Pages/Run',
   tags: ['network'],
   parameters: {
-    msw: [http.get('/api/runs/:runId/decision', () => HttpResponse.json({ nothing: 'its branch is already on its base' }))],
+    msw: [
+      http.get('/api/runs/:runId/decision', () => HttpResponse.json({ nothing: 'its branch is already on its base' })),
+      answersChanged(),
+    ],
   },
   render: ({ run, width }) => (
     <QueryClientProvider client={clientFor(run)}>

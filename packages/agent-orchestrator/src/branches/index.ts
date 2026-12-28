@@ -5,6 +5,7 @@ export {
   branchesAsked,
   branchesToRead,
   countsLine,
+  countsOf,
   inFullLines,
   lessonLine,
   lessonOf,

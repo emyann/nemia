@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { askedAt, fed, photograph, themeOf, isRunAction, openedPart } from '../board.ts';
+import { askedAt, fed, photograph, themeOf, isRunAction, openedPart, readOn } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { budgetWord, dollars } from 'ui/facts/money';
 import { BUDGETING, writeBudgeting } from '../seed.ts';
@@ -49,11 +49,11 @@ export default {
   /**
    * A gate whose step proposes the budgets of the steps after it as data: a table, a row a step — its cap in a field, `above
    * the workflow's $40` where it is above it — and a line of the most the run can still spend, which follows the cap typed.
-   * Review's amount changed from $8 to $6, Approve sends that change alone (`budgets: [{ step: 'review', usd: 6 }]`); the api writes the
-   * caps into the approval, and the step, read again, shows the caps its approval set (`gate.budgets.from === 'approved'`),
-   * implement's $60 still said above. The run was started under a cost line of $20, which the most it may cost under the proposal
-   * passes: under the run's line, the gate says so in the api's words; a second run, under a line of $500, says nothing of it. Taken
-   * back, and the runs with it.
+   * Review's amount changed from $8 to $6 in the closeout's own Budgets, the gate's field holds it, and Approve sends that change
+   * alone (`budgets: [{ step: 'review', usd: 6 }]`); the api writes the caps into the approval, and the step, read again, shows the caps
+   * its approval set (`gate.budgets.from === 'approved'`), implement's $60 still said above. The run was started under a cost line of
+   * $20, which the most it may cost under the proposal passes: under the run's line, the gate says so in the api's words; a second run,
+   * under a line of $500, says nothing of it. Taken back, and the runs with it.
    */
   name: 'gate-budgets',
   route: '/runs',
@@ -67,7 +67,7 @@ export default {
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
       const theme = await themeOf(page);
-      await openedPart(page, gated);
+      const part = await openedPart(page, gated);
       const gate = page.locator(`section[aria-label="The gate of ${gated}"]`);
       const proposed = (await askedAt(page, 'Budgets')).locator('[data-gate-section="budgets"]');
       await expectVisible(proposed, `${gated}'s gate draws the budgets it proposes`);
@@ -85,7 +85,8 @@ export default {
       for (const named of [dollars(line.past), BUDGETING.factory, BUDGETING.workflow])
         if (!said.includes(named))
           throw new Refused(`the gate's sentence names the line, its factory and its workflow: ${named} — it says ${JSON.stringify(said)}`);
-      const field = (step: string) => proposed.getByRole('textbox', { name: `The budget of ${step}, in dollars` });
+      const fieldIn = (drawn: Locator, step: string) => drawn.getByRole('textbox', { name: `The budget of ${step}, in dollars` });
+      const field = (step: string) => fieldIn(proposed, step);
       for (const one of [above, under])
         if ((await field(one.step).inputValue()) !== dollars(one.usd))
           throw new Refused(`${one.step}'s field holds the proposal, ${dollars(one.usd)} — it holds ${await field(one.step).inputValue()}`);
@@ -93,9 +94,18 @@ export default {
       await photograph(page, path.join(OUT, `gate-budgets-proposed-${theme}.png`));
 
       const before = await proposed.locator('[data-still-to-spend]').textContent();
-      await field(under.step).fill(String(under.given));
+      await readOn(part, 'budgets', async (closeout) => {
+        await fieldIn(closeout, under.step).fill(String(under.given));
+        if ((await closeout.locator('[data-still-to-spend]').textContent()) === before)
+          throw new Refused(`the most still to spend follows the cap as it is typed — it still says ${before}`);
+      });
+      await askedAt(page, 'Budgets');
+      if ((await field(under.step).inputValue()) !== dollars(under.given))
+        throw new Refused(
+          `the gate holds the amount typed in the closeout, ${dollars(under.given)} — it holds ${await field(under.step).inputValue()}`,
+        );
       if ((await proposed.locator('[data-still-to-spend]').textContent()) === before)
-        throw new Refused(`the most still to spend follows the cap as it is typed — it still says ${before}`);
+        throw new Refused(`the gate's most still to spend follows the amount typed in the closeout — it still says ${before}`);
       const approve = gate.getByRole('button', { name: 'Approve', exact: true });
       const [approved] = await Promise.all([page.waitForResponse(approving, { timeout: WAIT_MS }), approve.click()]);
       const sent = approved.request().postDataJSON() as { budgets?: unknown };

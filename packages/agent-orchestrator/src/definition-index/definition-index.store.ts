@@ -122,7 +122,10 @@ const heldVersion = (there: DefinitionThere) => (there.kind === 'held' ? there.v
  */
 const skillsIn = Effect.fn('skillsIn')(function* (scope: string, skills: string) {
   const found: DefinitionFound[] = [];
-  for (const name of entriesOf(skills)) found.push(...(yield* skillFoundAt(scope, name, path.join(skills, name))));
+  for (const name of entriesOf(skills)) {
+    found.push(...(yield* skillFoundAt(scope, name, path.join(skills, name))));
+    yield* Effect.yieldNow;
+  }
   return found;
 });
 
@@ -145,7 +148,8 @@ const skillFoundAt = Effect.fn('skillFoundAt')(function* (scope: string, name: s
 
 /**
  * The definitions a folder of workflows holds (`<folder>/agents`, `<folder>/skills` and a folder for each workflow), found in `scope`,
- * each digested through the Agent and Skill doors and the workflow's version, once with no repository and once with each of `repos`.
+ * each digested through the Agent and Skill doors and the workflow's version, once with no repository and once with each of `repos`, the
+ * thread given up after each.
  * @param scope Where they are held.
  * @param folder The folder of workflows: a tree's `workflows`, the library's, or the builtin's.
  * @param repos The repositories whose skills a version counts besides the folder's own.
@@ -167,6 +171,7 @@ const definitionsIn = Effect.fn('definitionsIn')(function* (scope: string, folde
       ).pipe(Effect.map(together)),
     );
     if (digest !== null) found.push({ scope, kind: 'agent', name, path: path.join(agents, file), digest });
+    yield* Effect.yieldNow;
   }
   found.push(...(yield* skillsIn(scope, path.join(folder, SKILLS_FOLDER))));
   for (const name of workflowsIn(folder)) {
@@ -175,6 +180,7 @@ const definitionsIn = Effect.fn('definitionsIn')(function* (scope: string, folde
       Effect.forEach(places, (repo) => workflowVersion(dir, { home, ...(repo !== undefined && { repo }) })).pipe(Effect.map(together)),
     );
     found.push({ scope, kind: 'workflow', name, path: dir, digest: digest ?? '' });
+    yield* Effect.yieldNow;
   }
   return found;
 });
@@ -335,12 +341,9 @@ const definitionsWanted = Effect.fn('definitionsWanted')(function* (withFactoryW
   const printWith = (folders: readonly string[]) => Effect.map(rootsPrint(folders), (print) => `${rooted}/${print}`);
   let derived = DERIVED.get(home);
   if (derived === undefined || derived.print !== (yield* printWith(derived.folders))) {
-    const naming = read.map((f, at) => ({
-      name: f.name,
-      tree: f.tree,
-      repos: factories[at]?.repos ?? [],
-      named: namedWithFolder(home, f),
-    }));
+    const naming = yield* Effect.forEach(read, (f, at) =>
+      Effect.as(Effect.yieldNow, { name: f.name, tree: f.tree, repos: factories[at]?.repos ?? [], named: namedWithFolder(home, f) }),
+    );
     const folders = naming.flatMap((f) => f.repos.flatMap((repo) => f.named.flatMap((name) => folderSkillDir(repo, name) ?? [])));
     const print = yield* printWith(folders);
     const found = yield* definitionsFound(home, naming, templates);

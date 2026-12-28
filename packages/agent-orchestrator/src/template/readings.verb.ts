@@ -90,11 +90,13 @@ function same<T>(kind: Kind, kept: T, fresh: T) {
 }
 
 /**
- * What a tree is to a key: its digest, which holds its name and each file's path, bytes and mode, and the problems its read found, which
- * the digest does not hold; none where it has no digest, so nothing made from it is kept.
+ * What a tree is to a key: its digest, which holds its name and each file's path, bytes and mode, and what the digest does not hold: the
+ * order its files are read in, which a folder and an archive of the same content differ by, and the problems its read found. None where
+ * it has no digest, so nothing made from it is kept.
  * @param tree The tree as the Template door read it.
  */
-export const treeKey = (tree: TemplateTree) => (tree.digest === undefined ? undefined : ([tree.digest, tree.problems] as const));
+export const treeKey = (tree: TemplateTree) =>
+  tree.digest === undefined ? undefined : ([tree.digest, tree.files.map((file) => file.path), tree.problems] as const);
 
 /** A tree and where it is kept, which a shared workflow's source is matched against. */
 type Placed = TemplateTree & { source?: string };

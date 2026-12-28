@@ -52,7 +52,8 @@ You write a factory's workflows, agents and skills yourself, into yours, never i
 what it writes and why, then run it. Write the file or folder in your own folder first, under `drafts/<factory>/`, as the factory will
 read it, then write it into yours from there:
 
-- an agent: `drafts/<factory>/agents/<name>.md`, with the result schema its `output:` names beside it —
+- an agent: `drafts/<factory>/agents/<name>.md`, with the result schema its `output:` names, and the views its `view:` and
+  `gateView:` name, beside it, written with it —
   `nemia apply -f agent.yaml drafts/<factory>/agents/<name>.md`;
 - a skill: `drafts/<factory>/skills/<name>/SKILL.md` — `nemia apply -f skill.yaml drafts/<factory>/skills/<name>/SKILL.md`;
 - a workflow: `drafts/<factory>/<workflow>/`, a markdown file per step, its keys in its frontmatter, its README, and any script its

@@ -6,14 +6,16 @@
  * store's root: your agents are in `<MEMORY_ROOT>/workflows/agents`, your custom instructions in `<MEMORY_ROOT>/custom-instructions`.
  *
  * Which place an agent is found in is decided as the files decide it, by `lookedUp` over the same roots (`lookupRoots`), never a copy. An
- * agent is held as its draft renders (`renderAgent`) and read back as its file is (`parseAgent`), with the result schema sent beside it;
- * no step names it here, and its version counts no skill: a step and a skill are the files layer's to read.
+ * agent is held as its draft renders (`renderAgent`) and read back as its file is (`parseAgent`), with the files sent beside it; no step
+ * names it here, and its version counts no skill: a step and a skill are the files layer's to read.
  */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { Layer } from 'effect';
 import { AlreadyExists, Invalid, NotFound } from '../refusal/refusal.ts';
 import { AGENTS_FOLDER, WorkflowError } from '../step/step.ts';
+import { frontmatterKey } from '../former/former.ts';
+import { BESIDE, viewsJudged, type AgentBeside, type AgentSidecar } from './beside/beside.ts';
 import { customInstructionsRefusal, parseAgent, renderAgent, type Agent } from './agents.ts';
 import { lookedUp } from '../skills/index.ts';
 import { addedIn, libraryRootOf, lookupOf, lookupRoots, type Places } from '../skills/read.store.ts';
@@ -27,13 +29,13 @@ export const MEMORY_ROOT = '/memory';
 /** Yours, under the stand-in's root: the folder of your agents, as `<home>/workflows/agents` is on disk. */
 export const MEMORY_AGENTS = path.posix.join(MEMORY_ROOT, 'workflows', AGENTS_FOLDER);
 
-/** An agent held: its file's text, and the result schema beside it, where one was sent. */
-type Held = { readonly text: string; readonly schema?: { readonly file: string; readonly text: string } };
+/** An agent held: its file's text, and the files beside it its lines name. */
+type Held = { readonly text: string; readonly beside: readonly AgentSidecar[] };
 
-/** The version of what is held: a digest of its file and its schema, as `agentVersion` digests an agent's files. */
+/** The version of what is held: a digest of its file and those beside it, as `agentVersion` digests an agent's files. */
 const versionOf = (held: Held) =>
   createHash('sha256')
-    .update(JSON.stringify([held.text, held.schema ?? null]))
+    .update(JSON.stringify([held.text, held.beside]))
     .digest('hex')
     .slice(0, 16);
 
@@ -43,9 +45,25 @@ type Holding = { readonly folders: Map<string, Map<string, Held>>; readonly cust
 /** The agents the folder `dir` holds, by name: a new map for one that holds none. */
 const folderOf = (held: Holding, dir: string) => held.folders.get(path.posix.resolve(dir)) ?? new Map<string, Held>();
 
-/** An agent held, read back as its file is, the result schema sent beside it its one file. */
-const parsed = (name: string, held: Held) =>
-  parseAgent(name, held.text, (file) => (held.schema?.file === file ? held.schema.text : undefined));
+/** An agent held, read back as its file is, with the files beside it. */
+const parsed = (name: string, held: Held) => parseAgent(name, held.text, (file) => held.beside.find((one) => one.file === file)?.text);
+
+/** An agent as a write would hold it, read back and its views judged (`viewsJudged`). */
+const judged = (name: string, held: Held) => {
+  const agent = parsed(name, held);
+  viewsJudged(agent);
+  return agent;
+};
+
+/**
+ * The files beside the agent whose file reads `text` once a write sent `sent`: each sent, and each held before that a line still names, as
+ * the folder keeps the file a write leaves out.
+ */
+const besideKept = (text: string, before: Held | undefined, sent: AgentBeside | undefined) =>
+  BESIDE.flatMap(({ key }) => {
+    const named = frontmatterKey(text, key);
+    return sent?.[key] ?? before?.beside.find((one) => one.file === named) ?? [];
+  });
 
 /** Refuse, as `Invalid`, a folder the stand-in lists no agents from: yours, or the `repo` given's, unless `anywhere`. */
 function placeRefused(at: AgentAt) {
@@ -101,11 +119,14 @@ function refuseNoAgent(held: Holding, name: string, repo: string | undefined) {
 }
 
 /**
- * The files a write of `to` over `name` writes and removes: the schema where it differs from the one held, the agent's own file, and the
+ * The files a write of `to` over `name` writes and removes: each beside it that differs from the one held, the agent's own file, and the
  * file a rename leaves.
  */
-const filesOf = (name: string, to: string, before: Held | undefined, sent: Parameters<AgentLayer['agents']['write']>[3]['schema']) => ({
-  written: [...(sent != null && before?.schema?.text !== sent.text ? [sent.file] : []), `${to}.md`],
+const filesOf = (name: string, to: string, before: Held | undefined, beside: readonly AgentSidecar[]) => ({
+  written: [
+    ...beside.filter((one) => before?.beside.find((was) => was.file === one.file)?.text !== one.text).map((one) => one.file),
+    `${to}.md`,
+  ],
   removed: to !== name && before !== undefined ? [`${name}.md`] : [],
 });
 
@@ -142,9 +163,8 @@ export function agentDoorMemory() {
           });
         const text = renderAgent(draft);
         const before = agents.get(name);
-        const schema = at.schema === null ? undefined : (at.schema ?? before?.schema);
-        const held: Held = schema === undefined ? { text } : { text, schema };
-        const answer = { dir, agent: parsed(draft.name, held), text, ...filesOf(name, draft.name, before, at.schema) };
+        const held: Held = { text, beside: besideKept(text, before, at.beside) };
+        const answer = { dir, agent: judged(draft.name, held), text, ...filesOf(name, draft.name, before, held.beside) };
         if (at.dryRun === true) return { ...answer, version: version ?? '' };
         if (answer.removed.length) agents.delete(name);
         agents.set(draft.name, held);
@@ -163,7 +183,7 @@ export function agentDoorMemory() {
           });
         agents.delete(name);
         folders.set(dir, agents);
-        return { dir, removed: [`${name}.md`, ...(held.schema !== undefined ? [held.schema.file] : [])] };
+        return { dir, removed: [`${name}.md`, ...held.beside.map((one) => one.file)] };
       },
     },
     custom: {

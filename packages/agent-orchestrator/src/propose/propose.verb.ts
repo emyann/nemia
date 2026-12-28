@@ -2,10 +2,10 @@
  * A proposal made (`proposeProgram`), and an undo proposed (`undoProgram`): the objects a caller proposes for a factory, judged
  * whole before a byte is written — the caller may propose there (`mayPropose`); each object of a kind a proposal carries, its spec
  * as that kind's spec says it, a Workflow's steps checked as a write of them is (`workflowStepsWritten`) (objects'
- * `WorkflowWriteSpec`, each step its keys and note or its whole file, `AgentSpec` with the result schema its `output` carries,
- * `SkillSpec` with the folder's other text files its `files` carry, `HireSpec`, `McpServerSpec`, and the Factory's attached
- * workflows, rules, instruction and the settings its workflows and template declare, judged by `settingsAsked`), never what of a Factory is
- * the person's nor an agent's custom instructions; each at the version it was
+ * `WorkflowWriteSpec`, each step its keys and note or its whole file, `AgentSpec` with the files beside it its `output`, `view` and
+ * `gateView` carry, `SkillSpec` with the folder's other text files its `files` carry, `HireSpec`, `McpServerSpec`, and the Factory's
+ * attached workflows, rules, instruction and the settings its workflows and template declare, judged by `settingsAsked`), never what of a
+ * Factory is the person's nor an agent's custom instructions; each at the version it was
  * read at, still the one served — then its changes, what each does to access (`accessOf`, `accessChange`) and whether the whole
  * widens it, written as a proposal that waits, named from its title and proposed by the caller, never by the body.
  */
@@ -99,7 +99,8 @@ const labelOf = (object: ProposedObject) => `${object.kind} ${object.metadata.na
 
 /**
  * Why a Factory or an Agent `object` carries what is the person's, or undefined where it carries none: a key of `PERSONS_SETTINGS`,
- * custom instructions. An Agent's result schema (`output`) is not one: it grants no access, and is written beside the agent with it.
+ * custom instructions. An Agent's result schema and views (`output`, `view`, `gateView`) are not: they grant no access, and are written
+ * beside the agent with it.
  */
 function personsRefusal(object: ProposedObject, label: string, verb: ChangeVerb) {
   const spec = typeof object.spec === 'object' && object.spec !== null ? (object.spec as Record<string, unknown>) : undefined;

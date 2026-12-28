@@ -1,5 +1,5 @@
 /**
- * The Agent door: the one way a program reads and writes an agent — its file in a folder of agents, the result schema beside it — and a
+ * The Agent door: the one way a program reads and writes an agent — its file in a folder of agents, the files beside it — and a
  * person's custom instructions for one, an Effect service, `AgentDoor`, whose methods take an agent's name as `AgentName` and answer an
  * Effect failing with a refusal. Its pattern is the Workflow door's (`src/door/door.store.ts`, `src/workflows/workflows.store.ts`).
  *
@@ -35,7 +35,8 @@ import {
   type DefinitionThere,
   type SkillsFound,
 } from './agents.ts';
-import { removeAgent, writeAgent, type AgentSidecar, type AgentWritten } from './agents.store.ts';
+import type { AgentBeside } from './beside/beside.ts';
+import { removeAgent, writeAgent, type AgentWritten } from './agents.store.ts';
 import { clearCustomInstructions, customInstructionsFor, writeCustomInstructions } from '../custom/custom.store.ts';
 import { agentsFor, agentVersion, loadAgents, readCustomInstructions } from './read.store.ts';
 import { skillsFor, type Places } from '../skills/read.store.ts';
@@ -49,10 +50,10 @@ import { skillsFor, type Places } from '../skills/read.store.ts';
 export type AgentAt = { readonly dir: string; readonly repo?: string; readonly anywhere?: boolean; readonly skills?: SkillsFound };
 
 /**
- * Where an agent is written, and the result schema its `output:` names, written beside it (`AgentSidecar`), where one is sent; with
- * `dryRun`, every check is made and nothing is written.
+ * Where an agent is written, and the files its keys name, written beside it (`AgentBeside`), where any is sent; with `dryRun`, every check
+ * is made and nothing is written.
  */
-type AgentWriteAt = AgentAt & { readonly schema?: AgentSidecar | null; readonly dryRun?: boolean };
+type AgentWriteAt = AgentAt & { readonly beside?: AgentBeside; readonly dryRun?: boolean };
 
 /** What a removal answers: the folder, and each file removed. */
 export type AgentRemoved = { dir: string; removed: string[] };
@@ -115,7 +116,8 @@ const agentChecked = checked(AgentRecord, (agent: { name: string }) => ({
 
 /**
  * A draft as the door parses it, its `output:`, `view:` and `gateView:` lines left out: what each names is a file beside the agent,
- * which the layer reads — the one sent, or the one its folder holds — and judges as it writes; the model's `Agent` holds no output.
+ * which the layer reads — the one sent, or the one its folder holds — and judges as it writes, the views against the schema
+ * (`viewsJudged`); the model's `Agent` holds no output.
  */
 const unread = (draft: AgentDraft) => ({ ...draft, keys: { ...draft.keys, output: null, view: null, gateView: null } });
 
@@ -234,7 +236,7 @@ export function agentFiles(home: string) {
             writeAgent(home, at.dir, draft, {
               version: version ?? null,
               ...(version !== undefined || draft.name !== name ? { from: name } : {}),
-              ...(at.schema !== undefined && { schema: at.schema }),
+              ...(at.beside !== undefined && { beside: at.beside }),
               ...(at.dryRun === true && { dryRun: true }),
               ...placed(at),
               known,

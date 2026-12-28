@@ -16,7 +16,7 @@ import { definitionRevisionsNow } from '../definition-index/definition-index.sto
 import { agentRead } from '../roster/roster.store.ts';
 import { tryAgent } from '../try/try.verb.ts';
 import type { AgentDraft } from './agents.ts';
-import type { AgentSidecar, AgentWritten } from './agents.store.ts';
+import type { AgentWritten } from './agents.store.ts';
 import { AgentDoor, type AgentRemoved } from './agent-door.store.ts';
 import { AgentName } from './agents.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -45,6 +45,9 @@ export const AgentCardInput = Schema.Struct({
 });
 export type AgentCardInput = typeof AgentCardInput.Type;
 
+/** A file beside an agent, as a write sends it: its name and its text, null for none. */
+const Beside = Schema.optionalKey(Schema.NullOr(Schema.Struct({ file: Schema.String, text: Schema.String })));
+
 /** An agent's draft as the writer hands it, read by the command line off its file and built by the api from the Agent's spec. */
 const AgentDraftValue = Schema.declare(
   (u: unknown): u is AgentDraft => typeof u === 'object' && u !== null && typeof (u as { name?: unknown }).name === 'string',
@@ -54,7 +57,8 @@ const AgentDraftValue = Schema.declare(
  * What `nemia apply -f agent.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose
  * tree), the agent's
  * name on the path where it changes or renames one (`name`), the repository it is judged on (`repo`), the `version` it was read at, its
- * `draft`, and the result schema its `output:` names (`schema`, null for none); with `dryRun`, every check is made and nothing is written.
+ * `draft`, and the files its `output:`, `view:` and `gateView:` name (`beside`, each under its key); with `dryRun`, every check is made
+ * and nothing is written.
  */
 export const AgentWriteInput = Schema.Struct({
   from: Schema.String,
@@ -63,7 +67,7 @@ export const AgentWriteInput = Schema.Struct({
   repo: Schema.optionalKey(Schema.String),
   version: Schema.optionalKey(Schema.String),
   draft: AgentDraftValue,
-  schema: Schema.optionalKey(Schema.NullOr(Schema.Struct({ file: Schema.String, text: Schema.String }))),
+  beside: Schema.optionalKey(Schema.Struct({ output: Beside, view: Beside, gateView: Beside })),
   dryRun: Schema.optionalKey(Schema.Boolean),
 });
 export type AgentWriteInput = typeof AgentWriteInput.Type;
@@ -94,15 +98,14 @@ export type AgentTryInput = typeof AgentTryInput.Type;
 
 /**
  * An agent of yours written through the Agent door (`AgentDoor`, run at the store's root (`StoreRoot`) its handler is given): `draft`, the
- * agent as JSON text, which the command line reads off `--file`; `schema`, the result schema its `output:` names as JSON text, read
- * beside that file; `version`, what the agent was read at, none for a new one; and the agent's name on the path (`name`), the one it is
- * renamed from — none given for the agent of the draft's own name with no version, a new one.
+ * agent; `beside`, the files its keys name, each with its text; `version`, what the agent was read at, none for a new one; and the agent's
+ * name on the path (`name`), the one it is renamed from — none given for the agent of the draft's own name with no version, a new one.
  * Under `dryRun` nothing is written, the index is not swept, and the answer is what it would write, at the version sent. Written to the
  * tree of the factory `--factory` names for the place `factory`. Refused, as `Invalid`, for a place but those two (`yoursOrRefused`).
  */
 export const AGENTS_WRITE: Handled<AgentWritten, AgentWriteInput> = {
   input: AgentWriteInput,
-  handler: ({ from, name, factory, version, draft, schema, dryRun, ...given }) =>
+  handler: ({ from, name, factory, version, draft, beside, dryRun, ...given }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
       const tree =
@@ -111,7 +114,6 @@ export const AGENTS_WRITE: Handled<AgentWritten, AgentWriteInput> = {
       const dir = yield* tried(() =>
         yoursOrRefused('nemia apply -f agent.yaml', 'agents', from, name ?? null, repo ?? '', root, { factory, treeOf: () => tree ?? '' }),
       );
-      const sidecar: AgentSidecar | null | undefined = schema;
       const door = yield* AgentDoor;
       const at = { dir, ...(repo !== undefined && { repo }) };
       const judged = AgentName.read(name ?? draft.name);
@@ -126,7 +128,7 @@ export const AGENTS_WRITE: Handled<AgentWritten, AgentWriteInput> = {
         there,
         door.agents.write(judged, draft, held, {
           ...at,
-          ...(sidecar !== undefined && { schema: sidecar }),
+          ...(beside !== undefined && { beside }),
           ...(dryRun === true && { dryRun }),
         }),
       );

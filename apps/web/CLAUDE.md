@@ -235,6 +235,11 @@ for a way to one view of a step, a link or a press by the `ChipWay` it is handed
 `FactoryTags` for the factories a row names, `FactoryTag` for one;
 `FrameGrid` for the one grid every page's column lays out on, `Pane` for a part of a tab under a small heading, with `Note` for its quiet
 line, `Facts` for labels and their values, a row each, and `Fold` for a line that opens to what it holds, drawn only while open;
+`Form` for a form of labelled fields, on React Aria's: its fields, what the last send was refused for, then its one action, in that order
+(`DESIGN.md`, *How a form is laid out*); with no `action` it draws no press and sends nothing, for fields that write as they are typed. In it
+`FormFields` for a grid of up to three columns by the form's own room, `FormSection` for a part under its legend, and `FormField` for a text
+field, a line or a growing `area`, with its hint. React Aria hands a form's props to any form under it, through a dialog too, so a
+dialog with a form of its own is opened from outside a `Form`, and its `refusal` never holds a `RefusalBox` (below);
 `AmountField` for an amount typed (dollars, a count, a number), `ListFilter` for the filter over a whole list, with `NothingMatches` for
 what it says when it keeps none, `CopyButton` for the press that copies a line, and `OpenWide` for the one that opens a file in the
 viewer. Each is shown in its stories beside it

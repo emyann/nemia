@@ -14,17 +14,14 @@ import {
   tokensOf,
   type DraftStep,
 } from '../../lib/builder';
-import { Button, Checkbox, Select, SelectItem, TextField } from '@/components/ui/ds';
+import { Button, Checkbox, Select, SelectItem } from '@/components/ui/ds';
 import { Markdown } from '../markdown/Markdown';
-import { AmountField } from '@/components/look';
+import { AmountField, Form, FormField, FormFields } from '@/components/look';
 import { AgentLayers, PolicyLayer } from './StepLayers';
 import { SkillPicker } from '../agent/SkillPicker';
 
 /** A change to the whole draft, made in one step so a key and what comes with it land together. */
 export type DraftUpdate = (change: (steps: DraftStep[]) => DraftStep[]) => void;
-
-/** The input of a field whose value is a command, a list of names or a schema: in the mono face. */
-const MONO_INPUT = 'font-mono';
 
 /** The option of a `schema` field that opens the box a schema is pasted into: no schema's file, which ends in .json. */
 const PASTE = '(paste)';
@@ -35,8 +32,8 @@ const UNSET = '(unset)';
 /**
  * A step's form on the builder: what it is told, then a field per key the api's form has (`KeyForm`), in the package's order, each with
  * the package's line of what it means — drawn by kind, so a key the package adds is drawn once the api says how it is set. Every change is
- * made to the draft at once; nothing is judged here that the package judges on save, and a refusal of the last save for this step is shown
- * above its fields.
+ * made to the draft at once, so the form has no action of its own: the builder's Save sends it. Nothing is judged here that the package
+ * judges on save, and a refusal of the last save for this step is shown above its fields.
  *
  * A step with an agent (`agent:`) is edited as its file is written, and read by layer: its agent, then what the agent brings
  * (`AgentLayers`, from the listing's `layers`), then the step's policy (`PolicyLayer`) — its own note and the keys its file sets as its
@@ -68,9 +65,9 @@ export function StepForm({
     <KeyInput key={`${step.name}:${field.key}`} field={field} step={step} others={others} form={form} schemas={schemas} update={update} />
   );
   const note = (
-    <TextField
+    <FormField
       label={agent === null ? 'Instructions' : 'Its words'}
-      multiline
+      area="medium"
       value={step.own ? step.own.body : step.body}
       placeholder={agent === null ? undefined : `None: only ${agent}'s instructions.`}
       onChange={(words) => update((all) => setBody(all, step.name, words))}
@@ -81,21 +78,25 @@ export function StepForm({
     <section aria-label={`Keys of ${step.name}`} data-step-form={step.name} className="space-y-3">
       <StepHead name={step.name} refused={refused} update={update} onRemoved={onRemoved} />
 
-      {agent === null ? (
-        <>
-          {note}
-          {form.keys.map(input)}
-        </>
-      ) : (
-        <>
-          {form.keys.filter((field) => field.key === 'agent').map(input)}
-          <AgentLayers agent={agent} layers={layers} />
-          <PolicyLayer agent={agent} layers={layers} note={note}>
-            {form.keys.filter((field) => form.policyKeys.includes(field.key)).map(input)}
-          </PolicyLayer>
-          {form.keys.filter((field) => field.key !== 'agent' && !form.policyKeys.includes(field.key)).map(input)}
-        </>
-      )}
+      <Form>
+        <FormFields>
+          {agent === null ? (
+            <>
+              {note}
+              {form.keys.map(input)}
+            </>
+          ) : (
+            <>
+              {form.keys.filter((field) => field.key === 'agent').map(input)}
+              <AgentLayers agent={agent} layers={layers} />
+              <PolicyLayer agent={agent} layers={layers} note={note}>
+                {form.keys.filter((field) => form.policyKeys.includes(field.key)).map(input)}
+              </PolicyLayer>
+              {form.keys.filter((field) => field.key !== 'agent' && !form.policyKeys.includes(field.key)).map(input)}
+            </>
+          )}
+        </FormFields>
+      </Form>
     </section>
   );
 }
@@ -503,16 +504,16 @@ function Typed({
 }) {
   const [typed, setTyped] = useState(value);
   return (
-    <TextField
+    <FormField
       label={label}
       value={canon(typed) === value ? typed : value}
       placeholder={placeholder ?? 'not set'}
-      supportingText={value === '' ? (placeholder ?? 'not set') : undefined}
+      hint={value === '' ? (placeholder ?? 'not set') : undefined}
       onChange={(words) => {
         setTyped(words);
         commit(words);
       }}
-      inputClassName={mono ? MONO_INPUT : undefined}
+      mono={mono}
     />
   );
 }
@@ -563,19 +564,19 @@ function SchemaInput({
       </Select>
       {pasted && (
         <div className="space-y-2 border border-dashed border-outline p-2">
-          <TextField
+          <FormField
             label="Saved as"
             value={pasted.file}
             onChange={(file) => update((all) => setSchema(all, step.name, { ...pasted, file }))}
-            inputClassName={MONO_INPUT}
+            mono
           />
-          <TextField
+          <FormField
             label={`The JSON Schema${schemas.includes(pasted.file) ? `, replacing ${pasted.file}` : ''}`}
-            multiline
+            area="medium"
             value={pasted.text}
             placeholder={'{ "type": "object", "properties": { … }, "required": [ … ], "additionalProperties": false }'}
             onChange={(text) => update((all) => setSchema(all, step.name, { ...pasted, text }))}
-            inputClassName={MONO_INPUT}
+            mono
           />
         </div>
       )}

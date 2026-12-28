@@ -106,7 +106,7 @@ async function makesFromTemplate(page: Page) {
   await settled(page);
   await photograph(page, path.join(OUT, `welcome-factory-template-${await themeOf(page)}.png`));
   const applied = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/factories');
-  await step.locator('[data-factory-make]').click();
+  await step.getByRole('button', { name: 'Create factory' }).click();
   const answer = await applied;
   if (answer.status() !== 200) throw new Refused(`Create files sdlc as ${MADE} — the api answered ${answer.status()}`);
   await expectVisible(page.locator('article[data-factory-step="made"]'), 'the filing answered, the step shows the factory made');

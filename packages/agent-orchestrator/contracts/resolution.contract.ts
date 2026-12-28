@@ -1,12 +1,12 @@
 /**
  * How an upgrade's conflict is resolved (agent-orchestrator, src/factory/upgrade/resolution.ts). A conflict is resolved by a proposal of
  * the object that holds its file in the factory's tree, its owner: a file directly in a workflow's folder (`workflows/<workflow>/<file>`)
- * by that Workflow; an agent's file or its result schema (`workflows/agents/<agent>.md`, `<agent>.schema.json`) by that Agent; a file of a
- * skill's folder (`workflows/skills/<skill>/…`) by that Skill; a step's hire in the wiring (`factory.json#hires.<workflow>/<step>`) by that
- * Hire, named `<workflow>.<step>`; the rules and the instruction (`RULES.md`, `NEMIA.md`) by the Factory itself. Any other conflict — a
- * carried file (`workflows/carried/…`), which no object holds, the wiring's other keys (its revisions policy is the person's setting) or
- * the wiring whole, an agent's views (`<agent>.view.json`, `<agent>.gate-view.json`), which no proposal of an Agent carries, a file nested
- * deeper in a workflow's folder, one that is not text, or one anywhere else — is resolved by the person's
+ * by that Workflow; an agent's file, its result schema or one of its views (`workflows/agents/<agent>.md`, `<agent>.schema.json`,
+ * `<agent>.view.json`, `<agent>.gate-view.json`), which an Agent's proposal carries, by that Agent; a file of a skill's folder
+ * (`workflows/skills/<skill>/…`) by that Skill; a step's hire in the wiring (`factory.json#hires.<workflow>/<step>`) by that Hire, named
+ * `<workflow>.<step>`; the rules and the instruction (`RULES.md`, `NEMIA.md`) by the Factory itself. Any other conflict — a carried file
+ * (`workflows/carried/…`), which no object holds, the wiring's other keys (its revisions policy is the person's setting) or the wiring
+ * whole, a file nested deeper in a workflow's folder, one that is not text, or one anywhere else — is resolved by the person's
  * choice, as before (`resolvedBy`). The pass reads, for each owner with conflicts, the proposal `resolutions.json` names for it, as it is
  * now, and takes the owner's files from the tree only once that proposal applied (`resolutionOf`); until then its conflicts wait, and
  * the status says on what. Pure.
@@ -30,13 +30,15 @@ const HELD_FOLDERS: readonly string[] = ['agents', 'skills', 'carried'];
 const inAWorkflow = (segments: readonly string[]) =>
   segments.length === 3 && segments[0] === 'workflows' && !HELD_FOLDERS.includes(segments[1] ?? '');
 
-/** The agent a file directly in the agents' folder belongs to, by its name: `<agent>.md` or `<agent>.schema.json`; none for another. */
+/** `file` without its ending `end`; none where it does not end so. */
+const before = (file: string, end: string) => (file.endsWith(end) ? file.slice(0, -end.length) : '');
+
+/**
+ * The agent a file directly in the agents' folder belongs to, by its name: `<agent>.md`, `<agent>.schema.json`, `<agent>.view.json` or
+ * `<agent>.gate-view.json`; none for another.
+ */
 const agentOfFile = (file: string) => {
-  const name = file.endsWith('.schema.json')
-    ? file.slice(0, -'.schema.json'.length)
-    : file.endsWith('.md')
-      ? file.slice(0, -'.md'.length)
-      : '';
+  const name = before(file, '.md') || before(file, '.schema.json') || before(file, '.view.json') || before(file, '.gate-view.json');
   return name.length > 0 ? name : null;
 };
 
@@ -77,7 +79,7 @@ const resolvedBySpec = spec<(segments: readonly string[], key: string | null, te
       condition: ({ input: [segments, , text], output }) => !(text && inAWorkflow(segments)) || is(output, 'Workflow', segments[1]),
     },
     agentTextByItsAgent: {
-      description: "A conflict in an agent's text file or its result schema is resolved by a proposal of that Agent",
+      description: "A conflict in an agent's text file, its result schema or one of its views is resolved by a proposal of that Agent",
       condition: ({ input: [segments, , text], output }) => !(text && agentAt(segments) !== null) || is(output, 'Agent', agentAt(segments)),
     },
     skillTextByItsSkill: {

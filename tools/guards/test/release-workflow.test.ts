@@ -1,9 +1,10 @@
 /**
- * The release's two workflows and GitHub's generated-notes configuration agree with the release tool (`tools/release/release.ts`).
+ * The release's three workflows and GitHub's generated-notes configuration agree with the release tool (`tools/release/release.ts`).
  *
  * `.github/workflows/release.yml` keeps the release pull request and makes the release its merge asks for; `release-label.yml` is the
- * `release-label` check; `.github/release.yml` groups the notes by label. Its `archive` matrix builds a release's archive on a runner of
- * each platform `tools/release/archive.ts` names, and its `upload` job attaches every asset `install.sh` and the upgrade read, while the
+ * `release-label` check; `release-ci.yml` dispatches the release head's `ci` once main's own ends;
+ * `.github/release.yml` groups the notes by label. The `archive` matrix of `release.yml` builds a release's archive on a runner of each
+ * platform `tools/release/archive.ts` names, and its `upload` job attaches every asset `install.sh` and the upgrade read, while the
  * release `tag` names is a draft or has no `latest.json`, then publishes that draft. Nothing here can run them: their first real verdict
  * is on GitHub. What drifts is held instead — a job granted a write it does not make, a job outside the concurrency that keeps two runs
  * from writing the release branch at once, a check that takes the labels into its command line, a label check that cannot be dispatched
@@ -27,6 +28,7 @@ const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 
 const RELEASE = '.github/workflows/release.yml';
 const LABEL_CHECK = '.github/workflows/release-label.yml';
+const RELEASE_CI = '.github/workflows/release-ci.yml';
 const NOTES = '.github/release.yml';
 
 const text = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -293,6 +295,43 @@ function labelDrift(workflow: Workflow) {
   return sentences;
 }
 
+/** The one job of `release-ci.yml`: what it runs, the event of the run it answers, its token's grants and its concurrency. */
+const HELD = {
+  run: `${TOOL} dispatch`,
+  on: { workflow_run: { workflows: ['ci'], types: ['completed'], branches: ['main'] } },
+  if: "github.event.workflow_run.event == 'push'",
+  permissions: { actions: 'write', contents: 'read', 'pull-requests': 'read' },
+  concurrency: { group: 'release-ci', 'cancel-in-progress': false },
+} as const;
+
+/** The workflow that dispatches the release head's `ci` at the end of main's: its trigger, the run it answers, its verb and grants. */
+function heldDrift(workflow: Workflow) {
+  const sentences: string[] = [];
+  if (!same(workflow.on, HELD.on))
+    sentences.push(
+      `${RELEASE_CI} runs on ${JSON.stringify(workflow.on)}, not ${JSON.stringify(HELD.on)}: write that, so it wakes at each end of main's ci and at no other branch's`,
+    );
+  if (!same(workflow.permissions, { contents: 'read' }))
+    sentences.push(`${RELEASE_CI}'s top-level permissions are not contents: read alone: write that, and grant its job its own`);
+  const [job, ...others] = Object.values(workflow.jobs);
+  if (job === undefined || others.length > 0) return [...sentences, `${RELEASE_CI} has not one job: keep the one that runs ${HELD.run}`];
+  if (job.if !== HELD.if)
+    sentences.push(
+      `the job in ${RELEASE_CI} runs under if: ${job.if ?? 'nothing'}: write if: ${HELD.if}, since a fork's pull request can come from a branch named main`,
+    );
+  if (!(job.steps ?? []).some((step) => step.run?.trim() === HELD.run && step.env?.GH_TOKEN !== undefined))
+    sentences.push(`the job in ${RELEASE_CI} does not run ${HELD.run} with env GH_TOKEN: give it the step that does`);
+  if (!same(sortedKeys(job.permissions), HELD.permissions))
+    sentences.push(
+      `the job in ${RELEASE_CI} is granted ${JSON.stringify(job.permissions ?? {})}, not ${JSON.stringify(HELD.permissions)}: grant it what it uses and nothing more`,
+    );
+  if (!same(job.concurrency, HELD.concurrency))
+    sentences.push(
+      `the job in ${RELEASE_CI} is not in concurrency ${JSON.stringify(HELD.concurrency)}: write it so, or two runs dispatch the same head at once`,
+    );
+  return sentences;
+}
+
 type Notes = { changelog?: { exclude?: { labels?: string[] }; categories?: { title?: string; labels?: string[] }[] } };
 
 /** `.github/release.yml` against `LABELS`: a category for each label that releases, in order, `internal` left out, the catch-all last. */
@@ -313,14 +352,16 @@ function categoryDrift(config: Notes, labels: readonly Label[]) {
   return sentences;
 }
 
-/** Every clause, over a release workflow, a label workflow and a notes configuration, given as text. */
-const drift = (release: string, label: string, notes: string, labels: readonly Label[] = LABELS) => [
+/** Every clause, over a release workflow, a label workflow, a notes configuration and the held dispatch's workflow, given as text. */
+const drift = (release: string, label: string, notes: string, labels: readonly Label[] = LABELS, held = text(RELEASE_CI)) => [
   ...releaseDrift(parse(release)),
   ...labelDrift(parse(label)),
+  ...heldDrift(parse(held)),
   ...categoryDrift(yaml.load(notes) as Notes, labels),
   ...[
     [RELEASE, release],
     [LABEL_CHECK, label],
+    [RELEASE_CI, held],
   ].flatMap(([file, source]) => [
     ...actionDrift(parse(source), file),
     ...stallDrift(parse(source), file),
@@ -477,6 +518,24 @@ test('REFUSED: a job granted a write it does not make, a job the release does no
     all(planted(RELEASE, 'run: node tools/release/release.ts tag', 'run: node tools/release/release.ts pr')),
     'the tag job',
     'the tag job running pr',
+  );
+});
+
+test("REFUSED: the held dispatch waking on any branch's ci, answering a pull request's run, running another verb, granted more, cancelled by a newer run, or with a step of no bound", () => {
+  const all = (from: string, to: string) => drift(text(RELEASE), text(LABEL_CHECK), text(NOTES), LABELS, planted(RELEASE_CI, from, to));
+  refused(all('    branches: [main]\n', ''), 'workflow_run', 'every branch waking it');
+  refused(all("    if: github.event.workflow_run.event == 'push'\n", ''), 'workflow_run.event', "a fork's branch named main answered");
+  refused(all('release.ts dispatch', 'release.ts pr'), HELD.run, 'the release rebuilt from here');
+  refused(
+    all('      contents: read\n      pull-requests', '      contents: write\n      pull-requests'),
+    'nothing more',
+    'a write it does not make',
+  );
+  refused(all('cancel-in-progress: false', 'cancel-in-progress: true'), 'concurrency', 'a dispatch cut half-way');
+  refused(
+    all('        timeout-minutes: 5\n        env:\n', '        env:\n'),
+    'Dispatch what the release head lacks',
+    'the dispatch with no bound',
   );
 });
 

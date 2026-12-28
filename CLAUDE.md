@@ -30,8 +30,8 @@ holds what every change needs.
   which `ci` sets per shard leg of that package (`.github/workflows/ci.yml`); unset — a person's run, a run's check — it runs every
   file. To measure, type `npx turbo run test --force --continue`: without `--force` turbo replays a cached pass. Read `Failed:`
   first: a file marked `✖` with no failing test inside it is a package turbo interrupted, not a failure of that file.
-- **CI runs each job the change reaches** (`tools/guards/due.ts`, `tools/guards/CLAUDE.md`), and every job on a dispatch or when a path
-  every job runs on changes (the lockfile, `turbo.json`, `.github/workflows/ci.yml`). One test file runs from its package's folder, where its config loads its seats:
+- **CI runs each job the change reaches** (`tools/guards/due.ts`, `tools/guards/CLAUDE.md`), and every job on a dispatch
+  (but a release's that stands on main's run) or when a path every job runs on changes (the lockfile, `turbo.json`, `.github/workflows/ci.yml`). One test file runs from its package's folder, where its config loads its seats:
   `npx vitest run <file>` in every package, and `npx vitest run --project=node <file>` in `apps/web`; the tests that read a doc, a
   skill or a workflow file are found by grepping the tests for its path. One package runs by
   `npx turbo run test --force --continue --filter=<package>`, the package by its `name`
@@ -226,7 +226,8 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   `tools/guards/test/contracts.test.ts`.
 - `tools/release/` — Nemia's GitHub releases (`release.ts`): the `release-label` check every pull request into main passes
   (`.github/workflows/release-label.yml`), and the `release` workflow (`.github/workflows/release.yml`) that keeps a release pull
-  request open, tags `v<x.y.z>` and makes the GitHub release when it merges, its notes by `.github/release.yml`. Never shipped; held by
+  request open, tags `v<x.y.z>` and makes the GitHub release when it merges, its notes by `.github/release.yml`, and `release-ci`
+  (`.github/workflows/release-ci.yml`), which dispatches that pull request's `ci` once main's own has ended. Never shipped; held by
   `tools/guards/test/release.test.ts`, `release.boundary.test.ts` and `release-workflow.test.ts`. The playbook says how a release is
   cut (`docs/playbook-operator.md`, *Cut a product release*).
 - `tools/store-measure/` — what the store's reads cost, cold and warm: a tick pass, the run list, the stats, a run's page and the feed from

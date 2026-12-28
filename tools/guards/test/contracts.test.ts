@@ -277,6 +277,7 @@ test("REFUSED: a leg left out of the matrix, legs cancelled by one, a leg's comm
       SCRIPT,
     ],
     ['no workers', broken((job) => job.steps?.forEach((s) => s.run === RUN && delete s.env)), SCRIPT],
+    ['a pack on a push', broken((job) => job.steps?.forEach((s) => s.run === packOf(LEG) && (s.if = DUE_IF))), SCRIPT],
     ['no upload', broken((job) => (job.steps = job.steps?.filter((s) => !isUpload(s)))), SCRIPT],
     [
       'an upload shared by the legs',
@@ -316,6 +317,11 @@ test("REFUSED: a landing's verdicts kept on some pushes alone, a leg left out, t
     ['another key', (_, steps) => (saveOf(steps, 'rest').with = { path: CACHE, key: 'tsverify-rest-main' })],
     ['another path', (_, steps) => (saveOf(steps, 'rest').with = { ...saveOf(steps, 'rest').with, path: `./${CACHE}` })],
     ['nothing unpacked', (_, steps) => delete saveOf(steps, 'rest').if],
+    ['a second job', (workflow) => (workflow.jobs.more = { ...Object.values(workflow.jobs)[0], steps: [] })],
+    [
+      'a save of no leg',
+      (_, steps) => steps.push({ ...saveOf(steps, 'rest'), with: { path: CACHE, key: 'tsverify-more-${{ github.sha }}' } }),
+    ],
     ['another run', (_, steps) => steps.forEach((s) => s.with?.['run-id'] !== undefined && (s.with['run-id'] = '${{ github.run_id }}'))],
   ];
   for (const [why, change] of cases) {

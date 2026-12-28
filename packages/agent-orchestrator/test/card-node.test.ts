@@ -227,24 +227,29 @@ describe('a patch node writes the cards as read, and leaves the run’s own card
     const t = teardowns();
     const started = filed('started-c3');
     id = (
-      await planned('patch', filed('own-b2'), async (repo) => {
-        await stage.runPlaced(startFromInbox({ name: started, callerRepo: repo, isolate: false }));
-        const free = filed('free-d4');
-        const moved = filed('moved-e5');
-        const versions = {
-          free: await versionOf(free),
-          moved: await versionOf(moved),
-          started: await versionOf(started),
-          own: await versionOf('own-b2'),
-        };
-        return [
-          item(free, { resourceVersion: versions.free, body: 'New body.\n', labels: ['area=new', 'ready=yes'] }),
-          item(moved, { resourceVersion: versions.moved, labels: ['area=new'] }),
-          item(started, { resourceVersion: versions.started, labels: ['area=new'] }),
-          item('own-b2', { resourceVersion: versions.own, labels: ['area=new'] }),
-          item('gone-f6', { resourceVersion: '1', labels: ['area=new'] }),
-        ];
-      }, true)
+      await planned(
+        'patch',
+        filed('own-b2'),
+        async (repo) => {
+          await stage.runPlaced(startFromInbox({ name: started, callerRepo: repo, isolate: false }));
+          const free = filed('free-d4');
+          const moved = filed('moved-e5');
+          const versions = {
+            free: await versionOf(free),
+            moved: await versionOf(moved),
+            started: await versionOf(started),
+            own: await versionOf('own-b2'),
+          };
+          return [
+            item(free, { resourceVersion: versions.free, body: 'New body.\n', labels: ['area=new', 'ready=yes'] }),
+            item(moved, { resourceVersion: versions.moved, labels: ['area=new'] }),
+            item(started, { resourceVersion: versions.started, labels: ['area=new'] }),
+            item('own-b2', { resourceVersion: versions.own, labels: ['area=new'] }),
+            item('gone-f6', { resourceVersion: '1', labels: ['area=new'] }),
+          ];
+        },
+        true,
+      )
     ).id;
     await pass(id);
     plantCard(ROOT, 'moved-e5', cardText(ROOT, 'moved-e5')?.replace('Old body.', 'Written by hand.') ?? '');

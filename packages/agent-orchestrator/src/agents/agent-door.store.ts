@@ -116,7 +116,8 @@ const agentChecked = checked(AgentRecord, (agent: { name: string }) => ({
 
 /**
  * A draft as the door parses it, its `output:`, `view:` and `gateView:` lines left out: what each names is a file beside the agent,
- * which the layer reads — the one sent, or the one its folder holds — and judges as it writes; the model's `Agent` holds no output.
+ * which the layer reads — the one sent, or the one its folder holds — and judges as it writes, the views against the schema
+ * (`viewsJudged`); the model's `Agent` holds no output.
  */
 const unread = (draft: AgentDraft) => ({ ...draft, keys: { ...draft.keys, output: null, view: null, gateView: null } });
 

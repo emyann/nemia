@@ -15,6 +15,7 @@ import { act, done, refusal } from './door-walks.ts';
 import type { AgentAt, AgentDoorShape } from '../src/agents/agent-door.store.ts';
 import { AgentName } from '../src/agents/agents.model.ts';
 import type { AgentDraft } from '../src/agents/agents.ts';
+import { besideOf } from '../src/agents/beside.ts';
 
 type Walk = DoorWalk<AgentDoorShape>;
 type Side = DoorSide<AgentDoorShape>;
@@ -28,6 +29,21 @@ export const anAgent = (name = 'scribe', over: Partial<AgentDraft> = {}) =>
     body: `Write the notes, ${name}.`,
     ...over,
   }) satisfies AgentDraft;
+
+/** `scribe` with a result schema and a view that places the field `placed`, and the two files. */
+const viewed = (placed: string) => ({
+  draft: anAgent('scribe', { keys: { output: 'scribe.schema.json', view: 'scribe.view.json' } }),
+  beside: {
+    output: {
+      file: 'scribe.schema.json',
+      text: '{"type":"object","properties":{"notes":{"type":"string"}},"required":["notes"],"additionalProperties":false}',
+    },
+    view: {
+      file: 'scribe.view.json',
+      text: `{"root":"all","elements":{"all":{"type":"Stack","props":{},"children":["field:${placed}"]}}}`,
+    },
+  },
+});
 
 /** The name `name` as the door takes it. */
 const named = (name: string) => AgentName.read(name) satisfies AgentName;
@@ -192,6 +208,34 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         return { written: files, removed, listed: listed(side) };
       },
       says: { written: ['notary.md'], removed: ['scribe.md'], listed: ['notary'] },
+    },
+    {
+      name: 'with its schema and its view: each written, read back beside it, kept by a write that sends neither, and removed with it',
+      walk: (side) => {
+        const { draft, beside } = viewed('notes');
+        const { version, written: files } = done(side.door.agents.write(named('scribe'), draft, undefined, { ...yoursAt(side), beside }));
+        const now = done(side.door.agents.write(named('scribe'), { ...draft, body: 'Write less.' }, version, yoursAt(side)));
+        const kept = besideOf(done(side.door.agents.read(named('scribe'), yoursAt(side))));
+        const { removed } = done(side.door.agents.remove(named('scribe'), now.version, yoursAt(side)));
+        return { files, kept, removed };
+      },
+      says: {
+        files: ['scribe.schema.json', 'scribe.view.json', 'scribe.md'],
+        kept: viewed('notes').beside,
+        removed: ['scribe.md', 'scribe.schema.json', 'scribe.view.json'],
+      },
+    },
+    {
+      name: 'REFUSED: a view that places a field its schema lacks is Invalid, nothing written, dry or not',
+      walk: (side) => {
+        const { draft, beside } = viewed('added');
+        const write = (dryRun: boolean) => {
+          const at = { ...yoursAt(side), beside, dryRun };
+          return act(side.door.agents.write(named('scribe'), draft, undefined, at));
+        };
+        return { dry: write(true), write: write(false), listed: listed(side) };
+      },
+      says: { dry: { refused: 'Invalid' }, write: { refused: 'Invalid' }, listed: [] },
     },
     {
       name: 'REFUSED: a new agent at a name taken is AlreadyExists, the agent as it was',

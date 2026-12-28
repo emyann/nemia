@@ -24,6 +24,7 @@ import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { agentSkillsFound, isRefusal, runWith as runEngine, StoreRoot } from '../src/runner.ts';
 import { addFactoryAt, knownAt } from '../testing.ts';
 import { removeAgent, writeAgent } from '../src/agents/agents.store.ts';
+import { besideOf } from '../src/agents/beside.ts';
 import { definitionRevisionNow } from '../src/definition-index/definition-index.store.ts';
 import { AGENTS_READ, AGENTS_REMOVE, AGENTS_WRITE } from '../src/agents/library.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -122,6 +123,15 @@ const FIELDS = JSON.stringify(
 );
 const withOutput = { ...scribe, keys: { ...scribe.keys, output: 'scribe.schema.json' } };
 const SCHEMA = { file: 'scribe.schema.json', text: FIELDS };
+/** A view that places the fields named, each whole. */
+const placing = (...fields: string[]) =>
+  JSON.stringify({ root: 'all', elements: { all: { type: 'Stack', props: {}, children: fields.map((f) => `field:${f}`) } } });
+const withViews = { ...scribe, keys: { ...withOutput.keys, view: 'scribe.view.json', gateView: 'scribe.gate-view.json' } };
+const BESIDE = {
+  output: SCHEMA,
+  view: { file: 'scribe.view.json', text: placing('notes') },
+  gateView: { file: 'scribe.gate-view.json', text: placing() },
+};
 
 /** The form of an agent named `name`, as the board sends it. */
 const form = (name: string, effort = 'low') => ({
@@ -208,6 +218,37 @@ describe("write, rename and remove an agent at its version, as the board's Agent
         ['scribe.md', 'scribe.schema.json', `scribe.${ext}`].sort(),
       );
     });
+  s.test('its schema and both views are written with an agent and read back; a dry run names the same files and writes none', () => {
+    fresh();
+    const files = ['scribe.schema.json', 'scribe.view.json', 'scribe.gate-view.json', 'scribe.md'];
+    const before = snapshot(STORE);
+    assert.deepEqual(writeAgent(ROOT, AGENTS, withViews, { version: null, beside: BESIDE, dryRun: true }).written, files);
+    assert.deepEqual(snapshot(STORE), before, 'a dry run writes nothing');
+    assert.deepEqual(writeAgent(ROOT, AGENTS, withViews, { version: null, beside: BESIDE }).written, files);
+    assert.deepEqual(besideOf(loadAgents(AGENTS).get('scribe') as Agent), BESIDE);
+  });
+  s.test('a write that sends none of them keeps each its lines name, and a rename does', () => {
+    const at = () => agentVersion(AGENTS, 'scribe')!;
+    writeAgent(
+      ROOT,
+      AGENTS,
+      { ...withViews, body: 'Write less.' },
+      { version: at(), beside: { output: null, view: null, gateView: null } },
+    );
+    writeAgent(ROOT, AGENTS, { ...withViews, name: 'notary' }, { version: at(), from: 'scribe' });
+    assert.deepEqual(besideOf(loadAgents(AGENTS).get('notary') as Agent), BESIDE);
+  });
+  s.test('a file another agent names is taken as it is held, so an agent is written back as it was served', () => {
+    const second = writeAgent(ROOT, AGENTS, { ...withViews, name: 'second' }, { version: null, beside: BESIDE });
+    assert.deepEqual(second.written, ['second.md']);
+  });
+  s.test('an agent on disk whose view its own schema does not fit still reads: only a write judges it', () => {
+    fresh();
+    fs.writeFileSync(path.join(AGENTS, 'scribe.schema.json'), FIELDS);
+    fs.writeFileSync(path.join(AGENTS, 'scribe.view.json'), placing('added'));
+    fs.writeFileSync(path.join(AGENTS, 'scribe.md'), '---\noutput: scribe.schema.json\nview: scribe.view.json\n---\nWrite.\n');
+    assert.ok(!(loadAgents(AGENTS).get('scribe') instanceof Error));
+  });
   s.test("a key's line taken off, or pointed at another file, leaves the file it named: a save never deletes what a person wrote", () => {
     fresh();
     const made = writeAgent(ROOT, AGENTS, withOutput, { version: null, beside: { output: SCHEMA } });
@@ -230,11 +271,13 @@ describe("write, rename and remove an agent at its version, as the board's Agent
     assert.deepEqual(gone, ['scribe.md', 'scribe.notes.json'], 'the one it names now goes with it');
     assert.ok(fs.existsSync(path.join(AGENTS, 'scribe.schema.json')), 'the one it no longer names is not its to take');
   });
-  s.test('a write that fails leaves not behind the schema it wrote', () => {
+  s.test('a write that fails puts each file beside the agent back as it was', () => {
     fresh();
     fs.mkdirSync(path.join(AGENTS, 'scribe.md'));
-    assert.throws(() => writeAgent(ROOT, AGENTS, withOutput, { version: null, beside: { output: SCHEMA } }));
+    fs.writeFileSync(path.join(AGENTS, 'scribe.view.json'), 'mine');
+    assert.throws(() => writeAgent(ROOT, AGENTS, withViews, { version: null, beside: BESIDE }));
     assert.equal(fs.existsSync(path.join(AGENTS, 'scribe.schema.json')), false);
+    assert.equal(fs.readFileSync(path.join(AGENTS, 'scribe.view.json'), 'utf8'), 'mine');
     fs.rmdirSync(path.join(AGENTS, 'scribe.md'));
   });
   s.test("with `repo`, a write's and a removal's version is read with the skills a start there finds, as the board lists it", () => {
@@ -400,6 +443,62 @@ describe('REFUSED: a write or a removal the store will not make, by its kind and
     );
     assert.equal(fs.readFileSync(outside, 'utf8'), '{"mine":true}\n');
     assert.equal(fs.existsSync(path.join(AGENTS, 'scribe.md')), false);
+  });
+  for (const key of ['view', 'gateView'] as const) {
+    ok(`a \`${key}:\` that places a field the schema lacks, naming the field, and one on an agent with no \`output:\``, () => {
+      const beside = { ...BESIDE, [key]: { ...BESIDE[key], text: placing('notes', 'added') } };
+      for (const dryRun of [true, false]) {
+        const err = refused(() => writeAgent(ROOT, AGENTS, withViews, { version: null, beside, dryRun }), 'Invalid', {
+          reason: 'FieldValueInvalid',
+          field: key,
+        });
+        assert.match(err.message, /`field:added`/);
+      }
+      const bare = { ...scribe, keys: { [key]: BESIDE[key].file } };
+      refused(() => writeAgent(ROOT, AGENTS, bare, { version: null, beside: { [key]: BESIDE[key] } }), 'Invalid', {
+        reason: 'FieldValueInvalid',
+        field: key,
+      });
+    });
+    ok(`a schema sent alone that drops a field the \`${key}:\` on disk places`, () => {
+      const keys = { output: 'scribe.schema.json', [key]: BESIDE[key].file };
+      const text = placing('notes');
+      const { version } = writeAgent(
+        ROOT,
+        AGENTS,
+        { ...scribe, keys },
+        { version: null, beside: { output: SCHEMA, [key]: { file: BESIDE[key].file, text } } },
+      );
+      const other = { ...SCHEMA, text: FIELDS.replaceAll('notes', 'remarks') };
+      refused(() => writeAgent(ROOT, AGENTS, { ...scribe, keys }, { version, beside: { output: other } }), 'Invalid', {
+        reason: 'FieldValueInvalid',
+        field: key,
+      });
+    });
+  }
+  ok('a file another agent names, under any of the keys, sent with another text; two keys naming one file with two texts', () => {
+    writeAgent(ROOT, AGENTS, withViews, { version: null, beside: BESIDE });
+    for (const [key, file] of [
+      ['view', 'scribe.view.json'],
+      ['gateView', 'scribe.view.json'],
+    ] as const) {
+      const second = { ...scribe, name: 'second', keys: { output: 'second.schema.json', [key]: file } };
+      const beside = { output: { file: 'second.schema.json', text: FIELDS }, [key]: { file, text: placing() } };
+      refused(() => writeAgent(ROOT, AGENTS, second, { version: null, beside }), 'Invalid', {
+        reason: 'FieldValueDuplicate',
+        field: `${key}.file`,
+      });
+    }
+    const both = { ...scribe, name: 'second', keys: { output: 'second.schema.json', view: 'v.json', gateView: 'v.json' } };
+    const beside = {
+      output: { file: 'second.schema.json', text: FIELDS },
+      view: { file: 'v.json', text: placing('notes') },
+      gateView: { file: 'v.json', text: placing() },
+    };
+    refused(() => writeAgent(ROOT, AGENTS, both, { version: null, beside }), 'Invalid', {
+      reason: 'FieldValueDuplicate',
+      field: 'gateView.file',
+    });
   });
   ok('a result schema not its own: another file than its line names, a path, another agent’s, no schema of fields', () => {
     refused(

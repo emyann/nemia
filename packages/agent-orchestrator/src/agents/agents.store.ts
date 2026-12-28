@@ -57,7 +57,7 @@ import { isWorkflowsHolderAt } from '../folder/write.store.ts';
 import { NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { isDirectory } from '../record/record.store.ts';
 import { AlreadyExists, Conflict, NotFound } from '../refusal/refusal.ts';
-import { BESIDE, besideName, type AgentBeside, type AgentSidecar } from './beside.ts';
+import { BESIDE, besideName, viewsJudged, type AgentBeside, type AgentSidecar } from './beside.ts';
 
 /**
  * The manifest `manifest` written into the plugin folder `plugin`, where a harness reads a plugin's name from.
@@ -416,8 +416,22 @@ type WriteOptions = {
 type Given = (typeof BESIDE)[number] & { sidecar: AgentSidecar | null; named: string | undefined };
 
 /**
- * Refuses each sidecar a write sends that is no name of the kind, that the agent's file does not name, that is a link, or that another
- * agent's file names too.
+ * The other agents of the folder that name `file` beside them, under any of their keys.
+ * @param at The folder of agents.
+ * @param own The names that are the agent's own: its name, and the one it is renamed from.
+ * @param file The file's name.
+ */
+function besideUsers(at: string, own: readonly string[], file: string) {
+  const names = (fs.existsSync(at) ? fs.readdirSync(at) : []).filter((f) => f.endsWith('.md')).map((f) => path.basename(f, '.md'));
+  return names.filter((name) => {
+    const text = own.includes(name) ? undefined : heldText(at, `${name}.md`);
+    return text !== undefined && BESIDE.some(({ key }) => frontmatterKey(text, key) === file);
+  });
+}
+
+/**
+ * Refuses each sidecar a write sends that is no name of the kind, that the agent's file does not name, that is a link, that an earlier key
+ * sends with another text, or that another agent's file names too, where its text would change.
  * @param given Each kind of sidecar, with the one sent.
  * @param at The folder of agents written in.
  * @param name The agent written.
@@ -425,7 +439,7 @@ type Given = (typeof BESIDE)[number] & { sidecar: AgentSidecar | null; named: st
  */
 function refuseSidecars(given: readonly Given[], at: string, name: string, old: string) {
   const linked = (target: string) => Boolean(fs.lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink());
-  for (const { key, what, suggest, sidecar, named: mine } of given) {
+  for (const [nth, { key, what, suggest, sidecar, named: mine }] of given.entries()) {
     if (!sidecar) continue;
     const field = `${key}.file`;
     if (!besideName(sidecar.file))
@@ -449,20 +463,16 @@ function refuseSidecars(given: readonly Given[], at: string, name: string, old: 
         ),
         { reason: 'FieldValueInvalid', field },
       );
-    const others = (fs.existsSync(at) ? fs.readdirSync(at, { withFileTypes: true }) : [])
-      .filter((e) => e.name.endsWith('.md') && e.name !== `${old}.md` && e.name !== `${name}.md`)
-      .filter((e) => {
-        try {
-          return frontmatterKey(fs.readFileSync(path.join(at, e.name), 'utf8'), key) === sidecar.file;
-        } catch {
-          return false;
-        }
-      })
-      .map((e) => path.basename(e.name, '.md'));
+    if (given.slice(0, nth).some((one) => one.sidecar?.file === sidecar.file && one.sidecar.text !== sidecar.text))
+      refuse(name, `${sidecar.file} is sent twice with two texts, and a file holds one: name the ${what} ${suggest(name)}, say.`, {
+        reason: 'FieldValueDuplicate',
+        field,
+      });
+    const others = heldText(at, sidecar.file) === sidecar.text ? [] : besideUsers(at, [name, old], sidecar.file);
     if (others.length)
       refuse(
         name,
-        `${sidecar.file} is the ${what} of ${others.join(', ')} too, and changing it here would change what ${others.length === 1 ? 'that agent' : 'those agents'} declare. Name one of this agent's own: ${suggest(name)}, say.`,
+        `${sidecar.file} is named by ${others.join(', ')} too, and changing it here would change ${others.length === 1 ? 'that agent' : 'those agents'}. Name one of this agent's own: ${suggest(name)}, say.`,
         { reason: 'FieldValueDuplicate', field },
       );
   }
@@ -521,7 +531,7 @@ function agentWriteJudged(
   const text = renderAgent(keptOffer(draft, version, file(old)));
   const given = BESIDE.map((kind) => ({ ...kind, sidecar: beside?.[kind.key] ?? null, named: frontmatterKey(text, kind.key) }));
   refuseSidecars(given, at, name, old);
-  const sending = given.flatMap(({ sidecar }) => sidecar ?? []);
+  const sending = [...new Map(given.flatMap(({ sidecar }) => (sidecar ? [[sidecar.file, sidecar] as const] : []))).values()];
   const read = (f: string) => {
     const sent = sending.find((s) => s.file === f);
     if (sent) return sent.text;
@@ -532,6 +542,7 @@ function agentWriteJudged(
     }
   };
   const agent = parseAgent(name, text, read);
+  viewsJudged(agent);
   return { at, name, old, text, agent, sending, file, versionOf };
 }
 
@@ -602,13 +613,14 @@ function agentFilesWritten({ at, name, old, text, sending, file }: ReturnType<ty
  * it is renamed. Judged whole before a byte is written, each refusal by name: the place (`agentPlaceRefusal`), each name as a file's
  * (`agentNameRefusal`), a link where a file would be written or removed, a new agent whose name is taken, an agent not there or changed
  * since `version` was read, a rename onto another agent or of one steps still name — saying which — and then the file as it would be,
- * rendered and parsed as `loadAgents` parses one, so every key and value the parser refuses is refused here, in its words. A `card` option
+ * rendered and parsed as `loadAgents` parses one, so every key and value the parser refuses is refused here, in its words, and each view it
+ * names judged against its own schema (`viewsJudged`), whether the write sent either or the folder holds it. A `card` option
  * is refused: the card is generated from the agent's skills, and a card file sent would be dropped unsaid. With `repo`, the version is read
  * with the skills a start on `repo` finds (`agentSkillsFound`), as the board lists it; without, with those beside the folder.
  *
  * `beside` holds the files the agent's `output:`, `view:` and `gateView:` name (`AgentBeside`), each written beside it with it: a
- * `.json` file's name with no folder, the one that key names, not a link, and not a file another agent names — that one is its agent's to
- * change. Without one, the file that key names is read from the folder as it is. A key whose line is taken off, or pointed at another file,
+ * `.json` file's name with no folder, the one that key names, not a link, and not a file another agent names unless it is sent as it is
+ * held. Without one, the file that key names is read from the folder as it is. A key whose line is taken off, or pointed at another file,
  * leaves the file it named where it is, so a field cleared by mistake costs no one the schema they wrote; removing the agent takes its
  * files with it (`removeAgent`).
  *

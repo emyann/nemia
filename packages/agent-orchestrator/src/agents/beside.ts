@@ -1,8 +1,11 @@
 /**
  * The files beside an agent: the result schema its `output:` names and the two views of its closeout its `view:` and `gateView:` name.
  * One list of them (`BESIDE`), one shape for the three (`AgentBeside`, each file with its text under the agent's own key), and which of
- * them an agent as parsed holds (`besideOf`). Pure: the store beside it reads and writes them.
+ * them an agent as parsed holds (`besideOf`), and the check of its views a write makes (`viewsJudged`). Pure: the store beside it reads and
+ * writes them.
  */
+import { outputOf, viewsNamed, withViews } from '../keys/index.ts';
+import { AGENTS_FOLDER } from '../step/step.ts';
 import type { Agent } from './agents.ts';
 
 /**
@@ -46,3 +49,14 @@ export const besideOf = (agent: Pick<Agent, 'keys' | 'read'>) =>
       return file === undefined || text === undefined ? [] : [[key, { file, text }] as const];
     }),
   ) satisfies AgentBeside as { [K in BesideKey]?: AgentSidecar };
+
+/**
+ * Refuses `agent` where a view it names is no view of the fields its own `output:` declares (`withViews`), or it declares none: a cause
+ * on `view` or `gateView`. What a write of an agent makes, and never a read of one on disk, whose view a step that hires it may judge
+ * with the fields the step adds.
+ * @param agent The agent as it would be, its `read` finding the files sent before the folder's.
+ */
+export function viewsJudged(agent: Pick<Agent, 'name' | 'keys' | 'read'>) {
+  const file = `${AGENTS_FOLDER}/${agent.name}.md`;
+  withViews(file, outputOf(file, agent.keys.output, agent.read), viewsNamed(file, agent.keys, agent.read));
+}

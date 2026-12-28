@@ -8,7 +8,7 @@ import type { Args } from '../../command/command.ts';
 import { moveFixes, pickedFixes, settingFixes, stuckFixes, type UpgradeAsked } from '../../fixes/index.ts';
 import { Invalid } from '../../refusal/refusal.ts';
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
-import { movesListed, movesOffered, type AddOnFault, type AddOnsUnready, type Unrendered } from '../applied/pins.ts';
+import { movesListed, movesOffered, problemsSaid, type AddOnFault, type AddOnsUnready, type Unrendered } from '../applied/pins.ts';
 import type { Factory } from '../factory.ts';
 import { attachGiven, setsGiven } from './words-given.ts';
 
@@ -64,7 +64,7 @@ export function unrenderedRefusal(asked: UnrenderedAsked, read: Unrendered) {
   const about = { kind: 'Factory', name: factory.name } as const;
   if (read.addOns === undefined) {
     const { settingsRefused } = read;
-    const problems = settingsRefused?.map((one) => one.message) ?? read.problems;
+    const problems = problemsSaid(read);
     const { length } = problems;
     const upgrade = { factory: factory.name, call };
     return new Invalid({

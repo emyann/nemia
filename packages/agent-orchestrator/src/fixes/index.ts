@@ -1,4 +1,7 @@
-/** The face of `fixes/`: the ways out of a refusal, of a start and a card (`fixes.ts`) and of an upgrade (`upgrade-fixes.ts`), by name. */
+/**
+ * The face of `fixes/`: the ways out of a refusal, of a start and a card (`fixes.ts`), of an upgrade
+ * (`upgrade-fixes.ts`) and of a make or a takeover by a template (`make-fixes.ts`), by name.
+ */
 export {
   FILE_CALL,
   START_CALL,
@@ -37,6 +40,7 @@ export {
   untrustedFixes,
 } from './fixes.ts';
 export type { RefusedCall } from './fixes.ts';
+export { addCall, adoptCall, leftoverFixes, otherTemplateFixes, strandedFixes, templatedFixes } from './make-fixes.ts';
 export {
   changedFixes,
   chooseFixes,

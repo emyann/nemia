@@ -116,7 +116,9 @@ describe('a template a catalog lists', () => {
     await catalogs.add(shelf);
     const add = ['add', 'made', '--template', 'sdlc-like@scratch', '--volume', `${volume}:rw`];
 
-    await assert.rejects(factory(...add), refusedAbout('Invalid', { kind: 'Factory', name: 'made' }));
+    const unplanned = { kind: 'Factory', name: 'made' };
+    await assert.rejects(factory(...add), refusedAbout('Invalid', unplanned, ['Preview it']));
+    await assert.rejects(factory(...add, '--plan', 'sha256:0'), refusedAbout('Conflict', unplanned, ['Preview it']));
     const preview = (await factory(...add, '--dry-run')) as Add;
     assert.deepEqual([preview.kind, preview.trust, preview.installs.runs.length > 0], ['add', 'unreviewed', true]);
     assert.match(preview.line, /--plan/);

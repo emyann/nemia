@@ -8,6 +8,7 @@
  * The client judges nothing: a proposal the caller may not make or approve is the api's refusal (`Forbidden`, `Unauthorized`), said in
  * its words and exited with as every refusal (`src/objects.ts`).
  */
+import { Result, Schema } from 'effect';
 import {
   APPLY_AT,
   type ApplyObject,
@@ -17,12 +18,13 @@ import {
   CHANGE_VERBS,
   type ChangeVerb,
   DEFAULT_NAMESPACE,
+  DefinitionEdit,
   DRY_RUN_ALL,
   PROPOSABLE_KINDS,
   PROPOSE_WORDS,
   type Proposal,
   type ProposalCreate,
-  type ProposedObject,
+  type ProposedChange,
 } from 'objects';
 import { asked, discovered, MINIMAL } from '../objects.ts';
 import { textArg } from '../commands/requests.ts';
@@ -83,6 +85,16 @@ function proposable(read: ApplyObject) {
   );
 }
 
+/** The edits `object` carries in place of a spec, none where it says none; refused where they do not read as edits. */
+const editsOf = (object: unknown, named: string) => {
+  if (!isObject(object) || !('edits' in object)) return {};
+  const read = Schema.decodeUnknownResult(Schema.Array(DefinitionEdit), { onExcessProperty: 'error' })(object.edits);
+  if (Result.isSuccess(read)) return { edits: read.success };
+  throw new Refused(
+    `nemia propose: ${named} says edits that do not read: give each as { step or file, old, new }, neither step nor file for its page; see \`nemia propose --help\``,
+  );
+};
+
 /** One object of the file, as the proposal carries it: at the version the file says, else the one served now, else none (it is made). */
 async function proposedOf(object: unknown, resources: readonly APIResource[], namespace: string) {
   const read = readOf(object, resources, namespace, 'propose');
@@ -100,8 +112,9 @@ async function proposedOf(object: unknown, resources: readonly APIResource[], na
     kind,
     metadata: metadataOf(read.resource.namespaced, read.name, namespace, version),
     ...(verb !== 'delete' && read.spec !== undefined ? { spec: read.spec } : {}),
+    ...editsOf(object, `${read.resource.name}/${read.name}`),
     ...(verb !== undefined ? { verb } : {}),
-  } satisfies ProposedObject;
+  } satisfies ProposedChange;
 }
 
 /** The namespace a file proposes in: `-n`'s, else the one its objects name, else `default`; refused where they name two. */
@@ -127,7 +140,7 @@ async function fromText(text: string, file: string, namespace: string | undefine
     throw new Refused(`nemia propose: ${file} holds no object: name one, then \`nemia propose -f <file> --title '<one line>'\``);
   const where = namespaceOf(objects, namespace);
   const resources = await discovered('propose');
-  const proposed: ProposedObject[] = [];
+  const proposed: ProposedChange[] = [];
   for (const object of objects) proposed.push(await proposedOf(object, resources, where));
   return { namespace: where, objects: proposed };
 }

@@ -447,7 +447,9 @@ test('REFUSED stale: a Workflow proposed at a version read before its files move
     const object = { kind: 'Workflow', metadata: { name: 'dev', resourceVersion: read.metadata.resourceVersion }, spec: read.spec };
     const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [object] });
     assert.equal(res.status, 409);
-    assert.deepEqual(((await res.json()) as { reason: string; details?: unknown }).details, {
+    const { remedies, ...said } = ((await res.json()) as { details: { remedies?: readonly unknown[] } }).details;
+    assert.equal(remedies?.length, 1, 'it carries the way out');
+    assert.deepEqual(said, {
       kind: 'Workflow',
       name: 'dev',
       causes: [{ reason: 'FieldValueInvalid', field: 'metadata.resourceVersion' }],

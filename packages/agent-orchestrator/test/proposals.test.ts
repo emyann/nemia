@@ -589,7 +589,9 @@ describe("a Skill of the factory's home is read, proposed, approved and undone w
     };
     const stale = await refusalOf(proposeProgram(OWNER, 'homed', { title: 'A change', objects: [object] }, PLACE));
     assert.equal(stale._tag, 'Conflict');
-    assert.deepEqual(stale.details, {
+    const { remedies, ...said } = stale.details ?? {};
+    assert.equal(remedies?.length, 1, 'it says the way out');
+    assert.deepEqual(said, {
       kind: 'Skill',
       name: 'solo',
       causes: [{ reason: 'FieldValueInvalid', field: 'metadata.resourceVersion' }],

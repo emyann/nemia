@@ -7,7 +7,9 @@
  * each change with what it does to access, whether the whole widens
  * access, the objects as they stood before it applied (undo proposes them back), the revisions it made, and a sentence.
  *
- * Beside it, the body a proposal is made with (`ProposalCreate`). Plain Schemas of JSON, as every object of this package is.
+ * Beside it, the body a proposal is made with (`ProposalCreate`), whose objects may each carry `edits` of a definition's text in place of
+ * its spec: the server makes the whole object of them, so a stored proposal never holds one. Plain Schemas of JSON, as every object of
+ * this package is.
  */
 import { Schema, Struct } from 'effect';
 import type { ProposalTitleRefusal } from '../contracts/proposal-title.contract.ts';
@@ -40,6 +42,41 @@ export const ProposedObject = Schema.Struct({
 });
 export type ProposedObject = typeof ProposedObject.Type;
 
+/**
+ * One edit of a Workflow's, an Agent's or a Skill's text: `old`, which stands there once, replaced by `new`. The text is a step's
+ * (`step`), another file's of the definition (`file`), or, with neither, its page: WORKFLOW.md, the agent's file or SKILL.md.
+ */
+export const DefinitionEdit = Schema.Struct({
+  step: Schema.optionalKey(
+    Schema.String.annotate({
+      description: "The workflow's step whose text is edited, by its name; not with file, and a Workflow's alone.",
+    }),
+  ),
+  file: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The definition's other file that is edited, by the name its spec gives it; not with step. With neither, the edit is of its page: a workflow's WORKFLOW.md, an agent's file, a skill's SKILL.md.",
+    }),
+  ),
+  old: Schema.String.annotate({
+    description: 'The text to replace, exactly as it stands, its line breaks and spaces included: it must stand there once.',
+  }),
+  new: Schema.String.annotate({ description: 'The text put in its place; empty to take the old one out.' }),
+}).annotate({ description: "One exact replacement in a definition's text, made on what the edit before it left." });
+export type DefinitionEdit = typeof DefinitionEdit.Type;
+
+/** An object of a proposal being made: as the proposal will hold it, or its `edits` in place of its spec. */
+export const ProposedChange = ProposedObject.mapFields((fields) => ({
+  ...fields,
+  edits: Schema.optionalKey(
+    Schema.Array(DefinitionEdit).annotate({
+      description:
+        'In place of spec, to change a few lines of a Workflow, an Agent or a Skill of any size: the edits, made in their order on its text at the resourceVersion given.',
+    }),
+  ),
+}));
+export type ProposedChange = typeof ProposedChange.Type;
+
 /** The most a title may hold where a proposal is made, in UTF-16 code units as a string's `length` counts them. */
 export const PROPOSAL_TITLE_MOST = 120;
 
@@ -66,10 +103,10 @@ const titleHeld = (most: number | undefined) =>
     Schema.makeFilter((title: string) => proposalTitleRefusal(title, most) ?? true),
   );
 
-/** The struct of what a proposal asks, its title held to `most`. */
-const specOf = (most: number | undefined) =>
+/** The struct of what a proposal asks, its objects as `objects` takes them and its title held to `most`. */
+const specOf = <Objects extends Schema.Constraint>(objects: Objects, most: number | undefined) =>
   Schema.Struct({
-    objects: Schema.Array(ProposedObject).annotate({ description: 'The objects the proposal applies, each as apply takes it.' }),
+    objects,
     applyAt: Schema.optionalKey(Schema.Literals(APPLY_AT).annotate({ description: 'When the proposal applies; absent: at approval.' })),
     title: titleHeld(most),
     body: Schema.optionalKey(
@@ -83,7 +120,10 @@ const specOf = (most: number | undefined) =>
   });
 
 /** What a proposal asks, as it is stored: its title is held to no most, since a record of before titles is rewritten whole. */
-export const ProposalSpec = specOf(undefined);
+export const ProposalSpec = specOf(
+  Schema.Array(ProposedObject).annotate({ description: 'The objects the proposal applies, each as apply takes it.' }),
+  undefined,
+);
 export type ProposalSpec = typeof ProposalSpec.Type;
 
 /** One change a proposal makes, as the machinery reads it: the resource (`workflows`, `agents`, …), the name, the verb, its access. */
@@ -246,10 +286,15 @@ export const ProposalList = listOf('Proposal', ProposalListed);
 export type ProposalList = typeof ProposalList.Type;
 
 /**
- * A proposal made (`POST …/proposals`): its spec, its title held to `PROPOSAL_TITLE_MOST`; the machinery names it from its title and
- * reads who proposed it from the caller.
+ * A proposal made (`POST …/proposals`): its spec, each object whole or by its edits, its title held to `PROPOSAL_TITLE_MOST`; the
+ * machinery names it from its title and reads who proposed it from the caller.
  */
-export const ProposalCreate = specOf(PROPOSAL_TITLE_MOST);
+export const ProposalCreate = specOf(
+  Schema.Array(ProposedChange).annotate({
+    description: 'The objects the proposal applies, each as apply takes it, or with edits in place of its spec.',
+  }),
+  PROPOSAL_TITLE_MOST,
+);
 export type ProposalCreate = typeof ProposalCreate.Type;
 
 /**

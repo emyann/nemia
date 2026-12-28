@@ -72,6 +72,38 @@ when a command changes that a step, a check, or a workflow's machine need runs, 
 every rule it lets through anew, every refusal it drops and a mode that reaches further, and a rule has to accept that explicitly (see
 [Roles](/docs/roles/#let-an-agent-approve)).
 
+## Change a few lines
+
+To change a few lines of a large workflow, agent or skill, send only those lines. First, find them:
+
+```bash
+nemia factory search pipao "npm run lint" --fixed
+```
+
+Each match names the workflow, agent or skill it is in, the step or file, the line, and the version it was read at. The search covers the
+factory's own workflows, agents and skills, which are the ones a proposal can change. The pattern is a JavaScript regular expression, or
+plain text with `--fixed`. (`nemia repo search`, which searches a repository, reads git's extended regular expressions instead.)
+
+Then give `edits` in place of `spec`:
+
+```yaml
+apiVersion: nemia/v1
+kind: Workflow
+metadata:
+  name: build
+  resourceVersion: '12'
+edits:
+  - step: implement
+    old: npm run lint
+    new: npm run check
+```
+
+Each edit replaces its `old` text, which must appear exactly once, with its `new` text. Name a `step`, or another `file` of the
+workflow, agent or skill. With neither, the edit changes its main page: WORKFLOW.md, the agent's file or SKILL.md. Edits are made in
+order. If the old text isn't there, or is there twice, Nemia names the edit and proposes nothing.
+
+Nemia makes the whole object from your edits, so you review and approve this proposal like any other.
+
 ## Who proposes, and who approves
 
 Any agent working in a factory can propose a change to that factory, and so can you. An agent proposes from its session. Nemia knows

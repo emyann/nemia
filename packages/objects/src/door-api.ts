@@ -80,6 +80,7 @@ export {
   type PageBounds,
 } from './reads.ts';
 export { READS, type ReadBound, type ReadShape, readsUnbounded, SHORT_FIELD, TRANSCRIPT_PAGE } from './reads.ts';
+export { DEFINITION_MATCHES_PAGE } from './reads.ts';
 export { REPOSITORY_COMMITS_PAGE, REPOSITORY_FILES_PAGE, REPOSITORY_LINES_PAGE, REPOSITORY_MATCHES_PAGE } from './reads.ts';
 export { includedOf } from './included.ts';
 export { getReadsOf, type GetRead, type ReadReason, readsUnlinked, UNLINKED_READS, unlinkedReadsOf } from './read-verbs.ts';

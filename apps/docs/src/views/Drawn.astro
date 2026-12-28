@@ -1,0 +1,107 @@
+---
+/**
+ * A view and its output as JSON, beside what they draw. `view` names an example (`examples.ts`). A drawing is HTML at build: a part that
+ * moves on a press is hydrated once it is in view, and one that is answered is drawn twice, read and then answered.
+ */
+import { Code } from '@astrojs/starlight/components';
+import { WholeView } from 'ui/parts';
+import { writtenViewOf } from 'ui/facts/writtenView';
+import Answers from './Answers.tsx';
+import { exampleFor, plainOf } from './examples.ts';
+import { jsonOf } from './json.ts';
+import Moves from './Moves.tsx';
+import './views.css';
+
+interface Props {
+  view: string;
+}
+
+const { view: name } = Astro.props;
+const example = exampleFor(name, Astro.url.pathname);
+const view = writtenViewOf(example.view, example.schema, example.output);
+const plain = plainOf(example);
+---
+
+<figure class="drawn not-content" data-drawn={name} data-pagefind-ignore>
+  <div class="beside">
+    <div class="parts" data-parts>
+      {example.draws === 'answers' && <p class="said">Read</p>}
+      {example.draws === 'moves' ? <Moves view={view} plain={plain} client:visible /> : <WholeView view={view} plain={plain} />}
+      {
+        example.draws === 'answers' && (
+          <>
+            <p class="said">Answer</p>
+            <Answers view={view} plain={plain} client:visible />
+          </>
+        )
+      }
+    </div>
+    <div class="written">
+      <Code code={jsonOf(example.view)} lang="json" title="View" />
+      <Code code={jsonOf(example.output)} lang="json" title="Output" />
+    </div>
+  </div>
+</figure>
+
+<style>
+  .drawn {
+    container-type: inline-size;
+    margin-block: 1.5rem;
+  }
+
+  .beside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .written,
+  .parts {
+    min-width: 0;
+  }
+
+  .written {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    align-content: start;
+  }
+
+  .parts {
+    display: flow-root;
+    padding: 1.25rem;
+    border: 1px solid var(--hairline);
+    background-color: var(--md-sys-color-background);
+  }
+
+  .said {
+    margin-bottom: 0.75rem;
+    font-family: var(--label);
+    font-size: var(--sl-text-2xs);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-quiet);
+  }
+
+  .parts > :global(astro-island) {
+    display: block;
+  }
+
+  .parts > :not(:first-child).said {
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--hairline);
+  }
+
+  /* A page of drawings takes more of a wide window, so each stands beside its JSON; what is read keeps its measure. */
+  :global(:root:has([data-drawn])) {
+    --sl-content-width: 76rem;
+  }
+
+  @container (min-width: 60rem) {
+    .beside {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+</style>

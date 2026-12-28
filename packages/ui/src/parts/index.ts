@@ -39,6 +39,7 @@ export { COPY_REST_MS, copyAndSay, type CopySaid, useCopy } from './useCopy.ts';
 export { useCut } from './useCut.ts';
 export { useNow } from './useNow.ts';
 export { BAR, LINGER_MS, markScrolls, type Later, type ScrollSource, useScrollMark } from './useScrollMark.ts';
+export { TriedView } from './TriedView.tsx';
 export { Dash } from './Values.tsx';
 export { ViewNode } from './ViewNode.tsx';
 export { WidensMark } from './WidensMark.tsx';

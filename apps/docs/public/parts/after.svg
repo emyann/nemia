@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+  <rect width="480" height="270" fill="#17191b" />
+  <rect x="24" y="24" width="432" height="222" fill="#22262a" stroke="#4a5057" />
+  <g font-family="sans-serif" font-size="16" fill="#e4e7ea">
+    <text x="48" y="66" font-size="20">Settings</text>
+    <text x="48" y="120">New name</text>
+    <text x="48" y="172">Language</text>
+  </g>
+  <g fill="#17191b" stroke="#4a5057">
+    <rect x="240" y="98" width="190" height="34" />
+    <rect x="240" y="150" width="190" height="34" />
+  </g>
+</svg>

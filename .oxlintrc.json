@@ -703,7 +703,7 @@
       }
     },
     {
-      // Kept: the docs site depends on no package; a glossary table is read at build.
+      // Kept: the docs site imports no package but `ui`; a glossary table is read at build.
       "files": [
         "apps/docs/src/glossary.ts"
       ],

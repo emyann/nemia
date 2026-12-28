@@ -1,7 +1,7 @@
 # ui
 
 What Nemia's surfaces draw with: the design system kit, the theme made from one `DESIGN.md`, and the colours the kit has no role for.
-The board draws with it, and so can a page that knows nothing of the board: no Vite, no router, no api.
+The board and the documentation site draw with it, and so can any page that knows nothing of the board: no Vite, no router, no api.
 
 ## Use it
 
@@ -26,7 +26,8 @@ import { Button, Card, Title } from 'ui/ds';
 | `ui/styles.css` | the theme, the meanings' colours, the diff's colours, and the classes the kit writes |
 
 The sheet names the package's own source to Tailwind, which reads none under `node_modules`; a surface has nothing to add for it. It loads
-no font: a surface loads the faces `DESIGN.md` names, as `apps/web/src/styles.css` does.
+no font: a surface loads the faces `DESIGN.md` names, as `apps/web/src/styles.css` does. Its dark scheme follows the system; a surface whose
+reader picks a scheme rewrites the sheet's media queries as it builds, as `apps/docs/src/views/scoped.ts` does.
 
 The package ships its source, TypeScript and TSX, and builds nothing: the surface's bundler compiles it. Vite does so as it is, and so
 does Next for a workspace package: Turbopack under both routers, webpack under the App Router. A file that
@@ -43,8 +44,10 @@ import { WholeView } from 'ui/parts';
 <WholeView view={closeout.view} plain={{ state: 'settled', data: { run: 'r-1', step: 'design', output: closeout.output } }} />;
 ```
 
-`data` takes more where the surface has it: the questions, the budgets, the changes, the asks and the files. A surface that lets a person
-answer draws `ViewNode` with a `ViewContext` of its own, which adds what writes each answer.
+`data` takes more where the surface has it: the questions, the budgets, the changes, the asks and the files. To let a visitor try the parts that take an
+answer, with nothing behind them, draw `TriedView` with the same props. To show a view from its author's files, fill it first with
+`writtenViewOf` (`ui/facts/writtenView`). A surface that lets a person
+answer for real draws `ViewNode` with a `ViewContext` of its own, which adds what writes each answer.
 
 ## What is in it
 

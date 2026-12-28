@@ -304,7 +304,7 @@ export function parseFolder(
         fills?.rules,
       );
       const refused = stepModelRefusal(step, lists);
-      if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', field: 'model', message: refused });
+      if (refused !== undefined) refuse(refused);
       steps.push(step);
     } catch (err) {
       if (!(err instanceof WorkflowError)) throw err;

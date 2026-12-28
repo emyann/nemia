@@ -4,6 +4,7 @@
  * of its own: the list, its aliases, which models keep `auto` and their effort levels are the harness's, as the daemon last recorded them
  * (`models.store.ts`).
  */
+import type { ModelFaultOf } from '../../contracts/model-fault.contract.ts';
 import type { ModelJudgedOf } from '../../contracts/model-listed.contract.ts';
 
 export type { ModelJudged, ModelListed } from '../../contracts/model-listed.contract.ts';
@@ -27,4 +28,25 @@ export const modelJudged: ModelJudgedOf = (model, listed, ask) => {
   if (ask.effort !== undefined && held.efforts !== undefined && !held.efforts.includes(ask.effort))
     return { kind: 'effort-unlisted', efforts: held.efforts };
   return { kind: 'listed' };
+};
+
+/**
+ * The code and the key of the step a judged model is refused with, or undefined where it is taken or judged against no list: what the load
+ * and a retry answer beside `modelWords`' sentence. Pure, proved by tsverify (`model-fault.contract.ts`).
+ * @param judged How the model stands (`modelJudged`).
+ */
+export const modelFault: ModelFaultOf = (judged) => {
+  switch (judged.kind) {
+    case 'unchecked':
+    case 'listed':
+      return undefined;
+    case 'unlisted':
+      return { reason: 'FieldValueNotSupported', field: 'model' };
+    case 'alias':
+      return { reason: 'FieldValueInvalid', field: 'model' };
+    case 'mode-dropped':
+      return { reason: 'FieldValueInvalid', field: 'permissionMode' };
+    case 'effort-unlisted':
+      return { reason: 'FieldValueNotSupported', field: 'effort' };
+  }
 };

@@ -147,7 +147,10 @@ and forgetting to wire it in:
   in the matrix, and a new e2e page is still its file and its line in `apps/web/test/e2e/pages/NAMES` and nothing else. Each shard says
   its slowest pages in its own log, and nothing in CI refuses what the pages cost: a bound on their sum, a job of its own, failed green work
   on a runner's noise and was removed on 2026-11-25. Playwright's browsers are cached, keyed on the lockfile; only a
-  failing page's pictures are uploaded. npm itself is never cached: the lockfile's own install is part of what is tested.
+  failing page's pictures are uploaded. The install is restored too, `node_modules` whole, keyed on
+  the lockfile, Node's version and the runner's OS and architecture; the `check` job alone installs clean from the lockfile, on every run
+  but one that stands on a run where it did, so a broken one is still caught. On a push to main `.github/workflows/install.yml` saves the
+  install where none is kept, whether or not the push stands, since a pull request can restore main's and its own alone.
 - **A build job** that runs `npm run build` and `npm run theme:generate` and then refuses a stale generated file by name, over
   `apps/web/src/routeTree.gen.ts` and `packages/ui/theme/`. Both generators were run twice on the committed tree before the job was
   written, and write the same bytes: the job's verdict rests on that.
@@ -169,7 +172,7 @@ and forgetting to wire it in:
   commits it descends from (no other branch or tag, and the older commits' files only where a job reads them), tried once more where it
   fails, sets up node and asks
   `node tools/guards/due.ts <job>` (a matrix leg's key `<job> <leg>`, its leg as env `LEG`) before `npm ci`, and every later step is
-  conditioned on its answer: a job that is not due ends `success` having installed nothing, so the gate's whitelist stands unchanged and
+  conditioned on its answer: a job that is not due ends `success` having installed nothing (`check`, the clean leg, apart), so the gate's whitelist stands unchanged and
   `ci` still reports on every event — a workflow-level `paths:` would skip the gate with the rest, and a job-level `if:` is
   read once for a whole matrix, so it cannot tell one leg from another. `due.ts` reads the range a pull request or a push to main changed; where a job runs a turbo task (the legs, the guards,
   `typecheck`, `build`) its claims are that task's `inputs` in `turbo.json` and the folders of the workspaces it depends on, so turbo's

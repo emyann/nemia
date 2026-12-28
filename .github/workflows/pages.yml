@@ -78,6 +78,7 @@ jobs:
         timeout-minutes: 5
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - run: npm ci
         timeout-minutes: 10
       - name: Build the site and check what it wrote

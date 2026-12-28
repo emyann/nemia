@@ -44,6 +44,7 @@ jobs:
         timeout-minutes: 3
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Dispatch what the release head lacks
         timeout-minutes: 5
         env:

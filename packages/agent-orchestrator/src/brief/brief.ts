@@ -453,7 +453,7 @@ function givenSections(
 /**
  * The brief of a step on a remote A2A agent (`harness: a2a:<name>`): the precedence (`PRECEDENCE`), its note, what was asked for,
  * what the runs this one waited on concluded, what a person approved, answered or accepted before it, what the steps it reads declared,
- * and, on a try, which try it is and what a person said with it.
+ * and, on a try, which try it is and what a person said with it; with what was said to the step that no session of it has read.
  *
  * Nothing of this machine. The agent runs somewhere else, as its operator configured it, so a path under the store — an artifacts
  * directory, the run's inputs, a workspace — names nothing it can open, and none is said: files given with `nemia start --input` are named,
@@ -505,6 +505,7 @@ export function remoteBrief(
     run.brief,
     ...inputs,
     ...cards,
+    ...saidBeforeOf(step, run, retry),
     ...handed,
     ...given,
     ...(retry ? [remoteTrySection(step, retry)] : []),
@@ -527,6 +528,7 @@ function remoteTrySection(step: StepSpec, r: RetryBriefing) {
     '',
     `The last try of this step ended \`${r.status}\`. ${who} This is a new task: nothing of the last one is continued, so do the work asked for above.`,
     ...(r.message !== undefined ? ['', headingOf('Your answer'), '', ...fenced(r.message, 'text')] : []),
+    ...saidBeforeSection(r.unheard),
   ].join('\n');
 }
 

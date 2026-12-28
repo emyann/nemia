@@ -312,13 +312,14 @@ const costsFor = Effect.fnUntraced(function* (f: Filing, step: StepSpec, resumed
 });
 
 /** What a try of a step on a remote agent is told of itself (`remoteBrief`): a new task, never a session continued. */
-const remoteTry = (r: Retry, status: StepStatus) =>
+const remoteTry = (r: Retry, status: StepStatus, unheard: RetryBriefing['unheard']) =>
   ({
     try: r.try,
     by: r.by,
     mode: r.mode,
     resumed: false,
     status,
+    unheard,
     ...(r.message !== undefined ? { message: r.message } : {}),
   }) satisfies RetryBriefing as RetryBriefing;
 
@@ -361,9 +362,9 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
   const told = { ...(yield* toldOf(run, step)), ...landing };
   const deps = remote ? undefined : depsGiven(f, record.workspace ?? run.workspace);
   const pictured = answers ? undefined : picturesAgain(home, f, step, resumeFrom);
-  const unheard = remote ? [] : yield* unheardFor(e, f, r.step, record);
+  const unheard = yield* unheardFor(e, f, r.step, record);
   const composed = remote
-    ? remoteBrief(step, run, reads.steps, closeouts, remoteTry(r, status), joinedFor(f, step), reads.answers)
+    ? remoteBrief(step, run, reads.steps, closeouts, remoteTry(r, status, unheard), joinedFor(f, step), reads.answers)
     : composeBrief(
         told.step,
         run,

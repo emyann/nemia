@@ -30,12 +30,12 @@ test('resultStepsOf: final where no after or route edge leaves the step, a loop 
   assert.deepEqual(resultOf(resultStepsOf(view)), { kind: 'stands', why: 'yours', step: 'implement' });
 });
 
-test('standsOf: done, skipped, waiting on you, failed, at work, paused, else to come', () => {
+test('standsOf: done, skipped, waiting on you, failed, at work, waiting on a condition, paused, else to come', () => {
   assert.deepEqual(
-    (['verified', 'skipped', 'awaiting-approval', 'failed', 'working', 'checking', 'paused', 'failed-check', 'waiting'] as const).map(
+    (['verified', 'skipped', 'awaiting-approval', 'failed', 'working', 'checking', 'waiting-on-condition', 'paused', 'failed-check', 'waiting'] as const).map(
       standsOf,
     ),
-    ['done', 'skipped', 'yours', 'failed', 'working', 'working', 'paused', 'yours', 'toCome'],
+    ['done', 'skipped', 'yours', 'failed', 'working', 'working', 'awaiting', 'paused', 'yours', 'toCome'],
   );
 });
 test('resultStepsOf: a done final step whose closeout said only its summary gave, so the box draws it', () => {

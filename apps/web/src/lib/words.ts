@@ -132,7 +132,8 @@ export const PERSON: Record<StepState, PersonWords> = {
     ...NONE,
   },
   'asks-in-session': { rail: 'asking', meaning: 'Its session is asking a person a question.', ...NONE },
-  checking: { rail: 'checking', meaning: 'It signed off, and the run is running its check.', ...NONE },
+  checking: { rail: 'checking', meaning: 'It signed off, and a command of its check runs on this machine.', ...NONE },
+  'waiting-on-condition': { rail: 'waits on a condition', meaning: 'It signed off, and its check waits on something outside.', ...NONE },
   verified: { rail: 'verified', meaning: 'Its check passed.', ...NONE },
   unverified: { rail: 'done', meaning: 'Signed off with no check.', ...NONE },
   blocked: {

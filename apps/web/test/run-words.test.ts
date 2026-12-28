@@ -3,7 +3,7 @@
  * what the rail says, each over a row as the light answer gives it.
  */
 import { describe, test } from 'vitest';
-import { isConditionReason, RUN_OUTCOMES, type Blocker } from 'objects';
+import { isConditionReason, RUN_OUTCOMES, type Blocker, type WaitOn } from 'objects';
 import assert from 'node:assert/strict';
 import type { RunView } from '../src/lib/api/judged.ts';
 import type { StepState } from '../src/lib/status.ts';
@@ -96,7 +96,7 @@ const awaiting = (row: RunView, name: string, overdue = false) =>
         refused: null,
         condition,
       };
-      const codes = overdue ? ({ phase: 'waiting', reason: 'AwaitingCondition' } as const) : {};
+      const codes = overdue ? ({ phase: 'waiting', reason: 'AwaitingCondition' } as const) : ({ checking: 'condition' } as const);
       return { ...one, ...codes, checks: [check], check, now: 'waits on tests (Running, build 142): build 142 is still at work.' };
     }),
   }) satisfies RunView;
@@ -523,12 +523,20 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     assert.equal(nowOf(slot)?.tone, 'waits');
     const checking = summary([['implement', 'checking']]);
     const memory = { for: 'memory', needBytes: 4 * 2 ** 30, roomBytes: 248 * 2 ** 20, keptBytes: 2 * 2 ** 30 } as const;
-    const queued = { ...checking, steps: checking.steps.map((s) => ({ ...s, queuedFor: { task: 'check', wait: memory } as const })) };
+    const queuedFor = { task: 'check', wait: memory } as const;
+    const queued = { ...checking, steps: checking.steps.map((s) => ({ ...s, checking: 'start' as const, queuedFor })) };
     assert.deepEqual(nowOf(checking)?.words, [PERSON.checking.rail], 'a check at work says checking');
     const about = nowOf(awaiting(checking, 'implement'));
     assert.deepEqual(about?.words, [], 'a check waiting on a condition says no sentence');
     assert.equal(about?.wait?.line.tag, CODE, 'its line does, with the state its writer gave');
     assert.equal(about?.wait?.byHand, null);
+    assert.equal(about?.tone, 'waits', 'outlined, never the colour of work');
+    const onOne = awaiting(checking, 'implement');
+    assert.equal(railSaid(onOne.steps, false, false), 'implement waits on tests', 'the graph names the condition');
+    const beside = { ...onOne, steps: onOne.steps.map((s) => ({ ...s, checking: 'command' as const })) };
+    assert.deepEqual([nowOf(beside)?.words, nowOf(beside)?.wait], [[PERSON.checking.rail], null], 'a command that runs beside it is said first');
+    const unnamed = summary([['implement', 'checking, on a condition']]);
+    assert.deepEqual(nowOf(unnamed)?.words, [PERSON['waiting-on-condition'].rail], 'no condition left to name');
     const overdue = nowOf(ROWS.condition.row);
     assert.deepEqual([overdue?.words, overdue?.wait?.byHand], [[], BY_HAND], 'past its hour the line carries the command');
     assert.equal(waitOf(ROWS.condition.row)?.kind, 'condition');
@@ -624,18 +632,19 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     assert.deepEqual(nowOf(onRuns([]))?.words, none);
   });
   test("a bar as a button says its step's name and the rail's word for its state", () => {
-    assert.equal(barSaid('implement', 'working', null, false), 'implement, working');
-    assert.equal(barSaid('design', 'awaiting-approval', null, false), 'design, waiting');
-    assert.equal(barSaid('land', 'failed-check', null, false), 'land, retry');
-    assert.equal(barSaid('review', 'waiting', 'run', false), 'review, pending');
-    assert.equal(barSaid('theme', 'waiting', 'pause', false), `theme, ${PAUSED.rail}`, 'a check the pause holds');
-    assert.equal(barSaid('review', 'waiting', 'run', true), 'review, pending', 'not started on a held run: pending');
+    const bar = (name: string, state: StepState, on: WaitOn | null) => ({ name, state, on, awaits: null });
+    assert.equal(barSaid(bar('implement', 'working', null), false), 'implement, working');
+    assert.equal(barSaid(bar('design', 'awaiting-approval', null), false), 'design, waiting');
+    assert.equal(barSaid(bar('land', 'failed-check', null), false), 'land, retry');
+    assert.equal(barSaid(bar('review', 'waiting', 'run'), false), 'review, pending');
+    assert.equal(barSaid(bar('theme', 'waiting', 'pause'), false), `theme, ${PAUSED.rail}`, 'a check the pause holds');
+    assert.equal(barSaid(bar('review', 'waiting', 'run'), true), 'review, pending', 'not started on a held run: pending');
   });
   test('a card node says what it did to its cards, on the rail and on its button, and any other node its word', () => {
     const at = '2026-12-24T10:00:00.000Z';
     const said = (sent: RunView['steps'][number]['sent']) => {
       const step = { name: 'shelve', phase: 'succeeded', reason: 'Sent', on: null, via: null, sent } as const;
-      return [railSaid([step], false, false), barSaid('shelve', 'sent', null, false, sent)];
+      return [railSaid([step], false, false), barSaid({ name: 'shelve', state: 'sent', on: null, awaits: null }, false, sent)];
     };
     assert.deepEqual(said({ cards: [], at }), ['shelve no card', 'shelve, no card']);
     assert.deepEqual(said({ cards: [{ card: 'a', act: 'create' }], at }), ['shelve filed 1 card', 'shelve, filed 1 card']);

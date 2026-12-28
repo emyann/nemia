@@ -7,6 +7,7 @@
  */
 import { useRef } from 'react';
 import { clockBreakdown, costBreakdown } from '@/lib/breakdown';
+import { working } from '@/lib/atWork';
 import { spentTitle } from '@/lib/cost';
 import { durationWords } from '@/lib/duration';
 import { clockCounts, inFlight, runClock, standingOf, titleOf } from '@/lib/factory';
@@ -28,10 +29,10 @@ import { WaitFixes } from '../gate/StepFixes';
 import { Body, Label, Title } from 'ui/ds';
 import { focusRing } from 'ui/ds/utils';
 
-/** The hue of where a run stands (`standingOf`): waiting, running, finished, or cancelled. */
-const standingHue = (standing: string) => {
+/** The hue of where a run stands (`standingOf`): waiting, running, finished, or cancelled; a running one is alive only while a step is `atWork`. */
+const standingHue = (standing: string, atWork: boolean) => {
   if (standing === STANDING.waiting) return 'yours';
-  if (standing === STANDING.running) return 'alive';
+  if (standing === STANDING.running) return atWork ? 'alive' : 'grey';
   return standing === STANDING.joining || standing === ENDED.cancelled.word ? 'grey' : 'sage';
 };
 
@@ -100,6 +101,7 @@ function StartedBy({ run }: { run: RunDetail }) {
 /** The head of the run `run`'s page, which the card that started it becomes where its start opened the page (`Travelled`). */
 export function RunHeader({ run }: { run: RunDetail }) {
   const standing = standingOf(run);
+  const atWork = run.steps.some((step) => working(run, step));
   const asked = askedOf(run.brief);
   const title = useRef<HTMLElement>(null);
   return (
@@ -116,7 +118,7 @@ export function RunHeader({ run }: { run: RunDetail }) {
           >
             {titleOf(run)}
           </Title>
-          <Label size="medium" component="span" data-run-state={standing} className={cn('px-2 py-0.5', container[standingHue(standing)])}>
+          <Label size="medium" component="span" data-run-state={standing} className={cn('px-2 py-0.5', container[standingHue(standing, atWork)])}>
             {standing}
           </Label>
         </div>

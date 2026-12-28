@@ -17,20 +17,17 @@ import type { StepState } from '../src/lib/status.ts';
 /** What a node of the graph is drawn as: one of the look's meanings, or how a step not started waits, or a route not taken. */
 export type StepMark = 'done' | 'alive' | 'half' | 'yours' | 'failure' | 'waits' | 'todo' | 'off' | 'rest';
 
-/** A step's state, the one that waits on a condition named here until the board's own union holds it. */
-type MarkedState = StepState | 'waiting-on-condition';
-
 /** Something of the step's runs on this machine: its session, or a command of its check. */
-const moving = (s: MarkedState) => s === 'working' || s === 'checking';
+const moving = (s: StepState) => s === 'working' || s === 'checking';
 
 /** Nothing of the step's runs or has yet to start: its check waits on a condition that another writes. */
-const onACondition = (s: MarkedState) => s === 'waiting-on-condition';
+const onACondition = (s: StepState) => s === 'waiting-on-condition';
 
 /**
  * The step waits on a person: a session asking, a gate, a budget or rounds spent, a sign-off missing or refused, a call denied, or a
  * check that failed, which holds its run until a person tries it again (the package lists it among the steps waiting on you).
  */
-const onAPerson = (s: MarkedState) =>
+const onAPerson = (s: StepState) =>
   s === 'asks-in-session' ||
   s === 'blocked' ||
   s === 'awaiting-approval' ||
@@ -42,27 +39,27 @@ const onAPerson = (s: MarkedState) =>
   s === 'failed-check';
 
 /** The step failed, or the board could not read it as anything but a failure: no person's word makes it go on. */
-const failedState = (s: MarkedState) => s === 'failed' || s === 'unreadable';
+const failedState = (s: StepState) => s === 'failed' || s === 'unreadable';
 
 /** A node ran and did nothing: its list was empty, or, a card node, it skipped, or was refused or declined, every card of it. */
-const sentNone = (s: MarkedState, nothing: boolean) => s === 'sent' && nothing;
+const sentNone = (s: StepState, nothing: boolean) => s === 'sent' && nothing;
 
 /** The step is done: verified by its check, done on its own word, or a node that sent something. */
-const doneState = (s: MarkedState, nothing: boolean) => s === 'verified' || s === 'unverified' || (s === 'sent' && !nothing);
+const doneState = (s: StepState, nothing: boolean) => s === 'verified' || s === 'unverified' || (s === 'sent' && !nothing);
 
 /** The step has not started: waiting its turn or a run slot, or held by a person. */
-const notStarted = (s: MarkedState) => s === 'waiting' || s === 'waiting-for-slot' || s === 'held';
+const notStarted = (s: StepState) => s === 'waiting' || s === 'waiting-for-slot' || s === 'held';
 
 /**
  * The rest, at rest: paused between two calls, filed and waiting for room to start, its answer sent, called off, or a state the engine
  * does not know.
  */
-const atRest = (s: MarkedState) => s === 'paused' || s === 'queued' || s === 'answer-sent' || s === 'cancelled' || s === 'unknown';
+const atRest = (s: StepState) => s === 'paused' || s === 'queued' || s === 'answer-sent' || s === 'cancelled' || s === 'unknown';
 
 /** A join not passed, a part of which needs a person. */
-const partNeeds = (s: MarkedState, asks: boolean) => s === 'waiting' && asks;
+const partNeeds = (s: StepState, asks: boolean) => s === 'waiting' && asks;
 
-const stepMarkSpec = spec<(state: MarkedState, waits: boolean, nothing: boolean, asks: boolean) => StepMark>({
+const stepMarkSpec = spec<(state: StepState, waits: boolean, nothing: boolean, asks: boolean) => StepMark>({
   ensures: {
     aliveExactlyWhileWorkMoves: {
       description: 'A step is drawn alive exactly while its session or a command of its check runs on this machine',

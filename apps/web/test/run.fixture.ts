@@ -20,7 +20,7 @@ type Step = StepView;
 type TimelineTotal = RunDetail['timeline']['run'];
 
 /** A step's codes as the api carries them beside its word. */
-type Codes = Pick<Step, 'phase' | 'reason' | 'on' | 'via' | 'verdict'>;
+type Codes = Pick<Step, 'phase' | 'reason' | 'on' | 'via' | 'verdict' | 'checking'>;
 
 /** The codes of a check that passed, runs, refused with exit 1, or did not finish. */
 export const PASSED = { result: 'passed', exit: 0 } as const;
@@ -49,7 +49,8 @@ const CODES = {
   starting: { phase: 'running', reason: 'Running', on: null, via: null, verdict: null },
   'between attempts': { phase: 'running', reason: 'Running', on: null, via: null, verdict: null },
   'running (blocked)': { phase: 'running', reason: 'Running', on: null, via: null, verdict: null },
-  checking: { phase: 'running', reason: 'Checking', on: null, via: null, verdict: RUNNING },
+  checking: { phase: 'running', reason: 'Checking', on: null, via: null, verdict: RUNNING, checking: 'command' },
+  'checking, on a condition': { phase: 'running', reason: 'Checking', on: null, via: null, verdict: RUNNING, checking: 'condition' },
   'needs-human': { phase: 'waiting', reason: 'AwaitingAnswer', on: null, via: 'session', verdict: null },
   'awaiting approval': { phase: 'waiting', reason: 'AwaitingApproval', on: null, via: null, verdict: null },
   'succeeded · BLOCKED': { phase: 'waiting', reason: 'AwaitingAnswer', on: null, via: 'closeout', verdict: null },

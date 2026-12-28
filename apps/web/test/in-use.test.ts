@@ -15,6 +15,7 @@ const read = (second: number, cpuSeconds: number | null = second, memoryBytes: n
   memoryBytes,
   cpuSeconds,
   at: at(second),
+  tasks: ['one'],
 });
 const filed = (limit: string | null, more = {}) =>
   ({
@@ -37,20 +38,30 @@ describe('memoryOf: what a step holds, against its limit', () => {
   const rows: Array<[string, Holding, { live: boolean; near: boolean; limit: number | null } | null]> = [
     [
       'just under 90% of its limit',
-      { name: 'a', filed: filed('100Mi'), inUse: read(0, 0, 90 * MI - 1) },
+      { name: 'a', taskId: 'one', filed: filed('100Mi'), inUse: read(0, 0, 90 * MI - 1) },
       { live: true, near: false, limit: 100 * MI },
     ],
-    ['at 90% of its limit', { name: 'a', filed: filed('100Mi'), inUse: read(0, 0, 90 * MI) }, { live: true, near: true, limit: 100 * MI }],
-    ['a decimal limit', { name: 'a', filed: filed('1.5Gi'), inUse: read(0) }, { live: true, near: false, limit: 1.5 * GI }],
-    ['a limit in plain bytes', { name: 'a', filed: filed('1000'), inUse: read(0, 0, 10) }, { live: true, near: false, limit: 1000 }],
-    ['no limit', { name: 'a', filed: filed(null), inUse: read(0) }, { live: true, near: false, limit: null }],
+    ['at 90% of its limit', { name: 'a', taskId: 'one', filed: filed('100Mi'), inUse: read(0, 0, 90 * MI) }, { live: true, near: true, limit: 100 * MI }],
+    ['a decimal limit', { name: 'a', taskId: 'one', filed: filed('1.5Gi'), inUse: read(0) }, { live: true, near: false, limit: 1.5 * GI }],
+    ['a limit in plain bytes', { name: 'a', taskId: 'one', filed: filed('1000'), inUse: read(0, 0, 10) }, { live: true, near: false, limit: 1000 }],
+    ['no limit', { name: 'a', taskId: 'one', filed: filed(null), inUse: read(0) }, { live: true, near: false, limit: null }],
     [
       'ended at its limit: a peak is never near',
-      { name: 'a', filed: filed('1Gi', { peakLimitBytes: 2 * GI, inUsePeakBytes: 2 * GI }) },
+      { name: 'a', taskId: 'one', filed: filed('1Gi', { peakLimitBytes: 2 * GI, inUsePeakBytes: 2 * GI }) },
       { live: false, near: false, limit: 2 * GI },
     ],
-    ['never measured', { name: 'a', filed: filed('1Gi') }, null],
-    ['not told by the kernel', { name: 'a', filed: null, inUse: read(0, 0, null) }, null],
+    [
+      "a check's command alone, over what its session was given: no limit is its own",
+      { name: 'a', taskId: 'one', filed: filed('100Mi'), inUse: { ...read(0, 0, 200 * MI), tasks: ['one-check'] } },
+      { live: true, near: false, limit: null },
+    ],
+    [
+      "a session and a check's command together: the limit is of the session alone",
+      { name: 'a', taskId: 'one', filed: filed('100Mi'), inUse: { ...read(0, 0, 200 * MI), tasks: ['one', 'one-check'] } },
+      { live: true, near: false, limit: null },
+    ],
+    ['never measured', { name: 'a', taskId: 'one', filed: filed('1Gi') }, null],
+    ['not told by the kernel', { name: 'a', taskId: 'one', filed: null, inUse: read(0, 0, null) }, null],
   ];
   for (const [name, holding, expected] of rows)
     test(name, () => {
@@ -61,7 +72,7 @@ describe('memoryOf: what a step holds, against its limit', () => {
 
 describe('runMemoryOf: the figure a run says', () => {
   const holding = (name: string, bytes: number, limit = '10Gi') =>
-    ({ name, filed: filed(limit), inUse: read(0, 0, bytes) }) satisfies Holding;
+    ({ name, taskId: 'one', filed: filed(limit), inUse: read(0, 0, bytes) }) satisfies Holding;
   test('two sessions are said together, each under it', () => {
     const memory = runMemoryOf([holding('a', GI), holding('b', 2 * GI)])!;
     assert.equal(memory.said, '3Gi');
@@ -72,7 +83,7 @@ describe('runMemoryOf: the figure a run says', () => {
   });
   test('one of two near its limit is the one said, with its limit', () =>
     assert.equal(runMemoryOf([holding('a', GI), holding('b', 2 * GI, '2Gi')])!.said, '2Gi of 2Gi'));
-  test('an ended step holds nothing', () => assert.equal(runMemoryOf([{ name: 'a', filed: filed('1Gi', { inUsePeakBytes: GI }) }]), null));
+  test('an ended step holds nothing', () => assert.equal(runMemoryOf([{ name: 'a', taskId: 'one', filed: filed('1Gi', { inUsePeakBytes: GI }) }]), null));
 });
 
 describe('followed: the CPU rate between two reads', () => {
@@ -83,6 +94,7 @@ describe('followed: the CPU rate between two reads', () => {
     ['reads too close wait for the older one', [step(read(0, 0)), step(read(2, 100)), step(read(6, 12))], 2],
     ['a burst alone says none', [step(read(0, 0)), step(read(1, 9))], null],
     ['another session starts over', [step(read(0, 0)), step(read(10, 20), 'two')], null],
+    ['other tasks than the read before starts over', [step(read(0, 0)), step({ ...read(10, 20), tasks: ['one-check'] })], null],
     ['a gap in the reads starts over', [step(read(0, 0)), step(undefined), step(read(10, 20))], null],
     ['a total the kernel did not tell', [step(read(0, 0)), step(read(10, null))], null],
   ];

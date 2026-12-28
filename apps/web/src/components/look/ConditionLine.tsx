@@ -10,8 +10,8 @@ import { CopyId } from './CopyId';
 import { MeaningTag } from './MeaningTag';
 import { TEXT_LINK } from './TextLink';
 
-/** The hue of each tone a written condition's tag takes: a wait at work, met, or refused. */
-const HUES: Record<Exclude<WaitTone, 'unwritten'>, Hue> = { atWork: 'alive', good: 'sage', bad: 'failure' };
+/** The hue of each tone a written condition's tag takes: undecided and met at rest, since nothing of ours runs for either, and refused. */
+const HUES: Record<Exclude<WaitTone, 'unwritten'>, Hue> = { undecided: 'sage', good: 'sage', bad: 'failure' };
 
 /** How a word of the line is cut where it has no room, its whole text its title. */
 const CUT = 'min-w-0 truncate';

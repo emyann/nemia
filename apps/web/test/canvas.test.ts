@@ -163,6 +163,7 @@ describe("edgesOf, loopLabel and edgeState: a run's edges, done, running or to c
     assert.equal(into('working'), 'running', 'its session is at work');
     assert.equal(into('checking'), 'running', 'its check is running');
     const stillInto = [
+      'waiting-on-condition',
       'blocked',
       'exhausted',
       'failed-check',

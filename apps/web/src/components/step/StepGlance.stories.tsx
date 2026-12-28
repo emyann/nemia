@@ -4,7 +4,7 @@ import { expect } from 'storybook/test';
 import { headOf } from '@/lib/stepPart';
 import type { RunDetail } from '@/lib/runView';
 import { StepGlance } from './StepGlance';
-import { IN_USE } from '../../../.storybook/fixtures/inUse';
+import { inUseBy } from '../../../.storybook/fixtures/inUse';
 import { CODES, NOW, PLAN, measured, runOf, stepOf, tryOf, waitNode, waitingTry } from '../../../.storybook/fixtures/steps';
 
 /** The card a diamond shows on hover or focus: a few live facts of its step, one story a kind of step. */
@@ -14,7 +14,7 @@ export default meta;
 const WORK = stepOf(CODES.work, [tryOf(1, CODES.work, false, null)]);
 
 const RUNS = {
-  held: runOf({ ...WORK, ...IN_USE.within }),
+  held: runOf({ ...WORK, ...inUseBy('within', ['t-design-1']) }),
   work: runOf(WORK),
   gate: runOf(measured(stepOf(CODES.gate, [tryOf(1, CODES.gate, true, PLAN)], true))),
   done: runOf(measured(stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]))),

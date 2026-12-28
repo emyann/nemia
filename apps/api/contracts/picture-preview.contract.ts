@@ -1,7 +1,7 @@
 /**
  * What a picture asked as a preview (`?as=preview` of `steps.file`, `steps.gateFile` and `runs.baseFile`) is answered as: itself, or a
  * smaller one made of it, and when the making stops. A preview is what a page draws, so it is held to a size a slow road carries in
- * under a second (`PREVIEW_MOST`): two of them, a pair, leave room for a small read asked behind them on the same connection. The
+ * under a second (`PreviewMost`): two of them, a pair, leave room for a small read asked behind them on the same connection. The
  * smaller ones are tried largest first; how large each is, in pixels and quality, is the code's list and none of this contract's. That the
  * smallest of them is within the bound is a fact of the encoder, which no law reads: a test holds it on a picture of noise.
  */

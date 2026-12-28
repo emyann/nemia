@@ -42,8 +42,7 @@ const SIZES = [
 ] as const;
 
 /**
- * Whether a picture asked as a preview is answered as itself or as a smaller one.
- * @param picture What is known of it.
+ * Whether a picture asked as a preview is answered as itself or as a smaller one, by what is known of it.
  * @public tsverify proves it through this export.
  */
 export const previewOf: PreviewOf = ({ drawable, bytes, frames }) => (drawable && frames === 1 && bytes > MOST ? 'smaller' : 'itself');
@@ -171,9 +170,10 @@ export const servedAs = async (
   s: Pick<Served, 'inRequest'>,
   name: string,
   file: Uint8Array,
-  { as, beside }: PictureAsked,
+  asked: PictureAsked,
   cacheControl: CacheControl,
 ) => {
+  const { as, beside } = asked;
   if (as === undefined) return servedFile(name, file, cacheControl);
   if (as === 'thumbnail') {
     const small = await s.inRequest(Effect.flatMap(SmallPictures, ({ thumbnail }) => thumbnail({ name, file })));

@@ -1,5 +1,5 @@
 /**
- * `components/bundle.css`: the board's stylesheet (`src/styles.css` and the theme it imports), compiled by Tailwind over the code of
+ * `components/bundle.css`: the board's stylesheet (`src/styles.css`, with the theme and the meanings `ui/styles.css` gives it), compiled by Tailwind over the code of
  * the design system, with three changes. The faces are declared by `@font-face` rules of their own at its end, each reaching its file
  * under `fonts/` by a relative address, in place of the fontsource sheets; the symbols' sheet is appended the same way; and dark answers
  * to the root's attribute as well as to the system, never to the system on a root that says light.
@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { compile, optimize } from '@tailwindcss/node';
 import { Scanner } from '@tailwindcss/oxide';
-import { SRC, STORYBOOK, WEB, WORK, writeIn } from '../paths.ts';
+import { SRC, STORYBOOK, UI, UI_SRC, WEB, WORK, writeIn } from '../paths.ts';
 import { inlinableStyle } from '../bundle/guards.ts';
 import { faceRules, symbolRules, type Face } from './fonts.ts';
 
@@ -43,15 +43,16 @@ export const darkOnTheSystemAlone = (css: string) => [
 export const lightToo = (css: string) => css.replace(/^:root \{/m, ':root, [data-theme="light"], .light {');
 
 /**
- * The board's entry sheet rewritten for the artifact: its faces, symbols and relative imports taken out or made absolute, the theme
- * and the grain read from the rewritten copies `theme` and `grain`, and the dark variant answering to the attribute.
+ * The board's entry sheet rewritten for the artifact: its faces, symbols and relative imports taken out or made absolute, the theme,
+ * the meanings and the grain read from the rewritten copies, and the dark variant answering to the attribute.
  * @param styles `src/styles.css`.
  * @param theme the rewritten theme's path.
+ * @param meanings the rewritten meanings' path.
  * @param grain the rewritten grain's path.
  */
-const rewrittenStyles = (styles: string, theme: string, grain: string) => {
+const rewrittenStyles = (styles: string, theme: string, meanings: string, grain: string) => {
   const rewritten = styles
-    .replace(/^@import '(@fontsource|\.\.\/theme)[^\n]*\n/gm, '')
+    .replace(/^@import '(@fontsource|ui\/)[^\n]*\n/gm, '')
     .replace("@import './components/look/symbols.css';\n", '')
     .replace("@import './components/look/grain.css';", `@import ${JSON.stringify(grain)};`)
     .replace(/@import '\.\/([^']+)'/g, (_, rel: string) => `@import ${JSON.stringify(path.join(SRC, rel))}`)
@@ -61,9 +62,9 @@ const rewrittenStyles = (styles: string, theme: string, grain: string) => {
     )
     .replace(
       "@import 'tailwindcss';",
-      `@import 'tailwindcss';\n@import ${JSON.stringify(theme)} layer(theme);\n@import ${JSON.stringify(path.join(WEB, 'theme', 'theme.v4.css'))};`,
+      `@import 'tailwindcss';\n@import ${JSON.stringify(theme)} layer(theme);\n@import ${JSON.stringify(path.join(UI, 'theme', 'theme.v4.css'))};\n@import ${JSON.stringify(meanings)};`,
     );
-  if (/^@import [^\n]*(symbols\.css|@fontsource|'\.)/m.test(rewritten))
+  if (/^@import [^\n]*(symbols\.css|@fontsource|'ui\/|'\.)/m.test(rewritten))
     throw new Error(
       'src/styles.css still imports a relative sheet, the symbols or a fontsource sheet: teach rewrittenStyles its new import',
     );
@@ -82,12 +83,14 @@ const rewrittenStyles = (styles: string, theme: string, grain: string) => {
  */
 export const stylesheetOf = async (faces: readonly Face[], sources: readonly string[]) => {
   const theme = path.join(WORK, 'theme.css');
+  const meanings = path.join(WORK, 'meanings.css');
   const grain = path.join(WORK, 'grain.css');
   const styles = path.join(WORK, 'styles.css');
-  writeIn(theme, darkTwice(lightToo(fs.readFileSync(path.join(WEB, 'theme', 'theme.css'), 'utf8'))));
+  writeIn(theme, darkTwice(lightToo(fs.readFileSync(path.join(UI, 'theme', 'theme.css'), 'utf8'))));
+  writeIn(meanings, darkTwice(fs.readFileSync(path.join(UI, 'styles', 'meanings.css'), 'utf8')));
   writeIn(grain, darkTwice(fs.readFileSync(path.join(SRC, 'components', 'look', 'grain.css'), 'utf8')));
-  writeIn(styles, rewrittenStyles(fs.readFileSync(path.join(SRC, 'styles.css'), 'utf8'), theme, grain));
-  const scanned = [path.join(SRC, 'components'), path.join(SRC, 'lib'), STORYBOOK, ...sources];
+  writeIn(styles, rewrittenStyles(fs.readFileSync(path.join(SRC, 'styles.css'), 'utf8'), theme, meanings, grain));
+  const scanned = [path.join(SRC, 'components'), path.join(SRC, 'lib'), UI_SRC, STORYBOOK, ...sources];
   const input = [`@import ${JSON.stringify(styles)};`, ...scanned.map((source) => `@source ${JSON.stringify(source)};`)].join('\n');
   const compiler = await compile(input, { base: WEB, from: path.join(WORK, 'bundle.css'), onDependency: () => undefined });
   const scanner = new Scanner({ sources: compiler.sources });

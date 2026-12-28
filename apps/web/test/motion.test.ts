@@ -16,7 +16,7 @@ import { parsed } from 'test-kit/compiler';
 import { MOTION } from '../src/lib/motion.ts';
 
 const WEB = path.join(import.meta.dirname, '..');
-const THEME = fs.readFileSync(path.join(WEB, 'theme', 'theme.v4.css'), 'utf8');
+const THEME = fs.readFileSync(path.join(WEB, '..', '..', 'packages', 'ui', 'theme', 'theme.v4.css'), 'utf8');
 const LOOK = fs.readFileSync(path.join(WEB, 'src', 'components', 'look', 'moving.css'), 'utf8');
 
 /** The value a custom property `name` holds in `css`, or undefined where it is not declared. */
@@ -141,11 +141,10 @@ const breaches = (file: string, source: string, named: Record<string, number> = 
     .map(([found]) => found),
 ];
 
-/** Every source of the board outside the kit, by its path from `src`, with its text. */
+/** Every source of the board, by its path from `src`, with its text. */
 const sources = () =>
   fs
     .globSync('**/*.{ts,tsx,css}', { cwd: path.join(WEB, 'src') })
-    .filter((file) => !file.startsWith('components/ui/ds/'))
     .map((file) => ({ file, source: fs.readFileSync(path.join(WEB, 'src', file), 'utf8') }));
 
 /** Each easing of `css` that goes past its end or back before its start on the way, a bounce, by its name. */

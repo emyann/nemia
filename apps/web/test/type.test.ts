@@ -1,8 +1,7 @@
 /**
  * The board's text takes the theme's fifteen type roles (`text-body-small` … `text-display-large`): its source writes no size of
  * Tailwind's (`text-sm`), no size, line height or tracking in brackets (`text-[11px]`, `leading-[18px]`) and no `fontSize` by hand.
- * The vendored kit (`src/components/ui/ds`) is another repository's and stays out; the few sizes no role gives are `OUTSIDE`, each
- * in its file alone, with its reason.
+ * The few sizes no role gives are `OUTSIDE`, each in its file alone, with its reason.
  *
  * The table, by what the text is (DESIGN.md, *Sizes*): 13px is the small body role, 15px the medium, 16px the large; a text in
  * capitals is a label role and `uppercase`, with no weight or tracking written beside it; a heading is a title role (14px, 16px,
@@ -238,9 +237,9 @@ function boardOf(files: Record<string, string>) {
   return root;
 }
 
-test('REFUSED: a size in any file of src, a stylesheet included; the vendored kit alone stays out, and a size outside the roles in its file alone', () => {
+test('REFUSED: a size in any file of src, a stylesheet included; a generated file alone stays out, and a size outside the roles in its file alone', () => {
   const root = boardOf({
-    'src/components/ui/ds/x.tsx': '<a className="text-sm">\n',
+    'src/routeTree.gen.ts': '<a className="text-sm">\n',
     'src/components/ui/y.tsx': '<a className="text-sm">\n',
     'src/routes/z.tsx': '<a className="text-[11px]">\n',
     'src/components/m.tsx': '<a className="text-[1.15em]">\n',

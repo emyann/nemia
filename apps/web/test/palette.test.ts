@@ -1,8 +1,8 @@
 /**
  * The board's source names no colour of Tailwind's palette and writes no raw colour (a hex, `rgb()`, `oklch()` and their kin) outside a
  * comment: a ground, an outline or an ink reads a role of the theme, and a hue one of the look's four meanings (`src/lib/meaning.ts`,
- * `src/styles.css`), so one class serves both schemes. The vendored kit (`src/components/ui/ds`) is another repository's and stays out,
- * and nothing else does; the few raw colours no role gives are `KEPT`, each in its file alone, with its reason.
+ * `packages/ui/styles/meanings.css`), so one class serves both schemes. The stylesheets the package `ui` writes by hand are read with the
+ * board's own; the few raw colours no role gives are `KEPT`, each in its file alone, with its reason.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -74,17 +74,28 @@ export function paletteAt(text: string) {
   return `${before.length}:${before.at(-1)!.length + 1} (${m[0]})`;
 }
 
-/** The files of `root`'s `src` the colour guards read: every `.ts`, `.tsx` and `.css` outside the kit, as its path from `root`. */
+/** The folder of the stylesheets `ui` writes by hand, from the board's root. */
+const SHEETS = '../../packages/ui/styles';
+
+/** The stylesheet of the meanings' and the diff's colours, from the board's root. */
+const MEANINGS = `${SHEETS}/meanings.css`;
+
+/**
+ * The files the colour guards read: every `.ts`, `.tsx` and `.css` of `root`'s `src` that is ours, and each stylesheet of `ui`'s beside it,
+ * as its path from `root`.
+ */
 function sources(root: string) {
-  return fs
+  const sheets = path.join(root, SHEETS);
+  const shared = fs.existsSync(sheets) ? fs.readdirSync(sheets).map((name) => `${SHEETS}/${name}`) : [];
+  const own = fs
     .readdirSync(path.join(root, 'src'), { withFileTypes: true, recursive: true })
     .filter((e) => e.isFile() && /\.(ts|tsx|css)$/.test(e.name))
     .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
-    .filter(ours)
-    .sort();
+    .filter(ours);
+  return [...own, ...shared].sort();
 }
 
-/** Every file of `root`'s `src` outside the kit that names a palette colour, as its path from `root` and where. */
+/** Every file of `root`'s `src` or `ui`'s stylesheets that names a palette colour, as its path from `root` and where. */
 export function paletteIn(root: string) {
   return sources(root).flatMap((file) => {
     const at = paletteAt(fs.readFileSync(path.join(root, file), 'utf8'));
@@ -151,37 +162,37 @@ const DIFF =
 
 /** The raw colours no role gives yet, each valid in its file alone. */
 export const KEPT: Kept[] = [
-  { file: 'src/styles.css', colour: '#0c1416', why: MEANING },
-  { file: 'src/styles.css', colour: '#0d0d0d', why: MEANING },
-  { file: 'src/styles.css', colour: '#141300', why: MEANING },
-  { file: 'src/styles.css', colour: '#2f3031', why: MEANING },
-  { file: 'src/styles.css', colour: '#45218a', why: MEANING },
-  { file: 'src/styles.css', colour: '#4d4800', why: MEANING },
-  { file: 'src/styles.css', colour: '#5e00c1', why: MEANING },
-  { file: 'src/styles.css', colour: '#676000', why: MEANING },
-  { file: 'src/styles.css', colour: '#6b6e72', why: SAGE },
-  { file: 'src/styles.css', colour: '#7732d9', why: MEANING },
-  { file: 'src/styles.css', colour: '#9aa3ad', why: SAGE },
-  { file: 'src/styles.css', colour: '#a9aaa8', why: MEANING },
-  { file: 'src/styles.css', colour: '#c4a8ff', why: MEANING },
-  { file: 'src/styles.css', colour: '#e9ddff', why: MEANING },
-  { file: 'src/styles.css', colour: '#ecdcff', why: MEANING },
-  { file: 'src/styles.css', colour: '#f2f0f1', why: MEANING },
-  { file: 'src/styles.css', colour: '#f5e61a', why: MEANING },
-  { file: 'src/styles.css', colour: '#f5e61b', why: MEANING },
-  { file: 'src/styles.css', colour: '#ffffff', why: MEANING },
-  { file: 'src/styles.css', colour: '#0f2c1c', why: DIFF },
-  { file: 'src/styles.css', colour: '#1f5c38', why: DIFF },
-  { file: 'src/styles.css', colour: '#74db9c', why: DIFF },
-  { file: 'src/styles.css', colour: '#36141c', why: DIFF },
-  { file: 'src/styles.css', colour: '#6d2537', why: DIFF },
-  { file: 'src/styles.css', colour: '#f3a5b6', why: DIFF },
-  { file: 'src/styles.css', colour: '#e3f6e9', why: DIFF },
-  { file: 'src/styles.css', colour: '#9fdcb3', why: DIFF },
-  { file: 'src/styles.css', colour: '#126135', why: DIFF },
-  { file: 'src/styles.css', colour: '#fbe6ea', why: DIFF },
-  { file: 'src/styles.css', colour: '#f2b8c4', why: DIFF },
-  { file: 'src/styles.css', colour: '#a3264a', why: DIFF },
+  { file: MEANINGS, colour: '#0c1416', why: MEANING },
+  { file: MEANINGS, colour: '#0d0d0d', why: MEANING },
+  { file: MEANINGS, colour: '#141300', why: MEANING },
+  { file: MEANINGS, colour: '#2f3031', why: MEANING },
+  { file: MEANINGS, colour: '#45218a', why: MEANING },
+  { file: MEANINGS, colour: '#4d4800', why: MEANING },
+  { file: MEANINGS, colour: '#5e00c1', why: MEANING },
+  { file: MEANINGS, colour: '#676000', why: MEANING },
+  { file: MEANINGS, colour: '#6b6e72', why: SAGE },
+  { file: MEANINGS, colour: '#7732d9', why: MEANING },
+  { file: MEANINGS, colour: '#9aa3ad', why: SAGE },
+  { file: MEANINGS, colour: '#a9aaa8', why: MEANING },
+  { file: MEANINGS, colour: '#c4a8ff', why: MEANING },
+  { file: MEANINGS, colour: '#e9ddff', why: MEANING },
+  { file: MEANINGS, colour: '#ecdcff', why: MEANING },
+  { file: MEANINGS, colour: '#f2f0f1', why: MEANING },
+  { file: MEANINGS, colour: '#f5e61a', why: MEANING },
+  { file: MEANINGS, colour: '#f5e61b', why: MEANING },
+  { file: MEANINGS, colour: '#ffffff', why: MEANING },
+  { file: MEANINGS, colour: '#0f2c1c', why: DIFF },
+  { file: MEANINGS, colour: '#1f5c38', why: DIFF },
+  { file: MEANINGS, colour: '#74db9c', why: DIFF },
+  { file: MEANINGS, colour: '#36141c', why: DIFF },
+  { file: MEANINGS, colour: '#6d2537', why: DIFF },
+  { file: MEANINGS, colour: '#f3a5b6', why: DIFF },
+  { file: MEANINGS, colour: '#e3f6e9', why: DIFF },
+  { file: MEANINGS, colour: '#9fdcb3', why: DIFF },
+  { file: MEANINGS, colour: '#126135', why: DIFF },
+  { file: MEANINGS, colour: '#fbe6ea', why: DIFF },
+  { file: MEANINGS, colour: '#f2b8c4', why: DIFF },
+  { file: MEANINGS, colour: '#a3264a', why: DIFF },
 ];
 
 /** The two hues the for-and-against tints take, in degrees: green for what is added or for, rose for what is removed or against. */
@@ -208,10 +219,10 @@ export function thirdHue(kept: Kept[] = KEPT) {
 }
 
 /** The files that may name a for-and-against tint: the stylesheet that writes it, and the look's two parts that draw it. */
-const TINTED = ['src/styles.css', 'src/components/look/Diff.tsx', 'src/components/look/ForAgainst.tsx'];
+const TINTED = [MEANINGS, 'src/components/look/Diff.tsx', 'src/components/look/ForAgainst.tsx'];
 
 /**
- * Every file of `root`'s `src` outside the kit that names a diff's tint (`--diff-*`, or a class `*-diff-added*`, `*-diff-removed*`)
+ * Every file of `root`'s `src` or `ui`'s stylesheets that names a diff's tint (`--diff-*`, or a class `*-diff-added*`, `*-diff-removed*`)
  * and is no file of `TINTED`.
  */
 export function tintsOutside(root: string) {
@@ -220,7 +231,7 @@ export function tintsOutside(root: string) {
   );
 }
 
-/** Every raw colour in `root`'s `src` outside the kit that `kept` does not list for its file, as `file:line:column (colour)`. */
+/** Every raw colour in `root`'s `src` or `ui`'s stylesheets that `kept` does not list for its file, as `file:line:column (colour)`. */
 export function rawIn(root: string, kept: Kept[] = KEPT) {
   return sources(root).flatMap((file) =>
     rawAt(fs.readFileSync(path.join(root, file), 'utf8'))
@@ -273,9 +284,9 @@ test('REFUSED: a palette colour is found, where it is, under any variant; a role
     assert.equal(paletteAt(allowed), null, allowed);
 });
 
-test('REFUSED: a palette colour in any file of src, a stylesheet included; the vendored kit alone stays out', () => {
+test('REFUSED: a palette colour in any file of src, a stylesheet included; a generated file alone stays out', () => {
   const root = scratch('palette-');
-  for (const file of ['src/components/ui/ds/x.tsx', 'src/components/ui/y.tsx', 'src/routes/z.css', 'src/lib/clean.ts']) {
+  for (const file of ['src/routeTree.gen.ts', 'src/components/ui/y.tsx', 'src/routes/z.css', 'src/lib/clean.ts']) {
     fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), file.endsWith('clean.ts') ? 'export const a = "bg-card";\n' : 'a { b: "bg-red-500" }\n');
   }
@@ -286,7 +297,7 @@ test("the board's source names no palette colour: a role of the theme, or a mean
   assert.deepEqual(
     paletteIn(WEB),
     [],
-    'give each a role of the theme (bg-surface-container-low, border-outline, text-on-surface-variant) or a form of src/lib/meaning.ts, whose roles src/styles.css reads',
+    'give each a role of the theme (bg-surface-container-low, border-outline, text-on-surface-variant) or a form of src/lib/meaning.ts, whose roles packages/ui/styles/meanings.css writes',
   );
 });
 
@@ -351,9 +362,9 @@ test('every raw family is needed: the rule built without one finds nothing of wh
   }
 });
 
-/** A board's root in a scratch folder, holding each of `files` by its path from that root. */
+/** A board's root in a scratch repository, holding each of `files` by its path from that root. */
 function boardOf(files: Record<string, string>) {
-  const root = scratch('palette-');
+  const root = path.join(scratch('palette-'), 'apps', 'web');
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
@@ -361,11 +372,12 @@ function boardOf(files: Record<string, string>) {
   return root;
 }
 
-test('REFUSED: a raw colour in any file of src, a stylesheet and a story included; the kit and test/ stay out, a kept colour in its file alone', () => {
+test('REFUSED: a raw colour in any file of src, a stylesheet of the package ui and a story included; a generated file and test/ stay out, a kept colour in its file alone', () => {
   const root = boardOf({
-    'src/components/ui/ds/x.tsx': '<a className="bg-[#fff]">\n',
+    'src/routeTree.gen.ts': '<a className="bg-[#fff]">\n',
     'src/components/ui/y.tsx': '<a className="bg-[#fff]">\n',
     'src/routes/z.css': 'a { color: rgb(0 0 0) }\n',
+    '../../packages/ui/styles/more.css': 'a { color: #abc }\n',
     'src/components/look/A.stories.tsx': "<a style={{ color: '#000' }}>\n",
     'src/components/k.tsx': '<a className="bg-[#123]">\n',
     'src/components/ui/bubble.tsx': '<a className="bg-[#123]">\n<a className="bg-[#fff]">\n',
@@ -374,6 +386,7 @@ test('REFUSED: a raw colour in any file of src, a stylesheet and a story include
   });
   const kept = [{ file: 'src/components/ui/bubble.tsx', colour: '#123', why: 'a reason' }];
   assert.deepEqual(rawIn(root, kept), [
+    '../../packages/ui/styles/more.css:1:12 (#abc)',
     'src/components/k.tsx:1:19 (#123)',
     'src/components/look/A.stories.tsx:1:21 (#000)',
     'src/components/ui/bubble.tsx:2:19 (#fff)',
@@ -401,8 +414,8 @@ test("the board's source writes no raw colour: a role of the theme, or a colour 
 });
 
 test("REFUSED: a diff's tint of a third hue is named, the twelve of the board are green and rose", () => {
-  const blue = { file: 'src/styles.css', colour: '#1f3a8a', why: DIFF };
-  assert.deepEqual(thirdHue([blue]), ['src/styles.css (#1f3a8a, 225°)']);
+  const blue = { file: MEANINGS, colour: '#1f3a8a', why: DIFF };
+  assert.deepEqual(thirdHue([blue]), [`${MEANINGS} (#1f3a8a, 225°)`]);
   assert.deepEqual(thirdHue([{ ...blue, why: MEANING }]), [], "a meaning's colour is the meanings test's, not a diff's");
   assert.equal(KEPT.filter((k) => k.why === DIFF).length, 12);
   assert.deepEqual(thirdHue(), []);
@@ -410,7 +423,7 @@ test("REFUSED: a diff's tint of a third hue is named, the twelve of the board ar
 
 test("REFUSED: a for-and-against tint named outside the look's Diff and ForAgainst parts is named, the stylesheet and the parts spared", () => {
   const root = boardOf({
-    'src/styles.css': ':root { --diff-added: #0f2c1c; }\n',
+    [MEANINGS]: ':root { --diff-added: #0f2c1c; }\n',
     'src/components/look/Diff.tsx': '<a className="bg-diff-added text-diff-removed-mark">\n',
     'src/components/look/ForAgainst.tsx': '<a className="text-diff-added-mark">\n',
     'src/components/run/X.tsx': '<a className="bg-diff-added">\n',

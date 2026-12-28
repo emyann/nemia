@@ -1,5 +1,5 @@
 /**
- * The seam between a story and the page's bundle. A story's import of a module under `apps/web/src` resolves to that module's one
+ * The seam between a story and the page's bundle. A story's import of a module of the board (`apps/web/src`) or of the kit (`ui/ds`) resolves to that module's one
  * instance in the bundle (`window.Nemia.__m[<path>]`), never to a second copy: a context, a query key or a store read through two
  * copies would not meet. The shared packages resolve to their namespaces of `window.Nemia`, the kit's package name to the bundle
  * itself, and what a story takes from Storybook, Vitest and MSW to inert stand-ins, exported by the names the stories import, since a
@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Plugin, PluginBuild } from 'esbuild';
-import { SRC, STORYBOOK } from '../paths.ts';
+import { SRC, STORYBOOK, UI_SRC } from '../paths.ts';
 import { STORY, storyFiles } from '../stories/stories.ts';
 import { SHARED, literal } from './page.ts';
 
@@ -104,8 +104,15 @@ export const inertModule = (kit: string) => {
   ].join('\n');
 };
 
-/** A module's key in `__m`: its path under `src`, its extension dropped. */
-export const keyOf = (file: string) => path.relative(SRC, file).replace(/\.(tsx?|mjs|js)$/, '');
+/** Whether `file` is a module of the kit's package. */
+const inUi = (file: string) => file.startsWith(`${UI_SRC}/`);
+
+/**
+ * A module's key in `__m`, its extension dropped: its path under the board's `src`, or the kit's as an import names it, `ui/ds/…`.
+ * @param file the module's absolute path.
+ */
+export const keyOf = (file: string) =>
+  (inUi(file) ? `ui/${path.relative(UI_SRC, file)}` : path.relative(SRC, file)).replace(/\.(tsx?|mjs|js)$/, '');
 
 /** What `seams` is told. */
 export type SeamOptions = {
@@ -124,9 +131,9 @@ const virtualOf = (build: PluginBuild) => (filter: RegExp, contents: (asked: str
   build.onLoad({ filter: /.*/, namespace }, (asked) => ({ contents: contents(asked.path), loader: 'js', resolveDir }));
 };
 
-/** Has an import of the board's own modules, but a story and a stylesheet, read its one instance in the bundle. */
+/** Has an import of the board's own modules or the kit's, but a story and a stylesheet, read its one instance in the bundle. */
 const boardModules = (build: PluginBuild, seen: Set<string> | undefined) => {
-  build.onResolve({ filter: /^(\.|@\/)/ }, async (asked) => {
+  build.onResolve({ filter: /^(\.|@\/|ui\/)/ }, async (asked) => {
     if (asked.pluginData?.seamed || (asked.namespace !== 'file' && asked.namespace !== '')) return undefined;
     const found = await build.resolve(asked.path, {
       resolveDir: asked.resolveDir,
@@ -134,7 +141,8 @@ const boardModules = (build: PluginBuild, seen: Set<string> | undefined) => {
       importer: asked.importer,
       pluginData: { seamed: true },
     });
-    if (found.errors.length || !found.path.startsWith(`${SRC}/`) || STORY.test(found.path) || found.path.endsWith('.css')) return undefined;
+    const own = found.path.startsWith(`${SRC}/`) || inUi(found.path);
+    if (found.errors.length || !own || STORY.test(found.path) || found.path.endsWith('.css')) return undefined;
     seen?.add(found.path);
     return { path: keyOf(found.path), namespace: 'board-module' };
   });

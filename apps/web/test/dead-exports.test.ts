@@ -12,7 +12,7 @@
  * module read whole through `export type *` (`Object.keys` of the api's door, say) has its types read and none of its values. The doors
  * of `OFFERED` are read whole.
  *
- * Exempt (`exempt`): the vendored folders `components/ui/` (shadcn's, with the kit under `ui/ds/`) and `components/ai-elements/`, kept
+ * Exempt (`exempt`): the vendored folders `components/ui/` (shadcn's) and `components/ai-elements/`, kept
  * as shipped, whose unused parts are the vendor's; a story's exports, which Storybook reads by its glob; `main.tsx`, the page's entry
  * that nothing imports; `routeTree.gen.ts`, written by TanStack's plugin; a route file's `Route`, which the plugin reads by name; and a
  * type the board's glossary table names (`glossary.json`), which the docs' tests require its workspace to export; and an export whose

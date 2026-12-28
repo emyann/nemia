@@ -200,9 +200,9 @@ function boardOf(files: Record<string, string>) {
   return root;
 }
 
-test('REFUSED: a radius in any file of src, a stylesheet and a story included; the kit stays out, a kept radius in its own file alone', () => {
+test('REFUSED: a radius in any file of src, a stylesheet and a story included; a generated file stays out, a kept radius in its own file alone', () => {
   const root = boardOf({
-    'src/components/ui/ds/x.tsx': '<a className="rounded-lg">\n',
+    'src/routeTree.gen.ts': '<a className="rounded-lg">\n',
     'src/components/ui/y.tsx': '<a className="rounded-lg">\n',
     'src/routes/z.css': 'a { border-radius: 4px }\n',
     'src/components/look/A.stories.tsx': '<a className="rounded-md">\n',

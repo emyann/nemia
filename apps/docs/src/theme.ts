@@ -1,5 +1,5 @@
 /**
- * The board's colours on the docs. The board's theme is generated from `apps/web/DESIGN.md` into `apps/web/theme/theme.css`; this reads
+ * The board's colours on the docs. The board's theme is generated from `packages/ui/DESIGN.md` into `packages/ui/theme/theme.css`; this reads
  * it as text at build, so the docs take the board's palette as it is and hold no copy of it. The board follows the system's scheme; the
  * docs let a reader choose, so each scheme goes under Starlight's theme.
  */
@@ -7,10 +7,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** The board's generated theme, from the repository's root. */
-const THEME = 'apps/web/theme/theme.css';
+const THEME = 'packages/ui/theme/theme.css';
 
-/** The board's stylesheet, from the repository's root, which writes the colours that carry a meaning beside the theme. */
-const MEANINGS = 'apps/web/src/styles.css';
+/** The stylesheet beside the theme that writes the colours that carry a meaning, from the repository's root. */
+const MEANINGS = 'packages/ui/styles/meanings.css';
 
 /** The roles the site's stylesheets read (`src/styles/board.css`, `src/landing/landing.css`), by their name in the board's theme. */
 export const ROLES = [
@@ -28,7 +28,7 @@ export const ROLES = [
   '--md-sys-color-surface-container-lowest',
 ] as const;
 
-/** The colours with a meaning the home page reads (`src/landing/landing.css`), by their name in the board's stylesheet. */
+/** The colours with a meaning the home page reads (`src/landing/landing.css`), by their name in the stylesheet beside the theme. */
 export const HUES = [
   '--diff-added-mark',
   '--diff-removed-mark',

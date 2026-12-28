@@ -1,9 +1,10 @@
 /**
- * The look's four meanings are written by hand beside the theme (`src/styles.css`, `--meaning-*`), since the kit's generator reads
+ * The look's four meanings are written by hand beside the theme (`packages/ui/styles/meanings.css`,
+ * `--meaning-*`), since the kit's generator reads
  * Material's roles and no colour of the board's own: this holds them to the rulebook. Each meaning's colour, its ink, its container and
  * the container's ink equal the table of `DESIGN.md` (*The four meanings*) in the light scheme, written at the stylesheet's root, and in
  * the dark one, written under `prefers-color-scheme: dark`; `failure` may be Material's error, read through the theme
- * (`theme/theme.css`), within the rounding of the `hsl()` the generator writes. The names are the four meanings' roles and rest's tint
+ * (`packages/ui/theme/theme.css`), within the rounding of the `hsl()` the generator writes. The names are the four meanings' roles and rest's tint
  * `sage`: a cost is no meaning, and drawn in ink. Each ink reads at 4.5:1 on
  * its fill, and each meaning's colour, as the ink of a word on a neutral surface, on every rung of the ladder, in both schemes. Needs
  * no browser: both files are read as text.
@@ -16,6 +17,9 @@ import { ratio, rgbOf, type Rgb } from 'test-kit/contrast';
 import { GRAIN_TAIL } from './e2e/contrast.ts';
 
 const WEB = path.resolve(import.meta.dirname, '..');
+
+/** The package that holds the rulebook, the theme generated from it and the stylesheet of the meanings. */
+const UI = path.resolve(WEB, '..', '..', 'packages', 'ui');
 
 /** The schemes, the dark one opening at this line in both the theme and the stylesheet. */
 const DARK = '@media (prefers-color-scheme: dark)';
@@ -211,9 +215,9 @@ const themeOf = (css: string) => {
   return { light: roles(css.slice(0, at)), dark: roles(css.slice(at)) } satisfies Record<Scheme, Map<string, Rgb>>;
 };
 
-const design = fs.readFileSync(path.join(WEB, 'DESIGN.md'), 'utf8');
-const styles = fs.readFileSync(path.join(WEB, 'src/styles.css'), 'utf8');
-const THEME = themeOf(fs.readFileSync(path.join(WEB, 'theme/theme.css'), 'utf8'));
+const design = fs.readFileSync(path.join(UI, 'DESIGN.md'), 'utf8');
+const styles = fs.readFileSync(path.join(UI, 'styles/meanings.css'), 'utf8');
+const THEME = themeOf(fs.readFileSync(path.join(UI, 'theme/theme.css'), 'utf8'));
 const GRAIN = fs.readFileSync(path.join(WEB, 'src/components/look/grain.css'), 'utf8');
 const TABLE = tableOf(design);
 const SAGE = sageOf(design);
@@ -261,11 +265,11 @@ test("the rulebook's table names the four meanings, each with its roles, in both
 });
 
 test("the stylesheet writes each meaning at the rulebook's value, in light and in dark", () => {
-  assert.ok(DARK_ROOT.test(styles), `src/styles.css writes the dark meanings under ${DARK}, in a :root block`);
+  assert.ok(DARK_ROOT.test(styles), `packages/ui/styles/meanings.css writes the dark meanings under ${DARK}, in a :root block`);
   assert.deepEqual(
     apartFrom(TABLE, WRITTEN, THEME),
     [],
-    "write DESIGN.md's value in src/styles.css's --meaning-*, light at :root, dark below",
+    "write DESIGN.md's value in packages/ui/styles/meanings.css's --meaning-*, light at :root, dark below",
   );
 });
 
@@ -326,7 +330,7 @@ test("REFUSED: rest's tint written in the stylesheet as the theme's outline, apa
 test("rest's tint is written in the rulebook's Rest bullet, in both schemes, and the stylesheet writes it there", () => {
   for (const scheme of ['light', 'dark'] as const)
     assert.deepEqual([...SAGE[scheme].keys()].sort(), ['on-sage', 'sage'], `DESIGN.md's Rest bullet, ${scheme}`);
-  assert.deepEqual(apartFrom(SAGE, WRITTEN, THEME), [], "write the Rest bullet's sage in src/styles.css's --meaning-sage");
+  assert.deepEqual(apartFrom(SAGE, WRITTEN, THEME), [], "write the Rest bullet's sage in packages/ui/styles/meanings.css's --meaning-sage");
 });
 
 test("REFUSED: a grain's far end is read from its tile, and a tile unwritten or at a frequency not measured is refused", () => {
@@ -447,7 +451,7 @@ test("the rulebook's table of a diff's tints names the six, in both schemes, and
   assert.deepEqual(
     tintsApart(table, diffWrittenOf(styles)),
     [],
-    "write DESIGN.md's value in src/styles.css's --diff-*, light at :root, dark below",
+    "write DESIGN.md's value in packages/ui/styles/meanings.css's --diff-*, light at :root, dark below",
   );
 });
 

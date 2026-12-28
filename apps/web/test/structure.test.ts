@@ -145,9 +145,8 @@ const CHECKOUT_TEXT: Baseline = {};
 /** Each file but `TROUBLE` that words a failed read by hand, with its count and the card that moves it to `ReadTrouble`: none. */
 const HAND_TROUBLES: Baseline = {};
 
-/** The board's own words: `texts` but a story, whose words are a stand-in's, and the kit's files, another repository's. */
-const boardWords = (texts: ReadonlyMap<string, string>) =>
-  new Map([...texts].filter(([file]) => !file.endsWith('.stories.tsx') && !file.startsWith('src/components/ui/ds/')));
+/** The board's own words: `texts` but a story, whose words are a stand-in's. */
+const boardWords = (texts: ReadonlyMap<string, string>) => new Map([...texts].filter(([file]) => !file.endsWith('.stories.tsx')));
 
 /** The board's own words but the one file that words a failed read. */
 const troubleTexts = (texts: ReadonlyMap<string, string>) => new Map([...boardWords(texts)].filter(([file]) => file !== TROUBLE));
@@ -174,8 +173,11 @@ const leavesWeb = (file: string, mod: string) =>
 const reachesTests = (file: string, mod: string) =>
   mod.startsWith('.') && path.posix.normalize(path.posix.join(path.posix.dirname(file), mod)).startsWith('test/');
 
-/** The objects' package, the one workspace package the board imports, by its entry alone: spelled once, so no plant names a path of it. */
+/** The objects' package, which the board imports by its entry alone: spelled once, so no plant names a path of it. */
 const OBJECTS = 'objects';
+
+/** What the board imports of `ui`, the package of the kit and the theme: its entries, the stylesheet's being the stylesheet's own to name. */
+const UI_ENTRY = /^ui\/ds(?:\/(?:utils|icons|components\/[^/]+))?$/;
 
 /**
  * Each import of the board's source that reaches past the api — a workspace package, a node built-in, a path out of `apps/web` — or
@@ -189,6 +191,8 @@ function importBreaks(texts: ReadonlyMap<string, string>) {
         out.push(`${file} imports ${mod}, a workspace package: the board reaches the api over HTTP alone`);
       else if (mod.startsWith(`${OBJECTS}/`))
         out.push(`${file} imports ${mod}, a path into ${OBJECTS}: import what it names from its entry, '${OBJECTS}'`);
+      else if (/^ui(?:\/|$)/.test(mod) && !UI_ENTRY.test(mod))
+        out.push(`${file} imports ${mod}, no entry of ui: import it from 'ui/ds', its utils, its icons or one of its components`);
       else if (mod.startsWith('node:') || builtinModules.includes(mod))
         out.push(`${file} imports ${mod}, a node built-in: the board runs in a browser, and asks the api for what node knows`);
       else if (leavesWeb(file, mod)) out.push(`${file} imports ${mod}, a path out of apps/web: the board reaches the api over HTTP alone`);
@@ -297,6 +301,13 @@ test('REFUSED: a workspace package, a node built-in, and a path out of apps/web'
   ]);
   for (const mod of ['react', 'agent-orchestrator-ui', './lib/api.ts', '@/lib/api.ts', './test/fixtures.ts', OBJECTS, `${OBJECTS}-ui`])
     assert.deepEqual(planted(mod), [], `${mod} is let through`);
+});
+
+test('REFUSED: a path into ui, or its door that is none; its entries are let through', () => {
+  const planted = (mod: string) => importBreaks(new Map([['src/x.ts', `import { y } from '${mod}';\n`]]));
+  for (const mod of ['ui', 'ui/src/ds/index.ts', 'ui/ds/recipe', 'ui/ds/tokens/theme.css', 'ui/package.json'])
+    assert.equal(planted(mod).length, 1, mod);
+  for (const mod of ['ui/ds', 'ui/ds/utils', 'ui/ds/icons', 'ui/ds/components/Button', 'uikit']) assert.deepEqual(planted(mod), [], mod);
 });
 
 test('REFUSED: a path into the objects; their entry is let through', () => {
@@ -513,7 +524,7 @@ test('REFUSED: a waiting card whose figure reads the sum of the run’s waits on
 
 /** An import of the kit that names its segmented button or a cell of it, or any import of that part's own file, default or not. */
 const SEGMENTED =
-  /import\s*\{[^}]*\bSegment(?:edButton)?\b[^}]*\}\s*from\s*['"]@\/components\/ui\/ds|['"][^'"]*\/ds\/components\/SegmentedButton(?:\.tsx)?['"]/;
+  /import\s*\{[^}]*\bSegment(?:edButton)?\b[^}]*\}\s*from\s*['"]ui\/ds|['"][^'"]*\/ds\/components\/SegmentedButton(?:\.tsx)?['"]/;
 
 /** Each file outside the kit that imports the kit's segmented button: a choice is the look's `ChoiceGroup`, or its tiles. */
 const segmentedBreaks = (texts: ReadonlyMap<string, string>) =>
@@ -649,10 +660,8 @@ test("REFUSED: a checkout's command or a failed read worded by hand in the board
   assert.deepEqual(commands('src/x.tsx'), ['src/x.tsx']);
   assert.deepEqual(troubles('src/x.tsx'), ['src/x.tsx']);
   assert.deepEqual(troubles('src/x.tsx', 'const say = <p>The quota could not be read: {error.message}</p>;\n'), ['src/x.tsx']);
-  for (const file of ['src/x.stories.tsx', 'src/components/ui/ds/x.tsx']) {
-    assert.deepEqual(commands(file), [], `${file} is let through`);
-    assert.deepEqual(troubles(file), [], `${file} is let through`);
-  }
+  assert.deepEqual(commands('src/x.stories.tsx'), [], 'a story is let through');
+  assert.deepEqual(troubles('src/x.stories.tsx'), [], 'a story is let through');
   assert.deepEqual(troubles(TROUBLE), [], `${TROUBLE} is let through`);
 });
 

@@ -4,7 +4,7 @@
  * side, variant or alpha: `text-muted-foreground`, `hover:bg-accent`, `border-b-border`, `bg-card/50`), reads or declares one as a
  * variable (`var(--card)`, `--muted:`, the bare `var(--background)` and `--primary`), and `src/styles.css` declares no Tailwind colour
  * of one (`--color-muted:`) nor of Material's secondary family, which the kit's theme alone declares. `ring` is the kit's own,
- * Material's focus indicator, which the theme (`theme/theme.v4.css`) declares from `secondary` and the kit's `focusRing` reads: the
+ * Material's focus indicator, which the theme (`packages/ui/theme/theme.v4.css`) declares from `secondary` and the kit's `focusRing` reads: the
  * board draws its focus with it, as DESIGN.md's focus line asks, and declares no variable of that name itself. It takes no exception.
  */
 import { test } from 'vitest';
@@ -120,7 +120,7 @@ test("REFUSED: shadcn's colour names in any file of src, each where it is; Mater
   const files: [string, string][] = [
     ['src/components/x.tsx', refused.map((cls) => `const a = "${cls}";`).join('\n') + '\n'],
     ['src/styles.css', ':root {\n  --card: grey;\n  --x: var(--ring);\n  --secondary: grey;\n  --primary: grey;\n}\n'],
-    ['src/components/ui/ds/y.tsx', 'const c = "bg-card text-muted-foreground var(--secondary) border-border";\n'],
+    ['src/routeTree.gen.ts', 'const c = "bg-card text-muted-foreground var(--secondary) border-border";\n'],
     [
       'src/components/z.tsx',
       [
@@ -156,7 +156,7 @@ test("REFUSED: shadcn's colour names in any file of src, each where it is; Mater
 });
 
 test("the kit's theme alone writes Tailwind's secondary and ring: Material's secondary role, its focus indicator", () => {
-  const theme = fs.readFileSync(path.join(WEB, 'theme/theme.v4.css'), 'utf8');
+  const theme = fs.readFileSync(path.join(WEB, '../../packages/ui/theme/theme.v4.css'), 'utf8');
   assert.match(theme, /--color-secondary:\s*var\(\s*--md-sys-color-secondary\s*\)/);
   assert.match(theme, /--color-ring:\s*var\(\s*--md-sys-color-secondary\s*\)/);
   assert.deepEqual(

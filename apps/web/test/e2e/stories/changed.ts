@@ -393,7 +393,7 @@ async function main() {
     handRemoved(root, mergeBase ?? 'HEAD', out, pictures.removed);
     if (targetsDir !== undefined && matches.length > 0) {
       const short = git(root, ['rev-parse', '--short', 'HEAD']).trim();
-      const css = fs.readFileSync(path.join(root, BOARD, 'theme', 'theme.css'), 'utf8');
+      const css = fs.readFileSync(path.join(root, 'packages', 'ui', 'theme', 'theme.css'), 'utf8');
       for (const match of matches)
         await composeMatch(await opened(), {
           target: path.join(targetsDir, match.target),

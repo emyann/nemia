@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { headOf } from '../../head.ts';
-import { WEB } from '../paths.ts';
+import { UI } from '../paths.ts';
 import type { Face } from '../stylesheet/fonts.ts';
 import { ALIASES, FAMILIES, MEANING, SCALE, SHADOW_USAGE, USAGE } from './usage.ts';
 
@@ -59,17 +59,17 @@ const valueOf = (value: string, roles: Record<string, string>) => {
 };
 
 /**
- * The look's meanings as the board writes them beside the theme (`src/styles.css`), each role it writes with its value in both schemes,
+ * The look's meanings as the board writes them beside the theme (`packages/ui/styles/meanings.css`), each role it writes with its value in both schemes,
  * then its further names; refused for a meaning the stylesheet does not write.
  */
 const meaningTokens = (light: Record<string, string>, dark: Record<string, string>) => {
-  const css = fs.readFileSync(path.join(WEB, 'src', 'styles.css'), 'utf8');
+  const css = fs.readFileSync(path.join(UI, 'styles', 'meanings.css'), 'utf8');
   const at = css.search(DARK_ROOT);
   const written = { light: meaningsIn(at < 0 ? css : css.slice(0, at)), dark: meaningsIn(at < 0 ? '' : css.slice(at)) };
   return [
     ...MEANING.flatMap(([word, usage]) => {
       if (!written.light[word])
-        throw new Error(`src/styles.css writes no --meaning-${word}: say its value there, or take it out of usage.ts`);
+        throw new Error(`packages/ui/styles/meanings.css writes no --meaning-${word}: say its value there, or take it out of usage.ts`);
       return [
         [word, usage],
         [`on-${word}`, `Ink on \`meaning-${word}\`.`],
@@ -156,8 +156,8 @@ const radiusTokens = () =>
  * @param kitVersion the kit's release the board holds.
  */
 export const tokensOf = (faces: readonly Face[], components: Readonly<Record<string, string>>, kitVersion: string) => {
-  const { light, dark, names } = schemes(fs.readFileSync(path.join(WEB, 'theme', 'theme.css'), 'utf8'));
-  const v4 = fs.readFileSync(path.join(WEB, 'theme', 'theme.v4.css'), 'utf8');
+  const { light, dark, names } = schemes(fs.readFileSync(path.join(UI, 'theme', 'theme.css'), 'utf8'));
+  const v4 = fs.readFileSync(path.join(UI, 'theme', 'theme.v4.css'), 'utf8');
   const head = headOf();
   const tokens = {
     name: 'Nemia Design System',
@@ -189,14 +189,19 @@ export const tokensOf = (faces: readonly Face[], components: Readonly<Record<str
       ref: `main@${head.sha}`,
       package: 'apps/web',
       paths: {
-        tokens: ['apps/web/theme/theme.css', 'apps/web/theme/theme.v4.css', 'apps/web/src/styles.css'],
+        tokens: [
+          'packages/ui/theme/theme.css',
+          'packages/ui/theme/theme.v4.css',
+          'packages/ui/styles/meanings.css',
+          'apps/web/src/styles.css',
+        ],
         fonts: [...new Set(faces.map((face) => `node_modules/${face.source}`))],
         assets: [],
-        docs: ['apps/web/DESIGN.md', 'apps/web/CLAUDE.md'],
+        docs: ['packages/ui/DESIGN.md', 'apps/web/CLAUDE.md'],
       },
       components: {
         ...components,
-        kit: `apps/web/src/components/ui/ds (release ${kitVersion}, its stories at the kit's tag v${kitVersion})`,
+        kit: `packages/ui/src/ds (release ${kitVersion}, its stories at the kit's tag v${kitVersion})`,
       },
       synced: head.date,
     },

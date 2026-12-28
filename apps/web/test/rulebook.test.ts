@@ -151,7 +151,7 @@ test('REFUSED: each rule finds its word where it is written, under any variant o
       'const g = "@lg/page:text-display-small @lg/page:font-display-small";',
       '// the primary key, a surface, money and the body of a text are words',
     ].join('\n'),
-    'src/components/ui/ds/y.tsx': 'const f = "bg-primary bg-money text-body-small bg-surface-variant";\n',
+    'src/routeTree.gen.ts': 'const f = "bg-primary bg-money text-body-small bg-surface-variant";\n',
   };
   for (const [file, text] of Object.entries(planted)) {
     fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });

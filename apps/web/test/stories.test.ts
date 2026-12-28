@@ -79,7 +79,7 @@ test('REFUSED: a component with no story beside it; the vendored folders, a stor
     'apps/web/src/components/run/Bar.stories.tsx',
     'apps/web/src/components/run/Row.tsx',
     'apps/web/src/components/look/Row.tsx',
-    'apps/web/src/components/ui/ds/Button.tsx',
+    'packages/ui/src/ds/components/Button.tsx',
     'apps/web/src/components/ai-elements/Message.tsx',
   ];
   assert.deepEqual(storyless(files, ['apps/web/src/components/run/Row.tsx', 'apps/web/src/components/look/Row.tsx']), [
@@ -183,7 +183,7 @@ test("REFUSED: a part of shadcn's ui/ or React Aria imported outside the kit and
     ],
   );
   assert.equal(secondSystem('apps/web/src/components/look/X.tsx', source).length, 0, 'the look draws on React Aria');
-  assert.equal(secondSystem('apps/web/src/components/ui/ds/X.tsx', source).length, 0, 'so does the kit');
+  assert.equal(secondSystem('packages/ui/src/ds/components/X.tsx', source).length, 0, 'so does the kit');
 });
 
 test("REFUSED: a control drawn by hand, by its element, an input by the look's CutField that frames it, or a class string of lib/classes.ts, once each", () => {
@@ -205,7 +205,7 @@ test("REFUSED: a control drawn by hand, by its element, an input by the look's C
     '@/lib/classes:BUTTON',
   ]);
   assert.equal(handDrawn('apps/web/src/components/look/X.tsx', source).length, 0, 'the look draws its own');
-  assert.equal(handDrawn('apps/web/src/components/ui/ds/X.tsx', source).length, 0, 'so does the kit');
+  assert.equal(handDrawn('packages/ui/src/ds/components/X.tsx', source).length, 0, 'so does the kit');
 });
 
 test('REFUSED: a story whose axe is todo, by its meta or itself', () => {

@@ -1,14 +1,20 @@
 /**
  * `report`: what each result branch changed against a run's base, read in git's object store alone, which touches no checkout. Takes `{
  * repo, baseRef, onto, branches, diffOf, atBase }`, the last two lists of paths from the repository's root; answers `Changes`: `at`, the
- * base, the commit `onto` names now (null where git has none) and each branch's tip; `files`, each branch's changed files against the
- * base, renames found, with null counts for a binary file; `diffs`, for each branch, the whole diff of each path of `diffOf` it changed,
- * a rename's two ends as one; and `atBase`, the text of each path of `atBase` at the base, null where none is.
+ * base, the commit `onto` names now (null where git has none), each branch's tip and the commit it is measured from (`from`); `files`,
+ * each branch's changed files since that commit, renames found, with null counts for a binary file; `diffs`, for each branch, the whole
+ * diff of each path of `diffOf` it changed, a rename's two ends as one; and `atBase`, the text of each path of `atBase` at the base, null
+ * where none is.
+ *
+ * A branch merged onto `onto` is measured from the commit it shares with the first parent of the merge that brought it in
+ * (`mergeCommitOf`), so its changes are its own whatever the base gained before; any other from the commit it shares with `baseRef`.
  *
  * A branch git does not have is left out of every answer, never answered as one that changed nothing. Refuses a repository that is no
- * directory, a base git cannot read, and a git command that fails, in git's words. Throws when git cannot be started at all.
+ * directory, a base git cannot read, a branch that shares no commit with what it is measured from, and a git command that fails, in git's
+ * words. Throws when git cannot be started at all.
  */
 import { isDirectory, refused } from '../git.ts';
+import { mergeCommitOf } from '../merge-commit.ts';
 import { asked, commitOf, Refused, refusing, textOf } from '../objects.ts';
 import type { ChangedFile, FileChange, PlaceRequests } from '../../../src/place/place.ts';
 
@@ -135,19 +141,59 @@ function* textsAt(repo: string, rev: string, paths: readonly string[]) {
   return texts;
 }
 
+/** The commits `git rev-list` prints of `args`, in its order. */
+function* commitsOf(repo: string, args: readonly string[]) {
+  return (yield* textOf(repo, ['rev-list', ...args, '--'])).split('\n').filter(Boolean);
+}
+
+/** The commit `a` and `b` share, as git's three-dot range finds it; `Refused` where they share none. */
+function* sharedBy(repo: string, a: string, b: string) {
+  const shared = yield* asked(repo, ['merge-base', a, b]);
+  if (!shared) throw new Refused(`${a} and ${b} share no commit in ${repo}`);
+  return shared;
+}
+
+/**
+ * The commit the branch at `tip` shared with `onto` when a merge brought it in, or undefined where no merge did: one not on `onto`, or
+ * one `onto` was fast-forwarded onto, whose next commit follows the tip itself.
+ */
+function* mergedFrom(repo: string, tip: string, onto: string) {
+  const past = `${tip}..${onto}`;
+  const holding = yield* commitsOf(repo, ['--ancestry-path', past]);
+  if (!holding.length) return undefined;
+  const merge = mergeCommitOf(yield* commitsOf(repo, ['--first-parent', '--reverse', past]), holding);
+  if (merge === null) return undefined;
+  const from = yield* sharedBy(repo, `${merge}^1`, tip);
+  return from === tip ? undefined : from;
+}
+
+/** The commit the branch at `tip` is measured from: see the file's head. */
+function* measuredFrom(repo: string, base: string, onto: string | undefined, tip: string) {
+  const merged = onto === undefined || tip === base ? undefined : yield* mergedFrom(repo, tip, onto);
+  return merged ?? (yield* sharedBy(repo, base, tip));
+}
+
 /** What the branches git has changed against the base, each part of `Changes` read in turn. */
 function* changes({ repo, baseRef, onto, branches, diffOf, atBase }: PlaceRequests['report']) {
-  if (!(yield* commitOf(repo, baseRef))) return refused(`git cannot read the base ${baseRef} in ${repo}`);
+  const base = yield* commitOf(repo, baseRef);
+  if (!base) return refused(`git cannot read the base ${baseRef} in ${repo}`);
+  const ontoNow = yield* commitOf(repo, onto);
   const tips: Record<string, string> = {};
+  const from: Record<string, string> = {};
   for (const branch of branches) {
     const tip = yield* commitOf(repo, branch);
-    if (tip) tips[branch] = tip;
+    if (!tip) continue;
+    tips[branch] = tip;
+    from[branch] = yield* measuredFrom(repo, base, ontoNow, tip);
   }
   const files: Record<string, ChangedFile[]> = {};
   const diffs: Record<string, Record<string, string>> = {};
-  for (const b of Object.keys(tips)) files[b] = yield* filesOf(repo, `${baseRef}...${b}`);
-  for (const [b, changed] of Object.entries(files)) diffs[b] = yield* diffsOf(repo, `${baseRef}...${b}`, changed, diffOf);
-  const at = { baseRef, onto: (yield* commitOf(repo, onto)) ?? null, tips };
+  for (const [b, tip] of Object.entries(tips)) {
+    const range = `${from[b]}..${tip}`;
+    files[b] = yield* filesOf(repo, range);
+    diffs[b] = yield* diffsOf(repo, range, files[b], diffOf);
+  }
+  const at = { baseRef, onto: ontoNow ?? null, tips, from };
   return { at, files, diffs, atBase: yield* textsAt(repo, baseRef, atBase) };
 }
 

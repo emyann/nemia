@@ -91,6 +91,7 @@ test("report answers the files a branch changed in the place's words: added, mod
     baseRef: 'main',
     onto: git(dir, 'rev-parse', 'main'),
     tips: { 'wf/x/a': git(dir, 'rev-parse', 'wf/x/a') },
+    from: { 'wf/x/a': git(dir, 'rev-parse', 'main') },
   });
   const files = [...answer.files['wf/x/a']].sort((a, b) => (a.path < b.path ? -1 : 1));
   assert.deepEqual(files, [
@@ -103,6 +104,18 @@ test("report answers the files a branch changed in the place's words: added, mod
     { path: 'src/a.ts', status: 'modified', added: 2, removed: 1 },
     { path: 'src/café\tx.ts', status: 'added', added: 1, removed: 0 },
   ]);
+});
+
+test('a branch its base was fast-forwarded onto has no merge to be read from: it is read from the base asked of', () => {
+  const dir = repository();
+  const base = git(dir, 'rev-parse', 'main');
+  git(dir, 'merge', '-q', '--ff-only', 'wf/x/a');
+  write(dir, 'since.txt', 'since\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'since');
+  const answer = answerOf(report({ ...request(dir), baseRef: base }));
+  assert.deepEqual(answer.at.from, { 'wf/x/a': base });
+  assert.equal(answer.files['wf/x/a'].length, 8);
 });
 
 /**

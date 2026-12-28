@@ -2,7 +2,7 @@
  * What a run's page says of the run at one height, decided here and drawn by components/run: where the result line takes its words
  * (`resultSourceOf`), which nodes get a row and which fold (`rowsOf`), what a row's fact says (`factOf`), whether it shows its spend
  * (`spendShown`) and what Took names (`tookOf`), each proved by `contracts/run-overview.contract.ts`; and the adapters that read a
- * `RunDetail` into what those take, the sums the panel at rest draws, and the words an address in a sentence is cut into. Pure, and never
+ * `RunDetail` into what those take, the run's summed caps, and the words an address in a sentence is cut into. Pure, and never
  * read from a workflow's or a step's name.
  */
 import type {
@@ -196,26 +196,6 @@ export function factNodeOf(run: RunDetail, step: StepView) {
 export function costCaps(run: RunDetail) {
   const caps = run.steps.flatMap((s) => (s.budget ? [s.budget.usd] : []));
   return caps.length === 0 ? null : caps.reduce((a, b) => a + b, 0);
-}
-
-/** One folder of the diff: its path, how many files changed under it and the lines added and removed. */
-type ChangedFolder = { readonly folder: string; readonly files: number; readonly added: number; readonly removed: number };
-
-/**
- * A diff's files grouped by the first two segments of their folder, the largest group first, then by name.
- * @param files Each changed file with the lines added and removed.
- */
-export function changedByFolder(files: ReadonlyArray<{ path: string; added: number; removed: number }>) {
-  const groups = new Map<string, { files: number; added: number; removed: number }>();
-  for (const f of files) {
-    const parts = f.path.split('/');
-    const folder = parts.length > 1 ? parts.slice(0, Math.min(2, parts.length - 1)).join('/') : '.';
-    const g = groups.get(folder) ?? { files: 0, added: 0, removed: 0 };
-    groups.set(folder, { files: g.files + 1, added: g.added + f.added, removed: g.removed + f.removed });
-  }
-  return [...groups.entries()]
-    .map(([folder, g]) => ({ folder, ...g }) satisfies ChangedFolder)
-    .sort((a, b) => b.files - a.files || a.folder.localeCompare(b.folder));
 }
 
 /** A piece of a sentence: plain words, or an address to press. */

@@ -633,6 +633,9 @@ test("`nemia record <run>` prints the run's record, its brief and each step body
   assert.match(api.said().slice(before), /\/api\/runs\/r-parity\/record\b/, 'it asked the record');
   const more = JSON.parse((await nemia(['record', RUN, '--include', 'record,lines', '--json'])).out) as object;
   assert.deepEqual(Object.keys(more), ['record', 'lines'], 'each part asked');
+  const changed = await nemia(['record', RUN, '--include', 'changed', '--json']);
+  assert.equal(changed.code, 0, changed.err);
+  assert.deepEqual(JSON.parse(changed.out), { changed: { branches: [] } }, 'what it changed: no branch, for a run in a folder');
 });
 
 test("`nemia step <run> <step> [--try <n>]` prints a try's closeout a field a line: the latest by default, or the one named", async () => {

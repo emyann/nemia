@@ -1084,7 +1084,7 @@ const REPORT: readonly Walk[] = [
       return { ...rest, diffs: { ...diffs, work: lines } };
     },
     says: {
-      at: { baseRef: 'commit-1', onto: 'commit-1', tips: { work: 'commit-2' } },
+      at: { baseRef: 'commit-1', from: { work: 'commit-1' }, onto: 'commit-1', tips: { work: 'commit-2' } },
       atBase: { 'a.txt': 'one\ntwo\nthree\n', 'new.txt': null },
       diffs: { work: { 'a.txt': ['-two', '+2', '+four'], 'gone.txt': ['-bye'], 'new.txt': ['+n1', '+n2'] } },
       files: {
@@ -1105,11 +1105,49 @@ const REPORT: readonly Walk[] = [
     },
     says: {
       answer: {
-        at: { baseRef: 'main', onto: null, tips: { main: 'commit-1', work: 'commit-2' } },
+        at: { baseRef: 'main', from: { main: 'commit-1', work: 'commit-2' }, onto: null, tips: { main: 'commit-1', work: 'commit-3' } },
         atBase: { 'b.txt': null },
         diffs: { main: {}, work: {} },
         files: { main: [], work: [{ added: 1, path: 'b.txt', removed: 0, status: 'added' }] },
       },
+    },
+  },
+  {
+    name: 'a merged branch is read from the commit it shared with the base as it was merged, so nothing the base gained before or since is a change of its own',
+    walk: (side, area) => {
+      const { root, base, main } = forked(side, area);
+      const { name } = cut(side, area, root, 'one', 'work', ['main']);
+      side.world.stage(root, name);
+      side.world.commit(root, 'merge one');
+      side.world.branch(root, 'main', { 'c.txt': 'since\n' });
+      const request = { repo: root, baseRef: base, onto: 'main', branches: [name], diffOf: ['a.txt', 'b.txt'], atBase: [] };
+      const { at, files, diffs } = answerOf(side.place.askNow('report', request));
+      return { base, main, from: at.from, files, diffed: Object.keys(diffs[name]) };
+    },
+    says: {
+      base: 'commit-1',
+      diffed: ['b.txt'],
+      files: { 'wf/r/one': [{ added: 1, path: 'b.txt', removed: 0, status: 'added' }] },
+      from: { 'wf/r/one': 'commit-2' },
+      main: 'commit-2',
+    },
+  },
+  {
+    name: "a branch not merged, and one still at the run's base, are read from that base, and the second changed nothing",
+    walk: (side, area) => {
+      const { root, base } = repoIn(side, area);
+      const { name } = cut(side, area, root, 'still');
+      const work = side.world.branch(root, 'work', { 'b.txt': 'two\n' });
+      side.world.branch(root, 'main', { 'a.txt': 'ours\n' });
+      const request = { repo: root, baseRef: base, onto: 'main', branches: [name, 'work'], diffOf: [], atBase: [] };
+      const { at, files } = answerOf(side.place.askNow('report', request));
+      return { base, work, from: at.from, files };
+    },
+    says: {
+      base: 'commit-1',
+      files: { 'wf/r/still': [], work: [{ added: 1, path: 'b.txt', removed: 0, status: 'added' }] },
+      from: { 'wf/r/still': 'commit-1', work: 'commit-1' },
+      work: 'commit-2',
     },
   },
   {

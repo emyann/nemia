@@ -180,6 +180,8 @@ export {
   type CallerKind,
   APPROVED_BY,
   type ApprovedBy,
+  EDITABLE_KINDS,
+  type EditableKind,
   PROPOSABLE_KINDS,
   type ProposableKind,
   PROPOSAL_REFUSALS,

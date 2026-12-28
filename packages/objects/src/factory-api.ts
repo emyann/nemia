@@ -28,6 +28,7 @@ import {
   FactoryWordsWrite,
   FactoryTrusted,
 } from './factory.ts';
+import { DefinitionMatches } from './definition-matches.ts';
 import { FactoryHome } from './factory-home.ts';
 import { FactoryPermissions } from './factory-permissions.ts';
 import {
@@ -46,6 +47,7 @@ import { Schedule, ScheduleList, ScheduleWrite } from './schedule.ts';
 import { Trigger, TriggerList, TriggerWrite } from './trigger.ts';
 import { Program, ProgramList, ProgramLog } from './program.ts';
 import { PROGRAM_LOG_PAGE } from './reads.ts';
+import { EDITABLE_KINDS } from './words.ts';
 import { Volume, VolumeApply, VolumeList } from './volume.ts';
 import {
   cardParams,
@@ -253,6 +255,29 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   }).annotate(
     OpenApi.Description,
     "Reads a factory's permissions whole: the permission rules of the settings files of its home and each volume with which sessions read each, and for each step of each workflow it runs, its agent, fence, skills and MCP servers. Answers FactoryPermissions.",
+  ),
+  HttpApiEndpoint.get('search', '/api/factories/:name/search', {
+    params: factoryParams,
+    query: {
+      pattern: Schema.String.annotate({
+        description:
+          "What a line holds to match: a regular expression as JavaScript's RegExp reads it, \\d, \\b and lookarounds among them; or the text itself with fixed.",
+      }),
+      fixed: Schema.optionalKey(Schema.String.annotate({ description: 'true to read pattern as the text itself, no character special.' })),
+      ignoreCase: Schema.optionalKey(Schema.String.annotate({ description: 'true to match upper and lower case alike.' })),
+      kind: Schema.optionalKey(
+        Schema.Literals(EDITABLE_KINDS).annotate({ description: 'Searches the definitions of this kind alone; absent, all three.' }),
+      ),
+      limit: listQuery.limit,
+      continue: Schema.optionalKey(
+        Schema.String.annotate({ description: 'The token the page before answered, to read the page after it; absent, the first page.' }),
+      ),
+    },
+    success: DefinitionMatches,
+    error: objectErrors,
+  }).annotate(
+    OpenApi.Description,
+    "Searches a factory's own workflows, agents and skills, those a proposal can change, for the lines that match, a page at a time: a builtin's, the library's and a repository's are not searched. The regular expressions are JavaScript's, where a repository's search reads git's. Answers DefinitionMatches, each line by its definition's kind, name and version and the step or file that holds it, as an edit of a proposal names them.",
   ),
   HttpApiEndpoint.post('import', '/api/factories/:name/import', {
     params: factoryParams,

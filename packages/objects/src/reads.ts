@@ -45,6 +45,9 @@ export const REPOSITORY_LINES_PAGE: PageBounds = { byDefault: 200, most: 2000 };
 /** A page of a repository's lines that match: 100 where no `limit` is asked, and never more than 500. */
 export const REPOSITORY_MATCHES_PAGE: PageBounds = { byDefault: 100, most: 500 };
 
+/** A page of the lines of a factory's definitions that match: 100 where no `limit` is asked, and never more than 500. */
+export const DEFINITION_MATCHES_PAGE: PageBounds = { byDefault: 100, most: 500 };
+
 /** A page of a repository's commits: 20 where no `limit` is asked, and never more than 200. */
 export const REPOSITORY_COMMITS_PAGE: PageBounds = { byDefault: 20, most: 200 };
 
@@ -119,6 +122,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
     shape: 'one',
     why: "one factory's permissions whole: as many rows as its settings files and workflow steps hold",
   },
+  'factories.search': { shape: 'cursor', narrow: ['kind', 'limit', 'continue'] },
   'factories.home': {
     shape: 'one',
     why: "one factory's home whole: the files its sessions start among, words and small scripts as small as the home",

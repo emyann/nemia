@@ -2,6 +2,7 @@
 export {
   ApprovedByOf,
   DeclinedBy,
+  DefinitionEdit,
   PROPOSAL_TITLE_MOST,
   proposalTitleRefusal,
   Proposal,
@@ -12,6 +13,7 @@ export {
   ProposalStatus,
   ProposalUndo,
   ProposedBy,
+  ProposedChange,
   ProposedObject,
 } from './proposal.ts';
 export {

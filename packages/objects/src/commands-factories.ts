@@ -3,7 +3,7 @@
  * again — and lists the group in help order, its other verbs
  * cut by concept into the files beside it (`commands-factories-<concept>.ts`). Pure.
  */
-import { type CommandWords, type Spec, type WordPort } from './command.ts';
+import { CLI, type CommandWords, type Flag, type Spec, type WordPort } from './command.ts';
 import { answerSpec, DRY_RUN, leftOut, NO_TRUST } from './commands-flags.ts';
 import { FACTORY_HOME_WORDS } from './commands-factories-home.ts';
 import { FACTORY_MANUAL } from './commands-factories-manual.ts';
@@ -151,6 +151,48 @@ export const FACTORY_SETTINGS_WORDS = {
   class: 'read',
 } as const satisfies CommandWords;
 
+/** What `factory search` takes. */
+const SEARCH_USAGE = '<factory> <pattern> [--fixed] [--ignore-case] [--kind <kind>] [--limit <n>] [--continue <token>]';
+
+/** A text flag of `nemia factory search`, given once, under the key it names. */
+const searchFlag = (flag: string, key: string, takes: string) =>
+  ({
+    flag,
+    kind: 'text',
+    key,
+    takes: `${flag} takes ${takes}`,
+    twice: `${CLI} factory search takes ${flag} once.`,
+  }) as const satisfies Flag;
+
+/** `nemia factory search`: the lines of a factory's own workflows, agents and skills that match. */
+export const FACTORY_SEARCH_WORDS = {
+  name: 'factory search',
+  served: [{ endpoint: 'factories.search' }],
+  usage: SEARCH_USAGE,
+  help: [
+    "the lines of a factory's own workflows, agents and skills that match <pattern>,",
+    'each by its object, its step or file and its line, as an edit of nemia propose',
+    "names them; the pattern is JavaScript's regular expression, or with --fixed the",
+    'text itself; --ignore-case: any case; --kind Workflow|Agent|Skill: that kind alone',
+  ],
+  spec: {
+    positionals: [
+      { key: 'factory', takes: 'required', kind: 'name', port: FACTORY_NAMED },
+      { key: 'pattern', takes: 'required', kind: 'text' },
+    ],
+    flags: [
+      { flag: '--fixed', kind: 'switch', key: 'fixed' },
+      { flag: '--ignore-case', kind: 'switch', key: 'ignoreCase' },
+      searchFlag('--kind', 'kind', 'Workflow, Agent or Skill'),
+      searchFlag('--limit', 'limit', 'the most lines to print, a whole number from 1'),
+      searchFlag('--continue', 'continue', 'the token the page before ended with'),
+    ],
+    unknown: (arg) => `${CLI} factory search takes ${SEARCH_USAGE}: not ${arg}.`,
+  },
+  writes: false,
+  class: 'read',
+} as const satisfies CommandWords;
+
 /** The group's words, in the order the help lists them. */
 export const FACTORY_WORDS = [
   FACTORY_ADD_WORDS,
@@ -162,6 +204,7 @@ export const FACTORY_WORDS = [
   FACTORY_COMMANDS_WORDS,
   FACTORY_PERMISSIONS_WORDS,
   FACTORY_SETTINGS_WORDS,
+  FACTORY_SEARCH_WORDS,
   FACTORY_TRUST_WORDS,
   FACTORY_MOVE_WORDS,
   FACTORY_HOME_WORDS,

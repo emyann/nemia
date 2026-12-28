@@ -15,14 +15,14 @@ import { stepsOrWhy } from '../steps/steps.verb.ts';
 type RunChangedAnswer = RunChanged | { unjudged: string };
 
 /**
- * What the run's branches changed (`RunChanged`): those its decision shows (`branchesToRead`), none for a folder run; or, where its steps do
- * not read, why it is not judged (`{ unjudged }`). A program over the place and the store's root.
+ * What the run's branches changed (`RunChanged`): those its decision shows (`branchesToRead`), none for a folder run; or, where its steps
+ * do not read, why it is not judged (`{ unjudged }`). A program over the place and the store's root.
  * @param run The run.
  */
 export const runChangedOf = Effect.fn('runChangedOf')(function* (run: Run) {
-  if (!isRepositoryRun(run)) return { branches: [] } satisfies RunChangedAnswer as RunChangedAnswer;
+  if (!isRepositoryRun(run)) return { branches: [] } satisfies RunChangedAnswer;
   const read = yield* stepsOrWhy(run);
-  if ('unloaded' in read) return { unjudged: read.unloaded } satisfies RunChangedAnswer as RunChangedAnswer;
+  if ('unloaded' in read) return { unjudged: read.unloaded } satisfies RunChangedAnswer;
   const worked = namesInOrder(run, read.steps).map((name) => run.steps[name]?.branch);
   const asked = branchesToRead(resultBranchesOf(run, read.steps), worked, run.isolate ? run.branch : undefined);
   const changed = yield* branchesChanged(yield* PlaceService, run, asked);

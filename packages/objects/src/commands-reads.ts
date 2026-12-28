@@ -29,9 +29,8 @@ const includeFlag = (verb: string, parts: string) =>
 
 /**
  * `nemia record <runId> [--include <parts>] [--json]`: a run's record (its brief cut short and its frozen steps named by their digest), the
- * lines kept beside it, and what a run started with `--from <runId>` would be handed of it, where its time went, and what it changed, each part asked by
- * `--include`, as YAML, or JSON with
- * `--json`. The run as one object is `nemia get runs/<runId> -o json`.
+ * lines kept beside it, what a run started with `--from <runId>` would be handed of it, where its time went and what it changed, each part
+ * asked by `--include`, as YAML, or JSON with `--json`. The run as one object is `nemia get runs/<runId> -o json`.
  */
 export const RECORD_WORDS = {
   name: 'record',

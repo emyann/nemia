@@ -10,7 +10,8 @@
  * (`mergeCommitOf`), so its changes are its own whatever the base gained before; any other from the commit it shares with `baseRef`.
  *
  * A branch git does not have is left out of every answer, never answered as one that changed nothing. Refuses a repository that is no
- * directory, a base git cannot read, a branch that shares no commit with what it is measured from, and a git command that fails, in git's words. Throws when git cannot be started at all.
+ * directory, a base git cannot read, a branch that shares no commit with what it is measured from, and a git command that fails, in git's
+ * words. Throws when git cannot be started at all.
  */
 import { isDirectory, refused } from '../git.ts';
 import { mergeCommitOf } from '../merge-commit.ts';

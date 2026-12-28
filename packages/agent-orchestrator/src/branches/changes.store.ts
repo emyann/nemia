@@ -1,7 +1,7 @@
 /**
  * What a repository run's branches changed, as its place's `report` says it on each read: for a decision, with the diffs it shows
- * (`changesOf`), and in counts alone (`branchesChanged`). Nothing is kept between reads: each reads the place live, and an answer the place refuses or never gives is said as not known (`notKnown`), never as a branch that
- * changed nothing.
+ * (`changesOf`), and in counts alone (`branchesChanged`). Nothing is kept between reads: each reads the place live, and an answer the
+ * place refuses or never gives is said as not known (`notKnown`), never as a branch that changed nothing.
  *
  * Beneath the verbs, beside `branches.store.ts`: it asks the place it is handed and reads nothing else, and `runner.ts`
  * re-exports `changesOf`.
@@ -91,8 +91,8 @@ const addedText = (diff: string) =>
     .join('\n');
 
 /**
- * One branch as a `report` read it: its commit, the commit it was measured from, its files and what it touched; or the sentence saying it is
- * not known, `gone` where the place has no branch of the name.
+ * One branch as a `report` read it: its commit, the commit it was measured from, its files and what it touched; or the sentence saying it
+ * is not known, `gone` where the place has no branch of the name.
  */
 type BranchRead =
   | {
@@ -109,17 +109,18 @@ type BranchRead =
  * `package.json` (`workspacesIn`). Asks nothing for none.
  */
 const branchesRead = Effect.fnUntraced(function* (place: Place, run: RepositoryRun, branches: readonly string[], globs: RadiusGlobs) {
-  if (!branches.length) return [] satisfies BranchRead[] as BranchRead[];
+  const none: BranchRead[] = [];
+  if (!branches.length) return none;
   const report = yield* reportOf(place, run, { branches, atBase: ['package.json'] });
-  if ('unknown' in report)
-    return branches.map((branch) => ({ branch, error: notKnown(report.unknown), gone: false })) satisfies BranchRead[] as BranchRead[];
-  const workspaces = workspacesIn(report.atBase['package.json']);
-  return branches.map((branch) => {
+  const workspaces = 'unknown' in report ? [] : workspacesIn(report.atBase['package.json']);
+  const read: BranchRead[] = branches.map((branch) => {
+    if ('unknown' in report) return { branch, error: notKnown(report.unknown), gone: false };
     const [files, commit, from] = [report.files[branch], report.at.tips[branch], report.at.from[branch]];
     if (files === undefined || commit === undefined || from === undefined)
       return { branch, error: notKnown(`the place has no branch ${branch} in ${run.repo}`), gone: true };
     return { branch, commit, from, files, radius: radius(files, workspaces, globs) };
-  }) satisfies BranchRead[] as BranchRead[];
+  });
+  return read;
 });
 
 /**

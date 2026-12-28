@@ -7,7 +7,10 @@
 import { type Act, DRY_RUN_ALL, type RefusalFix } from 'objects';
 import { again, editFactory, oneOf, type RefusedCall, served } from './fixes.ts';
 
-/** What refused an upgrade or a choice is told: the factory, and the call to make again (`upgradeCall`, `resolveCall`). */
+/**
+ * What refused an upgrade, a choice, a make or a takeover is told: the factory, and the call to make again (`upgradeCall`, `resolveCall`,
+ * and `addCall` and `adoptCall` of `make-fixes.ts`).
+ */
 export type UpgradeAsked = { readonly factory: string; readonly call: RefusedCall };
 
 /** The words of a command, as its verb reads them. */
@@ -15,6 +18,9 @@ type Words = Readonly<Record<string, unknown>>;
 
 /** The command an upgrade is. */
 const UPGRADE = 'factory upgrade';
+
+/** The command a choice for a conflict is. */
+const RESOLVE = 'factory resolve';
 
 /** The arguments that name the factory and ask the preview. */
 const previewOf = (factory: string) => ({ factory: { value: factory }, dryRun: { value: DRY_RUN_ALL } }) satisfies Act['args'];
@@ -51,16 +57,16 @@ const sideOf = (args: Words) => {
  */
 export const resolveCall = (factory: string, args: Words) =>
   ({
-    command: 'factory resolve',
+    command: RESOLVE,
     args: { factory: { value: factory }, ...textGiven(args, 'conflict'), ...sideOf(args) },
   }) satisfies RefusedCall;
 
 /** A remedy's name cut to what one takes. */
 const named = (text: string) => text.slice(0, 60).trim();
 
-/** The upgrade previewed with `args` changed: the refused one made again, or, where a choice was refused, a command of its own. */
+/** The refused call made again with `args` changed, or, where a choice was refused, the upgrade previewed by a command of its own. */
 const previewWith = ({ factory, call }: UpgradeAsked, args: Act['args'], was?: Readonly<Record<string, string>>) =>
-  call.command === UPGRADE ? again(call, args, was) : { acts: [{ command: UPGRADE, args: { ...previewOf(factory), ...args } }] };
+  call.command === RESOLVE ? { acts: [{ command: UPGRADE, args: { ...previewOf(factory), ...args } }] } : again(call, args, was);
 
 /**
  * Add-ons that only have to move too: the upgrade previewed with each, a block taken alone under its own argument.
@@ -162,7 +168,7 @@ const settingFix = (asked: UpgradeAsked, sets: readonly string[], { key, why, ty
 };
 
 /**
- * Settings the version refuses: each given, one it cannot read replaced where it was typed.
+ * Settings the template refuses: each given, one it cannot read replaced where it was typed.
  * @param asked The factory and the call refused.
  * @param sets The settings' words typed, each `<key>=<value>`.
  * @param settings The settings refused.
@@ -238,10 +244,11 @@ export const sameVersionFixes = () =>
   served([{ name: 'Give the template a new version', hint: 'Give the template a new version for the change, then upgrade to it.' }]);
 
 /**
- * An upgrade filed with no plan, or another than the one it is now: its preview, which gives the plan.
+ * A call that needs its plan, made with none or with another than the one it is now: its preview, which gives the plan.
  * @param asked The factory and the call refused.
  */
-export const previewFixes = (asked: UpgradeAsked) => served([{ name: 'Preview it', ...previewWith(asked, {}) }], asked.factory);
+export const previewFixes = (asked: UpgradeAsked) =>
+  served([{ name: 'Preview it', ...previewWith(asked, { dryRun: { value: DRY_RUN_ALL } }) }], asked.factory);
 
 /**
  * A choice for a conflict of an upgrade nobody filed: that upgrade's preview, which gives the line a person files it with.

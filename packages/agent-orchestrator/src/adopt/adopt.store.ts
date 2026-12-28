@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { Effect } from 'effect';
+import { otherTemplateFixes, type RefusedCall } from '../fixes/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { RunDoor, runRefs } from '../runs/runs.store.ts';
@@ -39,15 +40,27 @@ function cardIn(file: string, text: string) {
 /**
  * What taking `factory` over by `render` is judged against, read off the store `home` and its doors (`AdoptionRead`). A card counts when
  * its `factory:` names this factory, its workflow by its folder's name as a start judges it attached, and started where a run's record
- * says it was started from it. Refused: a render that holds no `factory.json`, or one that does not read (`Invalid`), then `notDone`.
+ * says it was started from it. Refused: a render that holds no `factory.json`, or one that does not read (`Invalid`), then `notDone`, its
+ * way out another template in `call` made again.
  */
-export const adoptionAt = Effect.fn('adoptionAt')(function* (home: string, factory: Factory, render: RenderedAt, notDone: string) {
+export const adoptionAt = Effect.fn('adoptionAt')(function* (
+  home: string,
+  factory: Factory,
+  render: RenderedAt,
+  notDone: string,
+  call: RefusedCall,
+) {
   const read = treeWiringOf(render.entries);
   if (!('wiring' in read))
     return yield* Effect.fail(
       new Invalid({
-        details: { kind: 'Factory', name: factory.name, causes: [{ reason: 'FieldValueInvalid', field: 'factory.json' }] },
-        message: `the template's render ${'error' in read ? `has a factory.json that does not read: ${read.error}` : 'holds no factory.json, the wiring a tree runs by'}: correct the template, and check it with nemia template lint <folder>. ${notDone}`,
+        details: {
+          kind: 'Factory',
+          name: factory.name,
+          causes: [{ reason: 'FieldValueInvalid', field: 'factory.json' }],
+          remedies: otherTemplateFixes(call),
+        },
+        message: `the template's render ${'error' in read ? `has a factory.json that does not read: ${read.error}` : 'holds no factory.json, the wiring a tree runs by'}. ${notDone}`,
       }),
     );
   const claims = yield* (yield* RunDoor).runs.claims();

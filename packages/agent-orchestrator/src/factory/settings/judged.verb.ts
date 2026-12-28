@@ -13,7 +13,7 @@ import { Invalid } from '../../refusal/refusal.ts';
 import { settingChange, type SettingsDeclared, type SettingsHeld } from '../../setting/setting.ts';
 import { WorkflowDoor } from '../../workflows/workflows.store.ts';
 import { factoryDraftIn } from '../../workflows/workflows.verb.ts';
-import { renderedAt, renderedOrNot, type RenderedAt } from '../applied/applied.verb.ts';
+import { renderedAt, renderedOrNot, type RenderedAt } from '../applied/rendered.verb.ts';
 import type { Unrendered } from '../applied/pins.ts';
 import { workedOn, type Factory } from '../factory.ts';
 import { declarationsOf, offeredDirs, offeredSettings, type Declarations } from './declared.verb.ts';

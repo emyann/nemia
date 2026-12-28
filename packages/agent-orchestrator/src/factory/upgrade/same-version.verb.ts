@@ -4,7 +4,8 @@
  * it is a switch onto another template (`switchOf`). `nemia factory upgrade`, its preview and `nemia factory resolve` judge by it.
  */
 import { Effect } from 'effect';
-import { recordedDigest, sameParams, type RenderedAt } from '../applied/applied.verb.ts';
+import { sameParams } from '../applied/applied.verb.ts';
+import { recordedDigest, type RenderedAt } from '../applied/rendered.verb.ts';
 import { templateDigestOf, type Entry, type Status } from '../applied/applied.store.ts';
 import { sameAccepts, sameAddOns } from '../applied/packages.ts';
 import type { Factory, FactoryAddOn, TemplateAt } from '../factory.ts';

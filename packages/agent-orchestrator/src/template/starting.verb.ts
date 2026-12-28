@@ -7,8 +7,6 @@
  */
 import path from 'node:path';
 import { Effect, Result } from 'effect';
-import { tried } from '../runtime-client.ts';
-import { VERSION } from '../version/version.store.ts';
 import type { ModelLists } from '../workflow/index.ts';
 import { TemplateSource } from './door/templates.model.ts';
 import { BuiltinTemplates, TemplateDoor, builtinTemplatesIn, type TemplateTree } from './door/templates.store.ts';
@@ -22,11 +20,11 @@ import {
   type ShippedAddOn,
   type StartingOrigin,
 } from './starting.ts';
-import { assembledTree, checkedTree, packageSkillNames, problemAt, problemLine, type Problem } from './template.store.ts';
+import { problemAt, problemLine, type CheckedTemplate, type Problem } from './template.store.ts';
+import { templateReads } from './readings.verb.ts';
 
-/** The settings an add-on's tree declares, each by its key and type. */
-const declaredBy = (tree: TemplateTree, lists: ModelLists | undefined) => {
-  const checked = checkedTree(tree, packageSkillNames(), lists);
+/** The settings an add-on's tree, checked, declares, each by its key and type. */
+const declaredBy = (tree: TemplateTree, checked: CheckedTemplate) => {
   const text = (file: string) => Buffer.from(tree.files.find((one) => one.path === file)?.bytes ?? []).toString('utf8');
   return Object.entries(declaredSettings(checked.folder, text)).map(([key, setting]) => ({ key, type: setting.type }));
 };
@@ -53,15 +51,24 @@ export const shippedFor = Effect.fn('shippedFor')(function* (listed: readonly st
     const read = yield* Effect.result(door.templates.read(TemplateSource.read(place)));
     trees.set(name, Result.isSuccess(read) ? { ...read.success, source: place } : read.failure.message);
   }
+  const reads = yield* templateReads();
   const declared = names.map((name) => {
     const read = trees.get(name);
-    return { name, settings: read === undefined || typeof read === 'string' ? [] : declaredBy(read, lists) } satisfies ShippedAddOn;
+    return {
+      name,
+      settings: read === undefined || typeof read === 'string' ? [] : declaredBy(read, reads.checked(read, lists)),
+    } satisfies ShippedAddOn;
   });
   return { names, trees, declared } satisfies BuiltinAddOns;
 });
 
 /** The problems of the entries `held` where the factory is made on one origin: each refused alone, else assembled with the template. */
-function judgedOn(tree: TemplateTree, held: ReturnType<typeof startingAddOnsIn>, builtin: BuiltinAddOns, lists: ModelLists | undefined) {
+const judgedOn = Effect.fnUntraced(function* (
+  tree: TemplateTree,
+  held: ReturnType<typeof startingAddOnsIn>,
+  builtin: BuiltinAddOns,
+  lists: ModelLists | undefined,
+) {
   const problems: Problem[] = [];
   const earlier: string[] = [];
   for (const { at, entry } of held) {
@@ -85,8 +92,8 @@ function judgedOn(tree: TemplateTree, held: ReturnType<typeof startingAddOnsIn>,
     const read = builtin.trees.get(entry.name);
     return read === undefined || typeof read === 'string' ? [] : [read];
   });
-  return kept.length ? assembledTree(tree, kept, VERSION, packageSkillNames(), lists).problems : problems;
-}
+  return kept.length ? (yield* (yield* templateReads()).assembled(tree, kept, lists)).problems : problems;
+});
 
 /**
  * Why the add-ons `tree` lists as its factory's start are refused, a line each, sorted by place: none where it lists none, is an add-on
@@ -96,7 +103,8 @@ function judgedOn(tree: TemplateTree, held: ReturnType<typeof startingAddOnsIn>,
  * @param lists The models each harness lists, as the store recorded them; none where undefined.
  */
 export const startingProblems = Effect.fn('startingProblems')(function* (tree: TemplateTree, lists?: ModelLists) {
-  const alone = checkedTree(tree, packageSkillNames(), lists);
+  const reads = yield* templateReads();
+  const alone = reads.checked(tree, lists);
   const listed = startingAddOnsIn(alone.folder);
   if (alone.problems.length || isAddOn(alone.folder) || listed.length === 0) return [] satisfies string[];
   const builtin = yield* shippedFor(
@@ -109,7 +117,8 @@ export const startingProblems = Effect.fn('startingProblems')(function* (tree: T
   const found: Found[] = [];
   for (const origin of judged) {
     const held = listed.filter(({ entry }) => startingHolds(entry, origin));
-    for (const problem of yield* tried(() => judgedOn(tree, held, builtin, lists))) {
+    yield* Effect.yieldNow;
+    for (const problem of yield* judgedOn(tree, held, builtin, lists)) {
       const same = found.find(
         (one) => one.problem.file === problem.file && one.problem.line === problem.line && one.problem.message === problem.message,
       );
@@ -131,7 +140,8 @@ export const startingProblems = Effect.fn('startingProblems')(function* (tree: T
  */
 export const startingOf = Effect.fn('startingOf')(function* (place: string) {
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
-  const listed = startingAddOnsIn(checkedTree(tree, packageSkillNames()).folder);
+  const reads = yield* templateReads();
+  const listed = startingAddOnsIn(reads.checked(tree).folder);
   return { listed, problems: listed.length ? yield* startingProblems(tree) : [] } satisfies { listed: typeof listed; problems: string[] };
 });
 

@@ -8,7 +8,7 @@ import { EngineService, tried } from '../../runtime-client.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { TemplateSource } from '../../template/door/templates.model.ts';
 import { TemplateDoor } from '../../template/door/templates.store.ts';
-import { checkedTree, packageSkillNames } from '../../template/template.store.ts';
+import { templateReads } from '../../template/readings.verb.ts';
 import { upgradeDeclaredIn } from '../../template/index.ts';
 import { wallOf } from '../../wall/read.verb.ts';
 import type { Status } from '../applied/applied.store.ts';
@@ -28,7 +28,8 @@ export type Unwalled = Pick<Wall, 'message' | 'fixes'>;
 export const declaredAt = Effect.fn('declaredAt')(function* (at: TemplateAt) {
   const place = yield* templateRead(at);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
-  return { name: tree.name, ...(yield* tried(() => upgradeDeclaredIn(checkedTree(tree, packageSkillNames()).folder))) };
+  const reads = yield* templateReads();
+  return { name: tree.name, ...(yield* tried(() => upgradeDeclaredIn(reads.checked(tree).folder))) };
 });
 
 /**

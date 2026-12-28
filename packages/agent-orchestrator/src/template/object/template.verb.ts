@@ -1,6 +1,6 @@
 /**
  * The builtin templates as objects (`Template`, `TemplateList`, from `objects`), cluster-scoped, by name: each folder of the builtin
- * templates (`builtinTemplatesIn`, at `BuiltinTemplates`) read through the Template door and checked (`checkedTree`). Its `spec` is its
+ * templates (`builtinTemplatesIn`, at `BuiltinTemplates`) read through the Template door and checked (`templateReads`). Its `spec` is its
  * manifest's spec as written, each key kept only where it decodes as the object's (`TemplateSpec`), its `description` the manifest's
  * `metadata.description`; its `status` where it is read from, its content's digest, the names of its workflows, agents and skills, and
  * every problem, a key left out of the spec among them. A template that does not read is listed all the same, its problems saying why.
@@ -20,13 +20,14 @@ import { API_VERSION, type Program, type Template, TemplateSpec, type TemplateSt
 import type { Program as FactoryProgram } from '../../factory/factory.ts';
 import { programSpecOf } from '../../program/index.ts';
 import { digestOf, entriesIn, stageFolder, treeWiringOf, type Entry } from '../../factory/applied/applied.store.ts';
-import { renderedAt } from '../../factory/applied/applied.verb.ts';
+import { renderedAt } from '../../factory/applied/rendered.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
 import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { startingProblems } from '../starting.verb.ts';
 import { upgradeProblems } from '../upgrade-add-ons.verb.ts';
-import { checkedTree, packageSkillNames, problemLine } from '../template.store.ts';
+import { problemLine } from '../template.store.ts';
+import { templateReads } from '../readings.verb.ts';
 import { declaredSettings } from '../declared.ts';
 import { isMap } from '../index.ts';
 import { TemplateSource } from '../door/templates.model.ts';
@@ -205,7 +206,7 @@ export const templateAt = Effect.fn('templateAt')(function* (name: string, place
     };
     return object(at, meta, NO_SPEC, status);
   }
-  const checked = checkedTree(read.success, packageSkillNames());
+  const checked = (yield* templateReads()).checked(read.success);
   const bytesOf = new Map(checked.files.map((file) => [file.path, Buffer.from(file.bytes).toString('utf8')]));
   const declared = declaredSettings(checked.folder, (file) => bytesOf.get(file) ?? '');
   const { spec, problems } = servedSpec(checked.folder.documents.get('nemia.yaml'), place, declared);

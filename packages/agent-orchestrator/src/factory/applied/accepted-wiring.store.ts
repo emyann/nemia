@@ -11,7 +11,7 @@ import type { Entry } from './applied.store.ts';
  * @param render What the template rendered.
  * @param accepts The names of the suggested starts the factory accepted; undefined for none.
  */
-export function acceptedInto<R extends { entries: Entry[] }>(render: R, accepts: readonly string[] | undefined) {
+export function acceptedInto<R extends { entries: readonly Entry[] }>(render: R, accepts: readonly string[] | undefined) {
   if (accepts === undefined || accepts.length === 0) return render;
   const { triggers, schedules } = acceptedOf(offeredBy(render.entries), { held: accepts, accept: [], decline: [] });
   if (triggers.length === 0 && schedules.length === 0) return render;

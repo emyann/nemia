@@ -271,9 +271,10 @@ const definitionsFound = Effect.fn('definitionsFound')(function* (
 /**
  * What the files under `roots` look like from outside, by the path, the size and the time of each: the same print as the pass before it
  * means the same digests, so a pass reads no file's bytes. Hidden `.git` and `node_modules` folders are left out.
+ * The thread is given up between two of `roots`.
  * @param roots The folders the definitions are read from.
  */
-const rootsPrint = (roots: readonly string[]) => {
+const rootsPrint = Effect.fnUntraced(function* (roots: readonly string[]) {
   const hash = createHash('sha1');
   const seen = new Set<string>();
   const walk = (at: string) => {
@@ -285,9 +286,12 @@ const rootsPrint = (roots: readonly string[]) => {
     seen.add(fs.realpathSync(at));
     for (const entry of entriesOf(at).sort()) if (entry !== '.git' && entry !== 'node_modules') walk(path.join(at, entry));
   };
-  for (const root of roots) walk(root);
+  for (const root of roots) {
+    walk(root);
+    yield* Effect.yieldNow;
+  }
   return hash.digest('hex');
-};
+});
 
 /**
  * What a pass derived of each store, with the print of the files it read: the next pass reads the files again only where it moved. The
@@ -327,10 +331,10 @@ const definitionsWanted = Effect.fn('definitionsWanted')(function* (withFactoryW
     ]),
   ];
   const filling = JSON.stringify(read.map(({ name, workflows, hires }) => [name, workflows, hires]));
-  const rooted = `${rootsPrint(roots)}/${filling}`;
-  const printWith = (folders: readonly string[]) => `${rooted}/${rootsPrint(folders)}`;
+  const rooted = `${yield* rootsPrint(roots)}/${filling}`;
+  const printWith = (folders: readonly string[]) => Effect.map(rootsPrint(folders), (print) => `${rooted}/${print}`);
   let derived = DERIVED.get(home);
-  if (derived === undefined || derived.print !== printWith(derived.folders)) {
+  if (derived === undefined || derived.print !== (yield* printWith(derived.folders))) {
     const naming = read.map((f, at) => ({
       name: f.name,
       tree: f.tree,
@@ -338,7 +342,7 @@ const definitionsWanted = Effect.fn('definitionsWanted')(function* (withFactoryW
       named: namedWithFolder(home, f),
     }));
     const folders = naming.flatMap((f) => f.repos.flatMap((repo) => f.named.flatMap((name) => folderSkillDir(repo, name) ?? [])));
-    const print = printWith(folders);
+    const print = yield* printWith(folders);
     const found = yield* definitionsFound(home, naming, templates);
     derived = { print, folders, wanted: new Map(found.map((d) => [definitionKey(d.scope, d.kind, d.name), textOf(d)])) };
     DERIVED.set(home, derived);

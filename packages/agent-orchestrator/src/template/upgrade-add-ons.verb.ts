@@ -6,14 +6,13 @@
  * the write and never first at an upgrade.
  */
 import { Effect } from 'effect';
-import { tried } from '../runtime-client.ts';
-import { VERSION } from '../version/version.store.ts';
 import type { ModelLists } from '../workflow/index.ts';
 import { upgradeHolds } from '../factory/upgrade/index.ts';
 import { declaredSettings, isAddOn } from './index.ts';
 import { shippedFor } from './starting.verb.ts';
 import { upgradeCases, upgradeDeclaredIn, upgradeLine, upgradeRefusal, type UpgradeSetting } from './upgrade-add-ons.ts';
-import { assembledTree, checkedTree, packageSkillNames, problemAt, problemLine, type Problem } from './template.store.ts';
+import { problemAt, problemLine, type Problem } from './template.store.ts';
+import { templateReads } from './readings.verb.ts';
 import type { TemplateTree } from './door/templates.store.ts';
 
 /** Where a problem was found: on each case of the settings held it names. */
@@ -26,7 +25,7 @@ const caseWords = (held: readonly UpgradeSetting[]) =>
     : 'where it held none of the settings named';
 
 /** The problems of the entries `picked` on one case: each refused alone, else assembled with the template. */
-function judgedOn(
+const judgedOn = Effect.fnUntraced(function* (
   tree: TemplateTree,
   picked: ReturnType<typeof upgradeDeclaredIn>['listed'],
   builtin: Effect.Success<ReturnType<typeof shippedFor>>,
@@ -49,8 +48,8 @@ function judgedOn(
     const read = builtin.trees.get(entry.name);
     return read === undefined || typeof read === 'string' ? [] : [read];
   });
-  return kept.length ? assembledTree(tree, kept, VERSION, packageSkillNames(), lists).problems : problems;
-}
+  return kept.length ? (yield* (yield* templateReads()).assembled(tree, kept, lists)).problems : problems;
+});
 
 /**
  * Why the add-ons `tree` lists under `spec.upgrade.addOns` are refused, a line each, sorted by place: none where it lists none, is an
@@ -60,7 +59,8 @@ function judgedOn(
  * @param lists The models each harness lists, as the store recorded them; none where undefined.
  */
 export const upgradeProblems = Effect.fn('upgradeProblems')(function* (tree: TemplateTree, lists?: ModelLists) {
-  const alone = checkedTree(tree, packageSkillNames(), lists);
+  const reads = yield* templateReads();
+  const alone = reads.checked(tree, lists);
   const { listed, removed } = upgradeDeclaredIn(alone.folder);
   if (alone.problems.length || isAddOn(alone.folder) || listed.length === 0) return [] satisfies string[];
   const builtin = yield* shippedFor(
@@ -78,7 +78,8 @@ export const upgradeProblems = Effect.fn('upgradeProblems')(function* (tree: Tem
   const found: Found[] = [];
   for (const held of cases) {
     const picked = listed.filter(({ entry }) => upgradeHolds(entry, held));
-    for (const problem of yield* tried(() => judgedOn(tree, picked, builtin, known, lists))) {
+    yield* Effect.yieldNow;
+    for (const problem of yield* judgedOn(tree, picked, builtin, known, lists)) {
       const same = found.find(
         (one) => one.problem.file === problem.file && one.problem.line === problem.line && one.problem.message === problem.message,
       );

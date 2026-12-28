@@ -633,7 +633,7 @@ describe("a template's workflow is a factory's folder: export copies it, render 
       Object.keys(held).filter((file) => file.endsWith('workflow.yaml')),
       [],
     );
-    const read = openedTree(first, readTemplate(first), packageSkillNames());
+    const read = openedTree(first, checkedTree(readTemplate(first), packageSkillNames()));
     const out = renderFactory(read, {}, []);
     assert.deepEqual(out.refusals, []);
     const tree = scratch('wf-template-rendered-');

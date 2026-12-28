@@ -8,7 +8,8 @@ import { tried } from '../../runtime-client.ts';
 import type { TemplateAt, Volume } from '../factory.ts';
 import { templateRead } from './from-catalog.verb.ts';
 import { originHostOf, originParams } from '../volume/origin-params.ts';
-import { openedTree, packageSkillNames } from '../../template/template.store.ts';
+import { openedTree } from '../../template/template.store.ts';
+import { templateReads } from '../../template/readings.verb.ts';
 import { TemplateSource } from '../../template/door/templates.model.ts';
 import { TemplateDoor } from '../../template/door/templates.store.ts';
 import { declaredSettings, startingAddOnsIn } from '../../template/index.ts';
@@ -23,7 +24,8 @@ import type { StartingOrigin } from '../../template/index.ts';
 export const declaredAt = Effect.fn('declaredAt')(function* (template: TemplateAt) {
   const place = yield* templateRead(template);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
-  const read = yield* tried(() => openedTree(place, tree, packageSkillNames()));
+  const reads = yield* templateReads();
+  const read = openedTree(place, yield* tried(() => reads.checked(tree)));
   if (read.problems.length) return {};
   return declaredSettings(read.folder, read.text);
 });
@@ -36,7 +38,8 @@ export const declaredAt = Effect.fn('declaredAt')(function* (template: TemplateA
 export const startingAt = Effect.fn('startingAt')(function* (template: TemplateAt) {
   const place = yield* templateRead(template);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
-  const read = yield* tried(() => openedTree(place, tree, packageSkillNames()));
+  const reads = yield* templateReads();
+  const read = openedTree(place, yield* tried(() => reads.checked(tree)));
   return read.problems.length ? [] : startingAddOnsIn(read.folder).map(({ entry }) => entry);
 });
 

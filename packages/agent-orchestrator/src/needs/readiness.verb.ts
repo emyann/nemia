@@ -653,7 +653,10 @@ const harnessesNamed = Effect.fnUntraced(function* (home: string, factories: rea
   const named = new Set<string>();
   for (const f of factories) {
     if ('error' in f) continue;
-    for (const w of factoryWorkflows([f])) for (const h of yield* workflowHarnesses(home, f, w)) named.add(h);
+    for (const w of factoryWorkflows([f])) {
+      for (const h of yield* workflowHarnesses(home, f, w)) named.add(h);
+      yield* Effect.yieldNow;
+    }
   }
   const door = (yield* RunDoor).runs;
   for (const id of yield* door.opened()) {
@@ -966,18 +969,20 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
     ? new Map()
     : yield* lastInstallsOf(home, memo.harnessNeeds).pipe(Effect.provideService(EngineService, engine.value));
   const wall = Option.isNone(engine) ? wallServed(yield* wallNow, readBare(home)) : yield* wallOf(engine.value, home);
-  const pieces: ReadinessPiece[] = [
-    ...harnessPieces(home, memo, facts, harnessesWanted(memo, yield* harnessesNamed(home, factories)), installs),
-    ...servicePieces(facts),
-    bindPiece(facts),
-    ...machinePieces(home, facts),
-    wallPiece(wall),
-    unsavedPiece(yield* (yield* RunDoor).runs.unsaved()),
-    ...needPieces(memo, workflows, untrusted),
-    ...repositoryPieces(memo, factories, untrusted),
-    factoryPiece(factories),
-    releasePiece(home, facts),
+  const wanted = harnessesWanted(memo, yield* harnessesNamed(home, factories));
+  const unsaved = yield* (yield* RunDoor).runs.unsaved();
+  const groups: readonly (() => readonly ReadinessPiece[])[] = [
+    () => harnessPieces(home, memo, facts, wanted, installs),
+    () => [...servicePieces(facts), bindPiece(facts)],
+    () => machinePieces(home, facts),
+    () => [wallPiece(wall), unsavedPiece(unsaved), ...needPieces(memo, workflows, untrusted)],
+    () => [...repositoryPieces(memo, factories, untrusted), factoryPiece(factories), releasePiece(home, facts)],
   ];
+  const pieces: ReadinessPiece[] = [];
+  for (const read of groups) {
+    pieces.push(...read());
+    yield* Effect.yieldNow;
+  }
   const ran = (yield* (yield* RunDoor).runs.ids()).length > 0;
   const checked = yield* withTurnChecks(home, pieces);
   return { ready: checked.every((p) => p.state !== 'missing'), pieces: checked, ran } satisfies Readiness;

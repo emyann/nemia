@@ -30,7 +30,7 @@ import { FactoryDoor, filedFactory, refuseName } from '../factory/door/factories
 import { StoreRoot } from '../config/root.store.ts';
 import { nemiaWrites } from '../audit/ledger.store.ts';
 import type { Factory, FactoryTemplate } from '../factory/factory.ts';
-import { renderedAt } from '../factory/applied/applied.verb.ts';
+import { renderedAt } from '../factory/applied/rendered.verb.ts';
 import { problemsSaid, type Unrendered } from '../factory/applied/index.ts';
 import { builtinSettings } from '../factory/settings/declared.verb.ts';
 import { treeDir } from '../factory/applied/applied.store.ts';

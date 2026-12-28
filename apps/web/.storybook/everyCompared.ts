@@ -12,19 +12,20 @@ import type { Reporter, TestProject } from 'vitest/node';
  * Says how many of `project`'s story files were compared at the end of a run, and fails the run where a story passed uncompared.
  * @param project The Vitest project the stories run in.
  */
-const comparedSaid = (project: TestProject): Reporter => ({
-  onTestRunEnd: (modules) => {
-    const ran = modules.filter((module) => module.project.name === project.name);
-    const missed = ran.filter((module) => [...module.children.allTests('passed')].some((story) => story.meta().compared !== true));
-    console.log(`stories: ${ran.length - missed.length} of ${ran.length} story files compared against their approved pictures`);
-    if (missed.length === 0) return;
-    console.error(
-      `stories: these passed with a story compared against no picture, so the run fails: find what kept .storybook/compare.ts from ` +
-        `running for them (a clock left stopped by the file before, for one):\n${missed.map((module) => `  ${module.relativeModuleId}\n`).join('')}`,
-    );
-    process.exitCode = 1;
-  },
-});
+const comparedSaid = (project: TestProject) =>
+  ({
+    onTestRunEnd: (modules) => {
+      const ran = modules.filter((module) => module.project.name === project.name);
+      const missed = ran.filter((module) => [...module.children.allTests('passed')].some((story) => story.meta().compared !== true));
+      console.log(`stories: ${ran.length - missed.length} of ${ran.length} story files compared against their approved pictures`);
+      if (missed.length === 0) return;
+      console.error(
+        `stories: these passed with a story compared against no picture, so the run fails: find what kept .storybook/compare.ts from ` +
+          `running for them (a clock left stopped by the file before, for one):\n${missed.map((module) => `  ${module.relativeModuleId}\n`).join('')}`,
+      );
+      process.exitCode = 1;
+    },
+  }) satisfies Reporter;
 
 /** The Vite plugin that adds the guard to a project of stories, where its run compares them. */
 export const everyCompared = () =>

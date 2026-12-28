@@ -12,9 +12,9 @@
  * a read still out draws its skeleton at once, and the ground is painted again whole (`repainted`), so a part painted late never races
  * the picture. The clock is given back after each file: Vitest runs this file again for the next one only because it imports it under an
  * address that carries the time, so with the clock left stopped the files a page ran from the third on had no comparison registered, and
- * passed whatever they drew (`everyCompared.ts` refuses such a run). The comparison runs only in the pinned place (`test/e2e/stories/pinned.ts`, which
- * provides `approvedCompare`):
- * anywhere else the stories run as before, and the first one says that nothing was compared.
+ * passed whatever they drew (`everyCompared.ts` refuses such a run). The comparison runs only in the pinned place
+ * (`test/e2e/stories/pinned.ts`, which provides `approvedCompare`): anywhere else the stories run as before, and the first one says that
+ * nothing was compared.
  */
 import { afterAll, afterEach, expect, inject, vi } from 'vitest';
 import { commands, page } from 'vitest/browser';

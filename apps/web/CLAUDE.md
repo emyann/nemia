@@ -316,8 +316,9 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   changes of the page or of a module, and `compare.ts` gives the clock back after each file. Vitest runs a setup file again only under an
   address that carries the time, so a clock left stopped leaves every file from a page's third on uncompared, and passing. A run in which
   a story passed uncompared fails, naming its file, and each run ends on how many story files were compared (`.storybook/everyCompared.ts`);
-  `test/e2e/redraw.test.ts` holds both. A story ends on `atRest` or `settled` (`packages/ui/stories/play.ts`), never on a blur of its own:
-  a dialog takes the focus back. One that closes a dialog waits for the focus it gives back first. A story axe fails today says `a11y: { test: 'todo' }` itself, and the
+  `test/e2e/redraw.test.ts` holds both. A story whose dialog is open puts the focus down by `atRest` or `settled`
+  (`packages/ui/stories/play.ts`), not by a blur, which races what the dialog does with the focus; one that closes a dialog waits first
+  for the button that opened it to have the focus again. A story axe fails today says `a11y: { test: 'todo' }` itself, and the
   count only shrinks.
 - A page body's stories (`Pages/`, the runs page's `components/run/RunsPage.stories.tsx` the pattern) answer its reads through MSW
   (`parameters.msw`), with handlers over fixtures typed by `objects`' own types (`.storybook/fixtures/`), so a key the api renames

@@ -11,5 +11,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["*.ts", "test"]
+  "include": ["*.ts", "test", "contracts"]
 }

@@ -18,7 +18,8 @@ on:
     types: [checks_requested]
   workflow_dispatch:
 
-# Nothing here writes to the repository: the token reads the code and no more.
+# Nothing here writes to the repository: the token reads the code and no more. Two jobs are granted one thing besides, each at its own
+# line: stand reads the repository's Actions, and the gate writes the commit's statuses.
 permissions:
   contents: read
 
@@ -48,7 +49,16 @@ concurrency:
 # the commit, sets up node, and asks due.ts before npm ci, which a job that is not due never pays for.
 # Every later step is conditioned on that answer, or runs on failure() alone: a skipped step leaves the job success, so the gate's
 # whitelist below stands, and due.ts writes a line to the run's summary saying which ran and why. A workflow-level paths: would skip
-# the whole of ci, the gate with it, and its required context would never report; a job-level if: cannot reach a matrix leg.
+# the whole of ci, the gate with it, and its required context would never report; a job-level if: is read once for the whole matrix, so
+# it cannot say that one leg is due and another not.
+#
+# A push to main that stands runs none of those jobs. Where a merge has the tree of the head it merged, and that head held main, the
+# head's own run judged the very files main now has, and judging them again held 29 runners for up to 20 minutes on half of main's
+# merges. The job stand decides it (tools/guards/stand.ts), on a push alone, and every job of work carries one job-level if: on its
+# answer, so that no runner starts for it. The !cancelled() in it matters: with no status function GitHub adds success(), and a job that needs a
+# skipped or failed one is skipped with it, so a pull request, where stand is skipped, would run nothing. Whatever stand cannot read
+# leaves its answer other than true, and the jobs run. gitleaks waits on nothing and always scans: it reads commits, and equal trees
+# say nothing of a secret added on the way and taken out again. A re-run of a push that stands stands again: dispatch the workflow to run every job.
 #
 # A checkout fetches the commit under test and the commits it descends from, and no other branch or tag. due.ts diffs from the commit
 # before this push, the pull request's base or the merge group's base, each of which the commit descends from; the shallow default has
@@ -59,10 +69,52 @@ concurrency:
 # (Actions run 52025044654) and turned ci red for a cause no change had. The second try alone decides, and a job's bound leaves room
 # for both. ci-workflow.test.ts holds each job's fetch and its second try.
 jobs:
+  stand:
+    # Whether this push stands on a judgement ci already gave, which every job of work below reads. Its line on the run's summary names
+    # the commit and the run it stands on, or why it stands on none. actions: read lists the runs of the merged head, and no other job
+    # is granted it.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      stands: ${{ steps.stand.outputs.stands }}
+    steps:
+      - name: Check out the commit
+        id: checkout
+        uses: actions/checkout@v7
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
+      - name: Check out the commit, a second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        timeout-minutes: 5
+        with:
+          node-version: '26.15.1'
+      - name: Decide whether this push stands on its merged head's run
+        id: stand
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        timeout-minutes: 4
+        run: node tools/guards/stand.ts
+
   test:
     # The shard is empty on every leg but the orchestrator's, where it reads ' 1/2' or ' 2/2': two shards of one workspace on one node
     # must read apart in the run's summary, or a person cannot tell which half failed.
     name: test ${{ matrix.workspace }} on node ${{ matrix.node }} ${{ matrix.shard }}
+    needs: [stand]
+    if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -168,6 +220,8 @@ jobs:
   check:
     # Whole, and on the floor engines.node claims: Vite+'s `vp check` formats, lints and type-checks in one pass (oxlint's type-aware
     # rules and tsrs's diagnostics through one TypeScript analysis), and its verdict does not differ by node, so one leg is enough.
+    needs: [stand]
+    if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -222,6 +276,8 @@ jobs:
     # to 31 minutes whenever both were proved again, and once the step's 30 minutes; beside each other, a cold run's wall is the slowest
     # single proof. Answered from the cache, the whole of it took about 1.3 minutes.
     name: contracts ${{ matrix.leg }}
+    needs: [stand]
+    if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -283,6 +339,8 @@ jobs:
 
   e2e:
     name: e2e shard ${{ matrix.shard }}
+    needs: [stand]
+    if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -389,6 +447,8 @@ jobs:
     name: e2e look
     # The pinned place of the stories' approved pictures (apps/web/test/e2e/stories/pinned.ts, SYSTEM): never ubuntu-latest, which
     # moves, and on another system pinned.ts refuses under CI rather than compare nothing (test/e2e-look.test.ts).
+    needs: [stand]
+    if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -464,6 +524,8 @@ jobs:
     name: e2e stories
     # The pinned place of the stories' approved pictures (apps/web/test/e2e/stories/pinned.ts, SYSTEM): never ubuntu-latest, which
     # moves, and on another system pinned.ts refuses under CI rather than compare nothing (test/e2e-look.test.ts).
+    needs: [stand]
+    if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -546,6 +608,8 @@ jobs:
   build:
     # The board builds, and the two paths a generator writes are the bytes that are committed. A stale one is green here without this
     # job and red on the next person's check.
+    needs: [stand]
+    if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -798,6 +862,8 @@ jobs:
     # story that reads the api and says nothing fails here rather than at a person's next build. It publishes nothing: publishing is a
     # person's session's act (tools/design-system/README.md). The kit's stories are fetched at the release's tag, GITHUB_TOKEN sent
     # since the runners share an address and its limit.
+    needs: [stand]
+    if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -877,6 +943,8 @@ jobs:
   guards:
     # The repository's own guards (tools/guards): tests of this file, the docs and the skills, run only when the push or the pull
     # request touched what they read — the guards#test inputs in turbo.json, or a workspace they depend on — as every job's work is.
+    needs: [stand]
+    if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -925,6 +993,8 @@ jobs:
     # in a run behind it (walled-git, check-wall and walled-install in packages/agent-orchestrator/test), and the list of what a session
     # may write (walled-grants, beside them), run on the one macOS the runners have: nothing to install there, `sandbox-exec` ships with
     # the system. Due when the runtime's or the orchestrator's workspace is touched.
+    needs: [stand]
+    if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
@@ -970,12 +1040,13 @@ jobs:
         run: npx vitest run test/walled-git.boundary.test.ts test/check-wall.boundary.test.ts test/walled-install.boundary.test.ts test/walled-grants.boundary.test.ts
 
   # The one context branch protection requires. It needs every other job, so protection is configured once and never touched as the job
-  # list changes, and always() makes it run even when one of them fails, is skipped or is cancelled — each of which it reads as a failure.
+  # list changes, and always() makes it run even when one of them fails, is skipped or is cancelled — each of which it reads as a failure,
+  # but on a push that stands, where the jobs of work must read skipped.
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: always()
-    needs: [test, check, contracts, e2e, e2e-look, e2e-stories, build, gitleaks, guards, design-system, wall-macos]
+    needs: [stand, test, check, contracts, e2e, e2e-look, e2e-stories, build, gitleaks, guards, design-system, wall-macos]
     # A dispatched run — the release workflow's, on the release pull request's head — also posts the ci context as a commit status. Its
     # check runs belong to a check suite no pull request is linked to, so the pull request never counts them; a status belongs to the
     # commit, and one posted with this token is set by GitHub Actions, the app branch protection pins. This job alone may write one,
@@ -1000,20 +1071,40 @@ jobs:
         # controls must not reach a command line.
         env:
           RESULTS: ${{ toJSON(needs) }}
-        # A whitelist, never a list of the words that mean failure: every result must read success. A job that ends in a state nobody
+          STANDS: ${{ needs.stand.outputs.stands }}
+        # A whitelist, never a list of the words that mean failure: every result must read success, or, on a push that stands, stand's and
+        # gitleaks' success and every other skipped, so a skipped job is red wherever stand did not say why. With no such answer stand's own
+        # result is printed and not judged: the jobs ran whatever became of it. A job that ends in a state nobody
         # here foresaw, and a RESULTS that arrives empty or in another shape, are failures too — they are the cases a list of known
         # bad words would wave through, green, on a landing nothing tested.
         run: |
           echo "$RESULTS"
-          results=$(printf '%s' "$RESULTS" | grep -o '"result": *"[^"]*"' | sed 's/^"result": *"//; s/"$//')
-          if [ -z "$results" ]; then
+          results=$(printf '%s' "$RESULTS" |
+            jq -r 'if type == "object" then to_entries[] | "\(.key)=\(.value.result)" else empty end') || results=''
+          work=$(printf '%s\n' "$results" | grep -v '^stand=' || true)
+          if [ -z "$work" ]; then
             echo "ci: read no job result out of needs, so nothing here was checked. Give this step env RESULTS: the toJSON of needs," >&2
             echo "ci: and list every job in the ci job's needs, in .github/workflows/ci.yml." >&2
             exit 1
           fi
-          for result in $results; do
-            if [ "$result" != success ]; then
-              echo "ci: a job above ended $result, not success. Open this run's summary, read that job's log, and fix what it names;" >&2
+          if [ "$STANDS" = true ]; then
+            for each in $results; do
+              case "$each" in
+                stand=* | gitleaks=*) wanted=success ;;
+                *) wanted=skipped ;;
+              esac
+              if [ "${each#*=}" != "$wanted" ]; then
+                echo "ci: this push stands on a run that judged its tree, yet ${each%%=*} ended ${each#*=}, not $wanted. Open this run's" >&2
+                echo "ci: summary, read that job's log, and fix what it names, or dispatch this workflow to run every job." >&2
+                exit 1
+              fi
+            done
+            echo "ci: this push stands on a run that judged its tree green, which this run's summary names."
+            exit 0
+          fi
+          for each in $work; do
+            if [ "${each#*=}" != success ]; then
+              echo "ci: ${each%%=*} ended ${each#*=}, not success. Open this run's summary, read that job's log, and fix what it names;" >&2
               echo "ci: a cancelled or skipped job is a failure too - re-run the workflow once its cause is gone." >&2
               exit 1
             fi

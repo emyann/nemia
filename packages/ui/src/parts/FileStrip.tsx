@@ -227,10 +227,13 @@ function useFollowed(strip: RefObject<HTMLElement | null>, at: number) {
  * plate of the file shown. It stands in a `@container/files`, whose room its plates are sized by.
  */
 export function FileStrip({
+  label = 'All files',
   files,
   shown,
   onShow,
 }: {
+  /** What the strip is, for whoever hears the page. */
+  label?: string;
   /** The files, in their order. */
   files: readonly FrameFile[];
   /** The id of the file shown. */
@@ -263,7 +266,7 @@ export function FileStrip({
         <Carousel
           ref={strip}
           layout="uncontained"
-          aria-label="All files"
+          aria-label={label}
           className="h-auto"
           classNames={{ scroller: 'h-auto', frame: 'h-auto', layer: 'h-auto p-1.5' }}
           onKeyDown={stepped}

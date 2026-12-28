@@ -1,21 +1,35 @@
 /**
- * Which nodes of a gate's view are drawn for one closeout (`gateDrawnOf`, src/gate-view.ts), by their keys. A gate's view is short on
- * purpose: no field is added to it, as `authoredViewOf` adds one to a closeout's view. A node that reads only fields which hold nothing
- * is left out, and so is a node that holds others once none of them is left, so a heading never stands over nothing. A view that then
- * shows nothing of the closeout draws nothing at all, and the gate keeps its plain form: a step that hands on one of two things, each in
- * fields of its own, has one view for both, and no gate is blank. Pure.
+ * What a gate shows of one closeout, by the keys of its nodes (src/gate-view.ts): which nodes of a gate's view are drawn (`gateDrawnOf`),
+ * and what is added after them (`gateAddedOf`). An author chooses what is said and in which order, and a field they leave out is not
+ * added, unlike in a closeout's view (`authoredViewOf`); but nothing that approving acts on can be hidden: each question, file asked
+ * about, budget, change and thing to do that the view does not show is added at its end. A node that reads only what holds nothing is
+ * left out, and so is a node that holds others once none of them is left, so a heading never stands over nothing. Where nothing drawn
+ * finds anything, nothing of the view is drawn, and the gate shows the view Nemia makes. Pure.
  */
-import { spec } from '@emyann/tsverify';
+import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
  * What a node reads of the closeout: `none`, a node whose props are all written out; `empty`, one whose every bound prop finds
- * nothing (null, a blank text, an empty list or object); `held`, one that finds something. The part of the step's files (`Files`) reads
- * them from the closeout beside its output: `held` where the step handed on a file, `empty` where it handed on none, whatever its title.
+ * nothing (null, a blank text, an empty list or object); `held`, one that finds something. The parts of files read none of the output:
+ * those the step handed on (`Files`) are `held` where it handed one on, and those the gate asks a yes for (`ChangedFiles`) where it asks
+ * about one, `empty` else, whatever the title.
  */
 export type GateReads = 'none' | 'empty' | 'held';
 
-/** A node of a gate's view as its drawing is decided: its key, the keys of the nodes it holds, and what it reads. */
-export type GateNode = { readonly key: string; readonly children: readonly string[]; readonly reads: GateReads };
+/**
+ * A node of a gate's view as its drawing is decided: its key, the keys of the nodes it holds, what it reads, and the thing approving acts
+ * on that it shows, null for none. Two nodes that show the same thing, as two fields of changes do where the gate lists its changes
+ * once, have the same word there.
+ */
+export type GateNode = {
+  readonly key: string;
+  readonly children: readonly string[];
+  readonly reads: GateReads;
+  readonly shows: string | null;
+};
+
+/** One thing approving acts on, with the key of the node Nemia adds for it where the view does not show it. */
+export type GateAsked = { readonly key: string; readonly shows: string };
 
 /** The nodes keyed `key`: at most one, since a view's keys are its record's. */
 const at = (nodes: readonly GateNode[], key: string) => nodes.filter((node) => node.key === key);
@@ -29,8 +43,18 @@ const leaf = (nodes: readonly GateNode[], key: string) => at(nodes, key).some((n
 /** Every node has a key of its own, as a record's have; that no node holds itself is refused before (`viewChecked`). */
 const keyed = (nodes: readonly GateNode[]) => new Set(nodes.map((node) => node.key)).size === nodes.length;
 
+/** Whether what a node shows is on it alone: it holds no other node, and finds something. */
+const showsAlone = (nodes: readonly GateNode[]) =>
+  nodes.every((node) => node.shows === null || (node.children.length === 0 && node.reads === 'held'));
+
+/** Whether another node drawn shows what the nodes keyed `key` show. */
+const shownElsewhere = (nodes: readonly GateNode[], drawn: readonly string[], key: string) =>
+  at(nodes, key).some(
+    (node) => node.shows !== null && nodes.some((other) => other.key !== key && other.shows === node.shows && drawn.includes(other.key)),
+  );
+
 /**
- * The keys of the nodes of a gate's view that are drawn for one closeout, in the view's order; none where the gate keeps its plain form.
+ * The keys of the nodes of a gate's view that are drawn for one closeout, in the view's order; none where the gate shows Nemia's view.
  * `root` is the view's root, `nodes` its nodes: those its author wrote and, for each field placed by name alone, the one Nemia picks.
  */
 export type GateDrawnOf = (root: string, nodes: readonly GateNode[]) => readonly string[];
@@ -41,10 +65,10 @@ export type GateDrawnOf = (root: string, nodes: readonly GateNode[]) => readonly
  * it, as with `authoredNodesTestedSpec`.
  */
 export const gateDrawnTestedSpec = spec<GateDrawnOf>({
-  requires: ({ input: [, nodes] }) => keyed(nodes),
+  requires: ({ input: [, nodes] }) => keyed(nodes) && showsAlone(nodes),
   ensures: {
     nothingAdded: {
-      description: "Only the view's own nodes are drawn: a field its author left out is not added",
+      description: "Only the view's own nodes are drawn: a field its author left out, and approving does not act on, is not added",
       condition: ({ input: [, nodes], output }) => output.every((key) => at(nodes, key).length > 0),
     },
     emptyLeftOut: {
@@ -62,20 +86,31 @@ export const gateDrawnTestedSpec = spec<GateDrawnOf>({
         output.every((key) => key === root || nodes.some((node) => output.includes(node.key) && node.children.includes(key))),
     },
     leafDrawn: {
-      description: 'What a drawn node holds and that could be drawn is drawn, and so is a node over it',
+      description:
+        'What a drawn node holds and that could be drawn is drawn, and so is a node over it, unless a node drawn shows the same thing',
       condition: ({ input: [, nodes], output }) =>
         output.every((key) =>
           at(nodes, key).every((node) =>
             node.children.every(
               (child) =>
                 output.includes(child) ||
-                !(leaf(nodes, child) || at(nodes, child).some((held) => readable(held) && held.children.some((c) => leaf(nodes, c)))),
+                shownElsewhere(nodes, output, child) ||
+                !(
+                  leaf(nodes, child) ||
+                  at(nodes, child).some(
+                    (held) => readable(held) && held.children.some((c) => leaf(nodes, c) && !shownElsewhere(nodes, output, c)),
+                  )
+                ),
             ),
           ),
         ),
     },
-    plainFormKept: {
-      description: 'Where anything is drawn, something the closeout holds is: else nothing is drawn, and the gate keeps its plain form',
+    drawnOnce: {
+      description: 'No two nodes drawn show the same thing approving acts on, so a person answers it in one place',
+      condition: ({ input: [, nodes], output }) => output.every((key) => !shownElsewhere(nodes, output, key)),
+    },
+    nemiasInstead: {
+      description: "Where anything is drawn, something the closeout holds is: else nothing is drawn, and the gate shows Nemia's view",
       condition: ({ input: [, nodes], output }) =>
         output.length === 0 || nodes.some((node) => node.reads === 'held' && output.includes(node.key)),
     },
@@ -89,3 +124,33 @@ export const gateDrawnTestedSpec = spec<GateDrawnOf>({
     },
   },
 });
+
+/**
+ * The keys of what is added after a gate's view, over what is served of it: a node for each thing approving acts on that no node served
+ * shows. That they stand in the order they are handed in is held by `test/gate-view.test.ts`: the verifier leaves it `bounded`.
+ */
+const gateAddedSpec = spec<(shown: readonly string[], asked: readonly GateAsked[]) => readonly string[]>({
+  requires: ({ input: [, asked] }) =>
+    asked.every((one, i) => asked.every((other, j) => i === j || (one.key !== other.key && one.shows !== other.shows))),
+  ensures: {
+    askedNeverHidden: {
+      description: 'Each thing approving acts on is shown by the view or added after it: no author can hide one',
+      condition: ({ input: [shown, asked], output }) => asked.every((one) => shown.includes(one.shows) || output.includes(one.key)),
+    },
+    shownNotAgain: {
+      description: 'A thing the view shows is not added, so its author chooses where it stands',
+      condition: ({ input: [shown, asked], output }) => asked.every((one) => !shown.includes(one.shows) || !output.includes(one.key)),
+    },
+    nothingElse: {
+      description: 'Nothing is added that approving does not act on',
+      condition: ({ input: [, asked], output }) => output.every((key) => asked.some((one) => one.key === key)),
+    },
+    onceAtMost: {
+      description: 'No more is added than approving acts on',
+      condition: ({ input: [, asked], output }) => output.length <= asked.length,
+    },
+  },
+});
+
+/** `gateAddedOf`'s type, which src/gate-view.ts takes. */
+export type GateAddedOf = Implementation<typeof gateAddedSpec>;

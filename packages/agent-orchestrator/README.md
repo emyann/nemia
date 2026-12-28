@@ -1427,7 +1427,7 @@ files*, below). A loop's replies travel on its target's closeout instead, to the
 `view: <file>.json`, beside `output:` (on a step, or on its agent as `<agent>.view.json`; in a template `agents/<name>/view.json`), names a json-render spec that
 says how the closeout reads: the catalog's parts (`docs/view-catalog.md`, written from the catalog by `test/view-catalog.ts`), and `Group`, which heads its
 children with a `title`. A field is placed by naming `field:<name>` as a child; Nemia draws it with the part its schema picks, and a shaped field
-(`Parts`, `Changes`, `Questions`, `Budgets`) only so, since the machinery derives its props. A field that holds something and is not shown is added at
+(`Parts`, `Changes`, `Questions`, `Budgets`, `Asks`) only so, since the machinery derives its props. A field that holds something and is not shown is added at
 the root's end, in the schema's order, even where a node that would hold it is dropped as it is read (a group whose bound title is empty). Each
 element gives its `type`, `props` and `children` and no other key, and a prop is a plain value or a whole `{ "$state": "/output/<field>" }`. The step's `view:` replaces its agent's whole, and a step may write one exactly where `overridable:` lets it write
 `output:`. It is checked where the workflow is (`viewChecked`, view/view.ts; Nemia's own refusals are `viewRefusals`, proved) over the step's joined
@@ -1458,20 +1458,31 @@ would show nothing of the field. The step's panel lists the files whatever the v
 #### What its gate shows: `gateView:`
 
 `gateView: <file>.json`, beside `view:` (on a step as `<step>.gate-view.json`, on its agent as `<agent>.gate-view.json`; in a template
-`agents/<name>/gate-view.json`), names a second view of the same format: what "It hands on" shows a person at the step's gate, in place of the
-closeout's lead and counts. It is read, merged, carried, checked and frozen (`output.gateView`) as `view:` is, and each merges on its own, so a
-step may replace its agent's gate view and keep its closeout view. It is served as the closeout's `gateView`, absent where the step wrote none.
-Three things differ:
+`agents/<name>/gate-view.json`), names a second view of the same format: what a person is shown at the step's gate, between the head and their
+word. It is read, merged, carried, checked and frozen (`output.gateView`) as `view:` is, and each merges on its own, so a step may replace its
+agent's gate view and keep its closeout view. Every step with a gate serves one as its closeout's `gateView`, with its `source`: `authored`, or
+`default` where the step wrote none or its view finds nothing to show. An earlier try serves none.
 
-- A gate view is short. A field it leaves out is no error and is not added (`gateViewOf`, objects); a node whose every field is empty is not
-  drawn, nor a `Files` where the step handed on no file, nor a group left with nothing, and where nothing is left none is served and the plain
-  form shows. A view with files alone is served. A gate view that places no `Files` shows no file: the gate's own section of them stands
-  only where the step wrote no gate view.
-- It may not read a field the gate has a section for: questions (`Decide`), changes and asks (`For you to do`), budgets (`Budgets`). A field of
-  parts, a link or a commit has none, so it may.
+**Nemia's default** (`defaultGateViewOf`, objects) is, in this order and each left out where there is none: the files the gate asks a yes for, the
+files the step handed on where a frame shows one (a picture, or a text but JSON), the things to do, the changes, the questions,
+`It hands on` (the closeout's first text and a count for each of its lists), the budgets.
+
+**An author's view** may place every part, in any order. A field of questions, changes, asks or budgets is placed by name, as in a closeout's view,
+and the files the gate asks about, which are in no field, by a `ChangedFiles`, which takes no prop. What is then missing of what approving acts
+on is added at the root's end, over the view as it is served (`gateWithAsked`, objects): the changed files, the things to do, the changes, the
+questions, the budgets. So an author chooses the order, and nothing a person approves can be hidden (`gateAddedOf`, proved). What a run waits on
+is not in the view: the frame around it says that, with who is asked, the word, Approve and Send back.
+
+A gate view differs from a closeout's view in this:
+
+- It is short. Any other field it leaves out is no error and is not added (`gateViewOf`, objects); a node whose every field is empty is not drawn,
+  nor a `Files` where the step handed on no file, nor a group left with nothing. Where two nodes would draw the same thing a person answers, the
+  first is drawn.
+- `ChangedFiles` is a gate view's alone: a closeout's view that names one is refused, since a closeout has no such files.
 - A closeout's view must show each field whole, so it may not draw `field:<name>` by `Count` or `First`, which show some of it. It may use them
   under a key of their own, and the field is then added whole. A gate view may use them anywhere.
 
+In either view, a node written out as `field:<name>` for a field a person answers is refused, whatever its part: place the field by name.
 `Count` and `First` read a list: bound to a field whose schema says it is something else, they are refused. A gate view on a step with no gate is
 accepted, and drawn once a start gates it.
 
@@ -3141,8 +3152,9 @@ kept nowhere:
   timeline  run  queued 13s  ran 20m40s  wall 20m55s
 ```
 
-- **touched** is the files the place's `report` says the branch changed against the run's base — git's numstat, renames found; a branch
-  already merged is measured from the commit it shared with its base when the merge brought it in — counted
+- **touched** is the files the place's `report` says the branch changed against its base — git's numstat, renames found; it is
+  measured from the latest commit it shares with its base, so what a later base merged into it brought is not counted, and once merged
+  from the commit it shared with its base when the merge brought it in — counted
   in our words (`3 files: +14 −1`, and `, 1 binary` where there is one), grouped by workspace package (the base's
   own `workspaces`, which no step could edit, read as npm reads them: `./packages/*` is `packages/*`) or
   else by top-level directory. A `workspaces` glob with `**` is not refused, since the repository's file is

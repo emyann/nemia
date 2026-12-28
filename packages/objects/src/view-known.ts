@@ -8,7 +8,7 @@ import { unescapeToken } from 'effect/JsonPointer';
 import type { AuthoredElement } from '../contracts/authored-view.contract.ts';
 import type { StandInOf } from '../contracts/view-stand-in.contract.ts';
 import { fieldKey, pathOf } from './view.ts';
-import { VIEW_PARTS } from './words.ts';
+import { VIEW_PARTS } from './words-view.ts';
 
 /**
  * What is drawn in a node's place.

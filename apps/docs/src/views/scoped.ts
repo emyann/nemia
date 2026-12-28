@@ -4,7 +4,7 @@
  * the drawing's own box. The package's dark scheme follows the system; here it follows the docs' theme select, dark unless the reader
  * chose light, as `src/theme.ts` does for the site's own colours. Keyframes, faces and registered properties are left as they are.
  */
-import type { AtRule, ChildNode, Container, Plugin, Rule } from 'postcss';
+import type { AtRule, Container, Plugin, Rule } from 'postcss';
 
 /** The file the plugin acts on; every other sheet of the site is passed through. */
 const SHEET = '/src/views/views.css';

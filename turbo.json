@@ -244,8 +244,12 @@
         "$TURBO_ROOT$/apps/web/test/approved/run-steppage--with-a-closeout.png",
         "$TURBO_ROOT$/apps/web/test/approved/run-steppagenode--route-taken.png",
         "$TURBO_ROOT$/apps/web/test/approved/run-steppagenode--wait-met.png",
-        "$TURBO_ROOT$/packages/ui/styles/meanings.css",
-        "$TURBO_ROOT$/packages/ui/theme/theme.css"
+        "$TURBO_ROOT$/packages/objects/package.json",
+        "$TURBO_ROOT$/packages/objects/src/**",
+        "$TURBO_ROOT$/packages/ui/package.json",
+        "$TURBO_ROOT$/packages/ui/src/**",
+        "$TURBO_ROOT$/packages/ui/styles/**",
+        "$TURBO_ROOT$/packages/ui/theme/**"
       ]
     },
     "build": {

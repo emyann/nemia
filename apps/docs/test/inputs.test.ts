@@ -1,7 +1,8 @@
 /**
  * Every picture and every file of the repository a page shows, the home page included, is named where the site is built again for it:
  * in the paths that publish the site (`.github/workflows/pages.yml`), and in turbo's inputs of `docs#build` and `docs#test`
- * (`turbo.json`). One left out would leave the site as it was after the board or the file changed.
+ * (`turbo.json`), and so is the source of each package of the workspace the pages are drawn with. One left out would leave the site as it
+ * was after the board, the file or the package changed.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -66,4 +67,58 @@ test('what the pages show is named in the paths that publish the site and in the
   ];
   assert.ok(shown.includes('apps/web/test/approved/pages-runs--one-waits-on-you.png'), `the scan read ${shown.join(', ')}`);
   for (const [list, globs] of Object.entries(lists())) assert.deepEqual(unnamed(shown, globs), [], `add each to the ${list}`);
+});
+
+/** The folders of the workspace's packages by name, each with the names it depends on when it is installed. */
+const packages = () =>
+  new Map(
+    fs
+      .readdirSync(path.join(ROOT, 'packages'))
+      .filter((dir) => fs.existsSync(path.join(ROOT, 'packages', dir, 'package.json')))
+      .map((dir) => {
+        const read = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages', dir, 'package.json'), 'utf8')) as Manifest & { name: string };
+        return [read.name, { dir: path.posix.join('packages', dir), needs: Object.keys(read.dependencies ?? {}) }] as const;
+      }),
+  );
+
+type Manifest = { dependencies?: Record<string, string> };
+
+/** The folders of the packages `needs` names, and of those they need in turn. */
+const drawnWith = (needs: string[], held: ReturnType<typeof packages>) => {
+  const found = new Map<string, string>();
+  for (const queue = [...needs]; queue.length > 0;) {
+    const name = queue.pop() ?? '';
+    const pack = held.get(name);
+    if (pack === undefined || found.has(name)) continue;
+    found.set(name, pack.dir);
+    queue.push(...pack.needs);
+  }
+  return [...found.values()].sort();
+};
+
+/** The files of a package a surface is built from, by path from the root: its manifest, and all under the folders its exports name. */
+const sourcesOf = (dir: string) =>
+  ['package.json', 'src', 'styles', 'theme'].flatMap((held) => {
+    const at = path.join(ROOT, dir, held);
+    if (!fs.existsSync(at)) return [];
+    if (!fs.statSync(at).isDirectory()) return [path.posix.join(dir, held)];
+    return fs
+      .readdirSync(at, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.relative(ROOT, path.join(entry.parentPath, entry.name)));
+  });
+
+test('REFUSED: the source of a package the pages are drawn with that a list leaves out, one that package needs among them', () => {
+  const planted = new Map([
+    ['a', { dir: 'packages/a', needs: ['b', 'react'] }],
+    ['b', { dir: 'packages/b', needs: ['a'] }],
+    ['c', { dir: 'packages/c', needs: [] }],
+  ]);
+  assert.deepEqual(drawnWith(['a', 'astro'], planted), ['packages/a', 'packages/b']);
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'docs', 'package.json'), 'utf8')) as Manifest;
+  const dirs = drawnWith(Object.keys(manifest.dependencies ?? {}), packages());
+  assert.deepEqual(dirs, ['packages/objects', 'packages/ui'], 'the packages the docs are drawn with');
+  const sources = dirs.flatMap(sourcesOf);
+  assert.ok(sources.includes('packages/ui/src/parts/index.ts') && sources.includes('packages/ui/styles/styles.css'));
+  for (const [list, globs] of Object.entries(lists())) assert.deepEqual(unnamed(sources, globs), [], `add each to the ${list}`);
 });

@@ -1,8 +1,8 @@
 /**
  * A page shows more than it says. Every page of the sidebar but those of the groups in `OUTSIDE` holds at most `OPENING` words before the
  * first thing to look at (a block of code, a picture or a diagram), one such visual for every `PER_VISUAL` words, and `WHOLE` words in
- * all. A block of code of one or two lines ends the opening and counts for no visual, and a table is words. A page is read as its reader
- * sees it, once its fences are filled.
+ * all. A view drawn beside its JSON (`<Drawn …/>`) is one visual. A block of code of one or two lines ends the opening and counts for no
+ * visual, and a table is words. A page is read as its reader sees it, once its fences are filled.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -30,6 +30,9 @@ const OUTSIDE = ['Reference', 'How it works inside', 'Glossary'];
 /** The words of a text: what stands between spaces and holds a letter or a digit. */
 const wordsOf = (text: string) => text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 
+/** Whether a node is a view drawn beside its JSON: as a page writes it, or as a `generated` fence does. */
+const isDrawn = (node: Nodes) => (node.type === 'html' ? node.value.startsWith('<Drawn ') : 'name' in node && node.name === 'Drawn');
+
 /** What a page's reader meets: its words, those before the first thing to look at, and its visuals. */
 const measured = (page: string, text: string) => {
   const tree = fromMarkdown(text.replace(/^---\n[\s\S]*?\n---\n/, ''), {
@@ -39,9 +42,9 @@ const measured = (page: string, text: string) => {
   for (const fill of [remarkSnippet, remarkCatalog, remarkGenerated]) fill({ root: ROOT })(tree, { path: page });
   const seen = { words: 0, opening: undefined as number | undefined, visuals: 0 };
   const visit = (node: Nodes) => {
-    if (node.type === 'code' || node.type === 'image') {
+    if (node.type === 'code' || node.type === 'image' || isDrawn(node)) {
       seen.opening ??= seen.words;
-      if (node.type === 'image' || node.lang === 'mermaid' || node.value.split('\n').length >= 3) seen.visuals += 1;
+      if (node.type !== 'code' || node.lang === 'mermaid' || node.value.split('\n').length >= 3) seen.visuals += 1;
     } else if (node.type === 'text' || node.type === 'inlineCode') seen.words += wordsOf(node.value);
     else if ('children' in node) node.children.forEach(visit);
   };
@@ -77,6 +80,7 @@ test('what is read of a page: headings and tables are words, and its front matte
   const page = `---\ntitle: Left out\n---\n\n## A heading\n\nOne — \`two\`.${TABLE}![left out](a.png)${block(3)}`;
   assert.deepEqual(measured('page.mdx', page), { words: 8, opening: 8, visuals: 2 });
   assert.deepEqual(measured('page.mdx', `One.${block(2)}Two.`), { words: 2, opening: 1, visuals: 0 }, 'two lines end the opening alone');
+  assert.deepEqual(measured('page.mdx', 'One.\n\n<Drawn view="Prose" />\n\nTwo.'), { words: 2, opening: 1, visuals: 1 }, 'a drawn view');
 });
 
 test('REFUSED: a page past each limit, and none at it', () => {

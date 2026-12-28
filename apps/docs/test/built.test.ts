@@ -11,6 +11,7 @@ import { faultsOf, PAGES } from '../built.ts';
 import { COUNTER } from '../src/analytics.ts';
 import { REPOSITORY } from '../src/landing/copy.ts';
 import { PICTURE } from '../src/share.ts';
+import { partsListed } from '../src/views/parts.ts';
 import { scratch } from 'test-kit/scratch';
 
 /** The script that counts a page's visits, as the build writes it. */
@@ -36,8 +37,20 @@ const RUN = '<div data-run data-state="gate"></div>';
 /** The map page's link to a file it cites, as the build writes it. */
 const LINKED = `<a href="${REPOSITORY}/blob/main/docs/architecture.md"><code>docs/architecture.md</code></a>`;
 
-/** The words three pages are asked for. */
-const WORDS: Record<string, string> = { cli: '<h2 id="nemia-start">nemia start</h2>', database: 'effect_sql_migrations', map: LINKED };
+/** The parts of the catalog, as the page that draws them is asked for. */
+const PARTS = partsListed(path.join(import.meta.dirname, '..', '..', '..'));
+
+/** A part drawn beside its JSON, as the build writes it: `shown` is what the drawing holds. */
+const drawing = (part: string, shown = `<p>${part}</p>`) =>
+  `<figure class="drawn" data-drawn="${part}"><div class="beside"><div class="parts" data-parts><p class="said">Read</p>${shown}</div><div class="written">{}</div></div></figure>`;
+
+/** The words four pages are asked for. */
+const WORDS: Record<string, string> = {
+  'closeout-views': PARTS.map((part) => drawing(part)).join(''),
+  cli: '<h2 id="nemia-start">nemia start</h2>',
+  database: 'effect_sql_migrations',
+  map: LINKED,
+};
 
 /** A built page holding `figures`, each the words of one SVG. */
 const page = (figures: string[], text = '') =>
@@ -147,4 +160,39 @@ test('REFUSED: a home page that links to a page not built, or to an anchor its p
     assert.equal(said.length, 1, lost);
     assert.ok(said[0]?.includes(lost), `${lost}: the link is named`);
   }
+});
+
+test('REFUSED: a part of the catalog not drawn or drawn empty, a page that draws none and loads what draws them, and a face given twice', () => {
+  const faults = (name: string, text: string, css = '') => {
+    const dist = built();
+    fs.writeFileSync(path.join(dist, 'a.css'), css);
+    fs.writeFileSync(path.join(dist, 'docs', name, 'index.html'), page([], `<link rel="stylesheet" href="/a.css">${text}`));
+    return faultsOf(dist);
+  };
+  const all = PARTS.map((part) => drawing(part));
+  const face = (weight: number) => `@font-face{font-family:Barlow;font-style:normal;font-weight:${weight};src:url(a.woff2)}`;
+  const DRAWINGS = ':where([data-parts]) .flex{display:flex}';
+  assert.deepEqual(faults('closeout-views', all.join(''), `${DRAWINGS}${face(400)}${face(500)}`), [], 'the page as the build writes it');
+  for (const [why, text] of [
+    ['a part not drawn', all.slice(1).join('')],
+    ['a part drawn empty', [drawing(PARTS[0] ?? '', '<astro-island ssr><div></div></astro-island>'), ...all.slice(1)].join('')],
+  ] as const) {
+    const said = faults('closeout-views', text);
+    assert.equal(said.length, 1, why);
+    assert.ok(said[0]?.includes(` ${PARTS[0]}:`), `${why} is named: ${said[0]}`);
+  }
+  for (const [why, text, css] of [
+    ['the drawings’ sheet', '', DRAWINGS],
+    ['a script of theirs', '<astro-island></astro-island>', ''],
+    ['a face twice', '', `${face(400)}${face(400)}`],
+  ] as const) {
+    const said = faults('gates', text, css);
+    assert.equal(said.length, 1, why);
+    assert.ok(said[0]?.startsWith('gates '), `${why}: the page is named`);
+  }
+  assert.deepEqual(
+    faults('gates', '', `h1:not(:where([data-parts] *)){color:red}${face(400)}`),
+    [],
+    'the site’s own sheet, which names them',
+  );
 });

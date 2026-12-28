@@ -7,6 +7,9 @@
  * `robots.txt` names the sitemap. The home page is built too, its sample run at its gate, which a reader with no script answers
  * nothing but reads whole, and each of its links into the docs lands: the links validator reads the docs' own pages alone.
  *
+ * The closeout views page draws every part of the catalog; a page that draws none loads neither the drawings' sheet nor a script of
+ * theirs; and no page is given one face twice.
+ *
  * Run as `node built.ts [dist]` after `astro build`, it names each fault and exits 1; `faultsOf` is what
  * `test/built.test.ts` makes refuse.
  */
@@ -16,6 +19,13 @@ import { COUNTER } from './src/analytics.ts';
 import { REPOSITORY } from './src/landing/copy.ts';
 import { PICTURE } from './src/share.ts';
 import { SIDEBAR } from './src/sidebar.ts';
+import { partsListed } from './src/views/parts.ts';
+
+/** The page that draws the catalog. */
+const DRAWS = 'closeout-views';
+
+/** The repository's root, where the catalog is read. */
+const ROOT = path.join(import.meta.dirname, '..', '..');
 
 /**
  * The site's pages, in the sidebar's order (`src/sidebar.ts`): each built as its own `index.html`, by its path under `/docs/` with no slash
@@ -62,6 +72,69 @@ const unshared = (dist: string) => {
   ];
 };
 
+/** The words a drawing of `view` shows its reader on a built page; none where the page does not draw it, or draws nothing. */
+const drawnWords = (html: string, view: string) => {
+  const figure = html.split(` data-drawn="${view}"`)[1]?.split('</figure>')[0] ?? '';
+  const drawing = figure.split(/ data-parts\b/)[1]?.split(' class="written')[0] ?? '';
+  return drawing
+    .slice(drawing.indexOf('>') + 1)
+    .replace(/<p class="said[\s\S]*?<\/p>|<(script|style)\b[\s\S]*?<\/\1>|<[^>]*(?:>|$)/g, ' ')
+    .trim();
+};
+
+/** The CSS a built page loads or holds. */
+const sheetsOf = (dist: string, html: string) =>
+  [
+    ...[...html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/g)].map((link) => {
+      const file = path.join(dist, /href="([^"?]+)/.exec(link[0])?.[1] ?? '');
+      return fs.existsSync(file) && fs.statSync(file).isFile() ? fs.readFileSync(file, 'utf8') : '';
+    }),
+    ...[...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map((style) => style[1] ?? ''),
+  ].join('\n');
+
+/** Each face a page's CSS declares more than once: its family, weight, style and characters. */
+const facesTwice = (css: string) => {
+  const said = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((face) =>
+    ['font-family', 'font-weight', 'font-style', 'unicode-range']
+      .map(
+        (key) =>
+          new RegExp(`${key}:\\s*([^;]+)`)
+            .exec(face[1] ?? '')?.[1]
+            ?.replace(/["']/g, '')
+            .trim() ?? '',
+      )
+      .join(' '),
+  );
+  return [...new Set(said.filter((face, at) => said.indexOf(face) !== at))];
+};
+
+/** What the pages draw of a closeout and must not, or do not and must. */
+const undrawn = (dist: string, pages: ReadonlyMap<string, string>) => {
+  const drawing = pages.get(DRAWS) ?? '';
+  const missing = partsListed(ROOT).filter((part) => drawnWords(drawing, part) === '');
+  return [
+    ...(missing.length === 0
+      ? []
+      : [
+          `${DRAWS} does not draw ${missing.join(', ')}: end its \`generated\` fence with \`drawn\`, and give each an example that shows something`,
+        ]),
+    ...[...pages].flatMap(([page, html]) => {
+      const css = sheetsOf(dist, html);
+      const faces = facesTwice(css);
+      return [
+        ...(!html.includes(' data-parts') && (css.includes(':where([data-parts])') || html.includes('<astro-island'))
+          ? [`${page} draws no part of a closeout and loads what draws them: import src/views/Drawn.astro on the pages that use it alone`]
+          : []),
+        ...(faces.length === 0
+          ? []
+          : [
+              `${page} is given a face twice (${faces.join('; ')}): import each in src/styles/board.css or in src/views/views.css, not in both`,
+            ]),
+      ];
+    }),
+  ];
+};
+
 /** The links of a built page into the docs that land nowhere: on no built page, or on an anchor their page does not hold. */
 const lostLinks = (dist: string, html: string) =>
   [...new Set([...html.matchAll(/href="(\/docs\/[^"]*)"/g)].map((link) => link[1] ?? ''))].filter((href) => {
@@ -73,7 +146,7 @@ const lostLinks = (dist: string, html: string) =>
 /**
  * What the site built into `dist` is wrong about, each fault worded with its fix, or nothing: a page not built, a figure whose
  * style is printed as an attribute, a missing sequence, a map with no link to the repository, a page shared with no picture,
- * a link of the home page that lands nowhere,
+ * a link of the home page that lands nowhere, a part of a closeout not drawn or one loaded where none is, a face given twice,
  * and a code-drawn diagram drawn on other than its one page.
  */
 export const faultsOf = (dist: string) => {
@@ -90,12 +163,11 @@ export const faultsOf = (dist: string) => {
       ? []
       : [`${machine} is drawn on ${drawn.map(said).join(', ') || 'no page'}, not on ${said(home)} alone`];
   };
-  const uncounted = [
+  const everyPage = [
     ['the home page', fs.readFileSync(home, 'utf8')] as const,
     ...PAGES.map((page) => [said(page), html.get(page) ?? ''] as const),
-  ]
-    .filter(([, text]) => !text.includes(COUNTER.src))
-    .map(([page]) => page);
+  ];
+  const uncounted = everyPage.filter(([, text]) => !text.includes(COUNTER.src)).map(([page]) => page);
   const lost = lostLinks(dist, fs.readFileSync(home, 'utf8'));
   return [
     ...(lost.length === 0
@@ -105,6 +177,7 @@ export const faultsOf = (dist: string) => {
         ]),
     ...(uncounted.length === 0 ? [] : [`no visit is counted on ${uncounted.join(', ')}: give its head the script of src/analytics.ts`]),
     ...unshared(dist),
+    ...undrawn(dist, new Map(everyPage)),
     ...PAGES.filter((page) => (html.get(page) ?? '').includes('set:html')).map(
       (page) => `a figure of ${said(page)} prints its style as an attribute: draw it through the site's stylesheet`,
     ),

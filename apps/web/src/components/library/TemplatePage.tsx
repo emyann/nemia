@@ -31,9 +31,10 @@ function Workflows({ name }: { name: string }) {
           {workflow.spec.description}
         </Body>
       )}
-      <div className="max-w-full overflow-x-auto pt-2">
+      <div className="pt-2">
         <GraphMark
           size="s"
+          arrows
           workflow={{
             graph: workflow.status.graph,
             gates: gatesOf(workflow.status.steps.map((step) => ({ name: step.name, spec: { gate: step.spec.gate ?? null } }))),

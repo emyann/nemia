@@ -35,8 +35,7 @@ const laidOut = (at: SideView) =>
   length(at.left) && length(at.room) && length(at.whole) && at.room > 0 && at.whole >= at.room && at.left <= at.whole - at.room;
 
 /** Whether `item` stands somewhere across what the box holds. */
-const within = (at: SideView, item: SideItem) =>
-  length(item.from) && length(item.to) && item.from < item.to && item.to <= at.whole;
+const within = (at: SideView, item: SideItem) => length(item.from) && length(item.to) && item.from < item.to && item.to <= at.whole;
 
 /** Whether some of `item` lies past the edge the arrow `way` leads over. */
 const past = (at: SideView, way: SideWay, item: SideItem) =>
@@ -121,13 +120,11 @@ const sideToSpec = spec<(at: SideView, way: SideWay, item: SideItem | null) => n
     },
     passesNothingOver: {
       description: 'Where a press goes by the room, no more than the room goes by, so nothing passes unseen',
-      condition: ({ input: [at, , item], output }) =>
-        brings(at, item) || (output - at.left <= at.room && at.left - output <= at.room),
+      condition: ({ input: [at, , item], output }) => brings(at, item) || (output - at.left <= at.room && at.left - output <= at.room),
     },
     showsTheItemWhole: {
       description: 'The item a press brings stands whole in view after it',
-      condition: ({ input: [at, , item], output }) =>
-        !brings(at, item) || (item.from >= output && item.to <= output + at.room),
+      condition: ({ input: [at, , item], output }) => !brings(at, item) || (item.from >= output && item.to <= output + at.room),
     },
     asFarAsItMay: {
       description: 'A press goes as far as it may: the item it brings to the far edge, else the room less what is kept, or to the end',

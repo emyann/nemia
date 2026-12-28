@@ -48,7 +48,7 @@ test('markdown is drawn as GFM: headings two levels down, lists, a table, a task
   assert.match(html, /<ol[^>]*>\s*<li[^>]*>first<\/li>/);
   assert.match(
     html,
-    /<div class="[^"]*overflow-x-auto[^"]*"><table[^>]*><thead><tr><th[^>]*style="text-align:left"[^>]*>file<\/th><th[^>]*style="text-align:right"[^>]*>lines<\/th>/,
+    /<div [^>]*data-side-scroll="true"[^>]*><table[^>]*><thead><tr><th[^>]*style="text-align:left"[^>]*>file<\/th><th[^>]*style="text-align:right"[^>]*>lines<\/th>/,
     'a table, in a box that scrolls sideways',
   );
   assert.match(html, /<td[^>]*>a\.ts<\/td><td[^>]*>12<\/td>/);

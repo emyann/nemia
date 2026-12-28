@@ -5,7 +5,8 @@
  * The last row of a framed table draws no line and nothing of the table is painted in a cut corner; a table whose rows fit shows no
  * upright bar and a narrow one still scrolls sideways, its thumb off the cut; a bar is an 8-pixel lane the ground shows through, its
  * thumb in the look's inks while it scrolls, under the pointer and while held, in both kinds of browser and both schemes; and what
- * scrolls is marked while it scrolls. Each is refused for a fault put back.
+ * scrolls is marked while it scrolls. Each is refused for a fault put back. What scrolls sideways under its arrows is moved by the real
+ * arrow keys, and under reduced motion by a press at once.
  * `npm run e2e -- --look` runs this, and a whole `npm run e2e` first; it needs Chromium.
  */
 import { afterAll, beforeAll, test } from 'vitest';
@@ -412,3 +413,31 @@ test(
     }
   },
 );
+
+/** The box that holds more sideways than it shows, with its arrows, at its start. */
+const SIDE = 'look-sidescroll--more-after';
+
+/** How far the box of `SIDE` is scrolled on the frame after its right arrow is pressed. */
+const afterOneFrame = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        document.querySelector<HTMLElement>('[aria-label="Scroll right"]')!.click();
+        requestAnimationFrame(() => done(document.querySelector('[data-side-scroll]')!.scrollLeft));
+      }),
+  );
+
+test('what scrolls sideways is moved by the arrow keys, and under reduced motion a press lands at once', WAITED, async () => {
+  const page = await open('overlay', SIDE);
+  const still = await open('overlay', SIDE, 'dark', { still: true });
+  try {
+    await page.locator('[data-side-scroll]').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(() => document.querySelector('[data-side-scroll]')!.scrollLeft > 0);
+    assert.equal(await afterOneFrame(still), 432, 'one frame after the press, the box is where it goes');
+    assert.ok((await afterOneFrame(page)) < 432, 'and with motion allowed it is still on its way');
+  } finally {
+    await page.context().close();
+    await still.context().close();
+  }
+});

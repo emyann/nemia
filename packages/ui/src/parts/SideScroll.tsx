@@ -1,0 +1,209 @@
+/**
+ * What holds more sideways than it shows has an arrow to each side (`DESIGN.md`, *Scroll bars*): the box that scrolls with its row of
+ * arrows above it (`SideScroll`), and the row alone for a box that scrolls itself (`SideArrows`). The box stays the browser's own, so a
+ * wheel, a swipe, the arrow keys and its scroll bar move it as ever. What a press does is decided by `facts/sideScroll.ts`.
+ */
+'use client';
+
+import { useLayoutEffect, useRef, useState, type HTMLAttributes, type RefObject } from 'react';
+import { Body, ChevronLeftIcon, ChevronRightIcon, IconButton } from '../ds/index.ts';
+import { cn, focusRing } from '../ds/utils.ts';
+import { laidOutIn } from '../facts/laidOut.ts';
+import { MOTION, stillAsked } from '../facts/motion.ts';
+import { sidePlace, sideStands, sideTo, type SideItem, type SideView, type SideWay } from '../facts/sideScroll.ts';
+
+/** What a box holds that sizes it: its children, and those of a child that is no box itself. */
+const HELD = ':scope > *, :scope > .contents > *';
+
+/** What marks a whole item of a counted row. */
+const ITEM = '[data-side-item]';
+
+/** What a person does on a box that ends a glide: they move it themselves. */
+const THEIRS = ['wheel', 'pointerdown', 'keydown'] as const;
+
+/** A box as it stands, in whole pixels, or null while it is not laid out. */
+const viewOf = (el: HTMLElement) => {
+  const [room, whole] = [el.clientWidth, el.scrollWidth];
+  if (room === 0) return null;
+  return { left: Math.min(Math.max(0, Math.round(el.scrollLeft)), whole - room), room, whole } satisfies SideView;
+};
+
+/** Where each marked item of a box stands across what it holds, in the order they are written. */
+const itemsOf = (el: HTMLElement, { whole }: SideView) =>
+  [...el.querySelectorAll<HTMLElement>(ITEM)].map((item) => {
+    const at = laidOutIn(el, item);
+    const from = Math.max(0, Math.round(at.left - el.clientLeft + el.scrollLeft));
+    return { from, to: Math.min(whole, Math.max(from + 1, Math.round(from + at.width))) } satisfies SideItem;
+  });
+
+/** Which items of `items` are whole in view, in words: `2–3 of 5`, `2 of 5` for one, and none where no item is whole. */
+const inView = (at: SideView, items: readonly SideItem[]) => {
+  const shown = items.map((item) => sidePlace(at, item) === 'shown');
+  const [first, last] = [shown.indexOf(true) + 1, shown.lastIndexOf(true) + 1];
+  if (first === 0) return null;
+  return `${first === last ? first : `${first}–${last}`} of ${items.length}`;
+};
+
+/** The nearest item past the edge the arrow `way` leads over, or null where none is marked there. */
+const nextOf = (at: SideView, way: SideWay, items: readonly SideItem[]) => {
+  const past = items.filter((item) => [way, 'across'].includes(sidePlace(at, item)));
+  return (way === 'after' ? past[0] : past.at(-1)) ?? null;
+};
+
+/** How far along its way a glide is, `along` of its time gone: the look's standard decelerate, `MOTION.page`'s own curve. */
+const eased = (along: number) => 3 * Math.cbrt(along) ** 2 - 2 * along;
+
+/** What the arrows are drawn from: whether the box scrolls, where each leads, and what is said of its items. */
+type Side = ReturnType<typeof sideStands> & { said: string | null };
+
+/** Whether two readings of a box draw the same. */
+const same = (a: Side | null, b: Side | null) =>
+  a === b || (a?.scrolls === b?.scrolls && a?.before === b?.before && a?.after === b?.after && a?.said === b?.said);
+
+/**
+ * How a box stands, read again at each draw, as it scrolls and as it or what it holds changes size, and the press of an arrow.
+ * @param box The box that scrolls.
+ * @param counted Whether its marked items are counted, and moved by.
+ */
+function useSide(box: RefObject<HTMLElement | null>, counted: boolean) {
+  const [side, setSide] = useState<Side | null>(null);
+  const glide = useRef<{ frame: number; to: number } | null>(null);
+  const stop = () => {
+    if (glide.current) cancelAnimationFrame(glide.current.frame);
+    glide.current = null;
+  };
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const read = () => {
+      const at = viewOf(el);
+      const next = at && { ...sideStands(at), said: counted ? inView(at, itemsOf(el, at)) : null };
+      setSide((now) => (same(now, next) ? now : next));
+    };
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    for (const held of el.querySelectorAll(HELD)) watch.observe(held);
+    el.addEventListener('scroll', read, { passive: true });
+    for (const theirs of THEIRS) el.addEventListener(theirs, stop, { passive: true });
+    return () => {
+      watch.disconnect();
+      el.removeEventListener('scroll', read);
+      for (const theirs of THEIRS) el.removeEventListener(theirs, stop);
+    };
+  });
+  useLayoutEffect(() => stop, []);
+  const press = (way: SideWay) => {
+    const el = box.current;
+    const now = el && viewOf(el);
+    if (!now) return;
+    const at = { ...now, left: Math.min(glide.current?.to ?? now.left, now.whole - now.room) };
+    stop();
+    if (!sideStands(at)[way]) return;
+    const to = sideTo(at, way, counted ? nextOf(at, way, itemsOf(el, now)) : null);
+    if (stillAsked()) {
+      el.scrollTo({ left: to, behavior: 'instant' });
+      return;
+    }
+    const from = el.scrollLeft;
+    let began: number | null = null;
+    const step = (time: number) => {
+      began ??= time;
+      const along = Math.min(1, (time - began) / (MOTION.page.duration * 1000));
+      el.scrollTo({ left: from + (to - from) * eased(along), behavior: 'instant' });
+      glide.current = along < 1 ? { frame: requestAnimationFrame((f) => step(f)), to } : null;
+    };
+    glide.current = { frame: requestAnimationFrame((f) => step(f)), to };
+  };
+  return { side, press };
+}
+
+/**
+ * One arrow: dimmed by its ink where it leads nowhere, and still there, so the focus stays on it at the end. What it answers a finger over
+ * stops at the row's end, past which it would make the page scroll sideways.
+ */
+function Arrow({ way, leads, press }: { way: SideWay; leads: boolean; press: (way: SideWay) => void }) {
+  return (
+    <IconButton
+      variant="outlined"
+      size="xsmall"
+      icon={way === 'before' ? ChevronLeftIcon : ChevronRightIcon}
+      aria-label={way === 'before' ? 'Scroll left' : 'Scroll right'}
+      aria-disabled={!leads}
+      onPress={() => press(way)}
+      className={cn(
+        way === 'before' ? 'before:left-0' : 'before:right-0',
+        leads ? 'border-outline' : 'cursor-default border-outline-variant',
+      )}
+      classNames={leads ? { icon: 'text-on-surface' } : { icon: 'text-on-surface-variant', stateLayer: 'hidden' }}
+    />
+  );
+}
+
+/** The row of the two arrows, one at each end, with what is said between them; nothing while the box shows all it holds. */
+function Row({ side, press, cut, className }: ReturnType<typeof useSide> & { cut?: number; className?: string }) {
+  if (!side?.scrolls) return null;
+  return (
+    <div
+      data-side-arrows
+      className={cn('relative z-10 flex items-center justify-between gap-2 py-1.5', cut !== undefined && 'pl-1.5', className)}
+      style={cut === undefined ? undefined : { paddingRight: cut + 4 }}
+    >
+      <Arrow way="before" leads={side.before} press={press} />
+      {side.said !== null && (
+        <Body size="small" component="span" colorRole="on-surface-variant" data-side-said className="tabular-nums">
+          {side.said}
+        </Body>
+      )}
+      <Arrow way="after" leads={side.after} press={press} />
+    </div>
+  );
+}
+
+/**
+ * The row of arrows alone, for a box that scrolls sideways by a part of its own, drawn after that box.
+ * @param props.box The box, by its ref.
+ */
+export function SideArrows({ box }: { box: RefObject<HTMLElement | null> }) {
+  return <Row {...useSide(box, false)} />;
+}
+
+/**
+ * A box that scrolls sideways where what it holds is wider than it, under a row with an arrow to each side while it does. It is a stop of
+ * the keyboard only while it scrolls, or until it is measured. Its other attributes (its `data-` marks) go to the box.
+ * @param props.label What the box holds, as a screen reader names it.
+ * @param props.cut The cut of the frame whose top the box stands at, in pixels, which the arrows stand clear of.
+ * @param props.counted Whether it holds a row of whole items, each marked `data-side-item`: the arrows then move by them, and the row
+ * says which are in view.
+ * @param props.className The box's classes.
+ * @param props.outerClassName The classes of what holds the arrows and the box.
+ */
+export function SideScroll({
+  label,
+  cut,
+  counted = false,
+  className,
+  outerClassName,
+  children,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { label: string; cut?: number; counted?: boolean; outerClassName?: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const { side, press } = useSide(box, counted);
+  return (
+    <div className={cn('max-w-full min-w-0', outerClassName)}>
+      <Row side={side} press={press} cut={cut} />
+      <div
+        {...props}
+        ref={box}
+        role="group"
+        aria-label={label}
+        data-side-scroll
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls is reached by the keyboard
+        tabIndex={side === null || side.scrolls ? 0 : undefined}
+        className={cn('overflow-x-auto overflow-y-hidden', focusRing(), '-outline-offset-2', className)}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}

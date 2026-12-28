@@ -19,7 +19,7 @@ export { FENCE_EDGE, FenceCount, FigureMove, type GoodWay, type Moved } from './
 export { CutTextArea } from './CutTextArea';
 export { CutTextField } from './CutTextField';
 export { CutIconPress } from './CutIconPress';
-export { CutFrame, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, TableAtCut, type FrameHue } from './CutFrame';
+export { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut, type FrameHue } from './CutFrame';
 export { CountBadge } from './CountBadge';
 export { AtWorkSign, FactoryMark } from './FactoryMark';
 export { FileTree, type FileTreeRow } from './FileTree';

@@ -1,6 +1,6 @@
 /**
- * A person's markers beside a run, as columns of its row in the `runs` table (`cancelled`, `pruned`, `hold`, `unheld`, `assignee`,
- * `unassigned`, `refresh`, `released`, `labels`), each the text its file held, the words said to a step before it was filed in
+ * A person's markers beside a run, as columns of its row in the `runs` table (`cancelled`, `pruned`, `hold`, `unheld`, `lifted`,
+ * `assignee`, `unassigned`, `refresh`, `released`, `labels`), each the text its file held, the words said to a step before it was filed in
  * `run_said`, and `nemia delete runs`'s marker as a row of `run_forgetting`, which outlives the run's row. Each write is the put of the
  * run's row (`runPut`, `rows.store.ts`) in one transaction with whatever else it changes, asking the marks' machine (`runMarkMove`) where
  * it reads first. The Run door (`records.store.ts`) composes them onto each run.
@@ -13,8 +13,8 @@ import { Conflict, type Refusal } from '../refusal/refusal.ts';
 import type { Labels } from '../labels/labels.ts';
 import { dropFiles, filesAt, keepBeside, keptBeside } from '../record/files.store.ts';
 import { approvalHoldLifts } from '../step-asks/step-asks.ts';
-import { assigneeIn, cancelledIn, holdIn, labelsIn, prunedIn } from '../record/record.store.ts';
-import type { Assignee, Hold, Pruned, Released, RunStore, SaidBefore } from '../record/record.ts';
+import { assigneeIn, cancelledIn, holdIn, labelsIn, liftedIn, prunedIn } from '../record/record.store.ts';
+import { liftedWith, type Assignee, type Hold, Pruned, Released, RunStore, SaidBefore } from '../record/record.ts';
 import { fromThrow, type DoorOf } from '../door/door.store.ts';
 import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
 import type { RunId } from '../record/record.model.ts';
@@ -82,6 +82,7 @@ const COLUMNS = {
   pruned: 'pruned',
   hold: 'hold',
   unheld: 'unheld',
+  lifted: 'lifted',
   assignee: 'assignee',
   unassigned: 'unassigned',
   labels: 'labels',
@@ -197,9 +198,20 @@ export const prunedPutIn = (tx: KeyTxn, id: string, marker: Pruned | undefined) 
     if (marker) yield* setupReopenedIn(tx, id);
   });
 
-/** The run's hold taken off in `tx`, with who took it off where known (`unheld`), which the feed's lift of it carries. */
-const holdOffIn = (tx: KeyTxn, id: string, at: string, actor: Actor | undefined) =>
-  marked(tx, id, 'hold', 'hold', null, actor ? { unheld: JSON.stringify({ since: at, actor }, null, 2) } : {});
+/**
+ * The run's hold taken off in `tx`, from when to when it stood kept with it (`lifted`), and who took it off where known (`unheld`), which
+ * the feed's lift of it carries: answers the moment it lifted.
+ */
+const holdOffIn = (tx: KeyTxn, id: string, hold: Hold, actor: Actor | undefined) =>
+  Effect.gen(function* () {
+    const to = new Date().toISOString();
+    const before = liftedIn((yield* markerIn(tx, id, 'lifted')) ?? '[]');
+    yield* marked(tx, id, 'hold', 'hold', null, {
+      lifted: JSON.stringify(liftedWith(before, hold, to)),
+      ...(actor ? { unheld: JSON.stringify({ since: hold.at, actor }, null, 2) } : {}),
+    });
+    return to;
+  });
 
 /**
  * The hold `approval` put on the run lifted in `tx`, as the approval is taken back (`approvalHoldLifts`): a hold a person put, or another
@@ -215,7 +227,7 @@ export const approvalHoldOffIn = (tx: KeyTxn, id: string, approval: { step: stri
     const hold = there === undefined ? undefined : holdIn(there);
     if (hold === undefined || !approvalHoldLifts(approval, hold.gate ?? null)) return;
     if (runMarkMove(yield* marksIn(tx, id), 'lift').kind !== 'edge') return;
-    yield* holdOffIn(tx, id, hold.at, actor);
+    yield* holdOffIn(tx, id, hold, actor);
   });
 
 /** The run's hold, put and lifted as the machine allows. */
@@ -224,11 +236,11 @@ const holdMethods = ({ inside, held }: Marking) =>
     lift: (id, at, actor?: Actor) =>
       inside((tx) =>
         Effect.gen(function* () {
-          if (runMarkMove(yield* marksIn(tx, id), 'lift').kind !== 'edge') return false;
+          if (runMarkMove(yield* marksIn(tx, id), 'lift').kind !== 'edge') return null as string | null;
           const there = yield* markerIn(tx, id, 'hold');
-          if (there === undefined || holdIn(there).at !== at) return false;
-          yield* holdOffIn(tx, id, at, actor);
-          return true;
+          const hold = there === undefined ? undefined : holdIn(there);
+          if (hold === undefined || hold.at !== at) return null;
+          return yield* holdOffIn(tx, id, hold, actor);
         }),
       ),
     put: (id, until, said) => inside((tx) => holdPutIn(tx, id, { ...said, until })),

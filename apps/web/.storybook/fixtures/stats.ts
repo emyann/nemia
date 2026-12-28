@@ -43,6 +43,7 @@ const worked = (minutes: number) => {
       personMs: 12 * MINUTE,
       slotMs: 5 * MINUTE,
       runsMs: 40 * MINUTE,
+      cardsMs: 0,
       restMs: 3 * MINUTE,
     },
   } satisfies Pick<StatsOverview['range'], 'timePerRun' | 'clock'>;

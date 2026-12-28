@@ -62,6 +62,7 @@ const answered = () =>
         personMs: 2 * M + 40 * S,
         slotMs: 50 * S,
         runsMs: 0,
+        cardsMs: 0,
         restMs: 40 * S,
       },
       stepCosts: [
@@ -194,6 +195,7 @@ describe('clockBreakdown, costBreakdown, tokensBreakdown: each breakdown adds up
       personMs: 18 * S,
       slotMs: 6 * S,
       runsMs: 0,
+      cardsMs: 0,
       restMs: 3 * M + 15 * S,
     };
     const rows = clockBreakdown(clock, '49m', 'from 13:11').rows.map((row) => minutesOf(row.said));
@@ -203,10 +205,31 @@ describe('clockBreakdown, costBreakdown, tokensBreakdown: each breakdown adds up
       53,
     );
   });
+  test('a wait on a card has a row of its own before the rest, where there was one', () => {
+    const clock = {
+      wallMs: 50 * M,
+      sessionsMs: 10 * M,
+      checksMs: 0,
+      personMs: 0,
+      slotMs: 0,
+      runsMs: 5 * M,
+      cardsMs: 30 * M,
+      restMs: 5 * M,
+    };
+    const rows = clockBreakdown(clock, '10m', 'from 13:11').rows.slice(-3);
+    assert.deepEqual(
+      rows.map((row) => [row.what, row.said]),
+      [
+        ['Waiting on other runs', '5m'],
+        ['Waiting on a card', '30m'],
+        [CLOCK_REST, '5m'],
+      ],
+    );
+  });
   test('a part of nothing says so, a step nothing was measured of says so, and the headline and the note are plain', async () => {
     const run = await decoded();
     const clock = clockBreakdown(
-      { wallMs: 6 * M, sessionsMs: 6 * M - 20 * S, checksMs: 0, personMs: 20 * S, slotMs: 0, runsMs: 0, restMs: 0 },
+      { wallMs: 6 * M, sessionsMs: 6 * M - 20 * S, checksMs: 0, personMs: 20 * S, slotMs: 0, runsMs: 0, cardsMs: 0, restMs: 0 },
       '5m',
       'from Tue 13:32',
     );
@@ -223,7 +246,7 @@ describe('clockBreakdown, costBreakdown, tokensBreakdown: each breakdown adds up
     assert.equal(clock.head, '5m', 'the head is verbatim the words the tile or the cell shows, never a figure of its own');
     assert.equal(clock.foot, 'Wall time 6m, from Tue 13:32.', 'the rows add up to the foot, which the head is a part of');
     const long = clockBreakdown(
-      { wallMs: 90 * M, sessionsMs: 65 * M, checksMs: 0, personMs: 25 * M, slotMs: 0, runsMs: 0, restMs: 0 },
+      { wallMs: 90 * M, sessionsMs: 65 * M, checksMs: 0, personMs: 25 * M, slotMs: 0, runsMs: 0, cardsMs: 0, restMs: 0 },
       '1h 05m',
       'on average',
     );

@@ -14,7 +14,16 @@ import { detail, runList, runObject } from './run.fixture.ts';
 import { apiAnswers } from './network.ts';
 
 /** Where a finished run's wall time went, as the api answers it: six parts that add up to its `wallMs`. */
-const CLOCK = { wallMs: 1_660_000, sessionsMs: 1_200_000, checksMs: 300_000, personMs: 100_000, slotMs: 60_000, runsMs: 0, restMs: 0 };
+const CLOCK = {
+  wallMs: 1_660_000,
+  sessionsMs: 1_200_000,
+  checksMs: 300_000,
+  personMs: 100_000,
+  slotMs: 60_000,
+  runsMs: 0,
+  cardsMs: 0,
+  restMs: 0,
+};
 
 /** A finished run as the list asked `status.state=finished` carries it: its object, with its finish, its outcome and its clock. */
 const finishedRun = (id: string, outcome: 'succeeded' | 'undecided' = 'succeeded') =>

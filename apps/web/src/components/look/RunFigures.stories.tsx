@@ -49,6 +49,7 @@ const TIMED = {
     personMs: 18_000,
     slotMs: 6_000,
     runsMs: 4_800_000,
+    cardsMs: 0,
     restMs: 195_000,
   },
 };

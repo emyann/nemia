@@ -519,10 +519,12 @@ const liftHold = Effect.fnUntraced(function* (e: Engine, run: Run, parents: Pare
   const parentOf = yield* waitsRead(run, parents).pipe(over(e));
   const releasedBy = (key: string) => parentOf(key).standing.kind === 'released';
   const names = { runs: held.until.map(releasedBy), cards: (held.cards ?? []).map((card) => releasedBy(cardKey(card))) };
-  if (!holdLifts(names) || !(yield* (yield* WaitPoint).lift(holdWait(run), { at: held.at }))) return nothing;
+  if (!holdLifts(names)) return nothing;
+  const to = yield* (yield* WaitPoint).lift(holdWait(run), { at: held.at });
+  if (to === null) return nothing;
   const { at } = held;
   const until = [...held.until, ...(held.cards ?? []).map((card) => `card ${card}`)];
-  dropHold(run);
+  dropHold(run, to);
   return {
     notes: [
       `the hold is lifted: ${until.length > 1 ? `${until.slice(0, -1).join(', ')} and ${until.at(-1)} have` : `${until[0]} has`} succeeded or been released`,

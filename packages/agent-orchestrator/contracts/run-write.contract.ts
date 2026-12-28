@@ -20,8 +20,11 @@ import { type Implementation, spec } from '@emyann/tsverify';
 /** A person's marks on a run: a label, a prune, an assignee put, an assignee ended. */
 const PERSON_MARKS = ['labels', 'pruned', 'assignee', 'unassigned'] as const;
 
-/** The markers that move how a run goes or ends: a cancellation, a hold put or lifted, a refresh asked, its waiters released. */
-const RUN_COURSE_MARKS = ['cancelled', 'hold', 'unheld', 'refresh', 'released'] as const;
+/**
+ * The markers that move how a run goes or ends: a cancellation, a hold put or lifted, who lifted it and the holds lifted, a refresh asked,
+ * its waiters released.
+ */
+const RUN_COURSE_MARKS = ['cancelled', 'hold', 'unheld', 'lifted', 'refresh', 'released'] as const;
 
 /**
  * The part of a run one write changes: its record, one of its asks, a word said before a step was filed, the claim a node holds on a run it

@@ -65,6 +65,7 @@ const runOn = (day: string, id: string, workedMs: number, waitedMs = 0) =>
       personMs: waitedMs,
       slotMs: 0,
       runsMs: 0,
+      cardsMs: 0,
       restMs: 0,
     },
   }) satisfies RunFact;

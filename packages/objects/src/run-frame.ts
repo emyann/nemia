@@ -9,16 +9,19 @@ import { Spent } from './run-step.ts';
 
 /**
  * Where a run's wall time went, in ms (`RunClock`): its sessions, its checks, a person's turn, waiting for a run slot, waiting on other
- * runs, and the rest, the six adding up to `wallMs`, measured to the instant the run's own `wallMs` is.
+ * runs, held until a card is done, and the rest, the seven adding up to `wallMs`, measured to the instant the run's own `wallMs` is.
  */
 export const RunClock = Schema.Struct({
-  wallMs: Schema.Finite.annotate({ description: "The run's wall time in milliseconds, the sum of the six below." }),
+  wallMs: Schema.Finite.annotate({ description: "The run's wall time in milliseconds, the sum of the seven below." }),
   sessionsMs: Schema.Finite.annotate({ description: 'The milliseconds its sessions were at work.' }),
   checksMs: Schema.Finite.annotate({ description: 'The milliseconds its checks ran or waited on their conditions while no session ran.' }),
-  personMs: Schema.Finite.annotate({ description: "The milliseconds it waited on a person's turn." }),
+  personMs: Schema.Finite.annotate({ description: "The milliseconds it waited on a person's turn, or was held until a person lifts it." }),
   slotMs: Schema.Finite.annotate({ description: 'The milliseconds it waited for a run slot.' }),
-  runsMs: Schema.Finite.annotate({ description: 'The milliseconds it waited on other runs before it started.' }),
-  restMs: Schema.Finite.annotate({ description: 'The rest of its wall time, none of the five above.' }),
+  runsMs: Schema.Finite.annotate({
+    description: 'The milliseconds it waited on other runs: those it was started after, and those a hold on it named.',
+  }),
+  cardsMs: Schema.Finite.annotate({ description: 'The milliseconds it was held until a card is done, on a hold that named no run.' }),
+  restMs: Schema.Finite.annotate({ description: 'The rest of its wall time, none of the six above.' }),
 }).annotate({ identifier: 'RunClock' });
 export type RunClock = typeof RunClock.Type;
 

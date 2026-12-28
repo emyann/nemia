@@ -132,6 +132,24 @@ export type ApprovalHoldPut = Omit<Hold, 'at' | 'by'> & Required<Pick<Hold, 'gat
 export type Unheld = { since: string; actor: Actor };
 
 /**
+ * A hold that stood on a run and was lifted, by the tick, by hand or with the approval that put it: from when to when it stood, and what
+ * it waited on, the runs (`until`) and the cards; neither, for one a person alone lifts. Each is written as its hold lifts, in the order
+ * they stood, and a hold that says no moment it was put leaves none.
+ */
+export type LiftedHold = { from: string; to: string; until: readonly string[]; cards?: readonly string[] };
+
+/**
+ * The holds lifted off a run once one more is. Pure.
+ * @param before The holds lifted before it, in the order they stood.
+ * @param hold The hold being lifted.
+ * @param to The moment it lifts, an ISO instant.
+ */
+export const liftedWith = (before: readonly LiftedHold[], { at, until, cards }: Pick<Hold, 'at' | 'until' | 'cards'>, to: string) =>
+  at === ''
+    ? [...before]
+    : [...before, { from: at, to, until: [...until], ...(cards?.length ? { cards: [...cards] } : {}) } satisfies LiftedHold as LiftedHold];
+
+/**
  * A person's release of a run's waiters (`nemia release <run>`), as its file says it: when it was written (`at`) and the caller who
  * wrote it (`actor`), absent on one made in-process. Written once and never taken back: waiters that started cannot be un-started.
  */
@@ -1048,10 +1066,11 @@ export type RunStore = {
   };
   readonly holds: {
     /**
-     * Lift the hold put at `at`, and only while it still stands: false when it is gone or a hold was put since. Given who lifts it
-     * (`actor`), kept beside the run as its `unheld` first, so the pass that reads the hold gone reads who took it.
+     * Lift the hold put at `at`, and only while it still stands: answers the moment it lifted, null when it is gone or a hold was put
+     * since. From when to when it stood is kept beside the run (`Run.lifted`) in the same write, and given who lifts it (`actor`), its
+     * `unheld` too, so the pass that reads the hold gone reads who took it.
      */
-    readonly lift: (id: string, at: string, actor?: Actor) => boolean;
+    readonly lift: (id: string, at: string, actor?: Actor) => string | null;
     /**
      * Hold the run until the runs `until` land, with a person's `why` and who they are (`by`) when given: the hold written, or null when
      * one already stands, which is kept.

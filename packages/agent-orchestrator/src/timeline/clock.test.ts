@@ -1,5 +1,5 @@
 /**
- * A run's clock (`clockOf`): its wall time in six parts that add up to it, each instant in the first part that covers it. Pure: a
+ * A run's clock (`clockOf`): its wall time in seven parts that add up to it, each instant in the first part that covers it. Pure: a
  * hand-built record, the views of its tasks and their filing times, and each part pinned to the value worked out by hand, since parts made
  * by subtraction add up whatever they hold. One table, each edge case a row; a whole run's clock is read in `test/measured-run.test.ts`.
  */
@@ -71,11 +71,11 @@ const FILED = new Map([
   ['b', at(11, 40)],
 ]);
 
-/** The plan approved at 11:30, held until 11:40, and `build` filed then: its record, and the view of its task. */
+/** The plan approved at 11:30, the run held for another until 11:40, and `build` filed then: its record, and the view of its task. */
 const approved = (build: TaskClock) => ({
   run: run({
     approvals: [{ step: 'plan', try: 1, at: at(11, 30) }],
-    hold: { until: ['r-9'], at: at(11, 30) },
+    lifted: [{ from: at(11, 30), to: at(11, 40), until: ['r-9'] }],
     steps: { plan: { taskId: 'p', check: { taskId: 'pc' } }, side: { taskId: 's' }, build: { taskId: 'b' } },
   }),
   views: new Map([...VIEWS, ['b', build]]),
@@ -86,10 +86,10 @@ const unfiled = () => run({ slotHeldAt: undefined, steps: { plan: { taskId: null
 
 const UNTIL = Date.parse(at(12));
 
-/** The six parts of a clock, added up. */
-const partsOf = (c: RunClock) => c.sessionsMs + c.checksMs + c.personMs + c.slotMs + c.runsMs + c.restMs;
+/** The seven parts of a clock, added up. */
+const partsOf = (c: RunClock) => c.sessionsMs + c.checksMs + c.personMs + c.slotMs + c.runsMs + c.cardsMs + c.restMs;
 
-describe("`clockOf` and `waitingSinceOf`: a run's wall in six parts that add up to it, each instant in the first part that covers it, and when its present wait on a person began", () => {
+describe("`clockOf` and `waitingSinceOf`: a run's wall in seven parts that add up to it, each instant in the first part that covers it, and when its present wait on a person began", () => {
   test("a clock's parts add up to its wall, each instant in the first part that covers it, on a run with a gate, a queue, a hold and a wait on a run", () => {
     const { run: r, views } = approved(ran(at(11, 42), null));
     const clock = clockOf(r, filedViews(views, FILED), STEPS, [], UNTIL);
@@ -99,8 +99,9 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in six parts that add up 
       checksMs: 4 * MIN,
       personMs: 25 * MIN,
       slotMs: 15 * MIN,
-      runsMs: 10 * MIN,
-      restMs: 10 * MIN,
+      runsMs: 20 * MIN,
+      cardsMs: 0,
+      restMs: 0,
     });
     assert.equal(partsOf(clock), clock.wallMs);
     const summed = (18 + 20 + 18 + 4 + 45 + 10 + 2 + 1 + 30 + 2) * MIN;
@@ -115,6 +116,7 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in six parts that add up 
       personMs: 55 * MIN,
       slotMs: 13 * MIN,
       runsMs: 10 * MIN,
+      cardsMs: 0,
       restMs: 0,
     });
     const nobody = clockOf(run(), filedViews(VIEWS, FILED), STEPS, [], UNTIL);
@@ -132,12 +134,13 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in six parts that add up 
       checksMs: 4 * MIN,
       personMs: 25 * MIN,
       slotMs: 33 * MIN,
-      runsMs: 10 * MIN,
-      restMs: 10 * MIN,
+      runsMs: 20 * MIN,
+      cardsMs: 0,
+      restMs: 0,
     });
     const unfiled = clockOf(r, filedViews(views, new Map([...FILED].filter(([id]) => id !== 'b'))), STEPS, [], UNTIL);
     assert.equal(unfiled.slotMs, 13 * MIN);
-    assert.equal(unfiled.restMs, 30 * MIN);
+    assert.equal(unfiled.restMs, 20 * MIN);
   });
   test('a step held at its gate before it is filed waits on a person from the end of the steps it comes after', () => {
     const clock = clockOf(run(), filedViews(VIEWS, FILED), STEPS, ['build'], UNTIL);
@@ -184,6 +187,7 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in six parts that add up 
       personMs: 25 * MIN,
       slotMs: 0,
       runsMs: 0,
+      cardsMs: 0,
       restMs: 20 * MIN,
     });
   });
@@ -223,6 +227,7 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in six parts that add up 
       personMs: 0,
       slotMs: 0,
       runsMs: 0,
+      cardsMs: 0,
       restMs: 0,
     });
     const decided = clockOf(shipped, filedViews(new Map([...views, ['sc', ran(at(11, 5), at(11, 5))]]), filed), SHIP, [], UNTIL);
@@ -233,6 +238,7 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in six parts that add up 
       personMs: 0,
       slotMs: 0,
       runsMs: 0,
+      cardsMs: 0,
       restMs: 55 * MIN,
     });
     const actor = { kind: 'user' as const, user: 'owner' };
@@ -316,6 +322,7 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in six parts that add up 
       personMs: 0,
       slotMs: 0,
       runsMs: 0,
+      cardsMs: 0,
       restMs: 0,
     });
   });
@@ -522,6 +529,64 @@ describe("`clockReadingOf` on a wait node: its wait on its conditions is the che
       assert.equal(workedMs(clock), minutes * MIN);
       assert.equal(clock.wallMs, minutes * MIN);
       assert.equal(atWork(landing, views, checkWaitsOf(landing, views, LANDING, []).checks).ms, workedMs(clock));
+    });
+});
+
+describe('the time a run was held is the part of its clock that what the hold waited on names, while it stands and once it is lifted', () => {
+  const approvals = [{ step: 'plan', try: 1, at: at(11, 55) }];
+  const span = { from: at(11, 20), to: at(11, 50) };
+  const nothing = { plan: { taskId: null }, side: { taskId: null }, build: { taskId: null } };
+  type Says = [person: number, slot: number, runs: number, cards: number, rest: number, growing: string];
+  const rows: { name: string; of: Partial<RepositoryRun>; says: Says }[] = [
+    {
+      name: "held for a run while its step was at its gate: the hold is the run's, the rest of the gate the person's",
+      of: { approvals, lifted: [{ ...span, until: ['r-9'] }] },
+      says: [20, 13, 40, 0, 5, 'restMs'],
+    },
+    {
+      name: 'held for a run and a card: a wait on the run',
+      of: { approvals, lifted: [{ ...span, until: ['r-9'], cards: ['c-1'] }] },
+      says: [20, 13, 40, 0, 5, 'restMs'],
+    },
+    { name: 'held for a card', of: { approvals, lifted: [{ ...span, until: [], cards: ['c-1'] }] }, says: [20, 13, 10, 30, 5, 'restMs'] },
+    { name: 'held until a person lifts it', of: { lifted: [{ ...span, until: [] }] }, says: [30, 18, 10, 0, 20, 'restMs'] },
+    {
+      name: 'held twice, each hold for what it waited on',
+      of: {
+        lifted: [
+          { from: at(11, 10), to: at(11, 20), until: ['r-9'] },
+          { ...span, until: [], cards: ['c-1'] },
+        ],
+      },
+      says: [0, 18, 20, 30, 10, 'restMs'],
+    },
+    { name: 'held for a run still', of: { hold: { at: at(11, 20), until: ['r-9'] } }, says: [0, 18, 50, 0, 10, 'runsMs'] },
+    { name: 'held for a card still', of: { hold: { at: at(11, 20), until: [], cards: ['c-1'] } }, says: [0, 18, 10, 40, 10, 'cardsMs'] },
+    { name: 'held still, until a person lifts it', of: { hold: { at: at(11, 20), until: [] } }, says: [40, 18, 10, 0, 10, 'personMs'] },
+    {
+      name: 'held for a run before it started, with its slot not taken',
+      of: { steps: nothing, hold: { at: at(10, 30), until: ['r-9'] } },
+      says: [0, 20, 100, 0, 0, 'runsMs'],
+    },
+    {
+      name: 'cancelled while held: the hold ends at the cancellation',
+      of: { cancelledAt: at(11, 40), hold: { at: at(11, 20), until: ['r-9'] } },
+      says: [0, 18, 30, 0, 30, 'restMs'],
+    },
+    {
+      name: 'held by a hold that says no moment: dated by none',
+      of: { hold: { at: '', until: ['r-9'] } },
+      says: [0, 18, 10, 0, 50, 'restMs'],
+    },
+  ];
+  for (const { name, of, says } of rows)
+    test(name, () => {
+      const [r, views] = [run(of), filedViews(of.steps === undefined ? VIEWS : new Map(), FILED)];
+      const { clock, growing } = clockReadingOf(r, views, STEPS, [], UNTIL);
+      assert.deepEqual([...[clock.personMs, clock.slotMs, clock.runsMs, clock.cardsMs, clock.restMs].map((ms) => ms / MIN), growing], says);
+      assert.equal(partsOf(clock), clock.wallMs);
+      const later = UNTIL + 7 * MIN;
+      assert.deepEqual(clockNow(clock, growing, UNTIL, later), clockOf(r, views, STEPS, [], later));
     });
 });
 

@@ -1,7 +1,8 @@
 /**
  * The ways out Nemia offers of a run that waits on another which never succeeds without a person (agent-orchestrator,
  * src/waited-ways/waited-ways.ts, `waitedWays`), the recommended one first. The run waited on failed, was called off or is not in the store
- * (`waitStanding`), and the run that waits follows it (`--after`) or is held until it succeeds (`nemia hold --until`).
+ * (`waitStanding`), and the run that waits follows it (`--after`), is held until it succeeds (`nemia hold --until`), or joins it as a part
+ * its split started, which is no hold.
  *
  * Whether the run waited on takes another try is read off the refusal `nemia retry` asks (`retryRefusal`), step by step: a failed run whose
  * files are gone takes none, and neither does one no step of which a plain try would go on from.
@@ -21,7 +22,7 @@ export type DeadWait = {
 /**
  * One way out, which src/waited-ways/waited-ways.ts writes as a remedy: try the run waited on again (`retry`), let what waits on it go on
  * (`release`), lift the hold (`lift`), call off the run that waits (`cancel`); `restart` is no command but what to do in words, starting
- * the work again without the run that is not there.
+ * the work again, since the run that is not there never comes.
  */
 export type WaitedWay = 'retry' | 'release' | 'lift' | 'cancel' | 'restart';
 

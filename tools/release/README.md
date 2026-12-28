@@ -1,8 +1,9 @@
 # tools/release — Nemia's releases, as a pull request a workflow keeps open
 
 The repository's own tool, never shipped. `release.ts` imports nothing installed; it reaches git and GitHub through `git` and `gh`,
-each call bounded at two minutes, in the repository at its working directory. Two workflows drive it: `.github/workflows/release.yml`
-(push to main, and `gh workflow run release.yml`) and `.github/workflows/release-label.yml` (the `release-label` check). Its code and
+each call bounded at two minutes, in the repository at its working directory. Three workflows drive it: `.github/workflows/release.yml`
+(push to main, and `gh workflow run release.yml`), `.github/workflows/release-ci.yml` (the end of `ci` on a push to main) and
+`.github/workflows/release-label.yml` (the `release-label` check). Its code and
 `tools/guards/test/release*.test.ts` hold it. Beside it, `archive.ts` builds a release's archive for one platform and `install.sh`
 installs one on a machine (*The assets*), held by `tools/guards/test/install.test.ts`.
 
@@ -11,6 +12,7 @@ node tools/release/release.ts check    # the release-label check
 node tools/release/release.ts labels   # the five labels in the repository
 node tools/release/release.ts tag      # the release of the version main names
 node tools/release/release.ts pr       # the release pull request, as main is
+node tools/release/release.ts dispatch # the checks its head still lacks
 ```
 
 Exit codes: 0 done (or nothing to do), 1 refused or failed, the line saying what to do next, 2 a verb it does not have.
@@ -57,7 +59,9 @@ at the same place as a checkout, and `tools/guards/test/release.test.ts` holds t
   for each of `DISPATCHED` (`ci.yml`, and `release-label.yml` given `-f pr=<n>`), it reads the head's dispatched runs
   (`actions/workflows/<file>/runs?head_sha=<head>&event=workflow_dispatch`) and runs `gh workflow run <file> --ref release` where
   none is pending or green: a missing, failed or cancelled one is dispatched again, so a rerun with nothing changed dispatches
-  nothing and `gh workflow run release.yml` retries a flake. A run the workflow's token dispatches starts with no approval, but its check runs do
+  nothing and `gh workflow run release.yml` retries a flake. `ci.yml` alone waits: while main's own push run of the commit under the
+  head is open it is left to `dispatch`, since the release's `ci` stands on that run where it ends green, and then runs only the guards
+  (`tools/guards/stand.ts`); where main's is red, it runs every job. A run the workflow's token dispatches starts with no approval, but its check runs do
   not count on the pull request: a check suite a `workflow_dispatch` creates is linked to no pull request, so the pull request's
   rollup never reads them. So each dispatched run also posts its result as a commit status of the same name, `ci` and
   `release-label`, on the head (`POST repos/{owner}/{repo}/statuses/{sha}`, `pending` as its job starts and `success` or
@@ -65,8 +69,10 @@ at the same place as a checkout, and `tools/guards/test/release.test.ts` holds t
   request, and one posted with the run's token is set by GitHub Actions, the app main's protection pins, so these are what it
   counts. On a push or a pull request no status is posted: there the check run counts. The `pull_request` runs the
   token's push creates wait for approval and are left alone. The label goes on before the dispatch, so the dispatched check reads
-  it. A rebuild pushes a new head and dispatches both on it. With nothing to release it
+  it. A rebuild pushes a new head, on which both are dispatched again. With nothing to release it
   closes the open release pull request. GitHub refuses the workflow's token a pull request until the repository turns on **"Allow GitHub Actions to create and approve pull requests"**; `pr` then exits 1 naming it.
+- **`dispatch`** makes that dispatch alone, for the open release pull request, once main's `ci` ends (`release-ci.yml`). It does nothing
+  where no release pull request is open, or where `release` is not on main's tip: `pr` is about to rebuild it, and dispatches then.
 - **`tag`** runs where the root `package.json` on main names a version `V` with no tag `vV` on the origin, or a tag with no release
   on it: it finds the first-parent commit of main that set `V` (the release pull request's merge commit), tags it `vV`, and makes the
   GitHub release `vV` on the tag as a draft, with the notes generated since the previous release. Nothing is published to npm; the
@@ -145,5 +151,5 @@ before it to the new release's pins (`nemia doctor carry`); it never runs the in
 ## The settings it needs
 
 The owner's, named here and set by hand: "Allow GitHub Actions to create and approve pull requests" (Settings → Actions → General →
-Workflow permissions), and `ci` and `release-label` among main's required checks (both are). The `pr` job is granted `actions: write`
-for the dispatch.
+Workflow permissions), and `ci` and `release-label` among main's required checks (both are). The `pr` job and
+`release-ci.yml`'s are granted `actions: write` for the dispatch.

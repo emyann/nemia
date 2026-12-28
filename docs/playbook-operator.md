@@ -298,7 +298,10 @@ rm "$S"/node_modules; git worktree remove "$S"
      The workflow rebuilds it when main moves. After relabelling a merged pull request, run `gh workflow run release.yml` to rebuild
      it.
   3. Nothing to approve: the workflow dispatches `ci` and `release-label` on the release pull request's head, and those runs start
-     with no approval. Their check runs do not count on the pull request, since a dispatched check suite is linked to none, so each
+     with no approval. `ci` appears only once main's own `ci` has ended (`release-ci.yml` dispatches it then): where main's was green it
+     stands on it and runs the guards alone, in minutes, and otherwise it runs every job. So before you merge, check that main has no
+     red run left unfixed: a later green merge that did not reach the break does not show it. `gh workflow run ci.yml --ref main` runs
+     every job. Their check runs do not count on the pull request, since a dispatched check suite is linked to none, so each
      run also posts its result as a commit status, `ci` and `release-label`, on the head: a status belongs to the commit, and is what
      main's protection counts there. Leave the runs that wait for approval alone: the workflow's own token
      pushed `release`, so its pull_request runs wait, and they are not needed. A rebuild after main moves dispatches both again on the

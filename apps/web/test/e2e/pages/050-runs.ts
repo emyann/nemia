@@ -135,7 +135,7 @@ async function threeParts(page: Page, open: OpenRuns, finished: FinishedPage) {
     throw new Refused(`its three sections, what waits on you first, each headed by its count — ${heads.join(', ')}`);
   for (const [name, count, tone] of [
     ['waiting', open.counts.waiting, 'yours'],
-    ['in-flight', open.counts.inFlight, 'alive'],
+    ['in-flight', open.counts.inFlight, 'rest'],
     ['finished', open.counts.finished, 'rest'],
   ] as const) {
     const chip = section(page, name).locator('[data-count-chip]');

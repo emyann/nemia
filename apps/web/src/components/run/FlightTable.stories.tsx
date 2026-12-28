@@ -3,7 +3,10 @@ import { expect, waitFor } from 'storybook/test';
 import { judged, runViewOf, type UnjudgedRun } from '@/lib/api/judged';
 import { openOf } from '@/lib/api/runs';
 import { ENDED } from '@/lib/words';
+import type { Run as RunObject } from 'objects';
 import { CARD_RUNS, inFlightList, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
+import { heldAt } from '../../../.storybook/fixtures/inUse';
+import { waitingRun } from '../../../.storybook/fixtures/waits';
 import { rowOpens, standing } from '../../../.storybook/play';
 import { FlightTable } from './FlightTable';
 
@@ -81,12 +84,12 @@ export const InFlight: Story = {
 /** What the api says of a step whose pull request's checks run: a sentence that ends on an address longer than the note's column. */
 const CI_WAIT = '`ci` at 749dcf915183 is still queued: https://github.com/emyann/nemia/actions/runs/51340245618/job/158616247222';
 
-/** A run whose wait ends on a long address: the address breaks inside its column and never runs over the graph beside it. */
+/** A run whose step at work says a long address: the address breaks inside its column and never runs over the graph beside it. */
 export const LongAddress: Story = {
   args: {
     runs: AMONG.filter((run) => run.id === TARGET_RUNS.lgll.metadata.name).map((run) => ({
       ...run,
-      steps: run.steps.map((step) => (step.name === 'land' ? { ...step, now: CI_WAIT } : step)),
+      steps: run.steps.map((step) => (step.name === 'land' ? { ...step, reason: 'Running' as const, now: CI_WAIT } : step)),
     })),
   },
   play: async ({ canvasElement }) => {
@@ -220,3 +223,60 @@ export const Phone: Story = {
     await whyOnOneLine(canvasElement);
   },
 };
+
+/** A run whose session is at work and says the memory it holds. */
+const HOLDS = {
+  ...TARGET_RUNS['1sw7'],
+  status: {
+    ...TARGET_RUNS['1sw7'].status,
+    steps: TARGET_RUNS['1sw7'].status.steps.map((step) => (step.name === 'implement' ? { ...step, inUse: heldAt('within').inUse } : step)),
+  },
+} satisfies RunObject;
+
+/** A run whose check waits on a condition, under an id of its own. */
+const WAITS = {
+  ...waitingRun('running'),
+  metadata: { ...waitingRun('running').metadata, name: 'api-the-basket-keeps-its-items-w8ts' },
+} satisfies RunObject;
+
+/** The three stands of a step that runs, each with its tone and the memory its row says, null where nothing of it runs here. */
+const STANDS = [
+  { run: HOLDS, tone: 'alive', memory: '3.1Gi' },
+  { run: TARGET_RUNS.lgll, tone: 'alive', memory: '894Mi' },
+  { run: WAITS, tone: 'waits', memory: null },
+] as const;
+
+/**
+ * Three rows in a column `width` across: a session at work and a check's command at work, both violet beside the memory they hold, and a
+ * check that waits on a condition, neither violet nor holding any.
+ * @param width How wide their column is, in pixels.
+ */
+const stands = (width: number) =>
+  ({
+    args: {
+      runs: STANDS.map(({ run }) => ({ ...runViewOf(run), wallMs: 0, finishedAt: null, clock: null, stepCosts: null, waitingSince: null })),
+    },
+    render: (args) => (
+      <div style={{ width }}>
+        <FlightTable {...args} />
+      </div>
+    ),
+    play: async ({ canvasElement }) => {
+      for (const { run, tone, memory } of STANDS) {
+        const row = rowOf(canvasElement, run.metadata.name);
+        await expect(row.querySelector('[data-now]')?.getAttribute('data-now'), run.metadata.name).toBe(tone);
+        await expect(row.querySelector('[data-memory]')?.textContent?.trim() ?? null, 'violet and a memory figure go together').toBe(
+          memory,
+        );
+        await expect(row.querySelectorAll('[data-step-pulse]').length, 'only what runs is ringed').toBe(memory === null ? 0 : 1);
+        await expect(row.scrollWidth <= row.clientWidth + 1, 'the row does not scroll sideways').toBe(true);
+      }
+      await expect(rowOf(canvasElement, WAITS.metadata.name), 'the row names the condition').toHaveTextContent('tests');
+    },
+  }) satisfies Story;
+
+/** A session, a check's command and a wait on a condition, in a wide table. */
+export const Stands: Story = stands(1100);
+
+/** The same three on a phone held upright: the rows stack. */
+export const StandsPhone: Story = stands(360);

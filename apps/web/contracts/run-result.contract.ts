@@ -2,18 +2,18 @@
  * What the run page's result box draws beside the ask (`resultOf`, src/lib/runResult.ts). A run's result is what the graph's final
  * steps gave — those nothing comes after — read from the graph and never from a step's name. Until every final step the run will run has
  * given, the box says where the run stands instead, linked to the step that says it: one waiting on a person first, since it asks
- * something of them; then one that failed, and why; then one at work; then one filed and queued for room on the machine (memory, a
- * slot), which is not at work; then one the store's pause parked between two tool calls, which is neither at work nor still to come;
- * and else the first step still to come.
+ * something of them; then one that failed, and why; then one at work; then one whose check waits on a condition
+ * another writes, and then one filed and queued for room on the machine (memory, a slot), neither of which is at work; then one the
+ * store's pause parked between two tool calls, which is neither at work nor still to come; and else the first step still to come.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
  * Where a step stands, as the box reads it (the board's table of step states says it for each `StepState`, src/lib/status.ts): done,
- * waiting on a person, failed, at work, queued for room on the machine, parked by the store's pause, still to come, or never to run on
- * this run (a branch a route did not take).
+ * waiting on a person, failed, at work, its check waiting on a condition, queued for room on the machine, parked by the store's pause,
+ * still to come, or never to run on this run (a branch a route did not take).
  */
-export type Stands = 'done' | 'yours' | 'failed' | 'working' | 'queued' | 'paused' | 'toCome' | 'skipped';
+export type Stands = 'done' | 'yours' | 'failed' | 'working' | 'awaiting' | 'queued' | 'paused' | 'toCome' | 'skipped';
 
 /**
  * A step of the run, in the run's order: its name, whether it is final (no step comes after it on the graph), where it stands, and
@@ -66,34 +66,47 @@ const resultOfSpec = spec<(steps: readonly ResultStep[]) => RunResult>({
       condition: ({ input: [steps], output }) =>
         output.kind !== 'stands' || some(steps, 'yours') || some(steps, 'failed') || !some(steps, 'working') || output.why === 'working',
     },
-    thenWhatIsQueued: {
-      description: 'Where none waits, none failed and none is at work, and one is queued for room, the box says it is queued',
+    thenWhatAwaitsACondition: {
+      description: 'Where none waits on a person, none failed and none is at work, and one awaits a condition, the box says it does',
       condition: ({ input: [steps], output }) =>
         output.kind !== 'stands' ||
         some(steps, 'yours') ||
         some(steps, 'failed') ||
         some(steps, 'working') ||
+        !some(steps, 'awaiting') ||
+        output.why === 'awaiting',
+    },
+    thenWhatIsQueued: {
+      description: 'Where none waits, none failed, none is at work or awaits a condition, and one is queued, the box says it is queued',
+      condition: ({ input: [steps], output }) =>
+        output.kind !== 'stands' ||
+        some(steps, 'yours') ||
+        some(steps, 'failed') ||
+        some(steps, 'working') ||
+        some(steps, 'awaiting') ||
         !some(steps, 'queued') ||
         output.why === 'queued',
     },
     thenWhatIsPaused: {
-      description: 'Where none waits, none failed, none is at work and none is queued, and the pause parked one, the box says it is paused',
+      description: 'Where none waits, failed, is at work, awaits a condition or is queued, and one is parked, the box says it is paused',
       condition: ({ input: [steps], output }) =>
         output.kind !== 'stands' ||
         some(steps, 'yours') ||
         some(steps, 'failed') ||
         some(steps, 'working') ||
+        some(steps, 'awaiting') ||
         some(steps, 'queued') ||
         !some(steps, 'paused') ||
         output.why === 'paused',
     },
     elseWhatIsToCome: {
-      description: 'Where none waits, none failed, none is at work, queued or paused, the box says what is still to come',
+      description: 'Where none waits, failed, is at work, awaits a condition, is queued or paused, the box says what is still to come',
       condition: ({ input: [steps], output }) =>
         output.kind !== 'stands' ||
         some(steps, 'yours') ||
         some(steps, 'failed') ||
         some(steps, 'working') ||
+        some(steps, 'awaiting') ||
         some(steps, 'queued') ||
         some(steps, 'paused') ||
         output.why === 'toCome',

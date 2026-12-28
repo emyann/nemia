@@ -26,6 +26,7 @@ import type { StepCodes } from '../src/lib/status.ts';
 import { container, edged, meaningOf } from '../src/lib/meaning.ts';
 import { HELD_TO_COME, PAUSED, PERSON, stateWordsOf } from '../src/lib/words.ts';
 import { isLive, movingInto } from '../src/lib/canvas.ts';
+import { stepMark } from '../src/lib/stepMark.ts';
 
 /** A step's phase, by the reason it stands in, as the orchestrator gives that reason (`PHASE_OF`). */
 const PHASE: Record<StepReason, StepPhase> = {
@@ -54,7 +55,8 @@ const PHASE: Record<StepReason, StepPhase> = {
   Sent: 'succeeded',
 };
 
-/** The readings of a qualified reason, by what qualifies it: a wait by what it waits on, a question by where it is asked. */
+/** The readings of a qualified reason, by what qualifies it: a wait by what it waits on, a question by where it is asked, a
+ * step under its checks by what they are on. */
 const QUALIFIED = {
   'Waiting on run': { reason: 'Waiting', on: 'run', via: null },
   'Waiting on limit': { reason: 'Waiting', on: 'limit', via: null },
@@ -62,10 +64,14 @@ const QUALIFIED = {
   'Waiting on hold': { reason: 'Waiting', on: 'hold', via: null },
   'AwaitingAnswer via session': { reason: 'AwaitingAnswer', on: null, via: 'session' },
   'AwaitingAnswer via closeout': { reason: 'AwaitingAnswer', on: null, via: 'closeout' },
+  'Checking a command': { reason: 'Checking', on: null, via: null, checking: 'command' },
+  'Checking to start': { reason: 'Checking', on: null, via: null, checking: 'start' },
+  'Checking a condition': { reason: 'Checking', on: null, via: null, checking: 'condition' },
+  'Checking, unsaid': { reason: 'Checking', on: null, via: null },
 } as const satisfies Record<string, Omit<StepCodes, 'phase'>>;
 
 /** A step's codes by name: a reason no field qualifies, or a qualified reading of one that is (`QUALIFIED`). */
-type Named = Exclude<StepReason, 'Waiting' | 'AwaitingAnswer'> | keyof typeof QUALIFIED;
+type Named = Exclude<StepReason, 'Waiting' | 'AwaitingAnswer' | 'Checking'> | keyof typeof QUALIFIED;
 
 /** The codes of the step `named` names, at the phase of its reason. */
 const codesOf = (named: Named) => {
@@ -108,22 +114,30 @@ describe('stepState: each reason the api carries, read as the state a person act
   test('a step signed off whose check the pause keeps from being filed (`Waiting` on `pause`) is waiting, never checking', () => {
     const state = stateAt('Waiting on pause');
     assert.equal(state, 'waiting');
-    assert.notEqual(state, stateAt('Checking'), 'no check of it is filed');
+    assert.notEqual(state, stateAt('Checking a command'), 'no check of it is filed');
     assert.equal(isLive(state), false, 'no session or check of it is at work');
   });
   test('a session or a check filed and waiting for room (`queuedFor`) is queued, at rest, never at work; a wait on a thing keeps its own', () => {
     const memory = { for: 'memory', needBytes: 4 * 2 ** 30, roomBytes: 2 ** 28, keptBytes: null } as const;
     const check = { task: 'check', wait: memory } as const;
-    for (const named of ['Checking', 'Running', 'Pending'] as const) {
+    for (const named of ['Checking to start', 'Running', 'Pending'] as const) {
       const state = stepState({ ...codesOf(named), queuedFor: check }, false, false);
       assert.equal(state, 'queued', named);
       assert.equal(isLive(state), false, `${named}: nothing of it is at work`);
     }
     assert.equal(PERSON.queued.rail, 'queued');
     assert.equal(meaningOf(stateDrawn.queued.hue), 'rest');
-    assert.equal(stepState({ ...codesOf('Checking'), queuedFor: null }, false, false), 'checking', 'a check admitted is checking');
     assert.equal(stepState({ ...codesOf('Waiting on limit'), queuedFor: check }, false, false), 'waiting-for-slot');
     assert.equal(stepState({ ...codesOf('CheckFailed'), queuedFor: check }, false, false), 'failed-check', 'a settled step is itself');
+  });
+  test('a step under its checks is at work only while a command of them runs here, whatever another waits for', () => {
+    const memory = { for: 'memory', needBytes: 4 * 2 ** 30, roomBytes: 2 ** 28, keptBytes: null } as const;
+    const queuedFor = { task: 'check', wait: memory } as const;
+    assert.equal(stateAt('Checking a command'), 'checking');
+    assert.equal(stepState({ ...codesOf('Checking a command'), queuedFor }, false, false), 'checking', 'beside a queued one');
+    assert.equal(stateAt('Checking to start'), 'queued');
+    assert.equal(stateAt('Checking a condition'), 'waiting-on-condition');
+    assert.equal(stateAt('Checking, unsaid'), 'queued', 'a record made before the word was served claims no work');
   });
   test("a session the store's pause parked between two tool calls (`Paused`, phase `running`) is paused, at rest, and asks nobody", () => {
     const state = stepState(plain('running', 'Paused'), false, false);
@@ -147,7 +161,7 @@ describe('stepState, satisfiesAfter, waitsOnPerson, waitsAtGate: what is work do
       'Denied',
       'AwaitingAnswer via closeout',
       'AwaitingRound',
-      'Checking',
+      'Checking a command',
       'Running',
       'Waiting on run',
       'UnreadableCloseout',
@@ -256,7 +270,7 @@ describe('stepState, satisfiesAfter, waitsOnPerson, waitsAtGate: what is work do
       ['Waiting on limit', 'waiting-for-slot'],
       ['Running', 'working'],
       ['AwaitingAnswer via session', 'asks-in-session'],
-      ['Checking', 'checking'],
+      ['Checking a command', 'checking'],
       ['CheckPassed', 'verified'],
       ['Succeeded', 'unverified'],
       ['Failed', 'failed'],
@@ -310,6 +324,21 @@ const STATE_DRAWERS = [
   'step/MachineEdge.tsx',
   'look/GraphMark.tsx',
 ];
+
+describe('the graph and the chip say one meaning of a state', () => {
+  const meant = (mark: ReturnType<typeof stepMark>) => (mark === 'alive' || mark === 'yours' || mark === 'failure' ? mark : 'rest');
+  for (const state of Object.keys(STEP_FACTS) as StepState[])
+    test(state, () => {
+      for (const waits of [false, true])
+        assert.equal(meant(stepMark(state, waits, false, false)), meaningOf(stateDrawn[state].hue), `waiting now: ${waits}`);
+    });
+  test('a check that waits on a condition is alive in neither, and moves nothing', () => {
+    const state = stateAt('Checking a condition');
+    assert.equal(stepMark(state, false, false, false), 'half');
+    assert.equal(meaningOf(stateDrawn[state].hue), 'rest');
+    assert.equal(movingInto(state), false);
+  });
+});
 
 describe("the meanings of a state's colour: one thing each, the look's meanings (meanings.test.ts), never a hand-picked hue", () => {
   test('a colour says one thing: a state that waits on a person is yours, a failure is failure and nothing else is, and no state is money', () => {

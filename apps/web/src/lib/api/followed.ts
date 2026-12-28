@@ -16,7 +16,8 @@ export const between = (from: { at: string }, to: { at: string }) => Date.parse(
 
 /**
  * `steps` as just read, each with the read its CPU rate is taken from (`inUseBefore`): the last one, or the one before it while the last
- * two stand too close to say a rate. None for a step whose session is another one than the last read's.
+ * two stand too close to say a rate. None for a step whose session is another one than the last read's, nor
+ * where the figures sum other tasks than the last read's did.
  * @param steps The steps as the api just served them.
  * @param was The same run's steps as the board last read them; none on the first read.
  */
@@ -27,7 +28,7 @@ export const followed = <S extends Pick<RunStep, 'name' | 'inUse' | 'inUseBefore
   steps.map((step) => {
     const last = was.find((one) => one.name === step.name);
     const same = last?.taskId === step.taskId && last?.attempts.latest?.startedAt === step.attempts.latest?.startedAt;
-    if (!step.inUse || !last?.inUse || !same) return step;
+    if (!step.inUse || !last?.inUse || !same || step.inUse.tasks.join() !== last.inUse.tasks.join()) return step;
     const older = last.inUseBefore;
     return { ...step, inUseBefore: older && between(older, last.inUse) < WINDOW ? older : last.inUse };
   });

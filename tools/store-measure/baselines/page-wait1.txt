@@ -1,0 +1,64 @@
+How a small answer comes to wait 24 to 34 seconds: large pictures ahead of it on one HTTP/2 connection, over a slow road. This reproduces such a wait, and
+the log of the reported minutes fits it; no trace of the visit itself was kept, so it is not proven to be that visit's cause.
+
+On 2026-12-28, about 06:00 UTC, `GET /api/nemia` took 24 to 34 s to its first byte in a browser while the daemon (v1.112.0) timed it at about 10 ms.
+Measured the same day on the live daemon, v1.113.0, with reads alone, after the factories' templates were kept in memory (`loop-factories2.json`).
+
+From the server itself, `/api/nemia` asked 20 times each way by curl at 09:56 UTC: by loopback p50 68 ms (25 to 345), through Tailscale Serve p50 50 ms (32 to
+129). By loopback, five times beside the same two pictures: 20 to 118 ms. With no slow road there is no long wait.
+
+Reproduced: Chromium, running on the server too, opened a step's page through Tailscale Serve (the HTTP/1.1 row: straight to the daemon's port), over a relay that
+holds the road to a rate and a 105 ms round trip; the row with no limit has no added delay either. Once the
+page was settled it asked a picture pair whole (2.06 MB, as the board's widened pair does) and `/api/nemia` 0.3 s later. The daemon logged
+`/api/nemia` at 6 to 15 ms from the first 355 kbit/s run on. Times are the browser's own; the
+`/api/nemia` of each row was sent within 2 ms of being asked, on a connection already open (other requests of the HTTP/1.1 run queued up to 3.9 s).
+
+| the road | connection | first byte of /api/nemia | both pictures done |
+|---|---|---|---|
+| no limit | HTTP/2 | 0.14 s | under 0.1 s |
+| 600 kbit/s | HTTP/2 | 12.9 s, between the two pictures | 29.2 s |
+| 500 kbit/s | HTTP/2 | 34.4 s | 34.7 s |
+| 355 kbit/s | HTTP/2 | 47.9 s | 48.2 s |
+| 355 kbit/s, the relay's receive buffer at 64 KB | HTTP/2 | 47.9 s | 48.2 s |
+| 250 kbit/s | HTTP/2 | 67.0 s | 67.3 s |
+| 355 kbit/s | HTTP/1.1, six connections | 0.19 s | 48.1 s |
+
+Each was run once but 355 kbit/s over HTTP/2, run twice (47.9 s both times).
+
+What was asked in the reported minutes, from the daemon's log (it says neither the browser nor the protocol, nor how long an answer took to arrive, so which of
+these reads were the slow ones is not known). The board asks a pair's `before` only whole, so each of these is a pair opened whole:
+
+| UTC | pictures of `docs-the-home-page-says-how-hui5` | `/api/nemia` asked, and the daemon's time |
+|---|---|---|
+| 05:52:43 | the 360 pair, 1.06 MB | 05:52:49, 8 ms |
+| 05:54:42 | the 1440 pair, 2.06 MB | 05:55:06, 6 ms |
+| 05:55:41 | the 2200 pair, 2.18 MB | 05:55:48, 6 ms |
+| 05:55:52 | the 1440 pair, 2.06 MB | 05:55:52, 7 ms |
+| 05:56:35 | the 360 pair, 1.06 MB | 05:56:43, 8 ms |
+| 05:58:09 | the 360 pair, 1.06 MB | 05:58:20, 7 ms |
+| 05:58:55 | the 1440 and 2200 pairs, 4.24 MB | 05:58:55 twice, 05:58:57, 05:58:59, 7 to 9 ms |
+
+Other bytes were on the road as well: the entry script at 05:53:31 (`/api/nemia` next at 05:54:01), some twenty chunks from 05:54:19 to 05:54:36, and single
+pictures or their thumbnails. They may have added to a wait; in a cold load reproduced at 355 kbit/s `/api/nemia`, asked once the script had come, waited 0.6 s.
+
+The live road, read from the daemon's log: how long after the board's entry script was answered the browser asked the first chunk that script
+imports. Of 15 page loads in three days, 11 are clean (in the other four the chunks were cached, or another tab's requests are mixed in):
+1.6, 1.7, 2.5, 2.8, 3.0, 5.6, 11.5, 16.0, 16.5, 20.4 and 34.9 s. The 20.4 s is 2026-12-28 09:13:08 UTC: 907 KB, about 355 kbit/s, and the daemon answered
+the script in 4 ms. A load at 05:53:31, in the reported minutes, took about 30 s or more, and is one of the four. By tailscaled's own counters
+the server sent 5 MB through a relay against 8 GB direct, so the relay is not the cause. Why the direct road is slow at times is not known.
+
+Ruled out, or not:
+- The daemon's loop. From 05:50 to 06:04 UTC the 99th percentile of `nodejs.eventloop.delay` stayed under 200 ms, and the longest hold warned of was
+  2.1 s. The longest in three days was 6.8 s (583 warnings, 387 of them in `Engine.kept < diskOnce`).
+- The browser's cap of six connections is ruled out only for a browser that came through Tailscale Serve: over HTTP/2 seven tabs share one connection, and
+  `/api/nemia` took 0.2 to 0.5 s in each as the seven opened. Nothing kept says how that visit reached the api. One sign points to HTTP/2: from 05:56:26 to
+  05:58:50 the daemon held five feeds and one chat open, and a browser's tabs share one chat, yet it answered pictures and reads throughout. One browser over
+  HTTP/1.1 would have had no connection left for them. Two browsers, or tabs gone without closing, would explain it too.
+
+Streams: the first tab of a browser holds two (the feed, and Nemia's chat, which its tabs share) and each further tab one (the feed). In the reported minutes the
+daemon held two to six feed streams open; the log does not say which browser each was from. Over HTTP/1.1, as through `ssh -L`, the cap does count: with seven tabs
+opened, five feeds and the chat took all six connections, and 30 requests were still unanswered 30 s later, a `/api/nemia` among them. A browser with that many
+tabs over a tunnel can wait as long with a fast daemon and a fast road.
+
+Not measured: the timing of the owner's own browser, which no step can read. Its address bar tells the two cases apart: the server's tailnet
+name is Serve, `127.0.0.1` or `localhost` is a tunnel.

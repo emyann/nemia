@@ -674,11 +674,11 @@ const costOf = (spent: ReturnType<typeof runSpend>) => (spendKnown(spent) ? { co
  * The row of a join a pass has read, in its words, the join put among the steps `waitingOnYou` where it asks about a part: undefined for
  * any other.
  */
-const joinRow = (run: Pick<Run, 'id' | 'steps'>, name: string, stands: StepStatus, waitingOnYou: string[]) => {
+const joinRow = (run: Pick<Run, 'steps'>, name: string, stands: StepStatus, waitingOnYou: string[]) => {
   const record = run.steps[name];
   if (record?.join === undefined) return undefined;
   if (holdsTheRun(stands)) waitingOnYou.push(name);
-  return { name, message: joinWords(record.join.parts, run.id), ...coded(REASON_OF[stands]), branch: record.branch ?? null };
+  return { name, message: joinWords(record.join.parts), ...coded(REASON_OF[stands]), branch: record.branch ?? null };
 };
 
 /** The row of a step that files nothing of its own: one its run's setup holds, or a join; undefined for any other. */
@@ -1006,7 +1006,7 @@ const gateNote = (run: Pick<Run, 'id' | 'pruned' | 'hold' | 'cancelledAt'>, step
 /**
  * What `nemia get runs` names after `→ waiting on you:`, one entry per step a person has to act on (`waitingOnYou`): the step's name —
  * and for a step at its gate, what is asked of them, `approve plan`, with what it asks besides (`GateAsking.words`): `approve plan · 1
- * wait, 2 to file`; and for a join that asks about a part, its row, which names the part and both ways on. Pure.
+ * wait, 2 to file`; and for a join that asks about a part, its row, which names the part and how it ended. Pure.
  * @param l The run's rows of steps, each by its name and reason, and the names of the steps a person has to act on.
  */
 export const onYouWords = (l: {

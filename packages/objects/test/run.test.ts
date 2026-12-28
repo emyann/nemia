@@ -383,17 +383,27 @@ test('how far a join is, in words: the parts done, then those released, and no p
 
 test('a run at a join serves how far it is and each part by its run, at the step and at the run, and encodes back equal', () => {
   const run = judged as Run;
-  const counted = { done: 1, released: 0, of: 2, words: '1 of 2 done' };
+  const counted = { done: 1, released: 0, of: 3, words: '1 of 3 done' };
   const parts = [
     { part: 'api', run: 'r-api', standing: 'succeeded', state: 'finished', needs: null, needsYou: false, phase: 'succeeded' },
     { part: 'web', run: 'r-web', standing: 'waiting', state: 'waiting', needs: 'approve plan', needsYou: true, phase: 'waiting' },
+    {
+      part: 'cli',
+      run: 'r-cli',
+      standing: 'cancelled',
+      state: 'finished',
+      needs: null,
+      needsYou: true,
+      phase: 'cancelled',
+      blocker: { reason: 'RunCancelled', message: 'r-cli was cancelled.', remedies: [], pressable: true },
+    },
   ];
   const [first, ...rest] = run.status.steps;
   const joined = {
     ...run,
     status: {
       ...run.status,
-      joining: { step: 'gather', ...counted, stopped: [], asking: ['r-web'] },
+      joining: { step: 'gather', ...counted, stopped: ['r-cli'], asking: ['r-web'] },
       steps: [{ ...first, join: { split: 'ship', ...counted, parts, passedAt: null } }, ...rest],
     },
   };

@@ -3,8 +3,9 @@
  * a part that waits on the person, one that failed, one released, no part at all, and every part done. Typed by `objects`, so a key the
  * api adds or renames fails the typecheck here first.
  */
-import { joinCountWords, type RunStepJoin } from 'objects';
+import { type Blocker, joinCountWords, type RunStepJoin } from 'objects';
 import type { RunView } from '../../src/lib/api/judged.ts';
+import { served } from './served.ts';
 
 type Part = RunStepJoin['parts'][number];
 
@@ -26,7 +27,36 @@ const part = (n: number, over: Partial<Part> = {}) =>
 const done = (n: number) => part(n, { standing: 'succeeded', state: 'finished', phase: 'succeeded' });
 const works = (n: number) => part(n, { phase: 'running' });
 const asks = (n: number) => part(n, { state: 'waiting', needsYou: true, phase: 'waiting' });
-const failed = (n: number) => part(n, { standing: 'failed', state: 'finished', needsYou: true, phase: 'failed' });
+
+/** The run that waits at the join, which a stopped part's fixes may cancel. */
+const WAITS = 'r-1';
+
+/** Why the join asks about the part whose run `run` failed, and its fixes, as the api serves them. */
+const stopped = (run: string, name: string) => {
+  const of = { runId: { value: run } };
+  return {
+    reason: 'RunFailed',
+    message: `${run}, started for part ${name}, failed, and a failed run does not succeed on its own.`,
+    remedies: [
+      { name: 'Try the failed run again', acts: [served({ command: 'retry', args: { ...of, step: { value: 'write' } } })] },
+      { name: 'Go on without it', acts: [served({ command: 'release', args: of })] },
+      {
+        name: 'Cancel this run; its other parts keep running',
+        acts: [served({ command: 'cancel', args: { runId: { value: WAITS } } })],
+      },
+    ],
+    pressable: true,
+  } satisfies Blocker;
+};
+
+const failed = (n: number) =>
+  part(n, {
+    standing: 'failed',
+    state: 'finished',
+    needsYou: true,
+    phase: 'failed',
+    blocker: stopped(`chapter-${n}-r${n}`, `chapter-${n}`),
+  });
 const released = (n: number) => part(n, { standing: 'released', state: 'finished', phase: 'failed' });
 
 /** The join of `parts`, counted from them as the api counts it; passed at `passedAt` where it is. */
@@ -36,7 +66,9 @@ const joinOf = (parts: readonly Part[], passedAt: string | null = null) => {
     released: parts.filter((one) => one.standing === 'released').length,
     of: parts.length,
   };
-  const needing = parts.filter((one) => one.needsYou).map((one) => `${one.part} needs you: nemia retry ${one.run} --recheck`);
+  const needing = parts
+    .filter((one) => one.needsYou)
+    .map((one) => (one.standing === 'failed' ? `part ${one.part} failed (${one.run})` : `part ${one.part} waits on you itself (${one.run})`));
   return { split: 'split', ...counts, words: [joinCountWords(counts), ...needing].join('; '), parts: [...parts], passedAt } satisfies RunStepJoin;
 };
 

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
@@ -9,6 +10,7 @@ import { remarkGenerated } from './src/generated.ts';
 import { remarkGlossary } from './src/glossary.ts';
 import { remarkMermaid } from './src/mermaid.ts';
 import { remarkRepoPaths } from './src/repo-paths.ts';
+import { PICTURE } from './src/share.ts';
 import { SIDEBAR } from './src/sidebar.ts';
 import { remarkSnippet } from './src/snippet.ts';
 import { boardColours } from './src/theme.ts';
@@ -43,6 +45,23 @@ const prerenderInlinedOnBuild = {
 const pageScripts = {
   name: 'docs:page-scripts',
   hooks: { 'astro:config:setup': ({ injectScript }) => injectScript('page', "import '/src/search.ts';\nimport '/src/zoom.ts';") },
+};
+
+/** Gives each redirect the picture its page is shared with, once it is built: Astro writes a redirect's page whole, with no head to set. */
+const sharedRedirects = {
+  name: 'docs:shared-redirects',
+  hooks: {
+    'astro:build:done': ({ dir }) => {
+      const tags = PICTURE.map(({ property, content }) => `<meta property="${property}" content="${content}">`).join('');
+      for (const from of Object.keys(redirects)) {
+        const page = new URL(`.${from}/index.html`, dir);
+        fs.writeFileSync(
+          page,
+          fs.readFileSync(page, 'utf8').replace('<body>', () => `${tags}<body>`),
+        );
+      }
+    },
+  },
 };
 
 /** How a block of code is drawn: in the board's own pair of code themes (`apps/web/src/lib/highlight.ts`), on the board's well. */
@@ -82,12 +101,14 @@ export default defineConfig({
   integrations: [
     prerenderInlinedOnBuild,
     pageScripts,
+    sharedRedirects,
     starlight({
       title: 'Nemia',
       logo: { src: './public/favicon.svg', alt: '' },
       head: [
         { tag: 'style', content: boardColours(root) },
         { tag: 'script', attrs: COUNTER },
+        ...PICTURE.map((attrs) => ({ tag: 'meta', attrs })),
       ],
       customCss: ['./src/styles/board.css'],
       expressiveCode: codeBlocks,

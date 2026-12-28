@@ -3,7 +3,7 @@
  * a person is told them. Pure; what may be tried is `retry.ts`'s (`retryable`, `retriesDue`).
  */
 import type { StepSpec } from '../step/step.ts';
-import { tryOf, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
+import { tryOf, type CloseoutAsked, type JoinPart, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
 import type { Closeout } from '../closeout/index.ts';
 import {
   aboveWord,
@@ -17,7 +17,7 @@ import {
   type Raise,
   type SpendOf,
 } from '../status/status.ts';
-import { isJoin, mendable } from '../joined/index.ts';
+import { isJoin } from '../joined/index.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { budgetWord } from '../money/money.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
@@ -60,7 +60,10 @@ type Judged = Asked &
     floor?: Raise;
   };
 
-/** A retry refused: its cause code, the field it is about where it has one, and the words that name the fix. */
+/**
+ * A retry refused: its cause code, the field it is about where it has one, why in words, and the parts of a join, whose runs are tried
+ * in its place.
+ */
 export type RetryRefused = {
   readonly cause:
     | 'FieldValueInvalid'
@@ -72,6 +75,7 @@ export type RetryRefused = {
     | 'NotWaiting';
   readonly field?: string;
   readonly message: string;
+  readonly parts?: readonly JoinPart[];
 };
 
 /** Why `--model model` is refused for `step`, judged against its harness's list in `lists`, or undefined where it is taken. */
@@ -180,24 +184,21 @@ export function retryRefusal(
   return refused;
 }
 
-/** Why a join is not tried again, naming the run of each part a try can mend, to retry in its place; undefined for any other step. */
+/** Why a join is not tried again, with its parts, whose runs are tried in its place; undefined for any other step. */
 function joinRefusal(step: StepSpec, run: Pick<Run, 'steps'>) {
   if (!isJoin(step)) return undefined;
-  const parts = (run.steps[step.name]?.join?.parts ?? [])
-    .filter(mendable)
-    .map((p) => `nemia retry ${p.run}`)
-    .join(', ');
   return {
     cause: 'FieldValueNotSupported',
     field: `steps[${step.name}]`,
-    message: `${step.name} is a join: it runs nothing, so there is nothing of it to try again.${parts ? ` Retry the run of the part that failed: ${parts}.` : ''}`,
+    message: `${step.name} is a join: it runs nothing, so there is nothing of it to try again.`,
+    parts: run.steps[step.name]?.join?.parts ?? [],
   } satisfies RetryRefused;
 }
 
 /**
  * The step asked for — or why the ask is refused before its standing is read: words or a budget that cannot ride on it, a step the run
- * does not have, a flag a remote step cannot take, a model its harness does not list or that drops the step's mode, and a run
- * cancelled, pruned or held.
+ * does not have, a run cancelled, a join, a flag a remote step cannot take, a model its harness does not list or that drops the step's
+ * mode, and a run pruned or held. The cancelled run comes before the join, whose parts no pass reads again once its run is cancelled.
  */
 function askedStep(asked: Asked) {
   const { steps, run, name, how, command } = asked;
@@ -212,6 +213,12 @@ function askedStep(asked: Asked) {
       field: `steps[${name}]`,
       message: `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`,
     } satisfies RetryRefused;
+  if (run.cancelledAt) {
+    return {
+      cause: 'RunCancelled',
+      message: `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so a retry would never be honoured. Start a new run for the work with nemia start.`,
+    } satisfies RetryRefused;
+  }
   const joins = joinRefusal(step, run);
   if (joins) return joins;
   const remoteModel = how.model === undefined ? undefined : remoteRetryRefusal(step, 'model', how.model, command);
@@ -220,12 +227,6 @@ function askedStep(asked: Asked) {
   if (remoteBudget) return { cause: 'FieldValueNotSupported', field: 'payload.budget', message: remoteBudget } satisfies RetryRefused;
   const modelRefused = how.model === undefined ? undefined : retryModelRefusal(step, how.model, asked.lists);
   if (modelRefused) return modelRefused;
-  if (run.cancelledAt) {
-    return {
-      cause: 'RunCancelled',
-      message: `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so a retry would never be honoured. Start a new run for the work with nemia start.`,
-    } satisfies RetryRefused;
-  }
   const pruned = filesGoneRefusal(run, 'a retry');
   if (pruned) return { cause: 'RunPruned', message: pruned } satisfies RetryRefused;
   const holding = heldRefusal(run, 'a retry');

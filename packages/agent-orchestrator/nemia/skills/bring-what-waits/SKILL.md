@@ -144,7 +144,7 @@ Bring it:
     template's, or `--file <path>` with the text you would write for it, shown to them first.
 
 A conflict in a file an object of the tree holds is not settled by its choice alone: a text file directly in a workflow's folder
-(that Workflow), an agent's file or its result schema (that Agent), a text file of a skill's folder (that Skill), a step's hire in
+(that Workflow), an agent's file, its result schema or its views (that Agent), a text file of a skill's folder (that Skill), a step's hire in
 the factory's file (the Hire `<workflow>.<step>`), and the rules and instruction (`RULES.md`, `NEMIA.md`: the Factory). Once every
 conflict of that object has a choice, the resolve proposes the object as the choices compose it and prints the line that approves it
 (`nemia proposals approve <proposal> -n <factory>`). Bring that proposal to the person as any other: they approve it, or decline it

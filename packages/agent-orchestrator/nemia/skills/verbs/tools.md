@@ -1890,7 +1890,7 @@ Its arguments:
 - namespace (-n, --namespace at a shell): The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
 - file (--file at a shell): Agents only, and needed there: the agent file to copy, a path on the daemon's machine as `agents_sources` lists it.
-- keep (--keep at a shell): Agents only: each skill or schema of the copy whose library's version stays, by name.
+- keep (--keep at a shell): Agents only: each skill, schema or view of the copy whose library's version stays, by name.
 
 ## propose
 

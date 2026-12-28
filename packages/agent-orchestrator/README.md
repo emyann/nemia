@@ -3141,8 +3141,9 @@ kept nowhere:
   timeline  run  queued 13s  ran 20m40s  wall 20m55s
 ```
 
-- **touched** is the files the place's `report` says the branch changed against the run's base — git's numstat, renames found; a branch
-  already merged is measured from the commit it shared with its base when the merge brought it in — counted
+- **touched** is the files the place's `report` says the branch changed against its base — git's numstat, renames found; it is
+  measured from the latest commit it shares with its base, so what a later base merged into it brought is not counted, and once merged
+  from the commit it shared with its base when the merge brought it in — counted
   in our words (`3 files: +14 −1`, and `, 1 binary` where there is one), grouped by workspace package (the base's
   own `workspaces`, which no step could edit, read as npm reads them: `./packages/*` is `packages/*`) or
   else by top-level directory. A `workspaces` glob with `**` is not refused, since the repository's file is

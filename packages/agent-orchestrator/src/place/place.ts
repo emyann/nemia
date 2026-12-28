@@ -195,8 +195,9 @@ export type TrialMerge =
  * of that it changed; and each path's text at the base (null if absent). A branch the place does not have is in none of them: not known,
  * never a branch that changed nothing.
  *
- * A branch merged onto `onto` is measured from the commit it shares with the first parent of the merge that brought it in; any other, one
- * `onto` was fast-forwarded onto included, from the commit it shares with `baseRef`.
+ * A branch merged onto `onto`, or onto the branch `onto` follows, is measured from the commit it shares with the first parent of the
+ * merge that brought it in; one not merged, from the latest commit it shares with `onto`, the branch `onto` follows or `baseRef`; one
+ * `onto` was fast-forwarded onto, from the commit it shares with `baseRef`.
  */
 export type Changes = {
   readonly at: {

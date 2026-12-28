@@ -2,10 +2,8 @@
  * What `nemia retry` refuses (`retryRefusal`): the ask read first, then the step's standing, each refusal a named phase, asked in the order
  * a person is told them. Pure; what may be tried is `retry.ts`'s (`retryable`, `retriesDue`).
  */
-import type { RefusalRemedy } from 'objects';
-import { joinFixes } from '../fixes/index.ts';
 import type { StepSpec } from '../step/step.ts';
-import { tryOf, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
+import { tryOf, type CloseoutAsked, type JoinPart, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
 import type { Closeout } from '../closeout/index.ts';
 import {
   aboveWord,
@@ -62,7 +60,10 @@ type Judged = Asked &
     floor?: Raise;
   };
 
-/** A retry refused: its cause code, the field it is about where it has one, why in words, and its ways out where they are data. */
+/**
+ * A retry refused: its cause code, the field it is about where it has one, why in words, and the parts of a join, whose runs are tried
+ * in its place.
+ */
 export type RetryRefused = {
   readonly cause:
     | 'FieldValueInvalid'
@@ -74,7 +75,7 @@ export type RetryRefused = {
     | 'NotWaiting';
   readonly field?: string;
   readonly message: string;
-  readonly remedies?: readonly RefusalRemedy[];
+  readonly parts?: readonly JoinPart[];
 };
 
 /**
@@ -170,14 +171,14 @@ export function retryRefusal(
   return refused;
 }
 
-/** Why a join is not tried again, with the retry of each part whose run takes one as its ways out; undefined for any other step. */
+/** Why a join is not tried again, with its parts, whose runs are tried in its place; undefined for any other step. */
 function joinRefusal(step: StepSpec, run: Pick<Run, 'steps'>) {
   if (!isJoin(step)) return undefined;
   return {
     cause: 'FieldValueNotSupported',
     field: `steps[${step.name}]`,
     message: `${step.name} is a join: it runs nothing, so there is nothing of it to try again.`,
-    remedies: joinFixes(run.steps[step.name]?.join?.parts ?? []),
+    parts: run.steps[step.name]?.join?.parts ?? [],
   } satisfies RetryRefused;
 }
 

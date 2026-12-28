@@ -354,12 +354,12 @@ export const RunAsked = Schema.Struct({
 export type RunAsked = typeof RunAsked.Type;
 
 /**
- * Words said to a step's running session, as `nemia say` says them, and `from`, retired: who wrote them is the caller the request's
+ * Words said to a step's session, as `nemia say` says them, and `from`, retired: who wrote them is the caller the request's
  * token says — the person under any token of theirs, an agent by a standing token minted for it or by its session's. A `from` naming an
  * agent is refused (422), naming `nemia token add <name> --user <user>`; one naming the person is read no further.
  */
 export const RunSay = Schema.Struct({
-  text: Schema.String.annotate({ description: "The words said to the step's running session." }),
+  text: Schema.String.annotate({ description: "The words said to the step's session; kept for it where it has not begun." }),
   from: Schema.optionalKey(
     ChatSpeaker.annotate({
       description:
@@ -374,8 +374,8 @@ export type RunSay = typeof RunSay.Type;
 /**
  * What the session's harness took and the engine journalled: when, on which attempt, the words as said (`text`, an agent's in its
  * frame), and what they came after; where an agent wrote them, which (`from`) and its words without the frame (`words`). Or, for a step
- * not filed yet, the words kept for its first try and not delivered (`kept: true`): when they were kept, its first attempt, and nothing
- * they came after.
+ * whose session has not begun, the words kept for it and not delivered (`kept: true`): when they were kept, the try and its task, null
+ * where the step is not filed yet, its first attempt, and nothing they came after.
  */
 export const RunSaid = Schema.Struct({
   at: Schema.String.annotate({ description: "When the session's harness took the words, or when they were kept." }),
@@ -390,11 +390,13 @@ export const RunSaid = Schema.Struct({
     description: 'What the words came after in the conversation; null for none, and for words kept.',
   }),
   kept: Schema.optionalKey(
-    Schema.Literal(true).annotate({ description: 'True for a step not filed yet: the words are kept for its first try, not delivered.' }),
+    Schema.Literal(true).annotate({
+      description: 'True where no session of the step has begun: the words are kept, not delivered, and the session reads them as it starts.',
+    }),
   ),
   from: Schema.optionalKey(ChatSpeaker.annotate({ description: 'The agent that wrote the words, where one did.' })),
   words: Schema.optionalKey(Schema.String.annotate({ description: "That agent's words without the frame they were said in." })),
-  try: Schema.optionalKey(Schema.Finite.annotate({ description: "The step's try the words were said to." })),
+  try: Schema.optionalKey(Schema.Finite.annotate({ description: "The step's try the words were said to, or are kept for." })),
   taskId: Schema.optionalKey(Schema.NullOr(Schema.String).annotate({ description: "That try's task; null for a step not filed yet." })),
 }).annotate({ identifier: 'RunSaid' });
 export type RunSaid = typeof RunSaid.Type;

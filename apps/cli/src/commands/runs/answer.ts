@@ -329,13 +329,13 @@ const fenced = (text: string, info: string) => {
 };
 
 /**
- * What `nemia say` printed: the words kept for a first try, or said to which try and journalled where; then the words, fenced.
+ * What `nemia say` printed: the words kept for a try whose session has not begun, or said to which try and journalled where; then the words, fenced.
  * @param runId The run's id.
  * @param step The step the words were said to.
  */
 export const sayLines = ({ at, attempt, text, try: tryNo, taskId, kept }: RunSaid, runId: string, step: string) => [
   kept
-    ? `${runId}  kept for ${step}'s first try, at ${at} — not delivered: no session of ${step} runs yet, and its first try's brief carries the words`
+    ? `${runId}  kept for ${step}, try ${tryNo ?? 1}, at ${at} — not delivered: no session of ${step} runs yet, and it reads the words as it starts`
     : `${runId}  said to ${step}, try ${tryNo ?? ''}${attempt > 1 ? `, attempt ${attempt}` : ''}, at ${at} — journalled on ${taskId ?? ''}: nemia decide ${runId} prints it under the step`,
   ...fenced(text, 'text')
     .flatMap((l) => l.split('\n'))

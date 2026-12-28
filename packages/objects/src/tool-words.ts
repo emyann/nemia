@@ -513,7 +513,7 @@ const GENERAL_INPUTS = {
       keep: {
         type: 'array',
         items: { type: 'string' },
-        description: "Agents only: each skill or schema of the copy whose library's version stays, by name.",
+        description: "Agents only: each skill, schema or view of the copy whose library's version stays, by name.",
       },
     },
     required: ['resource', 'name'],

@@ -126,6 +126,18 @@ test('a body proposed alone changes only the body, the description kept', () => 
   ]);
 });
 
+test('an Agent proposed without the files beside it keeps those its lines still name, and shows one removed where its line goes', () => {
+  const file = (name: string) => ({ file: name, text: `{"${name}":1}` });
+  const keys = { output: 'w.schema.json', view: 'w.view.json', gateView: 'w.gate-view.json' };
+  const before = { keys, output: file(keys.output), view: file(keys.view), gateView: file(keys.gateView) };
+  assert.deepEqual(fieldChanges('Agent', 'w', before, proposedOf('Agent', before, { keys })), []);
+  assert.deepEqual(fieldChanges('Agent', 'w', before, proposedOf('Agent', before, { keys, output: null, view: null, gateView: null })), []);
+  const { view: _view, ...rest } = keys;
+  const paths = fieldChanges('Agent', 'w', before, proposedOf('Agent', before, { keys: { ...rest, view: null } })).map((c) => c.path);
+  assert.ok(paths.some((at) => at.includes('view') && !at.includes('gateView')));
+  assert.ok(!paths.some((at) => at.includes('output') || at.includes('gateView')));
+});
+
 /** A workflow's spec with one step whose `disallowedTools` are `tools`. */
 const guarded = (tools: string[]) => ({
   steps: [{ name: 'write', keys: { agent: 'implementer', disallowedTools: tools }, body: 'Do it.' }],

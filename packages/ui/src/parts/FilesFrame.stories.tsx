@@ -7,7 +7,8 @@ import { compared, holds, lineOf } from '../../stories/filesFrame.ts';
 import { Markdown } from './Markdown.tsx';
 import type { FrameFile } from './FileStrip.tsx';
 import { inATab } from '../facts/opens.ts';
-import { FilesFrame, type FileRead, type OtherFile } from './FilesFrame.tsx';
+import type { FileRead } from '../facts/viewContext.ts';
+import { FilesFrame, type OtherFile } from './FilesFrame.tsx';
 import { LONG_LOG, LONG_NOTE, NO_PICTURE, PAGE_BEFORE, PAGE_GROWN, PAGE_PICTURE, PHONE_PICTURE } from '../../stories/grounds.ts';
 
 const PAGE = {

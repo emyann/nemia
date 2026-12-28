@@ -14,14 +14,17 @@ import { askedIn, askedSaid } from '../../lib/asks';
 import { atCurrentTry, type RunDetail, type StepView } from '../../lib/runView';
 import { answersFrom, unanswered, type Draft } from 'ui/facts/question-draft/questionDraft';
 import type { AskView } from 'ui/facts/askStands';
+import type { Amounts, GivenBudget } from 'ui/facts/budgets';
+import type { ChangeAnswers } from 'ui/facts/changeAnswers';
 import type { Frozen } from 'ui/facts/frozen';
+import type { ViewBudgets, ViewChanges } from 'ui/facts/viewParts';
 import { gateOfStep } from '../../lib/gate';
 import { useApprove } from '../../lib/useApprove';
 import { useFileAnswers } from '../../lib/useFileAnswers';
+import { HeldAnswers } from '../../lib/heldAnswers';
 import { useGateDraft } from '../../lib/useGateDraft';
+import type { GateAnswers } from '../../lib/viewContext';
 import { Answered, useAsk } from './Ask';
-import type { Amounts, GateBudgets, GivenBudget } from './GateBudgets';
-import type { GateChanges, Unchecked } from './GateChanges';
 
 /**
  * The asks of one kind, in the order the step wrote them.
@@ -48,15 +51,6 @@ export function gateCounts(step: StepView) {
 
 /** What the person has answered of the gate's files. */
 export type FileAnswers = ReturnType<typeof useFileAnswers>;
-
-/**
- * What hears a person's answers; none for a viewer who may not answer the gate, and none once the api has taken an answer: what it asks
- * is read then.
- */
-export type Hears = {
-  onChanges: (unchecked: Unchecked, accepted: Unchecked) => void;
-  onAmounts: (next: Amounts) => void;
-} | null;
 
 /**
  * What a person answers with, each its own request, and what the api has taken of them, null while it has taken none; `forget` drops their
@@ -89,29 +83,34 @@ export type AnswersSoFar = {
   draft: Draft;
   /** Whether the person changed an answer, so a send-back carries them. */
   touched: boolean;
-  budgets: Frozen<GateBudgets> | null;
+  budgets: ViewBudgets | null;
   amounts: Amounts;
-  changes: Frozen<GateChanges>;
-  unchecked: Unchecked;
-  accepted: Unchecked;
+  changes: ViewChanges;
+  /** What they said of the changes. */
+  changed: ChangeAnswers;
   waits: readonly AskView[];
 };
 
-/** A gate as it is held: its run and step at their current try, what is answered, what hears an answer, and what is sent. */
+/** Nothing said of any change. */
+const UNSAID: ChangeAnswers = { declined: [], accepted: [] };
+
+/**
+ * A gate as it is held: its run and step at their current try, what is answered, the same as a view of the step takes it with what writes
+ * it (`lib/heldAnswers.ts`), and what is sent.
+ */
 export type HeldGate = {
   run: RunDetail;
   step: StepView;
   so: AnswersSoFar;
   owed: FileAnswers;
-  hears: Hears;
+  answers: GateAnswers;
   sending: Sending;
 };
 
 /** The state of the gate of `step`, at its current try: started again with the next, and once the run is read past the gate. */
 function useGate(run: RunDetail, step: StepView) {
   const { draft, touched, forget } = useGateDraft(run.id, step);
-  const [unchecked, setUnchecked] = useState<Unchecked>(new Set());
-  const [accepted, setAccepted] = useState<Unchecked>(new Set());
+  const [changed, setChanged] = useState<ChangeAnswers>(UNSAID);
   const [amounts, setAmounts] = useState<Amounts>({});
   const sending = useSending(run.id, step.name, forget);
   const owed = useFileAnswers(step);
@@ -120,8 +119,7 @@ function useGate(run: RunDetail, step: StepView) {
   const [approved, declined, asked] = [sending.approval.reset, sending.declining.reset, sending.sendBack.reset];
   useEffect(
     () => () => {
-      setUnchecked(new Set());
-      setAccepted(new Set());
+      setChanged(UNSAID);
       setAmounts({});
       setAnswers({ drafts: [], writing: [] });
       approved();
@@ -140,21 +138,18 @@ function useGate(run: RunDetail, step: StepView) {
       budgets: step.gate?.budgets?.from === 'proposed' ? step.gate.budgets : null,
       amounts,
       changes: step.gate?.changes ?? [],
-      unchecked,
-      accepted,
+      changed,
       waits: asksOf(step.stepAsks, 'wait'),
     },
     owed,
-    hears:
-      owed.may === 'yes' && sending.taken === null
-        ? {
-            onChanges: (no, yes) => {
-              setUnchecked(no);
-              setAccepted(yes);
-            },
-            onAmounts: setAmounts,
-          }
-        : null,
+    answers: {
+      step: step.name,
+      taken: sending.taken !== null,
+      amounts,
+      changed,
+      judged: owed.answers,
+      does: { amounts: setAmounts, changes: setChanged, files: setAnswers },
+    },
     sending,
   } satisfies HeldGate;
 }
@@ -169,18 +164,14 @@ export function useHeldGate() {
   return held;
 }
 
-/**
- * Whether the api has taken an answer to the gate of `step` that the run, as it was last read, does not say yet; no outside a gate held.
- * @param step The step's name.
- */
-export function useGateTaken(step: string) {
-  const held = useContext(Held);
-  return held !== null && held.step.name === step && held.sending.taken !== null;
-}
-
 /** The state of one step's gate, given to what is under it. */
 function HeldStep({ run, step, children }: { run: RunDetail; step: StepView; children: ReactNode }) {
-  return <Held.Provider value={useGate(run, step)}>{children}</Held.Provider>;
+  const held = useGate(run, step);
+  return (
+    <Held.Provider value={held}>
+      <HeldAnswers.Provider value={held.answers}>{children}</HeldAnswers.Provider>
+    </Held.Provider>
+  );
 }
 
 /**

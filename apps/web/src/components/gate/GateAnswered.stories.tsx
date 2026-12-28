@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { CARDS_ASKS, gateIn, narrow, Placed, pressIn, QUESTIONS_ASKS, saysPress, type GateArgs } from '../../../.storybook/gate';
 import { settled } from 'ui/stories/play';
-import { CARDS, gateHandlers, gateSent } from '../../../.storybook/fixtures/gate';
+import { gateHandlers, gateSent } from '../../../.storybook/fixtures/gate';
+import { CARDS } from 'ui/stories/asked';
 import { KEEP, NO_PICK, TOLD } from 'ui/stories/questions';
 
 /** What a person does at a gate, and what is sent for it. What moves: the count in the press rolls, and Send back opens in place. */

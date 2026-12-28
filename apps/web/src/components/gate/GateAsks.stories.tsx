@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { fits, gateIn, Placed, pressIn, saysPress, type GateArgs } from '../../../.storybook/gate';
 import { settled } from 'ui/stories/play';
-import { ASKS, CARDS, forgetSent, gateHandlers, gateSent, TICK_REFUSED } from '../../../.storybook/fixtures/gate';
+import { forgetSent, gateHandlers, gateSent, TICK_REFUSED } from '../../../.storybook/fixtures/gate';
+import { ASKS, CARDS } from 'ui/stories/asked';
 
 /** The gate of a step that asks more than a yes. What moves: a tick, and the line it brings saying who and when. */
 const meta: Meta<GateArgs> = {

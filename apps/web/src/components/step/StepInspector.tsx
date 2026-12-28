@@ -58,7 +58,6 @@ export function StepInspector({ run, step, now: given }: { run: RunDetail; step:
         <AsksBand run={run} step={step} part={part} asked={asked} />
         <WholePlate ins={plate} outs={outs} shown={shown} onShow={ask} />
         <WholeMain
-          now={now}
           run={run}
           step={step}
           part={part}

@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { compared } from 'ui/stories/filesFrame';
 import { fits, gateIn, Placed, pressIn, saysPress, type GateArgs } from '../../../.storybook/gate';
-import { budgets, gateHandlers, gateSent, OWED, owed } from '../../../.storybook/fixtures/gate';
+import { budgets, gateHandlers, gateSent } from '../../../.storybook/fixtures/gate';
+import { OWED, owed } from 'ui/stories/asked';
 import { KEEP } from 'ui/stories/questions';
 import { settled } from 'ui/stories/play';
 

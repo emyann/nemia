@@ -5,7 +5,7 @@
 import { defaultViewOf, fieldChanges, proposedOf, type FieldShape, type StepAsk } from 'objects';
 import type { StepView } from '../../src/lib/runView';
 import { closeoutRun } from './closeout';
-import { ASKS } from './gate';
+import { ASKS } from 'ui/stories/asked';
 import { definitionsNow, reviewGrown, toolsChanged } from './proposals';
 
 /** The one question the reviewing step leaves open. */

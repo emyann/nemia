@@ -17,8 +17,7 @@ import { useViewContext } from '@/lib/useViewContext';
 import type { ViewRun } from '@/lib/viewContext';
 import type { View } from 'ui/facts/viewParts';
 import { reasonWords } from 'ui/facts/fieldTitle';
-import { ViewNode } from '../closeout/ViewNode';
-import { Markdown } from 'ui/parts';
+import { Markdown, ViewNode } from 'ui/parts';
 import { GateSection } from './GateSection';
 
 /** The plain form of what a step hands on: its first text, and a count for each of its lists. */
@@ -70,7 +69,7 @@ export function GateHandsOn({
     const chip = chips.find((one) => one.key === held);
     void navigate(stepFieldLink(run.factory, run.id, step.name, tries, { chip, field, thing: gave.thing }));
   };
-  const context = useViewContext(run, step, false, read);
+  const context = useViewContext(run, step, read);
   const view = step.closeout?.gateView as View | undefined;
   const to = gave.consumers.length > 0 ? gave.consumers : next;
   return (

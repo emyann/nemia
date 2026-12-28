@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test';
 import { fits, gateIn, Placed, QUESTIONS_ASKS, type GateArgs } from '../../../.storybook/gate';
 import { compared, holds } from 'ui/stories/filesFrame';
 import { FILES_VIEW, gateHandlers, handing, RISKS_VIEW, viewedCloseout } from '../../../.storybook/fixtures/gate';
-import { CHANGES, HANDED_BY } from '../../../.storybook/fixtures/handed';
+import { CHANGES, HANDED_BY } from 'ui/stories/handed';
 import { barValue } from '@/lib/bar';
 
 /** A gate whose step handed on files: seen before anything is answered. Nothing moves but what the frame moves. */

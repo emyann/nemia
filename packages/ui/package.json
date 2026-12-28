@@ -38,6 +38,7 @@
     "./ds/components/*": "./src/ds/components/*.tsx",
     "./parts": "./src/parts/index.ts",
     "./facts/*": "./src/facts/*.ts",
+    "./stories/partAt": "./stories/partAt.tsx",
     "./stories/*": "./stories/*.ts",
     "./styles.css": "./styles/styles.css",
     "./package.json": "./package.json"

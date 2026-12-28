@@ -8,7 +8,8 @@ import type { Question } from 'ui/facts/closeoutParts';
 import type { StepCloseout } from '../../src/lib/api/tries';
 import type { Frozen } from 'ui/facts/frozen';
 import type { StepView } from '../../src/lib/runView';
-import { PAGE_BEFORE, PAGE_GROWN, PAGE_PICTURE, PHONE_PICTURE } from 'ui/stories/grounds';
+import { PAGE_BEFORE, PAGE_PICTURE } from 'ui/stories/grounds';
+import { OWED, owed, owedFile } from 'ui/stories/asked';
 import { refusal } from './refusal';
 import { TARGET_RUNS } from './runs';
 import { specOf, twoSteps } from './side';
@@ -16,40 +17,6 @@ import { CODES, PLAN, stepOf, tryOf } from './steps';
 
 type Gated = NonNullable<StepView['gate']>;
 type OwedItem = NonNullable<Gated['files']>['items'][number];
-
-/** A card the node behind the gate files. */
-const card = (name: string, title: string) => ({
-  node: 'file-cards',
-  kind: 'Card' as const,
-  action: 'create' as const,
-  name,
-  title,
-  declined: false,
-  accepted: false,
-  widenedBy: null,
-  message: null,
-  objects: [],
-});
-
-/** Two cards to file. */
-export const CARDS = [
-  card('read-the-old-records', 'store: Read the old records before they are cut'),
-  card('say-what-is-kept', 'docs: Say what a finished run keeps'),
-];
-
-/** A definition change that widens access: it starts unanswered. */
-export const WIDENING = {
-  node: 'apply-changes',
-  kind: 'Proposal' as const,
-  action: 'create' as const,
-  name: 'let-the-agent-diff',
-  title: 'Let the implementer run git diff',
-  declined: false,
-  accepted: false,
-  widenedBy: ['allow Bash(git diff *)'],
-  message: null,
-  objects: [{ kind: 'Agent' as const, name: 'implementer', verb: 'update' as const, access: null, fields: null }],
-};
 
 /** The caps the step proposes, each beside what runs before it cost where `known`, past its factory's line where `past`. */
 export const budgets = (known: boolean, past = false) =>
@@ -112,106 +79,6 @@ export const asking = (questions: readonly Frozen<Question>[]) =>
     schema: { ...SPEC.schema, open: { type: 'array' } },
     shapes: { open: 'questions' },
   }) satisfies StepCloseout;
-
-/** An ask as the api serves it: a thing to do, open, unless `over` says otherwise. */
-const askOf = (name: string, words: string, why: string, over: Partial<StepAsk> = {}) =>
-  ({
-    name,
-    field: 'asks',
-    kind: 'do',
-    words,
-    why,
-    state: 'open',
-    metAt: null,
-    metBy: null,
-    on: null,
-    before: [],
-    holds: false,
-    command: null,
-    ...over,
-  }) satisfies StepAsk;
-
-/** What a wait is on: a run at work, unless `over` says otherwise. */
-const waitedOn = (name: string, over: Partial<NonNullable<StepAsk['on']>> = {}) =>
-  ({
-    kind: 'Run',
-    name,
-    run: name,
-    title: null,
-    status: 'running',
-    step: null,
-    costUsd: null,
-    needsYou: false,
-    never: false,
-    message: 'it has not succeeded yet',
-    ...over,
-  }) satisfies StepAsk['on'];
-
-/** A person, as the api names who met an ask. */
-const KIM = { kind: 'user', user: 'kim' } as const;
-
-/** What a step can ask around its gate, one of each way it stands. */
-export const ASKS = {
-  open: askOf('place', 'quick-7c2f succeeds', 'It builds on the git folder that run adds.', {
-    kind: 'wait',
-    before: ['implement'],
-    command: 'nemia release quick-7c2f',
-    on: waitedOn('quick-7c2f', { title: 'place: A walled session can commit in its git worktree', step: 'implement', costUsd: 3.11 }),
-  }),
-  yours: askOf('names', 'the work of card rename-the-pictures succeeds', 'Both change the same names.', {
-    kind: 'wait',
-    before: ['implement'],
-    command: 'nemia release quick-3e8b',
-    on: waitedOn('rename-the-pictures', {
-      kind: 'Card',
-      run: 'quick-3e8b',
-      title: 'board: Rename every picture',
-      status: 'awaiting approval',
-      step: 'review',
-      costUsd: 6.4,
-      needsYou: true,
-    }),
-  }),
-  notStarted: askOf('docs', 'the work of card say-what-is-kept succeeds', 'It links the page that card writes.', {
-    kind: 'wait',
-    before: ['implement'],
-    command: 'nemia start say-what-is-kept',
-    on: waitedOn('say-what-is-kept', {
-      kind: 'Card',
-      run: null,
-      title: 'docs: Say what a finished run keeps',
-      status: null,
-      message: 'no run was started from it yet',
-    }),
-  }),
-  met: askOf('fences', 'quick-9a1d succeeds', 'Review is read-only once it lands.', {
-    kind: 'wait',
-    before: ['implement'],
-    state: 'met',
-    metAt: '2026-10-12T15:02:00.000Z',
-    on: waitedOn('quick-9a1d', { title: 'agents: Review is read-only', status: 'succeeded', message: 'it succeeded' }),
-  }),
-  never: askOf('keys', 'quick-the-long-named-run-that-moves-every-key-of-the-store-1sw7 succeeds', 'It reads the keys that run moves.', {
-    kind: 'wait',
-    before: ['implement'],
-    command: 'nemia retry quick-the-long-named-run-that-moves-every-key-of-the-store-1sw7 implement',
-    on: waitedOn('quick-the-long-named-run-that-moves-every-key-of-the-store-1sw7', {
-      title: 'store: Move every key of the store',
-      status: 'failed',
-      needsYou: true,
-      never: true,
-      message: 'it failed, so it is not met without you',
-    }),
-  }),
-  toDo: askOf('protect', 'Require the review on the main branch', 'Only an owner of the repository can set it.', {
-    command: 'nemia condition r-1 design protect --status True',
-  }),
-  done: askOf('token', 'Renew the token the pictures are read with', 'It ends this week.', {
-    state: 'met',
-    metAt: '2026-10-12T16:40:00.000Z',
-    metBy: KIM,
-  }),
-} satisfies Record<string, StepAsk>;
 
 /** What a planning step gave: a text of six lines and more in a narrow gate, three lists, and the words that head the last. */
 const PLANNED = {
@@ -301,39 +168,14 @@ export const viewedCloseout = (
   return { ...SPEC, output, artifacts, schema: PLANNED_SCHEMA, gateView } as unknown as StepCloseout;
 };
 
-/** A text a gate asks about, as the api serves it. */
-export const OWED_TEXT = 'accent: ink\ncorner: cut\ngrain: quiet\n';
-
-/** A file a gate asks a yes for, a modified picture unless `over` says otherwise, its content named by `over` or its path. */
-export const owedFile = (path: string, over: Partial<OwedItem> = {}) =>
-  ({ path, change: 'modified', content: `at-${path}`, kind: 'image', before: PAGE_BEFORE, after: PAGE_PICTURE, accepted: false, ...over }) satisfies OwedItem;
-
-/** Where the api serves a file of the gate that is no picture of these stories. */
-export const owedAt = (path: string) => `/api/runs/r-1/steps/design/gate/files/${encodeURIComponent(path)}?at=b2c3`;
-
-/** The files of a gate, read. */
-export const owed = (...items: OwedItem[]) => ({ base: 'a1b2', head: 'b2c3', items, message: null }) satisfies Gated['files'];
-
-/** One of each way a file is changed and shown: three modified pictures, an added one, a removed one, a text and one with no preview. */
-export const OWED = {
-  home: owedFile('board/home.png'),
-  runs: owedFile('board/runs.png', { after: PAGE_GROWN }),
-  phone: owedFile('board/phone.png', { before: PHONE_PICTURE, after: PHONE_PICTURE }),
-  added: owedFile('board/inbox.png', { change: 'added', before: null }),
-  removed: owedFile('board/old-home.png', { change: 'removed', content: null, after: null }),
-  text: owedFile('theme/ink.yaml', { kind: 'text', before: owedAt('theme/ink.yaml'), after: owedAt('theme/ink.yaml') }),
-  font: owedFile('theme/a-face-whose-name-is-as-long-as-a-file-can-reasonably-have.woff2', {
-    kind: 'other',
-    before: owedAt('theme/face.woff2'),
-    after: owedAt('theme/face.woff2'),
-  }),
-};
-
 /** Where the api serves the before of a picture whose commit git no longer has: `goneHandler` answers it. */
 const GONE = '/api/runs/r-1/steps/design/gate/files/board%2Fphone.png?at=0000';
 
 /** The api's answer to a file at a commit git no longer has. */
 export const goneHandler = http.get('/api/runs/r-1/steps/design/gate/files/:file', () => new HttpResponse(null, { status: 404 }));
+
+/** Who answered, as the api names a person. */
+const KIM = { kind: 'user', user: 'kim' } as const;
 
 /** A file of the gate as it was accepted, or declined for `message`. */
 const answeredAs = ({ accepted: _, ...file }: OwedItem, message?: string) =>

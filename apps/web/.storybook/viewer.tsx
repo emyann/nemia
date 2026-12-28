@@ -6,7 +6,10 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Run } from 'objects';
 import { useState } from 'react';
 import { screen } from 'storybook/test';
-import { Artifacts } from '@/components/run/Artifacts';
+import { useViewer } from '@/lib/useViewer';
+import { VIEW_LENDS } from '@/components/closeout/viewLends';
+import { readContextOf } from 'ui/facts/viewContext';
+import { Files } from 'ui/parts';
 import { WaitAction } from '@/components/run/ApproveModal';
 import { ViewerSheet } from '@/components/view/ViewerSheet';
 import { agentsQuery } from '@/lib/api/agents';
@@ -16,8 +19,10 @@ import { whoamiQuery } from '@/lib/api/tokens';
 import { runLinesQuery, runObjectQuery, runTimelineQuery, stepToldQuery, stepTriesQuery } from '@/lib/api/run';
 import { barValue } from '@/lib/bar';
 import { stepsStamp, stepStamp } from '@/lib/lifecyclePath';
-import { ACCEPTED, OWED, OWED_TEXT, owed, owedAt } from './fixtures/gate';
-import { EVERY_KIND, HANDED_TEXTS, IN_FOLDERS } from './fixtures/handed';
+import { ACCEPTED } from './fixtures/gate';
+import { OWED, OWED_TEXT, owed, owedAt } from 'ui/stories/asked';
+import { EVERY_KIND, IN_FOLDERS } from 'ui/stories/handed';
+import { HANDED_TEXTS } from './fixtures/handed';
 import { seeded } from './fixtures/proposals';
 import { linesOf, NO_TIME, onTheFloor } from './fixtures/runs';
 import { CODES, tryOf } from './fixtures/steps';
@@ -60,13 +65,20 @@ export const ON_RUN = `/?bar=${barValue({ kind: 'run', run: RUN.metadata.name })
  */
 export const openOn = (path: string) => `${ON_RUN}&view=${STEP.name}/${path}`;
 
+/** The step's files, each opened wide in the sheet. */
+function Handed() {
+  const opens = useViewer({ run: RUN.metadata.name, of: 'step', step: STEP.name });
+  const read = readContextOf({ state: 'settled', data: { run: RUN.metadata.name, step: STEP.name, output: {}, files: EVERY_KIND } });
+  return <Files context={{ ...read, does: { ...read.does, opens: (_, path) => opens(path) }, lends: VIEW_LENDS }} which="handed" />;
+}
+
 /** The step's files in its panel, and the sheet over them, the page as tall as the window so a story's picture holds the whole sheet. */
 export function ViewerPage() {
   const [client] = useState(() => seeded([...RUN_READS, ...HANDED_TEXTS]));
   return (
     <QueryClientProvider client={client}>
       <div style={{ width: 480, maxWidth: '100%', minHeight: 'calc(100dvh - 3rem)', padding: 16 }}>
-        <Artifacts artifacts={EVERY_KIND} run={RUN.metadata.name} step={STEP.name} />
+        <Handed />
       </div>
       <ViewerSheet />
     </QueryClientProvider>

@@ -4,7 +4,7 @@
  * viewer may answer (`mayAnswer`), each proved by `contracts/gate-owed.contract.ts`; then how the gate's list is handed to the frame
  * (`owedFiles`) and its answers to the api (`filesBody`). Pure.
  */
-import type { RunApprove, RunStepStatus } from 'objects';
+import type { FilesAnswered, RunApprove, RunStepStatus } from 'objects';
 import type {
   FileDraft,
   FileListed,
@@ -20,6 +20,9 @@ export type { FileDraft, FilesPress, MayAnswer } from '../../contracts/gate-owed
 
 /** The files a gate lists, and why they are not read, as the step's gate serves them. */
 export type OwedFiles = Frozen<NonNullable<NonNullable<RunStepStatus['gate']>['files']>>;
+
+/** A person's yes or no to a file, in a word. */
+export const ANSWERED = { accept: 'Accepted', decline: 'Declined' } as const;
 
 /** A file a gate lists. */
 export type OwedFile = OwedFiles['items'][number];
@@ -133,3 +136,27 @@ export type FileAnswers = { drafts: readonly FileDraft[]; writing: readonly File
  */
 export const answersStanding = (answers: FileAnswers) =>
   answers.drafts.filter((one) => !answers.writing.some((open) => open.path === one.path && open.content === one.content));
+
+/** A file a gate asked about, with the answer it got: who gave it and when, and the words of a no. */
+export type AnsweredFile = ReturnType<typeof owedFiles>[number] & {
+  readonly said: Frozen<Pick<FilesAnswered, 'at' | 'actor'>> & { readonly answer: FileDraft['answer']; readonly words: string | null };
+};
+
+/**
+ * The files left that no words are being written for.
+ * @param items The files the gate lists.
+ * @param answers What the person said so far.
+ */
+export const freeOf = (items: readonly OwedFile[], answers: FileAnswers) =>
+  filesLeft(items, answersStanding(answers)).filter((file) => draftOf(file as OwedFile, answers.writing) === undefined) as OwedFile[];
+
+/**
+ * What was said of the files once every one free to answer is accepted: those already answered, and those whose words are being written, as
+ * they are.
+ * @param items The files the gate lists.
+ * @param answers What the person said so far.
+ */
+export const allAccepted = (items: readonly OwedFile[], answers: FileAnswers) => {
+  const yes = freeOf(items, answers).map(({ path, content }) => ({ path, content, answer: 'accept' as const, words: '' }));
+  return { drafts: [...answers.drafts.filter((d) => !yes.some((y) => y.path === d.path)), ...yes], writing: answers.writing };
+};

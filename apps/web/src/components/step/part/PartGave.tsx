@@ -6,9 +6,11 @@
 import type { RunDetail, StepView } from '@/lib/runView';
 import { fileKey } from 'ui/facts/fileKey';
 import { stepFilesOf, type PartGave as Gave, type PartSize } from '@/lib/stepPart';
-import { Artifacts, FileChips } from '../../run/Artifacts';
+import { FileChips } from '../../run/HandedOn';
+import { useViewContext } from '@/lib/useViewContext';
+import type { ViewRun } from '@/lib/viewContext';
 import { CloseoutDigest } from '../../closeout/CloseoutDigest';
-import { FileName } from 'ui/parts';
+import { FileName, Files } from 'ui/parts';
 import { Fold } from '@/components/look';
 import { Body, Label } from 'ui/ds';
 
@@ -56,11 +58,12 @@ export function PartGave({
   gave,
   size,
 }: {
-  run: Pick<RunDetail, 'id' | 'factory'>;
+  run: ViewRun & Pick<RunDetail, 'factory'>;
   step: StepView;
   gave: Gave;
   size: PartSize;
 }) {
+  const context = useViewContext(run, step, null);
   if (size === 'S') return <First gave={gave} />;
   const unnamed = stepFilesOf(step).unnamed;
   return (
@@ -70,7 +73,7 @@ export function PartGave({
           Gave
         </Label>
         <CloseoutDigest run={run} step={step} gave={gave} />
-        {gave.files.length > 0 && <Artifacts artifacts={gave.files} run={run.id} step={step.name} />}
+        {gave.files.length > 0 && <Files context={context} which="handed" />}
         {gave.unnamed > 0 && (
           <Fold name="unnamed" title={`${gave.unnamed} ${gave.unnamed === 1 ? 'file' : 'files'} it did not name`}>
             <FileChips files={unnamed} run={run.id} step={step.name} />

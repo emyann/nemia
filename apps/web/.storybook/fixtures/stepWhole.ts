@@ -5,7 +5,8 @@
 import type { StepCloseout } from '../../src/lib/api/tries';
 import type { RunDetail, StepView } from '../../src/lib/runView';
 import { FACTORY } from './proposals';
-import { ACCEPTED, ANSWERED, asking, budgets, gateRun, OWED, owed } from './gate';
+import { ACCEPTED, ANSWERED, asking, budgets, gateRun } from './gate';
+import { OWED, owed } from 'ui/stories/asked';
 import { KEEP } from 'ui/stories/questions';
 import { INTENT } from './closeout';
 import { specOf } from './side';

@@ -1,6 +1,7 @@
 'use client';
 
 import type { Opens } from '../facts/opens.ts';
+import type { FileRead } from '../facts/viewContext.ts';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Body, Chip, Title } from '../ds/index.ts';
 import { cn, focusRing } from '../ds/utils.ts';
@@ -18,12 +19,6 @@ import { TickedFrame } from './TickedFrame.tsx';
 
 /** A file the frame cannot show, offered by its link: its name, its size in words, and where it opens, over the page or in a new tab. */
 export type OtherFile = { readonly name: string; readonly size: string; readonly link: Opens };
-
-/** Where the read of the text shown stands: still out, in with its source, or failed with what went wrong. */
-export type FileRead =
-  | { readonly state: 'out' }
-  | { readonly state: 'in'; readonly source: string }
-  | { readonly state: 'failed'; readonly trouble: string };
 
 type FilesFrameProps = {
   /** The files, in the order of the strip. */

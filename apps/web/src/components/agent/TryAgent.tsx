@@ -9,7 +9,7 @@ import { pace } from '../../lib/feed.ts';
 import { latestTryOf, TRY_FENCE, TRY_TERMS, tryHeld } from '../../lib/agents';
 import { costText } from '../../lib/cost';
 import { AgentRefused } from './AgentParts';
-import { FileChips } from '../run/Artifacts';
+import { FileChips } from '../run/HandedOn';
 import { runsMoved } from '@/lib/runWrites';
 import { openRows } from '@/lib/factory';
 import { Reading, ReadingLines } from 'ui/parts';

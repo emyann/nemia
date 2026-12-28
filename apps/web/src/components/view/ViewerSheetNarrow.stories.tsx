@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import { compared, holds } from 'ui/stories/filesFrame';
-import { gateHandlers, OWED } from '../../../.storybook/fixtures/gate';
+import { gateHandlers } from '../../../.storybook/fixtures/gate';
+import { OWED } from 'ui/stories/asked';
 import { phone } from 'ui/stories/phone';
 import { atRest } from 'ui/stories/play';
 import { GatePage, gateOn, gateSheetOpen, openOn, sheetOpen, ViewerPage } from '../../../.storybook/viewer';

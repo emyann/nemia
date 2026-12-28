@@ -904,7 +904,7 @@ wait, and each is drawn one way.
 | A result that arrives later | the thing asked for stands in its place at once, with the wait's glyph and a word for what is under way | `Pending` |
 | A page on its way | the page before stays, under a thin line along its top | `ProgressLine`, in the frame |
 
-**One glyph.** The wait's glyph is set in one file (`look/Pending.tsx`), so
+**One glyph.** The wait's glyph is set in one file (`src/parts/Pending.tsx`), so
 every wait drawn small is the same. It is a ring today. It may be the kit's
 loading indicator, in a shape or a few that Nemia chooses.
 

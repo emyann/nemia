@@ -6,7 +6,7 @@
 import type { FilesAnswered } from 'objects';
 import type { LastOfEach } from '../../contracts/gate-answered.contract.ts';
 import type { Frozen } from 'ui/facts/frozen';
-import { owedFiles } from 'ui/facts/gateOwed';
+import { ANSWERED, owedFiles, type AnsweredFile } from 'ui/facts/gateOwed';
 import type { StepView } from './runView.ts';
 
 /**
@@ -26,13 +26,10 @@ export function answeredFiles(answers: readonly Frozen<FilesAnswered>[]) {
   return lastOfEach(all.map(({ item }) => item.path)).flatMap((place) =>
     all.slice(place, place + 1).flatMap(({ item, at, actor, message }) => {
       const words = item.answer === 'decline' ? (item.message ?? message ?? null) : null;
-      return owedFiles([item]).map((file) => ({ ...file, said: { answer: item.answer, words, at, actor } }));
+      return owedFiles([item]).map((file) => ({ ...file, said: { answer: item.answer, words, at, actor } }) satisfies AnsweredFile);
     }),
   );
 }
-
-/** A file a gate was answered about. */
-export type AnsweredFile = ReturnType<typeof answeredFiles>[number];
 
 /**
  * The files answered at the gate of the try a step shows: none while the gate waits for an answer to that try, and none where it was given
@@ -44,9 +41,6 @@ export function answersShown(step: StepView) {
   if (tried === undefined || (tried.current && step.gate?.awaiting)) return [];
   return answeredFiles(tried.filesAnswered ?? []);
 }
-
-/** What was said of a file, in a word. */
-export const ANSWERED = { accept: 'Accepted', decline: 'Declined' } as const;
 
 /**
  * The files of a step's gate, as the viewer's sheet lists them: those answered at the try shown, each saying its answer, else those the

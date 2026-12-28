@@ -90,7 +90,7 @@ export function StepWhole({ run, step, now: given }: { run: RunDetail; step: Ste
                 <WholePlate ins={plate} outs={outs} shown={shown} onShow={(chip) => void navigate(way.to(chip))} />
               </div>
               <div key="main" className="flex min-w-0 flex-col gap-10 @4xl/page:col-start-1 @4xl/page:row-start-2">
-                <WholeMain now={now} run={run} step={step} part={part} title={title} ins={ins} outs={outs} shown={shown} opens={null} />
+                <WholeMain run={run} step={step} part={part} title={title} ins={ins} outs={outs} shown={shown} opens={null} />
                 {part.detail !== 'none' && <PartDetail run={run} step={step} detail={part.detail} />}
               </div>
               {asked && side}

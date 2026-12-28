@@ -1,5 +1,5 @@
 /**
- * The budgets a gated step proposes for the steps after it, at its gate (`Gate.tsx`, `GateBudgets.tsx`): what an approval sends of
+ * The budgets a gated step proposes for the steps after it, at its gate (`Gate.tsx`, the part `Budgets`): what an approval sends of
  * them (`approvalBody`, `budgetsGiven`) — only the amounts the person changed, and no `budgets` at all where they changed none — and how
  * the rows are drawn, before the approval with a field each and after it read only; and the most the run can still spend (`stillToSpend`).
  */
@@ -10,7 +10,18 @@ import './tsx.ts';
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const Held = await import('../src/components/gate/GateHeld.tsx');
-const { budgetsGiven, GateBudgetRows, GateBudgetTable, stillToSpend } = await import('../src/components/gate/GateBudgets.tsx');
+const { budgetsGiven, stillToSpend } = await import('ui/facts/budgets');
+const { readContextOf } = await import('ui/facts/viewContext');
+const { Budgets } = await import('ui/parts');
+
+type Gated = NonNullable<import('ui/facts/viewContext').ViewContext['data']['budgets']>;
+
+/** The part's markup over `budgets`: with a field each where `amounts` are typed, else read only. */
+const drawn = (budgets: Gated, amounts?: Readonly<Record<string, string>>) => {
+  const read = readContextOf({ state: 'open', data: { run: 'r-1', step: 'design', output: {}, budgets, amounts } });
+  const context = amounts === undefined ? read : { ...read, does: { ...read.does, amounts: () => {} } };
+  return renderToStaticMarkup(createElement(Budgets, { context }));
+};
 
 const proposal = (from: 'proposed' | 'approved' = 'proposed') => ({
   from,
@@ -61,7 +72,7 @@ test('the most still to spend is what each cap leaves of its step, and what the 
 });
 
 test("the gate's budgets are drawn per step: its cap, the 'above' words where it is above, its why, and the run line", () => {
-  const html = renderToStaticMarkup(createElement(GateBudgetTable, { budgets: proposal(), amounts: {}, onAmounts: () => {} }));
+  const html = drawn(proposal(), {});
   assert.match(html, /data-gate-budgets="proposed"/);
   assert.match(html, /data-budget="implement" data-above=""/);
   assert.match(html, /above the workflow&#x27;s \$40</);
@@ -70,12 +81,10 @@ test("the gate's budgets are drawn per step: its cap, the 'above' words where it
   assert.match(html, /\$77\.00 more[^<]*\$3\.10 spent/);
   assert.equal(html.match(/<input/g)?.length, 2, 'a field per row before approval');
 
-  const edited = renderToStaticMarkup(
-    createElement(GateBudgetTable, { budgets: proposal(), amounts: { implement: '30' }, onAmounts: () => {} }),
-  );
+  const edited = drawn(proposal(), { implement: '30' });
   assert.doesNotMatch(edited, /above the workflow/, 'an amount put under the step’s own budget is above it no more');
 
-  const approved = renderToStaticMarkup(createElement(GateBudgetRows, { step: 'design', budgets: proposal('approved') }));
+  const approved = drawn(proposal('approved'), {});
   assert.match(approved, /data-gate-budgets="approved"/);
   assert.doesNotMatch(approved, /<input/, 'read only once approved');
   assert.match(approved, /\$60\.00/);
@@ -83,12 +92,10 @@ test("the gate's budgets are drawn per step: its cap, the 'above' words where it
 
 test("the run's cost line, past it, is said under the run's line in the api's words; under it, or with none, nothing is", () => {
   const past = 'at most $71.10 under these caps passes the cost line of $50.00 factory mill sets for build';
-  const html = renderToStaticMarkup(
-    createElement(GateBudgetRows, { step: 'design', budgets: { ...proposal(), line: { usd: 50, said: past } } }),
-  );
-  const drawn = /<p [^>]*data-past-line[^>]*>([^<]*)<\/p>/.exec(html);
-  assert.equal(drawn?.[1], past, "the api's sentence, drawn as it is");
-  assert.match(drawn?.[0] ?? '', /text-yours/, 'drawn as what a person weighs');
+  const html = drawn({ ...proposal(), line: { usd: 50, said: past } });
+  const line = /<p [^>]*data-past-line[^>]*>([^<]*)<\/p>/.exec(html);
+  assert.equal(line?.[1], past, "the api's sentence, drawn as it is");
+  assert.match(line?.[0] ?? '', /text-yours/, 'drawn as what a person weighs');
   assert.ok(html.indexOf('data-said') < html.indexOf('data-past-line'), "under the run's line");
-  assert.doesNotMatch(renderToStaticMarkup(createElement(GateBudgetRows, { step: 'design', budgets: proposal() })), /data-past-line/);
+  assert.doesNotMatch(drawn(proposal()), /data-past-line/);
 });

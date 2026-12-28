@@ -31,25 +31,22 @@ import { useUnchecked } from '../../lib/useUnchecked';
 import { recommendedOf } from 'ui/facts/question-draft/questionDraft';
 import { when } from '../step/StepFacts';
 import { useViewContext } from '../../lib/useViewContext';
-import type { ViewContext } from 'ui/facts/viewContext';
+import { readContextOf, type ViewContext } from 'ui/facts/viewContext';
+import type { ViewBudgets, ViewChanges } from 'ui/facts/viewParts';
+import { VIEW_LENDS } from '../closeout/viewLends';
 import type { AskView } from 'ui/facts/askStands';
 import type { Frozen } from 'ui/facts/frozen';
-import { GateBudgetRows, type GateBudgets } from './GateBudgets';
-import { GateChangeRows, type GateChanges } from './GateChanges';
-import { DoRow } from './AskRows';
 import { GateAnswer } from './GateAnswer';
-import { Asked, Budgets } from './GateAsked';
-import { GateSays, GateTaken, GateWaits, Waits } from './GateAside';
-import { GateFiles } from './GateFiles';
+import { GateBudgets, GateToDo } from './GateAsked';
+import { GateSays, GateTaken, GateWaits } from './GateAside';
+import { GateFiles, GateOwed } from './GateFiles';
 import { GateHandsOn } from './GateHandsOn';
 import { GateHead } from './GateHead';
 import { asksOf, GateHeld, useHeldGate } from './GateHeld';
-import { GateOwed } from './GateOwed';
 import { GateRole } from './GateRole';
 import { GateSection } from './GateSection';
 import { Body, Label } from 'ui/ds';
-import { Questions } from 'ui/parts';
-import { Actor } from 'ui/parts';
+import { Actor, Asks, Budgets, Changes, Questions } from 'ui/parts';
 
 /** A gated step's gate, as its object's status holds it. */
 type StepGate = NonNullable<StepView['gate']>;
@@ -140,8 +137,8 @@ function GateTop({ run, step, place, head, onClose }: Omit<GateProps, 'now'> & {
 
 /** The gate held around this (`GateHeld`), in one column: what `place` draws of it, or what the api has taken of it. */
 function GateOfTry({ place, onClose, now }: Omit<GateProps, 'run' | 'step'>) {
-  const { run, step, so, owed, hears, sending } = useHeldGate();
-  const context = useViewContext(run, step, sending.taken !== null, null);
+  const { run, step, so, owed, sending } = useHeldGate();
+  const context = useViewContext(run, step, null);
   const ticking = useNow(30_000);
   const part = stepPartOf(run, step.name, now ?? new Date(ticking), undefined, useUnchecked());
   if (sending.taken) return <GateTaken step={step.name} taken={sending.taken} />;
@@ -151,19 +148,17 @@ function GateOfTry({ place, onClose, now }: Omit<GateProps, 'run' | 'step'>) {
     <Body size="medium" component="div" className="contents">
       <section aria-label={`The gate of ${step.name}`} data-gate="awaiting" data-gate-place={place} className="@container/gate min-w-0">
         <GateTop run={run} step={step} place={place} head={part.head} onClose={onClose} />
-        {owed.files && (
-          <GateOwed run={run.id} step={step.name} files={owed.files} answers={owed.answers} onAnswers={hears && owed.setAnswers} />
-        )}
-        {shows.has('files') && <GateFiles run={run.id} step={step} />}
-        <Asked run={run.id} step={step} so={so} hears={hears} />
-        <Decide questions={so.questions} asksFiles={owed.files !== null} answers={hears !== null} context={context} />
+        <GateOwed context={context} />
+        {shows.has('files') && <GateFiles step={step} context={context} />}
+        <GateToDo context={context} />
+        <Decide questions={so.questions} asksFiles={owed.files !== null} answers={context.may.answer} context={context} />
         {shows.has('hands-on') && part.gave !== 'none' && (
           <GateHandsOn run={run} step={step} gave={part.gave} next={nextOf(run, step.name)} />
         )}
-        <Budgets step={step.name} so={so} hears={hears} />
+        <GateBudgets context={context} />
         {shows.has('answer') && <GateAnswer step={step} />}
-        <GateWaits waits={so.waits} />
-        {hears && <GateSays step={step.name} so={so} owed={owed} sending={sending} />}
+        <GateWaits context={context} />
+        {context.may.answer && <GateSays step={step.name} so={so} owed={owed} sending={sending} />}
       </section>
     </Body>
   );
@@ -213,18 +208,19 @@ export function Approved({
   step: string;
   approval: StepApproval;
   asks?: readonly AskView[] | undefined;
-  budgets?: Frozen<GateBudgets> | null;
-  changes?: Frozen<GateChanges> | null;
+  budgets?: ViewBudgets | null;
+  changes?: ViewChanges | null;
 }) {
   const things = asksOf(asks, 'do');
   const waits = asksOf(asks, 'wait');
+  const read = readContextOf({
+    state: 'settled',
+    data: { run, step, try: approval.try, output: {}, given: approval, asks, budgets, changes },
+  });
+  const context = { ...read, may: { answer: false, tick: true }, lends: VIEW_LENDS } satisfies ViewContext;
   return (
     <Body size="medium" component="div" className="contents">
-      <section
-        aria-label={`The approval of ${step}`}
-        data-approval={approval.try}
-        className="@container/gate min-w-0 space-y-3 text-on-surface-variant"
-      >
+      <section aria-label={`The approval of ${step}`} data-approval={approval.try} className="min-w-0 space-y-3 text-on-surface-variant">
         <div className="space-y-1">
           <p>
             <span className="font-medium text-on-surface">Approved</span>{' '}
@@ -245,22 +241,16 @@ export function Approved({
         </div>
         {things.length > 0 && (
           <AskedAfter title="For you to do">
-            <ul className="space-y-4">
-              {things.map((ask) => (
-                <li key={ask.name}>
-                  <DoRow ask={ask} at={{ run, step, try: approval.try }} />
-                </li>
-              ))}
-            </ul>
+            <Asks context={context} kind="do" />
           </AskedAfter>
         )}
         {waits.length > 0 && (
           <AskedAfter title="It waits for">
-            <Waits waits={waits} state="settled" />
+            <Asks context={context} kind="wait" />
           </AskedAfter>
         )}
-        {budgets?.from === 'approved' && <GateBudgetRows step={step} budgets={budgets} />}
-        {changes && changes.length > 0 && <GateChangeRows step={step} changes={changes} />}
+        {budgets?.from === 'approved' && <Budgets context={context} />}
+        {changes && changes.length > 0 && <Changes context={context} />}
       </section>
     </Body>
   );

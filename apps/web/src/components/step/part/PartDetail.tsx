@@ -26,7 +26,7 @@ import { OutcomeHead } from '../Outcome';
 import { StepNote } from '../StepNote';
 import { StepPageLink } from '../StepParts';
 import { StepBody, Told } from '../Told';
-import { FolderLine } from '../../run/Artifacts';
+import { FolderLine } from '../../run/HandedOn';
 import { Body, Label } from 'ui/ds';
 
 /** The detail, as its part's model has it. */

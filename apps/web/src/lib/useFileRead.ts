@@ -1,6 +1,6 @@
 import { Option, Schema } from 'effect';
 import { useQuery } from '@tanstack/react-query';
-import type { FileRead } from 'ui/parts';
+import type { FileRead } from 'ui/facts/viewContext';
 import { troubleLine } from './api/read';
 import { stepFileQuery } from './api/steps';
 import type { FramedFile } from 'ui/facts/filesShown';

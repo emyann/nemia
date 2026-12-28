@@ -59,7 +59,8 @@ const { foldTranscript, tailStart } = await import('../src/lib/transcript.ts');
 const { sessionItems } = await import('../src/lib/sessionItems.ts');
 type TranscriptEvent = import('../src/lib/api/steps.ts').TranscriptEvent;
 type WorkflowStepSpec = import('../src/lib/api/library.ts').WorkflowStepSpec;
-const { Artifacts } = await import('../src/components/run/Artifacts.tsx');
+const { Files } = await import('ui/parts');
+const { readContextOf } = await import('ui/facts/viewContext');
 const facts = await import('../src/components/step/StepFacts.tsx');
 const { Facts } = await import('../src/components/look/Facts.tsx');
 type StepCloseout = import('../src/lib/api/tries.ts').StepCloseout;
@@ -1026,7 +1027,14 @@ test("a closeout's file `wf prune --artifacts` removed is its path and when it w
   const at = '2026-09-28T09:00:00.000Z';
   const pruned = `its files were removed at ${at} (wf prune --artifacts)`;
   const artifacts = [{ path: '/wf/runs/r-1/artifacts/shoot/shot.png', pruned, prunedAt: at }, { path: 'RESPONSE.md' }];
-  const html = await routedAt('/', createElement(Artifacts, { artifacts, run: 'r-1', step: 'shoot' }), []);
+  const html = await routedAt(
+    '/',
+    createElement(Files, {
+      context: readContextOf({ state: 'settled', data: { run: 'r-1', step: 'shoot', output: {}, files: artifacts } }),
+      which: 'handed',
+    }),
+    [],
+  );
   const [gone, bare] = html.split('<li ').slice(1);
   assert.match(gone, /data-artifact="pruned"/);
   assert.ok(gone.includes('>/wf/runs/r-1/artifacts/shoot/shot.png</span>'), gone);

@@ -116,6 +116,15 @@ describe('formOf, draftOf, edited: an agent read into the form and sent back', (
     typed.schemaText = '{ "type": "object", "required": [] }';
     assert.equal(draftOf(typed).schema?.file, 'notes.schema.json');
   });
+  test('the views an agent names are kept by a save of the form, which sends no text of them', () => {
+    const read = listing({ keys: { output: 'notes.schema.json', view: 'notes.view.json', gateView: 'notes.gate-view.json' } });
+    const form = formOf(read);
+    form.body = 'You write shorter notes.\n';
+    const draft = draftOf(form);
+    assert.equal(draft.keys.view, 'notes.view.json');
+    assert.equal(draft.keys.gateView, 'notes.gate-view.json');
+    for (const key of ['view', 'gateView']) assert.equal(Object.hasOwn(draft, key), false, key);
+  });
   test("an agent's card is generated, never sent: no draft carries it, or any name a card file travelled under, and it is no edit of the form", () => {
     const draft = draftOf(formOf(saying()));
     for (const retired of ['card', 'cardText', 'skillsText']) assert.equal(Object.hasOwn(draft, retired), false, retired);

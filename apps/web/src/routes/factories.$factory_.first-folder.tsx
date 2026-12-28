@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { VolumeStep } from '@/components/welcome/VolumeStep';
 import { factoryViewQuery } from '@/lib/api/factories';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * The second step of making a factory, at /factories/$factory/first-folder, where the New factory page leads once the factory is made:

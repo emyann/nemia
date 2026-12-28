@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import type { PAGES } from '../../../../.storybook/fixtures/stepWhole';
 import { Region, stepAt } from '../../../../.storybook/stepWhole';
-import { linksOf } from './ToChip';
+import { linksOf } from '@/components/look';
 import { WholeHead } from './WholeHead';
 
 /** What a story draws: the place the step stands in, and the width of the region. */

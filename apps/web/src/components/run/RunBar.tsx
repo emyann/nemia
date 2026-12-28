@@ -10,9 +10,7 @@ import { Pressable } from '@/components/ui/ds';
 import { BarPanel } from '../frame/BarPanel';
 import { Markdown } from '../markdown/Markdown';
 import { AsksOfYou } from './AsksOfYou';
-import { RunGone } from './RunGone';
-import { StatusChip } from '../step/StatusChip';
-import { Unread } from '../step/StepBar';
+import { RunGone, StatusChip, Unread } from '@/components/look';
 
 /**
  * The bar for the run `run`, titled by the run once read, with its id under the title. While the run is read

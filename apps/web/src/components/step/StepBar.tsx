@@ -7,16 +7,14 @@ import { useStepView, type RunDetail } from '@/lib/runView';
 import { titleOf } from '@/lib/factory';
 import { hueOfStep } from '@/lib/stepPart';
 import { BarPanel } from '../frame/BarPanel';
-import { RunGone } from '../run/RunGone';
 import { Answered } from '../gate/Ask';
 import { StepInspector } from './StepInspector';
 import { useAnswered } from './useAnswered';
 import { StateTag } from './part/PartHead';
 import { headOf } from '@/lib/stepPart';
 import { useNow } from '@/lib/useNow';
-import { Reading, ReadingLines } from '@/components/look';
+import { Reading, ReadingLines, ReadTrouble, RunGone, Unread } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * The bar for the step `step` of the run `run`, titled by the step and described by its run's title, which reads that step and the steps
@@ -94,17 +92,4 @@ function StepBody({ id, name, run, error, now }: { id: string; name: string; run
       </Reading>
     );
   return <StepInspector run={run} step={step} now={now} />;
-}
-
-/** A bar's body for the run `id` not read yet: that it is read, or, with `error`, why the read failed. */
-export function Unread({ id, error }: { id: string; error: unknown }) {
-  return error ? (
-    <ReadTrouble what={`the run ${id}`} error={error} />
-  ) : (
-    <Reading label="Reading the run…" className="flex flex-col gap-4">
-      <Skeleton className="w-1/2 text-title-medium" />
-      <ReadingLines widths={['w-full', 'w-5/6', 'w-2/3']} className="text-body-medium" />
-      <Skeleton shape="rectangle" className="h-40" />
-    </Reading>
-  );
 }

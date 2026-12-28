@@ -4,13 +4,12 @@
  * names of the fixes of one that failed, which are pressed where the page asks for them; and, where nothing else will write one, why and
  * the command that does. Read from the context alone. Nothing moves as a condition is written.
  */
-import { ConditionSubject, ConditionTag, CopyId } from '@/components/look';
+import { ConditionSubject, ConditionTag, CopyId, Instant } from '@/components/look';
 import { Body } from '@/components/ui/ds';
 import type { ConditionShown } from '@/lib/nodeFacts';
 import type { ViewContext } from '@/lib/viewContext';
 import { unlinked } from '@/lib/waitLine';
 import { byHandWords } from 'objects';
-import { Instant } from '../time/Instant';
 import { Columns, COLUMNS_ROW, HEAD_WORDS } from './Columns';
 import { Dash } from './Values';
 

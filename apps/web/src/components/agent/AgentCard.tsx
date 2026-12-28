@@ -2,11 +2,10 @@ import type { ReactNode } from 'react';
 import type { AgentListing, AgentRoleKey } from '../../lib/api/agents.ts';
 import type { PagePlace } from '../../lib/api/workflows.ts';
 import { definitionLink } from '../../lib/factoryAddress';
-import { AgentFace, FromBadge, RouteLink, Skills, UsedBy } from './AgentParts';
+import { FromBadge, Skills, UsedBy } from './AgentParts';
+import { AgentFace, RouteLink, FactoryTags, BuiltinTag } from '@/components/look';
 import { RankWord } from './RankWord';
 import { personOf } from '@/lib/agentName';
-import { FactoryTags } from '../factory/FactoryTag';
-import { BuiltinTag } from '../library/BuiltinTag';
 import { cn } from '@/lib/utils';
 import { focusRing } from '@/components/ui/ds/utils';
 

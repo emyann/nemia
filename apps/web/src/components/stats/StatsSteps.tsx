@@ -1,7 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import type { StatsSteps as StatsStepsView } from 'objects';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, FRAMED_ROW, FRAMED_TABLE, Reading, RuleBar, TableAtCut, Rereading } from '@/components/look';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, Reading, RuleBar, TableAtCut, Rereading, ReadTrouble } from '@/components/look';
 import { Body, Cell, Column, Label, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { durationWords } from '@/lib/duration';
 import { dayWords } from '@/lib/instant';

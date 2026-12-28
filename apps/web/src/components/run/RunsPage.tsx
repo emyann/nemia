@@ -1,6 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { FrameGrid } from '@/components/frame/FrameGrid';
 import { FinishedTable } from './FinishedTable';
 import { FlightTable } from './FlightTable';
 import { WaitingCard } from './WaitingCard';
@@ -10,7 +9,7 @@ import { troubleOf } from '@/lib/api/read';
 import { openRows } from '@/lib/factory';
 import { trailOf } from '@/lib/finished';
 import { ink } from '@/lib/meaning';
-import { Moving, MovingGroup, Reading, ScanLines, SectionHead, useArrivals, useEmptied } from '../look';
+import { Moving, MovingGroup, Reading, ScanLines, SectionHead, useArrivals, useEmptied, FrameGrid } from '../look';
 import { Body, Button, Skeleton } from '../ui/ds';
 import { judged } from '@/lib/api/judged';
 import { useBar } from '@/lib/useBar';

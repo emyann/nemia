@@ -455,7 +455,7 @@ test("REFUSED: an agent of yours the try's fence does not reach says why in plac
 });
 
 test("an agent's face is drawn from its name, alive at all times: the same name the same face, another name another, named as a person is", async () => {
-  const { AgentFace } = await import('../src/components/agent/AgentParts.tsx');
+  const { AgentFace } = await import('../src/components/look/AgentFace.tsx');
   const { personOf } = await import('../src/lib/agentName.ts');
   const face = (name: string) => renderToStaticMarkup(createElement(AgentFace, { name, size: 16 }));
   const iris = face('iris');
@@ -476,7 +476,7 @@ test("an agent's face is drawn from its name, alive at all times: the same name 
 });
 
 test('a face that follows the pointer is an inline drawing its driver can move, alive at all times, still named as a person is', async () => {
-  const { AgentFace } = await import('../src/components/agent/AgentParts.tsx');
+  const { AgentFace } = await import('../src/components/look/AgentFace.tsx');
   const face = (name: string) => renderToStaticMarkup(createElement(AgentFace, { name, size: 36, follows: true }));
   const iris = face('iris');
   assert.match(iris, /^<svg [^>]*>/, iris);
@@ -493,7 +493,7 @@ test('a face that follows the pointer is an inline drawing its driver can move, 
 });
 
 test('REFUSED: a face on a plate stands on its own Blobatar backdrop, not the grey round; one without stays on the grey round', async () => {
-  const { AgentFace } = await import('../src/components/agent/AgentParts.tsx');
+  const { AgentFace } = await import('../src/components/look/AgentFace.tsx');
   const backdrop = /<svg [^>]*>(?:<title>[^<]*<\/title>)?<path [^>]*><\/path><g class="mo-root/;
   const plated = renderToStaticMarkup(createElement(AgentFace, { name: 'iris', size: 112, follows: true, plate: true }));
   assert.match(plated, backdrop, 'a backdrop drawn under the face, in its own colours');
@@ -672,7 +672,7 @@ test("a link to a repository's agent, or to a node of a repository's workflow, k
 });
 
 test("a route link of the board is the kit's link, underlined only where its caller's classes say so, as the bare link it replaced", async () => {
-  const { RouteLink } = await import('../src/components/agent/AgentParts.tsx');
+  const { RouteLink } = await import('../src/components/look/RouteLink.tsx');
   const classOf = async (className?: string) =>
     (await routedWith(createElement(RouteLink, { to: '/agents', className }, 'Agents'))).match(/<a [^>]*class="([^"]*)"/)?.[1].split(' ') ??
     [];
@@ -685,7 +685,7 @@ test("a route link of the board is the kit's link, underlined only where its cal
 });
 
 test("the Built in tag of an agent and of a skill leads to that kind's page in the Library", async () => {
-  const { BuiltinTag } = await import('../src/components/library/BuiltinTag.tsx');
+  const { BuiltinTag } = await import('../src/components/look/BuiltinTag.tsx');
   const rows = [
     ['agent', 'argus', '/agents/builtin/argus'],
     ['skill', 'grilling', '/agents/skills/builtin/grilling'],

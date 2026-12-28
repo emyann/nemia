@@ -2,15 +2,12 @@ import { useState } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogItem, type CatalogShape } from 'objects';
-import { CutSelect, TextLink } from '@/components/look';
-import { Refusal } from '@/components/gate/Ask';
-import { Instant } from '@/components/time/Instant';
+import { CutSelect, TextLink, Refusal, Instant, TrustTag } from '@/components/look';
 import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader, Title } from '@/components/ui/ds';
 import { catalogQuery, CATALOGS_KEY, setCatalogTrust } from '@/lib/api/catalogs';
 import { catalogAddAsk } from '@/lib/catalogAdd';
 import { CatalogAddSheet } from './CatalogAddSheet';
 import { CatalogActions } from './CatalogCard';
-import { TrustTag } from './TrustTag';
 
 /** A catalog's shape as the head of a sentence. */
 const shapeHeading = (shape: CatalogShape) => {

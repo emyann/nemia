@@ -264,7 +264,7 @@ test("presenceWord: the machine bar says Nemia's session in a word, down first, 
 });
 
 test("a failed read's one line is marked by its kind, names what it read, says the page's own next step after it, and no checkout's command", async () => {
-  const { ReadTrouble } = await import('../src/components/frame/ReadTrouble.tsx');
+  const { ReadTrouble } = await import('../src/components/look/ReadTrouble.tsx');
   const { ReadRefusal, UnreadAnswer, troubleOf } = await import('../src/lib/api/read.ts');
   const kinds: Array<[Error, string]> = [
     [new ReadRefusal('no factory acme', 404), 'refused'],
@@ -282,7 +282,7 @@ test("a failed read's one line is marked by its kind, names what it read, says t
 });
 
 test("a page's grid fills its column between its edges, 24 pixels but on a phone, and a reading page's line is cut at its measure", async () => {
-  const { FrameGrid } = await import('../src/components/frame/FrameGrid.tsx');
+  const { FrameGrid } = await import('../src/components/look/FrameGrid.tsx');
   const { renderToStaticMarkup } = await import('react-dom/server');
   const boxes = (span: 'wide' | 'reading') => {
     // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props, and a .ts file has no JSX.

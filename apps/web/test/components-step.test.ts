@@ -39,7 +39,8 @@ import {
 
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
-const { StatusChip, StepNote } = await import('../src/components/step/StatusChip.tsx');
+const { StatusChip } = await import('../src/components/look/StatusChip.tsx');
+const { StepNote } = await import('../src/components/step/StepNote.tsx');
 
 const { LOOP_SOURCE, LOOP_TARGET } = await import('../src/lib/canvas.ts');
 const { ReactFlowProvider } = await import('@xyflow/react');
@@ -59,7 +60,8 @@ const { sessionItems } = await import('../src/lib/sessionItems.ts');
 type TranscriptEvent = import('../src/lib/api/steps.ts').TranscriptEvent;
 type WorkflowStepSpec = import('../src/lib/api/library.ts').WorkflowStepSpec;
 const { Artifacts } = await import('../src/components/run/Artifacts.tsx');
-const facts = await import('../src/components/step/Facts.tsx');
+const facts = await import('../src/components/step/StepFacts.tsx');
+const { Facts } = await import('../src/components/look/Facts.tsx');
 type StepCloseout = import('../src/lib/api/tries.ts').StepCloseout;
 type StepSpec = import('../src/lib/api/judged.ts').StepSpecView;
 type StepFiled = import('../src/lib/api/judged.ts').StepFiledView;
@@ -794,7 +796,7 @@ test("a step's detail says what a step used and what it cost beside its sessions
   assert.match(gated, /<p [^>]*data-unfiled="true"[^>]*>not filed yet: it waits at its gate<\/p>/, 'at its gate, it says so');
 });
 
-const { Facts, specRows, unreadRows, when } = facts;
+const { specRows, unreadRows, when } = facts;
 
 test("REFUSED: a step's session alone unread draws an `unread` fact, the runtime's words whole, and a step read draws none", () => {
   const words = '`ae/t-1/1`\'s transcript cannot be read: line 2 does not decode: Expected string, got "yesterday" at ["timestamp"]';
@@ -2306,7 +2308,7 @@ test('on the node, a file a step gave first is cut in its middle and said whole'
 });
 
 test('Check offers a fold that reads all its check printed where the check was filed, and none where it was not', async () => {
-  const { Check } = await import('../src/components/step/Facts.tsx');
+  const { Check } = await import('../src/components/step/StepFacts.tsx');
   const check = {
     name: 'check',
     command: 'npm test',

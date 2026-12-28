@@ -1,13 +1,12 @@
 /**
- * A person's ask of a step's next try, as the board's rows make it: the CLI `retry`'s ways, the button and box every ask is made with, the
- * ask itself through the api (`useAsk`), and the api's refusal of it, verbatim (`Refusal`).
+ * A person's ask of a step's next try, as the board's rows make it: the CLI `retry`'s ways, and the ask itself through the api
+ * (`useAsk`), whose refusal the look's `Refusal` draws.
  */
 import { createContext, useContext } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { askTry, type QuestionAnswer, type RetryMode } from '../../lib/api/asks.ts';
 import { runsMoved } from '@/lib/runWrites';
 import { useRunNamespace } from '@/lib/runNamespace';
-import { Body } from '@/components/ui/ds';
 
 /**
  * What a surface that holds a step's gate or answer in a view of its own (the waiting card's modal) gives it to call once the api has taken
@@ -68,21 +67,4 @@ export function useAsk(runId: string, step: string, onAsked: () => void, namespa
       answered?.();
     },
   });
-}
-
-/**
- * The api's refusal of an ask, beside what made it, verbatim: the package's sentence, or the api's own about the request. `not` says what
- * did not happen: `Not asked`, or `Not approved`.
- */
-export function Refusal({ error, not = 'Not asked' }: { error: Error; not?: string }) {
-  return (
-    <div data-refused className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-      <Body size="medium" className="font-medium text-on-failure-container">
-        {not}. The api refused it:
-      </Body>
-      <Body size="small" className="font-mono whitespace-pre-wrap break-words text-on-failure-container">
-        {error.message}
-      </Body>
-    </div>
-  );
 }

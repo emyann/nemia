@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { AddOnPage } from '@/components/library/AddOnPage';
 import { LibraryReading } from '@/components/library/LibraryReading';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 import { addOnQuery } from '@/lib/api/addOns';
 
 /** One add-on, at /add-ons/$addOn: where its steps go, what it adds and brings, and how it is attached (`AddOnPage`). */

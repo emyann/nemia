@@ -4,7 +4,7 @@ import { cardQuery } from '../lib/api/inbox.ts';
 import { namespaceOf } from '../lib/api/namespace.ts';
 import { objectHome } from '../lib/factoryAddress';
 import { cardSearch } from '../lib/routeLoads';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * The page of an inbox card, at /inbox/$name: `inbox_` draws it on its own, not inside the Inbox page, which has no outlet for it.

@@ -2,7 +2,7 @@
  * The head of a step's page: the run it is of, its name and its state, and the way to its instructions, over its title (`WholeTitle`). A
  * step with no title is titled by its name, its state beside it.
  */
-import { CutButton } from '@/components/look';
+import { CutButton, type ChipLinks } from '@/components/look';
 import { RunTrail } from '@/components/run/RunPage';
 import { Title } from '@/components/ui/ds';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
@@ -10,7 +10,6 @@ import { titleOf } from '@/lib/factory';
 import type { RunDetail, StepView } from '@/lib/runView';
 import type { PartHead } from '@/lib/stepPart';
 import { StateTag } from '../part/PartHead';
-import type { ChipLinks } from './ToChip';
 import { WholeTitle } from './WholeTitle';
 
 /**

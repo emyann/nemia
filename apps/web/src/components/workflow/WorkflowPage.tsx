@@ -1,7 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { FactoryTags } from '../factory/FactoryTag';
 import { RemoveWorkflow } from './RemoveWorkflow';
 import { WorkflowBuilder } from './WorkflowBuilder';
 import { WorkflowAside, WorkflowSteps } from './WorkflowSteps';
@@ -9,7 +8,7 @@ import { WorkflowCostLine } from './WorkflowCostLine';
 import { Body } from './WorkflowBody';
 import { WorkflowFiles } from './WorkflowFiles';
 import { FromBadge, NoBuilder, Unplaced } from './WorkflowParts';
-import { CutPress, Glyph, GraphMark, MarkLegend, pressStep } from '@/components/look';
+import { CutPress, Glyph, GraphMark, MarkLegend, pressStep, FactoryTags } from '@/components/look';
 import { factoriesQuery, factoryTriggersQuery, type Factory } from '@/lib/api/factories';
 import {
   fromMatches,

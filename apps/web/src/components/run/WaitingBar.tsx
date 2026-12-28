@@ -7,12 +7,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { openRunsQuery } from '@/lib/api/runs';
 import { bellHash, bellRows, type BellRow } from '@/lib/bell';
-import { RouteLink } from '../agent/AgentParts';
-import { SentWord } from '../gate/SentAsk';
 import { WaitReason } from './WaitReason';
-import { FactoryTag } from '../factory/FactoryTag';
 import { BarPanel } from '../frame/BarPanel';
-import { Moving, MovingGroup, Reading, RollingCount, useArrivals, useEmptied } from '@/components/look';
+import { Moving, MovingGroup, Reading, RollingCount, useArrivals, useEmptied, RouteLink, SentWord, FactoryTag } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
 import { troubleOf } from '@/lib/api/read';
 import { cn } from '@/lib/utils';

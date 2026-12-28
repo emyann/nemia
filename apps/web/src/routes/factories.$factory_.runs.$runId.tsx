@@ -4,7 +4,7 @@ import { RECEIPTS, type Receipt } from '../components/run/Receipts';
 import { loadRun } from '../lib/runView';
 import { barValue } from '../lib/bar';
 import { objectHome } from '../lib/factoryAddress';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * A run under its factory's path, the factory's pane beside it: the run's page as at `/runs/<id>`. A run of another factory, or of the

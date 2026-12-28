@@ -18,17 +18,28 @@ import { inFlight } from '../../lib/factory';
 import { markedRows, unifiedRows } from '../../lib/diffRows';
 import { readShown } from '../../lib/readShown';
 import { cn } from '../../lib/utils';
-import { type AnswerMode, Refusal, useAsk } from './Ask';
+import { type AnswerMode, useAsk } from './Ask';
 import { CommandLine } from '../command/CommandLine';
-import { Facts, HEADING, pathRow, readRows, TrialMerges } from '../step/Facts';
+import { HEADING, pathRow, readRows, TrialMerges } from '../step/StepFacts';
 import { AskedRow, Asks, ModeChoice, QuestionsForm } from './QuestionsForm';
 import { RaiseRow } from './Raise';
 import { StepFixes } from './StepFixes';
 import { container, dotted, ringed } from '../../lib/meaning';
 import { OFFERS } from '../../lib/words';
 import { Body, Tag, TextField } from '@/components/ui/ds';
-import { DiffBar, DiffCount, DiffLines, FileName, Reading, ReadingLines, Rereading, PendingButton } from '@/components/look';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import {
+  DiffBar,
+  DiffCount,
+  DiffLines,
+  FileName,
+  Reading,
+  ReadingLines,
+  Rereading,
+  PendingButton,
+  Refusal,
+  Facts,
+  ReadTrouble,
+} from '@/components/look';
 
 /**
  * What the command line's decide shows a person of the run `run`, under the run's asks (`AsksOfYou`): read once for the run's state

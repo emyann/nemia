@@ -34,9 +34,8 @@ import { SpecNode, type SpecFlowNode } from '../step/StepNode';
 import { ringed } from '../../lib/meaning';
 import { FLOOR_BOX } from '../../lib/classes';
 import { cn } from '../../lib/utils';
-import { Reading, CutPress, PendingButton } from '@/components/look';
+import { Reading, CutPress, PendingButton, ReadTrouble } from '@/components/look';
 import { Button, Skeleton, TextField } from '@/components/ui/ds';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { troubleLine } from '@/lib/api/read';
 
 /** The builder's node types for React Flow, one object for the module's life. */

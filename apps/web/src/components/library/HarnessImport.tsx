@@ -1,4 +1,4 @@
-import { PendingButton } from '@/components/look';
+import { PendingButton, ReadTrouble } from '@/components/look';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Body, Tag } from '@/components/ui/ds';
@@ -10,7 +10,6 @@ import {
   type LibraryItem,
   libraryQuery,
 } from '../../lib/api/storeLibrary.ts';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Reading, ReadingLines } from '@/components/look';
 
 /**

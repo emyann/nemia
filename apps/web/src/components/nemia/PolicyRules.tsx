@@ -5,9 +5,8 @@ import { policyQuery, confirmRule, dropRule, type PolicyList } from '../../lib/a
 import { clockWord } from '../../lib/quota';
 import { useNow } from '../../lib/useNow';
 import { CustomInstructions, SESSION } from '../step/CustomInstructions';
-import { Reading, ReadingLines, PendingButton } from '@/components/look';
+import { Reading, ReadingLines, PendingButton, ReadTrouble } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /** A write of a rule: `confirm` puts it in force as its `words` read, `drop` takes it out. */
 type RuleAsk = { verb: 'confirm'; id: string; words: string } | { verb: 'drop'; id: string };

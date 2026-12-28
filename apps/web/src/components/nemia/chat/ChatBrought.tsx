@@ -13,12 +13,9 @@ import { titleOf } from '@/lib/factory';
 import { useStepView, type RunDetail, type StepView } from '@/lib/runView';
 import { AnswerRow, Continue } from '@/components/gate/Decide';
 import { Approved, Gate } from '@/components/gate/Gate';
-import { SentAsk } from '@/components/gate/SentAsk';
 import { sentAt } from '@/lib/sent';
-import { CutFrame } from '@/components/look';
-import { RunGone } from '@/components/run/RunGone';
-import { StatusChip, StepNote } from '@/components/step/StatusChip';
-import { Unread } from '@/components/step/StepBar';
+import { CutFrame, SentAsk, RunGone, StatusChip, Unread } from '@/components/look';
+import { StepNote } from '../../step/StepNote';
 
 /** The step `step` of the run `run`, read live, drawn as the run's page answers it. */
 export function ChatBrought({ run: id, step: name }: { run: string; step: string }) {

@@ -19,12 +19,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SkillGets } from 'objects';
 import { Fragment, useState } from 'react';
 import { Body, Button, Label, Skeleton, Tag } from '@/components/ui/ds';
-import { CutFrame, CutPress, CutSelect, Plate, Reading, ReadingLines, TextLink, PendingButton } from '@/components/look';
+import {
+  CutFrame,
+  CutPress,
+  CutSelect,
+  Plate,
+  Reading,
+  ReadingLines,
+  TextLink,
+  PendingButton,
+  ReadTrouble,
+  BuiltinTag,
+  TrustTag,
+} from '@/components/look';
 import { AddSkill } from './AddSkill';
 import { GiveSkill } from './GiveSkill';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { BuiltinTag } from '@/components/library/BuiltinTag';
-import { TrustTag } from '@/components/library/TrustTag';
 import { definitionLink } from '@/lib/factoryAddress';
 import { ink } from '@/lib/meaning';
 import { factoriesQuery } from '@/lib/api/factories';

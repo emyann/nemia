@@ -18,7 +18,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { CutFrame, CutPress, CutTag, FRAMED_BOX, PendingButton, PendingLine, Plate } from '@/components/look';
+import { CutFrame, CutPress, CutTag, FRAMED_BOX, PendingButton, PendingLine, Plate, ReadTrouble } from '@/components/look';
 import { container } from '@/lib/meaning';
 import { CHIP } from '@/lib/classes';
 import { ServerSignIn } from './ServerSignIn';
@@ -33,7 +33,6 @@ import {
   type McpServerWrite,
 } from '../../lib/api/factories.ts';
 import { Body, Button, TextField } from '@/components/ui/ds';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /** What a person asks of a factory's record: one server recorded, or one taken off. */
 type Change = { kind: 'record'; server: string; body: McpServerWrite } | { kind: 'remove'; server: string };

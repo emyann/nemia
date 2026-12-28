@@ -6,7 +6,7 @@
 import type { StepView } from '../../lib/runView';
 import type { Frozen } from '../../lib/frozen';
 import { budgetWord, dollars } from '../../lib/money';
-import { AmountField } from '../field/AmountField';
+import { AmountField } from '@/components/look';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from '@/components/ui/ds';
 import { GateSection } from './GateSection';
 

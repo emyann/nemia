@@ -15,8 +15,7 @@ import { startPlace, startRepo, whyNotStarted } from '@/lib/factories';
 import { workflowKey } from '@/lib/inbox';
 import { useBar } from '@/lib/useBar';
 import { BarPanel } from '../frame/BarPanel';
-import { CutPress, RadioTile, RadioTileGroup, Reading, ReadingLines } from '@/components/look';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { CutPress, RadioTile, RadioTileGroup, Reading, ReadingLines, ReadTrouble } from '@/components/look';
 
 const StartRun = lazy(() => import('../run/StartRun').then((m) => ({ default: m.StartRun })));
 

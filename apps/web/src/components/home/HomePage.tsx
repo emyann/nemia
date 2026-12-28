@@ -16,9 +16,9 @@ import {
   TextLink,
   useArrivals,
   useEmptied,
+  SentWord,
 } from '@/components/look';
 import { Body, Label, Title } from '@/components/ui/ds';
-import { SentWord } from '../gate/SentAsk';
 import { WaitReason } from '../run/WaitReason';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { openRunsQuery } from '@/lib/api/runs';

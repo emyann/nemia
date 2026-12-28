@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Glyph, Reading, TEXT_LINK, type GlyphName } from '@/components/look';
+import { Glyph, Reading, TEXT_LINK, type GlyphName, ReadTrouble, TrustTag } from '@/components/look';
 import { ExternalLink } from 'lucide-react';
 import { Body, Label, Skeleton, Title } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { DOCS_PAGES } from '@/lib/docs';
-import { TrustTag } from './TrustTag';
 import { countWords, type Brought } from '@/lib/packages';
 
 /** The glyph of each kind of block a package brings. */

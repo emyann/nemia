@@ -2,7 +2,7 @@ import { Children } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { Run } from 'objects';
-import { Reading, ReadingLines } from '@/components/look';
+import { Reading, ReadingLines, Instant } from '@/components/look';
 import { Body, Skeleton, Title } from '@/components/ui/ds';
 import { ReadRefusal } from '@/lib/api/read';
 import { runObjectQuery } from '@/lib/api/run';
@@ -10,7 +10,6 @@ import { chainCardQuery, type InboxCardPage } from '@/lib/api/inbox';
 import { workflowNameOf } from '@/lib/api/workflows';
 import { startedCard } from '@/lib/inbox';
 import { runPlace } from '@/lib/cardRun';
-import { Instant } from '../time/Instant';
 import { CardStateChip, SentBackBy } from './InboxParts';
 
 /**

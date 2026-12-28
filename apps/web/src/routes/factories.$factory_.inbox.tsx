@@ -4,7 +4,7 @@ import { chainsQuery, inboxPageQuery } from '../lib/api/inbox.ts';
 import { labelSearch } from '../lib/api/labels.ts';
 import { finishedSearch } from '../lib/finished';
 import { chainsPulled, inboxAskedOf, inboxSearch } from '../lib/inbox';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * The Inbox of the factory its path names, which reads that factory's cards alone (`inboxPageQuery` with its factory): its words, labels,

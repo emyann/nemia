@@ -1,5 +1,5 @@
 import type { DecideCommand } from '../../lib/api/decision.ts';
-import { CopyButton } from './CopyButton';
+import { CopyButton } from '@/components/look';
 import { Body } from '@/components/ui/ds';
 
 /** A command's words, then its label, the command and the button that copies it. */

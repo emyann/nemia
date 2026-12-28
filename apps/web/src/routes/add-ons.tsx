@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { AddOnsPage } from '@/components/library/AddOnsPage';
 import { LibraryReading } from '@/components/library/LibraryReading';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 import { addOnsQuery } from '@/lib/api/addOns';
 
 /** The Library's Add-ons, at /add-ons: the add-ons Nemia builds in, in a grid or a list (`AddOnsPage`). */

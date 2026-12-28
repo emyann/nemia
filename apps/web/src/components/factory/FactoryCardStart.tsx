@@ -15,8 +15,7 @@ import type { Refusal } from '../../lib/refusal';
 import { cardPlace, factoriesOffered, startPlace, type CardPlace } from '../../lib/inbox';
 import { StartRun } from '../run/StartRun';
 import { WorkflowsUnread } from '../workflow/WorkflowOptions';
-import { Reading, ReadingLines } from '@/components/look';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { Reading, ReadingLines, ReadTrouble } from '@/components/look';
 
 /** A command or a name in mono, at the size of the small body it is said in. */
 const code = (text: string) => <code className="font-mono">{text}</code>;

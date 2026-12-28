@@ -19,9 +19,8 @@ import { chosenDraft, entryOf, recommendedOf, wayDraft, wordsDraft, type Draft, 
 import { questionSaidOf } from '@/lib/question-draft/questionSaid';
 import type { ViewApproval, ViewContext } from '@/lib/viewContext';
 import { Body, Button, Checkbox, Radio, TextField, Title } from '@/components/ui/ds';
-import { CheckTile, CheckTileGroup, RadioTile, RadioTileGroup, StillTile } from '@/components/look';
+import { CheckTile, CheckTileGroup, RadioTile, RadioTileGroup, StillTile, Instant } from '@/components/look';
 import { Markdown } from '../markdown/Markdown';
-import { Instant } from '../time/Instant';
 
 /** The value a way out's tile holds in its question's group; an option's is `option:<its place>`, so no label an agent wrote meets it. */
 const WAY_VALUE: Record<WayOut, string> = { else: 'way:else', none: 'way:none' };

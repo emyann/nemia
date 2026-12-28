@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { NewFactoryPage } from '@/components/factory/NewFactoryPage';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 import { templatesQuery } from '@/lib/api/templates';
 
 /** The search of the page: the template the form starts on (`?template=`), none for its own choice. */

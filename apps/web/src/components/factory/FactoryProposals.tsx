@@ -9,9 +9,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { PROPOSAL_OFFERS } from 'objects';
-import { CutFrame, Plate } from '@/components/look';
+import { CutFrame, Plate, ReadTrouble } from '@/components/look';
 import { Body, Button, Label } from '@/components/ui/ds';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { proposalsQuery } from '@/lib/api/proposals';
 import {
   choiceHeld,

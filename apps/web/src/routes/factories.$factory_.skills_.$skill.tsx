@@ -3,7 +3,7 @@ import { DefinitionTrail } from '../components/agent/AgentParts';
 import { SkillPage } from '../components/agent/SkillPage';
 import { skillQuery } from '../lib/api/skills.ts';
 import { definitionStatsSearch } from '@/lib/routeLoads';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * The page of a skill read in a factory, at /factories/$factory/skills/$skill: the factory's own, or a repository's where the search says

@@ -291,7 +291,7 @@
     },
     {
       "term": "Frame grid",
-      "meaning": "the one grid every page's column lays out on, with the same edges and gutters (`--frame-gutter`) by the column's width: four, eight then twelve columns, fluid up to `--frame-max` (128rem) and centred in the column past it (`apps/web/src/components/frame/FrameGrid.tsx`)."
+      "meaning": "the one grid every page's column lays out on, with the same edges and gutters (`--frame-gutter`) by the column's width: four, eight then twelve columns, fluid up to `--frame-max` (128rem) and centred in the column past it (`apps/web/src/components/look/FrameGrid.tsx`)."
     },
     {
       "term": "Page span",

@@ -13,12 +13,12 @@ import {
   ReadingLines,
   type FileContent,
   type FileTreeRow,
+  ReadTrouble,
 } from '@/components/look';
 import { attachToCard, cardFileUrl, detachFromCard, type InboxCardPage } from '@/lib/api/inbox';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { extensionOf, fileFormOf, languageOf, READ_MOST, treeWordOf } from '@/lib/fileForms';
 import { startedCard } from '@/lib/inbox';
-import { ReadTrouble } from '../frame/ReadTrouble';
 import { Markdown } from '../markdown/Markdown';
 import { CardFile } from './CardFile';
 

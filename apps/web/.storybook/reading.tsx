@@ -1,5 +1,5 @@
 import type { Decorator } from '@storybook/react-vite';
-import { FrameGrid } from '@/components/frame/FrameGrid';
+import { FrameGrid } from '@/components/look';
 
 /**
  * A page's body drawn as the frame draws a reading page: in the page's column, under the frame's grid at its reading span, so its edges

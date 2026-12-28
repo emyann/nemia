@@ -6,11 +6,10 @@
 import type { RunDetail } from '@/lib/runView';
 import type { StepPartModel } from '@/lib/stepPart';
 import { stepAnchor } from '@/lib/asks';
-import { RouteLink } from '../../agent/AgentParts';
+import { RouteLink, Fold } from '@/components/look';
 import { Markdown } from '../../markdown/Markdown';
-import { LINK } from '../Facts';
+import { LINK } from '../StepFacts';
 import { packetWords } from '../PacketChip';
-import { Fold } from './Fold';
 import { Body, Label } from '@/components/ui/ds';
 
 /** One line of what the step got. */

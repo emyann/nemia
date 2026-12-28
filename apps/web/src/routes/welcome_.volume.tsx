@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { VolumeStep } from '@/components/welcome/VolumeStep';
 import { factoryNamesQuery } from '@/lib/api/factories';
 import { milestonesQuery } from '@/lib/api/readiness';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * The welcome's volume step, at /welcome/volume: `welcome_` draws it on its own, not inside the welcome. Reached by the factory step's

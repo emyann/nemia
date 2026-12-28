@@ -7,9 +7,8 @@ import { invalidateSkills } from '../../lib/agentWrites';
 import { skillList, withoutSkill, withSkill } from '../../lib/agents';
 import { costWords, givenRows, lineOf, offerOf, oneLineOf, PLACE_LABELS, withLine } from '../../lib/skills';
 import { GivenSkills, SkillSourceBadge } from './AgentParts';
-import { Reading, ReadingLines, PendingButton } from '@/components/look';
+import { Reading, ReadingLines, PendingButton, ReadTrouble } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * The skills an agent of yours gives, composed from a list: each given one with where it is found and what it costs a turn, and Remove; and

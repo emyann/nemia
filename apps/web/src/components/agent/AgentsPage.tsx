@@ -4,7 +4,7 @@ import { FromYourLibrary, useFactoryAgentAdds } from './FromYourLibrary';
 import { AgentCard } from './AgentCard';
 import { SkillLink } from './AgentParts';
 import { personOf } from '@/lib/agentName';
-import { ListFilter, NothingMatches } from '../filter/ListFilter';
+import { ListFilter, NothingMatches } from '@/components/look';
 import { Button } from '@/components/ui/ds';
 import { agentsQuery, factoryAgentsQuery, type LibraryAgent } from '@/lib/api/agents';
 import { skillsQuery, type SkillPlace } from '@/lib/api/skills';

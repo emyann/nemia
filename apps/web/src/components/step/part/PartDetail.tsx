@@ -20,12 +20,12 @@ import type { StepPartModel } from '@/lib/stepPart';
 import { gateWord } from '../../gate/Gate';
 import { AsItCame, attemptsWord, CheckVerdictWords, tryLabel } from '../Closeout';
 import { DebugPanel } from '../DebugPanel';
-import { Checks, code, Facts, pathRow, readRows, specRows, spentRows, unreadRows, when } from '../Facts';
+import { Checks, code, pathRow, readRows, specRows, spentRows, unreadRows, when } from '../StepFacts';
+import { Facts, Fold } from '@/components/look';
 import { OutcomeHead } from '../Outcome';
-import { StepNote } from '../StatusChip';
+import { StepNote } from '../StepNote';
 import { StepPageLink } from '../StepParts';
 import { StepBody, Told } from '../Told';
-import { Fold } from './Fold';
 import { FolderLine } from '../../run/Artifacts';
 import { Body, Label } from '@/components/ui/ds';
 

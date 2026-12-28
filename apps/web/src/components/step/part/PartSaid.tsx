@@ -10,7 +10,7 @@ import { summaryShown } from '@/lib/transcript';
 import { Markdown } from '../../markdown/Markdown';
 import { AsItCame, ClosedNeeds, YourAnswer } from '../Closeout';
 import { OutcomeHead } from '../Outcome';
-import { Fold } from './Fold';
+import { Fold } from '@/components/look';
 import { Body, Label } from '@/components/ui/ds';
 
 /** What the step said, as its part's model has it. */

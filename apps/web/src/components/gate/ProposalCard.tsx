@@ -14,7 +14,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
 import { OWNER_USER, PROPOSAL_OFFERS, countedAgainst, type Proposal, type ProposalOffers } from 'objects';
-import { Instant } from '@/components/time/Instant';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   CutFrame,
@@ -27,8 +26,9 @@ import {
   TextLink,
   WidensMark,
   PendingButton,
+  Instant,
+  ReadTrouble,
 } from '@/components/look';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Markdown } from '@/components/markdown/Markdown';
 import { Body, Label, Skeleton, Title } from '@/components/ui/ds';
 import { approveProposal, declineProposal, proposalKey, proposalQuery, proposalsKey, undoProposal } from '@/lib/api/proposals';

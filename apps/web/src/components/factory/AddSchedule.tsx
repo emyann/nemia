@@ -9,8 +9,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
-import { Refusal } from '@/components/gate/Ask';
-import { CutFrame, CutPress, CutSelect, CutTextArea, CutTextField } from '@/components/look';
+import { CutFrame, CutPress, CutSelect, CutTextArea, CutTextField, Refusal } from '@/components/look';
 import { Body, Button, IconButton, ModalDialog, Title } from '@/components/ui/ds';
 import { factoryTriggersQuery } from '@/lib/api/factories';
 import { schedules } from '@/lib/api/objects';

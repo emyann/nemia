@@ -1,7 +1,7 @@
 import type { Expression } from 'blobatar';
 import { happy, idle, sleepy, surprised, thinking, unsure } from 'blobatar/expression';
 import { faceOf, type FaceExpression, type Presence } from '../../lib/presence';
-import { AgentFace } from '../agent/AgentParts';
+import { AgentFace } from '@/components/look';
 
 /** The library's pose for each of her expressions. */
 const POSE: Record<FaceExpression, Expression> = { idle, thinking, surprised, happy, sleepy, unsure };

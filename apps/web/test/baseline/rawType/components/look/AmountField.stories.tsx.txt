@@ -1,0 +1,1 @@
+apps/web/src/components/look/AmountField.stories.tsx#text-body-medium

@@ -4,16 +4,14 @@
  * press but what shows a file, and nothing moves.
  */
 import { useState } from 'react';
-import { FilesFrame } from '@/components/look';
+import { FilesFrame, Actor, OpenWide } from '@/components/look';
 import { Body } from '@/components/ui/ds';
 import { filesShown } from '@/lib/filesShown';
 import { ANSWERED, type AnsweredFile } from '@/lib/gateAnswered';
 import { whenWords } from '@/lib/runWords';
 import { useFileRead } from '@/lib/useFileRead';
 import { useViewer } from '@/lib/useViewer';
-import { Actor } from '../actor/Actor';
 import { Markdown } from '../markdown/Markdown';
-import { OpenWide } from '../view/OpenWide';
 import { GateSection } from './GateSection';
 import { OwedRow } from './OwedRow';
 

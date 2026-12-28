@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Reading, ReadingLines, SectionHead } from '@/components/look';
+import { Reading, ReadingLines, SectionHead, ReadTrouble } from '@/components/look';
 import { Title } from '@/components/ui/ds';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
 import { heldBindingOf, heldRoleOf, ungrantedOrder } from '@/lib/roles';

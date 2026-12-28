@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Body, Button } from '@/components/ui/ds';
-import { FileView, Glyph, PendingSwitch } from '@/components/look';
+import { FileView, Glyph, PendingSwitch, TrustTag } from '@/components/look';
 import { Instructions } from './AgentFile';
 import { DefinitionTrail, AgentLink, SkillRefused, SkillSourceBadge } from './AgentParts';
 import { LibraryUse } from './LibraryUse';
 import { SkillForm } from './SkillForm';
-import { TrustTag } from '@/components/library/TrustTag';
 import { saveSkill, SkillRefusal, skillQuery, switchPreload, type SkillDetail, type SkillDraft, type SkillSaved } from '@/lib/api/skills';
 import { costWords, drawnSkill, preloadWords, reachWords } from '@/lib/skills';
 import { skillFileKeys } from '@/lib/fileKeys';

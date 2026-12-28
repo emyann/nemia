@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { FactoryAgentsPage } from '../components/agent/AgentsPage';
 import { loadFactoryAgents } from '@/lib/routeLoads';
 import { filterOf } from '../lib/listFilter';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /** A factory's agents: its own, listed first under its name, then yours and the skills, as the Agents page lists them. */
 export const Route = createFileRoute('/factories/$factory_/agents')({

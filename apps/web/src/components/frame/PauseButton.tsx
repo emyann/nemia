@@ -7,8 +7,7 @@ import { interruptSentence, PAUSE_OFFERS, PAUSE_PARKS, type PauseWords, pauseWor
 import { cn } from '@/lib/utils';
 import { useNow } from '@/lib/useNow';
 import type { Actor as ActorRead } from 'objects';
-import { Actor } from '../actor/Actor';
-import { Reading, ReadingLines, CutPress, PendingButton } from '@/components/look';
+import { Reading, ReadingLines, CutPress, PendingButton, Actor } from '@/components/look';
 import { troubleLine } from '@/lib/api/read';
 
 /** The trigger's icon for each icon the pause's state offers (`PAUSE_OFFERS`). */

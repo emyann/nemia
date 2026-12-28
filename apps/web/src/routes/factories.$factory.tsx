@@ -5,7 +5,7 @@ import { placeHref } from '@/components/nav/nav';
 import { Button, Card, CardContent, Title } from '@/components/ui/ds';
 import { factoryPlacesQuery } from '@/lib/api/factories';
 import { storeQuery } from '@/lib/api/store';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 export const Route = createFileRoute('/factories/$factory')({
   /**

@@ -1,4 +1,3 @@
-import { RunGone } from './RunGone';
 import { RunHeader } from './RunHeader';
 import { RunAsk } from './RunAsk';
 import { RunJoin } from './RunJoin';
@@ -12,7 +11,7 @@ import { titleOf } from '@/lib/factory';
 import { factoryLevel, runLevel, runsLevel, stepLevel, Trail } from '../nav/Trail';
 import { seatFactory } from '../nav/nav';
 import { useSeat } from '../nav/useSeat';
-import { GraphMark, pressStep } from '../look';
+import { GraphMark, pressStep, RunGone } from '../look';
 import { takenRoutes } from '@/lib/routing';
 import { useBar } from '@/lib/useBar';
 

@@ -25,8 +25,7 @@
  * Escape closes it in her sheet, as the frame's own bar closes on Escape; the page closes on nothing, being a page.
  */
 import { useEffect } from 'react';
-import { Refusal } from '@/components/gate/Ask';
-import { CutFrame } from '@/components/look';
+import { CutFrame, Refusal } from '@/components/look';
 import { askInWords, wordsAnswer } from '@/lib/chatFollowing';
 import { composerButton, composerWords } from '@/lib/nemia';
 import type { NemiaStatus } from '@/lib/api/nemia';

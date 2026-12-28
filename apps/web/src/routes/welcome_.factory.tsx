@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { FactoryStep } from '@/components/welcome/FactoryStep';
 import { milestonesQuery } from '@/lib/api/readiness';
 import { templatesQuery } from '@/lib/api/templates';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * The welcome's factory step, at /welcome/factory: `welcome_` draws it on its own, not inside the welcome, which sends a store with its

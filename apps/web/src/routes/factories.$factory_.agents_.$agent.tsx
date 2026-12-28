@@ -3,7 +3,7 @@ import { DefinitionTrail } from '../components/agent/AgentParts';
 import { AgentPage } from '../components/agent/AgentPage';
 import { FactoryAgentPage } from '../components/agent/FactoryAgentPage';
 import { definitionStatsSearch, loadAgent, loadFactoryAgent } from '@/lib/routeLoads';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * The page of an agent read in a factory, at /factories/$factory/agents/$agent: the factory's own, drawn read only as B5 draws it, or a

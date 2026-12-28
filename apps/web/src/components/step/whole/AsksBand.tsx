@@ -2,7 +2,7 @@
 import type { RunDetail, StepView } from '@/lib/runView';
 import { sentAt } from '@/lib/sent';
 import type { StepPartModel } from '@/lib/stepPart';
-import { SentAsk } from '../../gate/SentAsk';
+import { SentAsk } from '@/components/look';
 import { LazyBlocked } from '../../remedy/LazyBlocked';
 import { PartAsks } from '../part/PartAsks';
 

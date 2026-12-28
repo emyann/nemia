@@ -11,12 +11,11 @@ import { usePickerRuns } from '../../lib/pickerRuns.ts';
 import { ContextPicker, ShowOlder } from '../agent/ContextPicker';
 import { runsMoved } from '@/lib/runWrites';
 import { namespaceOf } from '@/lib/factories';
-import { Reading, PendingButton } from '@/components/look';
+import { Reading, PendingButton, ReadTrouble } from '@/components/look';
 import { listPicked, type Picked, pickOf, type Refusal, refusalOf } from '@/lib/refusal';
 import { RefusalBox } from '../remedy/RefusalBox';
 import { Body, Checkbox, Skeleton, TextField } from '@/components/ui/ds';
 import { pastLimit, StartInputs } from './StartInputs';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * A brief, the runs the new run waits on, the runs it reads as context (`ContextPicker`), and the button that starts a run of the

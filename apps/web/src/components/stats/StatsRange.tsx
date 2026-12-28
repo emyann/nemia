@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Choice, ChoiceGroup, CutFrame, Reading, Rereading, TextLink } from '@/components/look';
+import { Choice, ChoiceGroup, CutFrame, Reading, Rereading, TextLink, ReadTrouble } from '@/components/look';
 import { Body, Label, Skeleton } from '@/components/ui/ds';
 import { RANGE_WORDS, STATS_RANGES, type StatsRange } from '@/lib/stats';
 

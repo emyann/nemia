@@ -92,7 +92,7 @@ export const KEPT: Kept[] = [
   { file: 'src/components/frame/MachineBar.tsx', radius: 'rounded-full', why: DOT },
   { file: 'src/components/look/MarkdownEditorView.tsx', radius: 'rounded-full', why: DOT },
   { file: 'src/components/step/session/SessionPage.tsx', radius: 'rounded-full', why: DOT },
-  { file: 'src/components/agent/AgentParts.tsx', radius: 'rounded-full', why: FACE },
+  { file: 'src/components/look/AgentFace.tsx', radius: 'rounded-full', why: FACE },
   { file: 'src/components/agent/FactoryAgentPage.tsx', radius: 'rounded-full', why: FACE },
   { file: 'src/components/look/RunMarks.tsx', radius: 'rounded-full', why: "The round budget ring's focus box follows the ring it wraps." },
 ];

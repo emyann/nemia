@@ -10,9 +10,8 @@
 import type { ReactNode } from 'react';
 import { Body, Label, Tag } from '@/components/ui/ds';
 import type { StepLayers, TaskPart } from '../../lib/api/layers.ts';
-import { RouteLink } from '../agent/AgentParts';
+import { RouteLink, Fold } from '@/components/look';
 import { Markdown } from '../markdown/Markdown';
-import { Fold } from './part/Fold';
 import type { Frozen } from '../../lib/frozen';
 
 /**

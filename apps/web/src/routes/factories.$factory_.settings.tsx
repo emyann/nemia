@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { FactorySettings } from '@/components/factory/FactorySettings';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 import {
   factoriesQuery,
   factoryInstructionQuery,

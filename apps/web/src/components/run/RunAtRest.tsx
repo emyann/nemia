@@ -18,8 +18,7 @@ import { millionthsOf } from '@/lib/money';
 import { readShown } from '@/lib/readShown';
 import { cn } from '@/lib/utils';
 import { Body, Label } from '@/components/ui/ds';
-import { CutTag, DiffCount, Reading, ReadingLines, Rereading, LimitBar, TextLink } from '../look';
-import { ReadTrouble } from '../frame/ReadTrouble';
+import { CutTag, DiffCount, Reading, ReadingLines, Rereading, LimitBar, TextLink, ReadTrouble } from '../look';
 import { CardsDone } from './CardsDone';
 
 /** A block of the panel: its name over what it holds, held back whole while `reading`, since it may turn out to hold nothing. */

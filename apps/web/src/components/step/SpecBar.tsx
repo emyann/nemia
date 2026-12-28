@@ -10,9 +10,8 @@ import { fromMatches, workflowsInQuery, type WorkflowRow } from '@/lib/api/workf
 import { fromWord, listPlace, type ListPlace } from '@/lib/factories';
 import { BarPanel } from '../frame/BarPanel';
 import { runsOn, specLines, SpecValue } from './StepNode';
-import { Reading, ReadingLines } from '@/components/look';
+import { Reading, ReadingLines, ReadTrouble } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * The bar for the step `step` of the workflow `workflow` read from `from`, titled by the step's name, saying whose workflow it is under the

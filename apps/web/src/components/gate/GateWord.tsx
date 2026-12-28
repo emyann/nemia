@@ -5,11 +5,11 @@
  */
 import { useId, useState } from 'react';
 import { Body, Button, Disclosure, DisclosurePanel, Radio, RadioGroup, TextField } from '@/components/ui/ds';
-import { CutPress, RollingCount, PendingButton } from '@/components/look';
+import { CutPress, RollingCount, PendingButton, Refusal } from '@/components/look';
 import type { RetryMode } from '../../lib/api/asks.ts';
 import type { FilesPress } from '../../lib/gateOwed.ts';
 import { pressWords, type GatePress } from '../../lib/gatePress.ts';
-import { ANSWER_MODES, MODES, Refusal } from './Ask';
+import { ANSWER_MODES, MODES } from './Ask';
 import { GateSection } from './GateSection';
 
 /** An answer as the api takes it: whether it is on its way, and its refusal. */

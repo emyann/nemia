@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { TemplatePage } from '@/components/library/TemplatePage';
 import { LibraryReading } from '@/components/library/LibraryReading';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 import { templateQuery } from '@/lib/api/templates';
 
 /** One template, at /templates/$template: what it is, its workflows and agents, the factories and add-ons beside it (`TemplatePage`). */

@@ -29,7 +29,7 @@ import { type PartHead, stepPartOf } from '../../lib/stepPart';
 import { useNow } from '../../lib/useNow';
 import { useUnchecked } from '../../lib/useUnchecked';
 import { recommendedOf } from '../../lib/question-draft/questionDraft.ts';
-import { when } from '../step/Facts';
+import { when } from '../step/StepFacts';
 import { useViewContext } from '../../lib/useViewContext';
 import type { ViewContext } from '../../lib/viewContext';
 import type { AskView } from '../../lib/askStands';
@@ -49,7 +49,7 @@ import { GateRole } from './GateRole';
 import { GateSection } from './GateSection';
 import { Body, Label } from '@/components/ui/ds';
 import { Questions } from '@/components/catalog';
-import { Actor } from '../actor/Actor';
+import { Actor } from '@/components/look';
 
 /** A gated step's gate, as its object's status holds it. */
 type StepGate = NonNullable<StepView['gate']>;

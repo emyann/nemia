@@ -7,7 +7,7 @@ import { PAGE_VIEWS } from '@/lib/chipAddress';
 import type { StepView } from '@/lib/runView';
 import { summaryShown } from '@/lib/transcript';
 import { TryPicker } from '../part/TryPicker';
-import { ToChip, type ChipWay } from './ToChip';
+import { ToChip, type ChipWay } from '@/components/look';
 
 /**
  * The title.

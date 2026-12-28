@@ -8,7 +8,7 @@ import { Answered } from '../gate/Ask';
 import { GateHeld } from '../gate/GateHeld';
 import { PartDetail } from './part/PartDetail';
 import { AsksBand } from './whole/AsksBand';
-import { linksOf } from './whole/ToChip';
+import { linksOf } from '@/components/look';
 import { useAnswered } from './useAnswered';
 import { useWhole } from './whole/useWhole';
 import { WholeAside } from './whole/WholeAside';

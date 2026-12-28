@@ -3,8 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import type { FactorySetting, FactorySettings, SettingReader } from 'objects';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui/ds';
 import { factorySettingsQuery } from '@/lib/api/settings';
-import { ReadTrouble } from '../frame/ReadTrouble';
-import { Count, Note, Pane } from '../step/page/Pane';
+import { ReadTrouble, Note, Pane } from '@/components/look';
+import { Count } from '../step/page/Count';
 import { SettingEdit } from './SettingEdit';
 import { UnreadFile } from './SettingReaders';
 

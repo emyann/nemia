@@ -6,7 +6,7 @@ import { cn } from '../../lib/utils';
 import { TRY_WORDS, verdictWords } from '../../lib/words';
 import { Markdown } from '../markdown/Markdown';
 import { Json } from './Outcome';
-import { Actor } from '../actor/Actor';
+import { Actor } from '@/components/look';
 import type { Frozen } from '../../lib/frozen';
 import { Body } from '@/components/ui/ds';
 

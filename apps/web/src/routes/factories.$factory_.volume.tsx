@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { VolumeStep } from '@/components/welcome/VolumeStep';
 import { factoryViewQuery } from '@/lib/api/factories';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * A factory's volume step opened again from its Settings, at /factories/$factory/volume: the welcome's "Add a folder" for this

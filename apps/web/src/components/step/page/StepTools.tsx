@@ -1,11 +1,10 @@
 import { Ban, Check } from 'lucide-react';
 import { useState } from 'react';
 import { Body, Label } from '@/components/ui/ds';
-import { Choice, ChoiceGroup, CutTextField, FENCE_EDGE } from '@/components/look';
+import { Choice, ChoiceGroup, CutTextField, FENCE_EDGE, Note, Pane } from '@/components/look';
 import type { RuleVerdict, WorkflowStepPage } from 'objects';
 import { ruleGroupsOf, ruleShown } from '@/lib/ruleGroups';
 import { cn } from '@/lib/utils';
-import { Note, Pane } from './Pane';
 
 /** One fence rule as a step's page serves it. */
 type FenceRule = WorkflowStepPage['shares']['step']['rules'][number];

@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { WorkflowTrail, WorkflowPage } from '../components/workflow/WorkflowPage';
 import { prefetchTriggers } from '@/lib/api/factories';
 import { loadWorkflow, workflowSearch } from '@/lib/routeLoads';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * The page of a workflow, at /factories/$factory/workflows/$from/$workflow: `workflows_` draws it on its own, not inside the Workflows

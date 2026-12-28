@@ -4,7 +4,7 @@ import { LibraryReading } from '@/components/library/LibraryReading';
 import { catalogsQuery } from '../lib/api/catalogs.ts';
 import { libraryQuery } from '../lib/api/storeLibrary.ts';
 import { filterOf } from '../lib/listFilter';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { ReadTrouble } from '@/components/look';
 
 /**
  * What the address keeps of the Blocks tab: the text, the kind and the source (`?q=&kind=&source=`), each absent for All; and whether the

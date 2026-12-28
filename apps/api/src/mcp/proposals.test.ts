@@ -2,7 +2,9 @@
  * A waiting proposal judged over the MCP port (`mcpPort`), spoken to by the SDK's own `Client`: the port lists `proposals_approve` and
  * `proposals_decline`, each with what it does, to a caller whose roles grant them; the person approves one and declines another through
  * them, each answered as the api answers; and a caller whose roles do not grant the approval is offered neither, and refused a call of
- * either, the proposal left waiting. Phases, statuses and whether an error is answered are asserted, never a sentence.
+ * either, the proposal left waiting; and a caller finds lines of the factory's definitions by `factory_search` and proposes edits of them
+ * by `propose`, seven lines of three definitions in a call under 4,000 characters. Phases, statuses and whether an error is answered are
+ * asserted, never a sentence.
  *
  * On the stand-ins: the runtime's test engine and the test place; the factory `pport` made from a template, its tree written by hand.
  */
@@ -14,7 +16,7 @@ import path from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { testEngine } from 'agent-runtime/testing';
 import { definitionsIndexed, testPlace } from 'agent-orchestrator/testing';
-import type { Proposal } from 'objects';
+import type { DefinitionMatches, Proposal } from 'objects';
 import { appOver, eachTest } from '../../test/placed.ts';
 
 const stand = eachTest(testPlace);
@@ -42,6 +44,29 @@ const filedFactory = () => {
 };
 
 beforeAll(filedFactory);
+
+/** Two workflows and a skill that name a site to be renamed, on seven lines in all: each file's path in the tree, and its text. */
+const NAMING: Readonly<Record<string, string>> = {
+  'workflows/press/WORKFLOW.md': '---\ndescription: Press.\n---\n# press\n',
+  'workflows/mend/WORKFLOW.md': '---\ndescription: Mend.\n---\n# mend\n',
+  'workflows/press/plan.md':
+    '---\nkind: step\nplace: folder\n---\nRead the page at docs.old-mill.example/plan first.\nThen say what docs.old-mill.example/plan leaves out.\n',
+  'workflows/press/ship.md': '---\nkind: step\nplace: folder\nafter: [plan]\n---\nShip it, and link docs.old-mill.example/ship.\n',
+  'workflows/mend/fix.md':
+    '---\nkind: step\nplace: folder\n---\nFix what docs.old-mill.example/fix lists.\nClose the row at docs.old-mill.example/rows.\n',
+  'workflows/skills/write-docs/SKILL.md':
+    '---\nname: write-docs\ndescription: Write a page of docs.old-mill.example.\n---\nPublish it on docs.old-mill.example.\n',
+};
+
+/** The tree of `pport`. */
+const tree = path.join(root, 'factories', FACTORY, 'tree');
+
+beforeAll(() => {
+  for (const [file, text] of Object.entries(NAMING)) {
+    fs.mkdirSync(path.dirname(path.join(tree, file)), { recursive: true });
+    fs.writeFileSync(path.join(tree, file), text);
+  }
+});
 
 /** The person's token, bound to admin store-wide: its roles grant the approval and the decline. */
 const personToken = userToken('pport-person', 'pport-person', 'admin');
@@ -129,4 +154,63 @@ test('REFUSED: a caller whose roles do not grant the approval is offered neither
   assert.equal(approve.isError, true, 'the approval is refused');
   assert.equal(decline.isError, true, 'the decline is refused');
   assert.equal(await phaseOf(name), 'waiting');
+});
+
+test('a line found by factory_search is proposed by an edit of it alone, proposed by its caller, and approved leaves every other file as it was', async () => {
+  await definitionsIndexed(root);
+  const press = path.join(tree, 'workflows', 'press');
+  const [plan, ship] = ['plan.md', 'ship.md'].map((file) => fs.readFileSync(path.join(press, file), 'utf8'));
+  const editor = await connected(editToken);
+  const found = await editor.callTool({
+    name: 'factory_search',
+    arguments: { name: FACTORY, pattern: '^Then say what', kind: 'Workflow' },
+  });
+  assert.notEqual(found.isError, true, JSON.stringify(found.content));
+  const [line] = (found.structuredContent as DefinitionMatches).items;
+  assert.ok(line?.step !== undefined);
+  const object = {
+    kind: line.kind,
+    metadata: { name: line.name, resourceVersion: line.resourceVersion },
+    edits: [{ step: line.step, old: 'Then say', new: 'Then write' }],
+  };
+  const made = await editor.callTool({ name: 'propose', arguments: { namespace: FACTORY, title: 'Write it', objects: [object] } });
+  await editor.close();
+  assert.notEqual(made.isError, true, JSON.stringify(made.content));
+  const proposal = made.structuredContent as Proposal;
+  assert.equal(proposal.status.proposedBy.user, 'pport-editor');
+  assert.equal(JSON.stringify(proposal.spec).includes('"edits"'), false, 'the proposal holds the whole object');
+  const person = await connected(personToken);
+  const approved = await person.callTool({ name: 'proposals_approve', arguments: { namespace: FACTORY, name: proposal.metadata.name } });
+  await person.close();
+  assert.equal((approved.structuredContent as Proposal | undefined)?.status.phase, 'applied', JSON.stringify(approved.content));
+  assert.equal(fs.readFileSync(path.join(press, 'plan.md'), 'utf8'), plan?.replace('Then say', 'Then write'));
+  assert.equal(fs.readFileSync(path.join(press, 'ship.md'), 'utf8'), ship);
+});
+
+test('a name said on seven lines of two workflows and a skill is found in one call and renamed by another, under 4,000 characters', async () => {
+  await definitionsIndexed(root);
+  const client = await connected(editToken);
+  const old = 'docs.old-mill.example';
+  const found = await client.callTool({ name: 'factory_search', arguments: { name: FACTORY, pattern: old, fixed: 'true' } });
+  const { items } = found.structuredContent as DefinitionMatches;
+  assert.equal(items.length, 7, JSON.stringify(found.content));
+  const named = [...new Set(items.map(({ kind, name }) => `${kind}/${name}`))];
+  const definitions = named.map((one) => items.filter(({ kind, name }) => `${kind}/${name}` === one));
+  const objects = definitions.map((lines) => ({
+    kind: lines[0]?.kind,
+    metadata: { name: lines[0]?.name, resourceVersion: lines[0]?.resourceVersion },
+    edits: lines.map(({ step, text }) => ({
+      ...(step !== undefined && { step }),
+      old: text,
+      new: text.replaceAll(old, 'docs.mill.example'),
+    })),
+  }));
+  const call = { name: 'propose', arguments: { namespace: FACTORY, title: 'The docs have moved', objects } };
+  assert.ok(JSON.stringify(call).length < 4_000, String(JSON.stringify(call).length));
+  const made = await client.callTool(call);
+  await client.close();
+  assert.notEqual(made.isError, true, JSON.stringify(made.content));
+  const { spec, status } = made.structuredContent as Proposal;
+  assert.deepEqual([status.phase, status.widens, spec.objects.length], ['waiting', false, 3]);
+  assert.equal(JSON.stringify(spec).includes(old), false, 'no object still says the old name');
 });

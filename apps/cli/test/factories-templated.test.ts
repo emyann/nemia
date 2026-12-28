@@ -286,3 +286,22 @@ test('an upgrade that attaches a declared add-on says the settings that picked i
   assert.ok(lines.includes('removed: remote'), lines.join('\n'));
   assert.ok(lines.includes('dropped: old'), lines.join('\n'));
 });
+
+test("`factory search` prints each line of the factory's definitions that matches by its object, with the command that reads the next page", async () => {
+  plantFactory(
+    store.root,
+    'searched',
+    JSON.stringify({ volumes: [{ path: repo, readOnly: false }], template: { source: press, version: '0.1.0', params: {} } }),
+  );
+  const tree = path.join(store.root, 'factories', 'searched', 'tree');
+  write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['press'], hires: {} }));
+  write(path.join(tree, 'workflows', 'press', 'WORKFLOW.md'), '---\ndescription: Press a draft.\n---\n');
+  write(path.join(tree, 'workflows', 'press', 'draft.md'), '---\nkind: step\nplace: git\n---\nDraft the page.\n');
+  const page = await nemia(['factory', 'search', 'searched', 'DRAFT', '--ignore-case', '--limit', '1']);
+  assert.equal(page.code, 0, page.err);
+  assert.equal(page.out, 'workflows/press:2:description: Press a draft.\n');
+  const more = /^more: nemia (.+)$/m.exec(page.err)?.[1] ?? assert.fail(page.err);
+  assert.equal(await out(more.split(' ')), 'workflows/press draft:5:Draft the page.\n');
+  assert.equal((await nemia(['factory', 'search', 'searched', '('])).code, 2);
+  assert.equal((await nemia(['factory', 'search', 'searched', 'draft', '--kind', 'Hire'])).code, 2);
+});

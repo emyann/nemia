@@ -1,7 +1,7 @@
 /**
- * Every picture and every file of the repository a page shows, the home page included, is named where the site is built again for it: in the paths that publish the
- * site (`.github/workflows/pages.yml`), and in turbo's inputs of `docs#build` and `docs#test` (`turbo.json`). One left out would leave the
- * site as it was after the board or the file changed.
+ * Every picture and every file of the repository a page shows, the home page included, is named where the site is built again for it:
+ * in the paths that publish the site (`.github/workflows/pages.yml`), and in turbo's inputs of `docs#build` and `docs#test`
+ * (`turbo.json`). One left out would leave the site as it was after the board or the file changed.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

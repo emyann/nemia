@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Body, Button } from '@/components/ui/ds';
 import { FileView, Glyph, PendingSwitch, TrustTag } from '@/components/look';
@@ -75,7 +75,8 @@ export function SkillPage({
  * The form is drawn from the skill as read, but for a file that moved under unsaved words (`drawnSkill`), and drawn anew under each new
  * version a save or the switch brings. A write of the page is read back at once as the form's own, so its words do not read as unsaved. A
  * write refused as stale reads the skill again: a form with unsaved words keeps them and says the file moved; one without shows the file as
- * it now reads, and says beside the refusal that it has been read again since.
+ * it now reads, and says beside the refusal that it has been read again since. Each refusal stands by its press: a save's above Save, the
+ * switch's under the switch.
  */
 function SkillEdited({ name, place, detail }: { name: string; place: PagePlace; detail: SkillDetail }) {
   const queryClient = useQueryClient();
@@ -100,8 +101,13 @@ function SkillEdited({ name, place, detail }: { name: string; place: PagePlace; 
     onSuccess: wroteIt,
     onError: readAgainIfStale,
   });
-  const [error, refusedAt] = save.error ? [save.error, save.variables?.version] : [toggle.error, toggle.variables?.version];
-  const readPast = error instanceof SkillRefusal && error.status === 409 && !moved && refusedAt !== detail.version;
+  const refusedOf = ({ error, variables }: typeof save | typeof toggle) =>
+    error && (
+      <>
+        <SkillRefused message={error.message} />
+        {error instanceof SkillRefusal && error.status === 409 && !moved && variables?.version !== detail.version && <ReadAgain />}
+      </>
+    );
   return (
     <>
       <p className={SKILL_FILE}>{detail.skill.dir}/SKILL.md</p>
@@ -112,10 +118,10 @@ function SkillEdited({ name, place, detail }: { name: string; place: PagePlace; 
         held={toggle.isPending}
         onChanged={setChanged}
         refusal={
-          (error || moved) && (
+          (save.error || moved) && (
             <>
-              {error && <SkillRefused message={error.message} />}
-              {moved ? (
+              {refusedOf(save)}
+              {moved && (
                 <Moved
                   file={`skills/${name}/SKILL.md`}
                   onReadAgain={() => {
@@ -124,8 +130,6 @@ function SkillEdited({ name, place, detail }: { name: string; place: PagePlace; 
                     setDrawn(detail);
                   }}
                 />
-              ) : (
-                readPast && <ReadAgain />
               )}
             </>
           )
@@ -140,6 +144,7 @@ function SkillEdited({ name, place, detail }: { name: string; place: PagePlace; 
             asked={toggle.isPending ? toggle.variables.on : null}
             held={save.isPending}
             changed={changed}
+            refusal={refusedOf(toggle)}
             onSwitch={(on) => {
               save.reset();
               toggle.mutate({ on, version: shown.version });
@@ -175,7 +180,7 @@ function SkillRead({ detail }: { detail: SkillDetail }) {
   );
 }
 
-/** Said once a refused save read the skill again, and nothing had moved. */
+/** Said once a write refused as stale read the skill again, and the form holds no unsaved words. */
 function ReadAgain() {
   return (
     <p data-skill-read-again className="text-body-small text-on-surface-variant">
@@ -313,19 +318,22 @@ function Elsewhere({ detail }: { detail: SkillDetail }) {
 /**
  * The switch that loads it every turn (`preload: true`), what a turn carries either way, and whom it changes: every agent that gives it.
  * It writes the file as it is on disk, so it waits while the form holds unsaved words; the repository's and Nemia's are shown, not
- * switched. While a press of it is out it shows what was `asked`, and it is off while a save is (`held`).
+ * switched. While a press of it is out it shows what was `asked`, and it is off while a save is (`held`). Why its last press was refused,
+ * `refusal`, stands right under it.
  */
 function Preload({
   detail,
   asked,
   held,
   changed,
+  refusal,
   onSwitch,
 }: {
   detail: SkillDetail;
   asked: boolean | null;
   held: boolean;
   changed: boolean;
+  refusal?: ReactNode;
   onSwitch: (on: boolean) => void;
 }) {
   const { skill } = detail;
@@ -336,6 +344,7 @@ function Preload({
       <PendingSwitch pending={asked !== null} isSelected={asked ?? skill.preload} onChange={onSwitch} isDisabled={!mine || changed || held}>
         Load every turn
       </PendingSwitch>
+      {refusal}
       {skill.cost && (
         <>
           <p data-skill-cost className="text-body-small text-on-surface">

@@ -806,6 +806,16 @@ into. A press outside does not close it, so what was typed is not lost to a
 stray press. One is open at a time. While what it sent is out it stays, and a
 refusal is said in it.
 
+**How a form is laid out.** The look's `Form` draws every form of labelled
+fields in one order: the fields, what the last send was refused for, then the
+action's row, so a refusal stands where the person pressed. The row holds the
+form's one filled button, `Discard changes` once there is something to throw
+away, and a quiet line on what a send does. Parts stand 20 px apart and fields
+16. Fields stand in one column where the form is narrow and in two or three where
+it has the room, by its own width and not the page's; one given `wide`, for a
+long line or a long text, takes the whole row. A form whose fields write as they are typed
+has no button.
+
 ## Motion
 
 Every change a person causes moves once, from its cause. A thing that opens

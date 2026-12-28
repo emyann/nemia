@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Template } from 'objects';
-import { CutPress, RadioTile, RadioTileGroup } from '@/components/look';
-import { Body, TextField } from '@/components/ui/ds';
+import { Form, FormField, FormFields, RadioTile, RadioTileGroup } from '@/components/look';
+import { Body } from '@/components/ui/ds';
 import { applyTemplate, createFactory } from '@/lib/api/factories';
 import { WriteRefusal } from '@/lib/api/read';
 import { refusalPlaceOf, templateChoiceOf, type RefusalPlace, type TemplateChoice } from '@/lib/factoryForm';
@@ -149,7 +149,7 @@ function useFactoryForm(
 function TemplateField({ form }: { form: ReturnType<typeof useFactoryForm> }) {
   const { chosen, refused } = form;
   return (
-    <div className="flex flex-col gap-4">
+    <FormFields>
       <RadioTileGroup label="Template" layout="column" value={tileOf(form.choice)} onChange={form.onPick} isDisabled={form.pending}>
         {form.offered.map((template) => (
           <RadioTile
@@ -182,7 +182,7 @@ function TemplateField({ form }: { form: ReturnType<typeof useFactoryForm> }) {
         </>
       )}
       {refused?.place === 'template' && <Refused place="template" words={refused.words} />}
-    </div>
+    </FormFields>
   );
 }
 
@@ -215,20 +215,16 @@ export function FactoryForm({
   }, [startsOnName]);
   const { refused } = form;
   return (
-    <form
+    <Form
       data-factory-form
-      className="flex flex-col gap-6"
-      onSubmit={(event) => {
-        event.preventDefault();
-        form.send();
-      }}
+      refusal={refused?.place === 'form' && <Refused place="form" words={refused.words} />}
+      action={{ label: 'Create factory', onSend: form.send, pending: form.pending, isDisabled: !form.ready }}
     >
       <div ref={nameBox}>
-        <TextField
+        <FormField
           label="Name"
           placeholder="my-app"
           isRequired
-          validationBehavior="aria"
           value={form.name}
           onChange={form.onName}
           isReadOnly={form.pending}
@@ -237,12 +233,6 @@ export function FactoryForm({
         />
       </div>
       <TemplateField form={form} />
-      <div className="flex flex-col items-start gap-3">
-        {refused?.place === 'form' && <Refused place="form" words={refused.words} />}
-        <CutPress type="submit" data-factory-make isDisabled={!form.ready} pending={form.pending}>
-          Create factory
-        </CutPress>
-      </div>
-    </form>
+    </Form>
   );
 }

@@ -505,7 +505,8 @@ describe('the runs measured before a wait on other runs had a part of the clock'
     const of = (name: string) => runs.find((r) => r.name === name);
     assert.ok(runs.every((r) => r.open === 1));
     assert.deepEqual([of('going')?.fingerprint, of('landed')?.fingerprint], [null, 'f']);
-    for (const name of ['landed', 'going']) assert.deepEqual(JSON.parse(String(of(name)?.status)), { status: { clock: { ...clock, runsMs: 0 } } });
+    for (const name of ['landed', 'going'])
+      assert.deepEqual(JSON.parse(String(of(name)?.status)), { status: { clock: { ...clock, runsMs: 0 } } });
     assert.deepEqual([of('unclocked')?.status, of('garbled')?.status, of('unstated')?.status], [status({ clock: null }), '{', null]);
     assert.deepEqual(
       raw(file, 'SELECT run, doc FROM run_facts ORDER BY run').map((r) => [r.run, JSON.parse(String(r.doc)).clock]),

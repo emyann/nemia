@@ -438,9 +438,9 @@ test('the run page draws one tag per kind the run is behind on, and the verb to 
 });
 
 /** Where a run's wall time went: an hour of wall, ten minutes of it at work. */
-const CLOCK = { wallMs: 3_600_000, sessionsMs: 600_000, checksMs: 0, personMs: 3_000_000, slotMs: 0, restMs: 0 };
+const CLOCK = { wallMs: 3_600_000, sessionsMs: 600_000, checksMs: 0, personMs: 3_000_000, slotMs: 0, runsMs: 0, restMs: 0 };
 
-/** A row of either runs table as its Clock cell reads it: an hour old, ten minutes at work, with `more` over it. */
+/** A row of either runs table as its Time cell reads it: an hour old, ten minutes at work, with `more` over it. */
 const clocked = (more: object = {}) => ({
   createdAt: '2026-10-12T10:00:00.000Z',
   startedAt: '2026-10-12T10:05:00.000Z',
@@ -453,11 +453,11 @@ const clocked = (more: object = {}) => ({
   ...more,
 });
 
-/** The Clock cell of `run` drawn at eleven, an hour after the fixture was created. */
+/** The Time cell of `run` drawn at eleven, an hour after the fixture was created. */
 const clockCell = (run: object, finished = false) =>
   renderToStaticMarkup(createElement(RunClockCell, { run: run as never, asOf: new Date('2026-10-12T11:00:00.000Z'), finished }));
 
-test("REFUSED: a Clock cell that says the run's wall time — it says the time at work, and `not started` for a run nothing of which is filed", () => {
+test("REFUSED: a Time cell that says the run's wall time — it says the time at work, and `not started` for a run nothing of which is filed", () => {
   const working = clockCell(clocked());
   assert.match(working, />10m</, 'ten minutes at work');
   assert.doesNotMatch(working, />1h</, 'REFUSED: the hour of wall time the column used to show');
@@ -473,7 +473,7 @@ test("REFUSED: a Clock cell that says the run's wall time — it says the time a
   assert.match(clockCell(clocked({ atWork: null })), />not judged</, 'a run the api gives no time at work of');
 });
 
-test('a Clock cell whose row carries no clock draws the words as a plain span with the times in full, and takes no focus', () => {
+test('a Time cell whose row carries no clock draws the words as a plain span with the times in full, and takes no focus', () => {
   const unbroken = clockCell(clocked({ clock: null }));
   assert.match(unbroken, /<span[^>]*data-clock-words/);
   assert.doesNotMatch(unbroken, /<button/, 'nothing to break down, so nothing for the keyboard to open');
@@ -481,10 +481,10 @@ test('a Clock cell whose row carries no clock draws the words as a plain span wi
 });
 
 test("a breakdown's rows are terms with their amounts, each named by what it counts, and the foot says the wall time they add up to", () => {
-  const html = renderToStaticMarkup(createElement(BreakdownRows, { breakdown: clockBreakdown(CLOCK, '10m', '11 Oct 1:11 PM') }));
-  for (const what of ['Sessions at work', 'Checks running', 'Waiting on you', 'Queued for a slot'])
+  const html = renderToStaticMarkup(createElement(BreakdownRows, { breakdown: clockBreakdown(CLOCK, '10m', 'from 11 Oct 1:11 PM') }));
+  for (const what of ['Sessions at work', 'Checks running', 'Waiting on you', 'Queued for a slot', 'Waiting on other runs'])
     assert.match(html, new RegExp(`data-breakdown-row="${what}"`), what);
-  assert.doesNotMatch(html, /Everything else/, 'the last line is absent where the four parts cover the wall');
+  assert.doesNotMatch(html, /Everything else/, 'the last line is absent where the other parts cover the wall');
   assert.match(html, /<dd[^>]*>10m<\/dd>/, "the sessions' ten minutes");
   assert.match(html, /data-breakdown-foot[^>]*>Wall time 1h 00m, from 11 Oct 1:11 PM\.</);
 });

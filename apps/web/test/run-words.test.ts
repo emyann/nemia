@@ -484,7 +484,7 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     const DURATION = /\b\d+[dhms]\b|under (a minute|1m)/;
     assert.match(`implement, 2m`, DURATION, 'the pattern finds a duration');
     for (const row of [working, checking, queued, paused])
-      assert.doesNotMatch(nowOf(row)!.words.join(' '), DURATION, 'REFUSED: a duration in NOW, read as one with the Clock');
+      assert.doesNotMatch(nowOf(row)!.words.join(' '), DURATION, 'REFUSED: a duration in NOW, read as one with the Time');
   });
   test("NOW's budget against what it spent", () => {
     const spec = givenAgent('Implementer');

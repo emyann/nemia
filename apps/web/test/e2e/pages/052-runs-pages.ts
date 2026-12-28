@@ -132,7 +132,7 @@ const LONG_AGO = { id: 'finished-another-year-e2py', title: 'Finished another ye
 const LONGEST_AGO = ['11 months ago', '59 minutes ago'];
 
 /**
- * Every text of a column the owner saw run into the next: the `how long ago` words, the Clock cell's own, and the words of what a row
+ * Every text of a column the owner saw run into the next: the `how long ago` words, the Time cell's own, and the words of what a row
  * in flight does now, which read as one word with the clock beside it.
  */
 const tightOf = (page: Page) =>

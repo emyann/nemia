@@ -1,6 +1,7 @@
 import type { StatsOverview as OverviewRead } from 'objects';
-import { CutFrame, RuleBar, Sparkline } from '@/components/look';
+import { BreakdownButton, CutFrame, RuleBar, Sparkline } from '@/components/look';
 import { Body, Headline, Label } from 'ui/ds';
+import { clockBreakdown, type Breakdown } from '@/lib/breakdown';
 import { durationWords } from '@/lib/duration';
 import { dollars } from '@/lib/money';
 import { changeOf, changeWords, RANGE_WORDS, type StatsRange } from '@/lib/stats';
@@ -30,7 +31,8 @@ function changeLine(now: number | null, before: number | null, range: StatsRange
 }
 
 /**
- * The four cards a page of stats opens with: each one's figure, its line and its sparkline's day figure.
+ * The four cards a page of stats opens with: each one's figure, its line and its sparkline's day figure, and what the figure breaks down
+ * into, null for one that opens nothing.
  * @param data The range's headline, the window before's and the days.
  * @param range The range, which names the window before.
  */
@@ -44,6 +46,7 @@ export function cardsOf(data: CardsRead, range: StatsRange) {
     now.gateWaitMs !== null && waitBefore !== null
       ? `${now.gateWaitMs === waitBefore ? 'no change' : `${now.gateWaitMs > waitBefore ? '+' : '-'}${durationWords(Math.abs(now.gateWaitMs - waitBefore), 'minute')}`} · ${durationWords(waitBefore, 'minute')} ${before}`
       : `nothing counted ${before}`;
+  const time = now.timePerRun === null ? '—' : durationWords(now.timePerRun, 'minute');
   return [
     {
       id: 'runs',
@@ -51,6 +54,7 @@ export function cardsOf(data: CardsRead, range: StatsRange) {
       figure: String(now.runs),
       line: changeLine(now.runs, previous?.runs ?? null, range, now.merged === null ? undefined : `${now.merged} merged`),
       day: ((day) => day.runs) satisfies Figure,
+      breakdown: null,
     },
     {
       id: 'cost',
@@ -58,13 +62,15 @@ export function cardsOf(data: CardsRead, range: StatsRange) {
       figure: dollars(now.costPerRun),
       line: changeLine(cents(now.costPerRun), cents(costBefore), range) + (costBefore === null ? '' : ` (${dollars(costBefore)})`),
       day: ((day) => cents(day.costPerRun)) satisfies Figure,
+      breakdown: null,
     },
     {
       id: 'time',
-      label: 'Run time',
-      figure: now.timePerRun === null ? '—' : durationWords(now.timePerRun, 'minute'),
+      label: 'Time per run',
+      figure: time,
       line: changeLine(now.timePerRun, timeBefore, range) + (timeBefore === null ? '' : ` (${durationWords(timeBefore, 'minute')})`),
       day: ((day) => day.timePerRun) satisfies Figure,
+      breakdown: now.clock && clockBreakdown(now.clock, time, `a mean over ${now.runs} ${now.runs === 1 ? 'run' : 'runs'}`),
     },
     {
       id: 'waiting',
@@ -72,23 +78,29 @@ export function cardsOf(data: CardsRead, range: StatsRange) {
       figure: now.gateWaitMs === null ? '—' : durationWords(now.gateWaitMs, 'minute'),
       line: wait,
       day: ((day) => day.gateWaitMs) satisfies Figure,
+      breakdown: null,
     },
   ];
 }
 
-/** A number card: its label, its figure beside its two windows as a line, and its change in text. */
+/**
+ * A number card: its label, its figure beside its two windows as a line, and its change in text. A figure with a `breakdown` is a button
+ * a resting pointer or the keyboard opens it over, as a runs table's Time cell is.
+ */
 export function NumberCard({
   label,
   figure,
   line,
   before,
   now,
+  breakdown,
 }: {
   label: string;
   figure: string;
   line: string;
   before: (number | null)[];
   now: (number | null)[];
+  breakdown: Breakdown | null;
 }) {
   return (
     <CutFrame size={16}>
@@ -98,7 +110,13 @@ export function NumberCard({
         </Label>
         <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
           <Headline size="medium" component="p" data-card-figure className="m-0 font-brand">
-            {figure}
+            {breakdown ? (
+              <BreakdownButton breakdown={breakdown} aria-label={`${label} ${figure}`}>
+                {figure}
+              </BreakdownButton>
+            ) : (
+              figure
+            )}
           </Headline>
           <Sparkline before={before} now={now} />
         </div>

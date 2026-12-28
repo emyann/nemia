@@ -3,6 +3,7 @@ import { expect, within } from 'storybook/test';
 import { runViewOf } from '@/lib/api/judged';
 import { RunClock, RunCost, RunMemory } from './RunFigures';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
+import { tipOf } from '../../../.storybook/play';
 import { heldAt } from '../../../.storybook/fixtures/inUse';
 
 /** The instant the stories' answer was read at. */
@@ -32,6 +33,45 @@ export const Plain: StoryObj<typeof RunClock> = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryAllByRole('button')).toHaveLength(0);
     await expect(within(canvasElement).getByText('$4.12')).toBeVisible();
+  },
+};
+
+/** 51 minutes at work: a session of 36m 25s and checks of 14m 45s, CI's wait among them. */
+const TIMED = {
+  ...listed(),
+  createdAt: '2026-11-15T15:45:00.000Z',
+  startedAt: '2026-11-15T17:00:00.000Z',
+  atWork: { ms: 3_070_000, since: null, endedAt: '2026-11-15T17:54:49.000Z' },
+  clock: {
+    wallMs: 8_089_000,
+    sessionsMs: 2_185_000,
+    checksMs: 885_000,
+    personMs: 18_000,
+    slotMs: 6_000,
+    runsMs: 4_800_000,
+    restMs: 195_000,
+  },
+};
+
+/** The breakdown of a run's time, opened by the keyboard: its first two rows add up to the figure, and the wall time is last. */
+export const TimeOpen: StoryObj<typeof RunClock> = {
+  args: { run: TIMED, asOf: AS_OF, finished: true },
+  render: (args) => (
+    <div style={{ ...ROW, minHeight: 280, alignItems: 'flex-start' }}>
+      <RunClock {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const tip = await tipOf(userEvent, within(canvasElement).getByRole('button', { name: '51m' }));
+    await expect([...tip.querySelectorAll('[data-breakdown-row]')].map((row) => row.textContent)).toEqual([
+      'Sessions at work36m',
+      'Checks running15m',
+      'Waiting on you1m',
+      'Queued for a slotunder 1m',
+      'Waiting on other runs1h 20m',
+      'Everything else3m',
+    ]);
+    await expect(tip.querySelector('[data-breakdown-foot]')).toHaveTextContent(/^Wall time 2h 14m, from /);
   },
 };
 

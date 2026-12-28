@@ -19,10 +19,11 @@ import { atWork, checkWaitsOf, gateWaitOf, ranIn, tryEndOf, unionMs, type Ran } 
 /**
  * A run's wall time and its parts, in ms: `wallMs` is created → `until`, and the six others add up to it exactly. `sessionsMs` is the
  * time any session of it ran; `checksMs` the time a check ran, or waited on its condition (`checkWaitsOf`: a verdict a program
- * writes), and no session did; `personMs` the time it waited on a person and nothing
- * ran — at a gate until its approval, on a blocked sign-off until its answer, on a step that waits on a person still, on a condition of a wait node they decide;
- * `slotMs` the time a task, or the run itself, waited for a slot and none of the three before held; `runsMs` the time it waited on the runs
- * it was started after (`after`) and none of the four before held; `restMs` what none of the five covers: a hold, the passes between two steps, and a wait of the run itself on a person, which the record does not date.
+ * writes), and no session did; `personMs` the time it waited on a person and nothing ran — at a gate until its approval, on a blocked
+ * sign-off until its answer, on a step that waits on a person still, on a condition of a wait node they decide; `slotMs` the time a
+ * task, or the run itself, waited for a slot and none of the three before held; `runsMs` the time it waited on the runs it was started
+ * after (`after`) and none of the four before held; `restMs` what none of the five covers: a hold, the passes between two steps, and a
+ * wait of the run itself on a person, which the record does not date.
  */
 export type RunClock = {
   wallMs: number;

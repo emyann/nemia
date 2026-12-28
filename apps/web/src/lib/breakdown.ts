@@ -33,37 +33,57 @@ export function shared(parts: readonly number[], unit: number, total: number) {
 /** What a part of the clock says for `minutes` whole minutes of `ms`: `none`, or its minutes as the tile says them (`1h 05m`). */
 const minutesSaid = (ms: number, minutes: number) => (ms <= 0 ? 'none' : durationWords(minutes * 60_000, 'minute'));
 
-/** The clock's last line: the time none of its four parts covers. */
+/** The whole minutes of `ms`, as a duration says them. */
+const minutesOf = (ms: number) => Math.floor(Math.max(0, ms) / 60_000);
+
+/** The rows of `parts`, each named with its ms, their minutes shared out to add up to `total`. */
+const minuteRows = (parts: ReadonlyArray<[string, number]>, total: number) => {
+  const minutes = shared(
+    parts.map(([, ms]) => ms),
+    60_000,
+    total,
+  );
+  return parts.map(([what, ms], i) => ({ what, amount: ms, said: minutesSaid(ms, minutes[i]), none: ms <= 0 }));
+};
+
+/** The clock's last line: the time none of its other parts covers. */
 export const CLOCK_REST = 'Everything else';
 
 /**
- * Where a run's wall time went: sessions, checks, the wait on a person, the wait for a slot, and a last line for the rest, absent when
- * it is nothing. The rows' numbers add up to `clock.wallMs`, which the foot says, and their minutes to its; `from` is when the run was
- * created, as the page says a time.
+ * Where a run's wall time went, or the mean run's: sessions, checks, the wait on a person, the wait for a slot, the wait on other
+ * runs, and a last line for the rest, absent when it is nothing. The rows' numbers add up to `clock.wallMs`, which the foot says, and
+ * their minutes to its. The first two rows are the time at work: their minutes add up to its whole minutes, and the waits share what is
+ * left of the wall's.
  *
  * `head` is verbatim what the tile or the cell this hangs under shows — the time at work — so the two can never disagree by a rounded
  * minute. The wall time is the foot and not the head: the rows are the wall's parts, and the figure above them is a part of it.
  * @param clock The run's clock: its wall time and each part of it, in ms.
  * @param head What the tile or the cell this hangs under shows, verbatim.
- * @param from When the run was created, as the page says a time.
+ * @param end How the foot ends after the wall time: since when it counts (`from Tue 13:32`), or over what (`a mean over 91 runs`).
  */
-export function clockBreakdown(clock: RunClock, head: string, from: string) {
-  const parts: Array<[string, number]> = [
-    ['Sessions at work', clock.sessionsMs],
-    ['Checks running', clock.checksMs],
-    ['Waiting on you', clock.personMs],
-    ['Queued for a slot', clock.slotMs],
-    ...(clock.restMs === 0 ? [] : [[CLOCK_REST, clock.restMs] as [string, number]]),
-  ];
-  const minutes = shared(
-    parts.map(([, ms]) => ms),
-    60_000,
-    Math.floor(Math.max(0, clock.wallMs) / 60_000),
-  );
+export function clockBreakdown(clock: RunClock, head: string, end: string) {
+  const worked = minutesOf(clock.sessionsMs + clock.checksMs);
   return {
     head,
-    rows: parts.map(([what, ms], i) => ({ what, amount: ms, said: minutesSaid(ms, minutes[i]), none: ms <= 0 })),
-    foot: `Wall time ${durationWords(clock.wallMs, 'minute')}, from ${from}.`,
+    rows: [
+      ...minuteRows(
+        [
+          ['Sessions at work', clock.sessionsMs],
+          ['Checks running', clock.checksMs],
+        ],
+        worked,
+      ),
+      ...minuteRows(
+        [
+          ['Waiting on you', clock.personMs],
+          ['Queued for a slot', clock.slotMs],
+          ['Waiting on other runs', clock.runsMs],
+          ...(clock.restMs === 0 ? [] : [[CLOCK_REST, clock.restMs] as [string, number]]),
+        ],
+        minutesOf(clock.wallMs) - worked,
+      ),
+    ],
+    foot: `Wall time ${durationWords(clock.wallMs, 'minute')}, ${end}.`,
   } satisfies Breakdown;
 }
 

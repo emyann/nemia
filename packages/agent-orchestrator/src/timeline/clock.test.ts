@@ -177,7 +177,15 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in six parts that add up 
       },
     };
     const clock = clockOf(asked, filedViews(new Map([['c', view]]), new Map([['c', at(10)]])), STEPS, [], Date.parse(at(11)));
-    assert.deepEqual(clock, { wallMs: 60 * MIN, sessionsMs: 15 * MIN, checksMs: 0, personMs: 25 * MIN, slotMs: 0, runsMs: 0, restMs: 20 * MIN });
+    assert.deepEqual(clock, {
+      wallMs: 60 * MIN,
+      sessionsMs: 15 * MIN,
+      checksMs: 0,
+      personMs: 25 * MIN,
+      slotMs: 0,
+      runsMs: 0,
+      restMs: 20 * MIN,
+    });
   });
   test("a check's wait on its condition — CI's verdict — is the checks' time, while it waits and once it is decided", () => {
     const SHIP = [
@@ -208,9 +216,25 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in six parts that add up 
     ]);
     const waiting = clockReadingOf(shipped, filedViews(views, filed), SHIP, [], UNTIL);
     assert.equal(waiting.growing, 'checksMs');
-    assert.deepEqual(waiting.clock, { wallMs: 120 * MIN, sessionsMs: 20 * MIN, checksMs: 100 * MIN, personMs: 0, slotMs: 0, runsMs: 0, restMs: 0 });
+    assert.deepEqual(waiting.clock, {
+      wallMs: 120 * MIN,
+      sessionsMs: 20 * MIN,
+      checksMs: 100 * MIN,
+      personMs: 0,
+      slotMs: 0,
+      runsMs: 0,
+      restMs: 0,
+    });
     const decided = clockOf(shipped, filedViews(new Map([...views, ['sc', ran(at(11, 5), at(11, 5))]]), filed), SHIP, [], UNTIL);
-    assert.deepEqual(decided, { wallMs: 120 * MIN, sessionsMs: 20 * MIN, checksMs: 45 * MIN, personMs: 0, slotMs: 0, runsMs: 0, restMs: 55 * MIN });
+    assert.deepEqual(decided, {
+      wallMs: 120 * MIN,
+      sessionsMs: 20 * MIN,
+      checksMs: 45 * MIN,
+      personMs: 0,
+      slotMs: 0,
+      runsMs: 0,
+      restMs: 55 * MIN,
+    });
   });
   test('a run waited on the runs it was started after until the cap held it, else until its first filing, and waits still where neither came', () => {
     const views = filedViews(VIEWS, FILED);
@@ -310,7 +334,12 @@ describe("`clockReadingOf` on a wait node: its wait on its conditions is the che
       ...(of.merged ? [['lm', ran(of.merged, of.merged)] as const] : []),
     ]);
     const filed = new Map([['w', at(10)], ['lt', at(10, 30)], ...(of.merged ? [['lm', of.merged] as const] : [])]);
-    const landing = run({ after: undefined, slotHeldAt: undefined, steps: { work: { taskId: 'w' }, land: { ...LAND, ...of.land } }, ...of.more });
+    const landing = run({
+      after: undefined,
+      slotHeldAt: undefined,
+      steps: { work: { taskId: 'w' }, land: { ...LAND, ...of.land } },
+      ...of.more,
+    });
     return { landing, views: filedViews(views, filed), waiting: of.waiting ?? [] };
   };
   const said = (of: Parameters<typeof read>[0]) => {
@@ -326,15 +355,27 @@ describe("`clockReadingOf` on a wait node: its wait on its conditions is the che
     },
     { name: 'undecided, it grows', of: {}, says: [40, 0, 0, 'checksMs'] },
     { name: 'on a cancelled run, it stops at the cancellation', of: { more: { cancelledAt: at(10, 50) } }, says: [30, 0, 10, 'restMs'] },
-    { name: 'on a pruned run, one undecided has no end anybody dated', of: { more: { pruned: { at: at(12), worktrees: [] } } }, says: [10, 0, 30, 'restMs'] },
+    {
+      name: 'on a pruned run, one undecided has no end anybody dated',
+      of: { more: { pruned: { at: at(12), worktrees: [] } } },
+      says: [10, 0, 30, 'restMs'],
+    },
     { name: 'undecided beside one that refused, it stopped at the refusal', of: { turn: 'failed' as const }, says: [10, 0, 30, 'restMs'] },
     {
-      name: 'decided by a person, its time is the person\'s',
+      name: "decided by a person, its time is the person's",
       of: { merged: at(10, 42), land: { conditions: written('owner') } },
       says: [10, 12, 18, 'restMs'],
     },
-    { name: 'decided by a program, its time is the checks\'', of: { merged: at(10, 42), land: { conditions: written(null) } }, says: [22, 0, 18, 'restMs'] },
-    { name: 'undecided on a node that waits on a person now, its time is theirs', of: { waiting: ['land'] }, says: [10, 30, 0, 'personMs'] },
+    {
+      name: "decided by a program, its time is the checks'",
+      of: { merged: at(10, 42), land: { conditions: written(null) } },
+      says: [22, 0, 18, 'restMs'],
+    },
+    {
+      name: 'undecided on a node that waits on a person now, its time is theirs',
+      of: { waiting: ['land'] },
+      says: [10, 30, 0, 'personMs'],
+    },
     {
       name: 'after a gate, it starts at the approval',
       of: { merged: at(10, 42), more: { approvals: [{ step: 'work', try: 1, at: at(10, 25) }] } },

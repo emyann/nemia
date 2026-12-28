@@ -50,7 +50,7 @@ function Figures({ run }: { run: RunDetail }) {
           hue="grey"
           label="Took"
           value={clock.words.replace(/^took /, '')}
-          breakdown={run.clock ? clockBreakdown(run.clock, clock.words, whenWords(new Date(run.createdAt), asOf)) : null}
+          breakdown={run.clock ? clockBreakdown(run.clock, clock.words, `from ${whenWords(new Date(run.createdAt), asOf)}`) : null}
         />
         {wait && (
           <Body size="small" colorRole="on-surface-variant" data-took-wait={wait.on}>

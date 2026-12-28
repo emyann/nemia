@@ -437,7 +437,15 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
       }),
     );
     const clock = clockOf(run, views, runSteps, [], Date.now());
-    assert.deepEqual(clock, { wallMs: 75 * MIN, sessionsMs: 34 * MIN, checksMs: 7 * MIN, personMs: 22 * MIN, slotMs: 12 * MIN, runsMs: 0, restMs: 0 });
+    assert.deepEqual(clock, {
+      wallMs: 75 * MIN,
+      sessionsMs: 34 * MIN,
+      checksMs: 7 * MIN,
+      personMs: 22 * MIN,
+      slotMs: 12 * MIN,
+      runsMs: 0,
+      restMs: 0,
+    });
     assert.equal(clock.sessionsMs + clock.checksMs + clock.personMs + clock.slotMs + clock.runsMs + clock.restMs, clock.wallMs);
     const worked = atWork(run, views, checkWaitsOf(run, views, runSteps, []).checks);
     assert.equal(worked.ms, clock.sessionsMs + clock.checksMs, "the list's number is its breakdown's first two rows");

@@ -124,8 +124,8 @@ export type RunSummary = {
   cost: Spent | null;
   /**
    * How long the run has been at work (`atWork`): the time any session or check of it ran, a check's wait on its condition
-   * included, two at once counted once, and a wait at a gate, a hold, a slot or another run counted for nothing — `since` while one runs, from which the board counts on, and `endedAt` once none
-   * does. Null for a run not judged (`unreadable`).
+   * included, two at once counted once, and a wait at a gate, a hold, a slot or another run counted for nothing — `since` while one
+   * runs, from which the board counts on, and `endedAt` once none does. Null for a run not judged (`unreadable`).
    */
   atWork: AtWork | null;
   /**
@@ -221,7 +221,8 @@ export type JudgedRun = Omit<JudgedFields, 'atWork' | 'tokens'> & Pick<RunSummar
 
 /**
  * A run's judged fields (`JudgedFields`): `judge`'s reading of the run as a door carries it (`runSaid`), and its time at work and tokens
- * off the views the judgement read (`atWork`, with its checks' waits on their conditions, and `runTokens`). The one assembly of them: the list's row and the run's object each call it.
+ * off the views the judgement read (`atWork`, with its checks' waits on their conditions, and `runTokens`). The one assembly of them:
+ * the list's row and the run's object each call it.
  * @param run The run's record.
  * @param judged The judgement's reading of the run.
  * @param views The engine's views of the tasks the judgement read.

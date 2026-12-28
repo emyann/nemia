@@ -23,7 +23,7 @@ import { keysOf } from './stats.ts';
 import { factsRead, sayOnStderr } from './stats.verb.ts';
 import { checkRowsOf, filedOf, runFactsDue, runFactsRowOf, sameClock, settleDue, tryKey, tryRowOf } from './try-rows.ts';
 
-/** What the pass hands of a run: its tasks' views, the steps it is judged by, whether the run is over, and whether a gate wait was timed on this pass. */
+/** What the pass hands of a run: its tasks' views, its steps, whether it is over, and whether a gate wait was timed on this pass. */
 export type RowsRead = {
   readonly views: ReadonlyMap<string, TaskView>;
   readonly steps: readonly StepSpec[];
@@ -50,7 +50,7 @@ const rowsOf = (
 /** The clock of a run that is over (`clockAtEndOf`), off every try's views; null where a journal of it does not read. */
 const clockRead = (e: Engine, run: Run, read: RowsRead) =>
   everyTryOf(e, run, read.views).pipe(
-    Effect.map((views): RunClock | null => clockAtEndOf(run, views, read.steps)),
+    Effect.map((views) => clockAtEndOf(run, views, read.steps) satisfies RunClock as RunClock | null),
     Effect.catchCause((cause) => (unreadableJournal(Cause.squash(cause)) === undefined ? Effect.failCause(cause) : Effect.succeed(null))),
   );
 

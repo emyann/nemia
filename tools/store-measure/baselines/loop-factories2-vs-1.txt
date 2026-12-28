@@ -1,31 +1,31 @@
 | | before | now |
 |---|---|---|
 | open runs | 0 | 0 |
-| cold pass | 376.5 ms | 472.0 ms |
-| warm passes | p50 78.5 ms, p99 171.1 ms, max 171.1 ms (n 19) | p50 68.3 ms, p99 85.3 ms, max 85.3 ms (n 19) |
-| event loop delay | p50 10.1 ms, p99 35.9 ms, max 545.8 ms (n 1727) | p50 10.1 ms, p99 24.8 ms, max 41.9 ms (n 1795) |
-| GET /api/nemia | p50 7.2 ms, p99 458.8 ms, max 540.4 ms (n 395) | p50 7.2 ms, p99 29.5 ms, max 56.9 ms (n 407) |
+| cold pass | 376.5 ms | 467.7 ms |
+| warm passes | p50 78.5 ms, p99 171.1 ms, max 171.1 ms (n 19) | p50 74.6 ms, p99 209.3 ms, max 209.3 ms (n 19) |
+| event loop delay | p50 10.1 ms, p99 35.9 ms, max 545.8 ms (n 1727) | p50 10.1 ms, p99 31.4 ms, max 74.4 ms (n 1762) |
+| GET /api/nemia | p50 7.2 ms, p99 458.8 ms, max 540.4 ms (n 395) | p50 7.8 ms, p99 31.7 ms, max 66.2 ms (n 420) |
 | factories | 4 | 4 |
-| controller passes beside the tick | p50 507.9 ms, p99 601.9 ms, max 601.9 ms (n 4) | p50 109.4 ms, p99 133.4 ms, max 133.4 ms (n 4) |
-| GET /api/factories beside them | p50 137.4 ms, p99 355.2 ms, max 355.2 ms (n 4) | p50 109.8 ms, p99 189.0 ms, max 189.0 ms (n 4) |
-| a controller pass alone | held 246, 237, 270 ms of 474, 454, 485 | held 14, 12, 13 ms of 92, 92, 89 |
-| /api/factories | held 30, 34, 29 ms of 66, 70, 65 | held 31, 32, 35 ms of 69, 73, 76 |
-| /api/factories/measured-1 | held 13, 12, 14 ms of 29, 27, 30 | held 8, 11, 11 ms of 27, 36, 34 |
-| /api/factories/measured-1?include=settings | held 50, 58, 57 ms of 98, 107, 118 | held 48, 28, 28 ms of 98, 74, 75 |
-| /api/factories/measured-1/commands | held 49, 43, 47 ms of 49, 43, 47 | held 16, 13, 16 ms of 16, 13, 16 |
-| /api/factorycommands | held 42, 44, 42 ms of 42, 44, 42 | held 16, 18, 15 ms of 16, 18, 15 |
-| /api/factories/measured-1/template | held 222, 252, 219 ms of 240, 272, 237 | held 42, 13, 12 ms of 90, 37, 35 |
-| /api/factories/measured-1/template/workflows | held 371, 313, 352 ms of 405, 348, 390 | held 42, 38, 42 ms of 140, 146, 133 |
-| /api/factories/measured-1/template/agents | held 288, 306, 298 ms of 320, 341, 333 | held 32, 30, 29 ms of 119, 116, 114 |
-| /api/factories/measured-1/template/skills | held 258, 275, 252 ms of 298, 324, 285 | held 12, 12, 11 ms of 80, 81, 79 |
-| /api/factories/measured-1/template/programs | held 223, 237, 242 ms of 240, 255, 267 | held 12, 14, 13 ms of 36, 39, 38 |
-| /api/factories/measured-1/template/files | held 240, 230, 221 ms of 258, 249, 239 | held 13, 13, 14 ms of 44, 43, 44 |
-| /api/templates | held 257, 260, 262 ms of 270, 272, 275 | held 16, 15, 14 ms of 39, 35, 38 |
-| /api/templates/sdlc | held 295, 291, 260 ms of 310, 306, 274 | held 16, 11, 11 ms of 49, 32, 32 |
-| /api/templates/sdlc/workflows | held 107, 104, 104 ms of 139, 136, 135 | held 49, 48, 48 ms of 135, 116, 117 |
-| /api/templates/sdlc/agents | held 97, 99, 94 ms of 136, 139, 122 | held 31, 32, 29 ms of 107, 113, 102 |
-| /api/addons | held 13, 13, 12 ms of 13, 13, 12 | held 10, 7, 7 ms of 10, 7, 7 |
-| /api/readiness | held 208, 209, 253 ms of 283, 260, 307 | held 34, 36, 39 ms of 295, 272, 289 |
-| /api/namespaces/measured-1/workflows | held 100, 102, 94 ms of 119, 120, 110 | held 50, 48, 46 ms of 114, 108, 105 |
-| /api/namespaces/measured-1/agents | held 94, 103, 89 ms of 109, 117, 103 | held 30, 31, 30 ms of 101, 103, 100 |
-| /api/namespaces/measured-1/skills | held 51, 51, 53 ms of 66, 65, 68 | held 16, 14, 15 ms of 64, 62, 63 |
+| controller passes beside the tick | p50 507.9 ms, p99 601.9 ms, max 601.9 ms (n 4) | p50 119.1 ms, p99 216.2 ms, max 216.2 ms (n 5) |
+| GET /api/factories beside them | p50 137.4 ms, p99 355.2 ms, max 355.2 ms (n 4) | p50 139.2 ms, p99 227.4 ms, max 227.4 ms (n 5) |
+| a controller pass alone | held 246, 237, 270 ms of 474, 454, 485 | held 17, 16, 16 ms of 112, 110, 94 |
+| /api/factories | held 30, 34, 29 ms of 66, 70, 65 | held 32, 33, 33 ms of 68, 70, 69 |
+| /api/factories/measured-1 | held 13, 12, 14 ms of 29, 27, 30 | held 9, 10, 9 ms of 31, 29, 29 |
+| /api/factories/measured-1?include=settings | held 50, 58, 57 ms of 98, 107, 118 | held 50, 31, 27 ms of 99, 84, 75 |
+| /api/factories/measured-1/commands | held 49, 43, 47 ms of 49, 43, 47 | held 14, 14, 12 ms of 14, 14, 12 |
+| /api/factorycommands | held 42, 44, 42 ms of 42, 44, 42 | held 14, 12, 12 ms of 14, 12, 12 |
+| /api/factories/measured-1/template | held 222, 252, 219 ms of 240, 272, 237 | held 35, 11, 11 ms of 78, 34, 34 |
+| /api/factories/measured-1/template/workflows | held 371, 313, 352 ms of 405, 348, 390 | held 43, 40, 37 ms of 143, 132, 125 |
+| /api/factories/measured-1/template/agents | held 288, 306, 298 ms of 320, 341, 333 | held 30, 27, 27 ms of 115, 115, 119 |
+| /api/factories/measured-1/template/skills | held 258, 275, 252 ms of 298, 324, 285 | held 13, 13, 12 ms of 82, 82, 80 |
+| /api/factories/measured-1/template/programs | held 223, 237, 242 ms of 240, 255, 267 | held 12, 11, 13 ms of 39, 38, 40 |
+| /api/factories/measured-1/template/files | held 240, 230, 221 ms of 258, 249, 239 | held 12, 15, 14 ms of 49, 52, 55 |
+| /api/templates | held 257, 260, 262 ms of 270, 272, 275 | held 12, 12, 12 ms of 34, 33, 33 |
+| /api/templates/sdlc | held 295, 291, 260 ms of 310, 306, 274 | held 10, 11, 11 ms of 30, 32, 32 |
+| /api/templates/sdlc/workflows | held 107, 104, 104 ms of 139, 136, 135 | held 43, 45, 45 ms of 121, 112, 117 |
+| /api/templates/sdlc/agents | held 97, 99, 94 ms of 136, 139, 122 | held 32, 58, 29 ms of 116, 129, 99 |
+| /api/addons | held 13, 13, 12 ms of 13, 13, 12 | held 11, 7, 8 ms of 11, 7, 8 |
+| /api/readiness | held 208, 209, 253 ms of 283, 260, 307 | held 37, 32, 41 ms of 299, 269, 277 |
+| /api/namespaces/measured-1/workflows | held 100, 102, 94 ms of 119, 120, 110 | held 46, 46, 44 ms of 110, 107, 103 |
+| /api/namespaces/measured-1/agents | held 94, 103, 89 ms of 109, 117, 103 | held 28, 28, 27 ms of 99, 96, 95 |
+| /api/namespaces/measured-1/skills | held 51, 51, 53 ms of 66, 65, 68 | held 16, 14, 14 ms of 60, 60, 60 |

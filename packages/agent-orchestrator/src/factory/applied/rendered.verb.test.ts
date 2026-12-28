@@ -109,13 +109,12 @@ describe('a render is kept by each part it is made from', () => {
 });
 
 describe('a factory that moves while a pass reads its template, which gives the thread up, is left to the next pass', () => {
-  /** A pass over a factory `press` whose template no reading is kept of, and `write` made while the pass reads it. */
-  const during = (write: Effect.Effect<unknown, unknown, StoreRoot>) =>
+  const passedDuring = (write: Effect.Effect<unknown, unknown, StoreRoot>) =>
     run(Effect.all([reconcileOnce(), Effect.andThen(Effect.yieldNow, write)], { concurrency: 'unbounded' }));
 
   test('one removed gets no base and no tree back', async () => {
     await filed('press', 'make proof');
-    await during(
+    await passedDuring(
       Effect.gen(function* () {
         const door = yield* FactoryDoor;
         yield* door.factories.remove(FactoryName.read('press'));
@@ -129,7 +128,7 @@ describe('a factory that moves while a pass reads its template, which gives the 
   test('one whose settings were written is rendered with them by the next, never with those it had', async () => {
     await filed('press', 'make proof');
     const text = () => fs.readFileSync(path.join(treeDir(root, 'press'), 'workflows', 'agents', 'proof-agent.md'), 'utf8');
-    await during(
+    await passedDuring(
       Effect.gen(function* () {
         const held = yield* factoryOrNone('press');
         assert.ok(held !== undefined);

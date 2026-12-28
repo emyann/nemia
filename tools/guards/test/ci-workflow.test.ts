@@ -1376,8 +1376,8 @@ const askedKeys = (workflow: Workflow) =>
  * workflow asks that `due.ts`'s claims do not hold, or one they hold that no job asks. Every job of work (`isWork`) checks out
  * the commit (`checkoutDrift`), sets up node, and asks `dueCommand(<its key>)`, with its leg
  * as env `LEG` read off its axis alone, before anything else, `npm ci` included; every step after it is `dueConditioned`, but the
- * install of `CLEAN`, which runs on every run and whose conditions `installDrift` holds. A skipped step leaves the job `success`, so the
- * gate's whitelist stands. `keys` is what `claimsOf` reads off the repository.
+ * install of `CLEAN`, which runs wherever the job starts and whose conditions `installDrift` holds. A skipped step leaves the job
+ * `success`, so the gate's whitelist stands. `keys` is what `claimsOf` reads off the repository.
  */
 function dueDrift(workflow: Workflow, keys: readonly string[]) {
   const sentences: string[] = [];

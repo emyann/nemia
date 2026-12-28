@@ -106,7 +106,8 @@ export const WRITTEN: Readonly<Record<string, readonly string[]>> = {
   'contracts orchestrator-3': ['agent-orchestrator'],
   'contracts orchestrator-4': ['agent-orchestrator'],
   'contracts orchestrator-5': ['agent-orchestrator'],
-  'contracts rest': ['agent-runtime', 'objects', 'api', 'cli', 'web', 'templates', 'design-system'],
+  'contracts web': ['web'],
+  'contracts rest': ['agent-runtime', 'objects', 'api', 'cli', 'templates', 'design-system'],
 };
 
 /**

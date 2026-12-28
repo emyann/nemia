@@ -17,8 +17,9 @@ const STAND = path.join(import.meta.dirname, '..', 'stand.ts');
 
 const REPOSITORY = 'acme/app';
 
-/** The page of the run the stub lists. */
+/** The page of the run the stub lists, and the id GitHub's API names it by, apart so neither is read off the other. */
 const PAGE = 'https://github.example/acme/app/actions/runs/7';
+const RUN = 52_318_353_310;
 
 /** A git identity and no config of the machine's, so a commit here reads nothing of the person's. */
 const GIT_ENV = {
@@ -82,6 +83,7 @@ const green = (head: string, from = REPOSITORY, branch = 'main') =>
     total_count: 1,
     workflow_runs: [
       {
+        id: RUN,
         head_sha: head,
         head_branch: branch,
         head_repository: { full_name: from },
@@ -94,8 +96,8 @@ const green = (head: string, from = REPOSITORY, branch = 'main') =>
   });
 
 /** What the program appends to `GITHUB_OUTPUT` where nothing stands, and where a push does. */
-const RUNS_ALL = 'stands=false\nruns=\n';
-const STANDS = 'stands=true\nruns=\n';
+const RUNS_ALL = 'stands=false\nruns=\nrun=\n';
+const STANDS = `stands=true\nruns=\nrun=${RUN}\n`;
 
 /** The stub `gh`: prints `STUB_ANSWER` for the runs of `STUB_HEAD`, and exits 9 for any other call and where it has no answer. */
 const STUB = `
@@ -170,7 +172,7 @@ const dispatched = (release: ReturnType<typeof released>, answer = green(release
 test('a release that writes the version alone on a green commit of main stands and runs the guards, its summary naming that commit and its run', () => {
   const release = released();
   const { status, output, summary } = dispatched(release);
-  assert.equal(output, `stands=true\nruns=${REACHED}\n`, summary);
+  assert.equal(output, `stands=true\nruns=${REACHED}\nrun=${RUN}\n`, summary);
   assert.equal(status, 0);
   for (const named of [release.head, PAGE]) assert.ok(summary.includes(named), `the summary names ${named}: ${summary}`);
 });

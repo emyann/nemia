@@ -9,9 +9,17 @@ import { nemiaWrites } from '../../audit/ledger.store.ts';
 import { leftoverRefusal } from '../../adopt/index.ts';
 import { tried } from '../../runtime-client.ts';
 import { Conflict, Invalid } from '../../refusal/refusal.ts';
-import { leftOutFixes, settingFixes, startFixes, takenNameFixes, type UpgradeAsked, upgradeCall } from '../../fixes/index.ts';
+import {
+  leftOutFixes,
+  leftoverFixes,
+  settingFixes,
+  startFixes,
+  takenNameFixes,
+  type UpgradeAsked,
+  upgradeCall,
+} from '../../fixes/index.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
-import type { Unrendered } from '../applied/pins.ts';
+import { problemsSaid, type Unrendered } from '../applied/pins.ts';
 import { addOnMoves } from '../applied/packages.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 import { acceptedOf, offeredBy } from '../applied/accepted.ts';
@@ -113,10 +121,10 @@ export const firstAddOnsAsked = Effect.fn('firstAddOnsAsked')(function* (factory
     { sets, held: factory.settings ?? {}, addOns, offered: yield* offeredSettings(factory, home) },
   );
   if ('problems' in render) {
-    const { problems, settingsRefused }: Unrendered = render;
+    const { settingsRefused }: Unrendered = render;
     return yield* Effect.fail(
       new Invalid({
-        message: `${verb}: ${name} cannot take it:\n${(settingsRefused?.map((one) => one.message) ?? problems).join('\n')}\n${notDone}`,
+        message: `${verb}: ${name} cannot take it:\n${problemsSaid(render).join('\n')}\n${notDone}`,
         details: {
           ...about,
           remedies: settingsRefused === undefined ? leftOutFixes() : settingFixes(refused, sets, settingsRefused),
@@ -153,7 +161,9 @@ export const firstAddOnsAsked = Effect.fn('firstAddOnsAsked')(function* (factory
   const tree = ownTree(render.entries, wiring, words);
   const left = leftovers(home, name, render.entries, tree);
   if (left.length)
-    return yield* Effect.fail(new Conflict({ message: `${verb}: ${leftoverRefusal(name, left)} ${notDone}`, details: about }));
+    return yield* Effect.fail(
+      new Conflict({ message: `${verb}: ${leftoverRefusal(name, left)} ${notDone}`, details: { ...about, remedies: leftoverFixes() } }),
+    );
   const template = {
     source: BLANK,
     version: render.version,

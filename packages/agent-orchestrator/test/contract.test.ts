@@ -68,6 +68,7 @@ const UI = {
     'ui/facts/*',
     'ui/facts/question-draft/questionDraft',
     'ui/stories/*',
+    'ui/stories/partAt',
     'ui/styles.css',
   ],
 } as const;

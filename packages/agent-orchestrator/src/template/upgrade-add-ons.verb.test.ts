@@ -10,7 +10,7 @@ import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { describe, test } from 'vitest';
-import { refusedAbout } from '../../test/assessed.ts';
+import { refusedFor } from '../../test/assessed.ts';
 import { REMOTE_PICKS, millAfter, millBefore, millBuiltins, respecified } from '../../test/starting.ts';
 import { STEP_OUTPUT_SCHEMA } from '../../test/team.ts';
 import { templated, withBuiltins } from '../../test/templated.ts';
@@ -39,7 +39,7 @@ const lint = (upgrade: Record<string, unknown> | undefined) => {
 /** The problem lines `mill` declaring `upgrade` is served with, once its lint is seen to refuse it. */
 const refusals = (upgrade: Record<string, unknown>) => {
   millAfter(MILL, upgrade);
-  assert.throws(() => run(lintedTemplate(MILL, undefined)), refusedAbout('Invalid', { kind: 'Template', name: 'mill' }));
+  assert.throws(() => run(lintedTemplate(MILL, undefined)), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Template', name: 'mill' }));
   return run(templateObject('mill')).status.problems ?? [];
 };
 
@@ -82,7 +82,10 @@ describe('the add-ons a version declares for an upgrade are judged with the temp
     respecified(MILL, (spec) => {
       spec.upgrade = { addOns: [], removedSettings: ['remote'] };
     });
-    assert.throws(() => run(lintedTemplate(MILL, undefined)), refusedAbout('Invalid', { kind: 'Template', name: 'mill' }));
+    assert.throws(
+      () => run(lintedTemplate(MILL, undefined)),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Template', name: 'mill' }),
+    );
     assert.ok(run(templateObject('mill')).status.problems?.some((line) => line.includes('remote') && line.includes('removedSettings')));
   });
   test('REFUSED: a closeout field listed removed that its step still declares, or not written as one, each at its entry', () => {
@@ -101,7 +104,10 @@ describe('the add-ons a version declares for an upgrade are judged with the temp
     const declared = { addOns: [{ name: 'gone' }], removedSettings: [] };
     millAfter(MILL, declared);
     const out = path.join(scratch('wf-upgrade-add-ons-pack-'), 'mill.tgz');
-    assert.throws(() => run(packedTemplate(MILL, out, process.cwd())), refusedAbout('Invalid', { kind: 'Template', name: 'mill' }));
+    assert.throws(
+      () => run(packedTemplate(MILL, out, process.cwd())),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Template', name: 'mill' }),
+    );
     assert.equal(fs.existsSync(out), false, 'nothing is written');
     const served = run(templateObject('mill'));
     assert.deepEqual(served.spec.upgrade, declared);

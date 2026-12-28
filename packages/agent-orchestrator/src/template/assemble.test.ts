@@ -8,7 +8,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { describe, test } from 'vitest';
 import { typed } from '../../test/typed.ts';
-import { refusedAbout } from '../../test/assessed.ts';
+import { refusedFor } from '../../test/assessed.ts';
 import { splitFrontmatter } from '../step/step.ts';
 import { insertedInto, settled, type Node } from './insert.ts';
 import { inRange, rangeRefusal } from './range.ts';
@@ -333,13 +333,16 @@ test("the lint's `--template` checks an add-on in that template, and refuses a p
   const lost = laid(inserting('lost', 'x', 'after: reviw'));
   await typed(['template', 'lint', placed, '--template', into]);
   await typed(['template', 'lint', lost]);
-  await assert.rejects(typed(['template', 'lint', lost, '--template', into]), refusedAbout('Invalid', { kind: 'Template', name: 'lost' }));
+  await assert.rejects(
+    typed(['template', 'lint', lost, '--template', into]),
+    refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Template', name: 'lost' }),
+  );
   const unread = laid(inserting('unread', 'list', 'after: review', '---\nkind: step\nproduces: names\nplace: folder\n---\nList them.\n'));
   fs.writeFileSync(path.join(unread, 'agents/unread/output.schema.json'), schema('names'));
   await typed(['template', 'lint', unread]);
   await assert.rejects(
     typed(['template', 'lint', unread, '--template', into]),
-    refusedAbout('Invalid', { kind: 'Template', name: 'unread' }),
+    refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Template', name: 'unread' }),
   );
   const [problem] = assemble(inserting('lost', 'x', 'after: reviw')).problems;
   assert.deepEqual([problem?.file, problem?.line], ['lost/nemia.yaml', 15]);

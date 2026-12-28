@@ -13,13 +13,14 @@ import { assess, refusedTold, type AssessRead } from './assess.ts';
 import { standingReader, type PassStanding } from '../standing/standing.verb.ts';
 import { askedStandings } from '../branches/branches.store.ts';
 import { declarationOf, DEFAULT_HARNESS, isRemoteHarness } from '../harness/harness.ts';
-import { mcpServerOf, over, type ClaudeFlags, type CodexArgs, type Engine, type TaskView } from '../runtime-client.ts';
+import { asked, mcpServerOf, over, type ClaudeFlags, type CodexArgs, type Engine, type TaskView } from '../runtime-client.ts';
 import {
   isRepositoryRun,
   lackedOf,
   refusedAsksOf,
   type CloseoutAsked,
   type Run,
+  type SaidBefore,
   type StepRecord,
   type StepStatus,
   type TaskPhase,
@@ -37,6 +38,8 @@ import {
   closeoutReader,
   exitVerdicts,
   harnessBlocked,
+  heardIn,
+  neverBegan,
   saidIn,
   spendReader,
   taskPhasesRead,
@@ -520,20 +523,42 @@ export const stepNamed = (f: TriedReads, name: string) =>
   );
 
 /**
+ * What was said to the step and read by no session of it, in the order said: the words kept for each try just behind the one being filed
+ * whose session never began (`neverBegan`), walked back to the first try that began, and, where none did, those kept before the step was
+ * filed (the run's `saidBefore`). An earlier try's task is read off the engine only while every try after it never began. Fails with
+ * what the engine refuses of a read.
+ * @param e The engine.
+ * @param f What the pass read: the run and the engine's views of its tasks.
+ * @param name The step's name.
+ * @param record The step's record before the try.
+ */
+export const unheardFor = Effect.fn('unheardFor')(function* (e: Engine, f: TriedReads, name: string, record: StepRecord) {
+  const behind = [record.taskId, ...(record.tries ?? []).map((t) => t.taskId).reverse()].filter((id) => id !== null);
+  const kept: SaidBefore[] = [];
+  for (const taskId of behind) {
+    const view = f.reads.views.get(taskId) ?? (yield* asked('view', e.view(taskId)));
+    if (!neverBegan(view)) return kept;
+    kept.unshift(...saidIn(view).map(({ at, text, by }) => ({ at, text, ...(by === undefined ? {} : { by }) })));
+  }
+  return [...(f.run.saidBefore?.[name] ?? []), ...kept];
+});
+
+/**
  * What a local try's brief is told of its try (`RetryBriefing`): how it came and on whose word, the session it continues and what was said
  * to it, how the try before it ended, what its check refused and what was denied it.
  * @param home The store's root folder.
  * @param f What the pass read: the run, its steps and the engine's views of its tasks.
  * @param r The try filed.
  * @param record The step's record before the try.
- * @param t How the try before it ended (`status`), the session it continues (`resumeFrom`), and what its check refused.
+ * @param t How the try before it ended (`status`), the session it continues (`resumeFrom`), what its check refused, and what was
+ * said to the step that no session read (`unheard`, `unheardFor`).
  */
 export const tryTold = (
   home: string,
   f: TriedReads,
   r: Retry,
   record: StepRecord,
-  t: { status: StepStatus; resumeFrom: string | undefined; refusal: RetryBriefing['refusal']; refusals?: RetryBriefing['refusals'] },
+  t: Pick<RetryBriefing, 'refusal' | 'refusals' | 'unheard'> & { status: StepStatus; resumeFrom: string | undefined },
 ) => ({
   try: r.try,
   by: r.by,
@@ -543,7 +568,8 @@ export const tryTold = (
   ...(r.budget !== undefined ? { budget: r.budget } : {}),
   ...(r.pastCap ? { pastCap: true as const } : {}),
   resumed: Boolean(t.resumeFrom),
-  ...(t.resumeFrom ? { said: saidIn(record.taskId === null ? undefined : f.reads.views.get(record.taskId)) } : {}),
+  ...(t.resumeFrom ? { said: heardIn(record.taskId === null ? undefined : f.reads.views.get(record.taskId)) } : {}),
+  ...(t.unheard?.length ? { unheard: t.unheard } : {}),
   status: t.status,
   ...(t.refusal ? { refusal: t.refusal } : {}),
   ...(t.refusals ? { refusals: t.refusals } : {}),

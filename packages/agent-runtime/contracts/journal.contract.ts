@@ -1,7 +1,9 @@
 /**
  * The Task door's rules for one append (agent-runtime, src/core/engine/append-refusal.ts, `appendRefusal`): what `Journal.layer`
  * asks before any store is written. A task is opened by its filing alone, once, under an id a file can be named by, and its attempts
- * number from 1 with no gap (the model's `Task`, `model.ts`). The laws speak of the task as the door holds it, never of the code.
+ * number from 1 with no gap (the model's `Task`, `model.ts`). Words kept for an attempt (`ahead`) stand before its start, so the brief it
+ * is spawned with holds every one of them: they are taken only while that attempt is the next to start. The laws speak of the task as the
+ * door holds it, never of the code.
  *
  * Whether the id can name a file is given as `taskIdRefusal`'s answer (`model.ts`), which the door passes: the verifier cannot read
  * that function's byte count, so the decider is handed its words rather than trusting it. The walk `append.MalformedId`
@@ -11,8 +13,9 @@ import { spec, type Implementation } from '@emyann/tsverify';
 
 /**
  * Why the door refused an append, on `JournalError.reason`: an id no file can be named by (`MalformedId`), a second filing
- * (`FiledTwice`), an entry to a task never filed (`NotFiled`), a start out of its number (`AttemptOutOfOrder`). The contract's, which
- * `APPEND_REFUSALS` (`src/core/engine/append-refusals.ts`) lists and the code takes.
+ * (`FiledTwice`), an entry to a task never filed (`NotFiled`), a start out of its number, or words kept for an attempt that is not the
+ * next to start (`AttemptOutOfOrder`). The contract's, which `APPEND_REFUSALS` (`src/core/engine/append-refusals.ts`) lists and the code
+ * takes.
  */
 export type AppendRefusalReason = 'MalformedId' | 'FiledTwice' | 'NotFiled' | 'AttemptOutOfOrder';
 
@@ -21,8 +24,11 @@ const MOST_STARTS = 9_007_199_254_740_991;
 
 /** What the door holds of the task before the append: whether it has a journal, and how many attempts it started. */
 type Held = { readonly journal: boolean; readonly started: number };
-/** The append, as the door reads it: its kind, and its attempt where it has one. */
-type Appended = { readonly kind: string; readonly attempt?: number };
+/** The append, as the door reads it: its kind, its attempt where it has one, and whether it is words kept for that attempt (`ahead`). */
+type Appended = { readonly kind: string; readonly attempt?: number; readonly ahead?: true };
+
+/** Whether the append is words kept for an attempt that has not started, never words a session was handed. */
+const keptWords = (event: Appended) => event.kind === 'said' && event.ahead === true;
 
 const appendSpec = spec<
   (
@@ -64,10 +70,20 @@ const appendSpec = spec<
             : output?.reason === 'AttemptOutOfOrder'
           : true,
     },
-    otherwiseTaken: {
-      description: 'An entry but a filing or a start, to a filed task, is taken',
+    keptWordsBeforeTheirAttempt: {
+      description:
+        'Words kept for an attempt of a filed task are taken while it is the next to start, and refused AttemptOutOfOrder once it has started or for any other',
       condition: ({ input: [_idRefusal, event, held], output }) =>
-        event.kind !== 'filed' && event.kind !== 'starting' && held.journal ? output === undefined : true,
+        keptWords(event) && held.journal
+          ? event.attempt === held.started + 1
+            ? output === undefined
+            : output?.reason === 'AttemptOutOfOrder'
+          : true,
+    },
+    otherwiseTaken: {
+      description: 'An entry but a filing, a start or words kept for an attempt, to a filed task, is taken',
+      condition: ({ input: [_idRefusal, event, held], output }) =>
+        event.kind !== 'filed' && event.kind !== 'starting' && !keptWords(event) && held.journal ? output === undefined : true,
     },
   },
 });

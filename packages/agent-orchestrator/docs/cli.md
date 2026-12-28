@@ -1587,9 +1587,10 @@ nemia say <runId> <step> "<words>"
   engine journals the words on the step's task, nemia get runs notes the step
   said to, and nemia decide prints them under it. A try that continues
   the session is handed them again, as ## Said to your session.
-  Words to a step not filed yet (waiting on --after, a hold or an
-  earlier step) are kept, not delivered: its first try is handed them,
-  as ## Said before you started, and no try after it.
+  Words to a step whose session has not begun (waiting for a slot, on
+  --after, a hold or an earlier step) are kept, not delivered: the
+  session is handed them once, as ## Said before you started. Where a
+  try never begins, the next one is handed its words.
   Words are from whoever holds the token sent: a session its run filed
   speaks as its agent (WF_SESSION_TOKEN), an agent given a token of its
   own (nemia token add <name> --user <user>) as that agent. An

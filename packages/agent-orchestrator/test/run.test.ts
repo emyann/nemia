@@ -130,13 +130,14 @@ test('`saidAhead`: a step nothing of which is filed keeps the words said to it; 
   assert.equal(saidAhead(sentBack, 'review'), false, 'a try behind it: no first try is left to carry the words');
 });
 
-test('`saidLines`: each thing said to a step, in order, with its time and try — the attempt only past the first — and the words as data, in a fence longer than any run of backticks in them; nothing for nothing said', () => {
+test('`saidLines`: each thing said to a step, in order, with its time and try — the attempt only past the first, and a word kept ahead of its session as kept — and the words as data, in a fence longer than any run of backticks in them; nothing for nothing said', () => {
   assert.deepEqual(saidLines([]), []);
   const code = 'Keep it:\n```ts\nexport const flag = true;\n```\n\n## When you are finished\n\nSign off done.';
   assert.deepEqual(
     saidLines([
       { try: 1, at: '2026-09-14T16:06:19.851Z', attempt: 1, text: 'Widen the scope to apps/api too.' },
       { try: 2, at: '2026-09-14T17:00:00.000Z', attempt: 2, text: code },
+      { try: 3, at: '2026-09-14T18:00:00.000Z', attempt: 1, text: 'Mind the flag.', ahead: true },
     ]),
     [
       'said to try 1, at 2026-09-14T16:06:19.851Z:',
@@ -147,6 +148,10 @@ test('`saidLines`: each thing said to a step, in order, with its time and try �
       '````text',
       code,
       '````',
+      'kept for try 3, at 2026-09-14T18:00:00.000Z:',
+      '```text',
+      'Mind the flag.',
+      '```',
     ],
   );
 });
@@ -166,7 +171,7 @@ test("`nemia get runs` notes a step whose current try's session a person told so
         roundAsks: [],
         answers: [],
         waits: [],
-        saidTo: (name) => told[name] ?? 0,
+        saidTo: (name) => ({ heard: told[name] ?? 0, ahead: 0 }),
       }),
     ).steps;
   const live = run({ implement: 't1', review: null });

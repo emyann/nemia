@@ -263,12 +263,21 @@ describe("She is written to: the person's words kept while she is down, said onc
   s.test('a send while the task is down is kept, then said once when it is up, and a second delivery says nothing', async () => {
     const { id, dir } = await filed('down');
     appendOutbox(dir, { id: 'o1', at: new Date().toISOString(), text: 'Hello' });
-    assert.deepEqual(await run(sayOutbox(id, dir)), { marked: [], said: [], left: ['o1'] }, 'not started: nothing hears it');
+    stage.board().settle(id, 'failed');
+    assert.deepEqual(await run(sayOutbox(id, dir)), { marked: [], said: [], left: ['o1'] }, 'settled: nothing hears it');
     assert.equal(outboxOwed(dir), true);
     stage.board().settle(id, 'working');
     assert.deepEqual(await run(sayOutbox(id, dir)), { marked: [], said: ['o1'], left: [] });
     assert.deepEqual(await run(sayOutbox(id, dir)), { marked: [], said: [], left: [] });
     assert.deepEqual(saidTo(id), [{ taskId: id, text: framedFor({ kind: 'person' }, 'Hello') }]);
+    assert.equal(outboxOwed(dir), false);
+  });
+  s.test('a send to a task filed and not started is kept on it for her first session, once', async () => {
+    const { id, dir } = await filed('waiting');
+    appendOutbox(dir, { id: 'o1', at: new Date().toISOString(), text: 'Hello' });
+    assert.deepEqual(await run(sayOutbox(id, dir)), { marked: [], said: ['o1'], left: [] });
+    assert.deepEqual(await run(sayOutbox(id, dir)), { marked: [], said: [], left: [] });
+    assert.equal(stage.board().tasks.get(id)!.said.length, 1);
     assert.equal(outboxOwed(dir), false);
   });
   s.test('a word written while her turn is over, her session open to hear the next, is said on the next pass', async () => {

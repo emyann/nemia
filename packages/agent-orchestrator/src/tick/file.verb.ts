@@ -59,7 +59,7 @@ import { cutFor, depsGiven } from '../setup/setup.verb.ts';
 import type { Trees } from '../workspace/install.verb.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import type { Beside } from '../../contracts/beside-mounts.contract.ts';
-import { checksHandedRead, refusalWholeRead, reportedEngine, saidIn, sessionIn } from '../views/views.verb.ts';
+import { checksHandedRead, heardIn, refusalWholeRead, reportedEngine, sessionIn } from '../views/views.verb.ts';
 import { noteFiledCheck } from '../meter/tally.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { keysOf } from '../stats/index.ts';
@@ -92,7 +92,7 @@ import {
   type StepTold,
   type Told,
 } from './told.verb.ts';
-import { found, handedRunsFor, inboxViewed, recordNamed, stepNamed, taskToStop, tryTold } from './told.verb.ts';
+import { found, handedRunsFor, inboxViewed, recordNamed, stepNamed, taskToStop, tryTold, unheardFor } from './told.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { setting } from '../config/config.store.ts';
 
@@ -312,13 +312,14 @@ const costsFor = Effect.fnUntraced(function* (f: Filing, step: StepSpec, resumed
 });
 
 /** What a try of a step on a remote agent is told of itself (`remoteBrief`): a new task, never a session continued. */
-const remoteTry = (r: Retry, status: StepStatus) =>
+const remoteTry = (r: Retry, status: StepStatus, unheard: RetryBriefing['unheard']) =>
   ({
     try: r.try,
     by: r.by,
     mode: r.mode,
     resumed: false,
     status,
+    unheard,
     ...(r.message !== undefined ? { message: r.message } : {}),
   }) satisfies RetryBriefing as RetryBriefing;
 
@@ -361,8 +362,9 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
   const told = { ...(yield* toldOf(run, step)), ...landing };
   const deps = remote ? undefined : depsGiven(f, record.workspace ?? run.workspace);
   const pictured = answers ? undefined : picturesAgain(home, f, step, resumeFrom);
+  const unheard = yield* unheardFor(e, f, r.step, record);
   const composed = remote
-    ? remoteBrief(step, run, reads.steps, closeouts, remoteTry(r, status), joinedFor(f, step), reads.answers)
+    ? remoteBrief(step, run, reads.steps, closeouts, remoteTry(r, status, unheard), joinedFor(f, step), reads.answers)
     : composeBrief(
         told.step,
         run,
@@ -370,7 +372,7 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
         closeouts,
         files,
         deps,
-        tryTold(home, f, r, record, { status, resumeFrom, refusal, refusals }),
+        tryTold(home, f, r, record, { status, resumeFrom, refusal, refusals, unheard }),
         undefined,
         joinedFor(f, step),
         inputsDir(home, run),
@@ -573,7 +575,7 @@ function roundSpec(
         {
           ...roundBriefed(r, looping),
           resumed: Boolean(resumeFrom),
-          ...(resumeFrom ? { said: saidIn(record.taskId === null ? undefined : reads.views.get(record.taskId)) } : {}),
+          ...(resumeFrom ? { said: heardIn(record.taskId === null ? undefined : reads.views.get(record.taskId)) } : {}),
         },
         joinedFor(f, target),
         inputsDir(home, run),

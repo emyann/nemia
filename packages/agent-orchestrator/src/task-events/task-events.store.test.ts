@@ -50,6 +50,25 @@ test('an append to a task with no row, and a second filing, are refused with not
   assert.deepEqual(counts(s), { tasks: 1, events: 1 });
 });
 
+test('words kept for an attempt are taken before its start and refused after it, and a start out of its order is refused', () => {
+  const s = rows();
+  const ahead = (attempt: number) => ({
+    kind: 'said',
+    at: '2026-12-10T10:00:00.000Z',
+    attempt,
+    text: 'Mind the flag.',
+    after: null,
+    ahead: true,
+  });
+  done(s.rows.append('a', filed));
+  assert.equal(refusal(s.rows.append('a', ahead(1))), undefined);
+  assert.equal(refusal(s.rows.append('a', event(2))), 'AttemptOutOfOrder');
+  assert.equal(refusal(s.another.append('a', event(1))), undefined);
+  assert.equal(refusal(s.rows.append('a', ahead(1))), 'AttemptOutOfOrder');
+  assert.equal(refusal(s.rows.append('a', event(1))), 'AttemptOutOfOrder');
+  assert.deepEqual(counts(s), { tasks: 1, events: 3 });
+});
+
 test('the feed gives every entry with its task in the order written, and answers where it ends', () => {
   const s = rows();
   assert.equal(done(s.rows.feed(7)).cursor, 7, 'a store with nothing written answers the cursor it was given');

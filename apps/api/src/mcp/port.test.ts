@@ -77,7 +77,7 @@ const personToken = door((d) => d.standing.mint('port-laptop', 'owner', 'owner')
 const agentToken = userToken('port-ops', 'operator', 'edit');
 
 /** A run planted as its record alone: one step, nothing of it filed yet. */
-const planted = (id: string) => {
+const planted = (id: string, taskId: string | null = null) => {
   plantRun(
     root,
     id,
@@ -92,7 +92,7 @@ const planted = (id: string) => {
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: '2026-11-11T09:00:00.000Z',
       stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.' }]),
-      steps: { implement: { taskId: null } },
+      steps: { implement: { taskId } },
     }),
   );
 };
@@ -360,6 +360,21 @@ test('say to a step nothing of which is filed keeps the words beside the run, fo
     [text],
     'the store holds the words',
   );
+  await client.close();
+});
+
+test('say to a step filed whose session has not begun keeps the words on its task, and says so', async () => {
+  const id = 'r-port-said-queued';
+  Effect.runSync(engineFor(standIn()).file({ id: 't-port-queued', brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
+  planted(id, 't-port-queued');
+  const client = await connected(app);
+  const result = await client.callTool({
+    name: 'say',
+    arguments: { namespace: 'default', name: id, step: 'implement', text: 'Keep it small.' },
+  });
+  assert.notEqual(result.isError, true, textOf(result));
+  const answer = result.structuredContent as { try: number; kept?: unknown; taskId?: string | null };
+  assert.deepEqual([answer.kept, answer.try, answer.taskId], [true, 1, 't-port-queued']);
   await client.close();
 });
 

@@ -2185,27 +2185,36 @@ its own, and everything below reads the words back off the engine's view of the 
   the session as typed; an agent's in her chat's frame, `The agent <name> writes, not the person: …` (`framedForStep`), and
   who said each is read back off the journalled words (`saidBy`): the step's detail carries `from` and the words without
   the frame (`words`) where an agent spoke, and the board draws them under `<name> · agent`, apart from the person's.
+- **Kept until the session begins.** Words for a step with no session yet are kept, not delivered, and the answer says so
+  (`kept: true`, with the try). Nothing of the step filed: they are kept beside the run's record (`saidBefore`), for its first
+  try's brief. Filed and waiting to begin, for a slot for instance: the engine journals them on that try's task (`ahead`), and
+  the runtime adds them to its brief as the session begins. Either way the session reads them once, as `## Said before you
+  started`, each under who said it and when. Where a try's session never began — its harness refused to start it, or it was
+  stopped before it began — the next try is handed its words, back to the last try that began (`unheardFor`).
 - **Refused**, exit code 2 and nothing said, in the package's words first: a step the run does not have, a cancelled run,
-  a step whose session has not begun or is between tries, and one whose task has settled — words for it go into its next try's brief, with
+  a step between tries, and one whose task has settled — words for it go into its next try's brief, with
   `wf retry --message`. Then the engine's own, verbatim (`say: …`): empty words, a harness with no
   way in (`codex`), a task in `bypassPermissions`, a session its harness does not list running. Words
   its harness did not take reject with no exit code: nothing was journalled, so say them again.
-- **`wf get runs`** notes a step whose current try was told something, after the try it is on: `said to 2×`.
-- **`wf decide`** prints each thing said under the step, before its closeout — `said to try 1, at <time>:`, then the
+- **`wf get runs`** notes a step whose current try was told something, after the try it is on: `said to 2×`, and
+  `said to 1× before it ran` for words kept until its session began.
+- **`wf decide`** prints each thing said under the step, before its closeout — `said to try 1, at <time>:`, or
+  `kept for try 1, at <time>:`, then the
   words in a fence, as data — for every try of the step, so the person who lands the work reads what the step was told.
 - **A try that continues the session is handed them again.** Taken is not read: words said in the moment before a job's
   result are journalled and never reach it (agent-runtime's issue 29), and a `--bg` session blocked on a prompt kept them
   queued and lost them when it was continued (issue 16, closed with that road). So a
   try or a round that continues the session — `wf retry --continue`, `retries:`, a round, the board's Continue — carries
   what was said to the last try's task as `## Said to your session`, inside `## Try <n>` or `## Round <n>`: each
-  message with its time, fenced, before `## Your answer`. A new session (`--fresh`, or a continue with nothing to
+  message with its time, fenced, before `## Your answer`. Words kept before that session began are left out: they were in
+  its brief. A new session (`--fresh`, or a continue with nothing to
   continue) is handed none, as it is handed none of the last one's conversation: say it again with `--message`.
 - **On the board**, the session page (`/runs/<run>/steps/<step>/session`) has a prompt box under the conversation. It posts to
   `POST /api/namespaces/:namespace/runs/:runId/steps/:step/say`, guarded as the retry route is, which calls this verb: a refusal shows under the
   box as the package or the engine words it, and words typed while a message is being said are kept. The step's detail
   carries `said`, and the page draws each as a turn of its own, once: where the session's transcript shows the words
-  reaching it, the turn stands in place of that line. The box is closed, with the reason, for a step with no session in
-  flight.
+  reaching it, the turn stands in place of that line. Words said before the session began stand just after its brief.
+  The box is open while the step waits to begin, and closed, with the reason, for a step not filed or with no session to come.
 
 ### A step's lifecycle
 

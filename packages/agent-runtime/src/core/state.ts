@@ -395,6 +395,9 @@ export type EndReason = 'harness' | 'lost' | 'unstartable' | 'operator' | 'deadl
  *   `after` is the last event the session's transcript held just before they were handed over, read on the session's own
  *   record, so whatever the session wrote of them stands after it in that order; null when it held none or could not be read.
  *   `decide` never reads it: what was said to a session is a fact for whoever reviews the work, not a judgement on it.
+ *   With `ahead`, the words were kept for the attempt before it started, no session being there to hand them to: the entry stands
+ *   before that attempt's `starting`, held so by every store's own write, and the brief the attempt is spawned with holds them
+ *   (`briefWithSaid`). `by` is who said them, in the caller's words, where it named them.
  * - `input`: a person's answer to a task held open and waiting (A2A's follow-up message on an `INPUT_REQUIRED` task): the
  *   words its next turn is told, continuing the session that ended, and what that turn's configuration gives for itself
  *   when they gave any — its spend cap. Read by `decide`: an input starts a turn. Refused by `answer` unless the task
@@ -542,9 +545,10 @@ export type Event =
 
 /**
  * Words said to a running attempt's session, when the engine wrote them down, and where its transcript stood as they were handed over
- * (`after`): a fold gives every entry one, null where the journal holds none. See the `said` event.
+ * (`after`): a fold gives every entry one, null where the journal holds none. Or, with `ahead`, words kept for an attempt that had not
+ * started, which its brief holds. `by` is who said them, as the caller named them. See the `said` event.
  */
-export type Said = { at: string; attempt: number; text: string; after?: TranscriptMark | null };
+export type Said = { at: string; attempt: number; text: string; after?: TranscriptMark | null; ahead?: true; by?: string };
 
 /**
  * A person's answer to a task held open, and what the turn it starts gives its configuration for itself when they gave any
@@ -701,7 +705,7 @@ export type State = {
   /** The shape of the workload's closing statement. See the `filed` event. */
   closeoutSchema?: object;
   attempts: Attempt[];
-  /** What a person said to the task's sessions while they ran, in the order it was said. Carried, never read. */
+  /** What was said to the task's sessions while they ran, or kept for one before it started, in the order said. No judgement reads it. */
   said: Said[];
   /** Filed to be held open: an end waits on a person. See the `filed` event. */
   holdOpen?: true;

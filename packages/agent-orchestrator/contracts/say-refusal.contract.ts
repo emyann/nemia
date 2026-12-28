@@ -5,8 +5,9 @@
  * which is filed yet.
  *
  * The laws are the domain's: a step the run lacks is not there; a cancelled run is steered no more; a pruned run files nothing more; a
- * step between tries has no session; a step filed whose session has not begun has none yet; a settled session hears nothing; a step
- * nothing of which is filed keeps the words; a session begun is the engine's to judge. The words of each refusal are nobody's law.
+ * step between tries has no session; a settled session hears nothing; a step nothing of which is filed keeps the words; and a try filed
+ * and not settled is the engine's to answer, which keeps the words for a session that has not begun and hands them to one that has. The
+ * words of each refusal are nobody's law.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { Run, TaskPhase } from '../src/record/record.ts';
@@ -14,8 +15,8 @@ import type { StepSpec } from '../src/step/step.ts';
 
 /**
  * What made a say refused, as the cause code its `Status` carries: the step is not the run's (`FieldValueNotFound`), the run was
- * cancelled (`RunCancelled`) or pruned (`RunPruned`), the step has no session: none filed while a try is behind it, or one filed that has
- * not begun (`NoSession`), or its current try's session has settled (`SessionEnded`). Each is a word of `objects`' `CAUSE_CODES`.
+ * cancelled (`RunCancelled`) or pruned (`RunPruned`), the step has no session, a try behind it and none filed (`NoSession`), or its
+ * current try's session has settled (`SessionEnded`). Each is a word of `objects`' `CAUSE_CODES`.
  */
 export type SayCause = 'FieldValueNotFound' | 'RunCancelled' | 'RunPruned' | 'NoSession' | 'SessionEnded';
 
@@ -84,20 +85,13 @@ const sayRefusalSpec = spec<(steps: readonly StepSpec[], run: Run, name: string,
         return (task !== null && task !== '') || triesBehind(run, name) || output === null;
       },
     },
-    aSessionNotBegunIsNoSession: {
-      description: 'Words for a step filed whose session has not begun, of a run not cancelled, are refused NoSession',
+    aTryNotSettledIsTheEngines: {
+      description:
+        'Words for a step whose current try is filed and not settled, its session begun or not, of a run not cancelled, are not refused: the engine keeps or delivers them',
       condition: ({ input: [steps, run, name, phase], output }) => {
         if (!hasStep(steps, run, name) || run.cancelledAt) return true;
         const task = taskOf(run, name);
-        return task === null || task === '' || phase !== 'pending' || output?.cause === 'NoSession';
-      },
-    },
-    aSessionBegunIsTheEngines: {
-      description: 'Words for a step whose current session has begun and not settled, of a run not cancelled, are the engine’s to judge',
-      condition: ({ input: [steps, run, name, phase], output }) => {
-        if (!hasStep(steps, run, name) || run.cancelledAt) return true;
-        const task = taskOf(run, name);
-        return task === null || task === '' || phase === 'pending' || settled(phase) || output === null;
+        return task === null || task === '' || settled(phase) || output === null;
       },
     },
   },

@@ -149,7 +149,7 @@ const fullListing = (over: Partial<Parameters<typeof listing>[0]> & Pick<Paramet
     roundAsks: [],
     answers: [],
     waits: [],
-    saidTo: () => 0,
+    saidTo: () => ({ heard: 0, ahead: 0 }),
     spendOf: () => undefined,
     standings: [],
     waitingOf: () => undefined,
@@ -1607,6 +1607,19 @@ describe("composeBrief after an answered step: `## Answered`, a person's answer 
   });
   test('and on a remote agent after it', () =>
     assert.ok(remoteBrief(steps[2], answered, steps, undefined, undefined, undefined, given).includes(said)));
+  test('a remote agent is handed what was said before a session of its step ran, on its first try and, unread, on a later one', () => {
+    const at = '2026-11-06T03:00:00.000Z';
+    const words = { at, text: 'Mind the flag.', by: 'owner' };
+    const first = run({ plan: null }, { saidBefore: { plan: [words] } });
+    const timesIn = (brief: string) => brief.split('From owner, at ' + at).length - 1;
+    assert.equal(timesIn(remoteBrief(steps[0], first, steps)), 1);
+    const tried = run({ plan: 't1' }, { saidBefore: { plan: [words] } });
+    const again = { try: 2, by: 'ask', mode: 'fresh', resumed: false, status: 'failed' } as const;
+    assert.deepEqual(
+      [[], [words]].map((unheard) => timesIn(remoteBrief(steps[0], tried, steps, undefined, { ...again, unheard }))),
+      [0, 1],
+    );
+  });
   test('not a step before the answered one', () => assert.ok(!briefHandedAnswers(steps[0], answered, given).includes('## Answered')));
   test("not the answered step itself: its own answer is its try's `## Your answer`", () =>
     assert.ok(!briefHandedAnswers(steps[1], answered, given).includes('## Answered')));

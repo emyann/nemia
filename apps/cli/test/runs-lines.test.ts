@@ -299,10 +299,12 @@ test('nemia say prints where the words went, then the words fenced longer than a
   const lines = sayLines({ at: 't', attempt: 2, text: 'use ``` here', after: null, try: 1, taskId: 'task-1' }, 'r-1', 'implement');
   assert.match(lines[0] ?? '', /said to implement, try 1, attempt 2, at t — journalled on task-1/);
   assert.deepEqual(lines.slice(1), ['   ````text', '   use ``` here', '   ````']);
-  assert.match(
-    sayLines({ at: 't', attempt: 1, text: 'x', after: null, kept: true }, 'r-1', 'review')[0] ?? '',
-    /kept for review's first try/,
-  );
+  const kept = { at: 't', attempt: 1, text: 'x', after: null, kept: true } as const;
+  for (const [answer, tryNo] of [
+    [{ ...kept, try: 1, taskId: null }, 1],
+    [{ ...kept, try: 2, taskId: 'task-2' }, 2],
+  ] as const)
+    assert.match(sayLines(answer, 'r-1', 'review')[0] ?? '', new RegExp(`kept for review, try ${tryNo}, at t — not delivered`));
 });
 
 test('cancel, hold, route, refresh and wait print what they did off the answer', () => {

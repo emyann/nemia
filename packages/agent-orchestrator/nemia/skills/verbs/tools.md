@@ -700,16 +700,17 @@ Its arguments:
     engine journals the words on the step's task, nemia get runs notes the step
     said to, and nemia decide prints them under it. A try that continues
     the session is handed them again, as ## Said to your session.
-    Words to a step not filed yet (waiting on --after, a hold or an
-    earlier step) are kept, not delivered: its first try is handed them,
-    as ## Said before you started, and no try after it.
+    Words to a step whose session has not begun (waiting for a slot, on
+    --after, a hold or an earlier step) are kept, not delivered: the
+    session is handed them once, as ## Said before you started. Where a
+    try never begins, the next one is handed its words.
     Words are from whoever holds the token sent: a session its run filed
     speaks as its agent (WF_SESSION_TOKEN), an agent given a token of its
     own (nemia token add <name> --user <user>) as that agent. An
     agent's words reach the step under its name, never as yours
 ```
 
-Says words to the step's session, from the caller and who the body says they are from; words for a step not filed yet are kept for it. Answers RunSaid with a 202: when they were taken, by which attempt, and what follows them.
+Says words to the step's session, from the caller and who the body says they are from; words for a step whose session has not begun are kept for it, and answered as kept. Answers RunSaid with a 202: when they were taken, by which attempt, and what follows them.
 
 Calls `POST /api/namespaces/:namespace/runs/:name/steps/:step/say`.
 
@@ -718,7 +719,7 @@ Its arguments:
 - namespace: The namespace, a run's factory (default for one that names none).
 - name (<runId> at a shell): The run's name.
 - step (<step> at a shell): The step's name.
-- text (<text> at a shell): The words said to the step's running session.
+- text (<text> at a shell): The words said to the step's session; kept for it where it has not begun.
 - from: Retired: who wrote the words is the caller the token says. One naming an agent is refused; one naming the person is read no further.
 
 ## check-output

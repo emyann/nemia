@@ -176,6 +176,11 @@ export type RetryBriefing = {
    * again to a try that continues that session (`saidSection`), since a session may never have read it — and to no new session.
    */
   said?: readonly Said[];
+  /**
+   * What was said to the step and read by no session of it (`unheardFor`): kept for the tries just behind this one, whose sessions never
+   * began. Drawn as `## Said before you started` (`saidBeforeSection`).
+   */
+  unheard?: readonly SaidBefore[];
 };
 
 /**
@@ -328,7 +333,8 @@ const refusedSections = (r: RetryBriefing) => [
  * first. A try without a message is given no `## Your answer`.
  *
  * A try that continues its session is told only this, since it has the rest, and what was said to the session while it
- * ran before the answer given now (`saidSection`). A new session is told it is new and that the work on the branch is an
+ * ran before the answer given now (`saidSection`). Words no session of the step has read, kept for a try that never began, are given to
+ * either (`saidBeforeSection`). A new session is told it is new and that the work on the branch is an
  * earlier session's — and, like any step after another, is not given that session's reasoning. What the check printed
  * travels: it is evidence the run gathered, not an account. So does what the session was denied, as data.
  *
@@ -357,7 +363,7 @@ export function retrySection(step: StepSpec, r: RetryBriefing, inFolder = false,
       ? NEW_SESSION_IN_FOLDER
       : NEW_SESSION;
   const answer = r.message !== undefined ? ['', headingOf('Your answer'), '', ...fenced(r.message, 'text')] : [];
-  const told = r.resumed ? saidSection(r.said) : [];
+  const told = [...(r.resumed ? saidSection(r.said) : []), ...saidBeforeSection(r.unheard)];
   const said = whyEnded(r);
   const denied = stepMeaningOf(r.status).deniedACall && r.refusedCalls ? deniedSection(r.refusedCalls) : [];
   return [
@@ -405,12 +411,13 @@ function saidSection(said: readonly Said[] | undefined) {
 }
 
 /**
- * `## Said before you started`, beside what was asked for, on a step's first try: what was said to the step before it was filed (`nemia
- * say` to a step with no task, kept beside the run's record as `saidBefore`), in the order said, each with its time, the words in a fence
- * (`fenced`) — a person's, or an agent's in the frame that names it (`saidBy`), which the lines then say apart, as `## Said to your
- * session` says them. Carried once: the step's first try is given them, and a later try that starts a new session is not. Nothing when
- * nothing was said.
- * @param said What was said to the step before it was filed, in order; undefined where nothing was.
+ * `## Said before you started`: what was said to the step before a session of it ran (`nemia say`), in the order said, each with who said
+ * it (`by`, absent on words kept before it was recorded) and its time, the words in a fence (`fenced`) — a person's, or an agent's in the
+ * frame that names it (`saidBy`), which the lines then say apart, as `## Said to your session` says them. On a step's first try, beside
+ * what was asked for, the words kept beside the run's record while nothing of it was filed (`saidBefore`); on a later try, those no
+ * session read, kept for the tries just behind it that never began (`RetryBriefing.unheard`). Words a session was given are not given
+ * again here. Nothing when nothing was said.
+ * @param said What was said to the step before a session of it ran, in order; undefined where nothing was.
  */
 export function saidBeforeSection(said: readonly SaidBefore[] | undefined) {
   if (!said?.length) return [];
@@ -423,9 +430,9 @@ export function saidBeforeSection(said: readonly SaidBefore[] | undefined) {
     '',
     headingOf('Said before you started'),
     '',
-    `${byAgent ? 'Words were said' : 'A person said'} ${one ? 'this' : 'these'} to this step before it was filed (\`nemia say\`), when no session of it ran to hear ${one ? 'it' : 'them'}, so ${one ? 'it is' : 'they are'} given here, as said.`,
+    `${byAgent ? 'Words were said' : 'A person said'} ${one ? 'this' : 'these'} to this step before a session of it ran (\`nemia say\`), with none to hear ${one ? 'it' : 'them'}, so ${one ? 'it is' : 'they are'} given here, as said.`,
     whose,
-    ...said.flatMap((s) => ['', `At ${s.at}:`, '', ...fenced(s.text, 'text')]),
+    ...said.flatMap((s) => ['', s.by === undefined ? `At ${s.at}:` : `From ${s.by}, at ${s.at}:`, '', ...fenced(s.text, 'text')]),
   ];
 }
 

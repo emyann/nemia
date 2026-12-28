@@ -148,6 +148,8 @@ const Said = Schema.Struct({
   attempt: AttemptNumber.OnRead,
   text: Schema.String,
   after: Schema.optional(Schema.NullOr(Schema.Struct({ kind: Schema.String, id: Schema.String }))),
+  ahead: Schema.optional(Schema.Literal(true)),
+  by: Schema.optional(Schema.String),
 });
 const Input = Schema.Struct({ at: Schema.String, text: Schema.String, config: Schema.optional(HarnessArgsSchema) });
 

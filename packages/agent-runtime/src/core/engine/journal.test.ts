@@ -801,7 +801,8 @@ const cursorStore = async () => {
   const ops = Journal.filesOps(dir);
   ops.warm?.(['t1']);
   await Effect.runPromise(ops.append('t1', filedAt('2026-01-01T00:00:00Z')));
-  for (const at of ['2026-01-01T00:00:01Z', '2026-01-01T00:00:02Z']) await Effect.runPromise(ops.append('t1', ev('starting', at)));
+  for (const [i, at] of ['2026-01-01T00:00:01Z', '2026-01-01T00:00:02Z'].entries())
+    await Effect.runPromise(ops.append('t1', ev('starting', at, i + 1)));
   const file = path.join(dir, 'tasks', 't1.jsonl');
   const cost = () => costOf(ops);
   await cost();
@@ -889,7 +890,7 @@ test('a last line cut short fails the read as it always has, and once completed 
   );
 });
 
-describe("the files store refuses by itself, under the feed's lock, a second filing and an entry to a task with no journal, so two writers cannot both pass the door's check", () => {
+describe("the files store refuses by itself, under the feed's lock, a second filing, an entry to a task with no journal, and a kept word or a start out of its attempts' order, so two writers cannot both pass the door's check", () => {
   let board!: string;
   let ops!: import('./journal.ts').BodiedJournalOps;
   beforeAll(() => {
@@ -908,6 +909,13 @@ describe("the files store refuses by itself, under the feed's lock, a second fil
   test('an entry to a task with no journal is refused NotFiled, and no journal is made', async () => {
     assert.equal(await appended('b', ev('starting', '2026-01-01T00:00:02Z')), 'NotFiled');
     assert.equal(fs.existsSync(path.join(board, 'tasks', 'b.jsonl')), false);
+  });
+  test('words kept for an attempt are taken before its start and refused AttemptOutOfOrder after it, as a second start is', async () => {
+    const kept = { kind: 'said', at: '2026-01-01T00:00:03Z', attempt: 1, text: 'hi', ahead: true } satisfies Event;
+    const start = ev('starting', '2026-01-01T00:00:04Z');
+    const answers = [await appended('a', kept), await appended('a', start), await appended('a', kept), await appended('a', start)];
+    assert.deepEqual(answers, ['taken', 'taken', 'AttemptOutOfOrder', 'AttemptOutOfOrder']);
+    assert.equal((await Effect.runPromise(ops.read('a'))).length, 3, 'nothing refused was written');
   });
 });
 

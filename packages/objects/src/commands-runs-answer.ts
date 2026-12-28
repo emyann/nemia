@@ -365,7 +365,7 @@ const SAY_AS_RETIRED =
   'nemia say --as is retired: an agent speaks with a token of its own, which says who it is. The person mints one with `nemia token add <name> --user <user>`, and the agent sends its words with it, no --as.';
 
 /**
- * `nemia say`: words to a step's running session, or kept for its first try; who says them is read off the token the client presents.
+ * `nemia say`: words to a step's session, or kept for it until it begins; who says them is read off the token the client presents.
  * `--as`, the name an agent once spoke under, is retired: still read, so it is refused naming the token an agent speaks with, never
  * taken as words.
  */
@@ -378,9 +378,10 @@ export const SAY_WORDS = {
     "engine journals the words on the step's task, nemia get runs notes the step",
     'said to, and nemia decide prints them under it. A try that continues',
     'the session is handed them again, as ## Said to your session.',
-    'Words to a step not filed yet (waiting on --after, a hold or an',
-    'earlier step) are kept, not delivered: its first try is handed them,',
-    'as ## Said before you started, and no try after it.',
+    'Words to a step whose session has not begun (waiting for a slot, on',
+    '--after, a hold or an earlier step) are kept, not delivered: the',
+    'session is handed them once, as ## Said before you started. Where a',
+    'try never begins, the next one is handed its words.',
     'Words are from whoever holds the token sent: a session its run filed',
     'speaks as its agent (WF_SESSION_TOKEN), an agent given a token of its',
     'own (nemia token add <name> --user <user>) as that agent. An',

@@ -48,14 +48,21 @@ type ToolTurn = { kind: 'tool'; key: string; call: ToolCall };
 export type SystemTurn = { kind: 'system'; key: string; at: string; text: string };
 type CloseoutTurn = { kind: 'closeout'; key: string; call: ToolCall };
 /**
- * Words a person said to the session (the CLI's `say`, or the session page's composer), off the engine's journal of the step's task: "you
- * said" — and when the session's transcript shows them reaching it (`heardIn`).
+ * Words said to the session (the CLI's `say`, or the session page's composer), off the engine's journal of the step's task, as a turn:
+ * when, on which attempt, the words, when its transcript shows them reaching it (`heardIn`), whether they were said before it began, and
+ * kept for its brief (`ahead`), and the agent that wrote them (`by`) where one did — its words then without the frame they were handed in
+ * — null for the person's.
  */
-/**
- * Words said to the session while it ran, as a turn: when, on which attempt, the words, when it shows them reaching it, and the agent that
- * wrote them (`by`) where one did — its words then without the frame they were handed in — null for the person's.
- */
-type ToldTurn = { kind: 'told'; key: string; at: string; attempt: number; text: string; arrived: string | null; by: string | null };
+type ToldTurn = {
+  kind: 'told';
+  key: string;
+  at: string;
+  attempt: number;
+  text: string;
+  arrived: string | null;
+  ahead: boolean;
+  by: string | null;
+};
 /** What a fold holds, in order: its calls, and the thoughts and system lines between them. */
 export type FoldedTurn = ToolTurn | ThinkingTurn | SystemTurn;
 /** Two or more calls with nothing said between them. `failed` counts results that are errors; `waiting`, calls with no result yet. */
@@ -213,12 +220,20 @@ const firstAfter = (events: readonly TranscriptEvent[], said: Said) => {
 };
 
 /**
+ * When words kept for the session before it began reached it: with its brief, the first thing a person's side wrote that holds them, or the
+ * transcript's first event where none shows them whole; null while the transcript has none.
+ */
+const briefedAt = (events: readonly TranscriptEvent[], said: Said) =>
+  (events.find((e) => e.kind === 'text' && e.role === 'user' && e.text?.includes(said.text)) ?? events[0])?.at ?? null;
+
+/**
  * What was said to a session, each with the first of the session's events after its mark (`firstAfter`) that shows its words reaching it
  * (`arrived`), and the events without those. The session's line for words it was handed is the same words, so a person reads them once, as
  * what they said (`withSaid`), where they reached the session. Judged by the transcript's order alone, since `at` is the api's clock and an
  * event's the session's: a line before the mark was there before the words, whenever it is stamped. Matched in the order said, each thing
  * said to one event at most: words said twice are two arrivals. Words the transcript does not show — queued behind a prompt nobody answers,
- * or set aside — have none, and every other line stays the session's. Nothing said leaves the events as they were.
+ * or set aside — have none, and every other line stays the session's. Words kept before it began reached it with its brief (`briefedAt`),
+ * which stays as the session was told it. Nothing said leaves the events as they were.
  * @param events The session's transcript events, in order.
  * @param said What was said to the session, off the engine's journal of the step's task.
  */
@@ -227,6 +242,7 @@ export function heardIn(events: readonly TranscriptEvent[], said: readonly Said[
   const heard = [...said]
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
     .map((s) => {
+      if (s.ahead) return { ...s, arrived: briefedAt(events, s) };
       const from = firstAfter(events, s);
       const i = events.findIndex((event, j) => j >= from && !taken.has(j) && arrivalOf(event, s));
       if (i === -1) return { ...s, arrived: null };
@@ -256,6 +272,7 @@ export function withSaid(turns: readonly Turn[], said: ReadonlyArray<Said & { ar
       attempt: s.attempt,
       text: s.from?.kind === 'agent' ? (s.words ?? s.text) : s.text,
       arrived: s.arrived ?? null,
+      ahead: s.ahead === true,
       by: s.from?.kind === 'agent' ? s.from.name : null,
     }));
   const out: Turn[] = [];

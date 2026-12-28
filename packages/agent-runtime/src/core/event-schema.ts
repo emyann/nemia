@@ -311,6 +311,8 @@ export const StoredEventSchema = Schema.Union([
     after: Schema.optionalKey(
       Schema.NullOr(Schema.Struct({ kind: Schema.Literals(['text', 'thinking', 'tool_use', 'tool_result', 'system']), id: Schema.String })),
     ),
+    ahead: Schema.optionalKey(Schema.Literal(true)),
+    by: Schema.optionalKey(Schema.String),
   }),
   Input,
   event('closed', {}),

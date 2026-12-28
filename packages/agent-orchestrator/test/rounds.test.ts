@@ -176,6 +176,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
   let id = '';
   s.test('round 1: implement is filed and told something while it works; `nemia retry --round` refuses a round still running', async () => {
     id = await startedLoop(looped('', '', { ship: ['gate: true'] }));
+    assert.ok('kept' in (await over(sayRun(id, 'implement', 'Mind the flag.', { caller: OWNER }))));
     stage.board().settle(`${id}-implement`, 'working');
     await over(sayRun(id, 'implement', 'Leave the parser alone.', { caller: OWNER }));
     await assert.rejects(over(roundRun(id)), refusedFor('Conflict', 'NotWaiting', { field: 'steps[review]' }));
@@ -209,6 +210,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     const said = spec.brief.indexOf('## Said to your session');
     assert.ok(said > 0 && said < spec.brief.indexOf('## From review'), 'what was said to it, before the findings');
     assert.ok(spec.brief.includes('```text\nLeave the parser alone.\n```'));
+    assert.ok(!spec.brief.includes('Mind the flag.'), 'words the session was given in its brief are not given again');
     assert.deepEqual(dataUnder(spec.brief, '## From review'), { findings: FOUND });
     assert.doesNotMatch(spec.brief, /REVIEWER-SUMMARY|"again"/);
     assert.deepEqual((spec.closeoutSchema as { required: string[] }).required, [

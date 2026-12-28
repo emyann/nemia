@@ -180,7 +180,14 @@ export function fold(taskId: string, events: readonly Event[]) {
         s.stopRequested = true;
         break;
       case 'said':
-        s.said.push({ at: e.at, attempt: e.attempt, text: e.text, after: e.after ?? null });
+        s.said.push({
+          at: e.at,
+          attempt: e.attempt,
+          text: e.text,
+          after: e.after ?? null,
+          ...(e.ahead ? { ahead: true as const } : {}),
+          ...(e.by === undefined ? {} : { by: e.by }),
+        });
         break;
       case 'input':
         s.inputs.push({

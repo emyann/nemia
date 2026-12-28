@@ -34,7 +34,7 @@ import { CutTag } from './CutTag';
 import { Glyph } from './Glyph';
 import { Told } from './HeldTooltip';
 import { JoinBars, JoinLines } from './JoinMark';
-import { AHEAD, GONE, HALF_WIDTH, INK, NodeShape } from './NodeShape';
+import { AHEAD, GONE, HALF_WIDTH, INK, NodeShape, TICK } from './NodeShape';
 import { fadeOf, useScrolls, type Beyond, type Stretch } from './markScroll';
 import { cn, focusRing } from 'ui/ds/utils';
 
@@ -157,9 +157,6 @@ function Figure({ facts, name, size }: { facts: Facts; name: string; size: MarkS
     </Body>
   );
 }
-
-/** How far right of a node's centre its gate's tick stands, at scale 1. */
-const TICK = 11.5;
 
 /** Where a name at its node's side starts, right of the node's centre: past the glyph, its gate's tick and its figure where it has them. */
 const sideLeft = (h: number, size: MarkSize, figure: string | number | null, each: boolean, gated: boolean) =>
@@ -604,36 +601,6 @@ function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
         <LaneLabel key={point.name} facts={facts} point={point} size={props.size} />
       ))}
     </>
-  );
-}
-
-/**
- * A node's outline alone, 28 pixels square, as the graph draws it in ink: the legend's rows and the steps table's lines use it, so
- * they cannot drift from the mark. A `gate` adds the tick after it; `each` stacks it, as a node that runs once for each item.
- * @param props `kind` the node's kind, `gate` whether its step waits for approval, `each` whether it runs once for each item, `size`
- * its side in pixels (28, as the graph draws it).
- */
-export function MarkOutline(props: { kind: NodeKind; gate?: boolean; each?: boolean; size?: number }) {
-  const { kind, gate = false, each = false, size = 28 } = props;
-  return (
-    <span
-      data-mark-outline={kind}
-      style={size === 28 ? undefined : { width: size, height: size }}
-      className="relative inline-grid size-7 shrink-0 place-items-center text-on-surface-variant"
-    >
-      <NodeShape kind={kind} mark={null} k={1} each={each} tall={28} side={size} />
-      {gate && (
-        <svg
-          width={size}
-          height={size}
-          viewBox="-14 -14 28 28"
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-visible"
-        >
-          <line x1={TICK} x2={TICK} y1={-6} y2={6} strokeWidth={2} stroke="currentColor" />
-        </svg>
-      )}
-    </span>
   );
 }
 

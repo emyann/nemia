@@ -6,7 +6,7 @@ import { MarkDiamond } from './NodeShape';
 import { CODES, ON_CARD } from './stories.fixture';
 
 /** One node's shape and its mark: in a graph at each of its sizes, and alone at 12 pixels. */
-const meta: Meta = { title: 'Look/NodeShape' };
+const meta: Meta<typeof MarkDiamond> = { title: 'Look/NodeShape', component: MarkDiamond };
 export default meta;
 
 /** A step that sends a card on to one run for each part, then waits for them all. */
@@ -38,14 +38,15 @@ const WAITING = {
  * Steps whose checks wait on a condition, at xs, s and m, then the mark alone at 12 pixels: outlined in sage with the left half filled,
  * the left of two chevrons drawn full, and none of them ringed, since nothing of them runs here.
  */
-export const WaitsOnACondition: StoryObj = {
-  render: () => (
+export const WaitsOnACondition: StoryObj<typeof MarkDiamond> = {
+  args: { mark: 'half' },
+  render: (args) => (
     <div style={{ ...ON_CARD, display: 'flex', flexDirection: 'column', gap: 16 }}>
       {(['xs', 's', 'm'] as const).map((size) => (
         <GraphMark key={size} size={size} run={WAITING} />
       ))}
       <span data-alone>
-        <MarkDiamond mark="half" />
+        <MarkDiamond {...args} />
       </span>
     </div>
   ),

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Info, Repeat } from 'lucide-react';
 import { Body, IconButton, Popover, PopoverTrigger } from 'ui/ds';
 import { Glyph } from './Glyph';
-import { MarkOutline } from './GraphMark';
+import { MarkOutline } from './NodeShape';
 
 /** One row of the legend: the mark as the graph draws it, its name, and one plain line saying what it is. */
 type Row = { name: string; says: string; mark: ReactNode };

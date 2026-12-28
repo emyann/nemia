@@ -1,6 +1,6 @@
 /**
- * The shape of one node of a graph and how its mark paints it: a run's or a workflow's node (`NodeShape`), and a step's mark alone
- * (`MarkDiamond`). The graph around it, its lines and its names, is `GraphMark`'s.
+ * The shape of one node of a graph and how its mark paints it: a run's or a workflow's node (`NodeShape`), a step's mark alone
+ * (`MarkDiamond`) and a node's outline alone (`MarkOutline`). The graph around it, its lines and its names, is `GraphMark`'s.
  */
 import type { CSSProperties } from 'react';
 import type { NodeKind } from 'objects';
@@ -170,5 +170,38 @@ export function MarkDiamond({ mark }: { mark: StepMark }) {
       {mark === 'half' && <path data-half d="M0,-4.2 L-4.2,0 L0,4.2 Z" style={{ fill: paint.sage }} />}
       <path d={diamond(4.2)} strokeWidth={1.3} strokeLinejoin="miter" style={{ ...markPaint(mark), strokeWidth: undefined }} />
     </svg>
+  );
+}
+
+/** How far right of a node's centre its gate's tick stands, at scale 1. */
+export const TICK = 11.5;
+
+/**
+ * A node's outline alone, 28 pixels square, as the graph draws it in ink: the legend's rows and the steps table's lines use it, so
+ * they cannot drift from the mark. A `gate` adds the tick after it; `each` stacks it, as a node that runs once for each item.
+ * @param props `kind` the node's kind, `gate` whether its step waits for approval, `each` whether it runs once for each item, `size`
+ * its side in pixels (28, as the graph draws it).
+ */
+export function MarkOutline(props: { kind: NodeKind; gate?: boolean; each?: boolean; size?: number }) {
+  const { kind, gate = false, each = false, size = 28 } = props;
+  return (
+    <span
+      data-mark-outline={kind}
+      style={size === 28 ? undefined : { width: size, height: size }}
+      className="relative inline-grid size-7 shrink-0 place-items-center text-on-surface-variant"
+    >
+      <NodeShape kind={kind} mark={null} k={1} each={each} tall={28} side={size} />
+      {gate && (
+        <svg
+          width={size}
+          height={size}
+          viewBox="-14 -14 28 28"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-visible"
+        >
+          <line x1={TICK} x2={TICK} y1={-6} y2={6} strokeWidth={2} stroke="currentColor" />
+        </svg>
+      )}
+    </span>
   );
 }

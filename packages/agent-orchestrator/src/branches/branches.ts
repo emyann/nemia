@@ -385,11 +385,11 @@ export const sensitiveHeading = (globs: readonly string[] | undefined) =>
  * How much a branch changed: its files, the lines added and removed over those that have counts, and how many files are binary.
  * @param r What the branch touched, grouped.
  */
-export const countsOf = ({ changes }: Pick<Radius, 'changes'>) => ({
-  files: changes.length,
-  added: changes.reduce((total, c) => total + (c.added ?? 0), 0),
-  removed: changes.reduce((total, c) => total + (c.removed ?? 0), 0),
-  binary: changes.filter((c) => c.added === null || c.removed === null).length,
+export const countsOf = (r: Pick<Radius, 'changes'>) => ({
+  files: r.changes.length,
+  added: r.changes.reduce((total, c) => total + (c.added ?? 0), 0),
+  removed: r.changes.reduce((total, c) => total + (c.removed ?? 0), 0),
+  binary: r.changes.filter((c) => c.added === null || c.removed === null).length,
 });
 
 /**

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { judged, type UnjudgedRun } from '@/lib/api/judged';
+import { judged, runViewOf, type UnjudgedRun } from '@/lib/api/judged';
 import { openOf } from '@/lib/api/runs';
+import { ENDED } from '@/lib/words';
 import { CARD_RUNS, inFlightList, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { rowOpens, standing } from '../../../.storybook/play';
 import { FlightTable } from './FlightTable';
@@ -133,6 +134,27 @@ export const OneFiled: Story = { ...cardRun('oneFiled', 1100), play: saysFiled }
 
 /** The same in a narrow column: the words stand under the title, whole. */
 export const OneFiledPhone: Story = { ...cardRun('oneFiled', 360), play: saysFiled };
+
+/** The run merged, its card node having filed nothing: the row says how it ended, not that node's sending. */
+export const Merged: Story = {
+  ...cardRun('noneFiled', 1100),
+  args: {
+    runs: [
+      {
+        ...runViewOf(CARD_RUNS.merged),
+        wallMs: 0,
+        finishedAt: CARD_RUNS.merged.status.finishedAt ?? null,
+        clock: null,
+        stepCosts: null,
+        waitingSince: null,
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const words = rowOf(canvasElement, CARD_RUNS.merged.metadata.name).querySelector('[data-now-words]');
+    await expect(words?.textContent).toBe(ENDED.succeeded.word);
+  },
+};
 
 /** The graph of the row of `id`, its box, and its title's. */
 const partsOf = (canvas: HTMLElement, id: string) => {

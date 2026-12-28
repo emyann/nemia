@@ -7,8 +7,8 @@ import { runViewOf } from '@/lib/api/judged';
 import type { WaitingRun } from '@/lib/api/runs';
 import { titleOf } from '@/lib/factory';
 import { nowMark } from '@/lib/stepMark';
-import { ENDED, NOW_WORDS } from '@/lib/words';
-import { CARD_RUNS, CHECK_QUEUED, READS, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
+import { NOW_WORDS } from '@/lib/words';
+import { CHECK_QUEUED, READS, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { rowOpens } from '../../../.storybook/play';
 import { AS_OF as APPROVAL_AS_OF, RUN as APPROVAL } from '../run/approve.fixture';
 import { CutPress } from './CutButton';
@@ -289,19 +289,6 @@ const queuedRow = (width: number) =>
 
 /** A row whose check waits for memory, in a narrow column. */
 export const QueuedRowNarrow: Story = queuedRow(360);
-
-/** A landed run whose card node filed nothing, as a row: it says how it ended, not that node's sending. */
-export const LandedRow: Story = {
-  render: () => (
-    <div style={BOARD}>
-      <InTable run={listed(CARD_RUNS.landed)} />
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    const words = canvasElement.querySelector(`tr[data-run="${CARD_RUNS.landed.metadata.name}"] [data-now-words]`);
-    await expect(words?.textContent).toBe(ENDED.succeeded.word);
-  },
-};
 
 /** The held run of the targets, as another run held as `holding` says, its id ending in `four`. */
 const heldAs = (four: string, holding: Partial<NonNullable<RunObject['status']['holding']>>) => {

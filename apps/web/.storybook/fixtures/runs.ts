@@ -553,7 +553,7 @@ const filedCards = (cards: number) => ({
 
 /**
  * Runs whose design is done and whose next node files cards: none filed and implement at work, one filed and implement to come, and
- * landed.
+ * merged.
  */
 export const CARD_RUNS = {
   noneFiled: staged({
@@ -576,7 +576,7 @@ export const CARD_RUNS = {
     usd: 1.4,
     status: IN_FLIGHT_STATE,
   }),
-  landed: staged({
+  merged: staged({
     name: 'ci-mains-ci-passes-at-once-u644',
     brief: 'ci: main’s ci passes at once on a tree it already judged',
     workflow: 'cards',

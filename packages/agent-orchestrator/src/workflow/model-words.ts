@@ -4,7 +4,7 @@
  */
 import { fenceReach } from 'agent-runtime/vocabulary';
 import { modeOf } from '../former/former.ts';
-import { DEFAULT_HARNESS } from '../harness/harness.ts';
+import { DEFAULT_HARNESS, fenceKeyOf } from '../harness/harness.ts';
 import type { StepSpec } from '../step/step.ts';
 import { modelFault, modelJudged, type ModelJudged, type ModelListed } from './models.ts';
 
@@ -92,5 +92,7 @@ export function stepModelRefusal(step: Pick<StepSpec, 'name' | 'model' | 'harnes
   const judged = stepModelJudged(step.model, step, lists);
   const fault = modelFault(judged);
   const words = modelWords(step.model, judged, listedFor(step.harness, lists));
-  return fault === undefined || words === undefined ? undefined : { ...fault, message: `${step.name}: \`model: ${step.model}\`: ${words}` };
+  if (fault === undefined || words === undefined) return undefined;
+  const field = fault.field === 'fence' ? (fenceKeyOf(step.harness) ?? fault.field) : fault.field;
+  return { reason: fault.reason, field, message: `${step.name}: \`model: ${step.model}\`: ${words}` };
 }

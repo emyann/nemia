@@ -31,8 +31,9 @@ export const modelJudged: ModelJudgedOf = (model, listed, ask) => {
 };
 
 /**
- * The code and the key of the step a judged model is refused with, or undefined where it is taken or judged against no list: what the load
- * and a retry answer beside `modelWords`' sentence. Pure, proved by tsverify (`model-fault.contract.ts`).
+ * The code and the key of the step a judged model is refused with, `fence` for its harness's own fence key, or undefined where it is
+ * taken or judged against no list: what the load and a retry answer beside `modelWords`' sentence. Pure, proved by
+ * tsverify (`model-fault.contract.ts`).
  * @param judged How the model stands (`modelJudged`).
  */
 export const modelFault: ModelFaultOf = (judged) => {
@@ -45,7 +46,7 @@ export const modelFault: ModelFaultOf = (judged) => {
     case 'alias':
       return { reason: 'FieldValueInvalid', field: 'model' };
     case 'mode-dropped':
-      return { reason: 'FieldValueInvalid', field: 'permissionMode' };
+      return { reason: 'FieldValueInvalid', field: 'fence' };
     case 'effort-unlisted':
       return { reason: 'FieldValueNotSupported', field: 'effort' };
   }

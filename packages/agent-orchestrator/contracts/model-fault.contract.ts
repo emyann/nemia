@@ -9,10 +9,10 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { ModelJudged } from './model-listed.contract.ts';
 
-/** Why a model named for a step is refused: the cause's code, and the key of the step it is about. */
+/** Why a model named for a step is refused: the cause's code, and the key it is about, `fence` for its harness's own fence key. */
 export type ModelFault = {
   readonly reason: 'FieldValueInvalid' | 'FieldValueNotSupported';
-  readonly field: 'model' | 'permissionMode' | 'effort';
+  readonly field: 'model' | 'fence' | 'effort';
 };
 
 /** Whether `fault` is the code `reason` on the key `field`. */
@@ -33,9 +33,9 @@ const modelFaultSpec = spec<(judged: ModelJudged) => ModelFault | undefined>({
       description: 'An alias is an invalid model, since the id it stands for is the one to write',
       condition: ({ input: [judged], output }) => judged.kind !== 'alias' || says(output, 'FieldValueInvalid', 'model'),
     },
-    droppedModeOnTheMode: {
-      description: 'A mode the model drops is an invalid permission mode',
-      condition: ({ input: [judged], output }) => judged.kind !== 'mode-dropped' || says(output, 'FieldValueInvalid', 'permissionMode'),
+    droppedModeOnTheFence: {
+      description: 'A mode the model drops is an invalid fence',
+      condition: ({ input: [judged], output }) => judged.kind !== 'mode-dropped' || says(output, 'FieldValueInvalid', 'fence'),
     },
     effortNotSupported: {
       description: 'An effort the model does not take is an effort not supported',

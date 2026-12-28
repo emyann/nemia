@@ -258,7 +258,7 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
       fs.symlinkSync(linkedAt(repo).endsWith('skills') ? path.join(outside, 'skills') : outside, linkedAt(repo));
       assert.equal(fs.lstatSync(given(repo)).isDirectory(), true, 'the skill folder itself is no link');
       const said = refusalOf(found(repo));
-      assert.deepEqual(said, { reason: 'FieldValueInvalid' });
+      assert.deepEqual(said, { reason: 'LinkLeaves' });
       const to = path.join(scratch('wf-skill-links-copy-'), 'x');
       assert.throws(
         () => copySkillFiles(given(repo), to),

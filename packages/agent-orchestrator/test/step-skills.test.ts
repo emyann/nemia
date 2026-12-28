@@ -477,12 +477,17 @@ describe('REFUSED at a start and at the folder’s check: a skill no session can
     ['a skill of .claude/skills/ linked outside the checkout', 'x', 'step', 'LinkLeaves'],
     ['a skill linked inside that holds a link out', 'x', 'agent', 'LinkLeaves'],
     ['a nested folder reached through a link outside', 'far:x', 'step', 'LinkLeaves'],
+    ['a nested folder whose folder of skills points outside', 'near:x', 'step', 'LinkLeaves'],
     ['a folder that holds no such skill', 'app:nope', 'step', 'FieldValueNotFound'],
     ['a nested folder that holds no such skill', 'app:nope', 'agent', 'FieldValueNotFound'],
   ] as const)
     test(`REFUSED: ${what}, by the ${place}'s line`, async () => {
       const repo = checkout();
       if (what.includes('linked outside')) fs.symlinkSync(path.join(outside, 'x'), nested(repo, '.', 'x'));
+      if (what.includes('points outside')) {
+        fs.mkdirSync(path.join(repo, 'near', '.claude'), { recursive: true });
+        fs.symlinkSync(outside, path.join(repo, 'near', '.claude', 'skills'));
+      }
       if (what.includes('link outside')) fs.symlinkSync(outside, path.join(repo, 'far'));
       if (what.includes('link out')) {
         fs.symlinkSync(path.join(outside, 'secret.md'), path.join(repo, 'skills', 'x', 'far.md'));

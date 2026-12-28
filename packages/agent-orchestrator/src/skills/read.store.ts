@@ -724,7 +724,7 @@ function folderOf(walk: Walked, dir: string) {
   const skills = path.dirname(path.resolve(dir));
   return {
     refused: {
-      reason: 'FieldValueInvalid',
+      reason: 'LinkLeaves',
       message: `${walk.name} is in a folder of skills reached through a link, ${skills} or the folder it is in, and what it points at is outside the repository: make it a folder of the repository's own.`,
     },
   } satisfies Refused as Folder;

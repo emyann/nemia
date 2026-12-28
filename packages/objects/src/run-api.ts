@@ -8,7 +8,7 @@ import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { BadRequest, Conflict, Forbidden, Invalid, listQuery, NotFound, ReadFailed, Unjudged, WriteFailed } from './api-errors.ts';
 import { PartialAnswer } from './partial.ts';
-import { ServedFile } from './served-file.ts';
+import { servedAs, ServedFile } from './served-file.ts';
 import { Table } from './table.ts';
 import { RunRecordRead } from './run-reads.ts';
 import { LabelEdit, Labelled } from './labels.ts';
@@ -371,11 +371,12 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
           "The file's path from the repository's root, encoded whole as one segment of the request's path, its `/` as `%2F` (`docs%2Fbar.png`). One that climbs out (`..`) or is absolute is refused, and a link is never followed.",
       }),
     },
+    query: servedAs,
     success: ServedFile,
     error: [BadRequest, NotFound, Invalid, ReadFailed],
   }).annotate(
     OpenApi.Description,
-    "Reads one file of the run's repository as it was at the run's recorded base, whatever the run changed since: the bytes as they were committed, with the headers that serve a repository's file safely. The base is the run's own and no request names another; it moves when a later base is merged into the run, so the answer is never cached. NotFound, its cause naming which, where the run works in folders and has no base, where its base can no longer be read, and where the base has no file at the path (nothing, a directory or a link); Invalid for a file past 64 MiB; ReadFailed where the repository was not heard in time, to be asked again.",
+    "Reads one file of the run's repository as it was at the run's recorded base, whatever the run changed since: the bytes as they were committed, with the headers that serve a repository's file safely, or a small picture of it where as asks one (thumbnail or preview). The base is the run's own and no request names another; it moves when a later base is merged into the run, so the browser that keeps the answer asks again each time. NotFound, its cause naming which, where the run works in folders and has no base, where its base can no longer be read, and where the base has no file at the path (nothing, a directory or a link); Invalid for a file past 64 MiB; ReadFailed where the repository was not heard in time, to be asked again.",
   ),
   HttpApiEndpoint.get('decision', '/api/runs/:runId/decision', {
     params: { runId: Schema.String.annotate({ description: "The run's id." }) },

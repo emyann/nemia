@@ -223,9 +223,9 @@ export default {
     const src = new URL((await palette.getAttribute('src')) ?? '', page.url()).href;
     const served = await page.request.get(src);
     const headers = served.headers();
-    if (served.status() !== 200 || headers['content-type'] !== 'image/png' || headers['cache-control'] !== 'no-store') {
+    if (served.status() !== 200 || headers['content-type'] !== 'image/png' || headers['cache-control'] !== 'private, no-cache') {
       throw new Refused(
-        `the api serves ${FAKE.artifacts.image}, through the proxy the page reads it by, as a PNG, never cached — it answered ${served.status()}, ${headers['content-type']}, cache-control ${headers['cache-control']}`,
+        `the api serves ${FAKE.artifacts.image}, through the proxy the page reads it by, as a PNG, asked again each time — it answered ${served.status()}, ${headers['content-type']}, cache-control ${headers['cache-control']}`,
       );
     }
     const tab = await page.context().newPage();

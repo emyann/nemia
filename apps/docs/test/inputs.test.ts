@@ -1,5 +1,5 @@
 /**
- * Every picture and every file of the repository a page shows is named where the site is built again for it: in the paths that publish the
+ * Every picture and every file of the repository a page shows, the home page included, is named where the site is built again for it: in the paths that publish the
  * site (`.github/workflows/pages.yml`), and in turbo's inputs of `docs#build` and `docs#test` (`turbo.json`). One left out would leave the
  * site as it was after the board or the file changed.
  */
@@ -12,12 +12,17 @@ import { snippetsIn } from '../src/snippet.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 const PAGES = 'apps/docs/src/content/docs/docs';
+const HOME = 'apps/docs/src/pages/index.astro';
 
 /** What a page shows of the repository, each by its path from the root: its pictures, then the files of its `snippet` fences. */
 const shownBy = (text: string) => [
   ...[...text.matchAll(/!\[[^\]]*\]\((\.[^)\s]+)\)/g)].map((m) => path.posix.join(PAGES, m[1] ?? '')),
   ...snippetsIn(text),
 ];
+
+/** The pictures the home page imports, each by its path from the root. */
+const importedBy = (text: string) =>
+  [...text.matchAll(/^import \w+ from '(\.[^']+\.png)';$/gm)].map((m) => path.posix.join(path.posix.dirname(HOME), m[1] ?? ''));
 
 /** Each file of `shown` that a list of globs names nowhere, or takes out again. */
 const unnamed = (shown: string[], globs: string[]) => {
@@ -54,7 +59,11 @@ test('REFUSED: a picture or a file a page shows that a list does not name, or ta
 
 test('what the pages show is named in the paths that publish the site and in the inputs of its build and its tests', () => {
   const dir = path.join(ROOT, PAGES);
-  const shown = [...new Set(fs.readdirSync(dir).flatMap((page) => shownBy(fs.readFileSync(path.join(dir, page), 'utf8'))))];
+  const imported = importedBy(fs.readFileSync(path.join(ROOT, HOME), 'utf8'));
+  assert.ok(imported.includes('apps/web/test/approved/pages-runs--every-state.png'), `the home page's scan read ${imported.join(', ')}`);
+  const shown = [
+    ...new Set([...fs.readdirSync(dir).flatMap((page) => shownBy(fs.readFileSync(path.join(dir, page), 'utf8'))), ...imported]),
+  ];
   assert.ok(shown.includes('apps/web/test/approved/pages-runs--one-waits-on-you.png'), `the scan read ${shown.join(', ')}`);
   for (const [list, globs] of Object.entries(lists())) assert.deepEqual(unnamed(shown, globs), [], `add each to the ${list}`);
 });

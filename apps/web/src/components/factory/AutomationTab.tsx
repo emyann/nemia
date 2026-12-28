@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import type { Trigger } from 'objects';
 import { Glyph, type GlyphName, Reading, ReadingLines, TextLink, PendingIconButton, Refusal, ReadTrouble } from '@/components/look';
-import { Body, Button, Card, Label, Menu, Tag, Title } from '@/components/ui/ds';
+import { Body, Button, Card, Label, Menu, Tag, Title } from 'ui/ds';
 import { factoryTriggersQuery, type Factory } from '@/lib/api/factories';
 import { schedules, triggers } from '@/lib/api/objects';
 import { selectorTerms, triggerNow } from '@/lib/automation';

@@ -1,7 +1,7 @@
 /**
  * The parts of a step's page that read its file (`StepWritten`), and the way back from a run's step to this page (`StepPageLink`).
  */
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { NODE_KINDS, type StepOutputServed } from 'objects';
 import { FileView, MarkOutline, RouteLink } from '@/components/look';
 import { stepFileKeys } from '../../lib/fileKeys.ts';

@@ -6,7 +6,7 @@
  */
 import type { StepRoute } from 'objects';
 import { SlideAlong } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { digestFieldOf, partTitle } from '@/lib/closeoutDigest';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
 import { answersShown } from '@/lib/gateAnswered';

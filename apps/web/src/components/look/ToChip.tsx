@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react';
 import { TEXT_LINK, TextLink } from './TextLink';
-import { Pressable } from '@/components/ui/ds';
+import { Pressable } from 'ui/ds';
 import { setChip } from '@/lib/chipAddress';
 import { setTry } from '@/lib/tryAddress';
 import { cn } from '@/lib/utils';

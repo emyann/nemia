@@ -1,7 +1,7 @@
 import { useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import type { PictureSize } from '@/lib/filesFrame';
-import { Skeleton } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Skeleton } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { Reading } from './Reading';
 
 type PictureProps = Omit<ComponentPropsWithoutRef<'img'>, 'src' | 'alt' | 'onLoad' | 'onError' | 'className'> & {

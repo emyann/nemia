@@ -11,7 +11,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Ellipsis } from 'lucide-react';
 import { ScanLines, FrameGrid } from '@/components/look';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
-import { Body, IconButton, Menu, Tab, TabList, TabPanel, Tabs, Title } from '@/components/ui/ds';
+import { Body, IconButton, Menu, Tab, TabList, TabPanel, Tabs, Title } from 'ui/ds';
 import { factoriesQuery, factoryProgramsQuery, factoryRulesQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { nemiaQuery } from '@/lib/api/nemia';
 import { settingsTabs, type SettingsTab } from '@/lib/factorySettings';

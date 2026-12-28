@@ -5,7 +5,7 @@
  */
 import { useId } from 'react';
 import type { ViewPartProps } from 'objects';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { cn } from '@/lib/utils';
 import { Cut, CUT_AT } from './Cut';
 import { Cell } from './Values';

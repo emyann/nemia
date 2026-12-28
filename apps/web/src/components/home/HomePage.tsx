@@ -18,7 +18,7 @@ import {
   useEmptied,
   SentWord,
 } from '@/components/look';
-import { Body, Label, Title } from '@/components/ui/ds';
+import { Body, Label, Title } from 'ui/ds';
 import { WaitReason } from '../run/WaitReason';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { openRunsQuery } from '@/lib/api/runs';

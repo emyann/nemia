@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import { settled } from '../../../.storybook/play';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { Fold } from './Fold';
 
 /** A line that opens to what it holds, which is drawn only while it is open. */

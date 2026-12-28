@@ -3,8 +3,8 @@
  * markdown it may be and anything else as its JSON, a yes or a no, a number, the parts and the changes a step lists as it wrote them,
  * and the dash that says nothing was given. A closeout's view draws with them, through the catalog's door.
  */
-import { Body, Label, Tag } from '@/components/ui/ds';
-import { focusRing } from '@/components/ui/ds/utils';
+import { Body, Label, Tag } from 'ui/ds';
+import { focusRing } from 'ui/ds/utils';
 import { cn } from '@/lib/utils';
 import { isObject } from 'effect/Predicate';
 import type { ViewPartProps } from 'objects';

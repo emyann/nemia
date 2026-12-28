@@ -1,5 +1,5 @@
 import { dottedExtensionOf, nameCut } from '@/lib/fileForms';
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 
 /** The longest name `nameCut` is proved for; a longer one is drawn cut at its end alone. */
 const CUT_MOST = 4096;

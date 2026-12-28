@@ -6,7 +6,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Program } from 'objects';
 import { CutFrame, MeaningTag, TextLink, PendingButton } from '@/components/look';
-import { Body, Title } from '@/components/ui/ds';
+import { Body, Title } from 'ui/ds';
 import { trustFactory, type Factory } from '@/lib/api/factories';
 import { waitsOf, type SettingsWait } from '@/lib/factorySettings';
 import { ink } from '@/lib/meaning';

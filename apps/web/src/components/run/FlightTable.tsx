@@ -1,13 +1,13 @@
 import { useRef } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader, TooltipTrigger } from '@/components/ui/ds';
+import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader, TooltipTrigger } from 'ui/ds';
 import type { ListedRun } from '@/lib/api/runs';
 import { judged, type UnjudgedRun } from '@/lib/api/judged';
 import { namespaceOf } from '@/lib/factories';
 import { markWidthOf } from '@/lib/graphMark';
 import { ink } from '@/lib/meaning';
 import { useFrameSize } from '@/lib/useFrameSize';
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 import { previewBar } from '../step/StepPreview';
 import { RunActions } from './RunActions';
 import {

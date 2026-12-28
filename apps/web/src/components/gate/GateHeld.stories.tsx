@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { expect, waitFor } from 'storybook/test';
-import { Button, ButtonGroup } from '@/components/ui/ds';
+import { Button, ButtonGroup } from 'ui/ds';
 import { whoamiQuery } from '@/lib/api/tokens';
 import type { StepView } from '@/lib/runView';
 import { asking, forgetSent, gateHandlers, gateRun, gateSent, KEEP } from '../../../.storybook/fixtures/gate';

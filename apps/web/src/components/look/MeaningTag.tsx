@@ -1,6 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
-import { Label } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Label } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { container, filled, ink, type Hue } from '@/lib/meaning';
 
 /** The kit's `Tag` box, as its own file writes it: 24 pixels tall, its small shape's corners, 8 pixels each side, in a line of text. */

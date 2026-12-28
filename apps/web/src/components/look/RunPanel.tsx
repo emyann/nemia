@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type * as RunObject from 'objects';
 import { Button as AriaButton } from 'react-aria-components';
-import { cn, focusRing } from '@/components/ui/ds/utils';
+import { cn, focusRing } from 'ui/ds/utils';
 import type { RunView } from '@/lib/api/judged';
 import { isLive } from '@/lib/canvas';
 import { durationWords } from '@/lib/duration';
@@ -15,7 +15,7 @@ import { OPENS, PERSON } from '@/lib/words';
 import { CutButton } from './CutButton';
 import { RunMark, type NamedRun } from './RunMarks';
 import { GraphMark, type GraphWrap } from './GraphMark';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { coresSaid, runMemoryOf } from '@/lib/inUse';
 import { memoryWord } from '@/lib/queued';
 import { ink } from '@/lib/meaning';

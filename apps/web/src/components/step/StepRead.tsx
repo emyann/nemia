@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { Reading, ReadingLines, ReadTrouble, RunGone } from '@/components/look';
 import { RunTrail } from '@/components/run/RunPage';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { readGone } from '@/lib/api/gone';
 import { giversOf } from '@/lib/canvas';
 import { titleOf } from '@/lib/factory';

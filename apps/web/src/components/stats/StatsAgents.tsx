@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import type { StatsAgents as AgentsRead } from 'objects';
 import { CutField, CutFrame, Reading, TextLink, Rereading, ReadTrouble } from '@/components/look';
-import { Body, GridList, GridListItem, Headline, Label, Skeleton, Title } from '@/components/ui/ds';
+import { Body, GridList, GridListItem, Headline, Label, Skeleton, Title } from 'ui/ds';
 import { dayWords } from '@/lib/instant';
 import { dollars } from '@/lib/money';
 import { statsSearch } from '@/lib/routeLoads';

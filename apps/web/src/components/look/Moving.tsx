@@ -11,10 +11,10 @@
  */
 import { AnimatePresence, LayoutGroup, LazyMotion, m, useIsPresent, useReducedMotion } from 'motion/react';
 import { useEffect, useState, type ComponentPropsWithoutRef, type ComponentType, type ElementType, type ReactNode } from 'react';
-import { RecipesProvider } from '@/components/ui/ds';
-import { extendDisclosureRecipe } from '@/components/ui/ds/components/Disclosure';
-import { extendGridListRecipe } from '@/components/ui/ds/components/GridList';
-import { extendTableRecipe } from '@/components/ui/ds/components/Table';
+import { RecipesProvider } from 'ui/ds';
+import { extendDisclosureRecipe } from 'ui/ds/components/Disclosure';
+import { extendGridListRecipe } from 'ui/ds/components/GridList';
+import { extendTableRecipe } from 'ui/ds/components/Table';
 import { MOTION, motionOf, pageWayOf, type PageWay } from '@/lib/motion';
 import { fabMenuCutRecipe, growButtonRecipe, growPlateRecipe } from './grow.recipe';
 import { switchPlateRecipe } from './switch.recipe';

@@ -27,7 +27,7 @@ import { StepNote } from '../StepNote';
 import { StepPageLink } from '../StepParts';
 import { StepBody, Told } from '../Told';
 import { FolderLine } from '../../run/Artifacts';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 
 /** The detail, as its part's model has it. */
 type Detail = Exclude<StepPartModel['detail'], 'none'>;

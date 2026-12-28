@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Skeleton, SkeletonGroup } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Skeleton, SkeletonGroup } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 
 type ReadingProps = {
   /** The line it stands in for, said once to a screen reader as the group's status ("Reading its conversation…"). */

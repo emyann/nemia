@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { Button } from '@/components/ui/ds';
+import { Button } from 'ui/ds';
 import { fillsItsBox } from '../../../.storybook/play';
 import { CutTextField } from './CutTextField';
 import { ON_PLAIN } from './stories.fixture';

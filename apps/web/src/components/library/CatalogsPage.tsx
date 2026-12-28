@@ -1,8 +1,8 @@
 import { useRef } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Moving, MovingGroup, useEmptied } from '@/components/look';
-import { Body } from '@/components/ui/ds';
-import { focusRing } from '@/components/ui/ds/utils';
+import { Body } from 'ui/ds';
+import { focusRing } from 'ui/ds/utils';
 import { catalogsQuery } from '@/lib/api/catalogs';
 import { AddCatalog } from './AddCatalog';
 import { CatalogCard } from './CatalogCard';

@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import type { FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { factoryNamesQuery } from '@/lib/api/factories';
 import { addPlan, addPlanMissing, addPlanWithStart } from '../../../.storybook/fixtures/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';

@@ -70,6 +70,7 @@ export const RULES: readonly Group[] = [
     ],
   },
   { dir: 'packages/objects', loads: [], files: ['test/layout.test.ts'] },
+  { dir: 'packages/ui', loads: [], files: ['test/layout.test.ts', 'test/outside-vite.test.ts'] },
   {
     dir: 'apps/api',
     loads: [],

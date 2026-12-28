@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, ShieldPlus, UserPlus } from 'lucide-react';
 import { FloatingAction } from '@/components/look';
-import { Button, FabMenu } from '@/components/ui/ds';
+import { Button, FabMenu } from 'ui/ds';
 import type { HeldBinding, HeldRole } from '@/lib/roles';
 import { BindRole } from './BindRole';
 import { CreateRole } from './CreateRole';

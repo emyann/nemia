@@ -123,7 +123,7 @@ jobs:
       matrix:
         # The orchestrator is not here: its suite is run in halves, and a matrix cannot split one combination, so its two legs arrive
         # through include below.
-        workspace: [agent-runtime, objects, api, cli, web, docs, templates, test-kit, design-system]
+        workspace: [agent-runtime, objects, ui, api, cli, web, docs, templates, test-kit, design-system]
         # One version: the one a release ships (tools/release/node.json), which is the floor engines.node claims. Quoted, since YAML reads
         # 26.15 as a number and setup-node then installs the wrong Node.
         node: ['26.15.1']
@@ -648,8 +648,8 @@ jobs:
       # Writes apps/web/src/routeTree.gen.ts, which a new route file needs before the check passes.
       - run: npm run build
         if: steps.due.outputs.due == 'true'
-      # Writes apps/web/theme/, which is generated from DESIGN.md and never edited (the kit's generator, recorded in apps/web/package.json).
-      - run: npm run theme:generate --workspace web
+      # Writes packages/ui/theme/, which is generated from DESIGN.md and never edited (the kit's generator, recorded in packages/ui/package.json).
+      - run: npm run theme:generate --workspace ui
         if: steps.due.outputs.due == 'true'
       - name: Refuse a stale generated file
         id: stale
@@ -658,17 +658,17 @@ jobs:
         # reads like one that does and differs exactly where a stale file would report green. The paths are GENERATED in ci-workflow.ts.
         #
         # add -N first: a generator writes a file as readily as it rewrites one, and git diff reports tracked paths alone, so a new
-        # apps/web/theme/*.css that nobody committed would be invisible to the diff and the step would pass over a path missing a file
+        # packages/ui/theme/*.css that nobody committed would be invisible to the diff and the step would pass over a path missing a file
         # its generator writes. Intent-to-add puts such a file in the diff under its own name, which is what the message below prints,
         # and it respects .gitignore, so nothing ignored can be mistaken for a stale file.
         run: |
-          git add -N -- apps/web/src/routeTree.gen.ts apps/web/theme/
-          stale=$(git -c core.quotePath=false diff --name-only -- apps/web/src/routeTree.gen.ts apps/web/theme/)
+          git add -N -- apps/web/src/routeTree.gen.ts packages/ui/theme/
+          stale=$(git -c core.quotePath=false diff --name-only -- apps/web/src/routeTree.gen.ts packages/ui/theme/)
           if [ -n "$stale" ]; then
             echo "ci: these generated files are not the bytes their generator writes:" >&2
             echo "$stale" | sed 's/^/ci:   /' >&2
-            echo "ci: apps/web/src/routeTree.gen.ts is written by \`npm run build\`, and apps/web/theme/ by" >&2
-            echo "ci: \`npm run theme:generate --workspace web\` (never edited by hand: it is generated from apps/web/DESIGN.md)." >&2
+            echo "ci: apps/web/src/routeTree.gen.ts is written by \`npm run build\`, and packages/ui/theme/ by" >&2
+            echo "ci: \`npm run theme:generate --workspace ui\` (never edited by hand: it is generated from packages/ui/DESIGN.md)." >&2
             echo "ci: Run the one that writes each, from the repository root, and commit what it changed." >&2
             exit 1
           fi

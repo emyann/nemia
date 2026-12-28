@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { RoleSubject } from 'objects';
 import type { JSX } from 'react';
-import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, Moving, MovingGroup, PendingButton, Refusal, TableAtCut } from '@/components/look';
 import { ReadRefusal, WriteRefusal } from '@/lib/api/read';
 import { ACCESS_KEY, takeBack } from '@/lib/api/roles';

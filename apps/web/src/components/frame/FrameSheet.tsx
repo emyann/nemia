@@ -5,7 +5,7 @@
  * (`OpenBar`), on every page, or else Nemia's chat (`HerPanel`) where her face opened it, off her own page (`/chat`), which is the panel
  * itself. Each holds its own header, so the kit's sheet is given no title and draws no header of its own.
  */
-import { SideSheet } from '@/components/ui/ds';
+import { SideSheet } from 'ui/ds';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { BAR_NAMES } from '@/lib/bar';
 import type { FeedStatus } from '@/lib/feedStatus';

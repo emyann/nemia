@@ -480,7 +480,7 @@ describe("Plate, PageName, Sticker and ScanLines: the look's headings, tiles and
 
 /** A row of the runs table in the kit's table, its two columns, as `FlightTable` draws it. */
 async function inTable(row: ReactElement) {
-  const { Column, Table, TableBody, TableHeader } = await import('../src/components/ui/ds/index.ts');
+  const { Column, Table, TableBody, TableHeader } = await import('ui/ds');
   const columns = ['Run', 'Now'].map((name, i) => createElement(Column, { key: name, id: name, isRowHeader: i === 0 } as never, name));
   return createElement(
     Table,

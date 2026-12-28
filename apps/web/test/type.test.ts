@@ -1,8 +1,7 @@
 /**
  * The board's text takes the theme's fifteen type roles (`text-body-small` … `text-display-large`): its source writes no size of
  * Tailwind's (`text-sm`), no size, line height or tracking in brackets (`text-[11px]`, `leading-[18px]`) and no `fontSize` by hand.
- * The vendored kit (`src/components/ui/ds`) is another repository's and stays out; the few sizes no role gives are `OUTSIDE`, each
- * in its file alone, with its reason.
+ * The few sizes no role gives are `OUTSIDE`, each in its file alone, with its reason.
  *
  * The table, by what the text is (DESIGN.md, *Sizes*): 13px is the small body role, 15px the medium, 16px the large; a text in
  * capitals is a label role and `uppercase`, with no weight or tracking written beside it; a heading is a title role (14px, 16px,
@@ -15,7 +14,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { ours } from './ours.ts';
+import { boardSources } from './ours.ts';
 
 const WEB = path.resolve(import.meta.dirname, '..');
 
@@ -82,19 +81,9 @@ export const OUTSIDE: Outside[] = [
   { file: 'src/components/markdown/Markdown.tsx', size: 'text-[0.9em]', why: PROSE },
 ];
 
-/** The files of `root`'s `src` the rule reads: every `.ts`, `.tsx` and `.css` outside the kit, as its path from `root`. */
-function sources(root: string) {
-  return fs
-    .readdirSync(path.join(root, 'src'), { withFileTypes: true, recursive: true })
-    .filter((e) => e.isFile() && /\.(ts|tsx|css)$/.test(e.name))
-    .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
-    .filter(ours)
-    .sort();
-}
-
 /** Every hand-written size in `root`'s `src` outside the kit that `outside` does not list for its file, as `file:line:column (size)`. */
 export function sizesIn(root: string, outside: Outside[] = OUTSIDE) {
-  return sources(root).flatMap((file) =>
+  return boardSources(root).flatMap((file) =>
     sizesAt(fs.readFileSync(path.join(root, file), 'utf8'))
       .filter(({ size }) => !outside.some((o) => o.file === file && o.size === size))
       .map(({ size, at }) => `${file}:${at} (${size})`),
@@ -162,7 +151,7 @@ export const DRESSED: { file: string; classes: string; why: string }[] = [
 
 /** Every class string of `root`'s `src` outside the kit that `dressed` finds and `kept` lists not for its file, as `file (classes)`. */
 export function dressedIn(root: string, kept = DRESSED) {
-  return sources(root).flatMap((file) =>
+  return boardSources(root).flatMap((file) =>
     dressed(fs.readFileSync(path.join(root, file), 'utf8'))
       .filter((classes) => !kept.some((k) => k.file === file && k.classes === classes))
       .map((classes) => `${file} (${classes})`),
@@ -228,9 +217,9 @@ test('every family is needed: the rule built without one finds nothing of what t
   }
 });
 
-/** A board's root in a scratch folder, holding each of `files` by its path from that root. */
+/** A board's root in a scratch repository, holding each of `files` by its path from that root. */
 function boardOf(files: Record<string, string>) {
-  const root = scratch('type-');
+  const root = path.join(scratch('type-'), 'apps', 'web');
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
@@ -238,17 +227,19 @@ function boardOf(files: Record<string, string>) {
   return root;
 }
 
-test('REFUSED: a size in any file of src, a stylesheet included; the vendored kit alone stays out, and a size outside the roles in its file alone', () => {
+test('REFUSED: a size in any file of src, a stylesheet included; a generated file alone stays out, and a size outside the roles in its file alone', () => {
   const root = boardOf({
-    'src/components/ui/ds/x.tsx': '<a className="text-sm">\n',
+    'src/routeTree.gen.ts': '<a className="text-sm">\n',
     'src/components/ui/y.tsx': '<a className="text-sm">\n',
     'src/routes/z.tsx': '<a className="text-[11px]">\n',
     'src/components/m.tsx': '<a className="text-[1.15em]">\n',
     'src/routes/s.css': 'a { font-size: 12px }\n',
+    '../../packages/ui/styles/more.css': 'a { font-size: 12px }\n',
     'src/components/markdown/Markdown.tsx': '<a className="text-[1.15em] text-xs">\n',
     'src/lib/clean.ts': 'export const a = "text-body-small text-on-surface";\n',
   });
   assert.deepEqual(sizesIn(root), [
+    '../../packages/ui/styles/more.css:1:5 (font-size: 12px)',
     'src/components/m.tsx:1:15 (text-[1.15em])',
     'src/components/markdown/Markdown.tsx:1:29 (text-xs)',
     'src/components/ui/y.tsx:1:15 (text-sm)',
@@ -278,7 +269,7 @@ test('REFUSED: mono text in a role that carries a weight: mono takes a body role
   assert.deepEqual(monoWeighted('<a className="font-monospace text-label-small"><b className="text-label-small">'), []);
   assert.deepEqual(monoWeighted('<Title size="medium" component="h2" className="font-mono">'), ['text-title-medium font-mono']);
   assert.deepEqual(monoWeighted('<Body size="small" className="font-mono">'), []);
-  for (const file of sources(WEB))
+  for (const file of boardSources(WEB))
     assert.deepEqual(monoWeighted(fs.readFileSync(path.join(WEB, file), 'utf8')), [], `${file}: mono text takes a body role`);
 });
 
@@ -302,7 +293,7 @@ test('REFUSED: a weight or a tracking written beside a label or title role: the 
 
 test("the board's cn knows the theme's roles as the kit's does: a role stays beside an ink and gives way to another role", async () => {
   const { cn: ours } = await import('../src/lib/utils.ts');
-  const { cn: kits, tv } = await import('../src/components/ui/ds/utils.ts');
+  const { cn: kits, tv } = await import('ui/ds/utils');
   const merged: [string[], string][] = [
     [['text-body-small', 'text-on-surface-variant'], 'text-body-small text-on-surface-variant'],
     [['text-on-surface', 'block text-title-small'], 'text-on-surface block text-title-small'],
@@ -328,6 +319,6 @@ test("REFUSED: the package's own cn in the board's source: it drops a role besid
   assert.equal(roleBlind("import { createCn } from 'cn/config';"), false);
   const { cn: blind } = await import('cn');
   assert.equal(blind('text-body-medium text-on-surface', 'text-on-surface-variant'), 'text-on-surface-variant');
-  for (const file of sources(WEB))
+  for (const file of boardSources(WEB))
     assert.equal(roleBlind(fs.readFileSync(path.join(WEB, file), 'utf8')), false, `${file}: import cn from @/lib/utils`);
 });

@@ -1,4 +1,4 @@
-import { composeTailwindRenderProps, Link, type LinkProps } from '@/components/ui/ds';
+import { composeTailwindRenderProps, Link, type LinkProps } from 'ui/ds';
 import { routeLink } from '../nav/routeLink';
 
 /**

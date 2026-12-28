@@ -4,7 +4,7 @@
  */
 import { CutButton, type ChipLinks } from '@/components/look';
 import { RunTrail } from '@/components/run/RunPage';
-import { Title } from '@/components/ui/ds';
+import { Title } from 'ui/ds';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
 import { titleOf } from '@/lib/factory';
 import type { RunDetail, StepView } from '@/lib/runView';

@@ -6,7 +6,7 @@
 import type { StepView } from '../../lib/runView';
 import type { Frozen } from '../../lib/frozen';
 import { fieldLines, type FieldChange } from 'objects';
-import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from '@/components/ui/ds';
+import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from 'ui/ds';
 import { ObjectChip, WidensMark } from '@/components/look';
 import { emptyWords, FieldDiff } from './FieldDiff';
 

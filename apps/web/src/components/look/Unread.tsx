@@ -1,4 +1,4 @@
-import { Body, Skeleton, Title } from '@/components/ui/ds';
+import { Body, Skeleton, Title } from 'ui/ds';
 import { Reading, ReadingLines } from './Reading';
 import { ReadTrouble } from './ReadTrouble';
 

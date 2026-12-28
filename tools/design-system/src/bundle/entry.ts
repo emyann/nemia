@@ -2,13 +2,13 @@
  * The bundle's entry, generated from the checkout: the kit's door, what its cards take past it (`PAST_DOOR`, `kit-map.json`) and the
  * look's door, a named export for each story file of the board whose folder holds a component of the file's own name, `NemiaRoot` over
  * the stories' own stage (`.storybook/stage.tsx`), the board's icons as `Icons`, the shared packages' namespaces (each the names the
- * stories import from it), and `__m`, every module of the board a story reaches, by its path under `src`.
+ * stories import from it), and `__m`, every module of the board and of the kit a story reaches, by its key (`keyOf`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import * as esbuild from 'esbuild';
 import { KIT_MAP } from '../kit/cards.ts';
-import { SRC, STORYBOOK, WORK, writeIn } from '../paths.ts';
+import { SRC, STORYBOOK, UI_SRC, WORK, writeIn } from '../paths.ts';
 import type { BoardStory } from '../stories/stories.ts';
 import { esbuildBase, pageGlobals, SHARED } from './page.ts';
 import { keyOf, kitSources, seams, sharedNamesOf } from './seams.ts';
@@ -20,7 +20,7 @@ export type BoardCard = BoardStory & { readonly component: boolean; readonly fro
 const LOOK_DOOR = path.join(SRC, 'components', 'look', 'index.ts');
 
 /** The kit's door. */
-const KIT_DOOR = path.join(SRC, 'components', 'ui', 'ds', 'index.ts');
+const KIT_DOOR = path.join(UI_SRC, 'ds', 'index.ts');
 
 /**
  * Every module of the board a story reaches, and every file a story is bundled with that imports a shared package, found by bundling

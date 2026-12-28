@@ -5,7 +5,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { CutComboBox, CutSelect, Form, FormFields } from '@/components/look';
-import { Body, Button } from '@/components/ui/ds';
+import { Body, Button } from 'ui/ds';
 import { ACCESS_KEY, bindRole, usersQuery } from '@/lib/api/roles';
 import type { HeldBinding, HeldRole } from '@/lib/roles';
 import { NotWritten } from './RoleBindings';

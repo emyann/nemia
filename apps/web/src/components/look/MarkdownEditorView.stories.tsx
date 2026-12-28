@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import { settled } from '../../../.storybook/play';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { Glyph } from './Glyph';
 import { MarkdownEditorView, type MarkdownEditorProps } from './MarkdownEditorView';
 

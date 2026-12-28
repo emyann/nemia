@@ -9,7 +9,7 @@
 import type { ReactNode } from 'react';
 import { Check, CircleAlert, Clock, type LucideIcon } from 'lucide-react';
 import { actorWords } from 'objects';
-import { Body, Checkbox, Label, Title } from '@/components/ui/ds';
+import { Body, Checkbox, Label, Title } from 'ui/ds';
 import { Moving, MovingGroup, TextLink, Refusal } from '@/components/look';
 import { askStandsOf, waitWords, type AskView } from '../../lib/askStands';
 import { ink } from '../../lib/meaning';

@@ -9,18 +9,7 @@ import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
 import { MachineCanvas } from './MachineCanvas';
 import { Reading, ReadingLines, Rereading, ReadTrouble } from '@/components/look';
-import {
-  Body,
-  Button,
-  Disclosure,
-  DisclosurePanel,
-  DisclosureTrigger,
-  Pressable,
-  SideSheet,
-  Skeleton,
-  Slider,
-  Title,
-} from '@/components/ui/ds';
+import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger, Pressable, SideSheet, Skeleton, Slider, Title } from 'ui/ds';
 
 type Step = StepView;
 

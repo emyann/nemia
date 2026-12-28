@@ -1,5 +1,5 @@
 import { RollingCount } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /** A count in a hairline box, mono, for a tab's label, which rolls when it changes. */
 export function Count({ n }: { n: number }) {

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { ByAction, StateBox } from '../../lib/machine';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 
 /** A state's box, and whether it is lit: the state a task's path stands in (`DebugPanel`). */
 export type MachineFlowNode = Node<StateBox & { lit?: boolean }, 'state'>;

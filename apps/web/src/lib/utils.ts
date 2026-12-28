@@ -1,5 +1,5 @@
 import { createCn } from 'cn/config';
-import { twMergeConfig } from '../components/ui/ds/utils.ts';
+import { twMergeConfig } from 'ui/ds/utils';
 
 /**
  * Joins class names and lets the later of two that set one thing win, knowing the kit's scales as the kit's own merge does: a type

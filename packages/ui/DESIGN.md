@@ -1,6 +1,4 @@
 ---
-# Generated from the project's DESIGN.md by the MD3 kit (tokens/generate-theme.mjs).
-# Never edit this file: edit the project's DESIGN.md and regenerate.
 version: alpha
 name: Nemia, Graphite and Yellow
 description: Nemia's board between two cyberpunks — a graphite night, nearly black and nine tenths neutral, where acid yellow is your move (what waits on a person, and the one filled action of a view), selection and state are plain ink, and three more meanings carry the only other hues (violet for what is alive, red for what failed, grey for what is at rest), data such as a cost being plain ink until it becomes a state, and on it the printed labels of a retro spec sheet with black ink, every card and label under a fine grain.
@@ -15,8 +13,6 @@ colors:
   error-key: "#e5484d"
   primary: "#f5e61a"
   on-primary: "#141300"
-  primary-container: "#4d4800"
-  on-primary-container: "#f5e61b"
   secondary: "#c6c7c9"
   on-secondary: "#0e0f10"
   secondary-container: "#2e3033"
@@ -27,131 +23,60 @@ colors:
   on-tertiary-container: "#e4e5e2"
   error: "#ff7676"
   on-error: "#2a0506"
-  error-container: "#92011a"
-  on-error-container: "#ffdad8"
   background: "#0a0a0b"
   on-background: "#e4e5e2"
   surface: "#0e0f10"
   on-surface: "#e4e5e2"
-  surface-variant: "#45474b"
-  on-surface-variant: "#c5c6cb"
-  surface-dim: "#121314"
-  surface-bright: "#38393a"
-  surface-container-lowest: "#0d0e0f"
-  surface-container-low: "#1b1c1d"
-  surface-container: "#1f2021"
-  surface-container-high: "#292a2b"
-  surface-container-highest: "#343536"
-  surface-tint: "#d7ca00"
-  outline: "#8f9095"
-  outline-variant: "#45474b"
-  shadow: "#000000"
-  scrim: "#000000"
   inverse-surface: "#a9aaa8"
   inverse-on-surface: "#0d0d0d"
   inverse-primary: "#3a3600"
-  primary-fixed: "#f5e61b"
-  on-primary-fixed: "#1f1c00"
-  primary-fixed-dim: "#d7ca00"
-  on-primary-fixed-variant: "#4d4800"
-  secondary-fixed: "#e1e2e7"
-  on-secondary-fixed: "#191c1f"
-  secondary-fixed-dim: "#c5c6cb"
-  on-secondary-fixed-variant: "#44474b"
-  tertiary-fixed: "#e2e2e6"
-  on-tertiary-fixed: "#1a1c1f"
-  tertiary-fixed-dim: "#c6c6ca"
-  on-tertiary-fixed-variant: "#45474a"
 typography:
   display-large:
     fontFamily: Michroma
-    fontSize: 57px
-    fontWeight: 400
-    lineHeight: 64px
-    letterSpacing: -0.25px
   display-medium:
     fontFamily: Michroma
-    fontSize: 45px
-    fontWeight: 400
-    lineHeight: 52px
-    letterSpacing: 0px
   display-small:
     fontFamily: Michroma
-    fontSize: 36px
-    fontWeight: 400
-    lineHeight: 44px
-    letterSpacing: 0px
   headline-large:
     fontFamily: Michroma
-    fontSize: 32px
-    fontWeight: 400
-    lineHeight: 40px
-    letterSpacing: 0px
   headline-medium:
     fontFamily: Michroma
-    fontSize: 28px
-    fontWeight: 400
-    lineHeight: 36px
-    letterSpacing: 0px
   headline-small:
     fontFamily: Michroma
-    fontSize: 24px
-    fontWeight: 400
-    lineHeight: 32px
-    letterSpacing: 0px
   title-large:
     fontFamily: Michroma
-    fontSize: 22px
-    fontWeight: 400
-    lineHeight: 28px
-    letterSpacing: 0px
   title-medium:
     fontFamily: Barlow
-    fontSize: 16px
-    fontWeight: 500
-    lineHeight: 24px
     letterSpacing: 0px
   title-small:
     fontFamily: Barlow
-    fontSize: 14px
-    fontWeight: 500
-    lineHeight: 20px
     letterSpacing: 0px
   body-large:
     fontFamily: Barlow
     fontSize: 16px
-    fontWeight: 400
     lineHeight: 24px
     letterSpacing: 0px
   body-medium:
     fontFamily: Barlow
     fontSize: 15px
-    fontWeight: 400
     lineHeight: 22px
     letterSpacing: 0px
   body-small:
     fontFamily: Barlow
     fontSize: 13px
-    fontWeight: 400
     lineHeight: 18px
     letterSpacing: 0px
   label-large:
     fontFamily: Chakra Petch
-    fontSize: 14px
     fontWeight: 600
-    lineHeight: 20px
     letterSpacing: 0.06em
   label-medium:
     fontFamily: Chakra Petch
-    fontSize: 12px
     fontWeight: 600
-    lineHeight: 16px
     letterSpacing: 0.06em
   label-small:
     fontFamily: Chakra Petch
-    fontSize: 11px
     fontWeight: 600
-    lineHeight: 16px
     letterSpacing: 0.1em
   mono:
     fontFamily: JetBrains Mono
@@ -160,7 +85,6 @@ rounded:
   small: 0
   medium: 0
   large: 0
-  large-increased: 0
   extra-large: 0
   full: 0
 ---
@@ -187,7 +111,7 @@ same keys and is checked by eye, not designed.
 
 ## Where we differ from Material
 
-Material's defaults, as the kit holds them (`src/components/ui/ds/tokens/design-md.mjs`:
+Material's defaults, as the kit holds them (`src/ds/tokens/design-md.mjs`:
 `TYPE_DEFAULTS`, `CORNER_DEFAULTS`, the state layers and durations), are the
 spec. Each departure below is named with its reason; what is not listed
 follows the spec.
@@ -387,7 +311,7 @@ part a person only selects or sets. A text action is the look's link.
 ### The four meanings
 
 A meaning is a colour of the board's own, outside the theme: the board
-defines these beside it (`src/styles.css`, `--meaning-*`), each value exact
+defines these beside it (`styles/meanings.css`, `--meaning-*`), each value exact
 in both schemes, and writes them here. The kit can derive a colour of the
 project's own from a `<name>-key` under `colors`; the board names none, and
 a meaning is not added there. Each has the four roles Material gives a static colour:
@@ -456,7 +380,7 @@ The board draws them in three uses, and nowhere else:
 
 Which way is good is a fact about the figure, not about the page that draws it:
 cost up is bad, a pass rate up is good, a count of runs is neither. It is
-written once per figure, in one table of the board's `src/lib` keyed by the
+written once per figure, in one table of the board's `apps/web/src/lib` keyed by the
 figure, which every page that draws a move reads; a page never decides it. The
 look's `FigureMove` takes that way as `good` beside the way the figure moved,
 and judges the tint itself.
@@ -464,7 +388,7 @@ and judges the tint itself.
 Colour is never the only sign: a diff's line has its mark (`+`, `−`), a
 fence's count its glyph (a check for allowed, a ban for denied), and a move its
 arrow. The tints are written beside the theme as the meanings are
-(`src/styles.css`, `--diff-*`, keeping the name of their first use: one name
+(`styles/meanings.css`, `--diff-*`, keeping the name of their first use: one name
 for one colour, see *The names the board writes*), and drawn through the look's
 parts alone: the Diff part (`DiffLines`, `DiffCount`, `DiffBar`,
 `DiffSquares`: an object chip's five squares are the diff's bar), a fence's
@@ -475,7 +399,7 @@ of a tint, and a count or a move is drawn in its mark. The rose is kept off the
 failure red: a removed line or a denied rule did not fail, and a move against a
 person is no failure until a page makes it a state. Ink on a line band reads at
 7:1, ink on a word band and a mark on its band and on every rung of the ladder
-at 4.5:1, in both schemes. A third hue is refused (`test/palette.test.ts`).
+at 4.5:1, in both schemes. A third hue is refused (`apps/web/test/palette.test.ts`).
 
 | Variable | Is | Dark | Light |
 | :--- | :--- | :--- | :--- |
@@ -518,7 +442,7 @@ Enforce, a folder worked on and the widest mode are the most ink.
 
 Three levels leave out the outlined rung, two take the ends, and no two levels
 of a scale share a rung. Trust, the access mode and a folder's access are such
-scales, each written once with its direction (`src/lib/rank.ts`).
+scales, each written once with its direction (`apps/web/src/lib/rank.ts`).
 
 **A longer scale, or one whose length varies, is pips** beside its word, `Level`:
 one a level, flat, equal and each cut at its top right, those up to its own
@@ -623,7 +547,7 @@ hover, as one short sentence; one that only restates its word is
 deleted. An error still says what went wrong and what to do next. A
 screen reader's name follows the label it mirrors.
 
-`test/few-words.test.ts` holds each text of `src` to its place: a label
+`apps/web/test/few-words.test.ts` holds each text of `apps/web/src` to its place: a label
 is three words at most, a line ten words or two sentences. A text over
 that is listed in the `longText` baseline, one file per source file, which
 only shrinks; one that stays is in `KEPT` with why.
@@ -706,7 +630,7 @@ corner, 14 px (`rounded-sticker`), her face's press target (`rounded-face`),
 and `rounded-full` on what is round by what it draws, a dot that shows a
 state, a face and its ring, a wait's ring. A wait's glyph drawn as one of
 the kit's shapes keeps that shape's own outline. Each of those is named, with its
-reason, in `test/corners.test.ts`, which refuses every other radius.
+reason, in `apps/web/test/corners.test.ts`, which refuses every other radius.
 
 One shape for one kind of thing, on every page. A cut is always the top
 right corner, on a button, a frame and a tag alike:
@@ -955,7 +879,7 @@ nothing move, fades included: the change is drawn at once.
 ring on a graph's step at work, the shimmer on a conversation's running line,
 and the agents' faces. The kit's loaders repeat too, for the same reason: a
 wait's glyph, the skeletons, and the line over a page on its way or content
-read again (*Waits*). A new loop is refused (`test/motion.test.ts`). The docs' landing page tells its story
+read again (*Waits*). A new loop is refused (`apps/web/test/motion.test.ts`). The docs' landing page tells its story
 with a motion of its own.
 
 **Where it is written.** In the look and the kit, never in a page: a page names
@@ -1032,7 +956,7 @@ a thumb comes or goes; beside the page it shows the plain ground, not the
 scan lines. A table in a cut frame scrolls sideways alone, its thumb
 starting past the frame's cut.
 
-The rule is the board's (`src/styles.css`), not the theme's: the kit's
+The rule is the board's (`apps/web/src/styles.css`), not the theme's: the kit's
 generator gives a scroll bar no token. What stays the system's: the list a
 native select opens, drawn in the page's scheme, and the bar of a browser
 that knows neither the parts nor `scrollbar-color`.
@@ -1065,7 +989,7 @@ pixels wide and repeated, in one colour whose specks come and go. The
 grain follows the cut: nothing of it shows in a cut corner, and the ring
 and the glow that follow the cut stay over it.
 
-The rule is the board's (`src/components/look/grain.css`), not the theme's:
+The rule is the board's (`apps/web/src/components/look/grain.css`), not the theme's:
 the kit's generator gives a grain no token. A part of the look wears one by
 naming it (`data-grain="label"`, `data-grain="quiet"`). Text on a grain is
 measured against its far end, the speck at its strongest 2%.
@@ -1085,24 +1009,6 @@ measured against its far end, the speck at its strongest 2%.
   --md-sys-state-pressed-state-layer-opacity: 18%;
   --md-sys-state-dragged-state-layer-opacity: 22%;
   --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
-  --md-sys-motion-easing-standard-accelerate: cubic-bezier(0.3, 0, 1, 1);
-  --md-sys-motion-easing-standard-decelerate: cubic-bezier(0, 0, 0, 1);
-  --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
-  --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
-  --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
-  --md-sys-motion-easing-expressive-fast-spatial: cubic-bezier(0.42, 1.67, 0.21, 0.9);
-  --md3-duration-short-1: 50ms;
-  --md3-duration-short-2: 100ms;
-  --md3-duration-short-3: 150ms;
-  --md3-duration-short-4: 200ms;
-  --md3-duration-medium-1: 250ms;
-  --md3-duration-medium-2: 300ms;
-  --md3-duration-medium-3: 350ms;
-  --md3-duration-medium-4: 400ms;
-  --md3-duration-long-1: 450ms;
-  --md3-duration-long-2: 500ms;
-  --md3-duration-long-3: 550ms;
-  --md3-duration-long-4: 600ms;
   --md-comp-checkbox-selected-container-color: var(--md-sys-color-on-surface);
   --md-comp-checkbox-selected-icon-color: var(--md-sys-color-surface);
   --md-comp-radio-button-selected-icon-color: var(--md-sys-color-on-surface);
@@ -1116,63 +1022,3 @@ measured against its far end, the speck at its strongest 2%.
   --md-comp-icon-button-standard-selected-icon-color: var(--md-sys-color-on-surface);
 }
 ```
-
-## Resolved schemes
-
-Generated by the MD3 kit. The front matter above carries the complete
-dark scheme; the light scheme is derived from the key colours. Both are
-below, each role as the hex the kit derived and the `hsl()` string the
-theme's `--md-sys-color-<role>` variable carries. Dark applies when
-the system asks for it (`prefers-color-scheme: dark`); no class switches it.
-
-| Role | Light | Dark |
-| :--- | :--- | :--- |
-| `primary` | `#676000` `hsl(56 100% 20%)` | `#f5e61a` `hsl(56 92% 53%)` |
-| `on-primary` | `#ffffff` `hsl(0 0% 100%)` | `#141300` `hsl(57 100% 4%)` |
-| `primary-container` | `#f5e61b` `hsl(56 92% 53%)` | `#4d4800` `hsl(56 100% 15%)` |
-| `on-primary-container` | `#4d4800` `hsl(56 100% 15%)` | `#f5e61b` `hsl(56 92% 53%)` |
-| `secondary` | `#5c5e62` `hsl(220 3% 37%)` | `#c6c7c9` `hsl(220 3% 78%)` |
-| `on-secondary` | `#ffffff` `hsl(0 0% 100%)` | `#0e0f10` `hsl(210 7% 6%)` |
-| `secondary-container` | `#e1e2e7` `hsl(230 11% 89%)` | `#2e3033` `hsl(216 5% 19%)` |
-| `on-secondary-container` | `#44474b` `hsl(214 5% 28%)` | `#e4e5e2` `hsl(80 5% 89%)` |
-| `tertiary` | `#5d5e62` `hsl(228 3% 37%)` | `#c6c7c9` `hsl(220 3% 78%)` |
-| `on-tertiary` | `#ffffff` `hsl(0 0% 100%)` | `#0e0f10` `hsl(210 7% 6%)` |
-| `tertiary-container` | `#e2e2e6` `hsl(240 7% 89%)` | `#2e3033` `hsl(216 5% 19%)` |
-| `on-tertiary-container` | `#45474a` `hsl(216 3% 28%)` | `#e4e5e2` `hsl(80 5% 89%)` |
-| `error` | `#b5242f` `hsl(355 67% 43%)` | `#ff7676` `hsl(0 100% 73%)` |
-| `on-error` | `#ffffff` `hsl(0 0% 100%)` | `#2a0506` `hsl(358 79% 9%)` |
-| `error-container` | `#ffdad8` `hsl(3 100% 92%)` | `#92011a` `hsl(350 99% 29%)` |
-| `on-error-container` | `#92011a` `hsl(350 99% 29%)` | `#ffdad8` `hsl(3 100% 92%)` |
-| `background` | `#faf9fa` `hsl(300 9% 98%)` | `#0a0a0b` `hsl(240 5% 4%)` |
-| `on-background` | `#1b1c1d` `hsl(210 4% 11%)` | `#e4e5e2` `hsl(80 5% 89%)` |
-| `surface` | `#faf9fa` `hsl(300 9% 98%)` | `#0e0f10` `hsl(210 7% 6%)` |
-| `on-surface` | `#1b1c1d` `hsl(210 4% 11%)` | `#e4e5e2` `hsl(80 5% 89%)` |
-| `surface-variant` | `#e2e2e7` `hsl(240 9% 90%)` | `#45474b` `hsl(220 4% 28%)` |
-| `on-surface-variant` | `#45474b` `hsl(220 4% 28%)` | `#c5c6cb` `hsl(230 5% 78%)` |
-| `surface-dim` | `#dbdadb` `hsl(300 1% 86%)` | `#121314` `hsl(210 5% 7%)` |
-| `surface-bright` | `#faf9fa` `hsl(300 9% 98%)` | `#38393a` `hsl(210 2% 22%)` |
-| `surface-container-lowest` | `#ffffff` `hsl(0 0% 100%)` | `#0d0e0f` `hsl(210 7% 5%)` |
-| `surface-container-low` | `#f4f3f4` `hsl(300 4% 95%)` | `#1b1c1d` `hsl(210 4% 11%)` |
-| `surface-container` | `#efedee` `hsl(330 6% 93%)` | `#1f2021` `hsl(210 3% 13%)` |
-| `surface-container-high` | `#e9e8e9` `hsl(300 2% 91%)` | `#292a2b` `hsl(210 2% 16%)` |
-| `surface-container-highest` | `#e3e2e3` `hsl(300 2% 89%)` | `#343536` `hsl(210 2% 21%)` |
-| `surface-tint` | `#676000` `hsl(56 100% 20%)` | `#d7ca00` `hsl(56 100% 42%)` |
-| `outline` | `#75777b` `hsl(220 3% 47%)` | `#8f9095` `hsl(230 3% 57%)` |
-| `outline-variant` | `#c5c6cb` `hsl(230 5% 78%)` | `#45474b` `hsl(220 4% 28%)` |
-| `shadow` | `#000000` `hsl(0 0% 0%)` | `#000000` `hsl(0 0% 0%)` |
-| `scrim` | `#000000` `hsl(0 0% 0%)` | `#000000` `hsl(0 0% 0%)` |
-| `inverse-surface` | `#2f3031` `hsl(210 2% 19%)` | `#a9aaa8` `hsl(90 1% 66%)` |
-| `inverse-on-surface` | `#f2f0f1` `hsl(330 7% 95%)` | `#0d0d0d` `hsl(0 0% 5%)` |
-| `inverse-primary` | `#d7ca00` `hsl(56 100% 42%)` | `#3a3600` `hsl(56 100% 11%)` |
-| `primary-fixed` | `#f5e61b` `hsl(56 92% 53%)` | `#f5e61b` `hsl(56 92% 53%)` |
-| `on-primary-fixed` | `#1f1c00` `hsl(54 100% 6%)` | `#1f1c00` `hsl(54 100% 6%)` |
-| `primary-fixed-dim` | `#d7ca00` `hsl(56 100% 42%)` | `#d7ca00` `hsl(56 100% 42%)` |
-| `on-primary-fixed-variant` | `#4d4800` `hsl(56 100% 15%)` | `#4d4800` `hsl(56 100% 15%)` |
-| `secondary-fixed` | `#e1e2e7` `hsl(230 11% 89%)` | `#e1e2e7` `hsl(230 11% 89%)` |
-| `on-secondary-fixed` | `#191c1f` `hsl(210 11% 11%)` | `#191c1f` `hsl(210 11% 11%)` |
-| `secondary-fixed-dim` | `#c5c6cb` `hsl(230 5% 78%)` | `#c5c6cb` `hsl(230 5% 78%)` |
-| `on-secondary-fixed-variant` | `#44474b` `hsl(214 5% 28%)` | `#44474b` `hsl(214 5% 28%)` |
-| `tertiary-fixed` | `#e2e2e6` `hsl(240 7% 89%)` | `#e2e2e6` `hsl(240 7% 89%)` |
-| `on-tertiary-fixed` | `#1a1c1f` `hsl(216 9% 11%)` | `#1a1c1f` `hsl(216 9% 11%)` |
-| `tertiary-fixed-dim` | `#c6c6ca` `hsl(240 4% 78%)` | `#c6c6ca` `hsl(240 4% 78%)` |
-| `on-tertiary-fixed-variant` | `#45474a` `hsl(216 3% 28%)` | `#45474a` `hsl(216 3% 28%)` |

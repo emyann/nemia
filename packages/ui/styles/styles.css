@@ -1,0 +1,10 @@
+/*
+ * What a surface imports after `tailwindcss`: the theme generated from DESIGN.md, and the meanings' and the diff's colours beside it.
+ * Tailwind reads no package under `node_modules` for its classes, so this sheet names the package's own source: a surface that imports it
+ * has the classes the kit writes, and none has to remember to ask (`test/stylesheet.test.ts`).
+ */
+@import '../theme/theme.css';
+@import '../theme/theme.v4.css';
+@import './meanings.css';
+
+@source '../src';

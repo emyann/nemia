@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RULE_VOCABULARY, type ResourceVerb, type RoleRule } from 'objects';
 import { useRef, useState } from 'react';
 import { CutComboBox, CutTextField, Form, FormFields, FormSection, Moving, MovingGroup } from '@/components/look';
-import { Body, Button, Checkbox, CheckboxGroup } from '@/components/ui/ds';
+import { Body, Button, Checkbox, CheckboxGroup } from 'ui/ds';
 import { ACCESS_KEY, createRole } from '@/lib/api/roles';
 import { roleDraftStand } from '@/lib/roles';
 import { NotWritten } from './RoleBindings';

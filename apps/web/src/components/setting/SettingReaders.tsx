@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { FactorySettings, SettingReader } from 'objects';
 import { TextLink } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
 import { workflowsInQuery } from '@/lib/api/workflows';
 import { workflowLink } from '@/lib/factoryAddress';

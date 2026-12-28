@@ -59,8 +59,8 @@ export const USAGE: Readonly<Record<string, string>> = {
 };
 
 /**
- * The look's four meanings and rest's tint, sage, each a word and what it says, their values written by the board beside the theme
- * (`src/styles.css`, `--meaning-*`). A cost is no meaning: it is drawn in ink.
+ * The look's four meanings and rest's tint, sage, each a word and what it says, their values written beside the theme
+ * (`packages/ui/styles/meanings.css`, `--meaning-*`). A cost is no meaning: it is drawn in ink.
  */
 export const MEANING: readonly (readonly [string, string])[] = [
   ['yours', 'What waits on a person: a gate, a waiting tag, the one filled button.'],

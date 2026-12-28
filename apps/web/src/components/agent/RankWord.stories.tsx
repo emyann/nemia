@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { RankWord } from './RankWord';
 import { keyForm, models } from '../../../.storybook/fixtures/reviewer';
 import { scales } from '../../../.storybook/scales';

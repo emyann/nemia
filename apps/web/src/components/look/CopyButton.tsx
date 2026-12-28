@@ -1,5 +1,5 @@
 import { Check as Done, Copy } from 'lucide-react';
-import { Button } from '@/components/ui/ds';
+import { Button } from 'ui/ds';
 import { useCopy } from '@/lib/useCopy';
 
 /**

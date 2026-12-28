@@ -8,7 +8,7 @@ import {
 } from '../../lib/api/agents.ts';
 import { AgentRefused } from '../agent/AgentParts';
 import { Reading, PendingButton, ReadTrouble } from '@/components/look';
-import { Button, Skeleton, TextField } from '@/components/ui/ds';
+import { Button, Skeleton, TextField } from 'ui/ds';
 
 /**
  * What a panel of custom instructions says of where the words reach and when a save takes effect: `told`, who is told them; `takes`, when

@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { FactoryPermissionsPage } from '@/components/factory/FactoryPermissions';
 import { ReadTrouble } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { factoriesQuery, factoryPermissionsQuery } from '@/lib/api/factories';
 import { ensured } from '@/lib/ensured';
 

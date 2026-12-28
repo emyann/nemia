@@ -2,7 +2,7 @@ import { MoreHorizontal, Trash2 } from 'lucide-react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { atRest, tabTo } from '../../../.storybook/play';
-import { Menu } from '@/components/ui/ds';
+import { Menu } from 'ui/ds';
 import { PendingIconButton } from './PendingIconButton';
 import { ON_CARD, ROW } from './stories.fixture';
 

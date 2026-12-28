@@ -7,7 +7,7 @@ import type { StepView } from '../../lib/runView';
 import type { Frozen } from '../../lib/frozen';
 import { budgetWord, dollars } from '../../lib/money';
 import { AmountField } from '@/components/look';
-import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from '@/components/ui/ds';
+import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from 'ui/ds';
 import { GateSection } from './GateSection';
 
 /** The budgets a gated step proposed for the steps after it, or the caps its approval set, as the api says each. */

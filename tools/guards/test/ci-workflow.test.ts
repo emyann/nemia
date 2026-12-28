@@ -532,7 +532,7 @@ function nameDrift(workflow: Workflow) {
 
 /**
  * A run of the suite that does not filter to the leg's own workspace. `legDrift` proves the matrix names every workspace; this proves the
- * leg runs the one it is named for, and without it eleven legs could run one package's suite while ten of them report another's.
+ * leg runs the one it is named for, and without it twelve legs could run one package's suite while eleven of them report another's.
  */
 function filterDrift(workflow: Workflow) {
   return (workflow.jobs[LEGS]?.steps ?? [])
@@ -851,7 +851,7 @@ function browserDrift(workflow: Workflow, job: string) {
 /** The two commands the build job must run, and what each writes, as the sentence that refuses its absence names it. */
 const BUILT: { command: string; writes: string }[] = [
   { command: 'npm run build', writes: 'apps/web/src/routeTree.gen.ts' },
-  { command: 'npm run theme:generate', writes: 'apps/web/theme/' },
+  { command: 'npm run theme:generate', writes: 'packages/ui/theme/' },
 ];
 
 /**
@@ -1381,8 +1381,8 @@ test('the shipped CI workflow agrees with the repository it checks', () => {
   );
   assert.equal(
     legs(readWorkflow()).length,
-    11,
-    'the matrix expands to eleven legs today: nine workspaces on the one node a release ships, and the orchestrator in two shards — a clause reading an empty matrix or an unexpanded include would bless the file having read nothing',
+    12,
+    'the matrix expands to twelve legs today: ten workspaces on the one node a release ships, and the orchestrator in two shards — a clause reading an empty matrix or an unexpanded include would bless the file having read nothing',
   );
   const pages = readPages();
   assert.ok(pages.length > 100, `${NAMES_PATH} names ${pages.length} pages: the shard clause reads a list that is not the e2e's`);
@@ -1954,12 +1954,12 @@ test('REFUSED: no build job, a generator not run, a staleness step that names on
   delete unbuilt.jobs[BUILD];
   assert.deepEqual(buildDrift(unbuilt), [
     '.github/workflows/ci.yml has no build job: add the job that runs `npm run build` and `npm run theme:generate` and then refuses a ' +
-      "diff of apps/web/src/routeTree.gen.ts and apps/web/theme/, or a generated file committed stale passes CI and fails a person's check",
+      "diff of apps/web/src/routeTree.gen.ts and packages/ui/theme/, or a generated file committed stale passes CI and fails a person's check",
   ]);
 
   for (const [command, writes] of [
     ['npm run build', 'apps/web/src/routeTree.gen.ts'],
-    ['npm run theme:generate', 'apps/web/theme/'],
+    ['npm run theme:generate', 'packages/ui/theme/'],
   ] as const) {
     const ungenerated = structuredClone(shipped);
     const steps = ungenerated.jobs[BUILD].steps ?? [];
@@ -1977,10 +1977,10 @@ test('REFUSED: no build job, a generator not run, a staleness step that names on
   const half = structuredClone(shipped);
   const stale = staleStep(half);
   assert.ok(stale?.run !== undefined, `the build job has its ${STALE_STEP} step today`);
-  stale.run = stale.run.replaceAll('apps/web/theme/', '');
+  stale.run = stale.run.replaceAll('packages/ui/theme/', '');
   const halved = buildDrift(half);
   assert.equal(halved.length, 1, halved.join('\n'));
-  assert.match(halved[0], /^the build job's stale step in \.github\/workflows\/ci\.yml does not name apps\/web\/theme\//);
+  assert.match(halved[0], /^the build job's stale step in \.github\/workflows\/ci\.yml does not name packages\/ui\/theme\//);
 
   const unlisted = buildDrift(shipped, ['apps/web/src/routeTree.gen.ts', 'apps/web/no-such-generated-file.ts']);
   assert.equal(unlisted.length, 2, unlisted.join('\n'));

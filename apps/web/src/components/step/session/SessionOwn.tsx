@@ -15,7 +15,7 @@ import { Who } from '@/components/conversation/Said';
 import { mark } from '@/lib/conversation';
 import { container } from '@/lib/meaning';
 import { closeoutOf, type ToolCall } from '@/lib/transcript';
-import { Button } from '@/components/ui/ds';
+import { Button } from 'ui/ds';
 import type { SessionOwn as Own } from '@/lib/sessionItems';
 import { cn } from '@/lib/utils';
 import { SaidAway } from './saidAway';

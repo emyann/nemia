@@ -122,7 +122,7 @@ It builds Storybook, or takes the build `LOOK_STORYBOOK` names, presses what the
 `clip-<story id>-<theme>.gif`, at a quarter of its speed, for the person, and `clip-<story id>-<theme>.png`, its frames side by side, each
 with its milliseconds since the press. Name both in `artifacts`. A step that only reads judges the ones it is handed.
 
-Read the frames against `apps/web/DESIGN.md`, *Motion*. A finding is a move with no cause, one that starts elsewhere than its cause, one
+Read the frames against `packages/ui/DESIGN.md`, *Motion*. A finding is a move with no cause, one that starts elsewhere than its cause, one
 past 350 ms, a second thing moving that nobody asked for, or a change a person caused that does not move.
 
 ## 4. Judge what you see

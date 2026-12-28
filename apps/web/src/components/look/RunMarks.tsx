@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
-import { Body, Focusable, Tag, TooltipTrigger } from '@/components/ui/ds';
-import { cn, focusRing } from '@/components/ui/ds/utils';
+import { Body, Focusable, Tag, TooltipTrigger } from 'ui/ds';
+import { cn, focusRing } from 'ui/ds/utils';
 import type { RunView } from '@/lib/api/judged';
 import { titleOf } from '@/lib/factory';
 import { ink } from '@/lib/meaning';

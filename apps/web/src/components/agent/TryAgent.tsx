@@ -13,7 +13,7 @@ import { FileChips } from '../run/Artifacts';
 import { runsMoved } from '@/lib/runWrites';
 import { openRows } from '@/lib/factory';
 import { Reading, ReadingLines, PendingButton, RouteLink, CopyButton, StatusChip, ReadTrouble } from '@/components/look';
-import { TextField } from '@/components/ui/ds';
+import { TextField } from 'ui/ds';
 
 const code = (text: string) => <code className="font-mono text-body-small break-all">{text}</code>;
 

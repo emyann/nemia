@@ -3,7 +3,7 @@
  * the talk: the kit's skeletons in the shape of its turns.
  */
 import { Reading } from '@/components/look';
-import { Skeleton } from '@/components/ui/ds';
+import { Skeleton } from 'ui/ds';
 import { mark } from '@/lib/conversation';
 import { cn } from '@/lib/utils';
 

@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PendingButton, Reading, ReadingLines, TextLink, ReadTrouble } from '@/components/look';
-import { Body, Button } from '@/components/ui/ds';
+import { Body, Button } from 'ui/ds';
 import { invalidateSkills } from '@/lib/agentWrites';
 import { librarySkillQuery, removeLibrarySkill, type LibrarySkill } from '@/lib/api/skills';
 import { ink } from '@/lib/meaning';

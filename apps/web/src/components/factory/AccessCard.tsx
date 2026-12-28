@@ -20,7 +20,7 @@ import {
   Refusal,
   ReadTrouble,
 } from '@/components/look';
-import { Body, Button, Card, CardContent, IconButton, ModalDialog, Title } from '@/components/ui/ds';
+import { Body, Button, Card, CardContent, IconButton, ModalDialog, Title } from 'ui/ds';
 import { setAccess, type Factory } from '@/lib/api/factories';
 import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQuery } from '@/lib/api/roles';
 import { CUT_MODAL } from '@/lib/classes';

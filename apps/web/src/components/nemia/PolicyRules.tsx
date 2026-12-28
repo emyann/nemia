@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Tag } from '@/components/ui/ds';
+import { Tag } from 'ui/ds';
 import { policyQuery, confirmRule, dropRule, type PolicyList } from '../../lib/api/policy.ts';
 import { clockWord } from '../../lib/quota';
 import { useNow } from '../../lib/useNow';
 import { CustomInstructions, SESSION } from '../step/CustomInstructions';
 import { Reading, ReadingLines, PendingButton, ReadTrouble } from '@/components/look';
-import { Skeleton } from '@/components/ui/ds';
+import { Skeleton } from 'ui/ds';
 
 /** A write of a rule: `confirm` puts it in force as its `words` read, `drop` takes it out. */
 type RuleAsk = { verb: 'confirm'; id: string; words: string } | { verb: 'drop'; id: string };

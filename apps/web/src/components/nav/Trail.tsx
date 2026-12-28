@@ -2,7 +2,7 @@ import { linkOptions, useRouter } from '@tanstack/react-router';
 import type { CSSProperties } from 'react';
 import { stepLink } from '@/lib/factoryAddress';
 import { cn } from '@/lib/utils';
-import { Breadcrumb, Breadcrumbs } from '../ui/ds';
+import { Breadcrumb, Breadcrumbs } from 'ui/ds';
 
 /** Where a level of a trail leads, as `linkOptions` gives a link: a route, its params, its search and its hash. */
 type TrailTo = {

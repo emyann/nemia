@@ -18,7 +18,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SkillGets } from 'objects';
 import { Fragment, useState } from 'react';
-import { Body, Button, Label, Skeleton, Tag } from '@/components/ui/ds';
+import { Body, Button, Label, Skeleton, Tag } from 'ui/ds';
 import {
   CutFrame,
   CutPress,

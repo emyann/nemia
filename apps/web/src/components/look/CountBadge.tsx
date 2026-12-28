@@ -1,6 +1,6 @@
-import { Badge, Label } from '@/components/ui/ds';
-import { BADGE_MAX } from '@/components/ui/ds/components/Badge';
-import { cn } from '@/components/ui/ds/utils';
+import { Badge, Label } from 'ui/ds';
+import { BADGE_MAX } from 'ui/ds/components/Badge';
+import { cn } from 'ui/ds/utils';
 import { RollingCount } from './RollingCount';
 
 /**

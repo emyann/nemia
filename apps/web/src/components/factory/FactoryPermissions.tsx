@@ -5,7 +5,7 @@
  * come first, since they do not depend on a step. Only a factory's `settings.json` files are read, which is what a run's own folders carry.
  */
 import { useQuery } from '@tanstack/react-query';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { CutFrame, Plate, Reading, ReadingLines, ReadTrouble } from '@/components/look';
 import { factoryPermissionsQuery, type FactoryPermissions } from '@/lib/api/factories';
 

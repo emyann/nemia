@@ -1,4 +1,4 @@
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { PartNeeds } from '@/components/look';
 import type { InboxEntry } from '@/lib/api/inbox';
 import { PART_WORDS } from '@/lib/words';

@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import { ACT_WORDS, actAsked, type Blocker, type RefusalRemedy } from 'objects';
 import { CopyId, CutFrame, CutPress, CutSelect, CutTextField, Moving, MovingGroup } from '@/components/look';
-import { Body, Button, ModalDialog, Tag, Title } from '@/components/ui/ds';
+import { Body, Button, ModalDialog, Tag, Title } from 'ui/ds';
 import { mayKey, mayQuery, type CallMay } from '@/lib/api/roles';
 import { CUT_MODAL } from '@/lib/classes';
 import { fixStandOf } from '@/lib/fixStand';

@@ -1,4 +1,4 @@
-import { Body, Card, Tag, Title } from '@/components/ui/ds';
+import { Body, Card, Tag, Title } from 'ui/ds';
 import type { ListedRun, WaitingRun } from '@/lib/api/runs';
 import { judged, type UnjudgedRun } from '@/lib/api/judged';
 import { namespaceOf } from '@/lib/factories';

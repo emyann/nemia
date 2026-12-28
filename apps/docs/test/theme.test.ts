@@ -23,8 +23,8 @@ const boardWith = (without: readonly string[] = []) => {
       `:root {\n${given('white', roles)}\n}\n\n@media (prefers-color-scheme: dark) {\n  :root {\n${dark}\n  }\n}\n`,
     );
   };
-  sheet('apps/web/theme/theme.css', ROLES);
-  sheet('apps/web/src/styles.css', HUES);
+  sheet('packages/ui/theme/theme.css', ROLES);
+  sheet('packages/ui/styles/meanings.css', HUES);
   return root;
 };
 

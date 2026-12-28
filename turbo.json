@@ -14,7 +14,7 @@
     },
     "design-system#test": {
       "dependsOn": ["^transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/components/**"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/components/**", "$TURBO_ROOT$/packages/ui/**"]
     },
     "cli#test": {
       "dependsOn": ["^transit"],
@@ -44,7 +44,10 @@
         "$TURBO_ROOT$/.claude/skills/**",
         "$TURBO_ROOT$/packages/templates/sdlc/**",
         "$TURBO_ROOT$/packages/agent-runtime/**",
-        "!$TURBO_ROOT$/packages/agent-runtime/.turbo/**"
+        "!$TURBO_ROOT$/packages/agent-runtime/.turbo/**",
+        "$TURBO_ROOT$/packages/ui/src/**",
+        "$TURBO_ROOT$/packages/ui/test/**",
+        "$TURBO_ROOT$/packages/ui/package.json"
       ]
     },
     "guards#test": {
@@ -79,7 +82,8 @@
         "$TURBO_ROOT$/packages/agent-orchestrator/nemia/agents/nemia.md",
         "$TURBO_ROOT$/apps/web/src/lib/stepLink.ts",
         "$TURBO_ROOT$/apps/web/src/routeTree.gen.ts",
-        "$TURBO_ROOT$/apps/web/theme/**",
+        "$TURBO_ROOT$/packages/ui/theme/**",
+        "$TURBO_ROOT$/packages/ui/styles/**",
         "$TURBO_ROOT$/apps/*/test/**",
         "$TURBO_ROOT$/apps/*/src/*.test.ts*",
         "$TURBO_ROOT$/apps/*/src/*/*.test.ts*",
@@ -98,7 +102,7 @@
         "$TURBO_ROOT$/.claude/skills/**",
         "$TURBO_ROOT$/packages/templates/sdlc/skills/**",
         "$TURBO_ROOT$/packages/templates/sdlc/fences/**",
-        "$TURBO_ROOT$/apps/web/.claude/skills/**"
+        "$TURBO_ROOT$/packages/ui/.claude/skills/**"
       ]
     },
     "agent-runtime#test": {
@@ -159,7 +163,8 @@
         "$TURBO_ROOT$/apps/*/contracts/**",
         "$TURBO_ROOT$/apps/*/glossary.json",
         "$TURBO_ROOT$/apps/web/.storybook/**",
-        "$TURBO_ROOT$/apps/web/DESIGN.md",
+        "$TURBO_ROOT$/packages/ui/DESIGN.md",
+        "$TURBO_ROOT$/packages/ui/styles/meanings.css",
         "$TURBO_ROOT$/apps/web/test/approved/factory-proposalcard--waiting.png",
         "$TURBO_ROOT$/apps/web/test/approved/frame-chatpanel--asked.png",
         "$TURBO_ROOT$/apps/web/test/approved/pages-addonpage--add-sheet.png",
@@ -185,7 +190,7 @@
         "$TURBO_ROOT$/apps/web/test/approved/run-steppage--with-a-closeout.png",
         "$TURBO_ROOT$/apps/web/test/approved/run-steppagenode--route-taken.png",
         "$TURBO_ROOT$/apps/web/test/approved/run-steppagenode--wait-met.png",
-        "$TURBO_ROOT$/apps/web/theme/theme.css",
+        "$TURBO_ROOT$/packages/ui/theme/theme.css",
         "$TURBO_ROOT$/tools/release/install.sh",
         "$TURBO_ROOT$/.claude/skills/look/SKILL.md",
         "$TURBO_ROOT$/packages/**",
@@ -239,8 +244,8 @@
         "$TURBO_ROOT$/apps/web/test/approved/run-steppage--with-a-closeout.png",
         "$TURBO_ROOT$/apps/web/test/approved/run-steppagenode--route-taken.png",
         "$TURBO_ROOT$/apps/web/test/approved/run-steppagenode--wait-met.png",
-        "$TURBO_ROOT$/apps/web/src/styles.css",
-        "$TURBO_ROOT$/apps/web/theme/theme.css"
+        "$TURBO_ROOT$/packages/ui/styles/meanings.css",
+        "$TURBO_ROOT$/packages/ui/theme/theme.css"
       ]
     },
     "build": {

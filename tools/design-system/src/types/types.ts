@@ -9,7 +9,7 @@ import { isInterfaceDeclaration, isTypeAliasDeclaration, ScriptTarget, SyntaxKin
 import type { Node, SourceFile } from 'tsrs/ast';
 import { API, JsxEmit, ModuleKind, ModuleResolutionKind, SymbolFlags, TypeFormatFlags } from 'tsrs/sync';
 import type { Checker, Program, NodeHandle, Symbol as TsSymbol } from 'tsrs/sync';
-import { REPO, SRC, WEB, WORK, requireOfTheBoard } from '../paths.ts';
+import { REPO, SRC, UI_SRC, WEB, WORK, requireOfTheBoard } from '../paths.ts';
 
 /** The largest type written out whole; a longer one is written as its declaration says it. */
 const LONGEST = 420;
@@ -19,7 +19,7 @@ const TYPES_CAP = 1.5 * 1024 * 1024;
 
 const WIDE = TypeFormatFlags.NoTruncation | TypeFormatFlags.UseAliasDefinedOutsideCurrentScope;
 
-/** Whether a file, by its path, is the board's own code. */
+/** Whether a file, by its path, is the board's own code or the kit's. */
 type Ours = (file: string) => boolean;
 
 /** The program over the entry, resolving as the board does. */
@@ -39,14 +39,14 @@ const programOf = (api: API, entry: string) => {
   });
 };
 
-/** Whether a file is the board's own or the producer's generated code, never a package's, judged as `api` names a path. */
+/** Whether a file is the board's own, the kit's or the producer's generated code, never a package's, judged as `api` names a path. */
 const oursBy = (api: API) => {
   const work = api.getCanonicalFileName(`${WORK}/`);
-  const src = api.getCanonicalFileName(`${SRC}/`);
+  const sources = [SRC, UI_SRC].map((folder) => api.getCanonicalFileName(`${folder}/`));
   return ((name) => {
     const file = api.getCanonicalFileName(name);
     if (file.startsWith(work)) return true;
-    return file.startsWith(src) && !file.includes('/node_modules/');
+    return sources.some((folder) => file.startsWith(folder)) && !file.includes('/node_modules/');
   }) satisfies Ours;
 };
 

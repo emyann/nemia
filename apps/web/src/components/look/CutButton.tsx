@@ -1,12 +1,12 @@
 import { useRef, type ReactNode } from 'react';
 import { Button as AriaButton, Link as AriaLink, type ButtonProps, type LinkProps } from 'react-aria-components';
 import { filled } from '@/lib/meaning';
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 import { cutEdge, cutRing, cutShape } from './cut';
 import { Pending } from './Pending';
 import { usePressOut, WORKING } from './pressOut';
 import { routeLink } from '../nav/routeLink';
-import { Label } from '@/components/ui/ds';
+import { Label } from 'ui/ds';
 
 /** How long the button's cut is along each side, in pixels. */
 const CUT = 12;

@@ -4,7 +4,7 @@ import { firstBeatOf, firstRunOf } from '@/lib/firstCard';
 import type { RunView } from '@/lib/api/judged';
 import { container } from '@/lib/meaning';
 import { cn } from '@/lib/utils';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /** What each beat's hint says. */
 const SAYS: Readonly<Record<FirstBeat, string>> = {

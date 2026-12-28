@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
-import { Dialog, IconButton, Modal, Title } from '@/components/ui/ds';
+import { Dialog, IconButton, Modal, Title } from 'ui/ds';
 import { CutFrame, CutPress, type FrameHue, Unread } from '@/components/look';
 import { agentsQuery } from '@/lib/api/agents';
 import { CUT_MODAL, CUT_PANEL } from '@/lib/classes';

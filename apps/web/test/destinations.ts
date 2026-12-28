@@ -7,7 +7,7 @@
  * with no destination is refused, and so is a destination nothing
  * takes any more, so the map is cut in the move that takes the last file off a key. Only `RouterProvider` is exempt, and stays.
  */
-import type * as Kit from '../src/components/ui/ds/index.ts';
+import type * as Kit from 'ui/ds';
 
 /** A part the kit exports, by its name in the kit's index: a destination naming no part of the kit fails the typecheck. */
 type KitPart = keyof typeof Kit;

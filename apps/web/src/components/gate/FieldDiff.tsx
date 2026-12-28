@@ -7,7 +7,7 @@ import { useState } from 'react';
 import type { ChangeVerb, FieldChange } from 'objects';
 import { fieldLines } from 'objects';
 import { DiffCount, DiffLines } from '@/components/look';
-import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui/ds';
+import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger } from 'ui/ds';
 import { markedRows } from '@/lib/diffRows';
 
 /** The words over a set: how many tools entered, how many left, how many stayed. */

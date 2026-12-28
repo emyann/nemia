@@ -3,7 +3,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { useNavigate } from '@tanstack/react-router';
 import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogItem, type CatalogShape } from 'objects';
 import { CutSelect, TextLink, Refusal, Instant, TrustTag } from '@/components/look';
-import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader, Title } from '@/components/ui/ds';
+import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader, Title } from 'ui/ds';
 import { catalogQuery, CATALOGS_KEY, setCatalogTrust } from '@/lib/api/catalogs';
 import { catalogAddAsk } from '@/lib/catalogAdd';
 import { CatalogAddSheet } from './CatalogAddSheet';

@@ -6,7 +6,7 @@
  * (`PendingSwitch`, `CutComboBox`, `RadioTileGroup`).
  */
 import { useEffect, useRef, type MouseEvent, type RefObject } from 'react';
-import { announce } from '@/components/ui/ds/utils';
+import { announce } from 'ui/ds/utils';
 
 /** What a screen reader hears as a wait starts under the focus, where its button says nothing of its own. */
 export const WORKING = 'Working…';

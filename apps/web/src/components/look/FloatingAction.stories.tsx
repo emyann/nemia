@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Plus, ShieldPlus, UserPlus } from 'lucide-react';
 import { expect, userEvent, within } from 'storybook/test';
-import { Body, Button, FabMenu, GrowSurface, GrowTrigger } from '@/components/ui/ds';
+import { Body, Button, FabMenu, GrowSurface, GrowTrigger } from 'ui/ds';
 import { atRest, grown } from '../../../.storybook/play';
 import { FloatingAction, FloatingColumn } from './FloatingAction';
 

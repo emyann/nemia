@@ -1,5 +1,5 @@
-import { Body } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import type { Factory } from '@/lib/api/factories';
 import { NodeLink, ViewHead } from './parts';
 

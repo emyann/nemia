@@ -12,7 +12,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { XIcon } from 'lucide-react';
 import type { Catalog, SkillInstallPlan } from 'objects';
 import { CutFrame, CutPress, Reading, ReadingLines, ReadTrouble, Refusal } from '@/components/look';
-import { Button, IconButton, ModalDialog, Title } from '@/components/ui/ds';
+import { Button, IconButton, ModalDialog, Title } from 'ui/ds';
 import { invalidateSkills } from '@/lib/agentWrites';
 import { catalogsQuery } from '@/lib/api/catalogs';
 import { installSkill, librarySkillChoicesQuery, skillInstallPlanQuery, type InstallSource } from '@/lib/api/skills';

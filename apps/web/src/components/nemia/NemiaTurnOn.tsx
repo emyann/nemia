@@ -1,7 +1,7 @@
 import { PendingButton } from '@/components/look';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Body, Checkbox, Select, SelectItem, Title } from '@/components/ui/ds';
+import { Body, Checkbox, Select, SelectItem, Title } from 'ui/ds';
 import type { TurnOnBinding, TurnOnRole } from '../../../contracts/nemia-turn-on.contract.ts';
 import { bindNemia } from '../../lib/api/nemia.ts';
 import { factoryNamesQuery } from '../../lib/api/factories';

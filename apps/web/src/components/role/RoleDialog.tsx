@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { XIcon } from 'lucide-react';
 import { CutFrame } from '@/components/look';
-import { Dialog, IconButton, Modal, Title } from '@/components/ui/ds';
+import { Dialog, IconButton, Modal, Title } from 'ui/ds';
 import { CUT_MODAL, CUT_PANEL } from '@/lib/classes';
 
 /**

@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent, type ReactNode, type SyntheticEvent } from 'react';
-import { ContextMenu } from '@/components/ui/ds';
+import { ContextMenu } from 'ui/ds';
 import type { RunView } from '@/lib/api/judged';
 import { useRouter } from '@tanstack/react-router';
 import type { AskedAction } from '../../../contracts/run-actions.contract';

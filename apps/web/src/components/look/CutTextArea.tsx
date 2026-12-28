@@ -1,5 +1,5 @@
 import { Label as FieldLabel, Text, TextArea, TextField, type TextFieldProps } from 'react-aria-components';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { cn } from '@/lib/utils';
 import { CutField } from './CutField';
 import { FIELD_LABEL } from './CutTextField';

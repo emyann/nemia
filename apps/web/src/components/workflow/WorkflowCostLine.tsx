@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { PendingButton, AmountField } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { clearCostLine, factoriesQuery, setCostLine } from '@/lib/api/factories';
 import { budgetWord } from '@/lib/money';
 

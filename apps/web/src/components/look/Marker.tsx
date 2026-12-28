@@ -5,7 +5,7 @@
  */
 import type * as React from 'react';
 import { cn } from '@/lib/utils';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /** The line, its hairlines on either side of the words; `className` sets their type, the data marks its caller's own. */
 export function Marker({ className, children, ...props }: React.ComponentProps<'div'>) {

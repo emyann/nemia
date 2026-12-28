@@ -1,4 +1,4 @@
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 import { markLetters } from '@/lib/factoryMark';
 import { CountBadge } from './CountBadge';
 import { cutShape } from './cut';

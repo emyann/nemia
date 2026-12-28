@@ -1,5 +1,5 @@
 import { useRef, type ComponentProps, type MouseEvent, type RefObject } from 'react';
-import { Switch } from '@/components/ui/ds';
+import { Switch } from 'ui/ds';
 import { Pending } from './Pending';
 import { useWaitSaid, WORKING } from './pressOut';
 

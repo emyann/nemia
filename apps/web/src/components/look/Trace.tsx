@@ -15,9 +15,9 @@ import {
 } from 'react-aria-components';
 import { ChevronRightIcon } from 'lucide-react';
 
-import { focusRing } from '@/components/ui/ds/utils';
+import { focusRing } from 'ui/ds/utils';
 import { cn } from '@/lib/utils';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /**
  * A line's state: at work (`running`), failed (`error`), not started (`pending`), or waiting on the person (`yours`, the look's

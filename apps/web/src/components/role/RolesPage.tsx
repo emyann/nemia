@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ResourceAttributes } from 'objects';
 import type { ReactNode } from 'react';
 import { Reading, ReadingLines, SectionHead, ReadTrouble } from '@/components/look';
-import { Title } from '@/components/ui/ds';
+import { Title } from 'ui/ds';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
 import {
   bindOffered,

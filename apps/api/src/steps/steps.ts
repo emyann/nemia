@@ -54,12 +54,12 @@ import { partsOf } from '../objects/included.ts';
 import { keysIn, partialOf } from '../objects/keys.ts';
 import { gateFileOf } from './gate-file.ts';
 import { pathToTurn, tryOfStep } from './path.ts';
-import { servedAs } from './thumbnail.ts';
 import type { Followings, Relayed, TranscriptEvent } from './following.ts';
 import type { Served, Services } from '../layer.ts';
 import { engineRead, taskOfStep } from '../store.ts';
 import { answered, declaredAs } from '../objects/refused.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
+import { type PictureAsked, servedAs } from '../objects/served-as.ts';
 
 /**
  * The count the query's `key` asks (`given`): `bounds.byDefault` where it is not given, never more than `bounds.most` (a larger one is
@@ -524,15 +524,9 @@ const checkOutputOf = (
  * @param step The step's name.
  * @param name The file's path under the folder it is read from.
  * @param from Where it is read from: artifacts where none is said.
- * @param as What to answer of it: its thumbnail, or none for the file.
+ * @param asked What to answer of it: a small picture, or none for the file.
  */
-const fileOf = (
-  runId: string,
-  step: string,
-  name: string,
-  from: (typeof STEP_FILE_FROM)[number] | undefined,
-  as: 'thumbnail' | undefined,
-) =>
+const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FILE_FROM)[number] | undefined, asked: PictureAsked) =>
   answered(async (s) => {
     const { run } = await stepOf(s, runId, step);
     const refused = refusedPath(name, 'step');
@@ -555,7 +549,7 @@ const fileOf = (
           message: `Step '${step}' of run '${runId}' has no file '${name}' in its folder. GET /api/runs/${runId} gives the \`url\` of every file the step's folder holds, under \`files\`.`,
         });
       }
-      return servedAs(s, name, file, as, 'no-store');
+      return servedAs(s, name, file, asked, 'private, no-cache');
     }
     const pruned = run.pruned?.artifacts;
     if (!file && pruned) {
@@ -570,7 +564,7 @@ const fileOf = (
         message: `Step '${step}' of run '${runId}' has no file '${name}' in its files directory. GET /api/runs/${runId} gives the \`url\` of each file a step's closeout named that the api serves.`,
       });
     }
-    return servedAs(s, name, file, as, 'no-store');
+    return servedAs(s, name, file, asked, 'private, no-cache');
   });
 
 /** The path of the task of the step's try `tried` (`stepPathOf`), the current one's for none, cut to that try's turn (`pathToTurn`). */
@@ -655,16 +649,17 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
  *   which reads it whole; empty for a step not filed yet; `ReadFailed` (502) when the engine could not read it. The board reads the
  *   conversation from the transcript.
  * - `artifact` — one file under the step's files directory, at its top or in a folder beneath it, by its path there encoded whole as
- *   one segment (`e2e%2Fbar.png`; `STEP_FILE`), as its closeout's `artifacts` link it; read on each request and never kept, since a
- *   step that runs again writes its files again. `BadRequest` (400) for a path `refusedPath` refuses (absolute, climbing out with `..`,
- *   an empty part); `Gone` (410) for a file gone because `nemia prune --artifacts` removed the run's files, leaving its record,
- *   closeouts and branches; `NotFound` for a file the directory does not have, or one reached through a link.
+ *   one segment (`e2e%2Fbar.png`; `STEP_FILE`), as its closeout's `artifacts` link it; read on each request, since a step that runs
+ *   again writes its files again, and kept by the browser only to be asked again (`private, no-cache`), a 304 where it is the same.
+ *   `BadRequest` (400) for a path `refusedPath` refuses (absolute, climbing out with `..`, an empty part); `Gone` (410) for a file
+ *   gone because `nemia prune --artifacts` removed the run's files, leaving its record, closeouts and branches; `NotFound` for
+ *   a file the directory does not have, or one reached through a link.
  * - `file` — one file under a folder step's own folder, by its path there encoded whole (`STEP_FILE`), as `files` on the step links it:
  *   what the step made, named in its closeout or not. `BadRequest` for a path `refusedPath` refuses; `NotFound` for a step that works on
  *   a branch, or a file the folder does not have, or one reached through a link.
  * - `gateFile` — one file the step's gate asks a yes for, at the base or the branch as the gate read them (`gate-file.ts`): refused where
  *   the gate does not list it or did not read at that commit. Kept by the browser for a day, since what a commit holds never changes.
- *   As each of the two before it, answered as a small WebP where `?as=thumbnail` asks it and one can be made (`servedAs`, thumbnail.ts).
+ *   As each of the two before it, answered as a small picture where `?as=` asks one and it can be made (`servedAs`, objects/served-as.ts).
  * - `transcript` — a page of the step's conversation read once from the cursor `after` (an empty one is none, read from the start): the
  *   engine's events for the step's current task — the first `limit`, or the `last`, of the `kinds` asked, `TRANSCRIPT_PAGE`'s default
  *   page where neither count is asked — whether events are left after the page (`more`), whether it is live and whether it may yet say
@@ -717,8 +712,8 @@ export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
     })
     .handle('checkOutput', ({ params: { runId, step, try: tryNo }, query }) => checkOutputOf(runId, step, tryNo, query))
     .handle('log', ({ params: { runId, step }, query }) => logOf(runId, step, query.tail))
-    .handle('file', ({ params: { runId, step, file }, query: { from, as } }) => fileOf(runId, step, file, from, as))
-    .handle('gateFile', ({ params: { runId, step, file }, query: { at, as } }) => gateFileOf(runId, step, file, at, as))
+    .handle('file', ({ params: { runId, step, file }, query: { from, ...asked } }) => fileOf(runId, step, file, from, asked))
+    .handle('gateFile', ({ params: { runId, step, file }, query: { at, ...asked } }) => gateFileOf(runId, step, file, at, asked))
     .handle('transcript', ({ params: { runId, step }, query: { after, limit, last, kinds } }) =>
       transcriptAt(runId, step, after || undefined, { limit, last, kinds }),
     )

@@ -4,6 +4,7 @@ import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
 import { scratch } from 'test-kit/scratch';
 import {
   closeoutOf,
@@ -2671,7 +2672,7 @@ describe("a step's files: a closeout's files with where they are served, each se
     },
   );
   s.test(
-    "a step's file is served by its path under the directory, with its type and no caching — and a path that climbs out, is absolute, passes a link or is not there is refused",
+    "a step's file is served by its path under the directory, with its type, asked again each time — and a path that climbs out, is absolute, passes a link or is not there is refused",
     async () => {
       const { dir } = seedFiles();
       const base = '/api/runs/r-52/steps/shoot/files';
@@ -2679,14 +2680,14 @@ describe("a step's files: a closeout's files with where they are served, each se
       const image = await app.request(`${base}/shot.png`);
       assert.equal(image.status, 200);
       assert.equal(image.headers.get('content-type'), 'image/png');
-      assert.equal(image.headers.get('cache-control'), 'no-store');
+      assert.equal(image.headers.get('cache-control'), 'private, no-cache');
       assert.equal(image.headers.get('x-content-type-options'), 'nosniff');
       assert.deepEqual(Buffer.from(await image.arrayBuffer()), PNG);
 
       const text = await app.request(`${base}/notes.txt`);
       assert.deepEqual(
         [text.status, text.headers.get('content-type'), text.headers.get('cache-control'), await text.text()],
-        [200, 'text/plain; charset=utf-8', 'no-store', 'It rendered.\n'],
+        [200, 'text/plain; charset=utf-8', 'private, no-cache', 'It rendered.\n'],
       );
       const printed = await app.request(`${base}/check.stdout`);
       assert.deepEqual(
@@ -2719,8 +2720,36 @@ describe("a step's files: a closeout's files with where they are served, each se
       const small = await app.request(`${base}/shot.png?as=thumbnail`);
       assert.deepEqual(
         [small.status, small.headers.get('content-type'), small.headers.get('cache-control')],
-        [200, 'image/webp', 'no-store'],
-        'a picture asked as a thumbnail is a WebP, read again on each request',
+        [200, 'image/webp', 'private, no-cache'],
+        'a picture asked as a thumbnail is a WebP, asked again each time',
+      );
+
+      const again = () => app.request(`${base}/notes.txt`, { headers: { 'if-none-match': text.headers.get('etag') ?? '' } });
+      const same = await again();
+      assert.deepEqual(
+        [same.status, same.headers.get('cache-control'), await same.text()],
+        [304, 'private, no-cache', ''],
+        'a file asked again with the tag it was given, still the same, sends nothing',
+      );
+      fs.writeFileSync(path.join(dir, 'notes.txt'), 'It rendered twice.\n');
+      const other = await again();
+      assert.deepEqual([other.status, await other.text()], [200, 'It rendered twice.\n'], 'and is sent whole once the step wrote it again');
+
+      const drawn = async (height: number) =>
+        sharp({ create: { width: 800, height, channels: 3, background: '#000', noise: { type: 'gaussian', mean: 128, sigma: 60 } } })
+          .png()
+          .toBuffer();
+      fs.writeFileSync(path.join(dir, 'x-before.png'), await drawn(450));
+      fs.writeFileSync(path.join(dir, 'x-after.png'), await drawn(1800));
+      const widthOf = async (name: string, beside: string) => {
+        const res = await app.request(`${base}/${name}?as=preview&beside=${encodeURIComponent(`${base}/${beside}`)}`);
+        const [, data = ''] = /base64,([^"]+)"/.exec(await res.text()) ?? [];
+        return (await sharp(Buffer.from(data, 'base64')).metadata()).width;
+      };
+      assert.equal(
+        await widthOf('x-before.png', 'x-after.png'),
+        await widthOf('x-after.png', 'x-before.png'),
+        'a before and an after of one width are previews of one width, however tall each is',
       );
 
       const refused = {

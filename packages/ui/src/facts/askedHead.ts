@@ -76,7 +76,11 @@ export function askedHeadOf(type: ViewPart, field: string, context: ViewContext)
  * @param type The part.
  * @param context What it is drawn from.
  */
-export const headsItself = (type: ViewPart, { state, data, does }: ViewContext) =>
-  state === 'open' &&
-  ((type === 'Changes' && does.changes === null && (data.changes?.length ?? 0) > 0) ||
-    (type === 'Budgets' && does.amounts === null && data.budgets !== null));
+export const headsItself = (type: ViewPart, context: ViewContext) => {
+  const { state, data, does } = context;
+  return (
+    state === 'open' &&
+    ((type === 'Changes' && does.changes === null && (data.changes?.length ?? 0) > 0) ||
+      (type === 'Budgets' && does.amounts === null && data.budgets !== null))
+  );
+};

@@ -90,6 +90,7 @@ test('a listed file is served before and after, each as its commit has it, as te
   assert.deepEqual([after.status, await after.text()], [200, '<b>after</b>\n']);
   assert.equal(after.headers.get('content-type'), 'text/plain; charset=utf-8');
   assert.equal(after.headers.get('cache-control'), KEPT);
+  assert.ok(after.headers.get('etag'), 'with the tag it is asked again by once the day is over');
 });
 
 test('a file only an earlier answer names is served at the commit it was answered at, and REFUSED at one of another list', async () => {

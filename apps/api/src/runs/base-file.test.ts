@@ -62,6 +62,7 @@ test("a file is served as it was at the run's base, whatever the run made of it 
   assert.equal(await nested.text(), '<b>b</b>\n', 'a path encoded whole as one segment');
   assert.equal(nested.headers.get('content-type'), 'text/plain; charset=utf-8');
   assert.equal(nested.headers.get('cache-control'), 'private, no-cache');
+  assert.ok(nested.headers.get('etag'), 'with the tag it is asked again by');
   assert.equal(nested.headers.get('x-content-type-options'), 'nosniff');
   assert.match(nested.headers.get('content-security-policy') ?? '', /default-src 'none'.*sandbox/);
 });

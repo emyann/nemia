@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import { Layer, ManagedRuntime } from 'effect';
 import { type ErrorHandler, Hono } from 'hono';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
+import { except } from 'hono/combine';
 import { compress } from 'hono/compress';
 import { etag } from 'hono/etag';
 import { HTTPException } from 'hono/http-exception';
@@ -116,11 +117,7 @@ const nemiaSkills = () => {
 };
 
 /** Where the files of a run are read: a step's, those its gate compared, and those of the run's base (`objects`' `ServedFile`). */
-const RUN_FILES = [
-  '/api/runs/:run/steps/:step/files/:file',
-  '/api/runs/:run/steps/:step/gate/files/:file',
-  '/api/runs/:run/base/files/:file',
-];
+const RUN_FILE = /^\/api\/runs\/[^/]+\/(?:steps\/[^/]+\/(?:gate\/)?|base\/)files\/[^/]+$/;
 
 /** The board's folder read off the disk, afresh on each request: a rebuild is served at once. */
 const boardFiles: BoardFiles = {
@@ -152,8 +149,8 @@ const boardFiles: BoardFiles = {
  * `text/event-stream`, so a watch, the feed and an MCP stream stay live), with `Vary: Accept-Encoding`; a request that accepts none is
  * answered as it is. A board file the build compressed once is answered from its copy where the request accepts one, and `compress`
  * skips it because it already carries a `Content-Encoding` (board/board.ts).
- * A file of a run's carries the tag of its bytes (Hono's `etag`, on `RUN_FILES` alone), so a browser that kept it asks again and is
- * answered 304, with no body, while it is the same.
+ * A file of a run's carries the tag of its bytes (Hono's `etag`, on the paths of `RUN_FILE` alone), so a browser that kept it asks
+ * again and is answered 304, with no body, while it is the same.
  * Before any of them, every request says one line and is traced as a server span (`saidRequest`, request/request.ts); who it is from is
  * resolved (`callerGate`, caller/caller.ts: the person with no `Authorization`, an agent's session by the token it presents, a token
  * refused 401 whatever the route); every write is recorded once as it is answered (`writeAudited`, audit/audit.ts); and every write under
@@ -174,7 +171,7 @@ export function appOf(layer: Layer.Layer<Services>) {
     .use(callerGate)
     .use(writeAudited)
     .use(writeGuard)
-    .on('GET', RUN_FILES, etag())
+    .use(except((c) => !RUN_FILE.test(c.req.path), etag()))
     .route('/', openapi)
     .route('/', referenceOf(viewerScript))
     .all(

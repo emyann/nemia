@@ -3,19 +3,20 @@
 import path from 'node:path';
 import { Image } from 'astro:assets';
 import { blobatar } from 'blobatar';
-import { CONTROLS, FILES, INSTALL, LOG, REPOSITORY } from '../landing/copy.ts';
+import { CONTROLS, FILES, INSTALL, LOG, PARTS, REPOSITORY } from '../landing/copy.ts';
 import { COUNTER } from '../analytics.ts';
 import { PICTURE } from '../share.ts';
 import { teamOf } from '../landing/team.ts';
 import { boardColours } from '../theme.ts';
 import board from '../../../web/test/approved/pages-runs--every-state.png';
+import stats from '../../../web/test/approved/pages-statssteps--week.png';
 import 'blobatar/motion.css';
 import 'blobatar/gaze.css';
 import '../landing/landing.css';
 
 const title = 'Nemia: teams of AI agents that work on your code';
 const description =
-  'Describe a change. One agent writes it, another reviews it, your own commands test it, and the work stops for your decision. Open source, on your machine.';
+  'Start with a ready team of AI agents: one writes the change, another reviews it, and you decide. Then change any part of it. Open source, on your machine.';
 const root = path.resolve('../..');
 const colours = boardColours(root);
 const statement = 'In a chat, you steer one agent and check everything it does. In Nemia, a team does the rounds, and you make the decisions.';
@@ -66,8 +67,8 @@ const face = (name: string) => blobatar(name, { size: 112, animate: 'always', ba
           <div class="pitch">
             <h1 data-title>Recruit intelligence.</h1>
             <p class="lede">
-              Nemia runs teams of AI agents on your code. You describe a change. One agent writes it, another reviews it, and your own
-              commands test it. The work stops where you want to decide.
+              Nemia runs teams of AI agents on your code. You describe a change, one agent writes it, another reviews it, and your own
+              commands test it. The work stops where you want to decide. Start with a ready team, then change any part of it.
             </p>
             <div class="install" data-install>
               <code tabindex="0" aria-label="Install command">{INSTALL}</code>
@@ -200,15 +201,55 @@ const face = (name: string) => blobatar(name, { size: 112, animate: 'always', ba
         </div>
       </section>
 
+      <section class="board" data-board>
+        <div class="wrap">
+          <h2>One board for every run</h2>
+          <p class="lede">What waits on you is at the top. Below it, every run in progress, with its step, its time, and its cost.</p>
+          <div class="screen" data-screen>
+            <Image
+              src={board}
+              alt="Nemia’s board with sample data: two runs wait for a person, and seven more are in progress, each drawn as a line of steps"
+              widths={[640, 1200]}
+              sizes="(max-width: 1200px) 94vw, 1120px"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <h2>Start with a team that’s ready</h2>
+          <p class="lede">
+            Nemia comes with sdlc, the team that builds Nemia itself, and the workflows it follows from an idea to a merged change. One
+            command sets it up on your code. Add-ons plug in more, such as a security review.
+          </p>
+          <div class="team" data-glow>
+            {
+              teamOf(root).map(({ name, role, text, hue, turn }) => (
+                <article class="card" style={`--hue:${hue};--turn:${turn}`}>
+                  <span class="face" data-face set:html={face(name)} />
+                  <h3>{name}</h3>
+                  <p class="role">{role}</p>
+                  <p>{text}</p>
+                </article>
+              ))
+            }
+          </div>
+          <div class="links">
+            <a class="more" href="/docs/sdlc/">What the sdlc team does</a>
+            <a class="more" href="/docs/catalog/">Every template and add-on</a>
+          </div>
+        </div>
+      </section>
+
       <section class="files">
         <div class="wrap two">
           <div>
-            <h2>Your process is a folder of files</h2>
+            <h2>Then change any part of it</h2>
             <p class="lede">
-              A workflow is Markdown you can read, review, and share. Each file is one step. Add a step, change who does it, or move the
-              gate: it is an edit to a file.
+              A workflow is a folder of Markdown you can read, review, and share. Each file is one step. Add a step, change who does it,
+              or move the gate: it is an edit to a file.
             </p>
-            <a class="more" href="/docs/workflows/">How a workflow is written</a>
           </div>
           <div class="frame editor" data-files>
             <div class="tabs" role="tablist" aria-label="The files of a workflow">
@@ -246,43 +287,44 @@ const face = (name: string) => blobatar(name, { size: 112, animate: 'always', ba
             </div>
           </div>
         </div>
-      </section>
-
-      <section class="board" data-board>
         <div class="wrap">
-          <h2>One board for every run</h2>
-          <p class="lede">What waits on you is at the top. Below it, every run in progress, with its step, its time, and its cost.</p>
-          <div class="screen" data-screen>
-            <Image
-              src={board}
-              alt="Nemia’s board with sample data: two runs wait for a person, and seven more are in progress, each drawn as a line of steps"
-              widths={[640, 1200]}
-              sizes="(max-width: 1200px) 94vw, 1120px"
-            />
-          </div>
+          <ul class="parts">
+            {
+              PARTS.map(({ title: name, href, text }) => (
+                <li>
+                  <h3>
+                    <a href={href}>{name}</a>
+                  </h3>
+                  <p>{text}</p>
+                </li>
+              ))
+            }
+          </ul>
         </div>
       </section>
 
       <section>
-        <div class="wrap">
-          <h2>Start with the team that builds Nemia</h2>
-          <p class="lede">
-            Nemia comes with sdlc, a team of agents and the workflows they follow, from an idea to a merged change. Use it as it is, change
-            it, or write your own.
-          </p>
-          <div class="team" data-glow>
-            {
-              teamOf(root).map(({ name, role, text, hue, turn }) => (
-                <article class="card" style={`--hue:${hue};--turn:${turn}`}>
-                  <span class="face" data-face set:html={face(name)} />
-                  <h3>{name}</h3>
-                  <p class="role">{role}</p>
-                  <p>{text}</p>
-                </article>
-              ))
-            }
+        <div class="wrap two">
+          <div>
+            <h2>Built to keep changing</h2>
+            <p class="lede">
+              A software factory you build by hand gets rigid. After a while it’s hard to change, and hard to tell what works.
+            </p>
+            <p class="lede">
+              Nemia is made for the opposite. An upgrade keeps your edits. Stats show each step’s tries, time, and cost next to the week
+              before, so you can see if a change helped.
+            </p>
+            <div class="links">
+              <a class="more" href="/docs/packages/">How upgrades keep your edits</a>
+              <a class="more" href="/docs/cli/#nemia-stats">What the stats count</a>
+            </div>
           </div>
-          <a class="more" href="/docs/sdlc/">What the sdlc team does</a>
+          <div class="stats">
+            <Image
+              src={stats}
+              alt="Nemia’s stats with sample data: each step’s tries, spend and time this week, and what they were the week before"
+            />
+          </div>
         </div>
       </section>
 

@@ -108,6 +108,18 @@ export const FILES = [
   },
 ] as const;
 
+/** What a visitor can change of what Nemia comes with: each part, the docs page that shows how (`href`), and its words. */
+export const PARTS = [
+  { title: 'Steps', href: '/docs/nodes/', text: 'Add one, remove one, or send the work back to an earlier one.' },
+  { title: 'Agents', href: '/docs/agents/', text: 'Choose who does each step, on which model, with which tools.' },
+  { title: 'Gates', href: '/docs/gates/', text: 'Say where the work waits for your decision.' },
+  { title: 'Checks', href: '/docs/checks/', text: 'Test the work with any command you can run.' },
+  { title: 'Rules', href: '/docs/factories/#its-rules', text: 'Write down what every agent on the team must follow.' },
+  { title: 'Skills', href: '/docs/skills/', text: 'Teach an agent how you work, or install a skill others share.' },
+  { title: 'Add-ons', href: '/docs/attach-an-add-on/', text: 'Plug in a step that’s already written, or write your own.' },
+  { title: 'Workflows', href: '/docs/workflows/', text: 'Keep ours, or start your own from an empty folder.' },
+] as const;
+
 /** The log of the sample run as it stands at its gate, which a page with no script or no motion shows whole. */
 export const LOG = [
   { kind: 'agent', who: 'implement', text: 'reads the card and src/export.ts' },

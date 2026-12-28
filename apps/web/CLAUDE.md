@@ -103,7 +103,17 @@ shadcn's `components/ui/*` and `components/ai-elements` are vendored, and no run
 - **No story is named by our team's workflows, steps or agents** (`teamNamed`, the names read from `packages/templates/sdlc`), with no
   baseline: name it by the state it shows, and draw it on a made-up workflow, as `GraphMark`'s are.
 
-`test/stories.test.ts` holds the last three, `composed` and `crowded` each against its baseline, which only shrinks.
+`test/stories.test.ts` holds the last three, `composed` and `crowded` each against its baseline, which only shrinks. `composed` owes
+nothing. `crowded` owes eight files, each story of them a state, a size or a variant of its own:
+
+- `look/GraphMark`: three sizes, a run or a workflow, what starts it and its hand-offs.
+- `look/CutFrame`: a hue, a cut, a ground or a table form each, many opened by a browser test.
+- `stats/Chart`: five charts, each wide and narrow.
+- `gate/ProposalCard`: eight phases, two widths, the read and two presses.
+- `inbox/InboxCard`: eight states, its sizes, and the list at three widths.
+- `library/AddLibrarySkill`: three ways to add a skill, each with its answers.
+- `look/FileView`: a kind of file each, read and as source.
+- `settings/ServerRelease`: the stages of an upgrade.
 
 ## The look's parts
 

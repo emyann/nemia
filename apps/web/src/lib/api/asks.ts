@@ -125,22 +125,19 @@ export const tickAsk = (namespace: string, runId: string, step: string, ask: str
   );
 
 /**
- * Tell a step's running session something, as the CLI's `say` does: the api calls the package's `say()`, which hands the words to the
- * session through the engine, and the engine journals them on the step's task. Resolves with that entry; rejects with the api's refusal in
+ * Tell a step's session something, as the CLI's `say` does: the api calls the package's `say()`, which hands the words to the
+ * session through the engine, and the engine journals them on the step's task, or keeps them for a session that has not begun
+ * (`ahead`). Resolves with that entry; rejects with the api's refusal in
  * full — the package's words or the engine's, verbatim — or the api's own about the request; and an answer the board does not read, saying
  * the words may have been said.
  *
  * Sent as `application/json`, which the api requires of it, as of a start and an ask.
  * @param namespace The namespace of the run: its factory's, `default` for a run of none.
  * @param runId The run's id.
- * @param step The step whose running session is told.
+ * @param step The step whose session is told.
  * @param text The words handed to the session.
  */
 export const sayToStep = (namespace: string, runId: string, step: string, text: string) =>
-  runs.say(
-    namespace,
-    runId,
-    step,
-    text,
-    "The words may have been said: read the step's conversation on its page before saying them again.",
-  );
+  runs
+    .say(namespace, runId, step, text, "The words may have been said: read the step's conversation on its page before saying them again.")
+    .then(({ kept, ...said }) => (kept ? { ...said, ahead: kept } : said));

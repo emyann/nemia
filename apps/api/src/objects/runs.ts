@@ -401,7 +401,7 @@ const approved = (at: At & { readonly step: string }, payload: RunApprove) =>
 /**
  * Words said to the step `at.step`'s session (`nemia say`), from the caller the request is (`Served.caller`, by its session token) and
  * who the body says they are from, which the package's program judges: when, to which attempt, what follows them, whether they were
- * kept for a step not filed yet rather than delivered (`kept`), and, where an agent wrote them, which and its words without the frame
+ * kept for a session that has not begun rather than delivered (`kept`), and, where an agent wrote them, which and its words without the frame
  * they were said in.
  */
 const said = (at: At & { readonly step: string }, payload: RunSay) =>

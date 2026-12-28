@@ -15,8 +15,9 @@ export type Sayable = { open: true } | { open: false; why: string };
 
 /**
  * Open while the step's current try has a session in flight, as the run's page words the step: at work, quiet, starting, or blocked by its
- * harness — a session waiting on a person is running, and the engine hands it the words. Closed, with the reason, for a run called off, a
- * step not filed, a task the engine has no record of, one filed and not started, and a session that has ended — signed off, checked, failed
+ * harness — a session waiting on a person is running, and the engine hands it the words — or is filed and its session has not begun, whose
+ * words are kept for it to read as it starts. Closed, with the reason, for a run called off, a step not filed, a task the engine has no
+ * record of, and a session that has ended — signed off, checked, failed
  * or stopped — which is the run page's to answer or try again, and for a step the store's pause parked, which says it is paused and
  * where to resume. A held run stays open: a hold stops what is filed next and the answers to a
  * gate, never a session at work, and the CLI's `say` is not refused on it. Read from the step's codes alone, so a step queued for room
@@ -49,12 +50,6 @@ export function sayable(run: Pick<RunDetail, 'cancelledAt'>, step: Pick<StepView
       open: false,
       why: `No record of ${step.name}'s task.`,
     } satisfies Sayable;
-  if (say === 'unstarted') {
-    return {
-      open: false,
-      why: `${step.name}'s session has not started. Say it once it runs.`,
-    } satisfies Sayable;
-  }
   return {
     open: false,
     why: `${step.name}'s session has ended. Retry it from the run.`,

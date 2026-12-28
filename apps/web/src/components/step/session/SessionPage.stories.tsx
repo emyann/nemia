@@ -25,6 +25,27 @@ const COMMAND = (() => {
   return { ...run, graph: { ...run.graph, nodes: [{ name: 'design', kind: 'command' }] } } satisfies RunDetail;
 })();
 
+/** A step filed and waiting for a slot, its session not begun, with words of a person's and of an agent's kept for it. */
+const WAITING = (() => {
+  const step = stepOf(CODES.come, [{ ...tryOf(1, CODES.come, false, null), attempts: { count: 0, latest: null } }]);
+  return runOf({
+    ...step,
+    taskId: 't-design-1',
+    said: [
+      { at: '2026-10-12T17:00:00.000Z', attempt: 1, text: 'Keep the old address working for one release.', after: null, ahead: true },
+      {
+        at: '2026-10-12T17:01:00.000Z',
+        attempt: 1,
+        text: 'The agent operator writes, not the person: The kit already has the column.',
+        after: null,
+        ahead: true,
+        from: { kind: 'agent', name: 'operator' },
+        words: 'The kit already has the column.',
+      },
+    ],
+  });
+})();
+
 /** What the session said, a line longer than a phone's column among it. */
 const SAID = [
   'Reading the spec before I touch the page: what it promises today has to hold on the new one, word for word.',
@@ -98,7 +119,7 @@ const fits = async (canvas: HTMLElement) => {
   await expect(page.scrollHeight, 'and nothing is under its foot').toBeLessThanOrEqual(page.clientHeight);
 };
 
-/** A step's session on its page: at work, ended, and of a step that runs none, each at a wide width and at a phone's. */
+/** A step's session on its page: at work, ended, not started, and of a step that runs none, each at a wide width and at a phone's. */
 const meta: Meta<{ run: RunDetail }> = { title: 'Run/SessionPage', render: column(1152) };
 export default meta;
 
@@ -164,6 +185,22 @@ export const Ended: Story = {
 
 /** Ended, on a phone. */
 export const EndedNarrow: Story = { ...Ended, args: { run: ENDED }, render: column(360) };
+
+/** Not started: the words kept for it are its talk, each under who said it, and the composer takes more. */
+export const NotStarted: Story = {
+  args: { run: WAITING },
+  play: async ({ canvasElement, canvas }) => {
+    await expect(canvas.getByText(/You said, before it started/)).toBeVisible();
+    await expect(canvas.getByText(/operator · agent, before it started/)).toBeVisible();
+    await expect(canvas.getByText('The kit already has the column.')).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: 'Message' })).toBeVisible();
+    await expect(canvasElement.querySelector('[data-band]'), 'and no band says it stopped').toBeNull();
+    await fits(canvasElement);
+  },
+};
+
+/** The same on a phone. */
+export const NotStartedNarrow: Story = { ...NotStarted, args: { run: WAITING }, render: column(360) };
 
 /** A step that runs no session, though a task of it is at work: it says so, with no band and no composer, and asks for no conversation. */
 export const NoSession: Story = {

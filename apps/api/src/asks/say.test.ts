@@ -54,10 +54,12 @@ const task = (taskId: string, phase: Parameters<ReturnType<typeof testEngine>['s
 
 const R = 'r-say';
 const C = 'r-say-cancelled';
+const Q = 'r-say-queued';
 beforeEachTest(() => {
   task('t-implement', 'working');
   task('t-settled', 'succeeded', { outcome: 'done', summary: 'Done.', needs: null, artifacts: [] });
   task('t-cancelled', 'working');
+  Effect.runSync(engine().file({ id: 't-queued', brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
 });
 
 const record = (id: string, steps: Record<string, { taskId: string | null }>) =>
@@ -83,6 +85,7 @@ const record = (id: string, steps: Record<string, { taskId: string | null }>) =>
   );
 record(R, { implement: { taskId: 't-implement' }, settled: { taskId: 't-settled' }, review: { taskId: null } });
 record(C, { implement: { taskId: 't-cancelled' } });
+record(Q, { implement: { taskId: 't-queued' } });
 plantMarker(root, C, 'cancelled', at(5));
 
 /** What the board sends, through vite's proxy: JSON, same-origin, and Host rewritten to the api's. */
@@ -207,8 +210,8 @@ describe("a person's words to a working session: the package's `sayRun` hands th
       assert.equal(new Date(answer.at).toISOString(), answer.at, 'the time the package recorded, an ISO time');
       assert.deepEqual(standIn().said, [{ taskId: 't-implement', text: words }], "the words handed to the engine's say, as given, once");
       const { taskId: _task, try: _try, kept: _kept, ...entry } = answer;
-      said = entry;
-      assert.deepEqual((await Effect.runPromise(engine().view('t-implement'))).state.said, [said], "the engine's record of the task");
+      said = { ...entry, by: 'owner, on harness' };
+      assert.deepEqual((await Effect.runPromise(engine().view('t-implement'))).state.said, [said], "the engine's record, with who said them");
     },
   );
   s.test(
@@ -319,5 +322,17 @@ test("words to a step not filed yet are kept for its first try, not delivered: t
       .saidBefore?.review?.map((w) => w.text),
     ['Look at the parser first.'],
     'read back composed onto the run',
+  );
+});
+
+test("words to a step filed whose session has not begun are kept on its task: the answer says `kept` with that task, and the step's detail serves them under who said them", async () => {
+  const res = await sayTo('implement', { text: 'Bound the page size.' }, BOARD, Q);
+  assert.equal(res.status, 202, await res.clone().text());
+  const answer = (await res.json()) as { kept?: true; text: string; try: number; taskId: string | null };
+  assert.deepEqual([answer.kept, answer.text, answer.try, answer.taskId], [true, 'Bound the page size.', 1, 't-queued']);
+  const said = (await detailSteps(Q)).find((s) => s.name === 'implement')?.said ?? [];
+  assert.deepEqual(
+    said.map((one) => [one.text, one.ahead, one.by !== undefined]),
+    [['Bound the page size.', true, true]],
   );
 });

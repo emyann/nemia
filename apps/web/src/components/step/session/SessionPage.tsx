@@ -165,14 +165,15 @@ const QUIET: Record<Exclude<SessionStand, 'started'>, string> = {
 
 /**
  * The session's talk, `turns` folded off what `following` read, and the message being written after them: or why there is none — how far
- * the session is (`stand`), or nothing in it the engine can read, each of which the family's empty shell carries (`SessionQuiet`); while
- * it is still being read, the shape of its turns (`SessionReading`).
+ * the session is (`stand`), or nothing in it the engine can read, each of which the family's empty shell carries (`SessionQuiet`); of a
+ * session not started, the words kept for it, where there are some; while it is still being read, the shape of its turns (`SessionReading`).
  * @param props.who Who the session's own words are drawn as: the step, by its name.
  * @param props.stand How far the session is.
  * @param props.following What was read of the conversation.
  * @param props.turns Its turns, with what was said to it laid in.
  */
 export function SessionBody({ who, stand, following, turns }: { who: string; stand: SessionStand; following: Following; turns: Turn[] }) {
+  if (stand === 'unstarted' && turns.length) return <SessionTalk who={who} turns={turns} live={false} writing={null} />;
   if (stand !== 'started') return <SessionQuiet words={QUIET[stand]} />;
   if (following.loading) return <SessionReading words="Reading the conversation…" />;
   if (turns.length || following.partial)

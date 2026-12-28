@@ -10,12 +10,12 @@ import { detailOf, tailStart, type FoldedTurn, type SystemTurn, type ThinkingTur
 
 /**
  * What a step's session has that the family's turn shape has no arm for, carried on its `own` arm and drawn by the step's own parts
- * (`components/step/session/SessionOwn.tsx`): the brief it was told, folded to a line that opens; the words a person said to it while
- * it ran; and its closeout.
+ * (`components/step/session/SessionOwn.tsx`): the brief it was told, folded to a line that opens; the words said to it, while it
+ * ran or before it began (`ahead`); and its closeout.
  */
 export type SessionOwn =
   | { what: 'brief'; text: string }
-  | { what: 'told'; at: string; attempt: number; text: string; arrived: string | null; by: string | null }
+  | { what: 'told'; at: string; attempt: number; text: string; arrived: string | null; ahead: boolean; by: string | null }
   | { what: 'closeout'; call: ToolCall };
 
 /** The tool name a thought's line carries, and a line from the harness's: the two lines of a turn that called nothing. */
@@ -113,7 +113,15 @@ export function sessionItems(turns: readonly Turn[], who: string, live: boolean)
           ? own(turn.key, { what: 'brief', text: turn.text })
           : { kind: 'said', id: turn.key, who, at: turn.at, text: turn.text, markdown: true, yours: false, links: [] };
       case 'told':
-        return own(turn.key, { what: 'told', at: turn.at, attempt: turn.attempt, text: turn.text, arrived: turn.arrived, by: turn.by });
+        return own(turn.key, {
+          what: 'told',
+          at: turn.at,
+          attempt: turn.attempt,
+          text: turn.text,
+          arrived: turn.arrived,
+          ahead: turn.ahead,
+          by: turn.by,
+        });
       case 'closeout':
         return own(turn.key, { what: 'closeout', call: turn.call });
       case 'system':

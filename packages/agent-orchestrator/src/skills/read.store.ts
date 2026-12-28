@@ -536,7 +536,7 @@ function folderSkill(written: string, given: { name: string; folder: string }, r
   if (leavesRepository(root, folder))
     return new WorkflowError([
       {
-        reason: 'FieldValueInvalid',
+        reason: 'LinkLeaves',
         field: 'skills',
         message: `${named}, and ${folder} is reached through a link whose target is outside the repository ${root}: make it a folder of the repository's own, or take \`${written}\` off the \`skills:\` line.`,
       },
@@ -545,7 +545,7 @@ function folderSkill(written: string, given: { name: string; folder: string }, r
   if (!holdsSkill(dir))
     return new WorkflowError([
       {
-        reason: 'FieldValueRequired',
+        reason: 'FieldValueNotFound',
         field: 'skills',
         message: `${named}, and ${dir} holds no SKILL.md. A skill is a folder holding a SKILL.md: write ${path.join(dir, 'SKILL.md')}, or take \`${written}\` off the \`skills:\` line.`,
       },
@@ -593,7 +593,7 @@ export function skillsFor(workflowDir: string, places: Places = {}) {
     }
     return new WorkflowError([
       {
-        reason: 'FieldValueInvalid',
+        reason: 'FieldValueNotFound',
         field: 'skills',
         message: `\`${written}\` is the skill ${name} of the volume ${volume}, and neither its own skills nor its dependencies' hold one: write skills/${name}/SKILL.md in its own skills folder, or take \`${written}\` off the \`skills:\` line.`,
       },
@@ -936,7 +936,7 @@ export function cardSkills(agent: Pick<Agent, 'name' | 'description' | 'skills'>
     if (at instanceof WorkflowError)
       throw new WorkflowError([
         {
-          reason: 'FieldValueInvalid',
+          reason: at.causes[0].reason,
           field: 'skills',
           message: `${named} gives the skill \`${skill}\`, which cannot be used — ${at.message}`,
         },

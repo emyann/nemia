@@ -294,8 +294,8 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
   });
   test('a folder that holds no such skill, naming the skill and where it was looked for', () => {
     const repo = nestedCheckout();
-    assert.deepEqual(refusalOf(found(repo, 'app:nope')), { reason: 'FieldValueRequired', field: 'skills' });
-    assert.deepEqual(refusalOf(found(repo, 'gone:y')), { reason: 'FieldValueRequired', field: 'skills' });
+    assert.deepEqual(refusalOf(found(repo, 'app:nope')), { reason: 'FieldValueNotFound', field: 'skills' });
+    assert.deepEqual(refusalOf(found(repo, 'gone:y')), { reason: 'FieldValueNotFound', field: 'skills' });
   });
   test('a skill named with its folder read with no repository, the store alone or nothing', () => {
     const repo = nestedCheckout();
@@ -310,8 +310,7 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
     const outside = written(scratch('wf-skill-folders-outside-'), { '.claude/skills/y/SKILL.md': '---\nname: y\n---\nSENTINEL\n' });
     linked(outside, path.join(repo, 'app'));
     const out = refusalOf(found(repo, 'app:y'));
-    assert.deepEqual(out, { reason: 'FieldValueInvalid', field: 'skills' });
-    assert.deepEqual(out, { reason: 'FieldValueInvalid', field: 'skills' });
+    assert.deepEqual(out, { reason: 'LinkLeaves', field: 'skills' });
   });
   test('a named folder that is a link out of the repository holds no skill of a factory’s list, and one of its own does', () => {
     const [repo, out] = [nestedCheckout(), scratch('wf-skill-out-')];

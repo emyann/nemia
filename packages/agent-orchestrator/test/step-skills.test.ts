@@ -431,15 +431,15 @@ describe("a step's own `skills:` line, read beside its agent's: what it adds, wh
   test('REFUSED: two skills of one bare name in one step, on one line or across the agent’s and the step’s, naming both', () => {
     assert.deepEqual(
       refusal(() => stepOf(AGENTS, 'agent: writer\nskills: x, app:x')),
-      { reason: 'FieldValueInvalid', field: 'skills' },
+      { reason: 'FieldValueDuplicate', field: 'skills' },
     );
     assert.deepEqual(
       refusal(() => stepOf(AGENTS, 'agent: writer\nskills: app:alpha')),
-      { reason: 'FieldValueInvalid', field: 'skills' },
+      { reason: 'FieldValueDuplicate', field: 'skills' },
     );
     assert.deepEqual(
       refusal(() => stepOf(AGENTS, 'agent: nested\nskills: b:x')),
-      { reason: 'FieldValueInvalid', field: 'skills' },
+      { reason: 'FieldValueDuplicate', field: 'skills' },
     );
     assert.deepEqual(stepOf(AGENTS, 'agent: nested\nskills: a:x, b:y').agent?.skills, ['a:x', 'b:y'], 'the agent’s own again');
   });
@@ -473,15 +473,17 @@ describe('REFUSED at a start and at the folder’s check: a skill no session can
   });
   const checkout = () =>
     repository({ 'skills/x/SKILL.md': skill('x'), 'skills/x/notes.md': 'Notes.\n', 'app/.claude/skills/y/SKILL.md': skill('y') });
-  for (const [what, line, place] of [
-    ['a skill of .claude/skills/ linked outside the checkout', 'x', 'step'],
-    ['a skill linked inside that holds a link out', 'x', 'agent'],
-    ['a folder that holds no such skill', 'app:nope', 'step'],
-    ['a nested folder that holds no such skill', 'app:nope', 'agent'],
+  for (const [what, line, place, reason] of [
+    ['a skill of .claude/skills/ linked outside the checkout', 'x', 'step', 'LinkLeaves'],
+    ['a skill linked inside that holds a link out', 'x', 'agent', 'LinkLeaves'],
+    ['a nested folder reached through a link outside', 'far:x', 'step', 'LinkLeaves'],
+    ['a folder that holds no such skill', 'app:nope', 'step', 'FieldValueNotFound'],
+    ['a nested folder that holds no such skill', 'app:nope', 'agent', 'FieldValueNotFound'],
   ] as const)
     test(`REFUSED: ${what}, by the ${place}'s line`, async () => {
       const repo = checkout();
-      if (what.includes('outside')) fs.symlinkSync(path.join(outside, 'x'), nested(repo, '.', 'x'));
+      if (what.includes('linked outside')) fs.symlinkSync(path.join(outside, 'x'), nested(repo, '.', 'x'));
+      if (what.includes('link outside')) fs.symlinkSync(outside, path.join(repo, 'far'));
       if (what.includes('link out')) {
         fs.symlinkSync(path.join(outside, 'secret.md'), path.join(repo, 'skills', 'x', 'far.md'));
         fs.symlinkSync('../../skills/x', nested(repo, '.', 'x'));
@@ -492,7 +494,7 @@ describe('REFUSED at a start and at the folder’s check: a skill no session can
           : { 'agents/implementer.md': implementerGiving(`implement-a-change, ${line}`) },
       );
       const said = await startRefused(() => runPlaced(startRun({ brief: 'x', repo, workflowDir: dev })));
-      assert.deepEqual(said, { reason: 'FieldValueInvalid', field: 'steps[implement].skills' });
+      assert.deepEqual(said, { reason, field: 'steps[implement].skills' });
       assert.deepEqual(
         refusal(() => loadWorkflows(dev, { repo })),
         said,
@@ -507,7 +509,7 @@ describe('REFUSED at a start and at the folder’s check: a skill no session can
     try {
       const dev = teamWith({ 'dev/implement.md': implementAdding('x') });
       assert.deepEqual(await startRefused(() => runPlaced(startRun({ brief: 'x', repo, workflowDir: dev }))), {
-        reason: 'FieldValueInvalid',
+        reason: 'LinkLeaves',
         field: 'steps[implement].skills',
       });
     } finally {
@@ -525,7 +527,7 @@ describe('REFUSED at a start and at the folder’s check: a skill no session can
     fs.mkdirSync(nested(repo, '.', 'implement-a-change'));
     const dev = teamWith({ 'dev/implement.md': implementAdding('app:implement-a-change') });
     assert.deepEqual(await startRefused(() => runPlaced(startRun({ brief: 'x', repo, workflowDir: dev }))), {
-      reason: 'FieldValueInvalid',
+      reason: 'FieldValueDuplicate',
       field: 'steps[implement].skills',
     });
   });

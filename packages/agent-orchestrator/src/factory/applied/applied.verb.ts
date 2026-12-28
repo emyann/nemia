@@ -38,13 +38,13 @@ import type {
 import { problemLine, type OpenTemplate } from '../../template/template.store.ts';
 import { addOnsWanted, assembledAt } from './add-ons.verb.ts';
 import { loadRefusals } from './loads.ts';
-import { movesListed, movesOffered, settleWords, type Unrendered } from './pins.ts';
+import { movesListed, movesOffered, problemsSaid, settleWords, type Unrendered } from './pins.ts';
 import { LOCK_FILE, addOnMoves, lockedDigestIn, lockText, sameAccepts, sameAddOns } from './packages.ts';
 import { acceptedInto } from './accepted-wiring.store.ts';
 import { catalogTrust, templateRead, templateTaken, trustedMoves } from './from-catalog.verb.ts';
 import { planAskedOf } from '../upgrade/plan-asked.ts';
 import { previewWords } from '../upgrade/words-given.ts';
-import type { RefusedCall } from '../../fixes/index.ts';
+import { addCall, otherTemplateFixes, previewFixes, settingFixes } from '../../fixes/index.ts';
 import { installedBy, type Installed } from '../upgrade/installed.ts';
 import { addPlanDigest } from '../../adopt/adopt.store.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';
@@ -931,9 +931,6 @@ const manyOf = (args: Args, key: string) => {
   return (Array.isArray(value) ? value.map(String) : []) satisfies string[];
 };
 
-/** The call that makes the factory `name`, which a refusal's way out makes again. */
-const addCall = (name: string) => ({ command: 'factory add', args: { name: { value: name } } }) satisfies RefusedCall;
-
 /**
  * The add-ons the template at `at` lists as its factory's start that are attached to the factory `name` made with `volumes`
  * (those whose origin condition holds on `firstOriginOf`), pinned as `nemia factory upgrade --add-on` pins them (`addOnsWanted`), and the
@@ -944,7 +941,7 @@ const addCall = (name: string) => ({ command: 'factory add', args: { name: { val
  */
 export const startedFor = Effect.fn('startedFor')(function* (at: TemplateAt, name: string, volumes: readonly Volume[]) {
   const starting = yield* startingOf(yield* templateRead(at));
-  if (starting.problems.length) return yield* Effect.fail(refusedMaking(at.source, name, starting.problems));
+  if (starting.problems.length) return yield* Effect.fail(refusedMaking(at.source, name, [], starting));
   const origin = firstOriginOf(volumes);
   const started = starting.listed.filter(({ entry }) => startingHolds(entry, origin));
   const addOns = started.length
@@ -955,18 +952,23 @@ export const startedFor = Effect.fn('startedFor')(function* (at: TemplateAt, nam
         renames: [],
         verb: 'nemia factory add',
         notDone: 'Nothing was filed.',
-        call: addCall(name),
+        call: addCall(name, at.source),
       })
     : [];
   return { addOns, sets: started.flatMap(({ values }) => values.map((one) => `${one.key}=${String(one.value)}`)) };
 });
 
-/** `Invalid`: `source` cannot make `name`, each of `problems` a line, nothing filed. */
-const refusedMaking = (source: string, name: string, problems: readonly string[]) =>
-  new Invalid({
+/** `Invalid`: `source` cannot make `name` with the `--set` words `sets`, each problem of `read` a line, nothing filed. */
+const refusedMaking = (source: string, name: string, sets: readonly string[], read: Pick<Unrendered, 'problems' | 'settingsRefused'>) => {
+  const problems = problemsSaid(read);
+  const call = addCall(name, source);
+  const { settingsRefused } = read;
+  const remedies = settingsRefused === undefined ? otherTemplateFixes(call) : settingFixes({ factory: name, call }, sets, settingsRefused);
+  return new Invalid({
     message: `${source} cannot make ${name}, with ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.join('\n')}\nNothing was filed.`,
-    details: { kind: 'Factory', name },
+    details: { kind: 'Factory', name, remedies },
   });
+};
 
 /**
  * What `nemia factory add --template` filed: the factory, its repositories, its file, the template it was made from and the folder or
@@ -1010,18 +1012,19 @@ const addLine = (name: string, given: string, args: Args, last: readonly string[
     .join(' ')}`;
 
 /**
- * The refusal of an add of `name` from the catalog's template `given` with no plan, or the plan `plan` of another, naming the preview.
+ * The refusal of an add of `name` from the catalog's template `given` with no plan, or the plan `plan` of another: its way out is the
+ * preview.
  */
-const addRefused = (name: string, given: string, args: Args, plan: string | undefined) => {
-  const preview = addLine(name, given, args, ['--dry-run']);
-  const details = { kind: 'Factory', name } as const;
+const addRefused = (name: string, given: string, plan: string | undefined) => {
+  const remedies = previewFixes({ factory: name, call: addCall(name, given) });
+  const details = { kind: 'Factory', name, remedies } as const;
   return plan === undefined
     ? new Invalid({
-        message: `nemia factory add: ${given} comes from a catalog's repository and brings code the factory's steps run, so it is made only by a plan a person previewed: ${preview} prints it and the line to type, which carries --plan <digest>. Nothing was filed.`,
+        message: `${given} comes from a catalog's repository and brings code the factory's steps run, so it is made only by a plan a person previewed. Nothing was filed.`,
         details,
       })
     : new Conflicted({
-        message: `nemia factory add: --plan ${plan} is not the plan of ${name} now: the catalog's commit, the template or its settings changed since it was previewed: preview it again, ${preview}. Nothing was filed.`,
+        message: `--plan ${plan} is not the plan of ${name} now: the catalog's commit, the template or its settings changed since it was previewed. Nothing was filed.`,
         details,
       });
 };
@@ -1032,8 +1035,8 @@ const addRefused = (name: string, given: string, args: Args, plan: string | unde
  * and those its first writable volume sets (`originSetsAt`), so a person's own win. Refused, before anything is written: the volumes
  * (`volumesGiven`); a template that does not pass its check, a setting not declared, of the wrong type or required and not given,
  * and what the render refuses (`Invalid`, every one at once); a template a catalog lists with no `--plan` (`Invalid`) or the plan of
- * another (`Conflict`), each naming the preview; then as `addFactory` refuses. Under `--dry-run` it writes nothing and answers the
- * preview (`AddPlanned`).
+ * another (`Conflict`), each with the preview as its way out; then as `addFactory` refuses. Under `--dry-run` it writes nothing and
+ * answers the preview (`AddPlanned`).
  */
 const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   const name = textOf(args, 'name') ?? '';
@@ -1042,12 +1045,12 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
     refuseName(name, 'add');
     return volumesGiven(home, name, manyOf(args, 'volumes'), process.cwd());
   });
-  const at = yield* templateTaken(given, name, 'Nothing was filed.', addCall(name));
+  const at = yield* templateTaken(given, name, 'Nothing was filed.', addCall(name, given));
   const { source } = at;
   const { addOns, sets: startingSets } = yield* startedFor(at, name, volumes);
   const sets = [...startingSets, ...(yield* originSetsAt(at, volumes)), ...manyOf(args, 'sets')];
   const read = yield* renderedAt(at, { sets, addOns, offered: builtinSettings() });
-  if ('problems' in read) return yield* Effect.fail(refusedMaking(source, name, read.problems));
+  if ('problems' in read) return yield* Effect.fail(refusedMaking(source, name, manyOf(args, 'sets'), read));
   const template = {
     source,
     version: read.version,
@@ -1072,7 +1075,7 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
       line: addLine(name, given, args, asked ? ['--plan', digest] : []),
     } satisfies AddPlanned;
   yield* filedByAPerson(personOnly, name, 'Nothing was filed.');
-  if (asked && textOf(args, 'plan') !== digest) return yield* Effect.fail(addRefused(name, given, args, textOf(args, 'plan')));
+  if (asked && textOf(args, 'plan') !== digest) return yield* Effect.fail(addRefused(name, given, textOf(args, 'plan')));
   const tree = treeDir(home, name);
   yield* cloned(clonesOf(volumes), name);
   yield* writableRooted(volumes, 'Nothing was filed.');

@@ -243,27 +243,27 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
     assert.deepEqual(bytesUnder(ROOT), before, `${argv.join(' ')} wrote nothing`);
   };
   const planOf = async (_t: unknown, name: string) => (await previewed(name, dir)).digest;
-  test('no --plan: Invalid, naming the preview', async () => {
+  test('no --plan: Invalid, its way out the preview', async () => {
     await madeByHand('noplan', repo);
     await nothingWritten(
       ['factory', 'adopt', 'noplan', '--template', dir],
-      refusedFor('Invalid', 'FieldValueRequired', { kind: 'Factory', name: 'noplan', field: 'payload.plan' }),
+      refusedFor('Invalid', 'FieldValueRequired', { kind: 'Factory', name: 'noplan', field: 'payload.plan', fixes: ['Preview it'] }),
     );
   });
-  test("a plan gone stale since the factory's file changed: Conflict, naming the preview again", async (t) => {
+  test("a plan gone stale since the factory's file changed: Conflict, its way out the preview", async (t) => {
     await madeByHand('stale', repo);
     const plan = await planOf(t, 'stale');
     await printedBy('factory', 'revisions', 'stale', 'follow');
     await nothingWritten(
       ['factory', 'adopt', 'stale', '--template', dir, '--plan', plan],
-      refusedFor('Conflict', 'FieldValueInvalid', { kind: 'Factory', name: 'stale', field: 'payload.plan' }),
+      refusedFor('Conflict', 'FieldValueInvalid', { kind: 'Factory', name: 'stale', field: 'payload.plan', fixes: ['Preview it'] }),
     );
   });
-  test('a factory made from a template already: Conflict, naming the upgrade', async () => {
+  test('a factory made from a template already: Conflict, its way out the upgrade', async () => {
     await printedBy('factory', 'add', 'made', '--template', dir, '--volume', `${repo}:rw`, '--no-trust');
     await nothingWritten(
       ['factory', 'adopt', 'made', '--template', dir, '--plan', 'sha256:0'],
-      refusedFor('Conflict', 'Templated', { kind: 'Factory', name: 'made' }),
+      refusedFor('Conflict', 'Templated', { kind: 'Factory', name: 'made', fixes: ['Upgrade it'] }),
     );
   });
   test('the default factory: Conflict', async () => {
@@ -272,41 +272,53 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
       refusedFor('Conflict', undefined, { kind: 'Factory', name: 'default' }),
     );
   });
+  test('no --template: Invalid, its way out one named', async () => {
+    await madeByHand('untold', repo);
+    await nothingWritten(
+      ['factory', 'adopt', 'untold', '--dry-run'],
+      refusedFor('Invalid', 'FieldValueRequired', {
+        kind: 'Factory',
+        name: 'untold',
+        field: 'payload.template',
+        fixes: ['Name a template'],
+      }),
+    );
+  });
   test('no such factory: NotFound, naming those there are', async () => {
     await nothingWritten(
       ['factory', 'adopt', 'nowhere', '--template', dir, '--plan', 'sha256:0'],
       refusedFor('NotFound', undefined, { kind: 'Factory', name: 'nowhere' }),
     );
   });
-  test('a card filed and not started for a workflow the template does not offer: Conflict, naming it', async (t) => {
+  test('a card filed and not started for a workflow the template does not offer: Conflict, its way out to start it or give it another workflow', async (t) => {
     await madeByHand('carded', repo);
     await printedBy('factory', 'attach', 'carded', 'gone');
     card('lost', 'carded', 'gone');
     const plan = await planOf(t, 'carded');
     await nothingWritten(
       ['factory', 'adopt', 'carded', '--template', dir, '--plan', plan],
-      refusedFor('Conflict', 'Stranded', { kind: 'Factory', name: 'carded' }),
+      refusedFor('Conflict', 'Stranded', { kind: 'Factory', name: 'carded', fixes: ['Start the card', 'Give it another workflow'] }),
     );
     dropCard(ROOT, 'lost');
   });
-  test('a schedule of a workflow the template does not offer: Conflict, naming the unschedule', async (t) => {
+  test('a schedule of a workflow the template does not offer: Conflict, its way out to delete it', async (t) => {
     await madeByHand('timed', repo);
     await printedBy('factory', 'attach', 'timed', 'gone');
     await printedBy('factory', 'schedule', 'timed', 'gone', '--cron', '0 9 * * *', '--brief', 'b');
     const plan = await planOf(t, 'timed');
     await nothingWritten(
       ['factory', 'adopt', 'timed', '--template', dir, '--plan', plan],
-      refusedFor('Conflict', 'Stranded', { kind: 'Factory', name: 'timed' }),
+      refusedFor('Conflict', 'Stranded', { kind: 'Factory', name: 'timed', fixes: ['Delete the schedule'] }),
     );
   });
-  test('a tree already there with other bytes: Conflict, naming the folder', async (t) => {
+  test('a tree already there with other bytes: Conflict, its way out in words', async (t) => {
     await madeByHand('leftover', repo);
     fs.mkdirSync(path.join(FACTORIES, 'leftover', 'tree'), { recursive: true });
     fs.writeFileSync(path.join(FACTORIES, 'leftover', 'tree', 'mine.md'), 'mine\n');
     const plan = await planOf(t, 'leftover');
     await nothingWritten(
       ['factory', 'adopt', 'leftover', '--template', dir, '--plan', plan],
-      refusedFor('Conflict', 'LeftBehind', { kind: 'Factory', name: 'leftover' }),
+      refusedFor('Conflict', 'LeftBehind', { kind: 'Factory', name: 'leftover', fixes: ['Clear what is there'] }),
     );
   });
   test('a template that does not pass its check: Invalid', async () => {
@@ -315,14 +327,18 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
     fs.mkdirSync(bad);
     await nothingWritten(
       ['factory', 'adopt', 'broken', '--template', bad, '--plan', 'sha256:0'],
-      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'broken' }),
+      refusedFor('Invalid', 'FieldValueInvalid', {
+        kind: 'Factory',
+        name: 'broken',
+        fixes: ['Name another template', 'Mend the template'],
+      }),
     );
   });
   test('a --set of a parameter the template does not declare: Invalid, naming it', async () => {
     await madeByHand('unset', repo);
     await nothingWritten(
       ['factory', 'adopt', 'unset', '--template', dir, '--set', 'nothing=1', '--plan', 'sha256:0'],
-      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'unset' }),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Factory', name: 'unset', fixes: ['Leave nothing out'] }),
     );
   });
 });

@@ -11,6 +11,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
+import { BRANCH } from '../../release/release.ts';
+import { REACHED } from '../stand.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 
@@ -87,26 +89,38 @@ export const DUE_IF = "steps.due.outputs.due == 'true'";
  */
 export const ALWAYS: readonly string[] = ['gitleaks'];
 
-/** The job that decides whether a push stands on the run that judged its merged head, and the id of its step that does. */
+/** The job that decides whether a run stands on one before it (`stand.ts`), and the id of its step that does. */
 export const STAND = 'stand';
 
-/** The event `STAND` runs on, and no other: a pull request, a merge group and a dispatch are judged themselves. */
-export const STAND_ON = "github.event_name == 'push'";
+/**
+ * What `STAND` runs on, and nothing else: a push, and a dispatch on the release branch. A pull request, a merge group and a dispatch on
+ * any other branch are judged themselves.
+ */
+export const STAND_ON = `github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/${BRANCH}')`;
 
 /** The command its step runs. */
 export const STAND_COMMAND = 'node tools/guards/stand.ts';
 
-/** Its output, read off its step. */
-export const STAND_OUTPUT = `\${{ steps.${STAND}.outputs.stands }}`;
+/** Its outputs, read off its step: whether the run stands, and the one job of work that runs where it does. */
+export const STAND_OUTPUTS = {
+  stands: `\${{ steps.${STAND}.outputs.stands }}`,
+  runs: `\${{ steps.${STAND}.outputs.runs }}`,
+} as const;
 
-/** Its answer, as the gate's step reads it. */
-export const STAND_ANSWER = `\${{ needs.${STAND}.outputs.stands }}`;
+/** Its answers, as the gate's step reads them, each by the name its script gives it. */
+export const STAND_ANSWERS = {
+  STANDS: `\${{ needs.${STAND}.outputs.stands }}`,
+  RUNS: `\${{ needs.${STAND}.outputs.runs }}`,
+} as const;
 
 /**
- * The condition every job of work runs under. `!cancelled()` stands in for the `success()` GitHub adds to a condition with no status
- * function, which skips a job where the one it needs was skipped, as `STAND` is on a pull request, or failed.
+ * The condition every job of work but `REACHED` runs under. `!cancelled()` stands in for the `success()` GitHub adds to a condition with
+ * no status function, which skips a job where the one it needs was skipped, as `STAND` is on a pull request, or failed.
  */
 export const STAND_IF = `\${{ !cancelled() && needs.${STAND}.outputs.stands != 'true' }}`;
+
+/** The condition `REACHED` runs under: the others', or a run that stands and names it. */
+export const REACHED_IF = `\${{ !cancelled() && (needs.${STAND}.outputs.stands != 'true' || needs.${STAND}.outputs.runs == '${REACHED}') }}`;
 
 /** A matrix job's axis whose value is its leg, given to the due step as env `LEG`: its key is `<job> <leg>`. */
 export const DUE_LEG_AXIS: Readonly<Record<string, string>> = { test: 'workspace', contracts: 'leg' };
@@ -146,6 +160,7 @@ export type Workflow = {
     string,
     {
       branches?: string[];
+      workflows?: string[];
       types?: string[];
       paths?: string[];
       'paths-ignore'?: string[];

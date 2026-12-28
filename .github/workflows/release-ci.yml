@@ -1,0 +1,53 @@
+# The release branch's ci, dispatched once main's own has ended (tools/release/README.md). The release branch is main plus one commit that
+# writes the version, and its ci stands on main's run of the commit under it (tools/guards/stand.ts), which has no verdict yet when the
+# release workflow rebuilds the branch. So that workflow leaves the dispatch while main's run is open, and this one makes it at its end.
+# It only wakes the pass: tools/release/release.ts reads main, the release branch and their runs as they are, so a run with nothing to
+# dispatch does nothing. tools/guards/test/release-workflow.test.ts holds this file.
+name: release-ci
+
+# Any end of ci on main, green or red: a red one too leaves the release a head to judge, by every job. GitHub runs this event on the
+# default branch's last commit, whatever ran, and only from a file already there. The sibling trigger that would run a fork's code
+# against a writable token is named nowhere here.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A workflow of its own, not a trigger of release.yml, whose tag, archive and upload jobs would run again on every end of ci.
+jobs:
+  dispatch:
+    # A push's run alone: a fork's pull request can come from a branch it named main, and a dispatch on main is a person's own.
+    if: github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # actions: write dispatches ci.yml and release-label.yml on the release head; pull-requests: read finds the release pull request.
+      actions: write
+      contents: read
+      pull-requests: read
+    # Never cancelled: a run waiting behind another is the newer one, and reads what is there then.
+    concurrency:
+      group: release-ci
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          # The whole history, so the release head's parent is found; the older commits' files are left out, which nothing here reads.
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        timeout-minutes: 3
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - name: Dispatch what the release head lacks
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node tools/release/release.ts dispatch

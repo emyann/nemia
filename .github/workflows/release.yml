@@ -21,7 +21,8 @@ permissions:
 # Every job and every step that reaches the network (an action, gh, git's push and fetch, which the release tool calls) carries a
 # timeout-minutes of its own, under its job's. labels, tag and pr share the job concurrency release and are never cancelled: two runs
 # never write the labels, the tag or the release branch at once, and a run waiting behind another is the newer one. The pr job
-# dispatches ci and release-label on the release head where the head has no such run pending or green: a run this token dispatches
+# dispatches ci and release-label on the release head where the head has no such run pending or green, but leaves ci to release-ci.yml
+# while main's own run of it is open, since the release's stands on that verdict: a run this token dispatches
 # starts with no person's approval, and reports on the head the check runs main's protection requires, matched by name. The
 # pull_request runs the token's push also creates wait for approval and are not needed. No job waits on the dispatched runs.
 jobs:

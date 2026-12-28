@@ -178,11 +178,15 @@ and forgetting to wire it in:
   cache and CI's filter are one list; where it runs none (`lint`, `e2e` and its bound, `e2e-look`, `e2e-stories`, each contracts leg) they are a table
   in `due.ts` held by its tests to `tools/contracts/legs.ts` and `.oxfmtrc.json`. It fails closed: the lockfile, `package.json`,
   `turbo.json`, `.gitignore`, `ci.yml` and `due.ts` itself, a path no job claims, a dispatch, a first push and a range git cannot
-  resolve run every job. Main's own push is path-aware too, over the merge's own changes, and is the last word on what it reached,
+  resolve run every job, but for a dispatch on `release` that stands, below. Main's own push is path-aware too, over the merge's own
+  changes, and is the last word on what it reached,
   unless it stands: where a merge has the tree of the head it merged, that head held main, and its own run ended green, the job `stand`
   (`tools/guards/stand.ts`) says so, one job-level `if:` skips every job of work, the gate takes them skipped for that answer alone, and the
-  run's summary names the commit and the run it stands on. gitleaks scans every push all the same, since it reads commits and not the tree;
-  each job writes one line to the run's summary page saying whether it ran and why, which is where the time saved is read.
+  run's summary names the commit and the run it stands on. gitleaks scans every push all the same, since it reads commits and not the tree.
+  A dispatch on the `release` branch, made once main's own run has ended (`release-ci.yml`), stands on that run where it was green and the
+  branch adds the version alone: `guards`, the one job the version reaches, runs, and the others are skipped. A dispatch on any other
+  branch, main included, runs every job. Each job writes one line to the run's summary page saying whether it ran and why, which is where
+  the time saved is read.
 
 The tests need no live harness, and nothing a clean `ubuntu-latest` lacks: the api's tests put a fake `claude` first on `PATH`
 (`apps/api/test/harness.ts`), the one docker-shaped test stubs `docker`, every `fetch` is loopback, and the live tests run only under

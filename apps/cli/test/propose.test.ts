@@ -94,6 +94,7 @@ const DISCOVERY = {
   groupVersion: 'nemia/v1',
   resources: [
     resource('hires', 'hire', 'Hire'),
+    resource('workflows', 'workflow', 'Workflow'),
     resource('cards', 'card', 'Card'),
     resource('proposals', 'proposal', 'Proposal'),
     resource('roles', 'role', 'Role'),
@@ -269,6 +270,28 @@ test('propose --objects: the objects given on the line, as JSON, are proposed as
     applyAt: 'run-end',
     title: 'Hire fresh',
   });
+});
+
+test('propose sends the edits a file gives in place of a spec, at the version it says; edits that do not read are refused, none sent', async () => {
+  const text = (edits: string) =>
+    `apiVersion: nemia/v1\nkind: Workflow\nmetadata:\n  name: build\n  resourceVersion: '4'\nedits:\n${edits}`;
+  const asked = ['propose', '-f', '-', '-n', 'f1', '--title', 'Plan twice'];
+  const { said, requests } = await sent(() =>
+    nemia(asked, { stdin: text('  - step: plan\n    old: Plan it.\n    new: Plan it twice.\n') }),
+  );
+  assert.equal(said.code, 0, said.err);
+  const post = requests.find((r) => r.method === 'POST');
+  assert.deepEqual((post?.body as { objects?: unknown } | undefined)?.objects, [
+    {
+      apiVersion: 'nemia/v1',
+      kind: 'Workflow',
+      metadata: { name: 'build', namespace: 'f1', resourceVersion: '4' },
+      edits: [{ step: 'plan', old: 'Plan it.', new: 'Plan it twice.' }],
+    },
+  ]);
+  const wrong = await sent(() => nemia(asked, { stdin: text('  - path: plan.md\n    old: Plan it.\n') }));
+  assert.equal(wrong.said.code, 2, wrong.said.err);
+  assert.equal(wrong.requests.filter((r) => r.method === 'POST').length, 0);
 });
 
 test('propose with no title is refused before any request; --why is no option', async () => {

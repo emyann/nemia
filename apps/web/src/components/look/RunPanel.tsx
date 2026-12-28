@@ -111,8 +111,8 @@ function WorksIn({ run }: { run: PanelRun }) {
 }
 
 /**
- * The panel's facts: the clock with its start, the cost against the step's budget, the tokens and what was read, the gates, and where
- * its steps work.
+ * The panel's facts: the time at work with its start, the cost against the step's budget, the tokens and what was read, the gates, and
+ * where its steps work.
  */
 export function Facts({
   run,
@@ -135,7 +135,7 @@ export function Facts({
   const step = now?.budget ? `step ${dollars(now.budget.spent)} of ${now.budget.capSaid}` : null;
   return (
     <span data-run-facts className={className}>
-      <Fact name="Clock" value={clock} under={started} />
+      <Fact name="Time" value={clock} under={started} />
       <Fact name="Cost" value={<span className="text-on-surface">{run.cost?.said ?? '—'}</span>} under={step} />
       <Fact name="Tokens" value={run.tokens?.said ?? '—'} under={run.read ? `${run.read.said} context` : null} />
       <Fact name="Gates" value={gates.value} under={gates.under} />

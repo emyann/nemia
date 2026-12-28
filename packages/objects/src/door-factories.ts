@@ -51,6 +51,7 @@ export {
   type MoveCards,
 } from './factory-move.ts';
 export { RepositoryAt, RepositoryCommits, RepositoryFiles, RepositoryLines, RepositoryMatches } from './repository.ts';
+export { DefinitionMatches } from './definition-matches.ts';
 export { FactoryHome, FactoryHomeFile } from './factory-home.ts';
 export { FactoryTemplateGroup } from './factory-template-api.ts';
 export {

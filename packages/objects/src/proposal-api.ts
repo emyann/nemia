@@ -80,7 +80,7 @@ export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
     error: proposalErrors,
   }).annotate(
     OpenApi.Description,
-    "Proposes a change of a factory's definitions or wiring, from any caller of the factory, who is read off the request's session token and never off the body. With ?dryRun=All every check runs and nothing is filed: the answer is the Proposal as it would be filed, or the same refusal. Answers the Proposal with a 201.",
+    "Proposes a change of a factory's definitions or wiring, from any caller of the factory, who is read off the request's session token and never off the body. An object carries its spec whole or, for a Workflow, an Agent or a Skill, edits in its place: exact replacements the server makes on the definition's text at the resourceVersion named, an old text absent or found twice refused with nothing filed. The proposal answered holds each object whole. With ?dryRun=All every check runs and nothing is filed: the answer is the Proposal as it would be filed, or the same refusal. Answers the Proposal with a 201.",
   ),
   HttpApiEndpoint.post('undo', '/api/namespaces/:namespace/proposals/:name/undo', {
     params: cardParams,

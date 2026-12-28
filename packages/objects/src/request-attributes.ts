@@ -96,6 +96,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'factories.export': at('get', 'factories', 'export', 'factory move'),
   'factories.exportLink': at('create', 'factories', 'export/link', 'factory move'),
   'factories.permissions': at('get', 'factories', 'permissions', 'factory permissions'),
+  'factories.search': at('get', 'factories', 'search', 'factory search'),
   'factories.home': at('get', 'factories', 'home', 'factory home'),
   'factories.import': at('create', 'factories', 'import', 'factory move'),
   'factories.adopt': at('create', 'factories', 'adopt', 'factory adopt'),

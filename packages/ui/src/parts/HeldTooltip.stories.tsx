@@ -165,7 +165,7 @@ const frames = async (count: number) => {
 
 /**
  * A mark out of view in a box that scrolls sideways, reached by the keyboard: the focus scrolls the box to it, and its tooltip, which
- * React Aria closes on any scroll around its trigger, is drawn once the mark stands still and stays open, as a runs table's Clock reached
+ * React Aria closes on any scroll around its trigger, is drawn once the mark stands still and stays open, as a runs table's Time reached
  * by its arrows at a phone's width does.
  */
 export const ScrolledToByTheFocus: StoryObj<{ short: string }> = {

@@ -37,7 +37,7 @@ import { RunDoor } from '../src/runs/runs.store.ts';
 import { rowsDue } from '../src/stats/try-rows.verb.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { everyTryOf, taskPhasesRead } from '../src/views/views.verb.ts';
-import { clockOf, gateWaitOf, timeline, timelineRows } from '../src/timeline/index.ts';
+import { atWork, checkWaitsOf, clockOf, gateWaitOf, timeline, timelineRows } from '../src/timeline/index.ts';
 import { readDay } from '../src/series/series.store.ts';
 import { typed } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -427,7 +427,7 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
       "the run's row is no step's and no try's",
     );
   });
-  s.test("the run's clock: its five parts add up to its wall, each pinned to the minutes the story let pass", async () => {
+  s.test("the run's clock: its six parts add up to its wall, each pinned to the minutes the story let pass", async () => {
     const run = runRecord(ROOT, id);
     const runSteps = stepsOf(run);
     const views = await stage.runWith(
@@ -437,8 +437,18 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
       }),
     );
     const clock = clockOf(run, views, runSteps, [], Date.now());
-    assert.deepEqual(clock, { wallMs: 75 * MIN, sessionsMs: 34 * MIN, checksMs: 7 * MIN, personMs: 22 * MIN, slotMs: 12 * MIN, restMs: 0 });
-    assert.equal(clock.sessionsMs + clock.checksMs + clock.personMs + clock.slotMs + clock.restMs, clock.wallMs);
+    assert.deepEqual(clock, {
+      wallMs: 75 * MIN,
+      sessionsMs: 34 * MIN,
+      checksMs: 7 * MIN,
+      personMs: 22 * MIN,
+      slotMs: 12 * MIN,
+      runsMs: 0,
+      restMs: 0,
+    });
+    assert.equal(clock.sessionsMs + clock.checksMs + clock.personMs + clock.slotMs + clock.runsMs + clock.restMs, clock.wallMs);
+    const worked = atWork(run, views, checkWaitsOf(run, views, runSteps, []).checks);
+    assert.equal(worked.ms, clock.sessionsMs + clock.checksMs, "the list's number is its breakdown's first two rows");
     const tl = timeline(run, views, runSteps);
     const planStep = runSteps.find((x) => x.name === 'plan')!;
     assert.equal(gateWaitOf(run, tl, planStep, tl.steps.plan[1]), 9 * MIN, "K17: the timeline's gate wait from the answer's end");
@@ -578,7 +588,7 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
       Effect.gen(function* () {
         const e = yield* EngineService;
         const { views } = yield* taskPhasesRead(run);
-        return yield* rowsDue(e, run, { views, over: true, gatesTimedNow: false });
+        return yield* rowsDue(e, run, { views, steps: stepsOf(run), over: true, gatesTimedNow: false });
       }),
     );
     assert.equal(due, undefined, 'every try the views settled has its row, so the pass has no row to hand its settle, and does not act');
@@ -682,7 +692,7 @@ describe('A run measured as its record says: a lone gate approved, a run called 
       Effect.gen(function* () {
         const e = yield* EngineService;
         const { views } = yield* taskPhasesRead(run);
-        return yield* rowsDue(e, run, { views, over: true, gatesTimedNow: false });
+        return yield* rowsDue(e, run, { views, steps: stepsOf(run), over: true, gatesTimedNow: false });
       }),
     );
   const handed = (run: ReturnType<typeof runRecord>, rows: NonNullable<Awaited<ReturnType<typeof overPass>>>) =>

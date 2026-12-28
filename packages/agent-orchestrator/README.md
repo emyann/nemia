@@ -259,7 +259,7 @@ the engine's job. This one follows what only this package knows.
 
 `wf stats` reads every run in the store, of every factory and repository, and adds up how the work
 flows: the runs finished and merged, the rounds a loop took to be accepted, the share of merged runs
-that merged on their first try, the cost and wall time of a merged run, and per step its tries, their
+that merged on their first try, the cost and time of a merged run, and per step its tries, their
 time and cost, its checks' verdicts, its waits at a gate, the calls its harness refused it, the
 skills its sessions loaded, each rule its skills declare, kept or broken, and each count its workflow
 declares over its closeouts (`tally:`). It prints tiles — the range against the same number of days just before it — a
@@ -4434,6 +4434,18 @@ before it writes any object, so a decline, which only a waiting or approved prop
 objects written; a write refused midway leaves it failed, and a pass fails a claim whose process ended, saying what to read. The phase is
 moved by one function, `proposalMove` (`src/proposal/machine.ts`), which the Proposal door asks before each write; no program writes
 a phase. The tick's proposals pass acts on each approved proposal every pass and settles each claim (`src/apply/pass.verb.ts`). Undo is proposing the objects as they stood before (`status.before`).
+
+**A few lines are proposed as edits.** An object of the body a proposal is made with may carry `edits` in place of its spec, for a
+Workflow, an Agent or a Skill: each an `old` text and its `new`, of a step (`step`), of another file of the definition (`file`) or, with
+neither, of its page. `objectsWhole` (`src/propose/edited.verb.ts`) makes the whole object of them before anything judges it, on the
+texts at the `resourceVersion` given, so the checks, the diff, the widening rule, the approval and the undo see an ordinary object, and
+the stored proposal never holds an edit. An `old` must stand in its text once (`textEdited`, `contracts/definition-edit.contract.ts`): one
+absent or repeated is refused naming the edit, and so is one that changes nothing the object reads (a comment of the frontmatter, a key no
+spec carries). What applies is the spec, so a file whose spec changed is written from it, as for any proposal. **`nemia factory
+search`** (`definitionsSearched`, `src/propose/search.verb.ts`) finds the lines to edit: those of the factory's own workflows, agents and
+skills, what a proposal can change and no more, each by its object, its step or file, its line and the version an edit carries, never by a
+path of the tree. Its patterns are JavaScript's regular expressions, where `nemia repo search` reads git's extended ones, and one that
+takes too long to match is refused.
 
 <!-- diagram:proposal:begin — generated, from the repository's root: node -e "import('./packages/agent-orchestrator/src/proposal/machine.ts').then((m) => console.log(m.proposalDiagram()))" -->
 ```mermaid

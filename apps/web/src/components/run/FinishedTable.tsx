@@ -131,7 +131,7 @@ export function FinishedTable({ page, trail }: { page: FinishedPage; trail: read
               </Column>
               <Column id="clock" align="end" className={cn(HEAD, 'w-[160px]')}>
                 <Label size="small" component="span">
-                  Clock
+                  Time
                 </Label>
               </Column>
               <Column id="cost" align="end" className={cn(HEAD, 'w-[96px]')}>

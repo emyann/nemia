@@ -60,10 +60,15 @@ const CardName = foreignId('CardName');
  * `tasks`, a step with several named checks (`checks:`): each check's task by its name, every check of the step's plan listed from the
  * pass that files the first, a check not filed yet among them (`checkTaskId`); `taskId` is then the first check's. Absent on a step with
  * one check named `check` — `check: <line>` — whose record keeps the shape it always had.
+ *
+ * `laidAt`, on a wait node, when its checks were first laid: its wait on its conditions counts from then, and a recheck's from
+ * its own date (`EarlierTry.recheckedAt`). Absent on any other step,
+ * and on a record written before the field.
  */
 const CheckTask = Schema.Struct({
   taskId: TaskId.OnRead,
   tip: Schema.optional(Schema.String),
+  laidAt: Schema.optional(Schema.String),
   tasks: Schema.optional(Schema.Record(Schema.String, TaskId.OnRead)),
 });
 
@@ -85,6 +90,7 @@ export const Try = Schema.Struct({
   model: Schema.optional(Schema.String),
   paused: Schema.optional(Schema.Literal(true)),
   retried: Schema.optional(Schema.Literal(true)),
+  recheckedAt: Schema.optional(Schema.String),
   budget: Schema.optional(Schema.Number),
   sentBack: Schema.optional(
     Schema.Struct({ actor: Schema.optional(Actor), message: Schema.optional(Schema.String), head: Schema.optional(Schema.String) }),

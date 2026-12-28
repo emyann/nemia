@@ -250,7 +250,7 @@ export async function openFromBar(bar: Locator) {
 }
 
 /**
- * The Clock cell's button of `row` — or the Cost cell's, by `cell` — reached by the table's own arrow keys from the row: the keyboard
+ * The Time cell's button of `row` — or the Cost cell's, by `cell` — reached by the table's own arrow keys from the row: the keyboard
  * alone, which is what makes the focus a visible one and so opens the preview — React Aria opens a tooltip on focus only where the focus
  * came from the keyboard. It waits for no rest: a key reaches what holds the focus wherever it stands. `where` names the table the row
  * is in, for the refusal.

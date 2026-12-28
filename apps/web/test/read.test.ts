@@ -164,7 +164,7 @@ test('every run is the plain RunList whole, a label selector going with it, each
 
 test("the frame is the RunList of the runs not finished, split by each run's state, with the list's counts and asOf", async () => {
   const asked: string[] = [];
-  const clock = { wallMs: 5, sessionsMs: 1, checksMs: 1, personMs: 1, slotMs: 1, restMs: 1 };
+  const clock = { wallMs: 6, sessionsMs: 1, checksMs: 1, personMs: 1, slotMs: 1, runsMs: 1, restMs: 1 };
   const stepCosts = [
     { step: 'plan', cost: { usd: 1.5, measured: 1, unmeasured: 0, said: '$1.50' } },
     { step: 'land', cost: null },

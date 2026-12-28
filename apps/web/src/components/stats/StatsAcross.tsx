@@ -74,7 +74,7 @@ function FactoryRow({ row, range }: { row: Row; range: StatsRange }) {
         before={cents(before?.costPerRun ?? null)}
       />
       <RowFigure
-        label="Run time"
+        label="Time per run"
         value={now.timePerRun === null ? '—' : durationWords(now.timePerRun, 'minute')}
         now={now.timePerRun}
         before={before?.timePerRun ?? null}
@@ -180,6 +180,7 @@ export function StatsAcross({ range: asked }: { range: StatsRange }) {
                   label={card.label}
                   figure={card.figure}
                   line={card.line}
+                  breakdown={card.breakdown}
                   before={data.days.filter((day) => day.day < span.from).map(card.day)}
                   now={data.days.filter((day) => day.day >= span.from).map(card.day)}
                 />

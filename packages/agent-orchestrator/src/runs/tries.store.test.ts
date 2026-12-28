@@ -123,7 +123,6 @@ describe('a settle writes the figures a pass read, and the forgetting of the run
       day: '2026-09-01',
       unreadable: false,
       costUsd: 1.5,
-      wallMs: 9,
       merged: true,
       doc: '{"frozen":{"workflowDir":"/repo/workflows/dev","items":[]},"run":null}',
     };

@@ -69,7 +69,7 @@ const firstGatesOfSpec = spec<(steps: readonly ListedStep[] | undefined) => read
 /** `firstGatesOf`'s type, which src/lib/firstCard.ts takes: no workflow's name, only its steps as the factory lists them. */
 export type FirstGatesOf = Implementation<typeof firstGatesOfSpec>;
 
-/** What the stats say of the merged runs of a workflow: how many merged, and the mean cost and wall time of one, null where unmeasured. */
+/** What the stats say of the merged runs of a workflow: how many merged, and the mean cost and time at work of one, null unmeasured. */
 export type MergedMeasure = {
   readonly merged: number | null;
   readonly costPerMerged: number | null;

@@ -5,8 +5,8 @@ import { Refused } from '../checks.ts';
 import { WEB } from '../world.ts';
 
 /**
- * The run page's parts, each by the name of its chunk and the file it is written in, from the board's `src`: the chunks Home's first load must not name. Each file
- * is checked to be there, so a part renamed or moved is said here rather than left unwatched.
+ * The run page's parts, each by the name of its chunk and the file it is written in, from the board's `src`: the chunks Home's first
+ * load must not name. Each file is checked to be there, so a part renamed or moved is said here rather than left unwatched.
  */
 const RUN_PAGE_PARTS = {
   StepPart: 'components/step/part/StepPart.tsx',

@@ -18,6 +18,7 @@ import { checkTasksOf, tryOf, type Run } from '../record/record.ts';
 import { medianOf, p90Of } from '../costs/index.ts';
 import type { TryMemory } from '../out-of-memory/index.ts';
 import { memoryOf, type MemorySummary, type TryMemoryFact } from './memory.ts';
+import { workedMs, type RunClock } from '../timeline/index.ts';
 import { sessionsOf, type SessionAttemptRow, type StatsSession } from './session-attempts.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { conditionOf, hasChecks, routesTo, type StepSpec } from '../step/step.ts';
@@ -245,7 +246,8 @@ const checkFactsOf = (r: RunRead, t: TimelineTry, waits: readonly ConditionWait[
  * `loop:` step whose loop ended accepted, how many rounds it ran. `merged` says whether every result branch of the run is on its base, as
  * the tick's last reading of where the branches stand says (`standing.json`): null for a run with no result branch, or where that reading
  * does not say. `costUsd` is every
- * session's cost, null unless each was measured; `wallMs` its first filing to its last end. A run counts under every step and agent it has.
+ * session's cost, null unless each was measured; `clock` where its wall time went, read where its work stopped (`clockAtEndOf`), null
+ * where nobody measured it. A run counts under every step and agent it has.
  */
 export type RunFact = RunKeys & {
   day: string;
@@ -254,7 +256,7 @@ export type RunFact = RunKeys & {
   rounds: number[];
   merged: boolean | null;
   costUsd: number | null;
-  wallMs: number | null;
+  clock: RunClock | null;
 };
 
 /**
@@ -296,6 +298,7 @@ export type RunRead = {
   endedOf: (taskId: string) => string | null;
   memoryOf: (taskId: string) => TryMemory;
   merged: boolean | null;
+  clock: RunClock | null;
 };
 
 /**
@@ -510,7 +513,7 @@ function runFactOf(r: RunRead) {
       rounds: roundsOf(r),
       merged: r.merged,
       costUsd: runCostOf(r),
-      wallMs: r.timeline.run.wallMs,
+      clock: r.clock,
     },
   ];
 }
@@ -525,7 +528,8 @@ export const factsOf = (r: RunRead) => ({ tries: tryFactsOf(r), runs: runFactOf(
  * The headline numbers of a set of facts. `runs` counts the runs finished and `merged` those that merged, null where no run recorded
  * whether it merged. `rounds` is the mean rounds
  * to acceptance, `costPerMerged` and `timePerMerged` the mean cost and
- * wall time of a merged run, over those measured. `tries` counts the tries, `refused` the checks that refused, and `gateWaitMs` is the mean
+ * time at work (`workedMs`) of a merged run, over those measured; `clock` the mean of each part of the runs' clocks (`meanClock`), whose
+ * sessions and checks are `timePerRun`. `tries` counts the tries, `refused` the checks that refused, and `gateWaitMs` is the mean
  * wait at a gate. `deniedPerTry` is the mean count of calls refused per try, over the tries whose harness records them, and `skillsPerTry`
  * the mean count of skills loaded per try, over the tries whose sessions' ends say. Each mean over nothing is null.
  */
@@ -543,6 +547,7 @@ type Headline = {
   spentUsd: number | null;
   costPerRun: number | null;
   timePerRun: number | null;
+  clock: RunClock | null;
 };
 
 /**
@@ -633,18 +638,38 @@ export const mean = (values: ReadonlyArray<number | null>) => {
   return known.length ? known.reduce((n, v) => n + v, 0) / known.length : null;
 };
 
+/** The mean of each part of the clocks known, in whole ms, and their sum as the wall time; null where none is known. */
+const meanClock = (runs: readonly RunFact[]) => {
+  const clocks = runs.flatMap((r) => (r.clock === null ? [] : [r.clock]));
+  if (!clocks.length) return null;
+  const part = (key: Exclude<keyof RunClock, 'wallMs'>) => Math.round(clocks.reduce((n, c) => n + c[key], 0) / clocks.length);
+  const parts = {
+    sessionsMs: part('sessionsMs'),
+    checksMs: part('checksMs'),
+    personMs: part('personMs'),
+    slotMs: part('slotMs'),
+    runsMs: part('runsMs'),
+    restMs: part('restMs'),
+  };
+  return { wallMs: Object.values(parts).reduce((n, ms) => n + ms, 0), ...parts } satisfies RunClock;
+};
+
+/** The mean time at work off a mean clock, null with none. */
+const meanWorked = (clock: RunClock | null) => (clock === null ? null : workedMs(clock));
+
 /**
  * The headline numbers of a set of facts (`Headline`).
  * @param f The facts of the tries and of the runs.
  */
 export function headlineOf(f: Pick<Facts, 'tries' | 'runs'>) {
   const merged = f.runs.filter((r) => r.merged === true);
+  const clock = meanClock(f.runs);
   return {
     runs: f.runs.length,
     merged: f.runs.some((r) => r.merged !== null) ? merged.length : null,
     rounds: mean(f.runs.flatMap((r) => r.rounds)),
     costPerMerged: mean(merged.map((r) => r.costUsd)),
-    timePerMerged: mean(merged.map((r) => r.wallMs)),
+    timePerMerged: meanWorked(meanClock(merged)),
     tries: f.tries.length,
     refused: f.tries.filter((t) => t.check === 'refused').length,
     gateWaitMs: mean(f.tries.map((t) => t.gateWaitMs)),
@@ -652,7 +677,8 @@ export function headlineOf(f: Pick<Facts, 'tries' | 'runs'>) {
     skillsPerTry: mean(f.tries.map((t) => t.skills?.length ?? null)),
     spentUsd: knownSum(f.tries.map((t) => t.costUsd)),
     costPerRun: mean(f.runs.map((r) => r.costUsd)),
-    timePerRun: mean(f.runs.map((r) => r.wallMs)),
+    timePerRun: meanWorked(clock),
+    clock,
   };
 }
 

@@ -117,7 +117,7 @@ describe("runClock and clockCounts: a card's and a row's clock, and what its hov
     const row = (run: Parameters<typeof runClock>[0], finished: boolean) => runClock(run, later, finished, 'row');
 
     const done = { ...base, atWork: { ms: (2 * 60 + 10) * 60_000, since: null, endedAt: '2026-09-20T15:00:00.000Z' } };
-    assert.equal(row(done, true).words, '2h 10m', 'the figure alone: the column is headed Clock, and the preview says the rest');
+    assert.equal(row(done, true).words, '2h 10m', 'the figure alone: the column is headed Time, and the preview says the rest');
     assert.equal(runClock(done, later, true).words, 'took 2h 10m', 'and a card still says its sentence');
     assert.equal(row(done, true).title, runClock(done, later, true).title, 'the times in full are the same wherever the clock is drawn');
 

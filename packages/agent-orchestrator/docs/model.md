@@ -204,6 +204,7 @@ erDiagram
     string model "optional"
     enum paused "optional"
     enum retried "optional"
+    string recheckedAt "optional"
     number budget "optional"
     object sentBack "optional"
   }

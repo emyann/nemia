@@ -786,6 +786,20 @@ nemia factory resolve <name> <conflict> --ours|--theirs|--file <path>
   a choice; the daemon merges once each has one and each proposal applied
 ```
 
+## nemia factory search
+
+The lines of a factory's own workflows, agents and skills that match \<pattern\>, each by its object, its step or file and its line, as an edit of nemia propose names them.
+
+Flags: `--fixed`, `--ignore-case`, `--kind`, `--limit`, `--continue`
+
+```text wrap
+nemia factory search <factory> <pattern> [--fixed] [--ignore-case] [--kind <kind>] [--limit <n>] [--continue <token>]
+  the lines of a factory's own workflows, agents and skills that match <pattern>,
+  each by its object, its step or file and its line, as an edit of nemia propose
+  names them; the pattern is JavaScript's regular expression, or with --fixed the
+  text itself; --ignore-case: any case; --kind Workflow|Agent|Skill: that kind alone
+```
+
 ## nemia factory server sign-in
 
 Where the sign-in of a factory's MCP server stands, as YAML.
@@ -1358,7 +1372,9 @@ nemia propose --undo <proposal> [-n <factory>] [--title <line>] [--body <text>]
 
 Propose a change of a factory's definitions — workflows, agents, skills, hires, MCP servers, the factory — for the person (or an agent
 whose roles let it) to approve. The file is read as nemia apply -f reads it; each object is sent at the resourceVersion served
-now where the file says none, and made where none is served. With --undo, propose the objects back as they stood before the proposal
+now where the file says none, and made where none is served. To change a few lines of a workflow, an agent or a skill, an object may
+carry edits in place of its spec: each names a step or a file (neither: the definition's page), the old text, which must stand there
+once, and the new; nemia factory search finds the lines. With --undo, propose the objects back as they stood before the proposal
 named applied, and the removal of each it made. Prints the proposal's name, its phase, whether it widens access, and the line that approves it.
 
   -f, --filename <file|->      the file to read, - for stdin
@@ -1369,6 +1385,11 @@ named applied, and the removal of each it made. Prints the proposal's name, its 
       --objects '<json>'       the objects themselves, as JSON or YAML on one line, for a session that writes no file
       --undo <proposal>        propose undoing a proposal that applied
       --dry-run                check the proposal as filing it would, and file nothing; not with --undo
+
+    kind: Workflow
+    metadata: { name: build }
+    edits:
+      - { step: review, old: 'skills: look', new: 'skills: look, shadcn' }
 ```
 
 ## nemia prune
@@ -1861,7 +1882,7 @@ Flags: `--view`, `--from`, `--to`, `--by`, `--tally`, `--agent`, `--step`, `--fa
 nemia stats [--view <view>] [--from <day>] [--to <day>] [--by <key>] [--tally <key>] [--agent|--step|--factory|--workflow|--repo <value>] [-l <key>=<value>] [--line|--json]
 
 The flow numbers of every run in the store, of every factory and repository: the runs finished and merged, the rounds
-a loop took to its approval, the share of merged runs that merged on their first try, the cost and wall time of a merged
+a loop took to its approval, the share of merged runs that merged on their first try, the cost and time of a merged
 run, and per step its tries, their time and cost, its checks' verdicts and its waits at a gate. It prints tiles, the
 range (--from, the first day with a fact by default, to --to, today by default) against the same number of days just before it, a row per UTC day, and a row per
 step and agent. --view asks for one view instead: headline, factories (every factory side by side, with the machine), or a tab of the Stats page (overview, steps, agents,

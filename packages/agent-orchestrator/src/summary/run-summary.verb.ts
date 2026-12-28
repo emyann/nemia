@@ -8,13 +8,14 @@ import { holdOf } from '../wait-point/wait-point.ts';
 import type { RunJoining } from 'objects';
 import type { Judgement } from './judgement.verb.ts';
 import { runGraph, type RunGraph } from './graph.ts';
-import { atWork, type AtWork, runTokens, type RunTokens } from '../timeline/index.ts';
+import { atWork, type AtWork, checkWaitsOf, runTokens, type RunTokens } from '../timeline/index.ts';
 import { isRepositoryRun, type PlaceKind, placeOf, prunedWords, type Run } from '../record/record.ts';
 import type { Labels } from '../labels/labels.ts';
 import { runLabelMap } from '../labels/labels.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
 import type { AnswerVia, RunPhase, RunReason, StepPhase, StepReason, WaitOn } from '../feed/index.ts';
 import type { CheckVerdict } from '../check/index.ts';
+import type { StepSpec } from '../step/step.ts';
 import { tryOf, type Views } from './reads.verb.ts';
 import {
   needsOf,
@@ -122,9 +123,9 @@ export type RunSummary = {
    */
   cost: Spent | null;
   /**
-   * How long the run has been at work (`atWork`): the time any session or check of it ran, two at once counted once, and a wait at a gate,
-   * a hold, a slot or another run counted for nothing — `since` while a task runs, from which the board counts on, and `endedAt` once none
-   * does. Null for a run not judged (`unreadable`).
+   * How long the run has been at work (`atWork`): the time any session or check of it ran, a check's wait on its condition
+   * included, two at once counted once, and a wait at a gate, a hold, a slot or another run counted for nothing — `since` while one
+   * runs, from which the board counts on, and `endedAt` once none does. Null for a run not judged (`unreadable`).
    */
   atWork: AtWork | null;
   /**
@@ -215,17 +216,19 @@ type JudgedFields = Pick<
   | 'toDecide'
 >;
 
-/** What `judgedFields` reads of a run's judgement (`judge`). */
-export type JudgedRun = Omit<JudgedFields, 'atWork' | 'tokens'>;
+/** What `judgedFields` reads of a run's judgement (`judge`), the steps that wait on a person among it. */
+export type JudgedRun = Omit<JudgedFields, 'atWork' | 'tokens'> & Pick<RunSummary, 'waitingOnYou'>;
 
 /**
  * A run's judged fields (`JudgedFields`): `judge`'s reading of the run as a door carries it (`runSaid`), and its time at work and tokens
- * off the views the judgement read (`atWork`, `runTokens`). The one assembly of them: the list's row and the run's object each call it.
- * @param run The run, read down to its steps.
+ * off the views the judgement read (`atWork`, with its checks' waits on their conditions, and `runTokens`). The one assembly of them:
+ * the list's row and the run's object each call it.
+ * @param run The run's record.
  * @param judged The judgement's reading of the run.
  * @param views The engine's views of the tasks the judgement read.
+ * @param steps The steps the run is judged by, whose checks say which wait on a condition.
  */
-export function judgedFields(run: Pick<Run, 'steps'>, judged: JudgedRun, views: Views) {
+export function judgedFields(run: Run, judged: JudgedRun, views: Views, steps: readonly StepSpec[]) {
   return {
     waiting: judged.waiting,
     joining: judged.joining,
@@ -234,7 +237,7 @@ export function judgedFields(run: Pick<Run, 'steps'>, judged: JudgedRun, views: 
     ...runSaid(judged),
     moving: judged.moving,
     cost: judged.cost,
-    atWork: atWork(run, views),
+    atWork: atWork(run, views, checkWaitsOf(run, views, steps, judged.waitingOnYou).checks),
     tokens: runTokens(run, views),
     toDecide: judged.toDecide,
   } satisfies JudgedFields as JudgedFields;
@@ -263,7 +266,7 @@ export function unjudgedFields() {
   } satisfies JudgedFields;
 }
 
-/** When the task of a run's step still at work started (`atWork` of that step alone); null while none of its tasks runs. */
+/** When the task of a run's step still at work started (`atWork` of that step's tasks alone); null while none of its tasks runs. */
 function stepSince(run: Run, name: string, views: Views) {
   const step = run.steps[name];
   return step ? atWork({ steps: { [name]: step } }, views).since : null;
@@ -291,7 +294,7 @@ export function summaryOf({ run, names, steps, views, judged }: Judgement, home:
     pruned: run.pruned ? { said: `${prunedWords(run.pruned)}; ${prunedKept(run.pruned)}` } : null,
     after: [...(run.after ?? [])],
     context: [...(run.context ?? [])],
-    ...judgedFields(run, judged, views),
+    ...judgedFields(run, judged, views, steps),
     holdUntil: judged.holding ? [...(holdOf(run)?.until ?? [])] : [],
     steps: names.map((name) => ({
       name,

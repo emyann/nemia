@@ -659,13 +659,13 @@ export const RunStatus = Schema.Struct({
   }),
   atWork: Schema.NullOr(
     Schema.Struct({
-      ms: Schema.Finite.annotate({ description: 'The milliseconds its sessions and checks have been at work.' }),
+      ms: Schema.Finite.annotate({ description: "The ms its sessions and checks were at work, a check's wait on its condition included." }),
       since: NullString.annotate({ description: 'Since when one is at work now; null where none is.' }),
       endedAt: NullString.annotate({ description: 'When the last one ended; null where none has.' }),
     }),
   ).annotate({
     description:
-      'The time the run has spent at work, its sessions and checks together: milliseconds, since when one is at work now, and when the last ended; null while nothing of it ran.',
+      "The time the run has spent at work, its sessions and checks together, the checks' waits on their conditions included: milliseconds, since when one is at work now, and when the last ended; null while nothing of it ran.",
   }),
   tokens: Schema.NullOr(
     Schema.Struct({

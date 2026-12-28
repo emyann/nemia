@@ -525,7 +525,7 @@ const waitedBreaks = (text: string) => {
     ...(/data-waited[\s\S]*?\{\s*waited\s*\}/.test(code) && /\bwaited\s*=\s*presentWait\(/.test(code)
       ? []
       : ['the [data-waited] figure is not presentWait: it says how long the run has waited this time']),
-    ...(/\bpersonMs\b/.test(code) ? ['it names personMs: the sum of every wait is the Clock tile’s row, never the card’s figure'] : []),
+    ...(/\bpersonMs\b/.test(code) ? ['it names personMs: the sum of every wait is the Took tile’s row, never the card’s figure'] : []),
   ] satisfies string[];
 };
 

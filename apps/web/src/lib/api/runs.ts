@@ -49,7 +49,7 @@ export const runsSelectedQuery = (selector: string) =>
 
 /**
  * A run in the frame, as a list asked by state carries it: its wall time to the list's `asOf` (`wallMs`), when its work stopped, null
- * while it has not, and where that wall time went (`clock`), null where the api could not read it — what its Clock cell breaks down.
+ * while it has not, and where that wall time went (`clock`), null where the api could not read it — what its Time cell breaks down.
  */
 export type ListedRun = RunView & { wallMs: number; finishedAt: string | null; clock: RunClock | null };
 

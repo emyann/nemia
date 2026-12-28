@@ -11,6 +11,7 @@ import type { EarlierTry } from '../retry/index.ts';
 import type { StepSpec } from '../step/step.ts';
 import { taskSpend } from '../status/status.ts';
 import { timeline, type TaskClock } from '../timeline/timeline.ts';
+import type { RunClock } from '../timeline/clock.ts';
 import { filedViews } from '../../test/filed.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import {
@@ -223,6 +224,7 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
       return output && { outcome: 'done' as const, summary: '', artifacts: [], output };
     },
     merged: null as boolean | null,
+    clock: null as RunClock | null,
     closeoutOf: (name: string) =>
       steps.find((s) => s.name === name)?.loop ? { outcome: 'done' as const, summary: '', artifacts: [], output: { again } } : undefined,
   };
@@ -905,6 +907,35 @@ describe('`headlineOf`: the headline numbers of a set of facts, each mean over w
       check: () => {
         for (const big of [1, 1000])
           assert.equal(headline(twoRounds('measured'), partly(big)).costPerMerged, 6, `unmeasured run at ${big}`);
+      },
+    },
+    {
+      name: 'the time of a run is the mean of its sessions and checks, not of its wall time, and the clock the mean of each part',
+      check: () => {
+        const parts = { sessionsMs: 10 * MIN, checksMs: 5 * MIN, personMs: 60 * MIN, slotMs: 0, runsMs: 20 * MIN, restMs: 5 * MIN };
+        const first = { ...twoRounds('t1'), clock: { wallMs: 100 * MIN, ...parts } };
+        const second = {
+          ...twoRounds('t2', TEAM, false),
+          clock: { wallMs: 40 * MIN, ...parts, sessionsMs: 30 * MIN, personMs: 0, runsMs: 0 },
+        };
+        const { clock, timePerRun, timePerMerged } = headline(first, second, twoRounds('unread'));
+        assert.deepEqual([timePerRun, timePerMerged], [25 * MIN, 15 * MIN]);
+        assert.deepEqual(clock, {
+          wallMs: 70 * MIN,
+          sessionsMs: 20 * MIN,
+          checksMs: 5 * MIN,
+          personMs: 30 * MIN,
+          slotMs: 0,
+          runsMs: 10 * MIN,
+          restMs: 5 * MIN,
+        });
+      },
+    },
+    {
+      name: 'no run read its clock: no time and no clock, null, never 0',
+      check: () => {
+        const { clock, timePerRun, timePerMerged } = headline(twoRounds('u1'));
+        assert.deepEqual([clock, timePerRun, timePerMerged], [null, null, null]);
       },
     },
     {

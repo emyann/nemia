@@ -59,6 +59,7 @@ const EarlierTrySchema = Kept({
   budget: Schema.optional(Schema.Finite),
   paused: Schema.optional(Schema.Literal(true)),
   retried: Schema.optional(Schema.Literal(true)),
+  recheckedAt: Schema.optional(Schema.String),
   sentBack: Schema.optional(
     Kept({ actor: Schema.optional(Actor), message: Schema.optional(Schema.String), head: Schema.optional(Schema.String) }),
   ),

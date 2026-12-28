@@ -3,15 +3,12 @@
  * default first, on no repository, and one (`factoryObject`) — and a factory's sub-resources over the package's entries the
  * command line runs, each entry called by its `input` through `inRequest`: its rules and its instruction (`nemia factory words`),
  * read, and written or cleared one part at a time; its command
- * lines (`factoryCommandsOf`), built off the command table; its cost line per workflow, set and taken back (`nemia factory
- * cost-line`), its revisions policy (`nemia edit factories/<factory>`), a workflow attached and detached (`nemia edit
- * factories/<factory>`, `detach`) and
- * a harness setting set and taken off (`nemia edit factories/<factory>`), each answered with the factory as it then reads and
- * what the write did
- * (`written`: the file, and what it replaced); its places trusted
- * again where the store runs (`nemia factory trust`), answered with what was asked of each; and the factory removed (`nemia
- * delete factories/<name>`),
- * answered with what was removed.
+ * lines (`factoryCommandsOf`), built off the command table; the lines of its definitions that match (`definitionsSearched`); its cost
+ * line per workflow, set and taken back (`nemia factory cost-line`), its revisions policy (`nemia edit factories/<factory>`), a workflow
+ * attached and detached (`nemia edit factories/<factory>`, `detach`) and a harness setting set and taken off (`nemia edit
+ * factories/<factory>`), each answered with the factory as it then reads and what the write did (`written`: the file, and what it
+ * replaced); its places trusted again where the store runs (`nemia factory trust`), answered with what was asked of each; and the factory
+ * removed (`nemia delete factories/<name>`), answered with what was removed.
  *
  * And the writes that name a template or a folder, each answered with what its entry answers: a factory filed (`nemia factory add`), a
  * volume mounted and taken off (`nemia apply -f volume.yaml -n <factory>`, `rm`), a factory made from a template (`nemia
@@ -31,6 +28,7 @@ import { HttpEffect, type HttpServerRequest, HttpServerResponse } from 'effect/h
 import {
   accessSet,
   cloneTarget,
+  definitionsSearched,
   factoryTable,
   factoryCommandsAll,
   factoryCommandsOf,
@@ -382,6 +380,12 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
       answered((s) => {
         factoryNamed(`GET /api/factories/${name}/permissions`, name, 'params.name');
         return permissionsRead(s, name);
+      }),
+    )
+    .handle('search', ({ params: { name }, query }) =>
+      answered((s) => {
+        factoryNamed(`GET /api/factories/${name}/search`, name, 'params.name');
+        return s.inRequest(definitionsSearched({ home: s.home }, name, query));
       }),
     )
     .handle('create', ({ payload, query }) => created(payload, query.dryRun))

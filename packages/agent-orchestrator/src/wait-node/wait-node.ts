@@ -39,14 +39,15 @@ export const waitCheck = (run: Run, step: StepSpec, n: number) => {
  * workspace otherwise, and its checks laid for the try it is on.
  * @param run The run.
  * @param step The wait node.
+ * @param laidAt When its checks are laid, as the record keeps it.
  */
-export const waitRecord = (run: Run, step: StepSpec) => {
+export const waitRecord = (run: Run, step: StepSpec, laidAt: string) => {
   const parent = run.steps[step.after[0] ?? ''];
   return {
     ...run.steps[step.name],
     taskId: null,
     workspace: parent?.workspace ?? run.workspace,
     ...(parent?.branch === undefined ? {} : { branch: parent.branch }),
-    check: waitCheck(run, step, (run.steps[step.name]?.tries?.length ?? 0) + 1),
+    check: { ...waitCheck(run, step, (run.steps[step.name]?.tries?.length ?? 0) + 1), laidAt },
   } satisfies StepRecord;
 };

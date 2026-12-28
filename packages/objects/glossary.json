@@ -534,6 +534,11 @@
       "type": "Proposal"
     },
     {
+      "term": "Definition edit",
+      "meaning": "one exact replacement in a workflow's, an agent's or a skill's text, which a proposal being made may carry in place of the object's spec: the step or file, the old words, which stand there once, and the new; the server makes the whole object of them, and the proposal stored holds no edit (`DefinitionEdit`, `packages/objects/src/proposal.ts`).",
+      "type": "DefinitionEdit"
+    },
+    {
       "term": "Role",
       "meaning": "rules granted within one factory's namespace, Kubernetes' Role; rules only add, none denies; written by the person alone (`Role`, `packages/objects/src/role.ts`).",
       "type": "Role",

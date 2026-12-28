@@ -1,8 +1,9 @@
+import { Button, type ButtonProps } from 'react-aria-components';
 import { Body, TooltipTrigger } from 'ui/ds';
 import { HeldTooltip } from 'ui/parts';
 import type { Breakdown } from '@/lib/breakdown';
 import type { ReactNode } from 'react';
-import { cn } from 'ui/ds/utils';
+import { cn, focusRing } from 'ui/ds/utils';
 
 /**
  * A breakdown's rows as a list of terms, then its closing note under a rule. Drawn on its own where something already holds the
@@ -36,8 +37,8 @@ export function BreakdownRows({ breakdown }: { breakdown: Breakdown }) {
  * is drawn from carries the rows.
  *
  * `children` is the trigger, and must take the focus, since the keyboard opens a tooltip by focusing it: a link, a button, or anything
- * inside the kit's `Focusable`. The look's stat tile hangs its sticker here, and the runs tables' Clock cells their own button, so one
- * drawing serves both.
+ * inside the kit's `Focusable`. The look's stat tile hangs its sticker here, and every figure that opens its own (`BreakdownButton`), so
+ * one drawing serves them all.
  */
 export function BreakdownPreview({ breakdown, children }: { breakdown: Breakdown; children: ReactNode }) {
   return (
@@ -47,5 +48,17 @@ export function BreakdownPreview({ breakdown, children }: { breakdown: Breakdown
         <BreakdownRows breakdown={breakdown} />
       </HeldTooltip>
     </TooltipTrigger>
+  );
+}
+
+/**
+ * A figure that opens its breakdown: words drawn as a button, which presses nothing, so that the keyboard and a resting pointer both open
+ * the preview over them. It takes the kit's focus ring; `className` is the words' ink and type.
+ */
+export function BreakdownButton({ breakdown, className, ...button }: ButtonProps & { breakdown: Breakdown; className?: string }) {
+  return (
+    <BreakdownPreview breakdown={breakdown}>
+      <Button {...button} className={cn('cursor-default', focusRing(), className)} />
+    </BreakdownPreview>
   );
 }

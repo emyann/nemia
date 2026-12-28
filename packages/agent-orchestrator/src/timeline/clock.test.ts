@@ -235,6 +235,21 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in six parts that add up 
       runsMs: 0,
       restMs: 55 * MIN,
     });
+    const actor = { kind: 'user' as const, user: 'owner' };
+    const ci = {
+      step: 'ship',
+      name: 'ci',
+      try: 1,
+      status: 'True' as const,
+      message: 'ok',
+      at: at(11, 5),
+      transitionedAt: at(11, 5),
+      by: null,
+      actor,
+    };
+    const byHand = { ...shipped, steps: { ship: { ...shipped.steps.ship, conditions: { ci } } } };
+    const written = clockOf(byHand, filedViews(new Map([...views, ['sc', ran(at(11, 5), at(11, 5))]]), filed), SHIP, [], UNTIL);
+    assert.deepEqual([written.checksMs, written.personMs], [5 * MIN, 40 * MIN], "a condition a person wrote is the person's wait");
   });
   test('a run waited on the runs it was started after until the cap held it, else until its first filing, and waits still where neither came', () => {
     const views = filedViews(VIEWS, FILED);
@@ -326,14 +341,21 @@ describe("`clockReadingOf` on a wait node: its wait on its conditions is the che
     more?: Partial<RepositoryRun>;
     land?: Partial<RepositoryRun['steps'][string]>;
     waiting?: string[];
+    behind?: Record<string, string>;
   }) => {
     const turn = ran(at(10, 30), at(10, 30));
     const views = new Map<string, TaskClock>([
       ['w', ran(at(10), at(10, 20))],
       ['lt', { state: { ...turn.state, settled: of.turn ?? 'succeeded' } }],
       ...(of.merged ? [['lm', ran(of.merged, of.merged)] as const] : []),
+      ...Object.entries(of.behind ?? {}).map(([id, when]) => [id, ran(when, when)] as const),
     ]);
-    const filed = new Map([['w', at(10)], ['lt', at(10, 30)], ...(of.merged ? [['lm', of.merged] as const] : [])]);
+    const filed = new Map([
+      ['w', at(10)],
+      ['lt', at(10, 30)],
+      ...(of.merged ? [['lm', of.merged] as const] : []),
+      ...Object.entries(of.behind ?? {}),
+    ]);
     const landing = run({
       after: undefined,
       slotHeldAt: undefined,
@@ -380,6 +402,34 @@ describe("`clockReadingOf` on a wait node: its wait on its conditions is the che
       name: 'after a gate, it starts at the approval',
       of: { merged: at(10, 42), more: { approvals: [{ step: 'work', try: 1, at: at(10, 25) }] } },
       says: [17, 5, 18, 'restMs'],
+    },
+    {
+      name: 'after a hold, it starts when its checks were laid, and the hold is the rest',
+      of: { merged: at(10, 42), land: { check: { ...LAND.check, laidAt: at(10, 28) } } },
+      says: [14, 0, 26, 'restMs'],
+    },
+    {
+      name: "tried again by a person, each try waits from when it was laid, and the time from the refusal to the retry is the person's",
+      of: {
+        merged: at(10, 42),
+        behind: { l1: at(10, 24), m1: at(10, 25) },
+        land: {
+          check: { ...LAND.check, laidAt: at(10, 40) },
+          tries: [
+            { taskId: null, cause: 'recheck' as const, check: { taskId: 'l1', tasks: { turn: 'l1', merged: 'm1' }, laidAt: at(10, 21) } },
+          ],
+        },
+      },
+      says: [6, 15, 19, 'restMs'],
+    },
+    {
+      name: 'tried again on a record that dates no laying, the time nobody dated is the rest',
+      of: {
+        merged: at(10, 42),
+        behind: { l1: at(10, 24), m1: at(10, 25) },
+        land: { tries: [{ taskId: null, cause: 'recheck' as const, check: { taskId: 'l1', tasks: { turn: 'l1', merged: 'm1' } } }] },
+      },
+      says: [5, 0, 35, 'restMs'],
     },
   ];
   for (const row of rows) test(row.name, () => assert.deepEqual(said(row.of), row.says));

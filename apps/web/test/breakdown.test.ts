@@ -225,11 +225,11 @@ describe('clockBreakdown, costBreakdown, tokensBreakdown: each breakdown adds up
     const long = clockBreakdown(
       { wallMs: 90 * M, sessionsMs: 65 * M, checksMs: 0, personMs: 25 * M, slotMs: 0, runsMs: 0, restMs: 0 },
       '1h 05m',
-      'a mean over 91 runs',
+      'on average',
     );
     assert.deepEqual(
       [long.rows[0].said, long.foot],
-      ['1h 05m', 'Wall time 1h 30m, a mean over 91 runs.'],
+      ['1h 05m', 'Wall time 1h 30m, on average.'],
       'past an hour, a row and the foot say their minutes as every duration is said',
     );
     const cost = costBreakdown(run.cost!, run.stepCosts!);

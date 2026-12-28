@@ -260,7 +260,9 @@ const fileRecheck = Effect.fnUntraced(function* (f: Filing, r: Retry, out: Tried
   out.tried.push(r.step);
   f.notes.push(said);
   const next = keptChecks(f, step, nextTry(record, r), record.check, r.check, r.again);
-  run.steps[r.step] = isWaitNode(step) && !next.check ? { ...next, check: waitCheck(run, step, (next.tries?.length ?? 0) + 1) } : next;
+  run.steps[r.step] = isWaitNode(step)
+    ? { ...next, check: { ...(next.check ?? waitCheck(run, step, (next.tries?.length ?? 0) + 1)), laidAt: new Date().toISOString() } }
+    : next;
   out.rechecked.push(r.step);
   if (only) yield* fileOneCheck(f, r.step, only, beside);
 });
@@ -814,7 +816,7 @@ const fileWaits = Effect.fn('fileWaits')(function* (f: Filing, ready: readonly s
     const step = stepNamed(f, name);
     if (!isWaitNode(step)) continue;
     if (!(yield* f.mayFile)) break;
-    f.run.steps[name] = waitRecord(f.run, step);
+    f.run.steps[name] = waitRecord(f.run, step, new Date().toISOString());
     laid.push(name);
   }
   return laid;

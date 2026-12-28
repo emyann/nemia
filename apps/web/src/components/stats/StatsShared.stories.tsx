@@ -49,7 +49,7 @@ const saysTheTime = async (tip: Element) => {
     'Waiting on other runs40m',
     'Everything else3m',
   ]);
-  await expect(tip.querySelector('[data-breakdown-foot]')).toHaveTextContent('Wall time 6h 06m, a mean over 91 runs.');
+  await expect(tip.querySelector('[data-breakdown-foot]')).toHaveTextContent('Wall time 6h 06m, on average.');
 };
 
 /** Wide, the breakdown opened by the keyboard. */

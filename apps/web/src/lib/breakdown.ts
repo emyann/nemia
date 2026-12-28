@@ -59,7 +59,7 @@ export const CLOCK_REST = 'Everything else';
  * minute. The wall time is the foot and not the head: the rows are the wall's parts, and the figure above them is a part of it.
  * @param clock The run's clock: its wall time and each part of it, in ms.
  * @param head What the tile or the cell this hangs under shows, verbatim.
- * @param end How the foot ends after the wall time: since when it counts (`from Tue 13:32`), or over what (`a mean over 91 runs`).
+ * @param end How the foot ends after the wall time: since when it counts (`from Tue 13:32`), or that it is a mean (`on average`).
  */
 export function clockBreakdown(clock: RunClock, head: string, end: string) {
   const worked = minutesOf(clock.sessionsMs + clock.checksMs);

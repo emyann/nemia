@@ -70,7 +70,7 @@ export function cardsOf(data: CardsRead, range: StatsRange) {
       figure: time,
       line: changeLine(now.timePerRun, timeBefore, range) + (timeBefore === null ? '' : ` (${durationWords(timeBefore, 'minute')})`),
       day: ((day) => day.timePerRun) satisfies Figure,
-      breakdown: now.clock && clockBreakdown(now.clock, time, `a mean over ${now.runs} ${now.runs === 1 ? 'run' : 'runs'}`),
+      breakdown: now.clock && clockBreakdown(now.clock, time, 'on average'),
     },
     {
       id: 'waiting',

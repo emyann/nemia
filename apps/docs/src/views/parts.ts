@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** The catalog's document, from the repository's root, which `closeout-views.mdx` shows and draws. */
-export const CATALOG = 'packages/agent-orchestrator/docs/view-catalog.md';
+const CATALOG = 'packages/agent-orchestrator/docs/view-catalog.md';
 
 /**
  * The names of the parts, in the document's order: its second-level headings.

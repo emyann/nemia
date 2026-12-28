@@ -36,10 +36,8 @@ test('REFUSED: a part of the catalog with no example', () => {
 });
 
 test('REFUSED: a page that names no example, by the page and the name', () => {
-  assert.throws(
-    () => exampleFor('Chart', '/docs/closeout-views/'),
-    (error: Error) => error.message.includes('/docs/closeout-views/') && error.message.includes('"Chart"'),
-  );
+  const page = '/docs/closeout-views/';
+  assert.throws(() => exampleFor('Chart', page), { cause: { name: 'Chart', page } });
   assert.equal(exampleFor('Prose', '/docs/closeout-views/'), EXAMPLES.Prose);
 });
 

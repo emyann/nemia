@@ -75,7 +75,7 @@ test('what the plugin does to a rule: the page’s root is the drawing, a dark r
   ]);
   assert.ok(scoped(planted).includes('from { top: 0 }'));
   assert.equal(scoped(planted, BOARD), planted, 'a sheet of the site is passed through');
-  assert.throws(() => scoped('@media (prefers-color-scheme: light) { .a { color: red } }'), /scoped\.ts/);
+  assert.throws(() => scoped('@media (prefers-color-scheme: light) { .a { color: red } }'), { name: 'CssSyntaxError', line: 1 });
 });
 
 /** The site's classes a drawing stands under: a rule that names no other reaches what is in it. */

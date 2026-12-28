@@ -353,7 +353,7 @@ export const EXAMPLES = {
 } satisfies Record<ViewPart | 'closeout', Example> as Record<ViewPart | 'closeout', Example>;
 
 /** The name of an example. */
-export type ExampleName = keyof typeof EXAMPLES;
+type ExampleName = keyof typeof EXAMPLES;
 
 /**
  * The example `name`, for the page that draws it. Throws where there is none, naming the page, the name and the file to add it to.
@@ -364,17 +364,17 @@ export const exampleFor = (name: string, page: string) => {
   if (!Object.hasOwn(EXAMPLES, name))
     throw new Error(
       `${page} draws the view "${name}", which has no example: add one to EXAMPLES in apps/docs/src/views/examples.ts, or name one it has: ${Object.keys(EXAMPLES).join(', ')}`,
-      { cause: { name } },
+      { cause: { name, page } },
     );
   return EXAMPLES[name as ExampleName];
 };
 
 /** The step each example is a closeout of. */
-export const STEP = 'outline';
+const STEP = 'outline';
 
 /**
  * What an example is drawn from, as plain data: its closeout waits for an answer, and holds what Nemia makes of it.
  * @param example The example.
  */
-export const plainOf = ({ output, made }: Example) =>
-  ({ state: 'open', data: { ...made, run: 'guide-1', step: STEP, output } }) satisfies ViewPlain;
+export const plainOf = (example: Example) =>
+  ({ state: 'open', data: { ...example.made, run: 'guide-1', step: STEP, output: example.output } }) satisfies ViewPlain;

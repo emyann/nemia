@@ -17,7 +17,7 @@ function Body({ path }: { path: string }) {
   return (
     <QueryClientProvider client={client}>
       <div style={{ width: 640 }}>
-        <ViewedFile run={RUN.metadata.name} step={STEP.name} path={path} />
+        <ViewedFile run={RUN.metadata.name} at={{ of: 'step', step: STEP.name, path }} />
       </div>
     </QueryClientProvider>
   );

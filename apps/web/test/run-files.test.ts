@@ -5,6 +5,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { StepArtifact } from '../src/lib/api/tries.ts';
+import type { FileFacts } from '../src/lib/filesShown.ts';
 import { runFileRows } from '../src/lib/runFiles.ts';
 
 const served = (rel: string, size = 1) =>
@@ -18,7 +19,7 @@ const served = (rel: string, size = 1) =>
   }) satisfies StepArtifact;
 
 /** The rows as their depth, their name and their word. */
-const shape = (files: readonly StepArtifact[]) => runFileRows(files).map(({ depth, name, word }) => [depth, name, word]);
+const shape = (files: readonly FileFacts[]) => runFileRows(files).map(({ depth, name, word }) => [depth, name, word]);
 
 test('runFileRows: each file under the folders its path names, each folder once, where its first file came, with its count', () => {
   const rows: Array<[string, StepArtifact[], ReturnType<typeof shape>]> = [
@@ -48,6 +49,16 @@ test('runFileRows: each file under the folders its path names, each folder once,
     ['a path outside the step is one row at the top, by its path', [{ path: '/tmp/RESPONSE.md' }], [[0, '/tmp/RESPONSE.md', 'not served']]],
   ];
   for (const [why, files, want] of rows) assert.deepEqual(shape(files), want, why);
+});
+
+/** A picture listed with no size, as a gate lists it. */
+const sizeless = (rel: string, says?: string) => ({ ...served(rel), kind: 'image' as const, size: undefined, ...(says ? { says } : {}) });
+
+test('runFileRows: a file listed with no size says what is said of it, or nothing', () => {
+  assert.deepEqual(shape([sizeless('a.png'), sizeless('b.png', 'Removed')]), [
+    [0, 'a.png', null],
+    [0, 'b.png', 'Removed'],
+  ]);
 });
 
 test('runFileRows: a folder and a file of one name are two rows, and a file is known by its path', () => {

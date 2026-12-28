@@ -2,7 +2,9 @@ import fs from 'node:fs/promises';
 import { Layer, ManagedRuntime } from 'effect';
 import { type ErrorHandler, Hono } from 'hono';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
+import { except } from 'hono/combine';
 import { compress } from 'hono/compress';
+import { etag } from 'hono/etag';
 import { HTTPException } from 'hono/http-exception';
 import {
   feedHubLayer,
@@ -23,13 +25,13 @@ import { writeAudited } from './audit/index.ts';
 import { callerGate } from './caller/index.ts';
 import { QuotaAsker } from './gauges/index.ts';
 import { ApiConfig, type ApiEnv, ReadMemo, type Services } from './layer.ts';
-import { answeredWith, MOUNT, mount, noRoute, refusedAs } from './objects/index.ts';
+import { answeredWith, MOUNT, mount, noRoute, refusedAs, SmallPictures } from './objects/index.ts';
 import { InternalError } from 'objects';
 import { writeGuard } from './guard.ts';
 import { openapi, REFERENCE_BUNDLE, referenceOf } from './openapi/index.ts';
 import { mcpPort, type PortSkills, SKILLS_CACHE_HINT } from './mcp/index.ts';
 import { saidRequest } from './request/request.ts';
-import { Followings, Thumbnails } from './steps/index.ts';
+import { Followings } from './steps/index.ts';
 import { Forgotten } from './server/index.ts';
 import { Engine } from './store.ts';
 import { UpgradeStarts } from './upgrades/index.ts';
@@ -57,7 +59,7 @@ export const answerError: ErrorHandler = (err, c) => {
  * and the store's root and settings, read from `env` (`StoreRoot` and `StoreConfig`, `storeConfigLayer`: `WF_ROOT` and every `WF_`
  * setting), a quota asker with nothing asked yet
  * (`QuotaAsker`), reads that have kept nothing yet (`ReadMemo`), the one permit an upgrade's start is filed under
- * (`UpgradeStarts`), the two turns the thumbnails of pictures are made in (`Thumbnails`), an informer of each run's judgement holding
+ * (`UpgradeStarts`), the two turns the small pictures of files are made in (`SmallPictures`), an informer of each run's judgement holding
  * none, which the daemon's passes fill and every request reads (`informerLayer`: one per app, so the store's daemon and the board's
  * reads judge a run once), a memo of each listed proposal's line counts (`proposalLinesLayer`), the steps followed live,
  * none yet (`Followings`), the tokens Forget cleared from a browser, none yet (`Forgotten`), the hub the feed's lines are published to as
@@ -83,7 +85,7 @@ export const liveOf = (env: NodeJS.ProcessEnv = process.env) =>
     QuotaAsker.live,
     ReadMemo.live,
     UpgradeStarts.live,
-    Thumbnails.live,
+    SmallPictures.live,
     informerLayer(),
     proposalLinesLayer(),
     Followings.live,
@@ -113,6 +115,9 @@ const nemiaSkills = () => {
   }
   return skills;
 };
+
+/** Where the files of a run are read: a step's, those its gate compared, and those of the run's base (`objects`' `ServedFile`). */
+const RUN_FILE = /^\/api\/runs\/[^/]+\/(?:steps\/[^/]+\/(?:gate\/)?|base\/)files\/[^/]+$/;
 
 /** The board's folder read off the disk, afresh on each request: a rebuild is served at once. */
 const boardFiles: BoardFiles = {
@@ -144,6 +149,8 @@ const boardFiles: BoardFiles = {
  * `text/event-stream`, so a watch, the feed and an MCP stream stay live), with `Vary: Accept-Encoding`; a request that accepts none is
  * answered as it is. A board file the build compressed once is answered from its copy where the request accepts one, and `compress`
  * skips it because it already carries a `Content-Encoding` (board/board.ts).
+ * A file of a run's carries the tag of its bytes (Hono's `etag`, on the paths of `RUN_FILE` alone), so a browser that kept it asks
+ * again and is answered 304, with no body, while it is the same.
  * Before any of them, every request says one line and is traced as a server span (`saidRequest`, request/request.ts); who it is from is
  * resolved (`callerGate`, caller/caller.ts: the person with no `Authorization`, an agent's session by the token it presents, a token
  * refused 401 whatever the route); every write is recorded once as it is answered (`writeAudited`, audit/audit.ts); and every write under
@@ -164,6 +171,7 @@ export function appOf(layer: Layer.Layer<Services>) {
     .use(callerGate)
     .use(writeAudited)
     .use(writeGuard)
+    .use(except((c) => !RUN_FILE.test(c.req.path), etag()))
     .route('/', openapi)
     .route('/', referenceOf(viewerScript))
     .all(

@@ -8,7 +8,7 @@
 import type { FileShownOf, FilesPlace } from '../../contracts/files-shown.contract.ts';
 import type { StepArtifact } from './api/tries.ts';
 import { fileKey } from './stepPart.ts';
-import { thumbnailOf } from './thumbnail.ts';
+import { previewOf, thumbnailOf } from './servedPicture.ts';
 import { extensionOf, viewerOf } from './viewers.ts';
 
 /** A file the api serves: its name, its link and its kind. */
@@ -21,16 +21,23 @@ type ServedFacts = Omit<ServedFile, 'size'> & { readonly size?: number | undefin
 export type FileFacts = ServedFacts | StepArtifact;
 
 /**
- * A file the frame shows, known by its key (`fileKey`), as the look's `FrameFile` takes it: a text's `src` is where it is read, and
- * `thumb` where the small picture of a picture is, a pair's being its after's.
+ * A file the frame shows, known by its key (`fileKey`), as the look's `FrameFile` takes it: a text's `src` is where it is read, a
+ * picture's and a pair's where their previews are, `full` where the originals are, and `thumb` where the small picture of a plate is, a
+ * pair's being its after's.
  */
 export type FramedFile = {
   readonly id: string;
   readonly name: string;
   readonly says: string | null;
 } & (
-  | { readonly kind: 'picture'; readonly src: string; readonly thumb: string }
-  | { readonly kind: 'pair'; readonly before: string; readonly after: string; readonly thumb: string }
+  | { readonly kind: 'picture'; readonly src: string; readonly thumb: string; readonly full: string }
+  | {
+      readonly kind: 'pair';
+      readonly before: string;
+      readonly after: string;
+      readonly thumb: string;
+      readonly full: { readonly before: string; readonly after: string };
+    }
   | { readonly kind: 'text'; readonly src: string }
 );
 
@@ -97,9 +104,11 @@ function framedOf(file: ServedFacts) {
   const thumb = thumbnailOf(file.url);
   if (before) {
     const name = pairNameOf(file.name, before.path);
-    return { ...said, kind: 'pair', name, before: before.url, after: file.url, thumb } satisfies FramedFile;
+    const full = { before: before.url, after: file.url };
+    const previews = { before: previewOf(full.before, full.after), after: previewOf(full.after, full.before) };
+    return { ...said, kind: 'pair', name, ...previews, thumb, full } satisfies FramedFile;
   }
-  if (file.kind === 'image') return { ...said, kind: 'picture', src: file.url, thumb } satisfies FramedFile;
+  if (file.kind === 'image') return { ...said, kind: 'picture', src: previewOf(file.url), thumb, full: file.url } satisfies FramedFile;
   return { ...said, kind: 'text', src: file.url } satisfies FramedFile;
 }
 

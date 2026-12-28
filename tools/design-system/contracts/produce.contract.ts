@@ -151,6 +151,38 @@ const capsPassedSpec = spec<(measured: Measured) => readonly Cap[]>({
 });
 export type CapsPassed = Implementation<typeof capsPassedSpec>;
 
+/** The parts of a cap of which the last one, once a build is inside it, is worth a warning: a twentieth, 5% of the cap. */
+const PARTS = 20;
+
+/** Whether `held` is within `cap` with less than a twentieth of it left. */
+const nearlyFull = (held: number, cap: number) => held <= cap && (cap - held) * PARTS < cap;
+
+/** The caps a build is within but close to, warned of and never a fault: a cap it passed is `capsPassed`'s to name. */
+const capsNearSpec = spec<(measured: Measured) => readonly Cap[]>({
+  requires: ({ input: [m] }) =>
+    Number.isInteger(m.scriptBytes) &&
+    m.scriptBytes >= 0 &&
+    Number.isInteger(m.stylesheetBytes) &&
+    m.stylesheetBytes >= 0 &&
+    Number.isInteger(m.files) &&
+    m.files >= 0,
+  ensures: {
+    scriptNearExactly: {
+      description: "The script's cap is warned of exactly when the script is within it with under 5% of it left",
+      condition: ({ input: [m], output }) => output.includes('script') === nearlyFull(m.scriptBytes, SCRIPT_CAP),
+    },
+    stylesheetNearExactly: {
+      description: "The stylesheet's cap is warned of exactly when the stylesheet is within it with under 5% of it left",
+      condition: ({ input: [m], output }) => output.includes('stylesheet') === nearlyFull(m.stylesheetBytes, STYLESHEET_CAP),
+    },
+    filesNearExactly: {
+      description: 'The count of files is warned of exactly when the build is within it with under 5% of it left',
+      condition: ({ input: [m], output }) => output.includes('files') === nearlyFull(m.files, FILES_CAP),
+    },
+  },
+});
+export type CapsNear = Implementation<typeof capsNearSpec>;
+
 /** What became of one path between the last build and this one. */
 export type FileChange = 'added' | 'changed' | 'removed' | 'same';
 

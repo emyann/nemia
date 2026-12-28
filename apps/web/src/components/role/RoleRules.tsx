@@ -1,10 +1,8 @@
-import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader, Tag } from 'ui/ds';
+import { Body, Cell, Label, Table, TableBody, TableHeader, Tag } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut, Fold } from '@/components/look';
+import { CutFrame, FRAMED_TABLE, MovingGroup, TableAtCut, Fold } from '@/components/look';
 import { roleKey, ruleCommandsOf, type HeldRole } from '@/lib/roles';
-
-/** A column's heading, in the look's small caps. */
-const HEAD = 'uppercase';
+import { HeadColumn, MovingRow } from './AccessTable';
 
 /** One rule of a role, as the role holds it. */
 type Rule = HeldRole['rules'][number];
@@ -42,7 +40,8 @@ function RuleLines({ rule }: { rule: Rule }) {
 
 /**
  * The roles in a table framed by the look's cut, one row each: its name, where it is (its factory, or store-wide) and, folded, its rules
- * (`RuleLines`), drawn only while the fold is open. A role that comes with Nemia says `built-in`: it is read-only.
+ * (`RuleLines`), drawn only while the fold is open. A role that comes with Nemia says `built-in`: it is read-only. A new
+ * role's row rises in.
  */
 export function RoleRules({ roles }: { roles: readonly HeldRole[] }) {
   return (
@@ -50,51 +49,45 @@ export function RoleRules({ roles }: { roles: readonly HeldRole[] }) {
       <TableAtCut data-table-box>
         <Table aria-label="Roles" density="dense" className={cn('min-w-[720px] table-fixed', FRAMED_TABLE)}>
           <TableHeader>
-            <Column id="name" isRowHeader className={cn(HEAD, 'w-56')}>
-              <Label size="small" component="span">
-                Name
-              </Label>
-            </Column>
-            <Column id="where" className={cn(HEAD, 'w-32')}>
-              <Label size="small" component="span">
-                Where
-              </Label>
-            </Column>
-            <Column id="rules" className={HEAD}>
-              <Label size="small" component="span">
-                Rules
-              </Label>
-            </Column>
+            <HeadColumn id="name" isRowHeader className="w-56">
+              Name
+            </HeadColumn>
+            <HeadColumn id="where" className="w-32">
+              Where
+            </HeadColumn>
+            <HeadColumn id="rules">Rules</HeadColumn>
           </TableHeader>
           <TableBody>
-            {roles.map((role) => (
-              <Row key={roleKey(role)} id={roleKey(role)} data-role={role.name} className={FRAMED_ROW}>
-                <Cell>
-                  <Body size="medium" component="span" className="font-mono break-all">
-                    {role.name}{' '}
-                    {role.builtin && (
-                      <Tag variant="outlined" color="neutral" data-role-builtin>
-                        built-in
-                      </Tag>
-                    )}
-                  </Body>
-                </Cell>
-                <Cell data-role-where>
-                  <Body size="medium" component="span">
-                    {role.namespace ?? 'store-wide'}
-                  </Body>
-                </Cell>
-                <Cell>
-                  <Fold name={`role-${role.name}`} title={`${role.rules.length} ${role.rules.length === 1 ? 'rule' : 'rules'}`}>
-                    <ul className="flex flex-col gap-2">
-                      {role.rules.map((rule, at) => (
-                        <RuleLines key={at} rule={rule} />
-                      ))}
-                    </ul>
-                  </Fold>
-                </Cell>
-              </Row>
-            ))}
+            <MovingGroup>
+              {roles.map((role) => (
+                <MovingRow key={roleKey(role)} id={roleKey(role)} textValue={role.name} data-role={role.name}>
+                  <Cell>
+                    <Body size="medium" component="span" className="font-mono break-all">
+                      {role.name}{' '}
+                      {role.builtin && (
+                        <Tag variant="outlined" color="neutral" data-role-builtin>
+                          built-in
+                        </Tag>
+                      )}
+                    </Body>
+                  </Cell>
+                  <Cell data-role-where>
+                    <Body size="medium" component="span">
+                      {role.namespace ?? 'store-wide'}
+                    </Body>
+                  </Cell>
+                  <Cell>
+                    <Fold name={`role-${role.name}`} title={`${role.rules.length} ${role.rules.length === 1 ? 'rule' : 'rules'}`}>
+                      <ul className="flex flex-col gap-2">
+                        {role.rules.map((rule, at) => (
+                          <RuleLines key={at} rule={rule} />
+                        ))}
+                      </ul>
+                    </Fold>
+                  </Cell>
+                </MovingRow>
+              ))}
+            </MovingGroup>
           </TableBody>
         </Table>
       </TableAtCut>

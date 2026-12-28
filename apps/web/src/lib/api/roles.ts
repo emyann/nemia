@@ -2,7 +2,8 @@
  * The roles and bindings the Roles page reads (`GET /api/namespaces/{factory}/roles`, `…/rolebindings`, `/api/clusterroles`,
  * `/api/clusterrolebindings`) and the calls no role granted (`GET /api/ungrantedcalls`, or a factory's), and what a press on an
  * ungranted call writes: the person's own role and binding, since no agent may. And what hands a gate's role over: the binding named as the
- * role is, the users there are, and the one write (`bindRole`). And whether the caller may do calls it is about to be offered
+ * role is, the users there are, and the one write (`bindRole`). And what the page's own actions write besides: a user taken off a binding
+ * by its name (`takeBack`), and a new role (`createRole`). And whether the caller may do calls it is about to be offered
  * (`mayQuery`). Read through the objects' client; read on each visit of the page and after
  * a write, never polled.
  */
@@ -86,18 +87,50 @@ const kindOf = async (factory: string, role: string) => {
 /**
  * Hands the role `role` to a user in a factory, or takes it back, as the command line's `bind` does: the binding named as the role is
  * is read again, what to write is `roleBindOf`'s, and it is written whole. Writes nothing where the user holds it already. Rejects with
- * the api's refusal in full, or in words where the binding does not name the user or grants another role.
+ * the api's refusal in full, or in words where the binding does not name the user, or grants another role or one of another kind than
+ * `kind`.
  * @param factory The factory the role is handed over in.
  * @param role The role's name.
  * @param user The user's name.
  * @param way Whether the user is handed the role (`on`) or it is taken back (`off`).
+ * @param kind Whether the role is a Role of the factory or a ClusterRole, where the caller knows; else the standing binding's kind, or the
+ * one a first binding names.
  */
-export const bindRole = async (factory: string, role: string, user: string, way: BindWay) => {
+export const bindRole = async (factory: string, role: string, user: string, way: BindWay, kind?: HeldRole['kind']) => {
   const standing = (await orNone(roleBindings.get(factory, role)))?.spec ?? null;
-  const act = roleBindOf(way, role, standing === null ? await kindOf(factory, role) : standing.roleRef.kind, user, standing);
-  if (act.kind === 'another') throw new Error(`The binding ${role} grants ${standing?.roleRef.name ?? ''}: give it another name`);
+  const granted = standing?.roleRef;
+  const act = roleBindOf(way, role, kind ?? granted?.kind ?? (await kindOf(factory, role)), user, standing);
+  if (granted && (act.kind === 'another' || granted.kind !== (kind ?? granted.kind)))
+    throw new Error(`The binding ${role} grants ${[granted.kind, granted.name].join(' ')}: give it another name`);
   if (act.kind === 'unheld') throw new Error(`Another binding gives ${user} the role: see Roles`);
   if (act.kind === 'write') await roleBindings.put(factory, role, act.spec);
+};
+
+/**
+ * Takes the user `user` off the binding `binding`, whatever role it grants, the rest of it kept: it is read again first and written whole.
+ * Writes nothing where it names the user no more. Rejects with the api's refusal in full.
+ * @param factory The factory the binding is in.
+ * @param binding The binding's own name.
+ * @param user The user's name.
+ */
+export const takeBack = async (factory: string, binding: string, user: string) => {
+  const standing = (await orNone(roleBindings.get(factory, binding)))?.spec;
+  if (standing === undefined) return;
+  const act = roleBindOf('off', standing.roleRef.name, standing.roleRef.kind, user, standing);
+  if (act.kind === 'write') await roleBindings.put(factory, binding, act.spec);
+};
+
+/**
+ * Writes the new role `name` of a factory. A write replaces a role whole, so the names are read again just before it and refused, in
+ * words, where a role has it by then. Rejects with the api's refusal in full.
+ * @param factory The factory the role is written in.
+ * @param name The role's name.
+ * @param rules What it grants.
+ */
+export const createRole = async (factory: string, name: string, rules: readonly RoleRule[]) => {
+  if ((await roles.list(factory)).items.some((role) => role.metadata.name === name))
+    throw new Error(`A role ${name} exists: give this one another name`);
+  await roles.put(factory, name, { rules });
 };
 
 /** The ClusterRoles, the built-in view, edit and admin among them, as the api serves them. */

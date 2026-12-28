@@ -12,6 +12,7 @@ import type { StepView } from './runView.ts';
 /**
  * The places of the answers shown: for each file, its last.
  * @param paths The file of each answer, oldest answer first.
+ * @public tsverify proves it through this export.
  */
 export const lastOfEach: LastOfEach = (paths) => paths.flatMap((path, i) => (paths.some((later, j) => j > i && later === path) ? [] : [i]));
 

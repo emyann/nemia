@@ -299,7 +299,7 @@ export const FilesAnswered = Schema.Struct({
       after: NullString.annotate({
         description: 'The address the file is read at as it was answered (steps.gateFile); null for a removed file.',
       }),
-      answer: Schema.Literals(GATE_FILE_ANSWERS).annotate({ description: 'Whether the file was accepted or declined.' }),
+      answer: Schema.Literals(GATE_FILE_ANSWERS).annotate({ description: 'What the person said of the file: `accept` or `decline`.' }),
       message: Schema.optionalKey(
         Schema.String.annotate({ description: 'What was wrong with the file, in the words given for it alone; absent where none were.' }),
       ),

@@ -20,6 +20,10 @@
           "card": "decision 7: two verbs answer a waiting step, approve and retry",
           "kept": [
             {
+              "path": "packages/agent-orchestrator/contracts/files-answered.contract.ts",
+              "why": "what was said of one file at a gate of files, `accept` beside `decline`, as `--accept-file` and `--decline-file` answer it: not the former verb"
+            },
+            {
               "path": "packages/agent-orchestrator/src/gate/gate.verb.ts",
               "why": "names `--accept`, which answers a change that widens access at a gate beside `--decline`: not the former verb"
             },

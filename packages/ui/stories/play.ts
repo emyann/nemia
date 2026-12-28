@@ -17,7 +17,7 @@ const inDialog = (element: Element | null) => (element?.closest('[role="dialog"]
 /**
  * Takes the focus off what has it, so the story a play function leaves behind is pictured at rest, as it was drawn. What stands in an open
  * dialog is given it back at once: the dialog would do so a frame later, but would take it itself where half a second had passed since it
- * opened just then (React Aria's `useDialog`), so which of the two had the ring in the picture was a race.
+ * opened just then (React Aria's own dialog), so which of the two had the ring in the picture was a race.
  */
 export const atRest = () => {
   const holder = document.activeElement as HTMLElement | null;

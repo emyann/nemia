@@ -106,10 +106,11 @@ function useSide(box: RefObject<HTMLElement | null>, counted: boolean) {
       return;
     }
     const from = el.scrollLeft;
-    let began: number | null = null;
+    let began: number | undefined;
     const step = (time: number) => {
-      began ??= time;
-      const along = Math.min(1, (time - began) / (MOTION.page.duration * 1000));
+      const since = began ?? time;
+      began = since;
+      const along = Math.min(1, (time - since) / (MOTION.page.duration * 1000));
       el.scrollTo({ left: from + (to - from) * eased(along), behavior: 'instant' });
       glide.current = along < 1 ? { frame: requestAnimationFrame((f) => step(f)), to } : null;
     };

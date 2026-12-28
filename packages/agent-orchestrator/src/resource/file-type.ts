@@ -20,9 +20,26 @@ const TYPES: Record<string, { type: string; kind: ArtifactKind }> = {
   '.json': { type: 'application/json; charset=utf-8', kind: 'text' },
   '.pdf': { type: 'application/pdf', kind: 'other' },
   ...Object.fromEntries(
-    ['.txt', '.md', '.log', '.csv', '.tsv', '.yaml', '.yml', '.xml', '.html', '.diff', '.patch', '.ts', '.tsx', '.js', '.css', '.sh'].map(
-      (ext) => [ext, { type: 'text/plain; charset=utf-8', kind: 'text' as const }],
-    ),
+    [
+      '.txt',
+      '.md',
+      '.log',
+      '.stdout',
+      '.stderr',
+      '.csv',
+      '.tsv',
+      '.yaml',
+      '.yml',
+      '.xml',
+      '.html',
+      '.diff',
+      '.patch',
+      '.ts',
+      '.tsx',
+      '.js',
+      '.css',
+      '.sh',
+    ].map((ext) => [ext, { type: 'text/plain; charset=utf-8', kind: 'text' as const }]),
   ),
 };
 

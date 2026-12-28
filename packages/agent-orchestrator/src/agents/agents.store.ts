@@ -430,8 +430,31 @@ function besideUsers(at: string, own: readonly string[], file: string) {
 }
 
 /**
- * Refuses each sidecar a write sends that is no name of the kind, that the agent's file does not name, that is a link, that an earlier key
- * sends with another text, or that another agent's file names too, where its text would change.
+ * Refuses a sidecar sent with a text that is not the only one its file would hold: an earlier key sends the file with another, or another
+ * agent names it too and its text would change.
+ * @param one The kind of sidecar, with the one sent.
+ * @param earlier The kinds before it, each with the one sent.
+ * @param at The folder of agents written in.
+ * @param own The agent's name, and the one it is renamed from.
+ */
+function refuseShared({ key, what, suggest, sidecar }: Given, earlier: readonly Given[], at: string, own: readonly [string, string]) {
+  if (!sidecar) return;
+  const [name] = own;
+  const as = { reason: 'FieldValueDuplicate', field: `${key}.file` } as const;
+  if (earlier.some((one) => one.sidecar?.file === sidecar.file && one.sidecar.text !== sidecar.text))
+    refuse(name, `${sidecar.file} is sent twice with two texts, and a file holds one: name the ${what} ${suggest(name)}, say.`, as);
+  const others = heldText(at, sidecar.file) === sidecar.text ? [] : besideUsers(at, own, sidecar.file);
+  if (others.length)
+    refuse(
+      name,
+      `${sidecar.file} is named by ${others.join(', ')} too, and changing it here would change ${others.length === 1 ? 'that agent' : 'those agents'}. Name one of this agent's own: ${suggest(name)}, say.`,
+      as,
+    );
+}
+
+/**
+ * Refuses each sidecar a write sends that is no name of the kind, that the agent's file does not name, that is a link, or whose text is not
+ * the agent's alone to change (`refuseShared`).
  * @param given Each kind of sidecar, with the one sent.
  * @param at The folder of agents written in.
  * @param name The agent written.
@@ -439,7 +462,8 @@ function besideUsers(at: string, own: readonly string[], file: string) {
  */
 function refuseSidecars(given: readonly Given[], at: string, name: string, old: string) {
   const linked = (target: string) => Boolean(fs.lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink());
-  for (const [nth, { key, what, suggest, sidecar, named: mine }] of given.entries()) {
+  for (const [nth, one] of given.entries()) {
+    const { key, what, suggest, sidecar, named: mine } = one;
     if (!sidecar) continue;
     const field = `${key}.file`;
     if (!besideName(sidecar.file))
@@ -463,18 +487,7 @@ function refuseSidecars(given: readonly Given[], at: string, name: string, old: 
         ),
         { reason: 'FieldValueInvalid', field },
       );
-    if (given.slice(0, nth).some((one) => one.sidecar?.file === sidecar.file && one.sidecar.text !== sidecar.text))
-      refuse(name, `${sidecar.file} is sent twice with two texts, and a file holds one: name the ${what} ${suggest(name)}, say.`, {
-        reason: 'FieldValueDuplicate',
-        field,
-      });
-    const others = heldText(at, sidecar.file) === sidecar.text ? [] : besideUsers(at, [name, old], sidecar.file);
-    if (others.length)
-      refuse(
-        name,
-        `${sidecar.file} is named by ${others.join(', ')} too, and changing it here would change ${others.length === 1 ? 'that agent' : 'those agents'}. Name one of this agent's own: ${suggest(name)}, say.`,
-        { reason: 'FieldValueDuplicate', field },
-      );
+    refuseShared(one, given.slice(0, nth), at, [name, old]);
   }
 }
 

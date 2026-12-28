@@ -1,7 +1,7 @@
 /**
  * The spec an owner of an upgrade's conflicts proposes, as the person's choices compose its files from the merge
  * (`ownerObjects`): a Workflow
- * its folder's text files (`workflowSpecOf`); an Agent its file and the result schema its `output:` names (`agentSpecOf`); a Skill its
+ * its folder's text files (`workflowSpecOf`); an Agent its file and the files its keys name beside it (`agentSpecOf`); a Skill its
  * SKILL.md and its folder's other text files (`skillSpecOf`); a Hire the wiring's value for its step; the Factory its rules and its
  * instruction. One reading each with what the tree holds now (`currentOf`), so the proposal reads as a change of only what was chosen.
  * Its removal (`undefined`) where the composition leaves the owner no file — a Workflow, an Agent — or a Hire fired. Refused `Invalid`,
@@ -100,16 +100,13 @@ function workflowOf(asked: OwnerAsked, texts: Texts) {
   return spec;
 }
 
-/** The Agent `name` as `texts` compose its file and its result schema, its removal where it is left no file. */
+/** The Agent `name` as `texts` compose its file and those beside it, its removal where it is left no file. */
 function agentOf(asked: OwnerAsked, texts: Texts) {
   const { owner } = asked;
   const folder = `workflows/${AGENTS_FOLDER}/`;
   const text = texts.get(`${folder}${owner.name}.md`);
   if (text === undefined) return undefined;
-  const agent = readOrRefused(asked, () => parseAgent(owner.name, text, (file) => texts.get(`${folder}${file}`)));
-  const file = agent.keys.output;
-  const schema = file === undefined ? undefined : texts.get(`${folder}${file}`);
-  return agentSpecOf(agent, file === undefined || schema === undefined ? null : { file, text: schema });
+  return agentSpecOf(readOrRefused(asked, () => parseAgent(owner.name, text, (file) => texts.get(`${folder}${file}`))));
 }
 
 /** The Skill `name` as `texts` compose its folder; refused where it is left no SKILL.md. */

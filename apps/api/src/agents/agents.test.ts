@@ -662,6 +662,31 @@ describe('a person makes an agent of theirs — with a result schema, skills, a 
     for (const f of ['with-schema.md', 'with-schema.schema.json']) assert.equal(fs.existsSync(path.join(AGENTS, f)), false, `${f} removed`);
   });
   s.test(
+    "an agent's views are written with it, kept by a save that names them and sends none, moved by a rename, and removed with it",
+    async () => {
+      const text = '{"type":"object","properties":{"notes":{"type":"string"}},"required":["notes"],"additionalProperties":false}';
+      const view = '{"root":"all","elements":{"all":{"type":"Stack","props":{},"children":["field:notes"]}}}';
+      const files = { output: 'viewed.schema.json', view: 'viewed.view.json', gateView: 'viewed.gate-view.json' };
+      const beside = {
+        output: { file: files.output, text },
+        view: { file: files.view, text: view },
+        gateView: { file: files.gateView, text: view },
+      };
+      const draft = { ...scribe, name: 'viewed', keys: files };
+      const made = (await (await send('POST', '/api/agents/user', { ...draft, beside })).json()) as AgentSaved;
+      assert.deepEqual(made.agent.beside, beside);
+      const { version } = made.agent;
+      const kept = await send('PUT', '/api/agents/user/viewed', { ...draft, name: 'renamed', body: 'Write less.', version });
+      const renamed = (await kept.json()) as AgentSaved;
+      assert.equal(kept.status, 200, JSON.stringify(renamed));
+      assert.deepEqual(renamed.agent.beside, beside);
+      for (const { file, text: held } of Object.values(beside)) assert.equal(fs.readFileSync(path.join(AGENTS, file), 'utf8'), held);
+      const gone = await send('DELETE', '/api/agents/user/renamed', { version: renamed.agent.version });
+      const { agent } = (await gone.json()) as { agent: { removed: string[] } };
+      assert.deepEqual([...agent.removed].sort(), ['renamed.md', ...Object.values(files)].sort());
+    },
+  );
+  s.test(
     "an agent is written and listed with the skills it is given and what becomes of Claude Code's prompt, each as its line writes it",
     async () => {
       const made = await send('POST', '/api/agents/user', {

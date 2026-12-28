@@ -98,7 +98,7 @@ const TREE_AGENTS = `workflows/${AGENTS_FOLDER}/`;
 
 /**
  * `program` with the Agent door it is given finding a workflow's agents in the tree `against` rather than in the factory's (`found`): its
- * agents' folder, each agent's file and the result schema beside it, written into a folder of its own for the program's span and
+ * agents' folder, each agent's file and the files beside it, written into a folder of its own for the program's span and
  * removed after it, where a workflow beside it would look first; the places after it as they were. The door's other methods, the version
  * a write is judged at and answers among them, still read the factory's tree. `program` as it is where no tree is given.
  */
@@ -186,7 +186,7 @@ const workflowWritten = (place: ProposalPlace, factory: string, object: Proposed
   });
 
 /**
- * The Agent door's write of the agent `object` in the factory's tree, the result schema its spec's `output` carries beside it; under
+ * The Agent door's write of the agent `object` in the factory's tree, the files its spec carries beside it; under
  * `dryRun` every check of the door is made and nothing is written.
  */
 const agentWrite = (place: ProposalPlace, factory: string, object: ProposedObject, dryRun: boolean) =>
@@ -197,7 +197,7 @@ const agentWrite = (place: ProposalPlace, factory: string, object: ProposedObjec
     return yield* (yield* AgentDoor).agents.write(name, agentDraftOf(name, spec), yield* digestNow(place, factory, object), {
       dir,
       anywhere: true,
-      beside: { output: spec.output },
+      beside: { output: spec.output, view: spec.view, gateView: spec.gateView },
       ...(dryRun && { dryRun }),
     });
   });
@@ -211,7 +211,7 @@ const agentWrite = (place: ProposalPlace, factory: string, object: ProposedObjec
  */
 export const agentWouldBe = (place: ProposalPlace, factory: string, object: ProposedObject) => agentWrite(place, factory, object, true);
 
-/** An Agent of the factory's tree written or removed, the result schema its spec's `output` carries written beside it. */
+/** An Agent of the factory's tree written or removed, the files its spec carries written beside it. */
 const agentWritten = (place: ProposalPlace, factory: string, object: ProposedObject) =>
   Effect.gen(function* () {
     if (verbOf(object) === 'delete') {

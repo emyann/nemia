@@ -2,7 +2,7 @@
  * What a proposed object is now, in its factory: the `resourceVersion` it is served at (null where nothing is at its name) and its spec
  * as a proposal carries it, so a proposal's changes, their access and its stale check are read the one way, and an undo proposes the
  * spec it read. A factory's Workflows, Agents and Skills are its tree's (`<tree>/workflows`, and its `agents/` and `skills/`; a Skill
- * its home holds, the home's), read through the Workflow, Agent and Skill doors — an Agent with the result schema its `output:` names
+ * its home holds, the home's), read through the Workflow, Agent and Skill doors — an Agent with the files its keys name beside it
  * (`agentSpecOf`), a Skill with its folder's other text files (`skillSpecOf`); its Hires, McpServers and the Factory itself are read as
  * the objects the api serves (`hireObject`, `mcpServerObject`, `factoryObject`), their versions those objects'.
  */
@@ -237,7 +237,7 @@ const workflowNow = (place: ProposalPlace, factory: string, name: string) =>
   });
 
 /**
- * The Agent `name` of the factory's tree, now: its spec with the result schema its `output:` names, read beside it, where it reads; its
+ * The Agent `name` of the factory's tree, now: its spec with the files its keys name, read beside it, where it reads; its
  * version alone, with no spec, where its files are there but no longer read (`Invalid`) — a result schema whose shape a release of
  * Nemia renamed — so a proposal that writes it whole, an upgrade's resolution among them, is judged by what it writes, never refused for
  * what the tree held.
@@ -250,10 +250,7 @@ const agentNow = (place: ProposalPlace, factory: string, name: string) =>
     if (there.kind !== 'held') return NONE;
     const a = yield* door.read(AgentName.read(name), { dir }).pipe(Effect.catchTag('Invalid', () => Effect.succeed(undefined)));
     if (a === undefined) return { version: there.version } satisfies Current;
-    const file = a.keys.output;
-    const text = file === undefined ? undefined : a.read(file);
-    const schema = file === undefined || text === undefined ? null : { file, text };
-    return { version: there.version, spec: agentSpecOf(a, schema) };
+    return { version: there.version, spec: agentSpecOf(a) };
   });
 
 /** The Skill `name` of the factory's tree or its home, now: its SKILL.md and its folder's other text files. */

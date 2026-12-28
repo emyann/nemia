@@ -181,7 +181,7 @@ const agentObject = (home: string, namespace: string | undefined, origin: Origin
       harnessPrompt: a.harnessPrompt,
       mcp: a.mcp,
       overridable: a.overridable,
-      output: a.beside.output,
+      ...a.beside,
       instructions: a.body,
     },
     status: {
@@ -308,11 +308,15 @@ async function libraryAt(s: Served, name: string, asked?: Origin) {
   return one satisfies Agent as Agent;
 }
 
-/** A write's spec as the draft the package writes: `instructions` its body, `output` a file beside it. */
-const draftBodyOf = ({ output, instructions, ...lines }: AgentSpec) => ({
+/** A write's spec as the draft the package writes: `instructions` its body, its schema and views the files beside it. */
+const draftBodyOf = ({ output, view, gateView, instructions, ...lines }: AgentSpec) => ({
   ...lines,
   ...(instructions !== undefined && { body: instructions }),
-  ...(output !== undefined && { beside: { output } }),
+  beside: {
+    ...(output !== undefined && { output }),
+    ...(view !== undefined && { view }),
+    ...(gateView !== undefined && { gateView }),
+  },
 });
 
 /** `name` as an agent's, or `Invalid` in the package's words. */
@@ -405,15 +409,15 @@ const READ_ROUTE = 'POST /api/agents/read';
 
 /**
  * An agent's files read into its spec, as a GET of the same files written to yours answers it, writing nothing: the first file the
- * agent's, read by the package's reader (`agentDraftOf`), named `name`, else by its file without `.md`; the schema its `output:` names
- * read from the files sent beside it. Refused `Invalid`, naming the file, for a file that does not read and for a schema named and not
- * sent.
+ * agent's, read by the package's reader (`agentDraftOf`), named `name`, else by its file without `.md`; the schema and views its
+ * `output:`, `view:` and `gateView:` name read from the files sent beside it. Refused `Invalid`, naming the file, for a file that does not
+ * read and for one named and not sent.
  */
 function agentReadOf({ name, files }: DefinitionFiles) {
   const [file, ...beside] = files;
   if (file === undefined)
     throw new Invalid({
-      message: `${READ_ROUTE} reads an agent's file: send it first in \`files\`, then the schema its output: names.`,
+      message: `${READ_ROUTE} reads an agent's file: send it first in \`files\`, then the files its output:, view: and gateView: name.`,
       details: { causes: [{ reason: 'FieldValueRequired', field: 'payload.files' }] },
     });
   const agent = name ?? path.basename(file.path, '.md');
@@ -434,18 +438,22 @@ function agentReadOf({ name, files }: DefinitionFiles) {
       details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: 'payload.files' }] },
     });
   }
-  const named = draft.keys.output ?? null;
-  const text = named === null ? undefined : sent(named);
-  if (named !== null && text === undefined)
-    throw new Invalid({
-      message: `${READ_ROUTE}: ${file.path} names ${named} as its output:, which was not sent: send ${named} beside it in \`files\`.`,
-      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueNotFound', field: 'payload.files' }] },
-    });
+  const besideAt = (key: 'output' | 'view' | 'gateView') => {
+    const named = draft.keys[key] ?? null;
+    if (named === null) return null;
+    const text = sent(named);
+    if (text === undefined)
+      throw new Invalid({
+        message: `${READ_ROUTE}: ${file.path} names ${named} as its ${key}:, which was not sent: send ${named} beside it in \`files\`.`,
+        details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueNotFound', field: 'payload.files' }] },
+      });
+    return { file: named, text };
+  };
   const { role, description, keys, skills, harnessPrompt, mcp, overridable, body } = draft;
-  const output = named === null || text === undefined ? null : { file: named, text };
+  const named = { output: besideAt('output'), view: besideAt('view'), gateView: besideAt('gateView') };
   return {
     metadata: { name: agent },
-    spec: { role, description, keys, skills, harnessPrompt, mcp, overridable, output, instructions: body },
+    spec: { role, description, keys, skills, harnessPrompt, mcp, overridable, ...named, instructions: body },
   };
 }
 

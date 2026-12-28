@@ -48,6 +48,13 @@ const folderOf = (held: Holding, dir: string) => held.folders.get(path.posix.res
 /** An agent held, read back as its file is, with the files beside it. */
 const parsed = (name: string, held: Held) => parseAgent(name, held.text, (file) => held.beside.find((one) => one.file === file)?.text);
 
+/** An agent as a write would hold it, read back and its views judged (`viewsJudged`). */
+const judged = (name: string, held: Held) => {
+  const agent = parsed(name, held);
+  viewsJudged(agent);
+  return agent;
+};
+
 /**
  * The files beside the agent whose file reads `text` once a write sent `sent`: each sent, and each held before that a line still names, as
  * the folder keeps the file a write leaves out.
@@ -157,9 +164,7 @@ export function agentDoorMemory() {
         const text = renderAgent(draft);
         const before = agents.get(name);
         const held: Held = { text, beside: besideKept(text, before, at.beside) };
-        const agent = parsed(draft.name, held);
-        viewsJudged(agent);
-        const answer = { dir, agent, text, ...filesOf(name, draft.name, before, held.beside) };
+        const answer = { dir, agent: judged(draft.name, held), text, ...filesOf(name, draft.name, before, held.beside) };
         if (at.dryRun === true) return { ...answer, version: version ?? '' };
         if (answer.removed.length) agents.delete(name);
         agents.set(draft.name, held);

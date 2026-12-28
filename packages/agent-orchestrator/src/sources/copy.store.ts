@@ -1,7 +1,7 @@
 /**
  * The I/O of an agent copied into a person's library that the library's two writers do not do: the agent file read (`readSource`), the
  * skills it gives found (`skillsOf`), each part judged against the library (`partsOf`), a file written beside an agent of the library
- * (`writeBeside`: its schema where the library holds the agent, its views), what a failed copy wrote removed (`removeWritten`), and
+ * where the library holds the agent already (`writeBeside`), what a failed copy wrote removed (`removeWritten`), and
  * the record of the copy (`copyRecordFile`), whose one writer this is (`writeCopyRecord`). Nothing is written into the folder copied from.
  */
 import fs from 'node:fs';
@@ -12,6 +12,7 @@ import { linkRefusal } from '../folder/folder.ts';
 import { givenSkillOf } from '../keys/index.ts';
 import { yourSkillsDir, yoursOf } from '../yours/yours.ts';
 import { agentDraftOf, agentNameReason, agentNameRefusal, renderAgent, type AgentDraft, type DefinitionThere } from '../agents/agents.ts';
+import { BESIDE, type AgentSidecar } from '../agents/beside.ts';
 import { copyRecordFile, readCopyRecord, sourceSkills, sourceVersion, type CopyRecord } from '../agents/read.store.ts';
 import { isBuiltinSkill } from '../skills/read.store.ts';
 
@@ -21,26 +22,19 @@ import { isBuiltinSkill } from '../skills/read.store.ts';
  */
 export type Part = { part: string; held: boolean; same: boolean; kept: boolean; differs: string };
 
-/** A file beside an agent, which a key of the agent names: its name and its text. */
-export type BesideFile = { file: string; text: string };
+/** A file beside an agent copied: its name and its text, the key of the agent that names it and what a person calls it. */
+type BesideCopied = AgentSidecar & Pick<(typeof BESIDE)[number], 'key' | 'what'>;
 
 /**
- * The agent file `file`, read as the library would hold it under `as`: its draft, the text it renders to, and the files its `output:`,
- * its `view:` and its `gateView:` name, the two views each with what a person calls it.
+ * The agent file `file`, read as the library would hold it under `as`: its draft, the text it renders to, and the files its keys name
+ * beside it that are there (`BESIDE`).
  */
 export type Source = {
   file: string;
   draft: AgentDraft;
   text: string;
-  schema: BesideFile | null;
-  views: readonly (BesideFile & { what: string })[];
+  beside: readonly BesideCopied[];
 };
-
-/** The keys of an agent that name a view of its closeout, each with what a person calls it. */
-const VIEWS = [
-  ['view', 'closeout view'],
-  ['gateView', 'gate view'],
-] as const;
 
 /** A skill an agent gives: its name, and the folder it is found in. */
 export type SourceSkill = { name: string; dir: string };
@@ -97,21 +91,12 @@ export function readSource(file: string, as: string | undefined) {
     });
   const renamed = { ...draft, name: as ?? draft.name };
   const text = renderAgent(renamed);
-  const beside = (key: 'output' | 'view' | 'gateView') => {
+  const beside = BESIDE.flatMap(({ key, what }) => {
     const named = frontmatterKey(text, key);
     const held = named === undefined ? undefined : read(named);
-    return named === undefined || held === undefined ? null : { file: named, text: held };
-  };
-  return {
-    file: at,
-    draft: renamed,
-    text,
-    schema: beside('output'),
-    views: VIEWS.flatMap(([key, what]) => {
-      const held = beside(key);
-      return held === null ? [] : [{ ...held, what }];
-    }),
-  };
+    return named === undefined || held === undefined ? [] : [{ key, what, file: named, text: held }];
+  });
+  return { file: at, draft: renamed, text, beside } satisfies Source;
 }
 
 /**
@@ -171,10 +156,10 @@ function heldOwn(file: string, whose: string, agent: string, part: string) {
 }
 
 /**
- * Each part of the copy of `source` into the library of `home`, judged: the agent, its schema, its views and each skill, each the same as
+ * Each part of the copy of `source` into the library of `home`, judged: the agent, each file beside it and each skill, each the same as
  * the library's or not there, else differing, and the fix of each that differs. A skill is judged by the versions the Skill door gave
  * (`SkillJudged`), held where anything is at its name in the library, the same where that is at the source's version. A link where the
- * agent, its schema or a view would be is refused.
+ * agent or a file beside it would be is refused.
  * @param source The agent read (`readSource`).
  * @param skills Each skill the agent gives, as the Skill door judged it.
  * @param keep The parts whose library copy is kept (`--keep`), by name or by the schema's or a view's file.
@@ -194,7 +179,7 @@ export function partsOf(source: Source, skills: readonly SkillJudged[], keep: re
       differs: `${agentFile} is another agent of that name: copy this one under a name of its own, --as <name>.`,
     },
   ];
-  for (const beside of [...(source.schema === null ? [] : [{ ...source.schema, what: 'result schema' }]), ...source.views]) {
+  for (const beside of source.beside) {
     const { what } = beside;
     const there = path.join(agents, beside.file);
     const held = heldOwn(there, `an agent's ${what}`, name, beside.file);
@@ -222,11 +207,11 @@ export function partsOf(source: Source, skills: readonly SkillJudged[], keep: re
 }
 
 /**
- * `beside`, an agent's result schema or one of its views, written into the library's agents of `home`; the file written.
+ * `beside`, a file beside an agent the library already holds, written into the library's agents of `home`; the file written.
  * @param home The store's root.
  * @param beside The file's name and its text.
  */
-export function writeBeside(home: string, beside: BesideFile) {
+export function writeBeside(home: string, beside: AgentSidecar) {
   const file = path.join(yoursOf('agents', home), beside.file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, beside.text);

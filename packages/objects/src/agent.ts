@@ -187,7 +187,7 @@ export const Agent = Schema.Struct({
 });
 export type Agent = typeof Agent.Type;
 
-/** An agent as a list serves it: its object without its files' content — its instructions, its schema's and its views' text, its file's text. */
+/** An agent as a list serves it: its object without its files' content — its instructions, its file's text, its schema's and its views'. */
 export const AgentListed = Schema.Struct({
   ...Agent.fields,
   spec: AgentSpec.mapFields((fields) => ({

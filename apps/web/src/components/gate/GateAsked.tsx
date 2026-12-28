@@ -63,7 +63,9 @@ export function GateAsked() {
   const { run, step, so, owed, hears } = useHeldGate();
   return (
     <div data-gate-asked className="@container/gate min-w-0">
-      {owed.files && <GateOwed files={owed.files} answers={owed.answers} onAnswers={hears && owed.setAnswers} />}
+      {owed.files && (
+        <GateOwed run={run.id} step={step.name} files={owed.files} answers={owed.answers} onAnswers={hears && owed.setAnswers} />
+      )}
       <Asked run={run.id} step={step} so={so} hears={hears} />
       <Budgets step={step.name} so={so} hears={hears} />
     </div>

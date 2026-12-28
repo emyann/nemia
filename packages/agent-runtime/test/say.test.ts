@@ -5,7 +5,8 @@
  * `say` is a write path into a session a step is running, and the point of it is the trace: the words a person gave a running step
  * are on its record, so a reviewer can tell a change they authorised from a step overstepping. So what is checked is that the words
  * reach the session verbatim, as the next user message on its input, and land on the journal, and that every refusal refuses — with
- * exit 2, nothing sent and nothing journalled. Every Claude Code session runs on the SDK: a job is told on its stdin, a held session
+ * exit 2, nothing sent and nothing journalled. Words said before the session began are kept, and what is checked is that its first
+ * message holds them, once, whatever the moment they were said at. Every Claude Code session runs on the SDK: a job is told on its stdin, a held session
  * on its input (`attached.boundary.test.ts`); there is no `--bg` inbox to find.
  */
 import { Effect } from 'effect';
@@ -17,7 +18,11 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { EngineShape, TaskSpec } from '../src/index.ts';
-import { Engine as EngineService } from '../src/index.ts';
+import { Engine as EngineService, type EngineOptions } from '../src/index.ts';
+import { Journal, type BodiedJournalOps } from '../src/core/engine/journal.ts';
+import { TaskId } from '../src/core/model.ts';
+import type { Said } from '../src/core/index.ts';
+import { asyncOps, type AsyncSighting } from './promise-runner.ts';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { builtEngine } from './engine.ts';
@@ -226,11 +231,123 @@ describe(
   },
 );
 
+/** The task `id` of the store under `root` with its first attempt started an hour ago, and no session of it: its id. */
+const startedLongAgo = async (root: string, id: string) => {
+  const at = new Date(Date.now() - 3_600_000).toISOString();
+  await Effect.runPromise(
+    Effect.flatMap(Journal, (j) => j.append(TaskId.read(id), { kind: 'starting', at, attempt: 1 })).pipe(
+      Effect.provide(Journal.files(root)),
+    ),
+  );
+  return id;
+};
+
+describe('words said to a job waiting to begin are kept, and its session reads them once in its first message', WAITED, () => {
+  test('two are kept in order under who said them, and no later message repeats them', async (t) => {
+    const engine = builtEngine(EngineService.layer({ root: tmp('kept'), claudeExecutable: STAND_IN }));
+    const dir = tmp('stand-in-kept');
+    const id = await Effect.runPromise(
+      engine.file({
+        brief: 'job-kept',
+        cwd: work,
+        queued: true,
+        config: { env: { STANDIN_DIR: dir, STANDIN_PLAN: JSON.stringify(STAND_IN_PLAN) } },
+      }),
+    );
+    const words = ['Widen the scope.', 'Keep ```the``` old route.'] as const;
+    const kept = [
+      await Effect.runPromise(engine.say(id, words[0], { by: 'owner, on laptop' })),
+      await Effect.runPromise(engine.say(id, words[1], { by: 'reviewer' })),
+    ];
+    assert.deepEqual(
+      kept.map((s) => [s.attempt, s.ahead, s.by]),
+      [
+        [1, true, 'owner, on laptop'],
+        [1, true, 'reviewer'],
+      ],
+    );
+    await Effect.runPromise(engine.admit([id]));
+    await Effect.runPromise(engine.tick());
+    const [first = ''] = await heard(t, () => (toldIn(dir)?.length ? toldIn(dir) : undefined), 'its brief');
+    await Effect.runPromise(engine.say(id, 'and now live'));
+    const told = await heard(t, () => (toldIn(dir)?.includes('and now live') ? toldIn(dir) : undefined), 'the live words');
+    assert.deepEqual(told, [first, 'and now live'], 'nothing kept is said again');
+    const places = ['job-kept', 'From owner, on laptop, at', words[0], 'From reviewer, at', words[1]].map((part) => first.indexOf(part));
+    assert.ok(!places.includes(-1), first);
+    assert.deepEqual(
+      places,
+      [...places].sort((a, b) => a - b),
+      'the brief, then each word under who said it, in order');
+    const { said } = (await Effect.runPromise(engine.view(id))).state;
+    assert.deepEqual(said.slice(0, 2), kept, 'the record has each once, as answered');
+    assert.deepEqual([said.length, said[2]?.ahead], [3, undefined]);
+    await Effect.runPromise(engine.stop(id));
+    await Effect.runPromise(engine.tick());
+  });
+});
+
+/** A harness in memory: the brief each session was started with, the words each was told, and how many looks a session stays unlisted. */
+const listener = (unlistedLooks = 0) => {
+  const sessions = new Map<string, AsyncSighting>();
+  const briefs: string[] = [];
+  const told: string[] = [];
+  const looks = { left: unlistedLooks };
+  const runner = asyncOps({
+    async spawn(r) {
+      briefs.push(r.brief);
+      sessions.set(r.name, { sessionId: `s-${r.name}`, state: 'working' });
+    },
+    async observe() {
+      if (sessions.size === 0) return new Map();
+      looks.left -= 1;
+      return looks.left >= 0 ? new Map() : new Map(sessions);
+    },
+    async stop() {},
+    async logs() {
+      return '';
+    },
+    async say(_session, text) {
+      told.push(text);
+    },
+  });
+  return { briefs, told, harnesses: { listener: runner } satisfies EngineOptions['harnesses'] };
+};
+
+describe('words said as the session begins arrive exactly once', () => {
+  test('a start that lands between the read and the write of a kept word sends it to the session', async () => {
+    const root = tmp('raced');
+    const { briefs, told, harnesses } = listener();
+    const files = Journal.filesOps(root);
+    const starter = builtEngine(EngineService.layer({ root, harnesses }));
+    const raced: BodiedJournalOps = {
+      ...files,
+      append: (taskId, entry) =>
+        entry.kind === 'said' && entry.ahead
+          ? starter.tick().pipe(Effect.orDie, Effect.andThen(files.append(taskId, entry)))
+          : files.append(taskId, entry),
+    };
+    const engine = builtEngine(EngineService.layer({ root, harnesses, journal: raced }));
+    const id = await Effect.runPromise(engine.file({ brief: 'b', cwd: work }));
+    const said: Said = await Effect.runPromise(engine.say(id, 'hello'));
+    assert.deepEqual([briefs, told, said.ahead], [['b'], ['hello'], undefined]);
+    assert.deepEqual((await Effect.runPromise(engine.view(id))).state.said, [said]);
+  });
+  test('a session its harness lists only on a later look is told, by the one call', async () => {
+    const root = tmp('starting');
+    const { briefs, told, harnesses } = listener(3);
+    const engine = builtEngine(EngineService.layer({ root, harnesses }));
+    const id = await Effect.runPromise(engine.file({ brief: 'b', cwd: work }));
+    await Effect.runPromise(engine.tick());
+    const said = await Effect.runPromise(engine.say(id, 'hello'));
+    assert.deepEqual([briefs, told, said.ahead], [['b'], ['hello'], undefined]);
+  });
+});
+
 /**
  * Each refusal of `say` at shipped defaults: SayRefused, the words matched, and nothing journalled. The rows share one engine, each on
  * a task of its own, none ticked: a pass would start it.
  */
-const SAY_REFUSALS: Array<{ name: string; reason: string; text?: string; task: (engine: EngineShape) => Promise<string> }> = [
+const SAY_REFUSALS: Array<{ name: string; reason: string; text?: string; task: (engine: EngineShape, root: string) => Promise<string> }> = [
   { name: 'empty words', reason: 'BadArgument', text: '', task: (engine) => Effect.runPromise(engine.file({ brief: 'b', cwd: work })) },
   {
     name: 'words that are only whitespace',
@@ -240,22 +357,38 @@ const SAY_REFUSALS: Array<{ name: string; reason: string; text?: string; task: (
   },
   { name: 'a task the engine has no record of', reason: 'UnknownTask', task: async () => 'no-such-task' },
   {
-    name: 'a Codex task, in its own words — `codex exec` takes nothing while it runs',
+    name: 'a Codex task that has started, in its own words — `codex exec` takes nothing while it runs',
     reason: 'Unsupported',
-    task: (engine) => Effect.runPromise(engine.file({ brief: 'review', cwd: work, harness: 'codex' })),
+    task: async (engine, root) => startedLongAgo(root, await Effect.runPromise(engine.file({ brief: 'review', cwd: work, harness: 'codex' }))),
   },
-  ...[undefined, { permissionMode: 'bypassPermissions' as const }].map((config) => ({
-    name: `a job ${config ? 'in bypassPermissions ' : ''}before its attempt, refused only as any task is — never for its mode`,
+  {
+    name: 'a command not started, which reads no brief to keep the words in',
+    reason: 'Unsupported',
+    task: (engine) => Effect.runPromise(engine.file({ brief: 'b', cwd: work, harness: 'command', config: { command: ['true'] } })),
+  },
+  {
+    name: 'a task asked to stop before it started, whose session never begins',
     reason: 'WrongState',
-    task: (engine: EngineShape) => Effect.runPromise(engine.file({ brief: 'b', cwd: work, config })),
-  })),
+    task: async (engine) => {
+      const id = await Effect.runPromise(engine.file({ brief: 'b', cwd: work, queued: true }));
+      await Effect.runPromise(engine.stop(id));
+      return id;
+    },
+  },
+  {
+    name: 'a task whose session its harness still does not list, past the time it is looked for from its start',
+    reason: 'WrongState',
+    task: async (engine, root) => startedLongAgo(root, await Effect.runPromise(engine.file({ brief: 'b', cwd: work }))),
+  },
 ];
 
 describe('say: what it refuses — SayRefused, nothing journalled', () => {
   let engine!: EngineShape;
+  let root!: string;
   beforeAll(() => {
-    engine = builtEngine(EngineService.layer({ root: tmp('board') }));
+    root = tmp('board');
+    engine = builtEngine(EngineService.layer({ root }));
   });
   for (const row of SAY_REFUSALS)
-    test(`refused: ${row.name}`, async () => refused(engine, await row.task(engine), row.text ?? 'hello', row.reason));
+    test(`refused: ${row.name}`, async () => refused(engine, await row.task(engine, root), row.text ?? 'hello', row.reason));
 });

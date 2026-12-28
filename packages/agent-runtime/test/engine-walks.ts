@@ -535,14 +535,34 @@ const LIST: readonly Walk[] = [
 
 const SAY: readonly Walk[] = [
   {
-    name: 'a word to a task nothing was filed under, to one not started and to one settled is refused, and none is kept',
+    name: 'a word to a task nothing was filed under and to one settled is refused, and none is kept',
     walk: async ({ engine, settle }) => {
       await asked(engine.file(task('a')));
-      const refused = [await asked(engine.say('nope', 'hi')), await asked(engine.say('a', 'hi'))];
       await settle('a', 'succeeded', { exitCode: 0 });
-      return [...refused, await asked(engine.say('a', 'hi')), (await Effect.runPromise(engine.view('a'))).state.said];
+      const refused = [await asked(engine.say('nope', 'hi')), await asked(engine.say('a', 'hi'))];
+      return [...refused, (await Effect.runPromise(engine.view('a'))).state.said];
     },
-    says: [{ refused: 'SayRefused' }, { refused: 'SayRefused' }, { refused: 'SayRefused' }, []],
+    says: [{ refused: 'SayRefused' }, { refused: 'SayRefused' }, []],
+  },
+  {
+    name: 'a word to a task not started is kept for its first attempt, under who said it, and the task keeps it',
+    walk: async ({ engine }) => {
+      await asked(engine.file(task('a')));
+      return [await asked(engine.say('a', 'hi', { by: 'owner' })), (await Effect.runPromise(engine.view('a'))).state.said];
+    },
+    says: [
+      { at: '<time>', attempt: 1, text: 'hi', after: null, ahead: true, by: 'owner' },
+      [{ at: '<time>', attempt: 1, text: 'hi', after: null, ahead: true, by: 'owner' }],
+    ],
+  },
+  {
+    name: 'a word to a task asked to stop before it started is refused, and none is kept',
+    walk: async ({ engine }) => {
+      await asked(engine.file({ ...task('a'), queued: true }));
+      await asked(engine.stop('a'));
+      return [await asked(engine.say('a', 'hi')), (await Effect.runPromise(engine.view('a'))).state.said];
+    },
+    says: [{ refused: 'SayRefused' }, []],
   },
   {
     name: 'a word to a task at work is answered as said to its attempt, and the task keeps it',

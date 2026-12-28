@@ -68,8 +68,8 @@ export type FeedRefusal = { taskId?: string; why: string };
 
 /**
  * A journal that cannot be read or written. `reason` is set where the Task door refused the append (`appendRefusal`): a task is
- * filed once, under an id a file can be named by, written to only once filed, and started at `attempts.length + 1`. It is absent
- * for a store's own failure.
+ * filed once, under an id a file can be named by, written to only once filed, started at `attempts.length + 1`, and kept words for
+ * that same attempt alone (`Said.ahead`). It is absent for a store's own failure.
  */
 export class JournalError extends Schema.TaggedError<JournalError>()('JournalError', {
   taskId: Schema.String,
@@ -97,6 +97,10 @@ export type PlainJournalOps = {
    * Write `event` to the task's record, and to the feed: every append, by every writer. An engine's pass skips a settled
    * task it has folded until the feed names it (`core/engine/memo.ts`), so an entry that reaches the record and not the feed is
    * not read by a running engine — only by the next one made.
+   *
+   * The write itself refuses, `AttemptOutOfOrder` with nothing written, a `starting` and a `said` with `ahead` whose attempt is not the
+   * count of the task's starts plus one, judged inside the lock or the transaction that writes: the door asks the same just before
+   * (`appendRefusal`), and a start can land between the two, after which the attempt's brief no longer holds what is kept for it.
    */
   readonly append: (taskId: string, event: Event) => Effect.Effect<void, JournalError>;
   readonly read: (taskId: string) => Effect.Effect<Event[], JournalError>;
@@ -551,6 +555,15 @@ const filedWords = (taskId: string, file: string) =>
 /** Whether an entry a store holds is a start, read off the store as it is: a journal no runtime wrote is refused by its read. */
 const isStart = (entry: unknown) => typeof entry === 'object' && entry !== null && 'kind' in entry && entry.kind === 'starting';
 
+/**
+ * Why a start, or words kept for an attempt, is out of its attempts' order among the entries `held` reads, by the door's own rule
+ * (`appendRefusal`); `undefined` for any other entry, for which nothing is read.
+ */
+const outOfOrder = (event: Event | StoredEvent, held: () => readonly unknown[]) =>
+  event.kind === 'starting' || (event.kind === 'said' && event.ahead === true)
+    ? appendRefusal(undefined, event, { journal: true, started: held().filter(isStart).length })
+    : undefined;
+
 /** A refusal's words, led by the task it refused, where its own words do not name it. */
 const refusalWords = (taskId: string, refusal: { reason: AppendRefusalReason; message: string }) =>
   refusal.reason === 'MalformedId' ? refusal.message : `${JSON.stringify(taskId)}: ${refusal.message}`;
@@ -743,7 +756,8 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
        * feed's lock (`withFeedLock`), so no rotation drops a line written meanwhile. The task file is the source of truth; the
        * feed is its index. Under the lock still, so two writers cannot both pass the door's check (`appendRefusal`): refused
        * `NotFiled` for a task with no journal, but by its `filed`, since a task forgotten is not written to again; and refused
-       * `FiledTwice` for a `filed` to a task that has one, the filing being an exclusive create. Once the lock is let go, a head that
+       * `FiledTwice` for a `filed` to a task that has one, the filing being an exclusive create; and refused `AttemptOutOfOrder` for a
+       * start, or words kept for an attempt, that is not the next (`outOfOrder`). Once the lock is let go, a head that
        * holds a file's worth of lines is rotated (`rotateFeed`), and a rotation that fails is logged and tried again by the next
        * append: the append itself was written.
        */
@@ -759,6 +773,8 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
                   throw new JournalError({ taskId, reason: 'NotFiled', message: forgottenWords(taskId, file(taskId)) });
                 if (event.kind === 'filed' && held)
                   throw new JournalError({ taskId, reason: 'FiledTwice', message: filedWords(taskId, file(taskId)) });
+                const refusal = outOfOrder(event, () => journals.read(file(taskId)));
+                if (refusal) throw new JournalError({ taskId, reason: refusal.reason, message: refusalWords(taskId, refusal) });
                 fs.appendFileSync(file(taskId), JSON.stringify(event) + '\n');
                 countWrite();
                 fs.appendFileSync(feedFile, JSON.stringify({ taskId, event }) + '\n');

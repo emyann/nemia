@@ -1,12 +1,16 @@
 /**
  * What `say`, `interrupt` and `answerAsk` share, written once: each a verb written to the running session of a task's attempt in
  * flight, from outside it. The task read off the journal, its harness asked for the verb's reach, the open attempt, the session found
- * on its harness — each refused in the verb's own words — and a failure that may pass worded as the verb's unsent.
+ * on its harness, looked for again while its attempt is starting where the verb asks it (`LookAgain`) — each refused in the verb's own
+ * words — and a failure that may pass worded as the verb's unsent.
  */
 import { Cause, Effect } from 'effect';
 import type { RefusalReason } from '../core/refusal-reasons.ts';
 import { fold, nameFor, unknownTask, type Attempt, type Event, type State } from '../core/index.ts';
 import type { Journal, JournalError } from '../core/engine/index.ts';
+import { instantNow } from '../core/engine/now.ts';
+import { elapsedMs } from '../core/clock.ts';
+import { startedWhen } from '../core/restart.ts';
 import type { Runner } from '../harness/index.ts';
 import { verbHarnessOf, type Capability } from '../harness/declaration.ts';
 import type { Harnessed } from './harnessed.ts';
@@ -21,8 +25,8 @@ export const wordsOf = (e: unknown) => (e instanceof Error ? e.message : String(
 type OpenWords = {
   /** Said of a task settled, after "no session of it is running". */
   readonly settled: string;
-  /** Said of a task that has started no attempt, after "so there is". */
-  readonly unstarted: string;
+  /** Said of a task that has started no attempt, after "so there is"; none where the verb takes such a task before it looks (`say`). */
+  readonly unstarted?: string;
   /** What to do instead, said after each refusal but the unstarted one; none where the refusal says enough. */
   readonly instead?: string;
 };
@@ -43,7 +47,7 @@ const openAttemptOf = (taskId: string, state: State, words: OpenWords) => {
       | { last: Attempt }
       | { refused: string } as { last: Attempt } | { refused: string };
   if (!last)
-    return { refused: `\`${taskId}\` has not started an attempt yet, so there is ${words.unstarted}` } satisfies
+    return { refused: `\`${taskId}\` has not started an attempt yet, so there is ${words.unstarted ?? 'no session of it.'}` } satisfies
       | { last: Attempt }
       | { refused: string } as { last: Attempt } | { refused: string };
   if (last.ended !== null)
@@ -132,15 +136,13 @@ const lookFor = (harnessed: Harnessed, name: string, harness: string | undefined
 };
 
 /**
- * The session of `taskId`'s attempt in flight that `verb` is written to, reached over `ports`: refused, in this order, for a task the
- * store has no record of, a harness that does not declare the verb or has not its reach, a task with no attempt open
- * (`openAttemptOf`) and a session its harness does not list; a harness that could not be read is the verb's unsent. What the verb
- * then asks of the session's state is its own.
- * @param ports The engine's journal and runners (`go`, `read`) and the harness a task runs on (`harnessOf`).
- * @param verb The verb written to the session.
- * @param taskId The task's id.
+ * How a verb looks again for the session of an attempt that is starting: between an attempt's `starting` entry and its harness listing
+ * the session, there is one coming and nothing to write to yet. Every `everyMs`, until `withinMs` after the attempt's start.
  */
-export const sessionReached = <Refused, Unsent, Reach>(ports: WrittenPorts, verb: WrittenVerb<Refused, Unsent, Reach>, taskId: string) =>
+export type LookAgain = { readonly withinMs: number; readonly everyMs: number };
+
+/** What one look found: the session, or the attempt its harness lists no session of. */
+const lookedOnce = <Refused, Unsent, Reach>(ports: WrittenPorts, verb: WrittenVerb<Refused, Unsent, Reach>, taskId: string) =>
   Effect.gen(function* () {
     const events = yield* ports.read(taskId);
     if (!events.length) return yield* Effect.fail(verb.refused('UnknownTask', unknownTask(taskId)));
@@ -163,13 +165,39 @@ export const sessionReached = <Refused, Unsent, Reach>(ports: WrittenPorts, verb
         ),
       );
     const sighting = observed.get(name);
-    if (!sighting) {
-      return yield* Effect.fail(
-        verb.refused(
-          'WrongState',
-          `\`${taskId}\`'s attempt ${last.n} is not running yet: its harness lists no \`${name}\`. Ask again once \`ae ls\` shows it running.`,
-        ),
-      );
+    return sighting === undefined ? ({ found: false, last, name } as const) : ({ found: true, state, harnessed, reach, last, name, sighting } as const);
+  });
+
+/**
+ * The session of `taskId`'s attempt in flight that `verb` is written to, reached over `ports`: refused, in this order, for a task the
+ * store has no record of, a harness that does not declare the verb or has not its reach, a task with no attempt open
+ * (`openAttemptOf`) and a session its harness does not list; a harness that could not be read is the verb's unsent. What the verb
+ * then asks of the session's state is its own. A session not listed is looked for again where `again` is given, the journal read afresh
+ * each time, so a task settled or stopped meanwhile is refused as one.
+ * @param ports The engine's journal and runners (`go`, `read`) and the harness a task runs on (`harnessOf`).
+ * @param verb The verb written to the session.
+ * @param taskId The task's id.
+ * @param again How a session of an attempt just started is looked for again; one look where absent.
+ */
+export const sessionReached = <Refused, Unsent, Reach>(
+  ports: WrittenPorts,
+  verb: WrittenVerb<Refused, Unsent, Reach>,
+  taskId: string,
+  again?: LookAgain,
+) =>
+  Effect.gen(function* () {
+    let looked = yield* lookedOnce(ports, verb, taskId);
+    while (!looked.found) {
+      const { last, name } = looked;
+      if (again === undefined || elapsedMs(startedWhen(last), instantNow()) >= again.withinMs)
+        return yield* Effect.fail(
+          verb.refused(
+            'WrongState',
+            `\`${taskId}\`'s attempt ${last.n} is not running yet: its harness lists no \`${name}\`. Ask again once \`ae ls\` shows it running.`,
+          ),
+        );
+      yield* Effect.sleep(again.everyMs);
+      looked = yield* lookedOnce(ports, verb, taskId);
     }
-    return { state, harnessed, reach, last, name, sighting };
+    return looked;
   });

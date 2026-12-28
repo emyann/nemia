@@ -98,18 +98,21 @@ const APPEND: readonly Walk[] = [
     ],
   },
   {
-    name: 'AttemptOutOfOrder: a start is taken only as the count of starts plus one',
+    name: 'AttemptOutOfOrder: a start, and words kept for an attempt, are taken only as the count of starts plus one',
     walk: async (side) => {
       const at = (n: number) => asked(side.journal.append(id('a'), start(n)));
-      return [await file(side, 'a'), await at(2), await at(1), await at(1), await at(2), await kinds(side, 'a')];
+      const kept = () => asked(side.journal.append(id('a'), { kind: 'said', at: AT, attempt: 1, text: 'hi', ahead: true }));
+      return [await file(side, 'a'), await at(2), await kept(), await at(1), await kept(), await at(1), await at(2), await kinds(side, 'a')];
     },
     says: [
       null,
       { refused: 'JournalError', reason: 'AttemptOutOfOrder' },
       null,
+      null,
+      { refused: 'JournalError', reason: 'AttemptOutOfOrder' },
       { refused: 'JournalError', reason: 'AttemptOutOfOrder' },
       null,
-      ['filed', 'starting 1', 'starting 2'],
+      ['filed', 'said 1', 'starting 1', 'starting 2'],
     ],
   },
   {

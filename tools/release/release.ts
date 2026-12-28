@@ -12,7 +12,10 @@
  *   the previous release; the workflow's upload job publishes it once its assets are attached.
  * - `pr`: keeps the release pull request (`release` into `main`) open while a pull request merged since the last release carries a label
  *   that releases, rebuilt from main when main moves, and dispatches `DISPATCHED` on its head where the head has no such run pending or
- *   green: the runs that report main's required checks with no person's approval. Closes it when nothing is to release.
+ *   green: the runs that report main's required checks with no person's approval. `ci` waits while main's own run of the commit under the
+ *   head is open, since the release's stands on its verdict (`tools/guards/stand.ts`). Closes it when nothing is to release.
+ * - `dispatch`: that dispatch alone, for the open release pull request as it stands on main's tip: what `release-ci.yml` runs once
+ *   main's `ci` ends. It does nothing where the release branch is behind main, which `pr` is about to rebuild.
  *
  * Only a tag `v<x.y.z>` is a release (`releaseTag`): `v1-final`, `legacy/v1-final` and the operator's local `nemia-*` tags are not.
  * Exit codes: 0 done, 1 refused or failed (the line says what to do), 2 a verb it does not have.
@@ -47,12 +50,12 @@ export const BRANCH = 'release';
 export const BASE = 'main';
 
 /**
- * The workflows `pr` dispatches on the release branch's head, each with the check it reports there by the name main requires, and
- * whether it is given the pull request's number (its `pr` input).
+ * The workflows dispatched on the release branch's head, each with the check it reports there by the name main requires, whether it is
+ * given the pull request's number (its `pr` input), and whether it waits for main's own run of it on the commit under the head to end.
  */
 export const DISPATCHED = [
-  { file: 'ci.yml', check: 'ci', pr: false },
-  { file: 'release-label.yml', check: 'release-label', pr: true },
+  { file: 'ci.yml', check: 'ci', pr: false, afterMain: true },
+  { file: 'release-label.yml', check: 'release-label', pr: true, afterMain: false },
 ] as const;
 
 /** The bound on one `git` or `gh` call: a stalled network fails the call, never the job's whole bound. */
@@ -302,20 +305,39 @@ const withVersion = (obj: Record<string, unknown>, version: string) => {
   return Object.fromEntries([...entries.slice(0, at), ['version', version], ...entries.slice(at)]);
 };
 
-const writeJson = (file: string, value: unknown) => fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
+/** The files a release writes its version into, from the repository's root. */
+export const VERSIONED = ['package.json', 'package-lock.json'] as const;
 
-/** Writes `version` into the root `package.json` and the lockfile's root, in the working tree at `root`. */
-export const writeVersion = (root: string, version: string) => {
-  const pkg = path.join(root, 'package.json');
-  writeJson(pkg, withVersion(JSON.parse(fs.readFileSync(pkg, 'utf8')) as Record<string, unknown>, version));
-  const lock = path.join(root, 'package-lock.json');
-  if (!fs.existsSync(lock)) return;
-  const tree = JSON.parse(fs.readFileSync(lock, 'utf8')) as Record<string, unknown> & {
+/**
+ * A file of `VERSIONED` with a release's version written in it, as npm writes it: the root's, and in the lockfile the root package's too.
+ *
+ * @param file which of them `text` is.
+ * @param text its whole text before.
+ * @param version the version to write, `x.y.z`.
+ */
+export const versioned = (file: (typeof VERSIONED)[number], text: string, version: string) => {
+  const top = withVersion(JSON.parse(text) as Record<string, unknown>, version) as Record<string, unknown> & {
     packages?: Record<string, Record<string, unknown>>;
   };
-  const top = withVersion(tree, version) as typeof tree;
-  if (top.packages?.['']) top.packages = { ...top.packages, '': withVersion(top.packages[''], version) };
-  writeJson(lock, top);
+  const root = file === 'package-lock.json' ? top.packages?.[''] : undefined;
+  const written = root === undefined ? top : { ...top, packages: { ...top.packages, '': withVersion(root, version) } };
+  return JSON.stringify(written, null, 2) + '\n';
+};
+
+/** The files of `VERSIONED` the working tree at `root` holds: a repository may have no lockfile. */
+const versionedIn = (root: string) => VERSIONED.filter((file) => fs.existsSync(path.join(root, file)));
+
+/**
+ * Writes `version` into each file of `VERSIONED` the working tree holds.
+ *
+ * @param root the working tree's root.
+ * @param version the version to write, `x.y.z`.
+ */
+export const writeVersion = (root: string, version: string) => {
+  for (const file of versionedIn(root)) {
+    const at = path.join(root, file);
+    fs.writeFileSync(at, versioned(file, fs.readFileSync(at, 'utf8'), version));
+  }
 };
 
 /** The pull requests merged into main whose merge commit is in `commits`, read a page at a time. */
@@ -329,18 +351,24 @@ const mergedIn = (r: Reach, commits: Set<string>) => {
   return found.sort((a, b) => a.number - b.number);
 };
 
+/** The release branch's head on the origin, fetched, or `undefined` where the origin has none. */
+const releaseHead = (r: Reach) => {
+  if (r.git('ls-remote', 'origin', `refs/heads/${BRANCH}`) === '') return undefined;
+  r.git('fetch', '--quiet', 'origin', `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`);
+  return r.git('rev-parse', `origin/${BRANCH}`);
+};
+
 /** The release branch's head once it is main plus one commit writing `version`: rebuilt and force-pushed only where it is not. */
 const rebuilt = (out: Out, r: Reach, root: string, main: string, version: string) => {
   const title = `release: v${version}`;
-  const remote = r.git('ls-remote', 'origin', `refs/heads/${BRANCH}`);
-  if (remote !== '') r.git('fetch', '--quiet', 'origin', `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`);
-  if (remote !== '' && r.gitMaybe('rev-parse', `origin/${BRANCH}^1`) === main && versionAt(r, `origin/${BRANCH}`) === version) {
+  const head = releaseHead(r);
+  if (head !== undefined && r.gitMaybe('rev-parse', `${head}^1`) === main && versionAt(r, head) === version) {
     out(`pr: ${BRANCH} is ${BASE} plus v${version} already`);
-    return r.git('rev-parse', `origin/${BRANCH}`);
+    return head;
   }
   r.git('checkout', '--quiet', '-B', BRANCH, `origin/${BASE}`);
   writeVersion(root, version);
-  r.git('add', 'package.json', ...(fs.existsSync(path.join(root, 'package-lock.json')) ? ['package-lock.json'] : []));
+  r.git('add', ...versionedIn(root));
   r.git(...IDENTITY, 'commit', '--quiet', '-m', title);
   r.git('push', '--quiet', '--force', 'origin', `HEAD:refs/heads/${BRANCH}`);
   out(`pr: rebuilt ${BRANCH} as ${BASE} plus v${version}`);
@@ -352,9 +380,9 @@ const rebuilt = (out: Out, r: Reach, root: string, main: string, version: string
  * checks are green. The token's push also starts pull_request runs that wait for approval; main's protection counts the dispatched ones.
  */
 const TO_RELEASE = [
-  `**To release:** merge once ${DISPATCHED.map(({ check }) => `\`${check}\``).join(' and ')} are green on this head. The release workflow`,
-  'dispatched both here, so nothing needs approving: leave the runs that wait for approval as they are. A rebuild, when main moves,',
-  'dispatches them again on the new head. A check missing or failed on the head: gh workflow run release.yml.',
+  `**To release:** merge once ${DISPATCHED.map(({ check }) => `\`${check}\``).join(' and ')} are green on this head. The release workflows`,
+  `dispatch both here, \`ci\` once ${BASE}'s own has ended, so nothing needs approving: leave the runs that wait for approval as they are.`,
+  'A rebuild, when main moves, dispatches them again on the new head. A check still missing after that, or failed: gh workflow run release.yml.',
 ].join('\n');
 
 /** The release pull request's body: what a person does, GitHub's notes, then the pull requests no label counted, within GitHub's bound. */
@@ -388,18 +416,37 @@ const standing = (run: WorkflowRun) => run.status !== 'completed' || run.conclus
 
 /**
  * Dispatches each of `DISPATCHED` on the release branch where `head` has no dispatched run of it that stands, `release-label.yml` given
- * the pull request's number. Read from the head's runs every pass, whoever pushed it: a rerun with nothing changed dispatches nothing.
+ * the pull request's number. Read from the runs as they are every pass, whoever pushed the head: a rerun with nothing changed dispatches
+ * nothing. One that waits for main is left for a later pass while main's push run of `parent`, the commit under the head, is open, and
+ * dispatched whatever that run then said, or where there is none.
  */
-const dispatch = (out: Out, r: Reach, head: string, number: number) => {
-  for (const { file, pr } of DISPATCHED) {
-    const { workflow_runs: runs } = r.api<{ workflow_runs: WorkflowRun[] }>(
+const dispatch = (out: Out, r: Reach, { head, parent, number }: { head: string; parent: string; number: number }) => {
+  const runsOf = (file: string, sha: string, event: string) =>
+    r.api<{ workflow_runs: WorkflowRun[] }>(
       'GET',
-      `repos/{owner}/{repo}/actions/workflows/${file}/runs?head_sha=${head}&event=workflow_dispatch&per_page=100`,
-    );
-    if (runs.some(standing)) continue;
+      `repos/{owner}/{repo}/actions/workflows/${file}/runs?head_sha=${sha}&event=${event}&per_page=100`,
+    ).workflow_runs;
+  for (const { file, pr, afterMain } of DISPATCHED) {
+    if (runsOf(file, head, 'workflow_dispatch').some(standing)) continue;
+    if (afterMain && runsOf(file, parent, 'push').some((run) => run.status !== 'completed')) {
+      out(`dispatch: ${file} waits for ${BASE}'s own run on ${parent} to end`);
+      continue;
+    }
     r.gh(['workflow', 'run', file, '--ref', BRANCH, ...(pr ? ['-f', `pr=${number}`] : [])]);
-    out(`pr: dispatched ${file} on ${BRANCH} at ${head}`);
+    out(`dispatch: ${file} on ${BRANCH} at ${head}`);
   }
+};
+
+/** `dispatch`: what the open release pull request's head still lacks, where that head is on main's tip. */
+const dispatchDue = (out: Out, r: Reach) => {
+  const parent = fetchMain(r);
+  const head = releaseHead(r);
+  const open = openPull(r, BRANCH);
+  if (head === undefined || open === undefined) out('dispatch: no release pull request is open: nothing to dispatch');
+  else if (r.gitMaybe('rev-parse', `${head}^1`) !== parent)
+    out(`dispatch: ${BRANCH} is not on ${BASE}'s tip: the release workflow rebuilds it, and dispatches then`);
+  else dispatch(out, r, { head, parent, number: open.number });
+  return 0;
 };
 
 /** `pr`: the release pull request, as main and the merged pull requests are now. */
@@ -428,11 +475,11 @@ const pr = (env: Env, out: Out, r: Reach, root: string) => {
   out(`pr: #${number} is ${title}`);
   if (!open?.labels.some((label) => label.name === 'internal'))
     r.api('POST', `repos/{owner}/{repo}/issues/${number}/labels`, ['labels[]=internal']);
-  dispatch(out, r, head, number);
+  dispatch(out, r, { head, parent: main, number });
   return 0;
 };
 
-const USAGE = 'usage: node tools/release/release.ts check | labels | tag | pr';
+const USAGE = 'usage: node tools/release/release.ts check | labels | tag | pr | dispatch';
 
 /** Runs a verb in the repository at the working directory: its exit code. */
 export const main = async (argv: string[], env: Env = process.env, out: Out = console.log) => {
@@ -447,6 +494,8 @@ export const main = async (argv: string[], env: Env = process.env, out: Out = co
         return tag(out, r);
       case 'pr':
         return pr(env, out, r, r.git('rev-parse', '--show-toplevel'));
+      case 'dispatch':
+        return dispatchDue(out, r);
       default:
         out(USAGE);
         return 2;

@@ -58,12 +58,13 @@ import {
   SCAN_STEP,
   scanStep,
   shardRunStep,
+  REACHED_IF,
   STAND,
-  STAND_ANSWER,
+  STAND_ANSWERS,
   STAND_COMMAND,
   STAND_IF,
   STAND_ON,
-  STAND_OUTPUT,
+  STAND_OUTPUTS,
   stallDrift,
   staleStep,
   statusDrift,
@@ -75,6 +76,7 @@ import {
   type Workflow,
   workflowText,
 } from './ci-workflow.ts';
+import { REACHED } from '../stand.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 
@@ -1193,7 +1195,7 @@ const dueConditioned = (condition: string | undefined) => {
   return false;
 };
 
-/** Whether `name` is a job of work: one that runs only where it is due, and only where the push does not stand. */
+/** Whether `name` is a job of work: one that runs only where it is due, and only where the run does not stand, or names it. */
 const isWork = (name: string) => name !== GATE && name !== STAND && !ALWAYS.includes(name);
 
 /** The keys the workflow asks `due.ts`, each by the job that asks it: a matrix job with a leg axis asks one per leg, its include's too. */
@@ -1279,10 +1281,11 @@ const STAND_ENV: Readonly<Record<string, string>> = { BEFORE: '${{ github.event.
 const STAND_GRANTS = { contents: 'read', actions: 'read' };
 
 /**
- * A push that would stand and run its jobs all the same, or a job that a pull request, or a push that does not stand, would skip. The
- * stand job runs on a push alone and gives its step's answer; every job of work needs it alone and runs under `STAND_IF`; the jobs of
- * `ALWAYS` wait on nothing; the gate's step is given the answer, without which it reads each skipped job as red; and no other job is
- * granted the Actions it reads.
+ * A run that would stand and run its jobs all the same, or a job that a pull request, or a run that does not stand, would skip. The stand
+ * job runs on a push and on the release branch's dispatch alone and gives its step's answers; every job of work needs it alone and runs
+ * under `STAND_IF`, or `REACHED_IF` for the one a release's version reaches; the jobs of `ALWAYS` wait on nothing; the gate's step is
+ * given the answers, without which it reads each skipped job, or the one that ran, as red; and no other job is granted the Actions it
+ * reads.
  */
 function standDrift(workflow: Workflow) {
   const stand = workflow.jobs[STAND];
@@ -1293,33 +1296,36 @@ function standDrift(workflow: Workflow) {
   const sentences: string[] = [];
   if (stand.if !== STAND_ON)
     sentences.push(
-      `the ${STAND} job in ${FILE} runs under if: ${stand.if ?? 'nothing'}: write if: ${STAND_ON}, since only a push to main can stand on a run before it`,
+      `the ${STAND} job in ${FILE} runs under if: ${stand.if ?? 'nothing'}: write if: ${STAND_ON}, since only a push to main and the release branch's dispatch can stand on a run before them`,
     );
   const step = stand.steps?.find((each) => each.id === STAND);
   if (step?.run?.trim() !== STAND_COMMAND || !isDeepStrictEqual(step.env, STAND_ENV))
     sentences.push(
       `the ${STAND} job in ${FILE} has no step id ${STAND} that runs \`${STAND_COMMAND}\` with env ${JSON.stringify(STAND_ENV)}: write it so, or nothing decides whether the push stands`,
     );
-  if (stand.outputs?.stands !== STAND_OUTPUT)
-    sentences.push(
-      `the ${STAND} job in ${FILE} gives outputs.stands as ${stand.outputs?.stands ?? 'nothing'}: write ${STAND_OUTPUT}, the answer of its step`,
-    );
+  for (const [name, output] of Object.entries(STAND_OUTPUTS))
+    if (stand.outputs?.[name] !== output)
+      sentences.push(
+        `the ${STAND} job in ${FILE} gives outputs.${name} as ${stand.outputs?.[name] ?? 'nothing'}: write ${output}, the answer of its step`,
+      );
   if (!isDeepStrictEqual(stand.permissions, STAND_GRANTS))
     sentences.push(
       `the ${STAND} job in ${FILE} is granted ${JSON.stringify(stand.permissions ?? {})}: grant it ${JSON.stringify(STAND_GRANTS)}, what listing the runs of a commit takes and no more`,
     );
-  if (!Object.values(gateSteps(workflow)[0]?.env ?? {}).includes(STAND_ANSWER))
-    sentences.push(
-      `the ${GATE} job's step in ${FILE} is not given ${STAND_ANSWER} in its env: add it as STANDS, or every push that stands reads red`,
-    );
+  for (const [name, answer] of Object.entries(STAND_ANSWERS))
+    if (gateSteps(workflow)[0]?.env?.[name] !== answer)
+      sentences.push(
+        `the ${GATE} job's step in ${FILE} is not given ${answer} in its env: add it as ${name}, or a run that stands reads red`,
+      );
   if (workflow.permissions?.actions !== undefined)
     sentences.push(`${FILE}'s top-level permissions grant actions: take it off, and grant actions: read to the ${STAND} job alone`);
   for (const [name, job] of Object.entries(workflow.jobs)) {
     if (name !== STAND && job.permissions?.actions !== undefined)
       sentences.push(`the ${name} job in ${FILE} is granted actions: take it off: only the ${STAND} job lists the runs of a commit`);
-    if (isWork(name) && (!isDeepStrictEqual(job.needs, [STAND]) || job.if !== STAND_IF))
+    const condition = name === REACHED ? REACHED_IF : STAND_IF;
+    if (isWork(name) && (!isDeepStrictEqual(job.needs, [STAND]) || job.if !== condition))
       sentences.push(
-        `the ${name} job in ${FILE} needs ${JSON.stringify(job.needs ?? [])} and runs under if: ${job.if ?? 'nothing'}: write needs: [${STAND}] and if: ${STAND_IF}, so it is skipped on a push that stands and on nothing else`,
+        `the ${name} job in ${FILE} needs ${JSON.stringify(job.needs ?? [])} and runs under if: ${job.if ?? 'nothing'}: write needs: [${STAND}] and if: ${condition}, so it is skipped where the run stands and does not name it, and nowhere else`,
       );
     if (ALWAYS.includes(name) && (job.needs !== undefined || job.if !== undefined))
       sentences.push(
@@ -2274,19 +2280,30 @@ test('REFUSED: no stand job, one on every event or giving no answer, a job of wo
   };
   refused(`no ${STAND} job`, 'no stand job', (jobs) => delete jobs[STAND]);
   refused(STAND_ON, 'a stand job on every event', (jobs) => delete jobs[STAND].if);
+  refused(STAND_ON, 'a stand job on any dispatch, so none runs every job', (jobs) => {
+    jobs[STAND].if = "github.event_name == 'push' || github.event_name == 'workflow_dispatch'";
+  });
   refused(STAND_COMMAND, 'a stand step that decides nothing', (jobs) => (stepOf(jobs[STAND]).run = 'echo stands=true'));
   refused('GH_TOKEN', 'a stand step with no token', (jobs) => delete stepOf(jobs[STAND]).env?.GH_TOKEN);
-  refused(STAND_OUTPUT, 'an answer not taken from the step', (jobs) => (jobs[STAND].outputs = { stands: 'true' }));
+  refused(
+    STAND_OUTPUTS.stands,
+    'an answer not taken from the step',
+    (jobs) => (jobs[STAND].outputs = { ...STAND_OUTPUTS, stands: 'true' }),
+  );
+  refused(STAND_OUTPUTS.runs, 'the job it names given to nobody', (jobs) => (jobs[STAND].outputs = { stands: STAND_OUTPUTS.stands }));
   refused('the check job', 'a job that does not need it', (jobs) => delete jobs.check.needs);
   refused('the check job', 'a job under no condition', (jobs) => delete jobs.check.if);
   refused('!cancelled()', 'a condition that skips the job on a pull request', (jobs) => {
     jobs[E2E].if = STAND_IF.replace('!cancelled() && ', '');
   });
+  refused(`the ${REACHED} job`, "the version's job skipped where a release stands", (jobs) => (jobs[REACHED].if = STAND_IF));
+  refused('the check job', "another job under that job's condition", (jobs) => (jobs.check.if = REACHED_IF));
   refused(`the ${SCAN} job`, 'a scan that waits on it', (jobs) => (jobs[SCAN].needs = [STAND]));
   refused(`the ${SCAN} job`, 'a scan skipped on a push that stands', (jobs) => (jobs[SCAN].if = STAND_IF));
-  refused(STAND_ANSWER, 'a gate not told the push stands', (jobs) => {
-    for (const step of jobs[GATE].steps ?? []) delete step.env?.STANDS;
-  });
+  for (const [name, answer] of Object.entries(STAND_ANSWERS))
+    refused(answer, `a gate not told ${name}`, (jobs) => {
+      for (const step of jobs[GATE].steps ?? []) delete step.env?.[name];
+    });
   refused(`the ${STAND} job`, 'a stand job that may not list runs', (jobs) => (jobs[STAND].permissions = { contents: 'read' }));
   refused('the check job', 'another job that may', (jobs) => (jobs.check.permissions = { actions: 'read' }));
   refused('top-level', 'every job that may', (_, workflow) => (workflow.permissions = { contents: 'read', actions: 'read' }));

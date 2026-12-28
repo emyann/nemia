@@ -13,10 +13,13 @@ export type AnswerGiven = { readonly chose: readonly string[]; readonly own?: st
 /** Whether two lists hold the same labels in the same order. */
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((label, i) => b[i] === label);
 
-/** Whether an answer was recorded that the question shows: it is settled, and the approval holds one. */
-const shows = (stand: ViewStand, given: AnswerGiven | null) => stand.state === 'settled' && given !== null;
+/** What a question reads of how it stands: its state, and whether the viewer may answer it. */
+type Stand = Pick<ViewStand, 'state' | 'answer'>;
 
-const questionSaidOfSpec = spec<(stand: ViewStand, draft: DraftEntry, given: AnswerGiven | null) => DraftEntry>({
+/** Whether an answer was recorded that the question shows: it is settled, and the approval holds one. */
+const shows = (stand: Stand, given: AnswerGiven | null) => stand.state === 'settled' && given !== null;
+
+const questionSaidOfSpec = spec<(stand: Stand, draft: DraftEntry, given: AnswerGiven | null) => DraftEntry>({
   /** Only what is open is answered (`viewStandOf`'s `answeredOnlyWhereOpen`). */
   requires: ({ input: [stand] }) => !stand.answer || stand.state === 'open',
   ensures: {

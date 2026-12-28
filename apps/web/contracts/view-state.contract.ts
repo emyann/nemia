@@ -1,8 +1,8 @@
 /**
- * The facts a view's part is told of what it draws (`viewStandOf`, src/lib/viewStand.ts): the state of the closeout it is drawn from, and
- * whether this viewer may answer it. Facts alone: no place it is drawn in and no size, so a part is one component wherever it stands and
- * learns its room from its container. Who may answer a gate is not worked out here a second time: it is `mayAnswer`'s word
- * (`gate-owed.contract.ts`), handed in as `holder`.
+ * The facts a view's part is told of what it draws (`viewStandOf`, src/lib/viewStand.ts): the state of the closeout it is drawn from,
+ * whether this viewer may answer it, and whether they may tick a thing it asks them to do, which outlives the approval. Facts alone: no
+ * place it is drawn in and no size, so a part is one component wherever it stands and learns its room from its container. Who may answer
+ * a gate is not worked out here a second time: it is `mayAnswer`'s word (`gate-owed.contract.ts`), handed in as `holder`.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { MayAnswer } from './gate-owed.contract.ts';
@@ -25,10 +25,14 @@ export type ViewFacts = {
   readonly waits: boolean;
   /** Whether the viewer may answer its gate. */
   readonly holder: MayAnswer;
+  /** Whether the api has taken an answer to that gate which the run, as it was last read, does not say yet. */
+  readonly taken: boolean;
+  /** Whether a person approved the current try. */
+  readonly approved: boolean;
 };
 
-/** The state, and whether the viewer may answer it. */
-export type ViewStand = { readonly state: ViewState; readonly answer: boolean };
+/** The state, whether the viewer may answer it, and whether they may tick a thing to do. */
+export type ViewStand = { readonly state: ViewState; readonly answer: boolean; readonly tick: boolean };
 
 /** Whether the shown try is another than the one that stands: never where the record names no current try. */
 const another = ({ shown, stands }: ViewFacts) => shown !== null && stands !== null && shown !== stands;
@@ -51,8 +55,14 @@ const viewStandOfSpec = spec<(facts: ViewFacts) => ViewStand>({
       condition: ({ input: [facts], output }) => !facts.given || another(facts) || output.state === (facts.waits ? 'open' : 'settled'),
     },
     answeredOnlyWhereOpen: {
-      description: 'The viewer may answer exactly what is open and theirs to answer: nothing while who they are is not read',
-      condition: ({ input: [facts], output }) => output.answer === (output.state === 'open' && facts.holder === 'yes'),
+      description:
+        'The viewer may answer exactly what is open, theirs to answer and not answered yet: nothing while who they are is not read, nor once the api has taken an answer',
+      condition: ({ input: [facts], output }) =>
+        output.answer === (output.state === 'open' && facts.holder === 'yes' && !facts.taken),
+    },
+    tickedNowOrLater: {
+      description: 'A thing to do may be ticked exactly while the viewer may answer, and after the approval, while the approved try stands',
+      condition: ({ input: [facts], output }) => output.tick === (output.answer || (output.state === 'settled' && facts.approved)),
     },
   },
 });

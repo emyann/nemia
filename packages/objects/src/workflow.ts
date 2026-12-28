@@ -458,7 +458,8 @@ const stepKeyFields = {
   ),
   gateView: Schema.optionalKey(
     Text.annotate({
-      description: 'A json-render file beside the step: what its gate shows of its closeout, short, in place of the plain form.',
+      description:
+        'A json-render file beside the step: what its gate shows, short and in its own order; what approving acts on and it leaves out is added after it.',
     }),
   ),
   tally: Schema.optionalKey(

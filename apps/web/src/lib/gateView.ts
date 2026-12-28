@@ -22,19 +22,23 @@ const asksOfStep = ({ closeout, gate, stepAsks }: StepView) =>
     budgets: gate?.budgets?.from === 'proposed',
   }) satisfies GateAsks;
 
-/** Nemia's default view of the gate of `step`, for a read that left the served one out. */
-const defaultOf = (step: StepView, closeout: NonNullable<StepView['closeout']>) => {
-  const read = Object.entries(closeout.schema).map(([name, schema]) => ({
+/**
+ * Nemia's default view of the gate of `step`, for a read that left the served one out; with no closeout read, what the gate itself asks.
+ */
+const defaultOf = (step: StepView) => {
+  const { closeout } = step;
+  const output = closeout?.output ?? {};
+  const read = Object.entries(closeout?.schema ?? {}).map(([name, schema]) => ({
     name,
     schema,
-    shape: closeout.shapes?.[name] ?? null,
-    value: closeout.output[name],
+    shape: closeout?.shapes?.[name] ?? null,
+    value: output[name],
   }));
-  const asked = closeout.questions.map((q) => q.field);
+  const asked = (closeout?.questions ?? []).map((q) => q.field);
   return defaultGateViewOf(read, {
     fields: read.map((field) => ({ name: field.name, node: fieldNodeOf(field, asked) })),
-    output: closeout.output,
-    handed: closeout.artifacts.length > 0,
+    output,
+    handed: (closeout?.artifacts.length ?? 0) > 0,
     asks: asksOfStep(step),
   }) as View;
 };
@@ -65,8 +69,7 @@ const cutTo = (view: View, parts: readonly ViewPart[]) => {
  * @param parts The parts to draw alone, with what holds them; null for the whole view.
  */
 export function gateViewOfStep(step: StepView, parts: readonly ViewPart[] | null) {
-  if (step.closeout === null) return null;
-  const view = (step.closeout.gateView as View | undefined) ?? defaultOf(step, step.closeout);
+  const view = (step.closeout?.gateView as View | undefined) ?? defaultOf(step);
   if (parts !== null) return cutTo(view, parts);
   return (view.elements[view.root]?.children.length ?? 0) > 0 ? view : null;
 }

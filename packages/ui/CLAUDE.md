@@ -30,6 +30,9 @@ it, and the Design System artifact reads it; the api, the client, the orchestrat
 - **A part is told facts, never where it stands.** It takes a `ViewContext` (`src/facts/viewContext.ts`): how the view stands, what the
   viewer may do, the data it reads with what they answered so far, and `does`, what writes each answer. Null in `does` is read only,
   whatever `may` says, so one part reads and answers and there is no second one for a gate.
+- **A part that waits for an answer is headed by `Asked`** (`src/parts/Asked.tsx`), which `ViewNode` draws around it while the context is `open`:
+  its title, note and count from the context alone (`src/facts/askedHead.ts`), never from a surface. Changes and budgets that only read head
+  themselves; once settled, a field's title heads the part as any other.
 - **What needs a router or an api is lent**, as a component in `lends`: a link to a run or a card, the text of a file, a tick. Null draws
   the simpler thing: words, a link to the file, no box. The board's are `apps/web/src/components/closeout/viewLends.tsx`.
 - `WholeView` draws a view from plain data (`ViewPlain`), which passes through JSON; `test/server-page.boundary.test.ts` holds it.

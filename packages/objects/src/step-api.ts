@@ -16,7 +16,7 @@ import { StepTold } from './run-told.ts';
 import { describedNumber, describedOne } from './meta.ts';
 import { PartialAnswer } from './partial.ts';
 import { CHECK_OUTPUT_PAGE } from './reads.ts';
-import { ServedFile } from './served-file.ts';
+import { servedAs, ServedFile } from './served-file.ts';
 import { LIFECYCLE_STATES, OUTPUT_STREAMS, SAID_AFTER, TRANSCRIPT_ORIGINS, TRANSCRIPT_ROLES } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
@@ -271,14 +271,6 @@ const checkOutputQuery = {
 /** Where a step's file is read from: its files directory, or a folder step's own folder. */
 export const STEP_FILE_FROM = ['artifacts', 'folder'] as const;
 
-/** How a file is asked for: as it is where not given, or as a small picture of it. */
-const servedAs = Schema.optionalKey(
-  Schema.Literal('thumbnail').annotate({
-    description:
-      'What to answer of a picture: thumbnail, a WebP of at most 320 by 200 pixels cut from its top; the file itself where not given, and where no thumbnail can be made of it (a text, an SVG, a picture that does not read).',
-  }),
-);
-
 /**
  * The parts of the step read (`GET /api/runs/:runId/steps/:step?include=`): its tries, the files each closeout of them handed on
  * (`artifacts`, which asks the tries too), what it was told and its path.
@@ -366,13 +358,13 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
             "Where the file is read: artifacts, the step's files directory where not given, or folder, a folder step's own folder.",
         }),
       ),
-      as: servedAs,
+      ...servedAs,
     },
     success: ServedFile,
     error: [BadRequest, NotFound, Gone],
   }).annotate(
     OpenApi.Description,
-    "Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory (artifacts, where `from` is not given) or from a folder step's own folder (folder), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or a small WebP of a picture where as is thumbnail, or Gone where a prune removed it from the files directory.",
+    "Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory (artifacts, where `from` is not given) or from a folder step's own folder (folder), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or a small picture of it where as asks one (thumbnail or preview), kept by the browser and asked again each time, or Gone where a prune removed it from the files directory.",
   ),
   HttpApiEndpoint.get('gateFile', '/api/runs/:runId/steps/:step/gate/files/:file', {
     params: {
@@ -386,13 +378,13 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
       at: Schema.String.annotate({
         description: "The commit to read the file at: the base or the head of the step's gate.files, and no other.",
       }),
-      as: servedAs,
+      ...servedAs,
     },
     success: ServedFile,
     error: [BadRequest, NotFound, Invalid, ReadFailed],
   }).annotate(
     OpenApi.Description,
-    "Reads one file a step's gate asks a yes for, as it is at one of the two commits the gate compared, so a person sees it before and after: the bytes as they were committed, with the headers that serve a repository's file safely, or a small WebP of a picture where as is thumbnail; either is kept by the browser for a day, since what a commit holds never changes. The before and after of each file in the step's gate.files are these addresses. NotFound, its cause naming which, where the gate has no files read, does not list the file, or did not read at that commit since the branch moved, where the commit can no longer be read, and where it has no file at the path; Invalid for a file past 64 MiB; ReadFailed where the repository was not heard in time, to be asked again.",
+    "Reads one file a step's gate asks a yes for, as it is at one of the two commits the gate compared, so a person sees it before and after: the bytes as they were committed, with the headers that serve a repository's file safely, or a small picture of it where as asks one (thumbnail or preview); either is kept by the browser for a day, since what a commit holds never changes. The before and after of each file in the step's gate.files are these addresses. NotFound, its cause naming which, where the gate has no files read, does not list the file, or did not read at that commit since the branch moved, where the commit can no longer be read, and where it has no file at the path; Invalid for a file past 64 MiB; ReadFailed where the repository was not heard in time, to be asked again.",
   ),
   HttpApiEndpoint.get('transcript', '/api/runs/:runId/steps/:step/transcript', {
     params: stepParams,

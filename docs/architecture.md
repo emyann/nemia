@@ -481,7 +481,7 @@ the Card through a client made from the same `Api` (`apps/web/src/lib/api/object
 **A file of a run's repository is read as it was at the run's base** at `GET /api/runs/:runId/base/files/:file`
 (`apps/api/src/runs/base-file.ts`), the path encoded whole as one segment and refused as a step's file route refuses one. It takes no
 commit: the base is the one the run's record names as the read is asked, which moves when a later base is merged into the run, so its
-answer is `no-store` and nothing keeps it. The orchestrator's `BASE_FILE` (`src/base-file/base-file.verb.ts`) asks the run's place
+answer is `private, no-cache`: the browser keeps it and asks again each time. The orchestrator's `BASE_FILE` (`src/base-file/base-file.verb.ts`) asks the run's place
 (`read`) and `baseFileVerdict` says what that comes to (`contracts/base-file.contract.ts`): the bytes as they were committed, up to
 `FILE_LIMIT` (64 MiB, a 422 past it); a 404 whose cause tells a run in folders, a base that can no longer be read, and a path with no
 file there, a directory or a link; or a 502 where the place was not heard.
@@ -501,13 +501,19 @@ lists or an answer it was given names, and only at the two commits that list was
 closeout's word: so an address is of one content, one no answer was given at is a 404 once the branch moves rather than another picture,
 and one that was answered is read after the landing too, until git drops the commit. What the commit holds there is `GATE_FILE`'s
 (`src/gate-files/gate-file.verb.ts`), by the same `baseFileVerdict`. What a commit holds never changes, so the browser keeps the answer
-for a day (`private, max-age=86400, immutable`), even once the file is accepted and leaves the list. A step's own file stays
-`no-store`, since a step that runs again writes its files again.
+for a day (`private, max-age=86400, immutable`), even once the file is accepted and leaves the list. A step's own file is
+`private, no-cache`, since a step that runs again writes its files again. Each of the three reads carries the tag of its bytes (Hono's
+`etag`, mounted on them alone in `app.ts`), so one asked again while it is the same is a 304 with no body.
 
-**Either of the two is answered small where `?as=thumbnail` asks it** (`apps/api/src/steps/thumbnail.ts`): a WebP of at most 320 by 200
-pixels cut from the picture's top, for a strip or a row that draws many. It is made by sharp on each request, two at a time for the app,
-and kept by no store of ours, since one takes about 11 ms and 2 KB; sharp is loaded at the first one asked. What no thumbnail can be made
-of (a text, an SVG, a picture that does not read) is answered whole, so a caller needs no other address.
+**Each of the three is answered small where `?as=` asks it** (`apps/api/src/objects/served-as.ts`), so a picture holds up no other read of
+the page on a slow road. A `thumbnail` is a WebP of at most 320 by 200 pixels cut from the picture's top, for a strip or a row that draws
+many. A `preview` is the whole picture, fitted in 2560 by 1440 and tried smaller until its WebP is within 48 KiB
+(`contracts/picture-preview.contract.ts`), in an SVG of the original's width and height, by which an `<img>` still reports the file's own
+size. That SVG alone may draw `data:` under its content policy; a file a run wrote may not. A preview shown beside another picture names it
+(`?beside=`, the address the api gave), and the two are made at one scale and quality, the first at which both fit: a before and an after
+differ only where their originals do. Each is made by sharp on each request, two at a time for the app, and kept by no store of ours: a
+thumbnail takes about 11 ms and 2 KB. sharp is loaded at the first one asked. What no small picture is made of (a text, an SVG, a picture
+that does not read, and for a preview one that moves or is within 48 KiB already) is answered whole, so a caller needs no other address.
 
 **Which picture is the before of another is the orchestrator's to say**, once for every reader: `beforeBy` and `beforesTaken`
 (`src/file-before/file-before.ts`, `contracts/file-before.contract.ts`) decide it, and `filesPaired` lays it on the files a closeout named.

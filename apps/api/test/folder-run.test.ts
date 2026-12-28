@@ -301,7 +301,7 @@ describe("a folder run read on the board: listed by its kind and place, its page
         note.headers.get('x-content-type-options'),
         await note.text(),
       ],
-      [200, 'text/plain; charset=utf-8', 'no-store', 'nosniff', 'The tides.\n'],
+      [200, 'text/plain; charset=utf-8', 'private, no-cache', 'nosniff', 'The tides.\n'],
     );
     assert.ok(
       (note.headers.get('content-security-policy') ?? '').split(/\s*;\s*/).includes('sandbox'),

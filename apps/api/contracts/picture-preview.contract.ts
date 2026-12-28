@@ -17,7 +17,7 @@ const MOST: PreviewMost = 49_152;
 export type PictureFacts = {
   /** Whether its type is one a smaller picture is made of: a text or an SVG is not. */
   readonly drawable: boolean;
-  /** The file's bytes. */
+  /** The file's bytes, or the larger file's of the two for a picture shown beside another, since the two are made small together. */
   readonly bytes: number;
   /** How many frames it has: more than one for a picture that moves, 0 for one that does not read. */
   readonly frames: number;

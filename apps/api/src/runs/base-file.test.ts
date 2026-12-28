@@ -9,6 +9,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
+import sharp from 'sharp';
 import { testEngine } from 'agent-runtime/testing';
 import { PlaceService, type PlaceAnswers, type PlaceOutcome, type PlaceRequests } from 'agent-orchestrator';
 import { plantRun, testPlace } from 'agent-orchestrator/testing';
@@ -31,7 +32,7 @@ const planted = (id: string, baseRef?: string) => {
 };
 
 /** The api's answer of `file` at the base of `id`, its place's `read` answered by `own` where one is given, and what `read` was asked. */
-const asked = async (id: string, file: string, own?: (request: PlaceRequests['read']) => PlaceOutcome<'read'>) => {
+const asked = async (id: string, file: string, own?: (request: PlaceRequests['read']) => PlaceOutcome<'read'>, query = '') => {
   const reads: PlaceRequests['read'][] = [];
   const { place } = stand();
   const layer = PlaceService.layer({
@@ -43,7 +44,7 @@ const asked = async (id: string, file: string, own?: (request: PlaceRequests['re
       return own ? Effect.succeed(own(read) as PlaceOutcome<typeof verb>) : place.ask(verb, request, options);
     },
   });
-  const res = await appOver(engine(), stand(), layer).request(`/api/runs/${id}/base/files/${encodeURIComponent(file)}`);
+  const res = await appOver(engine(), stand(), layer).request(`/api/runs/${id}/base/files/${encodeURIComponent(file)}${query}`);
   return { res, reads };
 };
 
@@ -52,7 +53,7 @@ const answering = (at: NonNullable<PlaceAnswers['read']['at'][string]>[string]) 
   answer: { at: Object.fromEntries(request.at.map((rev) => [rev, Object.fromEntries(request.paths.map((p) => [p, at]))])) },
 });
 
-test("a file is served as it was at the run's base, whatever the run made of it since, as text that never runs and is never kept", async () => {
+test("a file is served as it was at the run's base, whatever the run made of it since, as text that never runs, asked again each time", async () => {
   planted('base-served');
   const { res } = await asked('base-served', 'a.md');
   assert.equal(res.status, 200, await res.clone().text());
@@ -60,9 +61,42 @@ test("a file is served as it was at the run's base, whatever the run made of it 
   const nested = (await asked('base-served', 'docs/b.html')).res;
   assert.equal(await nested.text(), '<b>b</b>\n', 'a path encoded whole as one segment');
   assert.equal(nested.headers.get('content-type'), 'text/plain; charset=utf-8');
-  assert.equal(nested.headers.get('cache-control'), 'no-store');
+  assert.equal(nested.headers.get('cache-control'), 'private, no-cache');
   assert.equal(nested.headers.get('x-content-type-options'), 'nosniff');
   assert.match(nested.headers.get('content-security-policy') ?? '', /default-src 'none'.*sandbox/);
+});
+
+test('a picture at the base is asked as a preview, made small with the one it is shown beside at the base', async () => {
+  planted('base-preview');
+  const of = (width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background: '#000', noise: { type: 'gaussian', mean: 128, sigma: 60 } } })
+      .png()
+      .toBuffer();
+  const files: Readonly<Record<string, Uint8Array>> = { 'a.png': await of(800, 450), 'b.png': await of(800, 1800) };
+  const own = ({ at, paths }: PlaceRequests['read']) =>
+    ({
+      answer: {
+        at: Object.fromEntries(
+          at.map((rev) => [
+            rev,
+            Object.fromEntries(
+              paths.map((p) => [p, { kind: 'file', id: p, size: files[p]?.length ?? 0, bytes: files[p] ?? null }] as const),
+            ),
+          ]),
+        ),
+      },
+    }) satisfies PlaceOutcome<'read'>;
+  const beside = encodeURIComponent('/api/runs/base-preview/base/files/b.png');
+  const { res, reads } = await asked('base-preview', 'a.png', own, `?as=preview&beside=${beside}`);
+  assert.deepEqual(
+    [res.status, res.headers.get('content-type'), res.headers.get('cache-control')],
+    [200, 'image/svg+xml', 'private, no-cache'],
+  );
+  assert.match(await res.text(), /^<svg [^>]*width="800" height="450"/);
+  assert.deepEqual(
+    reads.flatMap(({ paths }) => paths),
+    ['a.png', 'b.png'],
+  );
 });
 
 describe('REFUSED: a path no file route takes is a 400 at the path, and the place is not asked', () => {

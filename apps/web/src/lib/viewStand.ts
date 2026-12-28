@@ -7,10 +7,13 @@ export type { ViewState } from '../../contracts/view-state.contract.ts';
 
 /**
  * The state of what is drawn and whether the viewer may answer it, proved by `contracts/view-state.contract.ts`: from the shown try and
- * whether it gave anything, the try that stands, whether that one waits for a person, and whether the viewer may answer its gate.
+ * whether it gave anything, the try that stands, whether that one waits for a person or was approved, whether the viewer may answer its
+ * gate, and whether an answer of theirs is taken already. A thing to do is ticked while they may answer, and after the approval.
  */
-export const viewStandOf: ViewStandOf = ({ given, shown, stands, waits, holder }) => {
-  if (!given) return { state: 'pending', answer: false };
-  if (shown !== null && stands !== null && shown !== stands) return { state: 'superseded', answer: false };
-  return waits ? { state: 'open', answer: holder === 'yes' } : { state: 'settled', answer: false };
+export const viewStandOf: ViewStandOf = ({ given, shown, stands, waits, holder, taken, approved }) => {
+  if (!given) return { state: 'pending', answer: false, tick: false };
+  if (shown !== null && stands !== null && shown !== stands) return { state: 'superseded', answer: false, tick: false };
+  if (!waits) return { state: 'settled', answer: false, tick: approved };
+  const answer = holder === 'yes' && !taken;
+  return { state: 'open', answer, tick: answer };
 };

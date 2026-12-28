@@ -23,8 +23,8 @@ export type ViewRun = Pick<RunDetail, 'id' | 'cancelledAt' | 'waitingOnYou' | 'g
 export type ViewContext = {
   /** How what it draws stands. */
   readonly state: ViewState;
-  /** What the viewer may do: answer what is open, where its gate is theirs to answer. */
-  readonly may: { readonly answer: boolean };
+  /** What the viewer may do: answer what is open, where its gate is theirs to answer; and tick a thing to do, then and once approved. */
+  readonly may: { readonly answer: boolean; readonly tick: boolean };
   /** What it reads: the closeout's output, and what Nemia made of it. */
   readonly data: {
     readonly run: string;
@@ -59,29 +59,32 @@ export type ViewContext = {
  * The context of the closeout a step shows: open while its gate waits on a person, or while it signed off blocked and asks with no gate,
  * which nobody answers in a view.
  * @param of The run's facts; the step as the run's view has it, the try it shows and the one that stands; whether the viewer may answer
- *   its gate, their answers in progress and what writes them; and what opens the whole of a field, null where there is no other whole.
+ *   its gate, whether an answer of theirs is taken already, their answers in progress and what writes them; and what opens the whole of a field, null where there is no other whole.
  */
 export function viewContextOf(of: {
   run: ViewRun;
   step: StepView;
   holder: MayAnswer;
+  taken: boolean;
   draft: Draft;
   onDraft: (next: Draft) => void;
   readAll: ViewContext['does']['readAll'];
 }) {
   const { run, step } = of;
   const gated = gateOfStep(run, step) !== null;
-  const { state, answer } = viewStandOf({
+  const { state, answer, tick } = viewStandOf({
     given: step.closeout !== null,
     shown: step.shown,
     stands: step.current?.try ?? null,
     waits: gated || (step.reason === 'AwaitingAnswer' && run.cancelledAt === null),
     holder: gated ? of.holder : 'no',
+    taken: of.taken,
+    approved: step.gate?.approval != null,
   });
   const gate = state === 'superseded' ? null : step.gate;
   return {
     state,
-    may: { answer },
+    may: { answer, tick },
     data: {
       run: run.id,
       step: step.name,
@@ -111,7 +114,7 @@ export function viewContextOf(of: {
 export const formContextOf = (run: string, step: string, draft: Draft, onDraft: (next: Draft) => void) =>
   ({
     state: 'open',
-    may: { answer: true },
+    may: { answer: true, tick: false },
     data: {
       run,
       step,

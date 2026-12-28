@@ -141,7 +141,7 @@ function GateTop({ run, step, place, head, onClose }: Omit<GateProps, 'now'> & {
 /** The gate held around this (`GateHeld`), in one column: what `place` draws of it, or what the api has taken of it. */
 function GateOfTry({ place, onClose, now }: Omit<GateProps, 'run' | 'step'>) {
   const { run, step, so, owed, hears, sending } = useHeldGate();
-  const context = useViewContext(run, step, null);
+  const context = useViewContext(run, step, sending.taken !== null, null);
   const ticking = useNow(30_000);
   const part = stepPartOf(run, step.name, now ?? new Date(ticking), undefined, useUnchecked());
   if (sending.taken) return <GateTaken step={step.name} taken={sending.taken} />;

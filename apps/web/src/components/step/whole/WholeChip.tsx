@@ -31,7 +31,7 @@ type ChipProps = { run: RunDetail; step: StepView; chip: OutChip; readAll: ViewC
 
 /** What the node decided, or what it waits on. */
 function NodeOf({ run, step, of }: { run: RunDetail; step: StepView; of: NodeChip }) {
-  const context = useViewContext(run, step, null);
+  const context = useViewContext(run, step, false, null);
   return of === 'route' ? <RouteTaken context={context} /> : <Conditions context={context} />;
 }
 
@@ -40,8 +40,7 @@ function NodeOf({ run, step, of }: { run: RunDetail; step: StepView; of: NodeChi
  * name, several each under its title.
  */
 function NodesOf({ run, step, chip, readAll }: ChipProps) {
-  const asked = useViewContext(run, step, readAll);
-  const context = useGateTaken(step.name) ? { ...asked, may: { answer: false }, does: { ...asked.does, answer: null } } : asked;
+  const context = useViewContext(run, step, useGateTaken(step.name), readAll);
   const view = closeoutViewOf(step);
   if (view === null) return null;
   const [alone] = chip.nodes;

@@ -431,7 +431,7 @@ export const readingOf = (
   return {
     ...open,
     state: 'settled',
-    may: { answer: false },
+    may: { answer: false, tick: false },
     data: { ...open.data, output, questions: (field) => questions[field] ?? null },
     does: { answer: null, readAll: null },
   } satisfies ViewContext;

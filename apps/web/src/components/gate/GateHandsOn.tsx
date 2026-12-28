@@ -70,7 +70,7 @@ export function GateHandsOn({
     const chip = chips.find((one) => one.key === held);
     void navigate(stepFieldLink(run.factory, run.id, step.name, tries, { chip, field, thing: gave.thing }));
   };
-  const context = useViewContext(run, step, read);
+  const context = useViewContext(run, step, false, read);
   const view = step.closeout?.gateView as View | undefined;
   const to = gave.consumers.length > 0 ? gave.consumers : next;
   return (

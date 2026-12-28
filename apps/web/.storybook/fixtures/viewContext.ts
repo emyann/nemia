@@ -9,7 +9,7 @@ export const contextOf = ({
 }: { state?: ViewContext['state']; data?: Partial<ViewContext['data']>; does?: Partial<ViewContext['does']> } = {}) =>
   ({
     state,
-    may: { answer: does.answer !== undefined && does.answer !== null },
+    may: { answer: does.answer !== undefined && does.answer !== null, tick: false },
     data: {
       run: 'r-1',
       step: 'design',

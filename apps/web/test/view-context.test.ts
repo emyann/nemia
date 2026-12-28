@@ -17,7 +17,7 @@ const GATE = {
 /** The context of the one step of a run at its gate, `over` and `run` as its story has them. */
 const contextOf = (over: Partial<StepView> = {}, run: Partial<RunDetail> = {}, holder: 'yes' | 'no' = 'yes') => {
   const at = atGate({ closeout: closeoutSaying('Done.'), gate: GATE, stepAsks: [], ...over }, run);
-  return viewContextOf({ run: at, step: at.steps[0], holder, draft: {}, onDraft: () => {}, readAll: null });
+  return viewContextOf({ run: at, step: at.steps[0], holder, taken: false, draft: {}, onDraft: () => {}, readAll: null });
 };
 
 test("a closeout is open while its gate waits on the person, and only its gate's holder may answer it", () => {

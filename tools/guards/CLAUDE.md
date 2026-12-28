@@ -7,7 +7,7 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
   `npx vitest run test/<file>` from `tools/guards`.
 - **Every job of CI runs its work only when it is due**, its own suite's job among them: each job of `.github/workflows/ci.yml` but the
   gate, gitleaks and `stand` runs `node tools/guards/due.ts <job>` (a matrix leg's `LEG` beside it) before `npm ci`, and conditions every later
-  step on its answer. `due.ts` reads the range a push, a pull request or a merge group (`GROUP_BASE..GROUP_HEAD`) changed and says `due=true` when a path is named by one of the
+  step on its answer, but the install `check` makes on every run. `due.ts` reads the range a push, a pull request or a merge group (`GROUP_BASE..GROUP_HEAD`) changed and says `due=true` when a path is named by one of the
   job's claims: for a job that runs a turbo task, that task's `inputs` in `turbo.json` and the folders of the workspaces its workspace
   depends on (the guards': `guards#test`, `agent-orchestrator` and through it `agent-runtime`), and for `typecheck` each workspace's
   `test` inputs besides, since it checks the tests and what they import; for `lint`, `e2e`, `e2e-look`, `e2e-stories` and each
@@ -20,6 +20,10 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
   `test/due.test.ts` reads the real one. `test/ci-workflow.test.ts`'s `dueDrift` holds every job to it. The apps' whole `src/`, their
   `.ts` beside their manifest, the board's `.storybook/` and their `glossary.json` are in the guards' inputs, for the glossary guard,
   so a change to the board's code makes them due.
+- **An install is restored, and one job makes it clean.** Every job of `ci.yml` that installs restores `node_modules` by the lockfile,
+  Node and the runner, and runs `npm ci` on a miss alone; `check` runs it on every run, due or not, and saves it. No job saves an install
+  it did not just make, and every workflow's setup-node says `package-manager-cache: false` (`installDrift` and `setupCacheDrift`,
+  `test/ci-workflow.test.ts`).
 - **A push to main that stands runs no job of work.** The job `stand`, on a push alone, runs `node tools/guards/stand.ts`: where the push is
   one merge, of a head that held main and has the merge's tree, and a run of `ci.yml` for that head in this repository ended green and none
   red, it answers `stands=true` and its line on the run's summary names the head and the run (`standOn`, proved by

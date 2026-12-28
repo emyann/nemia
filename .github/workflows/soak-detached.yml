@@ -52,6 +52,7 @@ jobs:
         timeout-minutes: 5
         with:
           node-version: ${{ matrix.node }}
+          package-manager-cache: false
       - name: Give the runner a git identity
         # As ci.yml's test job gives it: much of the suite makes scratch repositories.
         run: |

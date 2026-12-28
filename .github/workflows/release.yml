@@ -41,6 +41,7 @@ jobs:
         timeout-minutes: 3
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Make the release labels
         timeout-minutes: 3
         env:
@@ -71,6 +72,7 @@ jobs:
         timeout-minutes: 3
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Release the version main names, where it has no tag
         timeout-minutes: 5
         env:
@@ -119,6 +121,7 @@ jobs:
         timeout-minutes: 3
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Keep the release pull request as main is
         # Opening the pull request with this token needs the repository's "Allow GitHub Actions to create and approve pull requests";
         # without it the step fails naming that setting.
@@ -159,6 +162,7 @@ jobs:
         timeout-minutes: 3
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Build the archive of this platform
         # npm ci twice (the checkout, then production dependencies in the copy) and the pinned Node's download.
         timeout-minutes: 35

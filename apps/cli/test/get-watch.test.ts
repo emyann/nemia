@@ -171,14 +171,14 @@ async function failingStore(t: TestContext, status: Status) {
   return mine;
 }
 
-test('a watch that ends with an ERROR prints what came before it, then exits 3 with its reason and cause on stderr', async (t) => {
+test('a watch that ends with an ERROR of 422 prints what came before it, then exits 3 with its reason and cause, and no command to type again', async (t) => {
   const mine = await failingStore(t, failure(422, 'Invalid'));
   const done = await mine.nemia(['get', 'cards', '-w', '-o', 'name']);
   assert.equal(done.code, 3, done.err);
   assert.equal(done.out, 'cards/c-1\n');
   assert.match(done.err, /\(Invalid\)/);
   assert.match(done.err, /AnswerTooLong/);
-  assert.doesNotMatch(done.err, /nemia get cards/, 'a watch refused again as it is names no command to type again');
+  assert.doesNotMatch(done.err, /nemia get cards/);
 });
 
 test('an ERROR of 500 names the command that follows the list again', async (t) => {

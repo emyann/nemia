@@ -259,7 +259,7 @@ the engine's job. This one follows what only this package knows.
 
 `wf stats` reads every run in the store, of every factory and repository, and adds up how the work
 flows: the runs finished and merged, the rounds a loop took to be accepted, the share of merged runs
-that merged on their first try, the cost and wall time of a merged run, and per step its tries, their
+that merged on their first try, the cost and time of a merged run, and per step its tries, their
 time and cost, its checks' verdicts, its waits at a gate, the calls its harness refused it, the
 skills its sessions loaded, each rule its skills declare, kept or broken, and each count its workflow
 declares over its closeouts (`tally:`). It prints tiles — the range against the same number of days just before it — a

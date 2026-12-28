@@ -1774,7 +1774,7 @@
     },
     {
       "term": "Run facts row",
-      "meaning": "the figures of a run that is over, one row of `run_facts` written once by the pass that finds it over: what it froze, its cost, its wall time and whether it merged, or that a journal of it did not read. A run with no such row is not counted by the stats yet (`packages/agent-orchestrator/src/record/record.ts`).",
+      "meaning": "the figures of a run that is over, one row of `run_facts` written by the pass that finds it over, and again where its clock comes out otherwise: what it froze, its cost, its clock and whether it merged, or that a journal of it did not read. A run with no such row is not counted by the stats yet (`packages/agent-orchestrator/src/record/record.ts`).",
       "type": "RunFactsRow"
     },
     {

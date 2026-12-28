@@ -171,6 +171,14 @@ test('a join says its count and names the part that needs the person, linked to 
     ['docs', ['writing the index']],
     'a step at work beside an open join is said',
   );
+  const queued = { ...summary([['index', 'checking']]).steps[0], checking: 'start' as const };
+  const awaits = summary([['proof', 'checking, on a condition']]).steps[0];
+  const inOrder = [
+    [joinStep('waiting'), queued, awaits, docs],
+    [joinStep('waiting'), queued, awaits],
+    [joinStep('waiting'), queued],
+  ].map((steps) => nowOf(summary([], { steps, moving: true, joining: joiningOf(JOINS.waiting) }))?.step);
+  assert.deepEqual(inOrder, ['docs', 'proof', 'index'], 'at work first, then on a condition, then queued');
   assert.match(railSaid([joinStep('failed')], false, false), /3 of 5 done, chapter-4 failed/);
 });
 
@@ -539,6 +547,11 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
       [[PERSON.checking.rail], null],
       'a command that runs beside it is said first',
     );
+    const parallel = summary([
+      ['docs', 'checking, on a condition'],
+      ['implement', 'running (working)'],
+    ]);
+    assert.deepEqual([nowOf(parallel)?.step, nowOf(parallel)?.tone], ['implement', 'alive'], 'what runs is drawn before what waits');
     const unnamed = summary([['implement', 'checking, on a condition']]);
     assert.deepEqual(nowOf(unnamed)?.words, [PERSON['waiting-on-condition'].rail], 'no condition left to name');
     const overdue = nowOf(ROWS.condition.row);

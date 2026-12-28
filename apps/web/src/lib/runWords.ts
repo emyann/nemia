@@ -374,9 +374,9 @@ const isPast = (state: StepState) => STEP_FACTS[state].stands === 'done' || STEP
 
 /**
  * Where among `states` stands the step a row draws: the one its wait on a person names; else the one a person's answer is
- * sent to and not picked up; else, where a join of it is open, the join on
- * which alone the run waits (`on: 'parts'`), or the step still at work, waiting on a condition or queued beside it; else the first the run
- * is not past (`isPast`). -1 for none.
+ * sent to and not picked up; else, where the run waits on no person, the first at work, so a row is violet whenever something of it runs;
+ * else, where a join of it is open, the join on which alone the run waits (`on: 'parts'`), or the step waiting on a condition, else the one
+ * queued, beside it; else the first the run is not past (`isPast`). -1 for none.
  * @param row The run's row: what it waits on, and the join of it that is open.
  * @param states Its steps, as the rail states them.
  * @param wait What it waits on a person for (`waitOf`), null where nothing does.
@@ -386,14 +386,13 @@ function drawnAt(row: NowRow, states: ReturnType<typeof railStates>, wait: Wait 
   if (named >= 0) return named;
   const sent = wait === null ? states.findIndex(({ state }) => state === 'answer-sent') : -1;
   if (sent >= 0) return sent;
+  const atWork = wait === null ? states.findIndex(({ state, on }) => nowStandsOf(state, on, false, false) === 'atWork') : -1;
+  if (atWork >= 0) return atWork;
   const join = wait === null ? namedAt(states, row.joining?.step) : -1;
-  const beside =
-    join < 0 || row.on === 'parts'
-      ? -1
-      : states.findIndex(
-          ({ state, on }) => state === 'queued' || state === 'waiting-on-condition' || nowStandsOf(state, on, false, false) === 'atWork',
-        );
-  if (beside >= 0) return beside;
+  const first = (of: StepState) => states.findIndex(({ state }) => state === of);
+  const beside = join < 0 || row.on === 'parts' ? [] : [first('waiting-on-condition'), first('queued')];
+  const drawn = beside.find((at) => at >= 0);
+  if (drawn !== undefined) return drawn;
   return join >= 0 ? join : states.findIndex((step) => !isPast(step.state));
 }
 

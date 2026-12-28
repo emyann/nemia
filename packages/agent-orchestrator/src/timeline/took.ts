@@ -6,7 +6,7 @@
  * cost, and the board adds the time since a task still running started, which only it can count second by second.
  */
 import { checkTasksOf, runTasks, type Run } from '../record/record.ts';
-import type { EarlierTry } from '../retry/retry-ask.ts';
+import type { EarlierTry } from '../retry/index.ts';
 import { gateApproval, gateWait } from '../wait-point/wait-point.ts';
 import { runsSession } from '../harness/harness.ts';
 import { sessionTasks } from '../status/status.ts';

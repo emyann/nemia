@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { cardsWords, sentCount, sentMade, sentNothing, sentSaid } from '../src/lib/sentWords';
+import { cardsWords, sentCount, sentMade, sentNothing, sentPieces, sentSaid } from '../src/lib/sentWords';
 
 test('a card node says what it did to its cards, not filed for each', () => {
   assert.equal(
@@ -36,6 +36,7 @@ test('what a node sent: how many it made, whether it did nothing, its words in a
   assert.deepEqual(read(undefined), [null, false, null, null], 'a step that sent nothing yet');
   assert.deepEqual(read({ cards: [], at }), [0, true, 'no card', 'no card']);
   assert.deepEqual(read({ cards: [], proposals: [proposal], at }), [0, false, null, null], 'definitions and no card: not nothing');
+  assert.deepEqual(sentPieces({ cards: [], proposals: [proposal], at }), ['sent 1 definition'], 'a line says how many');
   assert.deepEqual(
     read({
       cards: [

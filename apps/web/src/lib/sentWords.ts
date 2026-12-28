@@ -89,3 +89,18 @@ export const sentMade = (sent: Sent) => {
   if ('runs' in sent) return countWords(sent.runs.length, 'run');
   return 'cards' in sent && allFiled(sent.cards) ? countWords(sent.cards.length, 'card') : said;
 };
+
+/** A piece of what a node sent: words, or the run or card they name, which the page links. */
+type SentPiece = string | { readonly run: string } | { readonly card: string };
+
+/**
+ * What a node sent, in a few words and by name where it is one thing: "started" and the run, "sent" and the card, else what it did to its
+ * list (`sentSaid`), or how many definitions it sent where it had no card. The run's page and the runs list both say it from here.
+ * @param sent What the node sent.
+ */
+export const sentPieces = (sent: NonNullable<Sent>) => {
+  if ('run' in sent) return ['started', { run: sent.run }] satisfies SentPiece[];
+  if ('card' in sent) return ['sent', { card: sent.card }] satisfies SentPiece[];
+  const definitions = 'cards' in sent ? (sent.proposals ?? []).length : 0;
+  return [sentSaid(sent) ?? `sent ${definitions} ${definitions === 1 ? 'definition' : 'definitions'}`] satisfies SentPiece[];
+};

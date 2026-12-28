@@ -622,8 +622,9 @@ beside its form and never in it: a way out is a form of its own, and a press in 
 - The files an answered gate asked for are drawn by `components/gate/GateFilesAnswered.tsx`, on the step's page alone, in the same frame,
   each with its last answer, who gave it and when, and nothing to press: they are the try's `filesAnswered`, folded by `lib/gateAnswered.ts`
   (`lastOfEach`, proved by `contracts/gate-answered.contract.ts`). A gate that asks draws `GateOwed`; an earlier try, its own answers.
-- A plate of the files strip reads `thumb`, the small picture the api makes of a file (`?as=thumbnail`, `lib/thumbnail.ts`), and only once
-  it has stayed near view. `FilesFrame` reads the picture shown once it has stayed too, then holds that of the file to come hidden
+- A plate of the files strip reads `thumb`, the small picture the api makes of a file (`?as=thumbnail`, `lib/servedPicture.ts`), and only once
+  it has stayed near view. `FilesFrame` draws previews (`?as=preview`, each of a pair naming the other so both are made at one size), whose
+  own size an `<img>` reports as the original's, and links the originals (`full`); it reads the picture shown once it has stayed too, then holds that of the file to come hidden
   (`data-ahead`; the gate says which by `onward`): a test that finds a pair or
   a picture in the frame means the one outside it.
 - A step her message links to (`/runs/<run>?step=<step>`, read by `broughtOf` in `lib/stepLink.ts`) is drawn under her words by

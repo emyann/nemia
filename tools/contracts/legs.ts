@@ -53,6 +53,7 @@ export const ROOTS = [
   'apps/api/src/caller/caller.ts',
   'apps/api/src/guard.ts',
   'apps/api/src/mcp',
+  'apps/api/src/objects/served-as.ts',
   'apps/api/src/port.ts',
   'apps/api/src/server/renewal.ts',
   'apps/api/src/watch/watch.ts',

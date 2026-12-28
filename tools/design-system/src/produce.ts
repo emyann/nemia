@@ -8,7 +8,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { capsPassed } from './decide.ts';
+import type { Cap } from '../contracts/produce.contract.ts';
+import { capsNear, capsPassed } from './decide.ts';
+import { SCRIPT_CAP } from './limits.ts';
 import { bundleOf, scriptOf } from './bundle/bundle.ts';
 import { writeEntry, type BoardCard } from './bundle/entry.ts';
 import { boardIcons } from './bundle/icons.ts';
@@ -31,6 +33,19 @@ import { verifyCards } from './verify/verify.ts';
 
 /** The folder a build writes to unless told another. */
 const DEFAULT_OUT = path.join(REPO, '.design-system');
+
+/** What to do about a cap a build passed or is close to. */
+const ADVICE: Readonly<Record<Cap, string>> = {
+  script: 'move a heavy import out of what the stories reach',
+  stylesheet: 'scan fewer sources',
+  files: 'draw fewer cards',
+};
+
+/** Says a warning, which fails nothing, and on GitHub puts it on the job's page too. */
+const warn = (said: string) => {
+  console.log(`design-system: warning: ${said}`);
+  if (process.env.GITHUB_ACTIONS === 'true') console.log(`::warning title=design-system::${said}`);
+};
 
 /** What the cards' scripts are built from, besides their stories. */
 type Built = {
@@ -166,21 +181,19 @@ const produce = async (where: Layout) => {
     ...(await checkFaces(where.project, where.shots, built.faces)),
     ...(await checkIcons(where.project, where.shots, built.icons)),
   ];
-  const caps = capsPassed({
-    scriptBytes: Buffer.byteLength(script),
+  const scriptBytes = Buffer.byteLength(script);
+  const measured = {
+    scriptBytes,
     stylesheetBytes: fs.statSync(path.join(where.project, 'components', 'bundle.css')).size,
     files: filesUnder(where.project).length,
-  });
-  faults.push(
-    ...caps.map(
-      (cap) =>
-        `the ${cap} passed the artifact's cap: ${cap === 'script' ? 'move a heavy import out of what the stories reach' : cap === 'stylesheet' ? 'scan fewer sources' : 'draw fewer cards'}`,
-    ),
-  );
+  };
+  faults.push(...capsPassed(measured).map((cap) => `the ${cap} passed the artifact's cap: ${ADVICE[cap]}`));
+  const left = SCRIPT_CAP - scriptBytes;
   const drawn = told.filter((card) => card.kept.length > 0).length;
   console.log(
-    `design-system: ${drawn} board cards, ${built.kit.length} kit cards and the cover; bundle.js ${Buffer.byteLength(script)} bytes; grounds ${JSON.stringify(verified.grounds)}`,
+    `design-system: ${drawn} board cards, ${built.kit.length} kit cards and the cover; bundle.js ${scriptBytes} bytes, ${left} left under its cap (${((left / SCRIPT_CAP) * 100).toFixed(1)}%); grounds ${JSON.stringify(verified.grounds)}`,
   );
+  for (const cap of capsNear(measured)) warn(`the ${cap} has under 5% of its cap left: ${ADVICE[cap]}`);
   return faults;
 };
 

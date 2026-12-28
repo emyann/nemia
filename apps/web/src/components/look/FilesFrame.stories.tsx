@@ -15,6 +15,7 @@ const PAGE = {
   name: 'inbox-empty.png',
   src: PAGE_PICTURE,
   thumb: PAGE_PICTURE,
+  full: '/full/inbox-empty.png',
   says: "The inbox with no card: the empty state's words and its one action.",
 } satisfies FrameFile;
 const PAIR = {
@@ -24,6 +25,7 @@ const PAIR = {
   before: PAGE_BEFORE,
   after: PAGE_PICTURE,
   thumb: PAGE_PICTURE,
+  full: { before: '/full/rest-before.png', after: '/full/rest-after.png' },
   says: null,
 } satisfies FrameFile;
 const GROWN = {
@@ -33,6 +35,7 @@ const GROWN = {
   before: PAGE_BEFORE,
   after: PAGE_GROWN,
   thumb: PAGE_GROWN,
+  full: { before: '/full/open-before.png', after: '/full/open-after.png' },
   says: null,
 } satisfies FrameFile;
 const PHONE = {
@@ -41,6 +44,7 @@ const PHONE = {
   name: 'inbox-narrow.png',
   src: PHONE_PICTURE,
   thumb: PHONE_PICTURE,
+  full: '/full/inbox-narrow.png',
   says: null,
 } satisfies FrameFile;
 const NOTE = { id: 'note', kind: 'text', name: 'notes.md', says: 'What was tried, and what was kept.' } satisfies FrameFile;
@@ -78,6 +82,10 @@ function Kept({ width, ...props }: Parameters<typeof FilesFrame>[0] & { width: n
     </div>
   );
 }
+
+/** The links to the pictures shown at their full size, by their words and where each leads, every one in a new tab. */
+const fullsOf = (canvasElement: HTMLElement) =>
+  [...lineOf(canvasElement).querySelectorAll('a[target="_blank"]')].map((link) => [link.textContent, link.getAttribute('href')]);
 
 /** The story's frame at `width` pixels. */
 const at = (width: number) => ((args) => <Kept {...args} width={width} />) satisfies Story['render'];
@@ -118,6 +126,10 @@ export const Pair: Story = {
     const canvas = within(canvasElement);
     await compared(canvasElement);
     await expect(lineOf(canvasElement)).toHaveTextContent('01/04 catalogs-page-at-rest 1440 × 900');
+    await expect(fullsOf(canvasElement)).toEqual([
+      ['Full before', '/full/rest-before.png'],
+      ['Full after', '/full/rest-after.png'],
+    ]);
     const thumb = canvas.getByRole('slider', { name: 'Wipe line' });
     thumb.focus();
     await userEvent.keyboard('{ArrowLeft}');
@@ -244,21 +256,23 @@ export const Log: Story = {
   },
 };
 
-/** One file alone: no strip and no number. */
+/** One file alone: no strip and no number, and its picture at its full size in a new tab. */
 export const OnePicture: Story = {
   args: { files: [PAGE], shown: 'page' },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(lineOf(canvasElement).textContent?.trim()).toBe('inbox-empty.png 1440 × 900'));
+    await waitFor(() => expect(lineOf(canvasElement).textContent?.trim()).toBe('inbox-empty.png 1440 × 900Full size'));
+    await expect(fullsOf(canvasElement)).toEqual([['Full size', '/full/inbox-empty.png']]);
     await expect(canvasElement.querySelector('[data-slot="carousel"]')).toBeNull();
   },
 };
 
-/** A picture that could not be read says so in the frame. */
+/** A picture that could not be read says so in the frame, and has no link to its full size. */
 export const PictureFailed: Story = {
   args: { files: [{ ...PAGE, src: NO_PICTURE, thumb: NO_PICTURE }, PHONE], shown: 'page' },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(within(canvasElement).getByText(/could not be read/)).toBeVisible());
     await expect(lineOf(canvasElement)).toHaveTextContent(/^01\/02 inbox-empty\.png$/);
+    await expect(fullsOf(canvasElement)).toEqual([]);
   },
 };
 
@@ -271,6 +285,7 @@ export const Narrow: Story = {
     const top = () => canvasElement.querySelector('[data-ticked-frame]')!.getBoundingClientRect().top;
     await compared(canvasElement);
     await holds(canvasElement.querySelector('[data-place]')!);
+    await expect(fullsOf(canvasElement)).toHaveLength(2);
     const onPair = top();
     await userEvent.click(canvas.getByRole('button', { name: 'inbox-empty.png' }));
     await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('02/05 inbox-empty.png 1440 × 900'));

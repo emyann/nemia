@@ -115,7 +115,8 @@ const contractsOf = (
 const opened = (step: StepSpec) => [PRECEDENCE, briefBody(step)].filter(Boolean).join('\n\n');
 
 /**
- * What was said to the step before it was filed, for its first try alone (`saidBeforeSection`): none for a try or a round past it, nor for
+ * What was said to the step before it was filed, for its first try (`saidBeforeSection`): none for a try or a round past it, which is told
+ * what no session read by its own section (`RetryBriefing.unheard`), nor for
  * a filing with a try behind it on the record.
  */
 const saidBeforeOf = (step: StepSpec, run: Run, retry?: RetryBriefing, round?: RoundBriefing) =>
@@ -172,7 +173,7 @@ function filesSaid(step: Pick<StepSpec, 'harness'>, run: Run, inputsDir: string 
  * context (`--from`) is handed theirs the same way, after, each labelled merged or not merged, not judged — see `contextSection`.
  *
  * A step's first try is handed what was said to it before it was filed (`## Said before you started`), beside what was asked for, and
- * no later try is — see `saidBeforeSection`.
+ * a later try what no session of the step has read — see `saidBeforeSection`.
  *
  * And a step after a gate is handed the approval that let it be filed, and the words given with it (`## Approved`): a person's decision
  * on the record, which the step after the gate and every step after that one read — see `approvedSection`. So is a step after one a

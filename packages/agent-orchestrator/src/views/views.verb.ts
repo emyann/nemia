@@ -466,14 +466,16 @@ export const unjudgedWord =
     step && stepTasks(step).some((id) => unreadable.has(id)) ? UNREADABLE : !step?.taskId ? 'pending' : wordOfView(views.get(step.taskId));
 
 /**
- * How many times a person said something to each step's current try while it ran (`nemia say`): the engine's `said` on the try's task, off
- * views already read. Exported, log-free, for a consumer that words a step as `nemia get runs` does.
+ * How many times a person said something to each step's current try (`nemia say`): to its session while it ran (`heard`), and before that
+ * session began (`ahead`), kept for its brief: the engine's `said` on the try's task, off views already read. Exported, log-free, for a consumer that words a step as `nemia get runs` does.
  * @param views The engine's views of tasks, already read, by task id.
  * @param run The run whose steps name the tasks.
  */
 export const saidCount = (views: ReadonlyMap<string, TaskView>, run: Run) => (stepName: string) => {
   const taskId = run.steps[stepName]?.taskId;
-  return (taskId ? views.get(taskId)?.state.said?.length : undefined) ?? 0;
+  const said = saidIn(taskId ? views.get(taskId) : undefined);
+  const ahead = said.filter((s) => s.ahead).length;
+  return { heard: said.length - ahead, ahead };
 };
 
 /**
@@ -481,6 +483,14 @@ export const saidCount = (views: ReadonlyMap<string, TaskView>, run: Run) => (st
  * @param view The engine's view of the task; undefined for none.
  */
 export const saidIn = (view: TaskView | undefined) => view?.state.said ?? [];
+
+/**
+ * Whether a task settled and no session of it ever began: no attempt was made, or its harness refused to start each (`unstartable`). The
+ * words kept for it were read by nobody. False of a task with no view.
+ * @param view The engine's view of the task; undefined for none.
+ */
+export const neverBegan = (view: TaskView | undefined) =>
+  view !== undefined && view.state.settled !== null && view.state.attempts.every((a) => a.reason === 'unstartable');
 
 /**
  * What a settled check said, for a person to read.

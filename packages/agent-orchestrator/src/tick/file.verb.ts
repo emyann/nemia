@@ -92,7 +92,7 @@ import {
   type StepTold,
   type Told,
 } from './told.verb.ts';
-import { found, handedRunsFor, inboxViewed, recordNamed, stepNamed, taskToStop, tryTold } from './told.verb.ts';
+import { found, handedRunsFor, inboxViewed, recordNamed, stepNamed, taskToStop, tryTold, unheardFor } from './told.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { setting } from '../config/config.store.ts';
 
@@ -361,6 +361,7 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
   const told = { ...(yield* toldOf(run, step)), ...landing };
   const deps = remote ? undefined : depsGiven(f, record.workspace ?? run.workspace);
   const pictured = answers ? undefined : picturesAgain(home, f, step, resumeFrom);
+  const unheard = remote ? [] : yield* unheardFor(e, f, r.step, record);
   const composed = remote
     ? remoteBrief(step, run, reads.steps, closeouts, remoteTry(r, status), joinedFor(f, step), reads.answers)
     : composeBrief(
@@ -370,7 +371,7 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
         closeouts,
         files,
         deps,
-        tryTold(home, f, r, record, { status, resumeFrom, refusal, refusals }),
+        tryTold(home, f, r, record, { status, resumeFrom, refusal, refusals, unheard }),
         undefined,
         joinedFor(f, step),
         inputsDir(home, run),

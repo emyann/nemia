@@ -66,8 +66,8 @@ const CheckTask = Schema.Struct({
   tasks: Schema.optional(Schema.Record(Schema.String, TaskId.OnRead)),
 });
 
-/** Words said to a step before it was filed (`SaidBefore`, record.ts): when, and the words as said. */
-const SaidBefore = Schema.Struct({ at: Schema.String, text: Schema.String });
+/** Words said to a step before it was filed (`SaidBefore`, record.ts): when, the words as said, and who said them. */
+const SaidBefore = Schema.Struct({ at: Schema.String, text: Schema.String, by: Schema.optional(Schema.String) });
 
 /** Why a try was moved behind the next (`TRY_CAUSES`): a record's former `then` is read as it (`upgradeTries`) before this reads it. */
 const TryCause = Schema.Literals(TRY_CAUSES).annotate({ identifier: 'TryCause' });
@@ -604,7 +604,7 @@ const runFields = {
   /**
    * What was said to each step before it was filed (`nemia say` to a step with no task and no try behind it), by step, in the order said:
    * when, and the words as said (`text`, an agent's in the frame that names it, as the engine journals words said to a session). Kept for
-   * the step's first try, whose brief carries them (`saidBeforeSection`), and for no try after. Composed onto every read of the store from
+   * the step's first try, whose brief carries them (`saidBeforeSection`), and for a later one only while no session of the step has begun. Composed onto every read of the store from
    * rows of `run_said` (`composedRun` in record.store.ts), never written into the record, and
    * removed by `nemia delete runs`
    * with the run. Absent on a run nobody said anything to before a step ran.

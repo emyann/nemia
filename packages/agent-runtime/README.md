@@ -1740,12 +1740,12 @@ before the result are journalled and never written on (open issue 29).
 |---|---|---|
 | `claude`, a job | a user message on the job's stdin, by way of its worker's inbox | none of its own: a job's words need no approval, and its stdin reads a line of any length Claude Code takes. Once it has given its result, rejected (above) |
 | `claude`, held attached | a line beside its run file, which its holder hands the session as a user message | none of its own |
-| `codex` | — | always: `codex exec` reads its prompt once and takes nothing while it runs |
+| `codex` | — | once it has started: `codex exec` reads its prompt once and takes nothing while it runs |
 | a `RunnerOps` brought as its own | its own `say`, when it has one | when it has none |
 
 **Refused, with exit code 2**, nothing sent and nothing journalled, and the fix in the sentence: empty words; a
 task the engine has no record of; a harness with no channel, in its own words; what the harness cannot carry; a
-task that has settled, or has been asked to stop; one with no attempt in flight; and one whose attempt its
+task that has settled, or has been asked to stop; one whose attempt has ended; and one whose attempt, past the 15 s it is looked for, its
 harness does not list running — `working` or `blocked`, since a session waiting on a person is running, and is told (above). Where
 the fix is to continue a session that has ended, the sentence says so: a new task with `resumeFrom`, which is
 what `wf retry --message` does. A harness that cannot be read, or words the harness did not take, reject

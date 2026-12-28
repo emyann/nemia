@@ -190,10 +190,10 @@ export interface ListingInput {
   /** The runs this run waits on that have not succeeded (`waitsOf`): what its roots say where `waiting` would be. */
   readonly waits?: readonly Wait[];
   /**
-   * How many times a person said something to each step's current try while it ran (`nemia say`), off the engine's `said` on its
-   * task.
+   * How many times a person said something to each step's current try (`nemia say`), off the engine's `said` on its task: to its session
+   * (`heard`), and before that session began (`ahead`).
    */
-  readonly saidTo?: (step: string) => number;
+  readonly saidTo?: (step: string) => { readonly heard: number; readonly ahead: number };
   /** The cap on runs in flight holding this run (`heldRuns`), if it does: what its roots say where `waiting` would be. */
   readonly slot?: RunSlot;
   /**
@@ -490,13 +490,14 @@ const answerNoted = ({ steps, read, answerOf }: ListingInput, listed: Listing) =
 };
 
 /**
- * How often a step was said to (`nemia say`): to its current try's sessions (`saidWord`), and before it was filed while it is on its first
- * try or has none (`saidBeforeWord`, off the run's `saidBefore`).
+ * How often a step was said to (`nemia say`): to its current try's sessions (`saidWord`), and before a session of that try began
+ * (`saidBeforeWord`): the words kept on its task, and, while it is on its first try or has none, those of the run's `saidBefore`.
  */
-const notedSaid = (run: Run, name: string, saidTo: (step: string) => number) =>
-  [saidWord(saidTo(name)), saidBeforeWord(run.steps[name]?.tries?.length ? 0 : (run.saidBefore?.[name]?.length ?? 0))]
-    .filter(Boolean)
-    .join(' · ');
+const notedSaid = (run: Run, name: string, saidTo: NonNullable<ListingInput['saidTo']>) => {
+  const { heard, ahead } = saidTo(name);
+  const unfiled = run.steps[name]?.tries?.length ? 0 : (run.saidBefore?.[name]?.length ?? 0);
+  return [saidWord(heard), saidBeforeWord(unfiled + ahead)].filter(Boolean).join(' · ');
+};
 
 /** Whether the step `name` of a run already begun is due and waits on a need of every session. */
 const neededBy = (assessed: Assessment, name: string) => assessed.dueOnNeeds?.steps.includes(name) === true;
@@ -539,7 +540,7 @@ const neededNote = (assessed: Assessment, run: Run, step: StepSpec) =>
  * A step's note says, in order: its try, or the try, round or send-back due
  * or that a person accepted its loop (`nemia approve`), never their words, which are free text in a padded column; at its gate, the
  * approval and the send-back; how many times it was
- * spoken to, and how many before it was filed while it is on its first try (`saidBeforeWord`); and what it was denied. Its cost goes beside
+ * spoken to, and how many before its session began (`saidBeforeWord`); and what it was denied. Its cost goes beside
  * its word once measured, unless the word already shows it.
  *
  * @param assessed `assess` on the run's one read: the tries, rounds and send-backs due, read here and never judged again.
@@ -555,7 +556,7 @@ function listedSteps(
     closeoutOf,
     answers = [],
     waits = [],
-    saidTo = () => 0,
+    saidTo = () => ({ heard: 0, ahead: 0 }),
     slot,
     waitingOf = () => undefined,
     deniedOf = () => refusedCallsOf(undefined),

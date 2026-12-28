@@ -5,7 +5,7 @@
  * The rows are no kind: written by a plain insert in the keyspace's transaction, they move neither the store's revision nor its change log.
  *
  * This file speaks plain types and imports nothing of the runtime (`test/boundary.test.ts`): the runtime client adapts `taskEventRows` to
- * the runtime's journal. An append is one transaction that reads the task's row first, so it is refused `not-filed` or `filed-twice`
+ * the runtime's journal. An append is one transaction that reads the task's row first, so it is refused (`TaskRefusal`)
  * with nothing written. A read reads only the rows past the ones this process holds of the task, and none where its last `seq` did not
  * move; the process holds the tasks the engine's last pass named warm (`warm`) and those read within its last `HELD_CALLS` calls, and
  * no other.
@@ -22,8 +22,11 @@ import { keyspaceAt, keyspaceFile, type Cell, type Keyspace } from '../keyspace/
 import type { Invalid } from '../refusal/refusal.ts';
 import { fileLinesOf, journalImportOf } from './task-events.ts';
 
-/** Why an append was refused: the task has no row (`NotFiled`), or its `filed` came to a task that has one (`FiledTwice`). */
-export type TaskRefusal = 'NotFiled' | 'FiledTwice';
+/**
+ * Why an append was refused: the task has no row (`NotFiled`), its `filed` came to a task that has one (`FiledTwice`), or the entry is an
+ * attempt's start, or words kept for one (`said` with `ahead`), and that attempt is not the one after those started (`AttemptOutOfOrder`).
+ */
+export type TaskRefusal = 'NotFiled' | 'FiledTwice' | 'AttemptOutOfOrder';
 
 /** An append refused, with nothing written. */
 export class TaskRefused extends Data.TaggedError('TaskRefused')<{ readonly taskId: string; readonly reason: TaskRefusal }> {}
@@ -55,6 +58,17 @@ const chunks = <A>(items: readonly A[]) => {
 /** The kind an entry names, or undefined where it names none. */
 const kindOf = (entry: unknown) =>
   typeof entry === 'object' && entry !== null && 'kind' in entry && typeof entry.kind === 'string' ? entry.kind : undefined;
+
+/** The attempt an entry must come before the start of, or be the start of: a `starting`'s, and that of words kept ahead; else undefined. */
+const attemptAwaited = (entry: unknown) =>
+  typeof entry === 'object' &&
+  entry !== null &&
+  'attempt' in entry &&
+  (kindOf(entry) === 'starting' || (kindOf(entry) === 'said' && 'ahead' in entry && entry.ahead === true))
+    ? entry.attempt
+    : undefined;
+
+const STARTED = `SELECT COUNT(*) AS n FROM task_events WHERE task = ? AND json_extract(doc, '$.kind') = 'starting'`;
 
 /**
  * The `warm` calls a task read and not warm is kept through: an orchestrator's pass ticks the engine up to three times (`tickedOnce`, then
@@ -174,6 +188,11 @@ const writesOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
             const filed = kindOf(entry) === 'filed';
             if (!filed && row === undefined) return yield* Effect.fail(new TaskRefused({ taskId, reason: 'NotFiled' }));
             if (filed && row !== undefined) return yield* Effect.fail(new TaskRefused({ taskId, reason: 'FiledTwice' }));
+            const attempt = attemptAwaited(entry);
+            if (attempt !== undefined) {
+              const [started] = yield* tx.rows.all<{ n: number }>(STARTED, [taskId]);
+              if (attempt !== (started?.n ?? 0) + 1) return yield* Effect.fail(new TaskRefused({ taskId, reason: 'AttemptOutOfOrder' }));
+            }
             const seq = (row?.events ?? 0) + 1;
             if (row === undefined) yield* tx.rows.run('INSERT INTO tasks (id, events) VALUES (?, 0)', [taskId]);
             yield* tx.rows.run('INSERT INTO task_events (task, seq, doc) VALUES (?, ?, ?)', [taskId, seq, JSON.stringify(entry)]);

@@ -149,7 +149,7 @@ const fullListing = (over: Partial<Parameters<typeof listing>[0]> & Pick<Paramet
     roundAsks: [],
     answers: [],
     waits: [],
-    saidTo: () => 0,
+    saidTo: () => ({ heard: 0, ahead: 0 }),
     spendOf: () => undefined,
     standings: [],
     waitingOf: () => undefined,

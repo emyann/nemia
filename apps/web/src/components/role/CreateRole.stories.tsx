@@ -26,16 +26,6 @@ type Story = StoryObj<typeof CreateRole>;
 /** The dialog, once it is drawn. */
 const opened = async () => within(await within(document.body).findByRole('dialog', { name: 'Create a role' }));
 
-/**
- * Puts the focus on the dialog itself, where it opens. Taken off a field instead, as `settled` takes it, it comes back to that field or to
- * the dialog, whichever is first: React Aria gives a dialog the focus again half a second after it opens where nothing has it.
- */
-const onDialog = async () => {
-  const dialog = await within(document.body).findByRole('dialog', { name: 'Create a role' });
-  dialog.focus();
-  await expect(dialog).toHaveFocus();
-};
-
 /** The fields of the rule numbered `at`, from 1. */
 const ruleAt = async (at: number) => within(await (await opened()).findByRole('group', { name: `Rule ${at}` }));
 
@@ -114,7 +104,7 @@ export const TwoRules: Story = {
   },
 };
 
-/** A name a role of the factory has: said, and Create stays off whatever the rules. The name is still being written. */
+/** A name a role of the factory has: said, and Create stays off whatever the rules. */
 export const NameTaken: Story = {
   play: async () => {
     const dialog = await opened();
@@ -123,7 +113,7 @@ export const NameTaken: Story = {
     await userEvent.type(dialog.getByRole('textbox', { name: 'Name' }), 'signer');
     await expect(dialog.getByRole('alert')).toHaveTextContent('Name taken');
     await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
-    await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+    await settled(document.body);
   },
 };
 
@@ -173,6 +163,6 @@ export const Narrow: Story = {
     await expect(add).toHaveFocus();
     await waitFor(() => expect(document.body.querySelectorAll('[data-rule-draft]')).toHaveLength(2));
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
-    await onDialog();
+    await settled(document.body);
   },
 };

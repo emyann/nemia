@@ -11,8 +11,19 @@ import { expect, waitFor, within } from 'storybook/test';
 /** What of the user a play function is handed these drive: its Tab key. */
 type User = { tab: (options?: { shift?: boolean }) => Promise<void> };
 
-/** Takes the focus off what has it, so the story a play function leaves behind is pictured at rest, as it was drawn. */
-export const atRest = () => (document.activeElement as HTMLElement | null)?.blur();
+/** Whether `element` stands in an open dialog, which keeps the focus inside it. */
+const inDialog = (element: Element | null) => (element?.closest('[role="dialog"], [role="alertdialog"]') ?? null) !== null;
+
+/**
+ * Takes the focus off what has it, so the story a play function leaves behind is pictured at rest, as it was drawn. What stands in an open
+ * dialog is given it back at once: the dialog would do so a frame later, but would take it itself where half a second had passed since it
+ * opened just then (React Aria's `useDialog`), so which of the two had the ring in the picture was a race.
+ */
+export const atRest = () => {
+  const holder = document.activeElement as HTMLElement | null;
+  holder?.blur();
+  if (inDialog(holder)) holder?.focus();
+};
 
 /**
  * What `find` finds, once the page draws it: asked at once, then at each change of the page. It keeps no clock of its own, so a slow
@@ -37,11 +48,13 @@ export const onceDrawn = <T>(root: HTMLElement, find: () => T | null) =>
 /**
  * Puts the focus down once a press has settled, as `atRest` does, and waits until nothing in `root` draws the focus ring: whether the
  * ring of a button pressed by a script is drawn when the picture is taken is the browser's timing, and a person who presses it with the
- * mouse sees none, nor one with the keyboard once its write took the button off and gave it back.
+ * mouse sees none, nor one with the keyboard once its write took the button off and gave it back. In an open dialog the focus stays where
+ * the dialog keeps it, and there is nothing to wait for.
  * @param root The story's canvas, read for what still draws the ring.
  */
 export async function settled(root: HTMLElement) {
   atRest();
+  if (inDialog(document.activeElement)) return;
   await waitFor(() => {
     if (document.activeElement !== document.body || root.querySelector(':focus-visible'))
       throw new Error('the focus is still up: what holds it draws its ring');

@@ -130,8 +130,12 @@ const toldOf = (board: readonly BoardCard[], reports: Readonly<Record<string, Ce
     } satisfies Told;
   });
 
+/** A stage's time, as the log says it. */
+const secondsOf = (ms: number) => `${Math.round(ms / 1000)} s`;
+
 /** The build's whole run, its faults returned. */
 const produce = async (where: Layout) => {
+  const started = performance.now();
   const built = await buildParts(where);
   const cards = cardsOf(built);
   writeIn(
@@ -144,10 +148,12 @@ const produce = async (where: Layout) => {
   );
   const scripts = await writeCards(where, cards, built);
   writeIn(path.join(where.project, 'components', 'Cover', 'preview.html'), COVER);
+  const drawing = performance.now();
   const verified = await verifyCards(where.project, where.shots, [
     ...cards.map(({ name, rooted }) => ({ name, rooted })),
     { name: 'Cover', rooted: false },
   ]);
+  const drawnAt = performance.now();
   const told = toldOf(built.board, verified.reports);
   for (const card of cards) {
     const kept = !card.rooted || told.some((one) => one.name === card.name && one.kept.length > 0);
@@ -176,11 +182,15 @@ const produce = async (where: Layout) => {
     { told, kit: built.kit, kitVersion: built.kitVersion, icons: built.icons, valueOf },
     fs.readFileSync(path.join(where.project, 'components', 'index.d.ts'), 'utf8'),
   );
+  const checking = performance.now();
   const faults = [
     ...verified.faults,
     ...(await checkFaces(where.project, where.shots, built.faces)),
     ...(await checkIcons(where.project, where.shots, built.icons)),
   ];
+  console.log(
+    `design-system: ${secondsOf(drawing - started)} to build the parts and the cards' pages, ${secondsOf(drawnAt - drawing)} to draw the cards, ${secondsOf(performance.now() - checking)} to check the faces and the icons`,
+  );
   const scriptBytes = Buffer.byteLength(script);
   const measured = {
     scriptBytes,

@@ -128,6 +128,18 @@ export const DUE_LEG_AXIS: Readonly<Record<string, string>> = { test: 'workspace
 /** The command the shards run, which the guard reads the shard's flags off. */
 export const E2E_COMMAND = 'npm run e2e';
 
+/** What the shards tell the e2e so it takes the board in `apps/web/dist`, refusing another's, and builds none. */
+export const BUILT_FLAG = '--built';
+
+/** The artifact the build job hands the shards, and the folder it leaves from and arrives in. */
+export const BOARD = { name: 'board', path: 'apps/web/dist' } as const;
+
+/** The command that stamps the board with what it was built from, which each shard compares with its own checkout. */
+export const STAMP_COMMAND = 'node apps/web/test/e2e/built.ts';
+
+/** What builds the board, before its stamp. */
+export const BUILD_COMMAND = 'npm run build';
+
 export type Step = {
   id?: string;
   name?: string;

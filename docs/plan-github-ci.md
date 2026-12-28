@@ -142,10 +142,11 @@ and forgetting to wire it in:
 - **`npm run check`** (Vite+'s `vp check`: format, lint and types in one pass), whole, on the floor. So are the e2e shards and the build: every job but the
   legs runs this repository's code on the one version it claims to run on, and `pinDrift` refuses a pin that is not the floor wherever
   it is, so a job a later card adds is held the day it is written.
-- **The whole e2e in four shards**, each leg running `npm run e2e -- --shard ${{ matrix.shard }} --of ${{ strategy.job-total }}`: the
+- **The whole e2e in four shards**, each leg running `npm run e2e -- --built --shard ${{ matrix.shard }} --of ${{ strategy.job-total }}`: the
   runner deals the pages itself from the pages that exist (`shardOf`, `apps/web/test/e2e/pages.ts`), so the shard count is written once,
   in the matrix, and a new e2e page is still its file and its line in `apps/web/test/e2e/pages/NAMES` and nothing else. Each shard says
-  its slowest pages in its own log, and nothing in CI refuses what the pages cost: a bound on their sum, a job of its own, failed green work
+  its slowest pages in its own log, builds no board but takes the one the build job made (`--built` refuses one that is not of its commit's
+  sources), and nothing in CI refuses what the pages cost: a bound on their sum, a job of its own, failed green work
   on a runner's noise and was removed on 2026-11-25. Playwright's browsers are cached, keyed on the lockfile; only a
   failing page's pictures are uploaded. The install is restored too, `node_modules` whole, keyed on
   the lockfile, Node's version and the runner's OS and architecture; the `check` job alone installs clean from the lockfile, on every run
@@ -153,7 +154,9 @@ and forgetting to wire it in:
   install where none is kept, whether or not the push stands, since a pull request can restore main's and its own alone.
 - **A build job** that runs `npm run build` and `npm run theme:generate` and then refuses a stale generated file by name, over
   `apps/web/src/routeTree.gen.ts` and `packages/ui/theme/`. Both generators were run twice on the committed tree before the job was
-  written, and write the same bytes: the job's verdict rests on that.
+  written, and write the same bytes: the job's verdict rests on that. It builds the board for the whole run: straight after the build it stamps
+  `apps/web/dist` with a fingerprint of the sources (`apps/web/test/e2e/built.ts`) and hands it to the shards as an artifact, so it is due
+  wherever they are.
 - **A gitleaks job** over the push's or the pull request's own new commits — never the history, whose audit above is the baseline. The
   binary is a pinned download in a `run` step, v8.30.1 checked against its release's sha256, so no third party's code runs with this
   job's token. It scans with `--redact`, this repository and its logs being public, and with `--exit-code 2`, since gitleaks exits 1
@@ -212,7 +215,7 @@ job outside the gate's `needs`, a gate without `always()`, a gate step not given
 expression into its shell, an action that is not GitHub's own by major tag, and the trigger that would run a fork's code against a
 writable token. Card 2 added two clauses of its own: an `e2e` matrix that is not 1..n in order or a run of the e2e that does not take
 its shard off the leg (`--shard ${{ matrix.shard }}`) and its count off the matrix (`--of ${{ strategy.job-total }}`), with more shards
-than `pages/NAMES` has pages; and a `build` job that does not run a generator,
+than `pages/NAMES` has pages; a board the `build` job does not stamp and hand on, or that the shards do not take; and a `build` job that does not run a generator,
 or whose staleness step forgets one of the generated paths — those paths being read from one list, which is itself refused when it names
 a path this repository does not have. Card 3 added its own: no scan job, a download whose URL is not pinned by `${VERSION}` or whose
 bytes are not checked against a sha256, a scan missing `--log-opts`, `--redact`, `--exit-code 2` or its `--config`, a shallow checkout,

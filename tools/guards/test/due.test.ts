@@ -6,6 +6,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { specifiersIn, withoutComments } from 'test-kit/imports';
 import { ALONE, LEGS, ROOTS, contractFilesUnder, legOf } from '../../contracts/legs.ts';
 import {
@@ -176,9 +177,10 @@ test("on the repository's own claims, a change reaches the jobs that read it and
         'contracts approval-refusal',
         'contracts rest',
         'e2e',
+        'build',
         'check',
       ],
-      not: ['e2e-look', 'e2e-stories', 'build', 'test objects'],
+      not: ['e2e-look', 'e2e-stories', 'test objects'],
     },
     {
       file: 'apps/web/src/routes/x.tsx',
@@ -215,6 +217,15 @@ test("the repository's claims hold a key for each workspace's suite, the guards,
       .sort(),
     LEGS.map((leg) => `contracts ${leg}`).sort(),
   );
+});
+
+test('whatever makes the e2e due makes the build due, whose board the shards take', () => {
+  assert.ok(ROOT_CLAIMS.e2e.length > 0, 'the e2e has claims to hold');
+  for (const claim of ROOT_CLAIMS.e2e)
+    assert.ok(
+      ROOT_CLAIMS.build.some((each) => isDeepStrictEqual(each, claim)),
+      `build has the e2e's claim on ${claim.folder}`,
+    );
 });
 
 /** The folders of the workspaces `WRITTEN` gives `key`, from the root. */

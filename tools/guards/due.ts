@@ -7,7 +7,8 @@
  * else `<task>`, else `$TURBO_DEFAULT$`) and the folders of the workspaces its workspace depends on, followed through `dependencies`
  * and `devDependencies` as `^transit` and `^build` follow them. So turbo's cache and CI's filter are one list. Where a job runs no turbo
  * task (`check`, `e2e`, `e2e-look`, `e2e-stories`, `contracts <leg>`), its claims are written below (`LINT_SKIPS`, `LINT_CONFIGS`,
- * `LINT_READS`, `WRITTEN`, `PROVED`), each held by `test/due.test.ts` to what it is read off. `check`, Vite+'s `vp check`, formats,
+ * `LINT_READS`, `WRITTEN`, `PROVED`), each held by `test/due.test.ts` to what it is read off. `build` has both: the e2e's shards take the
+ * board it makes. `check`, Vite+'s `vp check`, formats,
  * lints and type-checks the whole repository in one pass, so it claims every file it reads, tests included.
  *
  * `jobDueOf` is the decision, pure, and `dueOf` the decision of one claim. It fails closed: a path in `EVERYWHERE`, or a path no
@@ -86,15 +87,20 @@ export const LINT_READS: readonly string[] = ['$TURBO_ROOT$/**/tsconfig*.json', 
 /** What every contracts leg reads besides its workspaces: the prover and its legs. */
 export const CONTRACTS_TOOL = '$TURBO_ROOT$/tools/contracts/**';
 
+/** The workspaces the e2e reaches, which `build` is due by too: its shards take the board that job built. */
+const E2E_READS: readonly string[] = ['web', 'api', 'templates'];
+
 /**
- * The jobs that run no turbo task, by the workspaces they reach, each with the workspaces those depend on. `e2e`
+ * The jobs that run no turbo task, by the workspaces they reach, each with the workspaces those depend on; and `build`, which runs one
+ * and is due by its inputs, but builds the board the `e2e` shards take besides, so it is due wherever they are. `e2e`
  * visits the board, served by the api it spawns (`apps/web/test/e2e/served.ts`), whose orchestrator finds the builtin templates by
  * path; `e2e-look` runs the look's browser tests over the board's stories, and `e2e-stories` draws every story; `design-system`
  * builds the board's Design System artifact with its producer; each contracts leg proves the files `tools/contracts/legs.ts` gives it,
  * which lie in these workspaces or in `PROVED` (`test/due.test.ts` holds it); `wall-macos` walls the runtime's processes, and a step's git.
  */
 export const WRITTEN: Readonly<Record<string, readonly string[]>> = {
-  e2e: ['web', 'api', 'templates'],
+  build: E2E_READS,
+  e2e: E2E_READS,
   'e2e-look': ['web'],
   'e2e-stories': ['web'],
   'design-system': ['design-system', 'web'],
@@ -289,7 +295,7 @@ export const dependencyFolders = (root: string, folder = GUARDS) => {
 /**
  * Every key a job of `ci.yml` asks, with its claims, read off the repository at `root`: `test <name>` for each workspace with a `test`
  * script but the guards, `guards` and `build` from turbo's tasks; `check`, `e2e`, `e2e-look`, `e2e-stories` and
- * `contracts <leg>` from this file's table. Throws on a workspace the table names that the repository has not.
+ * `contracts <leg>` from this file's table, and `build` by it too. Throws on a workspace the table names that the repository has not.
  *
  * @param root the repository's root.
  */

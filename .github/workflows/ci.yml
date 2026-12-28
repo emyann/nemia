@@ -445,8 +445,10 @@ jobs:
           if-no-files-found: error
 
   e2e:
+    # The shards visit the board the build job made, and build none. They wait for that job but not for its success: !cancelled() lets
+    # them start where it failed, so a shard whose board was never handed on fails at its download rather than read as skipped.
     name: e2e shard ${{ matrix.shard }}
-    needs: [stand]
+    needs: [stand, build]
     if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -490,6 +492,13 @@ jobs:
           BEFORE: ${{ github.event.before }}
         timeout-minutes: 5
         run: node tools/guards/due.ts e2e
+      - name: Take the board the build job made
+        if: steps.due.outputs.due == 'true'
+        uses: actions/download-artifact@v8
+        timeout-minutes: 5
+        with:
+          name: board
+          path: apps/web/dist
       - name: Restore the install
         id: install
         if: steps.due.outputs.due == 'true'
@@ -519,7 +528,7 @@ jobs:
           ' >> "$GITHUB_OUTPUT"
       - name: Cache Playwright's browsers
         id: browsers
-        # The browsers alone, never the build or the pages' results: nothing a shard decides is read from a cache. No restore-keys: a
+        # The browsers alone, never the pages' results: nothing a shard decides is read from a cache. No restore-keys: a
         # near miss would hold another Playwright's builds, which the install would download past and the save would then carry too.
         # Saved at the job's end on a miss, when the job passed (actions/cache's post step); a red shard on a miss saves nothing.
         if: steps.due.outputs.due == 'true'
@@ -542,7 +551,8 @@ jobs:
         # day the matrix changes. What a shard's pages cost is said in its log and refuses nothing.
         # A shard runs none of the look's browser tests (apps/web/test/e2e/*.test.ts): the e2e-look job runs them, once per push.
         if: steps.due.outputs.due == 'true'
-        run: npm run e2e -- --shard ${{ matrix.shard }} --of ${{ strategy.job-total }}
+        # --built: the board is in apps/web/dist already, and the run refuses one that is not the build of this checkout's sources.
+        run: npm run e2e -- --built --shard ${{ matrix.shard }} --of ${{ strategy.job-total }}
         env:
           # The e2e writes its pictures here (OUT, apps/web/test/e2e/world.ts).
           WF_ARTIFACTS: ${{ github.workspace }}/.e2e
@@ -753,7 +763,8 @@ jobs:
 
   build:
     # The board builds, and the two paths a generator writes are the bytes that are committed. A stale one is green here without this
-    # job and red on the next person's check.
+    # job and red on the next person's check. It builds the board for the whole run: the e2e shards take it from here, each of which
+    # built it again before, a median of 43 s a shard (2026-12-28). So it is due wherever they are (WRITTEN, tools/guards/due.ts).
     needs: [stand]
     if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
     runs-on: ubuntu-latest
@@ -808,6 +819,25 @@ jobs:
       # Writes apps/web/src/routeTree.gen.ts, which a new route file needs before the check passes.
       - run: npm run build
         if: steps.due.outputs.due == 'true'
+      # The stamp is the fingerprint of the files the build read (apps/web/test/e2e/built.ts), which each shard compares with its own
+      # checkout's. Both steps come before the theme is written and before the check of the generated files, so the shards visit their
+      # pages where only the theme is stale.
+      - name: Stamp the board with what it was built from
+        if: steps.due.outputs.due == 'true'
+        run: node apps/web/test/e2e/built.ts
+      - name: Hand the board to the e2e shards
+        # An artifact and no cache: it is this run's own, so no other commit's build can come back under its name.
+        if: steps.due.outputs.due == 'true'
+        uses: actions/upload-artifact@v7
+        timeout-minutes: 5
+        with:
+          name: board
+          path: apps/web/dist
+          # The stamp is a hidden file, .e2e-built, and the shards refuse a board without it.
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
       # Writes packages/ui/theme/, which is generated from DESIGN.md and never edited (the kit's generator, recorded in packages/ui/package.json).
       - run: npm run theme:generate --workspace ui
         if: steps.due.outputs.due == 'true'

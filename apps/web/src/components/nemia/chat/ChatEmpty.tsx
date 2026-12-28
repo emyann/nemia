@@ -1,6 +1,7 @@
 /**
  * Nemia's chat with nothing said yet: her face, her greeting, what she is for, the three tags the canvas gives it — her role, how
- * many factories she keeps, how many sessions and checks are at work — and the four things a person may start with, each of which, pressed, goes to
+ * many factories she keeps, how many sessions and checks are at work — and the four things a person may start with, each of which,
+ * pressed, goes to
  * her outbox as if it had been typed and Entered (the owner's answer at design's gate). The shell it scrolls in is the family's
  * (`conversation/TalkEmpty`), which writes the mark a page of hers selects it by.
  */
@@ -24,7 +25,10 @@ const Tag = ({ at, children }: { at?: 'work'; children: string }) => (
   </span>
 );
 
-/** Her greeting, her tags and the four chips. `atWork` is how many sessions and checks' commands run, as the machine bar counts them: at none, its tag is quiet. */
+/**
+ * Her greeting, her tags and the four chips. `atWork` is how many sessions and checks' commands run, as the machine bar counts them: at
+ * none, its tag is quiet.
+ */
 export function ChatEmpty({
   nemia,
   presence,

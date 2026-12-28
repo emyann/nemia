@@ -4,7 +4,15 @@ import { http, HttpResponse } from 'msw';
 import { expect } from 'storybook/test';
 import { RunLine } from './RunLine';
 import type { RunDetail } from '@/lib/runView';
-import { CHECK_QUEUED, clientFor, ENDS_ON_ITS_CLOSEOUT, FAILED, HANDS_ON, MERGED } from '../../../.storybook/fixtures/runPage';
+import {
+  CHECK_QUEUED,
+  clientFor,
+  ENDS_ON_ITS_CLOSEOUT,
+  FAILED,
+  FILED_NOTHING,
+  HANDS_ON,
+  MERGED,
+} from '../../../.storybook/fixtures/runPage';
 
 /** The line under a run's title, said once: the conditions it met, what it made, or where it stands. */
 const meta: Meta<{ run: RunDetail; width: number }> = {
@@ -65,5 +73,13 @@ export const Sent: Story = {
   args: { run: HANDS_ON, width: 640 },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-run-line="sent"]')).not.toBeNull();
+  },
+};
+
+/** An intake whose card node filed nothing: what it made, and no word of the node. */
+export const FiledNothing: Story = {
+  args: { run: FILED_NOTHING, width: 640 },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-run-line="made"]')).toHaveTextContent('Made the intent');
   },
 };

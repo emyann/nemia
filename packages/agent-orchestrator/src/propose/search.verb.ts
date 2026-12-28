@@ -11,7 +11,7 @@ import { AgentDoor } from '../agents/agent-door.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { definitionsSwept } from '../definition-index/definition-index.store.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
-import { noDefinitionsFixes } from '../fixes/fixes.ts';
+import { noDefinitionsFixes } from '../fixes/index.ts';
 import { kindRevisions } from '../list-watch/kind-revisions.verb.ts';
 import { pageOf } from '../object/page.ts';
 import { Invalid } from '../refusal/refusal.ts';

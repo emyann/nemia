@@ -17,7 +17,7 @@ import {
   type StatusDetails,
 } from 'objects';
 import type { EditRefusal } from '../../contracts/definition-edit.contract.ts';
-import { readAgainFixes } from '../fixes/fixes.ts';
+import { readAgainFixes } from '../fixes/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { tried } from '../runtime-client.ts';
 import { currentOf, thereRefusal, type ProposalPlace } from './current.verb.ts';

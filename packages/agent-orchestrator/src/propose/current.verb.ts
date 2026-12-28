@@ -12,7 +12,7 @@ import { Effect } from 'effect';
 import { type ProposableKind, type ProposedObject, RESOURCE_PLURALS, type WorkflowWriteSpec } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
-import { notThereFixes, readAgainFixes } from '../fixes/fixes.ts';
+import { notThereFixes, readAgainFixes } from '../fixes/index.ts';
 import { factoryAdds, libraryAddObject, refOf } from '../library/library.verb.ts';
 import { sameAdd } from '../library/library.ts';
 import { roleBindingGet, roleGet } from '../role/role.verb.ts';

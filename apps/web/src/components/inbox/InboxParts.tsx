@@ -9,7 +9,7 @@ import { instantWords } from '../../lib/instant';
 import { container } from '../../lib/meaning';
 import { CARD_WORDS } from '../../lib/words';
 import { useNow } from '../../lib/useNow';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { namespaceOf } from '@/lib/factories';
 import { RefusalBox } from '../remedy/RefusalBox';
 

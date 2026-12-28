@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useInfiniteQuery, type InfiniteData, type UseInfiniteQueryResult } from '@tanstack/react-query';
 import type { AuditEventList } from 'objects';
 import { createFileRoute } from '@tanstack/react-router';
-import { Body, Title } from '@/components/ui/ds';
+import { Body, Title } from 'ui/ds';
 import { AuditReading, AuditFeed } from '@/components/audit/AuditFeed';
 import { CutSelect, CutTextField, Rereading, Refusal } from '@/components/look';
 import { AUDIT_WINDOWS, auditQuery, type AuditWindow } from '@/lib/api/audit';

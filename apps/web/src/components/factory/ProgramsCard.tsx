@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Program } from 'objects';
 import { MeaningTag, Reading, ReadingLines, ReadTrouble } from '@/components/look';
-import { Body, Card, CardContent, Title } from '@/components/ui/ds';
+import { Body, Card, CardContent, Title } from 'ui/ds';
 import { factoryProgramsQuery } from '@/lib/api/factories';
 import { instantWords } from '@/lib/instant';
 import { PROGRAM_HUE } from '@/lib/words';

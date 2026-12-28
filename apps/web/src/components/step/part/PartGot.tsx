@@ -10,7 +10,7 @@ import { RouteLink, Fold } from '@/components/look';
 import { Markdown } from '../../markdown/Markdown';
 import { LINK } from '../StepFacts';
 import { packetWords } from '../PacketChip';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 
 /** One line of what the step got. */
 type GotLine = Exclude<StepPartModel['got'], 'none'>[number];

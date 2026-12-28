@@ -6,8 +6,8 @@
 import { container } from '@/lib/meaning';
 import { askingStepsOf, runAsksOf, type RunAsk } from '@/lib/runAsks';
 import { useStepsRead, type RunDetail } from '@/lib/runView';
-import { Body, Label, Pressable } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Label, Pressable } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { Reading, ReadingLines, ReadTrouble } from '../look';
 import { RunWait } from './RunWait';
 import { WaitFixes } from '../gate/StepFixes';

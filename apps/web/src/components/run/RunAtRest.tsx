@@ -17,7 +17,7 @@ import { ink } from '@/lib/meaning';
 import { millionthsOf } from '@/lib/money';
 import { readShown } from '@/lib/readShown';
 import { cn } from '@/lib/utils';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { CutTag, DiffCount, Reading, ReadingLines, Rereading, LimitBar, TextLink, ReadTrouble } from '../look';
 import { CardsDone } from './CardsDone';
 

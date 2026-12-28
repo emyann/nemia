@@ -16,7 +16,7 @@ import { joinCountWords } from 'objects';
 import { useBar } from '@/lib/useBar';
 import { useNow } from '@/lib/useNow';
 import { awaitedNow } from '@/lib/waitLine';
-import { Body, Pressable } from '@/components/ui/ds';
+import { Body, Pressable } from 'ui/ds';
 import { ConditionLine, CutFrame, MarkOutline } from '../look';
 
 /** What a step sent, in words. */

@@ -1,6 +1,6 @@
 import { Package } from 'lucide-react';
-import { Body } from '@/components/ui/ds';
-import { focusRing } from '@/components/ui/ds/utils';
+import { Body } from 'ui/ds';
+import { focusRing } from 'ui/ds/utils';
 import { cn } from '@/lib/utils';
 import { definitionLink, workflowLink } from '@/lib/factoryAddress';
 import { RouteLink } from './RouteLink';

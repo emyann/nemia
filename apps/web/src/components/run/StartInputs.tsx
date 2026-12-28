@@ -2,7 +2,7 @@ import { ByteSize } from 'effect';
 import { UploadIcon, XIcon } from 'lucide-react';
 import { FILE_KEPT_FOR, FILE_LIMIT } from 'objects';
 import { FileName, Pending } from '@/components/look';
-import { Body, Button, DropZone, FileTrigger, IconButton } from '@/components/ui/ds';
+import { Body, Button, DropZone, FileTrigger, IconButton } from 'ui/ds';
 import { inputsAdded } from '@/lib/startInputs';
 
 /** How long a file uploaded for a start is kept, in words: a day, or its hours. */

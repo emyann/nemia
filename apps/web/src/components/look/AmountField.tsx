@@ -3,7 +3,7 @@
  * keystroke as well as when the field commits it.
  */
 import { useState } from 'react';
-import { NumberField, type NumberFieldProps } from '@/components/ui/ds';
+import { NumberField, type NumberFieldProps } from 'ui/ds';
 import { AMOUNT_FORMATS, amountTyped, type AmountKind } from '../../lib/amount';
 
 /** What the field takes beside the kit's own props: the amount it holds, what hears each change of it, and its kind. */

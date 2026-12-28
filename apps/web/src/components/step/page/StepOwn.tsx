@@ -1,4 +1,4 @@
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import type { WorkflowStepPage } from 'objects';
 import type { PagePlace } from '@/lib/api/workflows';
 import { SOURCE_BADGES } from '@/lib/skills';

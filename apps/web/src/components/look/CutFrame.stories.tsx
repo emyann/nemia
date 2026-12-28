@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Cell, Column, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { Cell, Column, Row, Table, TableBody, TableHeader } from 'ui/ds';
 import { durationWords } from '@/lib/duration';
 import { waitSentence } from '@/lib/runWords';
 import { ENDED } from '@/lib/words';

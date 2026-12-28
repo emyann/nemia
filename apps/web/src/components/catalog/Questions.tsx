@@ -18,7 +18,7 @@ import { SERIES } from '@/lib/words';
 import { chosenDraft, entryOf, recommendedOf, wayDraft, wordsDraft, type Draft, type WayOut } from '@/lib/question-draft/questionDraft';
 import { questionSaidOf } from '@/lib/question-draft/questionSaid';
 import type { ViewApproval, ViewContext } from '@/lib/viewContext';
-import { Body, Button, Checkbox, Radio, TextField, Title } from '@/components/ui/ds';
+import { Body, Button, Checkbox, Radio, TextField, Title } from 'ui/ds';
 import { CheckTile, CheckTileGroup, RadioTile, RadioTileGroup, StillTile, Instant } from '@/components/look';
 import { Markdown } from '../markdown/Markdown';
 

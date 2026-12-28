@@ -3,7 +3,7 @@ import { CircleDashed } from 'lucide-react';
 import { stateClass, stepState, type StepCodes } from '../../lib/status';
 import { chipTitle, stateWordsOf } from '../../lib/words';
 import { stepQueuedSaid } from '../../lib/queued';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /**
  * A step's state, from its codes (`phase`, `reason`, `on`, `via`), in a person's word (`PERSON`'s rail word, never the CLI's sentence),

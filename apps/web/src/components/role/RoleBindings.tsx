@@ -1,6 +1,6 @@
 import type { RoleSubject } from 'objects';
-import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut } from '@/components/look';
 import type { HeldBinding } from '@/lib/roles';
 

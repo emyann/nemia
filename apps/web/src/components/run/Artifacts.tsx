@@ -7,7 +7,7 @@ import { useFileRead } from '../../lib/useFileRead';
 import { useViewedRun } from '../../lib/useViewedRun';
 import { linked, useViewer } from '../../lib/useViewer';
 import { type ViewedAt, viewOpened, viewValue } from '../../lib/viewAddress';
-import { Body, Chip as KitChip, Label } from '../ui/ds';
+import { Body, Chip as KitChip, Label } from 'ui/ds';
 import { Markdown } from '../markdown/Markdown';
 import { when } from '../step/StepFacts';
 import { FileLabel, FilesFrame, TextLink, OpenWide } from '@/components/look';

@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { LimitBar } from './LimitBar';
 
 type Args = { width: number; rows: readonly ComponentProps<typeof LimitBar>[] };

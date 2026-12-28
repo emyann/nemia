@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ReadinessPiece } from 'objects';
 import { CutFrame, PendingButton } from '@/components/look';
-import { Button } from '@/components/ui/ds';
+import { Button } from 'ui/ds';
 import { fixKeyOf, type HarnessChoiceRow, shownFixes, startOf } from '@/lib/setup';
 import { PieceFixes, type Starts } from './ReadinessList';
 

@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Body, Label, Select, SelectItem, Skeleton } from '@/components/ui/ds';
+import { Body, Label, Select, SelectItem, Skeleton } from 'ui/ds';
 import { factoriesQuery } from '../../lib/api/factories.ts';
 import { factoryWorkflowsQuery, type Place, type Started, type WorkflowRow } from '../../lib/api/workflows.ts';
 import { storeQuery } from '../../lib/api/store.ts';

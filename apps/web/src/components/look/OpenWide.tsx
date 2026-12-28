@@ -1,6 +1,6 @@
 import { Maximize2 } from 'lucide-react';
 import { linked, type Opens } from '@/lib/useViewer';
-import { IconButton, Tooltip, TooltipTrigger } from '@/components/ui/ds';
+import { IconButton, Tooltip, TooltipTrigger } from 'ui/ds';
 
 /**
  * Open wide, at the end of the files frame's line: opens the file shown in the viewer's sheet (`ViewerSheet`), which grows out of it.

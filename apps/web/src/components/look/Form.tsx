@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Form as AriaForm } from 'react-aria-components';
-import { Body, Button, Label } from '../ui/ds';
+import { Body, Button, Label } from 'ui/ds';
 import { CutPress } from './CutButton';
 
 /**

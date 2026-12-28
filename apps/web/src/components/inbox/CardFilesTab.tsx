@@ -2,7 +2,7 @@ import { ByteSize } from 'effect';
 import { PaperclipIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, type CardFileStatus } from 'objects';
-import { Body, DropZone, FileTrigger } from '@/components/ui/ds';
+import { Body, DropZone, FileTrigger } from 'ui/ds';
 import {
   FileName,
   FileTree,

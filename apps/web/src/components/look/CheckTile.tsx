@@ -14,7 +14,7 @@
  */
 import type { ComponentProps } from 'react';
 import { Checkbox } from 'react-aria-components';
-import { CheckboxGroup } from '@/components/ui/ds';
+import { CheckboxGroup } from 'ui/ds';
 import { TILE, TileFace, Tiles, type TileLayout, type TileWords } from './StillTile';
 
 type CheckTileGroupProps = ComponentProps<typeof CheckboxGroup> & {

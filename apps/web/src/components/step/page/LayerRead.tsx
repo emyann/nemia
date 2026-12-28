@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { XIcon } from 'lucide-react';
-import { Body, Button, IconButton, ModalDialog, Title } from '@/components/ui/ds';
+import { Body, Button, IconButton, ModalDialog, Title } from 'ui/ds';
 import { CutFrame } from '@/components/look';
 import { CUT_MODAL } from '@/lib/classes';
 import { Markdown } from '../../markdown/Markdown';

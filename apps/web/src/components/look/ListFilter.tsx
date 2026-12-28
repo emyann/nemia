@@ -1,4 +1,4 @@
-import { Body, Button, SearchBar } from '@/components/ui/ds';
+import { Body, Button, SearchBar } from 'ui/ds';
 
 /**
  * The filter over a whole list: the kit's search bar, named by its hint (`label`, "Filter workflows"), holding `text` and handing each

@@ -1,4 +1,4 @@
-import { snackbar } from '@/components/ui/ds';
+import { snackbar } from 'ui/ds';
 
 /** A write whose thing leaves the page once it succeeds: a run removed, pruned or held, a card filed, a proposal declined. */
 type Written = 'removed' | 'pruned' | 'held' | 'filed' | 'started' | 'declined';

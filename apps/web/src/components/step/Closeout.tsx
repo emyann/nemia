@@ -8,7 +8,7 @@ import { Markdown } from '../markdown/Markdown';
 import { Json } from './Outcome';
 import { Actor } from '@/components/look';
 import type { Frozen } from '../../lib/frozen';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /** A check's verdict: its result, and the code it exited with. */
 type CheckVerdict = NonNullable<StepCheck['verdict']>;

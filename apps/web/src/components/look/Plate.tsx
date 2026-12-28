@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { filled } from '@/lib/meaning';
-import { cn } from '@/components/ui/ds/utils';
-import { Headline, Label, Title } from '@/components/ui/ds';
+import { cn } from 'ui/ds/utils';
+import { Headline, Label, Title } from 'ui/ds';
 
 /** Bars of the plate's own ink, `widths` in pixels, an inked bar and a gap in turn, repeated along the barcode. */
 function bars(widths: readonly number[]) {

@@ -2,7 +2,7 @@ import { useState, type JSX } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
-import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader } from 'ui/ds';
 import type { PageWay } from '@/lib/motion';
 import { CutFrame } from './CutFrame';
 import { Choice, ChoiceGroup } from './ChoiceGroup';

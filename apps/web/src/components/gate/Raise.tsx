@@ -11,7 +11,7 @@ import { AskedRow, Asks, ModeChoice, RecommendButton } from './QuestionsForm';
 import { answersFrom, unanswered, type Draft } from '../../lib/question-draft/questionDraft.ts';
 import { formContextOf } from '../../lib/viewContext';
 import type { Frozen } from '../../lib/frozen';
-import { Body, TextField } from '@/components/ui/ds';
+import { Body, TextField } from 'ui/ds';
 import { Questions } from '@/components/catalog';
 import { PendingButton, Refusal, AmountField } from '@/components/look';
 

@@ -14,7 +14,7 @@ import { namespaceOf } from '@/lib/factories';
 import { Reading, PendingButton, ReadTrouble } from '@/components/look';
 import { listPicked, type Picked, pickOf, type Refusal, refusalOf } from '@/lib/refusal';
 import { RefusalBox } from '../remedy/RefusalBox';
-import { Body, Checkbox, Skeleton, TextField } from '@/components/ui/ds';
+import { Body, Checkbox, Skeleton, TextField } from 'ui/ds';
 import { pastLimit, StartInputs } from './StartInputs';
 
 /**

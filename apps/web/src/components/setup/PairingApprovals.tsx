@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import type { Pairing } from 'objects';
 import { CutField, CutFrame, CutPress, Reading, ReadingLines, Instant } from '@/components/look';
-import { Button, Skeleton } from '@/components/ui/ds';
+import { Button, Skeleton } from 'ui/ds';
 import { PAIRING_READ } from '@/lib/pairingRead';
 
 /** What the list is told to do: approve the pairing by the code typed, and what it says of one: being approved, approved, refused. */

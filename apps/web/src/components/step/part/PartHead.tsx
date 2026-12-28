@@ -4,7 +4,7 @@
  * one note. While the run's own answer is read, it says so in place of what it has not read.
  */
 import { Info, ShieldAlert, TriangleAlert } from 'lucide-react';
-import { Avatar, Body, Label, Tag, Title } from '@/components/ui/ds';
+import { Avatar, Body, Label, Tag, Title } from 'ui/ds';
 import { ink } from '@/lib/meaning';
 import { millionthsOf } from '@/lib/money';
 import type { CardNote, CardSpend, CardTime, HeadFact, PartHead as Head, PartSize } from '@/lib/stepPart';

@@ -6,7 +6,7 @@ import { readGone } from '@/lib/api/gone';
 import { useRunRead, type RunDetail } from '@/lib/runView';
 import { titleOf } from '@/lib/factory';
 import { useBar } from '@/lib/useBar';
-import { Pressable } from '@/components/ui/ds';
+import { Pressable } from 'ui/ds';
 import { BarPanel } from '../frame/BarPanel';
 import { Markdown } from '../markdown/Markdown';
 import { AsksOfYou } from './AsksOfYou';

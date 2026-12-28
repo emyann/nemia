@@ -1,4 +1,4 @@
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /** What the CLI's `ls` prints beside a step's status, under its chip: the try or round it is on, or the one due; nothing for none. */
 export function StepNote({ note }: { note: string | null }) {

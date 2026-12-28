@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import type { Proposal, ProposalChange } from 'objects';
 import { CutFrame, DiffCount, Reading, ReadingLines, WidensMark, ReadTrouble } from '@/components/look';
-import { Body, Button, Label } from '@/components/ui/ds';
+import { Body, Button, Label } from 'ui/ds';
 import { staleAtDiffs } from '@/lib/proposalStatus';
 import type { ProposalFields } from '@/lib/useProposalFields';
 import { emptyWords, FieldDiff } from './FieldDiff';

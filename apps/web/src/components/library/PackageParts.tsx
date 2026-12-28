@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Glyph, Reading, TEXT_LINK, type GlyphName, ReadTrouble, TrustTag } from '@/components/look';
 import { ExternalLink } from 'lucide-react';
-import { Body, Label, Skeleton, Title } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Label, Skeleton, Title } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { DOCS_PAGES } from '@/lib/docs';
 import { countWords, type Brought } from '@/lib/packages';
 

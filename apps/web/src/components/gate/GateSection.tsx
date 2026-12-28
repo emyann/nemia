@@ -3,7 +3,7 @@
  * hairline and by nothing else, so a gate is one frame with no box inside. A title inside it is a level under its heading.
  */
 import type { ReactNode } from 'react';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { HeadingUnder } from '@/lib/headingUnder';
 import { cn } from '@/lib/utils';
 

@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Body, Switch, TextField } from '@/components/ui/ds';
+import { Body, Switch, TextField } from 'ui/ds';
 import type { SettingType } from 'objects';
 import type { EditedValue } from '@/lib/settingEdit';
 import { AmountField } from '@/components/look';

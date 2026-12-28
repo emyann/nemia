@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AddAgent } from './AddAgent';
 import { AgentCard } from './AgentCard';
 import { CutPress, Reading, ReadingLines, PendingButton, Refusal, ReadTrouble } from '@/components/look';
-import { Body, Label, Tag, Title } from '@/components/ui/ds';
+import { Body, Label, Tag, Title } from 'ui/ds';
 import { agentRemoveOf } from '@/lib/agents';
 import type { LibraryAgent } from '@/lib/api/agents';
 import { libraryAddsQuery, removeFromFactory, type FactoryAdd } from '@/lib/api/storeLibrary';

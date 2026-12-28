@@ -1,5 +1,5 @@
 import type { DiffRow } from '../../../contracts/diff-rows.contract.ts';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { squaresOf } from '@/lib/diffSquares';
 import { cn } from '@/lib/utils';
 

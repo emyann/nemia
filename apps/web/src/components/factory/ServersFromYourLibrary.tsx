@@ -8,7 +8,7 @@ import { AddServer } from './AddServer';
 import { ServerState } from './FactoryServers';
 import { ServerSignIn } from './ServerSignIn';
 import { CutFrame, CutPress, Reading, ReadingLines, PendingButton, Refusal, ReadTrouble } from '@/components/look';
-import { Body, Label, Tag, Title } from '@/components/ui/ds';
+import { Body, Label, Tag, Title } from 'ui/ds';
 import { factoryServersQuery, type FactoryServer } from '@/lib/api/factories';
 import { libraryAddsQuery, removeFromFactory, type FactoryAdd } from '@/lib/api/storeLibrary';
 

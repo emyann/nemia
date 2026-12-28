@@ -4,7 +4,7 @@
  * link opens the step, where it is pressed. It lays out by its own width: the fix stands at the reason's right, and under it when narrow.
  */
 import { useState } from 'react';
-import { Body, Button, Disclosure, DisclosurePanel } from '@/components/ui/ds';
+import { Body, Button, Disclosure, DisclosurePanel } from 'ui/ds';
 import type { WaitBlock } from '@/lib/bell';
 import { useCut } from '@/lib/useCut';
 import { cn } from '@/lib/utils';

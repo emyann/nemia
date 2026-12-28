@@ -1,5 +1,5 @@
-import { ProgressIndicator } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { ProgressIndicator } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 
 /** How thick the line is, in pixels. */
 const THICK = 2;

@@ -3,7 +3,7 @@ import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
 import remarkGfm from 'remark-gfm';
 import { fencedCode, labelFootnotes, languageOf, placeHeadings } from '../../lib/markdown';
 import { cn } from '../../lib/utils';
-import { Checkbox } from '@/components/ui/ds';
+import { Checkbox } from 'ui/ds';
 import { CodeBlock } from '../ai-elements/code-block';
 
 const PLUGINS = [remarkGfm];

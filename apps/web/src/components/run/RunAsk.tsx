@@ -12,7 +12,7 @@ import { askingStepsOf, runAsksOf, waitKeyOf, waitKeysOf } from '@/lib/runAsks';
 import { useStepsRead, type RunDetail } from '@/lib/runView';
 import { sentOf } from '@/lib/sent';
 import { useBar } from '@/lib/useBar';
-import { Body, Label, Pressable } from '@/components/ui/ds';
+import { Body, Label, Pressable } from 'ui/ds';
 import { CutFrame, useArrivals, SentAsk } from '../look';
 import { Decide } from '../gate/Decide';
 import { StepPart } from '../step/part/StepPart';

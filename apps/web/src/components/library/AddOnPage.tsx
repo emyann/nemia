@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { AddOn } from 'objects';
 import { Pending, TextLink } from '@/components/look';
-import { Body, Button } from '@/components/ui/ds';
+import { Body, Button } from 'ui/ds';
 import { addOnQuery } from '@/lib/api/addOns';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { addOnOffer } from '@/lib/addOnOffer';

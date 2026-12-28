@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Ellipsis, X } from 'lucide-react';
-import { Body, Button, IconButton, Menu, SideSheet, Checkbox, snackbar } from '@/components/ui/ds';
+import { Body, Button, IconButton, Menu, SideSheet, Checkbox, snackbar } from 'ui/ds';
 import { CutComboBox, CutPress, PendingButton, PendingIconButton, Reading, ReadingLines, travelFrom, ReadTrouble } from '@/components/look';
 import { factoriesQuery } from '@/lib/api/factories';
 import { cardBodyQuery, dropCard, queueCard, setCardAfter, setCardFrom, startCard, type InboxEntry } from '@/lib/api/inbox';

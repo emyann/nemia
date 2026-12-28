@@ -1,6 +1,6 @@
 import { Check, Copy } from 'lucide-react';
-import { IconButton } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { IconButton } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { useCopy } from '@/lib/useCopy';
 
 /** The copy glyph, as the kit's icon button takes one. */

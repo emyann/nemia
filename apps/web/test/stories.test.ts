@@ -161,7 +161,7 @@ test("REFUSED: a part of shadcn's ui/ or React Aria imported outside the kit and
     `import type { TraceStatus } from '../ui/trace';`,
     `import Sheet from '@/components/ui/sheet';`,
     `import * as Tabs from '@/components/ui/tabs.tsx';`,
-    `import { Card } from '../ui/ds';`,
+    `import { Card } from 'ui/ds';`,
     `import { Badge } from '../ui/badge';`,
     `import { Badge as Tag } from '@/components/ui/badge';`,
     `const later = () => import('@/components/ui/alert');`,
@@ -190,7 +190,7 @@ test("REFUSED: a control drawn by hand, by its element, an input by the look's C
   const file = 'apps/web/src/components/gate/X.tsx';
   const source = [
     `import { BUTTON, FLOOR_BOX } from '../../lib/classes';`,
-    `import { Button } from '@/components/ui/ds';`,
+    `import { Button } from 'ui/ds';`,
     `export const X = () => (<div className={FLOOR_BOX}><button className={BUTTON} /><input type="checkbox"/>`,
     `<input value="x" /><input type="radio" /><input type={'radio'} /><input {...props} />`,
     `<select><option /></select><select></select><Button>ok</Button><CutField><label><input value="y" /></label></CutField></div>);`,

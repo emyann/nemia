@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
 import type { SkillGets } from 'objects';
 import { CutFrame, CutPress, RadioTile, RadioTileGroup, Reading, ReadingLines, TextLink, Refusal, ReadTrouble } from '@/components/look';
-import { Body, Button, IconButton, Label, ModalDialog, Title } from '@/components/ui/ds';
+import { Body, Button, IconButton, Label, ModalDialog, Title } from 'ui/ds';
 import { CUT_MODAL } from '@/lib/classes';
 import { listedNamesOf, skillAddOfferOf } from '@/lib/skills';
 import { factorySkillTableQuery, librarySkillChoicesQuery, setSkillGets, type LibrarySkillChoice } from '@/lib/api/skills';

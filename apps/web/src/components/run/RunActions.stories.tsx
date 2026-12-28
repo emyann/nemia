@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { http, HttpResponse } from 'msw';
 import type { Run as RunObject } from 'objects';
-import { Column, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { Column, Table, TableBody, TableHeader } from 'ui/ds';
 import { runViewOf, type RunView } from '@/lib/api/judged';
 import type { ListedRun } from '@/lib/api/runs';
 import { noteColumnWidth, nowColumnWidth, Run } from '@/components/look';

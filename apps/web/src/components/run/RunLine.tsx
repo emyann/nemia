@@ -14,7 +14,7 @@ import { ENDED, JOINING, PERSON } from '@/lib/words';
 import { cn } from '@/lib/utils';
 import { cardsWords } from '@/lib/sentWords';
 import { TextLink } from '../look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /** Where the run stands, until it has succeeded. */
 type Why = Extract<ReturnType<typeof resultOf>, { kind: 'stands' }>['why'];

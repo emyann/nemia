@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { GateSection } from './GateSection';
 
 /** One part of a gate: a hairline, its heading with what it says beside it, and what it holds; in the yours colour where a person acts. */

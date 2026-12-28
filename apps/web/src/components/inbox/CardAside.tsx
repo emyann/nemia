@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { Run } from 'objects';
 import { Reading, ReadingLines, Instant } from '@/components/look';
-import { Body, Skeleton, Title } from '@/components/ui/ds';
+import { Body, Skeleton, Title } from 'ui/ds';
 import { ReadRefusal } from '@/lib/api/read';
 import { runObjectQuery } from '@/lib/api/run';
 import { chainCardQuery, type InboxCardPage } from '@/lib/api/inbox';

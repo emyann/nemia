@@ -527,9 +527,9 @@ test('no file of the board draws a segmented button: a choice is a connected gro
 
 test('REFUSED: a segmented button imported from the kit; one named in a JSDoc, and a Segment of another module, let through', () => {
   const planted = (text: string) => segmentedBreaks(new Map([['src/components/x.tsx', text]])).length;
-  assert.equal(planted("import { SegmentedButton } from '@/components/ui/ds';\n"), 1);
-  assert.equal(planted("import { Segment } from '@/components/ui/ds/components/SegmentedButton';\n"), 1);
-  assert.equal(planted("import SegmentedButton from '@/components/ui/ds/components/SegmentedButton';\n"), 1);
+  assert.equal(planted("import { SegmentedButton } from 'ui/ds';\n"), 1);
+  assert.equal(planted("import { Segment } from 'ui/ds/components/SegmentedButton';\n"), 1);
+  assert.equal(planted("import SegmentedButton from 'ui/ds/components/SegmentedButton';\n"), 1);
   assert.equal(planted("/** Not a SegmentedButton. */\nimport { type Segment } from '@/lib/outline';\n"), 0);
 });
 

@@ -5,7 +5,7 @@
 import { joinAt, partsNeeding } from '@/lib/joinSays';
 import type { RunDetail } from '@/lib/runView';
 import { JOINING_HEAD } from '@/lib/words';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { CutFrame, JoinCount, PartNeeds } from '../look';
 
 /**

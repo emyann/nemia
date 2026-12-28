@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Template } from 'objects';
-import { Disclosure, DisclosurePanel, DisclosureTrigger } from '@/components/ui/ds';
+import { Disclosure, DisclosurePanel, DisclosureTrigger } from 'ui/ds';
 import { type TemplateSettingRead, settingFieldOf } from '@/lib/templateSettings';
 import { ValueField } from '../setting/ValueField';
 

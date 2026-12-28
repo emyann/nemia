@@ -3,7 +3,7 @@ import { CircleX, Hourglass, Shield } from 'lucide-react';
 import type { StatsInsight } from 'objects';
 import { useAskNemia } from '@/components/frame/HerSheet';
 import { Choice, ChoiceGroup, CutTag, TextLink } from '@/components/look';
-import { Body, Button, Label } from '@/components/ui/ds';
+import { Body, Button, Label } from 'ui/ds';
 import { accessQuestionOf, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 
 /** The kinds the filter offers: all of them, then each kind of insight. */

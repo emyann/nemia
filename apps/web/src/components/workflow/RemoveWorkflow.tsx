@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@/components/ui/ds';
+import { Button } from 'ui/ds';
 import { removeWorkflow, type WorkflowRow } from '../../lib/api/workflows.ts';
 import { rereadWorkflows } from '../../lib/placed';
 import { PendingButton } from '@/components/look';

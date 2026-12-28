@@ -65,13 +65,13 @@ test('REFUSED: an icon button with no colour style, over several lines or past a
   assert.equal(unstyledAt('<IconButton\n  onPress={() => go(a > b)}\n  icon={X}\n>\n</IconButton>\n'), '1:1 (no variant)');
   assert.equal(unstyledAt('<IconButton onPress={() => go()} icon={X}>{"variant="}</IconButton>'), '1:1 (no variant)');
   assert.equal(unstyledAt('<IconButton variant="standard" icon={X} />\n<IconButton icon={Y} />'), '2:1 (no variant)');
-  assert.equal(unstyledAt("import { IconButton as Copy } from '@/components/ui/ds';"), '1:10 (renamed)');
+  assert.equal(unstyledAt("import { IconButton as Copy } from 'ui/ds';"), '1:10 (renamed)');
   for (const allowed of [
     '<IconButton size="xsmall" variant="standard" icon={X} />',
     '<IconButton\n  onPress={() => go(a > b)}\n  variant="standard"\n/>',
     '<IconButton variant={style} icon={X} />',
     '<IconButtonGroup icon={X} />',
-    "import { IconButton } from '@/components/ui/ds';",
+    "import { IconButton } from 'ui/ds';",
   ])
     assert.equal(unstyledAt(allowed), null, allowed);
 });

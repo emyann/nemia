@@ -302,7 +302,7 @@ test('REFUSED: a weight or a tracking written beside a label or title role: the 
 
 test("the board's cn knows the theme's roles as the kit's does: a role stays beside an ink and gives way to another role", async () => {
   const { cn: ours } = await import('../src/lib/utils.ts');
-  const { cn: kits, tv } = await import('../src/components/ui/ds/utils.ts');
+  const { cn: kits, tv } = await import('ui/ds/utils');
   const merged: [string[], string][] = [
     [['text-body-small', 'text-on-surface-variant'], 'text-body-small text-on-surface-variant'],
     [['text-on-surface', 'block text-title-small'], 'text-on-surface block text-title-small'],

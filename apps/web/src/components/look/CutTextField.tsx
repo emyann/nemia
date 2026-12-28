@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Input, Label as FieldLabel, Text, TextField, type TextFieldProps } from 'react-aria-components';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { cn } from '@/lib/utils';
 import { CutField } from './CutField';
 

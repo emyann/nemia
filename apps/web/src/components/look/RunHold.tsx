@@ -1,8 +1,8 @@
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import type { RunView } from '@/lib/api/judged';
 import { container } from '@/lib/meaning';
 import { NOW_WORDS } from '@/lib/words';
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 import { Actor } from './Actor';
 import { cutShape } from './cut';
 

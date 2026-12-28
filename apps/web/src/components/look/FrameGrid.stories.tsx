@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { phone } from '../../../.storybook/phone';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { FrameGrid } from './FrameGrid';
 
 /** The one grid a page's column lays out on, holding a box that fills the span it is given. */

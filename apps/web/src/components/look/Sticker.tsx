@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { filled, type Hue } from '@/lib/meaning';
-import { cn } from '@/components/ui/ds/utils';
-import { Label } from '@/components/ui/ds';
+import { cn } from 'ui/ds/utils';
+import { Label } from 'ui/ds';
 
 /** The label face drawn wide, as the look's values are. */
 const WIDE: CSSProperties = { fontStretch: '125%' };

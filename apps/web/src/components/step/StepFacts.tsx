@@ -15,9 +15,9 @@ import { cn } from '../../lib/utils';
 import { CopyButton, Facts, Fold, Instant, RouteLink } from '@/components/look';
 import { RankWord } from '../agent/RankWord';
 import type { Frozen } from '../../lib/frozen';
-import { focusRing } from '../ui/ds/utils';
+import { focusRing } from 'ui/ds/utils';
 import { CheckOutput, type CheckRead } from './CheckOutput';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 
 /** A section's heading, set in the kit's small body role (`<Body size="small" component="h3">`): medium weight, in the full ink. */
 export const HEADING = 'font-medium';

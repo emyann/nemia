@@ -1,7 +1,7 @@
 /** The row of a gate's file with no preview, the same while the gate asks (`GateOwed`) and once it is answered (`GateFilesAnswered`). */
 import type { ReactNode } from 'react';
 import { FileLabel } from '@/components/look';
-import { Body, Chip } from '@/components/ui/ds';
+import { Body, Chip } from 'ui/ds';
 
 /**
  * A file with no preview: a chip that opens it in a new tab, a word where it was added or removed, and what is said or asked of it.

@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import type { Run as RunObject } from 'objects';
-import { Column, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { Column, Table, TableBody, TableHeader } from 'ui/ds';
 import { runViewOf } from '@/lib/api/judged';
 import type { WaitingRun } from '@/lib/api/runs';
 import { titleOf } from '@/lib/factory';

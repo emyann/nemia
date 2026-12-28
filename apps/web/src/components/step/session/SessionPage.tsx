@@ -4,7 +4,7 @@ import { CutButton } from '@/components/look';
 import { RunTrail } from '@/components/run/RunPage';
 import { tryLabel } from '@/components/step/Closeout';
 import { StepRead } from '@/components/step/StepRead';
-import { Body, Title } from '@/components/ui/ds';
+import { Body, Title } from 'ui/ds';
 import { type Said } from '@/lib/api/asks';
 import { FRAME_AREA, FRAME_EDGE } from '@/lib/classes';
 import { titleOf } from '@/lib/factory';

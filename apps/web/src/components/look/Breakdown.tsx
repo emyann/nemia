@@ -1,8 +1,8 @@
-import { Body, TooltipTrigger } from '@/components/ui/ds';
+import { Body, TooltipTrigger } from 'ui/ds';
 import { HeldTooltip } from './HeldTooltip';
 import type { Breakdown } from '@/lib/breakdown';
 import type { ReactNode } from 'react';
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 
 /**
  * A breakdown's rows as a list of terms, then its closing note under a rule. Drawn on its own where something already holds the

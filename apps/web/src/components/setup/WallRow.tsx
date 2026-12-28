@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, type LucideIcon, ShieldCheck, ShieldOff } from 'lucide-react';
 import { type BareAllowed, type Wall, WALL_NEED } from 'objects';
 import { MeaningTag, Moving, MovingGroup, PendingButton, PendingSwitch, Instant } from '@/components/look';
-import { Body, Button, TextField } from '@/components/ui/ds';
+import { Body, Button, TextField } from 'ui/ds';
 import { allowBare, disallowBare, wallQuery } from '@/lib/api/wall';
 import { WriteRefusal } from '@/lib/api/read';
 import { WALL_WORDS, wallShown } from '@/lib/wall';

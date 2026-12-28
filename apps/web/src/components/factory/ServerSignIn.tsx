@@ -17,7 +17,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Body, TextField } from '@/components/ui/ds';
+import { Body, TextField } from 'ui/ds';
 import { TEXT_LINK, PendingButton, Instant } from '@/components/look';
 import { SIGN_IN_HELD } from '../../lib/api/signInHeld.ts';
 import {

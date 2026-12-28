@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { CutButton, GraphMark, MarkLegend, MarkOutline, pressStep } from '@/components/look';
 import { RankWord } from '@/components/agent/RankWord';
 import { NODE_KINDS } from 'objects';

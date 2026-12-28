@@ -1,5 +1,5 @@
 import { CutButton, PageName, RadioTile, RadioTileGroup, Reading, ReadingLines, TextLink } from '@/components/look';
-import { Body, Button, Label } from '@/components/ui/ds';
+import { Body, Button, Label } from 'ui/ds';
 import type { Factory } from '@/lib/api/factories';
 import { MILESTONE_NAMES } from '@/lib/gettingStarted';
 import { useVolumeStep, type Added, type Mode, type VolumeBody } from '@/lib/useVolumeStep';

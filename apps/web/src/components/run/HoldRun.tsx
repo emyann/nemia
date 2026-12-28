@@ -10,7 +10,7 @@ import { ShowOlder } from '../agent/ContextPicker';
 import { runsMoved } from '@/lib/runWrites';
 import { sayWritten } from '@/lib/written';
 import { Reading, CutPress, Refusal } from '@/components/look';
-import { Button, Checkbox, CheckboxGroup, Skeleton, TextField, Title } from '@/components/ui/ds';
+import { Button, Checkbox, CheckboxGroup, Skeleton, TextField, Title } from 'ui/ds';
 
 /**
  * The hold's question, wherever it is asked: the runs a hold may wait on (`holdCandidates`), read before the form is drawn — those not

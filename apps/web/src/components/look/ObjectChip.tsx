@@ -1,5 +1,5 @@
 import type { AccessChange, ChangeVerb, ProposableKind, ProposalPhase } from 'objects';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { CutTag } from './CutTag';
 import { DiffCount, DiffSquares } from './Diff';
 import { Glyph, type GlyphName } from './Glyph';

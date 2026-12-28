@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { CATALOG_TRUSTS, type CatalogTrust } from 'objects';
 import { CutPress, CutTextField, FloatingAction, RadioTile, RadioTileGroup, TextLink, Refusal } from '@/components/look';
-import { Body, Button, GrowSurface, GrowTrigger } from '@/components/ui/ds';
+import { Body, Button, GrowSurface, GrowTrigger } from 'ui/ds';
 import { WriteRefusal } from '@/lib/api/read';
 import { addCatalog, CATALOGS_KEY } from '@/lib/api/catalogs';
 import { rankOn } from '@/lib/rank';

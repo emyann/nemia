@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CATALOG_SHAPE_WORDS, type Catalog } from 'objects';
 import { CutFrame, Glyph, PendingButton, TextLink, Refusal, Instant, TrustTag } from '@/components/look';
-import { Body, Button, GrowSurface, type GrowSurfacePlacement, GrowTrigger } from '@/components/ui/ds';
+import { Body, Button, GrowSurface, type GrowSurfacePlacement, GrowTrigger } from 'ui/ds';
 import { catalogQuery, CATALOGS_KEY, catalogsQuery, removeCatalog, updateCatalog } from '@/lib/api/catalogs';
 import { countsLine, staysLine } from '@/lib/catalogWords';
 import { cn } from '@/lib/utils';

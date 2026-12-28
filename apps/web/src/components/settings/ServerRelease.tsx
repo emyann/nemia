@@ -17,8 +17,8 @@ import {
 import { CutFrame, CutPress, Pending, Reading, ReadingLines, type FrameHue, PendingButton, Instant } from '@/components/look';
 import { FollowedFix } from '@/components/setup/FollowedFix';
 import { ReadinessList } from '@/components/setup/ReadinessList';
-import { Button } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Button } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { readinessQuery, startFix } from '@/lib/api/readiness';
 import { startUpgrade, upgradesQuery } from '@/lib/api/upgrades';
 import { versionQuery } from '@/lib/api/version';
@@ -27,7 +27,7 @@ import { container, ringed } from '@/lib/meaning';
 import { atWork, offersReadOf, releaseWord, upgradeOffers, type UpgradeOffers } from '@/lib/upgrade';
 import { useUpgradeFollow } from '@/lib/useUpgradeFollow';
 import { queuedSaid } from '@/lib/queued';
-import { Skeleton } from '@/components/ui/ds';
+import { Skeleton } from 'ui/ds';
 import { troubleOf } from '@/lib/api/read';
 
 /** Which of the two presses a confirm or a start is of: Upgrade to the newer release, or Back to the previous one. */

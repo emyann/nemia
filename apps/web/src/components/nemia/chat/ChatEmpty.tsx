@@ -4,7 +4,7 @@
  * her outbox as if it had been typed and Entered (the owner's answer at design's gate). The shell it scrolls in is the family's
  * (`conversation/TalkEmpty`), which writes the mark a page of hers selects it by.
  */
-import { Button } from '@/components/ui/ds';
+import { Button } from 'ui/ds';
 import { container } from '@/lib/meaning';
 import { roleWordOf } from '@/lib/nemia';
 import type { NemiaStatus } from '@/lib/api/nemia';

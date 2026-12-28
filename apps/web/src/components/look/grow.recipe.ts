@@ -41,22 +41,15 @@ export const fabMenuCutRecipe = extendFabMenuRecipe({
     base: '[--md-sys-motion-easing-expressive-fast-spatial:var(--md-sys-motion-easing-emphasized-decelerate)]',
     fab: 'hover:shadow-elevation-3',
     item: 'shadow-elevation-3 hover:shadow-elevation-3',
-    label: 'text-label-large font-label-large uppercase',
+    label: 'uppercase',
   },
   variants: {
-    color: {
-      primary: {
-        fab: 'bg-primary text-on-primary',
-        fabStateLayer: 'bg-on-primary',
-        item: 'bg-surface-container-high text-on-surface',
-        itemStateLayer: 'bg-on-surface',
-      },
-    },
     shape: {
       round: {
-        fab: 'rounded-none [corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[16px]',
-        item: 'rounded-none [corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[12px]',
+        fab: '[corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[16px]',
+        item: '[corner-shape:bevel] supports-[corner-shape:bevel]:rounded-tr-[12px]',
       },
     },
   },
+  compoundVariants: [{ color: 'primary', class: { item: 'bg-surface-container-high text-on-surface', itemStateLayer: 'bg-on-surface' } }],
 });

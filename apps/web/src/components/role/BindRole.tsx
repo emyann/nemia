@@ -1,6 +1,6 @@
 /**
  * The dialog that binds a role of a factory to a user: the role, picked among those the viewer may hand on, and the user, one there is or
- * a name typed. It writes the binding named as the role is (`bindRole`), as a gate's Hand on and `nemia bind` do.
+ * a name typed. It writes the binding named as the role is (`bindRole`), as a gate's Hand on does.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';

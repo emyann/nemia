@@ -255,6 +255,7 @@ export const roleKey = (at: RoleAt) => `${at.kind}/${at.namespace ?? ''}/${at.na
 /**
  * The gates `rule` answers in `factory`, each as the api's access review is asked of it: one a name, or one with no name where the rule
  * answers every gate; none for a rule that answers no gate, or only those of its holder's own run.
+ * @public Exported for tsverify, which proves an export alone.
  * @param factory The factory the role is handed on in.
  * @param rule One rule of the role.
  */

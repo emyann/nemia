@@ -3,7 +3,7 @@
  * serves nothing as the status and the cause a client reads. Which reads are taken is `gateFileAsked`'s, proved by its contract; what the
  * place holds at the path is `baseFileVerdict`'s, by its own.
  *
- * And the file asked as a thumbnail: what is made of a picture, and that what is none is served whole.
+ * And the file asked as a thumbnail and as a preview: what is made of a picture, and that what is none is served whole.
  *
  * On the stand-ins: the runtime's test engine and the test place.
  */
@@ -90,6 +90,7 @@ test('a listed file is served before and after, each as its commit has it, as te
   assert.deepEqual([after.status, await after.text()], [200, '<b>after</b>\n']);
   assert.equal(after.headers.get('content-type'), 'text/plain; charset=utf-8');
   assert.equal(after.headers.get('cache-control'), KEPT);
+  assert.ok(after.headers.get('etag'), 'with the tag it is asked again by once the day is over');
 });
 
 test('a file only an earlier answer names is served at the commit it was answered at, and REFUSED at one of another list', async () => {
@@ -101,12 +102,40 @@ test('a file only an earlier answer names is served at the commit it was answere
   assert.deepEqual([now.status, causes], [404, ['FieldValueInvalid query.at']]);
 });
 
-/** What the api answers of a file of `bytes` named `name`, which the gate lists, asked as a thumbnail. */
-const thumbnailAsked = async (name: string, bytes: Uint8Array) => {
-  const { head } = planted('gate-file-thumbnail', name);
+/** What the api answers of a file of `bytes` named `name`, which the gate lists, asked as a small picture. */
+const smallAsked = async (as: 'thumbnail' | 'preview', name: string, bytes: Uint8Array) => {
+  const { head } = planted('gate-file-small', name);
   const at = { [head]: { [name]: { kind: 'file', id: 'x', size: bytes.length, bytes } } } as const;
-  const { res } = await asked('gate-file-thumbnail', 'review', name, head, { answer: { at } }, '&as=thumbnail');
+  const { res } = await asked('gate-file-small', 'review', name, head, { answer: { at } }, `&as=${as}`);
   return { res, body: Buffer.from(await res.arrayBuffer()) };
+};
+
+/** The most bytes the picture in a preview is. */
+const MOST = 49_152;
+
+/** What a preview draws: its width and height, and the picture inside it. */
+const previewRead = async (body: Buffer) => {
+  const svg = body.toString();
+  const [, width, height, data = ''] = /^<svg [^>]*width="(\d+)" height="(\d+)".*;base64,([^"]+)"/.exec(svg) ?? [];
+  const webp = Buffer.from(data, 'base64');
+  const { format, width: across, height: down } = await sharp(webp).metadata();
+  return { size: [Number(width), Number(height)], bytes: webp.length, drawn: [format, across, down] };
+};
+
+/** What the api answers of a pair of pictures, each asked as a preview beside the other: the before, then the after. */
+const pairAsked = async (before: Uint8Array, after: Uint8Array) => {
+  const { base, head } = planted('gate-file-pair', 'a.png');
+  const at = {
+    [base]: { 'a.png': { kind: 'file', id: 'x', size: before.length, bytes: before } },
+    [head]: { 'a.png': { kind: 'file', id: 'y', size: after.length, bytes: after } },
+  } as const;
+  const beside = (commit: string) =>
+    `&as=preview&beside=${encodeURIComponent(`/api/runs/gate-file-pair/steps/review/gate/files/a.png?at=${commit}`)}`;
+  const one = async (commit: string, other: string) => {
+    const { res } = await asked('gate-file-pair', 'review', 'a.png', commit, { answer: { at } }, beside(other));
+    return previewRead(Buffer.from(await res.arrayBuffer()));
+  };
+  return [await one(base, head), await one(head, base)] as const;
 };
 
 /** A PNG of `width` by `height` pixels, no two rows of it alike, as a page's picture is, under `top` rows of red. */
@@ -120,7 +149,7 @@ const picture = (width: number, height: number, top = 0) =>
 
 test('a picture asked as a thumbnail is a small WebP of its top in the proportions of a plate, kept for a day', async () => {
   const whole = await picture(1200, 3000, 750);
-  const { res, body } = await thumbnailAsked('docs/page.png', whole);
+  const { res, body } = await smallAsked('thumbnail', 'docs/page.png', whole);
   assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('cache-control')], [200, 'image/webp', KEPT]);
   const { format, width, height } = await sharp(body).metadata();
   assert.deepEqual([format, width, height], ['webp', 320, 200]);
@@ -130,21 +159,102 @@ test('a picture asked as a thumbnail is a small WebP of its top in the proportio
 });
 
 test('a picture smaller than a thumbnail is not enlarged', async () => {
-  const { body } = await thumbnailAsked('docs/icon.png', await picture(50, 40));
+  const { body } = await smallAsked('thumbnail', 'docs/icon.png', await picture(50, 40));
   const { width, height } = await sharp(body).metadata();
   assert.deepEqual([width, height], [50, 40]);
 });
 
-describe('what no thumbnail is made of is served whole, in its own type', () => {
+/** A PNG of `width` by `height` pixels of noise under `top` rows of black, the most a picture of its size can weigh where it has none. */
+const noise = (width: number, height: number, top = 0) => {
+  let seed = 1;
+  const random = (_: unknown, i: number) => (i < width * top * 3 ? 0 : (seed = (seed * 48_271) % 2_147_483_647) & 255);
+  return sharp(Uint8Array.from({ length: width * height * 3 }, random), { raw: { width, height, channels: 3 } })
+    .png()
+    .toBuffer();
+};
+
+test('a picture past the bound asked as a preview is a WebP within it, in an SVG of its own width and height that draws data alone', async () => {
+  const { res, body } = await smallAsked('preview', 'docs/page.png', await picture(1200, 3000));
+  assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('cache-control')], [200, 'image/svg+xml', KEPT]);
+  assert.match(res.headers.get('content-security-policy') ?? '', /img-src data:;.*sandbox/);
+  const { size, bytes, drawn } = await previewRead(body);
+  assert.deepEqual(size, [1200, 3000]);
+  assert.ok(bytes <= MOST, `${bytes} bytes`);
+  const [format, width, height] = [drawn[0], Number(drawn[1]), Number(drawn[2])];
+  assert.equal(format, 'webp');
+  assert.ok(Math.abs(width / height - 1200 / 3000) < 0.01, `${width} by ${height}`);
+});
+
+test('a picture of pure noise as large as a preview still gives one within the bound', async () => {
+  const { bytes } = await previewRead((await smallAsked('preview', 'docs/page.png', await noise(2560, 1440))).body);
+  assert.ok(bytes > 0 && bytes <= MOST, `${bytes} bytes`);
+});
+
+test('a pair is made small at one size and one scale, whichever of its two is asked, though one alone would be drawn larger', async () => {
+  const [calm, dense] = [await noise(1600, 900, 880), await noise(1600, 900)];
+  const alone = await previewRead((await smallAsked('preview', 'a.png', calm)).body);
+  const [before, after] = await pairAsked(calm, dense);
+  assert.deepEqual(before.drawn, after.drawn);
+  assert.ok(Number(alone.drawn[1]) > Number(before.drawn[1]), `${alone.drawn} alone, ${before.drawn} in its pair`);
+  const [short, tall] = await pairAsked(await noise(800, 450), await noise(800, 1800));
+  assert.deepEqual(
+    [short.size, tall.size],
+    [
+      [800, 450],
+      [800, 1800],
+    ],
+  );
+  assert.equal(short.drawn[1], tall.drawn[1], 'two of one width are drawn as wide as each other, however tall');
+});
+
+test('a picture that moves is served byte for byte where a preview is asked', async () => {
+  const [width, height] = [200, 200];
+  const frames = await sharp(await noise(width, height * 2))
+    .raw()
+    .toBuffer();
+  const gif = await sharp(frames, { raw: { width, height: height * 2, channels: 3, pageHeight: height } })
+    .gif()
+    .toBuffer();
+  assert.ok(gif.length > MOST, `${gif.length} bytes`);
+  const { res, body } = await smallAsked('preview', 'docs/moves.gif', gif);
+  assert.deepEqual([res.headers.get('content-type'), body.equals(gif)], ['image/gif', true]);
+});
+
+test('REFUSED: a preview beside what is no address of a run is a 400 at beside', async () => {
+  for (const beside of ['https://example.com/a.png', '/api/runs/r-1/steps/s/files/..%2Fa.png', '/api/runs/r-1/base/files/%E0']) {
+    const { head } = planted('gate-file-beside', 'notes.md');
+    const { res } = await asked(
+      'gate-file-beside',
+      'review',
+      'notes.md',
+      head,
+      undefined,
+      `&as=preview&beside=${encodeURIComponent(beside)}`,
+    );
+    const causes = ((await res.json()) as Status).details?.causes?.map((c) => c.field);
+    assert.deepEqual([res.status, causes], [400, ['query.beside']], beside);
+  }
+});
+
+test('a preview whose other picture is not there is made alone, and asked again each time', async () => {
+  const { head } = planted('gate-file-alone', 'notes.md');
+  const beside = encodeURIComponent('/api/runs/no-such-run/base/files/a.png');
+  const { res } = await asked('gate-file-alone', 'review', 'notes.md', head, undefined, `&as=preview&beside=${beside}`);
+  assert.deepEqual([res.status, res.headers.get('cache-control')], [200, 'private, no-cache']);
+});
+
+describe('what no small picture is made of is served whole, in its own type', () => {
   for (const [name, text, type] of [
     ['notes.md', 'notes\n', 'text/plain; charset=utf-8'],
     ['mark.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>', 'image/svg+xml'],
     ['broken.png', 'no picture', 'image/png'],
   ] as const)
-    test(name, async () => {
-      const { res, body } = await thumbnailAsked(name, Buffer.from(text));
-      assert.deepEqual([res.status, res.headers.get('content-type'), body.toString()], [200, type, text]);
-    });
+    for (const as of ['thumbnail', 'preview'] as const)
+      test(`${name} as a ${as}`, async () => {
+        const { res, body } = await smallAsked(as, name, Buffer.from(text));
+        assert.deepEqual([res.status, res.headers.get('content-type'), body.toString()], [200, type, text]);
+        assert.match(res.headers.get('content-security-policy') ?? '', /img-src 'self';/);
+      });
 });
 
 test('REFUSED: a path that climbs out is a 400 at the path, and the place is not asked', async () => {

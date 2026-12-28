@@ -32,7 +32,7 @@ import { routeOf } from './request/request.ts';
 import { type Place, placeFor } from './factory/place.ts';
 import { QuotaAsker } from './gauges/quota.ts';
 import { Followings } from './steps/following.ts';
-import type { Thumbnails } from './steps/index.ts';
+import type { SmallPictures } from './objects/index.ts';
 import { Forgotten } from './server/forgotten.ts';
 import type { UpgradeStarts } from './upgrades/index.ts';
 import { Engine, type RequestTrace, StoreConfig, StoreRoot } from './store.ts';
@@ -113,7 +113,7 @@ export const AnswerBound = Context.Reference<number>('api/AnswerBound', { defaul
 
 /**
  * Every service a handler may read: what an app's layer provides whole, the steps followed live among them (`Followings`), the one
- * permit an upgrade's start is filed under (`UpgradeStarts`), what makes the thumbnails of pictures (`Thumbnails`), the tokens Forget
+ * permit an upgrade's start is filed under (`UpgradeStarts`), what makes the small pictures of files (`SmallPictures`), the tokens Forget
  * cleared from a browser (`Forgotten`), and the place the package's programs ask (`PlaceService`).
  */
 export type Services =
@@ -124,7 +124,7 @@ export type Services =
   | QuotaAsker
   | ReadMemo
   | UpgradeStarts
-  | Thumbnails
+  | SmallPictures
   | Followings
   | Forgotten
   | PlaceService;

@@ -558,6 +558,6 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
     .handle('say', ({ params, payload }) => said(params, payload))
     .handle('show', ({ params: { name }, query: { keys } }) => oneRead(name, keys))
     .handle('record', ({ params: { name }, query: { include } }) => recordRead(name, include))
-    .handle('baseFile', ({ params: { name, file } }) => baseFileOf(name, file))
+    .handle('baseFile', ({ params: { name, file }, query }) => baseFileOf(name, file, query))
     .handle('decision', ({ params: { runId }, query }) => decisionHandler(runId, query.sensitive, query.diffs)),
 );

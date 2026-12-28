@@ -970,7 +970,7 @@ test("a plan's approach is prose, its files a list of items, its steps a list; t
     /href="\/runs\/r-1\?view=review%2Fruns-light\.png"/,
     "the address names the step and the file, never the server's path",
   );
-  assert.match(html, /<img [^>]*src="\/api\/runs\/r-1\/steps\/review\/files\/runs-light\.png" alt="runs-light\.png"/);
+  assert.match(html, /<img [^>]*src="\/api\/runs\/r-1\/steps\/review\/files\/runs-light\.png\?as=preview" alt="runs-light\.png"/);
 });
 
 test('a questions field is drawn as its questions, read-only, the recommended marked', () => {

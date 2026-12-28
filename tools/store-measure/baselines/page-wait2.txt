@@ -1,0 +1,29 @@
+How long a small answer waits behind a picture pair once the board draws previews of at most 48 KiB (`?as=preview`): the measure after the change, beside
+`page-wait1.txt`, the one before it.
+
+On 2026-12-28, on this checkout's own api and built board, over a throwaway store holding one finished run whose step handed over the pair
+`home-1440-before.png` and `-after.png` (2.06 MB), the pair of `page-wait1.txt`. Chromium came over HTTP/2 through a small TLS proxy standing for Tailscale
+Serve, and the relay of `page-wait1.txt` (`road.py`) that holds the road to a rate and a 105 ms round trip. The run's page was opened and let settle, then
+the step's page, whose frame asks the pair; `/api/nemia` was asked 0.3 s after the pair. Times are the browser's own.
+
+| the road | what was asked | first byte of /api/nemia | sent for the two pictures |
+|---|---|---|---|
+| 500 kbit/s | the two originals, as before the change | 34.8 s | 2.06 MB |
+| 500 kbit/s | their previews, first opening | 1.10 s | 61 KB |
+| 500 kbit/s | their previews, the page loaded again | 0.14 s | no body, 300 bytes of headers each (304) |
+| 355 kbit/s | their previews, first opening | 1.49 s | 61 KB |
+| 355 kbit/s | their previews, the page loaded again | 0.12 s | no body, 300 bytes of headers each (304) |
+| 500 kbit/s | a pair made to fill the bound (46 and 47 KB of WebP), three first openings | 1.68, 1.66 and 0.13 s | 94 KB |
+| 500 kbit/s | a pair of pure noise, 2560 by 1440, 21.6 MB of PNG | 0.12 s | 38 KB |
+
+The 0.13 s of the pair that fills the bound, and the 0.12 s of the noise, are openings where `/api/nemia` was answered before the previews were made: it waits
+only behind bytes already sent. The rows of 34.8, 1.10, 1.49 and 0.12 s were measured once each. A pair at the whole bound, 48 KiB each, would add about 0.1 s
+to the 1.68 s, so the bound was not lowered.
+
+A preview crosses the road at about the size of its WebP: the SVG around it writes the WebP as base64, a third longer, and the api's gzip takes that back.
+
+What making them costs, from the request sent to its first byte on that road: 0.3 s for the `home` pair, 0.4 s for the pair that fills the bound, and 2.0 to 2.3 s for the
+pair of pure noise, whose six sizes are all tried. Each of the two requests of a pair makes both pictures small, since the two are served at one size. It is
+paid again on each opening, one answered 304 included.
+
+Not measured: the live road through Tailscale Serve itself, and Firefox and Safari.

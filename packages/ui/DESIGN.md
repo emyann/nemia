@@ -587,8 +587,8 @@ Three small rules hold for every page.
 
 A step's files are looked at in one frame, one at a time (`FilesFrame`): cut
 at its top right, a tick at each other corner, 16 by 9 and at most 70% of the
-window tall. Under it stand, in mono, the file's place, its whole name and its
-size or its lines, then the step's sentence. A strip of plates follows, and a
+window tall. Under it stand, in mono, the file's place, its whole name, its
+size or its lines and a link to a picture's full size, then the step's sentence. A strip of plates follows, and a
 chip for each file that cannot be shown.
 
 The same frame stands in the step's panel and at its gate right after the head.
@@ -604,6 +604,9 @@ places no files.
 
 - **Nothing is drawn over a picture**: no scan line, glow, tint or state layer.
   A pair's line and its two tags are the only things that lie on one.
+- **The frame draws a preview**, light enough for a slow road, and says the
+  original's size. Full size under it opens the original in a new tab; a pair
+  has Full before and Full after, and its two previews are made at one size.
 - **A picture is whole**, never cropped and never enlarged. A plate is a
   thumbnail and may crop.
 - **The picture shown is read first**, then the one to come: the next one, or at

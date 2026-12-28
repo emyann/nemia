@@ -25,8 +25,11 @@ Under `<dir>`:
     file's name, `NemiaRoot`, the board's icons as `Icons`, the namespaces `Aria`, `Router`, `Query`, `Dates`, `Flow`, `Objects`, each
     holding the names the stories import from its package, and `__m` (every module of the board a story reaches). React Aria's and
     React Stately's own words are in English alone: every locale reads the `en-US` strings. The shapes of `objects` carry no
-    description, which only the api's document reads, and the kit's phone field holds the flags its cards draw (`FLAGS`,
-    `src/bundle/page.ts`), any other country drawing the kit's globe. Its header (`@ds-bundle`) lists the components that have a card.
+    description, which only the api's document reads; each module of Effect is taken from its own file, since esbuild keeps the whole
+    of one a barrel re-exports; and the kit's phone field holds the flags its cards draw (`FLAGS`, `src/bundle/page.ts`), any other
+    country drawing the kit's globe. The highlighter's grammars and themes are written as objects, not as JSON inside a string, with
+    no Java and no markdown fence for a language the script holds no grammar of (`src/bundle/grammars.ts`). Vite+'s `minify` then
+    makes the whole a little smaller (`src/bundle/bundle.ts`). Its header (`@ds-bundle`) lists the components that have a card.
   - `components/bundle.css`, the stylesheet, Tailwind over the board's styles, dark answering to `data-theme` as well as the system,
     the faces and the symbols declared at its end.
   - `components/index.d.ts`, each component's own props, the icons, each shared namespace with the names it holds, and the helper
@@ -56,8 +59,9 @@ or of the folder itself, hashed. Without `--since`, it is the manifest the previ
 6. The heights measured written into each card's marker, the cards with no story drawn removed, the script's header listed, the
    READMEs, the brand book, the cover and the index written, the caps measured, and the manifest.
 
-Four decisions are pure functions, proved by `contracts/produce.contract.ts` (`npx tsverify tools/design-system/src/decide.ts`):
-a story's fate (`storyFate`), a drawn cell's fault (`cellFault`), the caps passed (`capsPassed`) and a path's change (`fileChange`).
+Five decisions are pure functions, proved by `contracts/produce.contract.ts` (`npx tsverify tools/design-system/src/decide.ts`):
+a story's fate (`storyFate`), a drawn cell's fault (`cellFault`), the caps passed (`capsPassed`), the caps with
+under 5% left (`capsNear`) and a path's change (`fileChange`).
 
 ### The board on React 18
 
@@ -90,8 +94,11 @@ since the build a session could publish:
 - `<Card>@<theme>: …` — the card logged an error, asked outside the frame, got a 400 or more, a face did not load, or its root says
   another theme.
 - A face that does not load from `bundle.css` alone, an icon of the board missing from `Nemia.Icons` or not drawing.
-- A cap of the artifact passed: 6 MB for the script, 2 MB for the stylesheet, 1,024 files. The script's margin is about 622 KB
-  (the whole script, header included, 5,668,919 bytes against 6,291,456, measured on 2026-12-22): an import that adds a heavy library to what a story reaches passes it; move it out of what the stories reach.
+- A cap of the artifact passed: 6 MB for the script, 2 MB for the stylesheet, 1,024 files. An import that adds a heavy
+  library to what a story reaches passes the script's: move it out of what the stories reach. The build's line says the script's
+  bytes and how many are left, and a cap with under 5% left is a warning, on the job's page too, that fails nothing.
+- `the build stopped: … no longer writes its data as JSON.parse` — a release of shiki changed the form of its grammars or themes: read
+  the new one in `src/bundle/grammars.ts`.
 - `the build stopped: …` — a stage could not go on: a kit release with no tag (`v<version>`), a kit story `PICK` names that the kit
   no longer has (`src/kit/kit-map.json`), a component with no guideline (`GUIDES`), a theme role with no usage (`src/tokens/usage.ts`),
   a story title in no known group, or a dark rule left on the system's word alone.

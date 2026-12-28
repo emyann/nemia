@@ -128,7 +128,7 @@ const upgradeTry = (t: unknown) => {
  */
 export type EarlierTry = {
   taskId: string | null;
-  check?: { taskId: string; tip?: string; tasks?: Readonly<Record<string, string>> };
+  check?: { taskId: string; tip?: string; laidAt?: string; tasks?: Readonly<Record<string, string>> };
   cause: TryCause;
   model?: string;
   /** The pause filed the try after this one (`nemia pause --now` stopped it, and the resume tried it again): `cause` stays its mode. */
@@ -138,6 +138,11 @@ export type EarlierTry = {
    * check was run again (`retriesDue`). `cause` stays `recheck`, which replaces only the check; `retriesSpent` counts it.
    */
   retried?: true;
+  /**
+   * On a recheck, when the try after this one was filed: its waits on its conditions count from then, since a check that passed keeps its
+   * task and its old end. Absent on a try replaced any other way, and on a record written before the field.
+   */
+  recheckedAt?: string;
   /** The cap a person raised the step's `budget:` to for the try after this one (`--budget`): in force from it on (`budgetOf`). */
   budget?: number;
   /**
@@ -300,8 +305,9 @@ const causeOf = ({ by, mode }: Retry) => (by !== 'condition' && (by === 'ask' ||
  * @param record The step's record, whose current try is moved behind.
  * @param retry The try filed.
  * @param taskId The new task's id; absent for a recheck, which keeps the same task.
+ * @param recheckedAt When a recheck is filed; absent for any other try, whose session says when it was.
  */
-export function nextTry(record: StepRecord, retry: Retry, taskId?: string) {
+export function nextTry(record: StepRecord, retry: Retry, taskId?: string, recheckedAt?: string) {
   const { check, tries = [], handedOff: _, filesRead, asksRead, gateFiles: __, gateFilesUnread: ___, ...rest } = record;
   if (record.taskId === null && !record.check)
     throw new Error(`try ${retry.try} of ${retry.step} is filed over a record with no task: file a try of a step that has one`);
@@ -315,6 +321,7 @@ export function nextTry(record: StepRecord, retry: Retry, taskId?: string) {
     cause: causeOf(retry),
     ...(retry.by === 'pause' ? { paused: true as const } : {}),
     ...(retry.by === 'retries' && retry.mode === 'recheck' ? { retried: true as const } : {}),
+    ...(recheckedAt === undefined ? {} : { recheckedAt }),
     ...(retry.model ? { model: retry.model } : {}),
     ...(retry.budget !== undefined ? { budget: retry.budget } : {}),
   };

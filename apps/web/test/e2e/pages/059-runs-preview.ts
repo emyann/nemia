@@ -181,11 +181,11 @@ async function atAGate(page: Page) {
   await page.mouse.move(0, 0);
 }
 
-/** The breakdown a Clock cell's preview opens, wherever on the page it stands. */
+/** The breakdown a Time cell's preview opens, wherever on the page it stands. */
 const breakdownOf = (page: Page) => page.locator('[data-slot="tooltip"] [data-breakdown]') satisfies Locator;
 
 /**
- * The Clock cell's own preview, beside the rail's: on a resting pointer and on focus it opens the breakdown, Escape and the focus
+ * The Time cell's own preview, beside the rail's: on a resting pointer and on focus it opens the breakdown, Escape and the focus
  * leaving close it, and it does not fight the rail's card — the pointer moving from a clock onto a bar leaves the card open and the
  * breakdown gone. Read in a laptop's window and at a phone's, where the rail's bars open a sheet instead and the clock's preview is
  * the same.
@@ -240,7 +240,7 @@ export default {
    * A step's diamond on the runs page: each is a button named by its step and word. Hovered or focused it shows a small card of a few
    * lines that never scrolls — the agent and model, the word and since, the round and spend, the last line — as the api answers them,
    * with none of the session's static facts. A click, or Enter, opens that step in the frame's side sheet, left by a navigation to the
-   * runs page. The Clock cell's own preview opens beside it, by the pointer and by the keyboard, at both widths, and the two do not
+   * runs page. The Time cell's own preview opens beside it, by the pointer and by the keyboard, at both widths, and the two do not
    * fight. Writes nothing.
    */
   name: 'runs-preview',

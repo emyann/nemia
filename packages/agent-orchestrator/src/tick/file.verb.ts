@@ -259,8 +259,8 @@ const fileRecheck = Effect.fnUntraced(function* (f: Filing, r: Retry, out: Tried
   if (!beside) return;
   out.tried.push(r.step);
   f.notes.push(said);
-  const next = keptChecks(f, step, nextTry(record, r), record.check, r.check, r.again);
-  run.steps[r.step] = isWaitNode(step) && !next.check ? { ...next, check: waitCheck(run, step, (next.tries?.length ?? 0) + 1) } : next;
+  const next = keptChecks(f, step, nextTry(record, r, undefined, new Date().toISOString()), record.check, r.check, r.again);
+  run.steps[r.step] = isWaitNode(step) ? { ...next, check: next.check ?? waitCheck(run, step, (next.tries?.length ?? 0) + 1) } : next;
   out.rechecked.push(r.step);
   if (only) yield* fileOneCheck(f, r.step, only, beside);
 });
@@ -653,7 +653,13 @@ const fileCheck = Effect.fnUntraced(function* (f: Filing, name: string) {
   const tasks = Object.fromEntries(plan.map((c) => [c.name, currentCheckTask(run, name, c.name)]));
   const shorthand = plan.length === 1 && first.name === SHORTHAND_CHECK;
   const tip = record.check?.tip ?? (record.branch ? f.heads?.()?.[record.branch] : undefined);
-  const check = { taskId: tasks[first.name] ?? checkTaskId(run, name), ...(tip ? { tip } : {}), ...(shorthand ? {} : { tasks }) };
+  const laidAt = record.check?.laidAt;
+  const check = {
+    taskId: tasks[first.name] ?? checkTaskId(run, name),
+    ...(tip ? { tip } : {}),
+    ...(laidAt ? { laidAt } : {}),
+    ...(shorthand ? {} : { tasks }),
+  };
   if (!filed && isDeepStrictEqual(record.check, check)) return false;
   run.steps[name] = { ...record, check };
   return true;
@@ -814,7 +820,7 @@ const fileWaits = Effect.fn('fileWaits')(function* (f: Filing, ready: readonly s
     const step = stepNamed(f, name);
     if (!isWaitNode(step)) continue;
     if (!(yield* f.mayFile)) break;
-    f.run.steps[name] = waitRecord(f.run, step);
+    f.run.steps[name] = waitRecord(f.run, step, new Date().toISOString());
     laid.push(name);
   }
   return laid;

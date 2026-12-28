@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { SqliteClient } from '@effect/sql-sqlite-node';
 import { Effect, Exit, PubSub, Scope } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { storeWritesLayer, StoreWrites } from '../pace/pace.store.ts';
@@ -286,8 +287,12 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
+/** `db` with a finished run's wall time in a column of its own, as before `0020_run_clock_recounted`. */
+const beforeClock = (db: DatabaseSync) => db.exec('ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
+
 /** `db` with no factory ledger, no column of a run's teardown and no table of its duties, as before `0016_run_teardown`. */
 const beforeTeardown = (db: DatabaseSync) => {
+  beforeClock(db);
   for (const table of ['factory_ledgers', 'factory_ledger_files', 'factory_ledger_writes', 'run_duties', 'session_attempts'])
     db.exec(`DROP TABLE ${table}`);
   db.exec('DROP INDEX runs_teardown_index');
@@ -337,7 +342,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 19);
+    assert.equal(KEYSPACE_SCHEMA, 20);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -350,6 +355,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     await Effect.runPromise(putCatalog(ks, 'a', 'a'));
     await Effect.runPromise(Scope.close(scope, Exit.void));
     for (const table of ['run_duties', 'session_attempts']) exec(file, `DROP TABLE ${table}`);
+    exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
     exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id >= 18');
     const rows = raw(file, 'SELECT namespace, name, revision, doc FROM catalogs');
     const again = Scope.makeUnsafe();
@@ -366,7 +372,8 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     await Effect.runPromise(putCatalog(ks, 'a', 'a'));
     await Effect.runPromise(Scope.close(scope, Exit.void));
     exec(file, 'DROP TABLE session_attempts');
-    exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id = 19');
+    exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
+    exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id >= 19');
     const rows = raw(file, 'SELECT namespace, name, revision, doc FROM catalogs');
     const again = Scope.makeUnsafe();
     await Effect.runPromise(keyspaceIn(file, again));
@@ -445,8 +452,6 @@ describe('the runs that succeeded with no fact, counted again', () => {
     await Effect.runPromise(Scope.close(scope, Exit.void));
     const db = new DatabaseSync(file);
     try {
-      beforeTeardown(db);
-      db.exec(`DELETE FROM effect_sql_migrations WHERE migration_id > 14`);
       planted(db, 'landed', 'succeeded', null);
       planted(db, 'counted', 'succeeded', { day: '2026-12-01', steps: [], agents: [], rounds: [] });
       planted(db, 'failed', 'failed', null);
@@ -454,9 +459,7 @@ describe('the runs that succeeded with no fact, counted again', () => {
     } finally {
       db.close();
     }
-    const again = Scope.makeUnsafe();
-    await Effect.runPromise(keyspaceIn(file, again));
-    await Effect.runPromise(Scope.close(again, Exit.void));
+    await Effect.runPromise(KEYSPACE_MIGRATIONS['0015_run_facts_recounted'].pipe(Effect.provide(SqliteClient.layer({ filename: file }))));
     assert.deepEqual(raw(file, 'SELECT name, open FROM runs ORDER BY name'), [
       { name: 'counted', open: 0 },
       { name: 'failed', open: 0 },
@@ -467,6 +470,55 @@ describe('the runs that succeeded with no fact, counted again', () => {
       raw(file, 'SELECT run FROM run_facts ORDER BY run').map((r) => r.run),
       ['counted', 'failed', 'unread'],
     );
+  });
+});
+
+describe('the runs measured before a wait on other runs had a part of the clock', () => {
+  test('each finished run is opened with its clock in its facts row, an open one is judged again, and no row is lost', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    const clock = { wallMs: 9, sessionsMs: 5, checksMs: 1, personMs: 1, slotMs: 1, restMs: 1 };
+    const status = (of: object) => JSON.stringify({ status: { ...of } });
+    const db = new DatabaseSync(file);
+    try {
+      beforeClock(db);
+      db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 19');
+      for (const name of ['landed', 'unclocked', 'garbled', 'unstated']) planted(db, name, 'succeeded', { day: '2026-12-01' });
+      db.exec("INSERT INTO run_facts (run, workflow, created_at, day, unreadable, doc) VALUES ('gone', 'quick', '', '', 0, '{}')");
+      planted(db, 'going', 'succeeded', null);
+      db.exec("DELETE FROM run_facts WHERE run = 'going'");
+      db.exec("UPDATE runs SET state = 'inFlight', outcome = NULL, open = 1 WHERE name = 'going'");
+      const say = db.prepare("UPDATE runs SET fingerprint = 'f', status = ? WHERE name = ?");
+      say.run(status({ clock }), 'landed');
+      say.run(status({ clock }), 'going');
+      say.run(status({ clock: null }), 'unclocked');
+      say.run('{', 'garbled');
+    } finally {
+      db.close();
+    }
+    const again = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, again));
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    const runs = raw(file, 'SELECT name, open, fingerprint, status FROM runs');
+    const of = (name: string) => runs.find((r) => r.name === name);
+    assert.ok(runs.every((r) => r.open === 1));
+    assert.deepEqual([of('going')?.fingerprint, of('landed')?.fingerprint], [null, 'f']);
+    for (const name of ['landed', 'going'])
+      assert.deepEqual(JSON.parse(String(of(name)?.status)), { status: { clock: { ...clock, runsMs: 0 } } });
+    assert.deepEqual([of('unclocked')?.status, of('garbled')?.status, of('unstated')?.status], [status({ clock: null }), '{', null]);
+    assert.deepEqual(
+      raw(file, 'SELECT run, doc FROM run_facts ORDER BY run').map((r) => [r.run, JSON.parse(String(r.doc)).clock]),
+      [
+        ['garbled', null],
+        ['gone', null],
+        ['landed', { ...clock, runsMs: 0 }],
+        ['unclocked', null],
+        ['unstated', null],
+      ],
+    );
+    assert.ok(!raw(file, "SELECT name FROM pragma_table_info('run_facts')").some((c) => c.name === 'wall_ms'));
   });
 });
 

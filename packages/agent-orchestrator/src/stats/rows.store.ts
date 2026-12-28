@@ -11,13 +11,13 @@ import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { costsOf, RECENT_RUNS } from '../costs/index.ts';
 import type { Run } from '../record/record.ts';
 import { dayOf, keysOf, type Facts } from './stats.ts';
+import type { RunClock } from '../timeline/index.ts';
 import { attemptKey, type SeenAttempt, type SessionAttemptRow, type SessionIdentity } from './session-attempts.ts';
 import { factsOfRows, type CheckRowHeld, type RunDoc, type RunFactsHeld, type TryDocHeld, type TryRowHeld } from './try-rows.ts';
 
 const docIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 
-const RUN_COLUMNS =
-  'run, factory, workflow, repo, created_at AS createdAt, day, unreadable, cost_usd AS costUsd, wall_ms AS wallMs, merged, doc';
+const RUN_COLUMNS = 'run, factory, workflow, repo, created_at AS createdAt, day, unreadable, cost_usd AS costUsd, merged, doc';
 const TRY_COLUMNS =
   'run, step, try, ended, agent, day, ran_ms AS ranMs, check_ms AS checkMs, cost_usd AS costUsd, input_tokens AS inputTokens, output_tokens AS outputTokens, cache_read_tokens AS cacheReadTokens, cache_write_tokens AS cacheWriteTokens, uncached_tokens AS uncachedTokens, tool_calls AS toolCalls, verdict, gate_wait_ms AS gateWaitMs, denials, doc';
 const CHECK_COLUMNS = 'run, step, try, name, ms, verdict';
@@ -107,11 +107,15 @@ export const triesSince = Effect.fnUntraced(function* (since: string) {
   return rows.map((row) => row.task);
 });
 
-/** What the rows of one run hold, as the pass asks it: each try's row (`ended`, whether its gate wait is known), each check's verdict. */
+/**
+ * What the rows of one run hold, as the pass asks it: each try's row (`ended`, whether its gate wait is known), each check's verdict,
+ * whether its `run_facts` row is there, and the clock that row holds, null for none.
+ */
 type RowsHeld = {
   readonly tries: ReadonlyMap<string, { readonly ended: boolean; readonly gateKnown: boolean }>;
   readonly checks: ReadonlyMap<string, { readonly verdict: boolean }>;
   readonly facts: boolean;
+  readonly clock: RunClock | null;
 };
 
 /**
@@ -133,11 +137,16 @@ export const rowsHeldOf = Effect.fnUntraced(function* (id: string) {
     readonly name: string;
     readonly verdict: number;
   }>('SELECT step, try, name, verdict IS NOT NULL AS verdict FROM checks WHERE run = ?', [id]);
-  const facts = yield* keyspace.rows.all<{ readonly one: number }>('SELECT 1 AS one FROM run_facts WHERE run = ?', [id]);
+  const facts = yield* keyspace.rows.all<{ readonly clock: string | null }>(
+    "SELECT json_extract(doc, '$.clock') AS clock FROM run_facts WHERE run = ?",
+    [id],
+  );
+  const clock = facts[0]?.clock ?? null;
   return {
     tries: new Map(tries.map((t) => [`${t.step}/${t.try}`, { ended: t.ended === 1, gateKnown: t.gate === 1 }])),
     checks: new Map(checks.map((c) => [`${c.step}/${c.try}/${c.name}`, { verdict: c.verdict === 1 }])),
     facts: facts.length > 0,
+    clock: clock === null ? null : (docIn(clock) as RunClock),
   } satisfies RowsHeld;
 });
 

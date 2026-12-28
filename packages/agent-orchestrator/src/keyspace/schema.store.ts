@@ -11,7 +11,8 @@
  * `0015_run_facts_recounted` has each run that succeeded but whose `run_facts` row says it never finished counted again: the release
  * before read a wait node, which files no task, as never done. `0016_run_teardown` puts what a run's teardown is judged by on its row, and
  * `0018_run_duties` adds the table of the duties runs hold of their factory's programs. `0019_session_attempts` adds the table of the
- * long-lived sessions' attempts, whose memory the stats read.
+ * long-lived sessions' attempts, whose memory the stats read. `0020_run_clock_recounted` gives each run's clock its wait on other runs and
+ * keeps a finished run's clock in its `run_facts` row, in place of `wall_ms`; the pass then judges every run again.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -683,6 +684,28 @@ const sessionAttempts = Effect.gen(function* () {
   yield* sql`CREATE INDEX session_attempts_open_index ON session_attempts (task) WHERE ended = 0`;
 });
 
+/** Where a run's observed status holds its clock, and whether it holds one: a status that is no JSON holds none. */
+const STATUS_CLOCK = "CASE WHEN json_valid(status) THEN json_extract(status, '$.status.clock') END";
+const HOLDS_CLOCK = "CASE WHEN json_valid(status) THEN json_type(status, '$.status.clock') = 'object' ELSE 0 END";
+
+/**
+ * A run's clock counted again: a wait on the runs it was started after, and a wait node's on its conditions, had no part of their own.
+ * Each clock a status holds gains `runsMs`, none measured yet, and each finished run's is copied into its `run_facts` row, which held
+ * its wall time alone (`wall_ms`). Every run is then judged again by the pass, off its journals: a finished one is opened, so the daemon
+ * loads it and it leaves the working set once its rows hold what the pass reads (`rowsDue`), and an open one loses the fingerprint its
+ * status is compared by. No row is removed, so a run a journal of which no longer reads keeps its facts.
+ */
+const runClockRecounted = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql.unsafe(`UPDATE runs SET status = json_set(status, '$.status.clock.runsMs', 0)
+    WHERE ${HOLDS_CLOCK} AND json_extract(status, '$.status.clock.runsMs') IS NULL`);
+  yield* sql.unsafe(`UPDATE run_facts SET doc = json_set(doc, '$.clock',
+    json(COALESCE((SELECT ${STATUS_CLOCK} FROM runs WHERE namespace = '' AND name = run_facts.run), 'null')))`);
+  yield* sql`ALTER TABLE run_facts DROP COLUMN wall_ms`;
+  yield* sql`UPDATE runs SET fingerprint = NULL WHERE namespace = '' AND open = 1`;
+  yield* sql`UPDATE runs SET open = 1 WHERE namespace = '' AND state = 'finished'`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -692,6 +715,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0017_factory_ledgers': factoryLedgers,
   '0018_run_duties': runDuties,
   '0019_session_attempts': sessionAttempts,
+  '0020_run_clock_recounted': runClockRecounted,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

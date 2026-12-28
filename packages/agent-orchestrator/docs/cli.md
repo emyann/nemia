@@ -1861,7 +1861,7 @@ Flags: `--view`, `--from`, `--to`, `--by`, `--tally`, `--agent`, `--step`, `--fa
 nemia stats [--view <view>] [--from <day>] [--to <day>] [--by <key>] [--tally <key>] [--agent|--step|--factory|--workflow|--repo <value>] [-l <key>=<value>] [--line|--json]
 
 The flow numbers of every run in the store, of every factory and repository: the runs finished and merged, the rounds
-a loop took to its approval, the share of merged runs that merged on their first try, the cost and wall time of a merged
+a loop took to its approval, the share of merged runs that merged on their first try, the cost and time of a merged
 run, and per step its tries, their time and cost, its checks' verdicts and its waits at a gate. It prints tiles, the
 range (--from, the first day with a fact by default, to --to, today by default) against the same number of days just before it, a row per UTC day, and a row per
 step and agent. --view asks for one view instead: headline, factories (every factory side by side, with the machine), or a tab of the Stats page (overview, steps, agents,

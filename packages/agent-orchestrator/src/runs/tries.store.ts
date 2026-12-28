@@ -124,11 +124,11 @@ export const triesSettled = (tx: KeyTxn, id: string, rows: SpentRows) =>
     const r = rows.runFacts;
     if (r !== undefined)
       yield* tx.rows.run(
-        `INSERT INTO run_facts (run, factory, workflow, repo, created_at, day, unreadable, cost_usd, wall_ms, merged, doc)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO run_facts (run, factory, workflow, repo, created_at, day, unreadable, cost_usd, merged, doc)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (run) DO UPDATE SET factory = excluded.factory, workflow = excluded.workflow, repo = excluded.repo,
            created_at = excluded.created_at, day = excluded.day, unreadable = excluded.unreadable, cost_usd = excluded.cost_usd,
-           wall_ms = excluded.wall_ms, merged = excluded.merged, doc = excluded.doc`,
+           merged = excluded.merged, doc = excluded.doc`,
         [
           id,
           r.factory,
@@ -138,7 +138,6 @@ export const triesSettled = (tx: KeyTxn, id: string, rows: SpentRows) =>
           r.day,
           r.unreadable ? 1 : 0,
           r.costUsd,
-          r.wallMs,
           r.merged === null ? null : r.merged ? 1 : 0,
           r.doc,
         ],

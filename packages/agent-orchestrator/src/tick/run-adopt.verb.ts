@@ -90,7 +90,10 @@ const adoptTries = Effect.fnUntraced(function* (e: Engine, read: RunRead) {
     if (!view.state.brief) continue;
     views.set(taskId, view);
     const record = recordNamed(run, r.step);
-    run.steps[r.step] = r.mode === 'recheck' ? { ...nextTry(record, r), check: { taskId } } : tryFiled(pins, step, record, r, taskId);
+    run.steps[r.step] =
+      r.mode === 'recheck'
+        ? { ...nextTry(record, r, undefined, view.state.filedAt ?? undefined), check: { taskId } }
+        : tryFiled(pins, step, record, r, taskId);
     adopted.push(r.step);
   }
   return adopted;

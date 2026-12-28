@@ -83,7 +83,7 @@ export const MERGED = runOfSteps(
     cost: { usd: 23.1, measured: 2, unmeasured: 0, said: '$23.10' },
     wallMs: 1_620_000,
     atWork: { ms: 1500000, since: null, endedAt: '2026-10-12T17:30:00.000Z' },
-    clock: { wallMs: 1_620_000, sessionsMs: 1_200_000, checksMs: 300_000, personMs: 0, slotMs: 0, restMs: 120_000 },
+    clock: { wallMs: 1_620_000, sessionsMs: 1_200_000, checksMs: 300_000, personMs: 0, slotMs: 0, runsMs: 0, restMs: 120_000 },
   },
 );
 

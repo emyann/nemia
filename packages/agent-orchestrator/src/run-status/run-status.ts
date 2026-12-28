@@ -80,6 +80,7 @@ export const clockNow: ClockNow = (recorded, growing, at, now) => {
     checksMs: recorded.checksMs + (growing === 'checksMs' ? passed : 0),
     personMs: recorded.personMs + (growing === 'personMs' ? passed : 0),
     slotMs: recorded.slotMs + (growing === 'slotMs' ? passed : 0),
+    runsMs: recorded.runsMs + (growing === 'runsMs' ? passed : 0),
     restMs: recorded.restMs + (growing === 'restMs' ? passed : 0),
   };
 };

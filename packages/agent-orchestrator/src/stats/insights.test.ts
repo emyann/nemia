@@ -45,8 +45,8 @@ const tryOn = (day: string, more: Partial<TryFact> = {}) =>
     ...more,
   }) satisfies TryFact;
 
-/** A run that finished on `day`, taking `wallMs`. */
-const runOn = (day: string, id: string, wallMs: number) =>
+/** A run that finished on `day`, its checks at work `workedMs` with its sessions, half each, and waiting `waitedMs` on a person. */
+const runOn = (day: string, id: string, workedMs: number, waitedMs = 0) =>
   ({
     run: id,
     factory: 'f',
@@ -58,7 +58,15 @@ const runOn = (day: string, id: string, wallMs: number) =>
     rounds: [],
     merged: true,
     costUsd: 2,
-    wallMs,
+    clock: {
+      wallMs: workedMs + waitedMs,
+      sessionsMs: workedMs / 2,
+      checksMs: workedMs / 2,
+      personMs: waitedMs,
+      slotMs: 0,
+      runsMs: 0,
+      restMs: 0,
+    },
   }) satisfies RunFact;
 
 /** The Insights the overview answers over the facts. */
@@ -116,6 +124,17 @@ describe('the Insights of the overview', () => {
     );
     assert.match(found[0]?.finding ?? '', /3h/);
     assert.match(found[0]?.finding ?? '', /1h/);
+  });
+
+  test('runs whose wall time grew by their waits alone are no Insight', () => {
+    const runs = [
+      ...['07', '08', '09'].map((d) => runOn(`2026-12-${d}`, `n-${d}`, HOUR, 5 * HOUR)),
+      ...['01', '02', '03'].map((d) => runOn(`2026-12-${d}`, `o-${d}`, HOUR)),
+    ];
+    assert.deepEqual(
+      insightsOver([], runs).filter((i) => i.rule === 'runs-slower'),
+      [],
+    );
   });
 
   test('a step whose checks refuse most tries is one of quality, to see', () => {

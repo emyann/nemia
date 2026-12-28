@@ -500,7 +500,7 @@ export type StepRecord = {
   refused?: { message: string; at: string };
   workspace?: string;
   branch?: string;
-  check?: { taskId: string; tip?: string; tasks?: Readonly<Record<string, string>> };
+  check?: { taskId: string; tip?: string; laidAt?: string; tasks?: Readonly<Record<string, string>> };
   tries?: readonly EarlierTry[];
   /**
    * The task whose leftovers the run has committed (`handOffDue`): once for each try, so what a person leaves in the workspace after is
@@ -820,8 +820,9 @@ export type CheckRow = {
 };
 
 /**
- * A run's row in `run_facts`, written once when the run is over: the keys the stats compare it by, whether a journal of it did not read
- * (`unreadable`), its cost, wall time and merge, and `doc`, the rest of what it froze and finished, as JSON.
+ * A run's row in `run_facts`, written when the run is over, and again where its clock comes out otherwise: the keys the stats compare it
+ * by, whether a journal of it did not read (`unreadable`), its cost and merge, and `doc`, its clock and the rest of what it froze and
+ * finished, as JSON.
  */
 export type RunFactsRow = {
   readonly factory: string;
@@ -831,7 +832,6 @@ export type RunFactsRow = {
   readonly day: string;
   readonly unreadable: boolean;
   readonly costUsd: number | null;
-  readonly wallMs: number | null;
   readonly merged: boolean | null;
   readonly doc: string;
 };

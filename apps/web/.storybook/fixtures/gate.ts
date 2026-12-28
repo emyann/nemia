@@ -410,12 +410,16 @@ export const owedMany = (count: number, folder: string) =>
     }),
   );
 
-/** The pictures a story asked of its gate since it began: those asked whole and those asked as thumbnails, each by its file's name. */
-export const picturesAsked = { whole: new Set<string>(), thumbnails: new Set<string>() };
+/** The pictures a story asked of its gate since it began: the originals, the previews and the thumbnails, each by its file's name. */
+export const picturesAsked = { originals: new Set<string>(), previews: new Set<string>(), thumbnails: new Set<string>() };
+
+/** Which of them each word of `?as=` asks. */
+const ASKED_AS = { thumbnail: 'thumbnails', preview: 'previews' } as const;
 
 /** Forgets what a story before asked. */
 export const forgetPictures = () => {
-  picturesAsked.whole.clear();
+  picturesAsked.originals.clear();
+  picturesAsked.previews.clear();
   picturesAsked.thumbnails.clear();
 };
 
@@ -423,7 +427,8 @@ export const forgetPictures = () => {
 export const picturesHandler = http.get<{ file: string }>('/api/runs/r-1/steps/design/gate/files/:file', ({ params: { file }, request }) => {
   const asked = new URL(request.url).searchParams;
   const before = asked.get('at') === 'a1b2';
-  (asked.get('as') === 'thumbnail' ? picturesAsked.thumbnails : picturesAsked.whole).add(`${file} ${before ? 'before' : 'after'}`);
+  const as = asked.get('as');
+  picturesAsked[as === 'thumbnail' || as === 'preview' ? ASKED_AS[as] : 'originals'].add(`${file} ${before ? 'before' : 'after'}`);
   const picture = before ? PAGE_BEFORE : PAGE_PICTURE;
   return new HttpResponse(decodeURIComponent(picture.slice(picture.indexOf(',') + 1)), { headers: { 'content-type': 'image/svg+xml' } });
 });

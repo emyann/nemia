@@ -14,8 +14,8 @@ import { Picture } from './Picture';
 import { stripRecipe } from './strip.recipe.ts';
 
 /**
- * A file the frame shows: what every one has, and by its kind where its pictures are read from, `thumb` being the small one its plate
- * draws, a pair's being its after's.
+ * A file the frame shows: what every one has, and by its kind where its pictures are read from: those the frame draws, `thumb` the small
+ * one its plate draws, a pair's being its after's, and `full` where each is opened at its full size.
  */
 export type FrameFile = {
   /** What it is known by among the files. */
@@ -26,8 +26,14 @@ export type FrameFile = {
   /** What the person said of it, where they are asked; none while they have not. */
   readonly answered?: 'accepted' | 'declined';
 } & (
-  | { readonly kind: 'picture'; readonly src: string; readonly thumb: string }
-  | { readonly kind: 'pair'; readonly before: string; readonly after: string; readonly thumb: string }
+  | { readonly kind: 'picture'; readonly src: string; readonly thumb: string; readonly full: string }
+  | {
+      readonly kind: 'pair';
+      readonly before: string;
+      readonly after: string;
+      readonly thumb: string;
+      readonly full: { readonly before: string; readonly after: string };
+    }
   | { readonly kind: 'text' }
 );
 

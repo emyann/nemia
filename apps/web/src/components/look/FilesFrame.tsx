@@ -10,6 +10,7 @@ import { FileLabel } from './FileName';
 import { FileStrip, modified, placeOf, STAYS_MS, stepOf, type FrameFile } from './FileStrip';
 import { Awaited, PairCompare, WholePicture, type PairRead } from './PairCompare';
 import { Reading, ReadingLines } from './Reading';
+import { TEXT_LINK } from './TextLink';
 import { TickedFrame } from './TickedFrame';
 
 /** A file the frame cannot show, offered by its link: its name, its size in words, and where it opens, over the page or in a new tab. */
@@ -181,9 +182,9 @@ const MODES: readonly (readonly [CompareMode, string])[] = [
 
 /**
  * A list of files in one frame, one shown at a time over a strip of them all: a picture whole, a pair compared (`PairCompare`), a text by
- * its first lines and a log by its last. Under the frame, the file's place in the list, its whole name and its size,
- * then the step's sentence for it. Files that cannot be shown are chips under it all. One file alone has no strip and no number, and no
- * file draws nothing.
+ * its first lines and a log by its last. Under the frame, the file's place in the list, its whole name, its size and a link to each of its
+ * pictures at its full size, then the step's sentence for it.
+ * Files that cannot be shown are chips under it all. One file alone has no strip and no number, and no file draws nothing.
  *
  * Anywhere in it but on the wipe's line and in the modes, the left and right arrows show the file beside the one shown, and B swaps a
  * pair in Blink, whatever its mode was. With Alt, Ctrl or Meta held, a key stays the browser's, and an arrow with Shift the selection's.
@@ -223,11 +224,22 @@ function Modes({ compared, onCompared }: { compared: Compared; onCompared: (next
   );
 }
 
+/** A picture at its full size, by the words of its link. */
+type FullSize = { readonly words: string; readonly href: string };
+
+type FileLineProps = {
+  place: string | null;
+  file: FrameFile;
+  fact: string | null;
+  fulls: readonly FullSize[];
+  action: ReactNode;
+};
+
 /**
- * What is said under the frame: the file's place in the list (null for one alone), its whole name, its size and the step's sentence; and
- * the caller's `action` at the line's end.
+ * What is said under the frame: the file's place in the list (null for one alone), its whole name, its size, its pictures at their full
+ * size and the step's sentence; and the caller's `action` at the line's end.
  */
-function FileLine({ place, file, fact, action }: { place: string | null; file: FrameFile; fact: string | null; action: ReactNode }) {
+function FileLine({ place, file, fact, fulls, action }: FileLineProps) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-1">
@@ -244,6 +256,11 @@ function FileLine({ place, file, fact, action }: { place: string | null; file: F
           </span>{' '}
           <span aria-hidden="true" className="hidden h-px min-w-6 flex-1 bg-outline-variant @md/files:block" />
           {fact !== null && <span className="text-on-surface-variant">{fact}</span>}
+          {fulls.map(({ words, href }) => (
+            <a key={words} href={href} target="_blank" rel="noreferrer" className={cn(TEXT_LINK, 'underline')}>
+              {words}
+            </a>
+          ))}
         </Body>
         {action}
       </div>
@@ -270,6 +287,18 @@ const factOf = (file: FrameFile, read: FileRead | null, pictures: PicturesRead |
   if (file.kind === 'text') return textWord(file.name, read);
   if (pictures === undefined) return null;
   return 'pair' in pictures ? pairWord(pictures.pair) : pictures.size && sizeWord(pictures.size);
+};
+
+/** The links to the pictures of a file at their full size: of those read, none while one is out or where it failed. */
+const fullsOf = (file: FrameFile, pictures: PicturesRead | undefined) => {
+  if (file.kind === 'text' || pictures === undefined) return [];
+  if (file.kind === 'picture')
+    return 'size' in pictures && pictures.size ? [{ words: 'Full size', href: file.full } satisfies FullSize] : [];
+  if (!('pair' in pictures) || pictures.pair.state === 'waiting') return [];
+  return [
+    ...(pictures.pair.before ? [{ words: 'Full before', href: file.full.before } satisfies FullSize] : []),
+    ...(pictures.pair.after ? [{ words: 'Full after', href: file.full.after } satisfies FullSize] : []),
+  ];
 };
 
 /**
@@ -408,7 +437,7 @@ function Shown({ files, shown, onShow, onward, read, markdown, head, action, tak
           </div>
         ))}
       </TickedFrame>
-      <FileLine place={place} file={file} fact={fact} action={action} />
+      <FileLine place={place} file={file} fact={fact} fulls={fullsOf(file, pictures)} action={action} />
       {files.length > 1 && <FileStrip files={files} shown={file.id} onShow={onShow} />}
     </div>
   );

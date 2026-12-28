@@ -21,6 +21,7 @@ const filesAt = (place: string) =>
         before: `/api/pictures/out/${place}-${id}-before.png`,
         after: `/api/pictures/out/${place}-${id}-after.png`,
         thumb: PAGE_PICTURE,
+        full: { before: `/full/${id}-before.png`, after: `/full/${id}-after.png` },
         says: null,
       }) satisfies FrameFile,
   );
@@ -60,7 +61,10 @@ const at = (width: number) =>
     </div>
   )) satisfies Story['render'];
 
-/** The frame says it is reading in the middle of its block; a screen reader hears which file; and the next file is not asked for yet. */
+/**
+ * The frame says it is reading in the middle of its block; a screen reader hears which file; no picture is offered at its full size; and
+ * the next file is not asked for yet.
+ */
 export const Waiting: Story = {
   render: at(540),
   play: async ({ canvasElement }) => {
@@ -68,6 +72,7 @@ export const Waiting: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent('Reading home.png…');
     await waitFor(() => expect(canvas.getByText('Reading picture…')).toBeVisible());
     await expect(lineOf(canvasElement)).toHaveTextContent('01/03 home.png');
+    await expect(lineOf(canvasElement).querySelector('a')).toBeNull();
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-plate] img')).toHaveLength(3));
     await expect(canvasElement.querySelector('[data-ahead]')).toBeNull();
     await out.reached();

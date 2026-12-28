@@ -342,6 +342,7 @@ export function parseAgent(name: string, text: string, read?: (file: string) => 
   if (harnessPrompt === 'replace' && !body.trim()) {
     refuse({
       reason: 'FieldValueInvalid',
+      field: prompt === undefined ? 'systemPrompt' : 'harnessPrompt',
       message: `${file}: \`${prompt === undefined ? `systemPrompt: ${former}` : 'harnessPrompt: replace'}\` puts the agent's instructions in place of Claude Code's own prompt, and this agent has none: its sessions would start with no prompt at all. Write its instructions below the frontmatter, or delete the line.`,
     });
   }

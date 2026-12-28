@@ -427,7 +427,7 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
         [
           `\`${line}\` with no instructions: a session with no prompt at all`,
           () => agent('builder', `---\n${line}\n---\n`),
-          { reason: 'FieldValueInvalid' },
+          { reason: 'FieldValueInvalid', field: line.split(':')[0] },
         ] satisfies Refused,
     ),
     [

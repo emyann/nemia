@@ -24,3 +24,22 @@ export type Entry = { readonly kind: string; readonly at: string };
  * @param task The task.
  */
 export const entriesIn = async (wf: string, task: string) => (await Effect.runPromise(taskStoreOps(wf).read(task))) as Entry[];
+
+/**
+ * The tasks of the factories' programs (filed on the harness `program`) forgotten in the copy `wf`: the ids it forgot. The copy leaves
+ * their run files out (`LEFT_OUT`), so a daemon on it would take each for lost and start it again with what the real store filed it with:
+ * the real api's url, and a token the real api takes.
+ * @param wf The copy of the workflows' store, never the store itself.
+ */
+export async function programsForgotten(wf: string) {
+  const programs: string[] = [];
+  for (const id of (await taskIdsIn(wf)).filter((task) => task.startsWith('program-'))) {
+    const [filed] = (await entriesIn(wf, id)) as (Entry & { readonly harness?: string })[];
+    if (filed?.harness === 'program') programs.push(id);
+  }
+  if (programs.length === 0) return programs;
+  const { forget } = taskStoreOps(wf);
+  if (forget === undefined) throw new Error("the store's journal no longer forgets a task: read taskStoreOps in runtime-client.ts");
+  await Effect.runPromise(forget(programs));
+  return programs;
+}

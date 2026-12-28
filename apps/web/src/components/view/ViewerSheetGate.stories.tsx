@@ -30,7 +30,10 @@ const answered = async (root: HTMLElement) => {
   await expect(within(root).getByRole('textbox', { name: 'What is wrong' })).toHaveValue(WORDS);
 };
 
-/** Accepts the first file, begins a no on the second, opens it wide, closes it with Escape and finds both answers as they were. */
+/**
+ * Accepts the first file, begins a no on the second, opens it wide, closes it with Escape and finds both answers as they were, the focus
+ * back on Open wide.
+ */
 const opensAndCloses = async (
   root: HTMLElement,
   canvasElement: HTMLElement,
@@ -54,6 +57,7 @@ const opensAndCloses = async (
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Changed files' })).toBeNull());
   await expect(address(canvasElement)).not.toContain('view=');
   await answered(root);
+  await waitFor(() => expect(within(root).getByRole('link', { name: 'Open wide' })).toHaveFocus());
   atRest();
 };
 
@@ -97,7 +101,10 @@ export const OverTheWindow: Story = {
   render: () => <GateWindow />,
   play: async ({ canvasElement, userEvent }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Approve design' }));
-    await opensAndCloses(await grown('Approve design'), canvasElement, userEvent);
+    const shown = await grown('Approve design');
+    await opensAndCloses(shown, canvasElement, userEvent);
+    within(shown).getByRole('textbox', { name: 'What is wrong' }).focus();
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
   },
 };
 

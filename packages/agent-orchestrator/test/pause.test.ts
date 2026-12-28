@@ -376,6 +376,7 @@ describe("the store paused, then paused at once, then resumed: nothing new start
         check: { taskId: checked, tip: world().tip(runs.checking.repo ?? '', rechecked.branch ?? runs.checking.branch ?? '') },
         cause: 'recheck',
         paused: true,
+        recheckedAt: new Date(Date.parse(MONDAY) + 30_000).toISOString(),
       });
       assert.equal(runRecord(ROOT, runs.ended.id).steps.work?.tries, undefined, 'no other session is tried either');
       assert.deepEqual(scheduledDues(), [MONDAY], 'the fire held by the pause starts on the pass after the resume');

@@ -259,10 +259,8 @@ const fileRecheck = Effect.fnUntraced(function* (f: Filing, r: Retry, out: Tried
   if (!beside) return;
   out.tried.push(r.step);
   f.notes.push(said);
-  const next = keptChecks(f, step, nextTry(record, r), record.check, r.check, r.again);
-  run.steps[r.step] = isWaitNode(step)
-    ? { ...next, check: { ...(next.check ?? waitCheck(run, step, (next.tries?.length ?? 0) + 1)), laidAt: new Date().toISOString() } }
-    : next;
+  const next = keptChecks(f, step, nextTry(record, r, undefined, new Date().toISOString()), record.check, r.check, r.again);
+  run.steps[r.step] = isWaitNode(step) ? { ...next, check: next.check ?? waitCheck(run, step, (next.tries?.length ?? 0) + 1) } : next;
   out.rechecked.push(r.step);
   if (only) yield* fileOneCheck(f, r.step, only, beside);
 });

@@ -123,7 +123,7 @@ test('a False refuses it, files no try on the run’s word, and a person’s rec
   const record = runRecord(ROOT, w.id).steps.ready;
   assert.deepEqual([record?.tries?.length, record?.tries?.[0]?.taskId, record?.taskId], [1, null, null]);
   assert.equal(record?.tries?.[0]?.check?.laidAt, laid, 'the try behind keeps when its own checks were laid');
-  assert.ok(laid && (laidAt(w) ?? '') > laid, 'the new try is dated by its own laying');
+  assert.ok(laid && (record?.tries?.[0]?.recheckedAt ?? '') > laid, 'and when the recheck after it was filed');
   assert.equal((await rowOf(w))?.message, 'checking', 'the False written for try 1 decides nothing of try 2');
   await write(w, 'True', 2, 'go');
   await pass(w);

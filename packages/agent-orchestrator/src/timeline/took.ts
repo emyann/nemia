@@ -5,7 +5,8 @@
  * Pure, as `timeline.ts` is: a run and the views in, the figures and their words out. The api hands them to the board beside the run's
  * cost, and the board adds the time since a task still running started, which only it can count second by second.
  */
-import { checkTasksOf, runTasks, type Run, type StepRecord } from '../record/record.ts';
+import { checkTasksOf, runTasks, type Run } from '../record/record.ts';
+import type { EarlierTry } from '../retry/retry-ask.ts';
 import { gateApproval, gateWait } from '../wait-point/wait-point.ts';
 import { runsSession } from '../harness/harness.ts';
 import { sessionTasks } from '../status/status.ts';
@@ -212,8 +213,8 @@ export function gateWaitOf(run: Pick<Run, 'approvals'>, tl: Timeline, step: Pick
 /**
  * A check's wait on its condition (`condition:`), which runs nothing while it waits: a program or a person decides it, and only then is a
  * task filed for it. `from` is when it could first be decided — the latest end of the checks it comes after, or, where it comes after
- * none, the end of the try's session — never before the try behind ended; `to` its task's filing, null while it still waits. In epoch
- * milliseconds.
+ * none, the end of the try's session — never before a recheck was filed (`startOf`); `to` its task's filing, null while it still waits.
+ * In epoch milliseconds.
  */
 export type ConditionWait = { step: string; try: number; name: string; from: number; to: number | null };
 
@@ -227,6 +228,20 @@ const latestOf = (ats: ReadonlyArray<string | null | undefined>) => {
 const checksEndOf = (t: TimelineTry | undefined) => {
   const ends = [t?.check, ...(t?.checks ?? []).map((c) => c.span)].flatMap((s) => (s?.endedAt ? [Date.parse(s.endedAt)] : []));
   return ends.length ? Math.max(...ends) : null;
+};
+
+/** When the recheck after a try was filed (`EarlierTry.recheckedAt`), in epoch milliseconds; null where none was, or no date is kept. */
+const recheckOf = (behind: Pick<EarlierTry, 'recheckedAt'> | undefined) =>
+  behind?.recheckedAt === undefined ? null : Date.parse(behind.recheckedAt);
+
+/**
+ * When a try's wait starts: at `ready`, never before the try was filed (`filed`). A recheck keeps the task of each check that passed, so
+ * `ready` may be from the try behind: null where it is no later than that one's end (`ended`) and no date says when the try was filed.
+ */
+const startOf = (ready: number | null, filed: number | null, ended: number | null) => {
+  if (ready === null) return null;
+  if (filed !== null) return Math.max(ready, filed);
+  return ended !== null && ready <= ended ? null : ready;
 };
 
 /** What says when a wait nothing decided stopped: the run's cancellation and its prune mark. */
@@ -251,7 +266,8 @@ const undecidedWait = (run: Stopped, from: number, beside: readonly EndedCheck[]
  * task was filed; the try a step is on waits still where the checks it comes after all passed and none was filed for it, until the run is
  * cancelled or a check beside it refuses (`undecidedWait`). A try left behind with its condition undecided waited a time nobody dated, and
  * is left out. A wait node's are `nodeWaitsOf`'s: the timeline holds no try of one. Pure.
- * @param run The run's steps, whether the step's try has its checks on the record, and when the run was cancelled or pruned.
+ * @param run The run's steps, whether the step's try has its checks on the record, when each recheck was filed, and when the run was
+ *   cancelled or pruned.
  * @param tl The run's timeline (`timeline`).
  * @param steps The workflow the run is judged by, whose checks say which wait on a condition and after what.
  * @param passed Whether a check's task passed, which a wait still open needs; left out, only waits that ended are read.
@@ -262,7 +278,8 @@ export function conditionWaitsOf(
   steps: readonly StepSpec[],
   passed?: (taskId: string) => boolean,
 ) {
-  return steps.flatMap((step) => {
+  const own = steps.filter((step) => !isWaitNode(step));
+  return own.flatMap((step) => {
     const tries = tl.steps[step.name] ?? [];
     const laid = run.steps[step.name]?.check !== undefined;
     return stepChecks(step).flatMap((c) =>
@@ -271,9 +288,10 @@ export function conditionWaitsOf(
         : tries.flatMap((t, i) => {
             const spans = t.checks ?? [];
             const before = c.after.map((name) => spans.find((s) => s.name === name)?.span);
-            const ready = c.after.length ? latestOf(before.map((s) => s?.endedAt)) : latestOf([t.session?.endedAt]);
-            if (ready === null) return [];
-            const from = Math.max(ready, checksEndOf(tries[i - 1]) ?? ready);
+            const filed = recheckOf(run.steps[step.name]?.tries?.[i - 1]);
+            const ready = c.after.length ? latestOf(before.map((s) => s?.endedAt)) : (latestOf([t.session?.endedAt]) ?? filed);
+            const from = startOf(ready, filed, checksEndOf(tries[i - 1]));
+            if (from === null) return [];
             const own = spans.find((s) => s.name === c.name)?.span;
             const decided = own ? latestOf([own.filedAt ?? own.spawnedAt ?? own.endedAt]) : null;
             const wait = (to: number | null) => [{ step: step.name, try: t.try, name: c.name, from, to }] satisfies ConditionWait[];
@@ -319,28 +337,30 @@ const personWrote = (run: Pick<Run, 'steps'>, step: string, c: { name: string; c
   return written?.actor !== undefined && written.try === n;
 };
 
-/** Why a try was followed by another where a person asked for it. */
-const ASKED: readonly string[] = ['continue', 'fresh', 'recheck'];
-
 /**
- * A person's waits between a wait node's tries: from the last end of a try's checks to when the next try's were laid, where a person asked
- * for that one. None where the record dates no laying.
+ * Whether a person asked for the recheck after a try, on a record that dates it: neither one the run's `retries:` filed, one that lifted a
+ * pause, nor one a condition written again caused.
  */
-const retryWaitsOf = (tries: ReadonlyArray<Pick<StepRecord, 'check'> & { cause?: string }>, views: ReadonlyMap<string, TaskClock>) =>
-  tries.flatMap(({ check, cause }, i) => {
-    const laidAt = tries[i + 1]?.check?.laidAt;
-    if (!check || laidAt === undefined || !ASKED.includes(cause ?? '')) return [];
-    const ends = checkTasksOf(check).flatMap(([, id]) => taskEndOf(views.get(id)) ?? []);
-    const from = latestOf(ends);
-    return from === null ? [] : [{ from, to: Math.max(from, Date.parse(laidAt)), person: true }];
-  }) satisfies NodeWait[];
+const askedAgain = (t: EarlierTry) => t.recheckedAt !== undefined && t.cause === 'recheck' && !t.retried && !t.paused;
+
+/** A person's waits before the rechecks they asked for: from the try behind's end (its checks' last, or its session's) to the filing. */
+const recheckWaitsOf = (run: Pick<Run, 'steps'>, tl: Timeline) =>
+  Object.entries(run.steps).flatMap(([name, record]) =>
+    (record.tries ?? []).flatMap((behind, i) => {
+      const t = tl.steps[name]?.[i];
+      const to = recheckOf(behind);
+      if (!t || to === null || !askedAgain(behind)) return [];
+      const from = checksEndOf(t) ?? latestOf([tryEndOf(t)]);
+      return from === null ? [] : [{ from, to: Math.max(from, to) }];
+    }),
+  ) satisfies Ran[];
 
 /**
  * Every wait of a wait node on a condition, on each of its tries: from the latest end of the checks the condition comes after, or, where
- * it comes after none, from when the try's checks were laid (`laidAt`; a first try's record without it, from the end of the steps the node
- * comes after, `stepEndOf`), to the filing of its own task, open while undecided (`undecidedWait`). A start nobody dates gives no wait. A
- * person's where they wrote the condition (`personWrote`), or where it is undecided on a node that waits on a person now; and theirs too,
- * the time from a try's end to the retry they asked for (`retryWaitsOf`). Pure.
+ * it comes after none, from when the try's checks were laid (`laidAt`, or the recheck's filing; a first try's record without it, from the
+ * end of the steps the node comes after, `stepEndOf`), to the filing of its own task, open while undecided (`undecidedWait`). A start
+ * nobody dates gives no wait. A person's where they wrote the condition (`personWrote`), or where it is undecided on a
+ * node that waits on a person now. Pure.
  */
 const nodeWaitsOf = (
   run: Run,
@@ -354,12 +374,12 @@ const nodeWaitsOf = (
     if (!record?.check || record.taskId) return [];
     const behind = record.tries ?? [];
     const reached = step.after.flatMap((name) => stepEndOf(run, tl, views, name) ?? []);
-    const waits = [...behind, record].flatMap(({ check }, i) => {
+    return [...behind, record].flatMap(({ check }, i) => {
       if (!check) return [];
       const tasks = new Map(checkTasksOf(check));
       const endOf = (name: string) => taskEndOf(views.get(tasks.get(name) ?? ''));
       const undated = i === 0 && reached.length ? Math.max(...reached) : null;
-      const laid = check.laidAt === undefined ? undated : Date.parse(check.laidAt);
+      const laid = check.laidAt === undefined ? (recheckOf(behind[i - 1]) ?? undated) : Date.parse(check.laidAt);
       const beside = [...tasks].map(([name, taskId]) => ({ taskId, endedAt: endOf(name) }));
       return stepChecks(step).flatMap((c) => {
         const from = c.after.length ? latestOf(c.after.map(endOf)) : laid;
@@ -372,22 +392,22 @@ const nodeWaitsOf = (
         const now = i === behind.length;
         const person = wrote || (now && waiting.includes(step.name));
         return undecidedWait(run, from, beside, passedIn(views)).flatMap((wait) => (now || wait.to !== null ? [{ ...wait, person }] : []));
-      });
+      }) satisfies NodeWait[];
     });
-    return [...waits, ...retryWaitsOf([...behind, record], views)] satisfies NodeWait[];
   });
 
 /**
  * The waits of a run's checks on their conditions, a step's (`conditionWaitsOf`) and a wait node's alike: `checks`, the checks' own time,
- * which `atWork` and the clock both count, and `person`, those a person decides. The timeline is read only where a step has a condition.
- * Pure.
+ * which `atWork` and the clock both count, and `person`, those a person decides and those before a recheck they
+ * asked for (`recheckWaitsOf`). The timeline is read only where a step has a condition or such a recheck. Pure.
  * @param run The run whose waits are read.
  * @param views The engine's views of the run's tasks, by task id.
  * @param steps The workflow the run is judged by, whose checks say which wait on a condition.
  * @param waiting The steps that wait on a person now (`waitingOnYou`).
  */
 export function checkWaitsOf(run: Run, views: ReadonlyMap<string, TaskClock>, steps: readonly StepSpec[], waiting: readonly string[]) {
-  if (!steps.some((step) => stepChecks(step).some((c) => c.condition !== undefined))) return { checks: [], person: [] };
+  const conditioned = steps.some((step) => stepChecks(step).some((c) => c.condition !== undefined));
+  if (!conditioned && !Object.values(run.steps).some((record) => record.tries?.some(askedAgain))) return { checks: [], person: [] };
   const tl = timeline(run, views, steps);
   const own = conditionWaitsOf(run, tl, steps, passedIn(views));
   const nodes = nodeWaitsOf(run, tl, steps, views, waiting);
@@ -401,7 +421,7 @@ export function checkWaitsOf(run: Run, views: ReadonlyMap<string, TaskClock>, st
   const spans = (waits: readonly Ran[]) => waits.map(({ from, to }) => ({ from, to }) satisfies Ran);
   return {
     checks: spans([...own.filter((w) => !byPerson(w)), ...nodes.filter((w) => !w.person)]),
-    person: spans([...own.filter(byPerson), ...nodes.filter((w) => w.person)]),
+    person: spans([...own.filter(byPerson), ...nodes.filter((w) => w.person), ...recheckWaitsOf(run, tl)]),
   };
 }
 

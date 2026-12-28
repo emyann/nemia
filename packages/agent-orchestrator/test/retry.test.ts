@@ -491,6 +491,13 @@ const retryAsks = (id: string) => asksOf(id).filter((f) => f.startsWith('retry-'
 /** The record of `id` as the tick wrote it, unread by `runRecord`. */
 const storedText = (id: string) => runText(ROOT, id) ?? '';
 
+/** When the last recheck of implement was filed, as the try behind it keeps it: an instant of this test's run. */
+const recheckedAt = (id: string) => {
+  const kept = runRecord(ROOT, id).steps.implement?.tries?.at(-1)?.recheckedAt;
+  assert.ok(kept && Math.abs(Date.now() - Date.parse(kept)) < 120_000, 'the recheck is dated by its filing');
+  return kept;
+};
+
 /**
  * A step's record without what every filing writes of the revisions it took — the agent and skill pins and the digest of its closeout
  * schema and the fields it declared, whose subject is `revisions.test.ts`.
@@ -893,7 +900,9 @@ describe('a check that ended stopped spends no retry, and `nemia retry --recheck
       { requests: { memory: '3Gi' } },
       'a step with no `checkMemory:` files its check asking the daemon’s default for a check, WF_CHECK_MEMORY_REQUEST',
     );
-    const rechecked = [{ taskId: `${run.id}-implement`, check: { taskId: check1(), tip: filedOn(run) }, cause: 'recheck' }];
+    const rechecked = [
+      { taskId: `${run.id}-implement`, check: { taskId: check1(), tip: filedOn(run) }, cause: 'recheck', recheckedAt: recheckedAt(run.id) },
+    ];
     assert.deepEqual(filedAs(runRecord(ROOT, run.id).steps.implement), {
       taskId: `${run.id}-implement`,
       workspace: run.repo,
@@ -959,7 +968,7 @@ describe('a session cut off at its budget before its check ran: `nemia retry --r
       workspace: run.repo,
       branch: run.branch,
       check: { taskId: check2(), tip: filedOn(run) },
-      tries: [{ taskId: session(), cause: 'recheck' }],
+      tries: [{ taskId: session(), cause: 'recheck', recheckedAt: recheckedAt(run.id) }],
     });
   });
   s.test('the check exits 0: implement is verified as if its session had signed off, and review is filed', async () => {
@@ -2232,7 +2241,13 @@ describe('a check the machine killed under its own limit is run again by `retrie
     assert.deepEqual(b.filings, [`${run.id}-implement`, check1(), check2()], 'a check, and no session');
     assert.equal(b.tasks.has(`${run.id}-implement-try2`), false);
     assert.deepEqual(filedAs(runRecord(ROOT, run.id).steps.implement).tries, [
-      { taskId: `${run.id}-implement`, check: { taskId: check1(), tip: filedOn(run) }, cause: 'recheck', retried: true },
+      {
+        taskId: `${run.id}-implement`,
+        check: { taskId: check1(), tip: filedOn(run) },
+        cause: 'recheck',
+        retried: true,
+        recheckedAt: recheckedAt(run.id),
+      },
     ]);
     assert.deepEqual(retryAsks(run.id), [], 'nobody asked for it');
     plantRun(ROOT, run.id, before);
@@ -2243,7 +2258,13 @@ describe('a check the machine killed under its own limit is run again by `retrie
     assert.equal(b.filings.filter((f) => f === check2()).length, 1);
     assert.equal(b.tasks.has(`${run.id}-implement-try2`), false, 'and no session looked for, or filed');
     assert.deepEqual(filedAs(runRecord(ROOT, run.id).steps.implement).tries, [
-      { taskId: `${run.id}-implement`, check: { taskId: check1(), tip: filedOn(run) }, cause: 'recheck', retried: true },
+      {
+        taskId: `${run.id}-implement`,
+        check: { taskId: check1(), tip: filedOn(run) },
+        cause: 'recheck',
+        retried: true,
+        recheckedAt: recheckedAt(run.id),
+      },
     ]);
     assert.deepEqual(
       runRecord(ROOT, run.id).steps.implement?.check,

@@ -251,6 +251,56 @@ describe("`clockOf` and `waitingSinceOf`: a run's wall in six parts that add up 
     const written = clockOf(byHand, filedViews(new Map([...views, ['sc', ran(at(11, 5), at(11, 5))]]), filed), SHIP, [], UNTIL);
     assert.deepEqual([written.checksMs, written.personMs], [5 * MIN, 40 * MIN], "a condition a person wrote is the person's wait");
   });
+  describe('a recheck keeps the check that passed, and its wait on a condition starts when the recheck was filed', () => {
+    const CI = { name: 'ci', condition: 'ci', after: [] as string[] };
+    const [LOCAL, AFTER] = [
+      { name: 'local', run: 'npm test', after: [] },
+      { ...CI, after: ['local'] },
+    ];
+    const step = (checks: readonly object[]) => [{ name: 'ship', kind: 'step', after: [], body: '', checks }] as unknown as StepSpec[];
+    const views = new Map([
+      ['s', ran(at(10), at(10, 20))],
+      ['sl', ran(at(10, 20), at(10, 25))],
+      ['c1', ran(at(10, 30), at(10, 30))],
+      ['c2', ran(at(11, 30), at(11, 30))],
+    ]);
+    const filed = new Map([
+      ['s', at(10)],
+      ['sl', at(10, 20)],
+      ['c1', at(10, 30)],
+      ['c2', at(11, 30)],
+    ]);
+    const both = (ci: string) => ({ taskId: 'sl', tasks: { local: 'sl', ci } });
+    const alone = (ci: string) => ({ taskId: ci, tasks: { ci } });
+    const again = { recheckedAt: at(11, 20) };
+    const rows = [
+      { name: 'asked by a person, the time before it is theirs', checks: [LOCAL, AFTER], of: both, over: again, says: [20, 50] },
+      {
+        name: 'filed by the run, the time before it is nobody’s',
+        checks: [LOCAL, AFTER],
+        of: both,
+        over: { ...again, retried: true },
+        says: [20, 0],
+      },
+      {
+        name: 'after a pause, the time before it is nobody’s',
+        checks: [LOCAL, AFTER],
+        of: both,
+        over: { ...again, paused: true },
+        says: [20, 0],
+      },
+      { name: 'on a record with no date, the gap is not the checks’', checks: [LOCAL, AFTER], of: both, over: {}, says: [10, 0] },
+      { name: 'a step whose one check is the condition', checks: [CI], of: alone, over: again, says: [20, 50] },
+    ];
+    for (const row of rows)
+      test(row.name, () => {
+        const tries = [{ taskId: 's', cause: 'recheck' as const, check: row.of('c1'), ...row.over }];
+        const steps = { ship: { taskId: 's', check: row.of('c2'), tries } } as RepositoryRun['steps'];
+        const r = run({ after: undefined, slotHeldAt: undefined, steps });
+        const clock = clockOf(r, filedViews(views, filed), step(row.checks), [], UNTIL);
+        assert.deepEqual([clock.checksMs / MIN, clock.personMs / MIN], row.says);
+      });
+  });
   test('a run waited on the runs it was started after until the cap held it, else until its first filing, and waits still where neither came', () => {
     const views = filedViews(VIEWS, FILED);
     assert.equal(clockOf(run(), views, STEPS, [], UNTIL).runsMs, 10 * MIN);
@@ -414,13 +464,42 @@ describe("`clockReadingOf` on a wait node: its wait on its conditions is the che
         merged: at(10, 42),
         behind: { l1: at(10, 24), m1: at(10, 25) },
         land: {
-          check: { ...LAND.check, laidAt: at(10, 40) },
           tries: [
-            { taskId: null, cause: 'recheck' as const, check: { taskId: 'l1', tasks: { turn: 'l1', merged: 'm1' }, laidAt: at(10, 21) } },
+            {
+              taskId: null,
+              cause: 'recheck' as const,
+              check: { taskId: 'l1', tasks: { turn: 'l1', merged: 'm1' }, laidAt: at(10, 21) },
+              recheckedAt: at(10, 40),
+            },
           ],
         },
       },
       says: [6, 15, 19, 'restMs'],
+    },
+    {
+      name: 'tried again twice, a condition left undecided on the try between has no end anybody dated',
+      of: {
+        merged: at(10, 42),
+        behind: { l1: at(10, 24), m1: at(10, 25), l2: at(10, 32), l3: at(10, 41) } as Record<string, string>,
+        land: {
+          check: { taskId: 'l3', tasks: { turn: 'l3', merged: 'lm' } },
+          tries: [
+            {
+              taskId: null,
+              cause: 'recheck' as const,
+              check: { taskId: 'l1', tasks: { turn: 'l1', merged: 'm1' }, laidAt: at(10, 21) },
+              recheckedAt: at(10, 30),
+            },
+            {
+              taskId: null,
+              cause: 'recheck' as const,
+              check: { taskId: 'l2', tasks: { turn: 'l2', merged: 'm2' } },
+              recheckedAt: at(10, 40),
+            },
+          ],
+        },
+      },
+      says: [8, 13, 19, 'restMs'],
     },
     {
       name: 'tried again on a record that dates no laying, the time nobody dated is the rest',

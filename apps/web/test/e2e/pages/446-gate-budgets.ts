@@ -24,7 +24,7 @@ async function expectUnderTheLine(page: Page) {
   await page.goto(new URL(`/runs/${underId}`, page.url()).href, { waitUntil: 'load' });
   await idle(page);
   await openedPart(page, gated);
-  const proposed = (await askedAt(page, 'Budgets')).locator('[data-gate-section="budgets"]');
+  const proposed = (await askedAt(page, 'Budgets')).locator('[data-asked="Budgets"]');
   await expectVisible(
     proposed.locator('[data-still-to-spend]'),
     `under its line of $${BUDGETING.line.under}, ${gated}'s gate draws the run's line`,
@@ -69,7 +69,7 @@ export default {
       const theme = await themeOf(page);
       const part = await openedPart(page, gated);
       const gate = page.locator(`section[aria-label="The gate of ${gated}"]`);
-      const proposed = (await askedAt(page, 'Budgets')).locator('[data-gate-section="budgets"]');
+      const proposed = (await askedAt(page, 'Budgets')).locator('[data-asked="Budgets"]');
       await expectVisible(proposed, `${gated}'s gate draws the budgets it proposes`);
       await expectRows(proposed, { above: `$${above.usd}`, under: `$${under.usd}` }, 'proposed');
       await expectVisible(

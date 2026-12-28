@@ -1151,6 +1151,65 @@ const REPORT: readonly Walk[] = [
     },
   },
   {
+    name: "a later base merged into a branch, the run's base not moved, is none of its changes, nor is what the base gained since",
+    walk: (side, area) => {
+      const { root, base, main } = forked(side, area);
+      const { name } = cut(side, area, root, 'one', 'work', ['main']);
+      side.world.branch(root, 'main', { 'c.txt': 'since\n' });
+      const request = { repo: root, baseRef: base, onto: 'main', branches: [name], diffOf: ['a.txt', 'b.txt'], atBase: [] };
+      const { at, files, diffs } = answerOf(side.place.askNow('report', request));
+      return { base, main, from: at.from, files, diffed: Object.keys(diffs[name]) };
+    },
+    says: {
+      base: 'commit-1',
+      diffed: ['b.txt'],
+      files: { 'wf/r/one': [{ added: 1, path: 'b.txt', removed: 0, status: 'added' }] },
+      from: { 'wf/r/one': 'commit-2' },
+      main: 'commit-2',
+    },
+  },
+  {
+    name: "a branch cut from a base its base branch does not hold is read from that base: the run's own is the later one",
+    walk: (side, area) => {
+      const { root, base, main } = forked(side, area);
+      side.world.branch(root, 'later', { 'c.txt': 'own\n' }, 'main');
+      side.world.putBack(root, base);
+      const request = { repo: root, baseRef: main, onto: 'main', branches: ['later'], diffOf: [], atBase: [] };
+      const { at, files } = answerOf(side.place.askNow('report', request));
+      return { main, from: at.from, files };
+    },
+    says: {
+      files: { later: [{ added: 1, path: 'c.txt', removed: 0, status: 'added' }] },
+      from: { later: 'commit-1' },
+      main: 'commit-1',
+    },
+  },
+  {
+    name: "a base merged from the remote, ahead of the clone's own, is none of a branch's changes, before the remote merges the branch and after",
+    walk: (side, area) => {
+      const { root, base, main } = forked(side, area);
+      const { name } = cut(side, area, root, 'one', 'work', ['main']);
+      const tip = side.world.tip(root, name) ?? '';
+      const clone = cloneOf(side, area, root);
+      side.world.putBack(clone, base);
+      const read = () => {
+        const request = { repo: clone, baseRef: base, onto: 'main', branches: [tip], diffOf: [], atBase: [] };
+        const { at, files } = answerOf(side.place.askNow('report', request));
+        return { from: at.from[tip], files: files[tip].map((file) => file.path) };
+      };
+      const before = read();
+      side.world.stage(root, name);
+      side.world.commit(root, 'merge one');
+      fetchedOf(side, clone);
+      return { main, before, after: read() };
+    },
+    says: {
+      after: { files: ['b.txt'], from: 'commit-1' },
+      before: { files: ['b.txt'], from: 'commit-1' },
+      main: 'commit-1',
+    },
+  },
+  {
     name: 'REFUSED: a base the repository cannot read, and a path that is no directory',
     walk: (side, area) => {
       const { root } = repoIn(side, area);

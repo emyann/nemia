@@ -21,6 +21,8 @@ import { TickedFrame } from './TickedFrame.tsx';
 export type OtherFile = { readonly name: string; readonly size: string; readonly link: Opens };
 
 type FilesFrameProps = {
+  /** What the files are, for whoever hears the page: `Files` where not given. */
+  label?: string | undefined;
   /** The files, in the order of the strip. */
   files: readonly FrameFile[];
   /** The id of the file shown; one that is no file's shows the first. */
@@ -190,12 +192,12 @@ const MODES: readonly (readonly [CompareMode, string])[] = [
  *
  * The modes keep their room while the list holds a pair, so the frame stays where it is from file to file.
  */
-export function FilesFrame({ files, others, ...shown }: FilesFrameProps) {
+export function FilesFrame({ label = 'Files', files, others, ...shown }: FilesFrameProps) {
   if (files.length === 0 && others.length === 0) return null;
   return (
-    <section aria-label="Files, one at a time" data-files-frame className="@container/files">
+    <section aria-label={`${label}, one at a time`} data-files-frame className="@container/files">
       <div className="flex flex-col gap-4">
-        {files.length > 0 && <Shown files={files} {...shown} />}
+        {files.length > 0 && <Shown label={label} files={files} {...shown} />}
         {others.length > 0 && <Others others={others} />}
       </div>
     </section>
@@ -373,7 +375,18 @@ function FileDrawn({ file, first, read, markdown, compared, onCompared, onRead }
 }
 
 /** The file shown in its frame, what is said of it, and the strip. */
-function Shown({ files, shown, onShow, onward, read, markdown, head, action, takesFocus = false }: Omit<FilesFrameProps, 'others'>) {
+function Shown({
+  label,
+  files,
+  shown,
+  onShow,
+  onward,
+  read,
+  markdown,
+  head,
+  action,
+  takesFocus = false,
+}: Omit<FilesFrameProps, 'others' | 'label'> & { label: string }) {
   const keys = useRef<HTMLDivElement>(null);
   useTakenFocus(keys, takesFocus);
   const [compared, setCompared] = useState<Compared>({ mode: 'wipe', side: 'before' });
@@ -437,7 +450,7 @@ function Shown({ files, shown, onShow, onward, read, markdown, head, action, tak
         ))}
       </TickedFrame>
       <FileLine place={place} file={file} fact={fact} fulls={fullsOf(file, pictures)} action={action} />
-      {files.length > 1 && <FileStrip files={files} shown={file.id} onShow={onShow} />}
+      {files.length > 1 && <FileStrip label={`All ${label.toLowerCase()}`} files={files} shown={file.id} onShow={onShow} />}
     </div>
   );
 }

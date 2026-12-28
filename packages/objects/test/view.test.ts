@@ -4,7 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { defaultViewOf, partPropsOf } from '../src/view.ts';
+import { defaultViewOf, fieldWords, partPropsOf } from '../src/view.ts';
 
 const VALUES: Record<string, { schema: unknown; shape?: 'parts' | 'changes' | 'link'; value: unknown; takes: unknown }> = {
   text: { schema: { type: 'string' }, value: 'said', takes: { text: 'said' } },
@@ -78,4 +78,16 @@ test("the step's files take a title written or bound, and read as null where the
   assert.deepEqual(partPropsOf(titled('To look at'), {}), { title: 'To look at' });
   assert.deepEqual(partPropsOf(titled({ $state: '/output/name' }), { name: 'Shots' }), { title: 'Shots' });
   assert.equal(partPropsOf(titled({ $state: '/output/name' }), { name: 3 }), null);
+});
+
+test('a name is read as lower-case words, split by its letters', () => {
+  const rows: ReadonlyArray<[string, string]> = [
+    ['workedOut', 'worked out'],
+    ['Queued', 'queued'],
+    ['MergeConflict', 'merge conflict'],
+    ['CIFailed', 'ci failed'],
+    ['Position3', 'position3'],
+    ['HTTP2Error', 'http2 error'],
+  ];
+  for (const [name, words] of rows) assert.equal(fieldWords(name), words);
 });

@@ -167,6 +167,12 @@ The files the step handed on, under a title, one at a time in a frame. It holds 
 | --- | --- | --- |
 | `title` | string | yes |
 
+## ChangedFiles
+
+The changed files a gate asks a yes for. In a gate's view alone. It holds no other node.
+
+It takes no props.
+
 ## Json
 
 A value as the JSON it came as. It holds no other node.

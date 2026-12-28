@@ -375,8 +375,8 @@ const isPast = (state: StepState) => STEP_FACTS[state].stands === 'done' || STEP
 /**
  * Where among `states` stands the step a row draws: the one its wait on a person names; else the one a person's answer is
  * sent to and not picked up; else, where a join of it is open, the join on
- * which alone the run waits (`on: 'parts'`), or the step still at work, waiting on a condition or queued beside it; else the first the run is not past
- * (`isPast`). -1 for none.
+ * which alone the run waits (`on: 'parts'`), or the step still at work, waiting on a condition or queued beside it; else the first the run
+ * is not past (`isPast`). -1 for none.
  * @param row The run's row: what it waits on, and the join of it that is open.
  * @param states Its steps, as the rail states them.
  * @param wait What it waits on a person for (`waitOf`), null where nothing does.
@@ -390,7 +390,9 @@ function drawnAt(row: NowRow, states: ReturnType<typeof railStates>, wait: Wait 
   const beside =
     join < 0 || row.on === 'parts'
       ? -1
-      : states.findIndex(({ state, on }) => state === 'queued' || state === 'waiting-on-condition' || nowStandsOf(state, on, false, false) === 'atWork');
+      : states.findIndex(
+          ({ state, on }) => state === 'queued' || state === 'waiting-on-condition' || nowStandsOf(state, on, false, false) === 'atWork',
+        );
   if (beside >= 0) return beside;
   return join >= 0 ? join : states.findIndex((step) => !isPast(step.state));
 }
@@ -470,9 +472,7 @@ export const awaitsOf = (step: Parameters<typeof awaitedNow>[0]) => awaitedNow(s
  * @param held Whether a person holds the run.
  */
 export const railWord = (step: Worded, held: boolean) =>
-  step.state === 'waiting-on-condition' && step.awaits !== null
-    ? `waits on ${step.awaits}`
-    : stateWordsOf(step.state, step.on, held).rail;
+  step.state === 'waiting-on-condition' && step.awaits !== null ? `waits on ${step.awaits}` : stateWordsOf(step.state, step.on, held).rail;
 
 /**
  * A run's steps as the rail draws them: each by its name, its state, what it waits on and the condition its check waits on.

@@ -115,7 +115,8 @@ export {
   TranscriptEvent,
 } from './step-api.ts';
 export { ServedFile } from './served-file.ts';
-export { QueuedFor, RunAssignee, RunHolding, RunWaiting } from './run.ts';
+export { QueuedFor } from './run-room.ts';
+export { RunAssignee, RunHolding, RunWaiting } from './run.ts';
 export { RunJoining, RunStepJoin, joinCountWords } from './run-join.ts';
 export { ROUTE_BY, StepRoute } from './run-route.ts';
 export {

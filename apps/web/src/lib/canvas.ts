@@ -21,8 +21,8 @@ export const isLive = (state: StepState) => state === 'working' || state === 'as
 type EdgeState = 'to-come' | 'running' | 'done';
 
 /**
- * Work is moving into a step: its session is at work, or a command of its check runs. Not a wait on a condition, a step asking a person, a human gate, a
- * refused check or a step not filed: nothing is moving there.
+ * Work is moving into a step: its session is at work, or a command of its check runs. Not a wait on a condition, a step asking a person, a
+ * human gate, a refused check or a step not filed: nothing is moving there.
  * @param state The step's state.
  */
 export const movingInto = (state: StepState) => state === 'working' || state === 'checking';

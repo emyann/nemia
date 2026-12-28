@@ -534,7 +534,11 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     const onOne = awaiting(checking, 'implement');
     assert.equal(railSaid(onOne.steps, false, false), 'implement waits on tests', 'the graph names the condition');
     const beside = { ...onOne, steps: onOne.steps.map((s) => ({ ...s, checking: 'command' as const })) };
-    assert.deepEqual([nowOf(beside)?.words, nowOf(beside)?.wait], [[PERSON.checking.rail], null], 'a command that runs beside it is said first');
+    assert.deepEqual(
+      [nowOf(beside)?.words, nowOf(beside)?.wait],
+      [[PERSON.checking.rail], null],
+      'a command that runs beside it is said first',
+    );
     const unnamed = summary([['implement', 'checking, on a condition']]);
     assert.deepEqual(nowOf(unnamed)?.words, [PERSON['waiting-on-condition'].rail], 'no condition left to name');
     const overdue = nowOf(ROWS.condition.row);

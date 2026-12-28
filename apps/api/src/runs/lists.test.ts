@@ -368,7 +368,9 @@ test("a step under its checks says what they are on: a command that runs here, o
   standIn().settle('l-waits-suite', 'succeeded', { startedAt: at(32), endedAt: at(33), exitCode: 0 });
   checked('l-waits', [SUITE, { ...CI, after: ['suite'] }], { suite: 'l-waits-suite', ci: 'l-waits-ci' });
   const said = async () => {
-    const steps = (await read<RunList>('/api/runs')).items.flatMap((item) => item.status.steps.map((s) => [item.metadata.name, s] as const));
+    const steps = (await read<RunList>('/api/runs')).items.flatMap((item) =>
+      item.status.steps.map((s) => [item.metadata.name, s] as const),
+    );
     return Object.fromEntries(steps.map(([name, s]) => [name, { reason: s.reason, checking: s.checking, inUse: s.inUse }]));
   };
   const first = await said();

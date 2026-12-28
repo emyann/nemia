@@ -41,9 +41,17 @@ describe('memoryOf: what a step holds, against its limit', () => {
       { name: 'a', taskId: 'one', filed: filed('100Mi'), inUse: read(0, 0, 90 * MI - 1) },
       { live: true, near: false, limit: 100 * MI },
     ],
-    ['at 90% of its limit', { name: 'a', taskId: 'one', filed: filed('100Mi'), inUse: read(0, 0, 90 * MI) }, { live: true, near: true, limit: 100 * MI }],
+    [
+      'at 90% of its limit',
+      { name: 'a', taskId: 'one', filed: filed('100Mi'), inUse: read(0, 0, 90 * MI) },
+      { live: true, near: true, limit: 100 * MI },
+    ],
     ['a decimal limit', { name: 'a', taskId: 'one', filed: filed('1.5Gi'), inUse: read(0) }, { live: true, near: false, limit: 1.5 * GI }],
-    ['a limit in plain bytes', { name: 'a', taskId: 'one', filed: filed('1000'), inUse: read(0, 0, 10) }, { live: true, near: false, limit: 1000 }],
+    [
+      'a limit in plain bytes',
+      { name: 'a', taskId: 'one', filed: filed('1000'), inUse: read(0, 0, 10) },
+      { live: true, near: false, limit: 1000 },
+    ],
     ['no limit', { name: 'a', taskId: 'one', filed: filed(null), inUse: read(0) }, { live: true, near: false, limit: null }],
     [
       'ended at its limit: a peak is never near',
@@ -83,7 +91,8 @@ describe('runMemoryOf: the figure a run says', () => {
   });
   test('one of two near its limit is the one said, with its limit', () =>
     assert.equal(runMemoryOf([holding('a', GI), holding('b', 2 * GI, '2Gi')])!.said, '2Gi of 2Gi'));
-  test('an ended step holds nothing', () => assert.equal(runMemoryOf([{ name: 'a', taskId: 'one', filed: filed('1Gi', { inUsePeakBytes: GI }) }]), null));
+  test('an ended step holds nothing', () =>
+    assert.equal(runMemoryOf([{ name: 'a', taskId: 'one', filed: filed('1Gi', { inUsePeakBytes: GI }) }]), null));
 });
 
 describe('followed: the CPU rate between two reads', () => {

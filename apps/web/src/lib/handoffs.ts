@@ -8,7 +8,8 @@ import type { HandoffArc, HandoffEdge, HandoffsOf, NodeMark } from '../../contra
 const markOf = (marks: readonly NodeMark[], name: string) => marks.find((one) => one.name === name)?.mark ?? 'todo';
 
 /** The run has reached the node: it is done, at work, its check waiting on a condition, waiting on a person, failed or stopped. */
-const started = (mark: string) => mark === 'done' || mark === 'alive' || mark === 'half' || mark === 'yours' || mark === 'failure' || mark === 'rest';
+const started = (mark: string) =>
+  mark === 'done' || mark === 'alive' || mark === 'half' || mark === 'yours' || mark === 'failure' || mark === 'rest';
 
 /** Two edges that carry one thing from one node to the same other. */
 const same = (a: HandoffEdge, b: HandoffEdge) => a.from === b.from && a.to === b.to && a.thing === b.thing;

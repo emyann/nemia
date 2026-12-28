@@ -1,7 +1,8 @@
 /**
  * What each step's session at work and its checks' running commands hold of the machine (`StepInUse`, `objects`), laid on the runs a
- * request answers. It is read off each task's own cgroup as the request is answered and kept nowhere: a figure that moves every second, written in a run's status,
- * would write its row and wake a pass over it each time. So the run controller's status holds none, and neither does a watch.
+ * request answers. It is read off each task's own cgroup as the request is answered and kept nowhere: a figure that moves every second,
+ * written in a run's status, would write its row and wake a pass over it each time. So the run controller's status holds none, and neither
+ * does a watch.
  */
 import { Effect } from 'effect';
 import type { Run as RunObject, RunStepStatus, StepPhase } from 'objects';

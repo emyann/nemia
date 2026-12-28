@@ -61,7 +61,11 @@ const MEASURED = {
   ...RUN('1sw7'),
   steps: RUN('1sw7').steps.map((step) =>
     step.name === nowOf(RUN('1sw7'))?.step
-      ? { ...step, ...inUseBy('within', step.taskId === null ? [] : [step.taskId]), filed: { ...step.filed, memory: ASKED } as typeof step.filed }
+      ? {
+          ...step,
+          ...inUseBy('within', step.taskId === null ? [] : [step.taskId]),
+          filed: { ...step.filed, memory: ASKED } as typeof step.filed,
+        }
       : step,
   ),
 };

@@ -10,7 +10,7 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/ht
 import { BadRequest, Conflict, InternalError, Forbidden, Invalid, NotFound } from './api-errors.ts';
 import { describedNumber } from './meta.ts';
 import { UPGRADE_PHASES, UPGRADE_STREAM_EVENTS } from './words.ts';
-import { WaitForMemory, WaitForSlot } from './run.ts';
+import { WaitForMemory, WaitForSlot } from './run-room.ts';
 
 /** `POST /api/upgrades`' body: the release to upgrade the server to, by its tag (`v0.4.0`), as `nemia upgrade <tag>` takes it. */
 export const UpgradeStart = Schema.Struct({

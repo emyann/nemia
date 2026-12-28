@@ -12,7 +12,8 @@ import { stepState } from './status.ts';
 export type { Activity, AtWorkRow };
 
 /**
- * Whether a step of `run` is at work: a session of it or a command of its check runs on this machine, as the board draws its state (`stepState`).
+ * Whether a step of `run` is at work: a session of it or a command of its check runs on this machine, as the board draws its state
+ * (`stepState`).
  * @param run The run the step is of.
  * @param step The step.
  */

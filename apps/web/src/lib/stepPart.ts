@@ -215,21 +215,14 @@ function timeOf(step: StepView, state: StepState, kind: StepKind, now: Date) {
     note: `since ${whenWords(new Date(from), now)}`,
     ink,
   });
+  const from = (at: string | null, label: string, ink: CardTime['ink']) => (at === null ? untimed(label, ink) : since(at, label, ink));
   const at = (label: string, ink: CardTime['ink']) =>
     end === null ? untimed(label, ink) : { label, value: whenWords(new Date(end), now), note: ranNote(step, ranMs), ink };
-  if (state === 'waiting-on-condition') {
-    const from = end ?? start;
-    return (from === null ? untimed('Waiting', 'muted') : since(from, 'Waiting', 'muted')) satisfies CardTime;
-  }
-  if (kind === 'work' && state === 'queued') {
-    const from = (step.queuedFor?.task === 'session' ? null : end) ?? start;
-    return (from === null ? untimed('Queued', 'muted') : since(from, 'Queued', 'muted')) satisfies CardTime;
-  }
-  if (kind === 'work') return (start === null ? untimed('At work', 'alive') : since(start, 'At work', 'alive')) satisfies CardTime;
-  if (kind === 'gate') {
-    const from = end ?? start;
-    return (from === null ? untimed('Waiting', 'yours') : since(from, 'Waiting', 'yours')) satisfies CardTime;
-  }
+  if (state === 'waiting-on-condition') return from(end ?? start, 'Waiting', 'muted') satisfies CardTime;
+  if (kind === 'work' && state === 'queued')
+    return from((step.queuedFor?.task === 'session' ? null : end) ?? start, 'Queued', 'muted') satisfies CardTime;
+  if (kind === 'work') return from(start, 'At work', 'alive') satisfies CardTime;
+  if (kind === 'gate') return from(end ?? start, 'Waiting', 'yours') satisfies CardTime;
   if (kind === 'failed') return at('Failed', 'failure') satisfies CardTime;
   if (kind === 'done') return at('Done', 'plain') satisfies CardTime;
   const after = step.spec?.after ?? [];
@@ -370,7 +363,10 @@ const UNREAD: OwnFacts = {
   shown: null,
 };
 
-/** The head's facts of `own`, a step of the run's own answer whose steps are `steps`, in `state` and of kind `kind`; a wait node (`waits`) no spend. */
+/**
+ * The head's facts of `own`, a step of the run's own answer whose steps are `steps`, in `state` and of kind `kind`; a wait node (`waits`)
+ * no spend.
+ */
 const ownFacts = (
   own: StepView,
   steps: readonly StepView[],

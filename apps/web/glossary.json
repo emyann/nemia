@@ -31,7 +31,7 @@
     },
     {
       "term": "Waiting mark",
-      "meaning": "the mark of a step whose check waits on a condition written elsewhere, nothing of it running on this machine: its node outlined in sage with the left half filled (`half`, `stepMark`, `apps/web/src/lib/stepMark.ts`), proved by `apps/web/contracts/step-mark.contract.ts` and drawn by `apps/web/src/components/look/GraphMark.tsx`. A step whose check's command runs is alive instead.",
+      "meaning": "the mark of a step whose check waits on a condition written elsewhere, nothing of it running on this machine: its node outlined in sage with the left half filled (`half`, `stepMark`, `apps/web/src/lib/stepMark.ts`), proved by `apps/web/contracts/step-mark.contract.ts` and drawn by `apps/web/src/components/look/NodeShape.tsx`. A step whose check's command runs is alive instead.",
       "type": "StepMark"
     },
     {
@@ -115,7 +115,7 @@
     },
     {
       "term": "Person word",
-      "meaning": "the board's one short word for a step's state, translated from the code's only in `apps/web/src/lib/words.ts`: at work, asks you, being checked, waits on a condition, verified, done, waits on you, to try again, failed its check, failed, to come, held, called off, unreadable, unknown; and waits on the pause for a step whose check the store's pause holds.",
+      "meaning": "the board's one short word for a step's state, translated from the code's only in `apps/web/src/lib/words.ts`: at work, asks you, being checked, waits, verified, done, waits on you, to try again, failed its check, failed, to come, held, called off, unreadable, unknown; and waits on the pause for a step whose check the store's pause holds.",
       "type": "PersonWords",
       "retired": [
         {

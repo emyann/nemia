@@ -56,9 +56,10 @@ const ON: Record<WaitOn, NowStands> = {
 };
 
 /**
- * Where a row's step stands, as its chip reads it: at work, waiting on a condition, failed, at rest; held where a person holds the run and the step has not
- * started, or the hold stops it; a step that waits on a person's word in a run someone has in hand, assigned; a step not started by what
- * it waits on; and a step that waits on a person's word, still to come, whose chip `chipTone` draws yellow by the row's own wait.
+ * Where a row's step stands, as its chip reads it: at work, waiting on a condition, failed, at rest; held where a person holds the run and
+ * the step has not started, or the hold stops it; a step that waits on a person's word in a run someone has in hand, assigned; a step not
+ * started by what it waits on; and a step that waits on a person's word, still to come, whose chip `chipTone` draws yellow by the row's own
+ * wait.
  * @param state The step's state (`stepState`).
  * @param on What thing the step waits on, or null where it waits on none.
  * @param held Whether a person holds the run.

@@ -39,7 +39,7 @@ export const LIGHT_CANARIES: readonly string[] = [
   'look-fileview--wide',
   'look-graphmark--alone-m',
   'look-graphmark--states',
-  'look-graphmark--waits-on-a-condition',
+  'look-nodeshape--waits-on-a-condition',
   'look-graphmark--at-work-m',
   'pages-workflows--in-a-factory',
   'pages-workflow--shaped',

@@ -32,9 +32,20 @@ test('resultStepsOf: final where no after or route edge leaves the step, a loop 
 
 test('standsOf: done, skipped, waiting on you, failed, at work, waiting on a condition, paused, else to come', () => {
   assert.deepEqual(
-    (['verified', 'skipped', 'awaiting-approval', 'failed', 'working', 'checking', 'waiting-on-condition', 'paused', 'failed-check', 'waiting'] as const).map(
-      standsOf,
-    ),
+    (
+      [
+        'verified',
+        'skipped',
+        'awaiting-approval',
+        'failed',
+        'working',
+        'checking',
+        'waiting-on-condition',
+        'paused',
+        'failed-check',
+        'waiting',
+      ] as const
+    ).map(standsOf),
     ['done', 'skipped', 'yours', 'failed', 'working', 'working', 'awaiting', 'paused', 'yours', 'toCome'],
   );
 });

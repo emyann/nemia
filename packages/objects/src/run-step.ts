@@ -502,27 +502,6 @@ export const relativePath = Schema.optionalKey(
   }),
 );
 
-/**
- * What a step's session at work holds of the machine, read off its own cgroup as the request was answered (`runInUse`,
- * object/in-use.verb.ts): never recorded, so a watch's event carries none.
- */
-export const StepInUse = Schema.Struct({
-  memoryBytes: NullNumber.annotate({
-    description: 'The memory the tasks and everything they started hold now, in bytes, file cache left out; null where it was not told.',
-  }),
-  cpuSeconds: NullNumber.annotate({
-    description:
-      'The CPU time the tasks and everything they started have used so far, in seconds over all cores: the rate is the difference of two reads of the same tasks over the difference of their at; null where it was not told.',
-  }),
-  at: Schema.String.annotate({ description: 'When it was read, ISO.' }),
-  tasks: List(Schema.String).annotate({
-    description: "The ids of the tasks the figures sum: the step's session (its taskId), each running command of its checks, or both.",
-  }),
-}).annotate({
-  description:
-    'What the session of its current try and the running commands of its checks hold of the machine now, memory and CPU, read as the request is answered and never recorded: a watch carries none. Absent where neither is at work, or where it runs without isolation, in no cgroup of its own: nothing is estimated. Its highest once it has ended is filed.memory.',
-});
-
 /** The before of a file a closeout named: where it is read and where the api serves it, or the path its step wrote alone. */
 const FileBefore = Schema.Union([
   Schema.Struct({

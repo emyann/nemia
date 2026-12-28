@@ -29,7 +29,10 @@ import { WaitFixes } from '../gate/StepFixes';
 import { Body, Label, Title } from 'ui/ds';
 import { focusRing } from 'ui/ds/utils';
 
-/** The hue of where a run stands (`standingOf`): waiting, running, finished, or cancelled; a running one is alive only while a step is `atWork`. */
+/**
+ * The hue of where a run stands (`standingOf`): waiting, running, finished, or cancelled; a running one is alive only while a step is
+ * `atWork`.
+ */
 const standingHue = (standing: string, atWork: boolean) => {
   if (standing === STANDING.waiting) return 'yours';
   if (standing === STANDING.running) return atWork ? 'alive' : 'grey';
@@ -118,7 +121,12 @@ export function RunHeader({ run }: { run: RunDetail }) {
           >
             {titleOf(run)}
           </Title>
-          <Label size="medium" component="span" data-run-state={standing} className={cn('px-2 py-0.5', container[standingHue(standing, atWork)])}>
+          <Label
+            size="medium"
+            component="span"
+            data-run-state={standing}
+            className={cn('px-2 py-0.5', container[standingHue(standing, atWork)])}
+          >
             {standing}
           </Label>
         </div>

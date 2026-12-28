@@ -54,7 +54,8 @@ const sessionAlone = ({ inUse, taskId }: Holding) => inUse?.tasks.every((task) =
 
 /**
  * The memory of one step: what its session and its checks' commands hold while they run (`live`), else its session's peak; what it asked,
- * its limit and whether it is close to it (`near`, a live one's alone), each the session's and said of its figure alone; and its CPU rate. Null where nothing was measured.
+ * its limit and whether it is close to it (`near`, a live one's alone), each the session's and said of its figure alone; and its CPU rate.
+ * Null where nothing was measured.
  * @param step The step, by its reads and what it was filed with.
  */
 export const memoryOf = (step: Holding) => {
@@ -64,7 +65,7 @@ export const memoryOf = (step: Holding) => {
   const value = held ?? memory?.inUsePeakBytes ?? null;
   if (value === null) return null;
   const own = sessionAlone(step);
-  const limit = !own ? null : (live ? null : memory?.peakLimitBytes) ?? bytesOf(memory?.limit);
+  const limit = !own ? null : ((live ? null : memory?.peakLimitBytes) ?? bytesOf(memory?.limit));
   return {
     live,
     value,
@@ -83,8 +84,8 @@ export const heldSaid = (one: { value: number; limit: number | null; near: boole
   one.near && one.limit !== null ? `${memoryWord(one.value)} of ${memoryWord(one.limit)}` : memoryWord(one.value);
 
 /**
- * What a run's sessions and checks at work hold: each step's own (`held`), whether one is close to its limit (`near`), and the figure said — the
- * session close to its limit with that limit, else what they hold together. Null where none is at work or none is measured.
+ * What a run's sessions and checks at work hold: each step's own (`held`), whether one is close to its limit (`near`), and the figure said
+ * — the session close to its limit with that limit, else what they hold together. Null where none is at work or none is measured.
  * @param steps The run's steps.
  */
 export const runMemoryOf = (steps: readonly Holding[]) => {

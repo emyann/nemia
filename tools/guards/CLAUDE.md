@@ -20,6 +20,10 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
   `test/due.test.ts` reads the real one. `test/ci-workflow.test.ts`'s `dueDrift` holds every job to it. The apps' whole `src/`, their
   `.ts` beside their manifest, the board's `.storybook/` and their `glossary.json` are in the guards' inputs, for the glossary guard,
   so a change to the board's code makes them due.
+- **The board is built once a run, by the `build` job.** It stamps `apps/web/dist` with the fingerprint of what it read
+  (`apps/web/test/e2e/built.ts`) and uploads it as the run's artifact `board`; the `e2e` shards need that job, download it and run with
+  `--built`, which refuses a board of other sources. So `build` is due wherever `e2e` is (`E2E_READS`, `due.ts`), and a shard whose board
+  was never handed on fails at its download. `boardDrift` in `test/ci-workflow.test.ts` holds it. No picture and no page's result is shared.
 - **An install is restored, and one job makes it clean.** Every job of `ci.yml` that installs restores `node_modules` by the lockfile,
   Node and the runner, and runs `npm ci` on a miss alone; `check` runs it wherever it starts, due or not, which is every run but one
   that stands, whose judging run installed clean. On any event but a push `check` saves it, and `wall-macos` its own; on a push to main
@@ -29,7 +33,7 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
 - **A push to main that stands runs no job of work.** The job `stand` runs `node tools/guards/stand.ts`: where the push is
   one merge, of a head that held main and has the merge's tree, and a run of `ci.yml` for that head in this repository ended green and none
   red, it answers `stands=true` and its line on the run's summary names the head and the run (`standOn`, proved by
-  `contracts/stand.contract.ts`; `test/stand.boundary.test.ts` holds what it reads of git and `gh`). Every job of work needs it, under one
+  `contracts/stand.contract.ts`; `test/stand.boundary.test.ts` holds what it reads of git and `gh`). Every job of work needs it (the `e2e` shards need `build` too), under one
   job-level `if:`, and is skipped, which the gate takes for that answer alone. gitleaks still scans: it reads commits, not the tree. Whatever
   it cannot read runs the jobs. A re-run of such a push stands again: dispatch `ci` on main to run every job. `standDrift` in
   `test/ci-workflow.test.ts` holds the lines, so a new job of work carries both.

@@ -30,7 +30,10 @@ import { isDeepStrictEqual } from 'node:util';
 import { claimsOf } from '../due.ts';
 import {
   ALWAYS,
+  BOARD,
   BUILD,
+  BUILD_COMMAND,
+  BUILT_FLAG,
   dueCommand,
   DUE_IF,
   DUE_LEG_AXIS,
@@ -65,6 +68,7 @@ import {
   STAND_IF,
   STAND_ON,
   STAND_OUTPUTS,
+  STAMP_COMMAND,
   stallDrift,
   staleStep,
   statusDrift,
@@ -900,6 +904,48 @@ function buildDrift(workflow: Workflow, generated: readonly string[] = GENERATED
   return sentences satisfies string[];
 }
 
+/** The action that brings a job another's files, by the prefix that matches it at any major tag. */
+const DOWNLOAD = 'actions/download-artifact';
+
+/** The first step of `steps` that takes `action` for the board, by the artifact's name. */
+const boardAt = (steps: readonly Step[], action: string) =>
+  steps.findIndex((step) => step.uses?.startsWith(`${action}@`) === true && step.with?.name === BOARD.name);
+
+/**
+ * A board the shards would not take from the build job, or could not trust: a build job that does not build, stamp and upload it in that
+ * order, whole, its hidden stamp included, and shards that do not download it where the e2e serves it from, before they visit a page, or
+ * that do not say `BUILT_FLAG`, without which a shard handed no board builds one again, green. That the shards wait for the build job is
+ * `standDrift`'s.
+ */
+function boardDrift(workflow: Workflow) {
+  const sentences: string[] = [];
+  const made = workflow.jobs[BUILD]?.steps ?? [];
+  const built = made.findIndex((step) => step.run?.trim() === BUILD_COMMAND);
+  const stamped = made.findIndex((step) => step.run?.trim() === STAMP_COMMAND);
+  const up = boardAt(made, UPLOAD);
+  if (built < 0 || stamped < built)
+    sentences.push(
+      `the ${BUILD} job in ${FILE} does not run \`${STAMP_COMMAND}\` after \`${BUILD_COMMAND}\`: put it straight after, since a build empties dist/ and the stamp with it, and the shards refuse a board with none`,
+    );
+  const kept = { name: BOARD.name, path: BOARD.path, 'include-hidden-files': true, 'if-no-files-found': 'error' };
+  if (up < 0 || up < stamped || Object.entries(kept).some(([key, value]) => made[up].with?.[key] !== value))
+    sentences.push(
+      `the ${BUILD} job in ${FILE} does not hand on the stamped board: after \`${STAMP_COMMAND}\`, give it a step that takes ${UPLOAD} with ${JSON.stringify(kept)}, the stamp being a hidden file`,
+    );
+  const visited = workflow.jobs[E2E]?.steps ?? [];
+  const run = visited.findIndex((step) => step.run?.includes(E2E_COMMAND) === true);
+  const down = boardAt(visited, DOWNLOAD);
+  if (down < 0 || down > run || visited[down].with?.path !== BOARD.path)
+    sentences.push(
+      `the ${E2E} job in ${FILE} does not take the board before it visits its pages: give it a step that takes ${DOWNLOAD} with name: ${BOARD.name} and path: ${BOARD.path}, where the e2e serves it from`,
+    );
+  if (!(visited[run]?.run ?? '').split(/\s+/).includes(BUILT_FLAG))
+    sentences.push(
+      `the ${E2E} job's run of \`${E2E_COMMAND}\` in ${FILE} does not pass ${BUILT_FLAG}: add it, or a shard whose board is not its commit's builds one of its own and says nothing`,
+    );
+  return sentences satisfies string[];
+}
+
 /** Where the runtime writes its deliberate stub secrets, the one file the scan's allowlist may name. */
 const STUBS = 'packages/agent-runtime/test/remote-agent.test.ts';
 
@@ -1440,8 +1486,8 @@ const STAND_GRANTS = { contents: 'read', actions: 'read' };
 
 /**
  * A run that would stand and run its jobs all the same, or a job that a pull request, or a run that does not stand, would skip. The stand
- * job runs on a push and on the release branch's dispatch alone and gives its step's answers; every job of work needs it alone and runs
- * under `STAND_IF`, or `REACHED_IF` for the one a release's version reaches; the jobs of `ALWAYS` wait on nothing; the gate's step is
+ * job runs on a push and on the release branch's dispatch alone and gives its step's answers; every job of work needs it alone, but the
+ * e2e's shards, which need the build job's board besides (`boardDrift`), and runs under `STAND_IF`, or `REACHED_IF` for the one a release's version reaches; the jobs of `ALWAYS` wait on nothing; the gate's step is
  * given the answers, without which it reads each skipped job, or the one that ran, as red; and no other job is granted the Actions it
  * reads.
  */
@@ -1481,9 +1527,10 @@ function standDrift(workflow: Workflow) {
     if (name !== STAND && job.permissions?.actions !== undefined)
       sentences.push(`the ${name} job in ${FILE} is granted actions: take it off: only the ${STAND} job lists the runs of a commit`);
     const condition = name === REACHED ? REACHED_IF : STAND_IF;
-    if (isWork(name) && (!isDeepStrictEqual(job.needs, [STAND]) || job.if !== condition))
+    const needs = name === E2E ? [STAND, BUILD] : [STAND];
+    if (isWork(name) && (!isDeepStrictEqual(job.needs, needs) || job.if !== condition))
       sentences.push(
-        `the ${name} job in ${FILE} needs ${JSON.stringify(job.needs ?? [])} and runs under if: ${job.if ?? 'nothing'}: write needs: [${STAND}] and if: ${condition}, so it is skipped where the run stands and does not name it, and nowhere else`,
+        `the ${name} job in ${FILE} needs ${JSON.stringify(job.needs ?? [])} and runs under if: ${job.if ?? 'nothing'}: write needs: [${needs.join(', ')}] and if: ${condition}, so it is skipped where the run stands and does not name it, and nowhere else`,
       );
     if (ALWAYS.includes(name) && (job.needs !== undefined || job.if !== undefined))
       sentences.push(
@@ -1534,6 +1581,7 @@ const drift = (
     ...browserDrift(workflow, LOOK),
     ...browserDrift(workflow, STORIES),
     ...buildDrift(workflow),
+    ...boardDrift(workflow),
     ...scanDrift(workflow, config),
     ...allowDrift(config, stubs),
   ] satisfies string[];
@@ -2159,6 +2207,45 @@ test('REFUSED: no build job, a generator not run, a staleness step that names on
   assert.match(dropped[0], /^the build job in \.github\/workflows\/ci\.yml has no step with id: stale/);
 });
 
+test('REFUSED: a board stamped before it is built, handed on by nobody or without its stamp, taken by no shard or elsewhere, and a shard that may build its own', () => {
+  const shipped = readWorkflow();
+  assert.deepEqual(boardDrift(shipped), [], 'the build job hands the shards the board today');
+  const refused = (token: string, why: string, plant: (build: Step[], shards: Step[]) => void) => {
+    const planted = structuredClone(shipped);
+    const build = planted.jobs[BUILD].steps;
+    const shards = planted.jobs[E2E].steps;
+    assert.ok(build !== undefined && shards !== undefined, 'both jobs have steps');
+    plant(build, shards);
+    const drift = boardDrift(planted);
+    assert.equal(drift.length, 1, `${why}: ${drift.join(' | ')}`);
+    assert.ok(drift[0].includes(token), `${why}: the sentence names ${token}`);
+  };
+  refused(STAMP_COMMAND, 'a stamp before the build', (build) => {
+    const [stampStep] = build.splice(
+      build.findIndex((step) => step.run?.trim() === STAMP_COMMAND),
+      1,
+    );
+    build.splice(
+      build.findIndex((step) => step.run?.trim() === BUILD_COMMAND),
+      0,
+      stampStep,
+    );
+  });
+  refused(UPLOAD, 'no upload', (build) => build.splice(boardAt(build, UPLOAD), 1));
+  refused('include-hidden-files', 'an upload that leaves the stamp behind', (build) => {
+    delete build[boardAt(build, UPLOAD)].with?.['include-hidden-files'];
+  });
+  refused(DOWNLOAD, 'no download', (_, shards) => shards.splice(boardAt(shards, DOWNLOAD), 1));
+  refused(BOARD.path, 'a board put where nobody serves it from', (_, shards) => {
+    shards[boardAt(shards, DOWNLOAD)].with = { name: BOARD.name, path: 'dist' };
+  });
+  refused(BUILT_FLAG, 'a shard that may build its own', (_, shards) => {
+    const step = shards.find((each) => each.run?.includes(E2E_COMMAND) === true);
+    assert.ok(step?.run !== undefined, 'the shards run the e2e today');
+    step.run = step.run.replace(` ${BUILT_FLAG}`, '');
+  });
+});
+
 test('REFUSED: a ci.yml whose step a guard reads by its id has that id renamed, the step and its name left as they were', () => {
   const text = workflowText();
   for (const [id, drift] of [
@@ -2562,6 +2649,8 @@ test('REFUSED: no stand job, one on every event or giving no answer, a job of wo
   );
   refused(STAND_OUTPUTS.runs, 'the job it names given to nobody', (jobs) => (jobs[STAND].outputs = { stands: STAND_OUTPUTS.stands }));
   refused('the check job', 'a job that does not need it', (jobs) => delete jobs.check.needs);
+  refused(`the ${E2E} job`, 'shards that do not wait for the board', (jobs) => (jobs[E2E].needs = [STAND]));
+  refused('the check job', 'another job that waits on the build', (jobs) => (jobs.check.needs = [STAND, BUILD]));
   refused('the check job', 'a job under no condition', (jobs) => delete jobs.check.if);
   refused('!cancelled()', 'a condition that skips the job on a pull request', (jobs) => {
     jobs[E2E].if = STAND_IF.replace('!cancelled() && ', '');

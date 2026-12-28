@@ -1,57 +1,76 @@
 /**
- * The body of the viewer's sheet: the files of its step in a tree (`FileTree`, `runFileRows`) and beside it the file the address names, a
- * picture or a pair in the look's frame with the step's other pictures under it, any other file in the board's one reader (`FileView`),
- * as `runFileOpens` says. Another file chosen, in the tree, by the strip or by an arrow, takes the address's place, so Back still closes
- * the sheet. Loaded when a file is opened, so no page's first load holds it; the sheet around it is `ViewerSheet`.
+ * The body of the viewer's sheet: the files of its step, or those its gate asks a yes for, in a tree (`FileTree`, `runFileRows`) and
+ * beside it the file the address names, a picture or a pair in the look's frame with the other pictures under it, any other file in the
+ * board's one reader (`FileView`), as `runFileOpens` says. Another file chosen, in the tree, by the strip or by an arrow, takes the
+ * address's place, so Back still closes the sheet. Loaded when a file is opened, so no page's first load holds it; the sheet around it is
+ * `ViewerSheet`.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import type { StepArtifact } from '@/lib/api/tries';
 import { extensionOf, languageOf, treeWordOf } from '@/lib/fileForms';
-import { fileNamed, filesShown, type ServedFile } from '@/lib/filesShown';
+import { type FileFacts, fileNamed, filesShown } from '@/lib/filesShown';
+import { owedFiles } from '@/lib/gateOwed';
 import { bytesWord, factsOfFile, runFileOpens, runFileRows } from '@/lib/runFiles';
-import { useRunRead, useStepsRead } from '@/lib/runView';
+import { type StepView, useRunRead, useStepsRead } from '@/lib/runView';
 import { fileKey, stepFilesOf } from '@/lib/stepPart';
 import { useFileRead } from '@/lib/useFileRead';
-import { viewOpened } from '@/lib/viewAddress';
+import { type ViewedAt, viewOpened, viewValue } from '@/lib/viewAddress';
 import { Body } from '@/components/ui/ds';
 import { FilesFrame, FileTree, FileView, Glyph, type FileContent } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Markdown } from '../markdown/Markdown';
 import { FileReading } from './FileReading';
 
-/** The file `path` of the step `step` of the run `run`, that step alone read, beside the files it stands among. */
-export function ViewedFile({ run, step: name, path }: { run: string; step: string; path: string }) {
+/** The files the sheet lists: the step's own, or those its gate asks a yes for; none for a step the run has not. */
+const filesOf = (step: StepView | undefined, of: ViewedAt['of']) => {
+  if (!step) return [];
+  if (of === 'gate') return owedFiles(step.gate?.files?.items ?? []);
+  const { named, unnamed } = stepFilesOf(step);
+  return [...named, ...unnamed];
+};
+
+/** Why there is no file at the address, and what to do: the gate's own words where it has not read its files. */
+const missing = ({ of, path }: ViewedAt, step: StepView | undefined) =>
+  of === 'step'
+    ? `No file ${path}. Reopen it from the step.`
+    : (step?.gate?.files?.message ?? `The gate no longer lists ${path}. Open the run to see what it asks.`);
+
+/**
+ * The file `at` names in the run `run`, beside the files it stands among: that step alone read for a step's, and the run alone for a
+ * gate's, which it lists itself.
+ */
+export function ViewedFile({ run, at }: { run: string; at: ViewedAt }) {
+  const { path } = at;
   const { view: plain, error: runError } = useRunRead(run);
-  const { view, error: stepError } = useStepsRead(run, plain, [name]);
+  const { view, error: stepError } = useStepsRead(run, plain, at.of === 'step' ? [at.step] : []);
   const error = runError ?? stepError;
-  const step = view?.steps.find((s) => s.name === name);
-  const { named, unnamed } = step ? stepFilesOf(step) : { named: [], unnamed: [] };
-  const files = [...named, ...unnamed];
+  const step = view?.steps.find((s) => s.name === at.step);
+  const files: readonly FileFacts[] = filesOf(step, at.of);
   const file = fileNamed(files, path);
   return (
-    <div data-viewer-sheet={`${name}/${path}`} className="@container/viewer">
+    <div data-viewer-sheet={viewValue(at)} className="@container/viewer">
       {!view && error ? (
         <ReadTrouble what={path} error={error} />
       ) : !view ? (
         <FileReading name={path} />
       ) : !file ? (
         <Body size="medium" data-viewer="missing" className="text-failure">
-          No file {path}. Reopen it from the step.
+          {missing(at, step)}
         </Body>
       ) : (
-        <Opened step={name} files={files} path={path} file={file} />
+        <Opened at={at} files={files} file={file} />
       )}
     </div>
   );
 }
 
 /**
- * The tree of the step's files and the file that is open, side by side, the tree in a box of its own that scrolls; one over the other
+ * The tree of the files and the file that is open, side by side, the tree in a box of its own that scrolls; one over the other
  * where the sheet is narrow, and one file alone with no tree. A picture chosen in the tree gives its frame the focus, so the frame's keys
  * work at once: as it is drawn, and again as the press ends, since a row is chosen as it is pressed and takes the focus after that.
  */
-function Opened({ step, files, path, file }: { step: string; files: readonly StepArtifact[]; path: string; file: StepArtifact }) {
+function Opened({ at, files, file }: { at: ViewedAt; files: readonly FileFacts[]; file: FileFacts }) {
+  const { path } = at;
   const navigate = useNavigate();
   const [chosen, setChosen] = useState<string | null>(null);
   const place = useRef<HTMLDivElement>(null);
@@ -62,7 +81,7 @@ function Opened({ step, files, path, file }: { step: string; files: readonly Ste
   const show = (to: string) =>
     void navigate({
       to: '.',
-      search: (prev: Record<string, unknown>) => viewOpened(prev, { step, path: to }),
+      search: (prev: Record<string, unknown>) => viewOpened(prev, { ...at, path: to }),
       replace: true,
       resetScroll: false,
     });
@@ -84,7 +103,7 @@ function Opened({ step, files, path, file }: { step: string; files: readonly Ste
         className="min-w-0 @3xl/viewer:sticky @3xl/viewer:top-0 @3xl/viewer:max-h-[calc(100dvh-7rem)] @3xl/viewer:self-start @3xl/viewer:overflow-y-auto"
       >
         <FileTree
-          label={`Files of ${step}`}
+          label={at.of === 'gate' ? 'Changed files' : `Files of ${at.step}`}
           rows={runFileRows(files)}
           selected={path}
           onOpen={(to) => {
@@ -100,8 +119,8 @@ function Opened({ step, files, path, file }: { step: string; files: readonly Ste
   );
 }
 
-/** The step's pictures and pairs in the frame at the sheet's width, the one of the id `shown` in it, which the address follows. */
-function Framed({ files, shown, onShow }: { files: readonly StepArtifact[]; shown: string; onShow: (path: string) => void }) {
+/** The pictures and pairs in the frame at the sheet's width, the one of the id `shown` in it, which the address follows. */
+function Framed({ files, shown, onShow }: { files: readonly FileFacts[]; shown: string; onShow: (path: string) => void }) {
   const pictures = filesShown(files, 'viewer').framed.filter((one) => one.kind !== 'text');
   return (
     <FilesFrame
@@ -118,20 +137,21 @@ function Framed({ files, shown, onShow }: { files: readonly StepArtifact[]; show
 }
 
 /** A file that is no picture in the reader: its text once it is read, a download, or why there is nothing to show, in words. */
-function InReader({ file }: { file: StepArtifact }) {
+function InReader({ file }: { file: FileFacts }) {
   const key = fileKey(file);
   const name = key.slice(key.lastIndexOf('/') + 1);
   const served = 'url' in file ? file : null;
+  const size = served?.size === undefined ? null : bytesWord(served.size);
   const header = {
     glyph: <Glyph name={treeWordOf(name, null).glyph} size={16} />,
     name,
     kind: 'file',
-    about: [...(key === name ? [] : [key]), ...(served ? [bytesWord(served.size)] : [])],
+    about: [...(key === name ? [] : [key]), ...(size === null ? [] : [size])],
     note: file.says ?? undefined,
   };
   const opens = runFileOpens(factsOfFile(file));
   if (served && (opens === 'markdown' || opens === 'source')) return <Text file={served} markdown={opens === 'markdown'} header={header} />;
-  if (served) return <FileView {...header} content={{ form: 'other', href: served.url, size: bytesWord(served.size), mediaType: null }} />;
+  if (served) return <FileView {...header} content={{ form: 'other', href: served.url, size, mediaType: null }} />;
   return (
     <FileView
       {...header}
@@ -154,8 +174,8 @@ const unread = (why: string, failed = false) =>
 /** What the reader's header says of a file. */
 type Header = Omit<Parameters<typeof FileView>[0], 'content'>;
 
-/** A text of the step in the reader, once it is read: markdown at a reading width, or its source, highlighted by its extension. */
-function Text({ file, markdown, header }: { file: ServedFile; markdown: boolean; header: Header }) {
+/** A text in the reader, once it is read: markdown at a reading width, or its source, highlighted by its extension. */
+function Text({ file, markdown, header }: { file: Extract<FileFacts, { url: string }>; markdown: boolean; header: Header }) {
   const read = useFileRead({ kind: 'text', id: fileKey(file), name: header.name, says: null, src: file.url });
   if (read === null || read.state === 'out') return <FileReading name={header.name} />;
   if (read.state === 'failed') return <FileView {...header} content={unread(read.trouble, true)} />;

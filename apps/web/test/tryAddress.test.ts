@@ -1,7 +1,8 @@
 /**
  * The addresses a step's part keeps (src/lib/tryAddress.ts, src/lib/viewAddress.ts): the try each step shows, `?try=<step>:<n>,…`, read
  * back as it was written, a malformed entry dropped and one step's choice changed with the others kept; and the file the viewer's sheet
- * shows, `?view=<step>/<path>`, opened by a push and closed with every other key kept.
+ * shows, `?view=<step>/<path>` or, for one its gate asks about, `?view=.gate/<step>/<path>`, opened by a push and closed with every other
+ * key kept. How an address is read is proved by `contracts/view-address.contract.ts`.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -39,14 +40,15 @@ test('tryShown: the choice the step has, else its current, else its last', () =>
   assert.equal(tryShown([], null, 2), null);
 });
 
-test('?view= names a step and a path, split at the first `/`; opening and closing keep every other key', () => {
-  assert.deepEqual(viewOf('review/shots/a.png'), { step: 'review', path: 'shots/a.png' });
-  assert.equal(viewValue({ step: 'review', path: 'shots/a.png' }), 'review/shots/a.png');
-  for (const bad of ['review', 'review/', '/a.png', 3, undefined]) assert.equal(viewOf(bad), undefined, String(bad));
+test("?view= is read back as it was written, a step's file and a gate's; opening and closing keep every other key", () => {
+  for (const of of ['step', 'gate'] as const) {
+    const view = { of, step: 'review', path: 'shots/a.png' };
+    assert.deepEqual(viewOf(viewValue(view)), view);
+  }
   assert.deepEqual(viewSearch({ view: 'review/a.md', bar: 'run:r-1' }), { view: 'review/a.md' });
-  assert.deepEqual(viewSearch({ view: 'review' }), {});
+  for (const bad of ['review', 3, undefined]) assert.deepEqual(viewSearch({ view: bad }), {}, String(bad));
   const search = { bar: 'run:r-1', try: 'review:2' };
-  const opened = viewOpened(search, { step: 'review', path: 'a.md' });
+  const opened = viewOpened(search, { of: 'step', step: 'review', path: 'a.md' });
   assert.deepEqual(opened, { bar: 'run:r-1', try: 'review:2', view: 'review/a.md' });
   assert.deepEqual(viewClosed(opened), search);
 });

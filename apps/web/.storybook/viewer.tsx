@@ -1,16 +1,27 @@
-/** What the stories of the viewer's sheet share: a run whose first step's files are of every kind, its page, and the sheet over it. */
+/**
+ * What the stories of the viewer's sheet share: a run whose first step's files are of every kind, its page, and the sheet over it; and the
+ * same run with that step at a gate that asks a yes for files, its gate, and the sheet over that.
+ */
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Run } from 'objects';
 import { useState } from 'react';
 import { screen } from 'storybook/test';
 import { Artifacts } from '@/components/run/Artifacts';
+import { WaitAction } from '@/components/run/ApproveModal';
 import { ViewerSheet } from '@/components/view/ViewerSheet';
+import { agentsQuery } from '@/lib/api/agents';
+import { stepFileQuery } from '@/lib/api/steps';
+import { whoamiQuery } from '@/lib/api/tokens';
 import { runLinesQuery, runObjectQuery, runTimelineQuery, stepToldQuery, stepTriesQuery } from '@/lib/api/run';
 import { barValue } from '@/lib/bar';
 import { stepsStamp, stepStamp } from '@/lib/lifecyclePath';
+import { OWED, OWED_TEXT, owed, owedAt } from './fixtures/gate';
 import { EVERY_KIND, HANDED_TEXTS, IN_FOLDERS } from './fixtures/handed';
 import { seeded } from './fixtures/proposals';
 import { linesOf, NO_TIME, onTheFloor } from './fixtures/runs';
+import { Placed } from './gate';
+import { signedIn } from './gateRole';
+import { scales } from './scales';
 
 const FLOOR_RUN = onTheFloor.items[0];
 
@@ -23,14 +34,20 @@ export const STEP = {
 /** The run, that step alone in it. */
 export const RUN: Run = { ...FLOOR_RUN, status: { ...FLOOR_RUN.status, steps: [STEP] } };
 
-/** Every read of the run, by its key, and the data it holds; its files' texts apart. */
-export const RUN_READS = [
-  [runObjectQuery(RUN.metadata.name).queryKey, RUN],
-  [runLinesQuery(RUN.metadata.name).queryKey, linesOf(RUN.metadata.name)],
-  [runTimelineQuery(RUN.metadata.name, stepsStamp(RUN.status.steps)).queryKey, NO_TIME],
-  [stepTriesQuery(RUN.metadata.name, STEP.name, stepStamp(STEP)).queryKey, []],
-  [stepToldQuery(RUN.metadata.name, STEP.name, stepStamp(STEP)).queryKey, null],
-] as const;
+/** Every read of `run`, by its key, and the data it holds; its files' texts apart. */
+const readsOf = (run: Run) =>
+  [
+    [runObjectQuery(run.metadata.name).queryKey, run],
+    [runLinesQuery(run.metadata.name).queryKey, linesOf(run.metadata.name)],
+    [runTimelineQuery(run.metadata.name, stepsStamp(run.status.steps)).queryKey, NO_TIME],
+    ...run.status.steps.flatMap((step) => [
+      [stepTriesQuery(run.metadata.name, step.name, stepStamp(step)).queryKey, []] as const,
+      [stepToldQuery(run.metadata.name, step.name, stepStamp(step)).queryKey, null] as const,
+    ]),
+  ] as const;
+
+/** The reads of the run whose step's files are viewed. */
+export const RUN_READS = readsOf(RUN);
 
 /** The address of the run's page. */
 export const ON_RUN = `/?bar=${barValue({ kind: 'run', run: RUN.metadata.name })}`;
@@ -54,5 +71,76 @@ export function ViewerPage() {
   );
 }
 
-/** The sheet, once it is open. */
+/** The files the gate asks a yes for: two modified pictures, one removed, one added, and a text. */
+export const GATE_FILES = owed(OWED.home, OWED.runs, OWED.removed, OWED.added, OWED.text);
+
+/** The run and the step the gate's stories draw (`gateRun`), as the api serves them. */
+const GATED = { run: 'r-1', step: 'design' } as const;
+const GATED_RUN: Run = {
+  ...RUN,
+  metadata: { ...RUN.metadata, name: GATED.run },
+  status: {
+    ...RUN.status,
+    waitingOnYou: [GATED.step],
+    steps: [
+      {
+        ...STEP,
+        name: GATED.step,
+        phase: 'waiting',
+        reason: 'AwaitingApproval',
+        message: 'awaiting approval',
+        approve: 'approve design',
+        gate: { awaiting: true, approval: null, changes: [], files: GATE_FILES },
+      },
+    ],
+  },
+};
+
+/** The address of the gated run's page. */
+export const ON_GATE = `/?bar=${barValue({ kind: 'run', run: GATED.run })}`;
+
+/**
+ * The address of that page with the sheet open on a file of the gate.
+ * @param path The file's path, from the root of the repository.
+ */
+export const gateOn = (path: string) => `${ON_GATE}&view=.gate/${GATED.step}/${path}`;
+
+/** A client that holds every read of the gated run. */
+const gatedClient = () =>
+  seeded([
+    ...readsOf(GATED_RUN),
+    [stepFileQuery(owedAt(OWED.text.path)).queryKey, OWED_TEXT],
+    [whoamiQuery.queryKey, signedIn('owner')],
+    [agentsQuery.queryKey, []],
+    ...scales,
+  ]);
+
+/** The gate of files on its run's page, and the sheet over it, which reads the run for itself. */
+export function GatePage() {
+  const [client] = useState(gatedClient);
+  return (
+    <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
+      <Placed files={GATE_FILES} place="page" width={720} />
+      <QueryClientProvider client={client}>
+        <ViewerSheet />
+      </QueryClientProvider>
+    </div>
+  );
+}
+
+/** A waiting card's Approve, whose window holds that gate, on a page whose side sheet has the same run open. */
+export function GateWindow() {
+  const [client] = useState(gatedClient);
+  return (
+    <QueryClientProvider client={client}>
+      <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
+        <WaitAction run={{ id: GATED.run }} action={{ verb: 'approve', step: GATED.step }} />
+      </div>
+      <ViewerSheet />
+    </QueryClientProvider>
+  );
+}
+
+/** The sheet, once it is open: a step's by its name, a gate's as its files. */
 export const sheetOpen = () => screen.findByRole('dialog', { name: STEP.name });
+export const gateSheetOpen = () => screen.findByRole('dialog', { name: 'Changed files' });

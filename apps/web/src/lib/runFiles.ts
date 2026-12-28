@@ -1,11 +1,11 @@
 /**
- * The files of a run's step as the viewer's sheet lists and opens them: how each opens (`runFileOpens`, proved by
- * `contracts/run-file.contract.ts`), its row in the tree beside it (`runFileRows`) and a size in words (`bytesWord`). Pure.
+ * The files of a run's step, or those its gate asks about, as the viewer's sheet lists and opens them: how each opens (`runFileOpens`,
+ * proved by `contracts/run-file.contract.ts`), its row in the tree beside it (`runFileRows`) and a size in words (`bytesWord`). Pure.
  */
 import type { FileTreeRow } from '@/components/look';
 import type { RunFileFacts, RunFileOpensOf } from '../../contracts/run-file.contract.ts';
-import type { StepArtifact } from './api/tries.ts';
 import { extensionOf, READ_MOST, treeWordOf } from './fileForms.ts';
+import type { FileFacts } from './filesShown.ts';
 import { fileKey } from './stepPart.ts';
 
 /**
@@ -25,12 +25,18 @@ export const bytesWord = (bytes: number) =>
 const lastOf = (key: string) => key.slice(key.lastIndexOf('/') + 1);
 
 /**
- * What the choice of how a step's file opens reads of it.
+ * What the choice of how a file opens reads of it. One listed with no size counts as 0, so a text of a gate is read here, as the gate's own
+ * frame reads it.
  * @param file The file, as the api lists it.
  */
-export const factsOfFile = (file: StepArtifact) => {
+export const factsOfFile = (file: FileFacts) => {
   if ('url' in file)
-    return { stands: 'served', kind: file.kind, extension: extensionOf(lastOf(fileKey(file))), size: file.size } satisfies RunFileFacts;
+    return {
+      stands: 'served',
+      kind: file.kind,
+      extension: extensionOf(lastOf(fileKey(file))),
+      size: file.size ?? 0,
+    } satisfies RunFileFacts;
   return { stands: 'pruned' in file ? 'pruned' : 'unserved' } satisfies RunFileFacts;
 };
 
@@ -47,14 +53,14 @@ export const runFileOpens: RunFileOpensOf = (file) => {
   return file.extension === 'md' || file.extension === 'markdown' ? 'markdown' : 'source';
 };
 
-/** What a file's row says after its name: its size, or why it opens nothing. */
-const wordOfFile = (file: StepArtifact) => {
-  if ('url' in file) return bytesWord(file.size);
+/** What a file's row says after its name: its size, what is said of one listed with none, or why it opens nothing. */
+const wordOfFile = (file: FileFacts) => {
+  if ('url' in file) return file.size === undefined ? (file.says ?? null) : bytesWord(file.size);
   return 'pruned' in file ? 'pruned' : 'not served';
 };
 
 /** A file's row in the tree. */
-const fileRow = (file: StepArtifact, name: string, depth: number) => {
+const fileRow = (file: FileFacts, name: string, depth: number) => {
   const picture = 'url' in file && file.kind === 'image';
   return {
     id: fileKey(file),
@@ -67,7 +73,7 @@ const fileRow = (file: StepArtifact, name: string, depth: number) => {
 };
 
 /** A file and what is left of its path below the folder it is looked at in. */
-type Placed = { readonly parts: readonly string[]; readonly file: StepArtifact };
+type Placed = { readonly parts: readonly string[]; readonly file: FileFacts };
 
 /** The rows of the files `placed` in the folder `at`, each folder where its first file came. */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
@@ -86,12 +92,12 @@ const rowsIn = (at: string, placed: readonly Placed[], depth: number): FileTreeR
 };
 
 /**
- * The files of a step as the rows of a tree: each under the folders its path names, each folder once, where its first file came, with how
- * many files are under it at every depth; each file with its size. A folder's id is `<path>/`, which no file's is. A file outside every
- * folder of its step is one row at the top, by its path.
- * @param files The step's files, in the order the tree lists them.
+ * The files as the rows of a tree: each under the folders its path names, each folder once, where its first file came, with how many files
+ * are under it at every depth; each file with its size, or what is said of one listed with none. A folder's id is `<path>/`, which no
+ * file's is. A file outside every folder of its step is one row at the top, by its path.
+ * @param files The files, in the order the tree lists them.
  */
-export const runFileRows = (files: readonly StepArtifact[]) =>
+export const runFileRows = (files: readonly FileFacts[]) =>
   rowsIn(
     '',
     files.map((file) => ({

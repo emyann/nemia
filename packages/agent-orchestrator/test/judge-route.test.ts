@@ -89,12 +89,13 @@ describe('a judge is filed as a step, and its signed route routes the nodes afte
   });
 });
 
+/** The judge gated, and `report` after plan and the card for backend: a join that would start were the card skipped too soon. */
+const GATED: StepSpec[] = [
+  ...JUDGED.map((s) => (s.name === 'triage' ? { ...s, gate: true as const } : s)),
+  step('report', ['plan', 'to-backend']),
+];
+
 describe('a judge with a gate waits at it on the route it signed', () => {
-  /** The judge gated, and `report` after plan and the card for backend: a join that would start were the card skipped too soon. */
-  const GATED: StepSpec[] = [
-    ...JUDGED.map((s) => (s.name === 'triage' ? { ...s, gate: true as const } : s)),
-    step('report', ['plan', 'to-backend']),
-  ];
   const filed = { plan: 'succeeded', triage: 'succeeded' } as const;
   const approvals = [{ step: 'triage', try: 1, at: '2026-01-01T00:00:00Z' }];
 

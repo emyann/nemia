@@ -142,8 +142,8 @@ const behindRoleGate = (step: StepSpec, steps: readonly StepSpec[], run: Run, wo
 /**
  * The route a condition's answer (`answeredRoute`) sends the run down on this pass: what starts the nodes on it and skips those off it.
  * Undefined where the condition has answered none, and while a gate that names a role holds it, its own or one before it: until a holder
- * approves, its answer starts nothing and skips nothing, since a join behind a branch skipped would start past the gate. A judge at its gate
- * is held the same way, whatever its gate names.
+ * approves, its answer starts nothing and skips nothing, since a join behind a branch skipped would start past the gate. A judge at its
+ * gate is held the same way, whether or not the gate names a role.
  * @param condition The condition read: its routes and its eval.
  * @param run The run whose record holds a route kept for the try, and the approvals given.
  * @param closeoutOf How each step signed off, or undefined where it has not.

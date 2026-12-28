@@ -1,6 +1,6 @@
 /**
  * An attached file's text for the file reader: the bytes of a File a card carries, read through the objects' client and judged text
- * (`textOfBytes`, `lib/fileForms.ts`).
+ * (`textOfBytes`, `ui/facts/fileForms`).
  */
 import { queryOptions } from '@tanstack/react-query';
 import { namespaceOf } from './api/namespace.ts';

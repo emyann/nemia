@@ -2,7 +2,7 @@
  * A run's actions open by the keyboard where the run is listed, by the browser's own keys: in the stories of `RunActions`, opened alone in
  * Storybook's static build (`stories/built.ts`), Chromium makes a `contextmenu` of Shift+F10 on a focused row and of the Menu key on a
  * card's focused title, which the kit's `ContextMenu` opens on. A play function's keys are a script's, which the browser makes nothing of
- * (`menuKey`, `.storybook/play.ts`), so this is read here. `npm run e2e -- --look` runs this; it needs Chromium.
+ * (`menuKey`, `ui/stories/play`), so this is read here. `npm run e2e -- --look` runs this; it needs Chromium.
  */
 import { afterAll, beforeAll, test } from 'vitest';
 import assert from 'node:assert/strict';

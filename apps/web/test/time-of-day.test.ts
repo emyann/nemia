@@ -1,8 +1,8 @@
 /**
- * A time of day in words has one writer, `timeOfDay` (src/lib/timeOfDay.ts), on a 12-hour clock, and the board's source holds no
+ * A time of day in words has one writer, `timeOfDay` (`ui/facts/timeOfDay`), on a 12-hour clock, and the board's source holds no
  * second one: no option that writes an hour (`hourCycle`, `hour12`, `hour:`, `timeStyle:`) outside the writer's file, and nothing
  * written as the browser's locale does (`toLocaleString(`, `toLocaleTimeString(`, `toLocaleDateString(`, whatever their arguments):
- * a whole instant is `instantWords`'s (src/lib/instant.ts). Every moment and date is written by date-fns, so no file of `src` builds
+ * a whole instant is `instantWords`'s (`ui/facts/instant`). Every moment and date is written by date-fns, so no file of `src` builds
  * a formatter of its own (`Intl.DateTimeFormat`, with `new` or without), the writer's file included: no exemption. date-fns is the
  * one way left to write a moment, so the library itself is imported only in the four files that write one (`WRITERS`): that is what
  * holds the one-writer rule, which `OPTIONS` and `LOCALE` held between them while Intl was the only way. The calls that

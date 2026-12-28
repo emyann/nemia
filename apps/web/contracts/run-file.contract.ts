@@ -27,7 +27,7 @@ export type RunFileFacts =
   | { readonly stands: 'pruned' }
   | { readonly stands: 'unserved' };
 
-/** The most bytes of a text the board reads to show it, 1 MiB, as for a card's file (`READ_MOST`, src/lib/fileForms.ts). */
+/** The most bytes of a text the board reads to show it, 1 MiB, as for a card's file (`READ_MOST`, ui/facts/fileForms). */
 const READ_MOST = 1024 * 1024;
 
 /** Whether the file is a text the api serves, small enough to be read. */

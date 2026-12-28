@@ -1,6 +1,6 @@
 /**
  * What the file reader is handed of a file: a row for each key the file sets, typed (`lib/fileKeys.ts`), and its lines
- * (`lib/fileLines.ts`).
+ * (`ui/facts/fileLines`).
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

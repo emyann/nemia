@@ -1,5 +1,5 @@
 /**
- * A whole instant has one writer (src/lib/instant.ts): the page's words to the minute, the time alone on the day of now, its date
+ * A whole instant has one writer (`ui/facts/instant`): the page's words to the minute, the time alone on the day of now, its date
  * before it on another, its year and a comma in another year; the whole instant to the second on hover; and a log's time to the
  * second from the writer of an hour. Each form is an exact string here, and a schedule's far fire is the same words.
  */

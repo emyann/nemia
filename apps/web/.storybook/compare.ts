@@ -40,7 +40,7 @@ const NOW = new Date('2026-11-12T12:00:00.000Z');
 
 vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 
-/** A read still out draws its skeleton at once, never faded in after `--reading-after` (`look/reading.css`), which a picture would race. */
+/** A read still out draws its skeleton at once, never faded in after `--reading-after` (`reading.css` of `ui`), which a picture races. */
 const AT_ONCE = document.createElement('style');
 AT_ONCE.textContent = '.reading-late { animation: none !important; }';
 document.head.append(AT_ONCE);

@@ -1,7 +1,7 @@
 /**
- * The words the board says of what a step asks around its gate (src/lib/askStands.ts), a row a case: who waits, where that work is, and
+ * The words the board says of what a step asks around its gate (`ui/facts/askStands`), a row a case: who waits, where that work is, and
  * what there is to do, at the gate, after the approval and in a closeout's view. How an ask stands is proved
- * (contracts/ask-stands.contract.ts), and the words of the press are here beside them (src/lib/gatePress.ts).
+ * (packages/ui/contracts/ask-stands.contract.ts), and the words of the press are here beside them (src/lib/gatePress.ts).
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

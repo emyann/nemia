@@ -1,6 +1,6 @@
 /**
  * The board's source names no colour of Tailwind's palette and writes no raw colour (a hex, `rgb()`, `oklch()` and their kin) outside a
- * comment: a ground, an outline or an ink reads a role of the theme, and a hue one of the look's four meanings (`src/lib/meaning.ts`,
+ * comment: a ground, an outline or an ink reads a role of the theme, and a hue one of the look's four meanings (`ui/facts/meaning`,
  * `packages/ui/styles/meanings.css`), so one class serves both schemes. The stylesheets the package `ui` writes by hand are read with the
  * board's own; the few raw colours no role gives are `KEPT`, each in its file alone, with its reason.
  */
@@ -279,7 +279,7 @@ test("the board's source names no palette colour: a role of the theme, or a mean
   assert.deepEqual(
     paletteIn(WEB),
     [],
-    'give each a role of the theme (bg-surface-container-low, border-outline, text-on-surface-variant) or a form of src/lib/meaning.ts, whose roles packages/ui/styles/meanings.css writes',
+    'give each a role of the theme (bg-surface-container-low, border-outline, text-on-surface-variant) or a form of packages/ui/src/facts/meaning.ts, whose roles packages/ui/styles/meanings.css writes',
   );
 });
 
@@ -391,7 +391,7 @@ test("the board's source writes no raw colour: a role of the theme, or a colour 
   assert.deepEqual(
     rawIn(WEB),
     [],
-    "give each a role of the theme (bg-surface-container-low, border-outline), a meaning's form of src/lib/meaning.ts, or paint for an SVG",
+    "give each a role of the theme (bg-surface-container-low, border-outline), a meaning's form of packages/ui/src/facts/meaning.ts, or paint for an SVG",
   );
 });
 

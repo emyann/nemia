@@ -14,12 +14,15 @@ import {
   FeedCursor,
   FeedLine,
   feedModel,
+  ProposalLine,
   RunLine,
   StoreLine,
   Subscription,
   SubscriptionName,
 } from './feed.model.ts';
 import { DAEMON_STARTED, lineAsRead, startedLine, STORE, upgraded } from './feed.ts';
+import { proposalLine } from '../proposal/news.ts';
+import { aProposal } from '../../test/proposal-walks.ts';
 import { DEFAULT_DIGEST_EVERY, DEFAULT_SELECTORS } from '../subscription/subscription.ts';
 
 const AT = '2026-09-16T10:00:00.000Z';
@@ -97,6 +100,7 @@ describe('each kind of line decodes as the feed’s writers write it, and as a l
     "a daemon's": [DaemonLine, startedLine(5151, { kind: 'none' }, AT, 0)],
     "the store's": [StoreLine, upgraded({ at: AT, store: STORE, word: 'store paused', note: `since ${AT}` })],
     "a factory's": [FactoryLine, upgraded({ at: AT, factory: 'acme', word: 'conflicts pending', labels: { factory: 'acme' } })],
+    "a proposal's": [ProposalLine, proposalLine(aProposal('set-1'), 'file', AT)],
   };
   for (const [row, [schema, line]] of Object.entries(rows))
     test(row, () => {
@@ -122,7 +126,7 @@ describe('each kind of line decodes as the feed’s writers write it, and as a l
     assert.equal(Schema.is(DaemonLine)({ at: AT, daemon: 1, word: `not ${DAEMON_STARTED}` }), false));
   test('the model', () => {
     assert.deepEqual(feedModel.ids, { SubscriptionName: 'Subscription' });
-    assert.deepEqual(feedModel.entities, [Subscription, Delivery, RunLine, DaemonLine, StoreLine, FactoryLine]);
+    assert.deepEqual(feedModel.entities, [Subscription, Delivery, RunLine, DaemonLine, StoreLine, FactoryLine, ProposalLine]);
   });
 });
 

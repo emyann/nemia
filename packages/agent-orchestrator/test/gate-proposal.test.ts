@@ -19,6 +19,9 @@ import { advanceRun, approveRun, runWith, startRun, tickRun } from '../src/runne
 import { withProposalsPass } from '../src/apply/pass.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
+import type { Proposal } from 'objects';
+import type { ProposalCaller } from '../src/caller/index.ts';
+import { eventList } from '../src/event-object/event.verb.ts';
 import { ProposalDoor } from '../src/proposal/proposal.store.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { runObject } from '../src/object/run.verb.ts';
@@ -82,13 +85,19 @@ const approve = (
   id: string,
   accepted: { node: string; name: string }[] = [],
   declined: { node: string; name: string }[] = [],
-  actor?: never,
-) => stage.runWith(stage.board().e, approveRun(id, 'plan', undefined, [], actor, { accepted, declined }));
+  caller?: ProposalCaller,
+) => stage.runWith(stage.board().e, approveRun(id, 'plan', undefined, [], caller, { accepted, declined }));
 const proposalOf = (factoryName: string, name: string) =>
   stage.runWith(
     stage.board().e,
     Effect.flatMap(ProposalDoor, (d) => d.proposals.read(factoryName, name)),
   );
+
+/** The reasons of the feed's lines about `proposal`, in order. */
+const saidOf = async (proposal: Proposal | undefined) =>
+  (await stage.runWith(stage.board().e, eventList({ namespace: proposal?.metadata.namespace }))).items
+    .filter((event) => event.involved.name === proposal?.metadata.name)
+    .map((event) => event.reason);
 
 /** The Agent `implementer` of `factoryName` as it is now, and an item of a gated plan that updates it by `over` of its spec. */
 const agentItem = async (factoryName: string, name: string, over: (spec: { keys: Record<string, unknown> }) => object) => {
@@ -145,6 +154,25 @@ describe('a yes at a gate applies a definition change through the proposal machi
       sent(id).map((p) => p.act),
       ['approved'],
     );
+    assert.deepEqual(await saidOf(proposal), ['Approved', 'Applied'], 'the yes at the gate is the one answer asked of a person');
+  });
+  s.test('a yes from one whose roles do not grant the change files it waiting, and the feed says it waits for approval', async () => {
+    const file = factory('ungranted');
+    const id = await planned('ungranted', [
+      await agentItem('ungranted', 'wording', (spec) => ({ ...spec, instructions: 'Design it well.\n' })),
+    ]);
+    await approve(id, [], [], { kind: 'user', name: 'guest', token: null });
+    await pass(id);
+    await applying();
+    const proposal = await proposalOf('ungranted', `${id}-act-wording`);
+    assert.equal(proposal?.status.phase, 'waiting');
+    assert.equal(proposal.status.approvedBy, undefined);
+    assert.deepEqual(
+      sent(id).map((p) => p.act),
+      ['waiting'],
+    );
+    assert.deepEqual(await saidOf(proposal), ['AwaitingApproval']);
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /Design it well/);
   });
   s.test('the gate serves each definition the item changes with its fields diffed, before anyone answers', async () => {
     factory('shown');

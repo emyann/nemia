@@ -99,7 +99,7 @@ sequenceDiagram
    why, and re-reads the conversation every few seconds (`STEP_BEAT_MS`) from where it left off. Each time, it checks whether live
    streaming is possible again. It never gives up on a step: it ends when the step's task settles, or when nobody is watching.
 
-The board follows the whole store the same way. The feed, the stream of everything the daemon writes, is relayed as server-sent
+The board follows the whole store the same way. The feed, the log of everything that happened, is relayed as server-sent
 events on `/api/feed/stream` (`apps/api/src/gauges/feed.ts`, read by `apps/web/src/lib/useFeed.ts`).
 
 ## Sources

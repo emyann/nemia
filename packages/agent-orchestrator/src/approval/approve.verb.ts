@@ -7,7 +7,7 @@
  * place; a refusal by who calls is `Forbidden`.
  */
 import { Effect } from 'effect';
-import { PROPOSAL_OFFERS, PROPOSAL_PHASES, type Proposal, type ProposalStatus } from 'objects';
+import { PROPOSAL_OFFERS, PROPOSAL_PHASES, type Proposal } from 'objects';
 import { Invalid } from '../refusal/refusal.ts';
 import { phaseTakes, proposalPhaseSelector } from '../proposal/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -95,23 +95,17 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
 ) {
   const proposal = yield* proposalAt(factory, name);
   const approvedBy = yield* approvalJudged(caller, proposal, PROPOSAL_OFFERS[proposal.status.phase].approve, place);
-  return yield* approvedApplied(proposal, approvedBy, place);
+  return yield* appliedWhereDue(yield* proposalApproved(proposal, approvedBy), place);
 });
 
 /**
- * The proposal `proposal`, as the store holds it, written `approved` with `approvedBy`, then applied where it is due: what it is after.
- * @param proposal The proposal in the store, in a phase that takes an approval.
- * @param approvedBy Who approved it and by what authority (`approvalJudged`).
+ * The approved proposal `proposal`, as the store holds it, applied where it is due: what it is after.
+ * @param proposal The proposal in the store, approved.
  * @param place Where the definitions are written.
  */
-export const approvedApplied = Effect.fn('approvedApplied')(function* (
-  proposal: Proposal,
-  approvedBy: NonNullable<ProposalStatus['approvedBy']>,
-  place: ProposalPlace,
-) {
+export const appliedWhereDue = Effect.fn('appliedWhereDue')(function* (proposal: Proposal, place: ProposalPlace) {
   const factory = proposal.metadata.namespace ?? '';
   const name = proposal.metadata.name;
-  yield* proposalApproved(proposal, approvedBy);
   return (yield* applyProgram(factory, name, place, recordedRunState)) ?? (yield* proposalAt(factory, name));
 });
 

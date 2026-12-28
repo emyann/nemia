@@ -270,9 +270,12 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * It is one more for `daemon/index.ts`, the daemon's face, now that the folder holds a second pure file: it re-exports `daemon.ts`, which
  * the run entry loaded already, and nothing of the daemon's log.
+ *
+ * It is one more for `feed/said.ts`, a feed line in a person's words, which the feed's face re-exports: pure, importing only the feed's own
+ * `asked.ts` and `feed.ts`, which the run entry loaded already.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 374, effect: 15 },
+  'agent-orchestrator/run': { all: 375, effect: 15 },
   'agent-orchestrator/workflow': { all: 298, effect: 15 },
 };
 

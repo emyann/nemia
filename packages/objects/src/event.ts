@@ -6,8 +6,8 @@
  *
  * Where it departs from Kubernetes' `core/v1` Event, on purpose:
  *
- * - `involved` {kind, name} for its involvedObject, the feed's own spelling: what it is about is a run, a step, a daemon or the store,
- *   never an object of another apiVersion.
+ * - `involved` {kind, name} for its involvedObject, the feed's own spelling: what it is about is a run, a step, a daemon, the store,
+ *   a factory or a proposal, never an object of another apiVersion.
  * - `source` is a word (`EVENT_SOURCES`), not an EventSource {component, host}.
  * - `reason` is closed (`EVENT_REASONS`): a line whose reason this `nemia` does not know is served as `Unknown`.
  * - No count, firstTimestamp, lastTimestamp or series: each line is one occurrence, and folding repeats is the reader's.
@@ -29,12 +29,16 @@ import { Blocker } from './remedy.ts';
 import { Actor } from './token.ts';
 import { ANSWER_VIA, EVENT_REASONS, EVENT_SOURCES, EVENT_TYPES, EVENT_WAITS, INVOLVED_KINDS, RESOURCE_VERBS, WAIT_ON } from './words.ts';
 
-/** What an Event is about: its kind, and its name — a run's id, `<run>/<step>`, a daemon's pid, or `store`. */
+/**
+ * What an Event is about: its kind, and its name — a run's id, `<run>/<step>`, a daemon's pid, `store`, a factory's or a proposal's name.
+ */
 export const EventInvolved = Schema.Struct({
   kind: Schema.Literals(INVOLVED_KINDS).annotate({
-    description: 'What kind of thing the line is about: Run, Step, Daemon, Store or Factory.',
+    description: 'What kind of thing the line is about: Run, Step, Daemon, Store, Factory or Proposal.',
   }),
-  name: Schema.String.annotate({ description: "Its name: a run's id, `<run>/<step>`, a daemon's pid, or store." }),
+  name: Schema.String.annotate({
+    description: "Its name: a run's id, `<run>/<step>`, a daemon's pid, store, or a factory's or a proposal's name.",
+  }),
 });
 export type EventInvolved = typeof EventInvolved.Type;
 
@@ -100,7 +104,7 @@ export const Event = Schema.Struct({
   metadata: ObjectMeta,
   involved: EventInvolved.annotate({
     description:
-      "What the line is about: its kind (Run, Step, Daemon, Store, Factory) and name, a run's id, `<run>/<step>`, a daemon's pid, or store.",
+      "What the line is about: its kind (Run, Step, Daemon, Store, Factory, Proposal) and name, a run's id, `<run>/<step>`, a daemon's pid, store, or a factory's or a proposal's name.",
   }),
   reason: Schema.Literals(EVENT_REASONS).annotate({
     description: 'What happened, as a code a machine selects on; Unknown for a reason this version does not know.',

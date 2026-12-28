@@ -14,6 +14,8 @@ import { feedDoorMemory } from '../feed/memory.store.ts';
 import { memoryKeyspace } from '../keyspace/keyspace.store.ts';
 import { feedCursorText } from '../feed/index.ts';
 import { upgraded, type FeedLine } from '../feed/feed.ts';
+import { proposalLine } from '../proposal/news.ts';
+import { aProposal } from '../../test/proposal-walks.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { eventOf } from './event.ts';
 import { eventList, eventObject } from './event.verb.ts';
@@ -165,6 +167,14 @@ test("a factory's conflicts line is served as an Event about the factory, in its
     assert.equal(event.reason, 'ConflictsPending');
     assert.equal(event.type, 'Normal');
   }
+});
+
+test("a proposal's line is served as an Event about the proposal, in its factory's namespace, which its list holds", () => {
+  const line = proposalLine(aProposal('set-1', 'mill'), 'file', AT);
+  assert.ok(line);
+  const [event] = value(over([line], eventList({ namespace: 'mill' }))).items;
+  assert.deepEqual(event?.involved, { kind: 'Proposal', name: 'set-1' });
+  assert.deepEqual([event?.metadata.namespace, event?.reason, event?.waits], ['mill', 'AwaitingApproval', 'person']);
 });
 
 test('a page of 2 reads on by continue in feed order, the last counting nothing left', () => {

@@ -1,8 +1,8 @@
 /**
  * The feed model: a line of the feed, its cursor, and a subscription to it, as Schemas at the context's door. A line is a run's, a
- * daemon's or the store's; a run's names its run, step and try by id, a subscription the runtime's task it tells, by id alone, and a
- * delivery where the deliverer is with one. A declaration in S1; in S6 the Subscription door (`subscription.store.ts`) checks each
- * write through `Subscription`, `Delivery` and `FeedLine`, pattern on create, nominal on read.
+ * daemon's, the store's, a factory's or a proposal's; a run's names its run, step and try by id, a subscription the runtime's task it
+ * tells, by id alone, and a delivery where the deliverer is with one. A declaration in S1; in S6 the Subscription door
+ * (`subscription.store.ts`) checks each write through `Subscription`, `Delivery` and `FeedLine`, pattern on create, nominal on read.
  */
 import { Schema } from 'effect';
 import { StoredActor } from '../caller/stored-actor.model.ts';
@@ -134,11 +134,22 @@ export const FactoryLine = Schema.Struct({
 }).annotate({ identifier: 'FactoryLine' });
 export type FactoryLine = typeof FactoryLine.Type;
 
+/** A proposal's line (`ProposalLine`): the move it says, its note, and on an answer's line who gave it (`actor`). */
+export const ProposalLine = Schema.Struct({
+  at: Schema.String,
+  proposal: Schema.String,
+  word: Schema.String,
+  note: Schema.optional(Schema.String),
+  ...signed,
+  actor: Schema.optional(StoredActor),
+}).annotate({ identifier: 'ProposalLine' });
+export type ProposalLine = typeof ProposalLine.Type;
+
 /**
- * One line of the feed (`FeedLine`): a run's, a daemon's, the store's or a factory's. No identifier of its own, so the printer draws its
- * members.
+ * One line of the feed (`FeedLine`): a run's, a daemon's, the store's, a factory's or a proposal's. No identifier of its own, so the
+ * printer draws its members.
  */
-export const FeedLine = Schema.Union([RunLine, DaemonLine, StoreLine, FactoryLine]);
+export const FeedLine = Schema.Union([RunLine, DaemonLine, StoreLine, FactoryLine, ProposalLine]);
 export type FeedLine = typeof FeedLine.Type;
 
 /** A moment as the deliverer stamps a digest's first line: the wall clock, and the boot's monotonic reading where it has one. */
@@ -166,6 +177,6 @@ export type Delivery = typeof Delivery.Type;
 
 /** The feed context's part of the orchestrator's diagram. */
 export const feedModel = {
-  entities: [Subscription, Delivery, RunLine, DaemonLine, StoreLine, FactoryLine],
+  entities: [Subscription, Delivery, RunLine, DaemonLine, StoreLine, FactoryLine, ProposalLine],
   ids: { SubscriptionName: 'Subscription' },
 } satisfies ErModel;

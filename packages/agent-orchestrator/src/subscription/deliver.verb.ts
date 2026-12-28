@@ -17,11 +17,11 @@
  * through the Subscription door (`SubscriptionDoor`), and a file of it that does not read is a warning said once for as long as the
  * deliverer runs.
  *
- * A scoped subscription carries only the lines of runs whose factory a binding naming its agent reaches (`scope.agent`), read as each
- * line comes: the run's factory once per run, frozen at its start, and the agent's bindings each time, so a binding made or taken away
- * counts at once. A line of a factory no binding reaches, or of a run that does not read, is passed: the cursor moves on, and nothing is
- * said or folded of it. Bindings that do not read fail the read instead (`BindingsUnread`), said once as a warning: the cursor is not
- * kept, and the feed is read again from it a beat later, so the line is said once they read.
+ * A scoped subscription carries only the lines of runs and proposals whose factory a binding naming its agent reaches (`scope.agent`), read
+ * as each line comes: the run's factory once per run, frozen at its start, a proposal's off its line, and the agent's bindings each time,
+ * so a binding made or taken away counts at once. A line of a factory no binding reaches, or of a run that does not read, is passed: the
+ * cursor moves on, and nothing is said or folded of it. Bindings that do not read fail the read instead (`BindingsUnread`), said once as a
+ * warning: the cursor is not kept, and the feed is read again from it a beat later, so the line is said once they read.
  *
  * A verb: it reaches the runtime through the client (`EngineService`), run by the subscription controller
  * (`controller/subscription.verb.ts`, which `up` starts) once it holds the store.
@@ -30,7 +30,7 @@ import type { StoreRoot } from '../config/root.store.ts';
 import { Data, Effect, FiberMap, Metric, Ref, Schedule, Semaphore, Stream, type Duration } from 'effect';
 import type { NonEmptyReadonlyArray } from 'effect/Array';
 import { instantNow } from '../daemon/daemon.store.ts';
-import { isRunLine, type FeedLine } from '../feed/index.ts';
+import { isProposalLine, isRunLine, type FeedLine } from '../feed/index.ts';
 import { followFeed, type Followed } from '../feed/feed.verb.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
 import { feedCursorRead, feedCursorText } from '../feed/index.ts';
@@ -121,7 +121,7 @@ type Delivering = {
 };
 
 /** A scoped subscription whose agent's bindings do not read: the read of the feed fails, and its lines are read again a beat later. */
-class BindingsUnread extends Data.TaggedError('BindingsUnread')<{ readonly run: string; readonly message: string }> {}
+class BindingsUnread extends Data.TaggedError('BindingsUnread')<{ readonly of: string; readonly message: string }> {}
 
 /** The factory the run `runId` was started in, frozen on its record: the default factory where it names none. Refused: no such run. */
 const runFactory = (runId: string) =>
@@ -160,30 +160,40 @@ export const saidOnce = () => {
 };
 
 /**
- * Whether the subscription carries a line of the run `run`: unscoped, always; scoped, where a binding naming the scope's agent reaches
- * the run's factory now. A run
- * that does not read is not carried; bindings that do not read fail (`BindingsUnread`), and a defect is not caught.
+ * The factory of the run `run`, read once for as long as the deliverer runs; undefined where the run does not read.
  */
-const carries = (d: Delivering, run: string) => {
-  const agent = d.sub.scope?.agent;
-  if (agent === undefined) return Effect.succeed(true);
-  return Effect.gen(function* () {
+const factoryOfRun = (d: Delivering, run: string) =>
+  Effect.gen(function* () {
     const factory = d.factories.get(run) ?? (yield* runFactory(run).pipe(Effect.catch(() => Effect.succeed(undefined))));
+    if (factory !== undefined) d.factories.set(run, factory);
+    return factory;
+  });
+
+/**
+ * Whether the subscription carries `line`: unscoped, always, and a daemon's, the store's and a factory's by every one; scoped, a run's and
+ * a proposal's where a binding naming the scope's agent reaches its factory now. One whose factory does not read is not carried; bindings
+ * that do not read fail (`BindingsUnread`), and a defect is not caught.
+ */
+const carries = (d: Delivering, line: FeedLine) => {
+  const agent = d.sub.scope?.agent;
+  if (agent === undefined || !(isRunLine(line) || isProposalLine(line))) return Effect.succeed(true);
+  return Effect.gen(function* () {
+    const factory = isRunLine(line) ? yield* factoryOfRun(d, line.run) : line.labels?.factory;
     if (factory === undefined) return false;
-    d.factories.set(run, factory);
-    const bound = yield* bindingsNaming(agent).pipe(Effect.mapError((err: Refusal) => new BindingsUnread({ run, message: err.message })));
+    const of = isRunLine(line) ? `the run ${line.run}` : `the proposal ${line.proposal}`;
+    const bound = yield* bindingsNaming(agent).pipe(Effect.mapError((err: Refusal) => new BindingsUnread({ of, message: err.message })));
     return bound.some((one) => one.factory === null || one.factory === factory);
   });
 };
 
 /**
- * One read of the feed, its lines ending at `cursor`, delivered: a run's line the subscription does not carry passed, a daemon's carried
- * by every one; where a carried line wakes, the message said, then the cursor kept; else the routine lines folded into the digest.
+ * One read of the feed, its lines ending at `cursor`, delivered: a line the subscription does not carry passed (`carries`); where a carried
+ * line wakes, the message said, then the cursor kept; else the routine lines folded into the digest.
  */
 const onLines = (d: Delivering, lines: readonly FeedLine[], cursor: number) =>
   Effect.gen(function* () {
     const at = yield* Ref.get(d.state);
-    const carried = yield* Effect.filter(lines, (line) => (isRunLine(line) ? carries(d, line.run) : Effect.succeed(true)));
+    const carried = yield* Effect.filter(lines, (line) => carries(d, line));
     const read = readDelivered(at, carried, d.selectors, cursor, instantNow());
     if (read.message !== undefined) {
       yield* told(d.name, d.sub, read.message, d.o);
@@ -256,7 +266,7 @@ const reading = (d: Delivering) =>
     ),
     Effect.catchTag('BindingsUnread', (unread) =>
       d
-        .say(`the subscription ${d.name} waits for its agent's bindings to read, to judge a line of ${unread.run}: ${unread.message}`)
+        .say(`the subscription ${d.name} waits for its agent's bindings to read, to judge a line of ${unread.of}: ${unread.message}`)
         .pipe(Effect.andThen(Effect.sleep(d.o.beat))),
     ),
     Effect.catch((refused) =>

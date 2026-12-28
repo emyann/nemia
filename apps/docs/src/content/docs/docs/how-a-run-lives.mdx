@@ -115,7 +115,8 @@ Each file has exactly one writer, so the two loops never conflict:
 - **The run's record** is written only by the tick.
 - **A task's journal** is written only by the runtime.
 - **A person's actions**, such as a cancel or an answer, go in their own files, read alongside the record.
-- **The feed**, the log of everything that happened, is written by the daemon and followed by the board and by [Nemia](/docs/nemia/).
+- **The feed**, the log of everything that happened, is written by the daemon, except for a proposal's lines, which are written together with
+  the proposal. The board and [Nemia](/docs/nemia/) follow it.
 
 ## Sources
 

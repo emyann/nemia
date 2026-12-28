@@ -2897,8 +2897,8 @@ The node files no task. When its parents have passed, the pass lays its record w
 first parent's workspace, and stands on its checks alone: `pending`, `checking`, `verified`, or `failed (check)` where a condition is
 written False. A False refuses it as any failed check does and the run waits on a person: `retries:` is refused at load, and
 `nemia retry --recheck` is a new try, whose conditions are written afresh, since a condition belongs to the try it was written for.
-It takes `kind:`, `after:`, `gate:` and `place:`; load refuses any other key, an instruction, an empty or repeated list, `check:`
-beside it, and the node inside a loop's span. A factory hires no agent into it.
+It takes `kind:`, `after:`, `place:` and `waitsFor:`; load refuses any other key, `gate:` and `check:` among them, an instruction, an
+empty or repeated list, and the node inside a loop's span. A factory hires no agent into it.
 
 A condition written again after its check's verdict was recorded is judged again by the tick (`conditionRejudged`, proved by
 `contracts/condition-rejudged.contract.ts`): a step refused by a False that now reads Unknown or True gets its next try, cause

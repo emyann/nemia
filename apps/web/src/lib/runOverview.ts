@@ -16,8 +16,10 @@ import type {
   TookOf,
 } from '../../contracts/run-overview.contract.ts';
 import { routeGiven } from './routing.ts';
+import type { RunView } from './api/judged.ts';
 import type { RunDetail, StepView } from './runView.ts';
 import { standsOf } from './runResult.ts';
+import { sentNothing } from './sentWords.ts';
 import { stepState } from './status.ts';
 
 const FOLD_AT_LEAST = 2;
@@ -26,22 +28,24 @@ const TOOK_NAMES_FROM_MS = 60_000;
 
 const metIn = (n: ResultNode) => n.met.length > 0;
 const madeIn = (n: ResultNode) => n.made !== null;
+const sentIn = (n: ResultNode) => n.sent === 'something';
 const routedIn = (n: ResultNode) => n.routed !== null;
 const idle = (n: RowNode) => !n.session && !n.waits && !n.sent && !n.answered;
 
 /**
- * Where the result line takes its words: the met conditions of the last wait that has any, else the nodes that sent with the last that
- * made, else the last that made with the last route, else nothing.
+ * Where the result line takes its words: the met conditions of the last wait that has any; else, where the last node to send something or
+ * make a thing sent, the nodes that sent something with the last that made; where it only made, that node with the last route; else
+ * nothing. The run's page says it whole (`RunLine`), and the runs list what was sent, until a later step has a fact of its own (`nowOf`).
  * @param nodes The run's nodes in its order, as `resultNodesOf` reads them.
  */
 export const resultSourceOf: ResultSourceOf = (nodes) => {
   const wait = nodes.filter(metIn).at(-1);
   if (wait) return { kind: 'met', step: wait.name, conditions: wait.met };
-  const sent = nodes.filter((n) => n.sent);
-  const made = nodes.filter(madeIn).at(-1);
-  if (sent.length > 0) return { kind: 'sent', steps: sent.map((n) => n.name), made: made?.name ?? null };
-  if (made) return { kind: 'made', step: made.name, route: nodes.filter(routedIn).at(-1)?.name ?? null };
-  return { kind: 'nothing' };
+  const latest = nodes.filter((n) => sentIn(n) || madeIn(n)).at(-1);
+  if (!latest) return { kind: 'nothing' };
+  if (sentIn(latest))
+    return { kind: 'sent', steps: nodes.filter(sentIn).map((n) => n.name), made: nodes.filter(madeIn).at(-1)?.name ?? null };
+  return { kind: 'made', step: latest.name, route: nodes.filter(routedIn).at(-1)?.name ?? null };
 };
 
 /**
@@ -84,17 +88,28 @@ export const tookOf: TookOf = (clock) => {
   return clock.personMs >= clock.slotMs ? { on: 'person', ms: clock.personMs } : { on: 'slot', ms: clock.slotMs };
 };
 
+/** A step as its result is read: its codes, and where the reader has them its spec, its checks, its route and what it sent. */
+type ResultStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via'> &
+  Partial<Pick<RunView['steps'][number], 'spec' | 'check' | 'checks' | 'route' | 'sent' | 'queuedFor' | 'pendingAsk'>>;
+
+/** A run as its result is read, by its page or by a row of the runs list. */
+export type ResultRun = Pick<RunView, 'cancelledAt' | 'holding'> & {
+  readonly graph: Pick<RunView['graph'], 'nodes'>;
+  readonly steps: readonly ResultStep[];
+};
+
 /** The state a step stands in on its run, as the page draws it. */
-const stateOf = (run: RunDetail, step: StepView) => stepState(step, run.cancelledAt !== null, run.holding != null);
+const stateOf = (run: Pick<ResultRun, 'cancelledAt' | 'holding'>, step: ResultStep) =>
+  stepState(step, run.cancelledAt !== null, run.holding != null);
 
 /** Whether the step is done: it stands as done where its state does. */
-const doneIn = (run: RunDetail, step: StepView) => standsOf(stateOf(run, step)) === 'done';
+const doneIn = (run: ResultRun, step: ResultStep) => standsOf(stateOf(run, step)) === 'done';
 
 /**
  * The conditions a wait node met, in the order its `waitsFor:` lists them: those whose last write is True with a sentence.
  * @param step The step, as the run's own view says it.
  */
-function metOf(step: StepView) {
+function metOf(step: ResultStep) {
   return metConditions(step).map((c) => c.name);
 }
 
@@ -102,7 +117,7 @@ function metOf(step: StepView) {
  * Each condition a wait node met with its sentence as its writer wrote it, in the order its `waitsFor:` lists them.
  * @param step The step, as the run's own view says it.
  */
-export function metConditions(step: StepView) {
+export function metConditions(step: ResultStep) {
   const checks = step.checks ?? (step.check ? [step.check] : []);
   return (step.spec?.waitsFor ?? []).flatMap((name) => {
     const condition = checks.find((c) => c.condition?.name === name)?.condition;
@@ -139,16 +154,16 @@ const sentKindOf = (step: StepView) => {
 
 /**
  * The run's nodes as the result line reads them, in the run's order.
- * @param run The run's detail.
+ * @param run The run, read alone or as a row of a list.
  */
-export function resultNodesOf(run: RunDetail) {
+export function resultNodesOf(run: ResultRun) {
   const kinds = new Set(run.graph.nodes.filter((n) => n.kind === 'condition').map((n) => n.name));
   return run.steps.map((step) => {
     const done = doneIn(run, step);
     return {
       name: step.name,
       met: done ? metOf(step) : [],
-      sent: step.sent !== undefined,
+      sent: step.sent === undefined ? null : sentNothing(step.sent) ? 'nothing' : 'something',
       made: done ? (step.spec?.produces ?? null) : null,
       routed: kinds.has(step.name) && routeGiven(step) !== null ? step.name : null,
     } satisfies ResultNode;

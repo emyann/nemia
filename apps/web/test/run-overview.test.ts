@@ -60,6 +60,18 @@ describe('the adapters read a run as served into what the contracted functions t
     assert.deepEqual(rowsOf(rowNodesOf(HANDS_ON)).folded, [], 'a node that sent has a row of its own');
   });
 
+  test('a node whose list was empty sent nothing, one that filed sent something, and one that has not run neither', () => {
+    const sending = (sent?: StepView['sent']) => {
+      const [made, , last] = HANDS_ON.steps;
+      const run = { ...HANDS_ON, steps: [made, { ...last, sent }] } satisfies RunDetail;
+      return resultNodesOf(run).at(-1)?.sent;
+    };
+    assert.deepEqual(
+      [sending({ cards: [], at: AT }), sending({ cards: [{ card: 'c-1', act: 'create' }], at: AT }), sending()],
+      ['nothing', 'something', null],
+    );
+  });
+
   test('a condition is the result line’s route, and its row’s fact, where its table answered; not where a judge did', () => {
     const [first] = MERGED.steps;
     const routedBy = (by: 'table' | 'judge') =>

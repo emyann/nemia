@@ -1,12 +1,13 @@
 /**
  * The cards a step lists, read against the store: the run's own card and the files an item names on it (`ownCardOf`, `filesNamed`), the
- * labels an item gives its card (`labelsTaken`), and, before a person sees the gate, why each listed card its factory would not take is
- * refused (`cardsRefused`), which `readAsks` keeps on the step's record. The card node (`card-node.verb.ts`) asks the same of each card
- * again when it carries the list out, since the factory and the run's card can change in between. What an item is as data is judged
- * without the store, by `changesRefusals`.
+ * labels an item gives its card (`labelsTaken`), how a listed card stands now and what `cardActOf` is asked of it (`standing`, `askOf`),
+ * and, before a person sees the gate, why each listed card that its factory would not take, or that was written since the step read it,
+ * is refused (`cardsRefused`), which `readAsks` keeps on the step's record. The card node (`card-node.verb.ts`) asks the same of each card
+ * again when it carries the list out, since the factory, the run's card and the listed card can change in between. What an item is as
+ * data is judged without the store, by `changesRefusals`.
  */
 import { Effect } from 'effect';
-import { DEFAULT_NAMESPACE } from 'objects';
+import { DEFAULT_NAMESPACE, type ChangeAction } from 'objects';
 import { CardDoor, type CardDoorShape } from '../cards/cards.store.ts';
 import { changeFields, changesOf, type ChangeItem } from '../changes/index.ts';
 import type { Closeout } from '../closeout/index.ts';
@@ -15,7 +16,9 @@ import { CardName } from '../inbox/inbox.model.ts';
 import { parseInboxCard, type InboxCard } from '../inbox/index.ts';
 import { inheritedLabels, parseLabelEdits, type Labels } from '../labels/labels.ts';
 import type { Run } from '../record/record.ts';
+import { RunDoor } from '../runs/runs.store.ts';
 import type { StepSpec } from '../step/step.ts';
+import { cardActOf } from './card-act.ts';
 
 /** The files a card carries, each its name in the card and the File it names. */
 export type CardFiles = NonNullable<InboxCard['files']>;
@@ -37,7 +40,7 @@ export const relabelled = (labels: Labels, edits: readonly string[]) => {
  * The card name read as one, or undefined for a name no card has.
  * @param name The name, as the list or the run gives it.
  */
-export const cardNameOf = (name: string) => {
+const cardNameOf = (name: string) => {
   try {
     return CardName.read(name);
   } catch {
@@ -50,7 +53,7 @@ export const cardNameOf = (name: string) => {
  * @param name The card's name.
  * @param text The card's text.
  */
-export const parsed = (name: string, text: string) => {
+const parsed = (name: string, text: string) => {
   try {
     return parseInboxCard(`${name}.md`, text);
   } catch {
@@ -92,6 +95,82 @@ export const filesNamed = (item: ChangeItem, own: OwnCard) => {
   return files satisfies CardFiles;
 };
 
+/** What a card of a list stands as now (`standing`). */
+type Standing = { card: InboxCard | undefined; filed: boolean; versionNow: string; started: boolean; own: boolean };
+
+/**
+ * What the card `name` of the list stands as, read once on this pass: its name as a card's, its text and the card it reads as, its
+ * revision and its claim. Undefined for a name no card has.
+ * @param door The Card door.
+ * @param run The run the list is of, whose own card `own` says.
+ * @param name The card's name, as the list gives it.
+ */
+export const standing = Effect.fnUntraced(function* (door: CardDoorShape, run: Run, name: string) {
+  const card$ = cardNameOf(name);
+  if (card$ === undefined) return undefined;
+  const text = yield* Effect.orElseSucceed(door.cards.read(card$), () => null);
+  const card = text === null ? undefined : parsed(name, text);
+  const revision = yield* Effect.orElseSucceed(door.cards.revision(card$), () => null);
+  const held = (yield* (yield* RunDoor).runs.claims()).get(name) ?? null;
+  return {
+    card$,
+    filed: text !== null,
+    card,
+    versionNow: String(revision ?? 0),
+    started: held !== null && !held.released,
+    own: name === run.from?.inbox,
+  };
+});
+
+/** Whether `held` are the very files of `files`, in their order. */
+const sameFiles = (held: CardFiles, files: CardFiles) =>
+  held.length === files.length && held.every((h, i) => h.name === files[i]?.name && h.file === files[i]?.file);
+
+/**
+ * Whether `card` already reads as the patch of `item` makes it: its body, its labels and the files it names, read on the run's own card
+ * as `files` (undefined where they could not be).
+ */
+const readsAsPatched = (card: InboxCard, item: ChangeItem, files: CardFiles | undefined) => {
+  const want = relabelled(card.labels ?? {}, item.labels);
+  const have = card.labels ?? {};
+  const sameLabels = Object.keys(want).length === Object.keys(have).length && Object.entries(want).every(([k, v]) => have[k] === v);
+  const sameBody = item.body === null || item.body.trimEnd() === card.body.trimEnd();
+  const filesRead = item.files.length === 0 || (files !== undefined && sameFiles(card.files ?? [], files));
+  return sameLabels && sameBody && filesRead;
+};
+
+/**
+ * What `cardActOf` is asked of one card: the item's action, how the card stands now and what the item says.
+ * @param verb The item's action.
+ * @param at$ The card as `standing` read it, or undefined for a name no card has.
+ * @param card That card where a list may write it (`cardInNamespace`), or undefined.
+ * @param item The item of the list.
+ * @param files The files the item names, read on the run's own card, or undefined where they could not be.
+ */
+export const askOf = (
+  verb: ChangeAction,
+  at$: Standing | undefined,
+  card: InboxCard | undefined,
+  item: ChangeItem,
+  files: CardFiles | undefined,
+) => ({
+  verb,
+  there: verb === 'create' ? at$?.filed === true : card !== undefined,
+  own: at$?.own === true,
+  started: at$?.started === true,
+  versionRead: item.resourceVersion ?? '',
+  versionNow: at$?.versionNow ?? '',
+  reads: verb === 'patch' && card !== undefined && readsAsPatched(card, item, files),
+});
+
+/**
+ * The words of a card written since the step read it: the version the item gives and the one the card stands at.
+ * @param item The item of the list.
+ * @param versionNow The version the card stands at now.
+ */
+export const writtenSince = (item: ChangeItem, versionNow: string) =>
+  `it was written since the step read it, at resourceVersion ${item.resourceVersion ?? ''}, and stands at resourceVersion ${versionNow} now`;
+
 /**
  * The run's own card as it stands, read once for a list that names a file: its files none where the card is gone or does not read.
  * @param door The Card door.
@@ -122,20 +201,31 @@ export const labelsTaken = (run: Run, item: ChangeItem, held: Labels, notDone: s
 /** What a step whose list is refused does next. */
 const MEND = 'Mend the field and sign off again.';
 
-/** Why the factory or the run's card would refuse one listed card now, in words that name the fix, or null. */
+/**
+ * Why one listed card would be refused now, in words that name the fix, or null: every reason at once, since a step is asked to mend its
+ * sign-off once a round. An edit is judged as the node will judge it (`cardActOf`), and refused only where the card was `written` since:
+ * one gone, started or the run's own is the node's to leave.
+ */
 const cardRefused = Effect.fnUntraced(function* (door: CardDoorShape, run: Run, item: ChangeItem, own: OwnCard) {
-  const files = filesNamed(item, own);
-  if (typeof files === 'string') return `${files}. ${MEND}`;
-  const card =
-    item.action === 'patch' ? cardInNamespace({ card: yield* cardNow(door, item.name) }, run.factory ?? DEFAULT_NAMESPACE) : undefined;
+  const why: string[] = [];
+  const named = filesNamed(item, own);
+  if (typeof named === 'string') why.push(`${named}.`);
+  const at$ = item.action === 'patch' ? yield* standing(door, run, item.name) : undefined;
+  const card = cardInNamespace(at$, run.factory ?? DEFAULT_NAMESPACE);
+  const files = typeof named === 'string' ? undefined : named;
+  if (at$ !== undefined && cardActOf(askOf(item.action, at$, card, item, files)) === 'written')
+    why.push(
+      `${writtenSince(item, at$.versionNow)}: read it again (nemia get cards/${item.name} -o yaml), make the edit on what it says now and give the version it is served at.`,
+    );
   const taken = yield* Effect.result(labelsTaken(run, item, card?.labels ?? {}, MEND));
-  return taken._tag === 'Failure' ? taken.failure.message : null;
+  if (taken._tag === 'Failure') return [...why, taken.failure.message].join(' ');
+  return why.length ? [...why, MEND].join(' ') : null;
 });
 
 /**
  * Why the store refuses each card a step lists to file or edit that it refuses, by its field and its name, in words that name the fix: a
- * label value the run's factory does not take, or a file the run's own card does not carry. None for a list that does not decode, which
- * `changesRefusals` says, and nothing read for a step that lists no such card.
+ * label value the run's factory does not take, a file the run's own card does not carry, or an edit of a card written since the step read
+ * it. None for a list that does not decode, which `changesRefusals` says, and nothing read for a step that lists no such card.
  * @param run The run the step is of.
  * @param step The step that signed off.
  * @param said The step's closeout, or undefined where it has none.

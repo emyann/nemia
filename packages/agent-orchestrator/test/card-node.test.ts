@@ -237,7 +237,6 @@ describe('a patch node writes the cards as read, and leaves the run’s own card
           started: await versionOf(started),
           own: await versionOf('own-b2'),
         };
-        plantCard(ROOT, moved, cardText(ROOT, moved)?.replace('Old body.', 'Written by hand.') ?? '');
         return [
           item(free, { resourceVersion: versions.free, body: 'New body.\n', labels: ['area=new', 'ready=yes'] }),
           item(moved, { resourceVersion: versions.moved, labels: ['area=new'] }),
@@ -245,8 +244,11 @@ describe('a patch node writes the cards as read, and leaves the run’s own card
           item('own-b2', { resourceVersion: versions.own, labels: ['area=new'] }),
           item('gone-f6', { resourceVersion: '1', labels: ['area=new'] }),
         ];
-      })
+      }, true)
     ).id;
+    await pass(id);
+    plantCard(ROOT, 'moved-e5', cardText(ROOT, 'moved-e5')?.replace('Old body.', 'Written by hand.') ?? '');
+    await approve(id, []);
     return t.end;
   });
   const s = story(test);
@@ -268,6 +270,22 @@ describe('a patch node writes the cards as read, and leaves the run’s own card
     assert.equal(cardText(ROOT, 'free-d4'), text);
     assert.equal(sentOf(id)[0]?.act, 'patched');
   });
+});
+
+test('a list of one card to edit and one to file writes the one in place, files the other, and adds no other card to the inbox', async () => {
+  const known = filed('known-p7');
+  const { id } = await planned('create', null, async () => [
+    { ...item(known, { resourceVersion: await versionOf(known), body: 'New body.\n' }), action: 'patch' },
+    item('fresh', { body: 'Do it.\n' }),
+  ]);
+  const inbox = cardNames(ROOT);
+  await pass(id);
+  assert.deepEqual(sentOf(id), [
+    { card: known, act: 'patch' },
+    { card: `${id}-act-fresh`, act: 'create' },
+  ]);
+  assert.equal(parseInboxCard(`${known}.md`, cardText(ROOT, known) ?? '').body.trim(), 'New body.');
+  assert.deepEqual([...cardNames(ROOT)].sort(), [...inbox, `${id}-act-fresh`].sort());
 });
 
 describe('a delete node removes the cards not started, never the run’s own', () => {

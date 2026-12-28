@@ -1,6 +1,6 @@
 /**
- * The gate's own verdict: the `ci` context is green only when every job it needs read success, or, on a push that stands on the run that
- * judged its merged head, when the jobs of work were skipped and the two that ran read success.
+ * The gate's own verdict: the `ci` context is green only when every job it needs read success, or, on a run that stands on
+ * one before it, when stand, the scan and the job of work it names, if any, read success and every other was skipped.
  *
  * A boundary test, and the real thing is its whole subject — the gate is a shell script, and a stand-in for the shell would decide
  * nothing. So it is run as GitHub runs it, `bash -e` over a file with the results in the environment, against every result GitHub can
@@ -20,14 +20,14 @@ import { gateSteps, readWorkflow } from './ci-workflow.ts';
 import { scratch } from 'test-kit/scratch';
 
 /**
- * The gate's script, run as GitHub runs it: `bash -e` over a file, with the results and the stand job's answer in the environment and
+ * The gate's script, run as GitHub runs it: `bash -e` over a file, with the results and the stand job's answers in the environment and
  * nothing else of the run's.
  */
-function verdictOf(run: string, results: string, stands = '') {
+function verdictOf(run: string, results: string, stands = '', runs = '') {
   const file = path.join(scratch('ci-gate-'), 'gate.sh');
   fs.writeFileSync(file, run);
   const ran = spawnSync('bash', ['-e', file], {
-    env: { PATH: process.env.PATH, RESULTS: results, STANDS: stands },
+    env: { PATH: process.env.PATH, RESULTS: results, STANDS: stands, RUNS: runs },
     encoding: 'utf8',
     timeout: 30_000,
   });
@@ -86,6 +86,23 @@ test('on a push that stands the gate takes skipped jobs of work, and nothing els
     ['the stand job alone', { stand: 'success' }],
   ] as const)
     assert.equal(verdictOf(run, resultsOf(results), 'true').status, 1, `${why} is red on a push that stands`);
+});
+
+test('on a release that stands the gate wants the one job stand names to have run green, and every other skipped', () => {
+  const run = gateRun();
+  const standing = { stand: 'success', gitleaks: 'success', test: 'skipped', guards: 'success' };
+  const green = verdictOf(run, resultsOf(standing), 'true', 'guards');
+  assert.equal(green.status, 0, `the named job and the scan passed: ${green.said}`);
+
+  const { guards: _named, ...absent } = standing;
+  for (const [why, results, runs] of [
+    ['the named job skipped', { ...standing, guards: 'skipped' }, 'guards'],
+    ['the named job failed', { ...standing, guards: 'failure' }, 'guards'],
+    ['the named job among no results', absent, 'guards'],
+    ['another job run beside it', { ...standing, test: 'success' }, 'guards'],
+    ['a job run that stand did not name', standing, ''],
+  ] as const)
+    assert.equal(verdictOf(run, resultsOf(results), 'true', runs).status, 1, `${why} is red on a release that stands`);
 });
 
 test('where the stand job gave no answer, its own result is not judged and every other is', () => {

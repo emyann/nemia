@@ -2,7 +2,7 @@
  * `tools/release/release.ts` run for real on a scratch repository — a bare origin and a clone of it, with the tags this repository has
  * (`v0.3.0`, `v1-final`, `legacy/v1-final`) and the operator's local `nemia-2026.11.03` — and a stub `gh` first on PATH that logs each
  * call and answers GitHub's part from a state file: the merged pull requests (more than one page of them), the open ones, one pull
- * request by its number, the generated notes, a workflow's dispatched runs on a head, which a dispatch it records adds to, and the
+ * request by its number, the generated notes, a workflow's runs on a commit by their event, which a dispatch it records adds to, and the
  * releases made, a tag it is asked for pushed to the origin. What it
  * asserts is the exit code, the calls made and positions in a body, never a sentence.
  */
@@ -26,8 +26,11 @@ type Pull = {
   head: { ref: string; sha?: string };
 };
 
-/** A dispatched run the stub knows: its workflow file, the head it ran on, the pull request it was given, and how it stands. */
-type Run = { file: string; head: string; pr?: string; status: string; conclusion: string | null };
+/**
+ * A run the stub knows: its workflow file, the commit it ran on, its event (a dispatch unless said), the pull request it was given, and how
+ * it stands.
+ */
+type Run = { file: string; head: string; event?: string; pr?: string; status: string; conclusion: string | null };
 
 /** What the stub answers from, and what it changes as the script acts. */
 type State = {
@@ -87,8 +90,8 @@ if (args[0] === 'api') {
     p.labels.push({ name: field('labels[]') }); save(); print(p.labels);
   }
   else if (method === 'GET' && (m = /^repos\\/\\{owner\\}\\/\\{repo\\}\\/actions\\/workflows\\/([^/]+)\\/runs$/.exec(route))) {
-    const runs = (state.runs || []).filter((run) => run.file === m[1] && run.head === q.get('head_sha') && q.get('event') === 'workflow_dispatch');
-    print({ total_count: runs.length, workflow_runs: runs.map((run) => ({ head_sha: run.head, event: 'workflow_dispatch', status: run.status, conclusion: run.conclusion })) });
+    const runs = (state.runs || []).filter((run) => run.file === m[1] && run.head === q.get('head_sha') && (run.event || 'workflow_dispatch') === q.get('event'));
+    print({ total_count: runs.length, workflow_runs: runs.map((run) => ({ head_sha: run.head, event: q.get('event'), status: run.status, conclusion: run.conclusion })) });
   }
   else if (method === 'POST' && route === 'repos/{owner}/{repo}/git/refs') {
     execFileSync('git', ['push', '--quiet', 'origin', field('sha') + ':' + field('ref')]);
@@ -208,7 +211,7 @@ const merged = (number: number, labels: string[], sha: string | null) => ({
 const dispatched = (calls: Call[]) =>
   calls.filter((call) => call.args[0] === 'workflow' && call.args[1] === 'run').map((call) => call.args.slice(2));
 
-/** The reads of a workflow's dispatched runs. */
+/** The reads of a workflow's runs. */
 const runReads = (calls: Call[]) => calls.filter((call) => call.args.some((arg) => arg.includes('/actions/workflows/')));
 
 /** The two dispatches on `release`, `release-label.yml` given the pull request's number. */
@@ -279,12 +282,12 @@ test('pr rebuilds release from main at 1.0.0, opens its pull request labelled in
   const labelCheck = ran.calls.findIndex((call) => call.args[0] === 'workflow' && call.args[2] === 'release-label.yml');
   assert.ok(label >= 0 && label < labelCheck, 'the label is on before the check that reads it is dispatched');
   const head = w.git(w.origin, 'rev-parse', 'refs/heads/release');
+  const reads = (file: string, sha: string, event: string) =>
+    `repos/{owner}/{repo}/actions/workflows/${file}/runs?head_sha=${sha}&event=${event}&per_page=100`;
   assert.deepEqual(
     runReads(ran.calls).map((call) => call.args[3]),
-    DISPATCHED.map(
-      ({ file }) => `repos/{owner}/{repo}/actions/workflows/${file}/runs?head_sha=${head}&event=workflow_dispatch&per_page=100`,
-    ),
-    "each workflow's dispatched runs are read on the head",
+    [reads('ci.yml', head, 'workflow_dispatch'), reads('ci.yml', docs, 'push'), reads('release-label.yml', head, 'workflow_dispatch')],
+    "each workflow's dispatched runs are read on the head, and main's own ci on the commit under it",
   );
   assert.deepEqual(
     w.read().runs?.map((run) => [run.file, run.head]),
@@ -369,6 +372,63 @@ describe("pr decides from the head's dispatched runs, never from whether it push
       assert.deepEqual(dispatched(ran.calls), [], `${status} ${conclusion}`);
     }
   });
+});
+
+/** A world whose release pull request is open on main's tip, main's own `ci` of that tip being as `status` and `conclusion` say. */
+const judging = (status: string, conclusion: string | null) => {
+  const w = world();
+  const feature = w.land('a feature');
+  const main = { file: 'ci.yml', head: feature, event: 'push', status, conclusion };
+  w.state({ pulls: [merged(1, ['feature'], feature)], labels: [], next: 900, runs: [main] });
+  const ran = w.run('pr');
+  assert.equal(ran.status, 0, ran.out);
+  const settle = (ended: string) =>
+    w.state({
+      ...w.read(),
+      runs: w.read().runs?.map((run) => (run.event === 'push' ? { ...run, status: 'completed', conclusion: ended } : run)),
+    });
+  return { w, ran, settle };
+};
+
+test("ci waits for main's own run of the commit under the release head, and the dispatch verb makes it once that run ends, once", () => {
+  const { w, ran, settle } = judging('in_progress', null);
+  assert.deepEqual(dispatched(ran.calls), BOTH(900).slice(1), 'release-label alone is dispatched while main is judged');
+  const early = w.run('dispatch');
+  assert.equal(early.status, 0, early.out);
+  assert.deepEqual(dispatched(early.calls), [], 'and nothing more until its run ends');
+
+  settle('success');
+  const due = w.run('dispatch');
+  assert.equal(due.status, 0, due.out);
+  assert.deepEqual(dispatched(due.calls), BOTH(900).slice(0, 1), 'ci is dispatched at its end');
+  const again = w.run('dispatch');
+  assert.equal(again.status, 0, again.out);
+  assert.deepEqual(dispatched(again.calls), [], 'and not twice');
+});
+
+test("ci is dispatched at once where main's own run has ended, whatever it said", () => {
+  for (const conclusion of ['success', 'failure', 'cancelled'])
+    assert.deepEqual(dispatched(judging('completed', conclusion).ran.calls), BOTH(900), conclusion);
+});
+
+test("dispatch does nothing with no release branch, no open release pull request, or a release head behind main's tip", () => {
+  const none = world();
+  none.state({ pulls: [], labels: [], next: 900 });
+  const { w, settle } = judging('in_progress', null);
+  settle('success');
+  const closed = judging('in_progress', null);
+  closed.settle('success');
+  closed.w.state({ ...closed.w.read(), pulls: closed.w.read().pulls.filter((pull) => pull.number !== 900) });
+  w.land('main moved');
+  for (const [why, each] of [
+    ['no release branch', none],
+    ['no pull request', closed.w],
+    ['behind main', w],
+  ] as const) {
+    const ran = each.run('dispatch');
+    assert.equal(ran.status, 0, ran.out);
+    assert.deepEqual(dispatched(ran.calls), [], why);
+  }
 });
 
 test('with every pull request merged since the last release internal, pr opens none and closes the one open', () => {

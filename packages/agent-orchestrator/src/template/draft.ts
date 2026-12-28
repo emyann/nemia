@@ -8,7 +8,7 @@
 import { FRONTMATTER_AT, withKey } from '../frontmatter/frontmatter.ts';
 import { HARNESS_KNOBS } from 'agent-runtime/vocabulary';
 import type { Agent } from '../agents/agents.ts';
-import type { HarnessPassed } from '../step/step.ts';
+import { type FileCause, type HarnessPassed, WorkflowError } from '../step/step.ts';
 import { DEFAULT_HARNESS, isRemoteHarness } from '../harness/harness.ts';
 import { rulesOf, toolsOf } from '../keys/index.ts';
 import { FACTORY_RULES_FILE } from '../factory/rules/rules.ts';
@@ -45,9 +45,9 @@ type AgentSource = {
 
 /**
  * Where a skill named is: its folder, the folder of one named with its folder (`named`, which a template never carries), one of Nemia's
- * builtin skills (`builtin`), or why it is not found (a refusal in the loader's words, or none).
+ * builtin skills (`builtin`), or why it is not found (a refusal in the loader's code and words, or none).
  */
-type SkillFound = { dir: string } | { named: string } | 'builtin' | { refused: string } | undefined;
+type SkillFound = { dir: string } | { named: string } | 'builtin' | { refused: Pick<FileCause, 'reason' | 'message'> } | undefined;
 
 /**
  * A factory's parts the draft holds: its name, its file, its hires, and its instruction's words and its rules', each with the file they
@@ -68,7 +68,7 @@ export type Source = {
   template: string;
   workflows: readonly WorkflowSource[];
   factory: FactorySource | undefined;
-  agent: (name: string) => AgentSource | { refused: string } | undefined;
+  agent: (name: string) => AgentSource | { refused: readonly FileCause[] } | undefined;
   skill: (name: string) => SkillFound;
 };
 
@@ -78,8 +78,26 @@ export type Source = {
  */
 type DraftFile = { path: string } & ({ document: unknown } | { text: string } | { copy: string } | { skill: string });
 
-/** The draft: its files, where each part came from, and what refuses it, each by name; nothing is written while one stands. */
-export type Draft = { files: DraftFile[]; from: Array<{ part: string; from: string }>; refusals: string[] };
+/** The draft: its files, where each part came from, and what refuses it, a cause for each; nothing is written while one stands. */
+export type Draft = { files: DraftFile[]; from: Array<{ part: string; from: string }>; refusals: FileCause[] };
+
+/**
+ * The field of a refusal about the file `file`, or about its key `key`.
+ * @param file The file's path.
+ * @param key The key it is about, undefined for the file whole.
+ */
+export const fileField = (file: string, key?: string) => `files[${file}]${key === undefined ? '' : `.${key}`}`;
+
+/**
+ * What refused a read of the file `file`, each at its field: a file's own causes with their codes and places, else the error's words as
+ * one that is invalid.
+ * @param file The file's path.
+ * @param err What the read threw.
+ */
+export const causesIn = (file: string, err: Error) =>
+  (err instanceof WorkflowError
+    ? err.causes.map((cause) => ({ ...cause, field: fileField(file, cause.field) }))
+    : [{ reason: 'FieldValueInvalid', field: fileField(file), message: err.message }]) satisfies FileCause[] as FileCause[];
 
 /** The keys a step's or an agent's harness block holds, besides its fence. */
 const BLOCK_KEYS = ['model', 'effort', 'context', 'codeMode', 'tracing'] as const;
@@ -153,12 +171,16 @@ function agentRefusals(found: AgentSource) {
   const { agent } = found;
   const keys = Object.keys(agent.keys).filter((key) => key !== 'output' && key !== 'harness' && !PLACED.has(key));
   if (agent.harnessPrompt !== undefined) keys.push('harnessPrompt');
-  return keys.map((key) => unplacedWords(found.file, key));
+  return keys.map((key) => unplacedCause(found.file, key));
 }
 
-/** Why `key`, written in `file`, is refused: the template has no place for it. */
-const unplacedWords = (file: string, key: string) =>
-  `${file}: \`${key}:\` has no place in a template, which holds a step's wiring, reads, own closeout schema, views and tally, and its harness's block. Remove the line, and export again. Nothing was written.`;
+/** The cause that refuses `key`, written in `file`: the template has no place for it. */
+const unplacedCause = (file: string, key: string) =>
+  ({
+    reason: 'FieldValueNotSupported',
+    field: fileField(file, key),
+    message: `${file}: \`${key}:\` has no place in a template, which holds a step's wiring, reads, own closeout schema, views and tally, and its harness's block. Remove the line, and export again. Nothing was written.`,
+  }) satisfies FileCause;
 
 /** A document of `kind` named `name`, with what a person reads of it and its `spec`. */
 const documentOf = (kind: string, name: string, description: string | null | undefined, spec: unknown) => ({
@@ -176,9 +198,11 @@ function filledBy(source: Source, workflow: string, step: StepSource, into: Gath
   const hired = source.factory?.hires[`${workflow}/${step.name}`];
   const own = step.keys.agent;
   if (own !== undefined && hired !== undefined)
-    into.refusals.push(
-      `${step.file}: \`agent: ${own}\` fills this step, and the factory ${source.factory?.name} hires ${hired} into it too. Take the hire back — nemia delete hires/${workflow}.${step.name} -n ${source.factory?.name} — or delete the step's \`agent:\` line. Nothing was written.`,
-    );
+    into.refusals.push({
+      reason: 'FieldValueDuplicate',
+      field: fileField(step.file, 'agent'),
+      message: `${step.file}: \`agent: ${own}\` fills this step, and the factory ${source.factory?.name} hires ${hired} into it too. Take the hire back — nemia delete hires/${workflow}.${step.name} -n ${source.factory?.name} — or delete the step's \`agent:\` line. Nothing was written.`,
+    });
   return own ?? hired;
 }
 
@@ -198,7 +222,7 @@ function gatherWorkflow(source: Source, workflow: WorkflowSource, into: Gathered
   const folder = `workflows/${workflow.name}`;
   const written = new Map<string, string>();
   for (const step of workflow.steps) {
-    into.refusals.push(...unplaced(step).map((key) => unplacedWords(step.file, key)));
+    into.refusals.push(...unplaced(step).map((key) => unplacedCause(step.file, key)));
     const agent = filledBy(source, workflow.name, step, into);
     if (agent !== undefined) {
       const hire = `${workflow.name}/${step.name}`;
@@ -211,7 +235,7 @@ function gatherWorkflow(source: Source, workflow: WorkflowSource, into: Gathered
     try {
       written.set(`${step.name}.md`, withoutAgent(step));
     } catch (err) {
-      into.refusals.push((err as Error).message);
+      into.refusals.push(...causesIn(step.file, err as Error));
     }
   }
   for (const file of workflow.files) {
@@ -229,7 +253,13 @@ function gatherAgents(source: Source, into: Gathered) {
     const found = source.agent(name);
     if (found === undefined || 'refused' in found) {
       into.refusals.push(
-        found?.refused ?? `${by} is filled by ${name}, and no agent of that name is found: write it, or fill the step with one there is.`,
+        ...(found?.refused ?? [
+          {
+            reason: 'FieldValueNotFound' as const,
+            field: fileField(by, 'agent'),
+            message: `${by} is filled by ${name}, and no agent of that name is found: write it, or fill the step with one there is.`,
+          },
+        ]),
       );
       continue;
     }
@@ -251,7 +281,13 @@ function gatherSkills(source: Source, into: Gathered) {
     else if (found !== undefined && 'named' in found)
       into.from.push({ part: name, from: `left out: a skill of the repository's folder, named and not carried, read from ${found.named}` });
     else if (found === undefined || 'refused' in found)
-      into.refusals.push(found?.refused ?? `${by} names the skill ${name}, and none is found: carry it, or remove the name.`);
+      into.refusals.push({
+        ...(found?.refused ?? {
+          reason: 'FieldValueNotFound',
+          message: `${by} names the skill ${name}, and none is found: carry it, or remove the name.`,
+        }),
+        field: fileField(by, 'skills'),
+      });
     else {
       into.files.push({ path: `skills/${name}`, skill: found.dir });
       into.from.push({ part: `skills/${name}/`, from: found.dir });
@@ -263,7 +299,7 @@ function gatherSkills(source: Source, into: Gathered) {
  * The draft of the template `source.template`: each workflow, the agents its steps are filled by, the skills those agents and steps name
  * (a builtin skill of Nemia left out), and the manifest with every hire, a factory's and the steps' own, and the
  * factory's revisions policy where it says one; NEMIA.md from the factory's instruction,
- * and RULES.md from its rules. Refused, each by name, nothing to write: a key the template has no place for, a step filled twice, an
+ * and RULES.md from its rules. Refused, a cause for each, nothing to write: a key the template has no place for, a step filled twice, an
  * agent or a skill not found.
  * @param source What the draft is made from: the template's name, its workflows and factory, and how each agent and skill named is found.
  */

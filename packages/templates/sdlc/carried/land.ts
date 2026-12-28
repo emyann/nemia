@@ -36,12 +36,14 @@
  *   then waits, Unknown, while GitHub has not shown the push or `ci` is still to come at the head, waits, Unknown with the reason
  *   `CiRed`, on a red `ci`
  *   there, which `ci-watch.ts` judges again and sends back, and is False only on a `ci` there only cancelled, a refresh that refuses, or
- *   what a person answers.
+ *   what a person answers. Its True is the run's result as a person reads it: the merge in a few words, then the pull request's
+ *   address; the commit and what was done to the checkout go to the program's own log.
  * - **`landed`** with no remote (`localWrite`), where no `turn` is written: the repository's own checkout, clean on the base, takes every
  *   result branch of the run in one `git merge --no-ff --no-commit`; the local check (`--local-check`) judges the merged tree and the
  *   merge is committed, or taken back and False written. A gate's files are waited on as on GitHub, and an accepted file the base
  *   changed too is sent back to the work, to merge the base, before anything is staged. The message: the subject is the
- *   first line of the run's brief, the body one line per commit of the result.
+ *   first line of the run's brief, the body one line per commit of the result. Its True says the merge alone, the commit and the
+ *   checkout in the program's own log.
  * - **`ci`** and `base-ci` are `ci-watch.ts`'s.
  *
  * Each write gives its state as its reason, one of the words its program.yaml declares for the condition (`land-states.ts`), and what it
@@ -520,6 +522,22 @@ function sentBackOnGithub<R extends string>(
   return sentBack(r.id, r.step, { cause: 'conflict', conflicts }, refused);
 }
 
+/** Says `what` of the run `id` on the program's own log, for what a condition's sentence leaves out. */
+const logged = (id: string, what: string) => process.stdout.write(`nemia land: ${id}: ${what}\n`);
+
+/**
+ * The True of a merged pull request, in the few words a person reads as the run's result; the checkout is fast-forwarded, and that and
+ * the commit go to the program's own log.
+ * @param served The served run.
+ * @param pr The merged pull request.
+ * @param onto The base branch.
+ * @param how The commit it merged at or as, in words.
+ */
+function mergedAs(served: ServedRun, pr: Pr, onto: string, how: string) {
+  logged(served.metadata.name, `#${pr.number} is merged ${how}; ${forwarded(served.spec.repo, onto)}`);
+  return { status: 'True' as const, reason: 'Merged' as const, message: `Merged as #${pr.number} into ${onto}: ${pr.url}` };
+}
+
 /** The pull request merged with its title and description as the message, and the checkout fast-forwarded: the condition's word. */
 function mergedOn(served: ServedRun, at: At, pr: Pr, onto: string) {
   const said = parsed<{ title: string; body: string }>(`#${pr.number}`, gh('pr', 'view', String(pr.number), '--json', 'title,body'));
@@ -541,11 +559,7 @@ function mergedOn(served: ServedRun, at: At, pr: Pr, onto: string) {
       'MergeDeclined',
       mended(at, MENDS.declined(pr)),
     );
-  return {
-    status: 'True' as const,
-    reason: 'Merged' as const,
-    message: `#${pr.number} merged at ${short(pr.headRefOid)} with a merge commit: ${pr.url}. ${forwarded(served.spec.repo, onto)}`,
-  };
+  return mergedAs(served, pr, onto, `with a merge commit, its head at ${short(pr.headRefOid)}`);
 }
 
 /**
@@ -571,7 +585,7 @@ function whyNot(r: ReturnType<typeof readGithub>, ci: { words: string }, left: R
     );
   if (q.queue !== 'none' && enqueued && q.removed)
     return person(
-      `GitHub removed #${r.pr.number} from the merge queue of \`${r.onto}\` after the landing queued it${q.removed.reason ? `, saying: "${q.removed.reason}"` : ''}`,
+      `GitHub removed #${r.pr.number} from the merge queue of ${r.onto}${q.removed.reason ? `, saying: "${q.removed.reason}"` : ''}`,
       'Ejected',
       MENDS.ejected(r.pr, r.pr.headRefName),
     );
@@ -685,11 +699,8 @@ function queuedOn(pr: Pr, q: Queued, onto: string, at: At) {
     `the queue entry of #${pr.number}`,
     ran.out,
   ).data?.enqueuePullRequest?.mergeQueueEntry;
-  return {
-    status: 'Unknown' as const,
-    reason: placeOf(taken ?? null),
-    message: `${standsIn(pr, onto, taken ?? null)}; added at ${short(pr.headRefOid)}, GitHub tests it with the pull requests ahead of it and merges it`,
-  };
+  logged(at.id, `#${pr.number} is added to the merge queue of ${onto} at ${short(pr.headRefOid)}`);
+  return { status: 'Unknown' as const, reason: placeOf(taken ?? null), message: standsIn(pr, onto, taken ?? null) };
 }
 
 /** What the program does for `landed` on GitHub, and the condition it writes, about the run's pull request. */
@@ -720,12 +731,7 @@ function landedMade(served: ServedRun, waiting: ServedCheck, given: Given, due: 
     accepted,
   });
   if (act === 'nothing') return undefined;
-  if (act === 'pass')
-    return {
-      status: 'True' as const,
-      reason: 'Merged' as const,
-      message: `#${r.pr?.number} is merged as ${short(head)}, a merge commit holding every result branch. ${forwarded(served.spec.repo, r.onto)}`,
-    };
+  if (act === 'pass') return mergedAs(served, r.pr!, r.onto, `as ${short(head)}, a merge commit holding every result branch`);
   if (act === 'wait') return { status: 'Unknown' as const, ...whyWait(read) };
   if (act === 'refresh') {
     const pr = r.pr!;
@@ -810,7 +816,7 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
   const staged = run('git', ['merge', '-q', '--no-ff', '--no-commit', ...named.map((it) => it.tip)], repo);
   if (run('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], repo).status !== 0)
     return personal(
-      `\`git merge\` of ${named.map((it) => it.branch).join(', ')} did not start in ${repo}: ${staged.err}\nNothing is merged.`,
+      `Not merged into ${onto}: \`git merge\` of ${named.map((it) => it.branch).join(', ')} did not start in ${repo}: ${staged.err}`,
       'Unstarted',
       mended(at, MENDS.git(repo)),
     );
@@ -823,12 +829,12 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
         at.step,
         { cause: 'conflict', conflicts: conflicts.split('\n') },
         {
-          message: `merging the run's result into \`${onto}\` conflicts in ${conflicts.split('\n').join(', ')}: the base moved under the work. The merge is taken back.`,
+          message: `Not merged into ${onto}: the work conflicts with it in ${conflicts.split('\n').join(', ')}. The merge is taken back.`,
           reason: 'Conflicting',
         },
       );
     return personal(
-      `merging the run's result into \`${onto}\` failed in ${repo}: ${staged.err}\nThe merge is taken back.`,
+      `Not merged into ${onto}: \`git merge\` failed in ${repo}: ${staged.err}\nThe merge is taken back.`,
       'Conflicting',
       mended(at, MENDS.git(repo)),
     );
@@ -838,7 +844,7 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
     if (!checked.ok) {
       taken(repo);
       return personal(
-        `the local check (\`${given.localCheck}\`) ${checked.status === null ? 'did not finish' : `exited ${checked.status}`} on the merged tree, which is taken back; \`${onto}\` is as it was. It said:\n${checked.said}`,
+        `Not merged into ${onto}: the local check (\`${given.localCheck}\`) ${checked.status === null ? 'did not finish' : `exited ${checked.status}`} on the merged tree. The merge is taken back. It said:\n${checked.said}`,
         'Failed',
         sendBack(at, true),
       );
@@ -848,15 +854,15 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
   const made = run('git', ['commit', '-q', '--no-verify', '-m', subject, ...(body ? ['-m', body] : [])], repo);
   if (made.status !== 0) {
     taken(repo);
-    return personal(`\`git commit\` failed in ${repo}: ${made.err}\nThe merge is taken back.`, 'Uncommitted', mended(at, MENDS.git(repo)));
+    return personal(
+      `Not merged into ${onto}: \`git commit\` failed in ${repo}: ${made.err}\nThe merge is taken back.`,
+      'Uncommitted',
+      mended(at, MENDS.git(repo)),
+    );
   }
   const landed = short(run('git', ['rev-parse', 'HEAD'], repo).out.trim());
-  return {
-    status: 'True' as const,
-    reason: 'Merged' as const,
-    subject: landed,
-    message: `the run's result is merged into \`${onto}\` in ${repo} as ${landed}: ${subject}`,
-  };
+  logged(id, `the result is merged into ${onto} in ${repo} as ${landed}`);
+  return { status: 'True' as const, reason: 'Merged' as const, subject: landed, message: `Merged into ${onto}` };
 }
 
 /** The wait of a landing in the checkout on a gate that has yet to accept what it would merge. */
@@ -911,16 +917,17 @@ function landedHere(served: ServedRun, waiting: ServedCheck, given: Given, due: 
   if (act === 'abort') {
     run('git', ['merge', '--abort'], repo);
     run('git', ['reset', '-q', '--hard'], repo);
-    process.stdout.write(`nemia land: ${id}: took back a merge a stopped landing left staged in ${repo}\n`);
+    logged(id, `took back a merge a stopped landing left staged in ${repo}`);
     return undefined;
   }
   if (act === 'pass') {
     const merge = mergeOf(named, onto);
+    logged(id, `every commit of \`wf/${id}/\` is on ${onto} in ${repo}, by its patch${merge ? `, merged as ${short(merge)}` : ''}`);
     return {
       status: 'True' as const,
       reason: 'Merged' as const,
       ...(merge ? { subject: short(merge) } : {}),
-      message: `every commit of \`wf/${id}/\` is on \`${onto}\` in ${repo}, by its patch, at ${short(run('git', ['rev-parse', onto], repo).out.trim())}`,
+      message: `Merged into ${onto}`,
     };
   }
   if (act === 'wait' && checkout === 'ready') return awaitingHere(id, gates, named);
@@ -929,7 +936,7 @@ function landedHere(served: ServedRun, waiting: ServedCheck, given: Given, due: 
     return {
       status: 'Unknown' as const,
       reason: 'Busy' as const,
-      message: `waiting: the checkout ${repo} is a person's now, and a landing never merges into one — ${why}. A person finishes with it (\`git switch ${onto}\`, commit or stash), and the landing goes on`,
+      message: `Waiting to merge into ${onto}: the checkout ${repo} is in use. Commit or stash what is there and run \`git switch ${onto}\`, and the landing goes on. What holds it: ${why}`,
     };
   return mergedHere(served, repo, onto, named, given);
 }

@@ -54,7 +54,18 @@ import { ADMISSION_TABLE } from '../src/admission/table.verb.ts';
 import { CLI_VERBS } from '../src/command/command.ts';
 import { REPO, TEAM, TEAM_DEV, teamCopy } from './team.ts';
 import { refusedFor } from './assessed.ts';
-import { type Call, bash, deniedPartsOfCall, Unmodelled, granting, partsOfCall, reaches, runsUnder, shown } from 'test-kit/fence';
+import {
+  type Call,
+  bash,
+  deniedPartsOfCall,
+  Unmodelled,
+  type UnmodelledKind,
+  granting,
+  partsOfCall,
+  reaches,
+  runsUnder,
+  shown,
+} from 'test-kit/fence';
 
 /** The repository's own folder of skills, which a step run in this checkout may load. */
 const REPO_SKILLS = path.join(REPO, '.claude', 'skills');
@@ -167,6 +178,21 @@ function unallowed(step: Step, commands: string[], allowed: readonly string[] = 
 
 /** The step of the tests' team that names an agent, as its folder resolves it. */
 const stepOf = (agent: string) => loadWorkflows(TEAM_DEV).find((step) => step.agent?.name === agent)! satisfies Step;
+
+/** A rule or a command of each shape the matcher does not model, but a parameter rule in an allow list, which the test below holds. */
+const UNMODELLED = {
+  'mcp-parameter': () => reaches('mcp__a__go(text:*)', { tool: 'mcp__a__go' }),
+  webfetch: () => reaches('WebFetch(url:*)', { tool: 'WebFetch', domain: 'example.com' }),
+  wildcard: () => reaches('mcp__*__go', { tool: 'mcp__a__go' }),
+  path: () => reaches('Edit(/notes.md)', { tool: 'Edit', path: '/work/checkout/notes.md' }),
+  substitution: () => partsOfCall(bash('npm $(x)')),
+  quote: () => partsOfCall(bash("echo 'open")),
+} satisfies Record<Exclude<UnmodelledKind, 'mcp-allow-parameter'>, () => unknown>;
+
+for (const [kind, read] of Object.entries(UNMODELLED))
+  test(`REFUSED: a shape the matcher does not model, by its kind: ${kind}`, () => {
+    assert.throws(read, (err: Error) => err instanceof Unmodelled && err.kind === kind);
+  });
 
 test("REFUSED: a rule on an MCP tool's parameter in an allow list is not read as allowing anything: the matcher throws on it", () => {
   const reviewer = stepOf('reviewer');

@@ -120,6 +120,7 @@ test('a queued run waits with its place, and an entry GitHub removed is False wi
   ]) {
     const at = pass([run(w, 'r-1', '00', waiting)], [...base, queueRead(7, { entry: { position: 1, state } })]);
     assert.deepEqual(summary(at), [['r-1', 'landed', 'Unknown', reason]], at.err);
+    assert.ok(at.written[0].message.endsWith('https://github.com/o/r/pull/7'), at.written[0].message);
   }
 
   const why = 'The merge group failed required status checks';

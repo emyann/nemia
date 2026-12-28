@@ -178,7 +178,7 @@ describe('what apply and a start of a templated factory refuse, by kind and exit
     assert.equal(fs.existsSync(path.join(treeDir(ROOT, 'nested'), 'workflows', 'skills', 'y')), false, 'and the tree carries none');
     await assert.rejects(
       async () => await main(['start', 'Use the nested skill', '--factory', 'nested', '--workflows', 'dev'], noEngine()),
-      refusedFor('Invalid', 'FieldValueInvalid', { field: 'steps[implement].skills' }),
+      refusedFor('Invalid', 'FieldValueNotFound', { field: 'steps[implement].skills' }),
     );
   });
 });

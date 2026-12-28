@@ -53,6 +53,9 @@ const plain = ({ name, description, keys, body }: { name: string; description?: 
   body,
 });
 
+/** The cause of a write or a removal that needs the version the agent was read at, and was given none. */
+const NO_VERSION = { reason: 'FieldValueRequired', field: 'version' };
+
 export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   'agents.found': [
     {
@@ -244,9 +247,12 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       name: 'REFUSED: a rename with no version is Invalid, nothing written',
       walk: (side) => {
         written(side);
-        return { write: act(side.door.agents.write(named('scribe'), anAgent('notary'), undefined, yoursAt(side))), listed: listed(side) };
+        return {
+          write: refusal(side.door.agents.write(named('scribe'), anAgent('notary'), undefined, yoursAt(side))),
+          listed: listed(side),
+        };
       },
-      says: { write: { refused: 'Invalid' }, listed: ['scribe'] },
+      says: { write: { refused: 'Invalid', details: { kind: 'Agent', name: 'notary', causes: [NO_VERSION] } }, listed: ['scribe'] },
     },
     {
       name: 'REFUSED: a rename onto another agent is AlreadyExists, both as they were',
@@ -281,12 +287,12 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       walk: (side) => {
         written(side);
         return [
-          act(side.door.agents.remove(named('scribe'), undefined, yoursAt(side))),
+          refusal(side.door.agents.remove(named('scribe'), undefined, yoursAt(side))),
           act(side.door.agents.remove(named('scribe'), '0123456789abcdef', yoursAt(side))),
           listed(side),
         ];
       },
-      says: [{ refused: 'Invalid' }, { refused: 'Conflict' }, ['scribe']],
+      says: [{ refused: 'Invalid', details: { kind: 'Agent', name: 'scribe', causes: [NO_VERSION] } }, { refused: 'Conflict' }, ['scribe']],
     },
     {
       name: 'REFUSED: not there is NotFound',

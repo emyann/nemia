@@ -10,7 +10,7 @@ import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { describe, test } from 'vitest';
-import { refusedAbout } from '../../test/assessed.ts';
+import { refusedFor } from '../../test/assessed.ts';
 import { listing, millBuiltins } from '../../test/starting.ts';
 import { templated, withBuiltins } from '../../test/templated.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -38,7 +38,7 @@ const lint = (entries: readonly Record<string, unknown>[] | undefined) => {
 /** The problem lines `mill` as listed is served with, once its lint is seen to refuse it. */
 const refusals = (entries: readonly Record<string, unknown>[]) => {
   listing(builtins, entries);
-  assert.throws(() => run(lintedTemplate(MILL, undefined)), refusedAbout('Invalid', { kind: 'Template', name: 'mill' }));
+  assert.throws(() => run(lintedTemplate(MILL, undefined)), refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Template', name: 'mill' }));
   return run(templateObject('mill')).status.problems ?? [];
 };
 
@@ -98,7 +98,10 @@ describe('the add-ons a template lists as its start are judged with the template
   test('REFUSED: a template that lists a missing add-on is not packed, and is served with the problem and its listing', () => {
     listing(builtins, [{ name: 'gone' }]);
     const out = path.join(scratch('wf-starting-pack-'), 'mill.tgz');
-    assert.throws(() => run(packedTemplate(MILL, out, process.cwd())), refusedAbout('Invalid', { kind: 'Template', name: 'mill' }));
+    assert.throws(
+      () => run(packedTemplate(MILL, out, process.cwd())),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Template', name: 'mill' }),
+    );
     assert.equal(fs.existsSync(out), false, 'nothing is written');
     const served = run(templateObject('mill'));
     assert.deepEqual(served.spec.addOns, [{ name: 'gone' }]);

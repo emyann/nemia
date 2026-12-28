@@ -24,7 +24,7 @@ const nameOf = (at: number) => `measured-${at}`;
  * @param count How many to file.
  */
 export async function factoriesFiled(app: App, token: string, root: string, wf: string, count: number) {
-  const { createFactoryAt } = await import('agent-orchestrator/testing');
+  const { createFactoryAt } = await import('./test/store.ts');
   const template = (await getJson(app, `/api/templates/${TEMPLATE}`, token)) as { spec: { version: string } };
   const addOns = await Promise.all(
     ADD_ONS.map(async (name) => {

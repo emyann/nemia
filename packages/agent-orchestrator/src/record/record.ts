@@ -441,9 +441,18 @@ export type ConditionWritten = {
 
 /**
  * A part of a split as its join last read it: beside where it stands, its own run's phase (`phase`), absent where the store had no status
- * of it and on a record written before joins kept one, and what that run asks of a person (`needs`), absent where it asks nothing.
+ * of it and on a record written before joins kept one, and what that run asks of a person (`needs`), absent where it asks nothing. Of a
+ * run that never succeeds without a person, what its fixes are offered from: the step another try with nothing said is taken on
+ * (`tried`), when it was called off (`cancelledAt`) and its factory (`factory`), each absent where there is none and on a record written
+ * before joins kept them, which the next pass fills in.
  */
-export type JoinPart = JoinedPart & { readonly phase?: RunPhase; readonly needs?: string };
+export type JoinPart = JoinedPart & {
+  readonly phase?: RunPhase;
+  readonly needs?: string;
+  readonly tried?: string;
+  readonly cancelledAt?: string;
+  readonly factory?: string;
+};
 
 /**
  * What a join last read, written by the pass only where it differs: the `split` it waits for, each of its parts in the split's order,

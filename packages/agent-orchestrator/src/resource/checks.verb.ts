@@ -362,14 +362,14 @@ const blockerSaid = ({ reason, message, remedies }: Pick<Blocker, 'reason' | 'me
 /**
  * What blocks a step that waits on a person, as its line of the feed says it: each check of its current try that did not pass, off the same
  * derivation the gate reads (`checksIn`), and, for a step `overdue`, each condition left Unknown past its hour, whole, with no way out of
- * its own; then what stops the step for itself. It reads no output of the engine: a refused check's is no part of its reason.
+ * its own; then what else stops the step. It reads no output of the engine: a refused check's is no part of its reason.
  * @param run The run's record.
  * @param step The step.
  * @param views The engine's views of the run's tasks, by task id.
  * @param overdue Now, in milliseconds since the epoch, for a step that awaits a condition past its hour; undefined for any other.
- * @param own What stops the step for itself (`stepStop`), undefined where nothing of its own does.
+ * @param stops What else stops the step: its own stop (`stepStop`) and each stopped part of a join (`partStops`), empty where nothing does.
  */
-export function blockersSaid(run: Run, step: StepSpec, views: Views, overdue: number | undefined, own?: Blocker) {
+export function blockersSaid(run: Run, step: StepSpec, views: Views, overdue: number | undefined, stops: readonly Blocker[]) {
   const record = run.steps[step.name];
   const offered = { runId: run.id, namespace: runNamespace(run.factory), current: true, waitsOnPerson: true, pastCap: false, loop: null };
   const at = { try: (record?.tries?.length ?? 0) + 1, conditions: record?.conditions, offered };
@@ -379,7 +379,7 @@ export function blockersSaid(run: Run, step: StepSpec, views: Views, overdue: nu
   return [
     ...refused,
     ...late.map((name) => lateSaid(name, record?.conditions?.[name])),
-    ...(own === undefined ? [] : [blockerSaid(own)]),
+    ...stops.map(blockerSaid),
   ] satisfies EventBlocker[] as EventBlocker[];
 }
 

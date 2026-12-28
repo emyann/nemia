@@ -99,7 +99,7 @@
   "packages/agent-orchestrator/src/release/upgrade.verb.ts": 6,
   "packages/agent-orchestrator/src/retry/commands.verb.ts": 6,
   "packages/agent-orchestrator/src/retry/retry-ask.ts": 1,
-  "packages/agent-orchestrator/src/retry/retry-refusal.ts": 19,
+  "packages/agent-orchestrator/src/retry/retry-refusal.ts": 18,
   "packages/agent-orchestrator/src/retry/retry.verb.ts": 1,
   "packages/agent-orchestrator/src/revisions/pin.verb.ts": 3,
   "packages/agent-orchestrator/src/role/access.verb.ts": 1,

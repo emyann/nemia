@@ -1,10 +1,10 @@
 /**
  * What the run asks of a person, framed once at the top of its page: the first ask (`runAsksOf`) in a frame in the yours container: a
  * step's gate (`Gate`), which says itself what it asks; else headed `Waits on you` with its line, over the form that answers it — the
- * asking step's part at M, with its answer or its Continue, the one filled action — or, for a decision with no step, what there is to
- * decide. Any further ask follows as a line that shows its step in the frame's bar, one that is sent among them. Where every ask is sent
- * and the run has not picked them up, each says so (`SentAsk`), in a frame that waits on nobody. Nothing for a run that asks
- * nothing.
+ * asking step's part at M, with its answer or its Continue, the one filled action — or, for a join, the fixes of its stopped parts, or,
+ * for a decision with no step, what there is to decide. Any further ask follows as a line that shows its step in the frame's bar, one that
+ * is sent among them. Where every ask is sent and the run has not picked them up, each says so (`SentAsk`), in a frame that waits on
+ * nobody. Nothing for a run that asks nothing.
  */
 import { useQuery } from '@tanstack/react-query';
 import { agentsQuery } from '@/lib/api/agents';
@@ -18,6 +18,8 @@ import { Decide } from '../gate/Decide';
 import { StepPart } from '../step/part/StepPart';
 import { Gate } from '../gate/Gate';
 import { SentAsk } from '../gate/SentAsk';
+import { StepFixes } from '../gate/StepFixes';
+import { blockingOf } from '@/lib/blocking';
 import { gateOfStep } from '@/lib/gate';
 
 /** The step `step` of the run `view`, whose steps the frame has read, as its part at M in the ask's frame. */
@@ -38,12 +40,25 @@ function Form({ view, step }: { view: RunDetail; step: string }) {
   );
 }
 
+/** The fixes of the stopped parts of the join `step`, alone: a join runs no session, so its part has nothing else to say. */
+const JoinForm = ({ runId, step }: { runId: string; step: RunDetail['steps'][number] }) => (
+  <ul data-run-ask-form className="min-w-0">
+    <StepFixes runId={runId} step={step.name} blocking={blockingOf(step)} />
+  </ul>
+);
+
 /**
  * The first ask in words, over the form that answers it, which is left out while the step's bar is open on it. What stops a step is said
  * by its form, over its fixes, so the line says it only where the form is not drawn.
  */
 function Said({ view, ask, elsewhere }: { view: RunDetail; ask: ReturnType<typeof runAsksOf>[number]; elsewhere: boolean }) {
   const said = ask.kind !== 'stop' || elsewhere;
+  const joins = view.steps.find((one) => one.name === ask.step && one.join);
+  const form = () => {
+    if (ask.step === null) return <Decide run={view} />;
+    if (elsewhere) return null;
+    return joins ? <JoinForm runId={view.id} step={joins} /> : <Form view={view} step={ask.step} />;
+  };
   return (
     <>
       <div className="space-y-1">
@@ -56,7 +71,7 @@ function Said({ view, ask, elsewhere }: { view: RunDetail; ask: ReturnType<typeo
           </Body>
         )}
       </div>
-      {ask.step === null ? <Decide run={view} /> : elsewhere ? null : <Form view={view} step={ask.step} />}
+      {form()}
     </>
   );
 }

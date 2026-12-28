@@ -44,8 +44,8 @@ once every one is started, unless a join waits for them. If one of them fails or
 A **join** (`kind: join`, with `after` naming that workflow node) waits for all of those runs, then hands what each one concluded to the
 next step, which can judge the whole. While it waits, the run stays open and costs nothing: no session, no slot. It says how far it is, as in
 `3 of 5 done`. A run that needs your approval or an answer asks you itself, and the join only names it. The join asks you when a run is over
-without succeeding. If it failed, try that run again; if it failed or was called off, `nemia release <run>` goes on without it. The next step is then told that part was released,
-and the count reads `4 of 5 done, 1 released`. The board lists such a run under **Joining**, and names a part that needs you, with a link to its run. Calling off the run that waits leaves the runs it started going.
+without succeeding, and offers the fixes, which `nemia decide` and the board run for you: try the failed step again, go on without that run, or cancel the run that waits. Once a part is released, the next step is told so,
+and the count reads `4 of 5 done, 1 released`. The board lists such a run under **Joining**, and names a part that needs you, with a link to its run and, for one that stopped, its fixes. Calling off the run that waits leaves the runs it started going.
 
 ### The work of a card
 

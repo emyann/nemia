@@ -61,7 +61,7 @@ export const StepFixes = ({ runId, step, blocking }: { runId: string; step: stri
   <li data-fixes={step} className="min-w-0 space-y-4 border border-yours bg-surface-container-low p-3">
     <Fixes
       runId={runId}
-      stops={blocking.map(({ check, try: of, blocker }) => ({ key: stopKey(step, of, check), blocker }))}
+      stops={blocking.map((one) => ({ key: stopKey(step, one), blocker: one.blocker }))}
       now={(run) => run.steps.filter((one) => one.name === step).flatMap(stopsIn)}
     />
   </li>

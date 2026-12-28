@@ -61,7 +61,7 @@ import { setupOf } from '../setup/index.ts';
 import { teardownOf } from '../teardown/index.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
 import { commandWordsIn } from '../resource/tries.verb.ts';
-import { stepStop } from '../step-stop/step-stop.verb.ts';
+import { partStops, stepStop } from '../step-stop/step-stop.verb.ts';
 import { currentOf, raiseReads, runReading, type RunReading, stepReading, triesIn, triesReading } from './read.verb.ts';
 import { saidOf } from '../say/say.ts';
 
@@ -298,6 +298,7 @@ const joinOf = (run: Run, name: string) => {
   const join = run.steps[name]?.join;
   if (join === undefined) return {};
   const { done, released, of, stopped, asking } = partsJoined(join.parts);
+  const stops = new Map(partStops(run, name).map((stop) => [stop.run, { blocker: stop.blocker }]));
   const parts = join.parts.map((p) => ({
     part: p.part,
     run: p.run,
@@ -306,8 +307,9 @@ const joinOf = (run: Run, name: string) => {
     needs: p.needs ?? null,
     needsYou: stopped.includes(p.run) || asking.includes(p.run),
     phase: p.phase ?? null,
+    ...stops.get(p.run),
   }));
-  return { join: { split: join.split, done, released, of, words: joinWords(join.parts, run.id), parts, passedAt: join.passedAt ?? null } };
+  return { join: { split: join.split, done, released, of, words: joinWords(join.parts), parts, passedAt: join.passedAt ?? null } };
 };
 
 /**

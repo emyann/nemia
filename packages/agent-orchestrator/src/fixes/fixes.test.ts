@@ -14,6 +14,7 @@ import {
   gateFixes,
   goneFileFixes,
   goneUploadFixes,
+  joinFixes,
   labelCall,
   labelFixes,
   noCardFixes,
@@ -171,6 +172,13 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
   "unansweredFixes('r-1', 'plan', 2)": [
     unansweredFixes('r-1', 'plan', 2),
     [['nemia decide r-1', "nemia approve r-1 plan --answer '<n=letter, once for each question>'"]],
+  ],
+  'a join with a part whose run takes a retry, and one whose run takes none': [
+    joinFixes([
+      { part: 'first', run: 'r-2', tried: 'implement', factory: 'dev' },
+      { part: 'second', run: 'r-3', factory: 'dev' },
+    ]),
+    [['nemia retry r-2 implement']],
   ],
   'a start no person made has the commands alone': [
     rulesFixes('dev', startCallOf({ startedBy: {} })),

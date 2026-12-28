@@ -190,7 +190,7 @@ describe('a waiting step’s line of the feed says what blocks it, each reason w
       ],
     });
     const views = new Map(Object.values(tasks).map((id) => [id, viewOf('failed', 1)]));
-    const said = blockersSaid(runOf({ check: { taskId: 'r-1-lint', tasks } }), step, views, undefined);
+    const said = blockersSaid(runOf({ check: { taskId: 'r-1-lint', tasks } }), step, views, undefined, []);
     assert.deepEqual(
       said.map(({ reason, remedy }) => [reason, remedy]),
       [
@@ -204,16 +204,22 @@ describe('a waiting step’s line of the feed says what blocks it, each reason w
   test('a condition Unknown past its hour is its whole message, with no fix; within it, nothing', () => {
     const run = runOf({ conditions: { ci: condition('Unknown', { reason: 'Queued' }) } });
     const start = Date.parse(START);
-    assert.deepEqual(blockersSaid(run, waitsOnCi(), new Map(), start + 3_600_000), [{ reason: 'Queued', message: SAID }]);
-    assert.deepEqual(blockersSaid(run, waitsOnCi(), new Map(), start + 60_000), []);
-    const [silent] = blockersSaid(runOf({ conditions: { ci: condition('Unknown', { message: '' }) } }), waitsOnCi(), new Map(), start * 2);
+    assert.deepEqual(blockersSaid(run, waitsOnCi(), new Map(), start + 3_600_000, []), [{ reason: 'Queued', message: SAID }]);
+    assert.deepEqual(blockersSaid(run, waitsOnCi(), new Map(), start + 60_000, []), []);
+    const [silent] = blockersSaid(
+      runOf({ conditions: { ci: condition('Unknown', { message: '' }) } }),
+      waitsOnCi(),
+      new Map(),
+      start * 2,
+      [],
+    );
     assert.match(silent?.message ?? '', /\bci\b/);
   });
   test('a condition written False names the same fix before its check’s task ends and after, under a policy on its exit', () => {
     const step = waitsOnCi({ checkFailurePolicy: FAIL_ONE });
     const run = runOf({ check: { taskId: 'r-1-ci', tasks: { ci: 'r-1-ci' } }, conditions: { ci: condition('False') } });
-    const said = blockersSaid(run, step, new Map(), undefined);
-    assert.deepEqual(said, blockersSaid(run, step, new Map([['r-1-ci', viewOf('failed', 1)]]), undefined));
+    const said = blockersSaid(run, step, new Map(), undefined, []);
+    assert.deepEqual(said, blockersSaid(run, step, new Map([['r-1-ci', viewOf('failed', 1)]]), undefined, []));
     assert.deepEqual(said, [{ reason: 'CheckFailed', message: SAID, remedy: 'Check again once it is mended' }]);
   });
 });

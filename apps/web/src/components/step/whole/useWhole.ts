@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { agentsQuery } from '@/lib/api/agents';
 import { broughtFacts, broughtPart } from '@/lib/brought';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
+import { answersShown } from '@/lib/gateAnswered';
 import { atCurrentTry, type RunDetail, type StepView } from '@/lib/runView';
 import { sessionStandIn } from '@/lib/sessionStand';
 import { chipHolding, chipShown, chipSought, inChipsOf, nodeChipsOf, outChipsOf, stepTitleOf, type InChip } from '@/lib/stepChips';
@@ -26,12 +27,12 @@ function countOf(run: RunDetail, { maker, thing }: InChip) {
   return outs.find((chip) => chip.key === held)?.count ?? null;
 }
 
-/** The views of its own the step offers: its full report, its instructions, and what its gate asks beside its questions. */
-function viewsOf(step: StepView, part: StepPartModel, asked: boolean) {
+/** The views of its own the step offers: its full report, its instructions, and what its gate asks beside its questions or was answered. */
+function viewsOf(step: StepView, part: StepPartModel, asked: boolean, answered: boolean) {
   const { said, got, detail } = part;
   const told = got !== 'none' || (detail !== 'none' && (detail.told !== null || detail.layers !== null || Boolean(detail.body)));
   const { files, unread, toDo, changes, budgets } = gateCounts(atCurrentTry(step));
-  const gate = asked && (unread || files + toDo + changes + budgets > 0);
+  const gate = answered || (asked && (unread || files + toDo + changes + budgets > 0));
   return { report: said !== 'none', told, gate };
 }
 
@@ -51,8 +52,10 @@ export function useWhole(run: RunDetail, step: StepView, asking: string | null, 
   const ins = inChipsOf(run, step);
   const handed = outChipsOf(step, part.gave);
   const outs = [...nodeChipsOf(run, step), ...handed];
-  const views = viewsOf(step, part, asked);
+  const answered = answersShown(step).length > 0;
+  const views = viewsOf(step, part, asked, answered);
   const outKeys = outs.map((chip) => chip.key);
+  const first = outKeys.length === 0 && answered && !asked ? [PAGE_VIEWS.gate] : outKeys;
   const offered = [
     ...ins.map((chip) => chip.key),
     ...outKeys,
@@ -78,7 +81,7 @@ export function useWhole(run: RunDetail, step: StepView, asking: string | null, 
       count: countOf(run, chip),
       from: ins.some((other) => other !== chip && other.thing === chip.thing) ? chip.source : null,
     })) satisfies PlateChip[],
-    shown: chipShown(chipSought(asking, handed), offered, outKeys),
+    shown: chipShown(chipSought(asking, handed), offered, first),
     chipOf: (field: string | null) => (field === null ? PAGE_VIEWS.gate : (chipHolding(current, field) ?? undefined)),
   };
 }

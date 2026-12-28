@@ -36,8 +36,8 @@ import { tryAskedOf } from './try-asked.ts';
 import { viewServed, withHeld } from '../view/index.ts';
 import type { StepCost } from '../costs/index.ts';
 import { gateBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
-import type { GateAnswers, GateFiles } from 'objects';
-import { gateFilesServed } from '../gate-files/gate-files.ts';
+import type { FilesAnswered, GateAnswers, GateFiles } from 'objects';
+import { filesAnsweredServed, gateFilesServed } from '../gate-files/gate-files.ts';
 import { gateChanges, NOT_JUDGED, type GateChange, type Judged } from '../gate-changes/gate-changes.ts';
 import { checkAlone } from '../record/record.ts';
 import { runNamespace } from '../run-list/index.ts';
@@ -205,6 +205,8 @@ export type StepTry = {
   answer: string | null;
   /** Who gave that answer (`actor`, off the same ask file): absent where nobody answered, or the ask names no caller. */
   answeredBy?: Actor;
+  /** The answers it was given at a gate that lists files, oldest first (`filesAnsweredServed`): absent where it was given none. */
+  filesAnswered?: readonly FilesAnswered[];
 };
 
 /** A step's attempts as the engine's view has them: how many, and when and how the latest went. */
@@ -460,6 +462,19 @@ const sentBackIn = ({ sentBack }: EarlierTry) => {
   return { sentBack: { ...(by ? { by } : {}), ...(message === undefined ? {} : { message }) } } satisfies Pick<StepTry, 'sentBack'>;
 };
 
+/** Who said what a try was asked for with, where words were said and the caller is known. */
+const answeredByIn = (ask: ReturnType<typeof answerOf>) =>
+  (ask?.message !== undefined && ask.actor ? { answeredBy: ask.actor } : {}) satisfies Pick<StepTry, 'answeredBy'> as Pick<
+    StepTry,
+    'answeredBy'
+  >;
+
+/** The answers the try `n` of a step was given at a gate of files, where it was given any (`filesAnsweredServed`). */
+const filesAnsweredIn = (run: Run, name: string, n: number) => {
+  const filesAnswered = filesAnsweredServed(run, name, n, approvalOf(run, name));
+  return filesAnswered.length ? { filesAnswered } : {};
+};
+
 /**
  * A step's tries, earliest first: each one its record keeps behind the current (`StepRecord.tries`), then the current, whose codes, word,
  * check, closeout and attempts the step already has — its check's verdict the step's alone, never a try's. Off the views already read
@@ -514,13 +529,7 @@ export function triesOf(
   const recordAt = (n: number) => ({ taskId: null, tries: earlier.slice(0, n - 1) });
   const askAt = (n: number) => answerOf({ ...run, steps: { ...run.steps, [name]: recordAt(n) } }, name, answers);
   const answerAt = (n: number) => (askAt(n)?.message ?? null) satisfies string | null;
-  const answeredBy = (n: number) => {
-    const ask = askAt(n);
-    return (ask?.message !== undefined && ask.actor ? { answeredBy: ask.actor } : {}) satisfies Pick<StepTry, 'answeredBy'> as Pick<
-      StepTry,
-      'answeredBy'
-    >;
-  };
+  const answeredAt = (n: number) => ({ ...answeredByIn(askAt(n)), ...filesAnsweredIn(run, name, n) });
   const noteOf = (n: number) => tryNote(step, recordAt(n), steps, answerAt(n) !== null) || null;
   const earlierSaid = (t: EarlierTry, i: number) => {
     const word =
@@ -546,7 +555,7 @@ export function triesOf(
           asked: askedAt(t.taskId, turnAt(t, i)),
           unreadable: unreadableIn(t.taskId, views, turnAt(t, i)),
           answer: answerAt(i + 1),
-          ...answeredBy(i + 1),
+          ...answeredAt(i + 1),
         }) satisfies StepTry,
     ),
     {
@@ -559,7 +568,7 @@ export function triesOf(
       ...now,
       asked: askedAt(record?.taskId ?? null),
       answer: answerAt(earlier.length + 1),
-      ...answeredBy(earlier.length + 1),
+      ...answeredAt(earlier.length + 1),
     },
   ] satisfies StepTry[];
 }

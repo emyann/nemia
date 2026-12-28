@@ -7,6 +7,7 @@
 import { Context, Effect } from 'effect';
 import type { Actor } from 'objects';
 import type { FileAt } from '../../contracts/gate-files.contract.ts';
+import type { FilesAnswer } from '../../contracts/files-answered.contract.ts';
 import type { GateWait, HoldWait, ReleaseWait } from '../../contracts/wait-point.contract.ts';
 import { RunId } from '../record/record.model.ts';
 import type { Answer } from '../../contracts/answer.contract.ts';
@@ -26,6 +27,7 @@ export type GateResult = {
   declined?: { node: string; name: string }[];
   accepted?: { node: string; name: string }[];
   files?: readonly FileAt[];
+  filesAnswer?: FilesAnswer;
   actor?: Actor;
 };
 

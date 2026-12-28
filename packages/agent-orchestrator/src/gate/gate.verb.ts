@@ -9,6 +9,7 @@ import { tried } from '../runtime-client.ts';
 import type { StepSpec } from '../step/step.ts';
 import { actorOf, type ProposalCaller } from '../caller/index.ts';
 import { filesAnsweredAt, type FileSaid } from '../gate-files/answers.verb.ts';
+import { filesGranted } from '../gate-files/gate-files.ts';
 import { answerJudged } from './answer.verb.ts';
 import { tryOf, WHY_CAP, type Approval, type ApprovalHoldPut, type AsksRead, type Run, type TakenBack } from '../record/record.ts';
 import { approvalRefusal, takeBackJudged } from './gate.ts';
@@ -251,8 +252,8 @@ const runToApprove = Effect.fnUntraced(function* (id: string) {
  * in none: nothing after the gate asks them again.
  *
  * At a gate that asks a yes for files (`gate: { files }`) the approval carries each file it accepts at its content: every one listed where
- * `files` names none. Refused while the files are not read, or for an answer `fileAnswersRefused` refuses. A file declined is no approval:
- * it sends the work back (`declineAtGate`).
+ * `files` names none; and the answer whole (`filesAnswer`), for what was accepted to be seen after. Refused while the files are not read,
+ * or for an answer `fileAnswersRefused` refuses. A file declined is no approval: it sends the work back (`declineAtGate`).
  *
  * Where the step asks waits that are open (`x-shape: asks`), the approval puts a hold on the run until they are met, in its own
  * transaction (`holdFor`), so no pass falls between the two and a crash leaves both or neither; an ask never refuses the approval.
@@ -317,21 +318,21 @@ export const approveRun = Effect.fn('approve')(function* (
   if (refusedAnswers !== null) return yield* Effect.fail(answersRefusal(id, stepName, refusedAnswers));
   const caps = set.caps.map((c) => ({ step: c.step, usd: c.usd }));
   const wait = gateWait(run, stepName, tryOf(run, stepName));
+  const at = new Date().toISOString();
   const granted: GateResult = {
-    at: new Date().toISOString(),
+    at,
     ...(message !== undefined ? { message } : {}),
     ...answersKept(said),
     ...(caps.length ? { budgets: Object.fromEntries(caps.map((c) => [c.step, c.usd])) } : {}),
     ...(declined.length ? { declined: declined.map((d) => ({ node: d.node, name: d.name })) } : {}),
     ...(accepted.length ? { accepted: accepted.map((d) => ({ node: d.node, name: d.name })) } : {}),
-    ...(filesSaid?.accepted.length ? { files: filesSaid.accepted } : {}),
+    ...filesGranted(run.steps[stepName], filesSaid?.accepted ?? [], { try: wait.try, at, message, actor }),
     ...(actor ? { actor } : {}),
   };
   const approval: Approval = { step: wait.step, try: wait.try, ...granted };
   const hold = yield* holdFor(run, steps, approval, closeoutReader(views, run, steps)(stepName));
   const mark = yield* broughtBack(run);
   const written = yield* unlessRaced(id, (yield* WaitPoint).approve(wait, granted, hold ?? undefined, mark));
-  const file = written.where;
   if (!written.written) {
     const { stray } = written;
     const now = yield* door.runs.read(RunId.read(id));
@@ -339,9 +340,9 @@ export const approveRun = Effect.fn('approve')(function* (
     const again = yield* tried(() => refusal(now, asksAfter));
     if (again) return yield* Effect.fail(approvalRefused(id, again));
     if (written.unheld) return yield* Effect.fail(unheldRefused(id, stepName));
-    return yield* Effect.fail(approvalRefused(id, approvedAlready(id, stepName, approval.try, file, stray)));
+    return yield* Effect.fail(approvalRefused(id, approvedAlready(id, stepName, approval.try, written.where, stray)));
   }
-  return { run, approval, file, caps, above: aboveTheWorkflow(caps, ceilingsOf(steps)), hold } satisfies Approved;
+  return { run, approval, file: written.where, caps, above: aboveTheWorkflow(caps, ceilingsOf(steps)), hold } satisfies Approved;
 });
 
 /** The refusal of an approval whose hold the run no longer took once the approval came to be written. */

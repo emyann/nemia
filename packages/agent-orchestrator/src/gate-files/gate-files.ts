@@ -1,25 +1,30 @@
 /**
  * A gate that asks a yes for each file a run's branch changes (`gate: { files: { paths, changes } }`): which files are still owed one
- * (`filesOwed`), whether answers are taken (`fileAnswersRefused`) and what they come to (`filesAnswered`), whether an approval still covers
- * the branch (`approvalCovers`), each proved by `contracts/gate-files.contract.ts`; whether one of them may be read at a commit
- * (`gateFileAsked`, proved by `contracts/gate-file-asked.contract.ts`); and what follows of them on a run: when the gate holds nothing
- * (`noFileOwed`), the branch it reads (`gateBranchOf`), the loop its no goes to (`loopBefore`), the yeses kept (`filesKept`,
- * `approvalsKept`), and the list as it is served (`gateFilesServed`). Its reads and writes are `gate-files.verb.ts`'s,
- * `gate-file.verb.ts`'s and `answers.verb.ts`'s. Pure.
+ * (`filesOwed`), whether answers are taken (`fileAnswersRefused`) and what they come to (`filesAnswered`), whether an approval still
+ * covers the branch (`approvalCovers`), each proved by `contracts/gate-files.contract.ts`; whether one of them may be read at a commit
+ * (`gateFileAsked`, proved by `contracts/gate-file-asked.contract.ts`); the answers it was given, each kept once (`answersKept`, proved
+ * by `contracts/files-answered.contract.ts`); and what follows of them on a run: when the gate holds nothing (`noFileOwed`), the branch
+ * it reads (`gateBranchOf`), the loop its no goes to (`loopBefore`), the yeses and the answers kept (`filesKept`, `approvalsKept`), the
+ * list as it is served (`gateFilesServed`), and the answers of a try as they are (`filesAnsweredServed`). Its reads and writes are
+ * `gate-files.verb.ts`'s, `gate-file.verb.ts`'s and `answers.verb.ts`'s. Pure.
  */
 import type {
   ApprovalCovers,
   FileAnswersRefused,
   FileAnswersRefusedOf,
   FileAt,
+  FileOwed,
   FilesAnsweredOf,
   FilesOwed,
+  GateFilesRead,
 } from '../../contracts/gate-files.contract.ts';
+import type { Actor } from 'objects';
 import { tryOf, type Approval, type Run, type StepRecord } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { downstreamOf } from '../workspace/index.ts';
 import { typeOf } from '../resource/index.ts';
-import type { GateFileAskedOf } from '../../contracts/gate-file-asked.contract.ts';
+import type { FilesListed, GateFileAskedOf } from '../../contracts/gate-file-asked.contract.ts';
+import type { AnswerMark, AnswersKept, FilesAnswer } from '../../contracts/files-answered.contract.ts';
 
 /**
  * The files of a branch still owed a yes: each it changed that the gate names and asks about, at no content accepted.
@@ -72,17 +77,26 @@ export const approvalCovers: ApprovalCovers = (owed, accepted) =>
   owed.every((o) => accepted.some((a) => a.path === o.path && a.content === o.content));
 
 /**
- * Whether one file may be read at a commit for the person who answers the gate: only one the gate lists, at the base or at the branch as
- * the gate read them.
- * @param read What was read of the gate's files, null where nothing is.
+ * Whether one file may be read at a commit for a person who answers the gate, or looks at what was answered: only one a list of the gate
+ * names, at the base or at the branch as that list was read.
+ * @param lists The lists of the gate: the one it asks about now, and the one of each answer (`filesListsOf`).
  * @param path The file's path from the repository's root.
  * @param at The commit it is asked at.
  */
-export const gateFileAsked: GateFileAskedOf = (read, path, at) => {
-  if (read === null) return 'unread';
-  if (!read.owed.some((f) => f.path === path)) return 'unlisted';
-  return at === read.base || at === read.head ? 'asked' : 'moved';
+export const gateFileAsked: GateFileAskedOf = (lists, path, at) => {
+  if (lists.length === 0) return 'unread';
+  const naming = lists.filter((list) => list.paths.some((p) => p === path));
+  if (naming.length === 0) return 'unlisted';
+  return naming.some((list) => at === list.base || at === list.head) ? 'asked' : 'moved';
 };
+
+/**
+ * The answers kept on a step once one more is met, oldest first: at its end, and once however often a pass meets it.
+ * @param kept The answers kept so far.
+ * @param answer The answer met.
+ */
+export const answersKept: AnswersKept = (kept, answer) =>
+  kept.some((k) => k.try === answer.try && k.at === answer.at) ? kept : [...kept, answer];
 
 /**
  * Whether the gate of `step` asks a yes for files alone and none is owed one: a pass read them for the task the step is on, and each is
@@ -145,12 +159,19 @@ const filesJoined = (kept: readonly FileAt[], more: readonly FileAt[]) => [
   ...more.filter((f) => !kept.some((k) => k.path === f.path && k.content === f.content)).map((f) => ({ path: f.path, content: f.content })),
 ];
 
+/** A step's record with one more answer of its gate kept; the same record where none is given. */
+const withAnswer = (record: StepRecord, answer: FilesAnswer | undefined) =>
+  answer === undefined ? record : { ...record, filesAnswered: answersKept(record.filesAnswered ?? [], answer) };
+
 /**
- * A step's record with files accepted for good: beside those it kept, and off the list of those still owed.
- * @param record The gated step's record.
+ * A step's record with files accepted for good: beside those it kept, and off the list of those still owed; and with the answer they came
+ * in kept beside them, whatever it says of each file.
+ * @param was The gated step's record.
  * @param accepted The files accepted, each at its content.
+ * @param answer The answer whole, undefined where none was written.
  */
-export function filesKept(record: StepRecord, accepted: readonly FileAt[]) {
+export function filesKept(was: StepRecord, accepted: readonly FileAt[], answer: FilesAnswer | undefined) {
+  const record = withAnswer(was, answer);
   if (accepted.length === 0) return record;
   const kept = filesJoined(record.filesAccepted ?? [], accepted);
   const read = record.gateFiles;
@@ -174,22 +195,101 @@ export function approvalOutrun(run: Run, approval: Approval) {
 }
 
 /**
- * The run's steps once approvals are spent: the files each accepted kept on its step, so they outlive the approval. The same object where
- * none accepted a file.
+ * The run's steps once approvals are spent: the files each accepted, and its answer, kept on its step, so they outlive the approval. The
+ * same object where none accepted a file.
  * @param run The run's record.
  * @param spent The approvals that are over.
  */
 export function approvalsKept(run: Run, spent: readonly Approval[]) {
   let steps = run.steps;
-  for (const { step, files } of spent) {
+  for (const { step, files, filesAnswer } of spent) {
     const record = steps[step];
-    if (record !== undefined && files?.length) steps = { ...steps, [step]: filesKept(record, files) };
+    if (record !== undefined && files?.length) steps = { ...steps, [step]: filesKept(record, files, filesAnswer) };
   }
   return steps;
 }
 
 /** A file declined, with what is wrong with it where words of its own came with it. */
 export type FileDeclined = FileAt & { readonly message?: string };
+
+/** What an answer is given with: which try it is for, when, and the words for the whole and who, each where there is one. */
+type AnswerGiven = AnswerMark & { readonly message?: string | undefined; readonly actor?: Actor | undefined };
+
+/**
+ * An answer of a gate of files whole, as it is kept: each file listed, accepted unless it is declined, at the commits the list was read at.
+ * Undefined where the gate lists no file.
+ * @param read The list as the gate read it.
+ * @param given Which try it is for, when, the files declined, and the words for the whole and who, each where there is one.
+ */
+export function filesAnswerOf(
+  read: Pick<GateFilesRead, 'base' | 'head' | 'owed'> | undefined,
+  given: AnswerGiven & { readonly declined: readonly FileDeclined[] },
+) {
+  if (!read?.owed.length) return undefined;
+  const files = read.owed.map(({ path, content, change }) => {
+    const no = given.declined.find((d) => d.path === path);
+    return {
+      path,
+      content,
+      change,
+      answer: no === undefined ? 'accept' : 'decline',
+      ...(no?.message ? { message: no.message } : {}),
+    } as const;
+  });
+  return {
+    try: given.try,
+    at: given.at,
+    base: read.base,
+    head: read.head,
+    files,
+    ...(given.message === undefined ? {} : { message: given.message }),
+    ...(given.actor === undefined ? {} : { actor: given.actor }),
+  } satisfies FilesAnswer;
+}
+
+/**
+ * What an approval holds of a gate of files: each file accepted, and the answer whole; nothing where it accepts none.
+ * @param record The gated step's record.
+ * @param accepted The files it accepts, each at its content.
+ * @param given Which try it is for, when, and the words and who, each where there is one.
+ */
+export function filesGranted(record: StepRecord | undefined, accepted: readonly FileAt[], given: AnswerGiven) {
+  if (accepted.length === 0) return {};
+  const filesAnswer = filesAnswerOf(filesReadOf(record), { ...given, declined: [] });
+  return { files: accepted, ...(filesAnswer === undefined ? {} : { filesAnswer }) };
+}
+
+/**
+ * The answer an approval that stands holds. One written before answers were kept is read from the list last read for its try: each file it
+ * accepted that the list still has.
+ */
+const answerStanding = (record: StepRecord | undefined, { filesAnswer, files, ...given }: Approval) => {
+  const read = filesReadOf(record);
+  if (filesAnswer !== undefined || read === undefined) return filesAnswer;
+  const owed = read.owed.filter((o) => files?.some((f) => f.path === o.path && f.content === o.content));
+  return filesAnswerOf({ ...read, owed }, { ...given, declined: [] });
+};
+
+/** Every answer a step's gate was given in the run, oldest first, that of the approval that stands last. */
+const answersOf = (record: StepRecord | undefined, approval: Approval | undefined) => {
+  const kept = record?.filesAnswered ?? [];
+  const standing = approval && answerStanding(record, approval);
+  return standing === undefined ? kept : answersKept(kept, standing);
+};
+
+/**
+ * The lists of files a step's gate may be asked to show one of: the one it asks about now, and the one of each answer it was given.
+ * @param record The gated step's record, undefined where the run has none.
+ * @param approval The approval that stands of the step, undefined where none does.
+ */
+export const filesListsOf = (record: StepRecord | undefined, approval: Approval | undefined) => {
+  const read = filesReadOf(record);
+  const listed = (base: string, head: string, files: readonly FileAt[]) => ({ base, head, paths: files.map((f) => f.path) });
+  return [
+    ...(read === undefined ? [] : [listed(read.base, read.head, read.owed)]),
+    ...answersOf(record, approval).map((a) => listed(a.base, a.head, a.files)),
+  ] satisfies FilesListed[];
+};
 
 /**
  * What the work is sent back for: the words given for the whole, then each declined file with its own.
@@ -208,6 +308,32 @@ export const declinedWords = (gate: string, message: string | undefined, decline
 const gateFileUrl = (run: string, step: string, path: string, at: string) =>
   `/api/runs/${encodeURIComponent(run)}/steps/${encodeURIComponent(step)}/gate/files/${encodeURIComponent(path)}?at=${encodeURIComponent(at)}`;
 
+/** How a file is shown and where it is read, before and after, of a list read at `base` and `head`: null where it has no such side. */
+const servedAt = (run: string, step: string, base: string | undefined, head: string | undefined) => {
+  const readAt = (path: string, at: string | undefined) => (at === undefined ? null : gateFileUrl(run, step, path, at));
+  return (f: FileOwed) => ({
+    kind: typeOf(f.path).kind,
+    before: f.change === 'added' ? null : readAt(f.path, base),
+    after: f.change === 'removed' ? null : readAt(f.path, head),
+  });
+};
+
+/**
+ * The answers a try of a step was given at a gate of files, as the step's tries serve them, oldest first: who and when, and each file with
+ * its answer and where it is read before and after. Empty for a try that was given none.
+ * @param run The run's record.
+ * @param step The gated step's name.
+ * @param tryNo The try.
+ * @param approval The approval that stands of the step, undefined where none does.
+ */
+export const filesAnsweredServed = (run: Run, step: string, tryNo: number, approval: Approval | undefined) =>
+  answersOf(run.steps[step], approval)
+    .filter((a) => a.try === tryNo)
+    .map(({ try: _, files, ...answer }) => {
+      const served = servedAt(run.id, step, answer.base, answer.head);
+      return { ...answer, items: files.map((f) => ({ ...f, ...served(f) })) };
+    });
+
 /**
  * The files a gate asks about, as the Run object and `nemia decide` serve them: each still owed a yes or accepted by the approval that
  * stands, with where it is read before and after, those accepted earlier in the run (`kept`), or why they are not read. Undefined for a
@@ -222,15 +348,13 @@ export function gateFilesServed(run: Run, step: StepSpec, approval: Approval | u
   const read = filesReadOf(record);
   const unread = record?.gateFilesUnread;
   const yes = approval?.files ?? [];
-  const readAt = (path: string, at: string | undefined) => (at === undefined ? null : gateFileUrl(run.id, step.name, path, at));
+  const served = servedAt(run.id, step.name, read?.base, read?.head);
   return {
     base: read?.base ?? null,
     head: read?.head ?? null,
     items: (read?.owed ?? []).map((f) => ({
       ...f,
-      kind: typeOf(f.path).kind,
-      before: f.change === 'added' ? null : readAt(f.path, read?.base),
-      after: f.change === 'removed' ? null : readAt(f.path, read?.head),
+      ...served(f),
       accepted: yes.some((a) => a.path === f.path && a.content === f.content),
     })),
     ...(record?.filesAccepted?.length ? { kept: record.filesAccepted } : {}),

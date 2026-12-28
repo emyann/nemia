@@ -3,7 +3,7 @@
  * changes behind it, its questions, its budgets, an earlier answer), and the api's answers to an approval and a send-back.
  */
 import { http, HttpResponse } from 'msw';
-import { type StepAsk, defaultViewOf, gateViewOf } from 'objects';
+import { type FilesAnswered, type StepAsk, defaultViewOf, gateViewOf } from 'objects';
 import type { Question, StepCloseout } from '../../src/lib/api/tries';
 import type { Frozen } from '../../src/lib/frozen';
 import type { StepView } from '../../src/lib/runView';
@@ -364,6 +364,36 @@ export const OWED = {
     after: owedAt('theme/face.woff2'),
   }),
 };
+
+/** Where the api serves the before of a picture whose commit git no longer has: `goneHandler` answers it. */
+const GONE = '/api/runs/r-1/steps/design/gate/files/board%2Fphone.png?at=0000';
+
+/** The api's answer to a file at a commit git no longer has. */
+export const goneHandler = http.get('/api/runs/r-1/steps/design/gate/files/:file', () => new HttpResponse(null, { status: 404 }));
+
+/** A file of the gate as it was accepted, or declined for `message`. */
+const answeredAs = ({ accepted: _, ...file }: OwedItem, message?: string) =>
+  ({ ...file, ...(message === undefined ? { answer: 'accept' as const } : { answer: 'decline' as const, message }) }) satisfies FilesAnswered['items'][number];
+
+/** The answers of a try at its gate: whoever gave them, when, and the files. */
+const answeredWith = (...items: FilesAnswered['items']) =>
+  [
+    { at: '2026-10-12T17:09:00.000Z', actor: { kind: 'user', user: 'operator' }, base: 'a1b2', head: 'b2c3', items },
+  ] satisfies FilesAnswered[];
+
+/**
+ * The answers of a try sent back, with words for the whole: a pair accepted, one declined with words of its own, one accepted with its
+ * before gone, and a file with no preview, declined with none of its own.
+ */
+export const ANSWERED = answeredWith(
+  answeredAs(OWED.home),
+  answeredAs(OWED.runs, 'The action is under the fold.\nPut it beside the title, where the board has it on every other page.'),
+  answeredAs({ ...OWED.phone, before: GONE }),
+  { ...answeredAs(OWED.font), answer: 'decline' },
+).map((answer) => ({ ...answer, message: 'Put the action beside the title.' }));
+
+/** The answer of a try approved: two pairs accepted. */
+export const ACCEPTED = answeredWith(answeredAs(OWED.home), answeredAs(OWED.runs));
 
 /** Where the api serves the `n`th of many changed pictures, at one of the gate's two commits. */
 const manyAt = (path: string, at: 'a1b2' | 'b2c3') => `/api/runs/r-1/steps/design/gate/files/${encodeURIComponent(path)}?at=${at}`;

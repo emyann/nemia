@@ -5,7 +5,7 @@
 import type { StepCloseout } from '../../src/lib/api/tries';
 import type { RunDetail, StepView } from '../../src/lib/runView';
 import { FACTORY } from './proposals';
-import { asking, budgets, gateRun, KEEP } from './gate';
+import { ACCEPTED, ANSWERED, asking, budgets, gateRun, KEEP, OWED, owed } from './gate';
 import { INTENT } from './closeout';
 import { specOf } from './side';
 import { CHOICE, CHOICE_GRAPH, choiceAt } from './nodes';
@@ -209,6 +209,26 @@ const approved = {
   },
 } as StepView;
 
+/** The same, the files its gate listed accepted with it. */
+const filesAccepted = { ...approved, tries: approved.tries.map((t) => ({ ...t, filesAnswered: ACCEPTED })) } satisfies StepView;
+
+/** A command node past its gate of files, which hands out nothing. */
+const published = {
+  ...stepOf(CODES.succeeded, [{ ...tryOf(1, CODES.succeeded, true, null), message: 'exit 0', filesAnswered: ACCEPTED }]),
+  name: 'publish',
+  message: 'exit 0',
+  filed: null,
+  gate: { awaiting: false, approval: { try: 1, at: ACCEPTED[0].at, message: null, actor: ACCEPTED[0].actor } },
+} as StepView;
+
+/** The design step at its gate again, showing the try its files were declined at, which went back. */
+const declinedBefore = (() => {
+  const run = gateRun({ files: owed(OWED.runs), answered: ANSWERED[0].message });
+  const [step, ...others] = run.steps;
+  const [first, ...later] = step.tries;
+  return { ...run, steps: [{ ...step, tries: [{ ...first, filesAnswered: ANSWERED }, ...later], closeout: first.closeout, shown: 1 }, ...others] } as RunDetail;
+})();
+
 /** The design step stopped on a word of a person's, with no gate. */
 const stopped = {
   ...measured(stepOf(CODES.gate, [tryOf(1, CODES.gate, true, { ...DESIGNED, outcome: 'blocked', needs: 'Say how long a pinned run is kept.' })])),
@@ -312,6 +332,9 @@ export const PAGES = {
   unreadable: { run: lineOf([intake, garbled]), step: 'design' },
   heavy: { run: lineOf([design, heavy, toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
   approved: { run: lineOf([intake, approved, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
+  filesAccepted: { run: lineOf([intake, filesAccepted, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
+  published: { run: lineOf([design, published], { publish: 'command' }), step: 'publish' },
+  declinedBefore: { run: declinedBefore, step: 'design' },
   gate: { run: gateRun({ closeout: asking([KEEP]), questions: [KEEP], budgets: budgets(true) }), step: 'design' },
   stopped: { run: STOPPED, step: 'design' },
   sent: {

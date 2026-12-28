@@ -3,7 +3,7 @@ import { expect, screen, waitFor, within } from 'storybook/test';
 import { compared, lineOf } from '../../../.storybook/filesFrame';
 import { gateHandlers, OWED } from '../../../.storybook/fixtures/gate';
 import { atRest, grown, standing } from '../../../.storybook/play';
-import { GatePage, gateOn, gateSheetOpen, GateWindow, ON_GATE } from '../../../.storybook/viewer';
+import { AnsweredPage, GatePage, gateOn, gateSheetOpen, GateWindow, ON_GATE } from '../../../.storybook/viewer';
 import { ViewerSheet } from './ViewerSheet';
 
 /** The sheet on the files a gate asks a yes for, over the gate. What moves is the sheet's own (`Run/ViewerSheet`). */
@@ -105,6 +105,19 @@ export const OverTheWindow: Story = {
     await opensAndCloses(shown, canvasElement, userEvent);
     within(shown).getByRole('textbox', { name: 'What is wrong' }).focus();
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+  },
+};
+
+/** A file of a gate already answered, by the same address: its pair, among the files answered, each saying its answer. */
+export const Answered: Story = {
+  render: () => <AnsweredPage />,
+  play: async () => {
+    const sheet = await gateSheetOpen();
+    await compared(sheet);
+    await expect(lineOf(sheet)).toHaveTextContent(`02/02 ${OWED.runs.path}`);
+    const tree = within(within(sheet).getByRole('treegrid', { name: 'Changed files' }));
+    await expect(tree.getAllByText('Accepted')).toHaveLength(2);
+    atRest();
   },
 };
 

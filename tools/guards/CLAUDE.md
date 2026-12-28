@@ -20,13 +20,20 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
   `test/due.test.ts` reads the real one. `test/ci-workflow.test.ts`'s `dueDrift` holds every job to it. The apps' whole `src/`, their
   `.ts` beside their manifest, the board's `.storybook/` and their `glossary.json` are in the guards' inputs, for the glossary guard,
   so a change to the board's code makes them due.
-- **A push to main that stands runs no job of work.** The job `stand`, on a push alone, runs `node tools/guards/stand.ts`: where the push is
+- **A push to main that stands runs no job of work.** The job `stand` runs `node tools/guards/stand.ts`: where the push is
   one merge, of a head that held main and has the merge's tree, and a run of `ci.yml` for that head in this repository ended green and none
   red, it answers `stands=true` and its line on the run's summary names the head and the run (`standOn`, proved by
   `contracts/stand.contract.ts`; `test/stand.boundary.test.ts` holds what it reads of git and `gh`). Every job of work needs it, under one
   job-level `if:`, and is skipped, which the gate takes for that answer alone. gitleaks still scans: it reads commits, not the tree. Whatever
-  it cannot read runs the jobs. A re-run of such a push stands again: dispatch `ci` to run every job. `standDrift` in
+  it cannot read runs the jobs. A re-run of such a push stands again: dispatch `ci` on main to run every job. `standDrift` in
   `test/ci-workflow.test.ts` holds the lines, so a new job of work carries both.
+- **A release head that stands runs the guards alone.** `stand` runs too on a dispatch of the `release` branch, and on no other dispatch.
+  Where the head is one commit that changes the version alone, on a commit a run on main judged green and none red (`standOnMain`, in the
+  same contract), it answers `stands=true` and `runs=guards` (`REACHED`), and the gate wants that job green and the other jobs of work
+  skipped. The version alone is what `tools/release/release.ts` writes: `stand.ts` writes it again on the parent's files (`versioned`) and
+  compares, so a file added to `VERSIONED` needs no word here. Main's word is taken as it is: main's own run judges what each merge reached,
+  so a break a later green merge did not reach shows on main's earlier run, not on the release's. A test outside the guards that comes to
+  depend on the root version's value has its job added to what a standing release runs.
 - **A documentation page (`.mdx`) or a stylesheet runs neither the runtime's suite nor the orchestrator's**: their scans of every app
   read code, `.md` and `.json`, so both tasks' `inputs` take `apps/*/src/**/*.mdx` and `*.css` out, and the one app `CLAUDE.md` the
   orchestrator's suite reads is the api's. A scan of theirs that comes to read another puts it back.

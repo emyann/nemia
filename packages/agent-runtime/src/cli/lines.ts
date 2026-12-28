@@ -183,7 +183,7 @@ const EXTRAS: { [K in Event['kind']]?: (event: Extract<Event, { kind: K }>) => s
   ended: (e) =>
     `  ${e.observed}${e.limit ? ` (${e.limit})` : e.reason === 'harness' ? noStatement(e.closedOut) : ` (${e.reason})`}${e.error ? `: ${firstLine(e.error).slice(0, 160)}` : ''}`,
   spawned: (e) => (e.error ? `  but the call failed: ${firstLine(e.error).slice(0, 160)}` : ''),
-  said: (e) => `  to attempt ${e.attempt}: ${firstLine(e.text.trim()).slice(0, 160)}`,
+  said: (e) => `  ${e.ahead ? 'kept for' : 'to'} attempt ${e.attempt}: ${firstLine(e.text.trim()).slice(0, 160)}`,
   waits: ({ wait }) =>
     wait === undefined
       ? '  no longer judged: admission has no ceiling'

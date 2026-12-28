@@ -15,7 +15,7 @@ const step = (word: Word, taskId: string | null = 't-1') => ({ name: 'implement'
 const live = { cancelledAt: null };
 
 describe('sayable: the box is open while a session is in flight, and closed, saying why, every other time', () => {
-  test('the box is open while the step has a session in flight — at work, quiet, starting, between attempts, or blocked by its harness: what the page cannot see coming, the api refuses', () => {
+  test('the box is open while the step has a session in flight — at work, quiet, starting, between attempts, or blocked by its harness — or one to begin, which reads the words as it starts: what the page cannot see coming, the api refuses', () => {
     for (const status of [
       'running (working)',
       'working (quiescent)',
@@ -23,11 +23,12 @@ describe('sayable: the box is open while a session is in flight, and closed, say
       'between attempts',
       'needs-human',
       'running (blocked)',
+      'pending',
     ] as const) {
       assert.deepEqual(sayable(live, step(status)), { open: true }, status);
     }
   });
-  test('REFUSED: the box is closed, saying why and where to go instead, for a run called off, a step not filed, a task the engine has no record of, one filed and not started, and every session that has ended', () => {
+  test('REFUSED: the box is closed, saying why and where to go instead, for a run called off, a step not filed, a task the engine has no record of, and every session that has ended', () => {
     const why = (run: { cancelledAt: string | null }, s: ReturnType<typeof step>) => {
       const said: Sayable = sayable(run, s);
       if (said.open) return assert.fail(`the box is open for ${JSON.stringify(s)}${run.cancelledAt ? ' on a run called off' : ''}`);
@@ -39,7 +40,6 @@ describe('sayable: the box is open while a session is in flight, and closed, say
     );
     assert.equal(why(live, step('waiting', null)), 'implement is not filed yet. Say it once it runs.');
     assert.equal(why(live, step('unknown')), "No record of implement's task.");
-    assert.equal(why(live, step('pending')), "implement's session has not started. Say it once it runs.");
     const parked = sayable(live, { name: 'theme', taskId: 't-1', phase: 'running', reason: 'Paused', on: null, via: null });
     if (parked.open) assert.fail('the box is open for a parked session');
     assert.match(parked.why, /paused/);
@@ -110,6 +110,7 @@ describe("mergeSaid, withSaid and heardIn: what was said, shown once, laid among
       attempt: 2,
       text: 'Late.',
       arrived: null,
+      ahead: false,
       by: null,
     });
     assert.deepEqual(
@@ -117,6 +118,24 @@ describe("mergeSaid, withSaid and heardIn: what was said, shown once, laid among
       turns,
       "the conversation's own turns, as they were",
     );
+  });
+  test('words kept before the session began stand just after its brief, in the order said, and the brief stays as it was told', () => {
+    const kept = (s: number, text: string) => ({ ...said(at(s), text), ahead: true as const });
+    const heard = heardIn(EVENTS, [kept(-20, 'Second.'), kept(-30, 'First.'), said(at(35), 'Mid-fold.')]);
+    assert.deepEqual(heard.events, EVENTS, 'no line of the session is taken for them');
+    const laid = withSaid(foldTranscript(heard.events), heard.said);
+    assert.deepEqual(
+      laid.map((t) => (t.kind === 'told' ? [t.text, t.ahead, t.arrived] : t.kind)),
+      ['said', ['First.', true, at(1)], ['Second.', true, at(1)], 'said', 'tools', ['Mid-fold.', false, null], 'said'],
+    );
+    const later = [
+      ...EVENTS,
+      event('u-2', 45, 'text', { role: 'user', text: 'Go on.\n\nThird.' }),
+      event('a-3', 50, 'text', { text: 'Right.' }),
+    ];
+    const continued = heardIn(later, [kept(42, 'Third.')]);
+    assert.equal(continued.said[0]?.arrived, at(45), 'in a session continued, after the brief that holds them');
+    assert.deepEqual(heardIn([], [kept(-30, 'First.')]).said[0]?.arrived, null, 'before the session has said anything, at no moment of it');
   });
   test('words said while calls wait leave them waiting: a told turn does not end the tail, as words the session says do', () => {
     const calls = foldTranscript(EVENTS.slice(0, 4));
@@ -163,6 +182,7 @@ describe("mergeSaid, withSaid and heardIn: what was said, shown once, laid among
       attempt: 1,
       text: words,
       arrived: at(45),
+      ahead: false,
       by: null,
     });
   });

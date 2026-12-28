@@ -59,6 +59,7 @@ import { clocksOf, dueIn } from '../due.ts';
 import { spawnedEntry, stamped } from './stamped.ts';
 import { TaskId } from '../model.ts';
 import { continuedCap, parkedEnd } from '../cap.ts';
+import { briefWithSaid } from '../said-ahead.ts';
 
 /**
  * The lifecycle `reconcile` moves a task by: the shipped one (`lifecycle.ts`) unless a test provides another, which is how a
@@ -290,7 +291,8 @@ const attemptRuns = (state: State, attempt: Attempt | undefined) =>
   runsUnder({ filed: state.resources, inFlight: { resources: attempt?.resources }, defaults: undefined });
 
 /**
- * What a harness is asked to start for attempt `n` of task `taskId`, named `name`: its brief (or the words that nudge it), folder,
+ * What a harness is asked to start for attempt `n` of task `taskId`, named `name`: its brief with the words kept for it before it
+ * started (`briefWithSaid`), or the words that nudge it, folder,
  * harness and configuration for its turn — handed what is left of its cap where it continues a parked attempt (`continuedCap`) — the
  * session it continues, the labels its telemetry says, the task's id among them, and what its process tree may use of the host: what
  * its `starting` entry recorded (`runsUnder`), else, on an attempt an older runtime started, what the task was filed with.
@@ -300,7 +302,7 @@ const spawnRequestOf = (taskId: string, state: State, name: string, n: number) =
   const resources = attemptRuns(state, attempt);
   return {
     name,
-    brief: attempt?.nudge ?? state.brief,
+    brief: attempt?.nudge ?? briefWithSaid(state),
     cwd: state.cwd,
     harness: state.harness,
     config: configForTurn(state.config, turnOf(state, attempt?.turn ?? 0).config),

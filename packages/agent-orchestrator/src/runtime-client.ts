@@ -63,7 +63,7 @@ import { declarationOf, HARNESSES as STEP_HARNESSES, REMOTE_PREFIX, remoteNameOf
 import { Invalid, isRefusal, type Refusal } from './refusal/refusal.ts';
 import { runtimeRefused } from './runtime-refusal/runtime-refusal.ts';
 import { keyspaceAt, keyspaceFile } from './keyspace/keyspace.store.ts';
-import { taskEventRows } from './task-events/task-events.store.ts';
+import { taskEventRows, type TaskRefusal } from './task-events/task-events.store.ts';
 import { exportIntervalRefusalOf, sessionTelemetryOf, toolDetailsRefusalOf } from './telemetry/telemetry.ts';
 import type { AttemptMemory, EnginePhase } from './views/views-words.ts';
 import { fromThrow } from './door/door.store.ts';
@@ -360,6 +360,14 @@ const engineRoot = (root: string) => path.join(root, 'engine');
 /** A store's failure as the runtime's journal says it: no reason, the words of what failed. */
 const journalFailure = (cause: { readonly message: string }) => new JournalError({ taskId: '*', message: cause.message });
 
+/** An append the store's rows refused, in words that say what to do next. */
+const REFUSED_WORDS = {
+  NotFiled: (taskId) =>
+    `${taskId} has no journal in the store's tasks: it was forgotten, or never filed, and is not written to again. File a new task.`,
+  FiledTwice: (taskId) => `${taskId} is filed already, and a task is filed once. File the new task under another id, or leave \`id\` out.`,
+  AttemptOutOfOrder: (taskId) => `${taskId} started that attempt already, or has not come to it. Read the task again, and ask once more.`,
+} as const satisfies Record<TaskRefusal, (taskId: string) => string>;
+
 /**
  * The runtime's journal over the store `root`: its tasks as rows of the store's database (`src/task-events`), each body a file under
  * `<root>/engine/bodies/` (the runtime's own `filesBodies`). Every process that builds the engine reads and writes this one store. It
@@ -383,10 +391,7 @@ export const taskStoreOps = (root: string) => {
             new JournalError({
               taskId,
               reason: refused.reason,
-              message:
-                refused.reason === 'NotFiled'
-                  ? `${taskId} has no journal in the store's tasks: it was forgotten, or never filed, and is not written to again. File a new task.`
-                  : `${taskId} is filed already, and a task is filed once. File the new task under another id, or leave \`id\` out.`,
+              message: REFUSED_WORDS[refused.reason](taskId),
             }),
           ),
         ),

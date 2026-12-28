@@ -93,9 +93,9 @@ const SAYS = { modified: undefined, removed: 'Removed', added: 'Added' } as cons
 
 /**
  * The gate's files as `filesShown` takes a step's: a modified one with its before, a removed one as it was, an added one as it is.
- * @param items The files the gate lists.
+ * @param items The files the gate lists, or those of an answer it was given.
  */
-export const owedFiles = (items: readonly OwedFile[]) =>
+export const owedFiles = (items: readonly Pick<OwedFile, 'path' | 'change' | 'kind' | 'before' | 'after'>[]) =>
   items.flatMap(({ path, change, kind, before, after }) => {
     const url = after ?? before;
     if (url === null) return [];

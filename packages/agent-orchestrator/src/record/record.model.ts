@@ -10,6 +10,7 @@ import {
   CHECK_UNBLOCKS,
   ConditionReason,
   Remedies,
+  GATE_FILE_ANSWERS,
   GATE_FILE_CHANGES,
   PROPOSAL_ACTS,
   RUN_PHASES,
@@ -66,8 +67,8 @@ const CheckTask = Schema.Struct({
   tasks: Schema.optional(Schema.Record(Schema.String, TaskId.OnRead)),
 });
 
-/** Words said to a step before it was filed (`SaidBefore`, record.ts): when, and the words as said. */
-const SaidBefore = Schema.Struct({ at: Schema.String, text: Schema.String });
+/** Words said to a step before it was filed (`SaidBefore`, record.ts): when, the words as said, and who said them. */
+const SaidBefore = Schema.Struct({ at: Schema.String, text: Schema.String, by: Schema.optional(Schema.String) });
 
 /** Why a try was moved behind the next (`TRY_CAUSES`): a record's former `then` is read as it (`upgradeTries`) before this reads it. */
 const TryCause = Schema.Literals(TRY_CAUSES).annotate({ identifier: 'TryCause' });
@@ -153,6 +154,25 @@ const JoinRecord = Schema.Struct({
   passedAt: Schema.optionalKey(Schema.String),
 });
 
+/** An answer of a gate of files, whole (`FilesAnswer`, contracts/files-answered.contract.ts). */
+const FilesAnswer = Schema.Struct({
+  try: Schema.Number,
+  at: Schema.String,
+  base: Schema.String,
+  head: Schema.String,
+  files: Schema.Array(
+    Schema.Struct({
+      path: Schema.String,
+      content: Schema.NullOr(Schema.String),
+      change: Schema.Literals(GATE_FILE_CHANGES),
+      answer: Schema.Literals(GATE_FILE_ANSWERS),
+      message: Schema.optionalKey(Schema.String),
+    }),
+  ),
+  message: Schema.optionalKey(Schema.String),
+  actor: Schema.optionalKey(Actor),
+});
+
 export const Step = Schema.Struct({
   taskId: Schema.NullOr(TaskId.OnRead),
   conditions: Schema.optional(Schema.Record(Schema.String, ConditionWritten)),
@@ -204,6 +224,7 @@ export const Step = Schema.Struct({
   ),
   gateFilesUnread: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, message: Schema.String })),
   filesAccepted: Schema.optional(Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.NullOr(Schema.String) }))),
+  filesAnswered: Schema.optional(Schema.Array(FilesAnswer)),
   closeoutHash: Schema.optional(Schema.String),
   declared: Schema.optional(Schema.Array(Schema.String)),
   pictures: Schema.optional(
@@ -293,6 +314,7 @@ const Approval = Schema.Struct({
   declined: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ node: Schema.String, name: Schema.String })))),
   accepted: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ node: Schema.String, name: Schema.String })))),
   files: Schema.optional(Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.NullOr(Schema.String) }))),
+  filesAnswer: Schema.optional(FilesAnswer),
   actor: Schema.optional(Actor),
 });
 
@@ -607,8 +629,8 @@ const runFields = {
   /**
    * What was said to each step before it was filed (`nemia say` to a step with no task and no try behind it), by step, in the order said:
    * when, and the words as said (`text`, an agent's in the frame that names it, as the engine journals words said to a session). Kept for
-   * the step's first try, whose brief carries them (`saidBeforeSection`), and for no try after. Composed onto every read of the store from
-   * rows of `run_said` (`composedRun` in record.store.ts), never written into the record, and
+   * the step's first try, whose brief carries them (`saidBeforeSection`), and for a later one only while no session of the step has begun.
+   * Composed onto every read of the store from rows of `run_said` (`composedRun` in record.store.ts), never written into the record, and
    * removed by `nemia delete runs`
    * with the run. Absent on a run nobody said anything to before a step ran.
    */

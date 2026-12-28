@@ -110,7 +110,7 @@
   "packages/agent-orchestrator/src/round/round.verb.ts": 1,
   "packages/agent-orchestrator/src/route/judge.ts": 1,
   "packages/agent-orchestrator/src/runs/records.store.ts": 4,
-  "packages/agent-orchestrator/src/say/say.ts": 5,
+  "packages/agent-orchestrator/src/say/say.ts": 4,
   "packages/agent-orchestrator/src/say/say.verb.ts": 2,
   "packages/agent-orchestrator/src/service/restart.verb.ts": 1,
   "packages/agent-orchestrator/src/service/service.store.ts": 2,

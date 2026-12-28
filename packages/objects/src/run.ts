@@ -452,7 +452,9 @@ export const RunStepStatus = Schema.Struct({
         'What the step at work is about, in one sentence: the condition it waits on, with its state, its subject and the first sentence of its message (waits on ci (Running, #12): the tests run), or sent back and what for, where its work was sent back; absent otherwise.',
     }),
   ),
-  said: List(Said).annotate({ description: "Words said to the step's session while it ran (nemia say), as the engine journalled them." }),
+  said: List(Said).annotate({
+    description: "Words said to the step's session (nemia say), before it began or while it ran, as journalled.",
+  }),
   asked: Schema.NullOr(
     Schema.Struct({
       try: Schema.Finite.annotate({ description: 'The number of the try asked for.' }),

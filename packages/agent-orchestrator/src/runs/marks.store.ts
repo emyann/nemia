@@ -354,11 +354,11 @@ const forgettingMethods = ({ inside, held }: Marking) =>
 const smallMethods = ({ inside, held }: Marking) =>
   ({
     said: {
-      put: (id, step, text) =>
+      put: (id, step, text, by) =>
         inside((tx) =>
           Effect.gen(function* () {
             const [last] = yield* tx.rows.all<{ readonly n: number | null }>('SELECT MAX(n) AS n FROM run_said WHERE run = ?', [id]);
-            const kept = { at: new Date().toISOString(), text } satisfies SaidBefore;
+            const kept = { at: new Date().toISOString(), text, ...(by === undefined ? {} : { by }) } satisfies SaidBefore;
             yield* tx.rows.run('INSERT INTO run_said (run, n, text) VALUES (?, ?, ?)', [
               id,
               (last?.n ?? 0) + 1,

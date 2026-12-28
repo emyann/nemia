@@ -88,7 +88,7 @@ import { watchOf } from './watch.ts';
 import type { EndedRefused } from '../harness/detached/ended-refused.ts';
 import { endingVerbsOf } from './ending.ts';
 import type { LookReport } from '../core/engine/look.ts';
-import { sayVerbOf, type SayRefused, type SayUnsent } from './say.ts';
+import { sayVerbOf, type SayOptions, type SayRefused, type SayUnsent } from './say.ts';
 import { interruptVerbOf, type Interrupted, type InterruptRefused, type InterruptUnsent } from './interrupt.ts';
 import { answerVerbOf, type Answering, type AnswerRefused, type AnswerUnsent, type AskAnswered } from './answer.ts';
 import {
@@ -378,7 +378,15 @@ export type EngineShape = {
    * given, to the session of the attempt in flight through the task's own harness, and then journalled as a
    * `said` entry — `at`, `attempt`, `text`, `after` — which is returned, and which `view` carries as `state.said`. `after` is
    * the last event the session's transcript held, read before the words go (`transcriptEndOf`): what the session writes of
-   * them comes after it in its transcript, whatever either clock reads.
+   * them comes after it in its transcript, whatever either clock reads. `options.by` is who says them, in the caller's words: it is
+   * journalled with them, and never read by `decide`.
+   *
+   * A task that has started no attempt has no session to hand them to, and they are kept for its first: journalled as a `said` with
+   * `ahead: true`, for attempt 1, and held by the brief that attempt is spawned with, under `## Said before you started`, with who said
+   * them. The answer is that entry, so a caller tells words kept from words delivered by its `ahead`. The store takes a kept word only
+   * before the attempt's `starting` entry, so a word said as the attempt starts is in its brief or handed to its session, once. Between
+   * that entry and the harness listing the session, the session is looked for again, up to fifteen seconds from the start, and the
+   * request waits meanwhile. Nobody is handed words kept for a task stopped before it started: they stay on its journal.
    *
    * The words go before the entry: a `said` on the record is words a harness took, and a `say` that fails has
    * journalled nothing. What the session makes of them is its own affair, and `decide` never reads them. Words
@@ -390,12 +398,12 @@ export type EngineShape = {
    *
    * Refused — `SayRefused`, and nothing sent or journalled — in this order, what the
    * record says before what the harness says, so a settled task's harness is not asked: an empty `text`; a task this
-   * engine has no record of; a harness with no channel into a running session (a `HarnessSpec`, in its own words, or a
-   * `RunnerOps` without `say`); a task that has settled, or has been asked to stop; one with no attempt in flight; then, off its
-   * harness, an attempt its harness does not list; a session its harness lists ended; and a task on a remote A2A agent
-   * whose Task is at work, since A2A lets its caller speak only once the Task asks for input. A registry that cannot be read this time
-   * — on `claude`, a session whose run file is there that its listing does not show — or words the harness did not take, fail with
-   * `SayUnsent`, its `cause` what failed: ask again.
+   * engine has no record of; once the task has started, a harness with no channel into a running session (a `HarnessSpec`, in its own
+   * words, or a `RunnerOps` without `say`), and a harness that reads no brief at any time; a task that has settled, or has been asked to
+   * stop; one whose attempt has ended; then, off its harness, an attempt its harness still does not list; a session its harness lists
+   * ended; and a task on a remote A2A agent whose Task is at work, since A2A lets its caller speak only once the Task asks for input. A
+   * registry that cannot be read this time — on `claude`, a session whose run file is there that its listing does not show — or words the
+   * harness did not take, fail with `SayUnsent`, its `cause` what failed: ask again.
    *
    * A Claude Code job on its own process is told on its stdin: the words go to an inbox its worker writes on as the
    * next user message, which the job takes into the turn it is working. Once it has given its result its input
@@ -403,7 +411,7 @@ export type EngineShape = {
    * `working` until it exits, and its record settles on the next tick. Words said in the half second before its
    * result are taken and may never be read.
    */
-  readonly say: (taskId: string, text: string) => Effect.Effect<Said, SayRefused | SayUnsent | JournalError>;
+  readonly say: (taskId: string, text: string, options?: SayOptions) => Effect.Effect<Said, SayRefused | SayUnsent | JournalError>;
   /**
    * End the turn the task's session is in, and leave the session open — `kubectl exec` of an escape key, not a kill. The running turn
    * stops where it is, its own result closes it keeping what it wrote, and the session answers the next words said to it under the
@@ -866,9 +874,9 @@ const countedInto =
 
 /**
  * The verbs a person writes to the session of a task in flight, over the journal and the harnesses: `say` and `interrupt`, which both
- * take what `sayVerbOf` takes.
+ * take what `interruptVerbOf` takes.
  */
-const writtenVerbsOf = (...given: Parameters<typeof sayVerbOf>) => ({
+const writtenVerbsOf = (...given: Parameters<typeof interruptVerbOf>) => ({
   say: sayVerbOf(...given),
   interrupt: interruptVerbOf(...given),
   answerAsk: answerVerbOf(...given),

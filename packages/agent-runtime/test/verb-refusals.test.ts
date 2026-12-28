@@ -638,7 +638,7 @@ describe('say, interrupt and answerAsk each refuse a task with no session runnin
     ['answerAsk', 'AnswerRefused', (id) => Effect.runPromise(built.answerAsk(id, given))],
   ];
   for (const [verb, tag, asked] of verbs) {
-    for (const id of ['unstarted', 'settled']) {
+    for (const id of verb === 'say' ? ['settled'] : ['unstarted', 'settled']) {
       test(`${verb}, ${id}`, async () => {
         const refused = await failure(asked(id));
         assert.deepEqual([refused._tag, refused.reason], [tag, 'WrongState']);

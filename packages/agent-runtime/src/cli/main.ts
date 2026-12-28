@@ -305,7 +305,8 @@ const HELP = `ae — an engine for agent sessions
                                keeps them apart kept it (the command harness): stdout by default
   ae stop <id>                 ask it to stop
   ae say <id> "<text>"         tell its running session something, and journal it: a job on
-                               its stdin until its result, a long-lived session on its input
+                               its stdin until its result, a long-lived session on its input;
+                               words to a task not started are kept, and its brief holds them
   ae interrupt <id>            end the turn its session is in, and leave the session open to
                                hear the next words: only a session attached on the Agent SDK
   ae answer <id> "<text>" [--budget <usd>]

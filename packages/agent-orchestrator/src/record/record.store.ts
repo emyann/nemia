@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema, type Effect } from 'effect';
-import { Actor, GATE_FILE_CHANGES, refusedIn } from 'objects';
+import { Actor, GATE_FILE_ANSWERS, GATE_FILE_CHANGES, refusedIn } from 'objects';
 import { StoredActor } from '../caller/stored-actor.model.ts';
 import {
   BY_CAP,
@@ -65,7 +65,33 @@ const EarlierTrySchema = Kept({
 });
 
 /** Files, each at a content, null for one removed. */
-export const FilesAt = Schema.Array(Schema.Struct({ path: Schema.NonEmptyString, content: Schema.NullOr(Schema.String) }));
+const FilesAt = Schema.Array(Schema.Struct({ path: Schema.NonEmptyString, content: Schema.NullOr(Schema.String) }));
+
+/** An answer of a gate of files, whole. */
+const FilesAnswerSchema = Schema.Struct({
+  try: Schema.Finite,
+  at: Schema.String,
+  base: Schema.String,
+  head: Schema.String,
+  files: Schema.Array(
+    Schema.Struct({
+      path: Schema.String,
+      content: Schema.NullOr(Schema.String),
+      change: Schema.Literals(GATE_FILE_CHANGES),
+      answer: Schema.Literals(GATE_FILE_ANSWERS),
+      message: Schema.optionalKey(Schema.String),
+    }),
+  ),
+  message: Schema.optionalKey(Schema.String),
+  actor: Schema.optionalKey(Actor),
+});
+
+/** What a no at a gate of files keeps of it, as the ask that sends the work back holds it. */
+export const FilesSentBackSchema = Schema.Struct({
+  gate: Schema.NonEmptyString,
+  accepted: FilesAt,
+  answer: Schema.optionalKey(FilesAnswerSchema),
+});
 
 const StepRecordSchema = Kept({
   taskId: Schema.NullOr(Schema.String),
@@ -87,6 +113,7 @@ const StepRecordSchema = Kept({
   ),
   gateFilesUnread: Schema.optional(Kept({ taskId: Schema.String, message: Schema.String })),
   filesAccepted: Schema.optional(FilesAt),
+  filesAnswered: Schema.optional(Schema.Array(FilesAnswerSchema)),
   pinned: Pins,
   closeoutHash: Schema.optional(Schema.String),
   declared: Schema.optional(Strings),
@@ -438,11 +465,11 @@ export function labelsIn(text: string) {
 
 /** A word said to a step before it was filed, as its record holds it. */
 const keptSaidIn = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ step: Schema.String, at: Schema.String, text: Schema.String })),
+  Schema.fromJsonString(Schema.Struct({ step: Schema.String, at: Schema.String, text: Schema.String, by: Schema.optional(Schema.String) })),
 );
 
 /**
- * Whether the text is a word kept for a step before it was filed, `{ step, at, text }`: what an import takes as one.
+ * Whether the text is a word kept for a step before it was filed, `{ step, at, text, by? }`: what an import takes as one.
  * @param text What the file holds.
  */
 export const isSaid = (text: string) => Option.isSome(keptSaidIn(text));
@@ -456,7 +483,8 @@ function saidIn(words: readonly string[]) {
   for (const text of words) {
     const kept = keptSaidIn(text);
     if (Option.isNone(kept)) continue;
-    (byStep[kept.value.step] ??= []).push({ at: kept.value.at, text: kept.value.text });
+    const { step, ...said } = kept.value;
+    (byStep[step] ??= []).push(said);
   }
   return Object.keys(byStep).length ? byStep : undefined;
 }
@@ -646,6 +674,7 @@ const ApprovalFileSchema = Kept({
   declined: Schema.optionalKey(ChangesNamed),
   accepted: Schema.optionalKey(ChangesNamed),
   files: Schema.optionalKey(FilesAt),
+  filesAnswer: Schema.optionalKey(FilesAnswerSchema),
 });
 const AcceptanceFileSchema = Kept({ at: When, message: Said });
 const RoundAskFileSchema = Kept({ budget: Schema.optionalKey(Dollars), at: Schema.optionalKey(Schema.Unknown) });
@@ -656,7 +685,7 @@ const RetryAskFileSchema = Kept({
   budget: Schema.optionalKey(Dollars),
   check: Schema.optionalKey(Schema.NonEmptyString),
   interrupted: Schema.optionalKey(Schema.NonEmptyString),
-  files: Schema.optionalKey(Schema.Struct({ gate: Schema.NonEmptyString, accepted: FilesAt })),
+  files: Schema.optionalKey(FilesSentBackSchema),
   at: Schema.optionalKey(Schema.Unknown),
 });
 
@@ -722,7 +751,7 @@ export function approvalIn(text: string, step: string, n: number) {
   if ('unreadable' in held) return held.unreadable;
   const read = readAs(ApprovalFileSchema, held.read);
   if ('refused' in read) return read.refused === 'message' ? messageWords(held.read) : (APPROVAL_WORDS[read.refused] ?? NO_APPROVAL);
-  const { at, message, answers, note, budgets, declined, accepted, files } = read.read;
+  const { at, message, answers, note, budgets, declined, accepted, files, filesAnswer } = read.read;
   return {
     step,
     try: n,
@@ -734,6 +763,7 @@ export function approvalIn(text: string, step: string, n: number) {
     ...(declined === undefined ? {} : { declined: declined.map((d) => ({ node: d.node, name: d.name })) }),
     ...(accepted === undefined ? {} : { accepted: accepted.map((d) => ({ node: d.node, name: d.name })) }),
     ...(files === undefined ? {} : { files }),
+    ...(filesAnswer === undefined ? {} : { filesAnswer }),
     ...actorIn(fieldOf(held.read, 'actor')),
   };
 }

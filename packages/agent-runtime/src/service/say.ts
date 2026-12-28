@@ -1,15 +1,18 @@
 /**
  * The engine's `say` verb, and what refuses it: words handed to the running session of a task's attempt in flight through its harness,
- * then journalled as a `said` entry with where the session's transcript stood as they went (`transcriptEndOf`).
+ * then journalled as a `said` entry with where the session's transcript stood as they went (`transcriptEndOf`); or, to a task that has
+ * started no attempt, journalled as kept for its first (`ahead`), whose brief holds them (`briefWithSaid`). The journal's order says
+ * which: the store refuses a kept word once its attempt has started, and the word goes to the session instead, so none is lost or given
+ * twice.
  */
 import { REFUSAL_REASONS, type RefusalReason } from '../core/refusal-reasons.ts';
 import type { Harnessed } from './harnessed.ts';
 import { Effect, Schema } from 'effect';
-import { idleOf, isLive, waitsOnPerson, type Event, type Said, type State } from '../core/index.ts';
+import { fold, idleOf, isLive, waitsOnPerson, type Event, type Said, type State } from '../core/index.ts';
 import { Journal, type JournalError } from '../core/engine/index.ts';
 import type { Runner } from '../harness/index.ts';
 import { isRemote, isSpec } from './options.ts';
-import { sessionReached, unsentOf, wordsOf, type WrittenVerb } from './written-verb.ts';
+import { sessionReached, unsentOf, wordsOf, type LookAgain, type WrittenVerb } from './written-verb.ts';
 import { transcriptEndOf } from './transcript-end.ts';
 import { TaskId } from '../core/model.ts';
 
@@ -45,10 +48,26 @@ const SAY: WrittenVerb<SayRefused, SayUnsent, NonNullable<Harnessed['runner']['s
   undone: 'said',
   open: {
     settled: ' to hear anything',
-    unstarted: 'no session to hear anything. Ask again once `ae ls` shows it running.',
     instead: RESUME,
   },
 };
+
+/** How long after its attempt's start `say` looks for a session its harness does not list yet, and how often. */
+const STARTING: LookAgain = { withinMs: 15_000, everyMs: 100 };
+
+/**
+ * Whether words said to the task now are kept for its first attempt: it has started none, is neither settled nor asked to stop, and its
+ * brief is read — a task that names its process (`config.command`) has none read, and its harness refuses the words in its own.
+ */
+const keptAhead = (state: State) =>
+  state.filedAt !== undefined &&
+  !state.settled &&
+  !state.stopRequested &&
+  state.attempts.length === 0 &&
+  state.config?.command === undefined;
+
+/** Who said the words, as `Engine.say` is told it: `by`, in the caller's words, journalled with them. */
+export type SayOptions = { readonly by?: string };
 
 /**
  * `say` over the engine's journal (`read`, `go`), its runners and harnesses, and the harness a task runs on (`harnessOf`), as
@@ -56,16 +75,42 @@ const SAY: WrittenVerb<SayRefused, SayUnsent, NonNullable<Harnessed['runner']['s
  * @param go Runs an effect with the engine's journal and runners provided.
  * @param read Reads a task's journal, by its id.
  * @param harnessOf The harness that answers for a task in a given state.
+ * @param starting How a session of an attempt just started is looked for again: `STARTING` where absent.
  */
 export const sayVerbOf = (
   go: <A, E>(e: Effect.Effect<A, E, Journal | Runner>) => Effect.Effect<A, E>,
   read: (taskId: string) => Effect.Effect<readonly Event[], JournalError>,
   harnessOf: (state: State) => Harnessed,
-) =>
-  Effect.fn('Engine.say')(function* (taskId: string, text: string) {
+  starting = STARTING,
+) => {
+  const journalled = (taskId: string, said: Said) =>
+    go(Effect.flatMap(Journal, (j) => j.append(TaskId.read(taskId), { kind: 'said', ...said })));
+  const keptFor = (taskId: string, text: string, who: SayOptions) => {
+    const kept: Said = { at: new Date().toISOString(), attempt: 1, text, after: null, ahead: true, ...who };
+    return journalled(taskId, kept).pipe(
+      Effect.as<Said | undefined>(kept),
+      Effect.catchIf(
+        (e) => e.reason === 'AttemptOutOfOrder',
+        () => Effect.succeed(undefined),
+      ),
+      unsentOf(SAY, (e) => `the words could not be kept for ${taskId} (${wordsOf(e)}). Nothing was journalled; ask again.`),
+    );
+  };
+  return Effect.fn('Engine.say')(function* (taskId: string, text: string, { by }: SayOptions = {}) {
     if (typeof text !== 'string' || !text.trim())
       return yield* Effect.fail(refused('BadArgument', '`text` is empty. Give the words the session should hear.'));
-    const { state, harnessed, reach: deliver, last, name, sighting } = yield* sessionReached({ go, read, harnessOf }, SAY, taskId);
+    const who = by === undefined ? {} : { by };
+    const filed = fold(taskId, yield* read(taskId));
+    const kept = keptAhead(filed) ? yield* keptFor(taskId, text, who) : undefined;
+    if (kept !== undefined) return kept;
+    const {
+      state,
+      harnessed,
+      reach: deliver,
+      last,
+      name,
+      sighting,
+    } = yield* sessionReached({ go, read, harnessOf }, SAY, taskId, starting);
     const { name: harness, runner, config: h } = harnessed;
     if (!isLive(sighting.state) && !idleOf(state, sighting)) {
       return yield* Effect.fail(
@@ -87,9 +132,10 @@ export const sayVerbOf = (
     yield* go(deliver({ name, sessionId: sighting.sessionId }, text)).pipe(
       unsentOf(SAY, (e) => `${name} was not given the words (${wordsOf(e)}). Nothing was journalled.`),
     );
-    const said: Said = { at: new Date().toISOString(), attempt: last.n, text, after };
-    yield* go(Effect.flatMap(Journal, (j) => j.append(TaskId.read(taskId), { kind: 'said', ...said }))).pipe(
+    const said: Said = { at: new Date().toISOString(), attempt: last.n, text, after, ...who };
+    yield* journalled(taskId, said).pipe(
       unsentOf(SAY, (e) => `${name} was given the words, but they could not be journalled (${wordsOf(e)}): the record does not show them.`),
     );
     return said;
   });
+};

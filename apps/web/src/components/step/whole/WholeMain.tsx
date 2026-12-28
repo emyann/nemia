@@ -1,14 +1,15 @@
 /**
- * The main view of a step's page: what the chip shown draws, under the line that names it. An Out chip draws what a node
- * decided or waits on, or its part of the closeout, an In chip what another step handed on, and the page's own views its full report, its
- * instructions, and what its gate asks. With no chip it says what there is of the step beside its state, and takes no room where that is
- * nothing. A press on a chip brings its view in along the plate, once.
+ * The main view of a step's page: what the chip shown draws, under the line that names it. An Out chip draws what a node decided or waits
+ * on, or its part of the closeout, an In chip what another step handed on, and the page's own views its full report, its instructions,
+ * and what its gate asks, or the files it was answered about. With no chip it says what there is of the step beside its state, and takes
+ * no room where that is nothing. A press on a chip brings its view in along the plate, once.
  */
 import type { StepRoute } from 'objects';
 import { SlideAlong } from '@/components/look';
 import { Body } from '@/components/ui/ds';
 import { digestFieldOf, partTitle } from '@/lib/closeoutDigest';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
+import { answersShown } from '@/lib/gateAnswered';
 import { conditionsShownOf, routeShownOf, type ConditionShown, type RouteShown } from '@/lib/nodeFacts';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { leftOutOf, type InChip, type OutChip } from '@/lib/stepChips';
@@ -16,6 +17,7 @@ import { newsOf } from '@/lib/stepNews';
 import type { StepPartModel } from '@/lib/stepPart';
 import { reasonWords } from '@/lib/waitLine';
 import { GateAsked } from '../../gate/GateAsked';
+import { GateFilesAnswered } from '../../gate/GateFilesAnswered';
 import { PartGot } from '../part/PartGot';
 import { PartSaid } from '../part/PartSaid';
 import { StepBody, Told } from '../Told';
@@ -90,11 +92,19 @@ type MainProps = {
   ins: readonly InChip[];
   outs: readonly OutChip[];
   shown: string | null;
+  now: Date;
   opens: OpensField;
 };
 
+/** The gate: the files answered at the try shown, once they are, else what it asks of the current try. */
+function GateView({ run, step, now }: Pick<MainProps, 'run' | 'step' | 'now'>) {
+  const answers = answersShown(step);
+  if (answers.length === 0) return <GateAsked key={step.current?.try ?? 0} />;
+  return <GateFilesAnswered key={step.shown ?? 0} run={run.id} step={step.name} files={answers} now={now} />;
+}
+
 /** What the chip shown draws. */
-function View({ run, step, part, title, ins, outs, shown, opens }: MainProps) {
+function View({ run, step, part, title, ins, outs, shown, now, opens }: MainProps) {
   const out = outs.find((chip) => chip.key === shown);
   if (out?.of === 'route' || out?.of === 'conditions')
     return (
@@ -121,7 +131,7 @@ function View({ run, step, part, title, ins, outs, shown, opens }: MainProps) {
     return (
       <>
         <ViewLine name="Gate" />
-        <GateAsked key={step.current?.try ?? 0} />
+        <GateView run={run} step={step} now={now} />
       </>
     );
   if (shown === PAGE_VIEWS.report && part.said !== 'none')
@@ -148,7 +158,8 @@ function View({ run, step, part, title, ins, outs, shown, opens }: MainProps) {
 /**
  * The main view.
  * @param props The run, the step and its part; its title, null where it is the step's name; what it takes and what it hands out;
- *   the key of the chip shown, null for none; and what opens a step's page on a field a chip cut, null where this is that page.
+ *   the key of the chip shown, null for none; the instant its times are said at; and what opens a step's page on a field a chip cut, null
+ * where this is that page.
  */
 export function WholeMain(props: MainProps) {
   const at = props.shown ?? 'state';

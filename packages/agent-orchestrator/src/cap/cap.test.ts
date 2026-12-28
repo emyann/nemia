@@ -241,7 +241,7 @@ describe('`listing` handed a run slot: the roots of a held run say `waiting for 
               roundAsks: [],
               answers: [],
               waits,
-              saidTo: () => 0,
+              saidTo: () => ({ heard: 0, ahead: 0 }),
               spendOf: () => undefined,
               slot,
             }

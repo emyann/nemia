@@ -39,6 +39,7 @@ export const Told: StoryObj<typeof SessionOwn> = {
       attempt: 1,
       text: 'Leave the e2e for the round after.',
       arrived: '2026-10-15T17:41:00.000Z',
+      ahead: false,
       by: null,
     },
   },
@@ -47,6 +48,28 @@ export const Told: StoryObj<typeof SessionOwn> = {
       <SessionOwn {...args} />
     </div>
   ),
+};
+
+/** Words kept before it started: the person's at the right, and an agent's at the left under its name. */
+export const ToldAhead: StoryObj<typeof SessionOwn> = {
+  render: ({ marks }) => (
+    <div style={{ ...PANEL, gap: 16 }}>
+      {[
+        { text: 'Leave the e2e for the round after.', by: null },
+        { text: 'The fixture moved to the kit.', by: 'operator' },
+      ].map((words) => (
+        <SessionOwn
+          key={words.text}
+          marks={marks}
+          own={{ what: 'told', at: '2026-10-15T17:30:00.000Z', attempt: 1, arrived: null, ahead: true, ...words }}
+        />
+      ))}
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/You said, before it started/)).toBeVisible();
+    await expect(canvas.getByText(/operator · agent, before it started/)).toBeVisible();
+  },
 };
 
 /** Where the step's page is, at what it said. */

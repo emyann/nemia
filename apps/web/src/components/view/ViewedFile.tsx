@@ -1,5 +1,5 @@
 /**
- * The body of the viewer's sheet: the files of its step, or those its gate asks a yes for, in a tree (`FileTree`, `runFileRows`) and
+ * The body of the viewer's sheet: the files of its step, or those of its gate, in a tree (`FileTree`, `runFileRows`) and
  * beside it the file the address names, a picture or a pair in the look's frame with the other pictures under it, any other file in the
  * board's one reader (`FileView`), as `runFileOpens` says. Another file chosen, in the tree, by the strip or by an arrow, takes the
  * address's place, so Back still closes the sheet. Loaded when a file is opened, so no page's first load holds it; the sheet around it is
@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { extensionOf, languageOf, treeWordOf } from '@/lib/fileForms';
 import { type FileFacts, fileNamed, filesShown } from '@/lib/filesShown';
-import { owedFiles } from '@/lib/gateOwed';
+import { gateFilesOf } from '@/lib/gateAnswered';
 import { bytesWord, factsOfFile, runFileOpens, runFileRows } from '@/lib/runFiles';
 import { type StepView, useRunRead, useStepsRead } from '@/lib/runView';
 import { fileKey, stepFilesOf } from '@/lib/stepPart';
@@ -21,10 +21,10 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Markdown } from '../markdown/Markdown';
 import { FileReading } from './FileReading';
 
-/** The files the sheet lists: the step's own, or those its gate asks a yes for; none for a step the run has not. */
+/** The files the sheet lists: the step's own, or those its gate asks a yes for or was answered about; none for a step the run has not. */
 const filesOf = (step: StepView | undefined, of: ViewedAt['of']) => {
   if (!step) return [];
-  if (of === 'gate') return owedFiles(step.gate?.files?.items ?? []);
+  if (of === 'gate') return gateFilesOf(step);
   const { named, unnamed } = stepFilesOf(step);
   return [...named, ...unnamed];
 };
@@ -36,13 +36,12 @@ const missing = ({ of, path }: ViewedAt, step: StepView | undefined) =>
     : (step?.gate?.files?.message ?? `The gate no longer lists ${path}. Open the run.`);
 
 /**
- * The file `at` names in the run `run`, beside the files it stands among: that step alone read for a step's, and the run alone for a
- * gate's, which it lists itself.
+ * The file `at` names in the run `run`, beside the files it stands among, that step alone read.
  */
 export function ViewedFile({ run, at }: { run: string; at: ViewedAt }) {
   const { path } = at;
   const { view: plain, error: runError } = useRunRead(run);
-  const { view, error: stepError } = useStepsRead(run, plain, at.of === 'step' ? [at.step] : []);
+  const { view, error: stepError } = useStepsRead(run, plain, [at.step]);
   const error = runError ?? stepError;
   const step = view?.steps.find((s) => s.name === at.step);
   const files: readonly FileFacts[] = filesOf(step, at.of);

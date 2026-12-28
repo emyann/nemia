@@ -8,6 +8,7 @@
 import type { JoinedPart } from '../../contracts/parts-joined.contract.ts';
 import type { Answer } from '../../contracts/answer.contract.ts';
 import type { FileAt, GateFilesRead } from '../../contracts/gate-files.contract.ts';
+import type { FilesAnswer } from '../../contracts/files-answered.contract.ts';
 import type { CardClaim } from '../../contracts/card-claim.contract.ts';
 import type { PictureHeld } from '../filed/pictures/pictures.ts';
 import type { Verdict } from '../check/index.ts';
@@ -159,9 +160,10 @@ export type Unassigned = { since: string; how: AssigneeEnd; actor?: Actor };
 /**
  * Words said to a step before it was filed (`nemia say` to a step with no task and no try behind it): when, and the words as said — an
  * agent's in the frame that names it (`framedForStep`), as the engine journals words said to a session. A person's fact, kept beside the
- * record and composed onto it as `saidBefore` (the model's), for the step's first try's brief (`saidBeforeSection`).
+ * record and composed onto it as `saidBefore` (the model's), for the step's first try's brief (`saidBeforeSection`). `by` is who said them,
+ * as a person reads it (`actorWords`); absent on words kept before it was.
  */
-export type SaidBefore = { at: string; text: string };
+export type SaidBefore = { at: string; text: string; by?: string };
 
 /** The longest a hold's why is kept and shown (`nemia hold --why`): what is over it is clipped with `…` (`oneLine`). */
 export const WHY_CAP = 200;
@@ -191,7 +193,8 @@ export type PrunedFiles = { at: string; bytes: number };
  * person gave over them (`approvedCaps`) — read on every pass as those steps' caps (`budgetOf`); absent where it sets none.
  * `declined`: the changes it says no to, each by its applying node and its name in that node's list (`answersFor`); absent where it
  * declines none. `accepted`: the changes that widen access it says yes to by name, which a bare approve leaves unanswered; absent where
- * none. `files`: at a gate that lists files, each it accepts at its content; absent at any other. `actor`: who
+ * none. `files`: at a gate that lists files, each it accepts at its content; absent at any other. `filesAnswer`: beside them, the answer
+ * whole, which its step keeps once the approval is spent; absent on a file older code wrote. `actor`: who
  * approved (objects' `Actor`), absent on an approval given in-process and on a file older code wrote.
  *  */
 export type Approval = {
@@ -205,6 +208,7 @@ export type Approval = {
   declined?: { node: string; name: string }[];
   accepted?: { node: string; name: string }[];
   files?: readonly FileAt[];
+  filesAnswer?: FilesAnswer;
   actor?: Actor;
 };
 
@@ -525,6 +529,8 @@ export type StepRecord = {
   gateFilesUnread?: { taskId: string; message: string };
   /** The files a person accepted at the step's gate, each at its content: kept for the run, whatever try the step is on. */
   filesAccepted?: readonly FileAt[];
+  /** The answers the step's gate of files was given, oldest first, but the one of the approval that stands: kept for the run. */
+  filesAnswered?: readonly FilesAnswer[];
   /**
    * The agent and skill revisions the step's current try was filed on (`stepPins`): what a step that has landed says it ran on, which the
    * board reads beside the run's own pins once a refresh has moved those past it. Written at each filing, so a try filed again says the
@@ -1075,9 +1081,9 @@ export type RunStore = {
   readonly said: {
     /**
      * Keep words said to the step `step` before it was filed, each in a file of its own written exclusively, so two said at once are both
-     * kept and in the order taken: the words kept, with when. Never edited, and removed with the run.
+     * kept and in the order taken: the words kept, with when and who said them (`by`). Never edited, and removed with the run.
      */
-    readonly put: (id: string, step: string, text: string) => SaidBefore;
+    readonly put: (id: string, step: string, text: string, by?: string) => SaidBefore;
   };
   readonly labels: {
     /**

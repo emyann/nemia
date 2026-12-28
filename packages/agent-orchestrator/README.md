@@ -2185,27 +2185,36 @@ its own, and everything below reads the words back off the engine's view of the 
   the session as typed; an agent's in her chat's frame, `The agent <name> writes, not the person: …` (`framedForStep`), and
   who said each is read back off the journalled words (`saidBy`): the step's detail carries `from` and the words without
   the frame (`words`) where an agent spoke, and the board draws them under `<name> · agent`, apart from the person's.
+- **Kept until the session begins.** Words for a step with no session yet are kept, not delivered, and the answer says so
+  (`kept: true`, with the try). Nothing of the step filed: they are kept beside the run's record (`saidBefore`), for its first
+  try's brief. Filed and waiting to begin, for a slot for instance: the engine journals them on that try's task (`ahead`), and
+  the runtime adds them to its brief as the session begins. Either way the session reads them once, as `## Said before you
+  started`, each under who said it and when. Where a try's session never began — its harness refused to start it, or it was
+  stopped before it began — the next try is handed its words, back to the last try that began (`unheardFor`).
 - **Refused**, exit code 2 and nothing said, in the package's words first: a step the run does not have, a cancelled run,
-  a step whose session has not begun or is between tries, and one whose task has settled — words for it go into its next try's brief, with
+  a step between tries, and one whose task has settled — words for it go into its next try's brief, with
   `wf retry --message`. Then the engine's own, verbatim (`say: …`): empty words, a harness with no
   way in (`codex`), a task in `bypassPermissions`, a session its harness does not list running. Words
   its harness did not take reject with no exit code: nothing was journalled, so say them again.
-- **`wf get runs`** notes a step whose current try was told something, after the try it is on: `said to 2×`.
-- **`wf decide`** prints each thing said under the step, before its closeout — `said to try 1, at <time>:`, then the
+- **`wf get runs`** notes a step whose current try was told something, after the try it is on: `said to 2×`, and
+  `said to 1× before it ran` for words kept until its session began.
+- **`wf decide`** prints each thing said under the step, before its closeout — `said to try 1, at <time>:`, or
+  `kept for try 1, at <time>:`, then the
   words in a fence, as data — for every try of the step, so the person who lands the work reads what the step was told.
 - **A try that continues the session is handed them again.** Taken is not read: words said in the moment before a job's
   result are journalled and never reach it (agent-runtime's issue 29), and a `--bg` session blocked on a prompt kept them
   queued and lost them when it was continued (issue 16, closed with that road). So a
   try or a round that continues the session — `wf retry --continue`, `retries:`, a round, the board's Continue — carries
   what was said to the last try's task as `## Said to your session`, inside `## Try <n>` or `## Round <n>`: each
-  message with its time, fenced, before `## Your answer`. A new session (`--fresh`, or a continue with nothing to
+  message with its time, fenced, before `## Your answer`. Words kept before that session began are left out: they were in
+  its brief. A new session (`--fresh`, or a continue with nothing to
   continue) is handed none, as it is handed none of the last one's conversation: say it again with `--message`.
 - **On the board**, the session page (`/runs/<run>/steps/<step>/session`) has a prompt box under the conversation. It posts to
   `POST /api/namespaces/:namespace/runs/:runId/steps/:step/say`, guarded as the retry route is, which calls this verb: a refusal shows under the
   box as the package or the engine words it, and words typed while a message is being said are kept. The step's detail
   carries `said`, and the page draws each as a turn of its own, once: where the session's transcript shows the words
-  reaching it, the turn stands in place of that line. The box is closed, with the reason, for a step with no session in
-  flight.
+  reaching it, the turn stands in place of that line. Words said before the session began stand just after its brief.
+  The box is open while the step waits to begin, and closed, with the reason, for a step not filed or with no session to come.
 
 ### A step's lifecycle
 
@@ -3366,7 +3375,8 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   and whether an approval still covers the branch are proved by `contracts/gate-files.contract.ts`. `--gate <step>` at a start asks for the
   closeout too, so it always stops.
   - *Seen before and after.* The run's `gate.files` gives each file's `before` and `after`, the addresses it is read at on the base and on
-    the branch, at the two commits the list was read at (`GATE_FILE`). An address from before the branch moved is refused.
+    the branch, at the two commits the list was read at (`GATE_FILE`). An address from before the branch moved is refused, but for a file
+    an answer names, read at the two commits that answer was given at.
   - *The answers.* `wf approve <run> <step>` is a yes to every file listed. `--accept-file <path>` answers one, and then each listed file needs
     an answer; `--decline-file <path>=<words>` alone is a no to that one and a yes to the rest. `wf retry <run> <step> --message
     "<words>"` is a no to every file listed. One no approves nothing: the work goes back by the ask `wf refresh --base --message` writes, to the
@@ -3378,6 +3388,12 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
   - *What is kept.* A yes is of a path and its content, a removal being one, and is kept on the gated step's record (`filesAccepted`) once
     its approval is spent or its send-back filed. After a rework the gate lists only what is not accepted at its present content, and serves
     the rest as `kept`.
+  - *What was answered.* Each answer is kept too, whole: every file listed then, accepted or declined with its words, who, when, and the
+    two commits it was read at (`filesAnswered` on the step's record, `answersKept`, proved by `contracts/files-answered.contract.ts`). A
+    step's tries serve the answers each try was given (`filesAnswered`, with `before` and `after` as the gate gave them), on the page, by
+    `nemia step <run> <step>` and on the MCP port, never the run. A picture stays readable after the landing for as long as git holds the
+    commit. Of an answer given before Nemia kept them, a yes that still stands is served from the files last read for its try, those the
+    list still has; a no, or a yes already spent, serves none.
   - *Paths from a setting.* `paths`, `changes` and `role` may each be written as a setting's expression, quoted: it is filled as the workflow
     is loaded, and a draft of the workflow writes it back as it was.
   - *A branch that moves after the yes.* An approval that covers what the branch holds now stands; one that does not is spent, and the gate
@@ -5568,7 +5584,7 @@ holding a concurrency slot forever.
 | `src/forget/prune/prune.ts` | a finished run pruned — pure: what a prune kept (`prunedKept`), whether it may run again (`pruneAgain`), what it refuses (`pruneRefusal`), what a run whose files went or a held run refuses (`filesGoneRefusal`, `heldRefusal`), and what it frees (`pruneLines`); and the teardown sweep's backstop: the run a process is of by its environment (`runOfEnvironment`), what the sweep does with it (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), and its words (`leftLineNote`, `heldWords`) |
 | `src/ending/ending.ts` | a run's end, for a person — pure: what is left to decide (`toDecide`, `gateRefusal`) and the steps whose gate ends the run (`endingSteps`) |
 | `src/gate/gate.ts` | a gate from a person's side — pure: **`approvalRefusal`**, whether `wf approve` may approve a step at its gate, the words refused with an approval (`approvalWordsRefusal`), and whether a task held open waits for a person's word (`holdsOpen`) |
-| `src/gate-files/gate-files.ts` | a gate that asks a yes for files — pure: which are owed, which answers are refused, what they accept and decline, whether an approval still covers the branch, and whether one may be read at a commit (`gateFileAsked`, proved by `contracts/gate-file-asked.contract.ts`); read off the branch by `gate-files.verb.ts`, answered by `answers.verb.ts` |
+| `src/gate-files/gate-files.ts` | a gate that asks a yes for files — pure: which are owed, which answers are refused, what they accept and decline, whether an approval still covers the branch, whether one may be read at a commit (`gateFileAsked`, proved by `contracts/gate-file-asked.contract.ts`), and the answers a step keeps and its tries serve (`answersKept`, proved by `contracts/files-answered.contract.ts`); read off the branch by `gate-files.verb.ts`, answered by `answers.verb.ts` |
 | `src/resource/file-type.ts` | the type a file is served with and what the board does with it, by its extension — pure (`typeOf`) |
 | `src/branches/branches.ts` | a run's result branches — pure: the steps that are its result (`resultSteps`) and their branches (`resultBranchesOf`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`), the agent-facing, check-affecting and lesson lists, and the lesson line; `branches/branches.store.ts` reads git |
 | `src/base-file/base-file.ts` | what a read of a file at a run's base comes to — pure, proved by `contracts/base-file.contract.ts`: the file served, or the one reason it is not (`baseFileVerdict`) |

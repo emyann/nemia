@@ -5,10 +5,11 @@
  * by a caller with `runWith`.
  */
 import { Cause, Effect, Exit } from 'effect';
+import { actorWords } from 'objects';
 import { EngineService, asked, type Engine } from '../runtime-client.ts';
 import { tryOf, type Run, type SaidBefore } from '../record/record.ts';
 import { saidAhead, sayRefusal, type Said } from './say.ts';
-import type { Caller } from '../caller/index.ts';
+import { actorOf, type Caller } from '../caller/index.ts';
 import { framedForStep, stepSpeaker, type Speaker } from '../chat/index.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { phaseOfView } from '../views/views-words.ts';
@@ -23,11 +24,11 @@ import { RunId } from '../record/record.model.ts';
 export type Told = { run: Run; taskId: string; try: number; said: Said; from: Speaker };
 
 /**
- * What `nemia say` did with words for a step nothing of which is filed yet: kept them beside the run's record, for its first try's brief
- * (`saidBeforeSection`), with when and the words as kept (`kept`, an agent's in its frame), and who they are from (`from`). Nothing was
- * delivered: no session of the step runs yet.
+ * What `nemia say` did with words for a step whose session has not begun: kept them for the brief of the try named (`try`), with when and
+ * the words as kept (`kept`, an agent's in its frame), and who they are from (`from`). They are on that try's task (`taskId`), or, where
+ * nothing of the step is filed yet, beside the run's record (`taskId: null`, its first try). Nothing was delivered yet.
  */
-export type Kept = { run: Run; try: 1; kept: SaidBefore; from: Speaker };
+export type Kept = { run: Run; try: number; taskId: string | null; kept: SaidBefore; from: Speaker };
 
 /**
  * Who says words to a step: the `caller` the request's token says — the person under any token of theirs, an agent by a standing token
@@ -44,12 +45,16 @@ export type SaidWho = { readonly caller: Caller };
  * read: the engine's `say` observes its harness again, and a run's other tasks have no part in it.
  *
  * A step nothing of which is filed yet — waiting on `--after`, a hold, the store's pause or an earlier step — has no session to hear
- * anything, and its words are kept instead, beside the run's record (`keptFor`, answered as `Kept`): its first try's brief carries them,
- * and no try after it. The engine is not asked. A pass that files the step while the words are being kept may compose its brief before
+ * anything, and its words are kept instead, beside the run's record (`keptFor`, answered as `Kept`): its first try's brief carries them.
+ * The engine is not asked. A pass that files the step while the words are being kept may compose its brief before
  * they are there: the record is the tick's, and a person's file beside it is read on the next filing, which for that step is no first try.
  *
+ * A step filed whose session has not begun, waiting for a slot for instance, has its words kept too, by the engine on its task (`ahead`),
+ * and answered as `Kept` with that task: the session reads them in its brief as it begins. Words kept for a try whose session never began
+ * go to the next try (`unheardFor`). Every word is recorded with who said it (`actorWords`), which the brief names.
+ *
  * Refused before the engine is asked, with what to do instead (`sayRefusal`): a step the run does not have, a `NotFound`; a cancelled
- * run, a pruned run's step not filed, a step whose tries are behind it with none filed now, one filed whose session has not begun, and
+ * run, a pruned run's step not filed, a step whose tries are behind it with none filed now, and
  * one whose task has settled — each a `Conflict`, naming the run and the step with its cause code (`RunCancelled`, `RunPruned`,
  * `NoSession`, `SessionEnded`); and empty words for a step not filed, an `Invalid`, as the engine refuses them of a session. Then the
  * engine's refusals, each a refusal of its own kind in the engine's words — empty words, a harness with no way in, a session its harness
@@ -72,7 +77,8 @@ export const sayRun = Effect.fn('say')(function* (id: string, stepName: string, 
         : new Conflict({ message: refused.message, details }),
     );
   }
-  if (saidAhead(run, stepName)) return yield* keptFor(run, stepName, text, from);
+  const who = actorWords(actorOf(by.caller));
+  if (saidAhead(run, stepName)) return yield* keptFor(run, stepName, text, { from, who });
   if (!taskId)
     return yield* Effect.fail(
       new Conflict({
@@ -80,8 +86,10 @@ export const sayRun = Effect.fn('say')(function* (id: string, stepName: string, 
         details: { kind: 'Run', name: run.id, causes: [{ reason: 'NoSession', field: `steps[${stepName}]` }] },
       }),
     );
-  const said = yield* toldBy(e, taskId, framedForStep(from, text));
-  return { run, taskId, try: tryOf(run, stepName), said, from } satisfies Told;
+  const said = yield* toldBy(e, taskId, framedForStep(from, text), who);
+  const told = { run, taskId, try: tryOf(run, stepName), from };
+  if (said.ahead) return { ...told, kept: { at: said.at, text: said.text, by: who } } satisfies Kept;
+  return { ...told, said } satisfies Told;
 });
 
 /**
@@ -89,7 +97,7 @@ export const sayRun = Effect.fn('say')(function* (id: string, stepName: string, 
  * (`framedForStep`), for its first try's brief. Empty words are refused `Invalid`, as the engine refuses them of a session, and nothing
  * is kept.
  */
-const keptFor = Effect.fnUntraced(function* (run: Run, stepName: string, text: string, from: Speaker) {
+const keptFor = Effect.fnUntraced(function* (run: Run, stepName: string, text: string, by: { from: Speaker; who: string }) {
   if (!text.trim())
     return yield* Effect.fail(
       new Invalid({
@@ -97,17 +105,17 @@ const keptFor = Effect.fnUntraced(function* (run: Run, stepName: string, text: s
         details: { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueRequired', field: 'text' }] },
       }),
     );
-  const kept = yield* (yield* RunDoor).said.put(RunId.read(run.id), stepName, framedForStep(from, text));
-  return { run, try: 1, kept, from } satisfies Kept;
+  const kept = yield* (yield* RunDoor).said.put(RunId.read(run.id), stepName, framedForStep(by.from, text), by.who);
+  return { run, try: 1, taskId: null, kept, from: by.from } satisfies Kept;
 });
 
 /**
- * The engine's `say` of `text` to the task `taskId`, in `nemia say`'s program: the `said` entry it journalled, or its refusal — the
- * orchestrator's refusal `asked` died of (`isRefusal`), of the kind its code says — failed with as it is; anything else it fails with, a
- * failure to deliver among them, the program dies of.
+ * The engine's `say` of `text` to the task `taskId`, said by `who`, in `nemia say`'s program: the `said` entry it journalled, or its
+ * refusal — the orchestrator's refusal `asked` died of (`isRefusal`), of the kind its code says — failed with as it is; anything else it
+ * fails with, a failure to deliver among them, the program dies of.
  */
-const toldBy = (e: Engine, taskId: string, text: string) =>
-  Effect.exit(asked('say', e.say(taskId, text))).pipe(
+const toldBy = (e: Engine, taskId: string, text: string, who: string) =>
+  Effect.exit(asked('say', e.say(taskId, text, { by: who }))).pipe(
     Effect.flatMap((exit) => {
       if (Exit.isSuccess(exit)) return Effect.succeed(exit.value);
       const err = Cause.squash(exit.cause);

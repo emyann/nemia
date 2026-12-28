@@ -1732,6 +1732,7 @@ describe('telling a running step something with `nemia say`, and the try that co
   s.test("`retries:`, the run's own nudge, hands it on too, before what the check said", async () => {
     const checked = await startedRun(implementThenReview(['check: npm test', 'retries: 1']));
     await tick(checked.id);
+    assert.ok('kept' in (await stage.runWith(b.e, sayRun(checked.id, 'implement', 'Mind the flag.', { caller: OWNER }))));
     ended(`${checked.id}-implement`, 'working');
     await stage.runWith(b.e, sayRun(checked.id, 'implement', 'Run the parser tests too.', { caller: OWNER }));
     ended(`${checked.id}-implement`, 'succeeded', { closeout: SIGNED });
@@ -1739,10 +1740,11 @@ describe('telling a running step something with `nemia say`, and the try that co
     ended(`${checked.id}-implement-check`, 'failed', { exitCode: 1 });
     assert.deepEqual((await tick(checked.id)).tried, ['implement']);
     const retried = b.tasks.get(`${checked.id}-implement-try2`)!.spec.brief;
-    const [said] = b.tasks.get(`${checked.id}-implement`)!.said;
+    const [, said] = b.tasks.get(`${checked.id}-implement`)!.said;
     assert.ok(retried.includes('## Said to your session\n\nA person said this to your session'), retried);
     assert.ok(retried.includes(`At ${said.at}:\n\n\`\`\`text\nRun the parser tests too.\n\`\`\``), retried);
     assert.ok(retried.indexOf('## Said to your session') < retried.indexOf('## What the check said'), 'before the evidence');
+    assert.ok(!retried.includes('Mind the flag.'), 'words the session was given in its brief are not given again');
   });
   s.test('a session its harness blocked, told something, stopped by `nemia retry` and continued, is handed it', async () => {
     const blocked = await startedRun(implementThenReview());
@@ -1761,6 +1763,56 @@ describe('telling a running step something with `nemia say`, and the try that co
       continued.brief,
       /^## Try 2\n\nThe last try's session was stopped before it signed off\.[\s\S]*\n\n## Said to your session\n\n[\s\S]*```text\nApprove nothing; widen the scope instead\.\n```/,
     );
+  });
+});
+
+describe('words kept for a try whose session never began go to the next try, until a session of the step begins', () => {
+  let b!: import('./story.ts').Board;
+  let run!: RepositoryRun;
+  beforeAll(() => {
+    const t = teardowns();
+    b = stage.board();
+    return t.end;
+  });
+  const s = story(test);
+  const taskOf = (n: number) => `${run.id}-implement${n === 1 ? '' : `-try${n}`}`;
+  const briefOf = (n: number) => b.tasks.get(taskOf(n))!.spec.brief;
+  const saying = (text: string) => stage.runWith(b.e, SAY.handler({ runId: run.id, step: 'implement', text, caller: OWNER }));
+  const triedAfresh = async () => {
+    await stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'fresh' }));
+    assert.deepEqual((await tick(run.id)).tried, ['implement']);
+  };
+  const timesIn = (brief: string, words: readonly string[]) => words.map((w) => brief.split(`\n${w}\n`).length - 1);
+  s.test(
+    'two tries whose harness refused to start them, and one stopped before its spawn, hand their words, and those said before the step was filed, to the fourth',
+    async () => {
+      run = await startedRun(implementThenReview());
+      const before = await saying('Before it is filed.');
+      assert.deepEqual([before.kept, before.try, before.taskId], [true, 1, null]);
+      await tick(run.id);
+      for (const [n, words] of [
+        [1, 'To try one.'],
+        [2, 'To try two.'],
+        [3, 'To try three.'],
+      ] as const) {
+        const kept = await saying(words);
+        assert.deepEqual([kept.kept, kept.try, kept.taskId, kept.text], [true, n, taskOf(n), words]);
+        if (n === 3) ended(taskOf(n), 'stopped', { reason: 'operator', spawnedAt: null, nativeId: null });
+        else ended(taskOf(n), 'failed', { reason: 'unstartable', nativeId: null });
+        await triedAfresh();
+      }
+      const words = ['Before it is filed.', 'To try one.', 'To try two.', 'To try three.'];
+      assert.deepEqual(timesIn(briefOf(4), words), [1, 1, 1, 1], briefOf(4));
+      assert.ok(briefOf(4).indexOf('To try one.') < briefOf(4).indexOf('To try two.'), 'in the order said');
+      assert.equal(briefOf(4).split('\nFrom owner, at ').length - 1, 4, 'each under who said it');
+    },
+  );
+  s.test('a new session after a try that began is handed none of them, nor what that try heard', async () => {
+    ended(taskOf(4), 'working');
+    assert.equal((await saying('To the session.')).kept, undefined);
+    ended(taskOf(4), 'failed');
+    await triedAfresh();
+    assert.deepEqual(timesIn(briefOf(5), ['Before it is filed.', 'To try one.', 'To try two.', 'To the session.']), [0, 0, 0, 0]);
   });
 });
 
@@ -1794,10 +1846,6 @@ describe('REFUSED: `nemia say` — exit 2, by kind and cause; nothing said and n
       return true as const satisfies true;
     };
   const saying = (step: string, words = 'Widen the scope.') => stage.runWith(e, sayRun(run.id, step, words, { caller: OWNER }));
-  test('by the package, before the engine is asked: a task filed with no attempt started', async () => {
-    await assert.rejects(saying('implement'), detailed('Conflict', 'NoSession', 'steps[implement]', 'Run'));
-    assert.deepEqual(asked, [], 'the engine was not asked');
-  });
   for (const words of [[''], [' \n '], []])
     test(`by the engine, in its words: empty words, typed ${JSON.stringify(words)}`, async () => {
       ended(taskId, 'working');

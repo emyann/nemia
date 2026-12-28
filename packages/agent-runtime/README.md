@@ -1705,6 +1705,16 @@ rejects has journalled nothing. The price is a crash window: a process killed be
 words and left no trace. The other order leaves a trace of words that may never have been delivered, on a
 record whose whole use is to be believed.
 
+**Words said before the session begins are kept.** A task that has started no attempt — queued for a slot, say — has no session to
+hand them to, so `say` journals them as a `said` with `ahead: true`, for attempt 1, and answers with that entry. The attempt is spawned
+with the filed brief and, after it, `## Said before you started`: each word in a fence, under who said it and when (`briefWithSaid`,
+`src/core/said-ahead.ts`). Who said it is `by`, which the caller gives (`engine.say(id, text, { by: 'owner, on laptop' })`); it is
+journalled on every `said`. The journal's order keeps them exactly once: the store refuses an `ahead` entry once the attempt's
+`starting` entry is there (`AttemptOutOfOrder`, judged inside its own lock or transaction), and `say` then hands the words to the
+session. Between that entry and the harness listing the session, `say` looks again every 100 ms, for at most 15 s from the start: 104 ms
+at the median and 184 ms at the most, in 40 starts of the stand-in Claude Code. A task stopped before it started has the words on its
+journal and no session that read them. A command (`config.command`) reads no brief, so words to one are refused at any time.
+
 **How the words reached a `--bg` session** (until 2026-10-24) was its inbox socket, the one another session's `SendMessage`
 reaches; Claude Code told the model they came from another session, so they could approve no prompt, and a session `blocked` on
 a prompt queued them unread (`docs/open-issues.md`, issue 16). No session runs so now.
@@ -1730,12 +1740,12 @@ before the result are journalled and never written on (open issue 29).
 |---|---|---|
 | `claude`, a job | a user message on the job's stdin, by way of its worker's inbox | none of its own: a job's words need no approval, and its stdin reads a line of any length Claude Code takes. Once it has given its result, rejected (above) |
 | `claude`, held attached | a line beside its run file, which its holder hands the session as a user message | none of its own |
-| `codex` | — | always: `codex exec` reads its prompt once and takes nothing while it runs |
+| `codex` | — | once it has started: `codex exec` reads its prompt once and takes nothing while it runs |
 | a `RunnerOps` brought as its own | its own `say`, when it has one | when it has none |
 
 **Refused, with exit code 2**, nothing sent and nothing journalled, and the fix in the sentence: empty words; a
 task the engine has no record of; a harness with no channel, in its own words; what the harness cannot carry; a
-task that has settled, or has been asked to stop; one with no attempt in flight; and one whose attempt its
+task that has settled, or has been asked to stop; one whose attempt has ended; and one whose attempt, past the 15 s it is looked for, its
 harness does not list running — `working` or `blocked`, since a session waiting on a person is running, and is told (above). Where
 the fix is to continue a session that has ended, the sentence says so: a new task with `resumeFrom`, which is
 what `wf retry --message` does. A harness that cannot be read, or words the harness did not take, reject

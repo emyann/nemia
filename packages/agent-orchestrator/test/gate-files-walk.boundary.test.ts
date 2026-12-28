@@ -25,7 +25,11 @@ import { APPROVE } from '../src/gate/commands.verb.ts';
 import { RETRY } from '../src/retry/commands.verb.ts';
 import { decisionRead } from '../src/decide/decision.verb.ts';
 import { roundOf } from '../src/run.ts';
+import { actorOf, OWNER } from '../src/caller/index.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
+import { filesAnsweredServed } from '../src/gate-files/gate-files.ts';
+import { GATE_FILE } from '../src/gate-files/gate-file.verb.ts';
+import { stepTries } from '../src/object/run.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { builtinGitPlace } from '../src/place/builtin.store.ts';
 import { PlaceService } from '../src/place/place.store.ts';
@@ -208,8 +212,28 @@ async function started(other: Files = {}) {
   };
   const approve = (given: Partial<Parameters<typeof APPROVE.handler>[0]> = {}) =>
     runWith(e, APPROVE.handler({ runId: id, step: 'publish', ...given }));
+  const answers = async (step = 'publish') => (await runWith(e, stepTries(id, step))).tries.map((t) => t.filesAnswered ?? []);
+  const readAt = async (address: string | null) => {
+    if (address === null) return null;
+    const url = new URL(address, 'http://nemia');
+    const [name = '', , step = '', , , file = ''] = url.pathname.split('/').slice(3).map(decodeURIComponent);
+    const read = await runWith(e, GATE_FILE.handler({ name, step, file, at: url.searchParams.get('at') ?? '' }));
+    return 'file' in read ? Buffer.from(read.file).toString() : read;
+  };
+  const seen = async (step = 'publish') =>
+    Promise.all(
+      (await answers(step)).map((tried) =>
+        Promise.all(
+          tried.map((a) =>
+            Promise.all(
+              a.items.map(async (f) => [f.path, f.answer, f.message ?? null, await readAt(f.before), await readAt(f.after)] as const),
+            ),
+          ),
+        ),
+      ),
+    );
   await tick();
-  return { repo, id, e, tasks, settle, record, tick, work, done, rework, listed, kept, approve };
+  return { repo, id, e, tasks, settle, record, tick, work, done, rework, listed, kept, approve, answers, seen };
 }
 
 /** A run whose `implement` committed `change`, reviewed, with `publish` done: at its gate, or past it. `rework` does it all again. */
@@ -287,6 +311,82 @@ test('one file accepted and one declined: the no goes to the step that made it w
   assert.equal(roundOf(run.record(), 'review'), round);
   await run.approve();
   assert.deepEqual((await run.tick()).filed, ['land'], 'approving whole is a yes to each file listed');
+});
+
+describe('the answers a gate of files was given are read off its tries, each with what it was for', () => {
+  const saidOf = (answer: { at: string; actor?: unknown; message?: string } | undefined) => ({
+    at: typeof answer?.at === 'string' && !Number.isNaN(Date.parse(answer.at)),
+    actor: answer?.actor,
+    message: answer?.message,
+  });
+
+  test('one accepted and one declined with words, once the work went back', async () => {
+    const run = await reviewed({ 'docs/a.md': 'a2\n', 'docs/b.md': 'b2\n' });
+    const files = { acceptFile: ['docs/a.md'], declineFile: ['docs/b.md=say it plainly'], message: 'almost' };
+    await runWith(run.e, APPROVE.handler({ runId: run.id, step: 'publish', ...files, caller: OWNER }));
+    await run.tick();
+    await run.rework({ 'docs/b.md': 'b3\n' });
+    const [first] = (await run.answers())[0] ?? [];
+    assert.deepEqual(saidOf(first), { at: true, actor: actorOf(OWNER), message: 'almost' });
+    assert.deepEqual(await run.seen(), [
+      [
+        [
+          ['docs/a.md', 'accept', null, 'a\n', 'a2\n'],
+          ['docs/b.md', 'decline', 'say it plainly', 'b\n', 'b2\n'],
+        ],
+      ],
+      [],
+    ]);
+  });
+
+  test('a no at a gate with no loop before it', async () => {
+    const run = await started({
+      'implement.md': `---\nkind: step\nplace: git\n${GATE}\n---\nimplement it\n`,
+      'review.md': null,
+      'publish.md': null,
+      'land.md': '---\nkind: command\nplace: git\nagent: reviewer\nafter: implement\nrun: "true"\n---\n',
+    });
+    commit(run.work().workspace!, { 'docs/a.md': null });
+    await run.done('implement');
+    await run.approve({ step: 'implement', declineFile: ['docs/a.md=keep it'] });
+    await run.tick();
+    assert.deepEqual(await run.seen('implement'), [[[['docs/a.md', 'decline', 'keep it', 'a\n', null]]], []]);
+  });
+
+  test('a yes, once the branch is merged, its tip moved and its worktree gone', async () => {
+    const run = await reviewed({ 'docs/a.md': 'a2\n' });
+    await run.approve();
+    const { branch, workspace } = run.work();
+    git(run.repo, 'merge', '-q', '--no-ff', '--no-edit', branch!);
+    git(workspace!, 'merge', '-q', '--ff-only', 'main');
+    await run.tick();
+    assert.deepEqual(await run.listed(), undefined, 'the gate holds nothing');
+    assert.deepEqual(run.record().steps.publish.gateFiles?.owed, [], 'the list, read again, is empty');
+    git(run.repo, 'worktree', 'remove', '--force', workspace!);
+    assert.deepEqual(await run.seen(), [[[['docs/a.md', 'accept', null, 'a\n', 'a2\n']]]]);
+  });
+
+  test('a yes, then the file changed and a second yes: each answer reads its own content', async () => {
+    const run = await reviewed({ 'docs/a.md': 'a2\n' });
+    await run.approve();
+    commit(run.work().workspace!, { 'docs/a.md': 'a3\n' });
+    await run.tick();
+    await run.approve();
+    assert.deepEqual(await run.seen(), [[[['docs/a.md', 'accept', null, 'a\n', 'a2\n']], [['docs/a.md', 'accept', null, 'a\n', 'a3\n']]]]);
+  });
+
+  test('a yes written before answers were kept is read from the files last read', async () => {
+    const run = await reviewed({ 'docs/a.md': 'a2\n' });
+    await run.approve();
+    const { gateFiles } = run.record().steps.publish;
+    const [approval] = run.record().approvals ?? [];
+    const { filesAnswer: _, ...former } = approval;
+    const served = filesAnsweredServed({ ...run.record(), approvals: [former] }, 'publish', 1, former);
+    assert.deepEqual(
+      served.map((a) => [a.at, a.base, a.head, a.items.map((f) => [f.path, f.change, f.answer])]),
+      [[former.at, gateFiles!.base, gateFiles!.head, [['docs/a.md', 'modified', 'accept']]]],
+    );
+  });
 });
 
 test('an accepted file changed again is asked again', async () => {

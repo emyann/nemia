@@ -336,7 +336,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     error: runActionErrors,
   }).annotate(
     OpenApi.Description,
-    "Says words to the step's session, from the caller and who the body says they are from; words for a step not filed yet are kept for it. Answers RunSaid with a 202: when they were taken, by which attempt, and what follows them.",
+    "Says words to the step's session, from the caller and who the body says they are from; words for a step whose session has not begun are kept for it, and answered as kept. Answers RunSaid with a 202: when they were taken, by which attempt, and what follows them.",
   ),
   HttpApiEndpoint.get('show', '/api/runs/:name', {
     params: nameParams,

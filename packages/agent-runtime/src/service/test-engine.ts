@@ -64,7 +64,7 @@ export type { TestMcpState } from './test-mcp-state.ts';
 import type { SessionInUse } from '../harness/cgroup.ts';
 import type { WallRead } from '../harness/wall-backend.ts';
 import { outputVerbsOf, type Printed } from './test-output.ts';
-import { SayRefused } from './say.ts';
+import { SayRefused, type SayOptions } from './say.ts';
 import { InterruptRefused, notInterruptible } from './interrupt.ts';
 import { AnswerRefused, noCallHeld, type Answering } from './answer.ts';
 import { answerOptionsRefusalOf } from './answer-options.ts';
@@ -475,8 +475,9 @@ const answerAskedOf =
     });
 
 /**
- * `say` over what a stand-in holds: the words journalled on the task and noted in `said`, with where its transcript stood (`after`),
- * and refused in the engine's own words for a task it does not hold, one settled, one not started, and the next `refuseSay` asks.
+ * `say` over what a stand-in holds: the words journalled on the task and noted in `said`, with where its transcript stood (`after`), or
+ * kept for the first attempt of a task not started (`ahead`), and refused in the engine's own words for a task it does not hold, one
+ * settled, one that runs a command, asked before it started, one asked to stop before it started, and the next `refuseSay` asks.
  */
 const sayAskedOf =
   (
@@ -485,7 +486,7 @@ const sayAskedOf =
     sayRefusals: { left: number },
     settledIn: (id: string) => string | null,
   ) =>
-  (taskId: string, text: string) =>
+  (taskId: string, text: string, { by }: SayOptions = {}) =>
     Effect.gen(function* () {
       const refuse = (reason: RefusalReason, message: string) => Effect.fail(new SayRefused({ reason, message }));
       if (typeof text !== 'string' || !text.trim())
@@ -494,18 +495,22 @@ const sayAskedOf =
       if (!t) return yield* refuse('UnknownTask', unknownTask(taskId));
       if (settledIn(taskId))
         return yield* refuse('WrongState', `\`${taskId}\` has settled (${t.phase}): no session of it is running to hear anything.`);
-      if (!t.attempt)
-        return yield* refuse('WrongState', `\`${taskId}\` has not started an attempt yet, so there is no session to hear anything.`);
-      if (sayRefusals.left > 0) {
+      if (!t.attempt && t.spec.config?.command !== undefined)
+        return yield* refuse('Unsupported', `\`${taskId}\` runs a command, which reads nothing: there is no session to hear anything.`);
+      if (!t.attempt && t.stopRequested)
+        return yield* refuse('WrongState', `\`${taskId}\` has been asked to stop: its session is being stopped, not steered.`);
+      if (t.attempt && sayRefusals.left > 0) {
         sayRefusals.left -= 1;
         return yield* refuse('WrongState', `${taskId}'s attempt is not running yet: ask again`);
       }
-      const last = t.transcripts.get(t.attempt.n)?.at(-1);
+      const last = t.attempt ? t.transcripts.get(t.attempt.n)?.at(-1) : undefined;
       const heard: Said = {
         at: new Date().toISOString(),
-        attempt: t.attempt.n,
+        attempt: t.attempt?.n ?? 1,
         text,
         after: last === undefined ? null : { kind: last.kind, id: last.id },
+        ...(t.attempt ? {} : { ahead: true as const }),
+        ...(by === undefined ? {} : { by }),
       };
       t.said.push(heard);
       said.push({ taskId, text });

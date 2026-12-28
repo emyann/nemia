@@ -5,8 +5,9 @@
  * through its harness and onto the step's record; the line that says what a terminal would type instead; and a refusal shown as the api
  * said it, the package's words or the engine's. The composer holds the words while they are out, and keeps those refused to send again.
  *
- * It is drawn only while there is a session to say anything to (`sayable`). Where there is none, the stopped band stands in its place
- * and says so once (`SessionBand`), rather than a switched-off box saying the same thing in a second voice.
+ * It is drawn while there is a session to say anything to, or one to begin that the words are kept for (`sayable`). Where there is none,
+ * the stopped band stands in its place and says so once (`SessionBand`), rather than a switched-off box saying the same thing in a second
+ * voice.
  *
  * The run's record alone is read again once the words are said (`exact`): nothing said to a session changes what there is to decide,
  * and a decision is keyed by the state it was read for.

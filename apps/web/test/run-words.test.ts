@@ -14,7 +14,6 @@ import {
   JUST_NOW,
   nowOf,
   openWord,
-  pieceWords,
   presentWait,
   railSaid,
   sentenceOf,
@@ -158,8 +157,8 @@ const tasked = (row: RunView, name: string, taskId: string | null) =>
     steps: row.steps.map((step) => (step.name === name ? { ...step, taskId } : step)),
   }) satisfies RunView;
 
-test('a join says its count and names the part that needs the person, linked to its run, and never a command the api says it with', () => {
-  assert.match(JOINS.failed.words, /nemia retry/, 'the served line carries one');
+test('a join says its count and names the part that needs the person, linked to its run, with a fix of it to press', () => {
+  assert.equal(waitOf(stopped)?.fixes, true, 'the failed part has a fix to press');
   const need = { part: 'chapter-4', words: 'failed', run: 'chapter-4-r4' };
   assert.deepEqual(nowOf(stopped)?.words, ['3 of 5 done', '·', need]);
   assert.equal(nowOf(stopped)?.step, 'join');
@@ -173,8 +172,6 @@ test('a join says its count and names the part that needs the person, linked to 
     'a step at work beside an open join is said',
   );
   assert.match(railSaid([joinStep('failed')], false, false), /3 of 5 done, chapter-4 failed/);
-  for (const said of [nowOf(stopped)?.words.map(pieceWords).join(' '), railSaid([joinStep('failed')], false, false)])
-    assert.doesNotMatch(said ?? '', /nemia/);
 });
 
 test('an approval is said with what its step asks besides, by the counts served for that step, and alone where it asks nothing', () => {

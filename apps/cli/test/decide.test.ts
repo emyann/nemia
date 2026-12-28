@@ -111,9 +111,17 @@ const blockedOn = {
     { name: 'Allow the call in a new run', hint: 'Add Bash(pytest:*) to its allowedTools:.' },
   ]),
 };
+/** What stops a join of r-4: a part whose run was cancelled. */
+const stoppedPart = {
+  step: 'gather',
+  part: 'api',
+  blocker: stop('RunCancelled', 'r-6 was cancelled.', [
+    { name: 'Go on without it', acts: [act('release', { runId: v('r-6') }, 'nemia release r-6')] },
+  ]),
+};
 DECISIONS['r-4'] = {
   ...(DECISIONS['r-1'] as object),
-  blockers: [blockedOn],
+  blockers: [blockedOn, stoppedPart],
   commands: [{ label: 'merge it', command: 'git -C /repo merge x', act: null, said: null, step: null }],
 };
 DECISIONS['r-5'] = {
@@ -222,15 +230,19 @@ test('the fixes are numbered first and the commands on from them, a hint beside 
   assert.equal(await decide(['r-4'], io.run, io, env), 0);
   const lines = said().split('\n');
   const from = lines.indexOf('  plan is stopped (OverBudget)');
-  assert.deepEqual(lines.slice(from + 1, from + 9), [
+  assert.deepEqual(lines.slice(from + 1, from + 13), [
     '    Its session failed, and its tries have cost $4.00 of its $3 budget.',
     '    1. Raise its budget and go on  (recommended)',
     "      nemia retry r-4 plan --budget '<amount>'",
     '      nemia cancel r-4',
     '    Allow the call in a new run',
     '      Add Bash(pytest:*) to its allowedTools:.',
+    '  gather is stopped by part api (RunCancelled)',
+    '    r-6 was cancelled.',
+    '    2. Go on without it  (recommended)',
+    '      nemia release r-6',
     '',
-    '  2. merge it: git -C /repo merge x',
+    '  3. merge it: git -C /repo merge x',
   ]);
 });
 

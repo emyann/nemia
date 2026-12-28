@@ -167,10 +167,10 @@ type Pick = { readonly acts: readonly ServedAct[] } | { readonly typed: string }
 /** What stops the run, in the order said: each step's own, or the runs it waits on and is held until. */
 const stopsOf = (decision: RunDecision) => {
   if ('commands' in decision)
-    return (decision.blockers ?? []).map(({ step, check, blocker }) => ({
-      of: check === undefined ? `${step} is stopped` : `${step} is stopped by ${check}`,
-      blocker,
-    })) satisfies Stop[];
+    return (decision.blockers ?? []).map(({ step, check, part, blocker }) => {
+      const by = part === undefined ? check : `part ${part}`;
+      return { of: by === undefined ? `${step} is stopped` : `${step} is stopped by ${by}`, blocker };
+    }) satisfies Stop[];
   const waits = 'waiting' in decision ? decision.waiting.blockers : [];
   const holds = 'holding' in decision ? (decision.holding?.blockers ?? []) : [];
   return [...waits, ...holds].map((blocker) => ({ of: 'stopped', blocker })) satisfies Stop[];

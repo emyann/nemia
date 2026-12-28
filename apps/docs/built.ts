@@ -3,7 +3,8 @@
  * assert it: every page of the sidebar is built, no figure prints its style as an attribute, how a run lives draws its sequence,
  * and each code-drawn diagram has one home — the lifecycle the runtime's page, Nemia's machine hers, and the two layers' models the
  * model's page. The commands page lists the CLI's verbs. The map page links the paths it cites to the repository. Every page carries
- * the script that counts its visits. The home page is built too, its sample run at its gate, which a reader with no script answers
+ * the script that counts its visits, and every HTML file, the 404 and the redirects included, the picture its link is shared with.
+ * `robots.txt` names the sitemap. The home page is built too, its sample run at its gate, which a reader with no script answers
  * nothing but reads whole.
  *
  * Run as `node built.ts [dist]` after `astro build`, it names each fault and exits 1; `faultsOf` is what
@@ -13,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { COUNTER } from './src/analytics.ts';
 import { REPOSITORY } from './src/landing/copy.ts';
+import { PICTURE } from './src/share.ts';
 import { SIDEBAR } from './src/sidebar.ts';
 
 /**
@@ -27,9 +29,42 @@ const svgsOf = (html: string) => html.match(/<svg[\s\S]*?<\/svg>/g) ?? [];
 /** A page as a person says it: the docs' first page by its path. */
 const said = (page: string) => page || '/docs/';
 
+/** What each `property` tag of a built page holds, in the page's order. */
+const heldBy = (html: string, property: string) =>
+  [...html.matchAll(/<meta property="([^"]*)" content="([^"]*)"/g)].filter((tag) => tag[1] === property).map((tag) => tag[2] ?? '');
+
+/** Whether an address of the site names a file of its build. */
+const isBuilt = (dist: string, address: string) => URL.canParse(address) && fs.existsSync(path.join(dist, new URL(address).pathname));
+
+/** What is wrong with how the built site is shared and crawled: a page's picture, the home page's own tags, `robots.txt`. */
+const unshared = (dist: string) => {
+  const bare = fs
+    .readdirSync(dist, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.html'))
+    .filter((file) => {
+      const html = fs.readFileSync(path.join(dist, file), 'utf8');
+      const pictures = heldBy(html, 'og:image');
+      return !pictures.every((picture) => isBuilt(dist, picture)) || PICTURE.some(({ property }) => heldBy(html, property).length !== 1);
+    })
+    .sort();
+  const home = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+  const unsaid = ['og:url', 'og:type', 'og:site_name'].filter((property) => heldBy(home, property).length !== 1);
+  const robots = path.join(dist, 'robots.txt');
+  const sitemap = fs.existsSync(robots) ? /^Sitemap: (\S+)$/m.exec(fs.readFileSync(robots, 'utf8'))?.[1] : undefined;
+  return [
+    ...(bare.length === 0
+      ? []
+      : [`${bare.join(', ')} does not declare one built picture, its size and its alt text: give its head the tags of src/share.ts`]),
+    ...(unsaid.length === 0 ? [] : [`the home page does not declare ${unsaid.join(', ')} once: write it in src/pages/index.astro`]),
+    ...(sitemap !== undefined && isBuilt(dist, sitemap)
+      ? []
+      : ['robots.txt names no built sitemap: write its Sitemap line in public/robots.txt']),
+  ];
+};
+
 /**
  * What the site built into `dist` is wrong about, each fault worded with its fix, or nothing: a page not built, a figure whose
- * style is printed as an attribute, a missing sequence, a map with no link to the repository,
+ * style is printed as an attribute, a missing sequence, a map with no link to the repository, a page shared with no picture,
  * and a code-drawn diagram drawn on other than its one page.
  */
 export const faultsOf = (dist: string) => {
@@ -54,6 +89,7 @@ export const faultsOf = (dist: string) => {
     .map(([page]) => page);
   return [
     ...(uncounted.length === 0 ? [] : [`no visit is counted on ${uncounted.join(', ')}: give its head the script of src/analytics.ts`]),
+    ...unshared(dist),
     ...PAGES.filter((page) => (html.get(page) ?? '').includes('set:html')).map(
       (page) => `a figure of ${said(page)} prints its style as an attribute: draw it through the site's stylesheet`,
     ),

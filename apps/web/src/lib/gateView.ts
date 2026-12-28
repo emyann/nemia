@@ -2,7 +2,7 @@
  * The view a gate shows, as each place of the board draws it: whole, or cut to the parts a person answers where the place already says the
  * rest (`gateViewOfStep`). Pure.
  */
-import { defaultGateViewOf, fieldNodeOf, gateDrawnOf, type GateAsks } from 'objects';
+import { defaultGateViewOf, fieldNodeOf, filesHandedOf, gateDrawnOf, type GateAsks } from 'objects';
 import type { View, ViewPart } from 'ui/facts/viewParts';
 import type { StepView } from './runView.ts';
 
@@ -38,7 +38,7 @@ const defaultOf = (step: StepView) => {
   return defaultGateViewOf(read, {
     fields: read.map((field) => ({ name: field.name, node: fieldNodeOf(field, asked) })),
     output,
-    handed: (closeout?.artifacts.length ?? 0) > 0,
+    handed: filesHandedOf(closeout?.artifacts ?? []),
     asks: asksOfStep(step),
   }) as View;
 };

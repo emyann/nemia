@@ -3,7 +3,7 @@
  * changes behind it, its questions, its budgets, an earlier answer), and the api's answers to an approval and a send-back.
  */
 import { http, HttpResponse } from 'msw';
-import { defaultViewOf, type FilesAnswered, type GateAsks as GateFacts, gateViewOf, gateWithAsked, type StepAsk } from 'objects';
+import { defaultViewOf, type FilesAnswered, type GateAsks as GateFacts, filesHandedOf, gateViewOf, gateWithAsked, type StepAsk } from 'objects';
 import type { Question } from 'ui/facts/closeoutParts';
 import type { StepCloseout } from '../../src/lib/api/tries';
 import type { Frozen } from 'ui/facts/frozen';
@@ -200,7 +200,7 @@ const ANSWERED_FIELDS = [
 
 /** The view `written` for a gate as the api serves it: filled, with what the gate asks and it leaves out added after it. */
 const servedView = ({ view, fields }: Written, { output, artifacts }: StepCloseout, asks: GateFacts) => {
-  const fill = { fields: [...fields, ...ANSWERED_FIELDS], output, handed: artifacts.length > 0, asks };
+  const fill = { fields: [...fields, ...ANSWERED_FIELDS], output, handed: filesHandedOf(artifacts), asks };
   const drawn = gateViewOf(view, fill);
   return drawn && { ...gateWithAsked(drawn, fill), source: 'authored' as const };
 };

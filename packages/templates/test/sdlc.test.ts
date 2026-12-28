@@ -996,7 +996,7 @@ test("Seldon's gate view leaves out his questions and his budgets, and both are 
     node: fieldNodeOf({ name, schema: of, shape: shapes?.[name] ?? null, value: said[name] }, ['open']),
   }));
   const asks = { questions: ['open'], asks: [], files: false, changes: false, budgets: true };
-  const filled = gateViewOf(gateView.spec, { fields, output: said, handed: false, asks });
+  const filled = gateViewOf(gateView.spec, { fields, output: said, handed: { any: false, framed: false }, asks });
   assert.ok(filled);
   const served = gateWithAsked(filled, { fields, asks });
   assert.deepEqual(served.elements.root?.children, ['approach', 'field:open', 'field:budgets']);

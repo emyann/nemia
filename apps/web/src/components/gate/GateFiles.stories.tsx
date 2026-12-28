@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test';
 import { drawnIn, fits, gateIn, Placed, QUESTIONS_ASKS, type GateArgs } from '../../../.storybook/gate';
 import { compared, holds } from 'ui/stories/filesFrame';
 import { FILES_VIEW, gateHandlers, handing, RISKS_VIEW, viewedCloseout } from '../../../.storybook/fixtures/gate';
-import { CHANGES, HANDED_BY } from 'ui/stories/handed';
+import { CHANGES, FINDINGS, HANDED_BY } from 'ui/stories/handed';
 import { barValue } from '@/lib/bar';
 
 /** A gate whose step handed on files: seen before anything is answered. Nothing moves but what the frame moves. */
@@ -24,6 +24,15 @@ export const Pairs: Story = {
     await compared(canvasElement);
     await expect(drawnIn(canvasElement)).toEqual(['Files', 'Questions', 'It hands on', 'Budgets', 'word']);
     await expect(gateIn(canvasElement).getByRole('link', { name: 'Open wide' })).not.toHaveAttribute('target');
+  },
+};
+
+/** A step that handed on JSON alone, which the frame does not show here: no heading is left over it, and the spec's page links it. */
+export const NoneToFrame: Story = {
+  args: { closeout: handing([FINDINGS]) },
+  play: async ({ canvasElement }) => {
+    await expect(drawnIn(canvasElement)).toEqual(['Questions', 'It hands on', 'Budgets', 'word']);
+    await expect(canvasElement.querySelector('[data-view-files]')).toBeNull();
   },
 };
 

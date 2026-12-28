@@ -5,7 +5,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { authoredViewOf } from '../src/authored-view.ts';
-import { gateViewOf } from '../src/gate-view.ts';
+import { filesHandedOf, gateViewOf } from '../src/gate-view.ts';
 import { fieldNodeOf } from '../src/view.ts';
 import { knownViewOf } from '../src/view-known.ts';
 
@@ -69,7 +69,7 @@ for (const [row, { elements, root = 'root', closeout, gate, drawn }] of Object.e
     const known = knownViewOf({ root, elements });
     const filled = authoredViewOf(known, FIELDS);
     assert.deepEqual(filled.elements[filled.root]?.children, closeout);
-    const shown = gateViewOf(known, { fields: FIELDS, output: OUTPUT, handed: false, asks: NOTHING });
+    const shown = gateViewOf(known, { fields: FIELDS, output: OUTPUT, handed: filesHandedOf([]), asks: NOTHING });
     assert.deepEqual(shown?.elements[shown.root]?.children, gate);
     assert.deepEqual(
       [filled, shown].map((view) => view?.elements.drawn?.children),

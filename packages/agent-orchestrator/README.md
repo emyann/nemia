@@ -1464,8 +1464,8 @@ agent's gate view and keep its closeout view. Every step with a gate serves one 
 `default` where the step wrote none or its view finds nothing to show. An earlier try serves none.
 
 **Nemia's default** (`defaultGateViewOf`, objects) is, in this order and each left out where there is none: the files the gate asks a yes for, the
-files the step handed on, the things to do, the changes, the questions, `It hands on` (the closeout's first text and a count for each of its
-lists), the budgets.
+files the step handed on where a frame shows one (a picture, or a text but JSON), the things to do, the changes, the questions,
+`It hands on` (the closeout's first text and a count for each of its lists), the budgets.
 
 **An author's view** may place every part, in any order. A field of questions, changes, asks or budgets is placed by name, as in a closeout's view,
 and the files the gate asks about, which are in no field, by a `ChangedFiles`, which takes no prop. What is then missing of what approving acts

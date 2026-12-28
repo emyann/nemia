@@ -8,7 +8,15 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { holds } from '@emyann/tsverify';
 import { gateDrawnTestedSpec, type GateNode, type GateReads } from '../contracts/gate-view.contract.ts';
-import { defaultGateViewOf, gateDrawnOf, gateViewOf, gateWithAsked, type GateAsks, type GateFill } from '../src/gate-view.ts';
+import {
+  defaultGateViewOf,
+  filesHandedOf,
+  gateDrawnOf,
+  gateViewOf,
+  gateWithAsked,
+  type GateAsks,
+  type GateFill,
+} from '../src/gate-view.ts';
 import { fieldNodeOf } from '../src/view.ts';
 import type { FieldShape } from '../src/words.ts';
 
@@ -70,6 +78,9 @@ const declaredOf = (output: Record<string, unknown>, shapes: Record<string, Fiel
 const fieldsOf = (output: Record<string, unknown>, shapes: Record<string, FieldShape> = {}, asked: string[] = []) =>
   declaredOf(output, shapes).map((field) => ({ name: field.name, node: fieldNodeOf(field, asked) }));
 
+/** A picture handed on. */
+const SHOT = [{ kind: 'image', name: 'page.png' }] as const;
+
 /** A gate that asks nothing. */
 const NOTHING: GateAsks = { questions: [], asks: [], files: false, changes: false, budgets: false };
 
@@ -78,7 +89,7 @@ const fillOf = (output: Record<string, unknown>, given: Partial<GateFill> = {}) 
   ({
     fields: fieldsOf(output),
     output,
-    handed: false,
+    handed: filesHandedOf([]),
     asks: NOTHING,
     ...given,
   }) satisfies GateFill;
@@ -94,9 +105,9 @@ const drawn = (
   view: ReturnType<typeof viewOf>,
   output: Record<string, unknown>,
   shapes: Record<string, FieldShape> = {},
-  handed = false,
+  files: Parameters<typeof filesHandedOf>[0] = [],
 ) => {
-  const filled = gateViewOf(view, fillOf(output, { fields: fieldsOf(output, shapes), handed }));
+  const filled = gateViewOf(view, fillOf(output, { fields: fieldsOf(output, shapes), handed: filesHandedOf(files) }));
   return filled === null ? null : Object.keys(filled.elements).sort();
 };
 
@@ -138,13 +149,13 @@ describe("the step's files in a gate view, which its output does not hold", () =
   const group = { type: 'Group', props: { title: 'Files' }, children: ['files'] };
   test('a view of the files alone is drawn where the step handed one on, and is none where it handed on none', () => {
     const view = viewOf(['field:a', 'files'], { files });
-    assert.deepEqual(drawn(view, { a: null }, {}, true), ['files', 'root']);
-    assert.equal(drawn(view, { a: null }, {}, false), null);
+    assert.deepEqual(drawn(view, { a: null }, {}, SHOT), ['files', 'root']);
+    assert.equal(drawn(view, { a: null }), null);
   });
   test('with no file, the part and the group that held it alone are left out beside a held field', () =>
-    assert.deepEqual(drawn(viewOf(['field:a', 'group'], { group, files }), { a: 'said' }, {}, false), ['field:a', 'root']));
+    assert.deepEqual(drawn(viewOf(['field:a', 'group'], { group, files }), { a: 'said' }), ['field:a', 'root']));
   test('a field called `files` is not what the part reads', () =>
-    assert.equal(drawn(viewOf(['files'], { files }), { files: ['a.png'] }, {}, false), null));
+    assert.equal(drawn(viewOf(['files'], { files }), { files: ['a.png'] }), null));
 });
 
 /** A step that asks everything a gate can, and what approving it acts on. */
@@ -165,7 +176,7 @@ const ASKED = {
 
 /** What that step's gate is filled from, with `asks` in place of its own where given. */
 const askedFill = (asks: GateAsks = ASKED.asks) =>
-  fillOf(ASKED.output, { fields: fieldsOf(ASKED.output, ASKED.shapes, asks.questions as string[]), handed: true, asks });
+  fillOf(ASKED.output, { fields: fieldsOf(ASKED.output, ASKED.shapes, asks.questions as string[]), handed: filesHandedOf(SHOT), asks });
 
 describe('what approving acts on, in a gate view', () => {
   const served = (children: string[], more: Record<string, unknown> = {}, asks?: GateAsks) => {
@@ -227,6 +238,15 @@ describe('the view Nemia makes for a gate', () => {
       'field:caps',
     ]);
     assert.equal(gateWithAsked(view, fill), view);
+  });
+  test('it places the files handed on only where a frame shows one, which a view that places them does not ask', () => {
+    const findings = [{ kind: 'text', name: 'findings.json' }] as const;
+    const fill = { ...askedFill(), handed: filesHandedOf(findings) };
+    assert.ok(!Object.hasOwn(defaultGateViewOf(declaredOf(ASKED.output, ASKED.shapes), fill).elements, 'files'));
+    assert.deepEqual(drawn(viewOf(['f'], { f: { type: 'Files', props: { title: 'Files' }, children: [] } }), {}, {}, findings), [
+      'f',
+      'root',
+    ]);
   });
   test('it says the first text and a count for each list that holds something', () => {
     const output = { title: null, why: 'Because.', then: 'More.', openRisks: ['a', 'b'], none: [] };

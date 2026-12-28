@@ -11,6 +11,7 @@ import type { GateAddedOf, GateAsked, GateDrawnOf, GateNode, GateReads } from '.
 import { digestFieldOf, digestOf } from './closeout-digest.ts';
 import { fieldReadOf, widgetOf } from './field-widget.ts';
 import { boundValuesOf, fieldKey, fieldWords, holdsNothing, type ViewElement, type ViewField } from './view.ts';
+import type { ArtifactKind } from './words.ts';
 import { escapeToken } from 'effect/JsonPointer';
 
 /** The nodes of `nodes` that can be drawn: none reads only what holds nothing, and each that holds others holds one that can be. */
@@ -77,14 +78,30 @@ export type GateAsks = {
 
 /**
  * What a gate's view is filled from: the step's declared fields, each with the node Nemia draws it by where it is placed by name (null
- * where it holds nothing), the closeout's output, whether the step handed on a file, and what approving acts on.
+ * where it holds nothing), the closeout's output, the files the step handed on (`filesHandedOf`), and what approving acts on.
  */
 export type GateFill = {
   readonly fields: readonly FieldNode[];
   readonly output: Readonly<Record<string, unknown>>;
-  readonly handed: boolean;
+  readonly handed: FilesHanded;
   readonly asks: GateAsks;
 };
+
+/** Whether a step handed on a file, and whether one of them is looked at in a frame: a picture, or a text but JSON. */
+export type FilesHanded = { readonly any: boolean; readonly framed: boolean };
+
+/** A file a closeout names, by what says how it is shown. */
+type HandedFile = { readonly kind: ArtifactKind; readonly name: string } | { readonly path: string };
+
+/**
+ * What a gate's view reads of the files a step handed on.
+ * @param files The files its closeout names, each as the api serves it: one with no `kind` is not served.
+ */
+export const filesHandedOf = (files: readonly HandedFile[]) =>
+  ({
+    any: files.length > 0,
+    framed: files.some((file) => 'kind' in file && (file.kind === 'image' || (file.kind === 'text' && !/[^/]\.json$/i.test(file.name)))),
+  }) satisfies FilesHanded;
 
 /** A node of a gate's view, as its author wrote it or as Nemia picks it. */
 type GateElement = { type: string; props: Record<string, unknown>; children: string[] };
@@ -110,7 +127,7 @@ const showsOf = ({ type, props }: Pick<GateElement, 'type' | 'props'>, asks: Gat
 const readsOf = (key: string, element: GateElement, { output, handed, asks }: GateFill) => {
   const { type, props } = element;
   if (showsOf(element, asks) !== null) return 'held';
-  if (type === 'Files') return handed ? 'held' : 'empty';
+  if (type === 'Files') return handed.any ? 'held' : 'empty';
   if (type === 'Questions' || type === 'Asks' || type === 'ChangedFiles') return 'empty';
   const found = type === 'Budgets' ? [output[key.slice(fieldKey('').length)]] : boundValuesOf(props, output);
   const reads: GateReads = found.length === 0 ? 'none' : found.every(holdsNothing) ? 'empty' : 'held';
@@ -219,8 +236,8 @@ const handsOnOf = (fields: readonly ViewField[]) => {
 
 /**
  * The view of a gate whose step's author wrote none, or whose view finds nothing: what approving acts on and what the step hands on, each
- * left out where there is none, in one order: the changed files, the files handed on, the things to do, the changes, the questions, the
- * first text with a count for each list, the budgets.
+ * left out where there is none, in one order: the changed files, the files handed on where a frame shows one, the things to do, the
+ * changes, the questions, the first text with a count for each list, the budgets.
  * @param declared The step's declared fields in the schema's order, each with its schema and what it holds.
  * @param fill What it is filled from.
  */
@@ -231,7 +248,7 @@ export function defaultGateViewOf(declared: readonly ViewField[], fill: GateFill
   const entriesOf = (which: (shows: string) => boolean) => asked.filter(({ shows }) => which(shows)).map(({ entry }) => entry);
   const top = [
     ...entriesOf((shows) => shows === 'files'),
-    ...(fill.handed ? [['files', files] as const] : []),
+    ...(fill.handed.framed ? [['files', files] as const] : []),
     ...entriesOf((shows) => shows !== 'files' && shows !== 'budgets'),
     ...handsOn.slice(0, 1),
     ...entriesOf((shows) => shows === 'budgets'),

@@ -494,7 +494,13 @@ describe("closeoutIn: a step's gate view", () => {
     assert.equal(gateOf(view, {})?.gateView?.source, 'default');
   });
   test("a step that wrote none, as every run frozen before is, serves Nemia's; one with no gate, or an earlier try, serves none", () => {
-    const given = { report: 'x', risks: ['a'], artifacts: [{ path: 'shot.png' }] };
+    const dir = artifactsDir(STORE, RUN, 'implement');
+    fs.mkdirSync(dir, { recursive: true });
+    for (const name of ['gate.png', 'gate.json']) fs.writeFileSync(path.join(dir, name), '{}');
+    const naming = (name: string) => ({ report: 'x', risks: ['a'], artifacts: [{ path: path.join(dir, name) }] });
+    const given = naming('gate.png');
+    for (const name of ['gate.json', 'gone.png'])
+      assert.deepEqual(gateOf(null, naming(name))?.gateView?.elements.root?.children, ['hands-on'], `no frame shows ${name}`);
     const served = gateOf(null, given)?.gateView;
     assert.deepEqual([served?.source, served?.elements.root?.children], ['default', ['files', 'hands-on']]);
     assert.equal(gateOf(null, given, null)?.gateView, undefined);

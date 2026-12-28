@@ -62,6 +62,8 @@ import {
   knownViewOf,
   type Actor,
   type FieldShape,
+  filesHandedOf,
+  type FilesHanded,
   type GateAsks,
   type GateFill,
   type Outcome,
@@ -307,7 +309,7 @@ export function closeoutIn(
     tallies: (step.tally ?? []).flatMap((tally) => tallyValuesIn(tally, c.output)),
     questions,
     raw: said,
-    ...viewsOf(fields, declared, step.output, given, questions, { handed: artifacts.length > 0, asks }),
+    ...viewsOf(fields, declared, step.output, given, questions, { handed: filesHandedOf(artifacts), asks }),
   } satisfies StepCloseout | null;
 }
 
@@ -360,7 +362,7 @@ export function commandWordsIn(step: StepSpec, taskId: string | null, views: Vie
 
 /**
  * The views a closeout serves of the `fields` it gave, each read by its schema and its shape: the closeout's (`viewOf`), and, for a step
- * at a gate, its gate's (`gateViewIn`), which also says whether the step handed on a file (`handed`) and shows what approving acts on
+ * at a gate, its gate's (`gateViewIn`), which also reads the files the step handed on (`handed`) and shows what approving acts on
  * (`asks`).
  */
 function viewsOf(
@@ -369,7 +371,7 @@ function viewsOf(
   output: StepOutput | undefined,
   given: Readonly<Record<string, unknown>>,
   questions: readonly Asked[],
-  { handed, asks }: { handed: boolean; asks: GateAsks | null },
+  { handed, asks }: { handed: FilesHanded; asks: GateAsks | null },
 ) {
   const asked = questions.map((q) => q.field);
   const read = fields.map((name) => ({ name, schema: declared[name], shape: output?.shapes?.[name] ?? null, value: given[name] }));

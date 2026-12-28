@@ -75,8 +75,9 @@ concurrency:
 # (2026-12-28), as long as without it. The check job alone installs clean on every run, and saves the install where none is kept; the
 # macOS job saves its own, no other job saves one, and a save comes straight after an npm ci that passed. setup-node's own cache is
 # off in every workflow (package-manager-cache: false): unasked, it caches npm's downloads wherever package.json's packageManager
-# names npm, and saves them as the job ends whether or not the job installed. A job that installs nothing (stand, release-label, one
-# that is not due) so saved an empty entry of 684 bytes under the key every Linux job shares, and a key is never written twice.
+# names npm, and saves them as the job ends whether or not the job installed. Two jobs that install nothing ended first and so saved an
+# empty entry of 684 bytes under the key every Linux job shares, which is never written twice: release's labels job on main (Actions run
+# 52287142834) and release-label on a pull request (52275494283).
 # ci-workflow.test.ts holds all of it.
 jobs:
   stand:

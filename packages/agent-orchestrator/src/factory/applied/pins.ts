@@ -46,6 +46,14 @@ export type Unrendered = {
 };
 
 /**
+ * What a refusal says is wrong with a template that does not render, a line each: a setting refused says its cause alone, its way out
+ * being the refusal's (`settingFixes`).
+ * @param read Why it does not render.
+ */
+export const problemsSaid = (read: Pick<Unrendered, 'problems' | 'settingsRefused'>) =>
+  read.settingsRefused?.map((one) => one.message) ?? read.problems;
+
+/**
  * How a pinned add-on stands now that its place is read.
  * @param pin The add-on as the factory pinned it.
  * @param now What its place holds now; null where it is gone or holds no add-on that passes its check.

@@ -1,7 +1,10 @@
 /**
  * `node tools/contracts/prove.ts [<leg>]` (`npm run contracts [-- <leg>]`): proves every contract of `<leg>` (`legs.ts`), or of every
- * leg when none is named, by tsverify's own CLI run from the repository's root with `--cache`, its verdicts kept in
+ * leg when none is named, by tsverify's own CLI run from the repository's root, one command a leg, with `--cache`, its verdicts kept in
  * `node_modules/.cache/tsverify` until a file a contract's program reads changes.
+ *
+ * `CONTRACTS_WORKERS`, where set, is how many files a command proves side by side (`--workers`), each worker with a solver and a memory
+ * of its own: CI asks one a core of its runner, and unset it is one, since the sessions of one machine share its memory.
  *
  * When a command exits non-zero, its output ends on a closing section that repeats, for each such command, every contract it did not
  * prove, with the lines tsverify printed under it (the law, the counterexample, its fix): a log read from its tail then shows what
@@ -9,11 +12,12 @@
  * The marks are read from tsverify's text report as it is printed, since its `--json` replaces the text the log keeps.
  *
  * Exit 0 when every command of the legs exits 0; else the highest exit code a command left (tsverify's: 1 something not proved, 2 a
- * usage error, 3 the verifier failing), and 1 when a file `ALONE` names holds no contract; 2 on a usage error of its own.
+ * usage error, 3 the verifier failing), and 1 when a file `ALONE` names holds no contract or a leg proves no file; 2 on a
+ * usage error of its own.
  */
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { LEGS, ROOTS, commandsOf, contractFilesUnder, isLeg, type Leg } from './legs.ts';
+import { LEGS, ROOTS, contractFilesUnder, filesOf, isLeg, type Leg } from './legs.ts';
 
 const USAGE = `usage: node tools/contracts/prove.ts [${LEGS.join('|')}], from anywhere (npm run contracts [-- <leg>]); no leg proves them all`;
 
@@ -81,7 +85,24 @@ export const closing = (failed: readonly { readonly args: readonly string[]; rea
   return out;
 };
 
-/** Proves `leg`, or every leg, from `root`, writing through `write` each command it runs, and answers the exit code. */
+/** The command that proves `leg`. Throws where it proves no file: tsverify given none verifies the whole folder it is run in. */
+const commandOf = (files: readonly string[], leg: Leg, workers: string) => {
+  const ours = filesOf(files, leg);
+  if (ours.length === 0)
+    throw new Error(
+      `the ${leg} leg proves no file: take it out of tools/contracts/legs.ts, tools/guards/due.ts, and the contracts job of .github/workflows/ci.yml and .github/workflows/verdicts.yml`,
+    );
+  return [...ours, '--cache', ...(workers === '' ? [] : ['--workers', workers])];
+};
+
+/**
+ * Proves the leg `argv` names, or every leg, one command each, and answers the exit code.
+ *
+ * @param argv the leg's name, or nothing for every leg.
+ * @param root the repository's root, which the files are named from.
+ * @param write takes each line it says: each command it runs, and the closing section.
+ * @param run runs one tsverify command, given the root and its arguments.
+ */
 export const main = async (
   argv: string[],
   root: string,
@@ -97,7 +118,7 @@ export const main = async (
   const files = ROOTS.flatMap((r) => contractFilesUnder(path.join(root, r))).map((f) => path.relative(root, f));
   let commands: string[][];
   try {
-    commands = legs.flatMap((l) => commandsOf(files, l));
+    commands = legs.map((l) => commandOf(files, l, process.env.CONTRACTS_WORKERS ?? ''));
   } catch (error) {
     write((error as Error).message);
     return 1;

@@ -15,11 +15,16 @@
  * verdict, when another is added, and a leg grows by about a fifth of what the orchestrator adds. Should one leg near its limit
  * again, raise `ORCHESTRATOR_LEGS`'s count, and the matrix and `tools/guards/due.ts` with it.
  *
+ * One command proves a leg, all its files named on it: tsverify builds a program for each file and lets it go, so a longer list costs no
+ * memory, and a command for each root, as there was, started tsverify 31 times in `rest` and let no file be read beside another root's.
+ * With every verdict kept, loading those programs is all a leg does, which only `--workers` shortens (`prove.ts`): at one worker
+ * `rest` took 252 s so (run 52307323679), and 502 s on a slower runner (run 52296769393).
+ *
  * Each leg is proved by tsverify's own CLI, the command a person types to prove one file (`npx tsverify <file>`), so a leg's verdict is
  * the one they read. Since tsverify 0.9 each contract gets a solver of its own, and the same code gets the same verdict on every run
  * (its `docs/verdicts.md`).
  *
- * Pure but for `contractFilesUnder`, which reads the files of a folder: `prove.ts` runs a leg's commands.
+ * Pure but for `contractFilesUnder`, which reads the files of a folder: `prove.ts` runs a leg's command.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -127,23 +132,20 @@ export const legOf = (file: string) =>
 export const isLeg = (word: string): word is Leg => (LEGS as readonly string[]).includes(word);
 
 /**
- * The `tsverify` commands that prove `leg`, each its arguments, given `files`, every file a contract may be in, from the root: one per
- * root, naming each of its files the leg proves, sorted, as `tsverify <root> --cache` read them before there were legs. Throws when a
- * file `ALONE` names is not among `files` — moved, its leg would prove nothing and its time would land in `rest` again — whichever leg
- * is asked, so every leg refuses it alike.
+ * The files `leg` proves, sorted. Throws when a file `ALONE` names is not among `files` — moved, its leg would prove nothing and its time
+ * would land in `rest` again — whichever leg is asked, so every leg refuses it alike.
+ *
+ * @param files every file a contract may be in, from the repository's root.
+ * @param leg the leg asked.
  */
-export const commandsOf = (files: readonly string[], leg: Leg) => {
+export const filesOf = (files: readonly string[], leg: Leg) => {
   const lost = Object.entries(ALONE).filter(([, alone]) => !files.includes(alone.file));
   if (lost.length > 0)
     throw new Error(
       lost.map(([name, a]) => `the ${name} leg proves ${a.file}, which holds no contract`).join('; ') +
         ': point ALONE in tools/contracts/legs.ts at the file its contract is in now, or take its leg out of ALONE and of the contracts job in .github/workflows/ci.yml',
     );
-  const ours = files.filter((f) => legOf(f) === leg);
-  const under = (root: string, file: string) => file === root || file.startsWith(`${root}/`);
-  return [...ROOTS.map((root) => ours.filter((f) => under(root, f))), ours.filter((f) => !ROOTS.some((root) => under(root, f)))]
-    .filter((group) => group.length > 0)
-    .map((group) => [...[...group].sort(), '--cache']);
+  return files.filter((f) => legOf(f) === leg).sort();
 };
 
 /** An import of tsverify or one of its entries, as tsverify's own CLI reads it. */

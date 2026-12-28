@@ -1,0 +1,141 @@
+# Main's contract verdicts, kept for every pull request: each leg's tsverify cache under the key ci.yml's contracts job restores. GitHub
+# lets a run restore what its own branch or main saved, and never what another pull request did, and a push that stands on its merged
+# head's run starts no leg (ci.yml, the job stand), so without this file what a landing proved is proved again by every pull request after
+# it. So each leg of that run left its verdicts as an artifact, and this job takes them from the very run stand.ts names, which this
+# repository's own head was judged green by, and saves each under main. A push that does not stand runs its legs, which save their own.
+#
+# A verdict from there is believed as any kept one is: by tsverify alone, under the text of every file its program read, so a file changed
+# since is proved again. A leg that was not due left no artifact, and main keeps the cache it has.
+#
+# It is no job of ci, whose gate reads a job that is not skipped on a push that stands as red, and it judges nothing: where it fails, the
+# legs prove more. One job for every leg, so a landing holds one runner, and one that proved nothing, a docs page, a minute of it. No
+# concurrency group: GitHub drops the older of two waiting runs, and its legs' verdicts with it. tools/guards/test/contracts.test.ts holds
+# this file.
+name: verdicts
+
+on:
+  push:
+    branches: [main]
+
+# actions: read lists the runs of the merged head and downloads one's artifacts.
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  keep:
+    name: keep the contract verdicts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The commits as well as the files, as ci.yml's stand takes them: stand.ts asks git whether the merged head held main.
+      - uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        timeout-minutes: 5
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - name: Find the run this push stands on
+        id: stand
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        timeout-minutes: 4
+        run: node tools/guards/stand.ts
+      # A pattern that matches nothing fails nothing: a run whose legs were not due left no artifact.
+      - name: Take that run's verdicts
+        if: steps.stand.outputs.run != ''
+        uses: actions/download-artifact@v8
+        timeout-minutes: 5
+        with:
+          pattern: tsverify-*
+          merge-multiple: true
+          path: verdicts
+          run-id: ${{ steps.stand.outputs.run }}
+          github-token: ${{ github.token }}
+      # Each leg in turn, since a cache is restored only by the path it was saved from, one folder for them all: the folder is emptied, takes
+      # the leg's verdicts, and is saved. tar keeps each verdict's time, by which tsverify drops one unused for 14 days.
+      - name: Unpack rest
+        if: hashFiles('verdicts/tsverify-rest.tgz') != ''
+        run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-rest.tgz node_modules/.cache/tsverify
+      - name: Save rest
+        if: hashFiles('verdicts/tsverify-rest.tgz') != ''
+        uses: actions/cache/save@v6
+        timeout-minutes: 5
+        with:
+          path: node_modules/.cache/tsverify
+          key: tsverify-rest-${{ github.sha }}
+      - name: Unpack orchestrator-1
+        if: hashFiles('verdicts/tsverify-orchestrator-1.tgz') != ''
+        run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-orchestrator-1.tgz node_modules/.cache/tsverify
+      - name: Save orchestrator-1
+        if: hashFiles('verdicts/tsverify-orchestrator-1.tgz') != ''
+        uses: actions/cache/save@v6
+        timeout-minutes: 5
+        with:
+          path: node_modules/.cache/tsverify
+          key: tsverify-orchestrator-1-${{ github.sha }}
+      - name: Unpack orchestrator-2
+        if: hashFiles('verdicts/tsverify-orchestrator-2.tgz') != ''
+        run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-orchestrator-2.tgz node_modules/.cache/tsverify
+      - name: Save orchestrator-2
+        if: hashFiles('verdicts/tsverify-orchestrator-2.tgz') != ''
+        uses: actions/cache/save@v6
+        timeout-minutes: 5
+        with:
+          path: node_modules/.cache/tsverify
+          key: tsverify-orchestrator-2-${{ github.sha }}
+      - name: Unpack orchestrator-3
+        if: hashFiles('verdicts/tsverify-orchestrator-3.tgz') != ''
+        run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-orchestrator-3.tgz node_modules/.cache/tsverify
+      - name: Save orchestrator-3
+        if: hashFiles('verdicts/tsverify-orchestrator-3.tgz') != ''
+        uses: actions/cache/save@v6
+        timeout-minutes: 5
+        with:
+          path: node_modules/.cache/tsverify
+          key: tsverify-orchestrator-3-${{ github.sha }}
+      - name: Unpack orchestrator-4
+        if: hashFiles('verdicts/tsverify-orchestrator-4.tgz') != ''
+        run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-orchestrator-4.tgz node_modules/.cache/tsverify
+      - name: Save orchestrator-4
+        if: hashFiles('verdicts/tsverify-orchestrator-4.tgz') != ''
+        uses: actions/cache/save@v6
+        timeout-minutes: 5
+        with:
+          path: node_modules/.cache/tsverify
+          key: tsverify-orchestrator-4-${{ github.sha }}
+      - name: Unpack orchestrator-5
+        if: hashFiles('verdicts/tsverify-orchestrator-5.tgz') != ''
+        run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-orchestrator-5.tgz node_modules/.cache/tsverify
+      - name: Save orchestrator-5
+        if: hashFiles('verdicts/tsverify-orchestrator-5.tgz') != ''
+        uses: actions/cache/save@v6
+        timeout-minutes: 5
+        with:
+          path: node_modules/.cache/tsverify
+          key: tsverify-orchestrator-5-${{ github.sha }}
+      - name: Unpack observe
+        if: hashFiles('verdicts/tsverify-observe.tgz') != ''
+        run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-observe.tgz node_modules/.cache/tsverify
+      - name: Save observe
+        if: hashFiles('verdicts/tsverify-observe.tgz') != ''
+        uses: actions/cache/save@v6
+        timeout-minutes: 5
+        with:
+          path: node_modules/.cache/tsverify
+          key: tsverify-observe-${{ github.sha }}
+      - name: Unpack approval-refusal
+        if: hashFiles('verdicts/tsverify-approval-refusal.tgz') != ''
+        run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-approval-refusal.tgz node_modules/.cache/tsverify
+      - name: Save approval-refusal
+        if: hashFiles('verdicts/tsverify-approval-refusal.tgz') != ''
+        uses: actions/cache/save@v6
+        timeout-minutes: 5
+        with:
+          path: node_modules/.cache/tsverify
+          key: tsverify-approval-refusal-${{ github.sha }}

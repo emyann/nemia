@@ -92,7 +92,7 @@ export const names = (said: string | null | undefined, ...facts: string[]) => na
  * caller reads, never the words. For `assert.rejects`.
  */
 export const refusedFor =
-  (tag: string, reason: string | undefined, about: { kind?: string; name?: string; field?: string } = {}) =>
+  (tag: string, reason: string | undefined, about: { kind?: string; name?: string; field?: string; fixes?: readonly string[] } = {}) =>
   (
     err: Error & {
       exitCode?: number;
@@ -101,12 +101,19 @@ export const refusedFor =
         readonly kind?: string;
         readonly name?: string;
         readonly causes?: readonly { readonly reason: string; readonly field?: string }[];
+        readonly remedies?: readonly { readonly name: string }[];
       };
     },
   ) => {
     assert.equal(err._tag, tag, err.message);
     assert.equal(err.exitCode, 2, err.message);
     assert.equal(err.details?.causes?.[0]?.reason, reason, err.message);
+    if (about.fixes !== undefined)
+      assert.deepEqual(
+        (err.details?.remedies ?? []).map((one) => one.name),
+        about.fixes,
+        err.message,
+      );
     if (about.kind !== undefined) assert.equal(err.details?.kind, about.kind);
     if (about.name !== undefined) assert.equal(err.details?.name, about.name);
     if (about.field !== undefined) assert.equal(err.details?.causes?.[0]?.field, about.field);

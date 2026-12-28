@@ -18,12 +18,20 @@ export { templatedAdoptRefusal } from './adopt-refusals.ts';
 export type { Adoption } from '../../contracts/adopt.contract.ts';
 export type { AdoptedCard } from './adopt-refusals.ts';
 
-/** The cards filed and not started whose workflow `offered` leaves out. */
-const strandedCards = (cards: readonly AdoptedCard[], offered: readonly string[]) =>
+/**
+ * The cards filed and not started whose workflow `offered` leaves out.
+ * @param cards The cards filed for the factory.
+ * @param offered The workflows the template offers.
+ */
+export const strandedCards = (cards: readonly AdoptedCard[], offered: readonly string[]) =>
   cards.filter((c) => !c.started && c.workflow !== null && !offered.includes(c.workflow));
 
-/** The workflows `schedules` schedule that `offered` leaves out. */
-const strandedSchedules = (schedules: Factory['schedules'], offered: readonly string[]) =>
+/**
+ * The workflows `schedules` schedule that `offered` leaves out.
+ * @param schedules The factory's schedules, by workflow.
+ * @param offered The workflows the template offers.
+ */
+export const strandedSchedules = (schedules: Factory['schedules'], offered: readonly string[]) =>
   Object.keys(schedules).filter((w) => !offered.includes(w));
 
 /**

@@ -292,11 +292,25 @@ test("a whole run runs every story after the look's tests; --look, a run of page
   );
 });
 
+test('--built says the build was handed over, beside a shard, the pages named or the whole e2e, and no run is told so unasked', () => {
+  assert.deepEqual(
+    [['--built', '--shard', '1', '--of', '2'], ['--pages', 'b', '--built'], ['--look', '--pages', 'b', '--built'], ['--built']].map(
+      (argv) => planOf(argv, ABC).built,
+    ),
+    [true, true, true, true],
+  );
+  assert.deepEqual(
+    [[], ['--shard', '1', '--of', '2'], ['--pages', 'b'], ['--look']].map((argv) => planOf(argv, ABC).built),
+    [false, false, false, false],
+  );
+});
+
 test('REFUSED: --look with a shard, and --look alone with a flag about pages', () => {
   for (const [argv, reason] of [
     [['--look', '--shard', '1', '--of', '2'], 'LookWithShard'],
     [['--look', '--photos'], 'LookWithoutPages'],
     [['--look', '--workers', '2'], 'LookWithoutPages'],
+    [['--look', '--built'], 'LookWithoutPages'],
     [['--look', '--photos', '--contrast'], 'LookWithoutPages'],
   ] as const) {
     assert.throws(() => planOf(argv, ABC), refusedAs(reason), argv.join(' '));

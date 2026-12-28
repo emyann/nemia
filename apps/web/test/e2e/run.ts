@@ -1,13 +1,14 @@
 /**
  * `npm run e2e`: the web app, built, served against seeded stores, and looked at in a browser, by workers in parallel.
  *
- *     npm run e2e [-- [--look] [--photos [--light] [--contrast]] [--pages <name,…>] [--shard <i> --of <n>] [--workers <n>]]
+ *     npm run e2e [-- [--look] [--photos [--light] [--contrast]] [--pages <name,…>] [--shard <i> --of <n>] [--workers <n>] [--built]]
  *
  *  0. Reads its plan from its command line (`planOf`, pages.ts), refusing a flag or a page it does not know before anything else.
  *  1. With `--look`, or with no `--pages`, `--shard` or `--look` (the whole e2e), runs the look's browser tests first, two files at a
  *     time (`lookTests`, look.ts), the whole e2e every story after them (`plan.stories`), and stops there when it visits no page
  *     (`--look` alone). `--pages` and a shard run none of them.
- *  2. Builds the web app, once, unless `dist/` is already the build of the sources as they stand (`current`, built.ts): never in CI.
+ *  2. Builds the web app, once, unless `dist/` is already the build of the sources as they stand (`takes`, built.ts). With `--built`, as
+ *     CI's shards run, it was handed that build and builds none: a `dist/` that is not of its sources is refused.
  *  3. Hands the pages it visits to workers, one at a time as each asks (`queueOf`, workers.ts): half the machine's cores, or as many as
  *     `--workers` asks, capped by as many as its free memory holds and by the pages (`workersFor`); `--workers` can lower the count,
  *     never raise it past free memory, and a run given fewer than it asked says so on one line before it starts them.
@@ -35,7 +36,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { current, inputsOf, stamp } from './built.ts';
+import { inputsOf, stamp, takes } from './built.ts';
 import { lookTests } from './look.ts';
 import { loadPages, planOf } from './pages.ts';
 import { pastTool, rankLines, type PageTiming } from './timing.ts';
@@ -171,12 +172,16 @@ async function runSeat(seat: Seat, args: readonly string[], dir: string, queue: 
 
 /**
  * The web app, built into `dist/`, once, for every worker's `vite preview` to serve; not built again where `dist/` is already the build
- * of the sources as they stand (`current`).
+ * of the sources as they stand, and refused where it was `handed` over and is not (`takes`).
  */
-function build() {
+function build(handed: boolean) {
   const inputs = inputsOf(WEB, REPO);
-  if (current(WEB, inputs)) {
-    console.log('e2e: the web app in dist/ is the build of these sources, so it is not built again (rm -rf apps/web/dist to build it)');
+  if (takes(WEB, inputs, handed)) {
+    console.log(
+      handed
+        ? `e2e: the web app in dist/ was handed over, and is the build of these sources (${inputs})`
+        : 'e2e: the web app in dist/ is the build of these sources, so it is not built again (rm -rf apps/web/dist to build it)',
+    );
     return;
   }
   console.log('e2e: building the web app');
@@ -207,7 +212,7 @@ async function main() {
     console.log(`\ne2e: the look's tests passed in ${Math.round((performance.now() - started) / 1000)} s, and no page was asked for`);
     return;
   }
-  build();
+  build(plan.built);
   const freeBytes = os.freemem();
   const n = workersFor({ cores: os.availableParallelism(), freeBytes, pages: plan.visit.length, asked: plan.workers });
   const fewer = fewerThanAsked({ asked: plan.workers, workers: n, freeBytes, pages: plan.visit.length });

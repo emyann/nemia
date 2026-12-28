@@ -198,6 +198,7 @@ type Plan<P> = {
   whole: boolean;
   look: boolean;
   stories: boolean;
+  built: boolean;
 };
 
 /**
@@ -212,14 +213,15 @@ type Plan<P> = {
  * visit them; and `--shard <i> --of <n>` visits shard `i` of `n`, dealt from the pages that exist (`shardOf`), and is no whole run
  * either. Refuses a flag it does not know, a name that is no page (listing the pages there are), `--pages` with no name after it,
  * `--workers` with no whole number of one or more, one of `--shard` and `--of` without the other, `--shard` with `--pages`, a shard
- * past the shards there are, and an `--of` past the pages there are.
+ * past the shards there are, and an `--of` past the pages there are. `--built` says the build of these sources is in `dist/` already
+ * (`built`), handed over by CI's `build` job, so the run refuses another rather than build its own (`takes`, built.ts).
  *
  * Whether it runs the `look`'s browser tests (`test/e2e/*.test.ts`, `LOOK_TESTS` in look.ts), before it builds anything: with `--look`, or
  * with no selector at all (`--pages`, `--shard`, `--look`), the whole e2e. `--look` alone visits no page and is no whole run; `--look
  * --pages <name,…>` runs both. Refuses `--look` with `--shard`, since the look runs once per push (CI's `e2e-look` job) and not once per
- * shard, and `--look` with no `--pages` beside `--photos`, `--contrast` or `--workers`, which are about pages it would not visit. Whether
- * it runs every story after the look's tests (`stories`, `npm run stories`): in the whole e2e alone, `--photos` and its kin included,
- * never under `--look`, since CI runs the stories in a job of their own (`e2e-stories`) beside the look's (`e2e-look`).
+ * shard, and `--look` with no `--pages` beside `--photos`, `--contrast`, `--workers` or `--built`, which are about pages it would not
+ * visit. Whether it runs every story after the look's tests (`stories`, `npm run stories`): in the whole e2e alone, `--photos` and its
+ * kin included, never under `--look`, since CI runs the stories in a job of their own (`e2e-stories`) beside the look's (`e2e-look`).
  */
 export function planOf<P extends { name: string }>(argv: readonly string[], pages: readonly P[]) {
   let look = false;
@@ -230,18 +232,20 @@ export function planOf<P extends { name: string }>(argv: readonly string[], page
   let workers: number | undefined;
   let shard: number | undefined;
   let of: number | undefined;
+  let built = false;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--look') look = true;
     else if (argv[i] === '--photos') photos = true;
     else if (argv[i] === '--light') light = true;
     else if (argv[i] === '--contrast') measured = true;
+    else if (argv[i] === '--built') built = true;
     else if (argv[i] === '--pages') named = namesAfter(argv[++i]);
     else if (argv[i] === '--workers') workers = workersAfter(argv[++i]);
     else if (argv[i] === '--shard') shard = wholeAfter('--shard', 'the whole number of one shard', argv[++i]);
     else if (argv[i] === '--of') of = wholeAfter('--of', 'the whole number of shards', argv[++i]);
     else
       throw new PagesRefused(
-        `the e2e takes --look, --photos, --light, --contrast, --pages <name,…>, --workers <n> and --shard <i> --of <n>, not ${argv[i]}: ` +
+        `the e2e takes --look, --photos, --light, --contrast, --pages <name,…>, --workers <n>, --built and --shard <i> --of <n>, not ${argv[i]}: ` +
           'npm run e2e -- --photos --pages <name,…>',
         'UnknownFlag',
         [argv[i]],
@@ -281,9 +285,9 @@ export function planOf<P extends { name: string }>(argv: readonly string[], page
       'LookWithShard',
       [],
     );
-  if (look && !named && (photos || light || measured || workers !== undefined))
+  if (look && !named && (photos || light || measured || built || workers !== undefined))
     throw new PagesRefused(
-      '--photos, --light, --contrast and --workers are about the pages a run visits, and --look alone visits none: name them ' +
+      '--photos, --light, --contrast, --workers and --built are about the pages a run visits, and --look alone visits none: name them ' +
         '(npm run e2e -- --look --pages <name,…> --photos)',
       'LookWithoutPages',
       [],
@@ -319,6 +323,7 @@ export function planOf<P extends { name: string }>(argv: readonly string[], page
       whole: false,
       look: false,
       stories: false,
+      built,
     } satisfies Plan<P>;
   }
   if (look && !named)
@@ -333,6 +338,7 @@ export function planOf<P extends { name: string }>(argv: readonly string[], page
       whole: false,
       look,
       stories: false,
+      built,
     } satisfies Plan<P>;
   if (!named)
     return {
@@ -346,6 +352,7 @@ export function planOf<P extends { name: string }>(argv: readonly string[], page
       whole: !photos,
       look: true,
       stories: true,
+      built,
     } satisfies Plan<P>;
   const all = pages.map((p) => p.name);
   const unknown = named.filter((name) => !all.includes(name));
@@ -367,6 +374,7 @@ export function planOf<P extends { name: string }>(argv: readonly string[], page
     whole: false,
     look,
     stories: false,
+    built,
   } satisfies Plan<P>;
 }
 

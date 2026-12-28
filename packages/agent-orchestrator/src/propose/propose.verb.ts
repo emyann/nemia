@@ -6,8 +6,9 @@
  * `gateView` carry, `SkillSpec` with the folder's other text files its `files` carry, `HireSpec`, `McpServerSpec`, and the Factory's
  * attached workflows, rules, instruction and the settings its workflows and template declare, judged by `settingsAsked`), never what of a
  * Factory is the person's nor an agent's custom instructions; each at the version it was
- * read at, still the one served — then its changes, what each does to access (`accessOf`, `accessChange`) and whether the whole
- * widens it, written as a proposal that waits, named from its title and proposed by the caller, never by the body.
+ * read at, still the one served, one sent as edits made whole first (`objectsWhole`) — then its changes, what each does to access
+ * (`accessOf`, `accessChange`) and whether the whole widens it, written as a proposal that waits, named from its title and proposed by
+ * the caller, never by the body.
  */
 import { Effect, Result, Schema } from 'effect';
 import {
@@ -39,7 +40,8 @@ import type { AccessPair } from './settings-access.ts';
 import type { SettingsSent } from '../factory/settings/judged.verb.ts';
 import { settingsAsked } from './settings.verb.ts';
 import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folder.ts';
-import { currentOf, readFresh, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
+import { currentOf, thereRefusal, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
+import { objectsWhole } from './edited.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
 import { PROPOSAL_INITIAL } from '../proposal/index.ts';
 import type { ProposalCaller } from '../caller/index.ts';
@@ -121,7 +123,8 @@ function verbRefusal(object: ProposedObject, label: string, verb: ChangeVerb, fa
   if (object.kind === 'Skill' && verb === 'delete')
     return `${label}: a skill of the factory's tree or its home is changed by a proposal, never removed: take it off the agents that name it instead.`;
   if (verb === 'delete' && object.spec !== undefined) return `${label}: a removal carries no spec: leave spec out.`;
-  if (verb !== 'delete' && object.spec === undefined) return `${label}: a ${verb} carries the object's spec: give it.`;
+  if (verb !== 'delete' && object.spec === undefined)
+    return `${label}: a ${verb} carries the object's spec: give it${verb === 'update' ? ', or, for a few lines of a Workflow, an Agent or a Skill, its edits' : ''}.`;
   if (verb === 'create' && object.metadata.resourceVersion !== undefined)
     return `${label}: a creation carries no resourceVersion, since nothing is there to have read: leave it out, or say verb update.`;
   if (verb !== 'create' && object.metadata.resourceVersion === undefined)
@@ -265,24 +268,8 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject,
           message: `${label} is there already, at ${now.version}: propose an update at that resourceVersion (nemia get ${RESOURCE_PLURALS[object.kind]} ${object.metadata.name} -n ${factory}).`,
         }),
       );
-    if (verb !== 'create' && now.version === null)
-      return yield* Effect.fail(
-        new NotFound({
-          details: { kind: object.kind, name: object.metadata.name },
-          message: `${label} is not there to ${verb}: propose it with verb create, or list what is there (nemia get ${RESOURCE_PLURALS[object.kind]} -n ${factory}).`,
-        }),
-      );
-    if (verb !== 'create' && !readFresh(now, object.metadata.resourceVersion))
-      return yield* Effect.fail(
-        new Conflict({
-          details: {
-            kind: object.kind,
-            name: object.metadata.name,
-            causes: [{ reason: 'FieldValueInvalid', field: 'metadata.resourceVersion' }],
-          },
-          message: `${label} was read at ${object.metadata.resourceVersion ?? 'none'} and is now at ${now.version}: read it again as its files hold it (nemia get ${RESOURCE_PLURALS[object.kind]} ${object.metadata.name} -n ${factory}) and propose its spec as it reads.`,
-        }),
-      );
+    const refused = verb === 'create' ? undefined : thereRefusal(factory, object, verb, now);
+    if (refused !== undefined) return yield* Effect.fail(refused);
     const before = accessOf(object.kind, object.metadata.name, now.spec);
     const merged = verb === 'delete' ? undefined : mergedSpec(object, now.spec);
     const after =
@@ -370,7 +357,7 @@ export const proposedByOf = (caller: ProposalCaller) =>
 
 /**
  * The proposal `body` of `caller` in the factory `factory`, judged whole, as the proposal that would be written, with no phase
- * yet. Refused:
+ * yet, each object sent as edits made whole before any of it is judged. Refused: as `objectsWhole` refuses an edit;
  * a caller that may not propose there (`Forbidden`, `OtherFactory`), the default namespace (`Invalid`), an object no proposal carries
  * (`Invalid`), and each object as `changeOf` refuses it. Writes nothing.
  * @param caller Who proposes.
@@ -404,7 +391,8 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
         message: 'the default namespace holds your own library, which you write yourself: propose in a factory, -n <factory>.',
       }),
     );
-  const spec = yield* specRead(body);
+  const asked = yield* specRead(body);
+  const spec = { ...asked, objects: yield* objectsWhole(place, factory, asked.objects) };
   yield* objectsChecked(spec.objects, factory);
   const changes: ProposalChange[] = [];
   const judged =

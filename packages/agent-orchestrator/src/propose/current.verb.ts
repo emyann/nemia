@@ -9,9 +9,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
-import type { ProposableKind, WorkflowWriteSpec } from 'objects';
+import { type ProposableKind, type ProposedObject, RESOURCE_PLURALS, type WorkflowWriteSpec } from 'objects';
 import { tried } from '../runtime-client.ts';
-import { Invalid, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
+import { notThereFixes, readAgainFixes } from '../fixes/fixes.ts';
 import { factoryAdds, libraryAddObject, refOf } from '../library/library.verb.ts';
 import { sameAdd } from '../library/library.ts';
 import { roleBindingGet, roleGet } from '../role/role.verb.ts';
@@ -59,6 +60,39 @@ export const readFresh = (now: Current, read: string | undefined) =>
     Number(read) >= now.specVersion &&
     Number(read) <= Number(now.version));
 
+/**
+ * Why a change or a removal of `object` finds nothing to act on, or undefined where it does: nothing is at its name (`NotFound`), or it
+ * was read at a version no longer served (`Conflict`, `readFresh`).
+ * @param factory The factory the proposal is in.
+ * @param object The object proposed, at the version it was read at.
+ * @param verb What the proposal does to it, as the refusal says it.
+ * @param now The object as it is now.
+ */
+export const thereRefusal = (
+  factory: string,
+  object: Pick<ProposedObject, 'kind' | 'metadata'>,
+  verb: 'update' | 'delete',
+  now: Current,
+) => {
+  const { kind } = object;
+  const { name, resourceVersion } = object.metadata;
+  if (now.version === null)
+    return new NotFound({
+      details: { kind, name, remedies: notThereFixes(RESOURCE_PLURALS[kind], factory) },
+      message: `${kind} ${name} is not there to ${verb}.`,
+    });
+  if (readFresh(now, resourceVersion)) return undefined;
+  return new Conflict({
+    details: {
+      kind,
+      name,
+      causes: [{ reason: 'FieldValueInvalid', field: 'metadata.resourceVersion' }],
+      remedies: readAgainFixes(RESOURCE_PLURALS[kind], name, factory),
+    },
+    message: `${kind} ${name} was read at ${resourceVersion ?? 'none'} and is now at ${now.version}: propose the change on what it holds now.`,
+  });
+};
+
 /** Nothing at the name. */
 const NONE: Current = { version: null };
 
@@ -87,6 +121,12 @@ export const treeDir = Effect.fn('treeDir')(function* (home: string, factory: st
 });
 
 /**
+ * The folder of skills of a factory's home, from `tree`, the folder of skills of its tree.
+ * @param tree The factory's own skills folder, as `treeDir` answers it.
+ */
+export const homeSkillsBeside = (tree: string) => homeSkillsOf(path.join(path.dirname(path.dirname(tree)), HOME_FOLDER));
+
+/**
  * The folder of skills that holds the Skill `name` of a factory: its home's where the home holds it (the folder the factory serves it
  * from), else its tree's, where a Skill is created. Refused as `treeDir` refuses.
  * @param home The store's root folder.
@@ -95,7 +135,7 @@ export const treeDir = Effect.fn('treeDir')(function* (home: string, factory: st
  */
 export const skillsHolder = Effect.fn('skillsHolder')(function* (home: string, factory: string, name: string) {
   const tree = yield* treeDir(home, factory, 'skills');
-  const homed = homeSkillsOf(path.join(path.dirname(path.dirname(tree)), HOME_FOLDER));
+  const homed = homeSkillsBeside(tree);
   const there = yield* (yield* SkillDoor).skills.there(SkillName.read(name), homed);
   return there.kind === 'held' ? homed : tree;
 });
@@ -108,22 +148,27 @@ const orNone = <A, R>(read: Effect.Effect<A, Refusal, R>, current: (a: A) => Cur
   );
 
 /**
- * A workflow folder's spec as its files write it, the one reader of it: each step's keys and body, by file name, its page,
- * WORKFLOW.md, as `description`, `needs` and `body` — so an undo that writes this spec back writes the page byte for byte — and its
- * other text files. A file that is not text, or not directly in it, a Workflow's spec does not carry. What the api serves as a Workflow's
- * `spec`, and what a proposal's stale check and access read, so a spec read and proposed back changes nothing.
+ * The text files directly in a workflow's folder, each by its name: what its spec is read from (`workflowSpecAt`) and its edits are made
+ * on.
  * @param dir The workflow's folder.
  */
-export function workflowSpecAt(dir: string) {
-  const texts = fs
+export const folderTexts = (dir: string) =>
+  fs
     .readdirSync(dir, { withFileTypes: true })
     .filter((e) => e.isFile())
     .flatMap((e) => {
       const text = textIn(fs.readFileSync(path.join(dir, e.name)));
       return text === null ? [] : [{ name: e.name, text }];
     });
-  return workflowSpecOf(texts);
-}
+
+/**
+ * A workflow folder's spec as its files write it, the one reader of it: each step's keys and body, by file name, its page,
+ * WORKFLOW.md, as `description`, `needs` and `body` — so an undo that writes this spec back writes the page byte for byte — and its
+ * other text files. A file that is not text, or not directly in it, a Workflow's spec does not carry. What the api serves as a Workflow's
+ * `spec`, and what a proposal's stale check and access read, so a spec read and proposed back changes nothing.
+ * @param dir The workflow's folder.
+ */
+export const workflowSpecAt = (dir: string) => workflowSpecOf(folderTexts(dir));
 
 /**
  * The steps of the Workflow `name` of the factory's tree as its folder would read them once `steps` are written over it, in the

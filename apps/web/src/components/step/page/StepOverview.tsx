@@ -1,5 +1,5 @@
 import { Hourglass } from 'lucide-react';
-import { Body, Button } from '@/components/ui/ds';
+import { Body, Button } from 'ui/ds';
 import type { ToldLayer } from 'objects';
 import type { PagePlace, WorkflowStepPage } from '@/lib/api/workflows';
 import { stepAnchor } from '@/lib/asks';
@@ -10,7 +10,7 @@ import { StepSettings } from '../../setting/StepSettings';
 import { LayerRead } from './LayerRead';
 import { agentOf } from './StepAgentTab';
 import { cn } from '@/lib/utils';
-import { focusRing } from '../../ui/ds/utils';
+import { focusRing } from 'ui/ds/utils';
 
 const LINK = cn('underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());
 

@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
 import { CutFrame, CutPress, RadioTile, RadioTileGroup, Reading, ReadingLines, Refusal, ReadTrouble } from '@/components/look';
-import { Body, Button, IconButton, Label, ModalDialog, Title } from '@/components/ui/ds';
+import { Body, Button, IconButton, Label, ModalDialog, Title } from 'ui/ds';
 import { CUT_MODAL } from '@/lib/classes';
 import { agentAddOfferOf } from '@/lib/agents';
 import { agentsQuery, factoryAgentsQuery, type LibraryAgent } from '@/lib/api/agents';

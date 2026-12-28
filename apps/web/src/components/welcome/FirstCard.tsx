@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient, useSuspenseQuery, type QueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { PageName, RadioTile, RadioTileGroup, TextLink, CutPress } from '@/components/look';
-import { TextField } from '@/components/ui/ds';
+import { TextField } from 'ui/ds';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { factoryWorkflowsQuery } from '@/lib/api/workflows';
 import { startRepo } from '@/lib/factories';

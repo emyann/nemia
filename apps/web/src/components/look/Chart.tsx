@@ -1,6 +1,6 @@
 import { useId, type CSSProperties } from 'react';
 import { Bar, BarChart, Line, LineChart, XAxis, YAxis, type BarShapeProps } from 'recharts';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { shareOf, spanOf, sparkPoint } from '@/lib/chart';
 import { cn } from '@/lib/utils';
 

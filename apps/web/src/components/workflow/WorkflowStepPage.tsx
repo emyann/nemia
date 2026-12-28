@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { FenceCount } from '@/components/look';
-import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
+import { Tab, TabList, TabPanel, Tabs } from 'ui/ds';
 import { stepQuery, workflowQuery, type PagePlace, type WorkflowListing, type WorkflowStepPage as StepRead } from '@/lib/api/workflows';
 import { STEP_TABS, type StepTab } from '@/lib/stepTabs';
 import { StepWritten } from '../step/StepParts';

@@ -22,7 +22,7 @@ import { listPlace, workflowFactories } from '@/lib/factories';
 import { workflowLink, workflowsLink } from '@/lib/factoryAddress';
 import { matches, useFilterText } from '@/lib/listFilter';
 import { cn } from '@/lib/utils';
-import { focusRing } from '@/components/ui/ds/utils';
+import { focusRing } from 'ui/ds/utils';
 
 const LINK = 'underline underline-offset-2';
 

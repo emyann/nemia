@@ -30,7 +30,7 @@ import { listPlace, whyNotStarted, workflowFactories } from '@/lib/factories';
 import { workflowLink, workflowsLink } from '@/lib/factoryAddress';
 import { DEFAULT_NAMESPACE } from 'objects';
 import type { FileAsked } from '../../../contracts/workflow-files.contract.ts';
-import { Button, Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
+import { Button, Tab, TabList, TabPanel, Tabs } from 'ui/ds';
 import { factoryLevel, Trail } from '../nav/Trail';
 
 /**

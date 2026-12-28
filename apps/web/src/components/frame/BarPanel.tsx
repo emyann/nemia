@@ -8,7 +8,7 @@
 import { usePagePlace } from '@/components/nav/useSeat';
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { XIcon } from 'lucide-react';
-import { Button, IconButton } from '@/components/ui/ds';
+import { Button, IconButton } from 'ui/ds';
 import { CutFrame, type FrameHue } from '@/components/look';
 import { barOpens, barValue, escapeDoes, focusGoesBack } from '@/lib/bar';
 import { useBar } from '@/lib/useBar';

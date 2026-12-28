@@ -149,7 +149,7 @@ and forgetting to wire it in:
   on a runner's noise and was removed on 2026-11-25. Playwright's browsers are cached, keyed on the lockfile; only a
   failing page's pictures are uploaded. npm itself is never cached: the lockfile's own install is part of what is tested.
 - **A build job** that runs `npm run build` and `npm run theme:generate` and then refuses a stale generated file by name, over
-  `apps/web/src/routeTree.gen.ts` and `apps/web/theme/`. Both generators were run twice on the committed tree before the job was
+  `apps/web/src/routeTree.gen.ts` and `packages/ui/theme/`. Both generators were run twice on the committed tree before the job was
   written, and write the same bytes: the job's verdict rests on that.
 - **A gitleaks job** over the push's or the pull request's own new commits — never the history, whose audit above is the baseline. The
   binary is a pinned download in a `run` step, v8.30.1 checked against its release's sha256, so no third party's code runs with this

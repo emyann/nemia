@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { TextField, type TextFieldProps } from '../ui/ds';
-import { cn } from '../ui/ds/utils';
+import { TextField, type TextFieldProps } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 
 /** The least height of a field of several lines, which grows with what it holds. */
 const AREA = { small: 'min-h-16', medium: 'min-h-24', large: 'min-h-72' } as const;

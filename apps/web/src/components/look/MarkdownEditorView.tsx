@@ -17,10 +17,10 @@ import {
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { parser } from '@lezer/markdown';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { Choice, ChoiceGroup } from './ChoiceGroup';
 import { FileName } from './FileName';
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 
 /** One problem to mark: the line it is on and its place in it, and its words; the editor puts it on that line and keeps it in its list. */
 export type EditorProblem = { line: number; column: number | null; message: string };

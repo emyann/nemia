@@ -8,7 +8,7 @@ import { fileKey, stepFilesOf, type PartGave as Gave, type PartSize } from '@/li
 import { Artifacts, FileChips } from '../../run/Artifacts';
 import { CloseoutDigest } from '../../closeout/CloseoutDigest';
 import { FileName, Fold } from '@/components/look';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 
 /** A value on one line: a string as it is, anything else as its JSON. */
 const lineOf = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));

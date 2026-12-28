@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { Button } from '@/components/ui/ds';
+import { Button } from 'ui/ds';
 import { Pending } from './Pending';
 import { ON_CARD } from './stories.fixture';
 

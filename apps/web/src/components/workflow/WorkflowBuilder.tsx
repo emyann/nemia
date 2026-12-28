@@ -35,7 +35,7 @@ import { ringed } from '../../lib/meaning';
 import { FLOOR_BOX } from '../../lib/classes';
 import { cn } from '../../lib/utils';
 import { Reading, CutPress, PendingButton, ReadTrouble } from '@/components/look';
-import { Button, Skeleton, TextField } from '@/components/ui/ds';
+import { Button, Skeleton, TextField } from 'ui/ds';
 import { troubleLine } from '@/lib/api/read';
 
 /** The builder's node types for React Flow, one object for the module's life. */

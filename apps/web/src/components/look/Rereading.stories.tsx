@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { Rereading } from './Rereading';
 
 /** Content already shown while it is read again: in its own ink, under a thin line. */

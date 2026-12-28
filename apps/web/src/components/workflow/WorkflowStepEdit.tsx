@@ -3,7 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { NODE_KINDS } from 'objects';
 import { CutPress, FileView, MarkdownEditor, MarkOutline, TextLink, ReadTrouble } from '@/components/look';
-import { Body, Button } from '@/components/ui/ds';
+import { Body, Button } from 'ui/ds';
 import { stepQuery, workflowQuery, type PagePlace, type WorkflowListing, type WorkflowStepPage } from '@/lib/api/workflows';
 import { WriteRefusal } from '@/lib/api/read';
 import { stepFileKeys } from '@/lib/fileKeys';

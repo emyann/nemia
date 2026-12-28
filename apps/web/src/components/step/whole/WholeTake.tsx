@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { Reading, ReadingLines, TextLink, ReadTrouble } from '@/components/look';
 import { Markdown } from '@/components/markdown/Markdown';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { stepLink } from '@/lib/factoryAddress';
 import { useChosenTries, useStepView, type RunDetail, type StepView } from '@/lib/runView';
 import { chipHolding, outChipsOf, type InChip } from '@/lib/stepChips';

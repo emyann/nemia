@@ -15,7 +15,7 @@ import { type StepView, useRunRead, useStepsRead } from '@/lib/runView';
 import { fileKey, stepFilesOf } from '@/lib/stepPart';
 import { useFileRead } from '@/lib/useFileRead';
 import { type ViewedAt, viewOpened, viewValue } from '@/lib/viewAddress';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { FilesFrame, FileTree, FileView, Glyph, type FileContent, ReadTrouble } from '@/components/look';
 import { Markdown } from '../markdown/Markdown';
 import { FileReading } from './FileReading';

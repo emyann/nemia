@@ -1,4 +1,4 @@
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /**
  * Why the keeper could not trust Nemia's folder, as the api answers it (`untrusted`), with the fix its words name: her session is filed

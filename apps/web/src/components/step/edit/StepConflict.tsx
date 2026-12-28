@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { DiffLines } from '@/components/look';
-import { Body, Button } from '@/components/ui/ds';
+import { Body, Button } from 'ui/ds';
 import type { DiffRow } from '../../../../contracts/diff-rows.contract.ts';
 
 /**

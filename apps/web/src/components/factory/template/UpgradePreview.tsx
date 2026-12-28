@@ -10,8 +10,8 @@ import type { FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
 import { CutPress, Moving, MovingGroup, PendingButton } from '@/components/look';
 import { RefusalBox } from '@/components/remedy/RefusalBox';
 import { WallFixes } from '@/components/setup/WallRow';
-import { Body, Title } from '@/components/ui/ds';
-import { focusRing } from '@/components/ui/ds/utils';
+import { Body, Title } from 'ui/ds';
+import { focusRing } from 'ui/ds/utils';
 import { upgradeOffer } from '@/lib/upgradeOffer';
 import { usePreviewed } from './usePreviewed';
 

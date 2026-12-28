@@ -9,7 +9,7 @@ import type { StepTry } from '@/lib/api/tries';
 import type { Frozen } from '@/lib/frozen';
 import { setTry } from '@/lib/tryAddress';
 import { Choice, ChoiceGroup } from '@/components/look';
-import { Label } from '@/components/ui/ds';
+import { Label } from 'ui/ds';
 import { triesByRound } from '../Closeout';
 
 /** The picker of the tries of the step `step`, showing `shown`. */

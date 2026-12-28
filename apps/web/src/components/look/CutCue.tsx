@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ink } from '@/lib/meaning';
 import { cn } from '@/lib/utils';
 import { CutFrame, type FrameHue } from './CutFrame';
-import { Label } from '@/components/ui/ds';
+import { Label } from 'ui/ds';
 
 /** The ink of a cue's words, by its hue: none is the quiet ink. */
 const WORDS: Record<FrameHue, string> = {

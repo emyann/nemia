@@ -8,7 +8,7 @@ import { type RefObject, useRef, useState } from 'react';
 import { type BindWay, type RoleSubject } from 'objects';
 import { CutComboBox, CutPress, Glyph, Moving, MovingGroup, PendingButton, TextLink, ReadTrouble, Refusal } from '@/components/look';
 import { subjectWords } from '@/components/role/RoleBindings';
-import { Body, Button, GrowSurface, GrowTrigger } from '@/components/ui/ds';
+import { Body, Button, GrowSurface, GrowTrigger } from 'ui/ds';
 import { ReadRefusal, WriteRefusal } from '@/lib/api/read';
 import { ACCESS_KEY, bindRole, roleBindingQuery, usersQuery } from '@/lib/api/roles';
 import { whoamiQuery } from '@/lib/api/tokens';

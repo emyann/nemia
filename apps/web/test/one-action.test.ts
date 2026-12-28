@@ -14,7 +14,7 @@ import { buttonForms } from './stories.ts';
 /** A source that imports the kit's button and names a route's button, with `body` as what it draws. */
 const SOURCE = (body: string) =>
   [
-    "import { Button } from '@/components/ui/ds';",
+    "import { Button } from 'ui/ds';",
     "import { routeLink } from '@/components/nav/routeLink';",
     'const RouteButton = routeLink(Button);',
     `export const X = () => <>${body}</>;`,

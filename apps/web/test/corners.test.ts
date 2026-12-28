@@ -1,15 +1,14 @@
 /**
  * The board's source writes no radius of its own but the few that are round by what they draw: the kit's corners are all square
  * (DESIGN.md, *Shape*), so a frame, a panel, a button, a tag, a field and a node write none. A sticker's corner is `rounded-sticker`, her
- * face's `rounded-face`, and a dot, a face, a ring or a spinner is `rounded-full`, each `KEPT` in its file alone with its reason. The
- * vendored kit (`src/components/ui/ds`) stays out, and nothing else does.
+ * face's `rounded-face`, and a dot, a face, a ring or a spinner is `rounded-full`, each `KEPT` in its file alone with its reason.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { ours } from './ours.ts';
+import { boardSources } from './ours.ts';
 
 const WEB = path.resolve(import.meta.dirname, '..');
 
@@ -48,16 +47,6 @@ export function radiusAt(text: string, families: Record<string, RegExp> = RADIUS
       const before = code.slice(0, m.index).split('\n');
       return { radius: m[0].replace(/^!/, ''), at: `${before.length}:${before.at(-1)!.length + 1}` };
     });
-}
-
-/** The files of `root`'s `src` the guard reads: every `.ts`, `.tsx` and `.css` outside the kit, as its path from `root`. */
-function sources(root: string) {
-  return fs
-    .readdirSync(path.join(root, 'src'), { withFileTypes: true, recursive: true })
-    .filter((e) => e.isFile() && /\.(ts|tsx|css)$/.test(e.name))
-    .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
-    .filter(ours)
-    .sort();
 }
 
 /** A radius kept: the file that writes it, the radius whole as written, and what it is round by. */
@@ -103,7 +92,7 @@ export const KEPT: Kept[] = [
  * @param kept the radii kept
  */
 export function radiusIn(root: string, kept: Kept[] = KEPT) {
-  return sources(root).flatMap((file) =>
+  return boardSources(root).flatMap((file) =>
     radiusAt(fs.readFileSync(path.join(root, file), 'utf8'))
       .filter(({ radius }) => !kept.some((k) => k.file === file && k.radius === radius))
       .map(({ radius, at }) => `${file}:${at} (${radius})`),
@@ -190,9 +179,9 @@ test('every radius family is needed: the rule built without one finds nothing of
   }
 });
 
-/** A board's root in a scratch folder, holding each of `files` by its path from that root. */
+/** A board's root in a scratch repository, holding each of `files` by its path from that root. */
 function boardOf(files: Record<string, string>) {
-  const root = scratch('corners-');
+  const root = path.join(scratch('corners-'), 'apps', 'web');
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
@@ -200,11 +189,12 @@ function boardOf(files: Record<string, string>) {
   return root;
 }
 
-test('REFUSED: a radius in any file of src, a stylesheet and a story included; the kit stays out, a kept radius in its own file alone', () => {
+test('REFUSED: a radius in any file of src, a stylesheet and a story included; a generated file stays out, a kept radius in its own file alone', () => {
   const root = boardOf({
-    'src/components/ui/ds/x.tsx': '<a className="rounded-lg">\n',
+    'src/routeTree.gen.ts': '<a className="rounded-lg">\n',
     'src/components/ui/y.tsx': '<a className="rounded-lg">\n',
     'src/routes/z.css': 'a { border-radius: 4px }\n',
+    '../../packages/ui/styles/more.css': 'a { border-radius: 4px }\n',
     'src/components/look/A.stories.tsx': '<a className="rounded-md">\n',
     'src/components/k.tsx': '<a className="rounded-full">\n',
     'src/components/j.tsx': '<a className="rounded-full">\n',
@@ -212,6 +202,7 @@ test('REFUSED: a radius in any file of src, a stylesheet and a story included; t
   });
   const kept = [{ file: 'src/components/k.tsx', radius: 'rounded-full', why: 'a reason' }];
   assert.deepEqual(radiusIn(root, kept), [
+    '../../packages/ui/styles/more.css:1:5 (border-radius: 4px)',
     'src/components/j.tsx:1:15 (rounded-full)',
     'src/components/look/A.stories.tsx:1:15 (rounded-md)',
     'src/components/ui/y.tsx:1:15 (rounded-lg)',

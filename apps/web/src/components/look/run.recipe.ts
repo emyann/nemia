@@ -10,7 +10,7 @@
  *
  * The slots carry no type: the type role of each part that says words is `runType`'s, drawn through the kit's primitives.
  */
-import { tv } from '@/components/ui/ds/utils';
+import { tv } from 'ui/ds/utils';
 import type { ChipTone } from '@/lib/nowChip';
 
 /** A run's tone: its state's meaning, the chip's colour. */

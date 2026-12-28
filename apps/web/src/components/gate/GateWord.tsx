@@ -4,7 +4,7 @@
  * one, and the press that sends it. What the press waits on, and what it leaves declined, is said under it.
  */
 import { useId, useState } from 'react';
-import { Body, Button, Disclosure, DisclosurePanel, Radio, RadioGroup, TextField } from '@/components/ui/ds';
+import { Body, Button, Disclosure, DisclosurePanel, Radio, RadioGroup, TextField } from 'ui/ds';
 import { CutPress, RollingCount, PendingButton, Refusal } from '@/components/look';
 import type { RetryMode } from '../../lib/api/asks.ts';
 import type { FilesPress } from '../../lib/gateOwed.ts';

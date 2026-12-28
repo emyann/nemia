@@ -9,7 +9,7 @@ import { lazy, Suspense, useState } from 'react';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useViewedRun } from '@/lib/useViewedRun';
 import { type ViewedAt, viewClosed, viewOf, viewValue } from '@/lib/viewAddress';
-import { SideSheet } from '@/components/ui/ds';
+import { SideSheet } from 'ui/ds';
 import { FileReading } from './FileReading';
 
 const ViewedFile = lazy(() => import('./ViewedFile').then((m) => ({ default: m.ViewedFile })));

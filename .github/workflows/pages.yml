@@ -11,11 +11,10 @@ on:
   push:
     branches: [main]
     # What the build reads: the site, and the text its pages take from the packages (their diagrams, generated documents, glossary
-    # tables and example files) and the board's theme and pictures, with the dependencies it is built by.
+    # tables and example files) and the theme and the board's pictures, with the dependencies it is built by.
     paths:
       - apps/docs/**
       - apps/*/glossary.json
-      - apps/web/src/styles.css
       - apps/web/test/approved/factory-proposalcard--waiting.png
       - apps/web/test/approved/frame-chatpanel--asked.png
       - apps/web/test/approved/pages-addonpage--add-sheet.png
@@ -41,7 +40,6 @@ on:
       - apps/web/test/approved/run-steppage--with-a-closeout.png
       - apps/web/test/approved/run-steppagenode--route-taken.png
       - apps/web/test/approved/run-steppagenode--wait-met.png
-      - apps/web/theme/theme.css
       - packages/*/README.md
       - packages/*/docs/**
       - packages/templates/*/nemia.yaml
@@ -52,6 +50,8 @@ on:
       - packages/templates/sdlc/roles/**
       - packages/templates/sdlc/workflows/**
       - packages/**/glossary.json
+      - packages/ui/styles/meanings.css
+      - packages/ui/theme/theme.css
       - package-lock.json
       - .github/workflows/pages.yml
   workflow_dispatch:

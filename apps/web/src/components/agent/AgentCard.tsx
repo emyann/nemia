@@ -7,7 +7,7 @@ import { AgentFace, RouteLink, FactoryTags, BuiltinTag } from '@/components/look
 import { RankWord } from './RankWord';
 import { personOf } from '@/lib/agentName';
 import { cn } from '@/lib/utils';
-import { focusRing } from '@/components/ui/ds/utils';
+import { focusRing } from 'ui/ds/utils';
 
 /** The keys a character card shows, as its stats: what its sessions think with, how hard, and where they run. */
 const STATS: readonly AgentRoleKey[] = ['model', 'effort', 'harness'];

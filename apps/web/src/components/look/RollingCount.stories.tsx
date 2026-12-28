@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { Button, Title } from '@/components/ui/ds';
+import { Button, Title } from 'ui/ds';
 import { atRest } from '../../../.storybook/play';
 import { RollingCount } from '@/components/look';
 

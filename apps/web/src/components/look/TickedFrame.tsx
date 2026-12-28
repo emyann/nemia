@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 import { cutPoints, cutShape } from './cut';
 import { TICKS } from './StillTile';
 

@@ -1,6 +1,6 @@
 /**
  * Every icon button of the board names its colour style: the kit's `IconButton` that names none is filled (Material's default, since
- * the kit's 0.4.0), and the board's draw as `standard`. So an `<IconButton` in `src` outside the vendored kit writes `variant=`, and the
+ * the kit's 0.4.0), and the board's draw as `standard`. So an `<IconButton` in `src` writes `variant=`, and the
  * part is never imported under another name, which this reading would not follow.
  */
 import { test } from 'vitest';
@@ -65,20 +65,20 @@ test('REFUSED: an icon button with no colour style, over several lines or past a
   assert.equal(unstyledAt('<IconButton\n  onPress={() => go(a > b)}\n  icon={X}\n>\n</IconButton>\n'), '1:1 (no variant)');
   assert.equal(unstyledAt('<IconButton onPress={() => go()} icon={X}>{"variant="}</IconButton>'), '1:1 (no variant)');
   assert.equal(unstyledAt('<IconButton variant="standard" icon={X} />\n<IconButton icon={Y} />'), '2:1 (no variant)');
-  assert.equal(unstyledAt("import { IconButton as Copy } from '@/components/ui/ds';"), '1:10 (renamed)');
+  assert.equal(unstyledAt("import { IconButton as Copy } from 'ui/ds';"), '1:10 (renamed)');
   for (const allowed of [
     '<IconButton size="xsmall" variant="standard" icon={X} />',
     '<IconButton\n  onPress={() => go(a > b)}\n  variant="standard"\n/>',
     '<IconButton variant={style} icon={X} />',
     '<IconButtonGroup icon={X} />',
-    "import { IconButton } from '@/components/ui/ds';",
+    "import { IconButton } from 'ui/ds';",
   ])
     assert.equal(unstyledAt(allowed), null, allowed);
 });
 
-test('REFUSED: an icon button with no colour style in any file of src; the vendored kit alone stays out', () => {
+test('REFUSED: an icon button with no colour style in any file of src; a generated file alone stays out', () => {
   const root = scratch('icon-button-');
-  for (const file of ['src/components/ui/ds/x.tsx', 'src/components/y.tsx', 'src/lib/z.ts', 'src/lib/clean.tsx']) {
+  for (const file of ['src/routeTree.gen.ts', 'src/components/y.tsx', 'src/lib/z.ts', 'src/lib/clean.tsx']) {
     fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
     fs.writeFileSync(
       path.join(root, file),

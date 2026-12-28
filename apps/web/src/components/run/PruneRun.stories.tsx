@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { http, HttpResponse } from 'msw';
-import { SnackbarRegion } from '@/components/ui/ds';
+import { SnackbarRegion } from 'ui/ds';
 import { PruneQuestion } from './PruneRun';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { CODES, NOW, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';

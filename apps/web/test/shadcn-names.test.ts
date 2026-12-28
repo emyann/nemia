@@ -1,18 +1,19 @@
 /**
  * The board names no colour of shadcn's: its own code writes Material's roles and the look's meanings (DESIGN.md, *The names the board
- * writes*), so one name says one colour. No file of `src` outside the vendored kit writes a shadcn colour name as a colour utility (any
- * side, variant or alpha: `text-muted-foreground`, `hover:bg-accent`, `border-b-border`, `bg-card/50`), reads or declares one as a
- * variable (`var(--card)`, `--muted:`, the bare `var(--background)` and `--primary`), and `src/styles.css` declares no Tailwind colour
- * of one (`--color-muted:`) nor of Material's secondary family, which the kit's theme alone declares. `ring` is the kit's own,
- * Material's focus indicator, which the theme (`theme/theme.v4.css`) declares from `secondary` and the kit's `focusRing` reads: the
- * board draws its focus with it, as DESIGN.md's focus line asks, and declares no variable of that name itself. It takes no exception.
+ * writes*), so one name says one colour. No file of `src`, nor a stylesheet the package `ui` writes, writes a shadcn colour name as a
+ * colour utility (any side, variant or alpha: `text-muted-foreground`, `hover:bg-accent`, `border-b-border`, `bg-card/50`), reads or
+ * declares one as a variable (`var(--card)`, `--muted:`, the bare `var(--background)` and `--primary`), and none of those stylesheets
+ * declares a Tailwind colour of one (`--color-muted:`) nor of Material's secondary family, which the kit's theme alone declares. `ring`
+ * is the kit's own, Material's focus indicator, which the theme (`packages/ui/theme/theme.v4.css`) declares from `secondary` and the
+ * kit's `focusRing` reads: the board draws its focus with it, as DESIGN.md's focus line asks, and declares no variable of that name
+ * itself. It takes no exception.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { ours } from './ours.ts';
+import { boardSources } from './ours.ts';
 
 const WEB = path.resolve(import.meta.dirname, '..');
 
@@ -72,17 +73,23 @@ export function familyIn(css: string) {
 }
 
 /**
- * Every file of `root`'s `src` outside the kit that names a colour of shadcn's, as `path:line (words)`.
+ * Every file of `root`'s `src` or `ui`'s stylesheets that names a colour of shadcn's, as `path:line (words)`.
  * @param root The board's root, the real one or a scratch copy.
  */
 export function shadcnNamesIn(root: string) {
-  return fs
-    .readdirSync(path.join(root, 'src'), { withFileTypes: true, recursive: true })
-    .filter((e) => e.isFile() && /\.(ts|tsx|css)$/.test(e.name))
-    .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
-    .filter(ours)
-    .sort()
-    .flatMap((file) => placesOf(fs.readFileSync(path.join(root, file), 'utf8'), SHADCN).map((at) => `${file}:${at}`));
+  return boardSources(root).flatMap((file) =>
+    placesOf(fs.readFileSync(path.join(root, file), 'utf8'), SHADCN).map((at) => `${file}:${at}`),
+  );
+}
+
+/**
+ * Every stylesheet of `root`'s `src` or `ui`'s that declares a Tailwind colour the kit's theme alone may, as `path:line (words)`.
+ * @param root The board's root, the real one or a scratch copy.
+ */
+export function familiesIn(root: string) {
+  return boardSources(root)
+    .filter((file) => file.endsWith('.css'))
+    .flatMap((file) => familyIn(fs.readFileSync(path.join(root, file), 'utf8')).map((at) => `${file}:${at}`));
 }
 
 test('REFUSED: a stylesheet that declares a colour of shadcn, of ring or of the secondary family, across a line break too', () => {
@@ -102,7 +109,7 @@ test('REFUSED: a stylesheet that declares a colour of shadcn, of ring or of the 
 });
 
 test("REFUSED: shadcn's colour names in any file of src, each where it is; Material's roles, prose and the kit stay allowed", () => {
-  const root = scratch('shadcn-names-');
+  const root = path.join(scratch('shadcn-names-'), 'apps', 'web');
   const refused = [
     'text-muted-foreground',
     'hover:bg-accent',
@@ -120,7 +127,11 @@ test("REFUSED: shadcn's colour names in any file of src, each where it is; Mater
   const files: [string, string][] = [
     ['src/components/x.tsx', refused.map((cls) => `const a = "${cls}";`).join('\n') + '\n'],
     ['src/styles.css', ':root {\n  --card: grey;\n  --x: var(--ring);\n  --secondary: grey;\n  --primary: grey;\n}\n'],
-    ['src/components/ui/ds/y.tsx', 'const c = "bg-card text-muted-foreground var(--secondary) border-border";\n'],
+    [
+      '../../packages/ui/styles/more.css',
+      '@theme {\n  --color-muted: grey;\n  --color-ring: grey;\n  --color-secondary: grey;\n  --x: var(--card);\n}\n',
+    ],
+    ['src/routeTree.gen.ts', 'const c = "bg-card text-muted-foreground var(--secondary) border-border";\n'],
     [
       'src/components/z.tsx',
       [
@@ -136,6 +147,7 @@ test("REFUSED: shadcn's colour names in any file of src, each where it is; Mater
     fs.writeFileSync(path.join(root, file), text);
   }
   assert.deepEqual(shadcnNamesIn(root), [
+    '../../packages/ui/styles/more.css:5 (var(--card)',
     'src/components/x.tsx:1 (text-muted-foreground)',
     'src/components/x.tsx:2 (bg-accent)',
     'src/components/x.tsx:3 (bg-card)',
@@ -153,16 +165,21 @@ test("REFUSED: shadcn's colour names in any file of src, each where it is; Mater
     'src/styles.css:4 (--secondary:)',
     'src/styles.css:5 (--primary:)',
   ]);
+  assert.deepEqual(familiesIn(root), [
+    '../../packages/ui/styles/more.css:2 (--color-muted:)',
+    '../../packages/ui/styles/more.css:3 (--color-ring:)',
+    '../../packages/ui/styles/more.css:4 (--color-secondary:)',
+  ]);
 });
 
 test("the kit's theme alone writes Tailwind's secondary and ring: Material's secondary role, its focus indicator", () => {
-  const theme = fs.readFileSync(path.join(WEB, 'theme/theme.v4.css'), 'utf8');
+  const theme = fs.readFileSync(path.join(WEB, '../../packages/ui/theme/theme.v4.css'), 'utf8');
   assert.match(theme, /--color-secondary:\s*var\(\s*--md-sys-color-secondary\s*\)/);
   assert.match(theme, /--color-ring:\s*var\(\s*--md-sys-color-secondary\s*\)/);
   assert.deepEqual(
-    familyIn(fs.readFileSync(path.join(WEB, 'src/styles.css'), 'utf8')),
+    familiesIn(WEB),
     [],
-    "src/styles.css declares no colour of shadcn's names, of ring or of the secondary family: the kit's theme declares the roles",
+    "no stylesheet the board or ui writes by hand declares a colour of shadcn's names, of ring or of the secondary family: the kit's theme declares the roles",
   );
 });
 

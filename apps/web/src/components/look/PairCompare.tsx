@@ -12,8 +12,8 @@ import {
   type PointerEvent,
   type RefObject,
 } from 'react';
-import { Body, Label, Pressable, Skeleton, Slider } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Label, Pressable, Skeleton, Slider } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { shareOf } from '@/lib/chart';
 import {
   blinked,

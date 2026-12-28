@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { agentQuery, type readAgent } from '@/lib/api/agents';
 import type { PagePlace, WorkflowStepPage } from '@/lib/api/workflows';
 import { workflowLink } from '@/lib/factoryAddress';
-import { focusRing } from '../../ui/ds/utils';
+import { focusRing } from 'ui/ds/utils';
 import { cn } from '@/lib/utils';
 import { AgentLink } from '../../agent/AgentParts';
 import { RouteLink, Pane } from '@/components/look';

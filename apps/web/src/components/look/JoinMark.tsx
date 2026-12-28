@@ -8,7 +8,7 @@ import { partSays, partsNeeding, type JoinRead, type PartNeeding } from '@/lib/j
 import { paint } from '@/lib/meaning';
 import { cn } from '@/lib/utils';
 import { NOW_WORDS } from '@/lib/words';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { RollingCount } from './RollingCount';
 import { TextLink } from './TextLink';
 

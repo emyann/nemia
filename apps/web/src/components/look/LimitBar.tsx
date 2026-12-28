@@ -1,5 +1,5 @@
 import { Meter } from 'react-aria-components';
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 import { LIMIT_AT, limitFillOf } from '@/lib/limitBar';
 
 /** A share in whole thousandths as CSS writes it. */

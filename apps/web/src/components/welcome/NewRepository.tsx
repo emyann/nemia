@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CutPress } from '@/components/look';
-import { TextField } from '@/components/ui/ds';
+import { TextField } from 'ui/ds';
 
 /**
  * The new way's panel: a name, and an empty repository made for it in Nemia's store, `onMake` handed the name. `pending` while it is

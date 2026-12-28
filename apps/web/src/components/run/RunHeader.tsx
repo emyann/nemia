@@ -25,8 +25,8 @@ import { RunMenu } from './RunMenu';
 import { RunOwes } from './RunOwes';
 import { RunWait } from './RunWait';
 import { WaitFixes } from '../gate/StepFixes';
-import { Body, Label, Title } from '@/components/ui/ds';
-import { focusRing } from '@/components/ui/ds/utils';
+import { Body, Label, Title } from 'ui/ds';
+import { focusRing } from 'ui/ds/utils';
 
 /** The hue of where a run stands (`standingOf`): waiting, running, finished, or cancelled. */
 const standingHue = (standing: string) => {

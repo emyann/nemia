@@ -4,7 +4,7 @@
  * summary. Every fact is the step part's own (`headOf`).
  */
 import { XIcon } from 'lucide-react';
-import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, IconButton, Label, Title } from '@/components/ui/ds';
+import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, IconButton, Label, Title } from 'ui/ds';
 import { Glyph } from '@/components/look';
 import type { RunDetail, StepView } from '@/lib/runView';
 import type { PartHead } from '@/lib/stepPart';

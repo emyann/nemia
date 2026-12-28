@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Button, Title } from '@/components/ui/ds';
+import { Button, Title } from 'ui/ds';
 import { AgentFile } from './AgentFile';
 import { AgentForm, GeneratedCard } from './AgentForm';
 import { DefinitionTrail, AgentRefused, FromBadge, GivenSkills, UsedBy } from './AgentParts';

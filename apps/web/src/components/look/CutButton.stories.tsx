@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ReactNode } from 'react';
 import { expect, fireEvent, waitFor, within } from 'storybook/test';
 import { atRest, tabStops, tabTo } from '../../../.storybook/play';
-import { TextField } from '@/components/ui/ds';
+import { TextField } from 'ui/ds';
 import { CutButton, CutPress } from './CutButton';
 import { ON_CARD } from './stories.fixture';
 

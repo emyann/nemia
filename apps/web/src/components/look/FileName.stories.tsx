@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { settled } from '../../../.storybook/play';
-import { Body, Chip } from '@/components/ui/ds';
+import { Body, Chip } from 'ui/ds';
 import { FileLabel, FileName } from './FileName';
 
 /**

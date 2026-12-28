@@ -1,6 +1,6 @@
 import { FRAME_AREA } from '@/lib/classes';
 import { FactoryMark, PageName } from '@/components/look';
-import { Body, Link } from '@/components/ui/ds';
+import { Body, Link } from 'ui/ds';
 import { useListedFactories } from '@/lib/useFactoryLines';
 import { HerFace, MenuButton } from './Sidebar';
 import { useFrameSidebar } from './HerSheet';

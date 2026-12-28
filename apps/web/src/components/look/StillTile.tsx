@@ -4,9 +4,9 @@
  * own box, and the box clips nothing, so the ticks and the focus ring stand outside it whole.
  */
 import { Children, type ReactNode } from 'react';
-import { Body, Title } from '@/components/ui/ds';
-import { CheckIcon } from '@/components/ui/ds/icons';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Title } from 'ui/ds';
+import { CheckIcon } from 'ui/ds/icons';
+import { cn } from 'ui/ds/utils';
 import { rungOf, type Rung } from '@/lib/rank';
 import { cutRing, cutShape } from './cut';
 import { Level } from './Level';

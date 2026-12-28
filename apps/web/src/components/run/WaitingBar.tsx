@@ -10,10 +10,10 @@ import { bellHash, bellRows, type BellRow } from '@/lib/bell';
 import { WaitReason } from './WaitReason';
 import { BarPanel } from '../frame/BarPanel';
 import { Moving, MovingGroup, Reading, RollingCount, useArrivals, useEmptied, RouteLink, SentWord, FactoryTag } from '@/components/look';
-import { Skeleton } from '@/components/ui/ds';
+import { Skeleton } from 'ui/ds';
 import { troubleOf } from '@/lib/api/read';
 import { cn } from '@/lib/utils';
-import { focusRing } from '@/components/ui/ds/utils';
+import { focusRing } from 'ui/ds/utils';
 
 /**
  * One run waiting on you: its title, its factory and what it waits for, a link to its run's page at its gate, or at its top for none, and

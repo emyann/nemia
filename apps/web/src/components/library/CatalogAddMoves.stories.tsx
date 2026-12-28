@@ -2,7 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { http } from 'msw';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { factoryNamesQuery } from '@/lib/api/factories';
 import { BEHIND, filed, MOVES, PLANNED_MOVES, STALE, STUCK, upgradeHandler } from '../../../.storybook/fixtures/applied';
 import { addPlan } from '../../../.storybook/fixtures/catalogs';

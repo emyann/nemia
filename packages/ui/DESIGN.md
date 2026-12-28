@@ -111,7 +111,7 @@ same keys and is checked by eye, not designed.
 
 ## Where we differ from Material
 
-Material's defaults, as the kit holds them (`src/components/ui/ds/tokens/design-md.mjs`:
+Material's defaults, as the kit holds them (`src/ds/tokens/design-md.mjs`:
 `TYPE_DEFAULTS`, `CORNER_DEFAULTS`, the state layers and durations), are the
 spec. Each departure below is named with its reason; what is not listed
 follows the spec.
@@ -311,7 +311,7 @@ part a person only selects or sets. A text action is the look's link.
 ### The four meanings
 
 A meaning is a colour of the board's own, outside the theme: the board
-defines these beside it (`src/styles.css`, `--meaning-*`), each value exact
+defines these beside it (`styles/meanings.css`, `--meaning-*`), each value exact
 in both schemes, and writes them here. The kit can derive a colour of the
 project's own from a `<name>-key` under `colors`; the board names none, and
 a meaning is not added there. Each has the four roles Material gives a static colour:
@@ -380,7 +380,7 @@ The board draws them in three uses, and nowhere else:
 
 Which way is good is a fact about the figure, not about the page that draws it:
 cost up is bad, a pass rate up is good, a count of runs is neither. It is
-written once per figure, in one table of the board's `src/lib` keyed by the
+written once per figure, in one table of the board's `apps/web/src/lib` keyed by the
 figure, which every page that draws a move reads; a page never decides it. The
 look's `FigureMove` takes that way as `good` beside the way the figure moved,
 and judges the tint itself.
@@ -388,7 +388,7 @@ and judges the tint itself.
 Colour is never the only sign: a diff's line has its mark (`+`, `−`), a
 fence's count its glyph (a check for allowed, a ban for denied), and a move its
 arrow. The tints are written beside the theme as the meanings are
-(`src/styles.css`, `--diff-*`, keeping the name of their first use: one name
+(`styles/meanings.css`, `--diff-*`, keeping the name of their first use: one name
 for one colour, see *The names the board writes*), and drawn through the look's
 parts alone: the Diff part (`DiffLines`, `DiffCount`, `DiffBar`,
 `DiffSquares`: an object chip's five squares are the diff's bar), a fence's
@@ -399,7 +399,7 @@ of a tint, and a count or a move is drawn in its mark. The rose is kept off the
 failure red: a removed line or a denied rule did not fail, and a move against a
 person is no failure until a page makes it a state. Ink on a line band reads at
 7:1, ink on a word band and a mark on its band and on every rung of the ladder
-at 4.5:1, in both schemes. A third hue is refused (`test/palette.test.ts`).
+at 4.5:1, in both schemes. A third hue is refused (`apps/web/test/palette.test.ts`).
 
 | Variable | Is | Dark | Light |
 | :--- | :--- | :--- | :--- |
@@ -442,7 +442,7 @@ Enforce, a folder worked on and the widest mode are the most ink.
 
 Three levels leave out the outlined rung, two take the ends, and no two levels
 of a scale share a rung. Trust, the access mode and a folder's access are such
-scales, each written once with its direction (`src/lib/rank.ts`).
+scales, each written once with its direction (`apps/web/src/lib/rank.ts`).
 
 **A longer scale, or one whose length varies, is pips** beside its word, `Level`:
 one a level, flat, equal and each cut at its top right, those up to its own
@@ -547,7 +547,7 @@ hover, as one short sentence; one that only restates its word is
 deleted. An error still says what went wrong and what to do next. A
 screen reader's name follows the label it mirrors.
 
-`test/few-words.test.ts` holds each text of `src` to its place: a label
+`apps/web/test/few-words.test.ts` holds each text of `apps/web/src` to its place: a label
 is three words at most, a line ten words or two sentences. A text over
 that is listed in the `longText` baseline, one file per source file, which
 only shrinks; one that stays is in `KEPT` with why.
@@ -633,7 +633,7 @@ corner, 14 px (`rounded-sticker`), her face's press target (`rounded-face`),
 and `rounded-full` on what is round by what it draws, a dot that shows a
 state, a face and its ring, a wait's ring. A wait's glyph drawn as one of
 the kit's shapes keeps that shape's own outline. Each of those is named, with its
-reason, in `test/corners.test.ts`, which refuses every other radius.
+reason, in `apps/web/test/corners.test.ts`, which refuses every other radius.
 
 One shape for one kind of thing, on every page. A cut is always the top
 right corner, on a button, a frame and a tag alike:
@@ -874,7 +874,7 @@ nothing move, fades included: the change is drawn at once.
 ring on a graph's step at work, the shimmer on a conversation's running line,
 and the agents' faces. The kit's loaders repeat too, for the same reason: a
 wait's glyph, the skeletons, and the line over a page on its way or content
-read again (*Waits*). A new loop is refused (`test/motion.test.ts`). The docs' landing page tells its story
+read again (*Waits*). A new loop is refused (`apps/web/test/motion.test.ts`). The docs' landing page tells its story
 with a motion of its own.
 
 **Where it is written.** In the look and the kit, never in a page: a page names
@@ -951,7 +951,7 @@ a thumb comes or goes; beside the page it shows the plain ground, not the
 scan lines. A table in a cut frame scrolls sideways alone, its thumb
 starting past the frame's cut.
 
-The rule is the board's (`src/styles.css`), not the theme's: the kit's
+The rule is the board's (`apps/web/src/styles.css`), not the theme's: the kit's
 generator gives a scroll bar no token. What stays the system's: the list a
 native select opens, drawn in the page's scheme, and the bar of a browser
 that knows neither the parts nor `scrollbar-color`.
@@ -984,7 +984,7 @@ pixels wide and repeated, in one colour whose specks come and go. The
 grain follows the cut: nothing of it shows in a cut corner, and the ring
 and the glow that follow the cut stay over it.
 
-The rule is the board's (`src/components/look/grain.css`), not the theme's:
+The rule is the board's (`apps/web/src/components/look/grain.css`), not the theme's:
 the kit's generator gives a grain no token. A part of the look wears one by
 naming it (`data-grain="label"`, `data-grain="quiet"`). Text on a grain is
 measured against its far end, the speck at its strongest 2%.

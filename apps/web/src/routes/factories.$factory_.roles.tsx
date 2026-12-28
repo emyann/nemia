@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { ReadTrouble } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { RolesPage } from '@/components/role/RolesPage';
 import { factoriesQuery } from '@/lib/api/factories';
 import { ensured } from '@/lib/ensured';

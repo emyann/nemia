@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { cn } from '@/lib/utils';
 
 /**

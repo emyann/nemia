@@ -1,6 +1,6 @@
 import type { ComponentProps, CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { onlyWaits } from '../../../.storybook/waits';
 import { SignInView, signInShownOf, type SignInShown } from './ServerSignIn';
 

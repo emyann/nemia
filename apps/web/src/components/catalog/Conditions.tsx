@@ -5,7 +5,7 @@
  * the command that does. Read from the context alone. Nothing moves as a condition is written.
  */
 import { ConditionSubject, ConditionTag, CopyId, Instant } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import type { ConditionShown } from '@/lib/nodeFacts';
 import type { ViewContext } from '@/lib/viewContext';
 import { unlinked } from '@/lib/waitLine';

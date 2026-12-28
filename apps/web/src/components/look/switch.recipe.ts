@@ -5,8 +5,8 @@
  * never read out: its text for a screen reader is empty, since the switch says its own state. The plate is two clipped layers under the
  * words, its line and its ground, so the clip takes nothing off the focus ring, the ticks or the press target.
  */
-import { focusRing } from '@/components/ui/ds';
-import { extendSwitchRecipe } from '@/components/ui/ds/components/Switch';
+import { focusRing } from 'ui/ds';
+import { extendSwitchRecipe } from 'ui/ds/components/Switch';
 
 /** What the parts read, set on the switch: its ink, its line and its ground by its state, the cut's shape, the ticks and their curve. */
 const VALUES = [

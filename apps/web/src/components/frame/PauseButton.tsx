@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleStop, type LucideIcon, Pause, Play } from 'lucide-react';
-import { Button, Popover, PopoverTrigger, TextField, Title } from '@/components/ui/ds';
+import { Button, Popover, PopoverTrigger, TextField, Title } from 'ui/ds';
 import { pauseNowQuery, pauseQuery, putPause, resumePause } from '@/lib/api/pause';
 import { interruptSentence, PAUSE_OFFERS, PAUSE_PARKS, type PauseWords, pauseWords } from '@/lib/pause';
 import { cn } from '@/lib/utils';

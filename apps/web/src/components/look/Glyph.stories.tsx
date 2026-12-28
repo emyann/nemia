@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { GLYPH_NAMES, Glyph } from './Glyph';
 
 /** The navigation's glyphs: a grid of 24, a stroke of 1.5, square ends and mitred joins. */

@@ -86,7 +86,7 @@ test('a test beside its source that the whole check passes is committed', () => 
 });
 
 test('a commit of vendored files alone, which the lint ignores, is made', () => {
-  const ran = hook(planted(), { 'apps/web/src/components/ui/ds/utils.ts': SOURCE });
+  const ran = hook(planted(), { 'packages/ui/src/ds/utils.ts': SOURCE });
   assert.equal(ran.status, 0, ran.stdout + ran.stderr);
 });
 

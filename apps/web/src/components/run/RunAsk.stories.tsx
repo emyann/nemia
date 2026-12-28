@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { expect, waitFor } from 'storybook/test';
-import { Button } from '@/components/ui/ds';
+import { Button } from 'ui/ds';
 import { RunAsk } from './RunAsk';
 import { runObjectQuery } from '@/lib/api/run';
 import type { RunDetail } from '@/lib/runView';

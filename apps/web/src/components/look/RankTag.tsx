@@ -1,6 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
-import { Tag } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Tag } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { rungOf, type Rung, type RungScale } from '@/lib/rank';
 import { CutTag } from './CutTag';
 

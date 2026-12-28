@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FileName, Glyph } from '@/components/look';
-import { Body, Tree, TreeItem } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Tree, TreeItem } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { pathTo, type TreeNode } from './model';
 
 /** A node's name with its glyph, a file's cut in its middle; dimmed where the template brings none of it. */

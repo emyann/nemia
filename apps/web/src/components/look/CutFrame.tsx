@@ -1,6 +1,6 @@
 import { createContext, use, type HTMLAttributes, type ReactNode } from 'react';
 import { paint } from '@/lib/meaning';
-import { cn } from '@/components/ui/ds/utils';
+import { cn } from 'ui/ds/utils';
 import { cutFoot, cutPoints, cutShape, type CutSize } from './cut';
 import { LINES } from './ScanLines';
 

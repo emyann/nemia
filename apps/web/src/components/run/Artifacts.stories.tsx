@@ -6,7 +6,7 @@ import { compared, holds, lineOf } from '../../../.storybook/filesFrame';
 import { CHANGES, EVERY_KIND, HANDED_BY, HANDED_TEXTS, LONG_NAMED } from '../../../.storybook/fixtures/handed';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { atRest, standing } from '../../../.storybook/play';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { Artifacts, FileChips, FolderLine } from './Artifacts';
 
 type Args = Parameters<typeof Artifacts>[0] & { width: number };

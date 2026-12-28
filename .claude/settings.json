@@ -43,7 +43,7 @@
       "WebFetch",
       "Bash(npx shadcn@latest:*)",
       "Bash(npx shadcn view:*)",
-      "Bash(node apps/web/.claude/skills/ds-spec/md3.mjs:*)"
+      "Bash(node packages/ui/.claude/skills/ds-spec/md3.mjs:*)"
     ]
   }
 }

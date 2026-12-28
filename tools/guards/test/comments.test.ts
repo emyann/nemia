@@ -488,14 +488,12 @@ test('REFUSED: a folder of ours the linter is told to skip is found', () => {
 
 test('a file of ours beside the vendored folders is ours, and a file in them is not', () => {
   assert.deepEqual(
-    ['apps/web/src/components/ui/ds/components/Button.tsx', 'apps/web/.claude/skills/ds-spec/md3.mjs'].filter(ours),
+    ['packages/ui/src/ds/components/Button.tsx', 'packages/ui/.claude/skills/ds-spec/md3.mjs'].filter(ours),
     [],
     'git marks these vendored: see .gitattributes',
   );
   assert.deepEqual(
-    ['apps/web/src/components/ui/alert.tsx', 'apps/web/src/components/ds.tsx', '.claude/skills/look/SKILL.md'].filter(
-      (file) => !ours(file),
-    ),
+    ['apps/web/src/components/ui/alert.tsx', 'packages/ui/src/ds.tsx', '.claude/skills/look/SKILL.md'].filter((file) => !ours(file)),
     [],
     'these are ours: no line of .gitattributes may mark them',
   );

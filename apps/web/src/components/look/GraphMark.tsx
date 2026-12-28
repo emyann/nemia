@@ -29,13 +29,13 @@ import { railSaid, railStates, stepSaid } from '@/lib/runWords';
 import type { StepState } from '@/lib/status';
 import { markInHand, stepMark, waitsNow, type StepMark } from '@/lib/stepMark';
 import { EACH_WORD, NODE_WORDS, stateWordsOf } from '@/lib/words';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { CutTag } from './CutTag';
 import { Glyph } from './Glyph';
 import { Told } from './HeldTooltip';
 import { JoinBars, JoinLines } from './JoinMark';
 import { fadeOf, useScrolls, type Beyond, type Stretch } from './markScroll';
-import { cn, focusRing } from '@/components/ui/ds/utils';
+import { cn, focusRing } from 'ui/ds/utils';
 
 /** What a run's graph says under a step's node at M: its agent, and a line of its own, its time and cost. */
 type StepNamed = { agent: string | null; said: string };

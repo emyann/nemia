@@ -3,7 +3,7 @@
  * (`DoRow`), then a row for each change behind the gate, its act, its title and, for a definition, what it changes. A change is a yes
  * until it is unticked; one that widens access starts unanswered and takes a Yes or a No.
  */
-import { Body, Checkbox, Title } from '@/components/ui/ds';
+import { Body, Checkbox, Title } from 'ui/ds';
 import { WidensMark } from '@/components/look';
 import { thingsNote, type AskView } from '../../lib/askStands';
 import type { Frozen } from '../../lib/frozen';

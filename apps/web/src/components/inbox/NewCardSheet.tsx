@@ -6,7 +6,7 @@ import { RefusalBox } from '../remedy/RefusalBox';
 import { useNavigate } from '@tanstack/react-router';
 import { X } from 'lucide-react';
 import { CARD_FILES_MOST } from 'objects';
-import { Body, Checkbox, IconButton, SideSheet } from '@/components/ui/ds';
+import { Body, Checkbox, IconButton, SideSheet } from 'ui/ds';
 import { CutComboBox, CutPress, CutSelect, CutTextArea, CutTextField, ReadTrouble } from '@/components/look';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { fileCard, inboxPageQuery, queueCard } from '@/lib/api/inbox';

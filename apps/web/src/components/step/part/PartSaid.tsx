@@ -11,7 +11,7 @@ import { Markdown } from '../../markdown/Markdown';
 import { AsItCame, ClosedNeeds, YourAnswer } from '../Closeout';
 import { OutcomeHead } from '../Outcome';
 import { Fold } from '@/components/look';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 
 /** What the step said, as its part's model has it. */
 type Said = Exclude<StepPartModel['said'], 'none'>;

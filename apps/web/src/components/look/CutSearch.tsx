@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
 import { Search, X } from 'lucide-react';
 import { ComboBox, ComboBoxStateContext, Input, Popover } from 'react-aria-components';
-import { Body, IconButton } from '@/components/ui/ds';
+import { Body, IconButton } from 'ui/ds';
 import { CutField } from './CutField';
 import { CutTag } from './CutTag';
 import { CHOICES } from './CutSelect';

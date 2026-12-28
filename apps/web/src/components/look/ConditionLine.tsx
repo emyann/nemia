@@ -1,7 +1,7 @@
 import { Link as AriaLink } from 'react-aria-components';
 import { byHandWords, type ConditionByHand } from 'objects';
-import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Tag } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Tag } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { firstSentence } from '@/lib/failedCheck';
 import type { Hue } from '@/lib/meaning';
 import { unlinked } from '@/lib/waitLine';

@@ -1,5 +1,6 @@
 /**
- * Where the producer reads and writes, from the repository it lies in: the board (`apps/web`), its sources and its Storybook, the cache
+ * Where the producer reads and writes, from the repository it lies in: the board (`apps/web`), its sources and its Storybook, the kit and
+ * the theme (`packages/ui`), the cache
  * the kit's stories and the generated entry are kept in (`node_modules/.cache/design-system`), and the build's folder, whose `project/`
  * holds the artifact's files, `shots/` the verification's pictures, and `manifest.json` and `CHANGES.json` beside them.
  */
@@ -15,6 +16,12 @@ export const WEB = path.join(REPO, 'apps', 'web');
 
 /** The board's sources, what `@/` names in its imports. */
 export const SRC = path.join(WEB, 'src');
+
+/** The package of the kit and the theme (`packages/ui`), which a source names `ui`. */
+export const UI = path.join(REPO, 'packages', 'ui');
+
+/** The package's sources, the kit in its `ds`. */
+export const UI_SRC = path.join(UI, 'src');
 
 /** The board's Storybook configuration, whose `stage.tsx` the cards are drawn under. */
 export const STORYBOOK = path.join(WEB, '.storybook');

@@ -4,7 +4,7 @@ import { Button } from 'react-aria-components';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { MarkSize } from '../../../contracts/graph-mark.contract';
 import { JOIN_GRAPH, joinCodes, JOINS, sentOf, type JoinState } from '../../../.storybook/fixtures/join';
-import { cn, focusRing } from '@/components/ui/ds/utils';
+import { cn, focusRing } from 'ui/ds/utils';
 import { GraphMark, type GraphRun } from './GraphMark';
 
 /**

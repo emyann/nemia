@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { NetworkIcon } from 'lucide-react';
 import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { Body, Button, Label, Skeleton, Tag, Title } from '@/components/ui/ds';
+import { Body, Button, Label, Skeleton, Tag, Title } from 'ui/ds';
 import {
   CopyId,
   CutFrame,

@@ -8,7 +8,7 @@ import { createWorkflow, workflowsQuery } from '../../lib/api/workflows.ts';
 import type { WorkflowStepSpec } from '../../lib/api/library.ts';
 import { firstStep, listedWith } from '../../lib/builder';
 import { rereadWorkflows } from '../../lib/placed';
-import { Button, IconButton, ModalDialog, Radio, RadioGroup, TextField, Title } from '@/components/ui/ds';
+import { Button, IconButton, ModalDialog, Radio, RadioGroup, TextField, Title } from 'ui/ds';
 import { CutFrame, CutPress } from '@/components/look';
 
 /** Where a workflow's steps may work, each with the words a person chooses it by: none is chosen for them. */

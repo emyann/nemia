@@ -14,7 +14,7 @@ import { StateTag } from './part/PartHead';
 import { headOf } from '@/lib/stepPart';
 import { useNow } from '@/lib/useNow';
 import { Reading, ReadingLines, ReadTrouble, RunGone, Unread } from '@/components/look';
-import { Skeleton } from '@/components/ui/ds';
+import { Skeleton } from 'ui/ds';
 
 /**
  * The bar for the step `step` of the run `run`, titled by the step and described by its run's title, which reads that step and the steps

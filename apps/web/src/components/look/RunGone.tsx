@@ -1,7 +1,7 @@
 import { CircleSlash } from 'lucide-react';
 import type { RunDetail } from '@/lib/runView';
 import { titleOf } from '@/lib/factory';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 
 /**
  * In place of a run's page, or of one of its steps', when the store has no such run (`readGone`). Given the `run` last read, it was removed

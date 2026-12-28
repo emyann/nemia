@@ -1,7 +1,7 @@
 import type { StatsAgents as AgentsRead } from 'objects';
 import { useAskNemia } from '@/components/frame/HerSheet';
 import { CutPress, Sticker } from '@/components/look';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { dayWords } from '@/lib/instant';
 import { dollars } from '@/lib/money';
 import { RANGE_WORDS, reviewAccessQuestion, statsSpanOf, type StatsRange, type StatsTabProps } from '@/lib/stats';

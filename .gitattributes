@@ -13,10 +13,10 @@ CLAUDE.md merge=union
 # nothing, and the loader refuses the list and the page files when they differ (apps/web/test/e2e-merge.test.ts).
 /apps/web/test/e2e/pages/NAMES merge=union
 
-# The board's theme, written by the design system kit's generator from apps/web/DESIGN.md (`ds-identity`), and its route tree, written by
+# The theme, written by the design system kit's generator from packages/ui/DESIGN.md (`ds-identity`), and the board's route tree, written by
 # TanStack Router's plugin from apps/web/src/routes: no person writes a line of either. Marked generated so that GitHub folds them in a
 # diff and a quick run's `change.ts size`, which leaves out each file marked so, measures the change a person wrote and not its output.
-/apps/web/theme/** linguist-generated
+/packages/ui/theme/** linguist-generated
 /apps/web/src/routeTree.gen.ts linguist-generated
 # MSW's worker, written by `npx msw init .storybook/public` from apps/web and served to the board's Storybook alone: written again, never edited.
 /apps/web/.storybook/public/mockServiceWorker.js linguist-generated
@@ -27,8 +27,8 @@ CLAUDE.md merge=union
 # GitHub folds them in a diff and every guard that leaves them unread asks git rather than keeping a list of its own (test-kit's `notOurs`,
 # `git check-attr`). The design system kit and its skills (french-tech-homies/design-system), the skills vendored at the root and pinned in
 # skills-lock.json, and npm's lockfile.
-/apps/web/src/components/ui/ds/** linguist-vendored
-/apps/web/.claude/** linguist-vendored
+/packages/ui/src/ds/** linguist-vendored
+/packages/ui/.claude/** linguist-vendored
 /.claude/skills/shadcn/** linguist-vendored
 /.claude/skills/tsverify/** linguist-vendored
 /package-lock.json linguist-generated

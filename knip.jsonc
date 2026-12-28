@@ -45,9 +45,12 @@
         "test/e2e/contrast-report.ts",
         "test/e2e/look-photos.ts",
         "src/components/look/index.ts"
-      ],
-      // The `designmd` linter the kit's `ds-identity` skill runs on DESIGN.md (`npx designmd lint`).
-      "ignoreDependencies": ["@google/design.md"]
+      ]
+    },
+    "packages/ui": {
+      // The `designmd` linter the kit's `ds-identity` skill runs on DESIGN.md (`npx designmd lint`), the `tsx` its commands run by, and the
+      // Tailwind a surface's sheet imports, which `test/stylesheet.test.ts` compiles.
+      "ignoreDependencies": ["@google/design.md", "tsx", "tailwindcss"]
     },
     "tools/guards": {
       // The fixtures the guards hand a tool by path.
@@ -61,12 +64,12 @@
     }
   },
   // The kit's skills, vendored unchanged, and MSW's worker, served as a file.
-  "ignore": ["apps/web/.claude/**", "apps/web/.storybook/public/**"],
+  "ignore": ["packages/ui/.claude/**", "apps/web/.storybook/public/**"],
   "ignoreIssues": {
     // A contract's laws and types are read by tsverify by their names, never imported.
     "**/contracts/*.contract.ts": ["exports", "types"],
     // The design system kit, vendored as shipped (`.gitattributes`): taken whole at each update.
-    "apps/web/src/components/ui/ds/**": ["files", "exports", "types", "duplicates"],
+    "packages/ui/src/ds/**": ["files", "exports", "types", "duplicates"],
     // Two names for one shape, each a word of the api (a Spec and the body a write sends; a caller's kind and a token's holder):
     // folding one into the other renames a served word, which is no dead code.
     "packages/objects/src/{proposal,schedule,trigger,words}.ts": ["duplicates"]

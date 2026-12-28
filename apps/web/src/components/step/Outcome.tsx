@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Body, Tag } from '@/components/ui/ds';
+import { Body, Tag } from 'ui/ds';
 import { type Outcome, outcomeWord } from '../../lib/outcome';
 import { Markdown } from '../markdown/Markdown';
 import { container } from '../../lib/meaning';

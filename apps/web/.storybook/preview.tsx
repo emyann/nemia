@@ -25,7 +25,7 @@ import { STORY_FINISHED, type StoryFinishedPayload } from 'storybook/internal/co
 import { addons } from 'storybook/preview-api';
 import '../src/styles.css';
 import { setupWorker } from 'msw/browser';
-import { snackbarQueue } from '../src/components/ui/ds';
+import { snackbarQueue } from 'ui/ds';
 import { undrawn } from './drawn';
 import { filledViews, overFilled } from './filled';
 import { strayHandler, straysSaid } from './network';

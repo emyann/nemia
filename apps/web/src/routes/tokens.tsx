@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Refusal } from '@/components/look';
-import { Body, Title } from '@/components/ui/ds';
+import { Body, Title } from 'ui/ds';
 import { TokenTable, TokensReading } from '@/components/token/TokenTable';
 import { tokensQuery } from '@/lib/api/tokens';
 

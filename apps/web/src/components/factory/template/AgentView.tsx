@@ -1,7 +1,7 @@
 import type { Template } from 'objects';
 import type { Factory } from '@/lib/api/factories';
 import { RankWord } from '@/components/agent/RankWord';
-import { Body, Label } from '@/components/ui/ds';
+import { Body, Label } from 'ui/ds';
 import { type AppliedAgent, hireRows } from './model';
 import { NodeLink, ViewHead } from './parts';
 

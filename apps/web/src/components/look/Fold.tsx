@@ -3,7 +3,7 @@
  * one holds), so a closed fold reads nothing and holds nothing to find.
  */
 import { useState, type ReactNode } from 'react';
-import { Disclosure, DisclosurePanel, DisclosureTrigger, Label } from '@/components/ui/ds';
+import { Disclosure, DisclosurePanel, DisclosureTrigger, Label } from 'ui/ds';
 
 /**
  * The panel at its own height, unclipped: the kit's panel clips to the height it measured as it opened, and what a fold draws once

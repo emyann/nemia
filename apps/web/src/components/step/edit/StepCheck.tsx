@@ -1,6 +1,6 @@
 import { DiffLines } from '@/components/look';
-import { Body, Button, Title } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
+import { Body, Button, Title } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import type { DiffRow } from '../../../../contracts/diff-rows.contract.ts';
 import type { Placed, Problem } from '@/lib/stepEdit';
 

@@ -1,5 +1,5 @@
 import { Reading } from '@/components/look';
-import { Skeleton } from '@/components/ui/ds';
+import { Skeleton } from 'ui/ds';
 
 /** The items each kind of the library is drawn with while it is read: skills, agents, MCP servers, workflows. */
 const KINDS_READ = [3, 2, 2, 1];

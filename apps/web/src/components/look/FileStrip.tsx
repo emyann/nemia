@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import { Carousel, CarouselItem, Label } from '@/components/ui/ds';
-import { CarouselRecipeContext } from '@/components/ui/ds/components/Carousel';
-import { cn } from '@/components/ui/ds/utils';
+import { Carousel, CarouselItem, Label } from 'ui/ds';
+import { CarouselRecipeContext } from 'ui/ds/components/Carousel';
+import { cn } from 'ui/ds/utils';
 import { fileAfter } from '@/lib/filesFrame';
 import { laidOutIn } from '@/lib/laidOut';
 import { centredScroll } from '@/lib/lifecyclePath';
 import { markScrolls } from '@/lib/useScrollMark';
 import { extensionOf, viewerOf } from '@/lib/viewers';
-import { CheckIcon, XIcon } from '@/components/ui/ds/icons';
+import { CheckIcon, XIcon } from 'ui/ds/icons';
 import { cutShape } from './cut';
 import { PairMark } from './PairMark';
 import { Picture } from './Picture';

@@ -204,15 +204,15 @@ export const teamNamed = (file: string, module: StoryModule, names: readonly str
 /** The board's source folder, from the workspace root. */
 const SRC = 'apps/web/src';
 
-/** Whether `file` may draw with React Aria and shadcn's parts: the kit and shadcn's own `ui/`, the vendored `ai-elements/`, the look. */
+/** Whether `file` may draw with React Aria and shadcn's parts: shadcn's own `ui/`, the vendored `ai-elements/`, the look. */
 const ofAnotherSystem = (file: string) => /^apps\/web\/src\/components\/(ui|ai-elements|look)\//.test(file);
 
 /** One name a file takes from a second component system: the module by its canonical spelling, and the name it exports. */
 type Taken = { module: string; name: string };
 
 /**
- * The module `spec` names, spelled as the map keys it: `@/components/ui/<part>` for a file of shadcn's `ui/` (anything there but the
- * kit), `@/lib/classes` for the shared class strings, `react-aria-components` (or one of its subpaths) as written; null for any other.
+ * The module `spec` names, spelled as the map keys it: `@/components/ui/<part>` for a file of shadcn's `ui/`,
+ * `@/lib/classes` for the shared class strings, `react-aria-components` (or one of its subpaths) as written; null for any other.
  */
 const canonicalOf = (file: string, spec: string) => {
   if (spec === 'react-aria-components' || spec.startsWith('react-aria-components/')) return spec satisfies string | null;
@@ -224,8 +224,7 @@ const canonicalOf = (file: string, spec: string) => {
   if (at === null) return null satisfies string | null;
   const bare = at.replace(/\.tsx?$/, '').replace(/\/index$/, '');
   if (bare === `${SRC}/lib/classes`) return '@/lib/classes' as const satisfies string | null;
-  if (bare.startsWith(`${SRC}/components/ui/`) && !/^apps\/web\/src\/components\/ui\/ds(\/|$)/.test(bare))
-    return `@/${bare.slice(SRC.length + 1)}` satisfies string | null;
+  if (bare.startsWith(`${SRC}/components/ui/`)) return `@/${bare.slice(SRC.length + 1)}` satisfies string | null;
   return null satisfies string | null;
 };
 
@@ -268,10 +267,10 @@ const importedNames = (source: string) => {
 };
 
 /**
- * Each name `file`'s source takes from a second component system: React Aria's components, or a part of shadcn's `components/ui/`
- * (anything there but the ds kit), each module by its canonical spelling (`@/components/ui/<part>` however the file spelled it), once
- * each. None for a file of the kit, shadcn's own `ui/`, `ai-elements/` or the look, which may. It reads static and dynamic imports
- * and re-exports alone: a part reached through a barrel of the board's own escapes it, and none exists.
+ * Each name `file`'s source takes from a second component system: React Aria's components, or a part of shadcn's
+ * `components/ui/`, each module by its canonical spelling (`@/components/ui/<part>` however the file spelled it), once each. None for a
+ * file outside the board, shadcn's own `ui/`, `ai-elements/` or the look, which may. It reads static and dynamic imports and re-exports
+ * alone: a part reached through a barrel of the board's own escapes it, and none exists.
  * @param file The file, from the workspace root.
  * @param source Its text.
  */
@@ -332,7 +331,7 @@ const framedByCutField = (element: Node) => {
  * Each control `file`'s source draws by hand, once each: a JSX element of `CONTROL_ELEMENTS` (`<button>`), an input whose literal
  * `type` is a checkbox or a radio keyed by it (`<input type="radio">`), since the kit draws each with its own part, an input inside the
  * look's `CutField` keyed by the frame (`<CutField><input>`), since the kit has no field without its own container, and a class string of
- * `CONTROL_STRINGS` it imports (`@/lib/classes:BUTTON`). None for a file of the kit, shadcn's own `ui/`, `ai-elements/` or the look.
+ * `CONTROL_STRINGS` it imports (`@/lib/classes:BUTTON`). None for a file outside the board, shadcn's own `ui/`, `ai-elements/` or the look.
  * It reads JSX tags and static imports alone: a control made by `createElement`, or a tag held in a variable, escapes it, and none
  * exists.
  * @param file The file, from the workspace root.
@@ -360,27 +359,21 @@ export const handDrawn = (file: string, source: string) => {
   return [...found] satisfies string[];
 };
 
-/** The names that are the kit's button in the module `spec`, imported by `file`; null for any other module. */
-const buttonModuleOf = (file: string, spec: string) => {
-  const at = spec.startsWith('@/')
-    ? path.posix.join(SRC, spec.slice(2))
-    : spec.startsWith('.')
-      ? path.posix.join(path.posix.dirname(file), spec)
-      : null;
-  const bare = at?.replace(/\.tsx?$/, '').replace(/\/index$/, '');
-  if (bare === `${SRC}/components/ui/ds`) return ['Button'];
-  if (bare === `${SRC}/components/ui/ds/components/Button`) return ['default'];
+/** The names that are the kit's button in the module `spec`; null for any other module. */
+const buttonModuleOf = (spec: string) => {
+  if (spec === 'ui/ds') return ['Button'];
+  if (spec === 'ui/ds/components/Button') return ['default'];
   return null;
 };
 
 /**
- * Each name `file`'s source binds to the kit's button: an import by the name it binds, and a `routeLink(<one>)` assigned to a name.
+ * Each name a source binds to the kit's button: an import by the name it binds, and a `routeLink(<one>)` assigned to a name.
  */
-const buttonBindings = (file: string, tree: SourceFile) => {
+const buttonBindings = (tree: SourceFile) => {
   const bound = new Set<string>();
   for (const node of tree.statements) {
     if (!isImportDeclaration(node) || !isStringLiteral(node.moduleSpecifier) || !node.importClause) continue;
-    const names = buttonModuleOf(file, node.moduleSpecifier.text);
+    const names = buttonModuleOf(node.moduleSpecifier.text);
     if (!names) continue;
     const clause = node.importClause;
     if (clause.name && names.includes('default')) bound.add(clause.name.text);
@@ -464,14 +457,14 @@ const formOf = (node: JsxOpeningElement | JsxSelfClosingElement) => {
  * Each button of the kit's `file`'s source draws in a form *Ink and the one action* (`DESIGN.md`) refuses, once each, as `<Tag form>`:
  * filled, which is the look's cut button (`CutPress`, `CutButton`) or its `FloatingAction`'s FAB, a text action, which is a link
  * (`TextLink`), and a variant it cannot read. It reads a tag bound by an import of the kit's `Button`, and a name a `routeLink` of one is
- * given. None for a file of the kit, shadcn's own `ui/`, `ai-elements/` or the look, which draw them.
+ * given. None for a file outside the board, shadcn's own `ui/`, `ai-elements/` or the look, which draw them.
  * @param file The file, from the workspace root.
  * @param source Its text.
  */
 export const buttonForms = (file: string, source: string) => {
   if (!file.startsWith(`${SRC}/`) || ofAnotherSystem(file)) return [] satisfies string[];
   const tree = parsed('x.tsx', source);
-  const bound = buttonBindings(file, tree);
+  const bound = buttonBindings(tree);
   const found = new Set<string>();
   const visit = (node: Node) => {
     if ((isJsxOpeningElement(node) || isJsxSelfClosingElement(node)) && isIdentifier(node.tagName) && bound.has(node.tagName.text)) {

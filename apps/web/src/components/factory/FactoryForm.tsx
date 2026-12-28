@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Template } from 'objects';
 import { Form, FormField, FormFields, RadioTile, RadioTileGroup } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { Body } from 'ui/ds';
 import { applyTemplate, createFactory } from '@/lib/api/factories';
 import { WriteRefusal } from '@/lib/api/read';
 import { refusalPlaceOf, templateChoiceOf, type RefusalPlace, type TemplateChoice } from '@/lib/factoryForm';

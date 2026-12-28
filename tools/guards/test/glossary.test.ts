@@ -276,9 +276,9 @@ test('the matcher counts a retired spelling whole and in any case, in the code u
     'packages/pkg/src/nested/e.ts': 'wf wf',
     'other/f.ts': 'wf',
     'apps/web/src/routeTree.gen.ts': 'wf',
-    'apps/web/src/components/ui/ds/g.tsx': 'wf',
+    'packages/ui/src/ds/g.tsx': 'wf',
   });
-  const both = { paths: ['packages/pkg', 'apps/web'] };
+  const both = { paths: ['packages/pkg', 'packages/ui', 'apps/web'] };
   const tables = [
     { file: 'packages/pkg/glossary.json', table: table(both) },
     { file: 'packages/pkg/src/nested/glossary.json', table: table({ paths: ['packages/pkg/src/nested'] }) },

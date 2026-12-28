@@ -1,8 +1,9 @@
 /**
- * Which of the board's files its guards read: those `.gitattributes` does not mark another project's (the design system kit, vendored
- * unchanged) or a tool's output (the route tree, the theme). Git says it (`ours` of `test-kit/repo`), so no guard over the board's
- * source keeps a folder of its own to skip, and a vendored folder the board takes in is one line of `.gitattributes`.
+ * Which of the board's files its guards read: those `.gitattributes` does not mark another project's or a tool's output (the route
+ * tree). Git says it (`ours` of `test-kit/repo`), so no guard over the board's source keeps a folder of its own to skip, and a vendored
+ * folder the board takes in is one line of `.gitattributes`.
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import { ours as oursInRepo, REPO } from 'test-kit/repo';
 
@@ -17,3 +18,22 @@ const BOARD = path
  * judge it at the same place in this board, so a planted kit file is left out as the real one is.
  */
 export const ours = (file: string) => oursInRepo(`${BOARD}/${file}`);
+
+/** The folder of the stylesheets the package `ui` writes by hand for every surface, from a board's root. */
+export const SHEETS = '../../packages/ui/styles';
+
+/**
+ * The files the rules of the look are read over: every `.ts`, `.tsx` and `.css` of a board's `src` that is ours, and each stylesheet
+ * `ui` writes beside it, which the board draws with as with its own, by path from the board's root, sorted.
+ * @param root The board's root, the real one or a scratch copy, whose `packages/ui` stands two folders up.
+ */
+export function boardSources(root: string) {
+  const sheets = path.join(root, SHEETS);
+  const shared = fs.existsSync(sheets) ? fs.readdirSync(sheets).map((name) => `${SHEETS}/${name}`) : [];
+  const own = fs
+    .readdirSync(path.join(root, 'src'), { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile() && /\.(ts|tsx|css)$/.test(e.name))
+    .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
+    .filter(ours);
+  return [...own, ...shared].sort();
+}

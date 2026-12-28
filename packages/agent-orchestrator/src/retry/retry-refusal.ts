@@ -197,8 +197,8 @@ function joinRefusal(step: StepSpec, run: Pick<Run, 'steps'>) {
 
 /**
  * The step asked for — or why the ask is refused before its standing is read: words or a budget that cannot ride on it, a step the run
- * does not have, a flag a remote step cannot take, a model its harness does not list or that drops the step's mode, and a run
- * cancelled, pruned or held.
+ * does not have, a run cancelled, a join, a flag a remote step cannot take, a model its harness does not list or that drops the step's
+ * mode, and a run pruned or held. The cancelled run comes before the join, whose parts no pass reads again once its run is cancelled.
  */
 function askedStep(asked: Asked) {
   const { steps, run, name, how, command } = asked;
@@ -213,6 +213,12 @@ function askedStep(asked: Asked) {
       field: `steps[${name}]`,
       message: `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`,
     } satisfies RetryRefused;
+  if (run.cancelledAt) {
+    return {
+      cause: 'RunCancelled',
+      message: `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so a retry would never be honoured. Start a new run for the work with nemia start.`,
+    } satisfies RetryRefused;
+  }
   const joins = joinRefusal(step, run);
   if (joins) return joins;
   const remoteModel = how.model === undefined ? undefined : remoteRetryRefusal(step, 'model', how.model, command);
@@ -221,12 +227,6 @@ function askedStep(asked: Asked) {
   if (remoteBudget) return { cause: 'FieldValueNotSupported', field: 'payload.budget', message: remoteBudget } satisfies RetryRefused;
   const modelRefused = how.model === undefined ? undefined : retryModelRefusal(step, how.model, asked.lists);
   if (modelRefused) return modelRefused;
-  if (run.cancelledAt) {
-    return {
-      cause: 'RunCancelled',
-      message: `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so a retry would never be honoured. Start a new run for the work with nemia start.`,
-    } satisfies RetryRefused;
-  }
   const pruned = filesGoneRefusal(run, 'a retry');
   if (pruned) return { cause: 'RunPruned', message: pruned } satisfies RetryRefused;
   const holding = heldRefusal(run, 'a retry');

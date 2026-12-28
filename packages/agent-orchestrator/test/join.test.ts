@@ -373,6 +373,25 @@ describe('a part that failed is tried again by the fix its join serves', () => {
   });
 });
 
+describe('a run cancelled while a part of it is stopped', () => {
+  let id!: string;
+  let failed!: string;
+  beforeAll(async () => {
+    const t = teardowns();
+    id = await split(THREE);
+    failed = await end(id, 'first', 'failed');
+    await tick();
+    await press(id, 'first', `nemia cancel ${id}`);
+    await stage.runWith(stage.board().e, retryRun(failed, 'implement', { mode: 'fresh' }));
+    await tick();
+    return t.end;
+  });
+  test('REFUSED: its join is not tried again since the run is cancelled, with no retry of the part, which would be refused by now', async () => {
+    await assert.rejects(stage.runWith(stage.board().e, retryRun(failed, 'implement', { mode: 'fresh' })));
+    assert.deepEqual(await joinRetried(id), { cause: 'RunCancelled', lines: [] });
+  });
+});
+
 for (const { asks, ended, keys, settle, passes } of [
   {
     asks: 'at its own gate',

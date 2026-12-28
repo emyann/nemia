@@ -49,6 +49,7 @@ const retryRefused = (id: string, refused: RetryRefused) =>
       kind: 'Run',
       name: id,
       causes: [{ reason: refused.cause, ...(refused.field === undefined ? {} : { field: refused.field }) }],
+      ...(refused.remedies === undefined ? {} : { remedies: refused.remedies }),
     },
   });
 

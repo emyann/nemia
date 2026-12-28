@@ -451,6 +451,22 @@ export const unansweredFixes = (run: string, step: string, count: number, factor
   );
 
 /**
+ * The ways out of a retry of a step that joins parts: the failed step of each part whose run takes a retry, tried again in its place.
+ * @param parts The parts as the join last read them, `tried` the step a retry of the part's run takes.
+ */
+export const joinFixes = (
+  parts: readonly { readonly part: string; readonly run: string; readonly tried?: string; readonly factory?: string }[],
+) =>
+  parts.flatMap(({ part, run, tried, factory }) =>
+    tried === undefined
+      ? []
+      : served(
+          [{ name: `Try part ${part} again`, acts: [{ command: 'retry', args: { runId: { value: run }, step: { value: tried } } }] }],
+          factory,
+        ),
+  );
+
+/**
  * The way out of a read of the log of a daemon that keeps none: start it where its output is kept.
  * @param file The file a daemon's output is found in on every system: the store's own.
  */

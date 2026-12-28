@@ -22,7 +22,7 @@ import { argvOf, linesOf } from './assessed.ts';
 import { decisionOn } from './screens.ts';
 import { readFeed } from './feed-sync.ts';
 import { hold, unhold } from '../src/wait/wait.verb.ts';
-import { joinCountWords } from 'objects';
+import { joinCountWords, type StatusDetails } from 'objects';
 import { joinCount } from '../src/joined/joined.ts';
 import { joinsMoved } from '../src/joined/joined.verb.ts';
 import { SENT_NONE } from '../src/route/routed/index.ts';
@@ -178,11 +178,14 @@ const partOf = async (id: string, name: string) => {
 /** Send the fix the join `gather` of `id` serves of its part `name` whose command is `line`, as it is served. */
 const press = async (id: string, name: string, line: string) => stage.main(argvOf((await partOf(id, name)).blocker, line));
 
-/** What a retry of the join itself is refused with, in words. */
+/** What a retry of the join itself is refused with: its cause, and the command of each way out. */
 const joinRetried = (id: string) =>
   stage.runWith(stage.board().e, retryRun(id, 'gather', { mode: 'fresh' })).then(
     () => assert.fail('a join is tried again'),
-    (err: Error) => err.message,
+    (err: { details?: StatusDetails }) => ({
+      cause: err.details?.causes?.[0]?.reason,
+      lines: (err.details?.remedies ?? []).flatMap((one) => ('acts' in one ? one.acts.map((act) => act.line) : [])),
+    }),
   );
 
 const release = (id: string) => stage.runWith(stage.board().e, RELEASE.handler({ runId: id }));
@@ -307,11 +310,10 @@ for (const { how, said, reason, retries } of [
     s.test(
       'REFUSED: the join itself is not tried again, and the refusal names a retry only where the part takes one, by its step',
       async () => {
-        const named = [...(await joinRetried(id)).matchAll(/nemia retry (\S+) ([\w-]+)/g)].map(([, run, step]) => [run, step]);
-        assert.deepEqual(
-          named,
-          retries.map((step) => [stopped, step]),
-        );
+        assert.deepEqual(await joinRetried(id), {
+          cause: 'FieldValueNotSupported',
+          lines: retries.map((step) => `nemia retry ${stopped} ${step}`),
+        });
       },
     );
     s.test('released by its fix, it goes on once the others are done, and the step after is told how that part ended', async () => {

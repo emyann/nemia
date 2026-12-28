@@ -474,24 +474,35 @@ export const unjudgedWord =
  */
 export const saidCount = (views: ReadonlyMap<string, TaskView>, run: Run) => (stepName: string) => {
   const taskId = run.steps[stepName]?.taskId;
-  const said = saidIn(taskId ? views.get(taskId) : undefined);
-  const ahead = said.filter((s) => s.ahead).length;
-  return { heard: said.length - ahead, ahead };
+  const view = taskId ? views.get(taskId) : undefined;
+  const heard = heardIn(view).length;
+  return { heard, ahead: saidIn(view).length - heard };
 };
 
 /**
- * What was said to a task's sessions while they ran (`nemia say`), off its view: none for a task with no view, or a view with no `said`.
+ * What was said to a task (`nemia say`), to its sessions while they ran or kept before one began (`ahead`), off its view: none for a task
+ * with no view, or a view with no `said`.
  * @param view The engine's view of the task; undefined for none.
  */
 export const saidIn = (view: TaskView | undefined) => view?.state.said ?? [];
 
 /**
- * Whether a task settled and no session of it ever began: no attempt was made, or its harness refused to start each (`unstartable`). The
- * words kept for it were read by nobody. False of a task with no view.
+ * What was said to a task's sessions while they ran, which a session may never have read: what a try or a round that continues the session
+ * is given again. The words kept before it began (`ahead`) were in its brief, and are left out.
+ * @param view The engine's view of the task; undefined for none.
+ */
+export const heardIn = (view: TaskView | undefined) => saidIn(view).filter((s) => !s.ahead);
+
+/**
+ * Whether a task settled and no session of it ever began: no attempt was made, or its harness refused to start each (`unstartable`), or it
+ * ended with no spawn and no session on the record, as one stopped between its start and its spawn does. The words kept for it were read
+ * by nobody. False of a task with no view.
  * @param view The engine's view of the task; undefined for none.
  */
 export const neverBegan = (view: TaskView | undefined) =>
-  view !== undefined && view.state.settled !== null && view.state.attempts.every((a) => a.reason === 'unstartable');
+  view !== undefined &&
+  view.state.settled !== null &&
+  view.state.attempts.every((a) => a.reason === 'unstartable' || (a.spawnedAt === null && a.nativeId === null));
 
 /**
  * What a settled check said, for a person to read.

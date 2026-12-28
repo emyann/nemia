@@ -2190,7 +2190,7 @@ its own, and everything below reads the words back off the engine's view of the 
   try's brief. Filed and waiting to begin, for a slot for instance: the engine journals them on that try's task (`ahead`), and
   the runtime adds them to its brief as the session begins. Either way the session reads them once, as `## Said before you
   started`, each under who said it and when. Where a try's session never began — its harness refused to start it, or it was
-  stopped while it waited — the next try is handed its words, back to the last try that began (`unheardFor`).
+  stopped before it began — the next try is handed its words, back to the last try that began (`unheardFor`).
 - **Refused**, exit code 2 and nothing said, in the package's words first: a step the run does not have, a cancelled run,
   a step between tries, and one whose task has settled — words for it go into its next try's brief, with
   `wf retry --message`. Then the engine's own, verbatim (`say: …`): empty words, a harness with no
@@ -2206,7 +2206,8 @@ its own, and everything below reads the words back off the engine's view of the 
   queued and lost them when it was continued (issue 16, closed with that road). So a
   try or a round that continues the session — `wf retry --continue`, `retries:`, a round, the board's Continue — carries
   what was said to the last try's task as `## Said to your session`, inside `## Try <n>` or `## Round <n>`: each
-  message with its time, fenced, before `## Your answer`. A new session (`--fresh`, or a continue with nothing to
+  message with its time, fenced, before `## Your answer`. Words kept before that session began are left out: they were in
+  its brief. A new session (`--fresh`, or a continue with nothing to
   continue) is handed none, as it is handed none of the last one's conversation: say it again with `--message`.
 - **On the board**, the session page (`/runs/<run>/steps/<step>/session`) has a prompt box under the conversation. It posts to
   `POST /api/namespaces/:namespace/runs/:runId/steps/:step/say`, guarded as the retry route is, which calls this verb: a refusal shows under the

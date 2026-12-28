@@ -59,7 +59,7 @@ import { cutFor, depsGiven } from '../setup/setup.verb.ts';
 import type { Trees } from '../workspace/install.verb.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import type { Beside } from '../../contracts/beside-mounts.contract.ts';
-import { checksHandedRead, refusalWholeRead, reportedEngine, saidIn, sessionIn } from '../views/views.verb.ts';
+import { checksHandedRead, heardIn, refusalWholeRead, reportedEngine, sessionIn } from '../views/views.verb.ts';
 import { noteFiledCheck } from '../meter/tally.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { keysOf } from '../stats/index.ts';
@@ -575,7 +575,7 @@ function roundSpec(
         {
           ...roundBriefed(r, looping),
           resumed: Boolean(resumeFrom),
-          ...(resumeFrom ? { said: saidIn(record.taskId === null ? undefined : reads.views.get(record.taskId)) } : {}),
+          ...(resumeFrom ? { said: heardIn(record.taskId === null ? undefined : reads.views.get(record.taskId)) } : {}),
         },
         joinedFor(f, target),
         inputsDir(home, run),

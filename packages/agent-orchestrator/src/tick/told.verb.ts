@@ -38,6 +38,7 @@ import {
   closeoutReader,
   exitVerdicts,
   harnessBlocked,
+  heardIn,
   neverBegan,
   saidIn,
   spendReader,
@@ -542,12 +543,6 @@ export const unheardFor = Effect.fn('unheardFor')(function* (e: Engine, f: Tried
   return [...(f.run.saidBefore?.[name] ?? []), ...kept];
 });
 
-/** What was said to the session of the try behind (`saidIn`): nothing where none of it began, whose words are `unheardFor`'s. */
-const saidLast = (f: TriedReads, record: StepRecord) => {
-  const view = record.taskId === null ? undefined : f.reads.views.get(record.taskId);
-  return neverBegan(view) ? [] : saidIn(view);
-};
-
 /**
  * What a local try's brief is told of its try (`RetryBriefing`): how it came and on whose word, the session it continues and what was said
  * to it, how the try before it ended, what its check refused and what was denied it.
@@ -573,7 +568,7 @@ export const tryTold = (
   ...(r.budget !== undefined ? { budget: r.budget } : {}),
   ...(r.pastCap ? { pastCap: true as const } : {}),
   resumed: Boolean(t.resumeFrom),
-  ...(t.resumeFrom ? { said: saidLast(f, record) } : {}),
+  ...(t.resumeFrom ? { said: heardIn(record.taskId === null ? undefined : f.reads.views.get(record.taskId)) } : {}),
   ...(t.unheard?.length ? { unheard: t.unheard } : {}),
   status: t.status,
   ...(t.refusal ? { refusal: t.refusal } : {}),

@@ -98,10 +98,10 @@ const kindOf = async (factory: string, role: string) => {
  */
 export const bindRole = async (factory: string, role: string, user: string, way: BindWay, kind?: HeldRole['kind']) => {
   const standing = (await orNone(roleBindings.get(factory, role)))?.spec ?? null;
-  if (standing !== null && kind !== undefined && standing.roleRef.kind !== kind)
-    throw new Error(`The binding ${role} grants the ${standing.roleRef.kind} ${standing.roleRef.name}: give the role another name`);
-  const act = roleBindOf(way, role, kind ?? standing?.roleRef.kind ?? (await kindOf(factory, role)), user, standing);
-  if (act.kind === 'another') throw new Error(`The binding ${role} grants ${standing?.roleRef.name ?? ''}: give it another name`);
+  const granted = standing?.roleRef;
+  const act = roleBindOf(way, role, kind ?? granted?.kind ?? (await kindOf(factory, role)), user, standing);
+  if (granted && (act.kind === 'another' || granted.kind !== (kind ?? granted.kind)))
+    throw new Error(`The binding ${role} grants ${[granted.kind, granted.name].join(' ')}: give it another name`);
   if (act.kind === 'unheld') throw new Error(`Another binding gives ${user} the role: see Roles`);
   if (act.kind === 'write') await roleBindings.put(factory, role, act.spec);
 };

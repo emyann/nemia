@@ -59,6 +59,7 @@ export {
   StepUnreadable,
 } from './run-tries.ts';
 export { StepTold } from './run-told.ts';
+export { RunChanged } from './run-changed.ts';
 export { RunTimeline, StepTimeline } from './run-timeline.ts';
 export { CardLabelMissing, LabelEdit, Labelled, Labels } from './labels.ts';
 export { RunClock, RunListMeta, StepCost } from './run-frame.ts';

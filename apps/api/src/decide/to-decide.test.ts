@@ -1,7 +1,8 @@
 /**
  * `to decide` on the board: what a person has to decide about a run's result, as the api carries it on the list and on a run's detail —
  * a step at its gate with the command that approves it, or a result branch nobody merged — and the facts under the result on
- * `GET /api/runs/:runId/decision`: where each branch stands, and how much it changed.
+ * `GET /api/runs/:runId/decision`: where each branch stands, and how much it changed; and, once it is merged and nothing is left to decide,
+ * what it changed still, on the run's record read (`?include=changed`).
  *
  * The words are the package's (`toDecide`, `toDecideWords`, `branchWord`, `countsLine`), and the branches are read off a real repository.
  * Every `git` the api runs is noted, so a test can say which runs one is asked about: the list is polled every five seconds.
@@ -17,7 +18,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import type { RunDecision } from 'objects';
+import type { RunChanged, RunDecision, RunRecordRead } from 'objects';
 import { listedOf as listed, objectOf } from '../../test/run-reads.ts';
 import { app } from '../app.ts';
 import { engine, passStanding } from 'agent-orchestrator';
@@ -144,6 +145,13 @@ const decidableOf = async (id: string) => {
   const decision = await decisionOf(id);
   assert.ok('commands' in decision, JSON.stringify(decision));
   return decision;
+};
+
+/** What the run `id` changed, as its record read answers it (`GET /api/runs/:name/record?include=changed`). */
+const changedOf = async (id: string) => {
+  const res = await app.request(`/api/runs/${id}/record?include=changed`);
+  assert.equal(res.status, 200, await res.clone().text());
+  return ((await res.json()) as RunRecordRead).changed;
 };
 
 const { repo, base } = aRepo();
@@ -366,6 +374,75 @@ describe("a finished run's `to decide`, level-triggered: its branch ahead of the
       assert.equal((await listedOf(id)).toDecide, null);
     },
   );
+});
+
+describe('what a run changed, once it is merged', () => {
+  const s = story(test);
+  const own = aRepo();
+  const id = 'r-changed';
+  const branch = `wf/${id}/implement`;
+  const planted = (more: object = {}) =>
+    writeRun({
+      id,
+      repo: own.repo,
+      baseRef: own.base,
+      stepsFiles: keepSteps(root, PLAIN),
+      steps: { implement: { taskId: `${id}-implement`, branch } },
+      ...more,
+    });
+  const mainGains = (file: string) => {
+    write(path.join(own.repo, file), 'theirs\n');
+    git(own.repo, 'add', '-A');
+    git(own.repo, 'commit', '-q', '-m', `main gains ${file}`);
+    return git(own.repo, 'rev-parse', 'HEAD').trim();
+  };
+  let merged: RunChanged | undefined;
+
+  s.test(
+    'a merged run answers its files, lines and groups, with the commit it is at and the commit it is measured from, while its decision is nothing: the files main gained before and since are none of its own',
+    async () => {
+      branchOff(own.repo, branch, 'src/a.ts', 'export const a = 1;\nexport const b = 2;\n');
+      const from = mainGains('before.txt');
+      git(own.repo, 'checkout', '-q', branch);
+      git(own.repo, 'merge', '-q', '--no-edit', 'main');
+      git(own.repo, 'checkout', '-q', 'main');
+      git(own.repo, 'merge', '-q', '--no-ff', '-m', `Merge ${id}`, branch);
+      mainGains('since.txt');
+      signedOff(`${id}-implement`, own.repo);
+      planted();
+      await aPass();
+
+      assert.ok('nothing' in (await decisionOf(id)), 'nothing is left to decide');
+      merged = await changedOf(id);
+      assert.deepEqual(merged, {
+        branches: [
+          {
+            branch,
+            commit: git(own.repo, 'rev-parse', branch).trim(),
+            from,
+            files: 1,
+            added: 2,
+            removed: 0,
+            binary: 0,
+            groups: [{ name: 'src', files: 1, added: 2, removed: 0, binary: 0 }],
+          },
+        ],
+      } satisfies RunChanged);
+    },
+  );
+  s.test('with its branch deleted, the tip the run recorded answers the same, under the name of the branch', async () => {
+    planted({ tips: { [branch]: git(own.repo, 'rev-parse', branch).trim() } });
+    git(own.repo, 'branch', '-q', '-D', branch);
+    assert.deepEqual(await changedOf(id), merged);
+  });
+  s.test('a branch nothing can read is not known, never one that changed no file', async () => {
+    planted();
+    const [gone] = (await changedOf(id))?.branches ?? [];
+    assert.deepEqual([gone?.branch, gone && 'error' in gone], [branch, true], 'its branch deleted, and no tip recorded');
+    planted({ repo: path.join(root, 'no-such-repository'), workspace: root });
+    const [lost] = (await changedOf(id))?.branches ?? [];
+    assert.deepEqual([lost?.branch, lost && 'error' in lost], [branch, true], 'its repository gone');
+  });
 });
 
 test("the list runs no `git`, however often it is polled: where a branch stands, on the base or ahead of it, is read off the tick's last pass", async () => {

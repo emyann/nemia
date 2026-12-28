@@ -860,6 +860,7 @@ const PINNED: Record<string, string[]> = {
     'refusedPath',
     'runObject',
     'runTimelineOf',
+    'runChangedOf',
     'runIn',
     'runInUse',
     'runList',

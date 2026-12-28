@@ -111,8 +111,8 @@ test("GET /api/runs/:name/record?include=timeline answers where the run's time w
     "each step by its name, in the workflow's order, with its tries on the clock",
   );
   assert.equal(body.timeline.run.tasks, 1);
-  const both = await (await app().request(`/api/runs/${R}/record?include=record,lines,concluded,timeline`)).json();
-  assert.deepEqual(Object.keys(both as object), ['record', 'lines', 'concluded', 'timeline'], 'each part asked');
+  const both = await (await app().request(`/api/runs/${R}/record?include=record,lines,concluded,timeline,changed`)).json();
+  assert.deepEqual(Object.keys(both as object), ['record', 'lines', 'concluded', 'timeline', 'changed'], 'each part asked');
   const object = (await (await app().request(`/api/runs/${R}`)).json()) as RunAnswer;
   assert.equal('timeline' in object.status, false, "the run's status holds no timeline");
   assert.deepEqual(
@@ -120,6 +120,13 @@ test("GET /api/runs/:name/record?include=timeline answers where the run's time w
     [false],
     "nor does a step's",
   );
+});
+
+test('a run in a folder has no branch, so it changed none', async () => {
+  const { repo: _repo, baseRef: _baseRef, branch: _branch, isolate: _isolate, ...inFolder } = record('r-folder');
+  plantRun(root, 'r-folder', JSON.stringify({ ...inFolder, place: { kind: 'folder' } }));
+  const res = await app().request('/api/runs/r-folder/record?include=changed');
+  assert.deepEqual([res.status, await res.json()], [200, { changed: { branches: [] } }]);
 });
 
 test("GET /api/runs/:name/record answers the run's record as nemia record prints it; no such run a 404, a part it has not a 400", async () => {

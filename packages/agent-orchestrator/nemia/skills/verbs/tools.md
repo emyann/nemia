@@ -1986,19 +1986,20 @@ Its arguments:
   nemia record <runId> [--include <parts>] [--json]
     a run's record and what is kept beside it, as YAML; --include <parts>,
     comma-separated: record (the default), lines (the decide and refresh lines,
-    each step's, the card it came from) and concluded (what a run started with
-    --from <runId> would be handed of it) and timeline (where its time went: each
-    round, the run in total, each step's tries); --json: as JSON
+    each step's, the card it came from), concluded (what a run started with
+    --from <runId> would be handed of it), timeline (where its time went: each
+    round, the run in total, each step's tries) and changed (the files and lines
+    each branch of its result changed, merged or not); --json: as JSON
 ```
 
-Reads a run's record as the store keeps it, its brief cut short and its frozen steps named by their digest (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded); and where its time went, each round of its loops, the run in total, its wait for a run slot and each step's tries on the clock, worked out when asked (timeline; one whose tasks do not all read is Unjudged). The parts named by include, record where none is. Answers RunRecordRead.
+Reads a run's record as the store keeps it, its brief cut short and its frozen steps named by their digest (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded); and where its time went, each round of its loops, the run in total, its wait for a run slot and each step's tries on the clock, worked out when asked (timeline; one whose tasks do not all read is Unjudged); and what it changed, before it is merged and after: for each branch of its result the files changed, the lines added and removed, its groups, its commit and the commit it is measured from, read from its repository when asked (changed; one whose steps do not read is Unjudged). The parts named by include, record where none is. Answers RunRecordRead.
 
 Calls `GET /api/runs/:name/record`.
 
 Its arguments:
 
 - name (<runId> at a shell): The run's name, found among the runs the store lists in any namespace.
-- include (--include at a shell): The parts the read answers, comma-separated: record, lines, concluded, timeline; record where none is named.
+- include (--include at a shell): The parts the read answers, comma-separated: record, lines, concluded, timeline, changed; record where none is named.
 
 ## step
 

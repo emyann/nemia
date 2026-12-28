@@ -233,9 +233,10 @@ They write nothing: run them unasked, as often as you need. One that sets with s
   nemia record <runId> [--include <parts>] [--json]
                                a run's record and what is kept beside it, as YAML; --include <parts>,
                                comma-separated: record (the default), lines (the decide and refresh lines,
-                               each step's, the card it came from) and concluded (what a run started with
-                               --from <runId> would be handed of it) and timeline (where its time went: each
-                               round, the run in total, each step's tries); --json: as JSON
+                               each step's, the card it came from), concluded (what a run started with
+                               --from <runId> would be handed of it), timeline (where its time went: each
+                               round, the run in total, each step's tries) and changed (the files and lines
+                               each branch of its result changed, merged or not); --json: as JSON
                                each tool's words: tools.md#record
                                on the port: record
   nemia step <runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>] [--json]

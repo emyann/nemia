@@ -121,6 +121,19 @@ export function baseOf(repo: Repository, a: string, b: string) {
   return best === undefined ? undefined : repo.commits.get(best);
 }
 
+/**
+ * The commit the branch at `tip` shared with `onto` when a merge brought it in — by the first commit of `onto`'s own line that holds it —
+ * or undefined where no merge did: one not on `onto`, or one `onto` was fast-forwarded onto, whose next commit follows the tip itself.
+ */
+export function mergedFrom(repo: Repository, tip: string, onto: string) {
+  const line: Commit[] = [];
+  for (let at = repo.commits.get(onto); at !== undefined && !within(repo, at.id, tip); at = repo.commits.get(at.parents[0] ?? ''))
+    line.push(at);
+  const [before] = line.filter((commit) => within(repo, tip, commit.id)).at(-1)?.parents ?? [];
+  const from = before === undefined ? undefined : baseOf(repo, before, tip);
+  return from?.id === tip ? undefined : from;
+}
+
 /** `text` with both sides of a conflict in it, between the marks a person resolves. */
 const conflictText = (ours: string | undefined, theirs: string | undefined) =>
   `<<<<<<< ours\n${ours ?? ''}=======\n${theirs ?? ''}>>>>>>> theirs\n`;

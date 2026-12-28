@@ -1,8 +1,11 @@
 /**
  * The runs the run page's stories draw (`components/run/RunPage.stories.tsx`), each as the api's run view holds it (`RunDetail`): a
  * build that merged, a run waiting on a person at its gate, an intake that ended on its closeout, and one that failed. Built from the
- * step fixtures (`steps.ts`), their reads seeded so a story asks the network for none (`clientFor`).
+ * step fixtures (`steps.ts`), their reads seeded so a story asks the network for none (`clientFor`), but what the run changed, which
+ * a story answers (`answersChanged`).
  */
+import { http, HttpResponse } from 'msw';
+import type { RunChanged, RunRecordRead } from 'objects';
 import { stepToldQuery, stepTriesQuery } from '../../src/lib/api/run';
 import { stepStamp } from '../../src/lib/lifecyclePath';
 import type { RunDetail, StepView } from '../../src/lib/runView';
@@ -207,6 +210,13 @@ export const atJoin = (state: JoinState) => {
     },
   );
 };
+
+/**
+ * The record read of any run, answering its `changed` part.
+ * @param branches What each branch of its result changed, none where the run changed nothing.
+ */
+export const answersChanged = (branches: RunChanged['branches'] = []) =>
+  http.get('/api/runs/:name/record', () => HttpResponse.json({ changed: { branches } } satisfies RunRecordRead));
 
 /** A query client seeded with what `run`'s steps and the agents read, so the story asks the network for none. */
 export const clientFor = (run: RunDetail) =>

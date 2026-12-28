@@ -111,10 +111,16 @@ export const WRITTEN: Readonly<Record<string, readonly string[]>> = {
 
 /**
  * The files a contracts leg proves in a workspace it does not claim whole: the contract and the file typed by it, as inputs. The docs are
- * claimed so, since their folder is mostly pages, and a change to a page proves nothing again.
+ * claimed so, since their folder is mostly pages, and a change to a page proves nothing again; so are the guards, whose workspace depends
+ * on the orchestrator's: claimed whole, every change there would prove `rest` again.
  */
 export const PROVED: Readonly<Record<string, readonly string[]>> = {
-  'contracts rest': ['$TURBO_ROOT$/apps/docs/contracts/**', '$TURBO_ROOT$/apps/docs/src/repo-paths.ts'],
+  'contracts rest': [
+    '$TURBO_ROOT$/apps/docs/contracts/**',
+    '$TURBO_ROOT$/apps/docs/src/repo-paths.ts',
+    '$TURBO_ROOT$/tools/guards/contracts/**',
+    '$TURBO_ROOT$/tools/guards/stand.ts',
+  ],
 };
 
 type Pattern = { input: string; negated: boolean; matches: (file: string) => boolean };

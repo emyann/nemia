@@ -192,6 +192,7 @@ erDiagram
     object gateFiles "optional"
     object gateFilesUnread "optional"
     list filesAccepted "optional"
+    list filesAnswered "optional"
     string closeoutHash "optional"
     list declared "optional"
     object pictures "optional"

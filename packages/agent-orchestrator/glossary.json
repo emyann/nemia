@@ -1247,6 +1247,11 @@
       "type": "FileAt"
     },
     {
+      "term": "Files answer",
+      "meaning": "one answer a person gave a gate of files, whole: each file listed then, accepted or declined with its words, who answered, when, on which try, and the two commits the files were read at; kept on the gated step's record (`filesAnswered`, `packages/agent-orchestrator/src/record/record.model.ts`), and served on the try it was given on.",
+      "type": "FilesAnswer"
+    },
+    {
       "term": "Gate reach",
       "meaning": "the gates a role's rules answer: every one, or those that name one of the roles listed (`gateReachOf`, `packages/agent-orchestrator/src/role/gate-role.ts`).",
       "type": "GateReach"

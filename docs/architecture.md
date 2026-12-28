@@ -495,9 +495,10 @@ opens with a note of its commit, since a host reads no header (`commitNote`, `ap
 
 **A file a gate asks a yes for is read before and after** at `GET /api/runs/:runId/steps/:step/gate/files/:file?at=<commit>`
 (`apps/api/src/steps/gate-file.ts`), the addresses the gate's own list gives as `before` and `after`. It reads only a file the gate
-lists, and only at the two commits its list was read at (`gateFileAsked`, `contracts/gate-file-asked.contract.ts`), the base the branch
-left and the branch, neither of them the run's recorded base nor a closeout's word: so an address is of one content, and one from before
-the branch moved is a 404 rather than another picture. What the commit holds there is `GATE_FILE`'s
+lists or an answer it was given names, and only at the two commits that list was read at (`gateFileAsked`,
+`contracts/gate-file-asked.contract.ts`), the base the branch left and the branch, neither of them the run's recorded base nor a
+closeout's word: so an address is of one content, one no answer was given at is a 404 once the branch moves rather than another picture,
+and one that was answered is read after the landing too, until git drops the commit. What the commit holds there is `GATE_FILE`'s
 (`src/gate-files/gate-file.verb.ts`), by the same `baseFileVerdict`. What a commit holds never changes, so the browser keeps the answer
 for a day (`private, max-age=86400, immutable`), even once the file is accepted and leaves the list. A step's own file stays
 `no-store`, since a step that runs again writes its files again.

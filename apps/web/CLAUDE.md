@@ -432,7 +432,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   `useViewedRun`. In the viewer's sheet (`ViewedFile`) what a file opens as is `runFileOpens` (`lib/runFiles.ts`, proved by
   `contracts/run-file.contract.ts`): a picture or a pair in the files frame, any other in `FileView`, beside a tree of them all
   (`runFileRows`). A gate's changed file opens in the same sheet, its address `?view=.gate/<step>/<path>` (`lib/viewAddress.ts`, proved by
-  `contracts/view-address.contract.ts`), its files the gate's own list (`owedFiles`). Where a file opens, over the page or in a new tab, is
+  `contracts/view-address.contract.ts`), its files the gate's own list and those it was answered on (`gateFilesOf`, `lib/gateAnswered.ts`). Where a file opens, over the page or in a new tab, is
   `useViewer` (`lib/useViewer.ts`), and the button is `OpenWide` (`components/view/OpenWide.tsx`), for a step's files and a gate's alike.
 - An agent's file is read by `AgentFile` (`components/agent/AgentFile.tsx`), on its own page and in a factory; a skill the board does not
   write is read in `FileView` on its page, from the `source` the api serves.
@@ -604,6 +604,9 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   left, which file comes next, what the press waits on and sends, and whether the viewer may answer are `lib/gateOwed.ts`, proved by
   `contracts/gate-owed.contract.ts`. The answers are drafts in the page (`lib/useFileAnswers.ts`), each held to the content it was given
   for, and only the gate's press sends them, whole: a decline whose words are still being written leaves its file unanswered; a viewer who may not answer is drawn the files with no answer, press or words. Open wide takes the file shown to the viewer's sheet, which moves the page's search alone, so the drafts stay; no answer is given there.
+- The files an answered gate asked for are drawn by `components/gate/GateFilesAnswered.tsx`, on the step's page alone, in the same frame,
+  each with its last answer, who gave it and when, and nothing to press: they are the try's `filesAnswered`, folded by `lib/gateAnswered.ts`
+  (`lastOfEach`, proved by `contracts/gate-answered.contract.ts`). A gate that asks draws `GateOwed`; an earlier try, its own answers.
 - A plate of the files strip reads `thumb`, the small picture the api makes of a file (`?as=thumbnail`, `lib/thumbnail.ts`), and only once
   it has stayed near view. `FilesFrame` reads the picture shown once it has stayed too, then holds that of the file to come hidden
   (`data-ahead`; the gate says which by `onward`): a test that finds a pair or

@@ -21,6 +21,8 @@ const agent = {
     skills: 'git',
     mcp: null,
     output: { file: 'architect.schema.json', text: '{}' },
+    view: { file: 'architect.view.json', text: '{"root":"all"}' },
+    gateView: { file: 'architect.gate-view.json', text: '{"root":"short"}' },
     instructions: 'Design.',
   },
   status: {

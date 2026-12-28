@@ -11,14 +11,34 @@ import { SchemaAST, type Schema } from 'effect';
 import { Api, KINDS, LISTED_WITHOUT, filesHeld, filesLeftOut, type Kind } from 'objects';
 
 const whole = {
-  spec: { role: 'Architect', output: { file: 'a.schema.json', text: '{}' }, instructions: 'Design.' },
+  spec: {
+    role: 'Architect',
+    output: { file: 'a.schema.json', text: '{}' },
+    view: { file: 'a.view.json', text: '{}' },
+    gateView: { file: 'a.gate-view.json', text: '{}' },
+    instructions: 'Design.',
+  },
   status: { source: '---\n---\nDesign.\n' },
 };
 
 test('an agent a read of one served lacks nothing; one a list served lacks each of its files', () => {
   assert.deepEqual(filesLeftOut(LISTED_WITHOUT.Agent, whole), []);
-  const listed = { spec: { role: 'Architect', output: { file: 'a.schema.json' } }, status: {} };
-  assert.deepEqual(filesLeftOut(LISTED_WITHOUT.Agent, listed), ['spec.instructions', 'spec.output.text', 'status.source']);
+  const listed = {
+    spec: {
+      role: 'Architect',
+      output: { file: 'a.schema.json' },
+      view: { file: 'a.view.json' },
+      gateView: { file: 'a.gate-view.json' },
+    },
+    status: {},
+  };
+  assert.deepEqual(filesLeftOut(LISTED_WITHOUT.Agent, listed), [
+    'spec.instructions',
+    'spec.output.text',
+    'spec.view.text',
+    'spec.gateView.text',
+    'status.source',
+  ]);
 });
 
 test('a parent that is null or absent names nothing beneath it', () => {

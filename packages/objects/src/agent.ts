@@ -1,10 +1,9 @@
 /**
  * The Agent: an agent definition a factory resolves, served as an object in the factory's namespace. Its `spec` is what its file says:
- * its role, its description, its harness keys, the skills and MCP servers it names, what a step may override of it, its `output:` schema
- * and its instructions. Its
- * `status` is what Nemia reads of it: where it was found, the steps that name it and those it fills in the factory, the factories it
- * fills a step in, each skill it gives as a start finds it, where it was copied from, why it cannot be tried, its card's entries, why it
- * does not read, and its revision.
+ * its role, its description, its harness keys, the skills and MCP servers it names, what a step may override of it, the files beside
+ * it its `output:`, `view:` and `gateView:` name, and its instructions. Its `status` is what Nemia reads of it: where it was found, the
+ * steps that name it and those it fills in the factory, the factories it fills a step in, each skill it gives as a start finds it, where it
+ * was copied from, why it cannot be tried, its card's entries, why it does not read, and its revision.
  *
  * Beside it, the bodies a write is sent (`AgentWrite`, `AgentTry`) and what a try and a card answer. Plain Schemas of JSON.
  */
@@ -21,10 +20,38 @@ const AgentPlace = Schema.Literals(['repo', 'user', 'builtin']);
 /** Where a step an agent fills is read from: either place an agent is, or the tree of a factory made from a template (`factory`). */
 const FillPlace = Schema.Literals(['factory', 'repo', 'user', 'builtin']);
 
+/** What each key of an agent that names a file beside it names, as its field's description calls it. */
+const BESIDE = { output: 'schema', view: 'closeout view', gateView: 'gate view' } as const;
+
+/** The name of the file the agent's line `key` names. */
+const besideFile = (key: keyof typeof BESIDE) =>
+  Schema.String.annotate({ description: `The file of the ${BESIDE[key]} its \`${key}:\` line names.` });
+
+/** The file the agent's line `key` names beside it, with its text. */
+const beside = (key: keyof typeof BESIDE) =>
+  Schema.optionalKey(
+    Schema.NullOr(
+      Schema.Struct({
+        file: besideFile(key),
+        text: Schema.String.annotate({ description: `The text of that ${BESIDE[key]}.` }),
+      }),
+    ).annotate({
+      description: `The ${BESIDE[key]} its \`${key}:\` line names, with its file and text; null where it names none. A write that leaves it out, or sends null, keeps the file the line still names.`,
+    }),
+  );
+
+/** The file the agent's line `key` names beside it, as a list serves it: without its text. */
+const besideListed = (key: keyof typeof BESIDE) =>
+  Schema.optionalKey(
+    Schema.NullOr(Schema.Struct({ file: besideFile(key) })).annotate({
+      description: `The file of the ${BESIDE[key]} its \`${key}:\` line names, its text read with the agent; null where it names none.`,
+    }),
+  );
+
 /**
  * An agent as its file says it: `role:`, `description:`, its harness keys (`keys`, each line as written), `skills:`, `mcp:` and
- * `overridable:` as their lines write them, `harnessPrompt:`, the schema its `output:` names (its file and text) and its instructions
- * (`instructions`, the body).
+ * `overridable:` as their lines write them, `harnessPrompt:`, the schema its `output:` names and the views its `view:` and
+ * `gateView:` name (each its file and text) and its instructions (`instructions`, the body).
  */
 export const AgentSpec = Schema.Struct({
   role: Schema.optionalKey(Text.annotate({ description: "The agent's `role:` line; null where it has none." })),
@@ -47,18 +74,13 @@ export const AgentSpec = Schema.Struct({
         "The agent's `overridable:` line as written, what a step may override of it beyond the harness's properties: `output, fence`. null where it has none, which offers a step everything; a write that leaves it out keeps the line the file has, and null takes it out.",
     }),
   ),
-  output: Schema.optionalKey(
-    Schema.NullOr(
-      Schema.Struct({
-        file: Schema.String.annotate({ description: 'The file of the schema its `output:` line names.' }),
-        text: Schema.String.annotate({ description: 'The text of that schema.' }),
-      }),
-    ).annotate({ description: 'The schema its `output:` line names, with its file and text; null where it names none.' }),
-  ),
+  output: beside('output'),
+  view: beside('view'),
+  gateView: beside('gateView'),
   instructions: Schema.optionalKey(Schema.String.annotate({ description: "The agent's instructions, the body of its file." })),
 }).annotate({
   description:
-    'The agent as its file says it: its role, description, harness keys, skills, MCP servers, what a step may override, output schema and instructions.',
+    'The agent as its file says it: its role, description, harness keys, skills, MCP servers, what a step may override, output schema, closeout and gate views, and instructions.',
 });
 export type AgentSpec = typeof AgentSpec.Type;
 
@@ -138,7 +160,7 @@ export const AgentStatus = Schema.Struct({
   ),
   removed: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({
-      description: "The files a removal took, on that answer alone: the agent's file and a schema no other agent names.",
+      description: "The files a removal took, on that answer alone: the agent's file, and its schema and views no other agent names.",
     }),
   ),
   savesApproved: Schema.optionalKey(
@@ -165,20 +187,17 @@ export const Agent = Schema.Struct({
 });
 export type Agent = typeof Agent.Type;
 
-/** An agent as a list serves it: its object without its files' content — its instructions, its output schema's text, its file's text. */
+/** An agent as a list serves it: its object without its files' content — its instructions, its file's text, its schema's and its views'. */
 export const AgentListed = Schema.Struct({
   ...Agent.fields,
   spec: AgentSpec.mapFields((fields) => ({
     ...Struct.omit(fields, ['instructions']),
-    output: Schema.optionalKey(
-      Schema.NullOr(
-        Schema.Struct({ file: Schema.String.annotate({ description: 'The file of the schema its `output:` line names.' }) }),
-      ).annotate({
-        description: 'The file of the schema its `output:` line names, its text read with the agent; null where it names none.',
-      }),
-    ),
+    output: besideListed('output'),
+    view: besideListed('view'),
+    gateView: besideListed('gateView'),
   })).annotate({
-    description: "The agent as its file says it, without its instructions or its output schema's text, which a read of the agent answers.",
+    description:
+      'The agent as its file says it, without its instructions or the text of its schema and views, which a read of the agent answers.',
   }),
   status: AgentStatus.mapFields(Struct.omit(['source'])).annotate({
     description: "What Nemia reads of the agent, without its file's text, which a read of the agent answers.",
@@ -268,13 +287,13 @@ export const AgentSources = Schema.Struct({
 export type AgentSources = typeof AgentSources.Type;
 
 /**
- * An agent file copied into your library (`POST /api/agents/<name>/copy`, `nemia copy agents/<name>`): the file, and each skill or
- * schema of the copy whose library's version stays (`keep`); the name it takes there is the path's.
+ * An agent file copied into your library (`POST /api/agents/<name>/copy`, `nemia copy agents/<name>`): the file, and each skill,
+ * schema or view of the copy whose library's version stays (`keep`); the name it takes there is the path's.
  */
 export const AgentCopy = Schema.Struct({
   file: Schema.String.annotate({ description: 'The agent file to copy into your library, by its path as the sources list it.' }),
   keep: Schema.optionalKey(
-    Schema.Array(Schema.String).annotate({ description: "Each skill or schema of the copy whose library's version stays, by name." }),
+    Schema.Array(Schema.String).annotate({ description: "Each skill, schema or view of the copy whose library's version stays, by name." }),
   ),
 }).annotate({ identifier: 'AgentCopy' });
 export type AgentCopy = typeof AgentCopy.Type;

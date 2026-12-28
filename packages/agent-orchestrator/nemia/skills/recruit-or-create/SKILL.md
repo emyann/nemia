@@ -46,12 +46,12 @@ step, and what it lacks. Recommend one and say why. With none that fits, say so,
 
 The person chose one. Bring the copy and the hire in one message, the two commands with what each does, and say that each prompts:
 
-1. `nemia copy agents/<name> --file <file>`: the agent, its schema and its skills copied into your library. With `--as <name>` it takes another name
+1. `nemia copy agents/<name> --file <file>`: the agent, its schema, its views and its skills copied into your library. With `--as <name>` it takes another name
    there.
 2. `nemia apply -f hire.yaml -n <factory>/<step>`: that agent hired into the step.
 
 An agent already in your library, as it is in its source, goes straight to the hire. A part your library holds otherwise stops the copy,
-naming it: say the part, and let the person choose `--as <name>` for the agent or `--keep <part>` for a skill or the schema. A key the
+naming it: say the part, and let the person choose `--as <name>` for the agent or `--keep <part>` for a skill, the schema or a view. A key the
 store refuses in the file is said with the copy's own words and its fix.
 
 A recruit is copied into the person's library, never into a repository.
@@ -60,9 +60,10 @@ A recruit is copied into the person's library, never into a repository.
 
 None fits, or the person wants their own. Write it with them, one question at a time: what it does, what it is given, what it closes with.
 
-1. Draft it in your own folder, `drafts/<factory>/agents/<name>.md`, with the result schema its `output:` names beside it, and show it.
+1. Draft it in your own folder, `drafts/<factory>/agents/<name>.md`, with the result schema its `output:` names beside it, and the views its
+   `view:` and `gateView:` name where it has them, and show it.
 2. `nemia apply -f agent.yaml drafts/<factory>/agents/<name>.md`: it prompts.
 3. `nemia agents run yours <name> --brief "<words>"`, on a brief small enough to read in a minute, and bring what it did.
 4. Hire it: `nemia apply -f hire.yaml -n <factory>/<step>`.
 
-A schema no verb writes is placed by the person: the `create-a-factory` skill says how to keep it pending until it is there.
+The apply writes the schema and the views with the agent, from `spec.output`, `spec.view` and `spec.gateView`: each its file's name and text.

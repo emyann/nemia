@@ -12,9 +12,9 @@ import { Effect, Schema } from 'effect';
 import {
   AGENTS_WRITE,
   agentSkillsFound,
+  type AgentBeside,
   type AgentFill,
   type AgentReading,
-  type AgentSchema,
   untriedOf,
   type Untried,
 } from 'agent-orchestrator';
@@ -54,10 +54,13 @@ export const listingOf = Effect.fnUntraced(function* (
     read.error === null && read.skills
       ? givenSkills(read.skills.split(', '), yield* agentSkillsFound(read.dir, repo, home), repo, home, tree)
       : [];
-  return { ...read, given, untried: untriedOf({ ...read, schemaFile: read.schema?.file ?? null }, home) } satisfies AgentListing;
+  return { ...read, given, untried: untriedOf({ ...read, schemaFile: read.beside.output?.file ?? null }, home) } satisfies AgentListing;
 });
 
 const AgentName = Schema.String.check(Schema.makeFilter((name: string) => agentNameRefusal(name) === undefined));
+
+/** A file beside the agent, as a write sends it. */
+const Beside = Schema.optionalKey(Schema.NullOr(Schema.Struct({ file: Schema.String, text: Schema.String })));
 
 /** The keys of a draft after its name, in the order they are refused: a key's value is the package's to judge, in its words. */
 const DRAFT_FIELDS = {
@@ -73,10 +76,10 @@ const DRAFT_FIELDS = {
   overridable: Schema.optionalKey(Schema.NullOr(Schema.String)),
   keys: Schema.optionalKey(Schema.Record(Schema.String, Schema.NullOr(Schema.String))),
   body: Schema.optionalKey(Schema.String),
-  schema: Schema.optionalKey(Schema.NullOr(Schema.Struct({ file: Schema.String, text: Schema.String }))),
+  beside: Schema.optionalKey(Schema.Struct({ output: Beside, view: Beside, gateView: Beside })),
 };
 const POST_BODY = Schema.Struct({ name: AgentName, ...DRAFT_FIELDS });
-/** A draft's fields as a write sends them: the agent's lines, its keys, its instructions and its schema. */
+/** A draft's fields as a write sends them: the agent's lines, its keys, its instructions and the files beside it. */
 export type AgentDraftBody = Omit<typeof POST_BODY.Type, 'name'>;
 
 /**
@@ -99,31 +102,25 @@ export function agentDraftOf(body: AgentDraftBody, name: string) {
       keys: Object.fromEntries(Object.entries(body.keys ?? {}).map(([key, value]) => [key, line(value)])),
       body: body.body ?? '',
     },
-    schema: body.schema ?? null,
+    beside: body.beside ?? {},
   };
 }
 
 /**
- * An agent of yours written through the general `nemia apply` (`AGENTS_WRITE`): its draft and schema, at the `version` it was read at,
- * none for a new one, and the `name` it is renamed from. Throws what the package refuses, which the one map answers by its kind, and any
- * other error. With `dryRun` every check is made and nothing is written, and the answer is what the write would leave.
+ * An agent of yours written through the general `nemia apply` (`AGENTS_WRITE`): its draft and the files beside it, at the `version` it was
+ * read at, none for a new one, and the `name` it is renamed from. Throws what the package refuses, which the one map answers by its kind,
+ * and any other error. With `dryRun` every check is made and nothing is written, and the answer is what the write would leave.
  * @param s The request's services, its caller and the place it is answered in.
  */
 export async function saved(
   s: Served,
-  {
-    draft,
-    schema,
-    version,
-    name,
-    dryRun,
-  }: { draft: AgentDraft; schema: AgentSchema | null; version?: string; name?: string; dryRun?: boolean },
+  { draft, beside, version, name, dryRun }: { draft: AgentDraft; beside: AgentBeside; version?: string; name?: string; dryRun?: boolean },
 ) {
   const input = {
     from: 'user',
     repo: s.repo,
     draft,
-    schema,
+    beside,
     ...(version !== undefined && { version }),
     ...(name !== undefined && { name }),
     ...(dryRun === true && { dryRun }),

@@ -74,11 +74,11 @@ const viewsMerged = ({ agent, step }: { agent: Views; step: Views }) => ({
 });
 
 /**
- * `output` with the views its step's author wrote, each checked against the fields the output declares (`viewChecked`); `output` as it
- * is where there is none. Refuses a view on a step that declares no output: it places fields, and there are none.
- * @param step The step's name, which a refusal starts with.
- * @param output The step's output, undefined where it declares none.
- * @param views The views the step's author wrote, each undefined where none.
+ * `output` with the views its author wrote, each checked against the fields the output declares (`viewChecked`); `output` as it is where
+ * there is none. Refuses a view of no declared output: it places fields, and there are none.
+ * @param step The step's name, or an agent's file, which a refusal starts with.
+ * @param output The output of the step, or of the agent alone, undefined where it declares none.
+ * @param views The views its author wrote, each undefined where none.
  */
 export function withViews(step: string, output: StepOutput | undefined, views: Views) {
   let held = output;
@@ -92,7 +92,7 @@ export function withViews(step: string, output: StepOutput | undefined, views: V
       refuse({
         reason: 'FieldValueInvalid',
         field: key,
-        message: `${step}: \`${key}: ${view.file}\` places the fields of an \`output:\`, and this step declares none. Give it an \`output:\` schema, or delete the line.`,
+        message: `${step}: \`${key}: ${view.file}\` places the fields of an \`output:\`, and none is declared here. Give it an \`output:\` schema, or delete the line.`,
       });
     viewChecked(step, view, held, use);
     held = { ...held, [key]: view };

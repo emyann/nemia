@@ -10,6 +10,7 @@ import { AGENTS_FOLDER, splitFrontmatter } from '../step/step.ts';
 import { codexSandboxNamed, FORMER_KEYS, frontmatterKey, harnessPromptNamed } from '../former/former.ts';
 import type { AgentSkill } from '../skills/index.ts';
 import { AGENT_KEYS, AGENT_OWN_KEYS, isCardFile, type AgentCardShape, type RoleKey } from '../agents/agents.ts';
+import type { AgentSidecar, BesideKey } from '../agents/beside/beside.ts';
 import type { Factory } from '../factory/factory.ts';
 
 /** The places an agent is read from: the repository's `workflows/agents`, then your store's, then Nemia's builtin workflows'. */
@@ -53,7 +54,7 @@ export function inFactory<L extends { file: string }>(
 }
 
 /**
- * One agent as it is read: its file's keys as written, its instructions, the result schema its `output:` names as that file holds it, the
+ * One agent as it is read: its file's keys as written, its instructions, the files its keys name beside it as each holds, the
  * skills its `skills:` gives its sessions and its `harnessPrompt:`, each as written, what its card says it can do, the file's text, its
  * version (its revision, the `resourceVersion` a write carries), the nodes that name it, and the file of a person's custom instructions
  * for it. `error` is the parser's refusal of a file that does not read, whose keys are then its lines as written, so a form can show
@@ -69,7 +70,8 @@ export type AgentReading = {
   description: string | null;
   keys: Partial<Record<RoleKey, string>>;
   body: string;
-  schema: { file: string; text: string } | null;
+  /** The files beside it, each under the key that names it: null where the key names none, or one that is not there. */
+  beside: Readonly<Record<BesideKey, AgentSidecar | null>>;
   /**
    * What its card says it can do, generated (`cardSkills`): an A2A skill for each skill its `skills:` gives, read off the skill's SKILL.md,
    * or one made from its description when it gives none. Nobody writes it. Null when there is none — a file that does not read (`error`
@@ -157,7 +159,7 @@ export const emptyReading = (from: AgentPlace, dir: string, file: string, name: 
   description: null,
   keys: {},
   body: '',
-  schema: null,
+  beside: { output: null, view: null, gateView: null },
   card: null,
   cardError: null,
   skills: null,
@@ -188,19 +190,30 @@ function keysWritten(file: string, source: string) {
 }
 
 /**
+ * The file each key of an agent names beside it, read.
+ * @param keys The agent's keys, as parsed or as written.
+ * @param sidecarOf Reads the file a key names beside the agent, by its name, undefined where it names none.
+ */
+export const besideRead = (keys: AgentReading['keys'], sidecarOf: (named: string | undefined) => AgentSidecar | null) => ({
+  output: sidecarOf(keys.output),
+  view: sidecarOf(keys.view),
+  gateView: sidecarOf(keys.gateView),
+});
+
+/**
  * The reading of a file that does not read as an agent (`agent`, the package's refusal, or nothing where the load found none): `base` with
  * the lines `source` writes (`keysWritten`), its harness prompt in the word it is now (`harnessPromptNamed`), its instructions as written,
- * and the schema its `output:` names (`sidecarOf`) — so a form shows what to fix, and the refusal says why.
+ * and the files its keys name beside it (`sidecarOf`) — so a form shows what to fix, and the refusal says why.
  * @param base The reading of the file with nothing read into it.
  * @param source The file's text.
  * @param agent The package's refusal of the file, or undefined where the load found none.
- * @param sidecarOf The schema an `output:` names, by its name, undefined where it names none.
+ * @param sidecarOf Reads the file a key names beside the agent, by its name, undefined where it names none.
  */
 export function unreadReading(
   base: AgentReading,
   source: string,
   agent: Error | undefined,
-  sidecarOf: (named: string | undefined) => AgentReading['schema'],
+  sidecarOf: (named: string | undefined) => AgentSidecar | null,
 ) {
   const keys = keysWritten(base.file, source);
   let body = '';
@@ -215,7 +228,7 @@ export function unreadReading(
     description: frontmatterKey(source, 'description') ?? null,
     keys,
     body,
-    schema: sidecarOf(keys.output),
+    beside: besideRead(keys, sidecarOf),
     skills: skillsLineOf(source),
     harnessPrompt: harnessPromptOf(source),
     mcp: frontmatterKey(source, 'mcp') ?? null,

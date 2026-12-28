@@ -73,6 +73,22 @@ describe('an agent of the library written under ?dryRun=All', () => {
       await sameRefusal('PUT', '/api/agents/held', { metadata: { resourceVersion: '0' }, spec }, 409);
     },
   );
+  s.test('a view that places a field the schema sent lacks is refused on its own key, the same both ways', async () => {
+    const output = {
+      file: 'viewed.schema.json',
+      text: '{"type":"object","properties":{"notes":{"type":"string"}},"required":["notes"],"additionalProperties":false}',
+    };
+    for (const key of ['view', 'gateView'] as const) {
+      const text = '{"root":"all","elements":{"all":{"type":"Stack","props":{},"children":["field:added"]}}}';
+      const body = {
+        metadata: {},
+        spec: { ...spec, keys: { output: output.file, [key]: 'viewed.view.json' }, output, [key]: { file: 'viewed.view.json', text } },
+      };
+      const asked = await answered('PUT', dry('/api/agents/viewed'), body);
+      assert.equal(refusalOf(asked).causes?.[0]?.field, key);
+      await sameRefusal('PUT', '/api/agents/viewed', body, 422);
+    }
+  });
   s.test('a good write to a new name answers the agent it would make, and the real write answers the same spec', async () => {
     const before = snapshot();
     const asked = await answered('PUT', dry('/api/agents/fresh'), { metadata: {}, spec });

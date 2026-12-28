@@ -4,14 +4,14 @@
  * its page, WORKFLOW.md, as the api's write does: the spec read (`currentOf`, the api's GET) proposed back writes it byte for byte, each
  * of its `description`, `needs` and `body` given is written as given and each left out is kept; the spec it will hold once written
  * (`mergedSpec`) shows each so, beside what is there now; and an undo, which proposes the spec read before, writes the page back byte
- * for byte.
+ * for byte. An Agent proposal applied writes the view its spec carries.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
-import type { ProposedObject } from 'objects';
+import type { AgentSpec, ProposedObject } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { TEAM } from '../../test/team.ts';
 import { objectWritten } from './write.verb.ts';
@@ -225,4 +225,18 @@ test('a step sent as its whole file is written byte for byte, and read as sent (
   assert.deepEqual((before as { nodes: unknown[] }).nodes[0], { name, file: was }, 'the step as it stood, as its file');
   await ran(objectWritten({ home }, FACTORY, object));
   assert.equal(fs.readFileSync(file, 'utf8'), sent);
+});
+
+test("an Agent proposed with a view writes it beside the agent in the factory's tree, and is read back with it", async () => {
+  const { home, page } = plantedNeeds('wf-apply-agent-view-');
+  const agents = path.join(path.dirname(path.dirname(page)), 'agents');
+  const read = () => ran(Effect.provideService(currentOf({ home }, FACTORY, 'Agent', 'reviewer'), StoreRoot, home));
+  const now = await read();
+  const spec = now.spec as AgentSpec;
+  const view = { file: 'reviewer.view.json', text: '{"root":"all","elements":{"all":{"type":"Stack","props":{},"children":[]}}}' };
+  const proposed = { ...spec, keys: { ...spec.keys, view: view.file }, view };
+  const metadata = { name: 'reviewer', resourceVersion: now.version ?? '' };
+  await ran(objectWritten({ home }, FACTORY, { kind: 'Agent', metadata, verb: 'update', spec: proposed }));
+  assert.equal(fs.readFileSync(path.join(agents, view.file), 'utf8'), view.text);
+  assert.deepEqual((await read()).spec, proposed);
 });

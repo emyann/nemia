@@ -488,7 +488,7 @@ describe("what a templated factory's verbs read and write: its tree's wiring, in
       const at = { from, ...(factory !== undefined && { factory }) };
       return [
         WORKFLOWS_WRITE.handler({ ...at, name: 'lean', draft, page: '---\ndescription: A test workflow.\n---\n' }),
-        AGENTS_WRITE.handler({ ...at, draft: agent, schema: null }),
+        AGENTS_WRITE.handler({ ...at, draft: agent }),
         SKILLS_WRITE.handler({ ...at, change: skill }),
       ] as Parameters<typeof runWith<unknown, unknown>>[1][];
     };

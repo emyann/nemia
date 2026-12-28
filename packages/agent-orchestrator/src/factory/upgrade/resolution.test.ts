@@ -104,13 +104,6 @@ describe("an upgrade's resolution, row by row: an address's segments, and a take
       'workflows/other/check.ts:1-1',
     ]);
   });
-  test("an agent's view is no Agent's to resolve: its conflict is the person's choice, and taking the agent leaves it as the render has it", () => {
-    const at = 'workflows/agents/dev.view.json';
-    const view = tree({ [at]: '{"theirs":1}\n' });
-    const conflicts = [{ at }] as unknown as Parameters<typeof conflictOwners>[0];
-    assert.equal(conflictOwners(conflicts, 'acme', view).size, 0);
-    assert.deepEqual(texts(takenFromTree(view, tree({ [at]: '{"mine":1}\n' }), ['Agent/dev'], 'acme')), { [at]: '{"theirs":1}\n' });
-  });
   test('an owner is keyed <Kind>/<name>, and a bare key, as a store before other kinds wrote it, is a Workflow', () => {
     assert.deepEqual(ownerOfKey(ownerKey({ kind: 'Hire', name: 'flow.review' })), { kind: 'Hire', name: 'flow.review' });
     assert.deepEqual(ownerOfKey('flow'), { kind: 'Workflow', name: 'flow' });
@@ -139,6 +132,7 @@ describe("an upgrade's resolution, row by row: an address's segments, and a take
       ...tree({
         'workflows/agents/dev.md': 'dev mine\n',
         'workflows/agents/dev.schema.json': '{"mine":1}\n',
+        'workflows/agents/dev.view.json': '{"mine":2}\n',
         'workflows/agents/ops.md': 'ops mine\n',
         'workflows/skills/tidy/SKILL.md': 'tidy mine\n',
         'workflows/skills/tidy/notes/deep.md': 'deep mine\n',
@@ -153,6 +147,7 @@ describe("an upgrade's resolution, row by row: an address's segments, and a take
       ...tree({
         'workflows/agents/dev.md': 'dev theirs\n',
         'workflows/agents/dev.schema.json': '{"theirs":1}\n',
+        'workflows/agents/dev.view.json': '{"theirs":2}\n',
         'workflows/agents/ops.md': 'ops theirs\n',
         'workflows/skills/tidy/SKILL.md': 'tidy theirs\n',
         'workflows/skills/tidy/notes/deep.md': 'deep theirs\n',
@@ -169,10 +164,11 @@ describe("an upgrade's resolution, row by row: an address's segments, and a take
     ],
   };
   const taken = (...owners: string[]) => texts(takenFromTree(kinds.theirs, kinds.ours, owners, 'acme'));
-  test("a taken Agent's file and result schema are the tree's; another agent's are the render's", () => {
+  test("a taken Agent's file, result schema and view are the tree's; another agent's are the render's", () => {
     const got = taken('Agent/dev');
     assert.equal(got['workflows/agents/dev.md'], 'dev mine\n');
     assert.equal(got['workflows/agents/dev.schema.json'], '{"mine":1}\n');
+    assert.equal(got['workflows/agents/dev.view.json'], '{"mine":2}\n');
     assert.equal(got['workflows/agents/ops.md'], 'ops theirs\n');
   });
   test("a taken Skill's text files at any depth are the tree's, one only the render has dropped; its picture the render's", () => {

@@ -72,7 +72,7 @@ test('REFUSED: a write at a revision the definition has moved from is refused Co
   const before = fs.readFileSync(agentFile, 'utf8');
   assert.notEqual(await revisionOf(), read, 'a hand edit moved the revision with no write');
   await assert.rejects(
-    runWith(e(), AGENTS_WRITE.handler({ from: 'user', name: 'coder', draft, schema: null, version: read })),
+    runWith(e(), AGENTS_WRITE.handler({ from: 'user', name: 'coder', draft, version: read })),
     (err: Error) => (err as { _tag?: string })._tag === 'Conflict',
   );
   assert.equal(fs.readFileSync(agentFile, 'utf8'), before);
@@ -81,7 +81,7 @@ test('REFUSED: a write at a revision the definition has moved from is refused Co
 test('a definition no sweep has numbered is written at the revision it was read at, and stands at a real revision after', async () => {
   const read = await revisionOf();
   const before = await head();
-  await runWith(e(), AGENTS_WRITE.handler({ from: 'user', name: 'coder', draft, schema: null, version: read }));
+  await runWith(e(), AGENTS_WRITE.handler({ from: 'user', name: 'coder', draft, version: read }));
   assert.match(fs.readFileSync(agentFile, 'utf8'), /Write it well\./);
   assert.ok((await head()) > before, 'the writer swept, so the index moved');
   assert.ok(Number(await revisionOf()) <= (await head()), 'the definition stands at a revision the keyspace holds');

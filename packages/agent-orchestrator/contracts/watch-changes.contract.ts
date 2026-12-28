@@ -9,8 +9,8 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { WatchEventType } from 'objects';
 
-/** What a watch says of one object, as `objects` names them (`WATCH_EVENT_TYPES` but `BOOKMARK`). */
-export type WatchChangeType = Exclude<WatchEventType, 'BOOKMARK'>;
+/** What a watch says of one object, as `objects` names them (`WATCH_EVENT_TYPES` but `BOOKMARK` and `ERROR`, which are of no object). */
+export type WatchChangeType = Exclude<WatchEventType, 'BOOKMARK' | 'ERROR'>;
 
 /**
  * An object of a list, by its key, unique in the list, and its version: the object as its list's route compares it, its JSON as served.

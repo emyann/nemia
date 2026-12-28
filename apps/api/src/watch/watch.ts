@@ -22,14 +22,14 @@
  * every `Beats.watch` (`WATCH_RESYNC`), what changed between two reads being the package's `watchChanges`. A BOOKMARK is sent every
  * `BOOKMARK_EVERY`.
  *
- * Level-triggered: a watch keeps nothing between connections but where one ended at an object too long to answer (`stillTooLong`). Where a
- * revision is compacted away under a watch or a read again is no 2xx, the stream ends, and the reader opens it again. A watch of the Event
- * lists asked a `resourceVersion` (`watchStartOf`) is sent no state and follows the feed from that cursor. The feed's reader is held in
- * the stream's scope, which the request's abort interrupts, and let go with it.
+ * Level-triggered: a watch keeps nothing between connections but where one ended at an object too long to answer (`stillTooLong`). Where
+ * a revision is compacted away under a watch, a read again is no 2xx, or anything else fails, the stream sends one ERROR carrying the
+ * refusal's Status and ends (`watchStreamed`, streamed.ts), and the reader opens it again. A watch of the Event lists asked a
+ * `resourceVersion` (`watchStartOf`) is sent no state and follows the feed from that cursor. The feed's reader is held in the stream's
+ * scope, which the request's abort interrupts, and let go with it.
  */
 import { type Context as RequestContext } from 'hono';
-import { streamSSE, type SSEStreamingApi } from 'hono/streaming';
-import { Context, Data, type Duration, Effect, Stream } from 'effect';
+import { Context, type Duration, Effect, Stream } from 'effect';
 import {
   BOOKMARK_EVERY,
   cardHeld,
@@ -48,12 +48,13 @@ import {
   type WatchedKind,
 } from 'agent-orchestrator';
 import { API_VERSION, BadRequest, Gone, LIST_PAGE, NotAcceptable, type Table, TABLE_ACCEPT, type WatchedObject } from 'objects';
-import { answeredWith, declaredAs, type Refusal } from '../objects/refused.ts';
+import { answeredWith, declaredAs, type Refusal, statusOfRefused } from '../objects/refused.ts';
 import { acceptsTable } from '../objects/table.ts';
 import { type ApiEnv, Beats, ReadMemo } from '../layer.ts';
 import { bookmarkOf, feedBookmarkOf, type Framer, framer } from './frames.ts';
 import { pageAsked, pagesOf, type RowSeen, rowsSeen, type Seen, seenOf } from './pages.ts';
 import { type SentKeys, sentKeys } from './sent.ts';
+import { exitTaken, statusAnswered, watchStreamed, WatchRefused, type Write } from './streamed.ts';
 import type { WatchStartOf } from '../../contracts/watch-start.contract.ts';
 
 /** The least time between two reads again of a watched list, however many feed lines arrive. */
@@ -166,9 +167,6 @@ async function readAll(list: Listed, c: RequestContext<ApiEnv>, url: URL, page: 
 
 /** The id of the feed's last row, read on the app's runtime. */
 const feedEnd = (c: RequestContext<ApiEnv>) => c.var.runtime.runPromise(Effect.flatMap(FeedDoor, (door) => door.lines.end()));
-
-/** A read again that the list refused, which ends the stream. */
-class ListRefused extends Data.TaggedError('ListRefused')<{ readonly status: number }> {}
 
 /** The frames of what changed from `sent` to `now`: ADDED and MODIFIED with the new object, DELETED with the last read's that held it. */
 const changedFrames = (sent: Read, now: Read, frames: Framer) =>
@@ -389,22 +387,19 @@ const watchFilterOf = (kind: WatchedKind, url: URL) => {
   } satisfies WatchFilter;
 };
 
-/** The answer that refuses a watch from a revision the keyspace cannot replay: 410 where compaction removed it, 400 past the head. */
-const startRefused = (c: RequestContext<ApiEnv>, refused: 'gone' | 'ahead', revision: number) =>
+/**
+ * The error of a revision the keyspace cannot replay, whether a watch is asked from it or stands at it: 410 where compaction removed it,
+ * 400 past the head.
+ */
+const replayRefused = (refused: 'gone' | 'ahead', revision: number) =>
   refused === 'gone'
-    ? answeredWith(
-        c,
-        new Gone({
-          message: `resourceVersion ${revision} is older than the history the store keeps: watch again without resourceVersion for the state whole, and resume from the metadata.resourceVersion of what it sends`,
-        }),
-      )
-    : answeredWith(
-        c,
-        new BadRequest({
-          message: `resourceVersion ${revision} is past the store's latest revision: send the resourceVersion of the last event, BOOKMARK or list a watch or a GET sent, as it is`,
-          details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.resourceVersion' }] },
-        }),
-      );
+    ? new Gone({
+        message: `resourceVersion ${revision} is older than the history the store keeps: watch again without resourceVersion for the state whole, and resume from the metadata.resourceVersion of what it sends`,
+      })
+    : new BadRequest({
+        message: `resourceVersion ${revision} is past the store's latest revision: send the resourceVersion of the last event, BOOKMARK or list a watch or a GET sent, as it is`,
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.resourceVersion' }] },
+      });
 
 /** A list asked for the objects of these names alone, among those its request selects. */
 export type NamedList = (c: RequestContext<ApiEnv>, request: Request, names: readonly string[]) => Response | Promise<Response>;
@@ -423,12 +418,9 @@ type Watching = {
   readonly frames: Framer;
 };
 
-/** What sends one frame of a stream. */
-type Write = (frame: { data: string }) => Promise<void>;
-
 /**
  * What a watch sends as it opens: the revision its BOOKMARK says, and `sends`, which writes what comes before it and answers whether all
- * of it was sent.
+ * of it was sent: false where the reader is gone. It fails (`WatchRefused`) where the list refuses it.
  */
 type Opening = { readonly at: number; readonly sends: (write: Write, gone: AbortSignal) => Promise<boolean> };
 
@@ -456,9 +448,9 @@ const tooLongOf = async ({ c, url, table }: Watching) => ({
 
 /**
  * The refusal of the object a watch of this list last ended at, where the list still refuses it: one object longer than the api answers,
- * past the first page, is met once the stream has begun and can only end it, so the next watch of the list asks that object first and is
- * answered its 422 before any stream, rather than sent the same runs and ended again each time its reader opens it. What is kept is only
- * where to look: an object that fits by now, or is gone, is forgotten and the watch opens.
+ * past the first page, is met once the stream has begun and ends it with an ERROR, so the next watch of the list asks that object first
+ * and is answered its 422 before any stream, rather than sent the same runs and ended again each time its reader opens it. What is kept
+ * is only where to look: an object that fits by now, or is gone, is forgotten and the watch opens.
  */
 async function stillTooLong(watching: Watching) {
   const { places, of } = await tooLongOf(watching);
@@ -484,7 +476,8 @@ async function tooLongKept(watching: Watching, after: string) {
 
 /**
  * A watch opened from its state whole: each object ADDED, a page sent as it is read and only its keys kept, the first read before the
- * stream so the list's refusal keeps its status. A page refused after it ends the stream with no BOOKMARK (`stillTooLong`).
+ * stream so the list's refusal keeps its status. A page refused after it ends the stream with an ERROR and no BOOKMARK, its
+ * place kept first, so a reader that opens the watch again at once is refused before a stream (`stillTooLong`).
  */
 async function stateOpened(watching: Watching) {
   const { c, list, url, page, known, frames } = watching;
@@ -507,8 +500,10 @@ async function stateOpened(watching: Watching) {
         for (const row of next.value.unnamed) await write(frames.unnamed(row));
         next = await pages.next();
       }
-      if (next.value?.tooLongAfter !== undefined) await tooLongKept(watching, next.value.tooLongAfter);
-      return next.value === undefined;
+      if (next.value === undefined) return true;
+      const { refused: answer, tooLongAfter } = next.value;
+      if (tooLongAfter !== undefined) await tooLongKept(watching, tooLongAfter);
+      throw new WatchRefused({ status: await statusAnswered(answer) });
     },
   } satisfies Opening;
 }
@@ -517,7 +512,7 @@ async function stateOpened(watching: Watching) {
 async function sinceOpened(watching: Watching, after: number) {
   const { c, kind, known, filter, frames } = watching;
   const replay = await c.var.runtime.runPromise(kindReplay(kind, after));
-  if (!('changes' in replay)) return startRefused(c, replay.refused, after);
+  if (!('changes' in replay)) return answeredWith(c, replayRefused(replay.refused, after));
   const read = replay.changes.length === 0 ? undefined : await changedRead(watching, replay.changes);
   if (read instanceof Response) return read;
   const changed = framesOfChanges(kind, after, replay.changes, read, known, false, filter, frames);
@@ -532,7 +527,7 @@ async function sinceOpened(watching: Watching, after: number) {
 
 /**
  * What a watch sends once it is open: the head read on every beat, the revisions written since `from` replayed (`changedRead`), and a
- * BOOKMARK every `BOOKMARK_EVERY`. It fails (`ListRefused`) where the list or the replay refuses, which ends the stream.
+ * BOOKMARK every `BOOKMARK_EVERY`. It fails (`WatchRefused`) where the list or the replay refuses, with the Status of the refusal.
  * @param watching The watch.
  * @param from The revision everything up to which was sent.
  * @param holdsAll Whether the watch's reader holds only what this watch sent it.
@@ -546,9 +541,9 @@ const followed = Effect.fnUntraced(function* (watching: Watching, from: number, 
     const head = yield* Effect.promise(() => c.var.runtime.runPromise(kindHead()));
     if (head <= state.at) return;
     const replay = yield* Effect.promise(() => c.var.runtime.runPromise(kindReplay(kind, state.at)));
-    if (!('changes' in replay)) return yield* new ListRefused({ status: replay.refused === 'gone' ? 410 : 400 });
+    if (!('changes' in replay)) return yield* new WatchRefused({ status: statusOfRefused(replayRefused(replay.refused, state.at)) });
     const read = replay.changes.length === 0 ? undefined : yield* Effect.promise(() => changedRead(watching, replay.changes));
-    if (read instanceof Response) return yield* new ListRefused({ status: read.status });
+    if (read instanceof Response) return yield* new WatchRefused({ status: yield* Effect.promise(() => statusAnswered(read)) });
     const changed = framesOfChanges(kind, state.at, replay.changes, read, known, holdsAll, filter, frames);
     state.at = replay.head;
     for (const frame of changed) yield* Effect.promise(() => write(frame));
@@ -571,7 +566,7 @@ const followed = Effect.fnUntraced(function* (watching: Watching, from: number, 
  * the head read before it (`stateOpened`); with one, the objects that changed after that revision (`kindReplay`) and a BOOKMARK at the
  * head the replay held to (`sinceOpened`), refused 410 where compaction removed the revision and 400 where it is past the head. It then
  * reads the head on every beat and replays the revisions written since (`followed`), so what the keyspace holds loses no change however
- * many a beat holds; a revision compacted away under a watch ends the stream and the reader asks again.
+ * many a beat holds; a revision compacted away under a watch ends the stream with an ERROR of 410 and the reader asks again.
  */
 async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: WatchedKind, named: NamedList | undefined) {
   const resourceVersion = c.req.query('resourceVersion');
@@ -593,14 +588,10 @@ async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: Watc
   const watching: Watching = { c, list, named, kind, url, page, known: sentKeys(), filter, table, frames: framer(table) };
   const opened = await (start.kind === 'since' ? sinceOpened(watching, start.revision) : stateOpened(watching));
   if (opened instanceof Response) return opened;
-  return streamSSE(c, async (stream: SSEStreamingApi) => {
-    const gone = new AbortController();
-    stream.onAbort(() => gone.abort());
-    if (stream.aborted) gone.abort();
-    const write: Write = (frame) => stream.writeSSE(frame);
-    if (!(await opened.sends(write, gone.signal))) return;
+  return watchStreamed(c, async (write, gone) => {
+    if (!(await opened.sends(write, gone))) return;
     await write(bookmarkOf(kind, String(opened.at)));
-    await c.var.runtime.runPromiseExit(followed(watching, opened.at, start.kind === 'state', write), { signal: gone.signal });
+    exitTaken(await c.var.runtime.runPromiseExit(followed(watching, opened.at, start.kind === 'state', write), { signal: gone }));
   });
 }
 
@@ -614,22 +605,19 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, kind: str
   const { start, initial, url, page, end } = opened;
   const table = acceptsTable(c.req.header('accept'));
   const frames = framer(table);
-  return streamSSE(c, async (stream: SSEStreamingApi) => {
-    const gone = new AbortController();
-    stream.onAbort(() => gone.abort());
-    if (stream.aborted) gone.abort();
-    const write = (frame: { data: string }) => Effect.promise(() => stream.writeSSE(frame));
+  return watchStreamed(c, async (send, gone) => {
+    const write = (frame: { data: string }) => Effect.promise(() => send(frame));
     const state = { sent: initial, at: initial.at };
     if (start.kind === 'state') {
-      for (const seen of initial.objects.values()) await stream.writeSSE(frames.changed('ADDED', seen));
-      for (const row of initial.unnamed) await stream.writeSSE(frames.unnamed(row));
-      await stream.writeSSE(feedBookmarkOf(kind, initial.at));
+      for (const seen of initial.objects.values()) await send(frames.changed('ADDED', seen));
+      for (const row of initial.unnamed) await send(frames.unnamed(row));
+      await send(feedBookmarkOf(kind, initial.at));
     }
     const caughtUp = { due: start.kind === 'from' && initial.at < end };
-    if (start.kind === 'from' && !caughtUp.due) await stream.writeSSE(feedBookmarkOf(kind, initial.at));
+    if (start.kind === 'from' && !caughtUp.due) await send(feedBookmarkOf(kind, initial.at));
     const again = Effect.gen(function* () {
       const now = yield* Effect.promise(() => feedEnd(c).then((now) => readAll(list, c, url, page, now)));
-      if (now instanceof Response) return yield* new ListRefused({ status: now.status });
+      if (now instanceof Response) return yield* new WatchRefused({ status: yield* Effect.promise(() => statusAnswered(now)) });
       const changed = changedFrames(state.sent, now, frames);
       state.sent = now;
       state.at = now.at;
@@ -679,13 +667,13 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, kind: str
         Stream.runForEach((frame) => (frame === null ? Effect.void : write(frame))),
       );
     });
-    await c.var.runtime.runPromiseExit(watched, { signal: gone.signal });
+    exitTaken(await c.var.runtime.runPromiseExit(watched, { signal: gone }));
   });
 }
 
 /**
  * `list` watched: without `watch` (or with `watch=false`) the request handed on as it is; with `watch=true` the stream above; any other
- * `watch`, or `limit` or `continue` beside it, refused 400 `{ error }` before anything is read. Given `follow`, a list whose objects are
+ * `watch`, or `limit` or `continue` beside it, refused 400 before anything is read. Given `follow`, a list whose objects are
  * the feed's own lines: after the initial state each line the list keeps is sent ADDED as it is followed, once, and the list is never
  * read again. A `resourceVersion` asked is read by
  * `watchStartOf`: of a list that follows the feed, the watch starts at that cursor and sends no state (a cursor of the feed of

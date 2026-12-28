@@ -1,9 +1,10 @@
 /**
  * The watches of the runs on a store whose full list is past the app's answer bound (`AnswerBound`), which refuses the list 422. A watch
  * of every run answers all the same, reading shorter pages, and reads a change by the runs it names; one run longer than the bound by
- * itself refuses the watch, before a stream or, where only the stream could meet it, on the next watch. And the watch narrowed to the
- * runs not finished (`?watch=true&fieldSelector=status.state!%3Dfinished`), which a run that finishes leaves DELETED. Asked as a
- * `Table`, the same watch sends a row for each object, read at the same cost. Each bound is measured from the store's own answers.
+ * itself refuses the watch, before a stream or, where only the stream could meet it, by the ERROR that ends it and on the next watch. And
+ * the watch narrowed to the runs not finished (`?watch=true&fieldSelector=status.state!%3Dfinished`), which a run that finishes leaves
+ * DELETED. Asked as a `Table`, the same watch sends a row for each object, read at the same cost. Each bound is measured from the store's
+ * own answers.
  */
 import { root } from '../../test/harness.ts';
 import { test, vi, type TestContext } from 'vitest';
@@ -80,8 +81,16 @@ beforeEachTest(() => {
 
 const NARROW = 'fieldSelector=status.state!%3Dfinished';
 
-/** The name of the object an event is of, none for a BOOKMARK. */
-const name = (e: WatchEvent) => (e.type === 'BOOKMARK' ? '' : e.object.metadata.name);
+/** The name of the object an event is of, none for a BOOKMARK or an ERROR. */
+const name = (e: WatchEvent) => (e.type === 'BOOKMARK' || e.type === 'ERROR' ? '' : e.object.metadata.name);
+
+/** The Status of the one ERROR of `events`, which is their last. */
+const failureOf = (events: readonly WatchEvent[]) => {
+  const last = events.at(-1);
+  assert.ok(last?.type === 'ERROR', `the last event is an ERROR, not ${last?.type}`);
+  assert.equal(events.filter((e) => e.type === 'ERROR').length, 1, 'one ERROR');
+  return last.object;
+};
 
 /** The runs the store holds as a test begins, by name. */
 const EVERY = ['b-asks', 'b-fifth', 'b-first', 'b-fourth', 'b-moves', 'b-second', 'b-third'];
@@ -144,7 +153,7 @@ const watchTable = (t: Waiter, app: ReturnType<typeof appOver>, url: string) =>
 
 /** What an event of a `Table` watch says: its type, and the name its one row's object carries, `—` for a row of no object. */
 const rowSaid = (e: TableEvent) => {
-  if (e.type === 'BOOKMARK') return `BOOKMARK ${e.object.kind}`;
+  if (e.type === 'BOOKMARK' || e.type === 'ERROR') return `${e.type} ${e.object.kind}`;
   assert.equal(e.object.rows.length, 1, 'one row an event');
   const object = e.object.rows[0]?.object;
   return `${e.type} ${object === undefined ? '—' : Schema.decodeUnknownSync(PartialObjectMetadata)(object).metadata.name}`;
@@ -153,7 +162,7 @@ const rowSaid = (e: TableEvent) => {
 /** The cells of the row of the event that says `said` (`rowSaid`), or undefined where none came yet. */
 const cellsOf = (events: readonly TableEvent[], said: string) => {
   const event = events.find((e) => rowSaid(e) === said);
-  return event === undefined || event.type === 'BOOKMARK' ? undefined : event.object.rows[0]?.cells;
+  return event === undefined || event.type === 'BOOKMARK' || event.type === 'ERROR' ? undefined : event.object.rows[0]?.cells;
 };
 
 /** The events a watch sent before its first BOOKMARK. */
@@ -291,14 +300,20 @@ test('a run longer than the bound by itself refuses a watch of every run 422 whe
   assert.deepEqual(await causesOf(res), ['AnswerTooLong']);
 });
 
-test('a run longer than the bound past the first page ends the stream with no BOOKMARK, and the watch opened again is refused 422 until it fits', async (t: TestContext &
+test('a run longer than the bound past the first page ends the stream with an ERROR and no BOOKMARK, and the watch opened again is refused 422 until it fits', async (t: TestContext &
   Waiter) => {
   const bound = await twoRuns();
   longRun(t, 'b-long', bound);
   const app = bounded(bound);
   const w = await watch(t, app, '/api/runs?watch=true');
   await w.read;
-  assert.deepEqual(w.events.map(name), ['b-asks', 'b-fifth', 'b-first', 'b-fourth'], 'the runs before it, and no BOOKMARK');
+  assert.deepEqual(
+    w.events.slice(0, -1).map((e) => `${e.type} ${name(e)}`),
+    ['ADDED b-asks', 'ADDED b-fifth', 'ADDED b-first', 'ADDED b-fourth'],
+    'the runs before it, and no BOOKMARK',
+  );
+  const failure = failureOf(w.events);
+  assert.deepEqual([failure.code, failure.details?.causes?.map((c) => c.reason)], [422, ['AnswerTooLong']]);
   for (const again of ['a reader that opens it again', 'and again']) {
     const res = await app.request('/api/runs?watch=true');
     assert.equal(res.status, 422, again);
@@ -313,6 +328,22 @@ test('a run longer than the bound past the first page ends the stream with no BO
     assert.equal(stateOf(fits.events).length, EVERY.length + 1);
   } finally {
     await fits.stop();
+  }
+});
+
+test('a run made longer than the bound under an open watch ends it with an ERROR, last', async (t: TestContext & Waiter) => {
+  const bound = await twoRuns();
+  const app = bounded(bound);
+  const w = await watch(t, app, '/api/runs?watch=true');
+  try {
+    await w.wait(() => w.events.some((e) => e.type === 'BOOKMARK'), 'the first BOOKMARK');
+    longRun(t, 'b-long', bound);
+    await app.request('/api/runs?limit=1&labelSelector=no%3Dsuch');
+    await w.read;
+    const failure = failureOf(w.events);
+    assert.deepEqual([failure.code, failure.details?.causes?.map((c) => c.reason)], [422, ['AnswerTooLong']]);
+  } finally {
+    await w.stop();
   }
 });
 
@@ -383,7 +414,7 @@ test('a watch of every run asked as a Table sends each run ADDED as its row, the
     await finishes(app, 'b-moves');
     await w.wait(() => w.events.some((e) => rowSaid(e) === 'MODIFIED b-moves'), 'b-moves MODIFIED');
     assert.deepEqual([...new Set(read())], ['b-moves'], 'the change is read by the run it names, no other status decoded');
-    const columns = w.events.map((e) => (e.type === 'BOOKMARK' ? 0 : e.object.columnDefinitions.length));
+    const columns = w.events.map((e) => (e.type === 'BOOKMARK' || e.type === 'ERROR' ? 0 : e.object.columnDefinitions.length));
     const after = cellsOf(w.events, 'MODIFIED b-moves');
     assert.equal(before?.length, columns[0], 'a cell for each column of the first event');
     assert.equal(after?.length, columns[0]);

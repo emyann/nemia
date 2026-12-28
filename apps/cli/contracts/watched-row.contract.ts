@@ -7,7 +7,7 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** What happened to the object: a watch event's type but BOOKMARK, which is of no object. */
+/** What happened to the object: a watch event's type but BOOKMARK and ERROR, which are of no object. */
 export type RowChange = 'ADDED' | 'MODIFIED' | 'DELETED';
 
 /** The row a change prints: the one its event carries (`sent`), the one last had of the object (`held`), or no line (`none`). */

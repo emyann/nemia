@@ -134,6 +134,12 @@ type Named = { metadata: { name?: string } };
 /** An event of the watch as the measure reads it: of an object, or of the one row of a `Table`. */
 type Sent = { type: string; object: Named | { rows: { object?: Named }[] } };
 
+/** The event a watch that failed ends with, its object the Status that says why. */
+type Failed = { type: 'ERROR'; object: { message: string } };
+
+/** Whether `event` says that the watch failed. */
+const isFailed = (event: Sent | Failed): event is Failed => event.type === 'ERROR';
+
 /** The name of the run an event is of, none for a row of no object. */
 const nameIn = ({ object }: Sent) => ('rows' in object ? object.rows[0]?.object : object)?.metadata.name;
 
@@ -154,7 +160,8 @@ function readingOf(body: ReadableStream<Uint8Array>, gone: AbortController) {
   const taken = (frame: string) => {
     const data = frame.startsWith('data:') ? frame.slice('data:'.length) : '';
     if (data === '') return;
-    const event = JSON.parse(data) as Sent;
+    const event = JSON.parse(data) as Sent | Failed;
+    if (isFailed(event)) return void waiting?.ended(new Error(`the watch failed before the event came: ${event.object.message}`));
     if (event.type !== 'BOOKMARK') counted.runs++;
     if (waiting?.is(event)) waiting.arrived();
   };

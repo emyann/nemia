@@ -9,12 +9,18 @@
  * refused 410 where compaction removed it and 400 past the latest or for no version; of the Event lists, each line after that byte of
  * the feed.
  *
+ * A watch that fails once its stream has begun sends one ERROR, whose object is the refusal's `Status`, and closes: nothing follows it. A
+ * reader takes it as it takes the same refusal of the request, by its `code` and `reason`. A stream that closes with none was cut, by the
+ * network or an api that stopped.
+ *
  * A watch asked as a `Table` (`TABLE_ACCEPT`) sends `watchEventOf(Table)`, as Kubernetes does: each event's object is a `Table` of one row,
  * its object the metadata of what changed. The columns come with the first event that has them, and `columnDefinitions` is empty after, so
  * a reader keeps them. A row DELETED whose object is gone has its metadata and no cells, so a reader that prints it keeps the row it last
- * had. A run that could not be judged is a row with no object, sent in the first state alone. A BOOKMARK is the same.
+ * had. A run that could not be judged is a row with no object, sent in the first state alone. A BOOKMARK is the same, and
+ * so is an ERROR: its Status, never a `Table`.
  */
 import { Schema } from 'effect';
+import { Status } from './api-errors.ts';
 import { API_VERSION, ObjectMeta } from './meta.ts';
 
 /** Any object of the package as a watch reads it: its `apiVersion`, `kind` and `metadata`, the rest of its keys kept as they are. */
@@ -39,11 +45,12 @@ export const BookmarkObject = Schema.Struct({
 });
 
 /**
- * One event of a watch whose objects are `item`: what happened to an object, or a BOOKMARK.
+ * One event of a watch whose objects are `item`: what happened to an object, a BOOKMARK, or the ERROR it ends with where it failed.
  * @param item The schema of the objects the watch is of.
  */
 export const watchEventOf = <Item extends Schema.Constraint>(item: Item) =>
   Schema.Union([
     Schema.Struct({ type: Schema.Literals(['ADDED', 'MODIFIED', 'DELETED']), object: item }),
     Schema.Struct({ type: Schema.Literal('BOOKMARK'), object: BookmarkObject }),
+    Schema.Struct({ type: Schema.Literal('ERROR'), object: Status }),
   ]);

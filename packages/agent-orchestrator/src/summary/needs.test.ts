@@ -88,4 +88,14 @@ test("a step whose task waits to start says why, its session's wait before its c
     wait: { for: 'paused' },
   });
   assert.equal(needsOf(withCheck, 'build', new Map([['t-build', queued('t-build')]]), judged).queuedFor, null, 'no wait: none');
+  const named = {
+    id: 'r-queued',
+    steps: { build: { taskId: 't-build', check: { taskId: 'c-lint', tasks: { lint: 'c-lint', suite: 'c-suite' } } } },
+  } as unknown as Run;
+  const memory = { for: 'memory', needBytes: 4, roomBytes: 2 } as const;
+  assert.deepEqual(
+    needsOf(named, 'build', new Map([['c-suite', queued('c-suite', memory)]]), judged).queuedFor,
+    { task: 'check', wait: { ...memory, keptBytes: null } },
+    'a later named check too',
+  );
 });

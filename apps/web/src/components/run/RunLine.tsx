@@ -25,6 +25,7 @@ const STANDS: Record<Why, { words: string; hue: Hue }> = {
   yours: { words: PERSON['awaiting-approval'].rail, hue: 'yours' },
   failed: { words: PERSON.failed.rail, hue: 'failure' },
   working: { words: PERSON.working.rail, hue: 'alive' },
+  awaiting: { words: PERSON['waiting-on-condition'].rail, hue: 'sage' },
   queued: { words: PERSON.queued.rail, hue: 'grey' },
   paused: { words: PERSON.paused.rail, hue: 'grey' },
   toCome: { words: PERSON.waiting.rail, hue: 'grey' },

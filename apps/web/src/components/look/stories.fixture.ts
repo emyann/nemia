@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import type { RunView } from '@/lib/api/judged';
 
 /** A step of a rail, by its name and its codes, its check's verdict, its note and whether its next round is due. */
-type RailStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'verdict' | 'note' | 'roundDue'>;
+type RailStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'verdict' | 'note' | 'roundDue' | 'checking'>;
 
 /** The codes of each state the stories draw. */
 const VERIFIED = {
@@ -34,6 +34,7 @@ export const CODES = {
   alive: WORKING,
   yours: APPROVAL,
   failure: { ...REFUSED_CHECK, phase: 'failed', reason: 'Failed', verdict: null },
+  half: { ...WORKING, reason: 'Checking', checking: 'condition' },
   waits: { phase: 'waiting', reason: 'Waiting', on: 'limit', via: null, verdict: null, note: null, roundDue: false },
   todo: TO_COME,
   off: { phase: 'succeeded', reason: 'Skipped', on: null, via: null, verdict: null, note: null, roundDue: false },

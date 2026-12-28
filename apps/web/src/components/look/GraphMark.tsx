@@ -25,15 +25,16 @@ import type { MarkSize } from '../../../contracts/graph-mark.contract';
 import type { Frozen } from 'ui/facts/frozen';
 import { paint } from 'ui/facts/meaning';
 import { joinFigure, partsNeeding, type JoinRead } from '@/lib/joinSays';
-import { railSaid, railStates, stepSaid } from '@/lib/runWords';
+import { railSaid, railStates, railWord, stepSaid } from '@/lib/runWords';
 import type { StepState } from '@/lib/status';
 import { markInHand, stepMark, waitsNow, type StepMark } from '@/lib/stepMark';
-import { EACH_WORD, NODE_WORDS, stateWordsOf } from '@/lib/words';
+import { EACH_WORD, NODE_WORDS } from '@/lib/words';
 import { Body, Label } from 'ui/ds';
 import { CutTag } from 'ui/parts';
 import { Glyph } from 'ui/parts';
 import { Told } from 'ui/parts';
 import { JoinBars, JoinLines } from './JoinMark';
+import { AHEAD, GONE, HALF_WIDTH, INK, NodeShape, TICK } from './NodeShape';
 import { fadeOf, useScrolls, type Beyond, type Stretch } from './markScroll';
 import { cn, focusRing } from 'ui/ds/utils';
 
@@ -50,7 +51,8 @@ const NAME_INK: Partial<Record<StepMark, string>> = {
 };
 
 /** A step of the run as the graph reads it: its name, its codes, its note, whether its next round is due, what it sent, and its join. */
-type GraphStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'note' | 'roundDue' | 'sent' | 'join'>;
+type GraphStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'note' | 'roundDue' | 'sent' | 'join'> &
+  Partial<Frozen<Pick<RunView['steps'][number], 'queuedFor' | 'checking' | 'check' | 'checks'>>>;
 
 /** The run the graph draws: its steps, its graph, its gates, when it was called off, its hold and who has it in hand. */
 export type GraphRun = {
@@ -68,8 +70,8 @@ export type GraphRun = {
 /** A workflow drawn alone: its graph, every node with its kind, and its gates. */
 type GraphWorkflow = { graph: Frozen<ObjectGraph>; gates: readonly GraphGate[] };
 
-/** A step as a wrap is handed it: its name, its state, and what it waits on. */
-type WrappedStep = { name: string; state: StepState; on: WaitOn | null };
+/** A step as a wrap is handed it: its name, its state, what it waits on, and the condition its check waits on. */
+type WrappedStep = { name: string; state: StepState; on: WaitOn | null; awaits: string | null };
 
 /** What wraps a run's node. */
 export type GraphWrap = (node: ReactNode, step: WrappedStep) => ReactNode;
@@ -100,153 +102,14 @@ export const pressStep =
 /** What starts a workflow by itself, drawn at the mark's left: a bolt for cards a trigger selects, a clock for a schedule. */
 type MarkStart = 'cards' | 'time';
 
-/** The line that has been walked: solid. */
-const GONE = 'var(--md-sys-color-outline)';
-/** The line still ahead, a loop not gone round, a route not taken: dashed, quieter. */
-const AHEAD = 'var(--md-sys-color-outline-variant)';
 /** A line the run has gone round: the hue of work, a little quieter. */
 const ROUND = `color-mix(in srgb, ${paint.alive} 70%, transparent)`;
-/** The ink of a graph with no run: the page's own. */
-const INK = 'var(--md-sys-color-on-surface-variant)';
-
-/** A diamond of half-width `s` about the origin, its path starting at its top corner. */
-const diamond = (s: number) => `M0,${-s} L${s},0 L0,${s} L${-s},0 Z`;
-
-/**
- * How a node's mark is painted: done filled sage, alive and yours filled in their hue with a still glow, failure filled red; a step
- * not started hollow, by its corners alone where it waits on something now; a route passed by dotted and small; the rest a quiet fill.
- * A filled mark is edged in its own hue.
- * @param mark The node's mark.
- */
-function markPaint(mark: StepMark) {
-  if (mark === 'done') return { fill: paint.sage, stroke: paint.sage };
-  if (mark === 'alive') return { fill: paint.alive, stroke: paint.alive, filter: `drop-shadow(0 0 4px ${paint.alive})` };
-  if (mark === 'yours') return { fill: paint.yours, stroke: paint.yours, filter: `drop-shadow(0 0 3px ${paint.yours})` };
-  if (mark === 'failure') return { fill: paint.failure, stroke: paint.failure };
-  if (mark === 'waits') return { fill: 'none', stroke: GONE, strokeDasharray: '3.2 3.871', strokeDashoffset: 1.6 };
-  if (mark === 'todo') return { fill: 'none', stroke: GONE };
-  if (mark === 'off') return { fill: 'none', stroke: AHEAD, strokeDasharray: '1.6 1.6' };
-  const grey = `color-mix(in srgb, ${paint.grey} 45%, transparent)`;
-  return { fill: grey, stroke: grey };
-}
-
-/**
- * An outline with no inside (two chevrons) takes its mark's hue as a stroke of two pixels, and a hollow mark's line as it is.
- * A join that waits is drawn whole, in the page's ink: by its corners alone two small chevrons are no shape at all.
- */
-const openPaint = (mark: StepMark, kind: NodeKind) => {
-  if (kind === 'join' && mark === 'waits') return { fill: 'none', stroke: INK, strokeWidth: 1.6 };
-  const filled: CSSProperties = markPaint(mark);
-  return { ...filled, fill: 'none', strokeWidth: filled.fill === 'none' ? 1.6 : 2 };
-};
-
-/** A mark that is filled: its tray's inner line is drawn dark on it. */
-const isFilled = (mark: StepMark) => markPaint(mark).fill !== 'none';
-
-/** How far each kind's outline reaches left of its centre at scale 1 (`Outline`): where a line that leads to it meets it. */
-const HALF_WIDTH: Record<NodeKind, number> = { step: 8, condition: 6.6, workflow: 7, card: 7, command: 6.2, wait: 6.8, join: 6 };
-
-/** The kinds drawn by two chevrons, with no inside: a workflow's point on to the run it starts, a join's back to the runs it waits for. */
-const CHEVRONS: Partial<Record<NodeKind, string>> = {
-  workflow: 'M-7,-6 L-1,0 L-7,6 M0,-6 L6,0 L0,6',
-  join: 'M7,-6 L1,0 L7,6 M0,-6 L-6,0 L0,6',
-};
-
-/** The shape of each kind of node about the origin, 16 wide at scale 1: a step a diamond, a condition a circle, and so on. */
-function Outline({ kind, mark }: { kind: NodeKind; mark: StepMark | null }) {
-  const fill = mark === null ? { fill: 'var(--md-sys-color-surface-container)', stroke: 'currentColor' } : markPaint(mark);
-  const base = { 'data-node': '', 'data-kind': kind, strokeWidth: 1.4, vectorEffect: 'non-scaling-stroke', style: fill } as const;
-  if (kind === 'condition') return <circle r={6.6} {...base} />;
-  const chevrons = CHEVRONS[kind];
-  if (chevrons)
-    return (
-      <path
-        d={chevrons}
-        {...base}
-        strokeLinejoin="miter"
-        strokeWidth={1.6}
-        style={mark === null ? { fill: 'none', stroke: 'currentColor' } : openPaint(mark, kind)}
-      />
-    );
-  if (kind === 'card')
-    return (
-      <>
-        <path d="M-7,0.5 L-4.6,-5.5 H4.6 L7,0.5 V5.5 H-7 Z" {...base} strokeLinejoin="miter" />
-        <path
-          d="M-7,0.5 H-2.6 L-1.6,2.6 H1.6 L2.6,0.5 H7"
-          fill="none"
-          strokeWidth={1.4}
-          vectorEffect="non-scaling-stroke"
-          strokeLinejoin="miter"
-          style={{ stroke: mark !== null && isFilled(mark) ? 'var(--md-sys-color-surface-container)' : (fill.stroke ?? 'currentColor') }}
-        />
-      </>
-    );
-  if (kind === 'command') return <path d="M-6.2,-6.2 L3.2,-6.2 L6.2,-3.2 L6.2,6.2 L-6.2,6.2 Z" {...base} strokeLinejoin="miter" />;
-  if (kind === 'wait') return <path d="M-6.8,-7.2 L6.8,-7.2 L0,0 L6.8,7.2 L-6.8,7.2 L0,0 Z" {...base} strokeLinejoin="miter" />;
-  return <path d={diamond(8)} {...base} strokeLinejoin="miter" />;
-}
-
-/**
- * One node's outline in a box 28 wide and `tall` high about its centre, grown by its scale `k` (a node at work or waiting on you
- * ×1.15, by a transform and never by the layout): stacked where it starts one run for each item, ringed where it is at work (`pulse.css`).
- */
-function NodeShape({
-  kind,
-  mark,
-  k,
-  each,
-  tall,
-  side = 28,
-}: {
-  kind: NodeKind;
-  mark: StepMark | null;
-  k: number;
-  each: boolean;
-  tall: number;
-  side?: number;
-}) {
-  const grown = mark === 'alive' || mark === 'yours' ? 1.15 : 1;
-  const ring = kind === 'step' ? diamond(7.4) : 'M-7.4,0 a7.4,7.4 0 1,0 14.8,0 a7.4,7.4 0 1,0 -14.8,0';
-  return (
-    <svg
-      width={side}
-      height={(tall * side) / 28}
-      viewBox={`-14 ${-tall / 2} 28 ${tall}`}
-      aria-hidden="true"
-      className="pointer-events-none overflow-visible"
-    >
-      <g data-grow style={{ transform: `scale(${k * grown})` }}>
-        {mark === 'alive' && (
-          <path data-step-pulse d={ring} fill="none" stroke={paint.alive} strokeWidth={1} vectorEffect="non-scaling-stroke" />
-        )}
-        {each && (
-          <g data-each transform="translate(3.2 -3.2)" opacity={0.55}>
-            <Outline kind={kind} mark={mark} />
-          </g>
-        )}
-        <Outline kind={kind} mark={mark} />
-      </g>
-    </svg>
-  );
-}
-
-/**
- * A step's mark alone, 12 pixels square: the diamond its node is drawn by (`markPaint`), for a run named by the step it is on.
- */
-export function MarkDiamond({ mark }: { mark: StepMark }) {
-  return (
-    <svg data-mark={mark} width="12" height="12" viewBox="-6 -6 12 12" aria-hidden="true" className="shrink-0 overflow-visible">
-      <path d={diamond(4.2)} strokeWidth={1.3} strokeLinejoin="miter" style={markPaint(mark)} />
-    </svg>
-  );
-}
 
 /** The round a loop's label says a run is on, 1 before it has gone round. */
 const roundOf = (label: string | null) => Number(/^round (\d+)/.exec(label ?? '')?.[1] ?? 1);
 
 /** A step's rail word, as the rail says it. */
-const wordOf = (step: WrappedStep | undefined, held: boolean) => (step ? stateWordsOf(step.state, step.on, held).rail : '');
+const wordOf = (step: WrappedStep | undefined, held: boolean) => (step ? railWord(step, held) : '');
 
 /** What a workflow node says under its name at M: its agent is not served, so its kind's word. */
 const kindWord = (node: { kind: NodeKind; forEach?: string }) => (node.forEach !== undefined ? EACH_WORD : NODE_WORDS[node.kind]);
@@ -294,9 +157,6 @@ function Figure({ facts, name, size }: { facts: Facts; name: string; size: MarkS
     </Body>
   );
 }
-
-/** How far right of a node's centre its gate's tick stands, at scale 1. */
-const TICK = 11.5;
 
 /** Where a name at its node's side starts, right of the node's centre: past the glyph, its gate's tick and its figure where it has them. */
 const sideLeft = (h: number, size: MarkSize, figure: string | number | null, each: boolean, gated: boolean) =>
@@ -741,36 +601,6 @@ function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
         <LaneLabel key={point.name} facts={facts} point={point} size={props.size} />
       ))}
     </>
-  );
-}
-
-/**
- * A node's outline alone, 28 pixels square, as the graph draws it in ink: the legend's rows and the steps table's lines use it, so
- * they cannot drift from the mark. A `gate` adds the tick after it; `each` stacks it, as a node that runs once for each item.
- * @param props `kind` the node's kind, `gate` whether its step waits for approval, `each` whether it runs once for each item, `size`
- * its side in pixels (28, as the graph draws it).
- */
-export function MarkOutline(props: { kind: NodeKind; gate?: boolean; each?: boolean; size?: number }) {
-  const { kind, gate = false, each = false, size = 28 } = props;
-  return (
-    <span
-      data-mark-outline={kind}
-      style={size === 28 ? undefined : { width: size, height: size }}
-      className="relative inline-grid size-7 shrink-0 place-items-center text-on-surface-variant"
-    >
-      <NodeShape kind={kind} mark={null} k={1} each={each} tall={28} side={size} />
-      {gate && (
-        <svg
-          width={size}
-          height={size}
-          viewBox="-14 -14 28 28"
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-visible"
-        >
-          <line x1={TICK} x2={TICK} y1={-6} y2={6} strokeWidth={2} stroke="currentColor" />
-        </svg>
-      )}
-    </span>
   );
 }
 

@@ -426,20 +426,27 @@ test("a wait node hands each condition's served reason and message to its head, 
   );
 });
 
-test('a step with a session gives its head the one condition its checks wait on now, and none while it works', () => {
+test('a step with a session gives its head the one condition its checks wait on now, and none while it works or a command of them runs', () => {
   const checks = [
     conditionOf('pushed', { status: 'True', reason: null, message: null }),
     conditionOf('tests', { status: 'Unknown', reason: 'Running', message: 'the tests run' }),
   ];
-  const headOn = (word: 'checking' | 'running (working)') =>
+  const headOn = (word: 'checking' | 'checking, on a condition' | 'running (working)') =>
     stepPartOf(detail({ holding: null, steps: [step({ ...coded(word), checks, check: checks[1] })] }), step().name, NOW).head;
-  const { waits } = headOn('checking');
+  const head = headOn('checking, on a condition');
+  const { waits } = head;
   assert.ok(waits !== 'none');
   assert.deepEqual(
     waits.map(({ line }) => line.name),
     ['tests'],
   );
+  assert.equal(head.tag.word, 'waits on tests');
+  assert.deepEqual([head.tag.color, head.hue], ['neutral', 'none'], 'nothing of it is at work');
+  assert.ok(head.time !== 'none');
+  assert.deepEqual([head.time.label, head.time.ink], ['Waiting', 'muted']);
   assert.equal(headOn('running (working)').waits, 'none');
+  const running = headOn('checking');
+  assert.deepEqual([running.waits, running.tag.color], ['none', 'alive']);
 });
 
 test('the head of a card node says what it did to its cards, before the run is read and after', () => {

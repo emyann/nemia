@@ -9,7 +9,7 @@ import { Body, Button, Title } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
 import { FileName } from 'ui/parts';
 import { Glyph } from 'ui/parts';
-import { MarkOutline } from './GraphMark';
+import { MarkOutline } from './NodeShape';
 import { Picture } from 'ui/parts';
 
 /** How many names a list shows whole: a longer one is folded behind its count. */

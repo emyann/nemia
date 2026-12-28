@@ -44,10 +44,10 @@ export const EveryState: Story = {
   play: async ({ canvasElement }) => {
     const tags = [...canvasElement.querySelectorAll<HTMLElement>('[data-condition-tag]')];
     await expect(tags.map((tag) => [tag.dataset.conditionTag, tag.dataset.tone])).toEqual([
-      ['Running', 'atWork'],
+      ['Running', 'undecided'],
       ['Passed', 'good'],
       ['Failed', 'bad'],
-      ['Unknown', 'atWork'],
+      ['Unknown', 'undecided'],
       ['Pending', 'unwritten'],
     ]);
     await expect(canvasElement.querySelectorAll('[data-condition-brief]')).toHaveLength(1);

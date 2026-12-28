@@ -177,7 +177,7 @@ export function RunsPage({ at, onLabel }: { at: RunsAt; onLabel: (selector: stri
           </div>
         </Section>
       )}
-      <Section name="in-flight" head={<SectionHead count={counts.inFlight} word="In flight" tone="alive" />}>
+      <Section name="in-flight" head={<SectionHead count={counts.inFlight} word="In flight" tone="rest" />}>
         {open.inFlight.length === 0 ? (
           <Nothing>Nothing is in flight.</Nothing>
         ) : (

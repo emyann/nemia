@@ -291,7 +291,14 @@ const LGLL = staged({
   brief: 'api: a factory’s pages stop paying for the whole proposals list, and the list answers in under a second',
   workflow: 'quick',
   labels: { area: 'api', work: 'fix' },
-  now: { land: { ...step('land', 'running', 'Checking', 'running', 'checking'), verdict: { result: 'running', exit: null } } },
+  now: {
+    land: {
+      ...step('land', 'running', 'Checking', 'running', 'checking'),
+      checking: 'command',
+      verdict: { result: 'running', exit: null },
+      inUse: { memoryBytes: 894 * 2 ** 20, cpuSeconds: 42, at: '2026-11-15T18:00:00.000Z', tasks: ['lgll-land-check'] },
+    },
+  },
   minutes: 131,
   usd: 17,
   status: IN_FLIGHT_STATE,
@@ -458,6 +465,7 @@ export const CHECK_QUEUED = staged({
   now: {
     implement: {
       ...step('implement', 'running', 'Checking', 'running', 'checking'),
+      checking: 'start',
       verdict: { result: 'running', exit: null },
       queuedFor: { task: 'check', wait: { for: 'memory', needBytes: 4 * 2 ** 30, roomBytes: 248 * 2 ** 20, keptBytes: 2 * 2 ** 30 } },
     },

@@ -1,4 +1,5 @@
 /** What the message of a step's try says beyond the state the step is drawn in, and where the try shown stands. Pure. */
+import type { StepReason } from 'objects';
 import { atCurrentTry, shownMessageOf, shownTryOf, type StepView } from './runView.ts';
 import type { PartHead } from './stepPart.ts';
 import { stepState } from './status.ts';
@@ -22,6 +23,9 @@ export const standOf = (step: StepView, head: Pick<PartHead, 'state' | 'word'>) 
   return { state, word: stateWordsOf(state, earlier.on, false).rail, now: false };
 };
 
+/** The reasons whose message only names the state: a session that runs, and a step under its checks, whose word says more. */
+const AGAIN: ReadonlySet<StepReason> = new Set(['Running', 'Checking']);
+
 /**
  * The message the try shown is served with, as a sentence; null where it only says its state again, as "skipped" and
  * "running (working)" do.
@@ -31,6 +35,6 @@ export const standOf = (step: StepView, head: Pick<PartHead, 'state' | 'word'>) 
 export function newsOf(step: StepView, head: Pick<PartHead, 'state' | 'word'>) {
   const message = shownMessageOf(step);
   const { state, word } = standOf(step, head);
-  const again = (shownTryOf(step) ?? step).reason === 'Running' || message === state || message === word;
+  const again = AGAIN.has((shownTryOf(step) ?? step).reason) || message === state || message === word;
   return message === '' || again ? null : sentenceOf(message);
 }

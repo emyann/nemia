@@ -1,5 +1,5 @@
 /**
- * What a run's sessions at work hold of the machine (`status.steps[].inUse`), in the board's words: the figure a run says, its
+ * What a run's sessions and checks at work hold of the machine (`status.steps[].inUse`), in the board's words: the figure a run says, its
  * breakdown, and the memory of one step against what it asked and its limit. The api serves CPU as a running total, so the board keeps
  * the read before each (`followed`, api/followed.ts) and says the rate between the two. Pure.
  */
@@ -9,7 +9,7 @@ import type { Breakdown } from './breakdown.ts';
 import { memoryWord } from './queued.ts';
 
 /** What this reads of a step. */
-export type Holding = Pick<RunStep, 'name' | 'inUse' | 'inUseBefore' | 'filed'>;
+export type Holding = Pick<RunStep, 'name' | 'taskId' | 'inUse' | 'inUseBefore' | 'filed'>;
 
 /** How many bytes each unit of a memory quantity is, as the runtime reads one (`core/memory.ts`); none for bytes. */
 const UNITS: Record<string, number> = {
@@ -49,9 +49,13 @@ export const coresSaid = (cores: number) => `${cores.toFixed(1)} cores`;
 /** What the board says of a session close to its limit: the kernel ends a process of it, not the session. */
 export const NEAR_SAID = 'Close to its limit. Past it, a program it runs is killed.';
 
+/** Whether what the step holds now is its session's alone, which is what the memory it asked and its limit are of. */
+const sessionAlone = ({ inUse, taskId }: Holding) => inUse?.tasks.every((task) => task === taskId) ?? true;
+
 /**
- * The memory of one step: what its session holds while it is at work (`live`), else its peak; what it asked, its limit, whether it is
- * close to it (`near`, a live session's alone), and its CPU rate. Null where nothing was measured.
+ * The memory of one step: what its session and its checks' commands hold while they run (`live`), else its session's peak; what it asked,
+ * its limit and whether it is close to it (`near`, a live one's alone), each the session's and said of its figure alone; and its CPU rate.
+ * Null where nothing was measured.
  * @param step The step, by its reads and what it was filed with.
  */
 export const memoryOf = (step: Holding) => {
@@ -60,11 +64,12 @@ export const memoryOf = (step: Holding) => {
   const live = held !== null;
   const value = held ?? memory?.inUsePeakBytes ?? null;
   if (value === null) return null;
-  const limit = (live ? null : memory?.peakLimitBytes) ?? bytesOf(memory?.limit);
+  const own = sessionAlone(step);
+  const limit = !own ? null : ((live ? null : memory?.peakLimitBytes) ?? bytesOf(memory?.limit));
   return {
     live,
     value,
-    asked: memory?.askedBytes ?? null,
+    asked: own ? (memory?.askedBytes ?? null) : null,
     limit,
     near: live && limit !== null && value >= limit * NEAR,
     cores: live ? coresOf(step) : null,
@@ -79,8 +84,8 @@ export const heldSaid = (one: { value: number; limit: number | null; near: boole
   one.near && one.limit !== null ? `${memoryWord(one.value)} of ${memoryWord(one.limit)}` : memoryWord(one.value);
 
 /**
- * What a run's sessions at work hold: each step's own (`held`), whether one is close to its limit (`near`), and the figure said — the
- * session close to its limit with that limit, else what they hold together. Null where none is at work or none is measured.
+ * What a run's sessions and checks at work hold: each step's own (`held`), whether one is close to its limit (`near`), and the figure said
+ * — the session close to its limit with that limit, else what they hold together. Null where none is at work or none is measured.
  * @param steps The run's steps.
  */
 export const runMemoryOf = (steps: readonly Holding[]) => {

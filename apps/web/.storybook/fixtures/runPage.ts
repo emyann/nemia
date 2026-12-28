@@ -182,6 +182,7 @@ export const CHECK_QUEUED = runOfSteps(
   [
     {
       ...stepNamed('implement', CODES.checking, 'Grace', 'change'),
+      checking: 'start',
       queuedFor: { task: 'check', wait: { for: 'memory', needBytes: 4 * 2 ** 30, roomBytes: 248 * 2 ** 20, keptBytes: 2 * 2 ** 30 } },
     },
     stepNamed('review', CODES.come, 'Agora', null, false),

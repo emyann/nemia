@@ -25,6 +25,11 @@
       "type": "WaitLine"
     },
     {
+      "term": "Waiting mark",
+      "meaning": "the mark of a step whose check waits on a condition written elsewhere, nothing of it running on this machine: its node outlined in sage with the left half filled (`half`, `stepMark`, `apps/web/src/lib/stepMark.ts`), proved by `apps/web/contracts/step-mark.contract.ts` and drawn by `apps/web/src/components/look/NodeShape.tsx`. A step whose check's command runs is alive instead.",
+      "type": "StepMark"
+    },
+    {
       "term": "Step check",
       "meaning": "Nemia's check of the text a person types into a step's file, which the board never makes itself: each pause asks the api's dry run of the workflow's write (`checkStepFile`, `apps/web/src/lib/api/workflows.ts`), its causes are the problems drawn on the editor's lines and in the check's list (`problemsPlaced`), what the press does, Save, Propose or none, is `editPress`, and what Save offers, one word, is `saveOffer` (`apps/web/src/lib/stepEdit.ts`), both proved by `apps/web/contracts/step-edit.contract.ts`.",
       "type": "SaveWord"
@@ -100,7 +105,7 @@
     },
     {
       "term": "Person word",
-      "meaning": "the board's one short word for a step's state, translated from the code's only in `apps/web/src/lib/words.ts`: at work, asks you, being checked, verified, done, waits on you, to try again, failed its check, failed, to come, held, called off, unreadable, unknown; and waits on the pause for a step whose check the store's pause holds.",
+      "meaning": "the board's one short word for a step's state, translated from the code's only in `apps/web/src/lib/words.ts`: at work, asks you, being checked, waits, verified, done, waits on you, to try again, failed its check, failed, to come, held, called off, unreadable, unknown; and waits on the pause for a step whose check the store's pause holds.",
       "type": "PersonWords",
       "retired": [
         {
@@ -141,7 +146,7 @@
     },
     {
       "term": "Step state",
-      "meaning": "the board's state of a step, drawn from its reason by one total table in `apps/web/src/lib/status.ts`, never from the words of its message; a question its session asks, `AwaitingAnswer` via `session`, is `asks-in-session`, and the runtime's `needs-human` is compared nowhere in the board (`apps/web/test/structure.test.ts`).",
+      "meaning": "the board's state of a step, drawn from its reason, and while its check is out from what that check is on (`checking`), by total tables in `apps/web/src/lib/status.ts`, never from the words of its message; a question its session asks, `AwaitingAnswer` via `session`, is `asks-in-session`, and the runtime's `needs-human` is compared nowhere in the board (`apps/web/test/structure.test.ts`).",
       "type": "StepState",
       "retired": [
         {

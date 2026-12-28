@@ -312,8 +312,9 @@ test('the three reads the RunList replaced are gone', async () => {
 });
 
 test('a session at work says what it holds of the machine on the lists and its run, never on a run finished nor in the recorded status', async () => {
-  const held = { memoryBytes: 3 * 1024 ** 3, cpuSeconds: 42.5, at: at(31) };
-  standIn().settle('l-moves-write', 'working', { inUse: held });
+  const told = { memoryBytes: 3 * 1024 ** 3, cpuSeconds: 42.5, at: at(31) };
+  const held = { ...told, tasks: ['l-moves-write'] };
+  standIn().settle('l-moves-write', 'working', { inUse: told });
   const inUseIn = (list: RunList) =>
     list.items.flatMap((item) => item.status.steps.flatMap((step) => (step.inUse ? [[item.metadata.name, step.inUse]] : [])));
   assert.deepEqual(inUseIn(await read<RunList>('/api/runs?fieldSelector=status.state!%3Dfinished')), [['l-moves', held]]);
@@ -329,5 +330,55 @@ test('a session in no scope of its own says nothing of the machine, and one figu
   const step = async () => (await read<RunList['items'][number]>('/api/runs/l-moves')).status.steps[0];
   assert.equal('inUse' in ((await step()) ?? assert.fail('its step')), false);
   standIn().settle('l-moves-write', 'working', { inUse: { memoryBytes: 1024, at: at(31) } });
-  assert.deepEqual((await step())?.inUse, { memoryBytes: 1024, cpuSeconds: null, at: at(31) });
+  assert.deepEqual((await step())?.inUse, { memoryBytes: 1024, cpuSeconds: null, at: at(31), tasks: ['l-moves-write'] });
+});
+
+/** A folder run of one step signed off done, under the `checks` it declares, each named on the record by its task, filed or not. */
+const checked = (id: string, checks: readonly object[], tasks: Readonly<Record<string, string>>) => {
+  journalled(`${id}-write`, at(30), { to: at(31), closeout: DONE });
+  plantRun(
+    root,
+    id,
+    JSON.stringify({
+      id,
+      place: { kind: 'folder' },
+      workspace: path.join(root, 'runs', id, 'work'),
+      brief: `List ${id}.`,
+      createdAt: at(30),
+      workflowDir: path.join(root, 'no-such-workflow'),
+      stepsFiles: keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'codex', workspace: 'folder', checks }]),
+      steps: { write: { taskId: `${id}-write`, check: { taskId: `${id}-suite`, tasks } } },
+    }),
+  );
+};
+
+/** A check's task on the engine, filed and not begun. */
+const checkTask = (id: string) => Effect.runSync(engine().file({ id, brief: 'npm test', cwd: root, harness: 'check' }));
+
+const SUITE = { name: 'suite', run: 'npm test', after: [] };
+const CI = { name: 'ci', condition: 'ci-green', after: [] };
+
+test("a step under its checks says what they are on: a command that runs here, one that has yet to start, or a condition another writes, and a running check's memory is on its row", async () => {
+  checkTask('l-runs-suite');
+  standIn().settle('l-runs-suite', 'working', { startedAt: at(32), inUse: { memoryBytes: 5 * 1024 ** 2, cpuSeconds: 3, at: at(33) } });
+  checked('l-runs', [SUITE, CI], { suite: 'l-runs-suite', ci: 'l-runs-ci' });
+  checkTask('l-starts-suite');
+  checked('l-starts', [SUITE, CI], { suite: 'l-starts-suite', ci: 'l-starts-ci' });
+  checkTask('l-waits-suite');
+  standIn().settle('l-waits-suite', 'succeeded', { startedAt: at(32), endedAt: at(33), exitCode: 0 });
+  checked('l-waits', [SUITE, { ...CI, after: ['suite'] }], { suite: 'l-waits-suite', ci: 'l-waits-ci' });
+  const said = async () => {
+    const steps = (await read<RunList>('/api/runs')).items.flatMap((item) =>
+      item.status.steps.map((s) => [item.metadata.name, s] as const),
+    );
+    return Object.fromEntries(steps.map(([name, s]) => [name, { reason: s.reason, checking: s.checking, inUse: s.inUse }]));
+  };
+  const first = await said();
+  const held = { memoryBytes: 5 * 1024 ** 2, cpuSeconds: 3, at: at(33), tasks: ['l-runs-suite'] };
+  assert.deepEqual(first['l-runs'], { reason: 'Checking', checking: 'command', inUse: held });
+  assert.deepEqual(first['l-starts'], { reason: 'Checking', checking: 'start', inUse: undefined });
+  assert.deepEqual(first['l-waits'], { reason: 'Checking', checking: 'condition', inUse: undefined });
+  assert.equal(first['l-moves']?.checking, undefined, 'a session at work is under no check');
+  standIn().settle('l-starts-suite', 'working', { startedAt: at(34) });
+  assert.equal((await said())['l-starts']?.checking, 'command', 'and it moves with the task, with no other write');
 });

@@ -132,7 +132,7 @@ export const NothingWaits: Story = {
   parameters: { msw: nothingWaits },
   play: async ({ canvasElement, userEvent }) => {
     const page = await loaded(canvasElement);
-    await expect(chipsOf(page)).toEqual({ waiting: '0 quiet', 'in-flight': '3 alive', finished: '123 rest' });
+    await expect(chipsOf(page)).toEqual({ waiting: '0 quiet', 'in-flight': '3 rest', finished: '123 rest' });
     const waiting = within(page.querySelector<HTMLElement>('[data-section="waiting"]')!);
     await expect(waiting.getByText('Nothing waits on you.')).toBeVisible();
     await expect(waiting.getByRole('button', { name: 'All factories ›' })).toHaveAttribute('aria-expanded', 'false');
@@ -156,7 +156,7 @@ export const OneWaitsOnYou: Story = {
     const page = await loaded(canvasElement);
     await waitFor(() => expect(within(page).getByText(TARGET_RUNS.vqvd.spec.brief)).toBeVisible());
     await expect(page.querySelector('[data-section="waiting"] [data-nothing]')).toBeNull();
-    await expect(chipsOf(page)).toEqual({ waiting: '1 yours', 'in-flight': '3 alive', finished: '123 rest' });
+    await expect(chipsOf(page)).toEqual({ waiting: '1 yours', 'in-flight': '3 rest', finished: '123 rest' });
     const card = page.querySelector<HTMLElement>('[data-section="waiting"] article[data-run]')!;
     await expect(card.getAttribute('data-tone')).toBe('yours');
     const [open] = [...card.querySelectorAll('[data-cut-button]')];
@@ -208,7 +208,7 @@ export const EveryState: Story = {
 const joiningSays: Story['play'] = async ({ canvasElement }) => {
   const page = await loaded(canvasElement);
   await waitFor(() =>
-    expect(chipsOf(page)).toEqual({ waiting: '1 yours', 'in-flight': '1 alive', joining: '2 rest', finished: '123 rest' }),
+    expect(chipsOf(page)).toEqual({ waiting: '1 yours', 'in-flight': '1 rest', joining: '2 rest', finished: '123 rest' }),
   );
   const section = page.querySelector<HTMLElement>('[data-section="joining"]')!;
   await expect(section.querySelector('[data-count-chip]')).toHaveTextContent(/joining/i);

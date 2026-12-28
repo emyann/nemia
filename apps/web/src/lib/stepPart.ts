@@ -19,10 +19,9 @@ import { packetsOf, type Packet } from './canvas.ts';
 import { fieldReadOf, widgetOf, type FieldWidget } from 'objects';
 import { meaningOf } from 'ui/facts/meaning';
 import { durationWords } from './duration.ts';
-import { whenWords } from './runWords.ts';
+import { awaitsOf, railWord, whenWords } from './runWords.ts';
 import { sentSaid } from './sentWords.ts';
 import { stateDrawn, stepState, waitsOnPerson, type StepState } from './status.ts';
-import { stateWordsOf } from './words.ts';
 import { stepQueuedSaid } from './queued.ts';
 
 /** The slots of a step's part, in the one order every size draws them in. */
@@ -133,8 +132,9 @@ const TAGS: Record<StepKind, Omit<HeadTag, 'word'>> = {
 /** The tag of a step queued for room on the machine: at rest, grey, whatever its kind, since nothing of it is at work. */
 const QUEUED_TAG: Omit<HeadTag, 'word'> = { color: 'neutral', variant: 'tonal' };
 
-/** A head's tag but its word: its kind's (`TAGS`), but at rest for a step queued for room (`QUEUED_TAG`). */
-const tagOf = (state: StepState, kind: StepKind) => (state === 'queued' ? QUEUED_TAG : TAGS[kind]);
+/** A head's tag but its word: its kind's (`TAGS`), but at rest for a step queued (`QUEUED_TAG`), and outlined for a wait on a condition. */
+const tagOf = (state: StepState, kind: StepKind) =>
+  state === 'queued' ? QUEUED_TAG : state === 'waiting-on-condition' ? TAGS.come : TAGS[kind];
 
 /** The kind of each phase that says it alone; a step to come or stopped is done where a session of it ran, else to come. */
 const KIND_OF: Record<Exclude<StepPhase, 'pending' | 'stopped'>, StepKind> = {
@@ -209,7 +209,7 @@ const ranNote = (step: StepView, ranMs: number | null) =>
  * (`queuedFor`: since its session ended where its check waits, else since it was filed), waiting since its session ended, done or
  * failed at its end and how long it ran, and to come after the steps it waits for.
  */
-function timeOf(step: StepView, kind: StepKind, now: Date) {
+function timeOf(step: StepView, state: StepState, kind: StepKind, now: Date) {
   const { start, end, ranMs } = sessionOf(step);
   const since = (from: string, label: string, ink: CardTime['ink']) => ({
     label,
@@ -217,17 +217,14 @@ function timeOf(step: StepView, kind: StepKind, now: Date) {
     note: `since ${whenWords(new Date(from), now)}`,
     ink,
   });
+  const from = (at: string | null, label: string, ink: CardTime['ink']) => (at === null ? untimed(label, ink) : since(at, label, ink));
   const at = (label: string, ink: CardTime['ink']) =>
     end === null ? untimed(label, ink) : { label, value: whenWords(new Date(end), now), note: ranNote(step, ranMs), ink };
-  if (kind === 'work' && step.queuedFor) {
-    const from = (step.queuedFor.task === 'check' ? end : null) ?? start;
-    return (from === null ? untimed('Queued', 'muted') : since(from, 'Queued', 'muted')) satisfies CardTime;
-  }
-  if (kind === 'work') return (start === null ? untimed('At work', 'alive') : since(start, 'At work', 'alive')) satisfies CardTime;
-  if (kind === 'gate') {
-    const from = end ?? start;
-    return (from === null ? untimed('Waiting', 'yours') : since(from, 'Waiting', 'yours')) satisfies CardTime;
-  }
+  if (state === 'waiting-on-condition') return from(end ?? start, 'Waiting', 'muted') satisfies CardTime;
+  if (kind === 'work' && state === 'queued')
+    return from((step.queuedFor?.task === 'session' ? null : end) ?? start, 'Queued', 'muted') satisfies CardTime;
+  if (kind === 'work') return from(start, 'At work', 'alive') satisfies CardTime;
+  if (kind === 'gate') return from(end ?? start, 'Waiting', 'yours') satisfies CardTime;
   if (kind === 'failed') return at('Failed', 'failure') satisfies CardTime;
   if (kind === 'done') return at('Done', 'plain') satisfies CardTime;
   const after = step.spec?.after ?? [];
@@ -324,8 +321,8 @@ function gateWords(step: StepView, now: Date) {
  * The head's one note, the first that says something: why its session or its check waits to start (`stepQueuedSaid`), the agent's last
  * line, the calls its harness denied, its check's refusal, then its gate's words; null when none does.
  */
-function noteOf(step: StepView, now: Date) {
-  if (step.queuedFor) return { text: stepQueuedSaid(step.queuedFor), icon: 'info' } satisfies CardNote | null;
+function noteOf(step: StepView, state: StepState, now: Date) {
+  if (state === 'queued' && step.queuedFor) return { text: stepQueuedSaid(step.queuedFor), icon: 'info' } satisfies CardNote | null;
   if (step.lastLine) return { text: step.lastLine, icon: 'info' } satisfies CardNote | null;
   if (step.denied) return { text: step.denied.words, icon: 'shield' } satisfies CardNote | null;
   const refused = refusalOf(step);
@@ -368,14 +365,24 @@ const UNREAD: OwnFacts = {
   shown: null,
 };
 
-/** The head's facts of `own`, a step of the run's own answer whose steps are `steps`, of kind `kind`; a wait node (`waits`) no spend. */
-const ownFacts = (own: StepView, steps: readonly StepView[], kind: StepKind, now: Date, unchecked: Unchecked | undefined, waits: boolean) =>
+/**
+ * The head's facts of `own`, a step of the run's own answer whose steps are `steps`, in `state` and of kind `kind`; a wait node (`waits`)
+ * no spend.
+ */
+const ownFacts = (
+  own: StepView,
+  steps: readonly StepView[],
+  { state, kind }: Pick<PartHead, 'state' | 'kind'>,
+  now: Date,
+  unchecked: Unchecked | undefined,
+  waits: boolean,
+) =>
   ({
-    time: timeOf(own, kind, now),
+    time: timeOf(own, state, kind, now),
     spend: waits ? 'none' : spendOf(own, kind),
     round: placeOf(own, steps, kind),
     facts: factsOf(own, unchecked),
-    note: noteOf(own, now) ?? 'none',
+    note: noteOf(own, state, now) ?? 'none',
     tries: own.tries.map((t) => t.try),
     shown: own.shown,
   }) satisfies OwnFacts;
@@ -411,7 +418,7 @@ export function headOf({ run, step, detail, agents, unchecked, now }: HeadInput)
   const state = stepState(codes, run.cancelledAt !== null, run.holding != null);
   const own = detail?.steps.find((s) => s.name === step);
   const kind = kindOf(codes.phase, state, own !== undefined && (own.taskId !== null || (own.current?.try ?? 0) > 1));
-  const word = sentSaid(row?.sent) ?? stateWordsOf(state, codes.on, run.holding != null).rail;
+  const word = sentSaid(row?.sent) ?? railWord({ state, on: codes.on, awaits: row ? awaitsOf(row) : null }, run.holding != null);
   const names = waitNamesOf(row, own);
   const isWait = names.length > 0;
   return {
@@ -425,7 +432,7 @@ export function headOf({ run, step, detail, agents, unchecked, now }: HeadInput)
     isWait,
     waits: waitsOf(names, row, own),
     model: modelOf(row, own),
-    ...(own && detail ? ownFacts(own, detail.steps, kind, now, unchecked, isWait) : UNREAD),
+    ...(own && detail ? ownFacts(own, detail.steps, { state, kind }, now, unchecked, isWait) : UNREAD),
   } satisfies PartHead;
 }
 

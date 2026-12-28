@@ -44,6 +44,8 @@ import { metadataLabels } from '../labels/labels.ts';
 import { runStartedAt } from '../timeline/index.ts';
 import { stepAsksServed } from '../step-asks/served.verb.ts';
 import { closeoutReader, consumption } from '../views/views.verb.ts';
+import { phaseOfView } from '../views/views-words.ts';
+import { checkingOf } from '../check/index.ts';
 import type { Drift } from '../revisions/revisions.ts';
 import { driftNow } from '../revisions/pin.verb.ts';
 import { driftOf, gateOf, type StepTry } from '../resource/tries.verb.ts';
@@ -274,6 +276,19 @@ const nowIn = ({ run, judged }: StepAt, step: StepSpec | undefined) => {
   return why === undefined ? {} : { now: `sent back: ${firstSentence(why)}` };
 };
 
+/** What a step whose reason is `Checking` is on, over all its checks (`checkingOf`), as the step serves it; nothing for any other step. */
+const checkingIn = ({ run, judged, views }: StepAt, step: StepSpec | undefined) =>
+  step && judged.codes.get(step.name)?.reason === 'Checking'
+    ? {
+        checking: checkingOf(
+          run,
+          step,
+          (taskId) => phaseOfView(views.get(taskId)),
+          (taskId) => views.get(taskId)?.state.attempts.at(-1)?.endedAt === null,
+        ),
+      }
+    : {};
+
 /** How many questions the step's closeout asks of a person it waits on (`Judged`'s `beside`), where it asks any. */
 const asksOf = (judged: RunReading['judged'], name: string) => {
   const asks = judged.beside.get(name)?.asks;
@@ -404,6 +419,7 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
     ),
     ...stopIn(at, name),
     ...nowIn(at, judgedStep),
+    ...checkingIn(at, judgedStep),
     said: taskId ? (views.get(taskId)?.state.said ?? []).map(saidOf) : [],
     asked: askedOf(judged.asked.get(name)),
     check: current.check,

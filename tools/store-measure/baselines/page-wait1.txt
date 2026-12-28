@@ -5,7 +5,7 @@ Measured the same day on the live daemon, v1.113.0, with reads alone, after the 
 
 Reproduced: Chromium opened a step's page through Tailscale Serve, over a relay that holds the road to a rate and a 105 ms round trip. Once the
 page was settled it asked a picture pair whole (2.06 MB, as the board's widened pair does) and `/api/nemia` 0.3 s later. The daemon logged
-`/api/nemia` at 6 to 13 ms from the 355 kbit/s run on. Times are the browser's own; every request was sent within 2 ms of being asked, on a connection already open.
+`/api/nemia` at 6 to 15 ms from the first 355 kbit/s run on. Times are the browser's own; every request was sent within 2 ms of being asked, on a connection already open.
 
 | the road | connection | first byte of /api/nemia | both pictures done |
 |---|---|---|---|

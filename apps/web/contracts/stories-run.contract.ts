@@ -51,8 +51,7 @@ const storiesRunSpec = spec<(ask: StoriesAsk) => StoriesRun>({
     unpinnedRefusedExactly: {
       description:
         'Off the pinned place a run that draws, or that CI counts on to compare, is refused for the place, a redraw under CI being refused as a write',
-      condition: ({ input: [ask], output }) =>
-        refusedFor(output, 'unpinned') === (!ask.pinned && (ask.draws === 'in-place') !== ask.ci),
+      condition: ({ input: [ask], output }) => refusedFor(output, 'unpinned') === (!ask.pinned && (ask.draws === 'in-place') !== ask.ci),
     },
     unnamedRefusedExactly: {
       description: 'A redraw that could run here is refused for naming no story file exactly when it names none',

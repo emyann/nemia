@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { LIGHT_CANARIES } from '../.storybook/approved.ts';
-import { approvedName, candidatesOf, handCandidates, handChanged, handRemoved, picturesOf } from './e2e/stories/changed.ts';
+import { approvedName, handChanged, handRemoved, picturesOf } from './e2e/stories/changed.ts';
 import { runStories } from './e2e/stories/pinned.ts';
 import { matchesOf, targetsOf, type Match } from './e2e/stories/targets.ts';
 
@@ -98,7 +98,7 @@ function planted() {
 }
 
 /** What `--list` prints. */
-type Listed = { stories: string[]; bare: string[]; added: string[]; changed: string[]; removed: string[]; candidates: string[] };
+type Listed = { stories: string[]; bare: string[]; added: string[]; changed: string[]; removed: string[] };
 
 /** `changed.ts --list` with `args`, from the planted board, with no browser it could launch: its exit and what it printed. */
 const listed = (root: string, ...args: string[]) => {
@@ -120,7 +120,7 @@ test("what a change touches of the stories, along the work's first parent, by St
   commit(root, 'a lib file a part reads');
   assert.deepEqual(
     listed(root, '--base', base),
-    { status: 0, said: { stories: CARD_STORIES, bare: [], added: [], changed: [], removed: [], candidates: [] } },
+    { status: 0, said: { stories: CARD_STORIES, bare: [], added: [], changed: [], removed: [] } },
     'the story of the part reading it',
   );
 
@@ -139,7 +139,7 @@ test('REFUSED: a changed part no story reaches, named, exit 1; a deleted part ow
   fs.unlinkSync(path.join(root, BARE));
   assert.deepEqual(listed(root, '--changed', BARE), {
     status: 0,
-    said: { stories: [], bare: [], added: [], changed: [], removed: [], candidates: [] },
+    said: { stories: [], bare: [], added: [], changed: [], removed: [] },
   });
 });
 
@@ -418,33 +418,6 @@ test("a picture changed in one commit and put back to the base's bytes in the ne
   assert.deepEqual([said?.added, said?.changed, said?.removed], [[], [], []]);
 });
 
-test('a candidate the tree holds is listed by name and handed beside the approved picture it replaces', async () => {
-  const { root } = planted();
-  const CANDIDATE = 'apps/web/test/candidates/run-card--wide.png';
-  const LIGHT_CANDIDATE = 'apps/web/test/candidates/light/look-tag--plain.png';
-  write(root, { [CANDIDATE]: 'wider', [LIGHT_CANDIDATE]: 'plain, lighter', 'apps/web/test/candidates/run-card--narrow-one.png': 'narrow' });
-  assert.deepEqual(listed(root, '--changed', CANDIDATE).said?.candidates, [
-    'look-tag--plain-light',
-    'run-card--narrow-one',
-    'run-card--wide',
-  ]);
-  const out = path.join(root, 'files');
-  fs.mkdirSync(out);
-  await handCandidates(root, out, candidatesOf(root), async (before, after) =>
-    Buffer.from(`${fs.readFileSync(before, 'utf8')} | ${fs.readFileSync(after, 'utf8')}`),
-  );
-  const read = (file: string) => fs.readFileSync(path.join(out, file), 'utf8');
-  assert.deepEqual(
-    [read('before-run-card--wide.png'), read('after-run-card--wide.png'), read('diff-run-card--wide.png')],
-    ['wide', 'wider', 'wide | wider'],
-  );
-  assert.deepEqual(
-    fs.readdirSync(out).filter((file) => file.includes('narrow')),
-    ['after-run-card--narrow-one.png'],
-    'no approved picture, no before or diff',
-  );
-});
-
 /** A story file of the board, which a redraw could name. */
 const A_STORY = 'src/components/look/Plate.stories.tsx';
 
@@ -466,18 +439,15 @@ test('REFUSED: --update under CI, and --update off the pinned place, exit 2, bef
   );
 });
 
-test('REFUSED in the pinned place: --update beside a candidate, with --candidates, of no story file, or naming none; and a flag there is not', () => {
+test('REFUSED in the pinned place: --update of no story file, or naming none; and a flag there is not', () => {
   const web = scratch('stories-board-');
   write(web, { 'src/A.stories.tsx': '', 'src/A.tsx': '' });
   const asked = (...argv: string[]) => runStories(web, argv, { why: undefined, ci: false });
   for (const [argv, why] of [
-    [['--update', '--candidates', 'src/A.stories.tsx'], 'both ways at once'],
     [['--update', 'A.stories.tsx'], 'a name Vitest would match loosely'],
     [['--update', 'src/A.tsx'], 'a file that is no story'],
     [['--update'], 'no file named'],
     [['-u', 'src/A.stories.tsx'], 'a flag there is not'],
   ] as const)
     assert.equal(asked(...argv), 2, why);
-  write(web, { 'test/candidates/light/a--b.png': 'held' });
-  assert.equal(asked('--update', 'src/A.stories.tsx'), 2, 'a candidate held');
 });

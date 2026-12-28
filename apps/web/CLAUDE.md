@@ -282,12 +282,10 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   (uploaded by `e2e-stories` on a failure). A look that moves on purpose is redrawn in place, in the pinned place only:
   `npm run stories -- --update <file>.stories.tsx…` redraws the approved pictures of the story files named where they stand
   (`UPDATE_SNAPSHOT=all`, given to no other run): one that differs is written over, a missing one added, light canaries included, and one that
-  matches keeps its bytes. It is refused under CI, off the pinned place, with no story file named, and while the tree holds a candidate.
+  matches keeps its bytes. It is refused under CI, off the pinned place and with no story file named.
   **A run of the nemia factory redraws in place too**: it commits what the command writes under `test/approved/` and says in its closeout each
-  picture changed, added or removed, and why, and a person accepts each one modified or removed after review, before the landing. A file added
-  under `test/candidates/` is a finding: the older way, `--candidates`, still draws a picture there beside the approved one, which a run compares
-  against and `test/e2e/stories/approve.ts` moves over it (`contracts/approve-candidates.contract.ts`), and no run uses it.
-  `test/approved.test.ts` refuses a story with no picture, and a picture or a candidate of no story. A whole `npm run e2e` runs it after the look's
+  picture changed, added or removed, and why, and a person accepts each one modified or removed after review, before the landing.
+  `test/approved.test.ts` refuses a story with no picture, and a picture of no story. A whole `npm run e2e` runs it after the look's
   tests (`LOOK_RUNS`, `e2e/look.ts`), `--look` never; CI runs it in its `e2e-stories` job, beside `e2e-look`; `npm test` never does. One file:
   `npm run stories -- <file>.stories.tsx`. It runs one story file at a time on a machine whose memory is
   shared, two at most where `STORIES_WORKERS=<n>` asks more; one a core under CI (`CI` set), or as many as is asked; an ask no whole
@@ -338,8 +336,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
 - `node test/e2e/stories/changed.ts --base main-worktree/HEAD --out <dir>`, from `apps/web`, hands what a change did to the look:
   the approved pictures its own commits added, changed and removed, read from git, and for each changed `before-`, `after-` and
   `diff-<name>.png` (`<name>` the story's id, `-light` after it for a canary's light picture), for each removed `removed-<name>.png`, as the
-  base had it, the same for each candidate the tree holds (`candidates`
-  in `--list` and `approved.json`), and `approved.json`; it draws no story, and leaves out a picture put back to the base's bytes. It reads commits: commit a redrawn picture first.
+  base had it, and `approved.json`; it draws no story, and leaves out a picture put back to the base's bytes. It reads commits: commit a redrawn picture first.
   Before it writes, it removes from `--out` what an earlier pass wrote there (each `before-`, `after-`, `diff-`, `removed-` and `match-*.png`, and
   `approved.json`). A changed part that owes a story (*The ladder*) and that no story reaches (found by its imports, `storiesTouched`, `e2e/stories/touched.ts`, proved by
   `contracts/touched-stories.contract.ts`) is refused, exit 1, named. `--list` prints the stories the change reaches, the bare parts

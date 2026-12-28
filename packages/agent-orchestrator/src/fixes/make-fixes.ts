@@ -66,13 +66,13 @@ export const templatedFixes = (factory: string) =>
  * @param cards The names of the cards filed and not started.
  * @param schedules The workflows scheduled.
  */
-export const strandedFixes = ({ factory, call }: UpgradeAsked, cards: readonly string[], schedules: readonly string[]) =>
+export const strandedFixes = (asked: UpgradeAsked, cards: readonly string[], schedules: readonly string[]) =>
   served(
     [
       ...(cards.length === 0
         ? []
         : [
-            { name: cards.length === 1 ? 'Start the card' : 'Start the cards', acts: cards.map(cardStartCall), ...again(call) },
+            { name: cards.length === 1 ? 'Start the card' : 'Start the cards', acts: cards.map(cardStartCall), ...again(asked.call) },
             {
               name: cards.length === 1 ? 'Give it another workflow' : 'Give them another workflow',
               hint: `Name a workflow the template offers on the \`workflow:\` line of ${cards.join(', ')}, then try again.`,
@@ -85,13 +85,13 @@ export const strandedFixes = ({ factory, call }: UpgradeAsked, cards: readonly s
               name: schedules.length === 1 ? 'Delete the schedule' : 'Delete the schedules',
               acts: schedules.map((workflow) => ({
                 command: 'delete',
-                args: { resource: { value: `schedules/${workflow}` }, namespace: { value: factory } },
+                args: { resource: { value: `schedules/${workflow}` }, namespace: { value: asked.factory } },
               })),
-              ...again(call),
+              ...again(asked.call),
             },
           ]),
     ],
-    factory,
+    asked.factory,
   );
 
 /** Folders of a factory already in the store that a template would write over: words, since what to keep of them is the person's. */

@@ -24,18 +24,20 @@ import { MAP_KEYS } from '../frontmatter/frontmatter.ts';
 import { givenSkillOf } from '../keys/index.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { entriesOf, isBuiltinSkill, lookupRoots, packageSkillFolders, skillFiles } from '../skills/read.store.ts';
-import { splitFrontmatter, WorkflowError } from '../step/step.ts';
+import { type FileCause, splitFrontmatter, WorkflowError } from '../step/step.ts';
 import { firstPiece } from '../piece/piece.ts';
 import { contentDigest, pathRefusals, type TreeFile } from '../archive/archive.ts';
 import { walkFolder, type TemplateTree } from './door/templates.store.ts';
 import { templateNameRefusal, type Problem } from './door/templates.ts';
 import {
   assembled,
+  causesIn,
   checkAddOn,
   checkTemplate,
   declaredSettings,
   documentFile,
   draftOf,
+  fileField,
   isAddOn,
   spelled,
   type Draft,
@@ -139,6 +141,18 @@ export const packageSkillNames = () => packageSkillFolders().map(([name]) => nam
  * @param p The problem.
  */
 export const problemLine = (p: Problem) => `${p.file}${p.line === undefined ? '' : `:${p.line}:${p.col ?? 1}`}: ${p.message}`;
+
+/**
+ * A problem as a refusal's cause: its file as the field, the line and column it stands on where it has them, and its words.
+ * @param p The problem.
+ */
+export const problemCause = (p: Problem) =>
+  ({
+    reason: 'FieldValueInvalid',
+    field: fileField(p.file),
+    message: p.message,
+    ...(p.line === undefined ? {} : { line: p.line, column: p.col ?? 1 }),
+  }) satisfies FileCause;
 
 /**
  * A problem of the document `file` of `tree`, at the line the value at `at` in it stands on, or the nearest one that has a line.
@@ -282,15 +296,20 @@ function folderTreeOf(name: string, files: TreeFile[]) {
 }
 
 /** The files of the workflow folder `dir`, by path from it; a link refused by name. */
-function filesOf(dir: string, refusals: string[]) {
+function filesOf(dir: string, refusals: FileCause[]) {
   const problems: Problem[] = [];
   const files = walkFolder(dir, problems);
-  refusals.push(...problems.map((p) => `${path.join(dir, p.file)}: ${p.message}`));
+  refusals.push(
+    ...problems.map((p) => {
+      const file = path.join(dir, p.file);
+      return problemCause({ ...p, file, message: `${file}: ${p.message}` });
+    }),
+  );
   return files satisfies string[];
 }
 
 /** The step `file` of a workflow as its file writes it, its own keys by the names the parser reads; or why it does not read. */
-function stepSource(dir: string, file: string, refusals: string[]) {
+function stepSource(dir: string, file: string, refusals: FileCause[]) {
   const at = path.join(dir, file);
   try {
     if (fs.lstatSync(at).isSymbolicLink()) throw new Error(`${at} is a link, and a step's file is its own: copy what it points at here.`);
@@ -308,19 +327,21 @@ function stepSource(dir: string, file: string, refusals: string[]) {
       },
     ];
   } catch (err) {
-    refusals.push((err as Error).message);
+    refusals.push(...causesIn(at, err as Error));
     return [];
   }
 }
 
 /** The workflows `names` of the repository's folder of workflows `root`, each read; a name it holds no workflow of refused, by name. */
-function workflowSources(root: string, names: readonly string[], factory: string | undefined, refusals: string[]) {
+function workflowSources(root: string, names: readonly string[], factory: string | undefined, refusals: FileCause[]) {
   const held = new Set(workflowsIn(root));
   return names.flatMap((name) => {
     if (!held.has(name)) {
-      refusals.push(
-        `the factory ${factory} attaches ${name}, and ${root} holds no workflow ${name}: write it there, or detach it — nemia edit factories/${factory}.`,
-      );
+      refusals.push({
+        reason: 'FieldValueNotFound',
+        field: `workflows[${name}]`,
+        message: `the factory ${factory} attaches ${name}, and ${root} holds no workflow ${name}: write it there, or detach it — nemia edit factories/${factory}.`,
+      });
       return [];
     }
     const dir = path.join(root, name);
@@ -357,7 +378,7 @@ function lookups({ agents, skills }: ExportFound) {
       const at = agents.find(({ found }) => found.has(name));
       const agent = at?.found.get(name);
       if (!at || agent === undefined) return undefined;
-      if (agent instanceof Error) return { refused: agent.message };
+      if (agent instanceof Error) return { refused: causesIn(path.join(at.dir, `${name}.md`), agent) };
       const beside = (file: string | undefined) => (file ? fs.readFileSync(path.join(at.dir, file), 'utf8') : undefined);
       return {
         name,
@@ -371,7 +392,7 @@ function lookups({ agents, skills }: ExportFound) {
     skill: (name) => {
       const dir = skills.get(name);
       if (dir === undefined) return undefined;
-      if (dir instanceof Error) return { refused: dir.message };
+      if (dir instanceof WorkflowError) return { refused: { reason: dir.causes[0].reason, message: dir.message } };
       if (givenSkillOf(name)?.folder !== undefined || givenSkillOf(name)?.volume !== undefined) return { named: dir };
       return isBuiltinSkill(dir) ? 'builtin' : { dir };
     },
@@ -379,7 +400,7 @@ function lookups({ agents, skills }: ExportFound) {
 }
 
 /** The factory's parts a draft holds, as its door read them; one whose repositories do not hold `from` refused. */
-function factorySource(parts: FactoryParts, from: string, refusals: string[]) {
+function factorySource(parts: FactoryParts, from: string, refusals: FileCause[]) {
   const { factory, instruction, rules } = parts;
   const { name } = factory;
   const outside = outsideRefusal(factory, from);
@@ -395,8 +416,11 @@ function factorySource(parts: FactoryParts, from: string, refusals: string[]) {
       details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'from' }] },
     });
   }
-  if (instruction.error) refusals.push(`the factory ${name}'s instruction: ${instruction.error}`);
-  if (rules.error) refusals.push(`the factory ${name}'s rules: ${rules.error}`);
+  for (const [field, words] of [
+    ['instruction', instruction.error],
+    ['rules', rules.error],
+  ] as const)
+    if (words) refusals.push({ reason: 'FieldValueInvalid', field, message: `the factory ${name}'s ${field}: ${words}` });
   return {
     source: {
       name,
@@ -486,7 +510,7 @@ export type ExportAsk = { dir: string; from: string; factory?: FactoryParts };
  * the factory's hires, instruction and rules; and checked. Answers the folder, its name, its tree, and where each part came from; the
  * Template door writes it. Refused, nothing written: a folder that is no name, a factory whose repositories are not `from`, a workflow it
  * attaches that `from` lacks (but a builtin one, which every factory lists and no repository holds), what `draftOf` refuses, and a
- * draft that does not pass its own check (Invalid), each problem by name; a `from` with no workflows/ (NotFound).
+ * draft that does not pass its own check (Invalid), a cause for each problem; a `from` with no workflows/ (NotFound).
  * @param ask Where the template is written (`dir`), the repository it is exported from (`from`), and the factory, where one is given.
  * @param packageSkills Nemia's own skills, the place's and the builtin ones, a template may name.
  * @param found The agents and skills the Agent and Skill doors found over `lookupsOf`'s roots.
@@ -507,7 +531,7 @@ export function exportTree(ask: ExportAsk, packageSkills: readonly string[], fou
       message: `${from} holds no workflows/, the folder export reads: name the repository that does, with --from.`,
       details: { kind: 'Template', name, causes: [{ reason: 'FieldValueNotFound', field: 'from' }] },
     });
-  const refusals: string[] = [];
+  const refusals: FileCause[] = [];
   const factory = ask.factory === undefined ? undefined : factorySource(ask.factory, from, refusals);
   const held = new Set(workflowsIn(root));
   const own = (factory?.workflows ?? [...held]).filter((name) => held.has(name) || !BUILTIN_WORKFLOW_NAMES.includes(name));
@@ -516,15 +540,15 @@ export function exportTree(ask: ExportAsk, packageSkills: readonly string[], fou
   refusals.push(...draft.refusals);
   if (refusals.length)
     throw new Invalid({
-      message: `${dir} was not written:\n${refusals.map((r) => `  ${r}`).join('\n')}`,
-      details: { kind: 'Template', name },
+      message: `${dir} was not written:\n${refusals.map((r) => `  ${r.message}`).join('\n')}`,
+      details: { kind: 'Template', name, causes: refusals },
     });
   const files = treeOfDraft(draft);
   const { problems } = checkedTree(folderTreeOf(name, files), packageSkills);
   if (problems.length)
     throw new Invalid({
       message: `${dir} was not written, since the draft does not pass:\n${problems.map((p) => `  ${problemLine(p)}`).join('\n')}`,
-      details: { kind: 'Template', name },
+      details: { kind: 'Template', name, causes: problems.map(problemCause) },
     });
   return { dir, name, files, from: draft.from };
 }
@@ -583,7 +607,7 @@ export function packOut(ask: PackAsk, read: CheckedTemplate) {
   if (read.problems.length)
     throw new Invalid({
       message: `${ask.dir} was not packed, since it does not pass:\n${read.problems.map((p) => `  ${problemLine(p)}`).join('\n')}`,
-      details: { kind: 'Template', name: read.name },
+      details: { kind: 'Template', name: read.name, causes: read.problems.map(problemCause) },
     });
   return path.resolve(ask.cwd, ask.out ?? defaultOut(ask.dir, read.name, read.version));
 }

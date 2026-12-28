@@ -14,6 +14,7 @@ export {
   goneUploadFixes,
   labelCall,
   labelFixes,
+  libraryServerFixes,
   noCardFixes,
   noFactoryFixes,
   noHandedCardFixes,

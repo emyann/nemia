@@ -376,7 +376,7 @@ function oneBareName(name: string, agent: Agent, skills: readonly string[]) {
       `\`${skill}\`, on ${agent.skills?.includes(skill) ? `${AGENTS_FOLDER}/${agent.name}.md's \`skills:\`` : "this step's `skills:`"}`,
   );
   refuse({
-    reason: 'FieldValueInvalid',
+    reason: 'FieldValueDuplicate',
     field: 'skills',
     message: `${name}: its session would be given ${first}, and ${second}: two skills named \`${bareSkillOf(same[1])}\`. ${ONE_BARE_NAME} Keep one of them here, and give the other to another step.`,
   });
@@ -442,7 +442,7 @@ export function skillAt(step: string, agent: string, skill: string, skills: Skil
 function foundSkill(named: string, whose: string, skill: string, skills: SkillsFound) {
   const found = skills.at.get(skill);
   if (found instanceof WorkflowError)
-    refuse({ reason: 'FieldValueInvalid', field: 'skills', message: `${named}, which cannot be used — ${found.message}` });
+    refuse({ reason: found.causes[0].reason, field: 'skills', message: `${named}, which cannot be used — ${found.message}` });
   if (found !== undefined) return found;
   return refuse({
     reason: 'FieldValueNotFound',

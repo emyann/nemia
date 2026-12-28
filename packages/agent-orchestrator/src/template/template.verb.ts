@@ -9,7 +9,7 @@ import { listedModels } from '../harness/models.store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Result, Schema } from 'effect';
-import { READS_DISK, REVISIONS_POLICIES } from 'objects';
+import { READS_DISK, REVISIONS_POLICIES, type StatusCause } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { leftOut, type Flag, type Spec } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
@@ -38,6 +38,7 @@ import {
   lookupsOf,
   packOut,
   packageSkillNames,
+  problemCause,
   problemLine,
   type ExportFound,
   type FactoryParts,
@@ -108,6 +109,9 @@ const CHECK_SPEC: Spec = {
 /** The line that says the digest of a template's content. */
 const digestLine = (digest: string | undefined) => `digest of the content: ${digest ?? 'none'}`;
 
+/** A problem said as a sentence alone, as a refusal's cause: about no field, its file and line in its words. */
+const saidCause = (message: string) => ({ reason: 'FieldValueInvalid', message }) satisfies StatusCause;
+
 /**
  * The folder or archive `folder`, read through the Template door and checked: it passes with its digest, or every problem is refused. With
  * `into`, the template an add-on goes into, what the two make together is checked too (`assembledTree`). The workflows of a template, or of
@@ -135,12 +139,13 @@ export const lintedTemplate = Effect.fn('templateLint')(function* (folder: strin
     whole.problems.length > 0 || isAddOn(whole.folder)
       ? []
       : [...(yield* startingProblems(read, lists)), ...(yield* upgradeProblems(read, lists))];
-  const problems = [...whole.problems.map(problemLine), ...starting, ...judged];
+  const said = [...starting, ...judged];
+  const problems = [...whole.problems.map(problemLine), ...said];
   if (problems.length)
     return yield* Effect.fail(
       new Invalid({
         message: `${folder} does not pass, with ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.join('\n')}`,
-        details: { kind: 'Template', name: read.name },
+        details: { kind: 'Template', name: read.name, causes: [...whole.problems.map(problemCause), ...said.map(saidCause)] },
       }),
     );
   return { folder, digest };
@@ -295,7 +300,7 @@ export const packedTemplate = Effect.fn('templatePack')(function* (dir: string, 
     return yield* Effect.fail(
       new Invalid({
         message: `${dir} does not pass, with ${starting.length} problem${starting.length === 1 ? '' : 's'}:\n${starting.join('\n')}\nNothing was written.`,
-        details: { kind: 'Template', name: read.name },
+        details: { kind: 'Template', name: read.name, causes: starting.map(saidCause) },
       }),
     );
   const at = yield* tried(() => packOut({ dir, out, cwd }, checkedTree(read, packageSkillNames())));

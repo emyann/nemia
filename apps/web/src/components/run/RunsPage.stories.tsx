@@ -138,7 +138,7 @@ export const NothingWaits: Story = {
     await expect(waiting.getByRole('button', { name: 'All factories ›' })).toHaveAttribute('aria-expanded', 'false');
     await waitFor(() => expect(tonesOf(page, 'in-flight')).toEqual({ lgll: 'alive', '649a': 'waits', '5zt1': 'waits' }));
     await expect(headsOf(page, 'Runs in flight')).toEqual(['RUN', 'NOW']);
-    await expect(headsOf(page, 'Finished runs')).toEqual(['RUN', 'FINISHED', 'CLOCK', 'COST', 'OUTCOME']);
+    await expect(headsOf(page, 'Finished runs')).toEqual(['RUN', 'FINISHED', 'TIME', 'COST', 'OUTCOME']);
     const lgll = page.querySelector<HTMLElement>(`[data-run="${TARGET_RUNS.lgll.metadata.name}"]`)!;
     await expect(within(lgll).getByRole('link', { name: 'area=api' })).toHaveTextContent('api');
     await expect(within(lgll).getByText('quick')).toBeVisible();

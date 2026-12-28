@@ -58,10 +58,14 @@ export const TimeOpen: Story = {
   play: async ({ canvasElement, userEvent }) => saysTheTime(await tipOf(userEvent, within(canvasElement).getByRole('button', NAMED))),
 };
 
-/** In a 360 px column, the breakdown opened by a resting pointer: it stands whole inside the window. */
+/**
+ * In a 360 px column, the breakdown opened by a resting pointer: it stands whole inside the window. A press on the label first puts React
+ * Aria in the pointer's mode, as a person's pointer does.
+ */
 export const TimeOpenNarrow: Story = {
   ...inBox(360),
   play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getByText('Time per run'));
     await userEvent.hover(within(canvasElement).getByRole('button', NAMED));
     const tip = await onceDrawn(canvasElement, () => document.querySelector('[role="tooltip"]'));
     await saysTheTime(tip);

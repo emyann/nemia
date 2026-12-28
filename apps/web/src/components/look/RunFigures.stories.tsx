@@ -66,7 +66,7 @@ export const TimeOpen: StoryObj<typeof RunClock> = {
     await expect([...tip.querySelectorAll('[data-breakdown-row]')].map((row) => row.textContent)).toEqual([
       'Sessions at work36m',
       'Checks running15m',
-      'Waiting on you1m',
+      'Waiting on youunder 1m',
       'Queued for a slotunder 1m',
       'Waiting on other runs1h 20m',
       'Everything else3m',

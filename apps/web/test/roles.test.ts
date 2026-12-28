@@ -31,6 +31,7 @@ const binding = (name: string, namespace: string, roleName: string) =>
     namespace,
     roleRef: { kind: 'Role', name: roleName },
     subjects: [{ kind: 'Agent', name: 'critic' }],
+    origin: 'user',
   }) satisfies HeldBinding;
 
 const call = {
@@ -75,6 +76,7 @@ test('a call a binding to the group of every caller covers is read as granted, w
     namespace: null,
     roleRef: { kind: 'ClusterRole', name: 'system:discovery' },
     subjects: [{ kind: 'Group', name: 'system:authenticated' }],
+    origin: 'builtin',
   } satisfies HeldBinding;
   const health = { ...call, verb: 'get', resource: 'health' } satisfies UngrantedCall;
   const grants = grantsOf([discovery], [everyone]);

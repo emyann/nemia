@@ -46,7 +46,7 @@ concurrency:
 # tools/guards/due.ts decides from turbo's inputs and graph, or from its own table where a job runs no turbo task; a path every job runs
 # on (the lockfile, turbo.json, this file, due.ts), a path no job claims, a dispatch, a first push and a range git cannot resolve are
 # due everywhere. Measured on PR #1030 (2026-11-19): five docs files waited 44 minutes on three runs of every job. Each job checks out
-# the commit, sets up node, and asks due.ts before npm ci, which a job that is not due never pays for.
+# the commit, sets up node, and asks due.ts before npm ci, which a job that is not due never pays for, the check job's apart (below).
 # Every later step is conditioned on that answer, or runs on failure() alone: a skipped step leaves the job success, so the gate's
 # whitelist below stands, and due.ts writes a line to the run's summary saying which ran and why. A workflow-level paths: would skip
 # the whole of ci, the gate with it, and its required context would never report; a job-level if: is read once for the whole matrix, so
@@ -74,6 +74,19 @@ concurrency:
 # A checkout that fails, a stalled fetch cut at its bound included, is tried once more: on 2026-12-26 one fetch of the 31 of a run stalled
 # (Actions run 52025044654) and turned ci red for a cause no change had. The second try alone decides, and a job's bound leaves room
 # for both. ci-workflow.test.ts holds each job's fetch and its second try.
+#
+# The install is restored, not made again: node_modules whole, keyed by the lockfile, Node's version and the runner's OS and
+# architecture, with no restore-keys, since a near miss is another lockfile's install. On a hit npm ci does not run. What is kept is
+# node_modules and not npm's own download cache: with that one restored in full, 468 MB on macOS, npm ci still took 34 to 46 s
+# (2026-12-28), as long as without it. The check job alone installs clean, on every run but one that stands, which starts no check: the
+# run that judged its tree installed clean from the same lockfile, or, for a release, from one that differs in the version alone. On a push to
+# main the workflow install (install.yml) saves the install, whether or not the push stands, since other pull requests can restore main's
+# alone; on any other event check saves it where none is kept, the macOS job its own, and no other job saves one. A save comes straight
+# after an npm ci that passed. setup-node's own cache is off in every workflow (package-manager-cache: false): unasked, it caches npm's
+# downloads wherever package.json's packageManager names npm, and saves them as the job ends whether or not the job installed. Two jobs
+# that install nothing ended first and so saved an empty entry of 684 bytes under the key every Linux job shares, which is never written
+# twice: release's labels job on main (Actions run 52287142834) and release-label on a pull request (52275494283).
+# ci-workflow.test.ts holds all of it.
 jobs:
   stand:
     # Whether this push, or this dispatch on the release branch, stands on a judgement ci already gave, which every job of work below
@@ -108,6 +121,7 @@ jobs:
         timeout-minutes: 5
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Decide whether this run stands on one before it
         id: stand
         env:
@@ -163,10 +177,11 @@ jobs:
           fetch-depth: 2147483647
           filter: ${{ matrix.workspace != 'templates' && 'blob:none' || '' }}
       - uses: actions/setup-node@v7
+        id: node
         timeout-minutes: 5
-        # No cache: npm — the lockfile's own install is part of what is under test, and a cache keyed across legs hides a broken one.
         with:
           node-version: ${{ matrix.node }}
+          package-manager-cache: false
       - name: Decide whether this leg is due
         id: due
         # The leg's key is test <workspace>: both shards of the orchestrator ask the same one.
@@ -197,8 +212,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: npm ci
+      - name: Restore the install
+        id: install
         if: steps.due.outputs.due == 'true'
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.due.outputs.due == 'true' && (steps.install.outputs.cache-hit != 'true')
         timeout-minutes: 10
       # Both runs pass --force: turbo.json hashes no environment (envMode loose passes it through without hashing it, WF_TEST_SHARD as
       # well as TZ), so without it the second run replays the first from the cache and the second timezone is never tested.
@@ -248,9 +275,11 @@ jobs:
           fetch-depth: 2147483647
           filter: blob:none
       - uses: actions/setup-node@v7
+        id: node
         timeout-minutes: 5
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Decide whether the check is due
         id: due
         env:
@@ -261,9 +290,36 @@ jobs:
           BEFORE: ${{ github.event.before }}
         timeout-minutes: 5
         run: node tools/guards/due.ts check
+      - name: Look whether this install is cached
+        id: install
+        # The one leg that installs clean from the lockfile, on every run its job starts in, due or not, so no due condition stands on
+        # these three steps: a lockfile npm refuses, or one a manifest has drifted from, is red here whatever the other jobs restored, and
+        # a run that finds no cache leaves one. It only looks: nothing is restored under it.
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+          lookup-only: true
       - run: npm ci
-        if: steps.due.outputs.due == 'true'
         timeout-minutes: 10
+      - name: Save the install
+        # Straight after npm ci, before anything writes in node_modules, and never without it: a failed install ends the job first. Not on
+        # a push, whose install install.yml saves.
+        if: github.event_name != 'push' && steps.install.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
       - run: npm run check
         if: steps.due.outputs.due == 'true'
 
@@ -309,9 +365,11 @@ jobs:
           fetch-depth: 2147483647
           filter: blob:none
       - uses: actions/setup-node@v7
+        id: node
         timeout-minutes: 5
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Decide whether this leg is due
         id: due
         # The leg's key is contracts <leg>: due when the change reaches a workspace holding a file the leg proves, or tools/contracts.
@@ -324,12 +382,24 @@ jobs:
           LEG: ${{ matrix.leg }}
         timeout-minutes: 5
         run: node tools/guards/due.ts contracts
-      - run: npm ci
+      - name: Restore the install
+        id: install
         if: steps.due.outputs.due == 'true'
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.due.outputs.due == 'true' && (steps.install.outputs.cache-hit != 'true')
         timeout-minutes: 10
       # Each contract's verdict, kept from the runs before (tsverify's cache, keyed by the text of every file its program reads): a
       # contract whose files are unchanged is answered from it. One cache per leg, so the legs never overwrite each other's and a
-      # change that touches one leg's files proves that leg again alone. Restored after npm ci, which empties node_modules.
+      # change that touches one leg's files proves that leg again alone. Restored after the install, since npm ci empties node_modules.
       - uses: actions/cache@v6
         if: steps.due.outputs.due == 'true'
         timeout-minutes: 5
@@ -374,10 +444,11 @@ jobs:
           fetch-depth: 2147483647
           filter: blob:none
       - uses: actions/setup-node@v7
+        id: node
         timeout-minutes: 5
-        # No cache: npm, as the legs above.
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Decide whether the e2e is due
         id: due
         # Every shard asks the one key e2e: the shards split the pages, not what they reach.
@@ -389,8 +460,20 @@ jobs:
           BEFORE: ${{ github.event.before }}
         timeout-minutes: 5
         run: node tools/guards/due.ts e2e
-      - run: npm ci
+      - name: Restore the install
+        id: install
         if: steps.due.outputs.due == 'true'
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.due.outputs.due == 'true' && (steps.install.outputs.cache-hit != 'true')
         timeout-minutes: 10
       - name: Read the Playwright the lockfile pins
         id: playwright
@@ -475,10 +558,11 @@ jobs:
           fetch-depth: 2147483647
           filter: blob:none
       - uses: actions/setup-node@v7
+        id: node
         timeout-minutes: 5
-        # No cache: npm, as the legs above.
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Decide whether the look is due
         id: due
         env:
@@ -489,8 +573,20 @@ jobs:
           BEFORE: ${{ github.event.before }}
         timeout-minutes: 5
         run: node tools/guards/due.ts e2e-look
-      - run: npm ci
+      - name: Restore the install
+        id: install
         if: steps.due.outputs.due == 'true'
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.due.outputs.due == 'true' && (steps.install.outputs.cache-hit != 'true')
         timeout-minutes: 10
       - name: Read the Playwright the lockfile pins
         id: playwright
@@ -552,10 +648,11 @@ jobs:
           fetch-depth: 2147483647
           filter: blob:none
       - uses: actions/setup-node@v7
+        id: node
         timeout-minutes: 5
-        # No cache: npm, as the legs above.
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Decide whether the stories are due
         id: due
         env:
@@ -566,8 +663,20 @@ jobs:
           BEFORE: ${{ github.event.before }}
         timeout-minutes: 5
         run: node tools/guards/due.ts e2e-stories
-      - run: npm ci
+      - name: Restore the install
+        id: install
         if: steps.due.outputs.due == 'true'
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.due.outputs.due == 'true' && (steps.install.outputs.cache-hit != 'true')
         timeout-minutes: 10
       - name: Read the Playwright the lockfile pins
         id: playwright
@@ -636,9 +745,11 @@ jobs:
           fetch-depth: 2147483647
           filter: blob:none
       - uses: actions/setup-node@v7
+        id: node
         timeout-minutes: 5
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Decide whether the build is due
         id: due
         env:
@@ -649,8 +760,20 @@ jobs:
           BEFORE: ${{ github.event.before }}
         timeout-minutes: 5
         run: node tools/guards/due.ts build
-      - run: npm ci
+      - name: Restore the install
+        id: install
         if: steps.due.outputs.due == 'true'
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.due.outputs.due == 'true' && (steps.install.outputs.cache-hit != 'true')
         timeout-minutes: 10
       # Writes apps/web/src/routeTree.gen.ts, which a new route file needs before the check passes.
       - run: npm run build
@@ -890,10 +1013,11 @@ jobs:
           fetch-depth: 2147483647
           filter: blob:none
       - uses: actions/setup-node@v7
+        id: node
         timeout-minutes: 5
-        # No cache: npm, as the legs above.
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Decide whether the design system is due
         id: due
         env:
@@ -904,8 +1028,20 @@ jobs:
           BEFORE: ${{ github.event.before }}
         timeout-minutes: 5
         run: node tools/guards/due.ts design-system
-      - run: npm ci
+      - name: Restore the install
+        id: install
         if: steps.due.outputs.due == 'true'
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.due.outputs.due == 'true' && (steps.install.outputs.cache-hit != 'true')
         timeout-minutes: 10
       - name: Read the Playwright the lockfile pins
         id: playwright
@@ -972,9 +1108,11 @@ jobs:
           fetch-depth: 2147483647
           filter: blob:none
       - uses: actions/setup-node@v7
+        id: node
         timeout-minutes: 5
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Decide whether the guards' suite is due
         id: due
         # The shas come through env, never interpolated into the command line, as the gitleaks scan takes them; GITHUB_EVENT_NAME,
@@ -987,8 +1125,20 @@ jobs:
           BEFORE: ${{ github.event.before }}
         timeout-minutes: 5
         run: node tools/guards/due.ts guards
-      - run: npm ci
+      - name: Restore the install
+        id: install
         if: steps.due.outputs.due == 'true'
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.due.outputs.due == 'true' && (steps.install.outputs.cache-hit != 'true')
         timeout-minutes: 10
       - name: test under TZ=UTC
         if: steps.due.outputs.due == 'true'
@@ -1022,9 +1172,11 @@ jobs:
           fetch-depth: 2147483647
           filter: blob:none
       - uses: actions/setup-node@v7
+        id: node
         timeout-minutes: 5
         with:
           node-version: '26.15.1'
+          package-manager-cache: false
       - name: Decide whether the macOS wall is due
         id: due
         env:
@@ -1035,9 +1187,33 @@ jobs:
           BEFORE: ${{ github.event.before }}
         timeout-minutes: 5
         run: node tools/guards/due.ts wall-macos
-      - run: npm ci
+      - name: Restore the install
+        id: install
         if: steps.due.outputs.due == 'true'
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.due.outputs.due == 'true' && (steps.install.outputs.cache-hit != 'true')
         timeout-minutes: 10
+      - name: Save the install
+        # The one job on macOS, so it saves what the check job, on Linux, cannot; not on a push, as there.
+        if: steps.due.outputs.due == 'true' && (github.event_name != 'push' && steps.install.outputs.cache-hit != 'true')
+        uses: actions/cache/save@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
       - name: The wall under Seatbelt
         if: steps.due.outputs.due == 'true'
         working-directory: packages/agent-runtime

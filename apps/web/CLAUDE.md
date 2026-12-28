@@ -270,9 +270,10 @@ beside its form and never in it: a way out is a form of its own, and a press in 
 - `npm run e2e` hands its pages to workers one at a time (`queueOf`, `e2e/workers.ts`), each a process with its own seeded store, api,
   `vite preview` and Chromium (`e2e/worker.ts`); `--workers <n>` sets how many, else the machine does (`workersFor`), and either way free memory caps it: `--workers` can lower the
   count, never raise it past what free memory holds, and a run given fewer than it asked says so before it starts them.
-- A run of the e2e builds the app once, and not at all where `dist/` is already the build of the sources as they stand (`current`,
-  `e2e/built.ts`: the board's files but its tests, `objects`' and the lockfile, by size and time of change; never in CI); `rm -rf dist`
-  makes it build. A worker stops at its first failing page, and its seat starts another on a fresh store for the pages left
+- A run of the e2e builds the app once, and not at all where `dist/` is already the build of the sources as they stand (`takes`,
+  `e2e/built.ts`: the board's files but its tests, `objects`' and `ui`'s, the lockfile and `tsconfig.base.json`, by content); `rm -rf dist`
+  makes it build. CI's shards build none: they pass `--built`, and take the board the `build` job made and stamped, a run told so
+  refusing a `dist/` that is not of its sources. A worker stops at its first failing page, and its seat starts another on a fresh store for the pages left
   (`startsAgain`, `e2e/workers.ts`), so one run names every failing page of its batch, five at most, and their names together at its end:
   read them all before running again. The round's `ci` shards visit every page in five minutes and name the ones a change broke,
   where walking them all on one machine takes an hour.

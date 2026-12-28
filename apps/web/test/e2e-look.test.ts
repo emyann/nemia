@@ -71,7 +71,7 @@ test("the e2e script is the runner alone, so npm appends --pages to it, and the 
   const runner = fs.readFileSync(path.join(import.meta.dirname, 'e2e', 'run.ts'), 'utf8');
   assert.match(
     runner,
-    /const plan = planOf\(process\.argv\.slice\(2\), pages\);\s*if \(plan\.look\) await lookTests\(children, plan\.stories\);[^]*?build\(\);/,
+    /const plan = planOf\(process\.argv\.slice\(2\), pages\);\s*if \(plan\.look\) await lookTests\(children, plan\.stories\);[^]*?build\(plan\.built\);/,
   );
 });
 

@@ -69,6 +69,16 @@ jobs:
         with:
           path: node_modules/.cache/tsverify
           key: tsverify-rest-${{ github.sha }}
+      - name: Unpack web
+        if: hashFiles('verdicts/tsverify-web.tgz') != ''
+        run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-web.tgz node_modules/.cache/tsverify
+      - name: Save web
+        if: hashFiles('verdicts/tsverify-web.tgz') != ''
+        uses: actions/cache/save@v6
+        timeout-minutes: 5
+        with:
+          path: node_modules/.cache/tsverify
+          key: tsverify-web-${{ github.sha }}
       - name: Unpack orchestrator-1
         if: hashFiles('verdicts/tsverify-orchestrator-1.tgz') != ''
         run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-orchestrator-1.tgz node_modules/.cache/tsverify

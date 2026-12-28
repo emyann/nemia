@@ -329,10 +329,10 @@ jobs:
     # same code gets the same verdict on every run (tsverify's docs/verdicts.md); the verdict cache below keeps a proof until a file it
     # is keyed by changes.
     #
-    # Eight legs, side by side (tools/contracts/legs.ts says which files each proves, every one by exactly one leg): observe proves
+    # Nine legs, side by side (tools/contracts/legs.ts says which files each proves, every one by exactly one leg): observe proves
     # domain.ts, approval-refusal gate.ts, each with the few seconds of the file's other contracts, orchestrator-1 to orchestrator-5
-    # the orchestrator's other files, spread by a hash of each path, and rest every other file. On 2026-12-04 rest, then holding the
-    # orchestrator's files too, ran past its 30 minutes on main (job 145073171906), 1473 s of it the orchestrator's. Measured
+    # the orchestrator's other files, spread by a hash of each path, web the board's, and rest every other file. On 2026-12-04 rest,
+    # then holding the orchestrator's files too, ran past its 30 minutes on main (job 145073171906), 1473 s of it the orchestrator's. Measured
     # on CI on 2026-11-05 (run 41961131487, no verdict kept): observe (agent-runtime's domain.ts, 31 laws, 2 obligations) 667.8 s and
     # approvalRefusal (agent-orchestrator's gate.ts, 13 laws, 16 obligations) 878.2 s; every other contract seconds, the runtime's nine
     # together under a minute and each of the orchestrator's other proofs under 30 s. Proved one after another in one job they took 13
@@ -341,8 +341,10 @@ jobs:
     #
     # A kept verdict still costs the loading of its file's program. Measured over 18 pull request runs of 2026-12-28, one file at a time:
     # with every verdict kept but 10 s of proof at most, the step took 252 to 327 s in rest, 61 to 154 s in an orchestrator leg and 4 to
-    # 7 s in the other two. Hence the four workers below. Where many were proved again, rest took up to 1040 s, 675 of them proof (run
-    # 52309529496), and orchestrator-2 722 s (run 52290313042). Hence verdicts.yml, which keeps a landing's verdicts under main.
+    # 7 s in the other two. At four workers, with 5 s of proof at most (run 52328530342), it took 51 to 87 s in an orchestrator leg, 5 and
+    # 6 s in those two, and 197 s in rest, which held the board's files too: hence the leg web.
+    # Where many were proved again, one file at a time, rest took up to 1040 s, 675 of them proof (run 52309529496), and orchestrator-2
+    # 722 s (run 52290313042). Hence verdicts.yml, which keeps a landing's verdicts under main.
     name: contracts ${{ matrix.leg }}
     needs: [stand]
     if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
@@ -352,7 +354,7 @@ jobs:
       # Every leg runs: one leg's verdict says nothing about another's, and ci reads a leg that fails as the job failing.
       fail-fast: false
       matrix:
-        leg: [rest, orchestrator-1, orchestrator-2, orchestrator-3, orchestrator-4, orchestrator-5, observe, approval-refusal]
+        leg: [rest, web, orchestrator-1, orchestrator-2, orchestrator-3, orchestrator-4, orchestrator-5, observe, approval-refusal]
     steps:
       - name: Check out the commit
         id: checkout

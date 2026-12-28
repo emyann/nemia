@@ -160,7 +160,7 @@ test("on the repository's own claims, a change reaches the jobs that read it and
     { file: 'apps/docs/src/repo-paths.ts', due: ['contracts rest', 'test docs', 'build'], not: ['contracts observe', 'e2e'] },
     { file: 'apps/docs/contracts/repo-path.contract.ts', due: ['contracts rest', 'test docs'], not: ['contracts observe', 'e2e'] },
     { file: 'apps/docs/src/sidebar.ts', due: ['test docs', 'build'], not: ['contracts rest'] },
-    { file: 'apps/web/contracts/first-card.contract.ts', due: ['test docs', 'contracts rest'], not: ['contracts observe'] },
+    { file: 'apps/web/contracts/first-card.contract.ts', due: ['test docs', 'contracts web'], not: ['contracts rest'] },
     { file: 'tools/release/install.sh', due: ['test docs'], not: ['build', 'contracts rest'] },
     { file: 'apps/docs/CLAUDE.md', due: ['test docs', 'guards'], not: ['test agent-runtime', 'test agent-orchestrator', 'e2e'] },
     { file: 'apps/api/CLAUDE.md', due: ['test agent-orchestrator'], not: ['test agent-runtime'] },
@@ -182,8 +182,8 @@ test("on the repository's own claims, a change reaches the jobs that read it and
     },
     {
       file: 'apps/web/src/routes/x.tsx',
-      due: ['e2e', 'e2e-look', 'e2e-stories', 'build', 'test web', 'contracts rest'],
-      not: ['contracts observe', 'contracts approval-refusal', 'test api'],
+      due: ['e2e', 'e2e-look', 'e2e-stories', 'build', 'test web', 'contracts web'],
+      not: ['contracts observe', 'contracts approval-refusal', 'contracts rest', 'test api'],
     },
     {
       file: 'packages/ui/src/ds/components/Button.tsx',

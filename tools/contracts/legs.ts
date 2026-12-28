@@ -1,7 +1,7 @@
 /**
  * The legs CI's `contracts` job proves the repository's contracts in, one runner each, side by side: `observe` and
  * `approval-refusal` each prove the file of one contract that once took minutes alone, the orchestrator's other files are spread over
- * `orchestrator-1` to `orchestrator-5`, and `rest` proves every other file a contract may be in.
+ * `orchestrator-1` to `orchestrator-5`, `web` proves the board's, and `rest` every other file a contract may be in.
  * A leg is a set of files, each proved whole by tsverify's CLI as it proves a folder's (`tsverify <file>... --cache`): `legOf` a file
  * is its one leg, so each contract is proved by exactly one leg, and one added later falls in a leg without a word here. A leg never
  * names one contract (`tsverify <file> <export>`): that form asks too which ends the result reaches, and took `observe`'s leg past
@@ -18,7 +18,9 @@
  * One command proves a leg, all its files named on it: tsverify builds a program for each file and lets it go, so a longer list costs no
  * memory, and a command for each root, as there was, started tsverify 31 times in `rest` and let no file be read beside another root's.
  * With every verdict kept, loading those programs is all a leg does, which only `--workers` shortens (`prove.ts`): at one worker
- * `rest` took 252 s so (run 52307323679), 3 s of them proof.
+ * `rest` took 252 s so (run 52307323679), 3 s of them proof, and at four 197 s, 5 s of them proof (run 52328530342): more
+ * workers save far less than their number. The board's files were half of that, 113 s of the 241 s at one worker, so they are a leg of their own,
+ * which also leaves `rest` not due where the board alone changed.
  *
  * Each leg is proved by tsverify's own CLI, the command a person types to prove one file (`npx tsverify <file>`), so a leg's verdict is
  * the one they read. Since tsverify 0.9 each contract gets a solver of its own, and the same code gets the same verdict on every run
@@ -94,11 +96,14 @@ export const ORCHESTRATOR_LEGS = ['orchestrator-1', 'orchestrator-2', 'orchestra
 /** Where the files `ORCHESTRATOR_LEGS` prove lie, from the repository's root. */
 export const ORCHESTRATOR = 'packages/agent-orchestrator/';
 
+/** Where the files the leg `web` proves lie, from the repository's root. */
+const WEB = 'apps/web/';
+
 /** A leg of the `contracts` job: one runner, its own verdict cache. */
-export type Leg = AloneLeg | (typeof ORCHESTRATOR_LEGS)[number] | 'rest';
+export type Leg = AloneLeg | (typeof ORCHESTRATOR_LEGS)[number] | 'web' | 'rest';
 
 /** Every leg, in the order `npm run contracts` with no leg named proves them. */
-export const LEGS: readonly Leg[] = ['rest', ...ORCHESTRATOR_LEGS, 'observe', 'approval-refusal'];
+export const LEGS: readonly Leg[] = ['rest', 'web', ...ORCHESTRATOR_LEGS, 'observe', 'approval-refusal'];
 
 /** A file proved in a leg of its own, from the repository's root, and the contract it is there for. */
 export interface Alone {
@@ -126,7 +131,7 @@ export const shardOf = (file: string) =>
 /** The one leg that proves the file at `file`, from the repository's root. */
 export const legOf = (file: string) =>
   (Object.entries(ALONE) as [AloneLeg, Alone][]).find(([, alone]) => alone.file === file)?.[0] ??
-  (file.startsWith(ORCHESTRATOR) ? shardOf(file) : ('rest' satisfies Leg));
+  (file.startsWith(ORCHESTRATOR) ? shardOf(file) : ((file.startsWith(WEB) ? 'web' : 'rest') satisfies Leg));
 
 /** Whether `word` names a leg. */
 export const isLeg = (word: string): word is Leg => (LEGS as readonly string[]).includes(word);

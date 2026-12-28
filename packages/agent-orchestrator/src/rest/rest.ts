@@ -29,10 +29,7 @@ export type RestFacts = {
   due: Pick<Assessment, 'ready' | 'check' | 'retry' | 'round'>;
   /** Whether the engine had settled every task of the run the pass read. A task at work, or waiting for a word, moves on its own. */
   settled: boolean;
-  /**
-   * What the pass did: filed, checked, tried or looped anything, or wrote the record. Never the stats' rows alone, which nothing of the
-   * run is judged by.
-   */
+  /** What the pass did: filed, checked, tried or looped anything, or wrote the record. */
   acted: boolean;
   /** Its notes, which `nemia up` prints on every pass that has them. */
   notes: readonly string[];

@@ -172,8 +172,8 @@ const readOthers = Effect.fnUntraced(function* (e: Engine, run: Run, reads: RunR
  *   settled.
  * - hands the metrics the run's timeline on the first pass that reads it over with nothing in flight, and marks it (`runTimed`,
  *   `timedOnce`).
- * - writes the stats' rows of the run where they lack a fact or hold another clock (`rowsDue`), which is no act on the run: rows a
- *   release counts again leave a finished run at rest.
+ * - writes the stats' rows of the run where they lack a fact or hold another clock (`rowsDue`): an act that keeps the run out of rest for
+ *   this pass, and no news of it to the feed (`FeedWords.counted`).
  * - keeps the tip of each result branch as git has it (`tipsSeen`), written only when a tip moved, so git can still be asked whether a
  *   branch a person deleted after its merge is on the base (`BranchReader.merged`).
  * - writes the record only where the pass changed it and only while it is there, and sets the asks it holds aside under `done/` in the
@@ -282,7 +282,7 @@ export const advancePass = Effect.fn('advancePass')(
     const facts = [...settled.facts, ...roundsGranted(ran, steps, looped), ...marked, ...(timed ?? [])];
     const done = { filed, checked, tried, looped, notes, feed, facts };
     return answerOf(ran, reads, assessed, admission, done, {
-      acted: wrote || stopped || closer.closed.size > 0,
+      acts: { moved: wrote || stopped || closer.closed.size > 0, counted: rows !== undefined },
       tipped: [...new Set([...tipped, ...(isRepositoryRun(ran) ? gateBranches(steps, ran) : [])])],
       openWait: [...asking.values()].some((gate) => gate.waits > 0),
       setupAt: setupWake(ran, setupSteps(assessed), yield* Clock.currentTimeMillis, yield* dutyLateMs, installsAwaited(f)),
@@ -658,7 +658,8 @@ type Done = Pick<Advanced, 'filed' | 'checked' | 'tried' | 'looped' | 'notes' | 
 
 /**
  * The pass's answer: what it did (`Advanced`), what holds the run out of rest (`restBlockers`), the one read it was judged by (`read`),
- * whether it wrote the record or closed a task (`acted`), and at rest the branches it read the tips of, and its feed words marked `atRest`.
+ * whether it wrote the record, its stats' rows or closed a task (`acted`), and at rest the branches it read the tips of, and its feed words
+ * marked `atRest`, or `counted` where writing those rows (`acts.counted`) is all that kept it out.
  */
 function answerOf(
   run: Run,
@@ -666,12 +667,13 @@ function answerOf(
   assessed: Assessment,
   admission: Admission,
   done: Done,
-  pass: { acted: boolean; tipped: string[]; openWait: boolean; setupAt: number | null },
+  pass: { acts: { moved: boolean; counted: boolean }; tipped: string[]; openWait: boolean; setupAt: number | null },
 ) {
   const { steps, views, phaseOf } = r;
   const { held, waiting } = admission;
   const { filed, checked, tried, looped, notes, feed } = done;
   const { status, unreachable } = assessed;
+  const acted = pass.acts.moved || pass.acts.counted;
   const inFlight = !takesNoSlot(steps) && (admission.need.inFlight || [filed, checked, tried, looped].some((names) => names.length > 0));
   const facts: RestFacts = {
     run,
@@ -684,10 +686,11 @@ function answerOf(
     openWait: pass.openWait,
     openJoin: openJoins(run).length > 0,
     settled: [...views.values()].every((v) => doneWith(v, runOver(status))),
-    acted: pass.acted,
+    acted,
     handOffDue: handOffOwed(steps, run, phaseOf),
   };
   const blockers = restBlockers(facts);
+  const counted = pass.acts.counted && restBlockers({ ...facts, acted: pass.acts.moved }).length === 0;
   const wakes = [conditionWakeOf(run, steps), pass.setupAt].filter((at) => at !== null);
   const wakeAt = wakes.length ? Math.min(...wakes) : null;
   const advanced: Advanced = {
@@ -705,9 +708,9 @@ function answerOf(
     ...(done.facts?.length ? { facts: done.facts } : {}),
     ...(blockers.length ? { blockers } : {}),
     ...(wakeAt === null ? {} : { wakeAt }),
-    feed: blockers.length ? feed : { ...feed, atRest: true },
+    feed: blockers.length ? { ...feed, ...(counted ? { counted } : {}) } : { ...feed, atRest: true },
   };
-  return { advanced, blockers, read: r, acted: pass.acted, ...(blockers.length ? {} : { rest: { tipped: pass.tipped } }) } satisfies {
+  return { advanced, blockers, read: r, acted, ...(blockers.length ? {} : { rest: { tipped: pass.tipped } }) } satisfies {
     advanced: Advanced;
     blockers: string[];
     read: RunRead;

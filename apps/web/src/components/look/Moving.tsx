@@ -38,8 +38,9 @@ const OWN_CHEVRON = {
 };
 
 /**
- * The board's recipes over the kit's: a table's and a grid list's rows never travel, since a sort is a new page of results, and a FAB, its
- * menu and the surface a FAB or a button grows into wear the look's cut, as does a switch that is on; and a fold's chevron says its own fold alone.
+ * The board's recipes over the kit's: a table's and a grid list's rows never travel, since a sort is a new page of results, and a FAB,
+ * its menu and the surface a FAB or a button grows into wear the look's cut, as does a switch that is on; and a fold's chevron says its
+ * own fold alone.
  */
 const RECIPES = {
   disclosure: extendDisclosureRecipe(OWN_CHEVRON),

@@ -1,8 +1,8 @@
 /**
- * How the board draws what grows in place (`DESIGN.md`, *The floating layer*), given to the kit by `MotionRoot`: a FAB, the surface a
- * FAB or a button grows into, and the menu a FAB opens. Their cuts are corners drawn with a bevel, not the look's clip (`cut.ts`): the kit grows the surface from its
- * button's computed corners, ground and shadow, which a clip is no part of, and a clip would take the focus ring off the corner. A browser
- * with no `corner-shape` draws them square.
+ * How the board draws what grows in place (`DESIGN.md`, *The floating layer*), given to the kit by `MotionRoot`: a FAB, the surface a FAB
+ * or a button grows into, and the menu a FAB opens. Their cuts are corners drawn with a bevel, not the look's clip (`cut.ts`): the kit
+ * grows the surface from its button's computed corners, ground and shadow, which a clip is no part of, and a clip would take the focus
+ * ring off the corner. A browser with no `corner-shape` draws them square.
  */
 import { extendButtonRecipe } from '@/components/ui/ds/components/Button';
 import { extendFabMenuRecipe } from '@/components/ui/ds/components/FabMenu';

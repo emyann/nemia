@@ -27,11 +27,11 @@ const suggested = (suggestion: CutSuggestion) => (
 );
 
 /**
- * A line of text with suggestions under it, in the look's one field, the cut field: the label above, the suggestions in a list beside
- * the field as the text is typed. `suggestions` is what the caller offers for `text` (it filters), and `reading` says those for it are
- * still being read; picking one is `onPick`, and Enter on text no suggestion is highlighted for is `onSubmit`, so a value no suggestion
- * holds can be given. A pick the caller writes as the text folds the list, which opens again as the text changes. While what was given is `pending` the look's wait stands at the field's end, and no pick and no submit is heard;
- * typing stays open.
+ * A line of text with suggestions under it, in the look's one field, the cut field: the label above, the suggestions in a list beside the
+ * field as the text is typed. `suggestions` is what the caller offers for `text` (it filters), and `reading` says those for it are still
+ * being read; picking one is `onPick`, and Enter on text no suggestion is highlighted for is `onSubmit`, so a value no suggestion holds
+ * can be given. A pick the caller writes as the text folds the list, which opens again as the text changes. While what was given is
+ * `pending` the look's wait stands at the field's end, and no pick and no submit is heard; typing stays open.
  */
 export function CutComboBox({
   label,

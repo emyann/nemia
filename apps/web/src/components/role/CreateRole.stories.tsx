@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { page } from 'vitest/browser';
 import { accessStands, acts, ESCALATES, FACTORY, written } from '../../../.storybook/fixtures/roles';
+import { phone } from '../../../.storybook/phone';
 import { settled } from '../../../.storybook/play';
 import { CreateRole } from './CreateRole';
 
@@ -139,15 +139,9 @@ export const TakenSince: Story = {
   },
 };
 
-/** Two rules in a short 360 px window: the fields stack, the dialog scrolls inside itself, and a rule removed leaves the focus on Add. */
+/** Two rules in a phone's window: the fields stack, the dialog scrolls inside itself, and a rule removed leaves the focus on Add. */
 export const Narrow: Story = {
-  beforeEach: async () => {
-    const { innerWidth, innerHeight } = window;
-    await page.viewport(360, 640);
-    return async () => {
-      await page.viewport(innerWidth, innerHeight);
-    };
-  },
+  beforeEach: phone,
   play: async () => {
     const dialog = await opened();
     await picks(1, 'runs');

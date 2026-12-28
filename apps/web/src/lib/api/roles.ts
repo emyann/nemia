@@ -116,14 +116,15 @@ export const takeBack = async (factory: string, binding: string, user: string) =
 };
 
 /**
- * Writes the new role `name` of a factory. A write replaces a role whole, so the name is read again just before it and refused, in
+ * Writes the new role `name` of a factory. A write replaces a role whole, so the names are read again just before it and refused, in
  * words, where a role has it by then. Rejects with the api's refusal in full.
  * @param factory The factory the role is written in.
  * @param name The role's name.
  * @param rules What it grants.
  */
 export const createRole = async (factory: string, name: string, rules: readonly RoleRule[]) => {
-  if ((await orNone(roles.get(factory, name))) !== null) throw new Error(`A role ${name} exists: give this one another name`);
+  if ((await roles.list(factory)).items.some((role) => role.metadata.name === name))
+    throw new Error(`A role ${name} exists: give this one another name`);
   await roles.put(factory, name, { rules });
 };
 

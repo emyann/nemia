@@ -55,7 +55,7 @@ function Subjects({
 }) {
   if (binding.subjects.length === 0) return '—';
   return (
-    <ul className="flex flex-col">
+    <ul className="flex flex-col gap-0.5 py-1.5">
       <MovingGroup>
         {binding.subjects.map((subject) => (
           <Moving key={subjectWords(subject)} as="li" moved="row">

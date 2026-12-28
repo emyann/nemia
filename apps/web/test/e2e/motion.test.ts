@@ -1226,3 +1226,76 @@ test('a refused start opens under its press and folds once its way out went; und
     assert.ok(went.at(-1)?.count === 0 && went.every(drawn), 'and is gone at once');
   });
 });
+
+/** A transition of the FAB menu's: the part and the property that moved, when it had ended, and its curve. */
+type MenuMove = { part: string; what: string; ends: number; curve: string };
+
+/** Opens the FAB menu of the story and answers what that moved, once the menu is at rest and both its items are drawn whole. */
+async function menuOpened(page: Page) {
+  await page.evaluate(() => {
+    const ran: MenuMove[] = [];
+    (window as unknown as { ran: MenuMove[] }).ran = ran;
+    document.addEventListener('transitionrun', ({ target, propertyName }) => {
+      const part = (target as HTMLElement).dataset.slot ?? '';
+      const move = (target as Element).getAnimations().find((one) => (one as CSSTransition).transitionProperty === propertyName);
+      if (!part.startsWith('fab-menu') || !move?.effect) return;
+      ran.push({
+        part,
+        what: propertyName,
+        ends: Number(move.effect.getComputedTiming().endTime),
+        curve: move.effect.getTiming().easing ?? '',
+      });
+    });
+  });
+  await page.locator('[data-slot="fab-menu-fab"]').click();
+  await page.locator('[data-slot="fab-menu-item"]').first().waitFor();
+  return page.evaluate(async () => {
+    const items = [...document.querySelectorAll('[data-slot="fab-menu-item"]')];
+    const { ran } = window as unknown as { ran: MenuMove[] };
+    const late = ran.length;
+    await Promise.allSettled(document.getAnimations().map((one) => one.finished));
+    return { ran, late, whole: items.map((one) => getComputedStyle(one)).map(({ opacity, translate }) => `${opacity} ${translate}`) };
+  });
+}
+
+test(
+  "a FAB menu's items come out from its button and end within 350 ms, with no bounce; under reduced motion they are drawn at once",
+  WAITED,
+  async () => {
+    await opened('look-floatingaction--menu', false, async (page) => {
+      const { ran, whole } = await menuOpened(page);
+      const slid = ran.filter(({ part, what }) => part === 'fab-menu-item' && what === 'translate');
+      assert.equal(slid.length, 2, `each item slides once: ${JSON.stringify(ran)}`);
+      assert.ok(
+        ran.every(({ ends }) => ends <= 350),
+        `none runs past 350 ms: ${JSON.stringify(ran)}`,
+      );
+      const past = (curve: string) => (curve.match(/cubic-bezier\((.*)\)/)?.[1] ?? '').split(',').some((at) => Number(at) > 1);
+      assert.deepEqual(
+        ran.filter(({ curve }) => past(curve)),
+        [],
+        'no curve passes its end',
+      );
+      assert.deepEqual(whole, ['1 none', '1 none'], 'and both stand whole');
+    });
+    await opened('look-floatingaction--menu', true, async (page) => {
+      const { ran, whole } = await menuOpened(page);
+      assert.deepEqual(ran, [], 'nothing moves');
+      assert.deepEqual(whole, ['1 none', '1 none'], 'and both stand whole at once');
+    });
+  },
+);
+
+test('a dialog opened from an item of a FAB menu grows out of its floating button', WAITED, async () => {
+  await opened('factory-addaccess--both', false, async (page) => {
+    const fab = page.locator('[data-slot="fab-menu-fab"]');
+    await fab.click();
+    const item = page.locator('[data-slot="fab-menu-item"]').first();
+    await atRest(item, 'the menu is open', COMES_MS);
+    const from = await boxOf(page, '[data-slot="fab-menu-fab"]');
+    const move = await caught(page, () => item.click(), '[data-slot="modal"]');
+    assert.ok(move, 'the dialog moves');
+    assert.ok(move.ms <= 350, `within 350 ms: ${move.ms}`);
+    assert.ok(same(move.from, from), `from the button's box: ${JSON.stringify(move.from)} against ${JSON.stringify(from)}`);
+  });
+});

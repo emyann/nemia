@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { page } from 'vitest/browser';
 import {
   ACCESS_BINDINGS,
   ACCESS_ROLES,
@@ -11,6 +10,7 @@ import {
   FACTORY,
   written,
 } from '../../../.storybook/fixtures/roles';
+import { phone } from '../../../.storybook/phone';
 import { settled } from '../../../.storybook/play';
 import { heldBindingOf, heldRoleOf, rolesToBind } from '@/lib/roles';
 import { BindRole } from './BindRole';
@@ -116,16 +116,10 @@ export const Refused: Story = {
   },
 };
 
-/** The same in a 360 px window: the fields stack, and nothing is wider than the window. */
+/** The same in a phone's window: the fields stack, and nothing is wider than the window. */
 export const RefusedNarrow: Story = {
   ...Refused,
-  beforeEach: async () => {
-    const { innerWidth, innerHeight } = window;
-    await page.viewport(360, 720);
-    return async () => {
-      await page.viewport(innerWidth, innerHeight);
-    };
-  },
+  beforeEach: phone,
   play: async (context) => {
     await Refused.play?.(context);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);

@@ -5,7 +5,10 @@ import { Body, Button, FabMenu, GrowSurface, GrowTrigger } from '@/components/ui
 import { atRest, grown } from '../../../.storybook/play';
 import { FloatingAction, FloatingColumn } from './FloatingAction';
 
-/** A page's one floating action over its scrolling column: on a page shorter than the column, on a longer one, grown, and narrow; and a menu of two. */
+/**
+ * A page's one floating action over its scrolling column: on a page shorter than the column, on a longer one, grown, and narrow; and a
+ * menu of two.
+ */
 const meta: Meta<typeof FloatingAction> = { title: 'Look/FloatingAction', component: FloatingAction, args: { children: null } };
 export default meta;
 

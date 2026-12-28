@@ -16,4 +16,4 @@ handsBack: [intent]
 
 **Costs:** rounds of a person's time; no code.
 
-**Hands on:** an intent, and a build or quick run started from it, or nothing (a plan, a decision). The cards Iris proposes are filed in the inbox once a person approves, on every route.
+**Hands on:** an intent, and a build or quick run started from it, or nothing (a plan, a decision). The cards Iris proposes are filed or edited in the inbox once a person approves, on every route.

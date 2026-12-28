@@ -1,11 +1,13 @@
 /**
- * The layers' import rules, held by lint (`docs/architecture.md`, "The rules"): the board imports no workspace package, no harness
+ * The layers' import rules, held by lint (`docs/architecture.md`, "The rules"): the board imports no workspace package but the two below, no harness
  * SDK and no path into `packages/`; the client (`apps/cli`) imports none either, and nothing of the api, not even a type (a plant named
  * `type:<spec>` is written as a type-only re-export); the api imports the
  * orchestrator through `agent-orchestrator`, `/run`, `/workflow` and `/effect` alone, and never the runtime or a harness SDK; the
  * orchestrator imports no harness SDK; the runtime imports no layer above it. The objects (`packages/objects`) sit at the bottom beside
  * the runtime: the board, the client, the api and the orchestrator import them by their one entry, `objects`, and never a path into
- * them; the runtime never imports them; and they import `effect` and their own files alone, and a contract's type beside them.
+ * them; the runtime never imports them; and they import `effect` and their own files alone, and a contract's type beside them. `ui`
+ * (`packages/ui`), what several surfaces draw with, sits beside them: the board imports it by its entries, no other layer imports it, and
+ * it imports the objects by their entry and no other workspace package.
  *
  * `.oxlintrc.json` sets `no-restricted-imports` in one override block per layer, over its source alone. Oxlint accepts an option it does
  * not understand without a word, so these tests read the blocks out of the config, run oxlint with them on files planted in a scratch
@@ -45,8 +47,25 @@ const LAYERS: { name: string; at: string[]; refused: string[]; allowed: string[]
       ...SDKS,
       '../../../packages/agent-orchestrator/src/run.ts',
       'objects/src/run.ts',
+      'ui/src/ds/index.ts',
+      'ui/src/ds/components/Button.tsx',
+      'ui/ds/recipe',
+      'ui/ds/tokens/theme.css',
     ],
-    allowed: ['react', 'effect', '@tanstack/react-query', './lib/api.ts', '../test/fixtures.ts', 'objects'],
+    allowed: [
+      'react',
+      'effect',
+      '@tanstack/react-query',
+      './lib/api.ts',
+      '../test/fixtures.ts',
+      'objects',
+      'ui/ds',
+      'ui/ds/utils',
+      'ui/ds/icons',
+      'ui/ds/components/Button',
+      '../ui/alert',
+      '@/components/ui/alert',
+    ],
   },
   {
     name: 'cli',
@@ -67,6 +86,7 @@ const LAYERS: { name: string; at: string[]; refused: string[]; allowed: string[]
       'type:../../../api/src/guard.ts',
       'type:api/src/app.ts',
       'objects/src/run.ts',
+      'ui/ds',
     ],
     allowed: ['objects', 'effect', 'node:fs', './route.ts', '../src/main.ts'],
   },
@@ -85,6 +105,7 @@ const LAYERS: { name: string; at: string[]; refused: string[]; allowed: string[]
       'agent-orchestrator/package.json',
       '../../../packages/agent-orchestrator/src/run.ts',
       'objects/src/run.ts',
+      'ui/ds',
     ],
     allowed: ['agent-orchestrator', 'agent-orchestrator/run', 'agent-orchestrator/workflow', 'hono', 'effect', './guard.ts', 'objects'],
   },
@@ -96,7 +117,7 @@ const LAYERS: { name: string; at: string[]; refused: string[]; allowed: string[]
       'packages/agent-orchestrator/place/git',
       'packages/agent-orchestrator/place/memory',
     ],
-    refused: [...SDKS, 'objects/src/run.ts'],
+    refused: [...SDKS, 'objects/src/run.ts', 'ui/ds'],
     allowed: ['agent-runtime', 'agent-runtime/vocabulary', 'effect', 'node:fs', './runner.ts', 'objects'],
   },
   {
@@ -110,6 +131,7 @@ const LAYERS: { name: string; at: string[]; refused: string[]; allowed: string[]
       'objects',
       'objects/src/meta.ts',
       '../../objects/src/meta.ts',
+      'ui/ds',
     ],
     allowed: [...SDKS, 'effect', 'xstate', './index.ts'],
   },
@@ -123,12 +145,31 @@ const LAYERS: { name: string; at: string[]; refused: string[]; allowed: string[]
       'react',
       'node:fs',
       'objects',
+      'ui/ds',
       '../../agent-orchestrator/src/run.ts',
       '../test/fixtures.ts',
       '../contracts/laws.ts',
       ...SDKS,
     ],
     allowed: ['effect', 'effect/unstable/httpapi', './meta.ts', 'type:../contracts/discovery.contract.ts'],
+  },
+  {
+    name: 'ui',
+    at: ['packages/ui/src', 'packages/ui/src/parts'],
+    refused: [
+      'api',
+      'agent-orchestrator',
+      'agent-orchestrator/run',
+      'agent-runtime',
+      'agent-runtime/vocabulary',
+      'templates',
+      'objects/src/run.ts',
+      'ui/ds',
+      '../../objects/src/meta.ts',
+      '../../../apps/web/src/lib/utils.ts',
+      ...SDKS,
+    ],
+    allowed: ['objects', 'react', 'react-aria-components', './utils', '../ds', '../ds/components/Button'],
   },
 ];
 
@@ -142,6 +183,7 @@ const TESTS = [
   'packages/agent-orchestrator/test',
   'packages/agent-runtime/test',
   'packages/objects/test',
+  'packages/ui/test',
 ];
 
 /** A plant's one line: a type-only re-export for a spec named `type:<spec>`, else a re-export of its values. */

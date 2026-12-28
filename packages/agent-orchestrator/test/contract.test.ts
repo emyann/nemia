@@ -20,6 +20,10 @@
  * The objects (`packages/objects`), which this package and the apps share, are reached through their one entry, `objects`, the same
  * way (`OBJECTS`): never by a subpath, a relative path or a path built into their src. Their own files are not read for it.
  *
+ * What the surfaces draw with (`packages/ui`) is reached by its entries the same way (`UI`): the kit whole (`ui/ds`), one part of it
+ * (`ui/ds/components/<Part>`), its two helpers' files and its stylesheet. Which layer may import it at all is
+ * `imports.boundary.test.ts`'s.
+ *
  * No file of this package's `src`, `bin` or `place` imports the templates workspace (`packages/templates`), by its name or by a path:
  * the builtin templates are found by path (`BuiltinTemplates`, `src/template/door/templates.store.ts`), as its skills and servers are.
  */
@@ -51,6 +55,20 @@ type Guarded = { name: string; dir: string; entries: readonly string[] };
  */
 const OBJECTS = { name: 'objects', dir: 'packages/objects', entries: ['objects'] } as const;
 
+/** What the surfaces draw with, by the entries its `package.json` exports; a `*` stands for one part's name. */
+const UI = {
+  name: 'ui',
+  dir: 'packages/ui',
+  entries: ['ui/ds', 'ui/ds/utils', 'ui/ds/icons', 'ui/ds/components/*', 'ui/styles.css'],
+} as const;
+
+/** Whether `spec` is one of `entries`, a `*` in one standing for a single name. */
+const isEntry = (entries: readonly string[], spec: string) =>
+  entries.some((entry) => {
+    const [head = '', tail] = entry.split('*');
+    return tail === undefined ? entry === spec : spec.startsWith(head) && /^\w+$/.test(spec.slice(head.length));
+  });
+
 /** The CLI's entries: resolved to the file the client spawns, never imported (`binBreaches`), and so no entry `breaches` reads. */
 const SPAWNED = ['agent-orchestrator/bin', 'agent-orchestrator/bin/wf'];
 
@@ -71,7 +89,7 @@ function breaches(file: string, text: string, guarded: Guarded) {
   const instead = `reach it through ${guarded.entries.join(' or ')}`;
   for (const spec of specifiersIn(code)) {
     if (SPAWNED.includes(spec)) continue;
-    if ((spec === guarded.name || spec.startsWith(`${guarded.name}/`)) && !guarded.entries.includes(spec)) {
+    if ((spec === guarded.name || spec.startsWith(`${guarded.name}/`)) && !isEntry(guarded.entries, spec)) {
       out.push(`${file} imports ${spec}, which is not an entry of ${guarded.name}: ${instead}`);
     }
     if (spec.startsWith('.') && `${path.posix.normalize(path.posix.join(path.posix.dirname(file), spec))}/`.startsWith(`${guarded.dir}/`)) {
@@ -79,7 +97,7 @@ function breaches(file: string, text: string, guarded: Guarded) {
     }
   }
   const resolver = new RegExp(`\\b(?:import\\.meta|require)\\.resolve\\s*\\(\\s*['"\`]${guarded.name}\\b(?!/bin(?:/wf)?['"\`])`);
-  const src = new RegExp(`${guarded.name}(?:['"\`]\\s*,\\s*['"\`]|/)src\\b`);
+  const src = new RegExp(`\\b${guarded.name}(?:['"\`]\\s*,\\s*['"\`]|/)src\\b`);
   code.split('\n').forEach((line, i) => {
     if (resolver.test(line)) out.push(`${file}:${i + 1} resolves ${guarded.name} to build a path beside its entry: ${instead}`);
     else if (/\b(?:join|resolve|URL)\s*\(|\b(?:import|require)\s*\(\s*[^'"\s]/.test(line) && src.test(line))
@@ -198,6 +216,33 @@ test('REFUSED: objects reached by a subpath, a relative path or a path built int
   assert.equal(reached(`const f = path.join(ROOT, 'packages', '${OBJECTS.name}', 'src', 'run.ts');`), 1, 'a path built into its src');
   assert.equal(reached("import { Run, type Card } from 'objects';"), 0, 'its entry');
   assert.equal(reached("import { x } from 'objects-ui';"), 0, 'another package whose name opens with it');
+});
+
+test('code outside packages/ui imports it through its entries alone, and the scan reads the board', () => {
+  const files = workspaceFiles(UI);
+  const named = new Set(files.flatMap((f) => specifiersIn(fs.readFileSync(path.join(ROOT, f), 'utf8'))));
+  assert.ok(named.has('ui/ds'), 'some of it imports the kit');
+  assert.deepEqual(
+    files.flatMap((f) => breaches(f, fs.readFileSync(path.join(ROOT, f), 'utf8'), UI)),
+    [],
+  );
+  const { exports } = JSON.parse(fs.readFileSync(path.join(ROOT, UI.dir, 'package.json'), 'utf8')) as { exports: Record<string, string> };
+  assert.deepEqual(
+    Object.keys(exports)
+      .filter((key) => key !== './package.json')
+      .map((key) => key.replace('.', UI.name)),
+    UI.entries,
+  );
+});
+
+test('REFUSED: the ui package reached by a file of its kit no entry names, its src or a relative path; its entries let through', () => {
+  const reached = (text: string) => breaches('apps/web/src/lib/x.tsx', text, UI).length;
+  assert.equal(reached("import { tv } from 'ui/ds/recipe';"), 1, 'a file of the kit that is no entry');
+  assert.equal(reached("import { Picker } from 'ui/ds/components/color/Picker';"), 1, 'a file a folder deeper');
+  assert.equal(reached(`import Button from '${UI.name}/src/ds/components/Button.tsx';`), 1, 'its src');
+  assert.equal(reached("import { Button } from '../../../../packages/ui/src/ds/index.ts';"), 1, 'a relative path');
+  assert.equal(reached("import { Button } from 'ui/ds';\nimport Card from 'ui/ds/components/Card';\nimport { cn } from 'ui/ds/utils';"), 0);
+  assert.equal(reached("import { x } from 'ui-kit';"), 0, 'another package whose name opens with it');
 });
 
 test("agent-orchestrator's exports are . (runner.ts), ./run, ./workflow, ./testing (the test place and the doors' stand-ins) and the CLI's two entries the client spawns, ./bin and ./bin/wf, and nothing else but its package.json", () => {
@@ -463,6 +508,7 @@ test('the declared-imports scan reads every workspace package, and finds workspa
     'packages/agent-orchestrator',
     'packages/agent-runtime',
     'packages/objects',
+    'packages/ui',
     'tools/guards',
   ])
     assert.ok(

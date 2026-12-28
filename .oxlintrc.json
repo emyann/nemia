@@ -148,6 +148,7 @@
           "packages/agent-runtime/vitest.config.ts": 2,
           "packages/objects/vitest.config.ts": 2,
           "packages/templates/vitest.config.ts": 2,
+          "packages/ui/vitest.config.ts": 2,
           "tools/design-system/vitest.config.ts": 2,
           "tools/guards/vitest.config.ts": 2,
           "tools/test-kit/vitest.config.ts": 2
@@ -293,7 +294,7 @@
       }
     },
     {
-      "files": ["packages/objects/**"],
+      "files": ["packages/objects/**", "packages/ui/**"],
       "rules": {
         "comments/no-code-comments": "error",
         "comments/no-history-in-comments": "error",
@@ -338,8 +339,8 @@
     // source alone, since a test may import the runtime's entries for a fake. Their globs never overlap, because a later block that sets
     // `no-restricted-imports` on a file replaces an earlier one's options.
     // packages/agent-orchestrator/test/imports.boundary.test.ts holds them to the layers of docs/architecture.md.
-    // The board reaches the api over HTTP alone: no workspace package but the objects' entry, `objects`, no harness SDK, no path into
-    // packages/.
+    // The board reaches the api over HTTP alone: no workspace package but the objects' entry, `objects`, and those of `ui`, the kit's
+    // package, no harness SDK, no path into packages/.
     {
       "files": ["apps/web/src/**"],
       "rules": {
@@ -352,6 +353,10 @@
                 "message": "The board reaches the api over HTTP alone: ask the api for what this import gives"
               },
               { "group": ["objects/**"], "message": "The board imports the objects by their entry alone: import it from 'objects'" },
+              {
+                "group": ["ui/**", "!ui/ds", "!ui/ds/utils", "!ui/ds/icons", "!ui/ds/components", "!ui/ds/components/*"],
+                "message": "The board imports the kit by ui's entries alone: 'ui/ds', its utils, its icons or one of its components"
+              },
               {
                 "group": ["@anthropic-ai/claude-agent-sdk", "@anthropic-ai/claude-agent-sdk/**", "@a2a-js/sdk", "@a2a-js/sdk/**"],
                 "message": "Only agent-runtime reaches a harness: ask the api for what this import gives"
@@ -383,6 +388,7 @@
                 "message": "The client reaches the api over HTTP alone: ask the api, or spawn the orchestrator's CLI from src/local.ts"
               },
               { "group": ["objects/**"], "message": "The client imports the objects by their entry alone: import it from 'objects'" },
+              { "regex": "^ui(?:/|$)", "message": "The client draws nothing: only the board imports ui" },
               {
                 "group": ["@anthropic-ai/claude-agent-sdk", "@anthropic-ai/claude-agent-sdk/**", "@a2a-js/sdk", "@a2a-js/sdk/**"],
                 "message": "Only agent-runtime reaches a harness: ask the api for what this import gives"
@@ -408,6 +414,7 @@
                 "message": "The api reaches agent-orchestrator through its entries alone: agent-orchestrator, /run or /workflow"
               },
               { "group": ["objects/**"], "message": "The api imports the objects by their entry alone: import it from 'objects'" },
+              { "regex": "^ui(?:/|$)", "message": "The api draws nothing: only the board imports ui" },
               {
                 "group": ["agent-runtime", "agent-runtime/**"],
                 "message": "The api never reaches the runtime: call the orchestrator entry that does"
@@ -434,6 +441,7 @@
                 "group": ["objects/**"],
                 "message": "The orchestrator imports the objects by their entry alone: import it from 'objects'"
               },
+              { "regex": "^ui(?:/|$)", "message": "The orchestrator draws nothing: only the board imports ui" },
               {
                 "group": ["@anthropic-ai/claude-agent-sdk", "@anthropic-ai/claude-agent-sdk/**", "@a2a-js/sdk", "@a2a-js/sdk/**"],
                 "message": "Only agent-runtime reaches a harness: reach it through src/runtime-client.ts"
@@ -487,7 +495,8 @@
               {
                 "group": ["objects", "objects/**", "**/objects/**"],
                 "message": "The runtime never reads an object of the layers above: carry what a session needs on the task, read by a runner"
-              }
+              },
+              { "regex": "^ui(?:/|$)", "message": "The runtime draws nothing: only the board imports ui" }
             ]
           }
         ]
@@ -507,6 +516,34 @@
               {
                 "group": ["**", "!effect", "!effect/**", "!./**", "!../contracts/*.contract.ts"],
                 "message": "The objects import effect and their own files alone: write it with effect's Schema, in a file of packages/objects/src"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    // ui holds what several surfaces draw with, beside the objects: it imports the objects by their entry, its own files by their path, and no
+    // other workspace package, whichever surface draws with it. packages/ui/test/outside-vite.test.ts holds the rest of what it may not take.
+    {
+      "files": ["packages/ui/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(?:agent-orchestrator|agent-runtime|templates|api|cli|web|docs)(?:/|$)",
+                "message": "ui imports no workspace package but the objects: take what it draws as a prop"
+              },
+              { "group": ["objects/**"], "message": "ui imports the objects by their entry alone: import it from 'objects'" },
+              { "regex": "^ui(?:/|$)", "message": "A file of ui imports another by its relative path" },
+              {
+                "regex": "^(?:\\.\\.?/)+(?:apps|packages|objects|agent-orchestrator|agent-runtime|templates)/",
+                "message": "ui imports no file of another workspace: take what it draws as a prop"
+              },
+              {
+                "group": ["@anthropic-ai/claude-agent-sdk", "@anthropic-ai/claude-agent-sdk/**", "@a2a-js/sdk", "@a2a-js/sdk/**"],
+                "message": "Only agent-runtime reaches a harness: take what it draws as a prop"
               }
             ]
           }

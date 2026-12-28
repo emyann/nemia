@@ -249,13 +249,21 @@ test("each extension the check's claim takes out is one .oxfmtrc.json skips, and
   assert.ok(reached('tools/x/tsconfig.test.json').includes('check'), 'a tsconfig the type-aware rules resolve through makes check due');
 });
 
-test("due.ts and stand.ts import Node's built-ins alone, stand.ts its contract's types besides, so a job runs each before npm ci", () => {
+test("due.ts and stand.ts import Node's built-ins alone, stand.ts its contract's types and the release tool besides, which holds to them too, so a job runs each before npm ci", () => {
   const erased = /^import type \{[^}]*\} from '\.\/contracts\/stand\.contract\.ts';$/m;
-  for (const file of ['due.ts', 'stand.ts']) {
-    const source = withoutComments(fs.readFileSync(path.join(ROOT, 'tools', 'guards', file), 'utf8'));
-    const imports = specifiersIn(file === 'stand.ts' ? source.replace(erased, '') : source, { calls: ['import', 'require'] });
+  const importsOf = (file: string) => {
+    const source = withoutComments(fs.readFileSync(path.join(ROOT, 'tools', file), 'utf8'));
+    return specifiersIn(source.replace(erased, ''), { calls: ['import', 'require'] });
+  };
+  for (const [file, own] of [
+    ['guards/due.ts', []],
+    ['guards/stand.ts', ['../release/release.ts']],
+    ['release/release.ts', []],
+  ] as const) {
+    const imports = importsOf(file);
     assert.ok(imports.length > 0, `${file} imports something today`);
-    for (const name of imports) assert.ok(name.startsWith('node:'), `${name}, which ${file} imports, is a built-in`);
+    const others = imports.filter((name) => !name.startsWith('node:'));
+    assert.deepEqual(others, own, `what ${file} imports beside Node's built-ins`);
   }
 });
 

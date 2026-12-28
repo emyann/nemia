@@ -786,6 +786,20 @@ nemia factory resolve <name> <conflict> --ours|--theirs|--file <path>
   a choice; the daemon merges once each has one and each proposal applied
 ```
 
+## nemia factory search
+
+The lines of a factory's own workflows, agents and skills that match \<pattern\>, each by its object, its step or file and its line, as an edit of nemia propose names them.
+
+Flags: `--fixed`, `--ignore-case`, `--kind`, `--limit`, `--continue`
+
+```text wrap
+nemia factory search <factory> <pattern> [--fixed] [--ignore-case] [--kind <kind>] [--limit <n>] [--continue <token>]
+  the lines of a factory's own workflows, agents and skills that match <pattern>,
+  each by its object, its step or file and its line, as an edit of nemia propose
+  names them; the pattern is JavaScript's regular expression, or with --fixed the
+  text itself; --ignore-case: any case; --kind Workflow|Agent|Skill: that kind alone
+```
+
 ## nemia factory server sign-in
 
 Where the sign-in of a factory's MCP server stands, as YAML.
@@ -1358,7 +1372,9 @@ nemia propose --undo <proposal> [-n <factory>] [--title <line>] [--body <text>]
 
 Propose a change of a factory's definitions — workflows, agents, skills, hires, MCP servers, the factory — for the person (or an agent
 whose roles let it) to approve. The file is read as nemia apply -f reads it; each object is sent at the resourceVersion served
-now where the file says none, and made where none is served. With --undo, propose the objects back as they stood before the proposal
+now where the file says none, and made where none is served. To change a few lines of a workflow, an agent or a skill, an object may
+carry edits in place of its spec: each names a step or a file (neither: the definition's page), the old text, which must stand there
+once, and the new; nemia factory search finds the lines. With --undo, propose the objects back as they stood before the proposal
 named applied, and the removal of each it made. Prints the proposal's name, its phase, whether it widens access, and the line that approves it.
 
   -f, --filename <file|->      the file to read, - for stdin
@@ -1369,6 +1385,11 @@ named applied, and the removal of each it made. Prints the proposal's name, its 
       --objects '<json>'       the objects themselves, as JSON or YAML on one line, for a session that writes no file
       --undo <proposal>        propose undoing a proposal that applied
       --dry-run                check the proposal as filing it would, and file nothing; not with --undo
+
+    kind: Workflow
+    metadata: { name: build }
+    edits:
+      - { step: review, old: 'skills: look', new: 'skills: look, shadcn' }
 ```
 
 ## nemia prune

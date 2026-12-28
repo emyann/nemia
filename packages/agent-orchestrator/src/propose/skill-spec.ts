@@ -19,7 +19,7 @@ type SkillSpecRead = {
 };
 
 /** The frontmatter keys of a SKILL.md a Skill's spec carries, each as it reads. */
-const PICKED = ['title', 'description', 'tags', 'examples'] as const;
+export const PICKED = ['title', 'description', 'tags', 'examples'] as const;
 
 /**
  * The spec of the skill `name` whose SKILL.md is `skillMd`, its other text files `others` (each by its path in the folder) and its

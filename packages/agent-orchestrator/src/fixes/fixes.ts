@@ -483,6 +483,53 @@ export const joinFixes = (
   );
 
 /**
+ * The way out of a change of an object made on no version of it, or on one no longer served: read it as it is now.
+ * @param resource The object's kind in the plural, as `nemia get` takes it.
+ * @param name The object's name.
+ * @param factory The factory it is in.
+ */
+export const readAgainFixes = (resource: string, name: string, factory: string) =>
+  served(
+    [
+      {
+        name: 'Read it as it is now',
+        hint: `Read it with nemia get ${resource} ${name} -n ${factory}, and propose the change on what it holds, at the resourceVersion it says.`,
+      },
+    ],
+    factory,
+  );
+
+/**
+ * The ways out of a change of an object that is not there: make it, or name one that is.
+ * @param resource The object's kind in the plural, as `nemia get` takes it.
+ * @param factory The factory it was looked for in.
+ */
+export const notThereFixes = (resource: string, factory: string) =>
+  served(
+    [
+      { name: 'Name one that is there', hint: `List them with nemia get ${resource} -n ${factory}.` },
+      { name: 'Make it', hint: 'Propose it whole, with verb create.' },
+    ],
+    factory,
+  );
+
+/**
+ * The ways out of a search of the definitions of a factory that holds none of its own: search where they are.
+ * @param factory The factory's name.
+ */
+export const noDefinitionsFixes = (factory: string) =>
+  served(
+    [
+      {
+        name: 'Search its repository',
+        acts: [{ command: 'repo search', args: { factory: { value: factory }, volume: { open: 'volume' }, pattern: { open: 'pattern' } } }],
+      },
+      { name: "Read your library's", hint: 'List them with nemia get workflows, nemia get agents and nemia get skills.' },
+    ],
+    factory,
+  );
+
+/**
  * The way out of a read of the log of a daemon that keeps none: start it where its output is kept.
  * @param file The file a daemon's output is found in on every system: the store's own.
  */

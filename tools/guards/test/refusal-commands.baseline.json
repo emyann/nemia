@@ -89,7 +89,7 @@
   "packages/agent-orchestrator/src/plan/plan.ts": 1,
   "packages/agent-orchestrator/src/proposal/proposal.store.ts": 4,
   "packages/agent-orchestrator/src/propose/current.verb.ts": 3,
-  "packages/agent-orchestrator/src/propose/propose.verb.ts": 10,
+  "packages/agent-orchestrator/src/propose/propose.verb.ts": 8,
   "packages/agent-orchestrator/src/propose/save.verb.ts": 2,
   "packages/agent-orchestrator/src/reach/reach.verb.ts": 1,
   "packages/agent-orchestrator/src/record/record.store.ts": 3,

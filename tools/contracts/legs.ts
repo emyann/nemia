@@ -1,7 +1,8 @@
 /**
  * The legs CI's `contracts` job proves the repository's contracts in, one runner each, side by side: `observe` and
  * `approval-refusal` each prove the file of one contract that once took minutes alone, the orchestrator's other files are spread over
- * `orchestrator-1` to `orchestrator-5`, `web` proves the board's, and `rest` every other file a contract may be in.
+ * `orchestrator-1` to `orchestrator-5`, `web` proves the board's and those of the parts it
+ * draws with (`packages/ui`), and `rest` every other file a contract may be in.
  * A leg is a set of files, each proved whole by tsverify's CLI as it proves a folder's (`tsverify <file>... --cache`): `legOf` a file
  * is its one leg, so each contract is proved by exactly one leg, and one added later falls in a leg without a word here. A leg never
  * names one contract (`tsverify <file> <export>`): that form asks too which ends the result reaches, and took `observe`'s leg past
@@ -98,8 +99,8 @@ export const ORCHESTRATOR_LEGS = ['orchestrator-1', 'orchestrator-2', 'orchestra
 /** Where the files `ORCHESTRATOR_LEGS` prove lie, from the repository's root. */
 export const ORCHESTRATOR = 'packages/agent-orchestrator/';
 
-/** Where the files the leg `web` proves lie, from the repository's root. */
-const WEB = 'apps/web/';
+/** Where the files the leg `web` proves lie, from the repository's root: the board, and the parts it draws with, which it alone imports. */
+const WEB = ['apps/web/', 'packages/ui/'];
 
 /** A leg of the `contracts` job: one runner, its own verdict cache. */
 export type Leg = AloneLeg | (typeof ORCHESTRATOR_LEGS)[number] | 'web' | 'rest';
@@ -133,7 +134,7 @@ export const shardOf = (file: string) =>
 /** The one leg that proves the file at `file`, from the repository's root. */
 export const legOf = (file: string) =>
   (Object.entries(ALONE) as [AloneLeg, Alone][]).find(([, alone]) => alone.file === file)?.[0] ??
-  (file.startsWith(ORCHESTRATOR) ? shardOf(file) : ((file.startsWith(WEB) ? 'web' : 'rest') satisfies Leg));
+  (file.startsWith(ORCHESTRATOR) ? shardOf(file) : ((WEB.some((folder) => file.startsWith(folder)) ? 'web' : 'rest') satisfies Leg));
 
 /** Whether `word` names a leg. */
 export const isLeg = (word: string): word is Leg => (LEGS as readonly string[]).includes(word);

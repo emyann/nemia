@@ -71,7 +71,8 @@ this workspace's board with one command, bare, from the workspace's root:
 1. `npm run board:serve`. It builds the app outside the workspace, serves it on ports of its own against
    a store of its own, and prints three lines: `board on http://127.0.0.1:<port>`, `api on http://127.0.0.1:<port>`
    and `token <token>`, the seeded store's token. Open the first address. The board shows its token page before
-   anything else: press *Use a token*, paste the value from the `token` line and press *Sign in*. A board already served from this workspace is said again, and nothing is started.
+   anything else: press *Use a token*, paste the value from the `token` line and press *Sign in*. A board
+   already served from this workspace is said again, and nothing is started.
 2. `npm run board:stop` when you are done, and always before you sign off. A board nobody stops ends by
    itself after thirty minutes.
 

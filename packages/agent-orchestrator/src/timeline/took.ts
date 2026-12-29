@@ -5,9 +5,10 @@
  * Pure, as `timeline.ts` is: a run and the views in, the figures and their words out. The api hands them to the board beside the run's
  * cost, and the board adds the time since a task still running started, which only it can count second by second.
  */
-import { checkTasksOf, runTasks, type Run } from '../record/record.ts';
+import type { ClockPart } from '../../contracts/run-clock.contract.ts';
+import { checkTasksOf, runTasks, type Hold, type Run } from '../record/record.ts';
 import type { EarlierTry } from '../retry/index.ts';
-import { gateApproval, gateWait } from '../wait-point/wait-point.ts';
+import { gateApproval, gateWait, holdOf } from '../wait-point/wait-point.ts';
 import { runsSession } from '../harness/harness.ts';
 import { sessionTasks } from '../status/status.ts';
 import { count, type Consumed } from '../usage/usage.ts';
@@ -16,8 +17,9 @@ import { isWaitNode } from '../wait-node/index.ts';
 import { signedAndHeld, taskUsage, timeline, type AttemptClock, type TaskClock, type Timeline, type TimelineTry } from './timeline.ts';
 
 /**
- * A run's time at work: how long any session or check of it was running, a check's wait on its condition included, two at once counted
- * once, and a wait at a gate, a hold, a slot or another run counted for nothing: its clock's sessions and checks together. `ms` is the
+ * A run's time at work: how long any session or check of it was running, a check's wait on its condition while no hold stood included,
+ * two at once counted once, and a wait at a gate, a hold, a slot or another run counted for nothing: its clock's sessions and checks
+ * together. `ms` is the
  * union of the intervals its tasks ran in that ended — cut at `since` while one still runs; `since` the earliest start of those still
  * running, null when none is; `endedAt` the last end once none is, null while one is or while
  * nothing ran.
@@ -396,10 +398,47 @@ const nodeWaitsOf = (
     });
   });
 
+/** The part of the clock a hold's time is: a wait on the runs it names, else on its cards, else on the person who alone lifts it. */
+const holdPart = ({ until, cards }: Pick<Hold, 'until' | 'cards'>) =>
+  (until.length ? 'runsMs' : cards?.length ? 'cardsMs' : 'personMs') satisfies ClockPart;
+
+/**
+ * When the run was held, by what each hold waited on (`holdPart`): the holds lifted, and the one standing, open until it lifts, or until
+ * the run's cancellation, past which nothing waits on it. One that says no moment it was put is dated by none. Pure.
+ * @param run The run's holds, the one standing and those lifted, and when it was cancelled.
+ */
+export function holdWaitsOf(run: Pick<Run, 'hold' | 'lifted' | 'cancelledAt'>) {
+  const standing = holdOf(run);
+  const spanOf = (from: string, to: string | null) => ({ from: Date.parse(from), to: to === null ? null : Date.parse(to) }) satisfies Ran;
+  const held = [
+    ...(run.lifted ?? []).map((hold) => ({ part: holdPart(hold), span: spanOf(hold.from, hold.to) })),
+    ...(standing ? [{ part: holdPart(standing), span: spanOf(standing.at, run.cancelledAt ?? null) }] : []),
+  ].filter(({ span }) => Number.isFinite(span.from));
+  const of = (part: ClockPart) => held.flatMap((hold) => (hold.part === part ? [hold.span] : []));
+  return { person: of('personMs'), runs: of('runsMs'), cards: of('cardsMs') };
+}
+
+/**
+ * `spans` with the time `holes` cover taken out, a span cut in two where one falls inside it. Pure.
+ * @param spans The intervals to cut.
+ * @param holes The intervals whose time is taken out, one with no end reaching past every other.
+ */
+export const outside = (spans: readonly Ran[], holes: readonly Ran[]) =>
+  holes.reduce<readonly Ran[]>(
+    (left, hole) =>
+      left.flatMap((s) => {
+        const [end, back] = [s.to ?? Infinity, hole.to ?? Infinity];
+        if (back <= s.from || hole.from >= end) return [s];
+        return [...(hole.from > s.from ? [{ from: s.from, to: hole.from }] : []), ...(back < end ? [{ from: back, to: s.to }] : [])];
+      }),
+    spans,
+  );
+
 /**
  * The waits of a run's checks on their conditions, a step's (`conditionWaitsOf`) and a wait node's alike: `checks`, the checks' own time,
  * which `atWork` and the clock both count, and `person`, those a person decides and those before a recheck they
- * asked for (`recheckWaitsOf`). The timeline is read only where a step has a condition or such a recheck. Pure.
+ * asked for (`recheckWaitsOf`). `checks` leaves out the time the run was held (`holdWaitsOf`), when no check is filed whatever its
+ * condition says. The timeline is read only where a step has a condition or such a recheck. Pure.
  * @param run The run whose waits are read.
  * @param views The engine's views of the run's tasks, by task id.
  * @param steps The workflow the run is judged by, whose checks say which wait on a condition.
@@ -419,8 +458,9 @@ export function checkWaitsOf(run: Run, views: ReadonlyMap<string, TaskClock>, st
     return (check !== undefined && personWrote(run, step, check, n)) || (to === null && waiting.includes(step));
   };
   const spans = (waits: readonly Ran[]) => waits.map(({ from, to }) => ({ from, to }) satisfies Ran);
+  const holds = holdWaitsOf(run);
   return {
-    checks: spans([...own.filter((w) => !byPerson(w)), ...nodes.filter((w) => !w.person)]),
+    checks: outside(spans([...own.filter((w) => !byPerson(w)), ...nodes.filter((w) => !w.person)]), Object.values(holds).flat()),
     person: spans([...own.filter(byPerson), ...nodes.filter((w) => w.person), ...recheckWaitsOf(run, tl)]),
   };
 }

@@ -545,7 +545,11 @@ describe('a run held until another succeeds: said by every screen with why and w
       assert.ok(holdText(run.id) !== undefined && !b.filings.includes(`${run.id}-implement`), 'still at work has not succeeded');
       b.settle(`${target.id}-implement`, 'succeeded', SIGNED);
       await tick(b, target.id);
-      const lifted = await tick(b, run.id);
+      const given = runRecord(ROOT, run.id);
+      const lifted = await tick(b, given);
+      const kept = runRecord(ROOT, run.id).lifted;
+      assert.deepEqual(kept?.at(-1)?.until, [target.id]);
+      assert.deepEqual(given.lifted, kept, 'what the pass judges the run by after its lift is what the store keeps');
       assert.ok(lifted.notes.includes(`the hold is lifted: ${target.id} has succeeded or been released`), lifted.notes.join('\n'));
       assert.ok(!(holdText(run.id) !== undefined), 'the hold file is gone');
       assert.ok(b.filings.includes(`${run.id}-implement`), 'and the run went on on the same pass');
@@ -652,8 +656,12 @@ test('a run held until another, its step at a gate, is listed in flight while th
   await holdTyped(run.id, '--until', target.id);
   await tick(b, run.id);
   assert.equal(kindOf(await summary()), 'inFlight');
+  const { at: from } = runRecord(ROOT, run.id).hold!;
   await holdTyped(run.id, '--off');
   assert.equal(kindOf(await summary()), 'waiting');
+  const [lifted, ...others] = runRecord(ROOT, run.id).lifted ?? [];
+  assert.deepEqual([lifted?.from, lifted?.until, others], [from, [target.id], []], 'the record says since when it was held, and for what');
+  assert.ok(Date.parse(lifted.to) >= Date.parse(from));
 });
 
 describe('a run held until a person lifts it: no run named, nothing asked nor filed while it stands, a restart keeps it, and only --off puts its questions back', () => {

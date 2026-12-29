@@ -912,7 +912,15 @@ describe('`headlineOf`: the headline numbers of a set of facts, each mean over w
     {
       name: 'the time of a run is the mean of its sessions and checks, not of its wall time, and the clock the mean of each part',
       check: () => {
-        const parts = { sessionsMs: 10 * MIN, checksMs: 5 * MIN, personMs: 60 * MIN, slotMs: 0, runsMs: 20 * MIN, restMs: 5 * MIN };
+        const parts = {
+          sessionsMs: 10 * MIN,
+          checksMs: 5 * MIN,
+          personMs: 60 * MIN,
+          slotMs: 0,
+          runsMs: 20 * MIN,
+          cardsMs: 0,
+          restMs: 5 * MIN,
+        };
         const first = { ...twoRounds('t1'), clock: { wallMs: 100 * MIN, ...parts } };
         const second = {
           ...twoRounds('t2', TEAM, false),
@@ -927,6 +935,7 @@ describe('`headlineOf`: the headline numbers of a set of facts, each mean over w
           personMs: 30 * MIN,
           slotMs: 0,
           runsMs: 10 * MIN,
+          cardsMs: 0,
           restMs: 5 * MIN,
         });
       },

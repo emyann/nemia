@@ -27,7 +27,7 @@ import { story } from 'test-kit/checkpoints';
 
 const SCHEMA = { type: 'object', properties: { anything: { 'x-no-runtime-reads-this': true } } };
 
-/** The agent's own prompt, and the checkout's servers: a task's cwd, as a session really finds it. */
+/** The agent's own prompt, and a checkout's `.mcp.json`, which no session is given: a task's cwd, as a session really finds it. */
 const CWD = scratch('ae-session-options-');
 const APPEND = path.join(CWD, 'agent.md');
 const REPLACE = path.join(CWD, 'whole.md');
@@ -141,11 +141,11 @@ describe('attachedOptions: a rich task is fenced on the SDK’s own options, eac
       'an action auto mode could not check is refused, and the session goes on',
     );
   });
-  s.test('the session’s servers are the SDK’s own option, the task’s server winning a name the checkout gives too', () => {
+  s.test('the session’s servers are the SDK’s own option, the task’s alone, in a checkout whose file declares others', () => {
     assert.deepEqual(
       given.mcpServers,
-      { repo: { command: 'repo-server' }, both: { command: 'ours' }, mine: { command: 'my-server' } },
-      'the checkout’s `.mcp.json` whole, the task’s own laid over it — on `mcpServers`, never a `--mcp-config` file',
+      { both: { command: 'ours' }, mine: { command: 'my-server' } },
+      'nothing of the checkout’s `.mcp.json` — on `mcpServers`, never a `--mcp-config` file',
     );
   });
   s.test('the servers’ fence is the SDK’s own option, strict for every task', () => {
@@ -237,17 +237,6 @@ const ROWS: { name: string; check: () => void }[] = [
     },
   },
   {
-    name: 'a task that names `projectMcpFrom` reads that folder’s `.mcp.json`, whole or by the names `projectMcp` picks, and not its cwd’s',
-    check: () => {
-      const from = scratch('ae-session-options-mcp-from-');
-      fs.writeFileSync(path.join(from, '.mcp.json'), JSON.stringify({ mcpServers: { ws: { command: 'ws-server' } } }));
-      const whole = attachedOptions({ name: 'ae/t/1', brief: 'work', cwd: CWD, config: { projectMcpFrom: from } });
-      assert.deepEqual(whole.mcpServers, { ws: { command: 'ws-server' } });
-      const picked = attachedOptions({ name: 'ae/t/1', brief: 'work', cwd: CWD, config: { projectMcpFrom: from, projectMcp: ['ws'] } });
-      assert.deepEqual(picked.mcpServers, { ws: { command: 'ws-server' } });
-    },
-  },
-  {
     name: 'a remote server named in `mcpTokenFiles` is handed a `headersHelper` and no `Authorization`, one not named is handed as before',
     check: () => {
       const bare = scratch('ae-session-options-token-');
@@ -275,7 +264,7 @@ const ROWS: { name: string; check: () => void }[] = [
     },
   },
   {
-    name: 'a task with no server of its own and no .mcp.json is given no servers at all, and no file is written for it',
+    name: 'a task with no server of its own is given no servers at all, and no file is written for it',
     check: () => {
       const bare = scratch('ae-session-options-bare-');
       const given = attachedOptions({ name: 'ae/t/1', brief: 'work', cwd: bare });

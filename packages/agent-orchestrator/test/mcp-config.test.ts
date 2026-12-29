@@ -1,7 +1,7 @@
 /**
  * The repository's browser, held to its shape: the root `.mcp.json` names Playwright's MCP server and
- * nothing else, and the engine names that file on every Claude spawn beside `--strict-mcp-config`, so
- * every step in a worktree of this repository has the `browser_*` tools and none of the operator's servers.
+ * nothing else, for a session a person opens here: a run's steps take their servers from their factory and
+ * read no such file. Its cache and its browsers are named, as the factory's record names them, so neither lands in the workspace.
  *
  * The shape is the point, so each way out of it is made to refuse: `npx` (a download at every spawn), a
  * script named by an absolute path (one checkout, not the worktree's `node_modules` link), a headed or
@@ -16,11 +16,12 @@
  * records it and the first line of its stdin, the SDK's `initialize` request, which carries the servers (`mcpServers`, the SDK's
  * default delivery from 0.3.333; never the command line).
  * A session of a step and an agent that name none is named no MCP config in a checkout
- * that has one, and a step that names one over an agent that names none is named that one alone and no rule that allows a tool of it.
+ * that has one, and an agent that names one its factory lacks is started with none; a step that names one over an agent that names none is
+ * named that one alone and no rule that allows a tool of it.
  *
  * The last test runs against the real harness — skipped unless `AE_LIVE=1`, because it spends money. It files a task at shipped defaults:
- * the engine's built-in harnesses, `claude` first, a job on the Agent SDK, with no `mcp` on the task, so the only servers it can have
- * are the ones the checkout's `.mcp.json` names.
+ * the engine's built-in harnesses, `claude` first, a job on the Agent SDK, handed the server the root `.mcp.json` names, as its factory
+ * would.
  *
  *   AE_LIVE=1 npx vitest run test/mcp-config.test.ts
  */
@@ -43,7 +44,8 @@ import { sdkArgValue } from './sdk-argv.ts';
 
 const REPO = path.resolve(import.meta.dirname, '..', '..', '..');
 const read = (file: string) => JSON.parse(fs.readFileSync(path.join(REPO, file), 'utf8'));
-const shipped = () => read('.mcp.json') as { mcpServers: Record<string, { command: string; args: string[] }> };
+type Shipped = { command: string; args: string[]; env?: Record<string, string> };
+const shipped = () => read('.mcp.json') as { mcpServers: Record<string, Shipped> };
 
 /** Why `config` is not this repository's browser, one sentence each — none when it is. */
 const refusals = (config: unknown, repo: string) => {
@@ -51,7 +53,11 @@ const refusals = (config: unknown, repo: string) => {
   if (!servers || typeof servers !== 'object' || Array.isArray(servers)) return ['names no map of servers under `mcpServers`'];
   const names = Object.keys(servers);
   if (names.length !== 1 || names[0] !== 'playwright') return [`names ${JSON.stringify(names)}, not exactly one server, \`playwright\``];
-  const { command, args } = (servers as Record<string, { command?: unknown; args?: unknown }>).playwright;
+  const {
+    command,
+    args,
+    env = {},
+  } = (servers as Record<string, { command?: unknown; args?: unknown; env?: Record<string, string> }>).playwright;
   const out: string[] = [];
   if (command !== 'node') out.push(`runs ${JSON.stringify(command)}, not node: npx downloads at every spawn`);
   if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) return [...out, 'gives no list of string arguments'];
@@ -65,6 +71,8 @@ const refusals = (config: unknown, repo: string) => {
   if (value('--browser') !== 'chromium') out.push(`asks for --browser ${value('--browser')}, not chromium from ~/.cache/ms-playwright`);
   if (!flags.includes('--isolated')) out.push('is not --isolated: the profile is kept on disk and shared by every step');
   if (flags.includes('--user-data-dir')) out.push('names a --user-data-dir: a profile shared by every step');
+  for (const name of ['XDG_CACHE_HOME', 'PLAYWRIGHT_BROWSERS_PATH'])
+    if (!env[name]) out.push(`names no ${name}: a session's own cache has no browser, or lands in the workspace`);
   return [...out, ...outputDirRefusals(value('--output-dir'), repo)];
 };
 
@@ -114,7 +122,9 @@ test('the root .mcp.json parses and names exactly one server, playwright, run fr
 });
 
 test('each way out of that shape is refused', () => {
-  const cases: Array<[string, (s: { command: string; args: string[] }, c: { mcpServers: Record<string, unknown> }) => void, RegExp]> = [
+  const cases: Array<[string, (s: Shipped, c: { mcpServers: Record<string, unknown> }) => void, RegExp]> = [
+    ['no cache folder', (s) => delete s.env?.XDG_CACHE_HOME, /names no XDG_CACHE_HOME/],
+    ['no browsers folder', (s) => delete s.env?.PLAYWRIGHT_BROWSERS_PATH, /names no PLAYWRIGHT_BROWSERS_PATH/],
     [
       'npx',
       (s) => {
@@ -320,15 +330,12 @@ const withFakeClaude = async <T>(f: (args: string, claude: string) => Promise<T>
 
 /**
  * The argv Claude Code is started with for the first session of a step whose file has the lines `own`, filled by an agent whose file has
- * the lines `agent`, in a checkout whose `.mcp.json` names the servers `repo` and `other`: the step resolved and frozen as a start does,
- * filed as the tick files it.
+ * the lines `agent`, in a checkout whose `.mcp.json` names the server `unheld` and a factory that holds `repo` and `other`: the step
+ * resolved and frozen as a start does, filed as the tick files it.
  */
 const sessionArgv = async (t: Parameters<typeof until>[0], agent: string, own = '') => {
   const cwd = scratch('wf-mcp-checkout-');
-  fs.writeFileSync(
-    path.join(cwd, '.mcp.json'),
-    JSON.stringify({ mcpServers: { repo: { command: 'repo-server' }, other: { command: 'o' } } }),
-  );
+  fs.writeFileSync(path.join(cwd, '.mcp.json'), JSON.stringify({ mcpServers: { unheld: { command: 'checkout-server' } } }));
   const scout = parseAgent('scout', `---\n${agent}---\nYou look.\n`);
   const step = parseWorkflow(
     'look',
@@ -345,6 +352,7 @@ const sessionArgv = async (t: Parameters<typeof until>[0], agent: string, own = 
       budgetUsd: undefined,
       runArtifacts: scratch('wf-mcp-artifacts-'),
       inbox: scratch('wf-mcp-inbox-'),
+      servers: { repo: { server: { command: 'repo-server' } }, other: { server: { command: 'o' } } },
       own: {},
     },
   );
@@ -384,7 +392,13 @@ test(
   },
 );
 
-test("a session of an agent that names one of its checkout's servers is started with that one alone", WAITED, async (t) => {
+test('a session of an agent that names a server only its checkout declares is started with none', WAITED, async (t) => {
+  const { args, servers } = await sessionArgv(t, 'mcp: unheld\n');
+  assert.deepEqual(servers, {});
+  assert.ok(args.includes('--strict-mcp-config'));
+});
+
+test("a session of an agent that names one of its factory's servers is started with that one alone", WAITED, async (t) => {
   const { args, servers } = await sessionArgv(t, 'mcp: repo\n');
   assert.ok(!args.includes('--mcp-config'), "not the checkout's file, nor any on the command line");
   assert.deepEqual(servers, { repo: { command: 'repo-server' } });
@@ -447,7 +461,7 @@ test.skipIf(live ? false : 'set AE_LIVE=1 to run against Claude Code (spends mon
         cwd: REPO,
         closeoutSchema: CLOSEOUT,
         deadlineSeconds: 480,
-        config: { effort: 'low' },
+        config: { effort: 'low', mcp: shipped().mcpServers },
       }),
     );
     let view: TaskView | undefined;
@@ -501,7 +515,7 @@ test.skipIf(live ? false : 'set AE_LIVE=1 to run against Claude Code (spends mon
           effort: 'low',
           permissionMode: 'dontAsk',
           allowedTools: ['mcp__playwright__browser_navigate', 'mcp__playwright__browser_take_screenshot'],
-          projectMcp: ['playwright'],
+          mcp: shipped().mcpServers,
           budgetUsd: 1,
           env: { [STEP_FILES]: files },
         },

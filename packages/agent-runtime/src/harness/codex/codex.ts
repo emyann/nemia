@@ -10,7 +10,7 @@ import type { HarnessIO, HarnessSpec } from '../detached/detached.ts';
 import { CODEX_START, codexOutput, codexPartials } from './stream.ts';
 import { CODEX_DECLARATION, CODEX_DEFAULT_SANDBOX, CODEX_EFFORTS, CODEX_SANDBOXES, CODEX_SIGN_IN_COMMAND } from './vocabulary.ts';
 import { codexRolloutEvents, codexRolloutFile } from './transcript.ts';
-import { codexMcpServerNames, codexMcpServers, mcpFolderOf, mcpRefuses, pickedProjectMcp } from '../mcp.ts';
+import { codexMcpServerNames, codexMcpServers } from '../mcp.ts';
 import { programIn } from '../harness-bin.ts';
 import { harnessMounts } from '../pass.ts';
 import { withoutTelemetry } from '../telemetry.ts';
@@ -91,21 +91,6 @@ const sseRefusal = (mcp: Record<string, McpServer> | undefined) => {
     : undefined;
 };
 
-/**
- * The entries a task's `projectMcp` picks from its checkout's `.mcp.json`, as servers Codex can be handed, or `undefined` for a
- * task that names none. Refused: an entry not in the shape a task's own `mcp` takes (`mcpRefuses`), which Codex's table cannot
- * say, and an SSE server.
- */
-const codexPicked = (r: SpawnRequest) => {
-  const names = r.config?.projectMcp;
-  if (!names?.length) return undefined;
-  const picked = pickedProjectMcp(mcpFolderOf(r.cwd, r.config), names);
-  const refused = mcpRefuses(picked) ?? sseRefusal(picked as Record<string, McpServer>);
-  if (refused)
-    throw new Error(`${refused} It is an entry of ${path.resolve(mcpFolderOf(r.cwd, r.config), '.mcp.json')}, picked by \`projectMcp\`.`);
-  return picked as Record<string, McpServer>;
-};
-
 /** How long `codex login status` is given to answer before a spawn goes on without its answer (`signedOutRefusal`). */
 export const CODEX_SIGN_IN_MS = 15_000;
 
@@ -174,7 +159,7 @@ const codexExecArgs = (r: SpawnRequest, io?: HarnessIO) => [
   ...(r.config?.worktree ? ['--worktree'] : []),
   ...(io?.closeoutFile && io.closeoutSchemaFile ? ['--output-schema', io.closeoutSchemaFile, '-o', io.closeoutFile] : []),
   ...(r.config?.effort ? ['-c', `model_reasoning_effort="${r.config?.effort}"`] : []),
-  ...codexMcpArgs({ ...io?.pickedMcp, ...r.config?.mcp }),
+  ...codexMcpArgs(r.config?.mcp ?? {}),
   ...(io?.trustedDirs ?? []).flatMap((dir) => ['-c', `projects."${dir}".trust_level="trusted"`]),
   ...(r.resumeFrom ? ['resume', r.resumeFrom] : []),
   r.brief,
@@ -205,26 +190,24 @@ const codexExecArgs = (r: SpawnRequest, io?: HarnessIO) => [
 const codexPrepare = (r: SpawnRequest, signInMs: number, program: string) => {
   const signedOut = signedOutRefusal(r, signInMs, program);
   if (signedOut) throw new Error(signedOut);
-  const pickedMcp = codexPicked(r);
-  const picked = pickedMcp ? { pickedMcp } : {};
   const config = path.join(process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex'), 'config.toml');
   let toml: string;
   try {
     toml = fs.readFileSync(config, 'utf8');
   } catch {
-    return picked;
+    return {};
   }
   const operators = codexMcpServerNames(toml);
-  const taken = Object.keys({ ...pickedMcp, ...r.config?.mcp }).filter((name) => operators.has(name));
+  const taken = Object.keys(r.config?.mcp ?? {}).filter((name) => operators.has(name));
   if (taken.length) {
     throw new Error(
       `${taken.map((n) => `\`mcp.${n}\``).join(', ')}: ${config} already has a server by that name, and Codex merges a task's server into the operator's — keeping the operator's args and env beside the task's — rather than replacing it. Give the task's server another name.`,
     );
   }
   const named = r.config?.codex?.trustFrom;
-  if (named === undefined) return picked;
+  if (named === undefined) return {};
   const from = path.resolve(named);
-  return trustedProjects(toml).has(from) ? { ...picked, trustedDirs: [...new Set([from, r.cwd])] } : picked;
+  return trustedProjects(toml).has(from) ? { trustedDirs: [...new Set([from, r.cwd])] } : {};
 };
 
 /**

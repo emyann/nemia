@@ -321,8 +321,8 @@ the orchestrator's code holds a fact today, it is named beside it.
 
 A session the orchestrator starts in its factory's home has the folder it works on added beside it (`additionalDirectories`, `--add-dir`),
 held by a `ruled` mount: the task's own rules alone decide what it writes there, and the runtime adds neither the `Edit(//<path>/**)`
-allow of a writable mount nor the deny of a read-only one (`claudeAllows`, `claudeDenies`). Its project servers are read from the folder
-`projectMcpFrom` names, else its `cwd` (`mcpFolderOf`, `harness/mcp.ts`).
+allow of a writable mount nor the deny of a read-only one (`claudeAllows`, `claudeDenies`). Its servers are its task's `mcp` alone: no
+`.mcp.json` of either folder is read (`strictMcpConfig`).
 
 Measured by the operator on **Claude Code 2.1.328, 2026-11-19**, `-p` sessions started in a home with `--add-dir repo`: a nested
 `CLAUDE.md` under an added folder (`repo/src/CLAUDE.md`) never loaded — not at start, not after a Read of `repo/src/a.txt`, not after a

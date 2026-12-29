@@ -12,7 +12,7 @@ import { handedMounts, type HandedFiles } from '../artifacts/artifacts.ts';
 import { DEFAULT_HARNESS, declarationOf, isRemoteHarness } from '../harness/harness.ts';
 import { addedFolderReadsOf, fenceReach, unruledIn } from 'agent-runtime/vocabulary';
 import { filedSettings, SETTINGS_HARNESS } from '../harness-settings/harness-settings.ts';
-import { splitServers, type HandedServer } from '../factory/servers/index.ts';
+import { type HandedServer } from '../factory/servers/index.ts';
 import { filledIn, type RecordFolders } from '../factory/local-servers/index.ts';
 import type { HandedRunMounts } from '../../contracts/handed-runs.contract.ts';
 import type { HandedRunFolders } from '../../contracts/handed-folders.contract.ts';
@@ -40,7 +40,7 @@ export type { HandedRunFolders } from '../../contracts/handed-folders.contract.t
  * at `t.workflowFiles` and of its carried files at `t.carriedFiles`, each read-only (`workflowMounts`), then what the system that runs its
  * session alone is given (`backendMounts`): its own files directory, writable, the home it starts in, read-only, and what its workspace
  * needs besides itself (`t.beside`);
- * the MCP servers its sessions load, its factory's record first and the checkout's `.mcp.json` for the rest (`serversOf`), the step's files
+ * the MCP servers its sessions load, those its factory holds (`serversOf`), the step's files
  * directory and the run's copies of its workflow folder and its carried files, the run's labels and the try's session token in its
  * session's environment (`stepFilesEnv`) and named as the secret its token is (`secretEnv`), over the variables the step passes through
  * to a harness that reads them from the task's
@@ -48,10 +48,9 @@ export type { HandedRunFolders } from '../../contracts/handed-folders.contract.t
  * settings beneath its own (`ownWith`), and the pictures it is shown in its first message (`t.pictures`). Where the run froze a home and
  * the step's harness adds a writable folder (`startOf`), its session
  * starts in the home: its workspace is added first, writable by the step's own rules or read-only where its fence writes nothing, the
- * home denied, every rule read against the workspace (`inWorkspace`), the workspace named as `WORKSPACE`, the servers read from the
- * home's `.mcp.json` where it has one and else the workspace's (`projectMcpFrom`), the skills of the home and of each added folder
- * switched on offered beside the step's own, and the memory files of the folders a person switched on loaded, the others skipped
- * (`memoryFilesOf`). A `${{ workspace }}` in a rule is the workspace wherever the session starts. The runtime judges no budget:
+ * home denied, every rule read against the workspace (`inWorkspace`), the workspace named as `WORKSPACE`, the skills of the home and of
+ * each added folder switched on offered beside the step's own, and the memory files of the folders a person switched on loaded, the others
+ * skipped (`memoryFilesOf`). A `${{ workspace }}` in a rule is the workspace wherever the session starts. The runtime judges no budget:
  * `budgetUsd` is the harness's own cap, and whether the step went over is this package's (`ownStatus`). Pure.
  * @param step The step to file, as the run froze it.
  * @param steps Every step of the run's workflow, as the run froze them.
@@ -80,10 +79,8 @@ export const filedConfig = <Own extends object>(
     runs?: readonly HandedRunFolders[];
     own: Own;
     /**
-     * The servers the run's factory records (`factoryServers`), read by the caller's store and handed in: a name the step's agent gives
-     * resolves against these before the checkout's `.mcp.json`. One writer hands it — `filedAt`, which every caller spreads — because a
-     * caller that passed none would silently give the step no factory server and have it refused for a name the checkout does not
-     * declare. `{}` or absent: every name resolves against the checkout, as it did.
+     * The servers the run's factory holds, its own and the library's it added, read by the caller's store and handed in: a name the step's
+     * agent gives is found here and nowhere else. One writer hands it, `filedAt`, which every caller spreads.
      */
     servers?: Readonly<Record<string, HandedServer>>;
     /**
@@ -130,7 +127,6 @@ export const filedConfig = <Own extends object>(
     budgetUsd: t.budgetUsd,
     ...mountsOf([...told, ...backendMounts(step, told, { ...t, beside: [...placed.home, ...packages, ...(t.beside ?? [])] })]),
     ...served,
-    ...placed.servedFrom,
     ...folderOf(step, t.harnessFolderFor),
     ...stepFilesEnv(step, t.runArtifacts, { workflowFiles: t.workflowFiles, carriedFiles: t.carriedFiles }, run.labels, {
       ...passedEnv,
@@ -145,7 +141,7 @@ export const filedConfig = <Own extends object>(
 
 /**
  * What a step's filing takes of where its session starts (`startOf`): how each of its rules is read (`rule`), what it is denied for its
- * start, its mounts with the workspace first where it starts in the home, the folder its project servers are read from, its environment's
+ * start, its mounts with the workspace first where it starts in the home, its environment's
  * part, its own arguments' (`inHomeOwn`), and the home it starts in (`home`), which every run of the same home shares and the next session
  * reads its instructions from: the system that runs the session gives it to read alone, where it would let a session write the folder it
  * starts in. As before homes were for a session in its workspace, but a `${{ workspace }}` put in.
@@ -165,7 +161,6 @@ const placedOf = (
       rule: (r) => (ws === undefined ? r : expandedIn(r, ws)),
       denies: [],
       mounts: others,
-      servedFrom: {},
       env: {},
       own: (own) => ({ own: withOffer(own, step, offer), env: {} }),
       home: [],
@@ -173,7 +168,6 @@ const placedOf = (
       rule: (r: string) => string;
       denies: readonly string[];
       mounts: Mount[];
-      servedFrom: { projectMcpFrom?: string };
       env: Record<string, string>;
       own: <Own extends object>(own: Own) => { own: Own; env: Record<string, string> };
       home: readonly Beside[];
@@ -181,7 +175,6 @@ const placedOf = (
       rule: (r: string) => string;
       denies: readonly string[];
       mounts: Mount[];
-      servedFrom: { projectMcpFrom?: string };
       env: Record<string, string>;
       own: <Own extends object>(own: Own) => { own: Own; env: Record<string, string> };
       home: readonly Beside[];
@@ -193,7 +186,6 @@ const placedOf = (
     rule: (r) => inWorkspace(r, ws),
     denies: start.denies,
     mounts,
-    servedFrom: { projectMcpFrom: t.start?.mcp === true ? start.cwd : worked.path },
     env: { [WORKSPACE]: worked.path },
     own: (own) => {
       const given = inHomeOwn(withOffer(own, step, offer), step, { key: reads?.memoryExcludes, excludes: memory?.excludes ?? [] });
@@ -205,7 +197,6 @@ const placedOf = (
     rule: (r: string) => string;
     denies: readonly string[];
     mounts: Mount[];
-    servedFrom: { projectMcpFrom?: string };
     env: Record<string, string>;
     own: <Own extends object>(own: Own) => { own: Own; env: Record<string, string> };
     home: readonly Beside[];
@@ -213,7 +204,6 @@ const placedOf = (
     rule: (r: string) => string;
     denies: readonly string[];
     mounts: Mount[];
-    servedFrom: { projectMcpFrom?: string };
     env: Record<string, string>;
     own: <Own extends object>(own: Own) => { own: Own; env: Record<string, string> };
     home: readonly Beside[];
@@ -231,12 +221,11 @@ const folderOf = (step: StepSpec, folderFor: ((harness: string) => string | unde
 
 /**
  * What the filing found on disk of where a step's session starts, for a run that froze a home: the run's copy of its factory's home
- * (`home`, absolute), whether it holds a `.mcp.json` (`mcp`), and the skills of each folder that may be added to the session, by its
+ * (`home`, absolute), and the skills of each folder that may be added to the session, by its
  * path: the home's, the workspace's and each mounted volume's, each the names of the skills its harness lists there (`addedFolderReadsOf`).
  */
 export type StartFound = {
   home?: string;
-  mcp: boolean;
   skills: Readonly<Record<string, readonly string[]>>;
   dependencies?: { plugin: string; names: readonly string[] };
   given?: { plugin: string; names: readonly string[] };
@@ -667,30 +656,23 @@ export const workflowMounts = (step: Pick<StepSpec, 'harness'>, dir: string | un
 };
 
 /**
- * The MCP servers a step's sessions load, as a config holds them: the names its frozen agent gives (`StepAgent.mcp`), split against the
- * factory's record (`splitServers`) — a name the factory records rides the task's own `mcp`, as the servers themselves, and is left out
- * of `projectMcp`; the rest stay `projectMcp`, names of the checkout's `.mcp.json`.
- *
- * The factory comes first, and the name is *removed* from `projectMcp` rather than left on both: a name on both lists trips the
- * runtime's own "one would hide the other" refusal (`projectMcpRefusalOf`) and refuses the step instead of resolving it.
+ * The MCP servers a step's sessions load, as a config holds them (`mcp`): each its frozen agent names (`StepAgent.mcp`) that its factory
+ * holds. No other source is read, a `.mcp.json` of the workspace or of the home among them. A name the factory does not hold hands none:
+ * the pass holds the step before it comes to that (`servers-ready.verb.ts`). None for a step with no agent, nor for an agent frozen before
+ * it named any.
  *
  * A local server's arguments and environment have the step's own folders put in (`filledIn`), so no harness is asked to; `packages` are the
  * folders of the local servers named, which the system that runs the session gives it to read.
- *
- * None for a step with no agent, and no key at all for an agent frozen before it named any, whose sessions load the whole file as they
- * did.
  */
-const serversOf = (step: Pick<StepSpec, 'agent'>, record: Readonly<Record<string, HandedServer>> | undefined, folders: RecordFolders) => {
-  type Served = { projectMcp?: string[]; mcp?: Record<string, HandedServer['server']>; packages: readonly Beside[] };
-  if (step.agent === undefined) return { projectMcp: [], packages: [] } satisfies Served as Served;
-  if (step.agent.mcp === undefined) return { packages: [] } satisfies Served as Served;
-  const { mcp, checkout } = splitServers(step.agent.mcp, record);
-  const handed = Object.entries(mcp ?? {});
+const serversOf = (step: Pick<StepSpec, 'agent'>, held: Readonly<Record<string, HandedServer>> = {}, folders: RecordFolders) => {
+  const handed = (step.agent?.mcp ?? []).flatMap((name) => {
+    const server = Object.hasOwn(held, name) ? held[name] : undefined;
+    return server === undefined ? [] : [[name, server] as const];
+  });
   return {
-    projectMcp: checkout,
-    ...(mcp === undefined ? {} : { mcp: Object.fromEntries(handed.map(([name, h]) => [name, filledServer(h.server, folders)])) }),
+    ...(handed.length > 0 && { mcp: Object.fromEntries(handed.map(([name, h]) => [name, filledServer(h.server, folders)])) }),
     packages: handed.flatMap(([, h]) => (h.folder === undefined ? [] : [{ path: h.folder, access: 'read' as const }])),
-  } satisfies Served as Served;
+  };
 };
 
 /** `server` with the step's folders put in each argument and environment value of a local one; a remote one as it is. */

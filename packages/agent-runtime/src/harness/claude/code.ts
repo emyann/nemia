@@ -54,7 +54,6 @@ import { sessionDrainFile, sessionDrainFolder, sessionDrainOf } from '../../core
 import { claudeTranscriptEvents, claudeTranscriptFile, claudeTranscriptRecords, claudeTranscriptSpent } from './transcript.ts';
 import { CLAUDE_CONTEXT_TOKENS, CLAUDE_DECLARATION, bridgeAsked, claudeRefuses } from './vocabulary.ts';
 import { claudePartials, claudeStreamKept, claudeStreamOutput } from '../detached/output.ts';
-import { mcpFolderOf, projectMcpConfig } from '../mcp.ts';
 import { ownBytesOf } from '../../core/own-bytes.ts';
 import { programIn } from '../harness-bin.ts';
 import { refusedOsError, RunnerError } from '../error.ts';
@@ -112,9 +111,8 @@ const HOLD_FILE = 'hold';
 const HEARD_FILE = 'heard';
 
 /**
- * What a job is given of the machine before it runs: the checkout's `.mcp.json`, found on disk here so that `command` stays a function
- * of what it is given — none for a task that says which of its servers it loads (`projectMcp`), those being in the task's own config
- * — and, where the task asks for a bridge (`bridgeAsked`), the file its process writes the bridge's facts on (`bridgeFile`), in its
+ * What a job is given of the machine before it runs, so that `command` stays a function of what it is given: where the task asks for a
+ * bridge (`bridgeAsked`), the file its process writes the bridge's facts on (`bridgeFile`), in its
  * run's own folder, which the runner makes anew at each spawn. Where it is handed the store a
  * job is held by (`hold`), the job's hold file there (`holdFile`), the store's sessions' drain
  * (`drainFile`), whose folder is made here, and the bounds a test shortened (`holdMs`, `holdPollMs`), each only where given.
@@ -136,10 +134,8 @@ const claudePrepare = (
   claudeFolderReady(r);
   const signedOut = claudeSignedOutRefusal(r, executable, signInMs, harnessBin);
   if (signedOut) throw new Error(signedOut);
-  const found = r.config?.projectMcp ? undefined : projectMcpConfig(mcpFolderOf(r.cwd, r.config));
   const program = executable || process.env.AE_CLAUDE_EXECUTABLE ? undefined : programIn(harnessBin, 'claude');
   const io: Partial<HarnessIO> = {
-    ...(found ? { projectMcpConfig: found } : {}),
     ...(program ? { program } : {}),
     ...(own ? holdIo(own, hold) : {}),
   };
@@ -203,10 +199,8 @@ export const CLAUDE_JOB_BIN = path.join(path.dirname(fileURLToPath(import.meta.u
  *   unless a test shortens it): signed out, or with no answer in time, the spawn is refused and the attempt ends `unstartable`, in words
  *   naming how to sign in. It sees a credential's presence, never its validity: an expired or revoked token passes, and fails at the
  *   session's first request. Then, for the bridge file it names where the task asks for one, and the hold file and the sessions'
- *   drain where it is handed a store to be held by (`hold`, `claudePrepare`), and for what it throws — the servers ride
- *   `Options.mcpServers`, read by `everyMcpServer` inside the bin, and a job writes no MCP config file: a checkout whose `.mcp.json`
- *   is not JSON refuses the spawn here, before the worker starts, so the attempt ends `unstartable` in those words rather than
- *   failing inside the bin.
+ *   drain where it is handed a store to be held by (`hold`, `claudePrepare`). The task's servers ride `Options.mcpServers` inside the
+ *   bin, and a job writes no MCP config file.
  * - `refuses`: what Claude Code cannot be asked for (`claudeRefuses`); a bridge it opens itself.
  * Exported only for the tests that import it.
  * @param executable The Claude Code the job's session runs, handed to its process as `AE_CLAUDE_EXECUTABLE`; absent, the one `prepare`

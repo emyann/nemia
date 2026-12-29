@@ -85,8 +85,13 @@ export function stepsFilled(repo: string | undefined, home: string, factory?: Fa
   });
 }
 
-/** The folders of the workflows `factory` fills on `repo`, each with its place and name, as `stepsFilled` reads them. */
-function workflowsFilled(repo: string | undefined, home: string, factory: Factory | undefined) {
+/**
+ * The folders of the workflows `factory` fills on `repo`, each with its place and name, as `stepsFilled` reads them.
+ * @param repo The repository whose `workflows/` is read, or undefined to read the store's alone.
+ * @param home The store's root.
+ * @param factory The factory whose attached workflows are read, or undefined for every workflow.
+ */
+export function workflowsFilled(repo: string | undefined, home: string, factory: Factory | undefined) {
   const tree = factory?.tree;
   const sources: Array<{ from: FillPlace; dir: string }> = [
     ...(tree === undefined ? [] : [{ from: 'factory' as const, dir: path.join(tree, 'workflows') }]),
@@ -182,6 +187,27 @@ export function stepSkillsNamed(repo: string | undefined, home: string, factory?
 }
 
 /**
+ * The text of each step's file of the workflow in `dir`, by the step's name; none for a folder, and no entry for a file, that cannot be
+ * read. The files are read as they are, so a workflow the loader refuses still says what its steps name.
+ * @param dir The workflow's folder.
+ */
+export function stepTextsIn(dir: string) {
+  let entries: string[];
+  try {
+    entries = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+  return stepFiles(entries).flatMap((entry) => {
+    try {
+      return [{ step: path.basename(entry, '.md'), text: fs.readFileSync(path.join(dir, entry), 'utf8') }];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
  * Each step `factory` fills on `repo` that names skills on its own `skills:` line, as `<workflow>/<step>` (its workflow's folder and its
  * file's name), with the place its workflow is of and the skills it names in the order they are listed. Throws where a place's folder
  * cannot be listed, as `stepsFilled` does.
@@ -190,24 +216,12 @@ export function stepSkillsNamed(repo: string | undefined, home: string, factory?
  * @param factory The factory whose workflows are read, or undefined for every workflow.
  */
 export function stepsNaming(repo: string | undefined, home: string, factory?: Factory) {
-  return workflowsFilled(repo, home, factory).flatMap(({ from, dir }) => {
-    let entries: string[];
-    try {
-      entries = fs.readdirSync(dir);
-    } catch {
-      return [];
-    }
-    return stepFiles(entries).flatMap((entry) => {
-      let text: string;
-      try {
-        text = fs.readFileSync(path.join(dir, entry), 'utf8');
-      } catch {
-        return [];
-      }
+  return workflowsFilled(repo, home, factory).flatMap(({ from, dir }) =>
+    stepTextsIn(dir).flatMap(({ step, text }) => {
       const skills = skillsLineOf(text);
-      return skills.length ? [{ from, step: `${path.basename(dir)}/${entry.replace(/\.md$/, '')}`, skills }] : [];
-    });
-  });
+      return skills.length ? [{ from, step: `${path.basename(dir)}/${step}`, skills }] : [];
+    }),
+  );
 }
 
 /**

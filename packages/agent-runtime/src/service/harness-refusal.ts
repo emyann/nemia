@@ -82,12 +82,11 @@ const mayAskWords = (spec: Filed, held: boolean) =>
  * 6. an `env` on a harness that spawns no process of the session's own;
  * 7. a mount in `mounts` on a harness that does not hold its mode: its session would not reach the folder as asked;
  * 8. a `callAdmission` on a harness that runs no command before a call: its session would make every call unadmitted;
- * 9. a `projectMcp`: its session would not leave the checkout's servers out as asked;
- * 10. a `harnessFolder`: its session would run under the harness's own folder, whatever the task says;
- * 11. a long-lived task (`restartPolicy: 'Always'`) on a harness whose session ends with its turn; with no process holding the sessions,
+ * 9. a `harnessFolder`: its session would run under the harness's own folder, whatever the task says;
+ * 10. a long-lived task (`restartPolicy: 'Always'`) on a harness whose session ends with its turn; with no process holding the sessions,
  *     a harness that keeps one open ends its spawn `unstartable` (`LONG_LIVED_UNHELD`), which is not this refusal: whether a holder is
  *     there is the world's, read at the spawn;
- * 12. a `network: 'none'` on a remote agent, which no backend of ours walls (`networkWords`);
+ * 11. a `network: 'none'` on a remote agent, which no backend of ours walls (`networkWords`);
  * 12. a `mayAsk` on a harness that holds no call for a person (`mayAskWords`);
  * 13. a list in `enabledSkills` on a harness that cannot close a session's skills, whose session would hold every skill it finds;
  *     `'default'` goes anywhere;
@@ -162,14 +161,6 @@ const ASKED: readonly Asked[] = [
     says: (spec) =>
       `\`callAdmission\` asks a command before each of the session's calls, and the \`${spec.harness}\` harness runs none before a call: its session would make every call unadmitted.`,
     fix: { leave: () => 'leave `callAdmission` off', none: () => 'admits a call' },
-  },
-  {
-    words: ['projectMcp'],
-    asks: (spec) => askedIf(spec.config?.projectMcp !== undefined || spec.config?.projectMcpFrom !== undefined, 'projectMcp'),
-    only: 'local',
-    says: (spec) =>
-      `\`projectMcp\` says which servers of the checkout's \`.mcp.json\` the session loads, and the \`${spec.harness}\` harness loads no MCP server it could leave out: it would run as if nothing were asked.`,
-    fix: { leave: () => 'leave `projectMcp` off', none: () => 'holds it' },
   },
   {
     words: ['harnessFolder'],

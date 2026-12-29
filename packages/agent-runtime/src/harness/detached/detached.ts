@@ -167,7 +167,7 @@ export type HarnessSpec = {
    * keeps and the Engine verbs it answers. `file()` refuses a task that asks for a word the list leaves out, rather than start a session
    * without it (`harnessRefusalOf`), and names the harnesses that list it. The shipped specs take their harness's declaration's
    * (`CLAUDE_DECLARATION`, `CODEX_DECLARATION`, `COMMAND_DECLARATION`). The booleans this list replaced (`claudeFlags`, `codexArgs`,
-   * `commandArgs`, `env`, `projectMcp`, `enabledSkills`, `mounts`, `callAdmission`) are refused at `Engine.layer`, naming it.
+   * `commandArgs`, `env`, `enabledSkills`, `mounts`, `callAdmission`) are refused at `Engine.layer`, naming it.
    */
   can: readonly Capability[];
   /**

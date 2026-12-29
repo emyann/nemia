@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { scratch } from 'test-kit/scratch';
 import { allowBare } from 'test-kit/unwalled';
 import { Effect } from 'effect';
-import { readStatus } from 'agent-orchestrator/testing';
+import { readStatus, writeFactoryServers } from 'agent-orchestrator/testing';
 import {
   builtinGitPlace,
   engine,
@@ -93,10 +93,11 @@ export function copyOf(from: string, edit: Record<string, (text: string) => stri
 }
 
 /**
- * A factory to apply: its name, the template's folder, its `--set` words, each `<key>=<value>`, and the `nemia factory upgrade` words filed
- * one after the other, each by the plan its dry run answers, once the template is rendered.
+ * A factory to apply: its name, the template's folder, its `--set` words, each `<key>=<value>`, whether it records the `github` server
+ * once added, and the `nemia factory upgrade` words filed one after the other, each by the plan its dry run answers, once the template is
+ * rendered.
  */
-export type Applied = { name: string; template: string; sets?: string[]; upgrades?: readonly (readonly string[])[] };
+export type Applied = { name: string; template: string; sets?: string[]; github?: boolean; upgrades?: readonly (readonly string[])[] };
 
 /** The digest of the plan the upgrade `words` of `name` previews. */
 const planOf = async (env: NodeJS.ProcessEnv, name: string, words: readonly string[]) => {
@@ -112,7 +113,7 @@ const planOf = async (env: NodeJS.ProcessEnv, name: string, words: readonly stri
 export async function rendered(factories: readonly Applied[]) {
   const root = scratch('nemia-applied-');
   const env = storeEnv(root);
-  for (const { name, template, sets = [] } of factories) {
+  for (const { name, template, sets = [], github = false } of factories) {
     const repo = path.join(root, 'repos', name);
     fs.mkdirSync(repo, { recursive: true });
     spawnSync('git', ['init', '-q'], { cwd: repo, env });
@@ -125,6 +126,7 @@ export async function rendered(factories: readonly Applied[]) {
       '--no-trust',
       ...sets.flatMap((s) => ['--set', s]),
     ]);
+    if (github) writeFactoryServers(env.WF_ROOT!, name, { github: { type: 'http', url: 'https://api.githubcopilot.com/mcp/' } });
   }
   const folderOf = (name: string) => path.join(env.WF_ROOT!, 'factories', name);
   const statusOf = (name: string) => readStatus(env.WF_ROOT!, name);
@@ -184,16 +186,17 @@ const GITHUB_LANDING_SETTINGS = [
 
 /**
  * What makes a factory land on GitHub, as the starting add-on of a folder that was not cloned from github.com is local-landing: its
- * `sets` as the factory is made with them, and the upgrade that detaches local-landing and attaches github-landing with the landing
- * settings among them.
+ * `sets` as the factory is made with them, the `github` server its steps name, recorded, and the upgrade that detaches local-landing and
+ * attaches github-landing with the landing settings among them.
  * @param sets Every `--set` word of the factory, those github-landing declares among them.
  */
 export function onGithub(sets: readonly string[] = []) {
   const landing = sets.filter((one) => GITHUB_LANDING_SETTINGS.includes(one.split('=')[0] ?? ''));
   return {
     sets: sets.filter((one) => !landing.includes(one)),
+    github: true,
     upgrades: [['--detach', 'local-landing', '--add-on', 'github-landing', ...landing.flatMap((one) => ['--set', one])]],
-  } satisfies Pick<Applied, 'sets' | 'upgrades'>;
+  } satisfies Pick<Applied, 'sets' | 'github' | 'upgrades'>;
 }
 
 /**

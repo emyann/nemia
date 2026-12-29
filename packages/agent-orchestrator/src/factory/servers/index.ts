@@ -7,10 +7,10 @@ export {
   serverFacts,
   serverNameRefusal,
   serverRead,
-  splitServers,
   type FactoryServer,
   type FactoryServers,
   type HandedServer,
   type RemoteServer,
   type BuiltinServer,
 } from './servers.ts';
+export { namesIn, stillNamedWords, unheldNamed, unheldServers, unheldWords, type NamedServer } from './named.ts';

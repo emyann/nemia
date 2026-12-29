@@ -64,6 +64,7 @@ import {
   unfilledRefused,
   workflowRefused,
 } from './refused.ts';
+import { startServersHeld } from './servers-held.verb.ts';
 import { NO_ALLOWS, repoAllows, type Allows } from '../trust/allows.verb.ts';
 import {
   factoryMountRefusal,
@@ -114,7 +115,7 @@ const settingsAt = (factory: Factory | undefined) => {
  * its folder is read, since a factory offers only its workflows; then every workflow node whose workflow the factory does not offer; then
  * every step left with no agent (`unfilledRefusal`), since a factory's steps are filled by its hires; and a hire into a step whose file
  * names its own agent (`parseWorkflow`). With no factory — the default — every workflow is offered, and a step that names no agent is a
- * plain session, as it always was.
+ * plain session, as it always was. In either, last, a step that names an MCP server the factory does not hold (`startServersHeld`).
  *
  * The factory's rules are read here, once, with its hires (`factoryFills`), and handed to every step: the run freezes them with its
  * steps. Refused (`Invalid`), naming the file, before a run is written: a rules file that cannot be told — a link, anything that is no
@@ -133,7 +134,7 @@ const stepsIn = Effect.fnUntraced(function* (workflowDir: string, places: Places
         details: { kind: 'Workflow', name: workflowName, causes: [{ reason: 'FieldValueInvalid' }] },
       }),
     );
-  if (!factory) return yield* workflows.read(dir, places);
+  if (!factory) return yield* startServersHeld(DEFAULT_NAMESPACE, workflowName, yield* workflows.read(dir, places), call);
   const workflow = workflowName;
   const unattached = workflowRefused(factory, workflow, call);
   if (unattached) return yield* Effect.fail(unattached);
@@ -142,7 +143,7 @@ const stepsIn = Effect.fnUntraced(function* (workflowDir: string, places: Places
   const steps = yield* workflows.read(dir, places, fills);
   const refused = nodeRefused(factory, workflowName, steps) ?? unfilledRefused(factory.name, workflow, steps);
   if (refused) return yield* Effect.fail(refused);
-  return steps;
+  return yield* startServersHeld(factory.name, workflow, steps, call);
 });
 
 /**

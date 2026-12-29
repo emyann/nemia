@@ -432,7 +432,7 @@ export default {
    * read, drawn as unread, which is not an absence — its address, its headers and the client it signs in as. Each chip is held to the
    * state the api answered for that server, not to a word fixed here: the read starts a real harness session that dials the recorded
    * addresses, so which word comes back is the network's and the harness's, and what the page is about is that the board carries it.
-   * The section says the servers are handed to the steps whose agent names one, before the checkout's `.mcp.json`, and that the state
+   * The section says the servers are handed to the steps whose agent names one, and that the state
    * is read on load and on a press alone, which Check again then does. The form records a remote server, which lands in the store's
    * record and in the list, and Remove takes it off again; a header's value is shown as the mask, and a recorded server loaded back
    * into the form and recorded again keeps the value the record holds. A sign-in waiting is completed by pasting back the address the

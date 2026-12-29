@@ -11,6 +11,8 @@ import { runsKept } from '../runs/runs.store.ts';
 import { tryOf } from '../summary/reads.verb.ts';
 import { judgedNow } from '../summary/summary.verb.ts';
 import { startRun } from '../start/start.verb.ts';
+import { serversHeldBy } from '../workflows/named-servers.verb.ts';
+import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { skillNamesIn } from '../agents/read.store.ts';
@@ -78,7 +80,8 @@ const triedAgent = Effect.fnUntraced(function* ({ who, from, name, brief, repo, 
         details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid' }] },
       }),
     );
-  const untried = untriedOf({ ...reading, from: 'user', schemaFile: reading.beside.output?.file ?? null }, home);
+  const served = yield* Effect.orElseSucceed(serversHeldBy(DEFAULT_NAMESPACE), () => []);
+  const untried = untriedOf({ ...reading, from: 'user', schemaFile: reading.beside.output?.file ?? null }, home, served);
   if (untried) {
     const reason = workflowNameReason(name);
     return yield* Effect.fail(

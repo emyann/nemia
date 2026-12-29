@@ -209,7 +209,8 @@ session spawned strict still had Claude in Chrome connecting: a user setting swi
 config names it. hkb closed the same hole with `strictMcpConfig` (its ADR-013).
 
 **Fixed for Claude Code** (engine `5340772`, `945bf46`): every `claude` and `claude-detached` spawn is
-`--strict-mcp-config --no-chrome` (since 2026-10-24 every Claude Code session is on the Agent SDK, `strictMcpConfig`), and names the checkout's `.mcp.json` and the task's `mcp`.
+`--strict-mcp-config --no-chrome` (since 2026-10-24 every Claude Code session is on the Agent SDK, `strictMcpConfig`), and names the task's `mcp`
+alone: the checkout's `.mcp.json`, named beside it until 2026-12-29, is read by no session.
 
 **Open for Codex.** `codex exec` is given a task's `mcp` as one `-c mcp_servers={…}` override, and the
 override is merged into the table `~/.codex/config.toml` has, not put in its place: with

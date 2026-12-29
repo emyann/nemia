@@ -143,7 +143,7 @@ export function AgentForm({
           {text('disallowedTools')}
           <FormField
             label="MCP servers"
-            hint="Names from .mcp.json, comma-separated."
+            hint="The factory's servers, comma-separated."
             value={form.mcp}
             onChange={(mcp) => setForm((f) => ({ ...f, mcp }))}
             mono

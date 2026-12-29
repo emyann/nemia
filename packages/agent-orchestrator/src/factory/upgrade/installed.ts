@@ -6,7 +6,8 @@
 import { AGENTS_FOLDER, CARRIED_FOLDER, FRONTMATTER, isWorkflowPage } from '../../step/step.ts';
 import type { Settings } from '../applied/settings.ts';
 import type { TreeFile } from './merge.ts';
-import { keysOf, namesIn } from './relied.ts';
+import { namesIn } from '../servers/index.ts';
+import { keysOf } from './relied.ts';
 
 /** What an upgrade installs beyond what the factory had, each a line a person reads; every list empty where it installs nothing. */
 export type Installed = {

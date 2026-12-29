@@ -71,12 +71,12 @@ const codexReach = () =>
   }) satisfies FenceReach;
 
 /**
- * What Codex declares: its own `config.codex`, the checkout's MCP servers it is handed, an environment, a read-only mount (its sandbox
+ * What Codex declares: its own `config.codex`, the task's MCP servers it is handed, an environment, a read-only mount (its sandbox
  * reads the whole disk) and a memory limit; no session kept open and no Engine verb. A repository's trust is asked of it as
  * `config.codex.trustFrom`, the one place that key is spelled for a caller above.
  */
 export const CODEX_DECLARATION: HarnessDeclaration = {
-  can: ['codexArgs', 'projectMcp', 'env', 'readOnlyMount', 'memoryLimit'],
+  can: ['codexArgs', 'env', 'readOnlyMount', 'memoryLimit'],
   ownKey: 'codex',
   knobs: {
     effort: CODEX_EFFORTS,

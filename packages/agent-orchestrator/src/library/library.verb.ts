@@ -17,7 +17,9 @@ import {
 } from 'objects';
 import { AGENTS_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
 import { DEFAULT_NAMESPACE, type Factory, type FactoryListing, workedOn } from '../factory/factory.ts';
-import { listedAt } from '../factory/door/factories.store.ts';
+import { FactoryDoor, listedAt } from '../factory/door/factories.store.ts';
+import { FactoryName } from '../factory/factory.model.ts';
+import { serverUnnamed } from '../workflows/named-steps.verb.ts';
 import { fromThrow } from '../door/door.store.ts';
 import { agentFilesIn, agentSkillsGiven, ownAgentFiles, stepsFilled, stepsNaming, stepSkillsNamed } from '../roster/fills.store.ts';
 import { givenSkillOf } from '../keys/index.ts';
@@ -603,7 +605,8 @@ export function addTemplateBuiltins(home: string, name: string, tree: string) {
 
 /**
  * The add `addname` (`<kind>.<name>`) of the factory `factory` written or taken off, as a program over the store's root: what the api's
- * LibraryAdd put and delete run. Refused (`NotFound`) for a name that is no add, and as `writeLibraryAdd` refuses.
+ * LibraryAdd put and delete run. Refused (`NotFound`) for a name that is no add, (`Conflict`)
+ * for a server's add taken off while a step names it and the factory records none of its own, and as `writeLibraryAdd` refuses.
  * @param factory The factory's name, `default` among them.
  * @param does Whether the item is added or its add taken off.
  * @param addname The add's object name, `<kind>.<name>`.
@@ -625,6 +628,10 @@ export const libraryAddWritten = (
           details: { kind: 'LibraryAdd', name: addname },
         }),
       );
+    if (does === 'remove' && ref.kind === 'McpServer') {
+      const own = yield* (yield* FactoryDoor).servers.read(FactoryName.read(factory));
+      if (!Object.hasOwn(own, ref.name)) yield* serverUnnamed(factory, ref.name);
+    }
     return yield* writeLibraryAdd(home, factory, does, ref, write);
   }) satisfies Effect.Effect<LibraryAdd, Refusal, StoreRoot>;
 

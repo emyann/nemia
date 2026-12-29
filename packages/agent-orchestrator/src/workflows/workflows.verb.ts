@@ -13,6 +13,7 @@ import { workflowVersion } from '../folder/version.store.ts';
 import { Cause, Effect, Exit, Schema } from 'effect';
 import { tried } from '../runtime-client.ts';
 import { gateRolesJudged } from './gate-roles.verb.ts';
+import { namedServersJudged } from './named-servers.verb.ts';
 import { WorkflowDoor, type CarriedFile } from './workflows.store.ts';
 import type { Flag, Positional, Spec } from '../command/command.ts';
 import type { Command, Handled, Served } from '../command/entry.verb.ts';
@@ -210,7 +211,10 @@ export const WORKFLOWS_WRITE: Handled<WorkflowWritten & { version: string }, Wor
         const named = path.basename(dir);
         const held = version === undefined ? undefined : yield* workflowVersion(dir, places);
         yield* definitionJudged('Workflow', where.from === 'factory' ? where.factory : undefined, named, version, 'write');
-        if (where.from === 'factory' && where.factory !== undefined) yield* gateRolesJudged(where.factory, named, steps);
+        if (where.from === 'factory' && where.factory !== undefined) {
+          yield* gateRolesJudged(where.factory, named, steps);
+          yield* namedServersJudged(where.factory, { name: named, dir, steps, places, fills });
+        }
         const written = yield* door.workflows.write(
           dir,
           {

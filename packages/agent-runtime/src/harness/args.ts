@@ -47,24 +47,10 @@ export type HarnessArgs = {
   effort?: string;
   /**
    * MCP servers the session may have, by name, as a `.mcp.json` gives them — `{ browser: { command: 'npx', args:
-   * ['@playwright/mcp'] } }`. Claude Code gets these and its checkout's `.mcp.json`, and never the operator's own servers:
-   * every spawn is `--strict-mcp-config`. Codex gets these as config overrides, on top of its own config's.
+   * ['@playwright/mcp'] } }`. Claude Code gets these and no other, neither its checkout's `.mcp.json` nor the operator's own
+   * servers: every spawn is `--strict-mcp-config`. Codex gets these as config overrides, on top of its own config's.
    */
   mcp?: Record<string, McpServer>;
-  /**
-   * The servers of its checkout's `.mcp.json` the session loads, by name, as a Pod's volume gives a ConfigMap's `items`. Absent:
-   * the whole file, as it is. `[]`: none of it. Names: those entries alone, read from `<cwd>/.mcp.json` when the session is
-   * spawned and handed over with the task's own `mcp`, and a spawn whose file does not declare one is refused, `unstartable`.
-   * Claude Code and Codex hold it; a harness that cannot leave the file out refuses the task (`HarnessSpec.projectMcp`).
-   * Refused unless a list of server names, none twice and none also in `mcp`.
-   */
-  projectMcp?: string[];
-  /**
-   * The folder whose `.mcp.json` the session's checkout servers are read from, absolute: the whole file where `projectMcp` is absent,
-   * the entries it names where it is given. Absent: the session's `cwd`. For a session that starts in one folder and works on another
-   * beside it, whose servers are the other's. Refused unless an absolute path with no NUL in it.
-   */
-  projectMcpFrom?: string;
   /**
    * The harness's own config folder for this task's sessions, absolute: where what it writes about a session is kept — its own
    * settings, trust records, transcripts and server-state caches — as a Pod's volume gives a container a folder of its own. Read by a
@@ -216,8 +202,6 @@ const KEYS: Record<keyof HarnessArgs, true> = {
   allowedTools: true,
   disallowedTools: true,
   mcp: true,
-  projectMcp: true,
-  projectMcpFrom: true,
   harnessFolder: true,
   contextTokens: true,
   worktree: true,
@@ -244,22 +228,23 @@ export const HARNESS_ARGS = Object.keys(KEYS) as ReadonlyArray<keyof HarnessArgs
  */
 export const FORMER_ARGS: Readonly<Record<string, string>> = { remoteControl: 'remoteControl' };
 
-/**
- * Each harness argument filed under a former name, by that name, and the name it has today: filed by its former name — under
- * `config` or beside it — it is refused naming today's (`argsRefusalOf`), and read from a journal an older runtime wrote by
- * today's (`upgrade` in `journal.ts`).
- */
-export const RENAMED_ARGS: Readonly<Record<string, keyof HarnessArgs>> = { checkoutMcp: 'projectMcp' };
+/** Why an argument that chose servers of a checkout's `.mcp.json` is refused, by its name. */
+const fileUnread = (key: string) =>
+  `\`${key}\` chose servers of a checkout's \`.mcp.json\`, which no session reads. Drop the field, and give the session's servers in \`mcp\`, by name.`;
 
 /**
  * Each harness argument taken away with nothing in its place, by its key, and what to do instead: filed under `config` or beside
  * it, whatever its value, it is refused in those words (`argsRefusalOf`), and dropped from a journal an older runtime wrote
  * (`upgrade` in `journal.ts`). `background` ran a Claude Code session as `claude --bg`, which this runtime no longer runs: every
- * Claude Code session runs on the Agent SDK, and one meant to stay open is long-lived.
+ * Claude Code session runs on the Agent SDK, and one meant to stay open is long-lived. `projectMcp`, `projectMcpFrom` and
+ * `checkoutMcp`, the first's older name, said which servers of a checkout's `.mcp.json` a session loaded: no session reads that file.
  */
 export const TAKEN_ARGS: Readonly<Record<string, string>> = {
   background:
     "`background` ran a Claude Code session as `claude --bg`, which this runtime no longer runs: every Claude Code session runs on the Agent SDK. Drop the field: a session that stays open until it is stopped is filed `restartPolicy: 'Always'`, and a task with no `restartPolicy` runs as a job.",
+  projectMcp: fileUnread('projectMcp'),
+  projectMcpFrom: fileUnread('projectMcpFrom'),
+  checkoutMcp: fileUnread('checkoutMcp'),
 };
 
 /**
@@ -320,13 +305,11 @@ const RULE = /^[A-Za-z][^\s,()]*(?:\([^()]+\))?$/;
  *
  * In order:
  *
- * 1. An argument filed under a former name (`RENAMED_ARGS`), wherever it was filed, with a sentence naming today's; a
- *    former argument that Claude Code's flags replace (`FORMER_ARGS`), with a sentence naming where it went; and one taken
- *    away with nothing in its place (`TAKEN_ARGS`), with a sentence naming what to do instead. Each is refused as an own key,
- *    whatever its value, `false` and `undefined` included, so a caller still writing it is told.
- * 2. A harness argument filed beside `config` rather than in it: an untyped caller would otherwise have it journalled
- *    nowhere and its session started without it.
- * 3. `config` itself, then each of its arguments.
+ * 1. A former argument that Claude Code's flags replace (`FORMER_ARGS`), wherever it was filed, with a sentence naming where it went; and
+ * one taken away with nothing in its place (`TAKEN_ARGS`), with a sentence naming what to do instead. Each is refused as an own key,
+ * whatever its value, `false` and `undefined` included, so a caller still writing it is told. 2. A harness argument filed beside `config`
+ * rather than in it: an untyped caller would otherwise have it journalled nowhere and its session started without it. 3. `config` itself,
+ * then each of its arguments.
  * @param spec The task as filed: its `config`, and any key beside it, read for a former name or an argument filed outside `config`.
  */
 export const argsRefusalOf = (spec: { config?: HarnessArgs }) => {
@@ -376,18 +359,12 @@ export const argsRefusalOf = (spec: { config?: HarnessArgs }) => {
 };
 
 /**
- * Why a filing gives an argument where it no longer is — or `undefined`: under a former name (`RENAMED_ARGS`), naming today's, or
- * one that Claude Code's flags replace (`FORMER_ARGS`), naming where it went, or one taken away (`TAKEN_ARGS`), naming what to do
- * instead. Each an own key, under `config` or beside it, whatever its value.
+ * Why a filing gives an argument where it no longer is — or `undefined`: one that Claude Code's flags replace (`FORMER_ARGS`), naming where
+ * it went, or one taken away (`TAKEN_ARGS`), naming what to do instead. Each an own key, under `config` or beside it, whatever its value.
  */
 const movedRefusalOf = (spec: object) => {
   const filed = (spec as { config?: unknown }).config;
   const at = (o: unknown, key: string) => typeof o === 'object' && o !== null && Object.hasOwn(o, key);
-  const was = Object.entries(RENAMED_ARGS).find(([key]) => at(spec, key) || at(filed, key));
-  if (was) {
-    const [key, name] = was;
-    return `\`${key}\` is the former name of \`config.${name}\`: file it as \`config: { ${name}: … }\`, or leave it out.`;
-  }
   const former = Object.entries(FORMER_ARGS).find(([key]) => at(spec, key) || at(filed, key));
   if (former) {
     const [key, flag] = former;
@@ -398,13 +375,12 @@ const movedRefusalOf = (spec: object) => {
 
 /**
  * Why the arguments one kind of harness alone reads cannot reach it — Claude Code's flags, Codex's own, a command's — or the
- * mounts and the admission every harness renders its own way, or a `projectMcp` that names no servers, or `undefined`.
+ * mounts and the admission every harness renders its own way, or `undefined`.
  */
 const ownArgsRefusalOf = (config: HarnessArgs) =>
   claudeFlagsRefusalOf(config.claude) ??
   codexArgsRefusalOf(config.codex) ??
   commandArgsRefusalOf(config) ??
-  projectMcpRefusalOf(config) ??
   harnessFolderRefusalOf(config) ??
   mountsRefusalOf(config.mounts) ??
   admissionRefusalOf(config.callAdmission) ??
@@ -449,28 +425,6 @@ const mayAskRefusalOf = ({ mayAsk }: HarnessArgs) =>
   mayAsk === undefined || typeof mayAsk === 'boolean'
     ? undefined
     : `\`mayAsk: ${JSON.stringify(mayAsk)}\` is not true or false. Give true to hold a call that would ask a person while one answers it, or leave it out to have such a call denied.`;
-
-/**
- * Why a task's `projectMcp` names no servers of a checkout's `.mcp.json` — or `undefined`: a `projectMcpFrom` that is no absolute
- * folder, not a list of server names, a name twice, or a name the task's own `mcp` gives too, where one would hide the other.
- */
-const projectMcpRefusalOf = ({ projectMcp, projectMcpFrom, mcp }: HarnessArgs) => {
-  if (projectMcpFrom !== undefined && !(isArg(projectMcpFrom) && path.isAbsolute(projectMcpFrom))) {
-    return `\`projectMcpFrom: ${JSON.stringify(projectMcpFrom)}\` is not an absolute folder. Name the folder whose \`.mcp.json\` the session's servers are read from by its absolute path, or leave it out for the session's \`cwd\`.`;
-  }
-  if (projectMcp === undefined) return undefined;
-  const names: unknown = projectMcp;
-  if (!(Array.isArray(names) && names.every((n) => typeof n === 'string' && /^[\w-]+$/.test(n)))) {
-    return `\`projectMcp: ${JSON.stringify(names)}\` is not a list of server names. Give the names of the checkout's \`.mcp.json\` servers the session loads, like ["playwright"], [] for none, or leave it out for the whole file.`;
-  }
-  const twice = projectMcp.find((n, i) => projectMcp.indexOf(n) !== i);
-  if (twice !== undefined) return `\`projectMcp\` names \`${twice}\` twice. Name each server once.`;
-  const both = projectMcp.find((n) => typeof mcp === 'object' && mcp !== null && Object.hasOwn(mcp, n));
-  if (both !== undefined) {
-    return `\`projectMcp\` names \`${both}\`, and \`mcp.${both}\` gives a server of that name too: one would hide the other. Give the task's server another name, or take the name off \`projectMcp\`.`;
-  }
-  return undefined;
-};
 
 /** The variables a harness folder sets on a session, which a task's own `env` may not set beside it. */
 const FOLDER_VARIABLES = ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'] as const;

@@ -58,8 +58,8 @@ another harness translates it (`worktree`, which Codex turns into a worktree of 
 declares it or a layer above judges it (`contextTokens`). A key moved
 into the bag is read at its old place off a journal (`upgrade` in `src/core/engine/journal.ts`) and refused there, naming
 the new place (`FORMER_ARGS`): `remoteControl` moved on 2026-09-25. A key taken away with nothing in its place is refused naming
-what to do instead (`TAKEN_ARGS`): `background`, which ran a session as `claude --bg` until 2026-10-24, and which `upgrade` drops
-from an old journal.
+what to do instead (`TAKEN_ARGS`), and `upgrade` drops it from an old journal: `background`, which ran a session as `claude --bg` until
+2026-10-24, and `projectMcp`, `projectMcpFrom` and `checkoutMcp`, which chose servers of a checkout's `.mcp.json` until 2026-12-29.
 
 ### Mounts
 
@@ -482,8 +482,8 @@ alone or with its store, ends its harness and exits at its next write, and never
 **Adding a harness is a value, not code** — a harness is its declaration plus its driver. Its declaration
 (`HarnessDeclaration`, `src/harness/declaration.ts`) lists once what it can do, as `can`: the keys of a task's config it takes, the
 sessions it keeps, the Engine verbs it answers; every check that used to name a harness reads it (`misplacedOf`, `takersOf`,
-`verbHarnessOf`), and the layers above read it through `agent-runtime/vocabulary`. A spec's `can` is its declaration, and the eight
-booleans it replaced (`claudeFlags`, `codexArgs`, `commandArgs`, `env`, `projectMcp`, `enabledSkills`, `mounts`, `callAdmission`) are
+`verbHarnessOf`), and the layers above read it through `agent-runtime/vocabulary`. A spec's `can` is its declaration, and the seven
+booleans it replaced (`claudeFlags`, `codexArgs`, `commandArgs`, `env`, `enabledSkills`, `mounts`, `callAdmission`) are
 refused by name at `Engine.layer`. `HarnessSpec` is a command, an optional start event, its `can`, and
 optionally the words it refuses, a reader of what it prints, and where it keeps its conversation. Given to
 `Engine.layer`, it may say `privileged: true` to run its tasks on the host, outside the wall (`docs/backends.md`, *A privileged
@@ -831,7 +831,7 @@ a harness the engine does not have (it used to run on the fallback, silently), c
 it cannot use, a retired `maxAttempts` or `resume`, an empty brief, cwd, model, resumeFrom or effort, a `cwd` that is
 not absolute (the process that ticks a task need not be the one that filed it, and a detached worker
 once resolved a relative one twice; `ae file` resolves it for you), a `tools` that
-is not a list of names, a `disallowedTools` that is not a list of permission rules, an `mcp` that is not a map of `.mcp.json` servers (below), a `projectMcp` that is not a list of server names or is on a harness that loads none (below), a `checkoutMcp` (its former name: file `config.projectMcp`), an `enabledSkills` that is neither `'default'` nor a list of skill names, or a list on a harness that cannot close a session's skills (below), a `budgetUsd` that is not dollars above 0 or that its harness would not keep (below), a `contextTokens` that is not a whole number of tokens its harness takes, or any on a harness with no window to set (below), a `remoteControl` that is not true or false or that its harness has no flag for (below), a `background` at any value (taken away: drop it, and file a long-lived session `restartPolicy: 'Always'`), a `claude` that is not Claude Code's flags, names one the runtime gives itself, or is on a harness that is not Claude Code (below), a `priority` that is not a whole number from -2147483648 to 2147483647 (below), and a word the
+is not a list of names, a `disallowedTools` that is not a list of permission rules, an `mcp` that is not a map of servers (below), a `projectMcp`, a `projectMcpFrom` or a `checkoutMcp` at any value (taken away: give the servers in `mcp`), an `enabledSkills` that is neither `'default'` nor a list of skill names, or a list on a harness that cannot close a session's skills (below), a `budgetUsd` that is not dollars above 0 or that its harness would not keep (below), a `contextTokens` that is not a whole number of tokens its harness takes, or any on a harness with no window to set (below), a `remoteControl` that is not true or false or that its harness has no flag for (below), a `background` at any value (taken away: drop it, and file a long-lived session `restartPolicy: 'Always'`), a `claude` that is not Claude Code's flags, names one the runtime gives itself, or is on a harness that is not Claude Code (below), a `priority` that is not a whole number from -2147483648 to 2147483647 (below), and a word the
 task's harness does not have. Those words belong to the
 harness, so each harness says them — `refuses` on a `HarnessSpec`, the lists beside `claudeCodeOps` —
 and `domain.ts` never learns them:
@@ -957,7 +957,7 @@ not given the directory's settings, and the control was refused too (the directo
 likely reason). By hand on `claude -p`, `--disallowedTools "SendMessage,CronCreate,CronDelete,RemoteTrigger"`
 took those four from a session's tools, 30 to 26; no test holds that.
 
-### MCP servers: `mcp`, and never the operator's
+### MCP servers: `mcp`, and no other
 
 A Claude Code session spawned with no MCP flags loads every server the operator has: user scope
 (`~/.claude.json`) and their claude.ai connectors — mail, calendar, drive — beside the checkout's
@@ -968,42 +968,35 @@ is `--strict-mcp-config`, which loads only the servers the session is given (on 
 
 | the task | servers given | the session has |
 |---|---|---|
-| no `mcp`, no `.mcp.json` in its `cwd` | nothing | no MCP server at all |
-| a `.mcp.json` in its `cwd` | `<cwd>/.mcp.json` — strict alone would drop it | the repository's servers |
-| `mcp: { … }` | that, and a file the runner writes under its root | the repository's and the task's |
-| `projectMcp: []` | the runner's file alone, when the task has an `mcp` | the task's, and none of the repository's |
-| `projectMcp: ["a"]` | the runner's file alone, holding `a` and the task's `mcp` | `a` of the repository's, and the task's |
+| no `mcp` | nothing | no MCP server at all |
+| `mcp: { … }` | those | the task's |
 
-— and in no row the operator's. `mcp` maps a name (letters, digits, `-`, `_`) to a server in a
+— and in neither row the operator's or the checkout's: **the runtime reads no `.mcp.json`**, of a session's `cwd` or of any other
+folder, whoever filed the task, and strict keeps Claude Code from loading the `cwd`'s by itself, which the `project` setting source
+would. `mcp` maps a name (letters, digits, `-`, `_`) to a server in a
 `.mcp.json` entry's shape: `{ "command": "npx", "args": [...], "env": {...} }`, or
 `{ "type": "http", "url": "https://...", "headers": {...} }` (`"sse"` too). `file()` refuses any other
 shape, with the fix in the sentence: a key an entry does not take, an argument or a value that is not
-a string, and a `url` with no `type`, from which Claude Code loads nothing and says nothing. The
-runner's file is outside the workspace, owner-only, and rewritten or cleared on every spawn; the map
+a string, and a `url` with no `type`, from which Claude Code loads nothing and says nothing. A harness
+that reads a config file is given one outside the workspace, owner-only, and rewritten or cleared on every spawn; the map
 itself is journalled as filed, like every field on the task, so a secret in it is on disk there too.
 
-**An attached session names no file.** The table above is of a job on its own process. An attached session's servers are the merged map itself, on the
-Agent SDK's `Options.mcpServers` with `Options.strictMcpConfig` (`everyMcpServer`,
-`attachedOptions`), and the SDK sends it to the Claude Code child on the `initialize` request over stdin (`mcpServersDelivery`,
+**A Claude Code session names no file.** Its servers, a job's and an attached session's alike, are the map itself, on the
+Agent SDK's `Options.mcpServers` with `Options.strictMcpConfig` (`attachedOptions`), and the SDK sends it to the Claude Code child on the `initialize` request over stdin (`mcpServersDelivery`,
 whose default is `'initialize'` from SDK 0.3.333; `'argv'` is deprecated and not set here). So a server's `env` or `headers` value is
 on no command line, and the runtime writes no MCP file at all — it clears a stale one at each spawn, for a session an older
 runtime started. The 0600 line of the other paths holds here as well, by another way. A `${NAME:-default}` in a server's arguments is expanded
-all the same (measured on Claude Code 2.1.306 on the old argv delivery, and held on the new one by `test/live.test.ts`), so the repository's own
-`--output-dir ${WF_STEP_FILES:-/tmp/playwright-mcp}` still writes outside the workspace here.
+all the same (measured on Claude Code 2.1.306 on the old argv delivery, and held on the new one by `test/live.test.ts`), so a server given
+`--output-dir ${WF_STEP_FILES:-/tmp/playwright-mcp}` writes outside the workspace here.
 
 `mcpServerOf` (`src/harness/mcp.ts`) writes a server's bytes in one key order, a remote one's (`type`, `url`, `headers`, `oauth`) and a local one's
 (`type`, `command`, `args`, `env`). A state read (`mcpState`) takes remote servers alone and refuses a local one, since reading its state would start it.
-
-A `.mcp.json` that is not JSON ends the attempt `unstartable`, naming the file: named on the command
-line, it stops Claude Code before a session exists. With `worktree`, the file named is the `cwd`'s
-own, not the worktree's copy of it. Both files are named by absolute path: Claude Code resolves the
-flag's path from inside the session's `cwd`.
 
 **Strict is not the whole fence.** Claude in Chrome — which drives the operator's own browser, and
 whatever they are signed in to there — is switched on by a user setting
 (`claudeInChromeDefaultEnabled`), named in no MCP config, and was still connecting in a `--bg` session
 spawned strict (2.1.270). So every Claude Code spawn also passes `--no-chrome`, and a step that needs a browser
-names one in `mcp` or its `.mcp.json`. A plugin can bring MCP servers too; whether strict holds those
+names one in `mcp`. A plugin can bring MCP servers too; whether strict holds those
 back was not measured, because the one plugin on the machine that found this is disabled.
 
 **Verified live:** `test/live.test.ts` (`AE_LIVE=1`) filed two sessions (then `--bg`), each told to wait
@@ -1025,22 +1018,6 @@ Codex has no strict flag. **A Codex task still has the operator's Codex servers*
 refused at spawn, `unstartable`: Codex would merge the two, and run the task's command with the
 operator's args and env.
 
-**`projectMcp` says which of the checkout's servers a session loads**, as a Pod's volume gives a
-ConfigMap's `items`. Absent, the whole `.mcp.json` is named, as above. `[]` leaves the file out. Names
-are read from `<cwd>/.mcp.json` when the session is spawned, each entry as the file gives it, and
-written with the task's own `mcp` into the runner's one file; the checkout's file is then not named.
-Only the names are journalled, never an entry. A name the file does not declare, a checkout with no
-`.mcp.json`, and one that is not JSON each end the attempt `unstartable`, naming the name, the file
-and the fix. `file()` refuses a value that is not a list of server names, a name twice, and a name
-the task's `mcp` gives too. Claude Code holds it on every session. Codex is
-handed the picked entries in its one `-c mcp_servers=` with the task's, and refuses at spawn an
-entry in a shape `mcp` does not take, an SSE server, and a name its operator's config has; `[]`
-adds nothing, and the operator's own servers still load. The `command` harness, which loads no
-server, refuses the argument (`HarnessSpec.projectMcp`), and a remote agent refuses it with every
-other argument. Its former name, `checkoutMcp`, is refused at `file()`, naming `config.projectMcp`
-(`RENAMED_ARGS`); a journal written under it reads as `projectMcp` (`upgrade`), on a filing and a turn's
-`input` alike.
-
 **`enabledSkills` says which skills a session is given**: a list of the harness's names for them — a skill's own name, or
 `<plugin>:<name>` — and every other skill, the harness's built-in ones, the user's, the project's and a plugin's, is hidden from
 the session and refused when it is called; `'default'`, or absent, is the harness's own set. Claude Code holds a list
@@ -1048,7 +1025,7 @@ through the Agent SDK (`Options.skills`), on which every session of `claude` run
 `HarnessSpec` takes one where it declares `enabledSkills`; Codex does not, and a remote agent refuses it with every other
 argument. `file()` refuses a value that is neither `'default'` nor a list of names, and a name twice.
 
-`ae file` has no `mcp`, `projectMcp` or `enabledSkills` key: a brief's values are one line each, so they are the API's for now.
+`ae file` has no `mcp` or `enabledSkills` key: a brief's values are one line each, so they are the API's for now, and a task filed by hand has no MCP server.
 
 ### Settings: the checkout's, never the operator's
 

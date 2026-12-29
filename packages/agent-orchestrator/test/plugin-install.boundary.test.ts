@@ -31,7 +31,7 @@ import { runOver } from './placed.ts';
 import { staged } from './story.ts';
 import { refusedAbout, refusedFor } from './assessed.ts';
 import type { Env } from '../src/config/config.store.ts';
-import { installedPlugins, installedSkills, libraryServers } from '../src/library/library.store.ts';
+import { installedPlugins, installedSkills, libraryServers, writeLibraryAdds } from '../src/library/library.store.ts';
 import { libraryServerObjects } from '../src/library/library-servers.verb.ts';
 
 const ROOT = scratch('wf-plugin-install-');
@@ -187,7 +187,7 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
     );
   });
 
-  test('an update shows each part and writes nothing on a dry run, then writes the changes', async () => {
+  test('an update shows each part and writes nothing on a dry run, is refused while a factory adds a server it takes off, then writes the changes', async () => {
     put(market, 'plugins/kit/skills/greet/SKILL.md', greet('Say hello, warmly.'));
     put(market, 'plugins/kit/.mcp.json', mcp(false));
     committed(market, 'second');
@@ -203,6 +203,13 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
       ],
     );
     assert.deepEqual([fs.readFileSync(path.join(library(), 'greet', 'SKILL.md'), 'utf8'), JSON.stringify(libraryServers(ROOT))], before);
+    writeLibraryAdds(ROOT, 'default', [{ kind: 'McpServer', name: 'docs' }]);
+    await assert.rejects(
+      runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'kit' })),
+      refusedFor('Conflict', 'InUse', { kind: 'Catalog', name: 'plugmarket', field: 'servers[docs]', fixes: ['Take it off each factory'] }),
+    );
+    assert.deepEqual([fs.readFileSync(path.join(library(), 'greet', 'SKILL.md'), 'utf8'), JSON.stringify(libraryServers(ROOT))], before);
+    writeLibraryAdds(ROOT, 'default', []);
     const done = await runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'kit' }));
     assert.deepEqual(
       done.parts.map((p) => p.change),

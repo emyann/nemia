@@ -25,7 +25,7 @@ type Change = { kind: 'record'; server: string; body: McpServerWrite } | { kind:
 /** What a change did, said once it is done, and what a refusal of it is headed with. */
 const SAID: Record<Change['kind'], { done: string; refused: string }> = {
   record: { done: 'Recorded. New runs use it.', refused: 'Not recorded' },
-  remove: { done: 'Removed. Steps fall back to .mcp.json.', refused: 'Not removed' },
+  remove: { done: 'Removed.', refused: 'Not removed' },
 };
 
 /**

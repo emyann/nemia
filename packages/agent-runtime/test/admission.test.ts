@@ -934,8 +934,8 @@ const seeded = (seed: number) => {
   };
 };
 
-/** The unit the passes count memory in: half the small bound, so a need of 1 or 2 is small and one of 3 or 5 is not. */
-const UNIT = SMALL_NEED_BYTES / 2;
+/** The unit the passes count memory in: the small bound, so a need of 1 is small and one of 2 or more is not. */
+const UNIT = SMALL_NEED_BYTES;
 
 /**
  * Passes over two pools and a few needs, on a machine read or not: `count` of every shape, and as many of the shape
@@ -943,7 +943,7 @@ const UNIT = SMALL_NEED_BYTES / 2;
  */
 const passes = (seed: number, count: number) => {
   const n = seeded(seed);
-  const NEEDS = [0, 1, 2, 3, 4, 5].map((units) => units * UNIT);
+  const NEEDS = [0, 1, 2, 3, 5].map((units) => units * UNIT);
   const POOLS = ['a', 'b'];
   const machine = () => {
     const total = n(16);
@@ -997,10 +997,10 @@ const passes = (seed: number, count: number) => {
   return out satisfies AdmissionPass[];
 };
 
-describe("admitting, the whole pass: each law design wrote of it, and the order it admits in, holds on 4000 passes from a seed, `admitOne`'s laws being proved by the contract", () => {
+describe("admitting, the whole pass: each law design wrote of it, and the order it admits in, holds on 8000 passes from a seed, `admitOne`'s laws being proved by the contract", () => {
   let all!: AdmissionPass[];
   beforeAll(() => {
-    all = passes(20261113, 2000);
+    all = passes(20261113, 4000);
   });
   for (const [law, holds] of Object.entries(PASS_LAWS)) {
     test(law, () => {

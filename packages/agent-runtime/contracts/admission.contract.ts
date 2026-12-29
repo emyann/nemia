@@ -43,8 +43,8 @@
  * holder ended (above the room before the pass and the holders' needs, the machine's total less the floor, or the slice's ceiling) holds
  * nothing, or it would hold every lower turn back for good. A waiter of a small need (`SMALL_NEED_BYTES` or less) is not held back by what
  * is held: it starts in the room free now, less the kept memory it may not take, since a big task's wait is no shorter for leaving that
- * little idle, and the waiter ahead is still judged first on every pass. Which needs are held for a waiter is the pass's to sum (`aheadBytes`); what
- * one waiter does with them is the law here.
+ * little idle, and the waiter ahead is still judged first on every pass. Which needs are held for a waiter is the pass's to sum
+ * (`aheadBytes`); what one waiter does with them is the law here.
  *
  * Pure: the pass hands it the tasks holding a slot and the queued tasks in the order a free slot goes to them (`byTurn`), and journals
  * what it returns. Nothing is carried between passes: the next pass reads the machine again.

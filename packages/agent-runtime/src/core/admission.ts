@@ -106,9 +106,10 @@ const keptLeft = (kept: number, need: number) => (need >= kept ? 0 : kept - need
  * What a pass decides of one waiter, in turn: a turn that may take kept room takes a kept place of its pool while one is free, any other
  * a place under the ceiling, and one with neither waits for a slot; one that needs more than the room left to it — the room the machine
  * has left, less the kept memory still free where its turn may not take kept room and it is not lent to it, and, where its need is above
- * `SMALL_NEED_BYTES`, the memory held for the waiters ahead of it — waits for memory, told its need, that room and the kept memory withheld; any other is admitted, its need taken
- * off the room (and off the kept memory, for a turn that may take kept room, never for a waiter it is lent to) and its place counted. A
- * waiter that needs nothing always fits, and with no reading of the machine only the places decide.
+ * `SMALL_NEED_BYTES`, the memory held for the waiters ahead of it — waits for memory, told its need, that room and the kept memory
+ * withheld; any other is admitted, its need taken off the room (and off the kept memory, for a turn that may take kept room, never for a
+ * waiter it is lent to) and its place counted. A waiter that needs nothing always fits, and with no reading of the machine only the places
+ * decide.
  * Proved by `contracts/admission.contract.ts`.
  * @param one The waiter: its pool, need, whether it may take kept room and whether the kept memory is lent to it, the ceiling, its
  * pool's count under the ceiling and kept places free, the room left (null with no reading) and the kept memory free.

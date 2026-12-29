@@ -26,7 +26,7 @@ import os from 'node:os';
 import { withoutTheRouter } from './.storybook/router.ts';
 import { everyCompared } from './.storybook/everyCompared.ts';
 import { pictureMatcher } from './.storybook/pictures.ts';
-import { scheme, schemePlugins } from './.storybook/schemeBuild.ts';
+import { schemePlugins } from './.storybook/schemeBuild.ts';
 import { STORIES_WORKERS, storiesWorkersOf } from './.storybook/workers.ts';
 
 /** The variable the pinned place sets (`test/e2e/stories/pinned.ts`): the stories are compared against their approved pictures. */
@@ -83,7 +83,6 @@ export default mergeConfig(
               }),
               instances: [{ browser: 'chromium' }],
               viewport: { width: 1280, height: 800 },
-              commands: { scheme },
               expect: { toMatchScreenshot: pictureMatcher },
             },
           },

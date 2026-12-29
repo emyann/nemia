@@ -3,6 +3,7 @@ kind: step
 consumes: [spec, change]
 produces: findings
 place: git
+memoryRequest: ${{ settings.reviewMemoryRequest }}
 budget: 24
 tally: findings, findings.kind=placement, findings.missed, findings.by=spec-read, findings.rule=*, workedOut.topic=*
 loop: implement

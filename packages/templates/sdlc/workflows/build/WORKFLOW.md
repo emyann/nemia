@@ -51,6 +51,16 @@ settings:
     description: "The memory the sessions of build's and quick's implement steps ask of the machine, a Kubernetes quantity such as 4Gi, by which the daemon admits them: they build, typecheck and run tests, and peak well above the daemon's default request. Each session keeps its limit, the daemon's default. Set it within the room the machine has when idle, its available memory less the daemon's reserved floor and the room kept for a person's turn: an ask that never fits that room waits in the queue for good. A factory on a smaller machine or repository sets it lower. Read the peaks they reached (nemia stats, and a run's step page) before you set it. Empty asks the daemon's default request."
     default: 4Gi
     group: Machine
+  designMemoryRequest:
+    type: string
+    description: "The memory the sessions of build's design step ask of the machine, a Kubernetes quantity such as 3Gi, by which the daemon admits them: they read the repository and run its checks, and peak above the daemon's default request. Each session keeps its limit, the daemon's default. Set it within the room the machine has when idle, as implementMemoryRequest is: an ask that never fits that room waits in the queue for good. Read the peaks they reached (nemia stats, and a run's step page) before you set it. Empty asks the daemon's default request."
+    default: 3Gi
+    group: Machine
+  reviewMemoryRequest:
+    type: string
+    description: "The memory the sessions of build's and quick's review steps ask of the machine, a Kubernetes quantity such as 3Gi, by which the daemon admits them: they read the repository and run its checks, and peak above the daemon's default request. Each session keeps its limit, the daemon's default. Set it within the room the machine has when idle, as implementMemoryRequest is: an ask that never fits that room waits in the queue for good. Read the peaks they reached (nemia stats, and a run's step page) before you set it. Empty asks the daemon's default request."
+    default: 3Gi
+    group: Machine
   checkMemoryRequest:
     type: string
     description: "The memory each check of build's and quick's implement steps asks of the machine where it names no amount of its own, a Kubernetes quantity such as 256Mi, by which the daemon admits it: sdlc's own scripts, and any check an add-on or this factory adds. A check that builds, typechecks or runs tests needs far more: name its own amount (localCheckMemoryRequest, implementCheckMemoryRequest, or memoryRequest: on a check you add). A check may use more than it asks, up to the daemon's limit. Empty asks the daemon's default for a check, 256Mi unless the machine sets another."

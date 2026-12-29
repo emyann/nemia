@@ -33,7 +33,8 @@ const pinStandingSpec = spec<(pin: AddOnFiles, now: AddOnFiles | null, renamed: 
       condition: ({ input: [, now, renamed], output }) => (output === 'Unread') === (now === null && !renamed),
     },
     renamedWhereItsPlaceIsGone: {
-      description: 'An add-on is renamed only where its own place no longer reads: one still there under its name is never replaced unasked',
+      description:
+        'An add-on is renamed only where its own place no longer reads: one still there under its name is never replaced unasked',
       condition: ({ input: [, now, renamed], output }) => (output === 'Renamed') === (now === null && renamed),
     },
     movedByVersionAlone: {

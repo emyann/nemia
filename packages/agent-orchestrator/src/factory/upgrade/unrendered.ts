@@ -8,7 +8,7 @@ import type { Args } from '../../command/command.ts';
 import { moveFixes, pickedFixes, settingFixes, stuckFixes, type UpgradeAsked } from '../../fixes/index.ts';
 import { Invalid } from '../../refusal/refusal.ts';
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
-import { movesListed, movesOffered, problemsSaid, type AddOnFault, type AddOnsUnready, type Unrendered } from '../applied/pins.ts';
+import { isMoved, movesListed, movesOffered, problemsSaid, type AddOnFault, type AddOnsUnready, type Unrendered } from '../applied/pins.ts';
 import type { Factory } from '../factory.ts';
 import { attachGiven, setsGiven } from './words-given.ts';
 
@@ -30,12 +30,13 @@ type UnrenderedAsked = {
 /** The code of the cause each fault is: a move to make, an add-on not there, or one that is wrong. */
 const CAUSE = {
   Moved: 'AddOnMoved',
+  Renamed: 'AddOnMoved',
   Unread: 'FieldValueNotFound',
   Changed: 'FieldValueInvalid',
   Unfit: 'FieldValueInvalid',
 } as const satisfies Record<AddOnFault['standing'], StatusCause['reason']>;
 
-/** The ways out of the add-ons at fault: those that moved, where moving them is all that is left, else each one no move settles. */
+/** The ways out of the add-ons at fault: those a move settles, where moving them is all that is left, else each one no move settles. */
 function addOnFixes(asked: UnrenderedAsked, unready: AddOnsUnready) {
   const about = { factory: asked.factory.name, call: asked.call };
   const moves = movesOffered(unready);
@@ -48,9 +49,11 @@ function addOnFixes(asked: UnrenderedAsked, unready: AddOnsUnready) {
   const held = new Set([...(asked.factory.template?.addOns ?? []).map((one) => one.name), ...asked.picks]);
   return stuckFixes(
     about,
-    unready.faults.flatMap(({ name, source, from, standing }) =>
-      standing === 'Moved' ? [] : [{ name, source, from, standing, detaches: held.has(name) && !attached.includes(source) }],
-    ),
+    unready.faults.flatMap((fault) => {
+      if (isMoved(fault)) return [];
+      const { name, source, from, standing } = fault;
+      return [{ name, source, from, standing, detaches: held.has(name) && !attached.includes(source) }];
+    }),
   );
 }
 

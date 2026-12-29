@@ -63,6 +63,26 @@ export const AddOnExtend = Schema.Struct({
 }).annotate({ description: 'What it adds to one step of the template.' });
 export type AddOnExtend = typeof AddOnExtend.Type;
 
+/** What the add-on's versions renamed, each entry by the major it was made in. */
+export const AddOnUpgrade = Schema.Struct({
+  renames: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        version: Schema.String.annotate({ description: 'The version the rename was made in, a major: x.0.0.' }),
+        addOn: Schema.optionalKey(
+          Schema.String.annotate({ description: 'The name the add-on had before; absent where it kept its name.' }),
+        ),
+        programs: Schema.optionalKey(
+          Schema.Record(Schema.String, Schema.String).annotate({
+            description: 'The name each program renamed has in this version, by the name it had; two may have become one.',
+          }),
+        ),
+      }),
+    ).annotate({ description: 'What it renamed: the add-on itself, and its programs.' }),
+  ),
+}).annotate({ description: 'What an upgrade from an older version follows: the names it changed.' });
+export type AddOnUpgrade = typeof AddOnUpgrade.Type;
+
 /** The manifest's spec, as written; a key it does not give is absent. */
 export const AddOnSpec = Schema.Struct({
   version: Schema.optionalKey(Schema.String.annotate({ description: "The content's version." })),
@@ -79,8 +99,10 @@ export const AddOnSpec = Schema.Struct({
   extend: Schema.optionalKey(
     Schema.Record(Schema.String, AddOnExtend).annotate({ description: 'What it adds to each <workflow>/<step> of the template.' }),
   ),
+  upgrade: Schema.optionalKey(AddOnUpgrade),
 }).annotate({
-  description: "The add-on's manifest as written: its version, needs, blocks, settings, hires, the steps it inserts and those it extends.",
+  description:
+    "The add-on's manifest as written: its version, needs, blocks, settings, hires, the steps it inserts, those it extends and what it renamed.",
 });
 export type AddOnSpec = typeof AddOnSpec.Type;
 

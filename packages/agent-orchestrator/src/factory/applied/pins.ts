@@ -9,8 +9,14 @@ import type { SettingsDeclared } from '../../setting/setting.ts';
 import type { FactoryAddOn } from '../factory.ts';
 import type { SettingRefused } from './settings.ts';
 
-/** An add-on whose place holds another version than the factory has: what an upgrade that names its `source` moves. */
-export type MovedAddOn = { name: string; source: string; standing: 'Moved'; from: string; to: string; message: string; way: string };
+/**
+ * An add-on whose place holds another version than the factory has, or whose place is gone and an add-on kept beside it declares it was
+ * this one (`now`, its name): what an upgrade that names `source` moves.
+ */
+export type MovedAddOn = { name: string; source: string; from: string; to: string; message: string; way: string } & (
+  | { standing: 'Moved' }
+  | { standing: 'Renamed'; now: string }
+);
 
 /**
  * An add-on that stops a factory's template being assembled, with why in words (`message`), and what to do of it in words, for a reader
@@ -22,7 +28,7 @@ export type AddOnFault =
   | {
       name: string;
       source: string;
-      standing: Exclude<PinStanding, 'Held' | 'Moved'> | 'Unfit';
+      standing: Exclude<PinStanding, 'Held' | MovedAddOn['standing']> | 'Unfit';
       from: string;
       message: string;
       way: string;
@@ -57,29 +63,54 @@ export const problemsSaid = (read: Pick<Unrendered, 'problems' | 'settingsRefuse
  * How a pinned add-on stands now that its place is read.
  * @param pin The add-on as the factory pinned it.
  * @param now What its place holds now; null where it is gone or holds no add-on that passes its check.
+ * @param renamed Whether an add-on kept beside it declares it was this one.
  */
-export const pinStanding: PinStandingOf = (pin, now) => {
-  if (now === null) return 'Unread';
+export const pinStanding: PinStandingOf = (pin, now, renamed) => {
+  if (now === null) return renamed ? 'Renamed' : 'Unread';
   if (now.version !== pin.version) return 'Moved';
   return now.digest === pin.digest ? 'Held' : 'Changed';
 };
 
 /**
- * What is next for a factory whose add-ons stand so: settle one no move settles, move those that moved, or assemble.
+ * What is next for a factory whose add-ons stand so: settle one no move settles, move those that moved or were renamed, or assemble.
  * @param standings How each of its add-ons stands.
  */
 export const addOnsNext: AddOnsNextOf = (standings) => {
   if (standings.some((one) => one === 'Changed' || one === 'Unread')) return 'Settle';
-  return standings.some((one) => one === 'Moved') ? 'Move' : 'Assemble';
+  return standings.some((one) => one === 'Moved' || one === 'Renamed') ? 'Move' : 'Assemble';
 };
 
-/** What reading a pinned add-on from its place gave: its files, or why it does not read. */
-export type PinRead = { readonly now: AddOnFiles } | { readonly now: null; readonly why: string };
+/** An add-on that took the name of another: its name, where it is taken from, and its version. */
+export type Successor = { readonly name: string; readonly source: string; readonly version: string };
+
+/** What reading a pinned add-on from its place gave: its files, or why it does not read, with the add-on it was renamed to where one is. */
+export type PinRead = { readonly now: AddOnFiles } | { readonly now: null; readonly why: string; readonly renamed?: Successor };
+
+/** Whether what a pinned add-on read as says it was renamed. */
+const renamedIn = (read: PinRead) => read.now === null && read.renamed !== undefined;
+
+/** Whether a move settles `fault`: the add-on is at another version, or under another name. */
+export const isMoved = (fault: AddOnFault): fault is MovedAddOn => fault.standing === 'Moved' || fault.standing === 'Renamed';
 
 /** The fault of the add-on `pin`, read as `read`; none where its place holds the files pinned. */
 function faultOf(pin: FactoryAddOn, read: PinRead) {
   const { name, source, version: from } = pin;
   const without = `or go without it with --detach ${name}`;
+  if (read.now === null && read.renamed !== undefined) {
+    const { name: now, source: at, version: to } = read.renamed;
+    return [
+      {
+        name,
+        now,
+        source: at,
+        standing: 'Renamed',
+        from,
+        to,
+        message: `The add-on ${name} is called ${now} since its version ${from}, and is at version ${to}.`,
+        way: `Preview the factory's upgrade to take it under its new name.`,
+      },
+    ] satisfies AddOnFault[] as AddOnFault[];
+  }
   if (read.now === null)
     return [
       {
@@ -91,7 +122,7 @@ function faultOf(pin: FactoryAddOn, read: PinRead) {
         way: `Put it back there, ${without}.`,
       },
     ] satisfies AddOnFault[] as AddOnFault[];
-  const standing = pinStanding(pin, read.now);
+  const standing = pinStanding(pin, read.now, false);
   if (standing === 'Moved')
     return [
       {
@@ -123,11 +154,10 @@ function faultOf(pin: FactoryAddOn, read: PinRead) {
  * @param reads Each add-on pinned, with what reading it gave, in the factory's order.
  */
 export function addOnsUnready(reads: readonly { readonly pin: FactoryAddOn; readonly read: PinRead }[]) {
-  const next = addOnsNext(reads.map(({ pin, read }) => pinStanding(pin, read.now)));
+  const next = addOnsNext(reads.map(({ pin, read }) => pinStanding(pin, read.now, renamedIn(read))));
   if (next === 'Assemble') return undefined;
   const faults: AddOnFault[] = reads.flatMap(({ pin, read }) => faultOf(pin, read));
-  const moved = faults.filter((one) => one.standing === 'Moved');
-  return { next, faults: [...faults.filter((one) => one.standing !== 'Moved'), ...moved] } satisfies AddOnsUnready;
+  return { next, faults: [...faults.filter((one) => !isMoved(one)), ...faults.filter(isMoved)] } satisfies AddOnsUnready;
 }
 
 /**
@@ -147,17 +177,17 @@ export function addOnsUnfit(pins: readonly FactoryAddOn[], problems: readonly Pr
 }
 
 /**
- * The add-ons to offer a move of: those that moved, where moving them is all that is left; else none.
+ * The add-ons to offer a move of: those that moved or were renamed, where moving them is all that is left; else none.
  * @param unready The add-ons that stop the template being assembled; undefined for none.
  */
-export const movesOffered = (unready: AddOnsUnready | undefined) =>
-  unready?.next === 'Move' ? unready.faults.filter((one) => one.standing === 'Moved') : [];
+export const movesOffered = (unready: AddOnsUnready | undefined) => (unready?.next === 'Move' ? unready.faults.filter(isMoved) : []);
 
 /**
- * Moves as a sentence lists them: `<name> <from> → <to>`, each after a comma.
+ * Moves as a sentence lists them: `<name> <from> → <to>`, the new name before the version where it has one, each after a comma.
  * @param moves The add-ons that moved.
  */
-export const movesListed = (moves: readonly MovedAddOn[]) => moves.map((one) => `${one.name} ${one.from} → ${one.to}`).join(', ');
+export const movesListed = (moves: readonly MovedAddOn[]) =>
+  moves.map((one) => `${one.name} ${one.from} → ${one.standing === 'Renamed' ? `${one.now} ` : ''}${one.to}`).join(', ');
 
 /**
  * The words of `fault` with what to do of one that does not fit: another version, or none of it, detached where `held` has it.
@@ -176,6 +206,6 @@ export const faultWords = (fault: AddOnFault, held: readonly { name: string }[])
  */
 export const settleWords = (unready: AddOnsUnready | undefined, held: readonly { name: string }[]) =>
   (unready?.next === 'Settle' ? unready.faults : [])
-    .filter((one) => one.standing !== 'Moved')
+    .filter((one) => !isMoved(one))
     .map((one) => ` ${faultWords(one, held)}`)
     .join('');

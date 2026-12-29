@@ -22,7 +22,7 @@ import { BLANK } from './blank.ts';
 import { firstAddOnsAsked, firstAddOnsTaken, startsAccepted } from './blank.verb.ts';
 import { declaredAt, declaredFor, unwalledNow, type Unwalled } from './declared.verb.ts';
 import { ownerObjects } from './owner-spec.ts';
-import { acceptedAtOf, startsWanted, suggestedBy, type Suggested } from './suggested.ts';
+import { acceptedAtOf, startsWanted, type Suggested } from './suggested.ts';
 import type { Relied } from './relied.ts';
 import { reliedOn } from './relied.verb.ts';
 import { ResolutionProposer } from './proposer.verb.ts';
@@ -38,8 +38,10 @@ import { filedByAPerson } from './filer.verb.ts';
 import { Clock, Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate, TemplateAt } from '../factory.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
-import { installedBy, installsNothing, type Installed } from './installed.ts';
-import { addOnMoves, sameAccepts, type AddOnMove } from '../applied/packages.ts';
+import { installedBy, type Installed } from './installed.ts';
+import { breaksSaid, installsSaid, movesSaid, personSaid, rewritesSaid, suggestsSaid, unwalledSaid } from './plan-said.ts';
+import { bindingsBehind } from './renamed.verb.ts';
+import { addOnMoves, renamesSince, sameAccepts, type AddOnMove } from '../applied/packages.ts';
 import {
   chooseFixes,
   conflictFixes,
@@ -63,7 +65,7 @@ import { unrenderedRefusal } from './unrendered.ts';
 import { sameVersionOf, setsMove, switchOf } from './same-version.verb.ts';
 import { offeredSettings } from '../settings/declared.verb.ts';
 import { catalogFollowing, catalogTrust, templateTaken, trustedMoves } from '../applied/from-catalog.verb.ts';
-import { phasesNamed, mergeBreaks, ownerSaid, upgradeMerge, type UpgradeMerge } from '../applied/applied.verb.ts';
+import { phasesNamed, ownerSaid, upgradeMerge, type UpgradeMerge } from '../applied/applied.verb.ts';
 import { renderedAt, renderedOrNot, setsOf, type RenderedAt } from '../applied/rendered.verb.ts';
 import {
   appliedDir,
@@ -87,6 +89,7 @@ import {
   mergeBaseOf,
   mergeTrees,
   ownerOfKey,
+  sidesRenamed,
   switchTrees,
   type Choice,
   type MergeAt,
@@ -293,7 +296,8 @@ const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
  * `--set` (`Invalid`, a `--set` of a key neither it nor a workflow the factory offers declares among them); a `--template` while the
  * status names a version but not yet the template the base holds, no upgrade waiting (`Conflict`, until the daemon's next pass
  * names it); the version its base holds asked again, the same content or another (`Conflict`); and a downgrade without `--downgrade`
- * where `downgrades` (`Conflict`). A switch onto a template of another name is judged by no version: its numbers are another template's.
+ * where `downgrades` (`Conflict`); and a binding a person wrote that a program's rename would leave behind (`bindingsBehind`). A switch
+ * onto a template of another name is judged by no version: its numbers are another template's.
  * Where no status names the version its base holds, any `--to` is taken: the controller checks it against the base.
  */
 const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: string, notDone: string, downgrades = true) {
@@ -342,11 +346,9 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
     attached,
     setsMove(setsGiven(args), render.params, factory.settings),
   );
-  const trusted = yield* trustedMoves(addOnMoves(factory.template.addOns, attached), attached);
-  const moves = trusted.map((move) => {
-    const when = declared.picks.find((one) => one.name === move.name)?.when;
-    return when === undefined ? move : { ...move, when };
-  });
+  const behind = yield* bindingsBehind({ factory: factory.name, call }, renamesSince(base, render.renames), verb, notDone);
+  if (behind !== undefined) return yield* Effect.fail(behind);
+  const moves = yield* movesPicked(addOnMoves(factory.template.addOns, attached, render.renames), attached, declared.picks);
   const { countsOnWall } = switched === undefined ? declared : yield* declaredAt(at);
   const unwalled = countsOnWall ? yield* unwalledNow() : undefined;
   return yield* tried(() =>
@@ -374,6 +376,18 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
       args,
     ),
   );
+});
+
+/** `moves` with the trust label of each catalog, by `attached`, and the words the version's declaration picked an add-on by, by `picks`. */
+const movesPicked = Effect.fnUntraced(function* (
+  moves: readonly AddOnMove[],
+  attached: readonly FactoryAddOn[],
+  picks: readonly { name: string; when: string }[],
+) {
+  return (yield* trustedMoves(moves, attached)).map((move) => {
+    const when = picks.find((one) => one.name === move.name)?.when;
+    return when === undefined ? move : { ...move, when };
+  });
 });
 
 /**
@@ -468,9 +482,6 @@ const runsNew = (asked: Asked) => {
 const personOnlyOf = (asked: Asked) =>
   movesPersonOnly(asked.moves, asked.addOns, runsNew(asked), { ...asked.at, trust: asked.at.from === undefined ? null : asked.trust });
 
-/** What a plan says where it is a person's alone: left out where it is not. */
-const personSaid = (personOnly: boolean) => (personOnly ? { personOnly: true as const } : {});
-
 /**
  * Whether the upgrade `asked` as `args` give it is held to its preview's `--plan`: for the reasons `planReasons` says, and besides where
  * it takes a catalog's template that runs something new, and nobody vouched for the catalog (`planAskedOf`).
@@ -505,11 +516,14 @@ function planHeld(home: string, asked: Asked, args: Args, verb: string, notDone:
   return asked;
 }
 
-/** The merge of the factory's tree with its base and `render`, three ways; or, for a switch, with `render` alone, with no common base. */
-const mergeOf = (home: string, name: string, base: readonly Entry[], render: RenderedAt, switched: Switched | undefined) =>
-  switched === undefined
-    ? mergeTrees(base, entriesIn(treeDir(home, name)), render.entries)
-    : switchTrees(entriesIn(treeDir(home, name)), render.entries);
+/**
+ * The merge of the factory's tree with its base and `render`, three ways; or, for a switch, with `render` alone, with no common base; the
+ * programs renamed since the base under their new names on both sides (`sidesRenamed`), and the tree's files that names them (`rewrites`).
+ */
+const mergeOf = (home: string, name: string, held: readonly Entry[], render: RenderedAt, switched: Switched | undefined) => {
+  const { base, ours, rewrites } = sidesRenamed(name, held, entriesIn(treeDir(home, name)), renamesSince(held, render.renames));
+  return { rewrites, merge: switched === undefined ? mergeTrees(base, ours, render.entries) : switchTrees(ours, render.entries) };
+};
 
 /** What `nemia factory upgrade --dry-run` previews of a templated factory: the factory, the versions, the merge, and what files it. */
 type Planned = {
@@ -524,44 +538,11 @@ type Planned = {
   breaks?: readonly string[];
   switched?: Switched;
   addOns?: readonly AddOnMove[];
+  rewrites?: readonly string[];
   first?: true;
   personOnly?: true;
   suggests?: readonly Suggested[];
   unwalled?: Unwalled;
-};
-
-/** What an upgrade says of a machine with no wall, as its answers say it: left out where there is nothing to say. */
-const unwalledSaid = (unwalled: Unwalled | undefined) => (unwalled === undefined ? {} : { unwalled });
-
-/** The add-ons an upgrade changes, as its answers say them: left out where it changes none. */
-const movesSaid = (moves: readonly AddOnMove[]) => (moves.length ? { addOns: moves } : {});
-
-/** What the workflows an upgrade brings suggest starts them, as its answers say them: left out where none suggests any. */
-const suggestsSaid = (base: readonly Entry[], now: readonly Entry[], accepts: readonly string[]) => {
-  const suggests = suggestedBy(base, now, accepts);
-  return suggests.length ? { suggests } : {};
-};
-
-/**
- * What an upgrade installs beyond what the factory had, as its preview says it for the person to approve: left out where it installs
- * nothing new.
- */
-const installsSaid = (factory: Factory, base: readonly Entry[], render: RenderedAt) => {
-  const programs = { before: programsOf(base), now: programsOf(render.entries) };
-  const installs = installedBy(base, render.entries, render.hires, { before: factory.settings ?? {}, now: render.params }, programs);
-  return installsNothing(installs) ? {} : { installs };
-};
-
-/**
- * What the upgrade's clean merge would break once written, a line each, as the pass would hold it (`MergeBreaks`): left out where the
- * merge leaves a conflict, which the person settles first, and where it breaks nothing.
- */
-const breaksSaid = (merge: TreeMerge, ours: readonly Entry[], render: RenderedAt) => {
-  if (merge.conflicts.length) return {};
-  const composed = compose(merge, {});
-  if ('pending' in composed) return {};
-  const breaks = mergeBreaks(composed.entries, ours, render);
-  return breaks.length ? { breaks } : {};
 };
 
 /** What the steps and workflows an upgrade brings rely on, as its preview says it: left out where they rely on nothing. */
@@ -579,7 +560,7 @@ const previewed = Effect.fn('previewed')(function* (args: Args) {
   const home = yield* StoreRoot;
   const asked = yield* upgradeAsked(args, 'nemia factory upgrade --dry-run', 'Nothing was written.', false);
   const { factory, from, to, render, base, switched, moves } = asked;
-  const merge = yield* tried(() => mergeOf(home, factory.name, base, render, switched));
+  const { merge, rewrites } = yield* tried(() => mergeOf(home, factory.name, base, render, switched));
   const next = yield* tried(() => nextOf(home, asked, args));
   return {
     kind: 'upgrade',
@@ -590,12 +571,13 @@ const previewed = Effect.fn('previewed')(function* (args: Args) {
     next,
     ...(switched ? { switched } : {}),
     ...movesSaid(moves),
+    ...rewritesSaid(rewrites),
     ...personSaid(yield* tried(() => personOnlyOf(asked))),
     ...unwalledSaid(asked.unwalled),
     ...(yield* tried(() => suggestsSaid(base, render.entries, asked.accepts))),
     ...(yield* reliesSaid(factory, base, render.entries)),
     ...(yield* tried(() => installsSaid(factory, base, render))),
-    ...(yield* tried(() => breaksSaid(merge, entriesIn(treeDir(home, factory.name)), render))),
+    ...(yield* tried(() => breaksSaid(factory.name, merge, entriesIn(treeDir(home, factory.name)), render))),
   } satisfies Planned;
 });
 
@@ -702,7 +684,7 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
   const { factory, from, to, source, render, base, switched, addOns, moves, accepts } = yield* tried(() =>
     planHeld(home, asked, args, verb, notDone),
   );
-  const conflicts = yield* tried(() => mergeOf(home, factory.name, base, render, switched).conflicts.length);
+  const conflicts = yield* tried(() => mergeOf(home, factory.name, base, render, switched).merge.conflicts.length);
   const door = yield* FactoryDoor;
   const now = yield* filedFactory(factory.name, 'upgrade');
   const template = {
@@ -842,7 +824,8 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
   const proposals = proposalsFor(readResolutions(home, factory.name), merging);
   const phases = yield* phasesNamed(factory.name, proposals);
   const ours = yield* tried(() => entriesIn(treeDir(home, factory.name)));
-  const merged = upgradeMerge(factory.name, base, ours, render.entries, switched !== undefined, proposals, phases);
+  const due = renamesSince(base, render.renames);
+  const merged = upgradeMerge(factory.name, base, ours, render.entries, switched !== undefined, proposals, phases, due);
   return yield* resolvedWith(home, args, factory, merging, merged, ours);
 });
 

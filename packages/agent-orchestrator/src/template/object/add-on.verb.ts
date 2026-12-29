@@ -45,7 +45,7 @@ export function addOnBlocksOf(files: readonly string[]) {
 }
 
 /** The keys a manifest gives the spec in, in the order they are read: `description` from its `metadata`, the rest from its `spec`. */
-const SPEC_KEYS = ['version', 'description', 'needs', 'blocks', 'settings', 'hires', 'insert', 'extend'] as const;
+const SPEC_KEYS = ['version', 'description', 'needs', 'blocks', 'settings', 'hires', 'insert', 'extend', 'upgrade'] as const;
 
 /** What the manifest gives the spec's `key`: `metadata` for the description, the settings `declared` for `settings`, else `spec`. */
 const specKeyValue = (key: (typeof SPEC_KEYS)[number], manifest: Record<string, unknown>, declared: Readonly<Record<string, unknown>>) => {

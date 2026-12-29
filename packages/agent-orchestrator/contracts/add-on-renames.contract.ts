@@ -167,9 +167,12 @@ export type RenameRefusal = 'NotMajor' | 'Ahead' | 'SameName' | 'Twice' | 'Still
 const versionStands = (at: VersionRead, own: VersionRead) => opensMajor(at) && !(at.major > own.major);
 
 const addOnRenameRefusalSpec = spec<
-  (from: string, at: VersionRead, addOn: { readonly name: string; readonly version: VersionRead }, earlier: readonly string[]) =>
-    | Extract<RenameRefusal, 'NotMajor' | 'Ahead' | 'SameName' | 'Twice'>
-    | null
+  (
+    from: string,
+    at: VersionRead,
+    addOn: { readonly name: string; readonly version: VersionRead },
+    earlier: readonly string[],
+  ) => Extract<RenameRefusal, 'NotMajor' | 'Ahead' | 'SameName' | 'Twice'> | null
 >({
   ensures: {
     onlyAtAMajor: {
@@ -211,8 +214,7 @@ const programRenameRefusalSpec = spec<
     },
     neverAhead: {
       description: "A program said to be renamed in a major above the add-on's own version is refused as ahead of it",
-      condition: ({ input: [rename, own], output }) =>
-        (opensMajor(rename.at) && rename.at.major > own.major) === (output === 'Ahead'),
+      condition: ({ input: [rename, own], output }) => (opensMajor(rename.at) && rename.at.major > own.major) === (output === 'Ahead'),
     },
     oldNameGone: {
       description: 'A program the add-on still ships is not renamed, so a former name never means two programs',

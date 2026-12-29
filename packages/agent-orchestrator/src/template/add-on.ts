@@ -16,6 +16,7 @@ import {
   type Refusal,
   type TemplateSetting,
 } from './layout.ts';
+import { renameRefusals } from './add-on-renames.ts';
 import { rangeRefusal } from './range.ts';
 import { keysIn } from './step-text.ts';
 
@@ -77,7 +78,11 @@ function blockRefusals(folder: ReadFolder, spec: AddOnSpec) {
   ) satisfies Refusal[];
 }
 
-/** An add-on's manifest: its version, what it works with, its settings, who fills the steps it brings, and where it goes. */
+/**
+ * An add-on's manifest: its version, what it works with, its settings, who fills the steps it brings, where it goes, and what its versions
+ * renamed (`upgrade.renames`): each entry the major it was made in, the name the add-on had, and each program's old name with the one
+ * this version has.
+ */
 export type AddOnSpec = {
   version: string;
   needs?: { nemia?: string; template?: { name: string; version?: string }; workflow?: { name: string; source: string } };
@@ -86,6 +91,9 @@ export type AddOnSpec = {
   hires?: Readonly<Record<string, string>>;
   insert?: readonly Insert[];
   extend?: Readonly<Record<string, Extend>>;
+  upgrade?: {
+    renames?: readonly { version: string; addOn?: string; programs?: Readonly<Record<string, string>> }[];
+  };
 };
 
 /** The folder an add-on keeps the steps it inserts in. */
@@ -271,7 +279,8 @@ const VERSION = /^\d+\.\d+\.\d+$/;
 
 /**
  * Every problem the add-on `folder` has by itself: its files, each document's shape, its version, what it needs, and each insert and
- * extension that names no file of it. What it names of a template is read once it is assembled with one.
+ * extension that names no file of it, and each rename it declares wrongly. What it names of a template is read once it is assembled with
+ * one.
  * @param folder The add-on's folder as read: its files and documents.
  * @param text The words of one of the folder's files, by its path.
  */
@@ -293,5 +302,6 @@ export function checkAddOn(folder: ReadFolder, text: (file: string) => string) {
     ...stepRefusals(folder, text),
     ...insertRefusals(folder, spec),
     ...extendRefusals(folder, spec),
+    ...renameRefusals(folder, spec.version),
   ] satisfies Refusal[];
 }

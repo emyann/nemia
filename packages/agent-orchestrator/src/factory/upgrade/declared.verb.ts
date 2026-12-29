@@ -14,7 +14,8 @@ import { wallOf } from '../../wall/read.verb.ts';
 import type { Status } from '../applied/applied.store.ts';
 import { templateRead } from '../applied/from-catalog.verb.ts';
 import type { Factory, FactoryTemplate, TemplateAt } from '../factory.ts';
-import { mergeBaseOf } from './index.ts';
+import { successorOf } from '../applied/successor.verb.ts';
+import { addOnHeld, mergeBaseOf } from './index.ts';
 import { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
 
 /** What the machine lacks to make the wall the version counts on, and the commands that mend it. */
@@ -36,7 +37,8 @@ export const declaredAt = Effect.fn('declaredAt')(function* (at: TemplateAt) {
  * What the declaration of the template version an upgrade crosses into adds to it: none for a switch, which the target's name against the
  * status's decides before any render; else the add-ons it
  * picks on the settings the factory held (`upgradePicks`) with the words each was picked by, the names of every entry that holds (what
- * `--detach` may name before the factory has it), the settings it declares removed, and whether it counts on the wall. None where the
+ * `--detach` may name before the factory has it), the settings it declares removed, and whether it counts on the wall. An add-on the
+ * factory has under a former name (`successorOf`) is one it has. None where the
  * upgrade does not cross into a higher major, which reads no declaration.
  * @param at The template asked: its source and its pin.
  * @param asked The factory, the versions it goes between, its status, and the add-ons the person detaches.
@@ -59,7 +61,14 @@ export const declaredFor = Effect.fn('declaredFor')(function* (
   const held = Object.entries(status?.params ?? factory.settings ?? {}).flatMap(([key, value]) =>
     typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? [{ key, value }] : [],
   );
-  const had = (factory.template.addOns ?? []).map((one) => one.name);
+  const addOns = factory.template.addOns ?? [];
+  const now = yield* Effect.forEach(addOns, (one) =>
+    successorOf(
+      addOnHeld(one),
+      entries.map((entry) => entry.name),
+    ),
+  );
+  const had = [...addOns.map((one) => one.name), ...now.flatMap((one) => one?.name ?? [])];
   const holding = entries.filter((one) => upgradeHolds(one, held));
   const picks = upgradePicks(entries, held, had, asked.detach).map((name) => {
     const when = holding

@@ -269,6 +269,39 @@ export function withValuesAt(text: string, set: ReadonlyArray<readonly [at: read
 }
 
 /**
+ * The YAML `text` with each text of `set` in place of the one at its keys, its comment and its quotes kept, then each list item of
+ * `dropped` taken out, its comment handed to the item after it, or to the list's end. For a name changed in a file a person keeps.
+ * @param text The YAML document's text.
+ * @param set Each text set, with the keys and the places in a list that lead to it.
+ * @param dropped Each item taken out, by the keys and the place in a list that lead to it, before any is.
+ */
+export function withTextAt(
+  text: string,
+  set: ReadonlyArray<readonly [at: readonly (string | number)[], value: string]>,
+  dropped: ReadonlyArray<readonly (string | number)[]>,
+) {
+  const doc = parseDocument(text);
+  for (const [at, value] of set) {
+    const node = doc.getIn(at, true);
+    if (isScalar(node)) node.value = value;
+    else doc.setIn(at, value);
+  }
+  const items = dropped.map((at) => ({ list: doc.getIn(at.slice(0, -1), true), item: doc.getIn(at, true) }));
+  for (const { list, item } of items) {
+    if (!isSeq(list)) continue;
+    const at = list.items.indexOf(item);
+    list.items.splice(at, 1);
+    const comment = isMap(item) ? item.commentBefore : undefined;
+    const next = list.items[at];
+    const joined = (after: string | null | undefined) => [comment, after].filter((one) => one).join('\n');
+    if (!comment) continue;
+    if (isMap(next)) next.commentBefore = joined(next.commentBefore);
+    else list.comment = joined(list.comment);
+  }
+  return doc.toString({ lineWidth: 0 });
+}
+
+/**
  * A block read as `readFrontmatter` reads it, or null where it refuses it: for a reader that never refuses, as a file's one key is read
  * for a listing (`frontmatterKey`), or a file that is a card only when its block reads as one (`cardToStart`).
  * @param block The frontmatter's lines between its two `---`.

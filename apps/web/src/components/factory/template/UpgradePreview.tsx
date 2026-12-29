@@ -52,15 +52,18 @@ const INSTALLS = [
 ] as const;
 
 /**
- * The words of an add-on's move: attached at a version, detached from one, or moved between two.
+ * The words of an add-on's move: attached at a version, detached from one, renamed, or moved between two.
  * @param m The move, as the plan says it.
  */
-export const addOnLine = (m: NonNullable<FactoryUpgradePlan['addOns']>[number]) =>
-  m.from === undefined
-    ? `Attach ${m.name} ${m.to ?? ''}`
-    : m.to === undefined
-      ? `Detach ${m.name} ${m.from}`
-      : `Move ${m.name} ${m.from} → ${m.to}`;
+export const addOnLine = (m: NonNullable<FactoryUpgradePlan['addOns']>[number]) => {
+  if (m.from === undefined) return `Attach ${m.name} ${m.to ?? ''}`;
+  if (m.to === undefined) return `Detach ${m.name} ${m.from}`;
+  return m.was === undefined ? `Move ${m.name} ${m.from} → ${m.to}` : `Rename ${m.was} ${m.from} → ${m.name} ${m.to}`;
+};
+
+/** The words of each program an add-on's move renames. */
+const programLines = (m: NonNullable<FactoryUpgradePlan['addOns']>[number]) =>
+  (m.programs ?? []).map((one) => `Rename program ${one.from} → ${one.to}`);
 
 /** What the factory has or lacks of what the plan relies on, as each reads. */
 const reliedLine = (r: NonNullable<FactoryUpgradePlan['relies']>[number]) =>
@@ -96,8 +99,8 @@ function Merged({ merge }: { merge: FactoryUpgradePlan['merge'] }) {
 }
 
 /**
- * An upgrade plan drawn whole: the wall this machine lacks where the version counts on one, the add-ons it moves, what it would break,
- * what it installs, the settings it drops, its conflicts and the files that merge cleanly. Each section is marked `data-plan-section`; a
+ * An upgrade plan drawn whole: the wall this machine lacks where the version counts on one, the add-ons it moves or renames and the files
+ * that follow, what it would break, what it installs, the settings it drops, its conflicts and the files that merge cleanly. Each section is marked `data-plan-section`; a
  * section with nothing to say is not drawn.
  * @param props.plan What the api's dry run answered.
  * @param props.versions Holds the line of its versions, for the caller that gives it the focus; none where nobody does.
@@ -131,7 +134,12 @@ export function UpgradePlanView({ plan, versions }: { plan: FactoryUpgradePlan; 
       )}
       {plan.addOns !== undefined && plan.addOns.length > 0 && (
         <Part name="addons" title="Add-ons">
-          <Lines lines={plan.addOns.map(addOnLine)} />
+          <Lines lines={plan.addOns.flatMap((m) => [addOnLine(m), ...programLines(m)])} />
+        </Part>
+      )}
+      {plan.rewrites !== undefined && plan.rewrites.length > 0 && (
+        <Part name="rewrites" title="Renamed in">
+          <Lines lines={plan.rewrites} mono />
         </Part>
       )}
       {plan.breaks !== undefined && plan.breaks.length > 0 && (

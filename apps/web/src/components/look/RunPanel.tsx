@@ -230,7 +230,7 @@ export function PanelFoot({
 
 /** The run's steps as its graph, drawn at M, each named under its node with what `namedSteps` says of it. */
 export function NamedGraph({ run, read, now, wrap }: { run: PanelRun; read: PanelRead | null; now: number; wrap?: GraphWrap }) {
-  return <GraphMark size="m" run={run} wrap={wrap} named={namedSteps(run, read, now)} />;
+  return <GraphMark size="m" arrows run={run} wrap={wrap} named={namedSteps(run, read, now)} />;
 }
 
 /**

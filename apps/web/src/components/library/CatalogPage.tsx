@@ -3,7 +3,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { useNavigate } from '@tanstack/react-router';
 import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogItem, type CatalogShape } from 'objects';
 import { CutSelect, TextLink, TrustTag } from '@/components/look';
-import { Refusal, Instant } from 'ui/parts';
+import { Refusal, Instant, SideScroll } from 'ui/parts';
 import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader, Title } from 'ui/ds';
 import { catalogQuery, CATALOGS_KEY, setCatalogTrust } from '@/lib/api/catalogs';
 import { catalogAddAsk } from '@/lib/catalogAdd';
@@ -36,7 +36,7 @@ function ItemsTable({
   onAdd: (item: CatalogItem) => void;
 }) {
   return (
-    <div className="overflow-x-auto" data-items-box>
+    <SideScroll label="Items" data-items-box>
       <Table aria-label="Items" density="dense" className="min-w-160 table-fixed">
         <TableHeader>
           <Column id="name" isRowHeader className={HEAD}>
@@ -81,7 +81,7 @@ function ItemsTable({
           ))}
         </TableBody>
       </Table>
-    </div>
+    </SideScroll>
   );
 }
 

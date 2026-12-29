@@ -946,6 +946,7 @@ press: a step that newly waits on the person, and a count that changed.
 | A switch is turned | its cut opens and its ticks step out as its colours turn over; turned off, they go back | 300, and 150 for the colours | a small bounce |
 | The drawer is swiped away | follows the finger, then goes the rest of the way | 200 at most | emphasized accelerate |
 | A snackbar or a badge goes | fades | 200 | the kit's |
+| An arrow beside what scrolls sideways is pressed | the content slides the way it points | 200 | standard decelerate |
 | A count changes | the old figure rolls out, the new one in | 160 | standard decelerate |
 | A choice is made | the chosen one's cut opens from its corner as its ground turns over; on a tile the ticks step out and the rail is drawn down; the one left goes back | 200 | standard |
 | A step newly waits on you | its yellow edge is drawn down, and one ring leaves its words | 240 and 320 | standard decelerate |
@@ -1049,6 +1050,16 @@ The lane keeps its room wherever something overflows, so nothing moves when
 a thumb comes or goes; beside the page it shows the plain ground, not the
 scan lines. A table in a cut frame scrolls sideways alone, its thumb
 starting past the frame's cut.
+
+**What holds more sideways than it shows has an arrow to each side**, since a
+bar that fades is easily missed. The two stand in a row above the box, one at
+each end, or under a graph. There are none where all is shown. The one that
+leads nowhere is dimmed by its ink and edge, still readable, and keeps the
+focus. A press moves the box by what it shows, less 48 pixels that stay in
+view. A row of whole items says which are in view, `2–3 of 5`, and moves by
+them. A wheel, a swipe, the arrow keys and the bar move it too. Three things
+take no arrows: code, one line beside its copy button or a block of it, a graph
+in a row or a card, and a box that scrolls both ways.
 
 The rule is the board's (`apps/web/src/styles.css`), not the theme's: the kit's
 generator gives a scroll bar no token. What stays the system's: the list a

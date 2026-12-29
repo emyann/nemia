@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { InboxEntry } from '@/lib/api/inbox';
 import { factoriesQuery } from '@/lib/api/factories';
 import { FACTORY, factoryView, queuedCard, seeded, unstartedCard } from '../../../.storybook/fixtures/proposals';
@@ -137,6 +137,25 @@ export const Line: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText('Toward Title of last')).toBeVisible();
+    await expectWires(canvasElement, ['hub>middle', 'middle>last']);
+  },
+};
+
+/** In a phone's column: the cards in view are counted, and a press brings the next one whole, the wires still at their cards. */
+export const Narrow: Story = {
+  args: Line.args,
+  render: (args) => (
+    <QueryClientProvider client={seeded([[factoriesQuery.queryKey, [factoryView(FACTORY)]]])}>
+      <div style={{ width: 358 }}>
+        <CardChain {...args} />
+      </div>
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const said = () => canvasElement.querySelector('[data-side-said]')?.textContent;
+    await waitFor(() => expect(said()).toBe('1 of 3'));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Scroll right' }));
+    await waitFor(() => expect(said()).toBe('2 of 3'));
     await expectWires(canvasElement, ['hub>middle', 'middle>last']);
   },
 };

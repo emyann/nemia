@@ -1,6 +1,7 @@
 import type { Template } from 'objects';
 import { Body, Cell, Column, Focusable, Label, Row, Table, TableBody, TableHeader, Tag, Tooltip, TooltipTrigger } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
+import { SideScroll } from 'ui/parts';
 import type { Factory } from '@/lib/api/factories';
 import { NODE_WORDS } from '@/lib/words';
 import { type AppliedWorkflow, hireRows, stepsOf } from './model';
@@ -97,7 +98,7 @@ export function WorkflowView({
       >
         {workflow.spec.description ?? undefined}
       </ViewHead>
-      <div className="max-w-full overflow-x-auto border border-outline-variant" data-table-box>
+      <SideScroll label={`Steps of ${workflow.metadata.name}`} className="border border-outline-variant" data-table-box>
         <Table aria-label={`Steps of ${workflow.metadata.name}`} density="dense" className="min-w-[520px]">
           <TableHeader>
             {['Step', 'Does', 'By', 'Gate'].map((c, i) => (
@@ -114,7 +115,7 @@ export function WorkflowView({
             ))}
           </TableBody>
         </Table>
-      </div>
+      </SideScroll>
     </div>
   );
 }

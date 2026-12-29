@@ -108,7 +108,6 @@
     --graph-dim-ink: var(--md-sys-color-on-surface-variant);
     --lit-on-surface: var(--md-sys-color-on-surface);
     --lit-on-surface-variant: var(--md-sys-color-on-surface-variant);
-    --lit-primary: var(--md-sys-color-primary);
     --lit-error: var(--md-sys-color-error);
     --lit-inverse-surface: var(--md-sys-color-inverse-surface);
     --lit-on-error-container: var(--md-sys-color-on-error-container);
@@ -120,7 +119,6 @@
     --lit-meaning-on-yours-container: var(--meaning-on-yours-container);
     --lit-meaning-on-alive-container: var(--meaning-on-alive-container);
     --lit-meaning-on-failure-container: var(--meaning-on-failure-container);
-    --lit-on-primary: var(--md-sys-color-on-primary);
     --lit-on-error: var(--md-sys-color-on-error);
     --lit-inverse-on-surface: var(--md-sys-color-inverse-on-surface);
     --lit-error-container: var(--md-sys-color-error-container);
@@ -147,7 +145,6 @@
     --graph-dim: 0%;
     --md-sys-color-on-surface: color-mix(in srgb, var(--lit-on-surface), var(--graph-dim-ink) var(--graph-dim));
     --md-sys-color-on-surface-variant: color-mix(in srgb, var(--lit-on-surface-variant), var(--graph-dim-ink) var(--graph-dim));
-    --md-sys-color-primary: color-mix(in srgb, var(--lit-primary), var(--graph-dim-ink) var(--graph-dim));
     --md-sys-color-error: color-mix(in srgb, var(--lit-error), var(--graph-dim-ink) var(--graph-dim));
     --md-sys-color-inverse-surface: color-mix(in srgb, var(--lit-inverse-surface), var(--graph-dim-ink) var(--graph-dim));
     --md-sys-color-on-error-container: color-mix(in srgb, var(--lit-on-error-container), var(--graph-dim-ink) var(--graph-dim));
@@ -159,7 +156,6 @@
     --meaning-on-yours-container: color-mix(in srgb, var(--lit-meaning-on-yours-container), var(--graph-dim-ink) var(--graph-dim));
     --meaning-on-alive-container: color-mix(in srgb, var(--lit-meaning-on-alive-container), var(--graph-dim-ink) var(--graph-dim));
     --meaning-on-failure-container: color-mix(in srgb, var(--lit-meaning-on-failure-container), var(--graph-dim-ink) var(--graph-dim));
-    --md-sys-color-on-primary: color-mix(in srgb, var(--lit-on-primary), var(--md-sys-color-background) var(--graph-dim));
     --md-sys-color-on-error: color-mix(in srgb, var(--lit-on-error), var(--md-sys-color-background) var(--graph-dim));
     --md-sys-color-inverse-on-surface: color-mix(in srgb, var(--lit-inverse-on-surface), var(--md-sys-color-background) var(--graph-dim));
     --md-sys-color-error-container: color-mix(in srgb, var(--lit-error-container), var(--md-sys-color-background) var(--graph-dim));

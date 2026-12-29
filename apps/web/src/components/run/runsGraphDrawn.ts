@@ -9,7 +9,7 @@ export const DrawnAs = createContext<Drawn>({ card: false, scale: 1, picked: nul
 export type FoldParts = 'reading' | { readonly trouble: string } | readonly PartListed[];
 
 /** What a person did to the graph, which its places and links are drawn by, and what a press on one does. */
-export type GraphPresses = {
+type GraphPresses = {
   /** The ids of what is lit, the rest dim; null where nothing is and all is drawn alike. */
   readonly lit: ReadonlySet<string> | null;
   /** The folds that are open, or on their way. */

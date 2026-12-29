@@ -405,6 +405,7 @@ function ZoomHint({ shown }: { shown: boolean }) {
  * each line says. A press on a run picks it: its card opens where it stands, its chain stays lit, and one action stands under it. One
  * finger and a plain wheel scroll the page past it; Ctrl or Cmd and the wheel, a pinch and the tools zoom it. Its tools are drawn in
  * `tools`, a place of the page's own.
+ * @param drawing What it draws, its tools' place, and which lists of parts are open.
  */
 export function RunsGraphCanvas(drawing: Drawing) {
   const box = useRef<HTMLDivElement>(null);

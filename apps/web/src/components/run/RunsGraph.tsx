@@ -10,7 +10,7 @@ import type { FoldParts } from './runsGraphDrawn';
 import { RunsGraphLoading } from './RunsGraphLoading';
 
 /** What a fold says where the closeout that should hold its parts has none this board reads. */
-const NO_LIST = 'The closeout that names these parts holds no list of them.';
+const NO_LIST = 'Its closeout lists no parts.';
 
 /** The lists of one fold as one, the numbers of each going on from the one before. */
 const joined = (lists: ReadonlyArray<readonly PartListed[]>) =>

@@ -6,7 +6,7 @@
 import type { CountOn, Light, LightAfter, LitBy } from '../../contracts/runs-graph-light.contract.ts';
 import type { GraphScene } from './runsGraph.ts';
 
-export type { Light, LightCount, LightPress } from '../../contracts/runs-graph-light.contract.ts';
+export type { Light, LightPress } from '../../contracts/runs-graph-light.contract.ts';
 
 /**
  * Whether a count is drawn pressed: it is what is lit, or the run picked is the one it holds.
@@ -38,6 +38,7 @@ export const lightAfter: LightAfter = (light, press) => {
  * @param light What is lit.
  * @param node The run or the parts, by its id, its counts and what stands behind it.
  * @param behindPick What stands behind the run picked; empty for a count.
+ * @public tsverify proves it through this export.
  */
 export const litBy: LitBy = (light, node, behindPick) =>
   light.kind === 'count'
@@ -50,8 +51,9 @@ export const litBy: LitBy = (light, node, behindPick) =>
  * @param scene What the graph draws.
  * @param light What a person lit.
  */
-export function litOf({ runs, folds }: Pick<GraphScene, 'runs' | 'folds'>, light: Light | null) {
+export function litOf(scene: Pick<GraphScene, 'runs' | 'folds'>, light: Light | null) {
   if (light === null) return null;
+  const { runs, folds } = scene;
   const pick = light.kind === 'run' ? runs.find((run) => run.id === light.id) : undefined;
   const nodes = [
     ...runs.map(({ id, counts, chain }) => ({ id, counts, behind: chain })),

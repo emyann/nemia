@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { SceneFold, SceneRun } from '@/lib/runsGraph';
 import { ACTION, isCard, LIST, shapeOf, type Place } from '@/lib/runsGraphPlaces';
@@ -8,8 +8,8 @@ import { nowOf, pieceWords, waitOf } from '@/lib/runWords';
 import { waitActionOf } from '@/lib/waitAction';
 import { ENDED, OPENS } from '@/lib/words';
 import { Body, Label, Pressable, Skeleton, Tag } from 'ui/ds';
-import { cutShape, CutTag, Reading } from 'ui/parts';
-import { CutButton, CutFrame, MeaningTag, Run } from '../look';
+import { CutTag, Reading } from 'ui/parts';
+import { CutButton, CutCover, CutFrame, MeaningTag, Run } from '../look';
 import { WaitAction } from './ApproveModal';
 import { dimOf, DrawnAs, Presses, type FoldParts } from './runsGraphDrawn';
 
@@ -155,7 +155,7 @@ function PickAction({ item, scale }: { item: SceneRun; scale: number }) {
       className="pointer-events-auto absolute right-0 origin-top-right"
       style={{ top: `calc(100% + ${ACTION.gap * scale}px)`, transform: `scale(${scale})` }}
     >
-      <span aria-hidden="true" className="absolute inset-0 bg-background" style={{ clipPath: cutShape(12) }} />
+      <span aria-hidden="true" className="absolute inset-0 bg-background" />
       {wait ? (
         <WaitAction run={item} action={wait} />
       ) : (
@@ -183,19 +183,14 @@ export function RunPlace({ data: { place, item, asOf } }: NodeProps<RunPlaceNode
       inert
       over={(scale) => (
         <>
-          <Pressable
-            aria-label={nameOf(item)}
-            aria-pressed={picked}
+          <CutCover
+            cut={CUT[size] * shapeOf(place, drawn).scale}
+            label={nameOf(item)}
+            pressed={picked}
             data-graph-run={item.id}
-            className="pointer-events-auto absolute inset-0 rounded-none outline-none data-focus-visible:outline-none"
-            classNames={{ stateLayer: 'rounded-none [clip-path:var(--run-cut)]' }}
-            style={{ '--run-cut': cutShape(CUT[size] * shapeOf(place, drawn).scale) } as CSSProperties}
             onPress={() => onRun(item.id)}
-            onFocus={({ target }) => setFocused(target.matches(':focus-visible'))}
-            onBlur={() => setFocused(false)}
-          >
-            {null}
-          </Pressable>
+            onReached={setFocused}
+          />
           {item.behind > 0 && <Behind item={item} picked={picked} scale={scale} />}
           {picked && <PickAction item={item} scale={scale} />}
         </>
@@ -214,7 +209,7 @@ export function RunPlace({ data: { place, item, asOf } }: NodeProps<RunPlaceNode
 function PartsList({ parts, count }: { parts: FoldParts; count: number }) {
   if (parts === 'reading')
     return (
-      <Reading label="Reading the parts to come…" className="flex flex-col">
+      <Reading label="Reading the parts…" className="flex flex-col">
         {Array.from({ length: count }, (_, at) => (
           <span key={at} className="flex items-center px-3.5" style={{ height: LIST.row }}>
             <Skeleton className="h-3 w-3/5" />
@@ -232,9 +227,9 @@ function PartsList({ parts, count }: { parts: FoldParts; count: number }) {
     <ol className="m-0 list-none p-0">
       {parts.map(({ title, after }, at) => (
         <li key={title} data-part={at + 1} className="flex items-center gap-2.5 px-3.5" style={{ height: LIST.row }}>
-          <Label size="medium" component="span" className="w-5 shrink-0 font-mono text-on-surface-variant tabular-nums">
+          <Body size="small" component="span" className="w-5 shrink-0 font-mono text-on-surface-variant tabular-nums">
             {at + 1}
-          </Label>
+          </Body>
           <Body size="medium" component="span" className="min-w-0 grow truncate">
             {title}
           </Body>

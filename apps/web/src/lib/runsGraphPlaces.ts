@@ -187,11 +187,11 @@ export function openedPlaces(laid: Places, opened: Readonly<Record<string, numbe
  * The box a place takes on the ground, the room kept for its list included as far as it is open.
  * @param place The place.
  */
-export const roomOf = ({ x, y, width, height, rows, open }: Place) => ({
-  x,
-  y,
-  width,
-  height: height + grownOf({ rows, open }) * LARGEST,
+export const roomOf = (place: Place) => ({
+  x: place.x,
+  y: place.y,
+  width: place.width,
+  height: place.height + grownOf(place) * LARGEST,
 });
 
 /**

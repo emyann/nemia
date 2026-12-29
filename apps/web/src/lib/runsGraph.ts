@@ -152,7 +152,7 @@ export type SceneRun = {
  * A list of parts a run is to start: the step whose closeout holds it, null where the run froze none that makes it, the closeout's field,
  * and how many parts it has.
  */
-export type SceneParts = { readonly maker: string | null; readonly field: string; readonly count: number };
+type SceneParts = { readonly maker: string | null; readonly field: string; readonly count: number };
 
 /** The parts a run has still to start, folded in one: its id on the graph, the run's, how many, and the lists they are in. */
 export type SceneFold = { readonly id: string; readonly of: string; readonly count: number; readonly lists: readonly SceneParts[] };

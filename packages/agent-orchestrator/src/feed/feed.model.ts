@@ -64,6 +64,7 @@ const signed = {
   source: Schema.optional(Schema.String),
   message: Schema.optional(Schema.String),
   call: Schema.optional(Schema.String),
+  lifecycle: Schema.optional(Schema.String),
   blockers: Schema.optional(
     Schema.Array(Schema.Struct({ reason: Schema.optional(Schema.String), message: Schema.String, remedy: Schema.optional(Schema.String) })),
   ),

@@ -146,8 +146,8 @@ export type EarlierTry = {
   /** The cap a person raised the step's `budget:` to for the try after this one (`--budget`): in force from it on (`budgetOf`). */
   budget?: number;
   /**
-   * On `cause: 'merge'`: who sent the loop's work back, what for, and the commit it was at, each where the ask said it. Absent on a try
-   * recorded before a send-back was kept.
+   * On a try whose work was sent back, by a merge of the loop or by a person at the step's gate: who sent it back, what for, and, on a
+   * merge, the commit it was at, each where the ask said it. Absent on a try recorded before a send-back was kept.
    */
   sentBack?: { actor?: Actor; message?: string; head?: string };
 };
@@ -208,6 +208,8 @@ export type Retry = {
   again?: readonly string[];
   /** The files accepted at the step's gate as its work was sent back (`RetryAsk.files`), kept on its record. */
   files?: FilesSentBack;
+  /** Who sent the work back from the step's gate, and why, kept on the try this one replaces (`EarlierTry.sentBack`). */
+  sentBack?: EarlierTry['sentBack'];
   by: 'retries' | 'signoff' | 'ask' | 'pause' | 'condition';
   stopFirst?: true;
   runsOn?: true;
@@ -294,6 +296,13 @@ const askedWord = (r: Retry) =>
     ? `${r.mode === 'recheck' ? 'rechecked' : 'continued'} after nemia pause --now`
     : `nemia retry ${modeWord(r)}${r.budget !== undefined ? ` --budget ${r.budget}` : ''}${r.message !== undefined ? ', with your answer' : ''}`;
 
+/** What the try `retry` replaces keeps of the ask that replaced it: the model and the budget it named, and who sent the work back. */
+const askedOf = ({ model, budget, sentBack }: Retry) => ({
+  ...(model ? { model } : {}),
+  ...(budget !== undefined ? { budget } : {}),
+  ...(sentBack === undefined ? {} : { sentBack }),
+});
+
 /** Why the try `retry` replaces is moved behind: a person's or a pause's by its mode, a recheck so but a condition's. */
 const causeOf = ({ by, mode }: Retry) => (by !== 'condition' && (by === 'ask' || by === 'pause' || mode === 'recheck') ? mode : by);
 
@@ -322,8 +331,7 @@ export function nextTry(record: StepRecord, retry: Retry, taskId?: string, reche
     ...(retry.by === 'pause' ? { paused: true as const } : {}),
     ...(retry.by === 'retries' && retry.mode === 'recheck' ? { retried: true as const } : {}),
     ...(recheckedAt === undefined ? {} : { recheckedAt }),
-    ...(retry.model ? { model: retry.model } : {}),
-    ...(retry.budget !== undefined ? { budget: retry.budget } : {}),
+    ...askedOf(retry),
   };
   const filed: StepRecord = {
     ...rest,

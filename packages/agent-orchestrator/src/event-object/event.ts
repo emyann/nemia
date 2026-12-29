@@ -18,6 +18,7 @@ import {
   EventBlocker,
   INVOLVED_KINDS,
   isConditionReason,
+  LIFECYCLE_VERSIONS,
   WAIT_ON,
 } from 'objects';
 import type { EventNamespace, EventReason } from '../../contracts/event.contract.ts';
@@ -104,7 +105,7 @@ const askedOf = ({ blockers, questions, toDo }: FeedLine) => ({
 
 /**
  * The line `line`, the row `id` of the feed, as an Event: who acted (`actor`) carried where the line says, a person's act's. Its name and
- * its `resourceVersion` are the cursor of its row (`feedCursorText`).
+ * its `resourceVersion` are the cursor of its row (`feedCursorText`). A lifecycle event says the version of its promise (`lifecycle`).
  * @param line The feed's line.
  * @param id The id of the feed's row the line is.
  */
@@ -126,6 +127,7 @@ export const eventOf = (line: FeedLine, id: number) => {
     },
     involved: { kind, name: nameOf(line) },
     reason,
+    ...(oneOf(LIFECYCLE_VERSIONS, line.lifecycle) ? { lifecycle: line.lifecycle } : {}),
     type: oneOf(EVENT_TYPES, line.type) ? line.type : typeOf(reason),
     message: line.message ?? messageOf({ word: line.word, ...(line.note !== undefined ? { note: line.note } : {}) }),
     source: oneOf(EVENT_SOURCES, line.source) ? line.source : sourceOf(reason),

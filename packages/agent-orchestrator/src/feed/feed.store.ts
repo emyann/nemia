@@ -164,6 +164,7 @@ const LINE_KEYS = {
   message: Schema.optionalKey(Schema.String),
   call: Schema.optionalKey(Schema.String),
   try: Schema.optionalKey(Schema.Finite),
+  lifecycle: Schema.optionalKey(Schema.String),
   blockers: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({ reason: Schema.optionalKey(Schema.String), message: Schema.String, remedy: Schema.optionalKey(Schema.String) }),
@@ -289,14 +290,9 @@ export const feedLinesPut = (tx: KeyTxn, lines: readonly FeedLine[]) =>
     return { lines: [...lines], ids: rows.map((row) => row.id), before } satisfies FeedAppended;
   });
 
-/**
- * What a line's log record is annotated with (`lineLogged`): its labels, its run and step, its daemon, its store, its factory or its
- * proposal, its reason, type, try and word.
- * @param line The line logged.
- */
-export const lineFields = (line: FeedLine) => ({
-  ...line.labels,
-  ...(isRunLine(line)
+/** What a line is about, under the key that names it: its run and step, its store, its factory, its proposal or its daemon. */
+const aboutOf = (line: FeedLine) =>
+  isRunLine(line)
     ? { run: line.run, ...(line.step !== undefined ? { step: line.step } : {}) }
     : isStoreLine(line)
       ? { store: line.store }
@@ -304,10 +300,20 @@ export const lineFields = (line: FeedLine) => ({
         ? { factory: line.factory }
         : isProposalLine(line)
           ? { proposal: line.proposal }
-          : { daemon: line.daemon }),
+          : { daemon: line.daemon };
+
+/**
+ * What a line's log record is annotated with (`lineLogged`): its labels, its run and step, its daemon, its store, its factory or its
+ * proposal, its reason, type and try, the version of its promise on a lifecycle event, and its word.
+ * @param line The line logged.
+ */
+export const lineFields = (line: FeedLine) => ({
+  ...line.labels,
+  ...aboutOf(line),
   ...(line.reason !== undefined ? { reason: line.reason } : {}),
   ...(line.type !== undefined ? { type: line.type } : {}),
   ...(line.try !== undefined ? { try: line.try } : {}),
+  ...(line.lifecycle !== undefined ? { lifecycle: line.lifecycle } : {}),
   word: line.word,
 });
 

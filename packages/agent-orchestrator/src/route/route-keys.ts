@@ -6,7 +6,7 @@
  */
 import { NODE_BRIEFS, refuse, type NodeBrief, type RouteEval, type NodeKey, type StepSpec } from '../step/step.ts';
 import type { FrontmatterValue } from '../frontmatter/frontmatter.ts';
-import { parseLabelEdits } from '../label-spelling/label-spelling.ts';
+import { parseLabelEdits, standingLabelRefusal } from '../label-spelling/label-spelling.ts';
 
 /** A route's name, a condition's `routes:` key: a lowercase word. */
 const ROUTE_WORD = /^[a-z][a-z0-9-]*$/;
@@ -79,7 +79,7 @@ function relabelOf(step: string, written: string | undefined, card: boolean, for
     .split(',')
     .map((k) => k.trim())
     .filter(Boolean);
-  const parsed = parseLabelEdits(edits);
+  const parsed = parseLabelEdits(edits, standingLabelRefusal);
   if ('refused' in parsed)
     refuse({
       reason: 'FieldValueInvalid',

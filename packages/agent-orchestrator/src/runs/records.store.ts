@@ -77,6 +77,7 @@ import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, ru
 import { runRowColumns } from '../run-status/index.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
 import { DUTIES_OF, dutiesFrom, dutiesMadeIn } from './duties.store.ts';
+import { eventsMadeIn } from './events.store.ts';
 import { runListsOf } from './run-lists.store.ts';
 import { RUNS, runPagesOf } from './run-pages.store.ts';
 import { pointing } from '../frozen/index.ts';
@@ -503,9 +504,9 @@ function runReads(home: string, held: Held) {
 }
 
 /**
- * A new run's row, the duties it froze and its card's claim written in one transaction, each taken already said as its refusal: a card's
- * claim that a run holds refuses (`cardStartedTwice`), and one a card node released is taken over (`claimOnStart`); a node that started a
- * run already refuses another (`childStartedTwice`), the claim it holds a row of `run_children`.
+ * A new run's row, the duties it froze, what is told of its events and its card's claim written in one transaction, each taken already said
+ * as its refusal: a card's claim that a run holds refuses (`cardStartedTwice`), and one a card node released is taken over
+ * (`claimOnStart`); a node that started a run already refuses another (`childStartedTwice`), the claim it holds a row of `run_children`.
  */
 function createdRun(open: Opened) {
   const method: Shape['runs']['create'] = (run) =>
@@ -533,6 +534,7 @@ function createdRun(open: Opened) {
             const made = pointing({ doc: recordValue(run) }, run);
             yield* runPut(tx, run.id, 'record', { ...runRowColumns(run, made.doc) }, made.points);
             yield* dutiesMadeIn(tx, run.id, run.duties ?? []);
+            yield* eventsMadeIn(tx, run.id);
             if (card !== undefined) yield* claimPut(tx, card, { run: run.id, released: false }, there !== undefined);
             if (place !== undefined) {
               yield* tx.rows.run('INSERT INTO run_children (parent, node, part, child) VALUES (?, ?, ?, ?)', [
@@ -816,7 +818,7 @@ function askMethods(open: Opened, held: Held) {
  * @param held The keyspace a read reads, or undefined where there is none.
  */
 export function runRecords(home: string, open: Opened, held: Held) {
-  const { holds, released, assignees, said, labels, refresh, forgetting, duties, ...markers } = markerMethods(home, open, held);
+  const { holds, released, assignees, said, labels, refresh, forgetting, duties, events, ...markers } = markerMethods(home, open, held);
   return {
     runs: { ...runReads(home, held), ...runWrites(home, open, held), ...markers },
     asks: askMethods(open, held),
@@ -828,6 +830,7 @@ export function runRecords(home: string, open: Opened, held: Held) {
     refresh,
     forgetting,
     duties,
+    events,
   } satisfies Shape;
 }
 

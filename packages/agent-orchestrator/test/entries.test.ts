@@ -822,6 +822,7 @@ const PINNED: Record<string, string[]> = {
     'eventKept',
     'eventList',
     'eventObject',
+    'eventOf',
     'subscriptionList',
     'subscriptionObject',
     'templateList',

@@ -5,7 +5,8 @@
   "paths": [
     "packages/agent-orchestrator/src/feed",
     "packages/agent-orchestrator/src/subscription",
-    "packages/agent-orchestrator/src/former-reason"
+    "packages/agent-orchestrator/src/former-reason",
+    "packages/agent-orchestrator/src/run-events"
   ],
   "terms": [
     {
@@ -61,6 +62,11 @@
       "term": "Feed door",
       "meaning": "the one way the feed is read and appended to: `FeedDoor`, one group `lines` (`end`, `read`, `append`), append-only; the `feed` table of the keyspace at the store's root a program is given, or a test's memory stand-in over a keyspace in memory. It refuses a cursor that is no row id and a line the model's `FeedLine` refuses, writing nothing of that append. The fold a pass reads it by is its caller's (`emitFeed`), never the layer's.",
       "type": "FeedDoorShape"
+    },
+    {
+      "term": "Lifecycle event",
+      "meaning": "a line a program follows, one of ten reasons under a versioned promise (`lifecycle`, `LIFECYCLE_EVENTS`): what happened to a run or to one of its steps, written once for each time it happens and heard only by a selector that names `lifecycle` or its reason.",
+      "type": "Reason"
     },
     {
       "term": "Line",
@@ -129,6 +135,11 @@
       "term": "Nemia not kept",
       "meaning": "a Warning line about the store, `NemiaUnkept`: written by the daemon's keeper once, where its beats begin to fail, its note the words of the refusal. Written again only after a beat has kept her and a later one fails.",
       "type": "Reason"
+    },
+    {
+      "term": "Occurrence",
+      "meaning": "one time a lifecycle event happens, under a key of its own (a step's names the step and its try): what the run's row of `run_events` remembers as told, so it is told once.",
+      "type": "Occurrence"
     },
     {
       "term": "Reason",

@@ -78,6 +78,9 @@ const ON_MAP = {
   rest: 'var(--md-sys-color-outline)',
 };
 
+/** How far a pointer may slip between its press and its release and still press, in pixels: past it, it drags. */
+const SLIP = 4;
+
 /** What React Flow is told once: it drags, picks and types at nothing, a press being the graph's own, and a plain wheel is the page's. */
 const STILL = {
   minZoom: ZOOM.least,
@@ -93,6 +96,7 @@ const STILL = {
   preventScrolling: false,
   deleteKeyCode: null,
   selectionKeyCode: null,
+  paneClickDistance: SLIP,
   multiSelectionKeyCode: null,
   panActivationKeyCode: null,
   zoomActivationKeyCode: null,
@@ -283,7 +287,7 @@ function useUnfold({ scene, unfolded, onUnfold }: Drawing, laid: Places, room: R
     if (come.length === 0 || placedRef.current === 'whole') return;
     const opened = openedPlaces(laid, Object.fromEntries(next.map((id) => [id, 1])));
     const place = opened.places.find((one) => one.id === come[0]);
-    if (!place || inRoom(roomOf(place), flow.getViewport(), room)) return;
+    if (!place || inRoom(roomOf(place), flow.getViewport(), { ...room, height: room.height - room.foot })) return;
     const view = broughtView(roomOf(place), flow.getViewport(), room);
     void flow.setViewport(view, { duration: still ? 0 : UNFOLD_TAKES, interpolate: 'linear' });
   };
@@ -300,8 +304,7 @@ const onAction = () => document.activeElement?.closest('[data-graph-action]') !=
 
 /**
  * Tells every press under way that it is one no more, as the browser does once it takes a finger to scroll: the view moved under it, and
- * React Aria would press what the drag began on 80 milliseconds after it, since the click it waits for is held back. A view that moves as
- * the press itself starts, to a run its focus reached out of sight, calls nothing off.
+ * React Aria would press what the drag began on 80 milliseconds after it, since the click it waits for is held back.
  */
 const callOffPress = () => document.dispatchEvent(new PointerEvent('pointercancel'));
 
@@ -316,8 +319,10 @@ function InRoom({ room, box, under, ...drawing }: Drawing & { room: Room; box: R
   const placedRef = useRef<Placed>('whole');
   const closed = useLaid(scene);
   const laid = openedPlaces(closed, useOpened(unfolded));
+  const settled = openedPlaces(closed, Object.fromEntries([...unfolded].map((id) => [id, 1])));
+  const downRef = useRef({ x: 0, y: 0 });
   const { whole, card, scale, atWhole, allShown } = useView(laid, room, box, placedRef);
-  const { light, lit, picked, press } = useGraphLight(scene, laid, room, placedRef);
+  const { light, lit, picked, press } = useGraphLight(scene, settled, room, placedRef);
   const { all, onFold, onAll } = useUnfold(drawing, closed, room, placedRef);
   const { nodes, edges } = flowOf(scene, laid, asOf, picked);
   const byHand = (moved: boolean) => {
@@ -352,7 +357,11 @@ function InRoom({ room, box, under, ...drawing }: Drawing & { room: Room; box: R
             onMove={(event) => {
               if (!event) return;
               byHand(true);
-              if (event.type !== 'mousedown') callOffPress();
+              const { x, y } = downRef.current;
+              if (!('clientX' in event) || Math.hypot(event.clientX - x, event.clientY - y) > SLIP) callOffPress();
+            }}
+            onPointerDownCapture={({ clientX, clientY }) => {
+              downRef.current = { x: clientX, y: clientY };
             }}
             onKeyDown={letGo}
             onPaneClick={() => press({ kind: 'out' })}

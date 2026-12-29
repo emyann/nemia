@@ -200,6 +200,18 @@ describe('the runs graph', WAITED, () => {
     await page.context().close();
   });
 
+  test('a press that slips by a pixel or two still picks the run', async () => {
+    const page = await openStory(browser, served.at, 'dark', STORY);
+    const { x, y } = await onRun(page);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 1, y);
+    await page.mouse.move(x + 2, y + 1);
+    await page.mouse.up();
+    await page.locator('[data-graph-run$="csan"][aria-pressed="true"]').waitFor({ state: 'attached' });
+    await page.context().close();
+  });
+
   test('under reduced motion a step of the zoom and Fit are there at once', async () => {
     const page = await openStory(browser, served.at, 'dark', STORY, { still: true });
     const was = await stands(page);

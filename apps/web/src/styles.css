@@ -277,6 +277,12 @@
   initial-value: transparent;
 }
 
+/* The tag of a run that waits on a person takes the meaning's colour on the graph, which dims, for the kit's accent, which does not. */
+[data-graph-dim] [data-slot='tag'][class*='-primary'] {
+  background-color: var(--meaning-yours);
+  color: var(--meaning-on-yours);
+}
+
 /* How far a part of the runs graph is dim, a share a transition can carry. */
 @property --graph-dim {
   syntax: '<percentage>';

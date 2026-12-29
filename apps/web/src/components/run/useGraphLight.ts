@@ -15,7 +15,7 @@ export type Placed = 'whole' | 'light' | 'hand';
  * What a person lit on the graph, the ids it lights, and what a press does: it changes the light by `lightAfter` and brings the view to
  * what it lit. Letting go moves nothing. A light goes out once its run or the last of its count has left the graph.
  * @param scene What the graph draws.
- * @param laid Where it stands.
+ * @param laid Where it stands once every list that travels is at its end.
  * @param room The room it is drawn in.
  * @param placedRef What the view stands by, which a press writes.
  */

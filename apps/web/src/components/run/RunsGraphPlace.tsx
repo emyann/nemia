@@ -226,7 +226,7 @@ function PartsList({ parts, count }: { parts: FoldParts; count: number }) {
   return (
     <ol className="m-0 list-none p-0">
       {parts.map(({ title, after }, at) => (
-        <li key={title} data-part={at + 1} className="flex items-center gap-2.5 px-3.5" style={{ height: LIST.row }}>
+        <li key={at} data-part={at + 1} className="flex items-center gap-2.5 px-3.5" style={{ height: LIST.row }}>
           <Body size="small" component="span" className="w-5 shrink-0 font-mono text-on-surface-variant tabular-nums">
             {at + 1}
           </Body>

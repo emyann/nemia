@@ -3,6 +3,9 @@
  * holds what the scene hands it.
  */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ratio, rgbOf } from 'test-kit/contrast';
 import { describe, test } from 'vitest';
 import { NEEDED, PARTED } from '../.storybook/fixtures/runsGraph.ts';
 import { runViewOf } from '../src/lib/api/judged.ts';
@@ -38,5 +41,21 @@ describe('what is lit of the graph', () => {
     assert.equal(litBy({ kind: 'run', id: 'guides-long-gone-0000' }), null);
     assert.equal(litBy({ kind: 'count', count: 'failure' }), null);
     assert.equal(litOf(scene, null), null);
+  });
+});
+
+test('what is dim reads on the ground at 4.5:1 at least in both schemes, by the share the stylesheet writes', () => {
+  const read = (file: string) => fs.readFileSync(path.resolve(import.meta.dirname, file), 'utf8');
+  const share = /--graph-dim-ink: color-mix\(in srgb, var\(--md-sys-color-on-surface-variant\) (\d+)%/.exec(read('../src/styles.css'));
+  assert.ok(share, 'the stylesheet writes the share of the ink');
+  const part = Number(share[1]) / 100;
+  const theme = read('../../../packages/ui/theme/theme.css');
+  const role = (name: string) =>
+    [...theme.matchAll(new RegExp(`--md-sys-color-${name}:\\s*(hsl\\([^)]*\\))`, 'g'))].map((m) => rgbOf(m[1]));
+  const [inks, grounds] = [role('on-surface-variant'), role('background')];
+  assert.equal(inks.length, 2, 'one a scheme');
+  inks.forEach((ink, i) => {
+    const mixed = (at: 0 | 1 | 2) => ink[at] * part + grounds[i][at] * (1 - part);
+    assert.ok(ratio([mixed(0), mixed(1), mixed(2)], grounds[i]) >= 4.5);
   });
 });

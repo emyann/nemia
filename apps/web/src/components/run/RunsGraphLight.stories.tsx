@@ -86,6 +86,15 @@ export const CountLit: Story = {
     await expect(count(/At work/)).toHaveAttribute('aria-pressed', 'true');
     await expect(litIn(graph)).toEqual(['f821', 'hui5', 'vce8']);
     await expect(['f821', 'hui5', 'vce8'].every((id) => wholeIn(graph, runIn(graph, id)))).toBe(true);
+    const chroma = [...graph.querySelectorAll('[data-graph-dim="true"] [data-slot="tag"]')].map((tag) => {
+      const paint = document.createElement('canvas').getContext('2d')!;
+      paint.fillStyle = getComputedStyle(tag).backgroundColor;
+      paint.fillRect(0, 0, 1, 1);
+      const [red, green, blue] = paint.getImageData(0, 0, 1, 1).data;
+      return Math.max(red, green, blue) - Math.min(red, green, blue);
+    });
+    await expect(chroma.length).toBeGreaterThan(0);
+    await expect(Math.max(...chroma), 'no tag that is dim keeps a colour').toBeLessThan(24);
     const [view, height] = [viewIn(graph), framesOf(graph)['f821'].height];
     for (let presses = 1; presses < 5; presses += 1) await userEvent.click(count(/At work/));
     await resting(graph);
@@ -113,13 +122,17 @@ export const GateOpen: Story = {
     await userEvent.click(runIn(graph, 'csan'));
     await resting(graph);
     const view = viewIn(graph);
-    const open = async () => {
-      await userEvent.click(within(actionIn(graph)).getByRole('button', { name: 'Approve write' }));
+    const open = async (byKey = false) => {
+      const action = within(actionIn(graph)).getByRole('button', { name: 'Approve write' });
+      if (byKey) {
+        action.focus();
+        await userEvent.keyboard('{Enter}');
+      } else await userEvent.click(action);
       const dialog = await waitFor(() => within(document.body).getByRole('dialog', { name: 'Approve write' }));
       await waitFor(() => expect(dialog.querySelector('[data-gate-place="sheet"]')).not.toBeNull());
       return dialog;
     };
-    await open();
+    await open(true);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull());
     await expect(pickedIn(graph), 'the run is still picked').toBe('csan');
@@ -158,6 +171,18 @@ export const PartsOpened: Story = {
     await travels();
     await expect(framesOf(graph)['come'].height).toBeCloseTo(closed, 0);
     await expect(graph.querySelectorAll('[data-part]')).toHaveLength(0);
+    const working = within(canvasElement).getByRole('button', { name: /At work/ });
+    await userEvent.click(all);
+    await userEvent.click(working);
+    await resting(graph);
+    const view = viewIn(graph);
+    await userEvent.click(working);
+    await userEvent.click(working);
+    await resting(graph);
+    await expect(viewIn(graph), 'a count pressed as a list opens frames where its runs end').toBe(view);
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Fit' }));
+    await userEvent.click(all);
+    await travels();
     await userEvent.click(all);
     await travels();
   },

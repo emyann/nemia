@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Result, Schema } from 'effect';
 import {
+  PLUGIN_LEFT_SAID,
   PLUGINS_ADD_WORDS,
   PLUGINS_UPDATE_WORDS,
   serverTarget,
@@ -141,7 +142,9 @@ function entryIn(tree: string, plugin: string) {
 
 /** The sentence that names what a plugin leaves out, for a refusal. */
 const leftWords = (contents: PluginContents) =>
-  contents.left.length === 0 ? '' : ` Left out: ${contents.left.map((l) => `${l.kind} ${l.name} (${l.message ?? l.reason})`).join(', ')}.`;
+  contents.left.length === 0
+    ? ''
+    : ` Left out: ${contents.left.map((l) => `${l.kind} ${l.name} (${l.message ?? PLUGIN_LEFT_SAID[l.reason]})`).join('; ')}.`;
 
 /**
  * The plugin `plugin` of the catalog `record` fetched and read, in a work folder that `use` is given: the catalog's repository again at the

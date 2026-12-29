@@ -2,7 +2,15 @@
  * `nemia plugins add` and `nemia plugins update`, asked of the api's Catalog group: a plugin of a marketplace catalog installed into the
  * person's library, and an installed plugin updated part by part on the person's word; and the lines each prints of what the api answers.
  */
-import { PLUGINS_UPDATE_WORDS, PLUGINS_ADD_WORDS, type Args, type PluginInstalled, type PluginLeft, type PluginUpdated } from 'objects';
+import {
+  PLUGIN_LEFT_SAID,
+  PLUGINS_UPDATE_WORDS,
+  PLUGINS_ADD_WORDS,
+  type Args,
+  type PluginInstalled,
+  type PluginLeft,
+  type PluginUpdated,
+} from 'objects';
 import { asked } from '../../objects.ts';
 import { said, switchArg, textArg } from '../requests.ts';
 
@@ -12,16 +20,8 @@ const short = (commit: string) => commit.slice(0, 7);
 /** The plugin and the catalog of an id typed as `<plugin>@<catalog>`; the words check one is well formed before a runner runs. */
 const split = (id: string) => ({ plugin: id.slice(0, id.indexOf('@')), catalog: id.slice(id.indexOf('@') + 1) });
 
-/** Why a part is left out, where the api gives no words of its own. */
-const LEFT_SAID = {
-  'not-installed': 'the library holds no such part',
-  local: 'it starts a program that is no npm package',
-  variables: 'it needs a ${…} value only Claude Code fills in: record the server in the factory with the value written out',
-  refused: 'the library refuses it',
-} as const satisfies Record<PluginLeft['reason'], string>;
-
 /** The line that names a part left out, with its reason and what to do. */
-const leftLine = (left: PluginLeft) => `  left out  ${left.kind} ${left.name}  ${left.message ?? LEFT_SAID[left.reason]}`;
+const leftLine = (left: PluginLeft) => `  left out  ${left.kind} ${left.name}  ${left.message ?? PLUGIN_LEFT_SAID[left.reason]}`;
 
 /** The lines of a server installed: what it runs, and that its environment is kept as the plugin wrote it. */
 const serverLines = ({ name, runs, env }: PluginInstalled['servers'][number]) => [

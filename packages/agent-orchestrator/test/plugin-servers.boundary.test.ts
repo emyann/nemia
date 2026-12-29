@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
+import { PLUGIN_LEFT_SAID } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { CATALOGS_ADD, CATALOGS_UPDATE, gitPlaceLayer, PLUGINS_INSTALL, PLUGINS_UPDATE, runWith as runEngine } from '../src/runner.ts';
 import { main } from '../src/cli/main.ts';
@@ -74,9 +75,10 @@ describe("a plugin's local servers, installed from a catalog and updated", () =>
     fs.mkdirSync(path.join(market, '.claude-plugin'), { recursive: true });
     fs.writeFileSync(path.join(market, '.claude-plugin', 'marketplace.json'), JSON.stringify({ name: 'servmarket', plugins: list }));
     for (const [name, mcpServers] of Object.entries(plugins)) {
-      fs.mkdirSync(path.join(market, name, 'skills', `${name}-skill`), { recursive: true });
+      const skills = path.join(market, name, 'skills', `${name}-skill`);
+      fs.mkdirSync(name === 'keyed' ? path.join(market, name) : skills, { recursive: true });
       const skill = `---\nname: ${name}-skill\ndescription: Helps.\n---\nHelp.\n`;
-      fs.writeFileSync(path.join(market, name, 'skills', `${name}-skill`, 'SKILL.md'), skill);
+      if (name !== 'keyed') fs.writeFileSync(path.join(skills, 'SKILL.md'), skill);
       fs.writeFileSync(path.join(market, name, '.mcp.json'), JSON.stringify({ mcpServers }));
     }
     git(market, 'add', '-A');
@@ -106,6 +108,7 @@ describe("a plugin's local servers, installed from a catalog and updated", () =>
         inEnv: { ...npx('acme-files'), env: { ROOT: '${CLAUDE_PLUGIN_ROOT}' } },
         inCommand: { command: '${CLAUDE_PLUGIN_ROOT}/run' },
       },
+      keyed: { keyed: { ...npx('acme-files'), env: { API_KEY: '${API_KEY}' } } },
       others: {
         script: { command: 'node', args: ['s.js'] },
         placed: { ...npx('acme-files'), cwd: '/srv' },
@@ -160,6 +163,13 @@ describe("a plugin's local servers, installed from a catalog and updated", () =>
         ['inCommand', 'variables'],
       ],
     );
+  });
+
+  s.test('REFUSED: a plugin whose one part needs such a value, the refusal naming it and what to do', async () => {
+    await assert.rejects(install('keyed'), (e: Error) => {
+      const said = e.message;
+      return '_tag' in e && e._tag === 'Invalid' && said.includes('mcp-server keyed') && said.includes(PLUGIN_LEFT_SAID.variables);
+    });
   });
 
   s.test('a program that is no npm package, one in a folder of its own and one with a url are left out, each with words', async () => {

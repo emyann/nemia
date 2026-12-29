@@ -716,6 +716,167 @@ test('REFUSED as it is filed: a workflow the Workflow door refuses is Invalid at
   assert.equal(planIn(tree), was);
 });
 
+/** A view of the agent `surveyor` that draws `field` of its closeout. */
+const VIEW = (field: string) => ({
+  file: 'surveyor.view.json',
+  text: JSON.stringify({
+    root: 'all',
+    elements: {
+      all: { type: 'Stack', props: {}, children: ['words'] },
+      words: { type: 'Prose', props: { text: { $state: `/output/${field}` } }, children: [] },
+    },
+  }),
+});
+
+/** The schema of the report `surveyor` hands on. */
+const SCHEMA = {
+  type: 'object',
+  properties: { report: { type: 'string', description: 'The report.' } },
+  required: ['report'],
+  additionalProperties: false,
+};
+
+/** A new agent `surveyor` that hands on a report, its closeout drawn by a view of `field`, its schema's text `schema`. */
+const surveyor = (field = 'report', schema = JSON.stringify(SCHEMA)) =>
+  ({
+    kind: 'Agent',
+    metadata: { name: 'surveyor' },
+    spec: {
+      role: 'Surveyor',
+      instructions: 'Survey the place.\n',
+      keys: { allowedTools: 'Read', output: 'surveyor.schema.json', view: 'surveyor.view.json' },
+      output: { file: 'surveyor.schema.json', text: schema },
+      view: VIEW(field),
+    },
+  }) satisfies ProposedObject;
+
+/** A new workflow `survey` of one step, given `keys` over a step that names `surveyor`. */
+const survey = (keys: Record<string, unknown> = {}) =>
+  ({
+    kind: 'Workflow',
+    metadata: { name: 'survey' },
+    spec: {
+      description: 'Survey.',
+      nodes: [{ name: 'look', keys: { kind: 'step', place: 'folder', agent: 'surveyor', ...keys }, body: 'Look.\n' }],
+    },
+  }) satisfies ProposedObject;
+
+/** The proposal of `objects` in the factory `name`, by the person; judged alone where `dryRun`. */
+const proposing = (name: string, objects: readonly ProposedObject[], dryRun = false) =>
+  proposeProgram(OWNER, name, { title: 'A step', objects }, PLACE, dryRun);
+
+/** The proposals `name` holds. */
+const filedIn = (name: string) => run(Effect.flatMap(ProposalDoor, (d) => d.proposals.list(name)));
+
+describe('an Agent is judged as it is proposed, and a Workflow against the agents proposed before it', () => {
+  test('proposed together, the agent then the workflow that names it, they are filed and applied', async () => {
+    const tree = factory('built');
+    const attach = {
+      kind: 'Factory',
+      metadata: { name: 'built', resourceVersion: (await run(currentOf(PLACE, 'built', 'Factory', 'built'))).version ?? undefined },
+      verb: 'update',
+      spec: { workflows: ['dev', 'survey'] },
+    } satisfies ProposedObject;
+    const proposed = await run(proposing('built', [surveyor(), survey(), attach]));
+    assert.equal(fs.existsSync(path.join(tree, 'workflows', 'agents', 'surveyor.md')), false, 'filing writes nothing in the tree');
+    const applied = await run(approveProgram(OWNER, 'built', proposed.metadata.name, PLACE));
+    assert.equal(applied.status.phase, 'applied', applied.status.message);
+    assert.ok(fs.existsSync(path.join(tree, 'workflows', 'survey', 'look.md')));
+  });
+
+  test("REFUSED: an agent its write would refuse, by a dry run too, the cause on the agent's key and nothing filed", async () => {
+    factory('unfit');
+    for (const [object, field] of [
+      [surveyor('nothing'), 'view'],
+      [surveyor('report', '{ no schema'), 'output'],
+    ] as const)
+      for (const dryRun of [true, false]) {
+        const refused = await refusalOf(proposing('unfit', [object, survey()], dryRun));
+        assert.deepEqual(
+          [refused._tag, refused.details?.kind, refused.details?.name, refused.details?.causes?.[0]?.field],
+          ['Invalid', 'Agent', 'surveyor', field],
+        );
+      }
+    assert.deepEqual(await filedIn('unfit'), []);
+  });
+
+  test('REFUSED: a workflow its agent as proposed does not allow, or that comes before it, or that names an agent removed before it', async () => {
+    const tree = factory('unallowed');
+    const now = await run(currentOf(PLACE, 'unallowed', 'Agent', 'implementer'));
+    const gone = {
+      kind: 'Agent',
+      metadata: { name: 'implementer', resourceVersion: now.version ?? undefined },
+      verb: 'delete',
+    } satisfies ProposedObject;
+    for (const [objects, field, why] of [
+      [[surveyor(), survey({ allowedTools: ['Read', 'Write'] })], 'steps[look].allowedTools', 'a step wider than its agent'],
+      [[survey(), surveyor()], 'steps[look].agent', 'the apply writes the workflow first, where the agent is not there'],
+      [[gone, survey({ agent: 'implementer' })], 'steps[look].agent', 'the agent is removed first'],
+    ] as const) {
+      const refused = await refusalOf(proposing('unallowed', objects));
+      assert.deepEqual(
+        [refused._tag, refused.details?.kind, refused.details?.name, refused.details?.causes?.[0]?.field],
+        ['Invalid', 'Workflow', 'survey', field],
+        why,
+      );
+    }
+    assert.deepEqual(await filedIn('unallowed'), []);
+    assert.ok(fs.existsSync(path.join(tree, 'workflows', 'agents', 'implementer.md')));
+  });
+
+  test('REFUSED: an agent removed while a step names it, by a dry run too; removed after the workflow that lets it go, it is filed and applied', async () => {
+    const tree = factory('letgo');
+    const plan = path.join(tree, 'workflows', 'dev', 'plan.md');
+    fs.writeFileSync(plan, STEP.replace('kind: step\n', 'kind: step\nagent: implementer\n'));
+    const read = await run(currentOf(PLACE, 'letgo', 'Agent', 'implementer'));
+    const gone = {
+      kind: 'Agent',
+      metadata: { name: 'implementer', resourceVersion: read.version ?? undefined },
+      verb: 'delete',
+    } satisfies ProposedObject;
+    const dev = await devChanged('letgo', 'Plan.\n');
+    const freed = { ...dev, spec: { ...dev.spec, nodes: [{ name: 'plan', file: STEP }] } } satisfies ProposedObject;
+    const removed = { kind: 'Workflow', metadata: dev.metadata, verb: 'delete' } satisfies ProposedObject;
+    for (const objects of [[gone], [gone, freed], [dev, gone]])
+      for (const dryRun of [true, false]) {
+        const refused = await refusalOf(proposing('letgo', objects, dryRun));
+        assert.deepEqual(
+          [refused._tag, refused.details?.kind, refused.details?.name, refused.details?.users],
+          ['Conflict', 'Agent', 'implementer', ['dev/plan']],
+        );
+      }
+    assert.deepEqual(await filedIn('letgo'), []);
+    await run(proposing('letgo', [removed, gone], true));
+    const proposed = await run(proposing('letgo', [freed, gone]));
+    const applied = await run(approveProgram(OWNER, 'letgo', proposed.metadata.name, PLACE));
+    assert.equal(applied.status.phase, 'applied', applied.status.message);
+    assert.equal(fs.existsSync(path.join(tree, 'workflows', 'agents', 'implementer.md')), false);
+  });
+
+  test("while the factory holds an upgrade's resolutions a workflow beside an agent is left to the apply, and the agent is judged", async () => {
+    factory('resolves');
+    fs.writeFileSync(path.join(ROOT, 'factories', 'resolves', 'resolutions.json'), JSON.stringify({ to: '0.2.0', choices: {} }));
+    const upgraded = survey({ agent: 'brought-by-the-upgrade' });
+    assert.equal((await run(proposing('resolves', [surveyor(), upgraded]))).status.phase, 'waiting');
+    assert.equal((await refusalOf(proposing('resolves', [surveyor('nothing'), upgraded]))).details?.causes?.[0]?.field, 'view');
+  });
+
+  test('an undo files, though what it puts back would be refused as a change', async () => {
+    const tree = factory('undone');
+    const agents = path.join(tree, 'workflows', 'agents');
+    const held = '---\nrole: Surveyor\noutput: surveyor.schema.json\nview: surveyor.view.json\n---\nSurvey.\n';
+    fs.writeFileSync(path.join(agents, 'surveyor.md'), held);
+    fs.writeFileSync(path.join(agents, 'surveyor.schema.json'), JSON.stringify(SCHEMA));
+    fs.writeFileSync(path.join(agents, 'surveyor.view.json'), VIEW('nothing').text);
+    const now = await run(currentOf(PLACE, 'undone', 'Agent', 'surveyor'));
+    const mended = { ...surveyor(), metadata: { name: 'surveyor', resourceVersion: now.version ?? undefined } };
+    const proposed = await run(proposing('undone', [mended, survey()]));
+    const applied = await run(approveProgram(OWNER, 'undone', proposed.metadata.name, PLACE));
+    assert.equal(applied.status.phase, 'applied', applied.status.message);
+    assert.equal((await run(undoProgram(OWNER, 'undone', proposed.metadata.name, PLACE))).status.phase, 'waiting');
+  });
+});
+
 test('a run-end proposal stays approved while its run goes or sits failed, applies on the pass after it succeeds, and is dropped once its run is called off', async () => {
   const tree = factory('runend');
   await plantRun('r1', 'runend');

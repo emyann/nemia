@@ -24,7 +24,7 @@ const boxed =
 const sentTo = (run: WaitingRun, act: 'approve' | 'retry') =>
   ({
     ...run,
-    clock: { wallMs: 7_740_000, sessionsMs: 5_880_000, checksMs: 0, personMs: 1_860_000, slotMs: 0, runsMs: 0, restMs: 0 },
+    clock: { wallMs: 7_740_000, sessionsMs: 5_880_000, checksMs: 0, personMs: 1_860_000, slotMs: 0, runsMs: 0, cardsMs: 0, restMs: 0 },
     steps: run.steps.map((step) =>
       run.waitingOnYou.includes(step.name) ? { ...step, pendingAsk: { act, at: '2026-11-11T09:00:00.000Z' } } : step,
     ),

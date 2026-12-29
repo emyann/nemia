@@ -1103,13 +1103,28 @@ const HOLDS: Record<string, Walk[]> = {
         made(door, 'w-lift');
         const hold = act(door.holds.put(idOf('w-lift'), ['other-run'], {})) as { at: string };
         return [
-          act(door.holds.lift(idOf('w-lift'), '2020-01-01T00:00:00.000Z')),
+          act(door.holds.lift(idOf('w-lift'), '2020-01-01T00:00:00.000Z')) !== null,
           act(door.holds.stands(idOf('w-lift'))),
-          act(door.holds.lift(idOf('w-lift'), hold.at)),
+          act(door.holds.lift(idOf('w-lift'), hold.at)) !== null,
           act(door.holds.stands(idOf('w-lift'))),
         ];
       },
       says: [false, true, true, false],
+    },
+    {
+      name: 'each hold lifted is kept on the run with what it waited on and the moment the lift answered, one that waits on nobody too',
+      walk: ({ door }) => {
+        made(door, 'w-lifted');
+        const lifted = [['other-run'], []].map((until) => {
+          const { at: from } = act(door.holds.put(idOf('w-lifted'), until, {})) as { at: string };
+          return { from, to: act(door.holds.lift(idOf('w-lifted'), from)), until };
+        });
+        const read = act(door.runs.read(idOf('w-lifted'))) as Run;
+        act(door.runs.rewrite(read));
+        const again = act(door.runs.read(idOf('w-lifted'))) as Run;
+        return [read, again].map((run) => JSON.stringify(run.lifted) === JSON.stringify(lifted));
+      },
+      says: [true, true],
     },
   ],
   'holds.stands': [

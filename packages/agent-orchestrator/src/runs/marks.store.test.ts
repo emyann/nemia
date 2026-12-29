@@ -56,8 +56,8 @@ describe('a guarded write is one transaction', () => {
   test('a hold lifted by a person writes who, and the hold is gone', () => {
     const { root, door } = stored('m-lift');
     const hold = act(door.holds.put(idOf('m-lift'), [], {})) as { at: string };
-    assert.equal(act(door.holds.lift(idOf('m-lift'), hold.at, { kind: 'user', user: 'owner', token: 'laptop' })), true);
-    assert.deepEqual(markerKeys(root, 'm-lift'), ['unheld']);
+    assert.ok(act(door.holds.lift(idOf('m-lift'), hold.at, { kind: 'user', user: 'owner', token: 'laptop' })));
+    assert.deepEqual(markerKeys(root, 'm-lift'), ['lifted', 'unheld']);
   });
 });
 

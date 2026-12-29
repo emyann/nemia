@@ -1311,7 +1311,8 @@ that is not a function.
 pool beyond its ceiling and `memory` of the machine's room, which no turn below `priority` is admitted into. `memoryLentTo` names pools
 whose tasks may start in the kept memory all the same: short work, which gives it back as it ends. A task it is lent to never takes a
 kept place, so its pool's ceiling still holds it, and what it takes is not counted as used of the kept memory: every other turn below
-`priority` still sees all of it withheld. A turn at `priority` that waits for memory holds its need against the lent tasks behind it.
+`priority` still sees all of it withheld. A turn at `priority` that waits for memory holds its need against the lent tasks behind it, but
+one that asks 64Mi or less (`SMALL_NEED_BYTES`), which may start in the kept memory even then.
 `Engine.layer` refuses a `memoryLentTo` that is not a list of names.
 
 **A queued task says why it waits.** A pass journals a `waits` entry for a queued task it did not admit, as a Pod's `PodScheduled`

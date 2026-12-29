@@ -27,7 +27,8 @@
  * The kept memory, never a kept place, may be lent to the tasks of the pools the engine names (`lent`, `keptRoom.memoryLentTo`): short
  * work that gives it back as it ends. A lent waiter takes a place under its own pool's ceiling and may start in the kept memory, which
  * is not counted as used by it: the waiters it is withheld from still see the whole of it kept, so they never fill what the lent task
- * gives back, and a turn that may take kept room, of a higher priority, holds its need against the lent waiters behind it.
+ * gives back, and a turn that may take kept room, of a higher priority, holds its need against the lent waiters behind it, but one of a
+ * small need (`SMALL_NEED_BYTES` or less), which may start in the kept memory even then.
  *
  * Where the engine makes its tasks' scopes in a slice (`cgroupParent`), the slice the kernel holds them to bounds them too, as the
  * kubelet holds every Pod together to the node's allocatable memory: the requests of what holds a slot within the slice's ceiling, and
@@ -43,8 +44,9 @@
  * holder ended (above the room before the pass and the holders' needs, the machine's total less the floor, or the slice's ceiling) holds
  * nothing, or it would hold every lower turn back for good. A waiter of a small need (`SMALL_NEED_BYTES` or less) is not held back by what
  * is held: it starts in the room free now, less the kept memory it may not take, since the waiter ahead is
- * still judged first on every pass, and such tasks can delay it by no more than the little memory they have at work. Which needs are
- * held for a waiter is the pass's to sum (`aheadBytes`); what one waiter does with them is the law here.
+ * still judged first on every pass, and such tasks delay it only by the memory they have at work, which they give back soon (why, and how
+ * much at a high ceiling, is said at the bound). Which needs are held for a waiter is the pass's to sum (`aheadBytes`); what one waiter
+ * does with them is the law here.
  *
  * Pure: the pass hands it the tasks holding a slot and the queued tasks in the order a free slot goes to them (`byTurn`), and journals
  * what it returns. Nothing is carried between passes: the next pass reads the machine again.

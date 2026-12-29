@@ -1,6 +1,7 @@
 /**
  * The builtin add-ons on the api, on a scratch builtin folder, never the package's own: listed and read as `AddOn`s, from `add-ons/`
- * beside the builtin templates, the list as a Table where the request asks for one, and an unknown add-on a 404.
+ * beside the builtin templates, the list as a Table where the request asks for one, an unknown add-on a 404, and an add-on's picture as
+ * its bytes, under headers that run nothing in it.
  *
  * Over the stand-ins (`appOver`), the builtin folder given to the app's layer.
  */
@@ -48,6 +49,15 @@ write(
 );
 write(path.join(proof, 'agents', 'proofer', 'instructions.md'), 'You proof.\n');
 
+/** Beside it `drawn`, whose picture holds a script. */
+const drawn = path.join(folder, 'add-ons', 'drawn');
+const SCRIPTED = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><script>alert(1)</script><path d="M0 0h8v8z"/></svg>';
+write(
+  path.join(drawn, 'nemia.yaml'),
+  'apiVersion: nemia.dev/v1alpha1\nkind: AddOn\nmetadata:\n  name: drawn\nspec:\n  version: 1.0.0\n  icon: { path: icon.svg }\n',
+);
+write(path.join(drawn, 'icon.svg'), SCRIPTED);
+
 const stand = eachTest(testPlace);
 const standIn = eachTest(testEngine);
 const app = eachTest(() => appOver(standIn(), stand(), Layer.succeed(BuiltinTemplates)(folder)));
@@ -63,7 +73,7 @@ test('the builtin add-ons are listed and read as AddOns', async () => {
   assert.equal(list.status, 200);
   assert.deepEqual(
     Schema.decodeUnknownSync(AddOnList)(list.body).items.map((o) => o.metadata.name),
-    ['proof'],
+    ['drawn', 'proof'],
   );
   const one = await get('/api/addons/proof');
   assert.equal(one.status, 200);
@@ -80,10 +90,28 @@ test('the list is a Table where the request asks for one', async () => {
   const rows = Schema.decodeUnknownSync(Table)(table.body).rows;
   assert.deepEqual(
     rows.map((row) => row.cells.slice(0, 2)),
-    [['proof', '1.0.0']],
+    [
+      ['drawn', '1.0.0'],
+      ['proof', '1.0.0'],
+    ],
   );
 });
 
-test('an add-on Nemia does not build in is a 404', async () => {
+test("an add-on's picture is served as its bytes, no script in it run, and answered 304 while it is the same", async () => {
+  const res = await app().request('/api/addons/drawn/icon');
+  assert.equal(res.status, 200);
+  assert.equal(await res.text(), SCRIPTED);
+  assert.equal(res.headers.get('content-type'), 'image/svg+xml');
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  const policy = (res.headers.get('content-security-policy') ?? '').split(';').map((one) => one.trim());
+  assert.ok(policy.includes("default-src 'none'"), 'no source of a script is allowed');
+  assert.ok(policy.includes('sandbox'), 'nothing it holds runs, opened alone');
+  assert.ok(!policy.some((one) => one.startsWith('script-src')));
+  const again = await app().request('/api/addons/drawn/icon', { headers: { 'if-none-match': res.headers.get('etag') ?? '' } });
+  assert.equal(again.status, 304);
+});
+
+test('an add-on Nemia does not build in is a 404, and so is the picture of one that names none', async () => {
+  assert.equal((await get('/api/addons/proof/icon')).status, 404);
   assert.equal((await get('/api/addons/nowhere')).status, 404);
 });

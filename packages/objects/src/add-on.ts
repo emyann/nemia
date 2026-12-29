@@ -2,8 +2,8 @@
  * The AddOn: a package Nemia ships that extends a factory, served as an object no namespace holds (cluster-scoped), by its name. Its
  * `spec` is its manifest's spec as written (`nemia.yaml` of kind `AddOn`): its version, what it needs, the blocks it lists, the settings
  * it declares, the agents it hires, the steps it inserts and what it adds to steps a template has. Its `status` is what Nemia read of it:
- * where it is read from, its content's digest, the names of the workflows, agents, skills and programs it brings, and what stops it being
- * read, where something does.
+ * where it is read from, its content's digest, its picture where one is taken, the names of the workflows, agents, skills and programs it
+ * brings, and what stops it being read, where something does.
  *
  * Attaching it stays a Factory's action (`nemia factory upgrade --add-on`). Plain Schemas of JSON, as every object of this package is.
  */
@@ -67,6 +67,11 @@ export type AddOnExtend = typeof AddOnExtend.Type;
 export const AddOnSpec = Schema.Struct({
   version: Schema.optionalKey(Schema.String.annotate({ description: "The content's version." })),
   description: Schema.optionalKey(Schema.String.annotate({ description: 'What the add-on is.' })),
+  icon: Schema.optionalKey(
+    Schema.Struct({ path: Schema.String.annotate({ description: 'A file of the add-on, at its root: an SVG or a PNG.' }) }).annotate({
+      description: 'The picture it is drawn by, as a file of the add-on.',
+    }),
+  ),
   needs: Schema.optionalKey(AddOnNeeds),
   blocks: Schema.optionalKey(AddOnBlocks),
   settings: Schema.optionalKey(
@@ -84,10 +89,18 @@ export const AddOnSpec = Schema.Struct({
 });
 export type AddOnSpec = typeof AddOnSpec.Type;
 
+/** An add-on's own picture, which it is drawn by in the Library: its type and its size. */
+export const AddOnIcon = Schema.Struct({
+  mediaType: Schema.Literals(['image/svg+xml', 'image/png']).annotate({ description: 'The type the picture is served as.' }),
+  size: Schema.Finite.annotate({ description: "The picture's size, in bytes." }),
+}).annotate({ description: 'Its picture, read at /api/addons/<name>/icon; absent where it names none, or one that is refused.' });
+export type AddOnIcon = typeof AddOnIcon.Type;
+
 /** What Nemia read of an add-on: where it is read from, its digest, what it brings, and each problem that stops it being read. */
 export const AddOnStatus = Schema.Struct({
   source: Schema.String.annotate({ description: 'Where the add-on is read from.' }),
   digest: Schema.optionalKey(Schema.String.annotate({ description: "Its content's digest; absent where its tree does not read." })),
+  icon: Schema.optionalKey(AddOnIcon),
   workflows: Schema.Array(Schema.String).annotate({ description: 'The names of the workflows it brings, sorted.' }),
   agents: Schema.Array(Schema.String).annotate({ description: 'The names of the agents it brings, sorted.' }),
   skills: Schema.Array(Schema.String).annotate({ description: 'The names of the skills it brings, sorted.' }),

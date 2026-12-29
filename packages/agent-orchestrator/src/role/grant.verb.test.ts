@@ -100,6 +100,7 @@ test('every request is handed the built-in binding that grants discovery and hea
           { resources: ['discovery', 'health'], resourceNames: [], verbs: ['get'] },
           { resources: ['selfsubjectreview'], resourceNames: [], verbs: ['get'] },
           { resources: ['selfsubjectaccessreviews'], resourceNames: [], verbs: ['create'] },
+          { resources: ['view-catalog'], resourceNames: [], verbs: ['get'] },
         ]);
         assert.equal(builtin[0]?.binding.namespace, null);
       }

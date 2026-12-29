@@ -176,6 +176,21 @@ export const WORKFLOWS_KEYS_WORDS = {
   class: 'read',
 } as const satisfies CommandWords;
 
+/** `nemia views catalog`: the parts a view is written with, and the shapes an output schema may name. */
+export const VIEWS_CATALOG_WORDS = {
+  name: 'views catalog',
+  served: [{ endpoint: 'views.catalog' }],
+  usage: '[--json]',
+  help: [
+    "the parts a closeout's or a gate's view is drawn with, their props and",
+    'whether a view may write them (a field is placed as field:<name>),',
+    'and the shapes of x-shape, as YAML; --json: as JSON',
+  ],
+  spec: answerSpec('views catalog', '[--json]'),
+  writes: false,
+  class: 'read',
+} as const satisfies CommandWords;
+
 /** The group's words, in the order the help lists them. */
 export const DEFINITION_WORDS = [
   AGENTS_CARD_WORDS,
@@ -197,4 +212,5 @@ export const DEFINITION_WORDS = [
   POLICY_RM_WORDS,
   POLICY_REACH_WORDS,
   WORKFLOWS_KEYS_WORDS,
+  VIEWS_CATALOG_WORDS,
 ] as const satisfies readonly CommandWords[];

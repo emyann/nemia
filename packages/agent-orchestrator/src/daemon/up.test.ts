@@ -1,8 +1,9 @@
 /**
  * What the daemon says of a pass (`passSaid`) and how it says it (`logPass`): as logs, through whatever logger the process provides, each
  * annotated with the run and the steps it is about, and each failure said once while it stands; and the tools folder the daemon puts
- * first on its own PATH as it starts, with its place's tools after it (`toolsOnPath`); that a check finds a tool installed there is
- * `src/needs/needs.test.ts`'s; and the harness a release carries adopted into the tools folder before the first pass (`adoptedAtStart`).
+ * first on its own PATH as it starts, with its release's `bin/` and its place's tools after it (`toolsOnPath`); that a check
+ * finds a tool installed there is `src/needs/needs.test.ts`'s; and the harness a release carries adopted into the tools folder before
+ * the first pass (`adoptedAtStart`).
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -137,11 +138,14 @@ test("a scheduled start is said about its run, a refusal and a failure as a warn
   assert.deepEqual(said({ ...at, failed: 'EIO', again: true }), []);
 });
 
+/** What a daemon run from a checkout runs. */
+const CHECKOUT = { kind: 'checkout', root: '/repo' } as const;
+
 test("the daemon's tools folder is made and led on its PATH once", () => {
   const home = scratch('wf-up-tools-');
   const env: Record<string, string | undefined> = { PATH: '/usr/bin:/bin' };
-  const bin = toolsOnPath(home, env);
-  toolsOnPath(home, env);
+  const bin = toolsOnPath(home, env, CHECKOUT);
+  toolsOnPath(home, env, CHECKOUT);
   assert.equal(bin, toolsBinDir(home));
   assert.deepEqual(env.PATH?.split(path.delimiter), [bin, '/usr/bin', '/bin', path.dirname(process.execPath)]);
   assert.ok(fs.statSync(bin).isDirectory());
@@ -151,11 +155,27 @@ test("the place's tools folders follow the tools bin on the daemon's PATH, once,
   const home = scratch('wf-up-place-tools-');
   const env: Record<string, string | undefined> = { PATH: '/usr/bin:/bin' };
   const declared = { toolsEnv: { TOOL_DATA_DIR: 'tool' }, toolsPath: ['tool/shims'] };
-  const bin = toolsOnPath(home, env, declared);
-  toolsOnPath(home, env, declared);
+  const bin = toolsOnPath(home, env, CHECKOUT, declared);
+  toolsOnPath(home, env, CHECKOUT, declared);
   const shims = path.join(toolsDir(home), 'tool', 'shims');
   assert.deepEqual(env.PATH?.split(path.delimiter), [bin, shims, '/usr/bin', '/bin', path.dirname(process.execPath)]);
   assert.equal(env.TOOL_DATA_DIR, path.join(toolsDir(home), 'tool'));
+});
+
+test("an install's own bin follows the tools bin on the daemon's PATH, before the place's, where it holds a launcher", () => {
+  const home = scratch('wf-up-own-nemia-');
+  const root = path.join(home, 'releases', 'v1');
+  const running = { kind: 'install', root, tag: 'v1', commit: 'abc1234', source: 'https://example.com', builtAt: '' } as const;
+  const led = () => {
+    const env: Record<string, string | undefined> = { PATH: '/usr/bin' };
+    toolsOnPath(home, env, running, { toolsPath: ['shims'] });
+    return env.PATH?.split(path.delimiter).slice(0, -1);
+  };
+  const [bin, shims, own] = [toolsBinDir(home), path.join(toolsDir(home), 'shims'), path.join(root, 'bin')];
+  assert.deepEqual(led(), [bin, shims, '/usr/bin'], 'a release built from a tag holds no launcher');
+  fs.mkdirSync(own, { recursive: true });
+  fs.writeFileSync(path.join(own, 'nemia'), '');
+  assert.deepEqual(led(), [bin, own, shims, '/usr/bin']);
 });
 
 test('a harness another release carries is adopted into the tools folder at start, where the tools folder has none', async () => {

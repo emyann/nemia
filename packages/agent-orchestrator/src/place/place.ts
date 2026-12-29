@@ -523,7 +523,8 @@ export type PlaceSay = { readonly [K in (typeof SAY_LISTS)[number]]: readonly st
  * machine needs a run in it has (`needs`, src/needs/): each a check and the fixes that put it in place, which a run of a repository waits
  * on before its first session and the readiness read lists. A builtin place declares them, so its fixes are started for any caller. And
  * what the tools its fixes install need of the daemon's environment, each relative to the store's tools folder: `toolsEnv`, variables
- * set to a folder under it, and `toolsPath`, folders under it put on PATH right after its `bin/` (`toolsOnPath`, at the daemon's start).
+ * set to a folder under it, and `toolsPath`, folders under it put on PATH right after its `bin/` and, on an install, the release's own
+ * `bin/` (`toolsOnPath`, at the daemon's start).
  */
 export type PlaceDeclared = {
   readonly say: PlaceSay;

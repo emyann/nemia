@@ -41,6 +41,7 @@ export { ProgressLine } from './ProgressLine';
 export { Rereading } from './Rereading';
 export { JoinCount, PartNeeds } from './JoinMark';
 export { SectionHead } from './SectionHead';
+export { SectionTabs } from './SectionTabs';
 export { noteColumnWidth, nowColumnWidth, Run, type RunProps } from './Run';
 export { RunClock, RunCost, RunMemory } from './RunFigures';
 export { QuietLabels, RunMeta } from './RunMeta';

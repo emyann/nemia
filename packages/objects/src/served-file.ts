@@ -1,6 +1,6 @@
 /**
- * A file the api serves off a run as its bytes: one a step wrote (`steps.file`), or one of the run's repository, as it was at the run's
- * base (`runs.baseFile`) or as a step's gate compared it (`steps.gateFile`).
+ * A file the api serves as its bytes: one a step of a run wrote (`steps.file`), one of the run's repository, as it was at the run's base
+ * (`runs.baseFile`) or as a step's gate compared it (`steps.gateFile`), or an add-on's picture (`addOns.icon`).
  */
 import { Schema } from 'effect';
 import { HttpApiSchema } from 'effect/http-api';
@@ -10,9 +10,10 @@ export const SERVED_FILE_HEADERS = {
   /** Its type by its name's extension: HTML and other markup a browser would run are served as text. */
   'content-type': Schema.String,
   /**
-   * `private, no-cache` for a run's file, kept by the browser and asked again each time, a 304 where it is the same: a step that runs again
-   * writes its files again, and a run's base moves as it is merged in. Kept for a day, and not asked again, for one read at a commit its
-   * address names (`steps.gateFile`), which never changes. `no-store` for a file of a factory's repository (`volumes.content`), never kept.
+   * `private, no-cache` for a run's file and an add-on's picture, kept by the browser and asked again each time, a 304 where it is the
+   * same: a step that runs again writes its files again, and a run's base moves as it is merged in. Kept for a day, and not asked again,
+   * for one read at a commit its address names (`steps.gateFile`), which never changes. `no-store` for a file of a factory's repository
+   * (`volumes.content`), never kept.
    */
   'cache-control': Schema.Literals(['no-store', 'private, no-cache', 'private, max-age=86400, immutable']),
   'x-content-type-options': Schema.Literal('nosniff'),

@@ -1,10 +1,10 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { askRunAction, photograph, themeOf, runPath } from '../board.ts';
+import { askRunAction, openRunsTab, photograph, themeOf, runPath } from '../board.ts';
 import type { LabelStats } from '../../../src/lib/api/labels.ts';
 import { withSelector } from '../../../src/lib/api/selector.ts';
 import { dollars } from 'ui/facts/money';
-import { expectCount, expectTexts, expectVisible, idle, Refused, settled } from '../checks.ts';
+import { expectCount, expectNone, expectTexts, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { LANDED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { dropStoredCard, dropStoredMarker, OUT, storeCard, storedCard } from '../world.ts';
@@ -26,9 +26,10 @@ async function load(page: Page, route: string) {
 
 export default {
   /**
-   * A card filed with `team: core` and a landed run labelled `team=core`: the Inbox and Runs filters keep them alone, a label added on the
-   * card's page is written to its frontmatter and removed again, one added through the run's menu is shown in its head and removed with no
-   * reload, and the label's page counts the card not started and the run landed. The card, and the run's labels record, are taken back.
+   * A card filed with `team: core` and a landed run labelled `team=core`: the Inbox and Runs filters keep them alone, Runs saying the
+   * label with a cross that clears it, a label added on the card's page is written to its frontmatter and removed again, one added
+   * through the run's menu is shown in its head and removed with no reload, and the label's page counts the card not started and the run
+   * landed. The card, and the run's labels record, are taken back.
    */
   name: 'labels',
   route: '/inbox',
@@ -50,10 +51,20 @@ export default {
       await expectCount(cards, 0, 'a selector no card matches keeps none');
 
       await load(page, `/runs?l=${encodeURIComponent(LABEL)}`);
+      await expectCount(page.locator('[data-run]'), 0, `no run in flight, nor waiting on you, carries ${LABEL}`);
+      await openRunsTab(page, 'finished');
       await expectVisible(page.locator(`[data-run="${LANDED.id}"]`), `the Runs filtered by ${LABEL} keep the run that carries it`);
       await expectCount(page.locator('[data-run]'), 1, 'and no other');
       await settled(page);
       await photograph(page, path.join(OUT, `labels-runs-${theme}.png`), { fullPage: true });
+      await expectVisible(page.locator('[data-labelled]', { hasText: LABEL }), 'and say the label they are filtered by');
+      await page.getByRole('button', { name: 'Clear the label filter' }).click();
+      await page.waitForURL((url) => !url.searchParams.has('l') && url.searchParams.get('tab') === 'finished');
+      await expectCount(page.locator('[data-labelled]'), 0, 'its cross clears the label and goes with it');
+      await expectNone(
+        async () => ((await page.locator('[data-section="finished"] [data-run]').count()) > 1 ? null : 'only the labelled run is drawn'),
+        'and the other finished runs are back, on the same tab',
+      );
 
       await load(page, `/inbox/${CARD}`);
       await page.getByRole('button', { name: 'Edit labels' }).click();

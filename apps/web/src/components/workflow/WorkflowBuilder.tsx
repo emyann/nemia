@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Background, BackgroundVariant, MarkerType, Position, ReactFlow, type Connection } from '@xyflow/react';
+import { Background, BackgroundVariant, MarkerType, Position, ReactFlow, type Connection, type NodeChange } from '@xyflow/react';
 import { BuildRefusal, checkWorkflow, saveWorkflow, workflowQuery, workflowsQuery, type WorkflowListing } from '../../lib/api/workflows.ts';
 import { keyFormQuery } from '../../lib/api/builder.ts';
 import {
@@ -193,34 +193,16 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
           className={cn(FLOOR_BOX, 'self-start @3xl/page:sticky @3xl/page:top-4')}
           style={{ height }}
         >
-          <ReactFlow
+          <BuilderCanvas
             key={steps.map((s) => `${s.name}@${at.get(s.name)!.x},${at.get(s.name)!.y}`).join('\n')}
             id={`builder-${base.name}`}
             nodes={nodes}
             edges={edges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            nodesDraggable={false}
-            nodesConnectable
-            elementsSelectable={false}
-            nodesFocusable={false}
-            edgesFocusable={false}
-            onConnect={(connection: Connection) =>
+            onConnect={(connection) =>
               update((all) => connect(all, connection.source, connection.target, connection.sourceHandle === LOOP_SOURCE))
             }
-            connectionRadius={30}
-            onNodeClick={(_, node) => setSelected(node.id)}
-            zoomOnScroll={false}
-            zoomOnDoubleClick={false}
-            preventScrolling={false}
-            deleteKeyCode={null}
-            colorMode="system"
-            defaultMarkerColor={null}
-            fitView
-            fitViewOptions={FIT}
-          >
-            <Background variant={BackgroundVariant.Dots} gap={16} />
-          </ReactFlow>
+            onPick={setSelected}
+          />
         </div>
 
         <aside aria-label="Step" className="min-w-0 border border-outline-variant p-3">
@@ -248,6 +230,59 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
         </aside>
       </div>
     </section>
+  );
+}
+
+/**
+ * The builder's canvas: the draft's steps and edges on React Flow, a step pressed picked (`onPick`) and an edge drawn between two dots
+ * told (`onConnect`). It hands each step back with the size React Flow measured it at: a step handed over with none loses its dots, and
+ * every edge on it its button, until it is measured again, so a press under way while the draft is drawn again would land on nothing.
+ */
+function BuilderCanvas({
+  id,
+  nodes,
+  edges,
+  onConnect,
+  onPick,
+}: {
+  id: string;
+  nodes: readonly SpecFlowNode[];
+  edges: BuilderFlowEdge[];
+  onConnect: (connection: Connection) => void;
+  onPick: (step: string) => void;
+}) {
+  const [sizes, setSizes] = useState<ReadonlyMap<string, SpecFlowNode['measured']>>(new Map());
+  const measure = (changes: readonly NodeChange<SpecFlowNode>[]) => {
+    const read = changes.flatMap((change) => (change.type === 'dimensions' ? [[change.id, change.dimensions] as const] : []));
+    if (read.length) setSizes((was) => new Map([...was, ...read]));
+  };
+  return (
+    <ReactFlow
+      id={id}
+      nodes={nodes.map((node) => ({ ...node, measured: sizes.get(node.id) }))}
+      edges={edges}
+      nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
+      nodesDraggable={false}
+      nodesConnectable
+      elementsSelectable={false}
+      nodesFocusable={false}
+      edgesFocusable={false}
+      onNodesChange={measure}
+      onConnect={onConnect}
+      connectionRadius={30}
+      onNodeClick={(_, node) => onPick(node.id)}
+      zoomOnScroll={false}
+      zoomOnDoubleClick={false}
+      preventScrolling={false}
+      deleteKeyCode={null}
+      colorMode="system"
+      defaultMarkerColor={null}
+      fitView
+      fitViewOptions={FIT}
+    >
+      <Background variant={BackgroundVariant.Dots} gap={16} />
+    </ReactFlow>
   );
 }
 

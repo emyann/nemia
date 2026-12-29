@@ -61,7 +61,7 @@ const LARGEST = 2.4;
 const grownOf = ({ rows = 0, open = 0 }: Pick<Place, 'rows' | 'open'>) => open * (rows * LIST.row + LIST.foot);
 
 /** How wide a card is before it is scaled to fill its place. */
-const CARD_WIDTH = 620;
+export const CARD_WIDTH = 620;
 
 /** How tall a node's place is: an open run's holds its card however its words change, so a run that moves on moves nothing. */
 const heightOf = ({ kind, mark }: PlaceNode) =>
@@ -196,9 +196,9 @@ export const roomOf = (place: Place) => ({
 
 /**
  * What a zoom draws: whether an open run is its card, how much larger than the ground a row is drawn, so its words keep their size, and
- * the run picked, null for none, which is its card at any zoom.
+ * the run picked, null for none, which is its card at any zoom, `pickedWide` wide before it is scaled (`pickedWideOf`).
  */
-export type Drawn = { readonly card: boolean; readonly scale: number; readonly picked: string | null };
+export type Drawn = { readonly card: boolean; readonly scale: number; readonly picked: string | null; readonly pickedWide: number };
 
 /**
  * How much larger than the ground a row is drawn at `zoom`: its inverse, from 1 to 2.4, in steps of a twentieth.
@@ -215,14 +215,19 @@ export const isCard = (place: Pick<Place, 'id' | 'kind'>, drawn: Drawn) =>
   place.kind === 'open' && (drawn.card || place.id === drawn.picked);
 
 /**
- * The shape drawn in a place: its box on the ground, and the scale what it holds is drawn at. An open run's card fills the place; a row
- * or a fold is as wide as it and stands at its middle, and a fold's list grows down from there.
+ * The shape drawn in a place: its box on the ground, and the scale what it holds is drawn at. An open run's card fills the place, but a
+ * picked one in a narrow room, which is as tall and stands at its middle, narrower; a row or a fold is as wide as it and stands at its
+ * middle, and a fold's list grows down from there.
  * @param place The place, by its box and what it holds.
  * @param drawn What the zoom draws.
  */
 export function shapeOf(place: Place, drawn: Drawn) {
   const { x, y, width, height } = place;
-  if (isCard(place, drawn)) return { x, y, width, height, scale: width / CARD_WIDTH };
+  if (isCard(place, drawn)) {
+    const scale = width / CARD_WIDTH;
+    const wide = place.id === drawn.picked ? drawn.pickedWide * scale : width;
+    return { x: x + (width - wide) / 2, y, width: wide, height, scale };
+  }
   const tall = DRAWN[place.kind] * drawn.scale;
   return { x, y: y + (height - tall) / 2, width, height: tall + grownOf(place) * drawn.scale, scale: drawn.scale };
 }
@@ -331,9 +336,22 @@ export const ACTION = { height: 40, gap: 6 } as const;
 /** The least a picked run is zoomed where its room lets it. */
 const PICKED_LEAST = 0.7;
 
+/** The zoom a card is drawn at its own size at, a little under `CARD_FROM`, so the runs around a picked one stay rows. */
+const CARD_OWN = CARD_WIDTH / WIDTH;
+
+/** Whether a room is too narrow for a card as wide as its place to be read in it. */
+const isNarrow = (room: Room) => insideOf(room).across < WIDTH * PICKED_LEAST;
+
+/**
+ * How wide a picked run's card is drawn, before it is scaled: as every card, or as wide as the room where that is too narrow to read one in.
+ * @param room The room it is drawn in.
+ */
+export const pickedWideOf = (room: Room) => (isNarrow(room) ? Math.max(1, insideOf(room).across) : CARD_WIDTH);
+
 /**
  * The view of a picked run, in the middle of the room with its action under it: at the zoom it is asked from, but large enough to read and
- * never larger than fits. Asked again from its own answer it is the same.
+ * never larger than fits. In a narrow room an open run's card is as wide as the room (`pickedWideOf`), and is shown at its own size. Asked
+ * again from its own answer it is the same.
  * @param place The run's place.
  * @param zoom The zoom it is asked from.
  * @param room The room it is drawn in.
@@ -342,8 +360,9 @@ export function pickedView(place: Place, zoom: number, room: Room) {
   const { across, down } = insideOf(room);
   const under = ACTION.height + ACTION.gap;
   const large = down / (place.height + under);
-  const fits = Math.min(across / place.width, large > 1 ? large : (down - under) / place.height);
-  const at = Math.max(ZOOM.least, Math.min(ZOOM.most, fits, Math.max(PICKED_LEAST, zoom)));
+  const own = place.kind === 'open' && isNarrow(room);
+  const fits = Math.min(own ? CARD_OWN : across / place.width, large > 1 ? large : (down - under) / place.height);
+  const at = Math.max(ZOOM.least, Math.min(ZOOM.most, fits, own ? CARD_OWN : Math.max(PICKED_LEAST, zoom)));
   return {
     x: MARGIN.side + (across - place.width * at) / 2 - place.x * at,
     y: MARGIN.top + middleOf((place.height + under * rowScale(at)) * at, down) - place.y * at,

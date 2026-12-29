@@ -17,7 +17,8 @@
  * - The fields the feed qualifies a reason with stay beside it: `waits`, `on` (what a `Waiting` line waits on), `via` (where an
  *   `AwaitingAnswer` line's answer is asked), and on a `ToolDenied` or a `ToolUnchecked` line the `call` refused and the step's `try`;
  *   and on an `Ungranted` line the `request`: the call no role granted.
- * - A lifecycle event (`LIFECYCLE_EVENTS`) says the version of its promise (`lifecycle`), and is served only to a `labelSelector` that names it.
+ * - A lifecycle event (`LIFECYCLE_EVENTS`) says the version of its promise (`lifecycle`), and is served only to a `labelSelector` that
+ *   names it.
  * - An Event is a pointer to the run, whose decision is the truth. Of a step that waits on a person it carries what a reader needs to
  *   choose what to read next: what stops it (`blockers`: why, whole, and the recommended fix by its name alone), and how many questions
  *   and how many other things it asks of them. It holds no question, and no command of a fix.

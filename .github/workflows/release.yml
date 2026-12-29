@@ -56,7 +56,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      # contents: write makes the tag and the draft; pull-requests: read finds the labels of the landings a tag moved past the merge takes in.
       contents: write
+      pull-requests: read
     concurrency:
       group: release
       cancel-in-progress: false

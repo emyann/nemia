@@ -9,7 +9,8 @@
  * - `labels`: makes the five labels in the repository, and puts back the colour or description of one that drifted.
  * - `tag`: where the root `package.json` names a version that has no tag `v<version>`, or a tag with no release on it, tags the
  *   first-parent commit of main that set the version and makes a draft GitHub release on the tag, with the notes GitHub generates since
- *   the previous release; the workflow's upload job publishes it once its assets are attached.
+ *   the previous release; the workflow's upload job publishes it once its assets are attached. Where GitHub refuses that commit, since
+ *   main's workflow files changed after it, it tags the first later landing that holds main's, if the version still says what it holds.
  * - `pr`: keeps the release pull request (`release` into `main`) open while a pull request merged since the last release carries a label
  *   that releases, rebuilt from main when main moves, and dispatches `DISPATCHED` on its head where the head has no such run pending or
  *   green: the runs that report main's required checks with no person's approval. `ci` waits while main's own run of the commit under the
@@ -135,12 +136,15 @@ const reach = (env: Env) => {
       throw new Refusal(`gh ${args.slice(0, 3).join(' ')} failed: ${ran.stderr.trim()} — check GH_TOKEN and the job's permissions`);
     return ran.stdout;
   };
-  const ghSays = (args: string[]) => spawn('gh', args, env).status === 0;
+  const ghRefusal = (args: string[]) => {
+    const ran = spawn('gh', args, env);
+    return ran.status === 0 ? undefined : ran.stderr.trim();
+  };
   const api = <T>(method: string, endpoint: string, fields: string[] = []) => {
     const out = gh(['api', '-X', method, endpoint, ...fields.flatMap((field) => ['-f', field])]);
     return (out.trim() === '' ? null : JSON.parse(out)) as T;
   };
-  return { git, gitMaybe, gh, ghSays, api };
+  return { git, gitMaybe, gh, ghRefusal, api };
 };
 
 type Reach = ReturnType<typeof reach>;
@@ -268,8 +272,71 @@ const notes = (r: Reach, tag: string, target: string, previous: string | undefin
     ...(previous ? [`previous_tag_name=${previous}`] : []),
   ]).body;
 
+/** What GitHub said when it refused the tag `name` on `sha`, or `undefined` where it made it. */
+const tagRefused = (r: Reach, name: string, sha: string) =>
+  r.ghRefusal(['api', '-X', 'POST', 'repos/{owner}/{repo}/git/refs', '-f', `ref=refs/tags/${name}`, '-f', `sha=${sha}`]);
+
+/** The workflow files at `ref`, as git names their folder, or `undefined` where there is none. */
+const workflowsAt = (r: Reach, ref: string) => r.gitMaybe('rev-parse', '--verify', '--quiet', `${ref}:.github/workflows`);
+
 /**
- * `tag`: the release of the version main names, on the commit that set it: the tag pushed first, then a draft GitHub release on it,
+ * Tags `name` on `setter`, the commit that set `version`, and says the commit tagged. GitHub refuses the workflow's token a ref on a
+ * commit whose workflow files are not the default branch's, so where main's changed since, the tag goes on the first landing after
+ * `setter` that holds main's as they are now. Never where the landings it takes in ask for another version, nor where GitHub refuses that
+ * one too.
+ */
+const tagged = (
+  out: Out,
+  r: Reach,
+  { name, version, setter, previous }: { name: string; version: string; setter: string; previous?: { tag: string; version: string } },
+) => {
+  const said = tagRefused(r, name, setter);
+  if (said === undefined) return setter;
+  const refusal = (why: string) => new Refusal(`tag: GitHub refused ${name} on ${setter}: ${said}\n${why}`);
+  if (!/HTTP 40[34]/.test(said)) throw refusal('This is no refusal of the commit: a re-run of the job may pass.');
+  const tip = fetchMain(r);
+  const workflows = workflowsAt(r, tip);
+  if (workflowsAt(r, setter) === workflows)
+    throw refusal(`${BASE}'s workflow files are that commit's, so they are not why: check that the tag job has contents: write.`);
+  const why = `${BASE}'s workflow files changed after that commit, and GitHub lets no workflow's token tag a commit whose workflow files are not ${BASE}'s.`;
+  const later = r
+    .git('rev-list', '--first-parent', '--reverse', `${setter}..${tip}`)
+    .split('\n')
+    .find((sha) => workflowsAt(r, sha) === workflows && versionAt(r, sha) === version);
+  if (later === undefined) throw refusal(`${why} No later commit of version ${version} holds ${BASE}'s.`);
+  const range = r.git('rev-list', previous ? `${previous.tag}..${later}` : later).split('\n');
+  const next = nextVersion(previous?.version, bump(mergedIn(r, new Set(range)).flatMap(labelsOf)));
+  if (next !== version)
+    throw refusal(
+      `${why} The first later commit that holds them, ${later}, holds changes that ask for ${next ?? 'no release'}, not ${version}.`,
+    );
+  const again = tagRefused(r, name, later);
+  if (again !== undefined) throw refusal(`${why} It refused ${later}, which holds them, too: ${again}`);
+  out(`tag: ${why} ${name} is on ${later} instead, the first landing that holds them`);
+  return later;
+};
+
+/** `tagged`, any refusal of it ending on the command a person types, which tags the commit that set the version. */
+const taggedOrSaid = (...[out, r, release]: Parameters<typeof tagged>) => {
+  try {
+    return tagged(out, r, release);
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    const command = `git fetch origin ${BASE} && git push origin ${release.setter}:refs/tags/${release.name} && gh workflow run release.yml`;
+    throw new Refusal(`${error.message}\nFinish the release from a clone, signed in as yourself: ${command}`);
+  }
+};
+
+/** The first-parent commit of main that set `version`: the release pull request's merge. */
+const setterOf = (r: Reach, version: string) => {
+  const touched = r.git('log', '--first-parent', '--format=%H', `origin/${BASE}`, '--', 'package.json').split('\n').filter(Boolean);
+  const setter = touched.find((sha) => versionAt(r, sha) === version && versionAt(r, `${sha}^1`) !== version);
+  if (!setter) throw new Refusal(`tag: no first-parent commit of ${BASE} sets version ${version}: set it through the release pull request`);
+  return setter;
+};
+
+/**
+ * `tag`: the release of the version main names, on the commit `tagged` gives it: the tag pushed first, then a draft GitHub release on it,
  * which the upload job publishes once its assets are attached, so no published release names nothing to download. A tag already there
  * with a release on it (a draft or published) is left alone; one with none, a run cut off between the two, is given its draft.
  */
@@ -281,19 +348,16 @@ const tag = (out: Out, r: Reach) => {
     return 0;
   }
   const name = `v${version}`;
-  const tagged = r.git('ls-remote', '--tags', 'origin', `refs/tags/${name}`) !== '';
-  if (tagged && r.ghSays(['release', 'view', name, '--json', 'isDraft'])) {
+  const there = r.git('ls-remote', '--tags', 'origin', `refs/tags/${name}`).split('\t')[0];
+  if (there !== '' && r.ghRefusal(['release', 'view', name, '--json', 'isDraft']) === undefined) {
     out(`tag: ${name} is released already`);
     return 0;
   }
-  const touched = r.git('log', '--first-parent', '--format=%H', `origin/${BASE}`, '--', 'package.json').split('\n').filter(Boolean);
-  const setter = touched.find((sha) => versionAt(r, sha) === version && versionAt(r, `${sha}^1`) !== version);
-  if (!setter) throw new Refusal(`tag: no first-parent commit of ${BASE} sets version ${version}: set it through the release pull request`);
-  if (!tagged) r.api('POST', 'repos/{owner}/{repo}/git/refs', [`ref=refs/tags/${name}`, `sha=${setter}`]);
-  const previous = releasesIn(r, `origin/${BASE}`).find((each) => below(each.version, version))?.tag;
-  const body = notes(r, name, setter, previous);
+  const previous = releasesIn(r, `origin/${BASE}`).find((each) => below(each.version, version));
+  const commit = there || taggedOrSaid(out, r, { name, version, setter: setterOf(r, version), previous });
+  const body = notes(r, name, commit, previous?.tag);
   r.gh(['release', 'create', name, '--draft', '--verify-tag', '--title', name, '--notes-file', '-'], body);
-  out(`tag: tagged ${name} on ${setter}, its release a draft until the upload job attaches its assets`);
+  out(`tag: tagged ${name} on ${commit}, its release a draft until the upload job attaches its assets`);
   return 0;
 };
 

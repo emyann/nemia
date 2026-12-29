@@ -1,11 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import type { BuiltinServer } from '@/lib/api/factories';
 import { AddServerForm } from './AddServer';
 
-/** The servers of the library the box offers. */
-const SERVERS = [
-  { name: 'github', url: 'https://api.githubcopilot.com/mcp/' },
-  { name: 'linear', url: 'https://mcp.linear.app/mcp' },
+/** The servers of the library the box offers, the last one that runs on this machine. */
+const SERVERS: readonly BuiltinServer[] = [
+  { name: 'github', type: 'http', url: 'https://api.githubcopilot.com/mcp/' },
+  { name: 'linear', type: 'http', url: 'https://mcp.linear.app/mcp' },
+  {
+    name: 'files',
+    type: 'stdio',
+    package: { registryType: 'npm', identifier: '@acme/files-server', version: '1.2.3' },
+    command: 'files-stdio',
+    args: ['--prefix', '', '--output-dir', '${WF_STEP_FILES}'],
+    env: { LOG_LEVEL: 'info' },
+  },
 ];
 
 /**
@@ -28,13 +37,16 @@ export default meta;
 
 type Story = StoryObj<typeof AddServerForm>;
 
-/** Nothing is chosen: no tile is checked, and Add waits. */
+/** Nothing is chosen: no tile is checked, and Add waits. The server that runs here says all it is started with before it is chosen. */
 export const Asks: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     for (const radio of page.getAllByRole('radio')) await expect(radio).not.toBeChecked();
     await expect(page.getAllByRole('radio').length).toBe(SERVERS.length);
     await expect(canvasElement.querySelector('[data-add-server-press]')).toBeDisabled();
+    const files = canvasElement.querySelector('[data-add-server-choice="files"]');
+    for (const part of ['files-stdio · @acme/files-server@1.2.3', '""', '--output-dir', '${WF_STEP_FILES}', 'LOG_LEVEL=info'])
+      await expect(files).toHaveTextContent(part);
   },
 };
 

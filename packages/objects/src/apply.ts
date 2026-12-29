@@ -24,7 +24,7 @@ import type { Kind } from './words.ts';
 import { FactorySpec } from './factory.ts';
 import { HireSpec } from './hire.ts';
 import { LibraryAddSpec } from './library.ts';
-import { McpServerSpec } from './mcp-server.ts';
+import { McpServerWrite } from './mcp-server.ts';
 import { ProposalSpec } from './proposal.ts';
 import { ClusterRoleBindingSpec, RoleBindingSpec, RoleSpec } from './role.ts';
 import { ScheduleSpec } from './schedule.ts';
@@ -216,7 +216,7 @@ export const APPLY_RULES: { readonly [K in Kind]: ApplyRule } = {
     endpoint: 'factories.put',
     request: { params: { name: at.name }, query: at.query, payload: { metadata: versioned(at), spec } },
   })),
-  McpServer: ruleOf({ ...UPSERTED, library: true }, McpServerSpec, (payload, at) => ({
+  McpServer: ruleOf({ ...UPSERTED, library: true }, McpServerWrite, (payload, at) => ({
     endpoint: 'mcpservers.put',
     request: { params: inNamespace(at), query: at.query, payload },
   })),

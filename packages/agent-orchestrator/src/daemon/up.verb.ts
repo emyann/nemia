@@ -43,6 +43,7 @@ import { programController } from '../controller/program.verb.ts';
 import { factoryController } from '../controller/factory.verb.ts';
 import { teardown } from '../teardown/teardown.verb.ts';
 import { clones } from '../factory/clones/clones.verb.ts';
+import { serverPackages } from '../factory/local-servers/keep.verb.ts';
 import { outsideEditSweep } from '../audit/outside-edit.verb.ts';
 import { compaction, definitionSweep } from '../keyspace/compact.verb.ts';
 import { journalsMoved } from '../task-events/task-events.store.ts';
@@ -522,7 +523,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* Effect.forkScoped(over(e)(subscriptionController()));
     yield* Effect.forkScoped(over(e)(nemiaController()));
     yield* Effect.forkScoped(factoryController());
-    yield* Effect.all([Effect.forkScoped(clones()), Effect.forkScoped(compaction()), Effect.forkScoped(definitionSweep())]);
+    yield* Effect.all([clones(), compaction(), definitionSweep(), over(e)(serverPackages())].map((loop) => Effect.forkScoped(loop)));
     yield* Effect.forkScoped(outsideEditSweep());
     yield* Effect.forkScoped(needs(memo));
     const finished = yield* Effect.acquireRelease(PubSub.sliding<string>(1), PubSub.shutdown);

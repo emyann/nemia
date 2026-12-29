@@ -1,8 +1,10 @@
 /**
- * The McpServer: a remote MCP server a factory records, served as an object in the factory's namespace. Its `spec` is the record — its
- * transport, its url, its headers, each value served as `HEADER_MASK` and never as it is kept, and its OAuth client — and its `status`
- * the state its harness reports now, absent on a builtin server Nemia offers (`/api/mcpservers`),
- * which no namespace holds.
+ * The McpServer: an MCP server a factory records, served as an object in the factory's namespace. Its `spec` is the record: of a remote
+ * one its transport, its url, its headers, each value served as `HEADER_MASK` and never as it is kept, and its OAuth client; of a local
+ * one (`LOCAL_TRANSPORT`) the package Nemia installs on this machine, the program of it to start, its arguments and its environment. One
+ * flat object, as Kubernetes writes a spec of several forms, and a write that mixes them is refused. Its `status` is the state its
+ * harness reports now, or where a local one's package stands, absent on a builtin server Nemia offers (`/api/mcpservers`), which no
+ * namespace holds.
  * A factory's list holds what it records and the servers it added from the library, each of those marked by `status.origin`.
  *
  * Beside it, the body a write is sent (`McpServerWrite`) and the answers of a sign-in (`SignInStarted`, `SignInState`, `SignedOut`).
@@ -11,7 +13,17 @@
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { FactoryWritten } from './written.ts';
-import { CATALOG_TRUSTS, MCP_STATES, MCP_TRANSPORTS, SIGN_IN_ENDINGS, SIGN_IN_ROUTES, SIGN_IN_STATES } from './words.ts';
+import {
+  CATALOG_TRUSTS,
+  LOCAL_TRANSPORT,
+  MCP_STATES,
+  MCP_TRANSPORTS,
+  PACKAGE_REGISTRIES,
+  SERVER_INSTALL_PHASES,
+  SIGN_IN_ENDINGS,
+  SIGN_IN_ROUTES,
+  SIGN_IN_STATES,
+} from './words.ts';
 
 /** The OAuth client a server signs in with: its id, and the port its callback listens on, where it names one. */
 export const McpServerOAuth = Schema.Struct({
@@ -20,18 +32,65 @@ export const McpServerOAuth = Schema.Struct({
 });
 export type McpServerOAuth = typeof McpServerOAuth.Type;
 
-/** A server as a factory records it: its transport, its url, its headers by name (each value `HEADER_MASK` as served), its OAuth client. */
+/** A local server's package, by the MCP registry's own words: the registry, the package's name there, and one exact version of it. */
+export const McpServerPackage = Schema.Struct({
+  registryType: Schema.Literals(PACKAGE_REGISTRIES).annotate({ description: 'The registry the package is installed from.' }),
+  identifier: Schema.String.annotate({ description: "The package's name in its registry." }),
+  version: Schema.String.annotate({ description: 'The exact version installed.' }),
+});
+export type McpServerPackage = typeof McpServerPackage.Type;
+
+/** How a local server is started, as a record and a write hold it. */
+const started = {
+  command: Schema.optionalKey(
+    Schema.String.annotate({ description: "Which of a local server's package's programs to start; absent for the package's own." }),
+  ),
+  args: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description: "A local server's arguments, one an entry; `${WF_STEP_FILES}` and `${WF_WORKSPACE}` are the step's two folders.",
+    }),
+  ),
+  env: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.String).annotate({
+      description: "A local server's environment by name, plain values served as written: never a secret.",
+    }),
+  ),
+};
+
+/** Every transport a server is recorded with: a remote one's, or a local one's. */
+const TRANSPORTS = [...MCP_TRANSPORTS, LOCAL_TRANSPORT] as const;
+
+/**
+ * A server as a factory records it: a remote one's transport, url, headers by name (each value `HEADER_MASK` as served) and OAuth client,
+ * or a local one's package, program, arguments and environment.
+ */
 export const McpServerSpec = Schema.Struct({
-  type: Schema.Literals(MCP_TRANSPORTS).annotate({ description: "The server's transport." }),
-  url: Schema.String.annotate({ description: "The server's url." }),
+  type: Schema.Literals(TRANSPORTS).annotate({
+    description: "The server's transport: http or sse for a remote server, stdio for a local one.",
+  }),
+  url: Schema.optionalKey(Schema.String.annotate({ description: "A remote server's url; absent on a local one." })),
   headers: Schema.optionalKey(
     Schema.Record(Schema.String, Schema.String).annotate({
       description: 'Its headers by name, each value HEADER_MASK as served and never as kept; absent where it has none.',
     }),
   ),
   oauth: Schema.optionalKey(McpServerOAuth.annotate({ description: 'The OAuth client it signs in with; absent where it uses none.' })),
-}).annotate({ description: 'The server as the factory records it: its transport, url, headers (each value masked) and OAuth client.' });
+  package: Schema.optionalKey(
+    McpServerPackage.annotate({ description: 'The package a local server is, installed once on this machine; absent on a remote one.' }),
+  ),
+  ...started,
+}).annotate({
+  description:
+    'The server as the factory records it: a remote one by its url, headers (each value masked) and OAuth client, a local one by its package, command, arguments and environment.',
+});
 export type McpServerSpec = typeof McpServerSpec.Type;
+
+/**
+ * What a server is, in one line: a remote one's url, or a local one's package at its version; empty for a spec that names neither.
+ * @param spec The server's spec, as served or as recorded.
+ */
+export const serverTarget = (spec: Pick<McpServerSpec, 'url' | 'package'>) =>
+  spec.package === undefined ? (spec.url ?? '') : `${spec.package.identifier}@${spec.package.version}`;
 
 /** Where a library server installed by a plugin came from, and what it is pinned to. */
 export const ServerInstalled = Schema.Struct({
@@ -59,10 +118,26 @@ export const ServerInstalled = Schema.Struct({
 });
 export type ServerInstalled = typeof ServerInstalled.Type;
 
+/** Where a local server's package stands on this machine, and why it failed. */
+export const McpServerInstall = Schema.Struct({
+  phase: Schema.Literals(SERVER_INSTALL_PHASES).annotate({ description: "Where the package's install stands." }),
+  message: Schema.optionalKey(Schema.String.annotate({ description: 'Why it failed; absent where it did not.' })),
+});
+export type McpServerInstall = typeof McpServerInstall.Type;
+
 /** The state the server's harness reports now, its tools counted, and why it failed; `state` absent where it could not be read. */
 export const McpServerStatus = Schema.Struct({
   state: Schema.optionalKey(
-    Schema.Literals(MCP_STATES).annotate({ description: "The state the server's harness reports now; absent where it could not be read." }),
+    Schema.Literals(MCP_STATES).annotate({
+      description:
+        "The state the server's harness reports now; absent where it could not be read, and on a local server, never started to ask.",
+    }),
+  ),
+  install: Schema.optionalKey(
+    McpServerInstall.annotate({
+      description:
+        "Where a local server's package stands on this machine; absent on a remote one, and on a library server no factory asks for.",
+    }),
   ),
   tools: Schema.optionalKey(describedNumber('How many tools the server offers.')),
   error: Schema.optionalKey(Schema.String.annotate({ description: 'Why it failed; absent where it did not.' })),
@@ -84,7 +159,7 @@ export type McpServerStatus = typeof McpServerStatus.Type;
 export const McpServer = Schema.Struct({
   apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version the object is served under, nemia/v1.' }),
   kind: Schema.Literal('McpServer').annotate({
-    description: 'What the object is: an McpServer, a remote MCP server a factory records for its agents.',
+    description: 'What the object is: an McpServer, an MCP server a factory records for its agents, remote or local.',
   }),
   metadata: ObjectMeta,
   spec: McpServerSpec,
@@ -102,18 +177,31 @@ export const McpServerList = listOf('McpServer', McpServer);
 export type McpServerList = typeof McpServerList.Type;
 
 /**
- * A server recorded (`PUT …/mcpservers/<name>`): its url, its transport (`http` where none is given), its headers by name and its OAuth
- * client. A header sent as `HEADER_MASK` keeps the value the server holds, and is refused for a header it does not hold.
+ * A server recorded (`PUT …/mcpservers/<name>`): a remote one's url, transport, headers by name and OAuth client, or a local one's
+ * package, program, arguments and environment. Its package is read loosely, so the refusal that says what to write answers a part left out
+ * or misspelled. A header sent as `HEADER_MASK` keeps the value the server holds, and is refused for a header it does not hold.
  */
 export const McpServerWrite = Schema.Struct({
-  type: Schema.optionalKey(Schema.Literals(MCP_TRANSPORTS).annotate({ description: 'The transport; http where none is given.' })),
-  url: Schema.String.annotate({ description: "The server's url." }),
+  type: Schema.optionalKey(
+    Schema.Literals(TRANSPORTS).annotate({
+      description: 'The transport; where none is given, stdio for a server with a package and no url, else http.',
+    }),
+  ),
+  url: Schema.optionalKey(Schema.String.annotate({ description: "A remote server's url." })),
   headers: Schema.optionalKey(
     Schema.Record(Schema.String, Schema.String).annotate({
       description: 'Its headers by name; a value sent as HEADER_MASK keeps the value the server holds.',
     }),
   ),
   oauth: Schema.optionalKey(McpServerOAuth.annotate({ description: 'The OAuth client it signs in with.' })),
+  package: Schema.optionalKey(
+    Schema.Struct({
+      registryType: Schema.optionalKey(Schema.String.annotate({ description: 'The registry the package is installed from: npm.' })),
+      identifier: Schema.optionalKey(Schema.String.annotate({ description: "The package's name in its registry." })),
+      version: Schema.optionalKey(Schema.String.annotate({ description: 'One exact version, like 1.2.3: no range and no tag.' })),
+    }).annotate({ description: 'The package a local server is, which Nemia installs once on this machine.' }),
+  ),
+  ...started,
 });
 export type McpServerWrite = typeof McpServerWrite.Type;
 

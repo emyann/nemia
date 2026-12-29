@@ -9,14 +9,14 @@ import fs from 'node:fs';
 import { PLUGIN_MARKETPLACE_FILE } from 'agent-runtime/vocabulary';
 import path from 'node:path';
 import { Result, Schema } from 'effect';
-import type { McpServerWrite, PluginPartKind } from 'objects';
+import type { PluginPartKind } from 'objects';
 import type { PluginOtherPart, PluginRead, PluginServerRead, PluginSourceRead } from '../../contracts/plugin-install.contract.ts';
-import { factoryServerRefusal, serverNameRefusal } from '../factory/servers/index.ts';
+import { factoryServerRefusal, serverNameRefusal, type RemoteServer } from '../factory/servers/index.ts';
 
 /** A plugin as read from its folder: what the contract judges, and each server the library could record, by name. */
 export type PluginFolderRead = {
   readonly read: PluginRead;
-  readonly servers: Readonly<Record<string, McpServerWrite>>;
+  readonly servers: Readonly<Record<string, RemoteServer>>;
   readonly license: string | null;
   readonly conflict: readonly string[];
 };
@@ -108,7 +108,7 @@ function serverOf(name: string, cfg: unknown) {
           },
         }
       : {}),
-  } satisfies McpServerWrite;
+  } satisfies RemoteServer as RemoteServer;
   const refusal = local ? null : (serverNameRefusal(name) ?? factoryServerRefusal({ ...write, type }) ?? null);
   return { read: { name, local, variables, refusal } satisfies PluginServerRead, write };
 }

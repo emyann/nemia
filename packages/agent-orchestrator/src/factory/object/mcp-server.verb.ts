@@ -1,7 +1,7 @@
 /**
  * A factory's MCP servers as objects (`McpServer`, `McpServerList`, from `objects`), in the factory's namespace: its record as `nemia
  * get mcpservers` lists it (`FACTORY_SERVERS`: its record, and the library servers it added, those marked `status.origin`), each
- * header's value masked (`maskedHeaders`), never a secret served, and the state the harness reports read live, in one ask for the list
+ * header's value masked (`serverFacts`), never a secret served, and the state the harness reports read live, in one ask for the list
  * (`mcpServerMetadata` reads one server's metadata with no ask); why the states were not read, where the look failed, is each server's
  * `status.error`. The default factory records none. And Nemia's builtin servers (`builtinServerList`), each with its spec alone and no
  * namespace: a server a factory may record, offered, not one any factory has; its headers as Nemia gives
@@ -13,23 +13,11 @@ import { API_VERSION, type McpServer, type McpServerList } from 'objects';
 import { partialOf } from '../../kind-table/index.ts';
 import { NotFound, type Invalid } from '../../refusal/refusal.ts';
 import { BUILTIN_SERVERS, builtinServers } from '../servers/servers.store.ts';
-import { maskedHeaders, type FactoryServer } from '../servers/index.ts';
+import { serverFacts, type FactoryServer } from '../servers/index.ts';
 import { FACTORY_SERVERS, serversRecorded, type ServerListed, type ServersListing } from '../servers/servers.verb.ts';
 import { addedServersReadable } from '../../library/library.verb.ts';
 import { factoryFiled } from './factory.verb.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
-
-/**
- * A server's spec, as its record holds it, each header masked where `masked`.
- * @param server The server as its record holds it.
- * @param masked Whether each header's value is served as the mask.
- */
-export const specOf = (server: FactoryServer, masked = true) => ({
-  type: server.type,
-  url: server.url,
-  ...(server.headers === undefined ? {} : { headers: masked ? maskedHeaders(server.headers) : { ...server.headers } }),
-  ...(server.oauth === undefined ? {} : { oauth: { ...server.oauth } }),
-});
 
 /**
  * The object of the server `s` of the factory `namespace`, filed at `filedAt`, its states unread for `unread` where they were.
@@ -40,10 +28,11 @@ export const specOf = (server: FactoryServer, masked = true) => ({
  * @param at The revisions of the McpServer kind.
  */
 export const mcpServerOf = (s: ServerListed, namespace: string, filedAt: string, unread: string | null, at: AtRevisions) => {
-  const spec = specOf(s);
-  const error = s.error ?? unread ?? undefined;
+  const spec = serverFacts(s, true);
+  const error = s.error ?? (s.install === undefined ? unread : null) ?? undefined;
   const status: NonNullable<McpServer['status']> = {
     ...(s.state === null ? {} : { state: s.state }),
+    ...(s.install === undefined ? {} : { install: s.install }),
     ...(s.tools === undefined ? {} : { tools: s.tools }),
     ...(error === undefined ? {} : { error }),
     ...(s.origin === undefined ? {} : { origin: s.origin }),
@@ -141,7 +130,7 @@ export const mcpServerUnread = Effect.fn('mcpServerUnread')(function* (
 ) {
   const at = yield* atRevisions('McpServer', home);
   const { factory } = yield* factoryFiled(home, namespace);
-  return mcpServerOf({ ...server, name, state: null }, namespace, factory.metadata.creationTimestamp, null, at);
+  return mcpServerOf({ ...serverFacts(server, true), name, state: null }, namespace, factory.metadata.creationTimestamp, null, at);
 });
 
 /**
@@ -153,7 +142,7 @@ export const builtinServerList = Effect.fn('builtinServerList')(function* (query
   const filedAt = bornAt(dir);
   const at = yield* atRevisions('McpServer', yield* StoreRoot);
   const servers: McpServer[] = builtinServers(dir).map(({ name, ...server }) => {
-    const spec = specOf(server, false);
+    const spec = serverFacts(server, false);
     return {
       apiVersion: API_VERSION,
       kind: 'McpServer',

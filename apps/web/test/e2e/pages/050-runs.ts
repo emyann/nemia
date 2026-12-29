@@ -589,7 +589,7 @@ const missed = (control: Locator, across: number, up: number, down: number) =>
  * What the page guarantees a finger on a copy control: 48 pixels across everywhere; on a card from 24 above its centre to 12 below
  * it, where the title under it begins; in a table 40 down, from 24 above its centre to 16 below, where the target of the next row's control
  * begins. Probed a pixel inside each edge, the pointer away so that no step's card stands open; and the probe refuses a control whose
- * target something clips.
+ * target something clips. Each is brought to the middle of what scrolls both ways, since a card part out of its row is cut there.
  */
 async function finger(page: Page, open: OpenRuns, finished: FinishedPage) {
   const controls: Array<[Locator, number, number, string, (typeof TABS)[number]]> = [
@@ -611,7 +611,7 @@ async function finger(page: Page, open: OpenRuns, finished: FinishedPage) {
   for (const [control, up, down, where, tab] of controls) {
     await openRunsTab(page, tab);
     await page.mouse.move(0, 0);
-    await control.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+    await control.evaluate((button) => button.scrollIntoView({ block: 'center', inline: 'center' }));
     const off = await missed(control, 23, up, down);
     if (off.length)
       throw new Refused(

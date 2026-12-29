@@ -33,6 +33,7 @@ export function ViewBox({
   shared?: readonly string[];
 }) {
   const says = useId();
+  const saved = useId();
   const stand =
     check === null
       ? null
@@ -42,15 +43,18 @@ export function ViewBox({
     <div data-view-box={viewKey} data-stand={stand?.word} className="flex min-w-0 flex-col gap-1">
       <FormField
         label={label}
-        hint={hint}
         area="medium"
         mono
         value={value}
         placeholder={EMPTY}
         onChange={onChange}
         isInvalid={refused}
+        aria-describedby={saved}
         aria-details={says}
       />
+      <Body component="p" size="small" id={saved} data-view-file className="m-0 wrap-anywhere text-on-surface-variant">
+        {hint}
+      </Body>
       {shared.length > 0 && (
         <Body component="p" size="small" data-view-shared className="m-0 wrap-anywhere text-yours">
           Shared with {shared.join(', ')}: an edit here changes it for all.

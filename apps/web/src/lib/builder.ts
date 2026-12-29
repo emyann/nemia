@@ -310,13 +310,13 @@ export function firstStep(name: string, body: string, place: WorkflowStepSpec['p
 
 /**
  * A step removed, and every key of another step that names it: `after`, `resume`, and `loop` with its rounds, and the handoff it
- * produced from what the others consume.
+ * produced from what the others consume. A file typed for it that another step names is that step's to write.
  * @param steps The draft's steps.
  * @param name The name of the step to remove.
  */
 export function removeStep(steps: readonly DraftStep[], name: string) {
   const produced = steps.find((s) => s.name === name)?.spec.produces ?? null;
-  return steps
+  const left = steps
     .filter((s) => s.name !== name)
     .map((step) => {
       const { spec } = step;
@@ -334,6 +334,7 @@ export function removeStep(steps: readonly DraftStep[], name: string) {
         },
       };
     });
+  return handedOn(steps, left);
 }
 
 /**
@@ -361,7 +362,10 @@ export function setKey<K extends keyof WorkflowStepSpec>(
     return steps.map((step) => {
       if (step.name !== name) return step;
       const agent = value as string | null;
-      if (agent === null) return { ...step, spec: { ...step.spec, agent }, own: null };
+      if (agent === null) {
+        const views = Object.fromEntries(VIEW_KEYS.map((k) => [k, ownFile(step, k)]));
+        return { ...step, spec: { ...step.spec, ...views, agent }, own: null };
+      }
       const keys = (Object.keys(step.spec) as Array<keyof WorkflowStepSpec>).filter((k) => k !== 'agent' && isSet(step.spec[k]));
       const own = step.own ?? { keys, body: step.body };
       const given = form.agents[agent] ?? {};
@@ -410,6 +414,19 @@ export const setBeside = (steps: readonly DraftStep[], name: string, key: Beside
 /** The file a step itself names by `key`; null for none, and for one its agent gives. */
 const ownFile = (step: Pick<StepWritten, 'spec' | 'own'> | undefined, key: BesideKey) =>
   step === undefined || (step.own !== null && !step.own.keys.includes(key)) ? null : step.spec[key];
+
+/**
+ * `after`, with each file typed in `before` that no step carries any more held by the first step that still names it: an edit of a file
+ * several steps name outlives the step it was typed for.
+ */
+const handedOn = (before: readonly DraftStep[], after: DraftStep[]) =>
+  besideFilesOf(before).reduce((steps, held) => {
+    if (besideFilesOf(steps).some(({ file }) => file === held.file)) return steps;
+    const heir = steps.flatMap((step) =>
+      VIEW_KEYS.filter((k) => ownFile(step, k) === held.file).map((k) => ({ name: step.name, key: k })),
+    )[0];
+    return heir === undefined ? steps : setBeside(steps, heir.name, heir.key, held);
+  }, after);
 
 /** The keys that each name a view. */
 const VIEW_KEYS = ['view', 'gateView'] as const satisfies readonly BesideKey[];
@@ -465,7 +482,8 @@ export function viewBoxOf(steps: readonly DraftStep[], name: string, key: ViewKe
 
 /**
  * A view typed for a step: written to its file (`viewFileOf`) when the draft is saved, and carried by this step alone where several name
- * it. The folder's own text carries nothing, and a blank one unsets the key, which is then the agent's again.
+ * it. The folder's own text carries nothing. A blank one unsets the key, which is then the agent's again, and leaves the file as typed to
+ * the others that name it.
  * @param steps The draft's steps.
  * @param name The name of the step.
  * @param key Which view it is.
@@ -486,7 +504,7 @@ export function setView(
     const carried = VIEW_KEYS.filter((k) => step.beside[k]?.file === file);
     return carried.length === 0 ? step : { ...step, beside: { ...step.beside, ...Object.fromEntries(carried.map((k) => [k, null])) } };
   });
-  if (!text.trim()) return setKey(alone, name, key, null, form);
+  if (!text.trim()) return handedOn(steps, setKey(setBeside(steps, name, key, null), name, key, null, form));
   const set = setBeside(alone, name, key, { file, text });
   return text === folderText(base, file) ? setBeside(set, name, key, null) : set;
 }

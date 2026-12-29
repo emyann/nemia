@@ -234,7 +234,13 @@ describe('draftOf, connect, disconnect, addStep, removeStep, setKey, setBeside: 
 
     const emptied = setView(typed, 'plan', 'view', '  ', base);
     assert.equal(specOf(emptied, 'plan').view, null);
-    assert.deepEqual(besideFilesOf(emptied), []);
+    for (const [how, left] of [
+      ['the box it was typed in emptied', emptied],
+      ["the other's box emptied", setView(typed, 'ship', 'gateView', '', base)],
+      ['the step it was typed for removed', removeStep(typed, 'plan')],
+    ] as const)
+      assert.deepEqual(besideFilesOf(left), [{ file: 'shared.view.json', text: '{ "root": "b" }' }], `${how}, the edit is still written`);
+    assert.deepEqual(besideFilesOf(setView(emptied, 'ship', 'gateView', '', base)), [], 'and is let go once no step names the file');
     assert.equal(
       specOf(setView(emptied, 'plan', 'view', '{}', base), 'plan').view,
       'shared.view.json',
@@ -259,6 +265,8 @@ describe('draftOf, connect, disconnect, addStep, removeStep, setKey, setBeside: 
     const emptied = setView(typed, 'plan', 'view', '', base, agent);
     assert.deepEqual([specOf(emptied, 'plan').view, emptied[0]?.own?.keys], ['scribe.view.json', []]);
     assert.equal(unsaved(emptied, base), false);
+    assert.equal(specOf(setKey(emptied, 'plan', 'agent', null, agent), 'plan').view, null, "an agent let go takes its view's file with it");
+    assert.equal(specOf(setKey(typed, 'plan', 'agent', null, agent), 'plan').view, 'plan.view.json', "and leaves the step's own");
   });
 });
 

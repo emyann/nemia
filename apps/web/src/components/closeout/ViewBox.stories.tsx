@@ -44,6 +44,7 @@ const says =
     const box = canvasElement.querySelector<HTMLElement>('[data-width]')!;
     await expect(within(box).getByRole('status')).toHaveTextContent(new RegExp(`^${word}$`));
     await expect(within(box).queryAllByRole('listitem')).toHaveLength(refusals);
+    await expect(within(box).getByText('Saved as draft.view.json')).toBeVisible();
     await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
   };
 

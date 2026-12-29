@@ -76,7 +76,7 @@ export const Labelled: Story = {
 /** The page in a column of 360 pixels: the tabs, the switch, the counts and the zoom each on their line, the graph under them. */
 export const Narrow: Story = {
   render: (args) => (
-    <main className="@container/page flex h-[900px] w-[360px] flex-col overflow-y-auto">
+    <main className="@container/page flex h-[1200px] w-[360px] flex-col overflow-y-auto">
       <RunsAtPlace {...args} />
     </main>
   ),

@@ -29,7 +29,7 @@ export function RunsGraph({ open, asOf, tools }: { open: ReadonlyArray<GraphRun 
   const ready = begun || reads.every((read) => !read.isPending || read.failureCount > 0);
   if (ready && !begun) setBegun(true);
   if (!ready) return <RunsGraphLoading />;
-  const named = needed.flatMap((id, at) => {
+  const named = needed.flatMap<RunView | UnreadRun>((id, at) => {
     const { data, failureReason: error } = reads[at];
     if (data) return [runViewOf(data)];
     return error && !readGone(error) ? [{ id, unread: troubleOf(error).words } satisfies UnreadRun] : [];

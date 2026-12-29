@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { page } from 'vitest/browser';
 import { expect, fireEvent, waitFor, within } from 'storybook/test';
 import { failedRuns, linkedRuns, nothingLinked, unreadRuns, withParts } from '../../../.storybook/fixtures/runsGraph';
 import { farthestEnd, framesOf, graphIn, GraphInRoom, reachedIn, zoomOf } from '../../../.storybook/runsGraph';
@@ -11,7 +12,7 @@ const meta: Meta<typeof GraphInRoom> = {
   title: 'Run/RunsGraph',
   component: GraphInRoom,
   tags: ['network'],
-  args: { width: 1392, height: 520 },
+  args: { width: 1152, height: 520 },
   parameters: { msw: linkedRuns },
 };
 export default meta;
@@ -157,8 +158,32 @@ export const Narrow: Story = {
   },
 };
 
-/** A room 2200 pixels wide. */
-export const VeryWide: Story = { args: { width: 2200, height: 900 } };
+/** A room 2200 pixels wide, in a window that holds it: the whole graph as large as it gets, 125%, in the middle. */
+export const VeryWide: Story = {
+  args: { width: 2200, height: 1500 },
+  parameters: { msw: nothingLinked },
+  beforeEach: async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(2300, 1560);
+    return async () => {
+      await page.viewport(innerWidth, innerHeight);
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const graph = await graphIn(canvasElement);
+    await expect(zoomOf(graph)).toBe(1.25);
+    const frames = Object.values(framesOf(graph));
+    const room = graph.querySelector('.react-flow')!.getBoundingClientRect();
+    const [left, right] = [Math.min(...frames.map((one) => one.left)), Math.max(...frames.map((one) => one.right))];
+    await expect(Math.abs(left - room.left - (room.right - right)), 'in the middle').toBeLessThan(2);
+  },
+};
 
 /** A taller room, where the whole graph is drawn larger. */
-export const Taller: Story = { args: { height: 760 } };
+export const Taller: Story = {
+  args: { height: 760 },
+  play: async ({ canvasElement }) => {
+    const graph = await graphIn(canvasElement);
+    await expect(farthestEnd(graph)).toBeLessThan(1);
+  },
+};

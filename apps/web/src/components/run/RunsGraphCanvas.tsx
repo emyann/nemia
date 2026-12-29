@@ -109,10 +109,10 @@ const standing = ({ x, y, width, height }: Pick<Place, 'x' | 'y' | 'width' | 'he
 function flowOf(scene: GraphScene, laid: Places, asOf: Date) {
   const runs = new Map(scene.runs.map((item) => [item.id, item]));
   const folds = new Map(scene.folds.map((fold) => [fold.id, fold]));
-  const nodes = laid.places.flatMap((place) => {
+  const nodes = laid.places.flatMap<GraphNode>((place) => {
     const [item, fold] = [runs.get(place.id), folds.get(place.id)];
-    if (item) return [{ id: place.id, type: 'run', ...standing(place), data: { place, item, asOf } } satisfies RunPlaceNode];
-    return fold ? [{ id: place.id, type: 'fold', ...standing(place), data: { place, fold } } satisfies FoldPlaceNode] : [];
+    if (item) return [{ id: place.id, type: 'run', ...standing(place), data: { place, item, asOf } }];
+    return fold ? [{ id: place.id, type: 'fold', ...standing(place), data: { place, fold } }] : [];
   });
   if (laid.caption) nodes.push({ id: 'not-linked', type: 'caption', ...standing(laid.caption), data: { count: scene.counts.lone } });
   const edges: RunsGraphEdge[] = scene.links.map((link) => ({

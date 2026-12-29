@@ -41,7 +41,8 @@ On their no, where none fits, or where the one that fits lists a problem, say so
 
 ## 3. Create it
 
-`nemia factory add <name> --volume <path|url>:rw`, a `--volume` for each repository it works on, as an absolute path or a git URL, and `:ro` for a folder every step only reads. A factory may be filed with none and given its volumes after, with `nemia apply -f volume.yaml -n <name> (spec.path the repository, spec.readOnly false)`.
+`nemia factory add <name> --volume <path|url>:rw`, a `--volume` for each repository it works on, as an absolute path or a git URL, and `:ro` for a folder every step only reads. A factory may be filed with none and given its volumes
+after, with `nemia apply -f volume.yaml -n <name>`: a Volume named by its folder, its `spec.path` the repository, its `spec.readOnly` false.
 
 You act in a factory through a RoleBinding naming the agent `nemia` there (`edit` to act, `admin` to answer too). It is the person's to
 write, `nemia apply -f binding.yaml -n <name>`: you never bind yourself.
@@ -49,37 +50,40 @@ write, `nemia apply -f binding.yaml -n <name>`: you never bind yourself.
 ## 4. Its workflows, agents and skills, written into yours
 
 You write a factory's workflows, agents and skills yourself, into yours, never into its repositories. Each write prompts the person: say
-what it writes and why, then run it. Write the file or folder in your own folder first, under `drafts/<factory>/`, as the factory will
-read it, then write it into yours from there:
+what it writes and why, then run it. Each is one object, which holds its files' text. Draft it as a file in your own folder, under
+`drafts/<factory>/`, check it with `nemia apply -f <file> --dry-run`, then save it with `nemia apply -f <file>`:
 
-- an agent: `drafts/<factory>/agents/<name>.md`, with the result schema its `output:` names, and the views its `view:` and
-  `gateView:` name, beside it, written with it —
-  `nemia apply -f agent.yaml drafts/<factory>/agents/<name>.md`;
-- a skill: `drafts/<factory>/skills/<name>/SKILL.md` — `nemia apply -f skill.yaml drafts/<factory>/skills/<name>/SKILL.md`;
-- a workflow: `drafts/<factory>/<workflow>/`, a markdown file per step, its keys in its frontmatter, its README, and any script its
-  `check:` runs or schema its `output:` names beside them, written too —
-  `nemia apply -f workflow.yaml drafts/<factory>/<workflow>`.
+- an agent: its keys and instructions, with the result schema its `output` names in `spec.output`, and the views its `view` and
+  `gateView` name in `spec.view` and `spec.gateView`, each its file's name and text;
+- a skill: its `spec.body`, and its folder's other text files in `spec.files`, each by its path and text;
+- a workflow: a node per step in `spec.nodes`, its keys and its body, and in `spec.files` each schema, view or script its steps name, by
+  its path and text. Save it after the agents its steps name: it is refused while one is missing.
+
+To build a step whole, with what it hands on and what its gate shows, follow Nemia's builtin skill for it, read with
+`nemia get skills build-a-step -o yaml`.
 
 An agent the person already has, in another factory's repository or in their library, is recruited with the `recruit-or-create` skill, not
-written again. To start from one that exists, copy it there and change the copy. To change one in yours, write it again with `--version`,
-the version it was read at: a write without one, of a name there already, is refused naming the version it is at now — read it again, and
-write your change on what it holds. `nemia delete agents/<name>` and `nemia delete workflows/<name>` take one back, at its version too.
+written again. To start from one that exists, read it and save it under another name, with no `resourceVersion`. To change one in yours, read it whole
+(`nemia get agents/<name> -o yaml`), change that and save it, its `resourceVersion` kept: where another changed it since, the write is
+refused, so read it again and write your change on what it holds. `nemia delete agents/<name>` and `nemia delete workflows/<name>`
+take one back.
 
-**Two things no verb writes**: a workflow's own `*.schema.json`, beside its steps, and a skill's files beside its SKILL.md. Draft those
-in the same folder, show the person each, and ask them to place it — on the board, or copied into yours by hand. Keep a pending fact
-naming each until they say it is there, and check that it is.
+Only a skill's file that is not text, such as a picture, is placed by hand: ask the person to copy it into the skill's folder, keep a pending
+fact naming it until they say it is there, and check that it is.
 
 What you write is the factory's words, and its taste is the person's: name each file you wrote when you say what stands, so they read it
 before work depends on it.
 
 ## 5. Attach its workflows
 
-`nemia edit factories/<factory>`, by the workflow's folder name, once it is written. `nemia edit factories/<factory>` takes one back.
+Once a workflow is written, read the factory with `nemia get factories/<factory> -o yaml`, add the workflow's name to its
+`spec.workflows`, and save it with `nemia apply -f <file>`. Taking the name out takes the workflow back.
 
 ## 6. Hire agents into steps
 
-Who to hire into a step, find with the `recruit-or-create` skill. `nemia apply -f hire.yaml -n <factory>/<step>`, one agent
-a step; `nemia delete hires/<workflow>.<step> -n <factory>/<step>` takes a hire back. A step whose own file names its `agent:` takes no hire.
+Who to hire into a step, find with the `recruit-or-create` skill. `nemia apply -f hire.yaml -n <factory>`, a Hire named
+`<workflow>.<step>`, one agent a step; `nemia delete hires/<workflow>.<step> -n <factory>` takes a hire back. A step whose own file
+names its `agent:` takes no hire.
 
 ## 7. Its rules, and its instruction
 
@@ -97,18 +101,17 @@ in `drafts/<factory>/NEMIA.md` and show it. The person may keep it in the reposi
 `nemia factory words <factory> --store`, then `nemia factory words <factory> --instruction drafts/<factory>/NEMIA.md`.
 Where the factory's workflows read a card's labels, the values each label key takes are the factory's own (`labelValues`), and
 filing, labelling and starting refuse any other value of such a key. A factory made from a template takes them from its setting
-where it has one (its `settings` say), given with `--set` at apply. One made by hand keeps them in its own file, the
-`labelValues` key of `factories/<factory>.json` in the store, a key to an array of its values, which no verb writes: draft it, show
-the person, and ask them to place it, as the two things no verb writes are. Its instruction says only what each key and value means,
+where it has one (its `settings` say), given with `--set` as it is made. One made by hand keeps them in its `spec.labelValues`, a key
+to an array of its values, saved with the factory as its workflows are (section 5). Its instruction says only what each key and value means,
 so a card written for it is labelled by them (the `write-a-card` skill, *Its labels*). The keys every card of it carries are its
-`requiredLabels`, stated the same way (a template's setting of that name, or the `requiredLabels` key of its file, an array of keys): a card
+`requiredLabels`, stated the same way (a template's setting of that name, or its `spec.requiredLabels`, an array of keys): a card
 filed or labelled without one is written all the same and answers a warning, never a refusal.
 
 Words a person adds to one agent without rewriting it are its custom instructions: `nemia agents custom <name> --file <path>`.
 
 ## 8. Try an agent on a short brief
 
-Before work depends on an agent, try it: `nemia agents run yours <name> --brief "<words>"`, on a brief small enough to read in a minute.
+Before work depends on an agent, try it: `nemia agents run user <name> --brief "<words>"`, on a brief small enough to read in a minute.
 A try is yours to run unasked: one step of that agent, in a folder of its own, capped at a dollar, one at a time an agent. Say that you
 started it, follow it with `nemia get runs`, and bring what it did.
 
@@ -118,7 +121,7 @@ Say what is in place and what is not, apart:
 
 - **Placed**: the factory, its repositories, the workflows attached, each hire, its instruction — as `nemia get factories` and `nemia get agents -n <factory>` read them now.
 - **Written**: each workflow, agent and skill you wrote into yours, by its file, for the person to read; and each try, with what it did.
-- **Drafted, not placed**: each schema or skill file still only in your folder.
+- **Drafted, not placed**: each skill's file that is not text, and an instruction the person keeps in the repository, until it is there.
 - **Next**, in one line: the draft to place first, where one waits; else to give it its first volume, the repository it works on —
   `nemia apply -f volume.yaml -n <factory>`, which prompts them; where it has one already, the first card to start.
 

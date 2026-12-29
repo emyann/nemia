@@ -1,10 +1,10 @@
 /**
  * The instructions of the agents that write a spec and review a change, and the skill that builds one, are generic about placing a
  * change: they say "the boundaries the repository's own rules
- * define", and never name this repository's layers, the kinds of its orchestrator's files, or the document that holds them; nor does the
- * skill an agent is written by (`create-an-agent`). This repository's words for them live in its `CLAUDE.md` files, which every agent
- * reads. sdlc's agents and schemas, which the nemia factory runs, are held by `packages/templates/test/portable.test.ts`. Each word is
- * first refused in planted text, and each file is read for a name it must hold, so a file moved or emptied cannot make the guard pass by
+ * define", and never name this repository's layers, the kinds of its orchestrator's files, or the document that holds them; nor do the
+ * skills an agent and a step are written by (`create-an-agent`, `build-a-step`). This repository's words for them live in its
+ * `CLAUDE.md` files, which every agent reads. sdlc's agents and schemas, which the nemia factory runs, are held by
+ * `packages/templates/test/portable.test.ts`. Each word is first refused in planted text, and each file is read for a name it must hold, so a file moved or emptied cannot make the guard pass by
  * reading nothing.
  */
 import { test } from 'vitest';
@@ -23,6 +23,7 @@ const MECHANISM: Array<{ file: string; holds: string; body: boolean }> = [
   { file: 'packages/templates/sdlc/agents/agora/instructions.md', holds: '**Check where each change lives**', body: false },
   { file: 'packages/templates/sdlc/skills/implement-a-change/SKILL.md', holds: '# Implement a change', body: true },
   { file: 'packages/agent-orchestrator/skills/create-an-agent/SKILL.md', holds: '# Create an agent in Nemia', body: true },
+  { file: 'packages/agent-orchestrator/skills/build-a-step/SKILL.md', holds: '# Build a step whole', body: true },
 ];
 
 /** The text of `file` the guard reads: a skill's body after its frontmatter, or the file whole. */

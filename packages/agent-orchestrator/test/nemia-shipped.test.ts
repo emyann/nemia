@@ -8,8 +8,9 @@
  * line shows her (`feedLineWords`)
  * beside the reason her selector asks for. Her plugin's agent is the file the keeper reads (`nemiaDefinition`), and it ships no MCP
  * server: the store's port serves her skills to a session outside it. Nothing of it hands her a way to the api but a verb: no shell's
- * HTTP client and no fetch (`aroundVerbsIn`). Its wording is judged by a person at the landing step; this
- * holds only what it names.
+ * HTTP client and no fetch (`aroundVerbsIn`). Each `nemia` line her files and the builtin skills (`skills/`) give is one its command takes
+ * (`refusedLinesIn`), each skill her files read by name is one Nemia ships (`unshippedIn`), and no builtin skill names an agent of the
+ * team (`teamIn`). Its wording is judged by a person at the landing step; this holds only what it names.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -18,7 +19,11 @@ import path from 'node:path';
 import { REPO } from './team.ts';
 import { FORMER_TEAM } from './team-names.baseline.ts';
 import { DENIED, feedLineWords, upgraded } from '../src/feed/index.ts';
+import { BUILTIN_SKILLS } from '../src/skills/read.store.ts';
 import { skillFolders, skillRead } from '../src/skills/skills.store.ts';
+import { CLI_VERBS } from '../src/command/command.ts';
+import { TABLE } from '../src/command/commands.verb.ts';
+import { type CommandWords, CommandRefused, parseArgv, type Spec } from 'objects';
 import { WAITS_ON_PERSON } from '../src/retry/waits.ts';
 import { SHIPPED_NEMIA, nemiaDefinition } from '../src/nemia/nemia.store.ts';
 import { BUILTIN_WORKFLOWS } from '../src/folder/folder.store.ts';
@@ -100,6 +105,109 @@ test('REFUSED: a skill of hers that names an agent of the team, or the playbook,
 test("REFUSED: a skill of hers that says the owner's settings is named for each", () => {
   const files = new Map([['skills/x/SKILL.md', 'Say times in Montreal; the line is $80 a card.']]);
   assert.deepEqual(oursIn(files), ['skills/x/SKILL.md: Montreal', 'skills/x/SKILL.md: $80']);
+});
+
+/** What a placeholder of a line stands for where its flag takes a form: an amount, a day, a number; any other stands for a word. */
+const FILLED: Readonly<Record<string, string>> = { '<amount>': '5', '<from>': '2026-01-05', '<to>': '2026-01-12', '<n>': '1' };
+
+/** Each `nemia` line `text` gives in backticks with something typed after its command, across line breaks, but one written as a usage. */
+const linesIn = (text: string) =>
+  [...text.replace(/\s+/g, ' ').matchAll(/`((?:npx )?(?:nemia|wf) [^`]+)`/g)]
+    .map((m) => m[1] ?? '')
+    .filter((line) => !/<verb>|[[\]]| …/.test(line));
+
+/** Every command a line may name: the orchestrator's table, and the client's own verbs. */
+const COMMANDS: readonly (Pick<CommandWords, 'name' | 'check'> & { readonly spec?: Spec })[] = [...TABLE, ...CLI_VERBS];
+
+/** Why the command `line` names does not take it, or null where it does, and where it is the command's name alone. */
+function lineRefused(line: string) {
+  if (!line.startsWith('nemia ')) return 'typed as another command than nemia';
+  const filled = line.replace(/<[^<>]+>/g, (said) => FILLED[said] ?? 'x');
+  const [, ...argv] = (filled.match(/(?:[^\s"']|"[^"]*"|'[^']*')+/g) ?? []).map((word) => word.replace(/^["']|["']$/g, ''));
+  const [command] = COMMANDS.filter((c) => c.name.split(' ').every((word, i) => argv[i] === word)).sort(
+    (a, b) => b.name.length - a.name.length,
+  );
+  if (command === undefined) return 'no command of the table';
+  const typed = argv.slice(command.name.split(' ').length);
+  if (typed.length === 0 || command.spec === undefined) return null;
+  const namespace = typed[typed.indexOf('-n') + 1];
+  if (typed.includes('-n') && namespace?.includes('/')) return `-n ${namespace} names no factory`;
+  try {
+    const args = parseArgv(command.spec, typed);
+    return (args && command.check?.(args)) || null;
+  } catch (err) {
+    if (err instanceof CommandRefused) return err.message;
+    throw err;
+  }
+}
+
+/** The lines of `files` their command does not take: a line each, `<file>: <line>`. */
+const refusedLinesIn = (files: Map<string, string>) =>
+  [...files].flatMap(([file, text]) =>
+    linesIn(text)
+      .filter((line) => lineRefused(line) !== null)
+      .map((line) => `${file}: ${line}`),
+  );
+
+/** Her files, but her generated verbs skill, whose lines are the command table's own usages. */
+const written = () => new Map([...shipped()].filter(([file]) => !file.startsWith('skills/verbs/')));
+
+test('each nemia line her files and the builtin skills give is one its command takes', () => {
+  const builtin = shipped(BUILTIN_SKILLS);
+  assert.ok(linesIn(builtin.get('build-a-step/SKILL.md') ?? '').length > 5, 'the lines of a builtin skill are read');
+  assert.ok(linesIn(written().get('skills/create-a-factory/SKILL.md') ?? '').length > 5, 'and those of a skill of hers');
+  assert.deepEqual(refusedLinesIn(written()), []);
+  assert.deepEqual(refusedLinesIn(builtin), []);
+});
+
+test('REFUSED: a line with a word its command does not take, a namespace that is no factory, a retired option or an unknown verb is named', () => {
+  const bad = [
+    'nemia apply -f agent.yaml drafts/x.md',
+    'nemia apply -f hire.yaml -n <factory>/<step>',
+    'nemia copy agents/<name> --file <file> --as <name>',
+    'nemia agents card <name> --from yours',
+    'nemia library add skill <name> --factory <factory>',
+    'nemia conjure <name>',
+    'npx wf agents card <name>',
+  ];
+  const good = ['nemia apply -f <file> --dry-run', 'nemia apply', 'nemia approve <run> <step> --budget <step>=<amount>', 'nemia <verb> …'];
+  const files = new Map([['skills/x/SKILL.md', [...bad, ...good].map((line) => `Type \`${line.replace(' -', '\n-')}\`.`).join('\n')]]);
+  assert.deepEqual(
+    refusedLinesIn(files),
+    bad.map((line) => `skills/x/SKILL.md: ${line}`),
+  );
+});
+
+/** The skills `files` read by name with `nemia get skills <name>` that are no builtin skill: a line each, `<file>: <name>`. */
+const unshippedIn = (files: Map<string, string>) =>
+  [...files].flatMap(([file, text]) =>
+    [...text.replace(/\s+/g, ' ').matchAll(/nemia get skills[ /]([a-z][a-z-]*)/g)]
+      .map((m) => m[1] ?? '')
+      .filter((name) => !skillFolders(BUILTIN_SKILLS).includes(name))
+      .map((name) => `${file}: ${name}`),
+  );
+
+test('each skill her files and the builtin skills read by name is a builtin one', () => {
+  assert.ok(written().get('agents/nemia.md')?.includes('nemia get skills build-a-step'), 'her instruction leads to one');
+  assert.deepEqual([...unshippedIn(written()), ...unshippedIn(shipped(BUILTIN_SKILLS))], []);
+});
+
+test('REFUSED: a skill read by a name no builtin skill has is named', () => {
+  assert.deepEqual(unshippedIn(new Map([['skills/x/SKILL.md', 'Read `nemia get skills\nno-such-skill -o yaml`.']])), [
+    'skills/x/SKILL.md: no-such-skill',
+  ]);
+});
+
+/** Where `files` name an agent of the team: a line each, as `oursIn` says them. */
+const teamIn = (files: Map<string, string>) => oursIn(files).filter((line) => TEAM.some((name) => line.endsWith(`: ${name}`)));
+
+test("no builtin skill names an agent of this repository's team", () => {
+  assert.deepEqual(teamIn(shipped(BUILTIN_SKILLS)), []);
+});
+
+test('REFUSED: a builtin skill that names an agent of the team is named, and one that names a file any repository has is not', () => {
+  const files = new Map([['x/SKILL.md', `As ${TEAM[0]} does, read CLAUDE.md.`]]);
+  assert.deepEqual(teamIn(files), [`x/SKILL.md: ${TEAM[0]}`]);
 });
 
 /** The ways to the api but a verb a call of hers could take: a shell's HTTP clients and the harness's own fetch. */

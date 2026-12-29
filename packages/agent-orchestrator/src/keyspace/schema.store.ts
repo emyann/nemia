@@ -13,6 +13,7 @@
  * `0018_run_duties` adds the table of the duties runs hold of their factory's programs. `0019_session_attempts` adds the table of the
  * long-lived sessions' attempts, whose memory the stats read. `0020_run_clock_recounted` gives each run's clock its wait on other runs and
  * keeps a finished run's clock in its `run_facts` row, in place of `wall_ms`; the pass then judges every run again.
+ * `0021_run_holds_lifted` adds the holds lifted off a run to its row, and gives each run's clock its wait on a card.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -706,6 +707,23 @@ const runClockRecounted = Effect.gen(function* () {
   yield* sql`UPDATE runs SET open = 1 WHERE namespace = '' AND state = 'finished'`;
 });
 
+/** Where a run's row in `run_facts` holds its clock, and whether it holds one. */
+const FACTS_CLOCK = "CASE WHEN json_valid(doc) THEN json_type(doc, '$.clock') = 'object' ELSE 0 END";
+
+/**
+ * From when to when each hold stood on a run, in a column of its row (`lifted`), and a run's wait on a card, a part of its clock. A hold
+ * lifted before says nowhere when it did, so none is made up, and each clock held gains `cardsMs`, none measured yet. A run that a hold
+ * still stands on is judged again by the pass, one at work by its fingerprint and one that is over by being opened.
+ */
+const runHoldsLifted = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE runs ADD COLUMN lifted TEXT`;
+  yield* sql.unsafe(`UPDATE runs SET status = json_set(status, '$.status.clock.cardsMs', 0) WHERE ${HOLDS_CLOCK}`);
+  yield* sql.unsafe(`UPDATE run_facts SET doc = json_set(doc, '$.clock.cardsMs', 0) WHERE ${FACTS_CLOCK}`);
+  yield* sql`UPDATE runs SET fingerprint = NULL WHERE namespace = '' AND open = 1 AND hold IS NOT NULL`;
+  yield* sql`UPDATE runs SET open = 1 WHERE namespace = '' AND state = 'finished' AND hold IS NOT NULL`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -716,6 +734,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0018_run_duties': runDuties,
   '0019_session_attempts': sessionAttempts,
   '0020_run_clock_recounted': runClockRecounted,
+  '0021_run_holds_lifted': runHoldsLifted,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

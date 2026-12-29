@@ -158,8 +158,8 @@ when the judgement does: the engine's live phases (`starting`, `working`, `quies
 `between-attempts`, `ending`, `stopping`) read `running`, a slot wait says no count, no
 cost is said, and no git standing is read (`wf get runs`'s `→ to decide` for a finished run is not in the feed). A step's filing reaches it a pass late, as `pending`: the words
 are read before the pass files anything. A run the pass finds at rest (`atRest`) whose words are
-the feed's writes nothing when only a note is worded anew, so a new or reworded note does not say
-again every finished run; a run in flight writes every change of word or note.
+the feed's writes nothing when only a note is worded anew, or a step's word under the codes it had, so a
+release that words or counts them anew does not say again every finished run; a run in flight writes every change of word or note.
 
 **A call a step's session was denied is a signal of its own**, not a part of the step's note: one line per
 denial the runtime journalled, `reason: "ToolDenied"`, `source: "runtime"`, `type: "Warning"`, carrying the
@@ -2521,10 +2521,12 @@ and wants it counted has a join of its own. Where the join stands is `partsJoine
 | is missing from the store | `part stopped` | waits on you | the same, missing: cancel this run, since there is no run to try or release |
 | was released by a person | counts it apart | | `4 of 5 done, 1 released` |
 
-Each part is served with its run's `phase` as the join last read it and `needsYou`, whether a person is asked: by the join about a part
+Each part is served with what its run is on as the join last read it (`on`: `work` while a session or a check's command of it runs on
+this machine, `condition` once all that is left of what it has started is a condition another writes, else null; `partOn`, proved by
+`contracts/part-on.contract.ts`) and `needsYou`, whether a person is asked: by the join about a part
 that is stopped, or by the part's own run. A stopped part carries its own `blocker`, why it stopped and its fixes (`partStops`,
 `src/step-stop/step-stop.verb.ts`): commands their handlers take as the join last read the part, cancelling this run the last of them. The
-blocker of a part missing from the store then says in words, with no command, to start the work again. A part that starts work moves its `phase`, which wakes the run that joins it.
+blocker of a part missing from the store then says in words, with no command, to start the work again. A part that starts or stops work moves its `on`, which wakes the run that joins it.
 
 A run whose parts are not over is a state of its own in the list (`onParts`, which a person reads as joining): not among what waits on you, nor among the runs at work. Its clock
 counts that time as rest; only while a part is stopped is it the person's time, from when the join turned to them.
@@ -5651,7 +5653,7 @@ holding a concurrency slot forever.
 | `src/daemon/daemon.store.ts` | `tick.json` (the two ceilings, `ceilings` and `lastCeilings`), `tick-stats.json` (what the last pass cost, `recordPassCost` and `lastPassCost`), `tick-recent.json` (the recent passes, `recordRecentPass` and `recentPasses`) and `daemon.json` read, judged by `src/daemon/daemon.ts`, and written: the store taken, held, beaten and let go (`takeStore`, `beat`, `releaseStore`), each stamp with its monotonic reading (`instantNow`) |
 | `src/feed/feed.store.ts` | the feed's table: its rows read and appended to through the Feed door (`FeedDoor`, `feedDoorAt`), a cursor refused where it is no row id, a feed file of before the table imported once (`feedImported`), and this process's one fold of it (`feedPass`) |
 | `src/feed/asked.ts` | what a step's line that waits on a person says of the wait — pure: what blocks it and its two counts (`askedOf`, `askedIn`), and the end of the line as it is printed (`blockersLine`) |
-| `src/feed/line-owed.ts` | whether the feed owes a line, by the word, the note and what blocks (`lineOwed`, proved by `contracts/line-owed.contract.ts`; `owed`) |
+| `src/feed/line-owed.ts` | whether the feed owes a line, by the word and its codes, the note and what blocks (`lineOwed`, proved by `contracts/line-owed.contract.ts`; `owed`) |
 | `src/feed/cursor.ts` | the feed's cursor as a reader holds it — pure, proved by `contracts/feed-cursor.contract.ts`: the text of a row id (`feedCursorText`), and a cursor read against the feed's end as a row, `expired` or `refused` (`feedCursorRead`) |
 | `src/feed/denied-once.ts` | a refused call as the feed's one-shot — pure: `ToolDenied` or `ToolUnchecked` (`denialOnce`), the key every one-shot is counted under (`onceKey`), and the `ToolDenied` lines a call later found unjudged gives back (`takenBack`) |
 | `src/feed/feed.verb.ts` | the feed's one verb and its live readers: a pass's lines, a daemon's start, the teardown sweep's processes ended and the keeper's failing beats written once — appended, logged and published to the process's hub (`emitFeed`, `emitDaemonStarted`, `emitStoreLines`, `FeedHub`, `feedHubLayer`) — and read as they come, from the hub where it can and the file where it must (`followFeed`, `FEED_FOLLOWERS`) |
@@ -5736,7 +5738,7 @@ for the same reason, and so does the `wf` command.
 
 | path | |
 |---|---|
-| `db/state.db` | the store's keyspace: a run's record, the tick's to write — `slotHeldAt` among it, once the cap on runs in flight held the run, and `gates` from its start; beside it the claim it holds on its card and a person's asks — retry and round asks, approvals at a gate, and acceptances of a loop out of rounds; a person's markers are records beside it, in the run's row of the `runs` table (`cancelled`, `pruned`, `hold`, `unheld`, `assignee`, `unassigned`, `labels`, `refresh`), its words in `run_said`, and `nemia delete runs`'s in `run_forgetting`; the factories, their access, servers and status are rows of tables of their own (`factories`, `access`, `servers`, `applied`), as the frozen store's, the conversions' marks and the definition index are |
+| `db/state.db` | the store's keyspace: a run's record, the tick's to write — `slotHeldAt` among it, once the cap on runs in flight held the run, and `gates` from its start; beside it the claim it holds on its card and a person's asks — retry and round asks, approvals at a gate, and acceptances of a loop out of rounds; a person's markers are records beside it, in the run's row of the `runs` table (`cancelled`, `pruned`, `hold`, `unheld`, `lifted`, `assignee`, `unassigned`, `labels`, `refresh`), its words in `run_said`, and `nemia delete runs`'s in `run_forgetting`; the factories, their access, servers and status are rows of tables of their own (`factories`, `access`, `servers`, `applied`), as the frozen store's, the conversions' marks and the definition index are |
 | `imported/` | a store's files from before the keyspace — a run's (`runs/<id>.json`, `runs/<id>.asks/`, `started/<card>.json`), its markers (`runs/<id>.cancelled` and the rest, `runs/<id>.said/`, `forgetting/<id>.json`) and the factories' (`factories/<name>.json`, and `level.json`, `servers.json` and `status.json` in a factory's folder) — moved aside once imported, never deleted |
 | `runs/<id>/` | the run's own files, outside every git workspace: `inputs/` (`wf start --input`, and `inputs/cards/` for `--card`) and `artifacts/<step>/`, each mounted read-only on the steps of a run handed this one (`--from`); a folder run's (`place: folder`) steps work here too, in `work/<step>/`, each given a copy of what its brief names in `work/<step>/given/` |
 | `frozen/<hex>/` | what runs froze, kept once under the digest of its content and read-only (`FrozenDoor`); its row is `<hex>` of the `frozen` table, which the records of the runs that name it point to. The daemon's sweep removes it once no run names it and a day has passed since it was last kept |

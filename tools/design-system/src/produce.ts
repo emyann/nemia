@@ -29,7 +29,7 @@ import { stylesheetOf } from './stylesheet/stylesheet.ts';
 import { tokensOf } from './tokens/tokens.ts';
 import { typesOf } from './types/types.ts';
 import { checkFaces, checkIcons } from './verify/checks.ts';
-import { verifyCards } from './verify/verify.ts';
+import { isHeld, verifyCards } from './verify/verify.ts';
 
 /** The folder a build writes to unless told another. */
 const DEFAULT_OUT = path.join(REPO, '.design-system');
@@ -154,9 +154,8 @@ const produce = async (where: Layout) => {
   const drawnAt = performance.now();
   const told = toldOf(built.board, verified.reports);
   for (const card of cards) {
-    const kept = !card.rooted || told.some((one) => one.name === card.name && one.kept.length > 0);
     const dir = path.join(where.project, 'components', card.name);
-    if (kept)
+    if (isHeld(card, verified.reports))
       writeIn(path.join(dir, 'preview.html'), pageOf(card, scripts.get(card.name) ?? '', heightOf(card.name, verified.heights[card.name])));
     else fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -187,7 +186,7 @@ const produce = async (where: Layout) => {
     ...(await checkIcons(where.project, where.shots, built.icons)),
   ];
   console.log(
-    `design-system: ${secondsOf(drawing - started)} to build the parts and the cards' pages, ${secondsOf(drawnAt - drawing)} to draw the cards, ${secondsOf(performance.now() - checking)} to check the faces and the icons`,
+    `design-system: ${secondsOf(drawing - started)} to build the parts and the cards' pages, ${secondsOf(drawnAt - drawing)} to draw the cards in ${verified.pages} pages, ${secondsOf(performance.now() - checking)} to check the faces and the icons`,
   );
   const scriptBytes = Buffer.byteLength(script);
   const measured = {

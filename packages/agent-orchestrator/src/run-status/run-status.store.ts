@@ -8,7 +8,7 @@
  */
 import { Effect, Option, Schema } from 'effect';
 import { isObject } from 'effect/Predicate';
-import type { RunPhase, RunState } from 'objects';
+import type { PartOn, RunState } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { labelsWritten } from '../keyspace/labels.store.ts';
@@ -16,6 +16,7 @@ import { recordDue } from '../observed/observed.ts';
 import { runEndingOf } from '../run-ending/run-ending.ts';
 import { runPutIfThere } from '../runs/rows.store.ts';
 import { ASKS_OF, stepsAsked } from '../runs/asks-beside.store.ts';
+import { partOn } from './part-on.ts';
 import { statusColumns } from './run-row.ts';
 import { comparedText, fingerprintOf, stateOfDoc, servedStatus, type StatusDoc, type StatusRecord } from './run-status.ts';
 
@@ -135,21 +136,22 @@ export const runStatusesHeld = Effect.fn('runStatusesHeld')(function* (ids?: Ite
 });
 
 /**
- * What a join reads of a part's run: its state in the list, its phase, `running` for a run left unjudged, as the lists read it, whether
- * its status is `failed`, as a run whose check was refused reads while it waits on a person, and what it asks of a person in words,
- * absent where it asks nothing.
+ * What a join reads of a part's run: its state in the list, what it is on (`partOn`), absent where nothing of it runs here nor waits on a
+ * condition and for a run left unjudged, whether its status is `failed`, as a run whose check was refused reads while it waits on a
+ * person, and what it asks of a person in words, absent where it asks nothing.
  */
-export type PartState = { readonly state: RunState; readonly phase: RunPhase; readonly failed: boolean; readonly needs?: string };
+export type PartState = { readonly state: RunState; readonly on?: PartOn; readonly failed: boolean; readonly needs?: string };
 
 /** What a status document says of its run as a part (`PartState`). */
 const partStateOf = (doc: StatusDoc) => {
   const state = stateOfDoc(doc);
-  if ('unjudged' in doc) return { state, phase: 'running', failed: false } satisfies PartState;
-  const { phase } = doc.status;
-  const failed = runEndingOf(doc.status.status) === 'broken';
-  if (state !== 'waiting') return { state, phase, failed } satisfies PartState;
-  const needs = doc.status.waitingOnYouWords?.join('; ');
-  return { state, phase, failed, ...(needs ? { needs } : {}) } satisfies PartState;
+  if ('unjudged' in doc) return { state, failed: false } satisfies PartState;
+  const on = partOn(
+    doc.status.steps.map(({ reason, queuedFor, checking }) => ({ reason, queued: Boolean(queuedFor), checking: checking ?? null })),
+  );
+  const said = { state, ...(on === null ? {} : { on }), failed: runEndingOf(doc.status.status) === 'broken' };
+  const needs = state === 'waiting' ? doc.status.waitingOnYouWords?.join('; ') : undefined;
+  return { ...said, ...(needs ? { needs } : {}) } satisfies PartState;
 };
 
 /**

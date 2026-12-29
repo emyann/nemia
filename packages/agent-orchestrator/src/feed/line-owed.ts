@@ -4,17 +4,22 @@
  */
 import type { EventBlocker } from 'objects';
 import type { LineOwed } from '../../contracts/line-owed.contract.ts';
+import type { AnswerVia, WaitOn } from '../phase/phase.ts';
+import type { Reason } from './reason.ts';
 
 /**
- * Whether a line is owed: always where the word is new; else by what blocks, where both lines say it, whatever the note and at rest or
- * not; else by a note that moved, while the run is not at rest.
+ * Whether a line is owed: where the word is new, but for a run at rest whose state is the one said last; else by what blocks, where both
+ * lines say it, whatever the note and at rest or not; else by a note that moved, while the run is not at rest.
  * @param last What the feed said of it last, or null where it has said nothing.
  * @param now What the pass judged of it.
- * @param atRest Whether the pass found the run at rest, whose notes moving alone are a change of wording.
+ * @param atRest Whether the pass found the run at rest, whose notes, or words for the same state, moving alone are a change of
+ *   wording.
  * @public Read by the verifier, which proves an exported function.
  */
 export const lineOwed: LineOwed = (last, now, atRest) => {
-  if (last === null || last.word !== now.word) return true;
+  if (last === null) return true;
+  const sameState = atRest && last.code !== null && last.code === now.code;
+  if (last.word !== now.word && !sameState) return true;
   if (last.blockers !== null && now.blockers !== null) return last.blockers !== now.blockers;
   return !atRest && last.note !== now.note;
 };
@@ -27,17 +32,34 @@ const blockersText = (blockers: readonly EventBlocker[] | undefined) =>
     ? null
     : JSON.stringify(blockers.map(({ reason, message, remedy }) => [reason ?? null, message, remedy ?? null]));
 
-/** A word the feed keeps, as this choice reads it: its note, and what blocks. */
-type Said = { readonly word: string; readonly note?: string; readonly blockers?: readonly EventBlocker[] };
+/** A word the feed keeps, as this choice reads it: its note, what blocks, and the codes of the state it stands for. */
+type Said = {
+  readonly word: string;
+  readonly note?: string;
+  readonly blockers?: readonly EventBlocker[];
+  readonly reason?: Reason;
+  readonly on?: WaitOn;
+  readonly via?: AnswerVia;
+};
 
-/** `said` as `lineOwed` compares it. */
-const comparedOf = ({ word, note, blockers }: Said) => ({ word, note: note ?? null, blockers: blockersText(blockers) });
+/** The codes of a said as one text, null where it names no reason this version knows. */
+const codeText = ({ reason, on, via }: Said) =>
+  reason === undefined || reason === 'Unknown' ? null : JSON.stringify([reason, on ?? null, via ?? null]);
+
+/** `said` as `lineOwed` compares it. A run's code is left out: its word says more than its reason does, as `(pruned)`. */
+const comparedOf = (said: Said, kind: 'Run' | 'Step') => ({
+  word: said.word,
+  note: said.note ?? null,
+  blockers: blockersText(said.blockers),
+  code: kind === 'Step' ? codeText(said) : null,
+});
 
 /**
  * Whether the feed owes a line for `now`, having said `last` of the same thing last (`lineOwed`).
  * @param last What the feed keeps of it, or undefined where it has said nothing.
  * @param now What the pass judged of it.
  * @param atRest Whether the pass found the run at rest.
+ * @param kind Whether it is said of a run or of a step.
  */
-export const owed = (last: Said | undefined, now: Said, atRest: boolean) =>
-  lineOwed(last === undefined ? null : comparedOf(last), comparedOf(now), atRest);
+export const owed = (last: Said | undefined, now: Said, atRest: boolean, kind: 'Run' | 'Step') =>
+  lineOwed(last === undefined ? null : comparedOf(last, kind), comparedOf(now, kind), atRest);

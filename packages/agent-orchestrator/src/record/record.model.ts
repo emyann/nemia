@@ -12,8 +12,8 @@ import {
   Remedies,
   GATE_FILE_ANSWERS,
   GATE_FILE_CHANGES,
+  PART_ON,
   PROPOSAL_ACTS,
-  RUN_PHASES,
   RUN_STATES,
   SKILL_HELD_IN,
 } from 'objects';
@@ -149,7 +149,7 @@ const JoinRecord = Schema.Struct({
       run: Schema.String,
       standing: PartStanding,
       state: Schema.NullOr(Schema.Literals(RUN_STATES)),
-      phase: Schema.optionalKey(Schema.Literals(RUN_PHASES)),
+      on: Schema.optionalKey(Schema.Literals(PART_ON)),
       needs: Schema.optionalKey(Schema.String),
       tried: Schema.optionalKey(Schema.String),
       cancelledAt: Schema.optionalKey(Schema.String),
@@ -346,6 +346,14 @@ const Hold = Schema.Struct({
 
 /** Who lifted a person's hold by hand, composed on read (`Unheld`, record.ts). */
 const Unheld = Schema.Struct({ since: Schema.String, actor: Actor });
+
+/** A hold that stood on the run and was lifted, composed on read (`LiftedHold`, record.ts). */
+const LiftedHold = Schema.Struct({
+  from: Schema.String,
+  to: Schema.String,
+  until: Schema.Array(Schema.String),
+  cards: Schema.optional(Schema.Array(Schema.String)),
+});
 
 /** A person's release of the run's waiters, composed on read (`Released`, record.ts). */
 const Released = Schema.Struct({ at: Schema.String, actor: Schema.optional(Actor) });
@@ -727,6 +735,12 @@ const runFields = {
    * record. The feed's lift of that hold carries it (`holdOnce`). Absent where no caller the api resolved has lifted one.
    */
   unheld: Schema.optional(Unheld),
+  /**
+   * From when to when each hold that stood on the run did, and what it waited on, in the order they stood — kept as a column of the run's
+   * row, `lifted`, written by each lift in the transaction that takes the hold away, whoever lifts it, and never written into the record.
+   * The run's clock reads its waits on other runs and on cards off it. Absent on a run no hold was lifted off.
+   */
+  lifted: Schema.optional(Schema.Array(LiftedHold)),
   /**
    * That a person released the run's waiters by hand (`nemia release <run>`), and since when — kept as a column of the run's row,
    * `released`, and never written into the record. The wait of every run that follows this one (`--after`,

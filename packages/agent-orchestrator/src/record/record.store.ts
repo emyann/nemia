@@ -19,6 +19,7 @@ import {
   type Acceptance,
   type Approval,
   type Hold,
+  type LiftedHold,
   type Run,
   type Unheld,
   type Released,
@@ -409,6 +410,26 @@ function unheldIn(text: string) {
   return (isText(since) && actor ? { since, actor } : undefined) satisfies Unheld | undefined;
 }
 
+/** The holds lifted off a run, as `liftedWith` lists them. */
+const liftedText = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Array(
+      Schema.Struct({
+        from: Schema.String,
+        to: Schema.String,
+        until: Schema.Array(Schema.String),
+        cards: Schema.optionalKey(Schema.Array(Schema.String)),
+      }),
+    ),
+  ),
+);
+
+/**
+ * The holds lifted off a run, as its record's text reads: none where it does not read as a list of them.
+ * @param text What the lifted record holds.
+ */
+export const liftedIn = (text: string) => Option.getOrElse(liftedText(text), () => []) satisfies readonly LiftedHold[];
+
 /**
  * The release of a run's waiters as its record's text reads: its moment and who wrote it; a text that does not read as one still
  * releases them, at no moment known.
@@ -498,7 +519,7 @@ const dutiesIn = ({ duties = [] }: RunMarks) => (duties.length > 0 ? { duties } 
  * the duties its factory's programs hold of it.
  */
 export type RunMarks = {
-  readonly [K in 'cancelled' | 'pruned' | 'hold' | 'unheld' | 'released' | 'assignee' | 'unassigned' | 'labels']?: string;
+  readonly [K in 'cancelled' | 'pruned' | 'hold' | 'unheld' | 'lifted' | 'released' | 'assignee' | 'unassigned' | 'labels']?: string;
 } & {
   readonly said?: readonly string[];
   readonly duties?: readonly RunDuty[];
@@ -518,19 +539,31 @@ const assignedIn = (marks: RunMarks) => {
 };
 
 /**
- * A run: its bare record (`recordIn`), with what people own beside it composed on read — the cancellation, its pruning, its hold, its
- * labels, what was said to its steps before each was filed (the markers, `RunMarks`), each approval at a gate and each loop a person ended
- * as it stands, and each person's route, off its asks. None of them is ever written into the record.
+ * The hold standing on the run, who lifted the last one lifted by hand and the holds lifted, as the run's markers hold them, each where its
+ * record is there.
+ * @param marks The run's markers.
+ */
+const heldIn = (marks: RunMarks) => {
+  const unheld = marks.unheld === undefined ? undefined : unheldIn(marks.unheld);
+  return {
+    ...(marks.hold === undefined ? {} : { hold: holdIn(marks.hold) }),
+    ...(unheld ? { unheld } : {}),
+    ...(marks.lifted === undefined ? {} : { lifted: liftedIn(marks.lifted) }),
+  } satisfies Pick<Run, 'hold' | 'unheld' | 'lifted'>;
+};
+
+/**
+ * A run: its bare record (`recordIn`), with what people own beside it composed on read — the cancellation, its pruning, its hold and
+ * the holds lifted, its labels, what was said to its steps before each was filed (the markers, `RunMarks`), each approval at a gate and
+ * each loop a person ended as it stands, and each person's route, off its asks. None of them is ever written into the record.
  * @param run The run's bare record.
  * @param asks The run's waiting asks.
  * @param marks The run's markers.
  */
 export const composedRun = (run: Run, asks: readonly AskEntry[], marks: RunMarks) => {
-  const [cancelled, pruned, hold, unheld, labels, saidBefore] = [
+  const [cancelled, pruned, labels, saidBefore] = [
     marks.cancelled === undefined ? undefined : cancelledIn(marks.cancelled),
     marks.pruned === undefined ? undefined : prunedIn(marks.pruned),
-    marks.hold === undefined ? undefined : holdIn(marks.hold),
-    marks.unheld === undefined ? undefined : unheldIn(marks.unheld),
     marks.labels === undefined ? undefined : labelsIn(marks.labels),
     saidIn(marks.said ?? []),
   ];
@@ -553,8 +586,7 @@ export const composedRun = (run: Run, asks: readonly AskEntry[], marks: RunMarks
     ...(cancelled?.at ? { cancelledAt: cancelled.at } : {}),
     ...(cancelled?.at && cancelled.by ? { cancelledBy: cancelled.by } : {}),
     ...(pruned ? { pruned } : {}),
-    ...(hold ? { hold } : {}),
-    ...(unheld ? { unheld } : {}),
+    ...heldIn(marks),
     ...assignedIn(marks),
     ...(saidBefore ? { saidBefore } : {}),
     ...dutiesIn(marks),
@@ -597,6 +629,7 @@ export const recordIn = (id: string, text: string, where: string, share?: (key: 
       'pruned',
       'hold',
       'unheld',
+      'lifted',
       'released',
       'assignee',
       'unassigned',
@@ -940,16 +973,17 @@ function takenBackIn(text: string) {
 }
 
 /**
- * A record as the keyspace holds it: compact JSON, without what a person owns beside it (the approvals, acceptances, pruning, hold and a
- * person's routes and the conditions written for its steps a read composed onto it, `unrouted`, `unconditioned`), nor the pause, labels,
- * words said before a step was filed and programs' duties the Run door did. It
- * takes the run as a pass or `nemia start` writes it.
+ * A record as the keyspace holds it: compact JSON, without what a person owns beside it (the approvals, acceptances, pruning, hold, the
+ * holds lifted and a person's routes and the conditions written for its steps a read composed onto it, `unrouted`, `unconditioned`), nor
+ * the pause, labels, words said before a step was filed and programs' duties the Run door did. It takes the run as a pass or
+ * `nemia start` writes it.
  */
 export const recordValue = ({
   approvals: _,
   acceptances: __,
   pruned: ___,
   hold: ____,
+  lifted: _________,
   labels: ______,
   pause: _____,
   saidBefore: _______,

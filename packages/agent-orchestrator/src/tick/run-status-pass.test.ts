@@ -7,7 +7,7 @@
  * On a store of its own at `ROOT`, given as `ENV`.
  */
 import { emptyRuns, plantRun, runRecord, runText } from '../../testing.ts';
-import { beforeEach, test } from 'vitest';
+import { beforeEach, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,6 +27,8 @@ import { runList } from '../run-list/run-list.verb.ts';
 import { runStatusesPassed } from '../run-status/run-status.verb.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { readFeed } from '../../test/feed-sync.ts';
+import { isRunLine } from '../feed/index.ts';
 
 const ROOT = scratch('wf-run-status-pass-');
 const ENV: Record<string, string | undefined> = {
@@ -206,4 +208,34 @@ test('a finished run whose facts row holds another clock has the row written onc
   } finally {
     db.close();
   }
+});
+
+describe('a finished run a release reopens to count its clock again writes no line in the feed for a step an older release', () => {
+  test.each([
+    ['noted otherwise', { note: 'the run landed on main as 39e376f' }],
+    ['worded otherwise under the same reason', { word: 'sent → ' }],
+  ])('%s', async (_, said) => {
+    const run = await finishedRun();
+    await passOver(informerMemo(), freshWorkingSet());
+    const linesOf = () => readFeed(ROOT, 0).lines.filter((l) => isRunLine(l) && l.run === run.id);
+    const db = new DatabaseSync(keyspaceFile(ROOT));
+    const checksMs = () => db.prepare("SELECT json_extract(doc, '$.clock.checksMs') AS ms FROM run_facts WHERE run = ?").get(run.id)?.ms;
+    try {
+      const counted = checksMs();
+      const reworded = db
+        .prepare(
+          "UPDATE feed SET line = json_patch(line, ?) WHERE json_extract(line, '$.run') = ? AND json_extract(line, '$.step') = 'work' AND json_extract(line, '$.reason') = 'Succeeded'",
+        )
+        .run(JSON.stringify(said), run.id);
+      assert.equal(reworded.changes, 1, 'the feed holds the step as an older release said it');
+      db.prepare("UPDATE run_facts SET doc = json_set(doc, '$.clock.checksMs', 7) WHERE run = ?").run(run.id);
+      db.prepare("UPDATE runs SET open = 1 WHERE namespace = '' AND name = ?").run(run.id);
+      const before = linesOf();
+      await passOver(informerMemo(), freshWorkingSet());
+      assert.equal(checksMs(), counted, 'the pass counted the clock again');
+      assert.deepEqual(linesOf(), before);
+    } finally {
+      db.close();
+    }
+  });
 });

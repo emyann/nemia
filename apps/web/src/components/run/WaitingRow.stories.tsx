@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Run } from 'objects';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { settled } from 'ui/stories/play';
+import type { UnjudgedRun } from '@/lib/api/judged';
 import { openOf } from '@/lib/api/runs';
 import { forgetStored, store } from '@/lib/stored';
 import { seeded } from '../../../.storybook/fixtures/proposals';
@@ -12,8 +13,8 @@ import { ROW_RUNS, waitingList } from '../../../.storybook/fixtures/runs';
 import { waitSeeds } from '../../../.storybook/waitSeeds';
 import { FOLD_KEY, WaitingRow } from './WaitingRow';
 
-/** The page's column at a 1440 window with its sidebar open, and a phone's, in pixels. */
-const [WIDE, PHONE] = [1120, 360];
+/** The page's column at a 1440 window with its sidebar open, one where a card fills it and two short rows do, and a phone's, in pixels. */
+const [WIDE, MIDDLE, PHONE] = [1120, 760, 360];
 
 /** Runs whose cards hold one filled action between them, as many as asked, the first at a gate. */
 const CARDS = [
@@ -26,14 +27,21 @@ const CARDS = [
 /** One run a kind of wait: a gate, an ask, a stop with a fix, a stop with none, and an answer sent. */
 const KINDS = Object.values(ROW_RUNS);
 
+/** A run that waits and that the list could not judge, its id longer than a short row is wide. */
+const UNJUDGED: UnjudgedRun = {
+  id: 'book-the-harbour-chapter-is-told-again-from-the-lighthouse-u2jd',
+  factory: null,
+  unjudged: 'its journal could not be read',
+};
+
 /**
  * The event that has the row read again, as the feed does: its `detail` is the id of a run that waits no more, or empty where none
  * changed. Sent by a play here and by `test/e2e/motion.test.ts`.
  */
 const READ = 'story-runs-read';
 
-/** The row over `runs`, read again at each `READ`. */
-function Row({ runs: first }: { runs: Run[] }) {
+/** The row over `runs`, after those the list could not judge, read again at each `READ`. */
+function Row({ runs: first, unjudged }: { runs: Run[]; unjudged: UnjudgedRun[] }) {
   const [runs, setRuns] = useState(first);
   useEffect(() => {
     const read = (event: Event) => {
@@ -44,23 +52,31 @@ function Row({ runs: first }: { runs: Run[] }) {
     return () => window.removeEventListener(READ, read);
   }, []);
   const open = openOf(waitingList(runs));
-  return <WaitingRow runs={open.waiting} count={open.counts.waiting} among={[]} asOf={new Date(open.asOf)} arrives={() => false} />;
+  return (
+    <WaitingRow
+      runs={[...unjudged, ...open.waiting]}
+      count={unjudged.length + open.counts.waiting}
+      among={[]}
+      asOf={new Date(open.asOf)}
+      arrives={() => false}
+    />
+  );
 }
 
 /** The row of the runs that wait, in a column `width` across; `folded` as this browser would have kept it. */
-const meta: Meta<{ runs: Run[]; width: number; folded: boolean }> = {
+const meta: Meta<{ runs: Run[]; unjudged: UnjudgedRun[]; width: number; folded: boolean }> = {
   title: 'Run/WaitingRow',
   tags: ['overlay'],
   parameters: { msw: [mayAll()] },
-  args: { runs: CARDS.slice(0, 3), width: WIDE, folded: false },
+  args: { runs: CARDS.slice(0, 3), unjudged: [], width: WIDE, folded: false },
   beforeEach: ({ args }) => {
     store(FOLD_KEY, args.folded ? 'lines' : 'cards');
     return () => forgetStored(FOLD_KEY);
   },
-  render: ({ runs, width }) => (
+  render: ({ runs, unjudged, width }) => (
     <QueryClientProvider client={seeded(waitSeeds(ROW_RUNS.gate, 'draft'))}>
       <div data-column style={{ width }}>
-        <Row runs={runs} />
+        <Row runs={runs} unjudged={unjudged} />
       </div>
     </QueryClientProvider>
   ),
@@ -96,7 +112,7 @@ const oneRow = async (canvas: HTMLElement) => {
   await expect(new Set(tops).size, 'one row').toBe(1);
   for (const item of canvas.querySelectorAll('[data-item]')) {
     const end = Math.max(
-      ...[...item.querySelectorAll('[data-run], [data-run-says], button')].map((part) => part.getBoundingClientRect().right),
+      ...[...item.querySelectorAll('[data-run], [data-run-says], a, button')].map((part) => part.getBoundingClientRect().right),
     );
     await expect(end, 'what a run says stands inside its item').toBeLessThanOrEqual(item.getBoundingClientRect().right + 1);
   }
@@ -191,11 +207,41 @@ export const ReadAgain: Story = {
   },
 };
 
-/** Five folded, one a kind of wait: each holds the small button its card would, or none, and the one at a gate opens it. */
-export const FiveFolded: Story = {
-  args: { runs: KINDS, folded: true },
+/**
+ * Scrolled so that no card is whole in view, in a column a card fills and two short rows do: Collapse leaves the run that shows most in
+ * view, the first of the rows, and Expand brings its card back whole.
+ */
+export const Partway: Story = {
+  args: { runs: CARDS, width: MIDDLE },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(said(canvasElement)).toBe('1–3 of 5'));
+    const box = canvasElement.querySelector<HTMLElement>('[data-side-scroll]')!;
+    const third = canvasElement.querySelectorAll<HTMLElement>('[data-item]')[2];
+    box.scrollLeft = third.getBoundingClientRect().left - box.getBoundingClientRect().left + 60;
+    await expect(shown(canvasElement), 'no card is whole in view').toEqual([]);
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Collapse' }));
+    await listAt(canvasElement, 'lines');
+    await expect(shown(canvasElement)[0]).toBe(third.dataset.item!.slice(-4));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Expand' }));
+    await listAt(canvasElement, 'cards');
+    await waitFor(() => expect(said(canvasElement)).toBe('3 of 5'));
+    await settled(canvasElement);
+  },
+};
+
+/**
+ * One folded a kind of wait, after one the list could not judge: each holds the small button its card would, or none, and the one at a
+ * gate opens it; the one not judged is its id, a link cut where its row ends, and the tag that it waits.
+ */
+export const KindsFolded: Story = {
+  args: { runs: KINDS, unjudged: [UNJUDGED], folded: true },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(said(canvasElement)).toBe('1–3 of 6'));
+    const unread = canvasElement.querySelector<HTMLElement>(`[data-run="${UNJUDGED.id}"]`)!;
+    const link = within(unread).getByRole('link', { name: UNJUDGED.id });
+    await expect(link).toHaveAttribute('href', `/runs/${UNJUDGED.id}`);
+    await expect(link.scrollWidth, 'its id is cut').toBeGreaterThan(link.clientWidth);
+    await expect(link).toHaveAttribute('title', UNJUDGED.id);
+    await expect(unread.querySelector('[data-wait-tag]')).toBeVisible();
     const row = (end: string) => canvasElement.querySelector<HTMLElement>(`[data-run="book-a-run-${end}"]`)!;
     const held = (end: string) => [...row(end).querySelectorAll('button')].map((one) => one.getAttribute('aria-label'));
     await expect(['g8te', 'a5ks', 'f1xs', 's7op', 's3nt'].map(held)).toEqual([
@@ -214,6 +260,8 @@ export const FiveFolded: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
     await waitFor(() => expect(button).toHaveFocus());
+    canvasElement.querySelector('[data-side-scroll]')!.scrollLeft = 0;
+    await waitFor(() => expect(said(canvasElement)).toBe('1–3 of 6'));
     await settled(canvasElement);
   },
 };

@@ -33,6 +33,14 @@ const AMONG = Object.values(TARGET_RUNS).map(listed);
 /** A target run by its id's last four characters. */
 const RUN = (four: keyof typeof TARGET_RUNS) => listed(TARGET_RUNS[four]);
 
+/** The run that asks, at a step whose name is longer than a small row has room for. */
+const LONG_STEP = 'design the look of every page before it is built';
+const ASKS_LONG = (() => {
+  const run = RUN('72wy');
+  const steps = run.steps.map((step) => (step.name === 'design' ? { ...step, name: LONG_STEP } : step));
+  return { ...run, steps, waitingOnYou: [LONG_STEP] };
+})();
+
 /** The six states the targets draw, each by its heading and its run. */
 const STATES: Array<[string, keyof typeof TARGET_RUNS]> = [
   ['At work', '1sw7'],
@@ -115,7 +123,7 @@ export const Ladder: Story = {
         <div data-two-lines>
           <Run
             {...args}
-            run={RUN('72wy')}
+            run={ASKS_LONG}
             size="sm"
             stacked
             action={
@@ -151,6 +159,8 @@ export const Ladder: Story = {
       lines.querySelector(`[data-run-says~="${part}"]`)!.getBoundingClientRect(),
     );
     await expect(chip.right, 'the step gives way to the action').toBeLessThanOrEqual(action.left);
+    const name = within(lines as HTMLElement).getByTitle(LONG_STEP);
+    await expect(name.scrollWidth, 'its name is cut').toBeGreaterThan(name.clientWidth);
     await expect(clock.bottom, 'two lines').toBeLessThanOrEqual(action.top);
     await expect([clock.right, action.right].every((right) => right <= lines.getBoundingClientRect().right)).toBe(true);
     const lg = canvasElement.querySelector('[data-size="lg"]') as HTMLElement;

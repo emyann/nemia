@@ -1,9 +1,10 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { SideSheet } from 'ui/ds';
 import { CutPress } from '@/components/look';
+import { loadedLater } from '../frame/loadedLater';
 import { SheetReading } from '../frame/SheetReading';
 
-const NewCardForm = lazy(() => import('./NewCardForm').then((m) => ({ default: m.NewCardForm })));
+const NewCardForm = loadedLater(() => import('./NewCardForm').then((m) => m.NewCardForm));
 
 /**
  * The page's New card: the one filled press of the Inbox, which opens the new card's side sheet (`NewCardForm`), whose code is loaded the

@@ -744,7 +744,9 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   extends (`objects`' `StepArtifact`, `RunDecision`), and prove the order with an answer the wrong order strips.
 - The frame's root reaches only what every page draws. A bar's body (`OpenBar`, the gauges and the start's included), her chat (`HerPanel`), the start form
   (`FactoryStart`), the forms the head's presses open (`NewCardForm`, `NewWorkflowForm`), the page that asks for a token (`main.tsx`) and the file viewer's body
-  (`ViewedFile`, in the sheet `ViewerSheet` opens at once) are `lazy`, each under the shape of what is coming; a route's loader, `validateSearch` and pending component take nothing from a page's module (`lib/routeLoads.ts`
+  (`ViewedFile`, in the sheet `ViewerSheet` opens at once) are `lazy`, each under the shape of what is coming. What the frame itself draws or opens on a press is loaded by
+  `loadedLater` (`components/frame`), which draws `NotLoaded`, a press that loads the page again, where its code does not come: a tab left open across a
+  release asks for scripts the server no longer has, and a bare `lazy` there takes the whole board down (`test/e2e/pages/009-part-gone.ts`). Also, a route's loader, `validateSearch` and pending component take nothing from a page's module (`lib/routeLoads.ts`
   holds the loaders), nor does anything else a route file writes outside its component, which stays in the entry: a page's list of kinds is in `lib`
   (`blocks.ts`, `receipts.ts`). A module is dropped from the entry where none of its exports is used, since `package.json`'s `sideEffects` names the only
   files that act by being imported: name there a new one that does. The first load is two scripts, the installed packages and the board's own code

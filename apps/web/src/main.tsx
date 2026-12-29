@@ -1,7 +1,8 @@
-import { lazy, StrictMode, Suspense } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
+import { loadedLater } from '@/components/frame/loadedLater';
 import { ProgressLine, type PageSpan } from '@/components/look';
 import { tokenAsked } from './lib/api/read';
 import { claimLinkOnLoad } from './lib/linkClaim';
@@ -10,7 +11,7 @@ import { routeTree } from './routeTree.gen';
 import './styles.css';
 
 /** The page that asks for a token, loaded only where the api asks for one. */
-const TokenPage = lazy(() => import('./components/frame/TokenPage').then((m) => ({ default: m.TokenPage })));
+const TokenPage = loadedLater(() => import('./components/frame/TokenPage').then((m) => m.TokenPage));
 
 /** How many times a read that failed is made again, as Query's default: never once the api has asked for a token, which no retry brings. */
 const RETRIES = 3;

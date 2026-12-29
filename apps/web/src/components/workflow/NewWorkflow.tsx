@@ -1,13 +1,14 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { storeQuery } from '../../lib/api/store.ts';
 import { CUT_MODAL } from '../../lib/classes';
 import { ModalDialog } from 'ui/ds';
 import { CutFrame, CutPress } from '@/components/look';
+import { loadedLater } from '../frame/loadedLater';
 import { SheetReading } from '../frame/SheetReading';
 
-const NewWorkflowForm = lazy(() => import('./NewWorkflowForm').then((m) => ({ default: m.NewWorkflowForm })));
+const NewWorkflowForm = loadedLater(() => import('./NewWorkflowForm').then((m) => m.NewWorkflowForm));
 
 /**
  * The New workflow press, the list's one filled action, and its form in the kit's dialog: a new workflow of yours in `folder`, whose page

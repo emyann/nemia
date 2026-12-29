@@ -755,7 +755,8 @@ lucide's icons and none of them.
 - **The waiting mark** is a step whose check waits on a condition written elsewhere (`half`, `markPaint`): its node's own
   shape outlined in sage at 1.6, its left half filled in sage. It has no glow, no pulse and no growth, since nothing of ours runs. A
   node drawn by two chevrons has no half to fill: its left one is sage at the full stroke, its right one a quiet hairline. Its chip is
-  outlined and says "waits on" and the condition.
+  outlined and says "waits on" and the condition. The bar of a join's part whose run only waits on a condition is drawn the same:
+  outlined in sage, its left half filled.
 - **The at-work sign** is a square of 6 px in `alive`, the size of the kit's small badge, and does not move. It is square since only
   a sticker is rounded: it is the look's own mark, while a dot that shows a state elsewhere on the board is round by what it draws.
 - **Code in the file reader** takes the highlighter's light and dark themes (a token's colour is one of two variables, picked by the

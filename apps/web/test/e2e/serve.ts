@@ -30,7 +30,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fromNodeModules, plain, REPO, WEB } from './world.ts';
+import { fromNodeModules, plain, removeWhole, REPO, WEB } from './world.ts';
 
 /** How long a served board is held before it ends by itself. */
 const HOLD_MS = 30 * 60_000;
@@ -225,8 +225,10 @@ function build(dist: string) {
 /**
  * `serve`: says where the board already served here listens when it was built from the tree as it is now; else ends the one built from
  * another tree, builds the board, starts its holder and says where that one listens.
+ * @param dir The folder the board is served from, removed whole first where one was left.
+ * @param make What builds the web app into the folder it is given: `build`, or a page of a test's own.
  */
-async function serve(dir: string) {
+export async function serve(dir: string, make: (dist: string) => void = build) {
   const tree = treeOf(REPO);
   const already = servedIn(dir);
   if (already && standsFor(already, tree)) return console.log(linesOf(already).join('\n'));
@@ -234,9 +236,9 @@ async function serve(dir: string) {
     console.error(`board: the board on ${already.board} was built from another tree: ending it, and building this one`);
     await ended(dir, already);
   }
-  fs.rmSync(dir, { recursive: true, force: true });
+  removeWhole(dir);
   fs.mkdirSync(dir, { recursive: true });
-  build(path.join(dir, 'dist'));
+  make(path.join(dir, 'dist'));
   const served = await startHolder(dir, tree);
   console.log(linesOf(served).join('\n'));
 }
@@ -285,9 +287,8 @@ export async function startHolder(dir: string, tree: string, env: NodeJS.Process
 async function hold(dir: string) {
   let serving = false;
   process.on('exit', () => {
-    if (serving) return fs.rmSync(dir, { recursive: true, force: true });
-    for (const entry of fs.readdirSync(dir).filter((entry) => entry !== 'hold.log'))
-      fs.rmSync(path.join(dir, entry), { recursive: true, force: true });
+    if (serving) return removeWhole(dir);
+    for (const entry of fs.readdirSync(dir).filter((entry) => entry !== 'hold.log')) removeWhole(path.join(dir, entry));
   });
   const { serveStore, servers, startServers, stopOnTheWayOut, stopServers } = await import('./served.ts');
   const world = await import('./world.ts');
@@ -343,8 +344,11 @@ async function ended(dir: string, served: ServedBoard) {
   );
 }
 
-/** `stop`: asks the holder of the board served here to end, and waits until it has; says so when none is served. */
-async function stop(dir: string) {
+/**
+ * `stop`: asks the holder of the board served here to end, and waits until it has; says so when none is served.
+ * @param dir The folder the board is served from.
+ */
+export async function stop(dir: string) {
   const served = servedIn(dir);
   if (!served) return console.log('no board is served from this workspace');
   await ended(dir, served);

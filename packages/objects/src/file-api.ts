@@ -64,8 +64,11 @@ export const UploadLink = Schema.Struct({
 }).annotate({ identifier: 'UploadLink', description: 'A link that uploads one file to a namespace, once, before it lapses.' });
 export type UploadLink = typeof UploadLink.Type;
 
-/** A file's bytes as they are kept, streamed: a picture as its own type, inline, any other as an attachment. */
-const FileContent = HttpApiSchema.StreamUint8Array({ contentType: ['application/octet-stream', ...PICTURE_TYPES] });
+/**
+ * A file's bytes as they are kept, streamed: a picture as its own type, inline, or as an SVG where it is a preview; any other as an
+ * attachment.
+ */
+const FileContent = HttpApiSchema.StreamUint8Array({ contentType: ['application/octet-stream', ...PICTURE_TYPES, 'image/svg+xml'] });
 
 /** A factory's files: one uploaded, for a start or a card in the same namespace to name by its id, and a one-use link to upload one. */
 export class FilesGroup extends HttpApiGroup.make('files').add(
@@ -94,10 +97,18 @@ export class FilesGroup extends HttpApiGroup.make('files').add(
   ),
   HttpApiEndpoint.get('content', '/api/namespaces/:namespace/files/:id/content', {
     params: fileParams,
+    query: {
+      as: Schema.optionalKey(
+        Schema.Literal('preview').annotate({
+          description:
+            'What to answer of a picture: preview, the whole picture as a WebP of at most 48 KiB, in an SVG of the original width and height; the file itself where not given, and where no such picture is made of it (a file of another type, a picture that does not read, moves or is within 48 KiB already).',
+        }),
+      ),
+    },
     success: FileContent,
     error: [NotFound],
   }).annotate(
     OpenApi.Description,
-    "Streams a kept file's bytes: a PNG, JPEG, GIF or WebP picture as its own type, inline, and any other as application/octet-stream, an attachment, never sniffed and never run.",
+    "Streams a kept file's bytes: a PNG, JPEG, GIF or WebP picture as its own type, inline, and any other as application/octet-stream, an attachment, never sniffed and never run. A picture is answered small where as asks a preview of it.",
   ),
 ) {}

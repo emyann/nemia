@@ -24,7 +24,7 @@ export function GateSection({
   title: string;
   quiet?: boolean;
   note?: ReactNode;
-  children?: ReactNode;
+  children: ReactNode;
 }) {
   return (
     <section

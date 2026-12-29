@@ -1,0 +1,23 @@
+How long a small answer waits behind the picture of an inbox card once its page draws a preview (`files.content?as=preview`): beside `page-wait2.txt`,
+the same measure for a run's pair.
+
+On 2026-12-29, on this checkout's own api and built board, over a throwaway store holding a card for each row, whose text shows its one picture. Chromium came
+over HTTP/2 through the TLS proxy and the relay of `page-wait2.txt`, with a 105 ms round trip. The inbox was opened and let settle, then the card's page;
+`/api/nemia` was asked 0.3 s after the picture was, or 0.3 s after the card was opened. Times are the browser's own. Each row was measured once, but the two of
+the picture that fills the bound, twice.
+
+| the road | the picture | asked 0.3 s after | first byte of /api/nemia | sent for the picture |
+|---|---|---|---|---|
+| 500 kbit/s | a page of 1.15 MB, the original, as before the change | the picture | 19.5 s | 1.15 MB |
+| 500 kbit/s | the same, its preview | the picture | 0.50 s | 33 KB |
+| 500 kbit/s | the same, its preview | the card | 0.16 s | 33 KB |
+| 355 kbit/s | the same, its preview | the picture | 0.69 s | 33 KB |
+| 500 kbit/s | one that fills the bound, 48 KB of WebP | the picture | 0.78 and 0.79 s | 50 KB |
+| 500 kbit/s | the same | the card | 0.14 and 0.13 s | 50 KB |
+| 500 kbit/s | pure noise, 2560 by 1440, 10.8 MB of PNG | the picture | 0.12 s | 19 KB |
+| 500 kbit/s | the same | the card | 0.13 s | 19 KB |
+
+The row of the original asks it alone from the inbox's page, since the board no longer does. In the rows of 0.12 to 0.16 s `/api/nemia` was answered before the
+preview's bytes were on the road. The preview of the noise took 1.8 s to make, its six sizes all tried; the others came 0.2 to 0.3 s after they were asked.
+
+Not measured: a card with several pictures, the live road through Tailscale Serve itself, and Firefox and Safari.

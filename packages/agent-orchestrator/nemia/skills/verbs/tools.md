@@ -2365,7 +2365,7 @@ Calls `GET /api/view-catalog`.
     inbox_files answers a link to the one whose id it is given, never its bytes
 ```
 
-Streams a kept file's bytes: a PNG, JPEG, GIF or WebP picture as its own type, inline, and any other as application/octet-stream, an attachment, never sniffed and never run.
+Streams a kept file's bytes: a PNG, JPEG, GIF or WebP picture as its own type, inline, and any other as application/octet-stream, an attachment, never sniffed and never run. A picture is answered small where as asks a preview of it.
 
 Calls `GET /api/namespaces/:namespace/files/:id/content`.
 
@@ -2373,6 +2373,7 @@ Its arguments:
 
 - namespace: The namespace, a factory (default for none), whose starts may name the file.
 - id (--get at a shell): The file's id, file_….
+- as: What to answer of a picture: preview, the whole picture as a WebP of at most 48 KiB, in an SVG of the original width and height; the file itself where not given, and where no such picture is made of it (a file of another type, a picture that does not read, moves or is within 48 KiB already).
 
 ## auth_can-i
 

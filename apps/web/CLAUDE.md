@@ -159,7 +159,7 @@ stacked; a question's option takes its `letter`, and a tile a `note` after its t
 `packages/ui/DESIGN.md`, *Choices*; the two that are pressed draw what `StillTile.tsx` draws);
 `RollingCount` for any count that changes, which rolls once, and `CountBadge` for one on the kit's badge;
 `FileView` for any file a page holds, the app's one file reader, handed one `content` in the form the file opens as (`fileFormOf`,
-`packages/ui/src/facts/fileForms.ts`, proved by `packages/ui/contracts/file-form.contract.ts`: a picture the api serves as itself is previewed, a file whose bytes
+`packages/ui/src/facts/fileForms.ts`, proved by `packages/ui/contracts/file-form.contract.ts`: a picture is drawn from its preview over a link to its full size, a file whose bytes
 read as text is read — markdown with Read and Source, any other text as its source, highlighted by its extension through
 `packages/ui/src/facts/highlight.ts`, the one highlighter, which the transcript's code block shares — and anything else is said by its type and size with
 a Download link; a file that could not be read says why, `unread`), under a header (its glyph, its name cut in its middle by `FileName`,
@@ -380,7 +380,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   wrote there are removed; a target of the light theme, `-light`, is refused.
 - What a person does to a part — a press, the keyboard, the focus, where a link leads, what a press opens — is its story's play
   function (`play`, its helpers `packages/ui/stories/play.ts`), run by `npm run stories`. What needs the browser's own input or reads pixels
-  stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
+  stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`, `no-script.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
   alone in Storybook's static build at `iframe.html?id=<id>` (`openStory`, `e2e/stories/built.ts`), which `--look` builds once and names
   in `LOOK_STORYBOOK`, and a test run alone builds itself: the pixels (`e2e/pixels.ts`), Enter on a link, which the browser turns into a
   click and a play function's keys never do (`e2e/keys.ts`), CSS's `:hover`, reduced motion and the dark theme. `node

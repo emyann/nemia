@@ -1,6 +1,6 @@
 import { FileView } from '@/components/look';
 import { Glyph } from 'ui/parts';
-import { cardFileUrl, type InboxCardPage } from '@/lib/api/inbox';
+import { cardFileUrl, cardPreviewUrl, type InboxCardPage } from '@/lib/api/inbox';
 import { PICTURE_TYPES } from 'objects';
 import { Markdown } from 'ui/parts';
 
@@ -20,12 +20,18 @@ const withoutTitle = (body: string, title: string | null) => {
 
 /**
  * The card's own file in the file reader: the keys it sets, then its body without its title line, rendered, with a picture its text shows
- * by a file's name drawn from the api; or, with Source, the file as written. A card that does not read shows its source alone.
+ * by a file's name drawn from its preview, a link to the picture at its full size; or, with Source, the file as written. A card that does
+ * not read shows its source alone.
  * @param props.card The card, as its page reads it.
  */
 export function CardFile({ card }: { card: InboxCardPage }) {
   const shown = Object.fromEntries(
-    card.files.filter((f) => f.kept).map((f) => [f.name, { at: cardFileUrl(card, f.file), picture: isPictureType(f.mediaType) }] as const),
+    card.files
+      .filter((f) => f.kept)
+      .map(
+        (f) =>
+          [f.name, { at: cardFileUrl(card, f.file), picture: isPictureType(f.mediaType) ? cardPreviewUrl(card, f.file) : null }] as const,
+      ),
   );
   const body = card.body === null ? null : withoutTitle(card.body, card.title);
   return (

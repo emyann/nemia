@@ -5,11 +5,11 @@ import { GateSection } from './GateSection';
 const meta: Meta<typeof GateSection> = {
   title: 'Run/GateSection',
   component: GateSection,
-  args: { name: 'decide', title: 'Decide', note: 'Nothing open: it asks you nothing' },
+  args: { name: 'word', title: 'Your word', note: 'Optional; every later step is told it', children: 'Keep what I pinned.' },
 };
 export default meta;
 
 type Story = StoryObj<typeof GateSection>;
 
-/** With nothing to hold: its heading and its note say it all. */
-export const HeadingAlone: Story = {};
+/** Its heading, its note beside it, and what it holds under them. */
+export const Noted: Story = {};

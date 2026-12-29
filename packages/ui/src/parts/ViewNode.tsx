@@ -282,7 +282,7 @@ export function ViewNode({
   if (field === null || named || WORDED.has(type) || headsItself(type, context)) return drawn;
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-2" data-view-field={field}>
-      <Titled>{partTitle(field)}</Titled>
+      <Titled>{context.data.titles[field] ?? partTitle(field)}</Titled>
       {drawn}
     </div>
   );

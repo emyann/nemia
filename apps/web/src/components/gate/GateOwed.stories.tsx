@@ -49,7 +49,6 @@ export const One: Story = {
     await expect(wide).toHaveAttribute('href', `/runs/r-1?view=${encodeURIComponent(`.gate/design/${OWED.home.path}`)}`);
     await expect(wide).toHaveAttribute('target', '_blank');
     await expect(canvasElement.querySelector('[data-gate-waits]')).toHaveTextContent('Files left: 1');
-    await expect(canvasElement.querySelector('[data-gate-section="decide"]')).toBeNull();
   },
 };
 export const OneNarrow = inColumn(One);

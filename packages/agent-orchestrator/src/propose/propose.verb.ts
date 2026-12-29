@@ -30,9 +30,10 @@ import {
   type Proposal,
   type ProposalChange,
   type ProposedObject,
+  type StatusCause,
   DEFAULT_NAMESPACE,
 } from 'objects';
-import { AlreadyExists, Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Forbidden, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { brokenBy } from '../door/door.store.ts';
 import { mayPropose } from '../approval/index.ts';
 import { accessChange, accessOf, accessTogether, widenedLines } from './access.ts';
@@ -45,6 +46,7 @@ import { libraryServerHeld } from '../library/library.store.ts';
 import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folder.ts';
 import { currentOf, thereRefusal, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
 import { objectsWhole } from './edited.verb.ts';
+import { agentProposed, agentsFoundUnder, proposedAgents, workflowProposed } from './agent-write.verb.ts';
 import { proposedServersJudged } from './servers-judged.verb.ts';
 import { addsFilled } from './library-adds.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
@@ -78,12 +80,19 @@ const SPECS = {
   RoleBinding: RoleBindingSpec,
 } as const;
 
-/**
- * The kinds a Workflow's steps are judged against: a proposal that writes one beside a Workflow leaves the steps to the apply, which
- * judges each object in order, after those it wrote; so does a factory that holds an upgrade's resolutions, whose steps the apply judges
- * against the tree the upgrade composes.
- */
+/** The kinds a Workflow's steps are judged against. */
 const JUDGED_AGAINST: ReadonlySet<ProposedObject['kind']> = new Set(['Agent', 'Skill', 'Hire', 'Factory']);
+
+/**
+ * Whether the steps of the Workflow at `at` of `objects` are left to the apply, which writes the objects in order and judges each after
+ * those it wrote: where a Skill, a Hire or the Factory is written before it. An Agent written before it is judged with it
+ * (`proposedAgents`). An undo puts back what the factory held, in the order it was changed, so it leaves them wherever one of the kinds
+ * they are judged against is beside them.
+ */
+const leftToApply = (objects: readonly ProposedObject[], at: number, undo: boolean) =>
+  undo
+    ? objects.some(({ kind }) => JUDGED_AGAINST.has(kind))
+    : objects.slice(0, at).some(({ kind }) => kind !== 'Agent' && JUDGED_AGAINST.has(kind));
 
 /** What of a Factory's spec is the person's, each with what the person types to change it: no proposal carries one. */
 const PERSONS_SETTINGS: Readonly<Record<string, string>> = {
@@ -312,7 +321,7 @@ const serverAdded = (home: string, object: ProposedObject, spec: unknown) =>
  * The spec `merged` an object will hold once written, in the shape `currentOf` reads what is there now, so `accessOf` reads both sides
  * alike: a Workflow's steps as its folder would read them once written (`workflowStepsWritten`), each step's keys its file's own, never
  * those its agent gives it or the agent its factory hires into it, which the api serves on each step; its steps as given where one does
- * is checked by the Workflow door's own dry-run write first where the proposal writes nothing it is judged against; any other
+ * is checked by the Workflow door's own dry-run write first where `judged` (`changesJudged`); any other
  * kind's spec as it is.
  */
 const folderShaped = (place: ProposalPlace, factory: string, object: ProposedObject, merged: unknown, judged: boolean) => {
@@ -355,6 +364,62 @@ export const mergedSpec = (object: ProposedObject, now: unknown) => {
   return object.kind === 'Factory' ? proposedOf(object.kind, now, object.spec) : object.spec;
 };
 
+/**
+ * A refusal of a definition's file, which its reader makes knowing no object (`WorkflowError`), as the refusal of `object`: its name in the
+ * words and its kind and name in `details`, each cause as it was; `later`, the objects written after it (`orderSaid`).
+ */
+const refusedOf =
+  (object: ProposedObject, later: readonly ProposedObject[]) =>
+  <A, E, R>(program: Effect.Effect<A, E | Refusal, R>) =>
+    Effect.mapError(program, (err) =>
+      err instanceof Invalid && err.details?.kind === undefined
+        ? new Invalid({
+            message: `${labelOf(object)}: ${err.message}${orderSaid(err.details?.causes ?? [], later)}`,
+            details: { ...err.details, kind: object.kind, name: object.metadata.name },
+          })
+        : err,
+    );
+
+/**
+ * What a refused Workflow is told where its step names an agent that `later`, the objects written after it, makes: the order to give them
+ * in; nothing for any other refusal.
+ */
+const orderSaid = (causes: readonly StatusCause[], later: readonly ProposedObject[]) => {
+  const made = later.filter((object) => object.kind === 'Agent' && verbOf(object) === 'create').map(labelOf);
+  const unfound = causes.some(({ reason, field }) => reason === 'FieldValueNotFound' && field?.endsWith('.agent'));
+  return made.length > 0 && unfound ? ` The objects are written in the order given: give ${made.join(', ')} before it.` : '';
+};
+
+/**
+ * The change each of `objects` makes (`changeOf`), judged in the order the apply writes them: an Agent as its own write would judge it
+ * (`agentProposed`), its removal against the steps as those before it leave them (`workflowProposed`), and a Workflow against the agents as
+ * those before it leave them. An undo's Agents are left to its apply, since it puts back what the factory held; a Workflow's steps are left
+ * to it by `leftToApply` and, but for a save, while the factory holds an upgrade's resolutions, whose steps the apply judges against the
+ * tree the upgrade composes.
+ */
+const changesJudged = (
+  place: ProposalPlace,
+  factory: string,
+  objects: readonly ProposedObject[],
+  { saved, undo }: { readonly saved: boolean; readonly undo: boolean },
+) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const changes: ProposalChange[] = [];
+      const resolving = readResolutions(place.home, factory) !== undefined;
+      const agents = undo || !objects.some(({ kind }) => kind === 'Agent') ? undefined : yield* proposedAgents(place, factory);
+      for (const [at, object] of objects.entries()) {
+        const refused = refusedOf(object, objects.slice(at + 1));
+        const judged = saved || (!resolving && !leftToApply(objects, at, undo));
+        const change = changeOf(place, factory, object, judged).pipe(refused);
+        changes.push(yield* agents === undefined || object.kind !== 'Workflow' ? change : agentsFoundUnder(agents, change));
+        if (agents !== undefined && object.kind === 'Agent') yield* agentProposed(agents, object).pipe(refused);
+        if (agents !== undefined && object.kind === 'Workflow') yield* workflowProposed(agents, place, factory, object);
+      }
+      return changes;
+    }),
+  );
+
 /** A spec read for a proposal, refused (`Invalid`) where it is no proposal's: the body as `ProposalCreate` decodes it. */
 const specRead = (body: unknown) => {
   const read = Schema.decodeUnknownResult(ProposalCreate)(body);
@@ -381,7 +446,7 @@ export const proposedByOf = (caller: ProposalCaller) =>
  * The proposal `body` of `caller` in the factory `factory`, judged whole, as the proposal that would be written, with no phase
  * yet, each object sent as edits made whole before any of it is judged. Refused: as `objectsWhole` refuses an edit;
  * a caller that may not propose there (`Forbidden`, `OtherFactory`), the default namespace (`Invalid`), an object no proposal carries
- * (`Invalid`), and each object as `changeOf` refuses it. Writes nothing.
+ * (`Invalid`), each object as `changeOf` refuses it, and an Agent as its write would (`changesJudged`). Writes nothing.
  * @param caller Who proposes.
  * @param factory The factory the proposal is in.
  * @param body The proposal as the caller sent it: its objects, title and body.
@@ -419,10 +484,7 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
   const whole = yield* objectsWhole(place, factory, asked.objects);
   yield* objectsChecked(whole, factory);
   const spec = { ...asked, objects: yield* addsFilled(place.home, whole, { gated: named !== undefined, undo }) };
-  const changes: ProposalChange[] = [];
-  const judged =
-    saved || (!spec.objects.some((object) => JUDGED_AGAINST.has(object.kind)) && readResolutions(place.home, factory) === undefined);
-  for (const object of spec.objects) changes.push(yield* changeOf(place, factory, object, judged));
+  const changes = yield* changesJudged(place, factory, spec.objects, { saved, undo });
   yield* proposedServersJudged(place, factory, spec.objects);
   const proposal: ProposalMade = {
     apiVersion: API_VERSION,

@@ -21,7 +21,7 @@ const DESIGN = stepOf('permissionMode: dontAsk\nallowedTools: ["Edit(packages/*/
 /** A step whose fence writes nothing: `dontAsk` with no `Edit` rule. */
 const READER = stepOf('permissionMode: dontAsk\nallowedTools: ["Bash(cd ${{ workspace }})"]\n');
 
-const found = (over: Partial<StartFound> = {}) => ({ home: HOME, mcp: false, skills: {}, ...over }) satisfies StartFound;
+const found = (over: Partial<StartFound> = {}) => ({ home: HOME, skills: {}, ...over }) satisfies StartFound;
 
 const filed = (step: StepSpec, t: { start?: StartFound; workspace?: string; run?: Partial<Run>; own?: Record<string, unknown> } = {}) =>
   filedConfig(
@@ -48,7 +48,6 @@ describe('filedConfig in a home: where the session starts, the workspace beside 
     assert.ok(config.allowedTools?.includes(`Bash(cd ${WS})`));
     assert.ok(config.disallowedTools?.includes(`Edit(/${HOME}/**)`));
     assert.equal(config.env[WORKSPACE], WS);
-    assert.equal(config.projectMcpFrom, WS, "the workspace's .mcp.json, the home having none");
   });
   test('a step whose fence writes nothing has its workspace read-only beside the home', () => {
     assert.deepEqual(filed(READER, { workspace: WS, start: found() }).mounts?.[0], { path: WS, readOnly: true });
@@ -62,9 +61,6 @@ describe('filedConfig in a home: where the session starts, the workspace beside 
       mounted({ workspace: WS }).some((m) => m.path === WS || m.path === HOME),
       false,
     );
-  });
-  test("the home's .mcp.json is the servers' file where it has one", () => {
-    assert.equal(filed(DESIGN, { workspace: WS, start: found({ mcp: true }) }).projectMcpFrom, HOME);
   });
   test('a run that froze no home files the step as before, but for `${{ workspace }}`, which names the workspace wherever it starts', () => {
     const before = filed(DESIGN);
@@ -153,7 +149,6 @@ describe('filedConfig in a home: where the session starts, the workspace beside 
   });
   test('a run with no home is offered its repository skills by the same rule, a list left open staying open', () => {
     const start: StartFound = {
-      mcp: false,
       skills: { [WS]: ['repo-skill'], '/vol': ['vol-skill'] },
       dependencies: { plugin: '/runs/r/dependencies', names: ['dep-x'] },
     };

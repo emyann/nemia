@@ -28,6 +28,7 @@ import { libraryServerFixes } from '../../fixes/index.ts';
 import { Invalid, NotFound } from '../../refusal/refusal.ts';
 import { serversKey } from '../door/index.ts';
 import { addedServersReadable } from '../../library/library.verb.ts';
+import { serverUnnamed } from '../../workflows/named-steps.verb.ts';
 import { HEADER_MASK, McpServerWrite, type McpServerInstall } from 'objects';
 import {
   headerWritten,
@@ -278,7 +279,8 @@ export const FACTORY_SERVER_ADD: Handled<Added, ServerAddInput> = {
 /**
  * `nemia delete mcpservers/<name> -n <factory>`: one server taken off a factory's record. The sign-in filed for it is left: it
  * is held in the
- * runtime's or the harness's own store, and nothing here writes it.
+ * runtime's or the harness's own store, and nothing here writes it. Refused (`Conflict`, naming each step) while a step names it and no
+ * library server the factory added stands behind the name (`serverUnnamed`).
  */
 export const FACTORY_SERVER_RM: Handled<{ file: string; removed: string }, ServerRmInput> = {
   input: ServerRmInput,
@@ -304,6 +306,7 @@ export const FACTORY_SERVER_RM: Handled<{ file: string; removed: string }, Serve
           }),
         );
       }
+      if (!addedServersReadable(home, factory).some((a) => a.name === name)) yield* serverUnnamed(factory, name);
       const { [name]: _gone, ...left } = record;
       yield* door.servers.write(FactoryName.read(factory), left);
       return { file: serversKey(factory), removed: name };
@@ -343,8 +346,8 @@ const NOTHING: ServersBefore = { refusal: null, notes: [], refuses: () => null }
  *
  * - A factory with no server, its own or added, reads nothing and asks nothing: no engine ask, no spawn, no cost.
  * - A record that does not read refuses every step that names a server, naming the file and the command that writes it again — the
- *   filing itself was handed no server for it (`recordedServers`), so the step would otherwise be refused for a name the checkout
- *   does not declare, which names the wrong fix.
+ *   filing itself was handed no server for it (`recordedServers`), so the step would otherwise be held for a server the factory does
+ *   not hold, which names the wrong fix.
  * - A server that reports `needs-auth` refuses the steps that name it, on a harness that files a sign-in (`signsInMcp`); the note says
  *   the server, the factory and the sign-in to make. On any other harness nothing is refused: the servers reach the session unsigned,
  *   and a state of one there is unread rather than false.

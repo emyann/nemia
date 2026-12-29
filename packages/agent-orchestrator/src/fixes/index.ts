@@ -40,9 +40,11 @@ export {
   startedFixes,
   unansweredFixes,
   unfilledFixes,
+  unheldServerFixes,
   unknownRunFixes,
   unofferedFixes,
   untrustedFixes,
+  usedServerFixes,
 } from './fixes.ts';
 export type { RefusedCall } from './fixes.ts';
 export { addCall, adoptCall, leftoverFixes, otherTemplateFixes, strandedFixes, templatedFixes } from './make-fixes.ts';

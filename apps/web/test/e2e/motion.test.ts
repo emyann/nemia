@@ -804,6 +804,7 @@ const SHEETS = [
   { id: 'store-newcardsheet--closed', press: '[data-new-card]', yours: true },
   { id: 'store-cardchain--two', press: 'button:has-text("Start chain")', yours: false },
   { id: 'run-viewersheet--from-its-press', press: '[aria-label="Open wide"]', yours: false },
+  { id: 'factory-serversbehind--behind', press: '[data-server-update="files"]', yours: false },
 ] as const;
 
 test(

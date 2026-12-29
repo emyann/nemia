@@ -1,8 +1,9 @@
 /**
  * The libraryadds group's handlers (`objects`' `Api`): what a factory has added from the store's library, as objects in its namespace,
  * named `<kind>.<name>` — a page of them (`libraryAddList`), one (`libraryAddNamed`), each with its state (`resolved`, `shadowed` by the
- * factory's own, or `missing` from the library) — an item added (`PUT`, which takes no body: the name says it) and its add taken off
- * (`DELETE`), each written through the package's program (`libraryAddWritten`), which records the factory's adds whole on its first write.
+ * factory's own, `missing` from the library or `behind` it) — an item added (`PUT`, its body the local server the caller was shown) and
+ * its add taken off (`DELETE`), each written through the package's program (`libraryAddWritten`), which records the factory's adds whole
+ * on its first write.
  */
 import { libraryAddList, libraryAddNamed, libraryAddTable, libraryAddWritten } from 'agent-orchestrator';
 import { listOrTable } from '../../objects/table.ts';
@@ -31,10 +32,10 @@ export const libraryAddsHandlers = readsBounded(Api, 'libraryadds', (handlers) =
         return s.inRequest(libraryAddNamed(s.home, namespace, name));
       }),
     )
-    .handle('put', ({ params: { namespace, name }, query }) =>
+    .handle('put', ({ params: { namespace, name }, query, payload }) =>
       answered((s) => {
         factoryNamed(routeOf('PUT', namespace, name), namespace, 'params.namespace');
-        return s.inRequest(libraryAddWritten(namespace, 'add', name, query.dryRun === 'All'));
+        return s.inRequest(libraryAddWritten(namespace, 'add', name, { dryRun: query.dryRun === 'All', shown: payload?.server }));
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>

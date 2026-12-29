@@ -21,6 +21,7 @@ const TREES = await rendered([
   {
     name: 'github-first',
     template: COPY,
+    github: true,
     upgrades: [['--detach', 'local-landing', '--add-on', 'github-landing', '--add-on', 'accept-files', '--add-on', 'security-review']],
   },
   { name: 'local-first', template: COPY, upgrades: [['--add-on', 'security-review', '--add-on', 'accept-files']] },
@@ -38,7 +39,7 @@ const landing2 = (name: string) =>
         .replace(/^ {2}needs: .*$/m, '  needs: { template: { name: sdlc, version: ">=20.12 <21" } }'),
   });
 const OLDER = await rendered([
-  { name: 'github', template: SDLC_20, upgrades: [['--add-on', landing2('github-landing')]] },
+  { name: 'github', template: SDLC_20, github: true, upgrades: [['--add-on', landing2('github-landing')]] },
   { name: 'local', template: SDLC_20, upgrades: [['--add-on', landing2('local-landing')]] },
 ]);
 

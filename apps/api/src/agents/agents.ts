@@ -15,9 +15,12 @@ import {
   type AgentBeside,
   type AgentFill,
   type AgentReading,
+  serversHeldBy,
+  StoreRoot,
   untriedOf,
   type Untried,
 } from 'agent-orchestrator';
+import { DEFAULT_NAMESPACE } from 'objects';
 import { agentNameRefusal, type AgentDraft } from 'agent-orchestrator/workflow';
 import type { Served } from '../layer.ts';
 import { givenSkills, type GivenSkill } from '../skills/skills.ts';
@@ -54,7 +57,9 @@ export const listingOf = Effect.fnUntraced(function* (
     read.error === null && read.skills
       ? givenSkills(read.skills.split(', '), yield* agentSkillsFound(read.dir, repo, home), repo, home, tree)
       : [];
-  return { ...read, given, untried: untriedOf({ ...read, schemaFile: read.beside.output?.file ?? null }, home) } satisfies AgentListing;
+  const held = yield* Effect.orElseSucceed(Effect.provideService(serversHeldBy(DEFAULT_NAMESPACE), StoreRoot, home), () => []);
+  const untried = untriedOf({ ...read, schemaFile: read.beside.output?.file ?? null }, home, held);
+  return { ...read, given, untried } satisfies AgentListing;
 });
 
 const AgentName = Schema.String.check(Schema.makeFilter((name: string) => agentNameRefusal(name) === undefined));

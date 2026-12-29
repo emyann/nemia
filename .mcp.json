@@ -10,7 +10,11 @@
         "--isolated",
         "--output-dir",
         "${WF_STEP_FILES:-/tmp/playwright-mcp}"
-      ]
+      ],
+      "env": {
+        "XDG_CACHE_HOME": "/tmp/playwright-cache",
+        "PLAYWRIGHT_BROWSERS_PATH": "${HOME}/.cache/ms-playwright"
+      }
     }
   }
 }

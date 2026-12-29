@@ -45,7 +45,7 @@ const realOf = (dir: string) => {
 export function trustRunHome(home: string, run: Pick<Run, 'id' | 'frozenHome' | 'homeFiles' | 'factory'>, steps: readonly StepSpec[]) {
   const dir = runHomeAt(home, run);
   if (dir === undefined) return undefined;
-  const startsThere = steps.filter((step) => startOf(step, '/', { home: dir, mcp: false, skills: {} }).cwd === dir);
+  const startsThere = steps.filter((step) => startOf(step, '/', { home: dir, skills: {} }).cwd === dir);
   const folder = realOf(dir);
   for (const harness of new Set(startsThere.map((step) => step.harness ?? DEFAULT_HARNESS))) {
     try {

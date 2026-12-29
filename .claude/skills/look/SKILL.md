@@ -19,8 +19,8 @@ picture goes outside it.
   under *Files for the steps after you*, which is the one the run gives your check as `$WF_ARTIFACTS`.
   With neither, a directory of your own under the system's temp directory
   (`node -p "require('os').tmpdir()"`).
-- **The browser saves only where its server lets it:** its output directory (`--output-dir` in
-  `.mcp.json`), or the workspace, which is never where you save. In a run, its output directory is your
+- **The browser saves only where its server lets it:** its output directory (`--output-dir` of
+  the `playwright` server), or the workspace, which is never where you save. In a run, its output directory is your
   step's files directory, `$WF_STEP_FILES`, kept with the run; outside one, `/tmp/playwright-mcp`, shared by
   every session on the machine. Give `browser_take_screenshot` an *absolute* `filename` under that
   directory (`$WF_STEP_FILES/<page>-<theme>.png`). A relative `filename` is resolved against the workspace,
@@ -83,7 +83,7 @@ with the board. It was built when you served it: after a change to a page, stop 
 **Never the live board.** :8787 and :5173 are a person's own board over the default store, where a press
 starts a run or approves a gate. A design or a review step is refused both by address; no step opens them.
 
-Then, for every page you are looking at, in the browser tools (`browser_*`, from `.mcp.json`):
+Then, for every page you are looking at, in the browser tools (`browser_*`, from the `playwright` MCP server):
 
 - `browser_resize` to 1280 × 800, the e2e's window, once.
 - `browser_navigate` to the page. `browser_snapshot` says what is on it and what can be pressed, and

@@ -23,7 +23,7 @@ export {
 } from './merge.ts';
 export { choicesApply, sameVersionChange } from './same-version.ts';
 export { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
-export { keysOf, namesIn } from './relied.ts';
+export { keysOf } from './relied.ts';
 export { addOnHeld, addOnPlace, heldBefore, renamesDue, sidesRenamed, takesOver, unheldPrograms, type AddOnRenamed } from './renamed.ts';
 export {
   conflictOwners,

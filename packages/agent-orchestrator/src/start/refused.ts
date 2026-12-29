@@ -14,9 +14,11 @@ import {
   type RefusedCall,
   rulesFixes,
   unfilledFixes,
+  unheldServerFixes,
   unofferedFixes,
   untrustedFixes,
 } from '../fixes/index.ts';
+import { type NamedServer, unheldWords } from '../factory/servers/index.ts';
 import { isJoin } from '../joined/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import type { afterRefusal } from '../wait/wait.ts';
@@ -117,6 +119,37 @@ export const unfilledRefused = (factory: string, workflow: string, steps: readon
         },
       });
 };
+
+/**
+ * Steps that name MCP servers their factory does not hold, or undefined where it holds each.
+ * @param factory The factory's name, `default` among them.
+ * @param workflow The workflow's name.
+ * @param missing Each step and the server it names that the factory has not.
+ * @param inLibrary Whether the library has a server of a name.
+ * @param call The start refused.
+ */
+export const unheldRefused = (
+  factory: string,
+  workflow: string,
+  missing: readonly NamedServer[],
+  inLibrary: (server: string) => boolean,
+  call: RefusedCall | undefined,
+) =>
+  missing.length === 0
+    ? undefined
+    : new Invalid({
+        message: `${unheldWords(factory, missing)} ${NOT_STARTED}`,
+        details: {
+          kind: 'Workflow',
+          name: workflow,
+          causes: missing.map(({ step }) => ({ reason: 'FieldValueNotFound', field: `steps[${step}].mcp` })),
+          remedies: unheldServerFixes(
+            factory,
+            [...new Set(missing.map(({ server }) => server))].map((name) => ({ name, library: inLibrary(name) })),
+            call,
+          ),
+        },
+      });
 
 /**
  * The ways out of a tool nothing allows, where the harness has no trust of the repository; none where it has, the words saying the fix.

@@ -464,18 +464,19 @@ describe("upgrade: a journal an older runtime wrote, or a consumer's own store h
     });
     assert.deepEqual(bytesOf(dir), before);
   });
-  test("a journal written before the runtime's words took their names reads in today's — closedOut, responses, projectMcp, a former reason as the harness's end — and no byte on disk changes", async () => {
+  test("a journal written before the runtime's words took their names reads in today's — closedOut, responses, a former reason as the harness's end — without the arguments that chose a checkout's servers, and no byte on disk changes", async () => {
     const dir = legacyStore({ 't-words': RENAMED });
     const before = bytesOf(dir);
     const events = await run(dir, readOf('t-words'));
     const [filed, , , quiet, input, , , measured, counted, unstated] = RENAMED;
-    assert.deepEqual(events[0], { ...filed, config: { model: 'haiku', projectMcp: ['repo'] } }, 'the servers kept by their new name');
+    assert.deepEqual(events[0], { ...filed, config: { model: 'haiku' } }, "the choice of a checkout's servers dropped");
     assert.deepEqual(
       events[3],
       { ...quiet, reason: 'harness', closedOut: false, former: 'unsigned', usage: { responses: 3 } },
       "a former reason is the harness's end with no statement, the reason it was written with kept as `former`",
     );
-    assert.deepEqual(events[4], { ...input, config: { projectMcp: [] } }, "a turn's configuration by its new name too");
+    const { config: _chosen, ...turn } = input as { config?: unknown };
+    assert.deepEqual(events[4], turn, 'a turn that gave nothing else has no configuration');
     assert.deepEqual(events[7], { ...measured, usage: { responses: 1, toolCalls: 2 } });
     assert.deepEqual(events[8], { ...counted, usage: { responses: 2 } });
     const { stated: _, ...unsaid } = unstated as { stated?: boolean };
@@ -495,7 +496,7 @@ describe("upgrade: a journal an older runtime wrote, or a consumer's own store h
     );
     assert.deepEqual(bytesOf(dir), before, 'append-only: a read changes no byte');
     const { state } = await Effect.runPromise((await engineOver(dir)).view('t-words'));
-    assert.deepEqual(state.config, { model: 'haiku', projectMcp: ['repo'] });
+    assert.deepEqual(state.config, { model: 'haiku' });
     assert.deepEqual(
       state.attempts.map((a) => [a.ended, a.reason, a.closedOut, a.former, a.usage?.responses]),
       [
@@ -503,6 +504,21 @@ describe("upgrade: a journal an older runtime wrote, or a consumer's own store h
         ['succeeded', 'harness', false, undefined, 2],
       ],
     );
+  });
+  test('a journal that chose servers by projectMcp and projectMcpFrom, on a filing and on a turn, reads with both gone, its other arguments kept', async () => {
+    const chosen = { projectMcp: ['repo'], projectMcpFrom: '/kept/x' };
+    const mcp = { own: { command: 'x' } };
+    const dir = legacyStore({
+      't-chosen': [
+        { ...TODAY, holdOpen: true, config: { model: 'haiku', mcp, ...chosen } },
+        { kind: 'input', at: '2026-09-24T00:01:00Z', text: 'again', config: { budgetUsd: 1, ...chosen } },
+      ],
+    });
+    const before = bytesOf(dir);
+    const [filed, input] = await run(dir, readOf('t-chosen'));
+    assert.deepEqual(filed, { ...TODAY, holdOpen: true, config: { model: 'haiku', mcp } });
+    assert.deepEqual(input, { kind: 'input', at: '2026-09-24T00:01:00Z', text: 'again', config: { budgetUsd: 1 } });
+    assert.deepEqual(bytesOf(dir), before, 'append-only: a read changes no byte');
   });
   test('an end that says the skills its session loaded and no denials read as denied nothing, `[]`: the stream that says skills measured denials; one that says neither is left as it is, and no byte on disk changes', async () => {
     const end = { kind: 'ended', at: '2026-09-24T00:00:03Z', attempt: 1, sessionId: 's-1', observed: 'succeeded', reason: 'harness' };

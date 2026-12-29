@@ -49,8 +49,6 @@ describe('argsRefusalOf: where a key is and whether it is one — the twenty-fou
       'niceness',
       'permissionMode',
       'pictures',
-      'projectMcp',
-      'projectMcpFrom',
       'secretEnv',
       'terminationMessagePath',
       'tools',
@@ -87,23 +85,20 @@ describe('argsRefusalOf: where a key is and whether it is one — the twenty-fou
     }
     assert.equal(argsRefusalOf({ ...task, config: { claude: { remoteControl: true } } }), undefined);
   });
-  test('checkoutMcp, the former name of projectMcp, is refused under config and beside it at any value, naming config.projectMcp — and taken by its new name', () => {
-    for (const value of [['repo'], [], undefined]) {
-      for (const spec of [
-        { ...task, config: { checkoutMcp: value } },
-        { ...task, checkoutMcp: value },
-        { ...task, model: 'opus', config: { checkoutMcp: value } },
-      ]) {
-        const says = argsRefusalOf(spec as never) ?? '';
-        assert.ok(says.includes('`config.projectMcp`') && says.includes('`checkoutMcp`'), `${JSON.stringify(spec)}: ${says}`);
+  for (const key of ['projectMcp', 'projectMcpFrom', 'checkoutMcp']) {
+    test(`${key}, which chose servers of a checkout's file, is refused under config and beside it at any value, naming what replaces it`, () => {
+      for (const value of [['repo'], [], '/repo', undefined]) {
+        for (const spec of [
+          { ...task, config: { [key]: value } },
+          { ...task, [key]: value },
+          { ...task, model: 'opus', config: { [key]: value } },
+        ]) {
+          const says = argsRefusalOf(spec as never) ?? '';
+          assert.ok(says.startsWith(`\`${key}\``) && says.includes('`mcp`'), `${JSON.stringify(spec)}: ${says}`);
+        }
       }
-    }
-    assert.equal(argsRefusalOf({ ...task, config: { projectMcp: ['repo'] } }), undefined);
-    for (const from of ['repo', 7]) {
-      assert.match(argsRefusalOf({ ...task, config: { projectMcpFrom: from } } as never) ?? '', /^`projectMcpFrom: /, String(from));
-    }
-    assert.equal(argsRefusalOf({ ...task, config: { projectMcpFrom: '/repo' } }), undefined);
-  });
+    });
+  }
   test('harnessFolder: a relative folder, and one beside an env that sets the variables it sets, are refused; an absolute one is taken', () => {
     for (const folder of ['harness/claude', 7]) {
       assert.match(argsRefusalOf({ ...task, config: { harnessFolder: folder } } as never) ?? '', /^`harnessFolder: /, String(folder));
@@ -124,8 +119,6 @@ describe('argsRefusalOf: where a key is and whether it is one — the twenty-fou
       allowedTools: ['Edit(**)'],
       disallowedTools: ['SendMessage'],
       mcp: {},
-      projectMcp: ['playwright'],
-      projectMcpFrom: '/repo',
       harnessFolder: '/store/harness/claude',
       contextTokens: 200000,
       worktree: true,
@@ -304,25 +297,6 @@ describe("argsRefusalOf: what each argument's value is — a spend cap, Claude C
       assert.ok(says.startsWith('`niceness: ') && says.includes('` is not a niceness. Give a whole number from 0 to 19'), String(bad));
     }
     for (const good of [0, 1, 10, 19]) assert.equal(argsRefusalOf({ ...task, config: { niceness: good } }), undefined, String(good));
-  });
-  test('projectMcp is a list of server names, none twice and none the task gives itself: anything else is refused, saying what one is', () => {
-    for (const bad of ['playwright', [''], ['a', 3], ['a b'], { a: true }, null]) {
-      const says = argsRefusalOf({ ...task, config: { projectMcp: bad } } as never) ?? '';
-      assert.match(
-        says,
-        /^`projectMcp: .*` is not a list of server names\. Give the names .*\[\] for none, or leave it out for the whole file\.$/,
-      );
-    }
-    assert.equal(
-      argsRefusalOf({ ...task, config: { projectMcp: ['a', 'b', 'a'] } }),
-      '`projectMcp` names `a` twice. Name each server once.',
-    );
-    assert.match(
-      argsRefusalOf({ ...task, config: { projectMcp: ['a'], mcp: { a: { command: 'x' } } } }) ?? '',
-      /^`projectMcp` names `a`, and `mcp.a` gives a server of that name too: one would hide the other\./,
-    );
-    assert.equal(argsRefusalOf({ ...task, config: { projectMcp: [] } }), undefined, 'none of the file');
-    assert.equal(argsRefusalOf({ ...task, config: { projectMcp: ['a'], mcp: { b: { command: 'x' } } } }), undefined);
   });
   test("enabledSkills is 'default' or a list of skill names, none twice: anything else is refused", () => {
     for (const bad of ['all', 'review', [''], ['a', 3], ['a b'], ['a:b:c'], ['a', 'a'], { a: true }, null]) {

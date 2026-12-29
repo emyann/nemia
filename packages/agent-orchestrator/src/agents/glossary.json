@@ -138,7 +138,7 @@
       "meaning": "a repository Nemia reads for its items, a Claude Code plugin marketplace (items are plugins), a repository of Nemia packages (items are templates, add-ons and the workflows, agents and skills kept beside an add-ons/ folder) or a plain skill repository (items are skills), read at one commit by `catalogOf` and kept with the person's trust label: `CATALOGS_ADD` in `packages/agent-orchestrator/src/skills/catalog.verb.ts`.",
       "see": {
         "label": "Catalogs",
-        "href": "/skills/#catalogs"
+        "href": "/skill-sources/#catalogs"
       },
       "type": "CatalogRecord"
     },
@@ -147,7 +147,7 @@
       "meaning": "one thing a Claude Code plugin bundles: a skill, an MCP server, a hook, a command, an agent, a language server, an output style, a monitor, a theme, a workflow or an executable. The library holds the first two; `nemia plugins add` installs those and names every other part as left out.",
       "see": {
         "label": "Install a plugin",
-        "href": "/skills/#install-a-plugin"
+        "href": "/skill-sources/#install-a-plugin"
       }
     },
     {

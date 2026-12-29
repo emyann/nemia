@@ -2,7 +2,6 @@
  * What a detached harness's command is told of the files its runner wrote and named for it (`HarnessIO`): read by its spec's
  * `command`, and handed whole to a spec that reads its spawn request (`needsRequest`).
  */
-import type { McpServer } from '../seam.ts';
 
 /**
  * Where a harness that can take a structured final answer should put it.
@@ -19,14 +18,10 @@ export type HarnessIO = {
   /** Directories to treat as trusted for this run. Codex loads a project's rules only when trusted. */
   trustedDirs?: string[];
   /**
-   * Present when the session has MCP servers of the task's: its `mcp` and the entries its `projectMcp` picks, written as an MCP
-   * config (`{"mcpServers": …}`).
+   * Present when the session has MCP servers of the task's: its `mcp`, written as an MCP config
+   * (`{"mcpServers": …}`).
    */
   mcpConfigFile?: string;
-  /** The checkout's own `.mcp.json`, when there is one. Found by a spec's `prepare`, which reads the disk. */
-  projectMcpConfig?: string;
-  /** The entries a task's `projectMcp` picked from its checkout's `.mcp.json`, for a harness that takes servers as arguments. */
-  pickedMcp?: Record<string, McpServer>;
   /** `ionice -c3` runs on this machine, so a command can be put in the idle IO class. Found by a spec's `prepare`. */
   idleIo?: true;
   /**

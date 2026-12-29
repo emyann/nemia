@@ -1,0 +1,43 @@
+---
+title: View catalog
+description: The shapes a field of a closeout may name, and every part a view is drawn with, each shown live.
+---
+
+import Drawn from '../../../views/Drawn.astro';
+
+Two lists for whoever writes a step's schema or its [view](/docs/closeout-views/). A shape says what a field holds, so Nemia knows how to
+draw it and what to do with it. A part is what draws a field. A field names a shape in the schema:
+
+```json
+"budgets": {
+  "x-shape": "budgets",
+  "description": "What each step after this one may spend."
+}
+```
+
+`nemia views catalog` prints both lists at a shell, and `GET /api/view-catalog` serves them.
+
+## Shapes
+
+```generated
+packages/agent-orchestrator/docs/output-shapes.md
+```
+
+Nemia acts on five of them:
+
+- `questions`: you answer them on the board, or with `nemia retry --message`.
+- `budgets`: they become the spending caps of the steps after a gate ([Budgets](/docs/budgets/#set-them-at-a-gate)).
+- `asks`: the gate holds what it needs of you besides a yes ([Gates](/docs/gates/#what-a-gate-can-ask-you)).
+- `changes`: a card node carries them out ([a list of changes](/docs/triggers/#a-list-of-changes)).
+- `parts`: a workflow node starts a run for each ([what a routing workflow does](/docs/triggers/#what-a-routing-workflow-does)).
+
+A field with no shape is drawn by its schema: text, a number, a yes or no, a list.
+
+## Every part
+
+Each part is drawn with its view and its output. Try the ones that take an answer: here, an answer goes nowhere.
+
+```generated
+packages/agent-orchestrator/docs/view-catalog.md
+drawn
+```

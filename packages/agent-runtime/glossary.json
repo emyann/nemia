@@ -99,11 +99,11 @@
           "kept": [
             {
               "path": "packages/agent-runtime/src/core/engine/journal.ts",
-              "why": "a key or literal an older runtime's journal holds, read by `upgrade`, the stored schema and `RENAMED_ARGS`, while a journal on disk may hold it"
+              "why": "a key or literal an older runtime's journal holds, read by `upgrade` and the stored schema, while a journal on disk may hold it"
             },
             {
               "path": "packages/agent-runtime/src/core/event-schema.ts",
-              "why": "a key or literal an older runtime's journal holds, read by `upgrade`, the stored schema and `RENAMED_ARGS`, while a journal on disk may hold it"
+              "why": "a key or literal an older runtime's journal holds, read by `upgrade` and the stored schema, while a journal on disk may hold it"
             }
           ]
         }
@@ -146,11 +146,11 @@
           "kept": [
             {
               "path": "packages/agent-runtime/src/core/engine/journal.ts",
-              "why": "a key or literal an older runtime's journal holds, read by `upgrade`, the stored schema and `RENAMED_ARGS`, while a journal on disk may hold it"
+              "why": "a key or literal an older runtime's journal holds, read by `upgrade` and the stored schema, while a journal on disk may hold it"
             },
             {
               "path": "packages/agent-runtime/src/core/event-schema.ts",
-              "why": "a key or literal an older runtime's journal holds, read by `upgrade`, the stored schema and `RENAMED_ARGS`, while a journal on disk may hold it"
+              "why": "a key or literal an older runtime's journal holds, read by `upgrade` and the stored schema, while a journal on disk may hold it"
             }
           ]
         }
@@ -382,31 +382,6 @@
         {
           "spelling": "phaseWordOf",
           "card": "the runtime says where a task stands in one closed set (decisions 2 and 11 of the language work)"
-        }
-      ]
-    },
-    {
-      "term": "Project MCP",
-      "meaning": "the servers of the project's `.mcp.json` a session loads, by name: absent, the whole file; `[]`, none of it.",
-      "type": "HarnessArgs",
-      "retired": [
-        {
-          "spelling": "checkoutMcp",
-          "card": "the runtime's journalled words take their new names, and old journals read back (decision 11 of the language work)",
-          "kept": [
-            {
-              "path": "packages/agent-runtime/src/core/engine/journal.ts",
-              "why": "a key or literal an older runtime's journal holds, read by `upgrade`, the stored schema and `RENAMED_ARGS`, while a journal on disk may hold it"
-            },
-            {
-              "path": "packages/agent-runtime/src/core/event-schema.ts",
-              "why": "a key or literal an older runtime's journal holds, read by `upgrade`, the stored schema and `RENAMED_ARGS`, while a journal on disk may hold it"
-            },
-            {
-              "path": "packages/agent-runtime/src/harness/args.ts",
-              "why": "a key or literal an older runtime's journal holds, read by `upgrade`, the stored schema and `RENAMED_ARGS`, while a journal on disk may hold it"
-            }
-          ]
         }
       ]
     },

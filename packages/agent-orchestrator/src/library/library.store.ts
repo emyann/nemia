@@ -3,7 +3,8 @@
  * renamed over it:
  *
  * - `$WF_ROOT/factories/<name>/library.json`, a factory's adds: a per-factory folder file, as `servers.json` is, legal for `default` too,
- *   whose record is no file. Absent, the factory is *unrecorded*: its adds are those its workflows resolve today, and nothing is migrated.
+ *   whose record is no file. An add of a local MCP server holds the server itself, what the factory runs until it is added again.
+ *   Absent, the factory is *unrecorded*: its adds are those its workflows resolve today, and nothing is migrated.
  * - `$WF_ROOT/workflows/mcpservers.json`, the person's library servers, in the shape of a factory's `servers.json`.
  * - `$WF_ROOT/workflows/skills-lock.json`, the skills installed from a source (`nemia skills add`), pinned, by name, in the shape of the
  *   `skills` CLI's lock (version 2): where each came from, at which commit, and the digest of its folder and of each file in it. Nemia
@@ -28,11 +29,21 @@ import { factoryNameRefusal } from '../factory/factory.ts';
 import { readJson } from '../record/record.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
-import { BUILTIN_SERVERS, builtinServers, readServersAt, writeServersAt } from '../factory/servers/servers.store.ts';
-import type { FactoryServers, RemoteServer } from '../factory/servers/index.ts';
+import { BUILTIN_SERVERS, builtinServers, LocalServerSchema, readServersAt, writeServersAt } from '../factory/servers/servers.store.ts';
+import {
+  factoryServerRefusal,
+  isLocalServer,
+  serverFacts,
+  type FactoryServer,
+  type FactoryServers,
+  type RemoteServer,
+} from '../factory/servers/index.ts';
 import { localServerLine, type LocalServer } from '../factory/local-servers/index.ts';
 import type { LibraryRef } from './library.ts';
 import { readSkillListFile } from '../skills/skill-list.store.ts';
+
+/** One add of a factory: the library item, and, for a local MCP server, the copy of it the factory runs. */
+export type FactoryAdd = LibraryRef & { readonly server?: LocalServer };
 
 /** The rest a newer tick may write beside the keys this one names, kept on a write. */
 const REST = [Schema.Record(Schema.String, Schema.Unknown)] as const;
@@ -41,9 +52,14 @@ const REST = [Schema.Record(Schema.String, Schema.Unknown)] as const;
 const BUILTIN_SOURCE = 'nemia';
 
 /** One add as the file holds it. */
-const AddSchema = Schema.StructWithRest(Schema.Struct({ kind: Schema.Literals([...LIBRARY_ADD_KINDS, 'Skill']), name: Schema.String }), [
-  ...REST,
-]);
+const AddSchema = Schema.StructWithRest(
+  Schema.Struct({
+    kind: Schema.Literals([...LIBRARY_ADD_KINDS, 'Skill']),
+    name: Schema.String,
+    server: Schema.optionalKey(LocalServerSchema),
+  }),
+  [...REST],
+);
 
 /** A factory's adds as the file holds them. */
 const AddsSchema = Schema.StructWithRest(Schema.Struct({ adds: Schema.Array(AddSchema) }), [...REST]);
@@ -125,9 +141,15 @@ export function libraryAddsFile(home: string, name: string) {
   return path.join(home, 'factories', name, 'library.json');
 }
 
+/** The add of `kind` named `name` as a factory holds it, its server's own fields alone. */
+const addHeld = (kind: LibraryRef['kind'], name: string, server: FactoryServer | undefined) => {
+  const copy = server === undefined ? undefined : serverFacts(server, false);
+  return { kind, name, ...(copy !== undefined && isLocalServer(copy) && { server: copy }) } satisfies FactoryAdd;
+};
+
 /**
- * The factory `name`'s recorded adds, or undefined where it is unrecorded. Refused (`Invalid`), naming the file and the fix, where the
- * file does not read.
+ * The factory `name`'s recorded adds, each local server with the copy the factory runs, or undefined where it is unrecorded. Refused
+ * (`Invalid`), naming the file and the fix, where the file does not read or holds a server no record holds.
  * @param home The store's root.
  * @param name The factory's name.
  */
@@ -138,7 +160,15 @@ export function readLibraryAdds(home: string, name: string) {
     AddsSchema,
     `remove it to read the factory's adds from its workflows again, or write it with nemia library add`,
   );
-  return read?.adds.flatMap(({ kind, name: item }) => (kind === 'Skill' ? [] : [{ kind, name: item }]));
+  return read?.adds.flatMap(({ kind, name: item, server }) => {
+    const refused = server === undefined ? undefined : factoryServerRefusal(server);
+    if (refused !== undefined)
+      throw new Invalid({
+        message: `${file}: its server ${item} is not one a factory runs. ${refused} Take it out of the file, then add it again.`,
+        details: { kind: 'LibraryAdd', name: `${kind}.${item}` },
+      });
+    return kind === 'Skill' ? [] : [addHeld(kind, item, server)];
+  });
 }
 
 /**
@@ -162,9 +192,9 @@ export function skillAddsLeft(home: string, name: string) {
  * factory with no adds is not an unrecorded one.
  * @param home The store's root.
  * @param name The factory's name.
- * @param adds Every add of the factory.
+ * @param adds Every add of the factory, a local server with its copy.
  */
-export function writeLibraryAdds(home: string, name: string, adds: readonly LibraryRef[]) {
+export function writeLibraryAdds(home: string, name: string, adds: readonly FactoryAdd[]) {
   const file = libraryAddsFile(home, name);
   let kept: Record<string, unknown> = {};
   try {
@@ -174,7 +204,7 @@ export function writeLibraryAdds(home: string, name: string, adds: readonly Libr
     kept = {};
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  writeWhole(file, `${JSON.stringify({ ...kept, adds: adds.map(({ kind, name: item }) => ({ kind, name: item })) })}\n`);
+  writeWhole(file, `${JSON.stringify({ ...kept, adds: adds.map((add) => addHeld(add.kind, add.name, add.server)) })}\n`);
 }
 
 /**

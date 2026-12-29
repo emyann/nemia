@@ -16,6 +16,7 @@ import { harnessSettingsRefusal } from '../harness-settings/harness-settings.ts'
 import { costLineRefusal } from './cost-line/cost-line.ts';
 import { factoryObject } from './object/factory.verb.ts';
 import { factoryApplyRefusal } from './apply/factory-apply.ts';
+import { objectServersJudged } from '../workflows/named-servers.verb.ts';
 import { settingAsked, type SettingsHeld } from '../setting/setting.ts';
 import { settingsJudged, type SettingsSent } from './settings/judged.verb.ts';
 
@@ -63,7 +64,10 @@ function putRefusal(
   return null;
 }
 
-/** `was` given the workflows and their repositories `spec` names, each attach or detach checked by the wiring. */
+/**
+ * `was` given the workflows and their repositories `spec` names, each attach or detach checked by the wiring, and the servers an
+ * attached one names by what the factory holds.
+ */
 const wired = (was: Factory, spec: FactorySpec, lines: ReadonlyArray<readonly [string, number]>) =>
   Effect.gen(function* () {
     const {
@@ -90,6 +94,8 @@ const wired = (was: Factory, spec: FactorySpec, lines: ReadonlyArray<readonly [s
       if (!was.workflows.includes(workflow) || repo !== was.workflowRepos?.[workflow])
         next = yield* tried(() => wiringChecked(next, { verb: 'attach', workflow, ...(repo === undefined ? {} : { repo }) }));
     }
+    const { name, workflows } = next;
+    yield* objectServersJudged(name, { kind: 'Factory', metadata: { name }, verb: 'update', spec: { workflows } });
     return next;
   });
 

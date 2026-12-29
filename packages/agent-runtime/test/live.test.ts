@@ -317,11 +317,7 @@ test.skipIf(skip)(
       assert.deepEqual(said('given')?.mcpServers, ['aeprobe'], 'and that server only');
 
       assert.equal(views.bare?.state.settled, 'succeeded', `bare settled: ${views.bare?.phase}`);
-      assert.deepEqual(
-        said('bare'),
-        { mcpServers: [], mcpTools: [] },
-        "no mcp and no .mcp.json: none of the operator's servers, connectors or Chrome",
-      );
+      assert.deepEqual(said('bare'), { mcpServers: [], mcpTools: [] }, "no mcp: none of the operator's servers, connectors or Chrome");
     });
   },
 );

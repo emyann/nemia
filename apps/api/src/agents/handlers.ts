@@ -381,7 +381,7 @@ async function triedIn(s: Served, name: string, brief: string | undefined) {
   writeGoes({ kind: 'Agent', name }, 'library', 'act', there);
   if (there !== 'user') {
     const agent = servedNamed(held, name, undefined, LIBRARY_PATH, 'Agent').item;
-    const untried = agent.untried ?? untriedOf({ from: 'repo', name, file: agent.file, keys: {}, schemaFile: null }, s.home);
+    const untried = agent.untried ?? untriedOf({ from: 'repo', name, file: agent.file, keys: {}, schemaFile: null }, s.home, []);
     throw new Invalid({
       message: `${route}: ${untried?.why ?? 'only an agent of the user library is tried.'}${untried?.copy ? ` \`${untried.copy}\`` : ''}`,
       details: { kind: 'Agent', name },

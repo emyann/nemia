@@ -61,7 +61,7 @@ import { declarationOf, fenceKeyOf } from '../harness/harness.ts';
 /**
  * The keys an agent file sets: the job it holds (`role:`, as `Product engineer`; its own name is its file's); what it is for, in a line;
  * the skills it is given (`skills:`), which are also what its card says it can do; what becomes of Claude Code's own prompt
- * (`harnessPrompt:`); the MCP servers of the checkout its sessions load, by name (`mcp:`); and who does the work and how. A step that names
+ * (`harnessPrompt:`); the MCP servers of its factory its sessions load, by name (`mcp:`); and who does the work and how. A step that names
  * the agent (`agent:`) takes the last of those as its own defaults, and a key it sets itself wins, but its `disallowedTools:` adds to the
  * agent's, and the other fence keys (`tools`, `allowedTools`, `permissionMode`, `sandbox`) may only narrow the agent's (`fenceRefusal`).
  * Everything else a step sets is wiring — where the step sits in its workflow, what it reads, how it is judged and for how long — and
@@ -204,7 +204,7 @@ export type Agent = {
   /** What becomes of Claude Code's own prompt (`HARNESS_PROMPTS`), a former line read as its word now; absent is `keep`. */
   harnessPrompt?: HarnessPrompt;
   /**
-   * The MCP servers its sessions load, by the names the checkout's `.mcp.json` gives them (`mcp:`). Absent, its sessions load only those a
+   * The MCP servers its sessions load, by the names a factory holds them under (`mcp:`). Absent, its sessions load only those a
    * step's own line adds: a server is loaded only where an agent or a step names it.
    */
   mcp?: string[];
@@ -256,7 +256,7 @@ export const CLAUDE_CODE_IGNORED: readonly string[] = ['color'];
 const CLAUDE_CODE_REFUSED: Record<string, string> = {
   maxTurns: "a run bounds a session by the step's `budget:` and `deadlineSeconds:`, never by a count of turns",
   mcpServers:
-    "a run takes no MCP server defined in an agent's file; name the servers of the repository's `.mcp.json` its sessions load on an `mcp:` line, as `mcp: playwright`",
+    "a run takes no MCP server defined in an agent's file; name the servers of the factory its sessions load on an `mcp:` line, as `mcp: playwright`",
   hooks:
     "a run starts no hooks of an agent's own; hooks go in the repository's `.claude/settings.json`, which its sessions read in a checkout Claude Code trusts",
   memory:

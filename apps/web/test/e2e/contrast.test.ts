@@ -144,6 +144,15 @@ test('REFUSED: a text under the bar on a cut frame’s ground, a layer beside wh
   assert.equal(hex(said(nested.pairs, 'inner').ground), '#000000');
 });
 
+test('REFUSED: a text under the bar on the ground an element draws in its ::after under its words; one over them is no ground', async () => {
+  const choice = (name: string, z: number) =>
+    `<style>.${name}{position:relative;isolation:isolate;color:#777}` +
+    `.${name}::after{content:'';position:absolute;inset:0;z-index:${z};background:#fff}</style><button class="${name}">${name}</button>`;
+  const { pairs } = await pairsOf(`<div style="background:#000">${choice('beneath', -10)}${choice('above', 1)}</div>`);
+  assert.deepEqual([hex(said(pairs, 'beneath').ground), under(said(pairs, 'beneath'))], ['#ffffff', true]);
+  assert.notEqual(hex(said(pairs, 'above').ground), '#ffffff');
+});
+
 test('REFUSED: a text that holds on a cut frame’s plain ground and falls under the bar at the far end of its grain', async () => {
   const { pairs } = await pairsOf(
     `<style>[data-cut-ground]{background-color:#000;background-image:${LIGHT_SPECKS};background-size:220px 220px}</style>` +

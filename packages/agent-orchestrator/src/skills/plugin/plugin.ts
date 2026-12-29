@@ -64,12 +64,17 @@ export const pluginSourceOf: PluginSourceOf = (read, catalog) => {
 };
 
 /** Whether the library takes a plugin's server as it is. */
-const installable = (server: PluginServerRead) => !server.local && !server.variables && server.refusal === null;
+const installable = (server: PluginServerRead) => server.program === null && !server.variables && server.refusal === null;
 
 /** The part of a server the library does not take, left out for the first reason that holds. */
 const leftServer = (server: PluginServerRead) => {
-  const reason = server.local ? 'local' : server.variables ? 'variables' : 'refused';
-  return { kind: 'mcp-server', name: server.name, reason, message: reason === 'refused' ? server.refusal : null } satisfies PluginLeft;
+  const reason = server.program !== null ? 'local' : server.variables ? 'variables' : 'refused';
+  return {
+    kind: 'mcp-server',
+    name: server.name,
+    reason,
+    message: server.program ?? (reason === 'refused' ? server.refusal : null),
+  } satisfies PluginLeft;
 };
 
 /**
@@ -85,7 +90,7 @@ export const pluginContentsOf: PluginContentsOf = (read) => {
   if (read.skills.length === 0 && taken.length === 0)
     return {
       kind: 'refused',
-      message: `${read.plugin} holds no skill and no remote MCP server the library takes, so there is nothing to install${left.length === 0 ? '' : ': each part it holds is named as left out'}. A hook, command, agent or language server is not installed, and a server that starts a program or needs a \${…} value is declared in a checkout's .mcp.json.`,
+      message: `${read.plugin} holds no skill and no MCP server the library takes, so there is nothing to install${left.length === 0 ? '' : ': each part it holds is named as left out'}. Nemia installs a plugin's skills, its remote servers and its servers that are npm packages, and no other part.`,
       left,
     };
   return {

@@ -46,8 +46,8 @@ import { WholeView } from 'ui/parts';
 
 `data` takes more where the surface has it: the questions, the budgets, the changes, the asks and the files. To let a visitor try the parts that take an
 answer, with nothing behind them, draw `TriedView` with the same props. To show a view from its author's files, fill it first with
-`writtenViewOf` (`ui/facts/writtenView`). A surface that lets a person
-answer for real draws `ViewNode` with a `ViewContext` of its own, which adds what writes each answer.
+`writtenViewOf`, or with `writtenGateViewOf` where it is a gate's (`ui/facts/writtenView`); either makes Nemia's own view from null. A
+surface that lets a person answer for real draws `ViewNode` with a `ViewContext` of its own, which adds what writes each answer.
 
 ## What is in it
 

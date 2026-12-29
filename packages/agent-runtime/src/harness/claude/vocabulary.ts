@@ -576,7 +576,6 @@ export const CLAUDE_DECLARATION: HarnessDeclaration = {
     'readOnlyMount',
     'writableMount',
     'callAdmission',
-    'projectMcp',
     'harnessFolder',
     'enabledSkills',
     'pictures',

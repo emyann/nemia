@@ -1,15 +1,11 @@
 /**
- * A task's MCP servers, as Claude Code is handed them: what the engine refuses of a task's `mcp`, the checkout's own
- * `.mcp.json` and the entries a task picks of it, the task's config written to a file, the flags that load those and
- * nothing else, and every server a session is given as one value (`everyMcpServer`), which an attached session rides on
- * `Options.mcpServers` instead of a file. And as Codex is handed them: the server names an operator's Codex config already
- * has, and a task's servers as its `mcp_servers` table.
+ * A task's MCP servers, as a harness is handed them: what the engine refuses of a task's `mcp`, which is every server its session
+ * has, and that map written to a config file for a harness that reads one. And as Codex is handed them: the server names an
+ * operator's Codex config already has, and a task's servers as its `mcp_servers` table.
  */
-import { Option, Schema } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { LocalMcpServer, McpServer, RemoteMcpServer } from './seam.ts';
-import type { HarnessArgs } from './args.ts';
 import type { TransportOf } from '../../contracts/transport.contract.ts';
 import { MCP_TRANSPORTS } from './mcp-transports.ts';
 
@@ -25,13 +21,6 @@ export const transportOf: TransportOf = (written) => MCP_TRANSPORTS.find((transp
 
 const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** A `.mcp.json` whose servers a task picks: its `mcpServers`, a map. */
-const ServersMap = Schema.Struct({ mcpServers: Schema.Record(Schema.String, Schema.Unknown) });
-
-/** A checkout's `.mcp.json`, as a session is given it whole: its `mcpServers`, a map where it has one. */
-const CheckoutConfig = Schema.fromJsonString(
-  Schema.Struct({ mcpServers: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)) }),
-);
 const isStringMap = (v: unknown) => isMap(v) && Object.values(v).every((s) => typeof s === 'string');
 
 /** Why `mcp.<name>`, a server with a `command`, is not one a harness can start — or `undefined`. */
@@ -161,129 +150,12 @@ const remoteOf = (server: RemoteMcpServer) => ({
 });
 
 /**
- * The checkout's own `.mcp.json`, when it has one, as an absolute path: the repository's servers, named so that
- * `--strict-mcp-config` keeps them. Absolute because Claude Code resolves the flag's path from inside the cwd, so a
- * relative `repo` would name `repo/repo`. One that is not JSON is refused here, before anything runs — named, it stops
- * the CLI before a session exists ("MCP config is not a valid JSON").
- * @param cwd The task's working folder, the checkout whose `.mcp.json` is looked for.
- */
-export const projectMcpConfig = (cwd: string) => {
-  const file = path.resolve(cwd, '.mcp.json');
-  let text: string;
-  try {
-    if (!fs.statSync(file).isFile()) return undefined;
-    text = fs.readFileSync(file, 'utf8');
-  } catch {
-    return undefined;
-  }
-  try {
-    JSON.parse(text);
-  } catch (e) {
-    throw new Error(
-      `${file} is not valid JSON (${(e as Error).message}), and Claude Code starts no session with it named. Fix the file, or remove it from the checkout.`,
-      { cause: e },
-    );
-  }
-  return file;
-};
-
-/**
- * The entries of the checkout's `.mcp.json` under `names`, as the file gives them, none changed: what a task's `projectMcp`
- * loads of it. No name reads no file. Refused, saying what to change: a checkout with no `.mcp.json`, one that is not JSON or
- * has no `mcpServers` map, and a name the file does not declare.
- * @param cwd The task's working folder, the checkout whose `.mcp.json` is read.
- * @param names The servers the task's `projectMcp` names; none reads no file.
- */
-export const pickedProjectMcp = (cwd: string, names: readonly string[]) => {
-  if (!names.length) return {};
-  const file = path.resolve(cwd, '.mcp.json');
-  const asked = `\`projectMcp: ${JSON.stringify(names)}\``;
-  let text: string;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch (e) {
-    throw new Error(
-      `${asked} names servers of ${file}, which cannot be read (${(e as Error).message}). Declare them there, or take the names off the task.`,
-      { cause: e },
-    );
-  }
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch (e) {
-    throw new Error(`${file} is not valid JSON (${(e as Error).message}), and ${asked} names servers of it. Fix the file.`, { cause: e });
-  }
-  const declared = Option.getOrUndefined(Schema.decodeUnknownOption(ServersMap)(json))?.mcpServers;
-  if (!isMap(declared)) {
-    throw new Error(
-      `${file} has no \`mcpServers\` map, and ${asked} names servers of it. Declare them there, or take the names off the task.`,
-    );
-  }
-  const servers = declared;
-  const absent = names.filter((name) => !Object.hasOwn(servers, name));
-  if (absent.length) {
-    const declared = Object.keys(servers);
-    throw new Error(
-      `${asked} names ${absent.map((n) => `\`${n}\``).join(', ')}, which ${file} does not declare: ${declared.length ? `its servers are ${declared.join(', ')}` : 'it declares no server'}. Declare the server there, or take the name off the task.`,
-    );
-  }
-  return Object.fromEntries(names.map((name) => [name, servers[name]]));
-};
-
-/**
- * The servers a session's config file holds: the entries a task's `projectMcp` picks from its checkout's `.mcp.json`
- * (`pickedProjectMcp`), then the task's own `mcp`. `undefined` when the task gives neither.
- * @param cwd The task's working folder, the checkout whose `.mcp.json` its `projectMcp` picks from.
- * @param config The task's configuration, by its `projectMcp` and `mcp`; undefined where it has none.
- */
-export const sessionMcp = (cwd: string, config: HarnessArgs | undefined) =>
-  config?.projectMcp ? { ...pickedProjectMcp(mcpFolderOf(cwd, config), config.projectMcp), ...config.mcp } : config?.mcp;
-
-/**
- * The folder whose `.mcp.json` a task's servers are read from: its `projectMcpFrom` where it gives one, else its working folder.
- * @param cwd The task's working folder.
- * @param config The task's configuration, by its `projectMcpFrom`; undefined where it has none.
- */
-export const mcpFolderOf = (cwd: string, config: HarnessArgs | undefined) => config?.projectMcpFrom ?? cwd;
-
-/**
- * The servers the `.mcp.json` at `file` declares, none where it declares none. Refused, naming the file and what `mcpServers` must be,
- * where its JSON is no object or its `mcpServers` no map: Claude Code would start the session with them dropped.
- * @param file The checkout's `.mcp.json`, which `projectMcpConfig` found to be JSON.
- */
-const checkoutServers = (file: string) => {
-  const read = Schema.decodeUnknownOption(CheckoutConfig)(fs.readFileSync(file, 'utf8'));
-  const servers = Option.isSome(read) ? (read.value.mcpServers ?? {}) : undefined;
-  if (!isMap(servers))
-    throw new Error(
-      `${file} is no MCP config: it is a JSON object whose \`mcpServers\` is a map of servers by name, as { "mcpServers": { "docs": { "type": "http", "url": "https://…" } } }. Fix the file, or remove it from the checkout.`,
-    );
-  return servers;
-};
-
-/**
- * Every server a session is given, as a value: the checkout's own `.mcp.json` whole, as `claude -p` reads its second config — unless
- * the task picks entries of it by name (`projectMcp`), which `sessionMcp` has already taken — with the session's own laid over it, so
- * the task's server wins a name both give. `{}` where neither gives one.
- *
- * What `writeMcpConfig` writes to a file, for the caller that hands the map over as a value instead: an attached session's
- * `Options.mcpServers` (`sdk.d.ts:2302`). The values are a `.mcp.json`'s and a task's, read as they were written and never checked
- * here, so the type says `unknown` and the caller that hands them to the SDK is the one that names the SDK's shape.
- * @param cwd The task's working folder, the checkout whose `.mcp.json` is read.
- * @param config The task's configuration, by its `projectMcp` and `mcp`; undefined where it has none.
- */
-export const everyMcpServer = (cwd: string, config: HarnessArgs | undefined) => {
-  const checkout = config?.projectMcp ? undefined : projectMcpConfig(mcpFolderOf(cwd, config));
-  return { ...(checkout ? checkoutServers(checkout) : {}), ...sessionMcp(cwd, config) };
-};
-
-/**
- * A session's servers (`sessionMcp`), written to `file` as an MCP config (`{"mcpServers": …}`) — or `file` cleared when
+ * A session's servers, its task's `mcp`, written to `file` as an MCP config (`{"mcpServers": …}`) — or `file` cleared when
  * there is none, so a re-spawn never finds servers it was not given. Owner-only: an `env` or
  * `headers` value may be a secret. For a harness handed a config file of its own (`HarnessSpec`, a `.mcp.json`'s shape); a Claude
- * Code session, a job's and a held one's alike, hands the servers over as a value (`everyMcpServer`), which the SDK
+ * Code session, a job's and a held one's alike, hands the servers over as a value (`attachedOptions`), which the SDK
  * spells onto the child's argv, so the owner-only file is no part of that path and this warning is not its cover. Returns
- * the file's absolute path, as `projectMcpConfig` does: a `file` given relative is relative to the engine, not to the
+ * the file's absolute path: a `file` given relative is relative to the engine, not to the
  * session's cwd.
  * @param file The config file's path, relative to the engine's folder where not absolute.
  * @param mcp The session's servers by name; undefined or empty to clear the file.

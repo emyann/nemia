@@ -13,9 +13,9 @@ import { Effect } from 'effect';
 import { describe, test, vi } from 'vitest';
 import type { StatusDetails } from 'objects';
 import { parse, stringify } from 'yaml';
-import { factoryText, readFactoryAt, recordText } from '../../../testing.ts';
+import { factoryText, readFactoryAt, recordText, writeFactoryServers } from '../../../testing.ts';
 import { testPlace } from '../../../place/memory/index.ts';
-import { refusedAbout } from '../../../test/assessed.ts';
+import { refusedAbout, refusedFor } from '../../../test/assessed.ts';
 import { factoryTyped } from '../../../test/factory-typed.ts';
 import { eachTest } from '../../../test/placed.ts';
 import { setKey } from '../../../test/step-key.ts';
@@ -67,10 +67,11 @@ function released(dir: string, change: Readonly<Record<string, unknown>>) {
 }
 
 /** A factory `name` made from the tests' team and rendered, and its template's folder. */
-async function made(name: string) {
+async function made(name: string, change: (repo: string) => void = () => {}) {
   vi.spyOn(console, 'log');
   const repo = scratch('wf-add-ons-repo-');
   fs.renameSync(teamCopy(), path.join(repo, 'workflows'));
+  change(repo);
   stand().world.repository(repo, {});
   stand().world.commit(repo, 'base');
   const dir = path.join(scratch('wf-add-ons-template-'), 'team');
@@ -81,6 +82,9 @@ async function made(name: string) {
 }
 
 const STEP = 'workflows/dev/audit.md';
+
+/** A server a factory records. */
+const DOCS = { type: 'http', url: 'https://docs.example.test/mcp' } as const;
 
 /** Where the agent `writer` is rendered in a factory's tree. */
 const WRITER = 'workflows/agents/writer.md';
@@ -854,8 +858,7 @@ describe('a factory made from no template takes an add-on, and keeps what it had
     const step = path.join(dir, 'workflows', 'notes', 'write.md');
     fs.writeFileSync(step, fs.readFileSync(step, 'utf8').replace('place: git', 'place: git\nmcp: docs, wiki'));
     await plain('relying');
-    const { volumes } = templated('relying');
-    fs.writeFileSync(path.join(volumes[0]?.path ?? assert.fail('no volume'), '.mcp.json'), JSON.stringify({ mcpServers: { docs: {} } }));
+    writeFactoryServers(ROOT, 'relying', { docs: DOCS });
     const plan = (await factory('upgrade', 'relying', '--add-on', dir, '--dry-run')) as Plan & { relies?: unknown };
     const workflows = ['notes'];
     assert.deepEqual(plan.relies, [
@@ -865,7 +868,42 @@ describe('a factory made from no template takes an add-on, and keeps what it had
       { kind: 'need', name: 'gh', workflows, message: 'the GitHub CLI' },
     ]);
   });
+  test('REFUSED until it is recorded: an add-on that brings a step naming a server the factory lacks', async () => {
+    const dir = notes();
+    const step = path.join(dir, 'workflows', 'notes', 'write.md');
+    fs.writeFileSync(step, fs.readFileSync(step, 'utf8').replace('place: git', 'place: git\nmcp: docs'));
+    await plain('lacking');
+    await lacksThenHolds('lacking', dir);
+  });
+  test('REFUSED until it is recorded: an add-on that adds a server to a step the base already had, the preview saying it', async () => {
+    await made('extended', (repo) => {
+      const reviewer = path.join(repo, 'workflows/agents/reviewer.md');
+      const text = fs.readFileSync(reviewer, 'utf8');
+      fs.writeFileSync(reviewer, text.replace('overridable: output, skills', 'overridable: output, skills, mcp'));
+    });
+    const dir = audit();
+    const { spec } = parse(fs.readFileSync(path.join(dir, 'nemia.yaml'), 'utf8')) as { spec: { extend: Record<string, object> } };
+    released(dir, { extend: { 'dev/review': { ...spec.extend['dev/review'], mcp: ['docs'] } } });
+    const { relies } = (await factory('upgrade', 'extended', '--add-on', dir, '--dry-run')) as Plan & {
+      relies?: readonly { kind: string }[];
+    };
+    assert.deepEqual(
+      relies?.filter(({ kind }) => kind === 'server'),
+      [{ kind: 'server', name: 'docs', workflows: ['dev'], has: false }],
+    );
+    await lacksThenHolds('extended', dir);
+  });
 });
+
+/** The add-on `dir` refused for the factory `name`, nothing written, while it lacks the server `docs`, and filed once it records it. */
+async function lacksThenHolds(name: string, dir: string) {
+  const before = factoryText(ROOT, name);
+  const about = { kind: 'Factory', name, field: 'mcpservers/docs' };
+  await assert.rejects(filed(name, '--add-on', dir), refusedFor('Invalid', 'FieldValueNotFound', about));
+  assert.equal(factoryText(ROOT, name), before);
+  writeFactoryServers(ROOT, name, { docs: DOCS });
+  await filed(name, '--add-on', dir);
+}
 
 /** The add-on in `dir` made to run a command at `step`. */
 function checked(dir: string, step: string) {

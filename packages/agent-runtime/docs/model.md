@@ -102,11 +102,8 @@ erDiagram
     list allowedTools "optional"
     string effort "optional"
     object mcp "optional"
-    list projectMcp "optional"
-    string projectMcpFrom "optional"
     string harnessFolder "optional"
     number contextTokens "optional"
-    boolean background "optional"
     number budgetUsd "optional"
     object claude "optional"
     object codex "optional"
@@ -120,6 +117,9 @@ erDiagram
     unknown enabledSkills "optional"
     list pictures "optional"
     boolean remoteControl "optional"
+    boolean background "optional"
+    list projectMcp "optional"
+    string projectMcpFrom "optional"
     list checkoutMcp "optional"
   }
   Mount {

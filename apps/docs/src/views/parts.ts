@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** The catalog's document, from the repository's root, which `closeout-views.mdx` shows and draws. */
+/** The catalog's document, from the repository's root, which `view-catalog.mdx` shows and draws. */
 const CATALOG = 'packages/agent-orchestrator/docs/view-catalog.md';
 
 /**

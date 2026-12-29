@@ -409,7 +409,7 @@ export const recordedServers = (factory: string | undefined, home: string, own: 
 
 /**
  * One recorded server as a filing is handed it: a local one by the program its installed package starts, with the folder it is kept in. One
- * not installed is handed the folder itself, which starts nothing, so its name never falls back to the checkout's `.mcp.json`: a pass
+ * not installed is handed the folder itself, which starts nothing: a pass
  * holds the step before it comes to that (`servers-ready.verb.ts`).
  */
 const handedServer = (home: string, server: FactoryServer) => {

@@ -703,9 +703,10 @@
       }
     },
     {
-      // Kept: the docs site imports no package but `ui`; a glossary table is read at build.
+      // Kept: the docs site imports no package but `ui`; a glossary table, and the schema and views of a skill's example, are read at build.
       "files": [
-        "apps/docs/src/glossary.ts"
+        "apps/docs/src/glossary.ts",
+        "apps/docs/src/views/worked.ts"
       ],
       "rules": {
         "no-restricted-properties": "off"
@@ -746,7 +747,7 @@
     {
       "files": ["apps/web/src/components/workflow/WorkflowBuilder.tsx"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 170, "skipBlankLines": true, "skipComments": true }]
+        "max-lines-per-function": ["error", { "max": 152, "skipBlankLines": true, "skipComments": true }]
       }
     },
     {

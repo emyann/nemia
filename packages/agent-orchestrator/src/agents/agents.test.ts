@@ -819,7 +819,6 @@ describe("a step resolved with the agent it names: the agent's keys and words, t
         const both = lookOf(scoutWith('mcp: a, b\n'), 'mcp: c, a\n');
         assert.deepEqual(both.agent?.mcp, ['a', 'b', 'c'], "the agent's first, and one both name once");
         assert.deepEqual(both.mcp, ['c', 'a'], "the step's own line, as written");
-        assert.deepEqual(filed(both).projectMcp, ['a', 'b', 'c']);
         const read = fromRecord(both);
         assert.deepEqual(
           [read.agent?.mcp, read.mcp],
@@ -847,27 +846,11 @@ describe("a step resolved with the agent it names: the agent's keys and words, t
       },
     ],
     [
-      'a step is filed the servers its agent gives, none with no agent, and no key on a record frozen before the line',
-      () => {
-        assert.deepEqual(filed(lookOf(scoutWith('mcp: playwright\n'))).projectMcp, ['playwright']);
-        assert.deepEqual(filed(lookOf(scoutWith(''))).projectMcp, []);
-        assert.deepEqual(filed(lookOf(undefined)).projectMcp, [], 'nor does a step with no agent');
-        const { mcp: _, ...before } = lookOf(scoutWith('mcp: playwright\n')).agent!;
-        assert.equal(
-          Object.hasOwn(filed({ ...lookOf(scoutWith('')), agent: before }), 'projectMcp'),
-          false,
-          'the whole file, as the run was started',
-        );
-      },
-    ],
-    [
       'naming a server allows none of its tools: a dontAsk step that names one is filed as the same step naming none, but for the servers',
       () => {
         const fenced = scoutWith('permissionMode: dontAsk\nallowedTools: Read\n');
-        const { projectMcp: named, ...withServer } = filed(lookOf(fenced, 'mcp: playwright\n'));
-        const { projectMcp: none, ...without } = filed(lookOf(fenced));
-        assert.deepEqual([named, none], [['playwright'], []]);
-        assert.deepEqual(withServer, without);
+        const withServer = filed(lookOf(fenced, 'mcp: playwright\n'));
+        assert.deepEqual(withServer, filed(lookOf(fenced)));
         assert.equal(withServer.permissionMode, 'dontAsk');
         assert.doesNotMatch(JSON.stringify(withServer), /mcp__/, 'no rule names a tool of the server');
       },

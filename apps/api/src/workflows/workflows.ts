@@ -132,7 +132,7 @@ export type ListedStep = {
    */
   layers: ToldLayers | null;
   /**
-   * The MCP servers the step's sessions load, by the names the checkout's `.mcp.json` gives them, its agent's `mcp:` line first, then those
+   * The MCP servers the step's sessions load, by the names its factory holds them under, its agent's `mcp:` line first, then those
    * its own line adds, each once: empty where neither names any, and for a step with no agent. The step's own line is `spec.mcp`, which
    * a save writes; this one it never writes.
    */

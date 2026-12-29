@@ -263,7 +263,7 @@ const refusedAs = (got: { tag?: string; reason: string }) => {
   assert.deepEqual([got.tag, got.reason], ['FileRefused', 'BadArgument']);
 };
 
-describe('file(): command, niceness, env and projectMcp go to the harnesses that take them, and are refused by name where the session would start without them', () => {
+describe('file(): command, niceness and env go to the harnesses that take them, and are refused by name where the session would start without them', () => {
   let root!: string;
   let engine!: import('../src/index.ts').EngineShape;
   beforeAll(() => {
@@ -339,10 +339,5 @@ describe('file(): command, niceness, env and projectMcp go to the harnesses that
     const r = { name: 'ae/t/1', brief: 'b', cwd: '/r' };
     assert.deepEqual(codex.command({ ...r, config: { env: { CI: '1' } } }).env, { CI: '1' });
     assert.equal(codex.command(r).env, undefined, 'none given, none laid');
-  });
-  test('projectMcp is refused on the command harness, which loads no server to leave out, naming the harnesses that hold it', async () => {
-    refusedAs(await filed('command', { command: ['true'], projectMcp: [] }));
-    assert.equal((await filed('codex', { projectMcp: [] })).tag, 'filed');
-    assert.equal((await filed('claude', { projectMcp: ['a'] })).tag, 'filed');
   });
 });

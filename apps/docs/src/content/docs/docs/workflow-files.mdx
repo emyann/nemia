@@ -186,17 +186,9 @@ A workflow may also read `${{ factory.repository }}`, which is true where the fa
 
 ## Output shapes
 
-A field of a step's `output` can name a
-shape instead of a schema, `{ "x-shape": "<shape>", "description": "…" }`. The run expands the shape to its schema before the harness
-reads it, and the board displays the field as that shape:
-
-- `questions`: questions a person answers by choosing among options, on the board or with `nemia retry --message`.
-- `budgets`: the spending caps a gated step proposes for the steps after it ([Budgets](/docs/budgets/#set-them-at-a-gate)).
-- `link`: a URL, or null for none, shown as a link.
-- `commit`: a commit hash, or null for none, shown as the commit.
-- `asks`: what a gated step needs of you besides a yes ([Gates](/docs/gates/#what-a-gate-can-ask-you)).
-- `changes`: changes to cards or definitions that a card node carries out ([a list of changes](/docs/triggers/#a-list-of-changes)).
-- `parts`: the parts a workflow node starts a run for, one each ([what a routing workflow does](/docs/triggers/#what-a-routing-workflow-does)).
+A field of a step's `output` can name a shape instead of a schema, `{ "x-shape": "<shape>", "description": "…" }`. The run expands the
+shape to its schema before the harness reads it, and the board draws the field as that shape.
+[View catalog](/docs/view-catalog/#shapes) lists the shapes, and what Nemia does with each.
 
 ## A gate on files
 

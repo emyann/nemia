@@ -8,7 +8,8 @@ import { Talk, TalkEmpty } from './Talk';
 
 /**
  * The family's talk: an item of every kind at once, the line over what is new, a message being written, the
- * empty shell, words just sent, which rise in once and stand still when they are taken, and a line for what is under way. The move is
+ * empty shell, words just sent, which rise in once and stand still when they are taken, a line for what is under way, and a box made
+ * shorter under a person at the latest. The move is
  * read by `test/e2e/motion.test.ts`, moving and still.
  */
 const meta: Meta = { title: 'Run/Talk' };
@@ -218,5 +219,45 @@ export const Waiting: StoryObj<{ waiting: string }> = {
   ),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-chat-waiting]')).toHaveTextContent('Answering…');
+  },
+};
+
+/**
+ * A box made shorter, and shorter again before the browser has said the talk's own scroll, as lines the frame draws over a page come one
+ * after the other: the person scrolled nothing, so the talk stays at its latest and offers no way back to it.
+ */
+export const MadeShorter: StoryObj<{ height: number }> = {
+  args: { height: 320 },
+  render: ({ height }) => (
+    <div data-panel style={{ ...PANEL, height }}>
+      <Talk
+        items={ITEMS}
+        marks="chat"
+        label="Nemia's talk"
+        backLabel="Earlier messages"
+        newAt={null}
+        unread={0}
+        readable={null}
+        onRead={() => {}}
+        drawOwn={drawOwn}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const panel = canvasElement.querySelector<HTMLElement>('[data-panel]')!;
+    const talk = canvasElement.querySelector<HTMLElement>('[data-chat-talk]')!;
+    const past = () => Math.round(talk.scrollHeight - talk.scrollTop - talk.clientHeight);
+    await waitFor(() => expect([talk.scrollTop > 0, past()]).toEqual([true, 0]));
+    const heights = [220, 180];
+    const shorter = () => {
+      const height = heights.shift();
+      if (height === undefined) window.removeEventListener('scroll', shorter, true);
+      else panel.style.height = `${height}px`;
+    };
+    window.addEventListener('scroll', shorter, true);
+    panel.style.height = '260px';
+    await waitFor(() => expect([heights.length, past()]).toEqual([0, 0]));
+    await waitFor(() => expect(talk).toHaveAttribute('data-chat-talk', 'latest'));
+    await expect(canvasElement.querySelector('[data-chat-jump]')).toBeNull();
   },
 };

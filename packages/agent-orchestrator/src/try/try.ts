@@ -13,6 +13,8 @@ import { fencedPairs, frontmatterKey } from '../former/former.ts';
 import { workflowNameReason } from '../folder/folder.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { directoryFence } from '../workflow/index.ts';
+import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
+import { namesIn, unheldWords, unheldServers } from '../factory/servers/index.ts';
 
 /** The cap on a try, in dollars: what its step's `budget:` says. */
 export const TRY_BUDGET = 1;
@@ -129,9 +131,12 @@ export type TriedAgent = {
   source?: string;
 };
 
-/** Why the agent `name`, whose `mcp:` line is written `line`, cannot be tried: a try has no checkout to load a server from. */
-const serversUntried = (name: string, line: string) =>
-  `${name} names MCP servers (\`mcp: ${line}\`), which a session loads from its checkout's \`.mcp.json\`, and a try runs with no repository, in a folder of its own, which has none. Delete the line to try it, and name the server on the step that needs it: a step's own \`mcp:\` adds to its agent's.`;
+/** Why the agent `name` cannot be tried: it names servers (`missing`) the factory its try runs in, your own, does not hold. */
+const serversUntried = (name: string, missing: readonly string[]) =>
+  `${unheldWords(
+    DEFAULT_NAMESPACE,
+    missing.map((server) => ({ step: name, server })),
+  )} A try runs in your own factory, ${DEFAULT_NAMESPACE}.`;
 
 /**
  * Why the agent `name`, whose `overridable:` line is written `line` and leaves out `fence`, cannot be tried: a try is a step of its own,
@@ -142,12 +147,14 @@ const offerUntried = (name: string, line: string) =>
 
 /**
  * Why the agent cannot be tried (`Untried`) in the store `home`, or null: an agent of the repository's or a builtin, a reserved name, a
- * harness or a mode a try cannot fence, a bridged session, MCP servers it names (`mcp`), which a try has no checkout to load from, or an
+ * harness or a mode a try cannot fence, a bridged session, an MCP server it names (`mcp`) that the default factory, which it runs in, does
+ * not hold, or an
  * `overridable:` line that does not offer the fence the try narrows.
  * @param agent The agent asked about: where it is from, its file and its keys.
  * @param home The store's root folder.
+ * @param held The MCP servers the default factory holds (`serversHeldBy`).
  */
-export function untriedOf(agent: TriedAgent, home: string) {
+export function untriedOf(agent: TriedAgent, home: string, held: readonly string[]) {
   if (agent.from !== 'user') {
     const into = yourAgentsDir(home);
     const files = [agent.file, ...(agent.schemaFile ? [path.join(path.dirname(agent.file), agent.schemaFile)] : [])];
@@ -177,7 +184,8 @@ export function untriedOf(agent: TriedAgent, home: string) {
       copy: null,
     };
   }
-  if (agent.mcp) return { why: serversUntried(agent.name, agent.mcp), copy: null };
+  const missing = unheldServers(namesIn(agent.mcp?.replace(/^\[|\]$/g, '')), held);
+  if (missing.length > 0) return { why: serversUntried(agent.name, missing), copy: null };
   const offered = agent.source === undefined ? undefined : frontmatterKey(agent.source, 'overridable');
   if (offered !== undefined && !offered.split(',').some((word) => word.trim() === 'fence'))
     return { why: offerUntried(agent.name, offered), copy: null };

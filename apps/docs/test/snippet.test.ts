@@ -13,12 +13,13 @@ import { scratch } from 'test-kit/scratch';
 
 const STEP = '---\nkind: join\nafter: split\n---\nThe body.\n';
 
-/** The first node of a page holding one fence of `value`, once the plugin has read it in a scratch repository of three files. */
+/** The first node of a page holding one fence of `value`, once the plugin has read it in a scratch repository of four files. */
 const drawn = (value: string) => {
   const root = scratch('docs-snippet-');
   const files = {
     'packages/templates/t/step.md': STEP,
     'packages/agent-orchestrator/wf-examples/e/plan.schema.json': '{}\n',
+    'packages/agent-orchestrator/skills/s/example.yaml': 'kind: Agent\n',
     'packages/agent-orchestrator/src/secret.md': STEP,
   };
   for (const [name, text] of Object.entries(files)) {
@@ -41,6 +42,8 @@ test('a fence becomes the file it names, in its language and titled by its path'
     value: '---\nkind: join\nafter: split\n---',
   });
   assert.deepEqual(drawn(schema), { type: 'code', lang: 'json', meta: `title="${schema}"`, value: '{}' });
+  const worked = 'packages/agent-orchestrator/skills/s/example.yaml';
+  assert.deepEqual(drawn(worked), { type: 'code', lang: 'yaml', meta: `title="${worked}"`, value: 'kind: Agent' });
 });
 
 test('REFUSED: a fence that names what it may not show, or asks for what the file has not, each naming the page', () => {

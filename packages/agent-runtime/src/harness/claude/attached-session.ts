@@ -736,8 +736,8 @@ const firstWritten = (root: string, run: AttachedFacts, takenUp: boolean) => {
  * held at its hook reads `held` every `holdPollMs`, `HELD_POLL_MS` where none is given. It ends `completed` or `failed` by its result,
  * `canceled` when aborted, `failed` when its messages end with none; a session let go (`letGo`) is left as its holder wrote it.
  *
- * The session's options are built before its run file is written: `attachedOptions` refuses a task whose prompt file cannot be read,
- * whose `config.claude` flag is given two values or whose checkout's `.mcp.json` is not JSON, and a spawn refused that way must leave
+ * The session's options are built before its run file is written: `attachedOptions` refuses a task whose prompt file cannot be read
+ * or whose `config.claude` flag is given two values, and a spawn refused that way must leave
  * nothing behind — a run file saying `state: 'working'` with this holder's pid would be read by every later pass as a held, open
  * sighting of a session `query()` never started, which `releaseFinished` never takes because it never finishes. Its config folder is made
  * ready next (`claudeFolderReady`), before it is placed, since a wall gives a session only a folder that is there.

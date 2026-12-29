@@ -1,7 +1,7 @@
 # apps/docs — the site: the home page and the documentation
 
 Pages for a person who will use Nemia, on Astro Starlight: getting started, a short page for each thing met day to day (nodes, gates, checks,
-cards …), the ideas (factories, workflows, agents, how a run lives, Nemia), the guides, the reference, how Nemia works inside, and a glossary. It sits beside the
+cards …), the ideas (factories, workflows, how a run lives, Nemia), how to make a factory one's own, the guides, the reference, how Nemia works inside, and a glossary. It sits beside the
 layers, not among them: it imports `ui`, by its entries, to draw a closeout's parts, and no other workspace package
 (`test/structure.test.ts`); the rest is the repository's text, read at build by path from its root. A page holds built material only; a term designed and not built sits in the glossary under its `planned` badge.
 
@@ -34,7 +34,7 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
   what is looked up to a Reference page.
 - **A file of the repository is shown by a ```` ```snippet ```` fence** holding its path, and `frontmatter` on a second line to show that alone
   (`src/snippet.ts`, which lists the folders it reads): a node or a gate is shown as a file Nemia loads, never a copy that drifts.
-- **A package's generated document is shown by a ```` ```generated ```` fence** holding its path (`src/generated.ts`): the database page shows `packages/agent-orchestrator/docs/database.md`, written from the migrations, and the commands page `packages/agent-orchestrator/docs/cli.md`, written from the CLI's help.
+- **A package's generated document is shown by a ```` ```generated ```` fence** holding its path (`src/generated.ts`): the database page shows `packages/agent-orchestrator/docs/database.md`, written from the migrations, and the commands page `packages/agent-orchestrator/docs/cli.md`, written from the CLI's help. The view catalog page shows two, both written by `packages/agent-orchestrator/test/view-catalog.ts`: `packages/agent-orchestrator/docs/output-shapes.md`, a table, and `packages/agent-orchestrator/docs/view-catalog.md`, whose second-level headings are the list of the parts.
 
 - **A state machine's diagram is its code's**, and so is a layer's model (an `erDiagram`, the model page's two): a page names it with
   an empty fence, ```` ```mermaid diagram=<name> ````, and `src/mermaid.ts` reads it at build from between its `diagram:<name>`
@@ -77,19 +77,25 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
 ## Drawings of a closeout
 
 - **`<Drawn view="…" />`** (`src/views/Drawn.astro`) draws a view beside its JSON, with the parts the board draws with (`ui/parts`). It names
-  an example of `src/views/examples.ts`, the one place they are written: one for each part of the catalog, and `closeout`, a whole one. A
-  `generated` fence whose second line is `drawn` draws each section's.
+  an example of `src/views/examples.ts`: one for each part of the catalog, and two whole ones, `closeout` and `gate`. A `generated` fence
+  whose second line is `drawn` draws each section's.
+- **The builtin skill's worked step is drawn from its own file** (`src/views/worked.ts` reads
+  `packages/agent-orchestrator/skills/build-a-step/example.yaml`), never from a copy: `survey`, `surveyGate`, and `surveyDefault`, its closeout
+  with no view. A gate's example (`gate: true`) is filled by `writtenGateViewOf`, which adds back only what approving acts on
+  (`src/views/filled.ts`).
 - **A new part of the catalog needs an example** (`test/examples.test.ts`), and an example is a view Nemia loads: an unknown part or a wrong
-  prop is refused by `tools/guards/test/docs-views.test.ts`, since the docs import no layer. `built.ts` refuses a part drawn empty.
+  prop is refused by `tools/guards/test/docs-views.test.ts`, naming the pages that draw it, since the docs import no layer; so is an example no
+  page draws. `built.ts` refuses a view drawn empty.
 - **What is only read is HTML and sends no script** (`draws: 'reads'`). A part that moves on a press, or is answered, is hydrated once it is in
-  view; an answered one is drawn twice, read and then answered (`TriedView`), and an answer goes nowhere. Its props are plain data.
+  view; an answered one is drawn twice, read and then answered (`TriedView`), a whole gate (`draws: 'gate'`) once, answered, and an answer
+  goes nowhere. Its props are plain data.
 - **The drawings' sheet is theirs alone.** Tailwind builds `src/views/views.css`, and `src/views/scoped.ts` puts each rule under
   `[data-parts]` and reads dark from the docs' theme select; the board keeps following the system. The other way, a rule of `board.css` that
   reaches a tag anywhere on a page ends in `:not(:where([data-parts] *))`. `test/views-sheet.test.ts` holds both.
 - **A page that draws nothing loads nothing of it**, and no page is given a face twice: `views.css` loads only the weights `board.css` does not
   (`built.ts`).
-- **What it costs**, gzipped, on the closeout views page: 80 KB of styles (29 KB on any other page), the same 6 KB of script at first, then
-  350 KB as the first part that moves comes into view. The build peaks near 1.4 GB, from 1 GB. What the parts are drawn with is left out of the
+- **What it costs**, gzipped, on each of the three pages that draw (Customize a factory, Closeout views, View catalog): 80 KB of styles
+  (29 KB on any other page), the same script as any other page at first, then 350 KB as the first part that moves comes into view. The build peaks near 1.4 GB, from 1 GB. What the parts are drawn with is left out of the
   prerender bundle (`drawnWith` in `astro.config.mjs`), which saves 400 MB. A part hydrated for no reason is weight: draw it `reads`.
 
 ## Publishing

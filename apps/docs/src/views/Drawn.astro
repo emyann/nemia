@@ -1,15 +1,18 @@
 ---
 /**
- * A view and its output as JSON, beside what they draw. `view` names an example (`examples.ts`). A drawing is HTML at build: a part that
- * moves on a press is hydrated once it is in view, and one that is answered is drawn twice, read and then answered.
+ * A view and its output as JSON, beside what they draw. `view` names an example (`examples.ts`, `worked.ts`); one with no view of its own
+ * is drawn by Nemia's, and shows its output alone. A drawing is HTML at build: a part that moves on a press is hydrated once it is in
+ * view, one that is answered is drawn twice, read and then answered, and a whole gate once, answered.
  */
+import path from 'node:path';
 import { Code } from '@astrojs/starlight/components';
 import { WholeView } from 'ui/parts';
-import { writtenViewOf } from 'ui/facts/writtenView';
 import Answers from './Answers.tsx';
 import { exampleFor, plainOf } from './examples.ts';
+import { filledOf } from './filled.ts';
 import { jsonOf } from './json.ts';
 import Moves from './Moves.tsx';
+import { workedOf } from './worked.ts';
 import './views.css';
 
 interface Props {
@@ -17,8 +20,8 @@ interface Props {
 }
 
 const { view: name } = Astro.props;
-const example = exampleFor(name, Astro.url.pathname);
-const view = writtenViewOf(example.view, example.schema, example.output);
+const example = exampleFor(name, Astro.url.pathname, workedOf(path.resolve('../..')));
+const view = filledOf(example);
 const plain = plainOf(example);
 ---
 
@@ -26,7 +29,9 @@ const plain = plainOf(example);
   <div class="beside">
     <div class="parts" data-parts>
       {example.draws === 'answers' && <p class="said">Read</p>}
-      {example.draws === 'moves' ? <Moves view={view} plain={plain} client:visible /> : <WholeView view={view} plain={plain} />}
+      {example.draws === 'moves' && <Moves view={view} plain={plain} client:visible />}
+      {(example.draws === 'reads' || example.draws === 'answers') && <WholeView view={view} plain={plain} />}
+      {example.draws === 'gate' && <Answers view={view} plain={plain} client:visible />}
       {
         example.draws === 'answers' && (
           <>
@@ -37,7 +42,7 @@ const plain = plainOf(example);
       }
     </div>
     <div class="written">
-      <Code code={jsonOf(example.view)} lang="json" title="View" />
+      {example.view !== null && <Code code={jsonOf(example.view)} lang="json" title={example.gate ? 'Gate view' : 'View'} />}
       <Code code={jsonOf(example.output)} lang="json" title="Output" />
     </div>
   </div>

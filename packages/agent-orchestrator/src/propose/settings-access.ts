@@ -6,7 +6,8 @@
  * another. Pure.
  */
 import type { Access } from '../../contracts/proposal-access.contract.ts';
-import { keysOf, namesIn } from '../factory/upgrade/index.ts';
+import { namesIn } from '../factory/servers/index.ts';
+import { keysOf } from '../factory/upgrade/index.ts';
 import { FORMER_KEYS, isHarnessBlock } from '../former/former.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { isMap } from '../template/index.ts';

@@ -164,7 +164,10 @@ export const WATCHED_KINDS = {
     { table: 'factories', own: false, target: ofRow(ofFactory) },
     { table: 'servers', own: false, status: true, target: ofRow(ofFactory) },
   ],
-  LibraryAdd: [{ table: 'factories', own: false, target: ofRow(ofFactory) }],
+  LibraryAdd: [
+    { table: 'factories', own: false, target: ofRow(ofFactory) },
+    { table: 'definitions', own: false, target: ofRow(definitionOf('libraryadd')) },
+  ],
   SkillUse: [{ table: 'factories', own: false, target: ofRow(ofFactory) }],
   Agent: [{ table: 'definitions', own: true, target: ofRow(definitionOf('agent')) }],
   Skill: [

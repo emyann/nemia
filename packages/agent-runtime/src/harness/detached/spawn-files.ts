@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SpawnRequest } from '../seam.ts';
-import { sessionMcp, writeMcpConfig } from '../mcp.ts';
+import { writeMcpConfig } from '../mcp.ts';
 import type { HarnessIO, HarnessSpec } from './detached.ts';
 import { ownFolderMade } from './own-folder.ts';
 
@@ -33,8 +33,7 @@ type SpawnAt = {
  * goes first — its own folder whole, its answer in it, its output and its streams, what was read of that output, its own request, who its
  * worker was, and the stop asked of it, which its worker would otherwise read as asked of this one and start nothing. A spec with
  * `needsRequest` is handed its servers in the request and names no config file, though its own config under the name is written or cleared
- * all the same, so a re-spawn leaves no servers behind; `sessionMcp` is read on either road, since it is what refuses a `projectMcp` name
- * the checkout does not declare, before anything runs. The request is written owner-only: it carries the task's `config`, whose `mcp` may
+ * all the same, so a re-spawn leaves no servers behind. The request is written owner-only: it carries the task's `config`, whose `mcp` may
  * hold an `env` or a header that is a secret. The secrets the engine gave at this spawn (`secretEnv`) are left out: the worker holds them
  * in its environment.
  * @param spec The harness the run is spawned on.
@@ -49,8 +48,7 @@ export const spawnFiles = (spec: HarnessSpec, r: SpawnRequest, at: SpawnAt) => {
     fs.writeFileSync(at.schema, JSON.stringify(r.closeoutSchema));
     io = { closeoutSchemaFile: at.schema, closeoutFile: path.join(own, at.answer) };
   }
-  const mcp = sessionMcp(r.cwd, r.config);
-  const mcpConfigFile = writeMcpConfig(at.mcp, spec.needsRequest ? undefined : mcp);
+  const mcpConfigFile = writeMcpConfig(at.mcp, spec.needsRequest ? undefined : r.config?.mcp);
   if (mcpConfigFile) io = { ...io, mcpConfigFile };
   io = { ...io, ...spec.prepare?.(r, (file) => path.join(own, file)) };
   if (!spec.needsRequest) return io;

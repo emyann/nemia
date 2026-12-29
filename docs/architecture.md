@@ -366,8 +366,8 @@ goes through the doors of the kinds it changes (the Workflow, Agent, Skill and F
 template, and an agent's custom instructions — no proposal carries, while the settings its workflows and template declare one does. An agent's fence no longer reaches the commands that write a
 factory's definitions (`PROPOSED_INSTEAD` and `agentClassOf`, `src/admission/class.ts`): it proposes instead. The api's handlers serve
 the two groups over those programs, reading the caller off the request, the undo among them (`proposals.undo` over `undoProgram`); the client's verbs are `nemia propose` (`-f <file>`, `--objects
-'<json>'`, `--undo <proposal>`, which calls the undo, `--title <line>`, `--body <text>`, `--at run-end`) and `nemia proposals approve|decline` (`apps/cli/src/commands/rest/proposals.ts`), whose words are also the MCP port's
-`proposals_approve` and `proposals_decline`. The board shows none of it yet: a person approves by the CLI, the api or the port.
+'<json>'`, `--undo <proposal>`, which calls the undo, `--title <line>`, `--body <text>`, `--at run-end`) and `nemia proposals approve|decline` (a decline with `--message <words>`, why, kept in `status.declinedBy`; `apps/cli/src/commands/rest/proposals.ts`), whose words are also the MCP port's
+`proposals_approve` and `proposals_decline`. On the board a person answers on the proposal's page or its card in Nemia's chat.
 
 **The caller is the session token's to say** (`src/token/`). The orchestrator mints a token for each try it files, and one for
 Nemia's keeper session, derived from the store's session key and the task's id, which the engine gives the session as `WF_SESSION_TOKEN`

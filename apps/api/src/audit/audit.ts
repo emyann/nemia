@@ -47,6 +47,7 @@ const WORDS_IN: Partial<Record<ApiEndpointName, string>> = {
   'cards.start': 'brief',
   'proposals.create': 'title',
   'proposals.undo': 'title',
+  'proposals.decline': 'message',
 };
 
 /** A request's body, from a clone: its keys, or none where it is no JSON object. */

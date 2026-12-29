@@ -1954,12 +1954,14 @@ Its arguments:
 ## proposals_decline
 
 ```text
-  nemia proposals decline <name> [-n <factory>]
+  nemia proposals decline <name> [-n <factory>] [--message <words>]
     decline a waiting proposal, where your roles grant it: nothing of it is
-    applied, and who declined it is recorded. Prints its name and its phase
+    applied, and who declined it is recorded, with why where --message says
+    it, which its proposer reads on it and on the feed. Prints its name and
+    its phase
 ```
 
-Declines a factory's proposal, by the person alone. Answers the Proposal as it stands after.
+Declines a factory's proposal, by the person alone. The body may be left out, or say why in message, which is kept in status.declinedBy.message and said on the feed. Answers the Proposal as it stands after.
 
 Calls `POST /api/namespaces/:namespace/proposals/:name/decline`.
 
@@ -1967,6 +1969,7 @@ Its arguments:
 
 - namespace (-n, --namespace at a shell): The factory's namespace.
 - name (<name> at a shell): The object's name in the namespace.
+- message (--message at a shell): Why it is declined, for whoever proposed it: 1000 characters at most, and never blank; absent to say nothing.
 
 ## explain
 

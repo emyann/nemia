@@ -427,7 +427,7 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
       "the run's row is no step's and no try's",
     );
   });
-  s.test("the run's clock: its six parts add up to its wall, each pinned to the minutes the story let pass", async () => {
+  s.test("the run's clock: its seven parts add up to its wall, each pinned to the minutes the story let pass", async () => {
     const run = runRecord(ROOT, id);
     const runSteps = stepsOf(run);
     const views = await stage.runWith(
@@ -444,9 +444,13 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
       personMs: 22 * MIN,
       slotMs: 12 * MIN,
       runsMs: 0,
+      cardsMs: 0,
       restMs: 0,
     });
-    assert.equal(clock.sessionsMs + clock.checksMs + clock.personMs + clock.slotMs + clock.runsMs + clock.restMs, clock.wallMs);
+    assert.equal(
+      clock.sessionsMs + clock.checksMs + clock.personMs + clock.slotMs + clock.runsMs + clock.cardsMs + clock.restMs,
+      clock.wallMs,
+    );
     const worked = atWork(run, views, checkWaitsOf(run, views, runSteps, []).checks);
     assert.equal(worked.ms, clock.sessionsMs + clock.checksMs, "the list's number is its breakdown's first two rows");
     const tl = timeline(run, views, runSteps);

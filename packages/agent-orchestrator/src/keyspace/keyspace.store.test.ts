@@ -287,8 +287,14 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
+/** `db` with no column of the holds lifted off a run, as before `0021_run_holds_lifted`. */
+const beforeLifted = (db: DatabaseSync) => db.exec('ALTER TABLE runs DROP COLUMN lifted');
+
 /** `db` with a finished run's wall time in a column of its own, as before `0020_run_clock_recounted`. */
-const beforeClock = (db: DatabaseSync) => db.exec('ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
+const beforeClock = (db: DatabaseSync) => {
+  beforeLifted(db);
+  db.exec('ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
+};
 
 /** `db` with no factory ledger, no column of a run's teardown and no table of its duties, as before `0016_run_teardown`. */
 const beforeTeardown = (db: DatabaseSync) => {
@@ -342,7 +348,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 20);
+    assert.equal(KEYSPACE_SCHEMA, 21);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -356,6 +362,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     await Effect.runPromise(Scope.close(scope, Exit.void));
     for (const table of ['run_duties', 'session_attempts']) exec(file, `DROP TABLE ${table}`);
     exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
+    exec(file, 'ALTER TABLE runs DROP COLUMN lifted');
     exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id >= 18');
     const rows = raw(file, 'SELECT namespace, name, revision, doc FROM catalogs');
     const again = Scope.makeUnsafe();
@@ -373,6 +380,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     await Effect.runPromise(Scope.close(scope, Exit.void));
     exec(file, 'DROP TABLE session_attempts');
     exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
+    exec(file, 'ALTER TABLE runs DROP COLUMN lifted');
     exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id >= 19');
     const rows = raw(file, 'SELECT namespace, name, revision, doc FROM catalogs');
     const again = Scope.makeUnsafe();
@@ -506,19 +514,60 @@ describe('the runs measured before a wait on other runs had a part of the clock'
     assert.ok(runs.every((r) => r.open === 1));
     assert.deepEqual([of('going')?.fingerprint, of('landed')?.fingerprint], [null, 'f']);
     for (const name of ['landed', 'going'])
-      assert.deepEqual(JSON.parse(String(of(name)?.status)), { status: { clock: { ...clock, runsMs: 0 } } });
+      assert.deepEqual(JSON.parse(String(of(name)?.status)), { status: { clock: { ...clock, runsMs: 0, cardsMs: 0 } } });
     assert.deepEqual([of('unclocked')?.status, of('garbled')?.status, of('unstated')?.status], [status({ clock: null }), '{', null]);
     assert.deepEqual(
       raw(file, 'SELECT run, doc FROM run_facts ORDER BY run').map((r) => [r.run, JSON.parse(String(r.doc)).clock]),
       [
         ['garbled', null],
         ['gone', null],
-        ['landed', { ...clock, runsMs: 0 }],
+        ['landed', { ...clock, runsMs: 0, cardsMs: 0 }],
         ['unclocked', null],
         ['unstated', null],
       ],
     );
     assert.ok(!raw(file, "SELECT name FROM pragma_table_info('run_facts')").some((c) => c.name === 'wall_ms'));
+  });
+});
+
+describe('the runs held before a hold lifted was kept', () => {
+  test('each clock gains the wait on a card, and the runs a hold stands on alone are judged again', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    const clock = { wallMs: 9, sessionsMs: 5, checksMs: 1, personMs: 1, slotMs: 1, runsMs: 0, restMs: 1 };
+    const db = new DatabaseSync(file);
+    try {
+      beforeLifted(db);
+      db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 20');
+      for (const name of ['landed', 'called-off', 'going', 'held']) planted(db, name, 'succeeded', { day: '2026-12-01' });
+      db.prepare("UPDATE run_facts SET doc = json_set(doc, '$.clock', json(?)) WHERE run <> 'going'").run(JSON.stringify(clock));
+      db.prepare("UPDATE runs SET open = 0, fingerprint = 'f', status = ?").run(JSON.stringify({ status: { clock } }));
+      db.exec("UPDATE runs SET state = 'inFlight', outcome = NULL, open = 1 WHERE name IN ('going', 'held')");
+      db.exec("UPDATE runs SET hold = '{}' WHERE name IN ('called-off', 'held')");
+      db.exec("UPDATE runs SET status = '{' WHERE name = 'going'");
+    } finally {
+      db.close();
+    }
+    const again = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, again));
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    assert.deepEqual(
+      raw(file, 'SELECT name, open, fingerprint, lifted FROM runs ORDER BY name').map((r) => [r.name, r.open, r.fingerprint, r.lifted]),
+      [
+        ['called-off', 1, 'f', null],
+        ['going', 1, 'f', null],
+        ['held', 1, null, null],
+        ['landed', 0, 'f', null],
+      ],
+    );
+    const [landed] = raw(file, "SELECT status FROM runs WHERE name = 'landed'");
+    assert.deepEqual(JSON.parse(String(landed?.status)).status.clock, { ...clock, cardsMs: 0 });
+    assert.deepEqual(
+      raw(file, 'SELECT run, doc FROM run_facts ORDER BY run').map((r) => JSON.parse(String(r.doc)).clock?.cardsMs),
+      [0, undefined, 0, 0],
+    );
   });
 });
 

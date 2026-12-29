@@ -362,6 +362,15 @@ export const PART_STANDINGS = ['succeeded', 'released', 'waiting', 'failed', 'ca
 /** One of `PART_STANDINGS`. */
 export type PartStandingWord = (typeof PART_STANDINGS)[number];
 
+/**
+ * What the run of a part of a split is on now: `work`, something of it runs on this machine, a session or a check's command; or
+ * `condition`, all that is left of what it has started is a condition another writes.
+ */
+export const PART_ON = ['work', 'condition'] as const;
+
+/** One of `PART_ON`. */
+export type PartOn = (typeof PART_ON)[number];
+
 /** One of `HANDED_HOW`. */
 export type HandedHow = (typeof HANDED_HOW)[number];
 

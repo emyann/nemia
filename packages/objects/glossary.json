@@ -31,6 +31,11 @@
       "type": "CheckingOn"
     },
     {
+      "term": "Part on",
+      "meaning": "what the run of a part of a split is on, over all its steps, as the join that waits for it says it (`RunStepJoin.parts`, `on`): `work` while a session or a check's command of it runs on this machine, `condition` once all that is left of what it has started is a condition another writes, null for anything else. Worked out from what the run's status says of each step, never from a name, by `partOn` (`packages/agent-orchestrator/src/run-status/part-on.ts`), proved by `packages/agent-orchestrator/contracts/part-on.contract.ts`.",
+      "type": "PartOn"
+    },
+    {
       "term": "Queued for",
       "meaning": "why a task filed to start has not, as the engine last judged it: the machine's memory (its need, the room left to it and the memory kept for a person's turn), a slot (its pool at its ceiling), or the server paused; served on a step, naming its session or its check, and, for memory or a slot alone since no pause holds it, on an upgrade (`QueuedFor`, `packages/objects/src/run.ts`).",
       "type": "QueuedFor"

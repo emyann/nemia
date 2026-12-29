@@ -1,6 +1,6 @@
 /**
- * Where a run's wall time went, in six parts that add up to it (`RunClock`): sessions at work, checks running, a wait on a person, a
- * wait for a slot, a wait on other runs, and the rest.
+ * Where a run's wall time went, in seven parts that add up to it (`RunClock`): sessions at work, checks running, a wait on a person, a
+ * wait for a slot, a wait on other runs, a wait on a card, and the rest.
  *
  * Pure, as `took.ts` is: a run and the views of its tasks, each saying when it was filed, in, the parts out. Each instant of the wall
  * belongs to the first part that covers it, in that order, so two sessions side by side count once, and a session at work while another
@@ -14,16 +14,19 @@ import type { StepSpec } from '../step/step.ts';
 import { hasStarted } from '../wait/wait.ts';
 import { finishedAtOf } from '../run-state/run-state.ts';
 import { firstFiledAt, timeline, type TaskClock, type TaskSpan, type Timeline, type TimelineTry } from './timeline.ts';
-import { atWork, checkWaitsOf, gateWaitOf, ranIn, tryEndOf, unionMs, type Ran } from './took.ts';
+import { atWork, checkWaitsOf, gateWaitOf, holdWaitsOf, outside, ranIn, tryEndOf, unionMs, type Ran } from './took.ts';
 
 /**
- * A run's wall time and its parts, in ms: `wallMs` is created → `until`, and the six others add up to it exactly. `sessionsMs` is the
+ * A run's wall time and its parts, in ms: `wallMs` is created → `until`, and the seven others add up to it exactly. `sessionsMs` is the
  * time any session of it ran; `checksMs` the time a check ran, or waited on its condition (`checkWaitsOf`: a verdict a program
  * writes), and no session did; `personMs` the time it waited on a person and nothing ran — at a gate until its approval, on a blocked
- * sign-off until its answer, on a step that waits on a person still, on a condition of a wait node they decide; `slotMs` the time a
- * task, or the run itself, waited for a slot and none of the three before held; `runsMs` the time it waited on the runs it was started
- * after (`after`) and none of the four before held; `restMs` what none of the five covers: a hold, the passes between two steps, and a
- * wait of the run itself on a person, which the record does not date.
+ * sign-off until its answer, on a step that waits on a person still, on a condition of a wait node they decide, on a hold a person alone
+ * lifts; `slotMs` the time a task, or the run itself, waited for a slot and none of the three before held; `runsMs` the time it waited on
+ * the runs it was started after (`after`), or was held until other runs succeed, and none of the four before held; `cardsMs` the time it
+ * was held until a card is done, on a hold that names no run, and none of the five before held; `restMs` what none of the six covers: the
+ * passes between two steps, and a wait of the run itself on a person, which the record does not date. While a hold stands on a run or a
+ * card nothing is asked of a person and the run takes no slot, so their waits leave its time out (`outside`); while any hold stands no
+ * check is filed, so a check's wait on its condition leaves it out too (`checkWaitsOf`), and one already running is a check at work.
  */
 export type RunClock = {
   wallMs: number;
@@ -32,6 +35,7 @@ export type RunClock = {
   personMs: number;
   slotMs: number;
   runsMs: number;
+  cardsMs: number;
   restMs: number;
 };
 
@@ -109,14 +113,17 @@ const taskSlot = (span: TaskSpan | null) => {
   return span.spawnedAt ? spanOf(span.filedAt, span.spawnedAt) : [];
 };
 
-/** The waits for a slot: each task's (`taskSlot`), and the run's own for a run slot (`SlotWait`), open until its first task is filed. */
-const slotWaits = (run: Run, tl: Timeline) => {
+/**
+ * The waits for a slot: each task's (`taskSlot`), and the run's own for a run slot (`SlotWait`), open until its first task is filed, but
+ * for the time `held` covers, when a hold kept the run from taking one.
+ */
+const slotWaits = (run: Run, tl: Timeline, held: readonly Ran[]) => {
   const tasks = Object.values(tl.steps)
     .flat()
     .flatMap((t) => [...taskSlot(t.session), ...taskSlot(t.check)]);
   if (!tl.slot) return tasks;
-  if (!hasStarted(run)) return [...tasks, ...spanOf(tl.slot.from, null)];
-  return [...tasks, ...(tl.slot.filedAt ? spanOf(tl.slot.from, tl.slot.filedAt) : [])];
+  if (!hasStarted(run)) return [...tasks, ...outside(spanOf(tl.slot.from, null), held)];
+  return [...tasks, ...(tl.slot.filedAt ? outside(spanOf(tl.slot.from, tl.slot.filedAt), held) : [])];
 };
 
 /**
@@ -134,7 +141,7 @@ const anyOpen = (spans: readonly Ran[]) => spans.some((s) => s.to === null);
 
 /**
  * A run's clock (`RunClock`) from its creation to `until`, never before it, with the one part of it that grows at that instant: the first
- * of the sessions, the checks, the person's turn, the slot and the runs it waits on whose time is open, else the rest.
+ * of the sessions, the checks, the person's turn, the slot, the runs and the cards it waits on whose time is open, else the rest.
  *
  * @param run The run whose clock is read.
  * @param views The engine's view of every task of the run (`runTasks`), each saying when it was filed (`State.filedAt`); a task it does
@@ -158,40 +165,29 @@ export function clockReadingOf(
   const sessionRan = ranOf([...sessionIds], views);
   const waited = checkWaitsOf(run, views, steps, waiting);
   const checkRan = [...ranOf(checkIds, views), ...waited.checks];
+  const holds = holdWaitsOf(run);
+  const held = [...holds.runs, ...holds.cards];
   const personWaits = [...gateWaits(run, tl, steps), ...answerWaits(tl), ...openWaits(run, tl, steps, waiting), ...waited.person];
-  const slotSpans = slotWaits(run, tl);
-  const runsSpans = runsWaits(run, views);
-  const sessions = clipped(sessionRan, wall);
-  const checks = [...sessions, ...clipped(checkRan, wall)];
-  const person = [...checks, ...clipped(personWaits, wall)];
-  const slot = [...person, ...clipped(slotSpans, wall)];
-  const runs = [...slot, ...clipped(runsSpans, wall)];
-  const sessionsMs = unionMs(sessions);
-  const checksReach = unionMs(checks);
-  const personReach = unionMs(person);
-  const slotReach = unionMs(slot);
-  const runsReach = unionMs(runs);
+  const parts = [
+    { part: 'sessionsMs', spans: sessionRan },
+    { part: 'checksMs', spans: checkRan },
+    { part: 'personMs', spans: [...outside(personWaits, held), ...holds.person] },
+    { part: 'slotMs', spans: slotWaits(run, tl, held) },
+    { part: 'runsMs', spans: [...runsWaits(run, views), ...holds.runs] },
+    { part: 'cardsMs', spans: holds.cards },
+  ] as const satisfies readonly { part: ClockPart; spans: readonly Ran[] }[];
   const wallMs = wall.to - wall.from;
-  const growing: ClockPart = anyOpen(sessionRan)
-    ? 'sessionsMs'
-    : anyOpen(checkRan)
-      ? 'checksMs'
-      : anyOpen(personWaits)
-        ? 'personMs'
-        : anyOpen(slotSpans)
-          ? 'slotMs'
-          : anyOpen(runsSpans)
-            ? 'runsMs'
-            : 'restMs';
-  const clock: RunClock = {
-    wallMs,
-    sessionsMs,
-    checksMs: checksReach - sessionsMs,
-    personMs: personReach - checksReach,
-    slotMs: slotReach - personReach,
-    runsMs: runsReach - slotReach,
-    restMs: wallMs - runsReach,
-  };
+  const clock: RunClock = { wallMs, sessionsMs: 0, checksMs: 0, personMs: 0, slotMs: 0, runsMs: 0, cardsMs: 0, restMs: 0 };
+  let covered: Span[] = [];
+  let reach = 0;
+  for (const { part, spans } of parts) {
+    covered = [...covered, ...clipped(spans, wall)];
+    const reached = unionMs(covered);
+    clock[part] = reached - reach;
+    reach = reached;
+  }
+  clock.restMs = wallMs - reach;
+  const growing: ClockPart = parts.find(({ spans }) => anyOpen(spans))?.part ?? 'restMs';
   return { clock, growing };
 }
 

@@ -5,7 +5,7 @@ import { column } from '../../../../.storybook/appliedTab';
 import { MISSING } from '../../../../.storybook/fixtures/wall';
 import { UpgradePlanView } from './UpgradePreview';
 
-/** An upgrade plan drawn alone, as the Library's Add and Remove draw one: an add-on attached, moved or detached. Nothing moves. */
+/** An upgrade plan drawn alone, as the Library's Add and Remove draw one: an add-on attached, moved, renamed or detached. Nothing moves. */
 const meta: Meta<{ width: number }> = {
   title: 'Factory/UpgradePlan',
   parameters: { layout: 'fullscreen' },
@@ -82,3 +82,39 @@ export const Unwalled: Story = {
 
 /** The same, in a narrow column. */
 export const UnwalledNarrow: Story = { ...Unwalled, args: { width: 360 } };
+
+const RENAMED = upgradePlan({
+  addOns: [
+    {
+      name: 'beacon',
+      was: 'lantern',
+      from: '1.0.0',
+      to: '2.0.0',
+      programs: [
+        { from: 'watch', to: 'beacon' },
+        { from: 'land', to: 'beacon' },
+      ],
+    },
+  ],
+  rewrites: [
+    'rolebindings/lights/rolebinding.yaml',
+    'clusterrolebindings/the-readers-of-every-factory-in-the-store/clusterrolebinding.yaml',
+  ],
+});
+
+/** An add-on its new version renamed, with its programs, and the files whose names follow. */
+export const Renamed: Story = {
+  args: { width: 1100 },
+  render: ({ width }) => column(width, <UpgradePlanView plan={RENAMED} />),
+  play: async ({ canvasElement }) => {
+    const said = canvasElement.querySelector('[data-plan-section="addons"]')?.textContent;
+    await expect(said).toContain('Rename lantern 1.0.0 → beacon 2.0.0');
+    await expect(said).toContain('Rename program watch → beacon');
+    const files = canvasElement.querySelector('[data-plan-section="rewrites"]');
+    await expect(files?.textContent).toContain('rolebindings/lights/rolebinding.yaml');
+    await expect((files?.scrollWidth ?? 0) <= (files?.clientWidth ?? 0)).toBe(true);
+  },
+};
+
+/** The same, in a narrow column. */
+export const RenamedNarrow: Story = { ...Renamed, args: { width: 360 } };

@@ -47,6 +47,7 @@ export {
 export type { RefusedCall } from './fixes.ts';
 export { addCall, adoptCall, leftoverFixes, otherTemplateFixes, strandedFixes, templatedFixes } from './make-fixes.ts';
 export {
+  bindingFixes,
   changedFixes,
   chooseFixes,
   commandLineFixes,
@@ -54,8 +55,10 @@ export {
   downgradeFixes,
   fetchFixes,
   fileFixes,
+  heldTwiceFixes,
   leftOutFixes,
   moveFixes,
+  newNameFixes,
   otherVersionFixes,
   passFixes,
   personFixes,
@@ -81,4 +84,4 @@ export {
   versionFixes,
   waitingFixes,
 } from './upgrade-fixes.ts';
-export type { UpgradeAsked } from './upgrade-fixes.ts';
+export type { BindingToEdit, UpgradeAsked } from './upgrade-fixes.ts';

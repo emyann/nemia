@@ -259,13 +259,12 @@ export function WorkflowFiles({ workflow, place, asked }: { workflow: WorkflowLi
         <Body size="small" colorRole="on-surface-variant">
           Press a node to open its file.
         </Body>
-        <div className="max-w-full overflow-x-auto" data-graph-mark-box>
-          <GraphMark
-            size="s"
-            workflow={{ graph: workflow.graph, gates: gatesOf(workflow.steps) }}
-            wrap={pressStep((step) => open({ file: `${step}.md`, agent: null, under: null }), opened.node)}
-          />
-        </div>
+        <GraphMark
+          size="s"
+          arrows
+          workflow={{ graph: workflow.graph, gates: gatesOf(workflow.steps) }}
+          wrap={pressStep((step) => open({ file: `${step}.md`, agent: null, under: null }), opened.node)}
+        />
       </div>
       <div className="grid min-w-0 gap-4 @3xl/page:grid-cols-[22rem_minmax(0,1fr)]">
         <FileTree

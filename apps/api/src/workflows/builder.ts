@@ -9,8 +9,8 @@
  * request.
  *
  * A schema or a view named by an `output:`, a `view:` or a `gateView:` is the one file `writeWorkflow` never writes, so it travels in the
- * same PUT (`schemas`) and is judged with the steps, the folder parsed in memory as it would read with it, before a byte of either is written (`judgedWith`): a refused folder
- * leaves no schema behind under "nothing written".
+ * same PUT (`schemas`) and is judged with the steps, the folder parsed in memory as it would read with it, before a byte of either is
+ * written (`judgedWith`): a refused folder leaves no schema behind under "nothing written".
  *
  * A save carries the `version` the folder was listed at (the revision the api serves it at), and is refused (409, `workflowStale`) when
  * the folder holds something else: a step edited, added or removed by hand while the board had it open would otherwise be written over,
@@ -291,9 +291,9 @@ const viewAlone = (steps: readonly (StepDraft | StepText)[], file: string) => {
 
 /**
  * Throws a `WorkflowError`, one cause for each step at fault, where the folder at `dir` would not read with `steps` and `schemas`
- * written: each schema a JSON object (a view is left to the loader, `viewAlone`), then each step rendered and the folder parsed in memory as `writeWorkflow` parses it, with the
- * schemas read as given and every other file as it is on disk. The package's words, naming the steps. A step's name `writeWorkflow`
- * refuses first is left to it (`unnamed`), which writes nothing on it either.
+ * written: each schema a JSON object (a view is left to the loader, `viewAlone`), then each step rendered and the folder parsed in memory
+ * as `writeWorkflow` parses it, with the schemas read as given and every other file as it is on disk. The package's words, naming the
+ * steps. A step's name `writeWorkflow` refuses first is left to it (`unnamed`), which writes nothing on it either.
  */
 function judgedWith(
   dir: string,

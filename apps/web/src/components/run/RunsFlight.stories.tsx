@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { LIBRARY, linkedRuns } from '../../../.storybook/fixtures/runsGraph';
-import { graphIn } from '../../../.storybook/runsGraph';
+import { framesOf, graphIn, zoomOf } from '../../../.storybook/runsGraph';
 import { loaded, RunsAtPlace } from '../../../.storybook/runsPage';
 import { readRunsView } from '@/lib/runsView';
 import { RunsPage } from './RunsPage';
@@ -66,6 +66,27 @@ export const AtRest: Story = {
     await expect(within(page).queryByRole('radiogroup', { name: 'View' })).toBeNull();
     await userEvent.click(within(page).getByRole('tab', { name: /In flight/ }));
     await graphIn(canvasElement);
+  },
+};
+
+/** What waits on the person folded: the graph takes the height it leaves, and is seen whole in it again. */
+export const WaitingFolded: Story = {
+  play: async ({ canvasElement, userEvent }) => {
+    const page = await loaded(canvasElement);
+    const graph = await graphIn(canvasElement);
+    const [height, zoom] = [graph.clientHeight, zoomOf(graph)];
+    await userEvent.click(within(page).getByRole('button', { name: 'Collapse' }));
+    await waitFor(() => expect(graph.clientHeight, 'the graph takes the height').toBeGreaterThan(height));
+    await waitFor(() => expect(page.querySelector('[data-waiting-list="cards"]')).toBeNull());
+    await waitFor(() => {
+      const room = graph.getBoundingClientRect();
+      for (const [id, frame] of Object.entries(framesOf(graph))) {
+        expect(frame.top, id).toBeGreaterThanOrEqual(room.top);
+        expect(frame.bottom, id).toBeLessThanOrEqual(room.bottom);
+      }
+      expect(zoomOf(graph)).toBeGreaterThanOrEqual(zoom);
+    });
+    await expect(within(page).getByRole('button', { name: 'Fit' }), 'the view is the whole again').toBeDisabled();
   },
 };
 

@@ -569,7 +569,7 @@ export class LibraryAddsGroup extends HttpApiGroup.make('libraryadds').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Adds a library item to a factory, so its runs resolve it; refused as NotFound where the library holds no such item. A local MCP server is copied into the add, and the factory runs that copy until it is added again; where the body gives the server the caller was shown and the library holds another now, the add is refused as Conflict. Idempotent. With ?dryRun=All every check runs and nothing is written: the answer is the LibraryAdd as it would read, or the same refusal.',
+    'Adds a library item to a factory, so its runs resolve it; refused as NotFound where the library holds no such item. A local MCP server is copied into the add, and the factory runs that copy until it is added again; where the body gives the server the caller was shown and the library holds another local one now, the add is refused as Conflict. Idempotent. With ?dryRun=All every check runs and nothing is written: the answer is the LibraryAdd as it would read, or the same refusal.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/libraryadds/:name', {
     params: libraryAddParams,

@@ -83,6 +83,11 @@ describe('a local server of the library is added as a copy: what the person was 
     const add = await answered<LibraryAdd>(app.request(`${ADDS}/McpServer.files`));
     assert.equal(add.status.state, 'behind');
   });
+  s.test('REFUSED: an add that shows a remote server where the library holds a local one now', async () => {
+    assert.equal((await adds({ server: { type: 'http', url: 'https://files.example/mcp' } })).status, 409);
+    const add = await answered<LibraryAdd>(app.request(`${ADDS}/McpServer.files`));
+    assert.deepEqual([add.spec.server, add.status.state], [at('1.1.0'), 'behind']);
+  });
   s.test('added again with no server shown, it copies what the library holds now', async () => {
     const add = await answered<LibraryAdd>(adds({}));
     assert.deepEqual([add.spec.server, add.status.state], [at('1.2.3'), 'resolved']);

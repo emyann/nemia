@@ -6,7 +6,15 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { API_VERSION, serverTarget, type DefinitionOrigin, type LibraryAdd, type LibraryAddList, type McpServerSpec } from 'objects';
+import {
+  LOCAL_TRANSPORT,
+  API_VERSION,
+  serverTarget,
+  type DefinitionOrigin,
+  type LibraryAdd,
+  type LibraryAddList,
+  type McpServerSpec,
+} from 'objects';
 import { AGENTS_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
 import { DEFAULT_NAMESPACE, type Factory, type FactoryListing, workedOn } from '../factory/factory.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
@@ -330,15 +338,23 @@ const movedRefusal = (ref: LibraryRef, held: FactoryServer) =>
     details: { kind: 'LibraryAdd', name: addName(ref), causes: [{ reason: 'FieldValueInvalid', field: 'spec.server' }] },
   });
 
+/** The add of `ref` as a link to the library's server, which copies nothing: refused (`Conflict`) where the library holds a local one. */
+const linkOf = (home: string, ref: LibraryRef) =>
+  Effect.gen(function* () {
+    const held = ref.kind === 'McpServer' ? yield* tried(() => libraryServerHeld(home, ref.name)) : undefined;
+    return held !== undefined && isLocalServer(held) ? yield* Effect.fail(movedRefusal(ref, held)) : undefined;
+  });
+
 /**
  * The local server an add of `ref` copies: `shown` where the caller was shown one, which must be what the library holds now (`Conflict`),
- * else the library's; undefined for an agent and for a remote server, which are read live. Refused (`Invalid`): a server given with an
- * agent or one no record holds.
+ * else the library's; undefined for an agent and for a remote server, which are read live. A caller shown a remote server is refused
+ * (`Conflict`) where the library holds a local one now. Refused (`Invalid`): a server given with an agent or one no record holds.
  * @param home The store's root.
  * @param ref The library item added.
  * @param shown The server the caller was shown, or undefined where it was shown none.
  */
 export const copyOf = Effect.fn('copyOf')(function* (home: string, ref: LibraryRef, shown: McpServerSpec | undefined) {
+  if (ref.kind === 'McpServer' && shown !== undefined && shown.type !== LOCAL_TRANSPORT) return yield* linkOf(home, ref);
   const held = ref.kind === 'McpServer' ? yield* tried(() => libraryServerHeld(home, ref.name)) : undefined;
   const given = shown === undefined ? undefined : yield* copyGiven(ref, shown);
   if (held === undefined) return given;
@@ -380,9 +396,7 @@ export type AddWrite = {
 const copyWritten = (home: string, ref: LibraryRef, { shown, approved }: AddWrite) =>
   Effect.gen(function* () {
     if (approved === undefined) return yield* copyOf(home, ref, shown);
-    if (approved.server !== undefined) return yield* copyGiven(ref, approved.server);
-    const held = ref.kind === 'McpServer' ? libraryServerHeld(home, ref.name) : undefined;
-    return held !== undefined && isLocalServer(held) ? yield* Effect.fail(movedRefusal(ref, held)) : undefined;
+    return yield* approved.server === undefined ? linkOf(home, ref) : copyGiven(ref, approved.server);
   });
 
 /**

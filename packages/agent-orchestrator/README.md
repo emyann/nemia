@@ -968,8 +968,8 @@ record that does not read gates every name. `nemia get libraryadds -n <factory>`
 its own tree or repository, `missing` from the library or `behind` it, the last two with the fix. An agent and a remote server are read
 from the library at each use. **A local server is a copy**, since it is a program the factory's steps start: the add holds it
 (`spec.server`), its steps run it until the server is added again, and it stays theirs where the library drops it. An add sends the server
-its caller was shown, and is refused `Conflict` where the library holds another by then; a proposal of one carries the server filled in, so
-its approval writes what was read. Each add is a row of the definition index (`<factory>/libraryadd/<kind>.<name>`), so its
+its caller was shown, a remote one too, and is refused `Conflict` where the library holds another local one by then; a proposal of a local
+one carries the server filled in, so its approval writes what was read. Each add is a row of the definition index (`<factory>/libraryadd/<kind>.<name>`), so its
 `resourceVersion` moves with its copy. A skill is no add: it is a row of the factory's list of skills
 (`factories/<name>/skills.json`, a SkillUse of its namespace, `nemia skills use <name> --gets <every-run|one-repository|named>
 --factory <factory>`), which says who gets it, holds the library skills the factory uses, and is written by the daemon at its start from

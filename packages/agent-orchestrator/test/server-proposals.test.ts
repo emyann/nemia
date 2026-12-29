@@ -113,7 +113,7 @@ describe("a library's local server added by a proposal: what was shown is what i
     const resourceVersion = await now();
     const update = (server: unknown) => tagOf(proposed(add('update', { resourceVersion, server }) as ProposedObject));
     assert.equal(await update(at('9.9.9')), 'Conflict');
-    assert.equal(await update({ type: 'http', url: 'https://e.example/mcp' }), 'Invalid');
+    assert.equal(await update({ type: 'http', url: 'https://e.example/mcp' }), 'Conflict');
     const gated = (server?: unknown) => {
       const objects = [add('update', { resourceVersion, server })];
       return tagOf(run(proposalMade(OWNER, FACTORY, { title: 'A gate item', objects }, PLACE, false, 'run-step-item')));

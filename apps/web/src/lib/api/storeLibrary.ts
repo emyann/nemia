@@ -215,15 +215,17 @@ type AddRef = { kind: 'Agent' | 'McpServer'; name: string };
 export const addToFactory = (factory: string, item: AddRef) => libraryAdds.add(factory, `${item.kind}.${item.name}`);
 
 /**
- * The add of the MCP server `shown` to `factory`, or its update. A local server is sent as the person was shown it, so the api refuses
- * the add where the library holds something else by now; a remote one is a link, and sends nothing.
+ * The add of the MCP server `shown` to `factory`, or its update, sent as the person was shown it, so the api refuses the add where the
+ * library holds a local server nobody was shown by now. A remote one is added as a link: its address alone is sent, no header.
  *
  * @param factory the factory the server is added to
  * @param shown the library's server, as the box drew it
  */
 export const addServerToFactory = (factory: string, shown: BuiltinServer) => {
   const { name, ...server } = shown;
-  return libraryAdds.add(factory, `McpServer.${name}`, server.type === LOCAL_TRANSPORT ? { server } : {});
+  return libraryAdds.add(factory, `McpServer.${name}`, {
+    server: server.type === LOCAL_TRANSPORT ? server : { type: server.type, url: server.url },
+  });
 };
 
 /**

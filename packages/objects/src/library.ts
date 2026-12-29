@@ -27,15 +27,15 @@ export const LibraryAddSpec = Schema.Struct({
 }).annotate({ description: 'The library item added, by its kind and its name, with the local MCP server the factory runs.' });
 export type LibraryAddSpec = typeof LibraryAddSpec.Type;
 
-/** The body an add is written with: the local server the caller was shown, where it was shown one. */
+/** The body an add is written with: the server the caller was shown, where it was shown one. */
 export const LibraryAddWrite = Schema.Struct({
   server: Schema.optionalKey(
     McpServerSpec.annotate({
       description:
-        'The local MCP server as the caller was shown it: the add is refused where the library holds something else now. Absent to add what the library holds.',
+        'The MCP server as the caller was shown it: a local one is refused where the library holds something else now, a remote one where the library holds a local one now. Absent to add what the library holds.',
     }),
   ),
-}).annotate({ description: 'An add of a library item: the local MCP server the caller was shown, if any.' });
+}).annotate({ description: 'An add of a library item: the MCP server the caller was shown, if any.' });
 export type LibraryAddWrite = typeof LibraryAddWrite.Type;
 
 /** What the add is in its factory, the origin that shadows it, and where the library holds it. */

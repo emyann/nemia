@@ -127,9 +127,9 @@ describe('a local server of the library is added as a copy, which the factory ru
     assert.equal(state, 'behind');
     for (const said of ['1.2.3', '1.3.0', 'nemia library add McpServer files --factory acme']) assert.ok(message.includes(said), message);
   });
-  test('REFUSED: an add given the server it was shown, once the library moved, and one given what is no local server', () => {
+  test('REFUSED: an add given the server it was shown, once the library moved, and one given a remote one where the library holds a local one', () => {
     assert.throws(() => added({ shown: files('1.2.3') }), { _tag: 'Conflict' });
-    assert.throws(() => added({ shown: { type: 'http', url: 'https://e.example/mcp' } }), { _tag: 'Invalid' });
+    assert.throws(() => added({ shown: { type: 'http', url: 'https://e.example/mcp' } }), { _tag: 'Conflict' });
     assert.deepEqual(addedServers(home, 'acme'), { files: files('1.2.3') });
   });
   test('added again, the factory runs what the library holds now, as another setting of the same version is', () => {
@@ -145,7 +145,7 @@ describe('a local server of the library is added as a copy, which the factory ru
     const remote = { type: 'http', url: 'https://files.example/mcp' } as const;
     writeLibraryServers(home, { files: remote });
     assert.equal(now().status.state, 'behind');
-    assert.equal(added().spec.server, undefined);
+    assert.equal(added({ shown: remote }).spec.server, undefined);
     assert.deepEqual(addedServers(home, 'acme'), { files: remote });
   });
   test('an add with no copy of a local server hands nothing, and a file that holds a server no record holds is refused', () => {

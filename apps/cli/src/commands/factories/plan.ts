@@ -38,17 +38,26 @@ function sideLines(name: string, text: string | null) {
   return [`    ${name}:`, ...linesOf(text).map((line) => `      | ${line}`)];
 }
 
+/** What an add-on's move does, in a line: attached, detached, renamed, or moved from a version to another. */
+function moveLine({ name, was, from, to, as }: NonNullable<FactoryUpgradePlan['addOns']>[number]) {
+  const named = as === undefined ? name : `${name} as ${as}`;
+  if (from === undefined) return `attaches: ${named} ${to}`;
+  if (to === undefined) return `detaches: ${named} ${from}`;
+  return was === undefined ? `moves: ${named} ${from} → ${to}` : `renames: ${was} ${from} → ${named} ${to}`;
+}
+
 /**
- * The lines of the add-ons an upgrade changes, one each: attached, detached, or moved from a version to another.
+ * The lines of the add-ons an upgrade changes, one each: attached, detached, renamed, or moved from a version to another; under it, one for
+ * each of its programs renamed.
  * @param moves The add-ons as the api answers them; undefined where the upgrade changes none.
  */
 export const addOnLines = (moves: FactoryUpgradePlan['addOns']) =>
-  (moves ?? []).map(({ name, from, to, trust, as, when }) => {
-    const named = as === undefined ? name : `${name} as ${as}`;
-    const line =
-      from === undefined ? `attaches: ${named} ${to}` : to === undefined ? `detaches: ${named} ${from}` : `moves: ${named} ${from} → ${to}`;
+  (moves ?? []).flatMap((move) => {
+    const { trust, when, programs } = move;
+    const line = moveLine(move);
     const picked = when === undefined ? line : when === '' ? `${line} (declared)` : `${line} (declared: ${when})`;
-    return trust === undefined ? picked : `${picked} (${trust})`;
+    const renamed = (programs ?? []).map((one) => `renames: program ${one.from} → ${one.to}`);
+    return [trust === undefined ? picked : `${picked} (${trust})`, ...renamed];
   });
 
 /**
@@ -58,8 +67,8 @@ export const addOnLines = (moves: FactoryUpgradePlan['addOns']) =>
 export const firstLine = (name: string) => `${name}: its first add-ons; its own workflows, hires, rules and instruction stay`;
 
 /**
- * What the upgrade would break once written, a workflow that would not load or a file that names a removed closeout field, under a heading
- * that says the upgrade would be held, for the person to fix before filing it.
+ * What the upgrade would break once written, a workflow that would not load, or a file that names what the factory no longer has, under a
+ * heading that says the upgrade would be held, for the person to fix before filing it.
  * @param breaks Each line, as the api answers it; undefined where nothing breaks.
  */
 const breaksLines = (breaks: FactoryUpgradePlan['breaks']) =>
@@ -174,6 +183,7 @@ export function planLines(plan: FactoryUpgradePlan) {
     ...unwalledLines(plan),
     ...(plan.personOnly === undefined ? [] : [`person only: ${PERSON}`]),
     ...addOnLines(plan.addOns),
+    ...(plan.rewrites === undefined ? [] : [`rewrites: ${plan.rewrites.join(', ')}`]),
     ...breaksLines(plan.breaks),
     ...installsLines(plan.installs),
     ...reliesLines(plan.name, plan.relies),

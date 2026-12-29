@@ -13,18 +13,20 @@ import { loadRefusals } from './loads.ts';
 import type { Unrendered } from './pins.ts';
 import { LOCK_FILE, lockedDigestIn, lockText } from './packages.ts';
 import { acceptedInto } from './accepted-wiring.store.ts';
-import { declaredSettings, type FactorySpec } from '../../template/index.ts';
+import { addOnRenamesIn, declaredSettings, type FactorySpec } from '../../template/index.ts';
 import { templateDigestOf, type Entry, type Status } from './applied.store.ts';
 import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
 import { overlaid, renderFactory, resolveSettings, settingWords, type Settings } from './index.ts';
 import type { SettingsDeclared } from '../../setting/setting.ts';
+import type { AddOnRenamed } from '../upgrade/index.ts';
 
 /**
  * A template rendered with a factory's settings: its name (its tree's, which the lint holds equal to its manifest's), its version, the
  * settings it rendered with, the files of a tree, each with its bytes, the template's own files as the door read them (`source`, each at
  * `<name>/<path>`), the settings held that neither it nor `offered` declares, dropped (none where nothing was held), every setting it and
  * its add-ons declare (`declared`) and those the workflows offered beside it do (`offered`, as asked), the agent its wiring hires into
- * each `<workflow>/<step>`, and the closeout fields its version says it removes (`spec.upgrade.removedOutputs`).
+ * each `<workflow>/<step>`, the closeout fields its version says it removes (`spec.upgrade.removedOutputs`), and what each of its add-ons
+ * says it renamed (`spec.upgrade.renames`).
  */
 export type RenderedAt = {
   name: string;
@@ -38,6 +40,7 @@ export type RenderedAt = {
   offered: Readonly<SettingsDeclared>;
   hires: Readonly<Record<string, string>>;
   removedOutputs: readonly string[];
+  renames: readonly AddOnRenamed[];
 };
 
 /**
@@ -106,7 +109,12 @@ const renderMade = Effect.fnUntraced(function* (
     addOns,
   );
   const entries = [...rendered.entries, { path: LOCK_FILE, bytes: Buffer.from(lock) }];
-  return acceptedInto({ ...rendered, entries }, template.accepts) satisfies RenderedAt | Unrendered;
+  const renames = yield* tried(() =>
+    trees.pins.flatMap(({ pin, tree }) =>
+      tree === undefined ? [] : [{ name: pin.name, renames: addOnRenamesIn(reads.checked(tree).folder) }],
+    ),
+  );
+  return acceptedInto({ ...rendered, entries, renames }, template.accepts) satisfies RenderedAt | Unrendered;
 });
 
 /**
@@ -163,7 +171,7 @@ function renderOpened(read: OpenTemplate, digest: string, { sets: given, held, o
   const { hires } = rendered.wiring;
   const removedOutputs = spec.upgrade?.removedOutputs ?? [];
   const settings = { params, dropped, declared, offered };
-  return { name: read.name, version: spec.version, digest, ...settings, entries, source, hires, removedOutputs } satisfies
+  return { name: read.name, version: spec.version, digest, ...settings, entries, source, hires, removedOutputs, renames: [] } satisfies
     | RenderedAt
     | Unrendered as RenderedAt | Unrendered;
 }

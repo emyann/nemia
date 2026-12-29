@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { scratch } from 'test-kit/scratch';
 import { alive, serve, servedIn, stop } from './e2e/serve.ts';
 
@@ -55,8 +55,7 @@ test('a board served over a folder left behind, stopped, served again and left t
   await serve(dir, page);
   const pid = servedIn(dir)?.pid;
   assert.ok(pid !== undefined && lockedIn(dir).length > 0, 'served again, over a store that holds one too');
-  for (let waited = 0; alive(pid) && waited < 30_000; waited += 200) await new Promise((resolve) => setTimeout(resolve, 200));
-  assert.equal(alive(pid), false, 'its time up, the holder ends');
+  await vi.waitFor(() => assert.equal(alive(pid), false, 'its time up, the holder ends'), { timeout: 30_000, interval: 200 });
   assert.ok(!fs.existsSync(dir), 'and its folder is gone with it');
 
   assert.deepEqual([modeOf(outside), modeOf(path.join(outside, 'deep'))], [0o555, 0o555], 'a folder a link leads to stays locked');

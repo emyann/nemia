@@ -32,6 +32,13 @@ const RESOURCES = KINDS.map((kind) => ({
 
 const reviewer = { kind: 'User', name: 'scribe' } as const;
 
+/** A local MCP server, as an add holds its copy. */
+const FILES = {
+  type: 'stdio',
+  package: { registryType: 'npm', identifier: '@acme/files-server', version: '1.2.3' },
+  args: ['--read-only'],
+};
+
 /** A spec served and the same with one change, of each kind apply writes. */
 const CHANGES: { readonly [K in Kind]?: readonly [served: object, sent: object] } = {
   Card: [{ body: 'An idea.' }, { body: 'An idea.', from: ['r-1'] }],
@@ -56,8 +63,8 @@ const CHANGES: { readonly [K in Kind]?: readonly [served: object, sent: object] 
     { workflow: 'dev', step: 'build', agent: 'scribe' },
   ],
   LibraryAdd: [
-    { kind: 'Agent', name: 'scribe' },
-    { kind: 'Agent', name: 'clerk' },
+    { kind: 'McpServer', name: 'files' },
+    { kind: 'McpServer', name: 'files', server: FILES },
   ],
   SkillUse: [{ gets: 'named' }, { gets: 'every-run' }],
   Volume: [
@@ -143,10 +150,16 @@ describe('a served object with one change plans a write its endpoint takes', () 
       assert.equal(done, 'configured');
       assert.deepEqual(Object.keys(request.params).sort(), paramsOf(endpoint).sort());
       const [group = '', name = ''] = endpoint.split('.');
-      if (!('payload' in request)) return assert.equal(kind, 'LibraryAdd', 'the one kind whose write has no body');
       assert.deepEqual(taken(group, name, request.payload), JSON.parse(JSON.stringify(request.payload)));
     });
   }
+});
+
+test("an add's write carries the local server its manifest shows, and nothing where it shows none", () => {
+  const sentOf = (spec: object) => plannedOf(objectOf('LibraryAdd', spec), null).request;
+  const add = { kind: 'McpServer', name: 'files' };
+  assert.deepEqual(sentOf({ ...add, server: FILES }), { params: { namespace: 'f', name: 'x' }, query: {}, payload: { server: FILES } });
+  assert.deepEqual(sentOf(add), { params: { namespace: 'f', name: 'x' }, query: {}, payload: {} });
 });
 
 test('a missing definition is made by replaceLibrary in default and by create elsewhere, its dry run asked of each', () => {

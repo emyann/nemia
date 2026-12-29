@@ -953,7 +953,12 @@ The store's `workflows/` and Nemia's builtins are the store's library, served in
 <factory>`, a LibraryAdd of its namespace, recorded in `factories/<name>/library.json`: a factory with no such record reads the library
 whole, its adds derived from the agents its steps run, and its first add writes those with the new one, so nothing it ran is lost. A
 record that does not read gates every name. `nemia get libraryadds -n <factory>` lists a factory's adds, each `resolved`, `shadowed` by
-its own tree or repository, or `missing` from the library with the fix. A skill is no add: it is a row of the factory's list of skills
+its own tree or repository, `missing` from the library or `behind` it, the last two with the fix. An agent and a remote server are read
+from the library at each use. **A local server is a copy**, since it is a program the factory's steps start: the add holds it
+(`spec.server`), its steps run it until the server is added again, and it stays theirs where the library drops it. An add sends the server
+its caller was shown, and is refused `Conflict` where the library holds another by then; a proposal of one carries the server filled in, so
+its approval writes what was read. Each add is a row of the definition index (`<factory>/libraryadd/<kind>.<name>`), so its
+`resourceVersion` moves with its copy. A skill is no add: it is a row of the factory's list of skills
 (`factories/<name>/skills.json`, a SkillUse of its namespace, `nemia skills use <name> --gets <every-run|one-repository|named>
 --factory <factory>`), which says who gets it, holds the library skills the factory uses, and is written by the daemon at its start from
 the skills the factory's agents and steps name. `nemia get skilluses -n <factory>` lists it, each row `listed` or `missing` with the fix.
@@ -4409,6 +4414,10 @@ filed, so every harness is handed the same finished text; any other `${…}` is 
   is installed. The keeper removes a package ten minutes after the last record stopped naming it, and not while an unfinished session holds it.
 - **At a gate it shows whole**: the package, its program, every argument and environment value, on one line, for a record and for a server
   added from the library alike, and a change of any one of them widens access.
+- **A plugin brings its own.** `nemia plugins add` takes a server called through `npx` (`npmCommandOf`, `src/skills/plugin/npm-command.ts`,
+  proved by `contracts/npm-command.contract.ts`) into the library at one exact version: the one named, or npm's current one, asked once at
+  the install (`serversPinned`, `src/skills/plugin-pin.verb.ts`). Any other server that starts a program is left out with its reason and
+  what to do. The install prints each one's package and the names of its environment values, and says that the values are recorded as written.
 
 ### What a step reads of the store: `reads:`
 

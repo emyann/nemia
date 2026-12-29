@@ -11,7 +11,7 @@
 import { defineCatalog, defineSchema, evaluateStaticSpec, type ResolvedNode, type Spec } from '@json-render/core';
 import type { FieldShape, ViewElement, ViewPart, ViewPartProps } from 'objects';
 import { z } from 'zod';
-import { WorkflowError, type FileCause, type StepOutput, type StepView } from '../step/step.ts';
+import { WorkflowError, type FileCause, type OutputOwner, type StepOutput, type StepView } from '../step/step.ts';
 import type { ViewUse } from '../../contracts/view-refusals.contract.ts';
 import { SHAPED, viewRefusals } from './refusals.ts';
 
@@ -279,8 +279,9 @@ const refuseEach = (field: 'view' | 'gateView', messages: readonly string[]) => 
  * @param view The view and its file.
  * @param output The step's joined output: the fields the view places.
  * @param use What the view is drawn for: the closeout read whole (`view:`), or its gate (`gateView:`), which decides two of the rules.
+ * @param owner Whose output it is, which decides the fix of a name it does not declare: a step's, or an agent's alone.
  */
-export function viewChecked(step: string, view: StepView, output: StepOutput, use: ViewUse) {
+export function viewChecked(step: string, view: StepView, output: StepOutput, use: ViewUse, owner: OutputOwner['by']) {
   const key = VIEW_KEY[use];
   const where = `${step}: \`${key}: ${view.file}\``;
   const elements = Object.entries(view.spec.elements);
@@ -295,7 +296,7 @@ export function viewChecked(step: string, view: StepView, output: StepOutput, us
   });
   const circle = circling(nodes);
   refuseEach(key, [
-    ...viewRefusals({ use, root: view.spec.root, nodes }, fields).map((refusal) => `${where}: ${refusal.message}`),
+    ...viewRefusals({ use, root: view.spec.root, nodes }, fields, owner).map((refusal) => `${where}: ${refusal.message}`),
     ...(circle.length === 0
       ? []
       : [

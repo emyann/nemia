@@ -178,7 +178,7 @@ export type StepTry = {
   try: number;
   round: number;
   cause: EarlierTry['cause'] | null;
-  /** On a try the loop's work was sent back over: who sent it back and what for, each where the ask said it. */
+  /** On a try whose work was sent back, by a merge or at the step's gate: who sent it back and what for, each where the ask said it. */
   sentBack?: { by?: Actor; message?: string };
   current: boolean;
   taskId: string | null;

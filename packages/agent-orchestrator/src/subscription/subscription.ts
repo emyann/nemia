@@ -108,7 +108,8 @@ export const messageOf = (lines: readonly FeedLine[], digest: readonly FeedLine[
  * What one read of the feed, ending at `cursor`, comes to for a subscriber at `at`, given the lines it carries of that read (`carried`), in
  * feed order. Where one wakes — `selects`, over the subscription's parsed selectors — every wake line is said in one message, with the
  * digest and every routine line of the read riding it, and the digest is emptied; else each routine line is folded into the digest, begun
- * at `now` where it was empty. Pure.
+ * at `now` where it was empty. A lifecycle event no selector took is no routine line: it is a program's, and its news is on the feed in a
+ * person's words already. Pure.
  * @param at Where the deliverer is with the subscription before the read.
  * @param carried The lines of the read the subscription carries, in feed order.
  * @param selectors The subscription's parsed selectors, which say which lines wake it.
@@ -118,7 +119,7 @@ export const messageOf = (lines: readonly FeedLine[], digest: readonly FeedLine[
 export function readDelivered(at: Delivery, carried: readonly FeedLine[], selectors: Selectors, cursor: number, now: Instant) {
   const text = feedCursorText(cursor);
   const wakes = carried.filter((l) => selects(selectors, l));
-  const routine = carried.filter((l) => !selects(selectors, l));
+  const routine = carried.filter((l) => !selects(selectors, l) && l.lifecycle === undefined);
   const digest = [...at.digest, ...routine];
   if (wakes.length) return { message: messageOf(wakes, digest), wakes: wakes.length, next: { cursor: text, digest: [] } };
   if (!routine.length) return { wakes: 0, next: { ...at, cursor: text } };

@@ -25,7 +25,7 @@ const EVERY_LABEL: Record<keyof ClosedFeedLabels, true> = { run: true, factory: 
 export const LABEL_KEYS: readonly (keyof ClosedFeedLabels)[] = Object.keys(EVERY_LABEL) as (keyof ClosedFeedLabels)[];
 
 /** The keys a signed line names of itself, which a selector reads beside the labels: what it is about, and how its writer judged it. */
-export const RESERVED_KEYS: readonly string[] = ['kind', 'reason', 'on', 'via', 'type', 'waits', 'source'];
+export const RESERVED_KEYS: readonly string[] = ['kind', 'reason', 'on', 'via', 'type', 'waits', 'source', 'lifecycle'];
 
 /** A key's name segment, as Kubernetes spells one: alphanumerics at both ends, `-`, `_` and `.` between. */
 const NAME_SEGMENT = /^[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$/;
@@ -132,6 +132,19 @@ function labelValueRefusal(key: string, value: string) {
  */
 export const labelRefusal = (key: string, value: string) => labelKeyRefusal(key) ?? labelValueRefusal(key, value);
 
+/** The keys reserved after a person could already set them: a card, a run, a factory or a workflow written before may name one. */
+const RESERVED_LATE: readonly string[] = ['lifecycle'];
+
+/**
+ * Why `key=value`, read off what is already written (a card's file, a factory's values, a workflow's `relabel:`), cannot be a label, or
+ * undefined: as `labelRefusal`, but a key reserved since it was written (`RESERVED_LATE`) is read as it stands, so an upgrade breaks
+ * nothing on file. No line offers a selector such a label (`selectableOf`, src/watch/selector.ts). Pure.
+ * @param key The label's key.
+ * @param value The label's value; empty for one taken off.
+ */
+export const standingLabelRefusal = (key: string, value: string) =>
+  RESERVED_LATE.includes(key) ? labelValueRefusal(key, value) : labelRefusal(key, value);
+
 /**
  * Why `labels` cannot be a person's map, in the words of its first wrong pair, or undefined. Pure.
  * @param labels The map as given.
@@ -149,10 +162,12 @@ const EDIT_FORM = 'label edits are key=value to set a key and key- to remove one
 
 /**
  * The edits `texts` spell, or the refusal of the first that is wrong: a word that is neither `key=value` nor `key-`, a key or a value
- * a label cannot hold, and one key edited twice in one list, which says nothing of which edit wins. Pure.
+ * a label cannot hold, and one key edited twice in one list, which says nothing of which edit wins. A key reserved since a label took it
+ * may still be taken off. Pure.
  * @param texts The edits as typed, each `key=value` or `key-`.
+ * @param refusalOf Why a pair cannot be set: `labelRefusal`, or `standingLabelRefusal` for edits already written in a workflow.
  */
-export function parseLabelEdits(texts: readonly string[]) {
+export function parseLabelEdits(texts: readonly string[], refusalOf = labelRefusal) {
   const edits: LabelChange[] = [];
   for (const text of texts) {
     const at = text.indexOf('=');
@@ -166,7 +181,7 @@ export function parseLabelEdits(texts: readonly string[]) {
       return { refused: `${JSON.stringify(text)} is no label edit: ${EDIT_FORM}` } satisfies
         | { readonly edits: readonly LabelChange[] }
         | { readonly refused: string } as { readonly edits: readonly LabelChange[] } | { readonly refused: string };
-    const refusal = edit.op === 'set' ? labelRefusal(edit.key, edit.value) : labelKeyRefusal(edit.key);
+    const refusal = edit.op === 'set' ? refusalOf(edit.key, edit.value) : standingLabelRefusal(edit.key, '');
     if (refusal)
       return { refused: refusal } satisfies { readonly edits: readonly LabelChange[] } | { readonly refused: string } as
         | { readonly edits: readonly LabelChange[] }
@@ -209,8 +224,8 @@ export const labelsMissing: LabelsMissing = (keys, rules, labels) =>
 
 /**
  * The values each key takes that `text` states, as `key=value` words apart by whitespace, each key its values in the order first written
- * and each once; none for no word. Or the refusal of the first word that is no label a person may set with a value (`labelRefusal`), or
- * no `key=value` at all. Pure: what a factory's template writes as its `labelValues`.
+ * and each once; none for no word. Or the refusal of the first word that is no label a person may set with a value
+ * (`standingLabelRefusal`), or no `key=value` at all. Pure: what a factory's template writes as its `labelValues`.
  * @param text The words as written.
  */
 export function labelValuesOf(text: string) {
@@ -220,7 +235,9 @@ export function labelValuesOf(text: string) {
     const key = word.slice(0, at);
     const value = word.slice(at + 1);
     const refused =
-      at <= 0 || value === '' ? `${JSON.stringify(word)} is no label value: write key=value, as in team=core` : labelRefusal(key, value);
+      at <= 0 || value === ''
+        ? `${JSON.stringify(word)} is no label value: write key=value, as in team=core`
+        : standingLabelRefusal(key, value);
     if (refused !== undefined)
       return { refused } satisfies { readonly values: Readonly<Record<string, readonly string[]>> } | { readonly refused: string } as
         | { readonly values: Readonly<Record<string, readonly string[]>> }

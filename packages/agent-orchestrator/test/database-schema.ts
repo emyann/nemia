@@ -86,6 +86,8 @@ export const TABLE_ABOUT: Record<string, string> = {
   run_asks: 'The asks of each run, waiting and spent, one row for each, with the step they are about.',
   run_duties:
     'The duties each run holds of its factory’s programs, one row for each, with how often and when it was asked and its last answer.',
+  run_events:
+    'What was told of each run’s lifecycle events, one row for each run: the events told of it and the occurrences told so far. A run made before events were told has none.',
   tries:
     'The tries of each run, one row for each try of a step, with the task it filed and, once it ended, its figures: cost, time, the verdict of its checks, the wait at its gate and the calls refused.',
   checks: 'The checks of each try, one row for each, with the task that ran it, how long it ran and its verdict.',

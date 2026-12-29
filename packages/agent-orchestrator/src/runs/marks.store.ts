@@ -21,6 +21,7 @@ import type { RunId } from '../record/record.model.ts';
 import { type RunMarker } from './run-keys.ts';
 import { runPartNamed } from './run-names.ts';
 import { dutyMethods, setupReopenedIn } from './duties.store.ts';
+import { eventMethods } from './events.store.ts';
 import { runPutIfThere, standsAt } from './rows.store.ts';
 import type { TeardownLooked } from './run-asked.ts';
 import type { RunPart } from '../run-status/index.ts';
@@ -510,5 +511,6 @@ export function markerMethods(home: string, open: Opened, held: Held) {
     refresh,
     forgetting: forgettingMethods(marking),
     duties: dutyMethods(marking),
+    events: eventMethods(marking),
   };
 }

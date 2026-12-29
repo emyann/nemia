@@ -58,7 +58,7 @@ const runOn = (day: string) =>
     rounds: [],
     merged: true,
     costUsd: 2,
-    clock: { wallMs: 10, sessionsMs: 6, checksMs: 2, personMs: 1, slotMs: 0, runsMs: 0, restMs: 1 },
+    clock: { wallMs: 10, sessionsMs: 6, checksMs: 2, personMs: 1, slotMs: 0, runsMs: 0, cardsMs: 0, restMs: 1 },
   }) satisfies RunFact;
 
 const viewOf = (facts: Partial<Facts>, view: StatsQuery['view'], query: StatsQuery = {}) =>

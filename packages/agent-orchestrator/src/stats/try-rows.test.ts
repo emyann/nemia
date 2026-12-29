@@ -24,6 +24,7 @@ const CLOCK = {
   personMs: 300_000,
   slotMs: 200_000,
   runsMs: 60_000,
+  cardsMs: 0,
   restMs: 40_000,
 };
 

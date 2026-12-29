@@ -16,6 +16,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 18 | `run_duties` |
 | 19 | `session_attempts` |
 | 20 | `run_clock_recounted` |
+| 21 | `run_holds_lifted` |
 
 ## access
 
@@ -689,6 +690,7 @@ The runs, one row for each: its record, the columns a list reads, its markers, i
 | `active_ms` | INTEGER | yes |  |  |
 | `teardown_due` | INTEGER | yes |  |  |
 | `teardown` | TEXT | yes |  |  |
+| `lifted` | TEXT | yes |  |  |
 
 ### Indexes
 

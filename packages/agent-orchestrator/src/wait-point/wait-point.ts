@@ -5,7 +5,7 @@
  * a token that names one wait of one run, and a result that code outside the run completes (`WaitPoint`, `wait-point.store.ts`). Pure.
  */
 import type { GateWait, HoldWait, ReleaseWait, WaitFacts, WaitState, WaitStateOf, WaitToken } from '../../contracts/wait-point.contract.ts';
-import { tryOf, type Approval, type Hold, type Released, type Run } from '../record/record.ts';
+import { liftedWith, tryOf, type Approval, type Hold, type Released, type Run } from '../record/record.ts';
 import { approvalOutrun } from '../gate-files/gate-files.ts';
 
 /** The names of the waits a run's reconcile asks after; a glossary row's type. @public */
@@ -127,9 +127,12 @@ export const unheldOf = <R extends Waited>(run: R) => {
 };
 
 /**
- * Take the lifted hold off the pass's own copy of a run, once the Run door has lifted it. The pass's value only; nothing is written.
+ * Take the lifted hold off the pass's own copy of a run, once the Run door has lifted it, and list it among the holds lifted as the door
+ * did. The pass's value only; nothing is written.
  * @param run The run the pass is judging.
+ * @param to The moment it lifted, as the Run door answered it.
  */
-export const dropHold = (run: Run) => {
+export const dropHold = (run: Run, to: string) => {
+  if (run.hold) run.lifted = liftedWith(run.lifted ?? [], run.hold, to);
   delete run.hold;
 };

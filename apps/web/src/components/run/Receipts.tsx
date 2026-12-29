@@ -7,6 +7,7 @@ import { spentTitle } from '@/lib/cost';
 import { durationWords } from '@/lib/duration';
 import { waitedMs } from '@/lib/factory';
 import { bytesWord } from 'ui/facts/bytesWord';
+import { RECEIPTS, type Receipt } from '@/lib/receipts';
 import type { RunDetail } from '@/lib/runView';
 import { ENDED, loadedSkillWord } from '@/lib/words';
 import { Checks as TryChecks, code, pathRow, Read, readRows, specRows, spentRows, when } from '../step/StepFacts';
@@ -17,12 +18,6 @@ import { useLocation, useNavigate, useRouter, useSearch } from '@tanstack/react-
 import { Timeline } from './Timeline';
 import { StartedFrom } from './TryTag';
 import { Body, Label, SideSheet } from 'ui/ds';
-
-/** The receipts, in the page's order. */
-export const RECEIPTS = ['ask', 'timeline', 'checks', 'specs', 'tokens', 'skills', 'where'] as const;
-
-/** One of `RECEIPTS`. */
-export type Receipt = (typeof RECEIPTS)[number];
 
 /** What a receipt says where the run has nothing of it. */
 function Nothing({ children }: { children: ReactNode }) {

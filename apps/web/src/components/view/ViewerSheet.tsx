@@ -5,14 +5,15 @@
  * bar's (`useViewedRun`). The sheet is the frame's own, so it opens from the press at once; what draws the file is loaded when one is
  * opened, the shape of its lines standing meanwhile. What it showed stays drawn while it closes, so it shrinks back into its press.
  */
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useViewedRun } from '@/lib/useViewedRun';
 import { type ViewedAt, viewClosed, viewOf, viewValue } from '@/lib/viewAddress';
 import { SideSheet } from 'ui/ds';
+import { loadedLater } from '../frame/loadedLater';
 import { FileReading } from './FileReading';
 
-const ViewedFile = lazy(() => import('./ViewedFile').then((m) => ({ default: m.ViewedFile })));
+const ViewedFile = loadedLater(() => import('./ViewedFile').then((m) => m.ViewedFile));
 
 /** A file the sheet shows, of a run. */
 type Viewed = { readonly run: string; readonly at: ViewedAt };

@@ -6,6 +6,7 @@ import type { Logger, LoggerEvent } from 'babel-plugin-react-compiler';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import { precompressed } from './precompressed.ts';
+import { englishOnly, OBJECTS_SOURCE, undescribed } from './trimmed.ts';
 
 /**
  * Where `/api` goes: the api `HKB_API_URL` names, for `vite` and `vite preview` alike (`npm run e2e` starts one on a free port); else,
@@ -61,6 +62,16 @@ const woff2Only = {
   },
 };
 
+/**
+ * The scripts the first load is written in: the installed packages in one, whose name a release that changes the board alone leaves as it
+ * was, so a browser that holds it reads it from there; and the board's own code in the other, without which each module two pages share
+ * would be a small script of its own.
+ */
+const FIRST_LOAD = [
+  { name: 'packages', test: /[\\/]node_modules[\\/]/, tags: ['$initial' as const] },
+  { name: 'board', tags: ['$initial' as const] },
+];
+
 export default defineConfig({
   plugins: [
     tanstackRouter({
@@ -68,11 +79,13 @@ export default defineConfig({
       autoCodeSplitting: true,
       codeSplittingOptions: { defaultBehavior: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']] },
     }),
-    babel({ presets: [reactCompilerPreset({ logger })] }),
+    babel({ presets: [reactCompilerPreset({ logger })], overrides: [{ include: OBJECTS_SOURCE, plugins: [undescribed] }] }),
+    englishOnly(),
     react(),
     tailwindcss(),
     precompressed(),
   ],
+  build: { rolldownOptions: { output: { codeSplitting: { groups: FIRST_LOAD } } } },
   resolve: { tsconfigPaths: true },
   css: { postcss: { plugins: [woff2Only] } },
   server: {

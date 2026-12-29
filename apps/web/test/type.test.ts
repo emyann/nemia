@@ -158,9 +158,6 @@ export function dressedIn(root: string, kept = DRESSED) {
   );
 }
 
-/** Whether `text` takes a merge function that does not know the roles: the package's own, which reads `text-body-small` as an ink. */
-export const roleBlind = (text: string) => /from\s*['"]cn['"]/.test(text);
-
 const REFUSED: [string, string, string][] = [
   ['text-sm', 'text-sm', 'named'],
   ['md:text-base', 'text-base', 'named'],
@@ -310,15 +307,4 @@ test("the board's cn knows the theme's roles as the kit's does: a role stays bes
     const [base, ...given] = classes;
     assert.equal(tv({ base })({ className: given.join(' ') }), kept, `the kit's tv: ${classes.join(' ')}`);
   }
-});
-
-test("REFUSED: the package's own cn in the board's source: it drops a role beside an ink, and the board's keeps both", async () => {
-  assert.equal(roleBlind("import { cn } from 'cn';"), true);
-  assert.equal(roleBlind("import {\n  cn,\n} from\n  'cn';"), true);
-  assert.equal(roleBlind("import { cn } from '@/lib/utils';"), false);
-  assert.equal(roleBlind("import { createCn } from 'cn/config';"), false);
-  const { cn: blind } = await import('cn');
-  assert.equal(blind('text-body-medium text-on-surface', 'text-on-surface-variant'), 'text-on-surface-variant');
-  for (const file of boardSources(WEB))
-    assert.equal(roleBlind(fs.readFileSync(path.join(WEB, file), 'utf8')), false, `${file}: import cn from @/lib/utils`);
 });

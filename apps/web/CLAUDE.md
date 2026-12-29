@@ -56,7 +56,7 @@ root.
   descriptors exact: a character the board adds that its faces lack joins every rule of the symbol face that has it, so no reader's
   system font draws it.
 - The kit's corners (`rounded-shape-*`) follow `packages/ui/DESIGN.md`; the board writes no radius but `rounded-sticker`, `rounded-face` and `rounded-full` on what is round by what it draws, each kept in `test/corners.test.ts`, which refuses any other.
-- Classes merge through `cn` of `src/lib/utils.ts`, built from the kit's `twMergeConfig`.
+- Classes merge through `cn` of `src/lib/utils.ts`, which is the kit's own.
 - A scroll bar is drawn by `src/styles.css` from `data-scroll-bar`, which `markScrolls` (`packages/ui/src/parts/useScrollMark.ts`) writes on what scrolls.
 - `GrowTrigger` and `GrowSurface`, a button or a FAB that grows into a surface where it stands, come from the kit's door. The board's
   FAB and grown plate are recipes of the look's (`look/grow.recipe.ts`), cut by `corner-shape: bevel` and not by the look's clip, since the
@@ -743,10 +743,18 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   `UnreadAnswer`, never a refusal. A schema the board still keeps gives its type (`typeof XSchema.Type`), never a type written beside it.
 - `Schema.Union` takes the first member that decodes and drops the keys it does not know: put a member that owns more keys before one it
   extends (`objects`' `StepArtifact`, `RunDecision`), and prove the order with an answer the wrong order strips.
-- The frame's root reaches only what every page draws. A bar's body (`OpenBar`), her chat (`HerPanel`), the start form (`FactoryStart`) and the
-  file viewer's body (`ViewedFile`, in the sheet `ViewerSheet` opens at once) are `lazy`, each under the shape of what is coming; a route's loader, `validateSearch` and pending component take nothing from a page's module (`lib/routeLoads.ts`
-  holds the loaders). The router's plugin splits `pendingComponent` too (`vite.config.ts`), and a PostCSS plugin there ships each font face as woff2
-  alone. `test/e2e/pages/008-home-files.ts` refuses a run page's chunk among Home's preloads and a woff in the stylesheet.
+- The frame's root reaches only what every page draws. A bar's body (`OpenBar`, the gauges and the start's included), her chat (`HerPanel`), the start form
+  (`FactoryStart`), the forms the head's presses open (`NewCardForm`, `NewWorkflowForm`), the page that asks for a token (`main.tsx`) and the file viewer's body
+  (`ViewedFile`, in the sheet `ViewerSheet` opens at once) are `lazy`, each under the shape of what is coming. What the frame itself draws or opens on a press is loaded by
+  `loadedLater` (`components/frame`), which draws `NotLoaded`, a press that loads the page again, where its code does not come: a tab left open across a
+  release asks for scripts the server no longer has, and a bare `lazy` there takes the whole board down (`test/e2e/pages/009-part-gone.ts`). Also, a route's loader, `validateSearch` and pending component take nothing from a page's module (`lib/routeLoads.ts`
+  holds the loaders), nor does anything else a route file writes outside its component, which stays in the entry: a page's list of kinds is in `lib`
+  (`blocks.ts`, `receipts.ts`). A module is dropped from the entry where none of its exports is used, since `package.json`'s `sideEffects` names the only
+  files that act by being imported: name there a new one that does. The first load is two scripts, the installed packages and the board's own code
+  (`FIRST_LOAD`, `vite.config.ts`), so a release that changes the board alone sends the second; `trimmed.ts` leaves out of it a served field's description and
+  React Aria's strings in every language but English. `node tools/store-measure/entry.ts` says what it holds, by package and by page. The router's plugin splits `pendingComponent` too (`vite.config.ts`), and a PostCSS plugin there ships each font face as woff2
+  alone. `test/e2e/pages/008-home-files.ts` refuses a run page's chunk among Home's preloads, the words of a part Home does not draw
+  in its scripts, and a woff in the stylesheet.
 
 - What a place draws of a read is `readShown` (`lib/readShown.ts`, proved by `contracts/read-shown.contract.ts`): nothing, trouble, reading,
   rereading or content, where an earlier answer is kept while the next is read (`placeholderData`) and "nothing" may be said. The words
@@ -797,7 +805,7 @@ e2e page*.
   `secondary`. Every ring is `focusRing()` (a hand-written one is refused, `apps/web/test/rings.test.ts`); where an ancestor holds the focus
   (a React Flow node) or a descendant does (a stretched link), the trigger goes through it: `focusRing({ className: 'in-focus-visible:outline-solid' })`,
   `'has-[[data-card-link]:focus-visible]:outline-solid'`.
-- Classes merge through `cn`, built from the kit's `twMergeConfig`: a `leading-*` written before a role in one merge is dropped, so write
+- Classes merge through `cn`, the kit's own, which knows its scales: a `leading-*` written before a role in one merge is dropped, so write
   it after.
 - A ground on a child of a cut frame (the kit's `Card`, a table `Row`) paints the cut over, so it is given none (`bg-transparent`), and
   no clip goes on what holds content or takes the focus. The kit paints an interactive row's hover, pressed and focus states as its

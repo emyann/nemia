@@ -1,8 +1,9 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { PageSpec } from '../visit.ts';
 import { Refused } from '../checks.ts';
-import { WEB } from '../world.ts';
+import { wronglyHeld } from '../firstLoad.ts';
+import { REPO, WEB } from '../world.ts';
 
 /**
  * The run page's parts, each by the name of its chunk and the file it is written in, from the board's `src`: the chunks Home's first
@@ -21,6 +22,14 @@ const RUN_PAGE_PARTS = {
   MarkdownEditorView: 'components/look/MarkdownEditorView.tsx',
 } as const;
 
+/** The scripts the board was built into, each its name and its text. */
+const scriptsBuilt = () => {
+  const assets = path.join(WEB, 'dist', 'assets');
+  return readdirSync(assets)
+    .filter((name) => name.endsWith('.js'))
+    .map((name) => ({ name, text: readFileSync(path.join(assets, name), 'utf8') }));
+};
+
 /** The name of a built chunk's file, its hash cut off: `StepPart` for `/assets/StepPart-Dw1ogd47.js`. */
 const chunkOf = (href: string) => (href.split('/').pop() ?? '').replace(/-[\w-]{8}\.js$/, '');
 
@@ -29,7 +38,8 @@ export default {
    * Home's first load, as the built board serves it: its `index.html` and the stylesheet it links. It preloads none of the run page's parts
    * (a step's part, the fixes of what blocks one, its packet chip, Markdown, the step's bar, the start form, her chat, the file
    * viewer, Motion's features, the markdown editor), which load where a person opens them, and its stylesheet names no woff file, each
-   * font face being shipped as woff2 alone.
+   * font face being shipped as woff2 alone. Nor do its scripts hold what another page or a press draws, nor what the
+   * build leaves out, each read by its words (`firstLoad.ts`).
    */
   name: 'home-files',
   route: '/',
@@ -51,6 +61,10 @@ export default {
       throw new Refused(
         `Home's first load names no run-page part: ${leaked.map(chunkOf).join(', ')} — load it where it opens (\`lazy\`), or keep the route's loader out of the page's file (lib/routeLoads.ts)`,
       );
+    const held = wronglyHeld(scriptsBuilt(), new Set(hrefs.map((href) => href.split('/').pop() ?? '')), (file) =>
+      readFileSync(path.join(REPO, file), 'utf8'),
+    );
+    if (held !== undefined) throw new Refused(held);
     const sheets = [...html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].flatMap((tag) => (tag[1] ? [tag[1]] : []));
     if (!sheets.length)
       throw new Refused(

@@ -107,6 +107,35 @@ The manifest's spec has these keys, each optional except the version:
 | hires    | the agent that does each step it inserts                                                                                                       |
 | settings | the settings it declares, beside the template's                                                                                                |
 | blocks   | the workflows, agents, and skills it shares with other add-ons, by name                                                                        |
+| upgrade  | what its versions renamed, the add-on or its programs: _When an add-on changes its name_, below                                                |
+
+### When an add-on changes its name
+
+A new version's manifest says what it renamed, so a factory that upgrades keeps what it has:
+
+```yaml
+kind: AddOn
+metadata: { name: beacon, description: Lights the way in. }
+spec:
+  version: 2.0.0
+  upgrade:
+    renames:
+      - version: 2.0.0
+        addOn: lantern
+        programs: { watch: beacon, land: beacon }
+```
+
+- `version` is the new major the rename was made in; `addOn` is the add-on's old name; `programs` gives each old program's new name, and
+  two may become one.
+- Keep each entry in later versions, with today's names.
+- Raise `needs.nemia`: an older Nemia refuses the key.
+
+The add-on keeps its place and settings, and the role bindings in the factory's tree follow. The upgrade is refused when:
+
+- a role binding written in the store names only the old program: add the new name beside it;
+- the factory has the add-on under both names: detach one.
+
+A role binding left naming a program that is gone holds the upgrade, and the preview names its file.
 
 ### What an add-on may add, and what it may not change
 
@@ -230,7 +259,8 @@ which `nemia get addons` reads.
 
 This page is based on `packages/agent-orchestrator/README.md` (_An add-on: a package that extends a template_, and the page's
 `suggests` in _What a run takes and hands back_), `packages/objects/src/add-on.ts`, `packages/objects/src/factory.ts`,
-`packages/agent-orchestrator/src/template/add-on.ts`, `packages/agent-orchestrator/src/template/assemble.ts`,
+`packages/agent-orchestrator/src/template/add-on.ts`, `packages/agent-orchestrator/src/template/add-on-renames.ts`,
+`packages/agent-orchestrator/src/template/assemble.ts`, `packages/agent-orchestrator/src/factory/upgrade/renamed.ts`,
 `packages/agent-orchestrator/src/factory/applied/packages.ts`, `packages/agent-orchestrator/src/factory/upgrade/relied.ts`,
 `packages/agent-orchestrator/src/factory/upgrade/blank.verb.ts`, `packages/templates/CLAUDE.md`,
 `packages/templates/add-ons/security-review/nemia.yaml`, and `apps/docs/src/catalog.ts`, `apps/web/src/components/nav/nav.ts` and

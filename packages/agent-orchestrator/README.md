@@ -2780,6 +2780,14 @@ spec:
   factory has one version of a block: two add-ons that list it with other files do not go in together, and removing one leaves the block
   while the other lists it.
 
+- **`upgrade.renames`** says what its versions renamed, each entry the major it was made in (`version`, an `x.0.0`), the name the add-on had
+  (`addOn`) and each program's old name with the one this version has (`programs`; two may become one). `checkAddOn` refuses an entry that
+  cannot stand (`src/template/add-on-renames.ts`). An upgrade follows it (`src/factory/upgrade/renamed.ts`): a builtin add-on that is gone
+  and that another declares it was stands `Renamed`, offered as a move by its new source; the new one takes the old one's place in the list;
+  and the programs renamed since the base's lock file are written under their new names in the bindings and `factory.json` of the base and the
+  tree, in memory, before every merge (`sidesRenamed`). A binding a person wrote in the store refuses the upgrade (`bindingsBehind`), and one
+  of the tree that names a program no longer there holds it (`MergeBreaks`). A name typed by its old spelling is refused with the new one.
+
 Assembled (`assembledTree`, `src/template/template.store.ts`) the template and its add-ons are one template's tree, checked as any
 template's. What has no place there, or is there already, is refused in the add-on's name and nothing is assembled. `nemia template lint
 <add-on>` checks an add-on by itself, and `--template <template>` in that template. The check loads every workflow as a start does, each

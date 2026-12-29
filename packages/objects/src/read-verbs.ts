@@ -114,6 +114,7 @@ export const UNLINKED_READS: { readonly [K in ApiGetName]?: string } = {
     "a file of a factory's repository as its bytes, for a client that mounts or downloads it: `nemia repo lines` prints its lines",
   'steps.gateFile':
     "a file a gate asks a yes for, before or after, for a page to set side by side: a session or a person with the repository reads it there, at the commits the run's `gate.files` names",
+  'addOns.icon': "an add-on's picture, for a page to draw: `nemia get addons <name> -o yaml` names its file and says its type and size",
   'folders.list': "no kind, the person's alone, as its endpoint says: the board's folder picker",
   'nemia.chat': "Nemia's chat with the person, which her own session is the other side of",
   'skills.files': SKILL_FILES,

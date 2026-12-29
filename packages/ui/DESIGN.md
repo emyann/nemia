@@ -333,8 +333,10 @@ board's failure with no mapping. The other three are the board's alone.
 
 Every meaning is a state: what something is doing, or what it asks of a
 person. **Data never takes a hue; only what the data means for a person
-does,** with the one exception of the for-and-against pair, below, which
-tints a diff, a fence's rules and a measure's move by what they mean for a person. A cost, a clock, a count and a try's number are data, drawn in
+does,** with two exceptions. One is the for-and-against pair, below, which
+tints a diff, a fence's rules and a measure's move by what they mean for a person.
+The other is an add-on's own picture, in its box beside the add-on's name: it is a
+picture, not a state, and keeps the colours its owner drew it in. A cost, a clock, a count and a try's number are data, drawn in
 ink. So money is no meaning: a cost's sticker keeps its shape, rounded
 and mono, on the Control rung with plain ink, and takes a colour only
 when the cost becomes a state: over its budget it is `failure`, and a

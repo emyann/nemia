@@ -13,7 +13,7 @@ import { AddOn, AddOnList } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { withBuiltins } from '../../../test/templated.ts';
 import { StoreRoot } from '../../config/root.store.ts';
-import { addOnBlocksOf, addOnList, addOnObject } from './add-on.verb.ts';
+import { addOnBlocksOf, addOnIcon, addOnList, addOnObject } from './add-on.verb.ts';
 
 const ROOT = scratch('wf-add-on-object-');
 
@@ -47,6 +47,25 @@ const AGENT = [
   '  harness: claude',
   '',
 ].join('\n');
+
+/** A picture an add-on names as its icon. */
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M0 0h8v8z"/></svg>';
+
+/**
+ * A builtin folder of two add-ons that name a picture: `drawn`, whose is taken, and `misdrawn`, whose is a page under an SVG's name.
+ */
+function pictured() {
+  const folder = scratch('wf-add-on-pictured-');
+  for (const [name, picture] of [
+    ['drawn', SVG],
+    ['misdrawn', '<html></html>'],
+  ] as const) {
+    const at = path.join(folder, 'add-ons', name);
+    write(path.join(at, 'nemia.yaml'), manifest(name, ['  version: 1.0.0', '  icon: { path: icon.svg }']));
+    write(path.join(at, 'icon.svg'), picture);
+  }
+  return folder;
+}
 
 /**
  * A builtin folder whose `add-ons/` holds `proof`, an add-on that brings the agent `proofer` and inserts one step; `wrong`, the same
@@ -151,6 +170,27 @@ describe('the builtin add-ons as objects', () => {
   test('a folder with no add-ons lists none', () => {
     assert.deepEqual(run(addOnList({}), scratch('wf-add-on-none-')).items, []);
   });
+});
+
+test("an add-on's picture is said and read where it is taken, and is a problem and NotFound where it is refused or there is none", () => {
+  const folder = pictured();
+  const drawn = Schema.decodeUnknownSync(AddOn)(run(addOnObject('drawn'), folder));
+  assert.deepEqual(drawn.spec.icon, { path: 'icon.svg' });
+  assert.deepEqual(drawn.status.icon, { mediaType: 'image/svg+xml', size: SVG.length });
+  assert.equal(drawn.status.problems, undefined);
+  const read = run(addOnIcon('drawn'), folder);
+  assert.deepEqual([read.file, Buffer.from(read.bytes).toString()], ['icon.svg', SVG]);
+  const misdrawn = Schema.decodeUnknownSync(AddOn)(run(addOnObject('misdrawn'), folder));
+  assert.equal(misdrawn.status.icon, undefined);
+  assert.equal(misdrawn.status.problems?.length, 1);
+  const tagOf = (name: string, within: string) => {
+    const exit = exitOf(addOnIcon(name), within);
+    assert.ok(Exit.isFailure(exit));
+    return (Cause.squash(exit.cause) as { _tag?: string })._tag;
+  };
+  assert.equal(tagOf('misdrawn', folder), 'NotFound');
+  assert.equal(tagOf('proof', builtins()), 'NotFound');
+  assert.equal(tagOf('torn', builtins()), 'NotFound');
 });
 
 test('the blocks an add-on brings are the folders directly under each holder, sorted, each once', () => {

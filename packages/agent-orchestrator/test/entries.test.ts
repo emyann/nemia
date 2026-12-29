@@ -826,6 +826,7 @@ const PINNED: Record<string, string[]> = {
     'subscriptionObject',
     'templateList',
     'templateObject',
+    'addOnIcon',
     'addOnList',
     'addOnObject',
     'templateProgram',

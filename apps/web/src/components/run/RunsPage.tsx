@@ -13,6 +13,7 @@ import { ink } from 'ui/facts/meaning';
 import { CutTag, Moving, MovingGroup, Reading } from 'ui/parts';
 import { ScanLines, SectionHead, SectionTabs, SlideAlong, useArrivals, FrameGrid } from '../look';
 import { Body, IconButton, Skeleton, Tag } from 'ui/ds';
+import { cn } from 'ui/ds/utils';
 import { judged } from '@/lib/api/judged';
 import type { RunsAt } from '@/lib/routeLoads';
 import type { RunsView } from '@/lib/runsView';
@@ -81,13 +82,16 @@ export function RunsFailed({ error }: { error: unknown }) {
  */
 function LabelledBy({ label, cut, onClear }: { label: string; cut: boolean; onClear: () => void }) {
   return (
-    <div data-labelled={label} className="flex min-h-8 min-w-0 items-center gap-1">
+    <div
+      data-labelled={label}
+      className={cn('flex min-h-8 min-w-0 items-center gap-1', cut && '[&_[data-cut-shape]]:min-w-0 [&_[data-cut-tag]]:min-w-0')}
+    >
       <CutTag>
         <Tag
           variant="tonal"
           color="secondary"
           title={cut ? label : undefined}
-          className={cut ? 'block max-w-full truncate leading-6' : 'h-auto min-h-6 shrink py-1 break-all whitespace-normal'}
+          className={cut ? 'block min-w-0 shrink truncate leading-6' : 'h-auto min-h-6 shrink py-1 break-all whitespace-normal'}
         >
           {label}
         </Tag>

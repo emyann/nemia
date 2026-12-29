@@ -74,8 +74,12 @@ export const Labelled: Story = {
   play: async ({ canvasElement }) => {
     const page = await loaded(canvasElement);
     await graphIn(canvasElement);
-    await expect(page.querySelector('[data-labelled]')).toBeVisible();
-    await expect(within(page).getByRole('button', { name: 'Clear the label filter' })).toBeVisible();
+    const labelled = page.querySelector('[data-labelled]')!;
+    const room = labelled.closest('.overflow-hidden')!.getBoundingClientRect();
+    const clear = within(page).getByRole('button', { name: 'Clear the label filter' }).getBoundingClientRect();
+    await expect(clear.right, 'the cross is not cut off').toBeLessThanOrEqual(room.right);
+    const said = within(labelled as HTMLElement).getByTitle('initiative=the-summer-guides');
+    await expect(said.getBoundingClientRect().right, 'the tag ends before it').toBeLessThanOrEqual(clear.left);
   },
 };
 

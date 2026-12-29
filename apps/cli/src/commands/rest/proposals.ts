@@ -1,7 +1,8 @@
 /**
  * A waiting proposal judged, the person's side: `nemia proposals approve <name> [-n <factory>]` (`proposals.approve`) and `nemia proposals
- * decline <name> [-n <factory>]` (`proposals.decline`), each printed as `nemia propose` prints a proposal. The client judges nothing: a
- * caller the api refuses is its refusal (`Forbidden`, `Unauthorized`), said in its words and exited with as every refusal.
+ * decline <name> [-n <factory>] [--message <words>]` (`proposals.decline`, the words its body), each printed as
+ * `nemia propose` prints a proposal. The client judges nothing: a caller the api refuses is its refusal (`Forbidden`, `Unauthorized`),
+ * said in its words and exited with as every refusal.
  */
 import { type Args, DEFAULT_NAMESPACE, PROPOSALS_APPROVE_WORDS, PROPOSALS_DECLINE_WORDS } from 'objects';
 import { asked } from '../../objects.ts';
@@ -23,12 +24,14 @@ export async function proposalsApprove(args: Args) {
 }
 
 /**
- * `nemia proposals decline`'s runner: the proposal declined, as the api allows it, and printed.
+ * `nemia proposals decline`'s runner: the proposal declined, with why where `--message` says it, as the api allows it, and printed.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function proposalsDecline(args: Args) {
   const params = paramsOf(args);
-  const judged = await asked(PROPOSALS_DECLINE_WORDS.name, (c) => c.proposals.decline({ params }));
+  const message = textArg(args, 'message');
+  const payload = message === undefined ? {} : { message };
+  const judged = await asked(PROPOSALS_DECLINE_WORDS.name, (c) => c.proposals.decline({ params, payload }));
   process.stdout.write(proposalLines(judged, params.namespace));
   return 0;
 }

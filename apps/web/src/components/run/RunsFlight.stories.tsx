@@ -34,8 +34,8 @@ const OF_A_LABEL = { factory: LIBRARY, l: 'initiative=the-summer-guides' };
 const choice = (canvas: HTMLElement, name: string) => within(canvas).getByRole('radio', { name });
 
 /**
- * The graph under the tabs, filling the page. A label's going moves neither the tabs, the switch nor the tools. The list is one press away and is what the browser then keeps; the switch goes with the
- * Finished tab, and the graph is back with In flight once it is picked again.
+ * The graph under the tabs, filling the page. A label's going moves neither the tabs, the switch nor the tools. The list
+ * is one press away and is what the browser then keeps; the switch goes with the Finished tab, and the graph is back with In flight once it is picked again.
  */
 export const AtRest: Story = {
   args: { at: OF_A_LABEL },

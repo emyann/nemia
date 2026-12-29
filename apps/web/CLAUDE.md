@@ -51,7 +51,7 @@ root.
   `src/styles.css` from its npm package, under the exact family the package registers (`Michroma`, `Barlow`, `Chakra Petch`, `JetBrains Mono`),
   and given to the theme's hook (`--font-michroma`); the label face (`Archivo Variable`, `--font-label`) is the board's own.
   The symbols none of the five has are drawn from two faces served with them, declared under each family by
-  `src/components/look/symbols.css`: Noto Sans Math for `← → ↗ ≥ ✓ ⧉`, and the symbols subset of Noto Sans Symbols 2 for `✕ ✗`, which
+  `src/components/look/symbols.css`: Noto Sans Math for `← → ↓ ↗ ≥ ✓ ⧉`, and the symbols subset of Noto Sans Symbols 2 for `✕ ✗`, which
   Noto Sans Math lacks. Each rule's `unicode-range` is its face's characters alone, one rule per face `styles.css` loads, its
   descriptors exact: a character the board adds that its faces lack joins every rule of the symbol face that has it, so no reader's
   system font draws it.

@@ -9,12 +9,12 @@ import { RollingCount } from 'ui/parts';
 
 /** Each count of the graph, in its order: its word, and its figure's ink where it has a meaning. */
 const FIGURES = [
-  { count: 'yours', word: 'on you', hue: ink.yours },
-  { count: 'alive', word: 'at work', hue: ink.alive },
-  { count: 'failure', word: 'failed', hue: ink.failure },
-  { count: 'waits', word: 'waiting', hue: '' },
-  { count: 'lone', word: 'not linked', hue: '' },
-  { count: 'toCome', word: 'to come', hue: '' },
+  { count: 'yours', word: 'On you', hue: ink.yours },
+  { count: 'alive', word: 'At work', hue: ink.alive },
+  { count: 'failure', word: 'Failed', hue: ink.failure },
+  { count: 'waits', word: 'Waiting', hue: '' },
+  { count: 'lone', word: 'Not linked', hue: '' },
+  { count: 'toCome', word: 'To come', hue: '' },
 ] as const;
 
 /** How long a step of the zoom and Fit take, in milliseconds. */

@@ -21,7 +21,7 @@ export const WithParts: Story = {
   play: async ({ canvasElement }) => {
     const graph = await graphIn(canvasElement);
     await expect(within(graph).getByText('9 parts to come')).toBeVisible();
-    await expect(within(canvasElement).getByText('to come', { selector: '[data-figure] *' }).closest('li')).toHaveTextContent('9');
+    await expect(within(canvasElement).getByText('To come', { selector: '[data-figure] *' }).closest('li')).toHaveTextContent('9');
     await expect(graph.querySelector('[data-shape$="/to-come"] a')).toBeNull();
     await expect(farthestEnd(graph)).toBeLessThan(1);
   },

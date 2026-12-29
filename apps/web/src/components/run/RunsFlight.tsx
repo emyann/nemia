@@ -3,8 +3,8 @@ import { lazy, Suspense, useState } from 'react';
 import type { UnjudgedRun } from '@/lib/api/judged';
 import type { GraphRun } from '@/lib/runsGraph';
 import { keepRunsView, readRunsView, type RunsView } from '@/lib/runsView';
-import { Skeleton } from 'ui/ds';
-import { Choice, ChoiceGroup, Reading } from 'ui/parts';
+import { Choice, ChoiceGroup } from 'ui/parts';
+import { RunsGraphLoading } from './RunsGraphLoading';
 
 /** The graph, whose drawing and layout load only once it is opened. */
 const RunsGraph = lazy(() => import('./RunsGraph').then((module) => ({ default: module.RunsGraph })));
@@ -46,13 +46,7 @@ export function RunsViewSwitch({ view, onView }: { view: RunsView; onView: (view
 /** The graph of the open runs, a plain shape in its place while its code is on its way. */
 export function FlightGraph({ open, asOf, tools }: { open: ReadonlyArray<GraphRun | UnjudgedRun>; asOf: Date; tools: Element | null }) {
   return (
-    <Suspense
-      fallback={
-        <Reading label="Loading the graph…" className="flex min-h-[26rem] flex-1 flex-col">
-          <Skeleton shape="rectangle" className="flex-1" />
-        </Reading>
-      }
-    >
+    <Suspense fallback={<RunsGraphLoading />}>
       <RunsGraph open={open} asOf={asOf} tools={tools} />
     </Suspense>
   );

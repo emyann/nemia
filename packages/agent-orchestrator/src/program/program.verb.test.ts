@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { Effect } from 'effect';
+import { Effect, PubSub } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../config/root.store.ts';
@@ -23,7 +23,8 @@ import { SESSION_TOKEN } from '../filed/filed.ts';
 import { sessionSecrets, TokenDoor, tokenDoorAt } from '../token/token.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { heldUrl, takeStore } from '../daemon/daemon.store.ts';
-import { declaredPrograms, programsBeat, standingOf } from './program.verb.ts';
+import { StoreWrites, storeWritesLayer } from '../pace/pace.store.ts';
+import { declaredPrograms, programsBeat, PROGRAMS_MOVED, standingOf } from './program.verb.ts';
 
 const listed = (run: string, name = 'mill') =>
   ({
@@ -293,3 +294,25 @@ for (const [older, old, resources] of [
     assert.deepEqual(refiled?.resources, { requests: { memory: '128Mi' } });
     assert.deepEqual(refiled?.resources, PROGRAM_RESOURCES);
   });
+
+test('a beat that files or stops a task says so to the loops, and one that owes nothing says nothing', async () => {
+  const { root, stand } = world();
+  const beat = (...factories: FactoryListing[]) => programsBeat(declaredPrograms(factories, root));
+  const said = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const hub = yield* StoreWrites;
+        assert.ok(hub);
+        const names = yield* PubSub.subscribe(hub);
+        const after = (step: ReturnType<typeof beat>) => Effect.andThen(step, PubSub.takeUpTo(names, 9));
+        return [yield* after(beat(listed('node writer.ts'))), yield* after(beat(listed('node writer.ts'))), yield* after(beat())];
+      }),
+    ).pipe(
+      Effect.provide(storeWritesLayer()),
+      Effect.provide(EngineService.layer(engineOf(stand.layer))),
+      Effect.provide(tokenDoorAt(root)),
+      Effect.provide(StoreRoot.layer(root)),
+    ),
+  );
+  assert.deepEqual(said, [[PROGRAMS_MOVED], [], [PROGRAMS_MOVED]]);
+});

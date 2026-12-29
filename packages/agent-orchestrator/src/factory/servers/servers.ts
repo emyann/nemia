@@ -44,7 +44,7 @@ export const isLocalServer = (server: FactoryServer): server is LocalServer => s
 export type FactoryServers = Readonly<Record<string, FactoryServer>>;
 
 /** The program of an installed local server as a session starts it, its arguments and environment as recorded. */
-export type StartedServer = {
+type StartedServer = {
   readonly type?: typeof LOCAL_TRANSPORT;
   readonly command: string;
   readonly args?: string[];
@@ -219,5 +219,5 @@ export const headerWritten: HeaderWrittenOf = (sent, stored) => {
  * `headers` as a read serves them: each value as `HEADER_MASK`, so no read carries a header's value out of the store.
  * @param headers A server's headers by name, as the record holds them.
  */
-export const maskedHeaders = (headers: Readonly<Record<string, string>>) =>
+const maskedHeaders = (headers: Readonly<Record<string, string>>) =>
   Object.fromEntries(Object.keys(headers).map((name) => [name, HEADER_MASK]));

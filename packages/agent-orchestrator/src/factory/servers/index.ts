@@ -4,7 +4,6 @@
 export {
   factoryServerRefusal,
   isLocalServer,
-  maskedHeaders,
   serverFacts,
   serverNameRefusal,
   serverRead,

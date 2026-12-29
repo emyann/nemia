@@ -52,7 +52,7 @@ const PROGRAM_NAME = /^[a-z0-9_](?:\.?[a-z0-9_-])*$/i;
 const ENV_NAME = /^[a-z_]\w*$/i;
 
 /** The folders every step has, which a record may name as `${<name>}` or `${<name>:-<default>}`. */
-export const RECORD_FOLDERS = ['WF_STEP_FILES', 'WF_WORKSPACE'] as const;
+const RECORD_FOLDERS = ['WF_STEP_FILES', 'WF_WORKSPACE'] as const;
 
 /** Each folder a text names, with its default where it gives one. */
 const PLACEHOLDER = /\$\{(WF_STEP_FILES|WF_WORKSPACE)(?::-([^}$]*))?\}/g;
@@ -136,6 +136,7 @@ export const LOCAL_REFUSED: Readonly<Record<LocalServerRefusal, string>> = {
 
 /**
  * The line a gate shows of a local server, every part of it whole.
+ * @public proved by tsverify
  * @param server The server's parts as texts.
  */
 export const localServerRule: LocalServerRuleOf = (server) =>

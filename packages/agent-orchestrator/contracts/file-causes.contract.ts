@@ -8,9 +8,14 @@
  * step or the workflow as a whole, a frontmatter that does not read) is always kept; an empty body is about `body`. Nothing
  * is reordered: the reader finds the lines in the file's order, and a client sorts by line where it shows them so.
  *
- * `causePlaced` puts a cause on the file: where the reader already said its line (a line YAML refuses, a key no step has, a key set
- * twice), that place is kept; otherwise a cause about a key the file writes is placed where that key's value starts. A cause about a
- * key the file does not write (a key its agent gave it), or about no key, has no place: a client shows it above the file.
+ * `causePlaced` puts a cause on the file: on the word it is about, where the reader said one and the file writes it plainly; else where
+ * the reader already said its line (a line YAML refuses, a key no step has, a key set twice); else where the value of its key starts. A
+ * cause about a key the file does not write (a key its agent gave it), or about no key, has no place: a client shows it above the file.
+ *
+ * It decides the suggestion too. A reader says the word a cause is about and the words near it (`nearest-words.contract.ts`); a `fix`, the
+ * text to write in place of that word, is answered only where exactly one word is near and the file writes the wrong one plainly at the
+ * place answered, so a client that replaces the word there writes what the reader meant. Anything less sure (two words equally near, a
+ * word in quotes, one a setting or the agent gave) is a `hint`, a question in words. The hint's words are `src/step/step.ts`'s and no law.
  *
  * The solver proves every law of both. That the rest of `causesAnswered`'s answer keeps the order the reader found is not a law:
  * tsverify does not model `indexOf`, so `test/file-causes.test.ts` holds it by an example.
@@ -25,6 +30,33 @@ export type PlacedCause = {
   readonly message: string;
   readonly line?: number;
   readonly column?: number;
+  readonly fix?: string;
+  readonly hint?: string;
+};
+
+/** The word of a file a cause is about, whether it is a key or in a key's value, and the words near it that would be taken there. */
+export type WordAbout = { readonly of: 'key' | 'value'; readonly word: string; readonly near: readonly string[] };
+
+/** A problem as a reader finds it, before it is put on the file: with the word it is about, where it is about one. */
+export type FoundCause = {
+  readonly reason: CauseCode;
+  readonly field?: string;
+  readonly message: string;
+  readonly line?: number;
+  readonly column?: number;
+  readonly about?: WordAbout;
+};
+
+/**
+ * A word the file writes plainly, with no quotes: the `field` of the key it is under, whether it is that key or in its value, and where
+ * it starts, counted from 1.
+ */
+export type WordSpot = {
+  readonly field: string;
+  readonly of: 'key' | 'value';
+  readonly word: string;
+  readonly line: number;
+  readonly column: number;
 };
 
 /** Where the value of the key a cause's `field` names starts in the file, counted from 1: the line, and the column on it. */
@@ -75,37 +107,73 @@ const causesAnsweredSpec = spec<(causes: readonly PlacedCause[]) => PlacedCause[
 /** `causesAnswered`'s type, which `src/step/step.ts` takes: the causes a refused file answers with, of those its reader gathered. */
 export type CausesAnswered = Implementation<typeof causesAnsweredSpec>;
 
-const causePlacedSpec = spec<(cause: PlacedCause, spots: readonly FieldSpot[]) => PlacedCause>({
-  requires: ({ input: [cause, spots] }) =>
-    (cause.line === undefined || (Number.isInteger(cause.line) && cause.line >= 1)) &&
-    (cause.column === undefined || (Number.isInteger(cause.column) && cause.column >= 1)) &&
-    spots.every((s) => Number.isInteger(s.line) && s.line >= 1 && Number.isInteger(s.column) && s.column >= 1),
+/** Where the file first writes the word `cause` is about, under the cause's key, or undefined where it writes it nowhere plainly. */
+const wordAt = (cause: FoundCause, words: readonly WordSpot[]) =>
+  words.find((w) => cause.about !== undefined && w.field === cause.field && w.of === cause.about.of && w.word === cause.about.word);
+
+/** The words near the one `cause` is about: none where it is about none. */
+const nearOf = (cause: FoundCause): readonly string[] => (cause.about === undefined ? [] : cause.about.near);
+
+/** Whether `n` counts a line or a column: a whole number from 1. */
+const counted = (n: number) => Number.isInteger(n) && n >= 1;
+
+const causePlacedSpec = spec<(cause: FoundCause, spots: readonly FieldSpot[], words: readonly WordSpot[]) => PlacedCause>({
+  requires: ({ input: [cause, spots, words] }) =>
+    (cause.line === undefined || counted(cause.line)) &&
+    (cause.column === undefined || counted(cause.column)) &&
+    spots.every((s) => counted(s.line) && counted(s.column)) &&
+    words.every((w) => counted(w.line) && counted(w.column)),
   ensures: {
     saysTheSame: {
       description: 'A cause placed keeps its code, its key and its words',
       condition: ({ input: [cause], output }) =>
         output.reason === cause.reason && output.field === cause.field && output.message === cause.message,
     },
+    placedOnItsWord: {
+      description: 'A cause about a word the file writes plainly is placed where that word starts',
+      condition: ({ input: [cause, , words], output }) => {
+        const word = wordAt(cause, words);
+        return word === undefined || (output.line === word.line && output.column === word.column);
+      },
+    },
     readerPlaceKept: {
-      description: 'A cause the reader placed stays where the reader put it',
-      condition: ({ input: [cause], output }) => cause.line === undefined || (output.line === cause.line && output.column === cause.column),
+      description: 'A cause the reader placed, about no word the file writes plainly, stays where the reader put it',
+      condition: ({ input: [cause, , words], output }) =>
+        cause.line === undefined || wordAt(cause, words) !== undefined || (output.line === cause.line && output.column === cause.column),
     },
     placedOnItsKey: {
-      description: 'A cause about a key the file writes is placed where the value of that key starts',
-      condition: ({ input: [cause, spots], output }) => {
+      description: 'Any other cause about a key the file writes is placed where the value of that key starts',
+      condition: ({ input: [cause, spots, words], output }) => {
         const spot = spots.find((s) => s.field === cause.field);
-        return cause.line !== undefined || spot === undefined || (output.line === spot.line && output.column === spot.column);
+        return (
+          cause.line !== undefined ||
+          wordAt(cause, words) !== undefined ||
+          spot === undefined ||
+          (output.line === spot.line && output.column === spot.column)
+        );
       },
     },
     unplacedOffTheFile: {
-      description: 'A cause about no key the file writes has no place in it',
-      condition: ({ input: [cause, spots], output }) =>
+      description: 'A cause about no key and no word the file writes has no place in it',
+      condition: ({ input: [cause, spots, words], output }) =>
         cause.line !== undefined ||
+        wordAt(cause, words) !== undefined ||
         spots.some((s) => s.field === cause.field) ||
         (output.line === undefined && output.column === undefined),
+    },
+    fixIsTheOneNearWord: {
+      description: 'A fix is the one word near, answered exactly where the file writes the wrong word plainly',
+      condition: ({ input: [cause, , words], output }) => {
+        const near = nearOf(cause);
+        return output.fix === (near.length === 1 && wordAt(cause, words) !== undefined ? near.at(0) : undefined);
+      },
+    },
+    hintWhereNoFix: {
+      description: 'A hint is given exactly where a word is near and no fix can be written, so a cause never carries both',
+      condition: ({ input: [cause], output }) => (output.hint !== undefined) === (nearOf(cause).length > 0 && output.fix === undefined),
     },
   },
 });
 
-/** `causePlaced`'s type, which `src/step/step.ts` takes: a cause put on the line of the file its key sits on. */
+/** `causePlaced`'s type, which `src/step/step.ts` takes: a cause put on the word or the key of the file it is about, with its suggestion. */
 export type CausePlaced = Implementation<typeof causePlacedSpec>;

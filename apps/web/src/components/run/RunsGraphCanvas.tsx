@@ -196,7 +196,7 @@ function InRoom({ scene, asOf, tools, room, hinted }: { scene: GraphScene; asOf:
             if (event) byHand.current = true;
           }}
           colorMode="system"
-          className="[&_.react-flow\\_\\_pane]:touch-pan-x [&_.react-flow\\_\\_pane]:touch-pan-y"
+          className="[&_.react-flow\_\_pane]:touch-pan-x [&_.react-flow\_\_pane]:touch-pan-y"
         >
           <Background variant={BackgroundVariant.Lines} gap={240} lineWidth={0.5} color="var(--md-sys-color-surface-container-high)" />
           <div

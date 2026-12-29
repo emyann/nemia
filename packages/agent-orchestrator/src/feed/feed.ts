@@ -57,7 +57,7 @@ import {
 } from './reason.ts';
 import { denialOnce, onceInvolved, onceKey, takenBack, type FeedDenial } from './denied-once.ts';
 import { currentOf } from '../former-reason/former-reason.ts';
-import type { Actor, EventRequest, EventWaits, Readiness } from 'objects';
+import type { Actor, EventRequest, EventWaits, LifecycleVersion, Readiness } from 'objects';
 import { askedIn, askedOf, type Asked, type Waiting } from './asked.ts';
 import { owed } from './line-owed.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
@@ -94,7 +94,8 @@ export type FeedLabels = ClosedFeedLabels & Readonly<Record<string, string>>;
  * answer is asked), how serious it is (`type`), whether it waits on a person (`waits`), who wrote it (`source`) and the
  * `message` a person reads. And, on a `ToolDenied` or a `ToolUnchecked` one-shot alone, the `call` the harness refused, as `denialText`
  * spells it, and `try`, the step's try it belongs to, from 1 — the two fields a selector matches a denial by, and the two the tick counts
- * the denials already written by. And, on a step's line that waits on a person alone, what the wait is of (`Asked`).
+ * the denials already written by. And, on a step's line that waits on a person alone, what the wait is of (`Asked`). And, on a lifecycle
+ * event alone, the version of its promise (`lifecycle`), which is what tells a program's line from a person's; one of a step has its `try`.
  *
  * Every one is optional on the type, because a line read off a feed written by an older `nemia` has none: `upgraded` is the one door
  * that fills them in, and every reader downstream of it sees them all.
@@ -113,6 +114,7 @@ type Line = {
   call?: string;
   try?: number;
   request?: EventRequest;
+  lifecycle?: LifecycleVersion;
 } & Asked;
 
 /**
@@ -467,7 +469,8 @@ const counted = (fold: FeedFold, line: FeedLine, involved: Involved, reason: Rea
  * reads it back); any other
  * store line — a code a newer `nemia` names — is no word the fold keeps. A factory's conflicts line is the last word said of its conflicts
  * (`conflictsKey`, `conflictLines` reads it back), and any other factory line is passed. A daemon's line is no run's, and a
- * proposal's is passed too: its door says each move once. Pure.
+ * proposal's is passed too: its door says each move once. A lifecycle event is passed as well: it is no word a person was told, and what
+ * was told of it is remembered beside its run (`src/runs/events.store.ts`). Pure.
  * @param fold The fold to move, changed in place and answered.
  * @param lines The feed's lines to fold on, in the order they were written.
  */
@@ -481,7 +484,7 @@ export function foldFeed(fold: FeedFold, lines: readonly FeedLine[]) {
       foldFactory(fold, l);
       continue;
     }
-    if (!isRunLine(l)) continue;
+    if (!isRunLine(l) || l.lifecycle !== undefined) continue;
     const involved = involvedOf(l);
     const reason = reasonOfLine(l, involved);
     if (isOnce(reason)) {

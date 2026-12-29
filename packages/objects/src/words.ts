@@ -976,6 +976,16 @@ export const EVENT_REASONS = [
   'Applied',
   'NotApplied',
   'ApprovalLapsed',
+  'RunStarted',
+  'RunWaiting',
+  'RunSucceeded',
+  'RunFailed',
+  'RunCancelled',
+  'StepStarted',
+  'StepSignedOff',
+  'StepCheckPassed',
+  'StepCheckFailed',
+  'StepSentBack',
 ] as const;
 
 /** One of `EVENT_REASONS`. */

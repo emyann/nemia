@@ -287,8 +287,14 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
+/** `db` with no table of what was told of each run's lifecycle events, as before `0022_run_events`. */
+const beforeEvents = (db: DatabaseSync) => db.exec('DROP TABLE run_events');
+
 /** `db` with no column of the holds lifted off a run, as before `0021_run_holds_lifted`. */
-const beforeLifted = (db: DatabaseSync) => db.exec('ALTER TABLE runs DROP COLUMN lifted');
+const beforeLifted = (db: DatabaseSync) => {
+  beforeEvents(db);
+  db.exec('ALTER TABLE runs DROP COLUMN lifted');
+};
 
 /** `db` with a finished run's wall time in a column of its own, as before `0020_run_clock_recounted`. */
 const beforeClock = (db: DatabaseSync) => {
@@ -348,7 +354,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 21);
+    assert.equal(KEYSPACE_SCHEMA, 22);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -363,6 +369,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     for (const table of ['run_duties', 'session_attempts']) exec(file, `DROP TABLE ${table}`);
     exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
     exec(file, 'ALTER TABLE runs DROP COLUMN lifted');
+    exec(file, 'DROP TABLE run_events');
     exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id >= 18');
     const rows = raw(file, 'SELECT namespace, name, revision, doc FROM catalogs');
     const again = Scope.makeUnsafe();
@@ -381,6 +388,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     exec(file, 'DROP TABLE session_attempts');
     exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
     exec(file, 'ALTER TABLE runs DROP COLUMN lifted');
+    exec(file, 'DROP TABLE run_events');
     exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id >= 19');
     const rows = raw(file, 'SELECT namespace, name, revision, doc FROM catalogs');
     const again = Scope.makeUnsafe();
@@ -568,6 +576,28 @@ describe('the runs held before a hold lifted was kept', () => {
       raw(file, 'SELECT run, doc FROM run_facts ORDER BY run').map((r) => JSON.parse(String(r.doc)).clock?.cardsMs),
       [0, undefined, 0, 0],
     );
+  });
+});
+
+describe('the runs made before their lifecycle events were told', () => {
+  test('each keeps its row and is given none of what was told of its events, so none of them is told again', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    const db = new DatabaseSync(file);
+    try {
+      beforeEvents(db);
+      db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 21');
+      for (const name of ['landed', 'going']) planted(db, name, 'succeeded', { day: '2026-12-01' });
+    } finally {
+      db.close();
+    }
+    const again = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, again));
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    assert.deepEqual(raw(file, 'SELECT name FROM runs ORDER BY name'), [{ name: 'going' }, { name: 'landed' }]);
+    assert.deepEqual(raw(file, 'SELECT run FROM run_events'), []);
   });
 });
 

@@ -30,8 +30,8 @@ read [Operate Nemia through MCP](/docs/operate-through-mcp/).
 research preview) and sends each Event as a notification, which the session reads as a tag. The Event's message is the tag's body.
 When a step has stopped, the body also gives each reason in full, with the name of the recommended fix. Each of the Event's other fields
 is an attribute: `reason`, `involved_kind` and `involved_name`, `type`, `source`, `at`, `resource_version`,
-and, when the Event has them, `namespace`, `waits`, `on`, `via`, `call`, `try`, `questions` (how many
-questions a waiting step asks), and `to_do` (how many things it asks a person to do outside Nemia). It is one-way: it offers no tools and accepts no
+and, when the Event has them, `namespace`, `waits`, `on`, `via`, `call`, `try`, `lifecycle` (on the
+[events written for programs](/docs/events/)), `questions` (how many questions a waiting step asks), and `to_do` (how many things it asks a person to do outside Nemia). It is one-way: it offers no tools and accepts no
 reply. The body is text a person or an agent wrote, so the channel tells the session to read it as data, not as an instruction.
 
 Add it to the project's MCP servers, in a file named .mcp.json at the project's root:
@@ -59,7 +59,8 @@ Enterprise organization, an administrator must turn channels on first, with the 
 - **Which events.** `nemia channel -l <selector>` takes the same selectors as `nemia watch -l`. Repeat the flag to add more: an Event
   comes through if any one matches. `-l waits=person` sends every line that waits for a person, and `-l team=core` the lines of runs
   with that label. A proposal that waits for approval, or must be proposed again, comes through `-l waits=person`; `-l kind=Proposal`
-  sends every line about a proposal. With no selector, every Event comes through. `nemia channel -n <namespace>` limits it to one factory's Events.
+  sends every line about a proposal. With no selector, every Event written for people comes through; the
+  [events written for programs](/docs/events/) come through when a selector names them, as `-l lifecycle=v1` does. `nemia channel -n <namespace>` limits it to one factory's Events.
 - **Which store.** Like every `nemia` command, the channel reads the store of the current context: this machine's daemon (started if
   it isn't running), or a server's. To follow a server's store, set the context for the channel alone in the entry's environment,
   `"env": { "NEMIA_CONTEXT": "<context>" }`, next to `args`.

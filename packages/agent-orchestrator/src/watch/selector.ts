@@ -9,16 +9,21 @@
  * **The keys are the line's own vocabulary and a person's labels, never its message**: the five labels a filing carries (`FeedLabels`),
  * every label a person put on the line's run (any key spelled as Kubernetes spells one, an optional prefix and a name, as in
  * `team.example/stage`), and the reserved keys a signed line names — `kind`, `reason`, `on` (what a `Waiting` line waits on), `via`
- * (where an `AwaitingAnswer` line's answer is asked), `type`, `waits` and `source`. The message a person reads is prose, worded anew
- * whenever a status is reworded, so nothing selects on it: `-l message=…` is refused. A key no line carries is no refusal, as in
- * Kubernetes: it selects nothing.
+ * (where an `AwaitingAnswer` line's answer is asked), `type`, `waits`, `source` and `lifecycle`. The message a person reads is prose,
+ * worded anew whenever a status is reworded, so nothing selects on it: `-l message=…` is refused. A key no line carries is no refusal, as
+ * in Kubernetes: it selects nothing.
  *
  * A label may not take a reserved name (`labelKeysRefusal`), or a line's label would decide what `reason` means to a selector.
+ * One a run was given as `lifecycle` before that key was reserved stays on the run, and no line offers it to a selector.
+ *
+ * **A lifecycle event is heard only by who names it** (`lifecycleHeard`): by `lifecycle`, or by its own reason. No selector at all, and one
+ * that names neither, take the lines written for a person alone.
  *
  * **A former reason still selects what it did** (`FORMER_REASONS`): a clause on `reason` that names one is held of the line's current
  * reason and of the one it would have been written under (`formerOf`), so `reason=NeedsHuman` and `reason notin (WaitingForSlot)` keep
  * their meaning in a selector typed or stored before the codes were renamed, which is never rewritten.
  */
+import type { LifecycleHeard } from '../../contracts/lifecycle-heard.contract.ts';
 import { formerOf, isFormerReason } from '../former-reason/former-reason.ts';
 import { involvedOf, upgraded, type Codes, type FeedLine } from '../feed/index.ts';
 import { RESERVED_KEYS } from '../label-spelling/label-spelling.ts';
@@ -56,7 +61,7 @@ export function selectableOf(line: FeedLine) {
   const signed = upgraded(line);
   const labels: Readonly<Record<string, string | undefined>> = signed.labels ?? {};
   const on: Record<string, string> = {};
-  for (const [key, value] of Object.entries(labels)) if (value !== undefined) on[key] = value;
+  for (const [key, value] of Object.entries(labels)) if (value !== undefined && key !== 'lifecycle') on[key] = value;
   on.kind = involvedOf(signed).kind;
   for (const [key, value] of [
     ['reason', signed.reason],
@@ -65,6 +70,7 @@ export function selectableOf(line: FeedLine) {
     ['type', signed.type],
     ['waits', signed.waits],
     ['source', signed.source],
+    ['lifecycle', signed.lifecycle],
   ] as const)
     if (value !== undefined) on[key] = value;
   return on;
@@ -97,15 +103,32 @@ function holdsOf(clause: Clause, line: FeedLine, on: Readonly<Record<string, str
 }
 
 /**
+ * Whether a selector asks for a line by its name: always for a line written for a person, and for a lifecycle event only where a clause
+ * takes the key `lifecycle`, or the event's own reason. Proved by `contracts/lifecycle-heard.contract.ts`.
+ * @param lifecycle Whether the line is a lifecycle event.
+ * @param reason The line's reason.
+ * @param clauses The selector's clauses.
+ * @public
+ */
+export const lifecycleHeard: LifecycleHeard = (lifecycle, reason, clauses) =>
+  !lifecycle || clauses.some((c) => c.takes && (c.key === 'lifecycle' || (c.key === 'reason' && c.values.includes(reason))));
+
+/** `clause` as `lifecycleHeard` asks of it: `!=` and `notin` leave out what they name. */
+const askingOf = (clause: Clause) => ({ key: clause.key, takes: clause.op !== '!=' && clause.op !== 'notin', values: named(clause) });
+
+/**
  * Whether `line` is selected by `selectors`: every clause of one selector holds of it (AND), and one selector of them does (OR) — and
- * every line where none was given. Pure.
+ * every line where none was given, but a lifecycle event, which only a selector that names it takes (`lifecycleHeard`). Pure.
  * @param selectors The parsed selectors (`parseSelectors`).
  * @param line The feed line.
  */
 export function selects(selectors: Selectors, line: FeedLine) {
-  if (selectors.length === 0) return true;
+  const lifecycle = line.lifecycle !== undefined;
+  if (selectors.length === 0) return !lifecycle;
   const on = selectableOf(line);
-  return selectors.some((clauses) => clauses.every((clause) => holdsOf(clause, line, on)));
+  return selectors.some(
+    (clauses) => lifecycleHeard(lifecycle, on.reason ?? '', clauses.map(askingOf)) && clauses.every((clause) => holdsOf(clause, line, on)),
+  );
 }
 
 /**

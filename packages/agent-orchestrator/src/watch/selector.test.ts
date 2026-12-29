@@ -413,6 +413,24 @@ describe('selects and selectableOf: what a signed line offers a selector, and th
       assert.equal(selectsLabels(parseSelectors([typed]), map), true, typed);
     }
   });
+  test('a lifecycle event is taken by a selector that names it, and by no other', () => {
+    const event = upgraded({ at: AT, run: 'r-1', word: 'run started', reason: 'RunStarted', lifecycle: 'v1', labels: { run: 'r-1' } });
+    for (const [typed, taken] of [
+      ['lifecycle=v1', true],
+      ['lifecycle', true],
+      ['reason=RunStarted', true],
+      ['run=r-1', false],
+      ['reason!=Waiting', false],
+    ] as const)
+      assert.equal(selects(parseSelectors([typed]), event), taken, typed);
+    assert.equal(selects([], event), false, 'no selector takes the lines written for a person alone');
+  });
+  test('a label a run was given as lifecycle before the key was reserved makes no line of it a lifecycle event', () => {
+    const labels: FeedLabels = { run: 'r-1', lifecycle: 'v1' };
+    const line = upgraded({ at: AT, run: 'r-1', word: 'running', labels });
+    assert.equal(selects(parseSelectors(['lifecycle=v1']), line), false);
+    assert.equal(selects([], line), true, 'and who reads the feed today still reads it');
+  });
   test('no selector at all selects every line', () => {
     assert.deepEqual(parseSelectors([]), []);
     assert.equal(

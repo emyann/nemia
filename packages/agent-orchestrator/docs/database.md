@@ -17,6 +17,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 19 | `session_attempts` |
 | 20 | `run_clock_recounted` |
 | 21 | `run_holds_lifted` |
+| 22 | `run_events` |
 
 ## access
 
@@ -573,6 +574,17 @@ The duties each run holds of its factory’s programs, one row for each, with ho
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
 | `run_duties_owed_index` | `name`, `run` | no | `mark IN ('asked', 'failed')` |
+
+## run_events
+
+What was told of each run’s lifecycle events, one row for each run: the events told of it and the occurrences told so far. A run made before events were told has none.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run` | TEXT | no |  | primary key |
+| `doc` | TEXT | no |  |  |
 
 ## run_facts
 

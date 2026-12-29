@@ -1,0 +1,62 @@
+---
+title: Run and step events
+description: The ten events a program can follow, what each one means, and what stays the same from one release to the next.
+---
+
+Nemia writes most of its feed for people: a line says how a run is doing, and its wording can change in any release. Ten events are
+written for programs instead. Each one is written once every time it happens, and its name and meaning are a promise.
+
+```bash
+nemia watch -l lifecycle=v1                          # all ten
+nemia watch -l reason=RunWaiting                     # one of them
+nemia watch -l lifecycle=v1,factory=myapp --json     # one factory's, for a program
+```
+
+You only get them when you ask for them by `lifecycle` or by name. Without that, `nemia watch` and the API's Event list show what they
+always did.
+
+## The ten events
+
+| Event             | When it is written                                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `RunStarted`      | A run started its first step. Once for each run.                                                                     |
+| `RunWaiting`      | A step began to wait for a person. Once for each step that begins to wait, with the step's name in the `step` label. |
+| `RunSucceeded`    | A run ended, and its work succeeded.                                                                                 |
+| `RunFailed`       | A run stopped because a step failed.                                                                                 |
+| `RunCancelled`    | A run was cancelled.                                                                                                 |
+| `StepStarted`     | A step started a try: its session, its command or its checks.                                                        |
+| `StepSignedOff`   | A step's agent handed in its result, done or blocked.                                                                |
+| `StepCheckPassed` | All the checks of a try passed.                                                                                      |
+| `StepCheckFailed` | The checks of a try finished, and at least one refused the work.                                                     |
+| `StepSentBack`    | A step's work was sent back, by a review loop, by landing, or by a person at its gate.                               |
+
+A second try, a second round or a second wait is a new event. If a failed run is started again and fails again, you get a second
+`RunFailed`. Running only the checks again writes a check event, and no `StepStarted`.
+
+A run that waits for a free slot, for another run or for a hold isn't waiting for a person, so it writes no `RunWaiting`. While a run is
+on hold, its waits and its end are written once the hold is lifted.
+
+## What an event carries
+
+- `reason`: the event's name.
+- `lifecycle`: the version of the promise, `v1`.
+- `metadata.labels`: the run, its factory and its workflow, the step, and every label of the run.
+- `involved`: what it is about, a run or a step.
+- `type`: `Warning` for `RunFailed` and `StepCheckFailed`, `Normal` for the others.
+- `try`: on a step's event, which try of the step it is about.
+
+Each event also has a `message` for people. Its words can change, so don't read them in a program.
+
+## What is promised
+
+- **Once.** Each event is written once every time it happens. A restart or an upgrade never writes it again.
+- **Names and meanings stay.** Within `v1`, no event is renamed, removed or given another meaning.
+- **New events can be added.** A new event can join `v1`, so a program should ignore names it doesn't know.
+- **A change is a new version.** If an event has to be renamed or removed, it happens in a new version with a new name.
+- **Older runs stay quiet.** A run that ended before your Nemia had these events writes none. One still going when you upgraded writes only
+  what happens from then on. If it was on hold at the upgrade and ended before you lifted the hold, its end isn't written.
+
+Every other line of the feed is for people, and nothing about its wording or its reasons is promised.
+
+The key `lifecycle` is reserved, so you can't add a label with that name. A label you had already named `lifecycle` stays on its card or
+run, but it no longer selects lines of the feed. Remove it with `nemia label runs/<run> lifecycle-`.

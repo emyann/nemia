@@ -66,6 +66,7 @@ import {
   type RoleBindingSpec,
   type ClusterRoleBindingSpec,
   type RoleSpec,
+  ViewCatalog,
   Volume,
   type VolumeSpec,
   Hire,
@@ -1182,12 +1183,15 @@ export const workflows = {
   keys: () => call((c) => c.workflows.keys(), read(KeyForm)),
 };
 
+/** The catalog of views (`GET /api/view-catalog`): the parts a view is written with and the shapes a schema may name. */
+export const views = { catalog: () => call((c) => c.views.catalog(), read(ViewCatalog)) };
+
 /** What an agent's write may have done, and what to look at before writing it again. */
 const AGENT_WRITTEN = 'The agent may be written: read it again on its page before writing it again.';
 
-/** A write of an agent, `asked` of the client: the agent whole, as it is written. */
-const agentWritten = <A>(asked: (c: Client) => Effect.Effect<A, unknown>, refuse?: Refuse) =>
-  call((c) => asked(c).pipe(Effect.flatMap(whole(Agent))), write(Agent, AGENT_WRITTEN, undefined, refuse));
+/** A write of an agent, `asked` of the client: the agent whole, as it is written. `signal` aborts the call. */
+const agentWritten = <A>(asked: (c: Client) => Effect.Effect<A, unknown>, refuse?: Refuse, signal?: AbortSignal) =>
+  call((c) => asked(c).pipe(Effect.flatMap(whole(Agent))), write(Agent, AGENT_WRITTEN, undefined, refuse), signal);
 
 /** A namespace's agents, as its workflows: yours made, written and removed in `default`; tried; and read as an A2A card. */
 export const agents = {
@@ -1200,8 +1204,9 @@ export const agents = {
     ).then((list) => [...list.items]),
   get: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.agents.get({ params: { namespace, name }, query: originOf(at) }), read(Agent, repoOf(at))),
-  replace: (name: string, body: AgentWrite, refuse?: Refuse) =>
-    agentWritten((c) => c.agents.replaceLibrary({ params: { name }, query: {}, payload: body }), refuse),
+  /** Yours, the agent `name`, written whole, or, with `dry`, only checked (`?dryRun=All`). */
+  replace: (name: string, body: AgentWrite, refuse?: Refuse, dry?: { signal?: AbortSignal }) =>
+    agentWritten((c) => c.agents.replaceLibrary({ params: { name }, query: dryOf(dry), payload: body }), refuse, dry?.signal),
   delete: (name: string, resourceVersion: string, refuse?: Refuse) =>
     agentWritten((c) => c.agents.deleteLibrary({ params: { name }, query: { resourceVersion } }), refuse),
   /** A try of the agent `name` on `brief`: the run it started. */

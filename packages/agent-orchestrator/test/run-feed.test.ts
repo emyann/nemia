@@ -141,8 +141,11 @@ const ENDING = folderOf({ implement: [], ship: ['after: implement', 'gate: true'
 const started = (brief: string, workflowDir = GATED, isolate = false) =>
   stage.runPlaced(startRun({ brief, repo: aRepo(), workflowDir, isolate }));
 
-/** Every line of a run in the feed, read off the file as a reader with cursor 0 would. */
-const lines = () => readFeed(ROOT, 0).lines.filter(isRunLine);
+/** The feed's lines about a run that are written for a person: a program's, the lifecycle events, are `lifecycle-events.test.ts`'s. */
+const lines = () =>
+  readFeed(ROOT, 0)
+    .lines.filter(isRunLine)
+    .filter((l) => l.lifecycle === undefined);
 const size = () => feedEnd(ROOT);
 /**
  * The words of a run's own lines, or of one step's, in order — but each `closed out`: a closeout read is a one-shot of its own, read with

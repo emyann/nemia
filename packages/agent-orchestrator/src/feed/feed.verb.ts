@@ -31,7 +31,7 @@ import {
   type FeedWords,
   type StoreLine,
 } from './feed.ts';
-import { publishedOf, type FeedPublished } from './published.ts';
+import { publishedOf, type FeedAppended, type FeedPublished } from './published.ts';
 import { FeedDoor, feedPass, lineFields, lineLogged } from './feed.store.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 
@@ -170,6 +170,17 @@ export const emitStoreLines = Effect.fn('emitStoreLines')(function* (lines: read
   if (lines.length === 0) return;
   const appended = yield* withinEffect('act', (yield* FeedDoor).lines.append(lines));
   yield* Effect.forEach(lines, lineLogged, { discard: true });
+  const hub = yield* FeedHub;
+  if (hub) yield* PubSub.publishAll(hub, publishedOf(appended));
+});
+
+/**
+ * Lines a store wrote in a transaction of its own (`feedLinesPut`), once it is committed: each logged, and published to the process's hub
+ * where it has one.
+ * @param appended The lines, with the ids of their rows.
+ */
+export const committedLines = Effect.fn('committedLines')(function* (appended: FeedAppended) {
+  yield* Effect.forEach(appended.lines, lineLogged, { discard: true });
   const hub = yield* FeedHub;
   if (hub) yield* PubSub.publishAll(hub, publishedOf(appended));
 });

@@ -38,6 +38,25 @@ async function pasteSchema(builder: Locator, step: string, text: string) {
     throw new Refused(`a schema pasted for ${step} is written beside it as ${step}.schema.json — the form says ${file}`);
 }
 
+/** A view of the schema pasted, as a person writes it: `more`, the nodes its root holds beside the field. */
+const viewWith = (more: Record<string, unknown>) =>
+  JSON.stringify({
+    root: 'root',
+    elements: { root: { type: 'Stack', props: {}, children: [...Object.keys(more), 'field:risks'] }, ...more },
+  });
+
+/** A view that reads, and one that names a part the catalog lacks. */
+const VIEW = viewWith({});
+const WRONG_VIEW = viewWith({ aside: { type: 'Column', props: {}, children: [] } });
+
+/** `text` written in the `view` box of `step`'s form, which is open, and the word its check ends on, `word`; it answers the box. */
+async function writeView(builder: Locator, step: string, text: string, word: RegExp) {
+  const field = builder.locator(`[data-step-form="${step}"] [data-field="view"]`);
+  await field.getByRole('textbox', { name: 'view', exact: true }).fill(text);
+  await expectVisible(field.getByRole('status').filter({ hasText: word }), `${step}'s view is checked as it is typed: ${word.source}`);
+  return field;
+}
+
 /** A step added on a builder: its name and what it is told. */
 async function addStep(builder: Locator, name: string, body: string) {
   await builder.getByRole('button', { name: 'Add a step' }).click();
@@ -115,11 +134,11 @@ async function writesBody(page: Page, builder: Locator, name: string, put: (r: R
 export default {
   /**
    * The builder, on the store's workflows: a workflow of yours made with a first step, a step added, an edge drawn from one block to the
-   * other, two keys set in the step's form, a schema pasted, saved, and the folder read back through the api and on disk, then taken back,
-   * so every page after this one, in either theme, reads the store as seeded. Each in a page of its own: a cycle drawn and saved, with a
-   * schema pasted beside it, refused, and nothing written; a save of the folder changed by hand since, refused; and a step with an agent,
-   * whose form shows what each agent picked gives it. The workflow made opens on its page, in its builder, where its body
-   * is written.
+   * other, two keys set in the step's form, a schema pasted, a view written, saved, and the folder read back through the api and on disk,
+   * then taken back, so every page after this one, in either theme, reads the store as seeded. Each in a page of its own: a cycle drawn
+   * and saved, with a schema pasted beside it and a view put right after its refusal, refused, and nothing written; a save of the folder
+   * changed by hand since, refused; and a step with an agent, whose form shows what each agent picked gives it. The workflow made opens on
+   * its page, in its builder, where its body is written.
    */
   name: 'builder',
   route: '/workflows',
@@ -131,7 +150,7 @@ export default {
       await idle(p);
     };
     const puts = (name: string) => (r: Response) =>
-      r.request().method() === 'PUT' && new URL(r.url()).pathname === `/api/workflows/${name}`;
+      r.request().method() === 'PUT' && !r.url().includes('dryRun') && new URL(r.url()).pathname === `/api/workflows/${name}`;
 
     const mineDir = path.join(store!, 'workflows', yours.name);
     const before = filesIn(mineDir);
@@ -145,6 +164,15 @@ export default {
       await expectVisible(builder, `Build opens ${yours.name}'s builder`);
       await addStep(builder, 'build', 'Build what PLAN.md says.');
       await pasteSchema(builder, 'build', PASTED);
+      const view = await writeView(builder, 'build', WRONG_VIEW, /^1 problem$/);
+      await expectVisible(
+        view.locator('[data-view-says]', { hasText: 'Column' }),
+        'a part the catalog lacks is refused under the box, by name',
+      );
+      if (await builder.getByRole('button', { name: 'Save', exact: true }).isDisabled())
+        throw new Refused('a view refused never holds Save: the api judges the save itself');
+      await writeView(builder, 'build', VIEW, /^Valid$/);
+      await expectCount(view.locator('[data-view-says]'), 0, 'and once written right, nothing is left to fix');
       await drawEdge(refused, builder, 'plan', 'build');
       await drawEdge(refused, builder, 'build', 'plan');
       await expectCount(builder.locator('.react-flow__edge'), 2, 'two edges drawn, each way: build waits on plan, and plan on build');
@@ -183,7 +211,9 @@ export default {
       await expectVisible(builder.locator('[data-unsaved]', { hasText: 'Unsaved changes' }), 'the draft is still unsaved');
       if (JSON.stringify(filesIn(mineDir)) !== JSON.stringify(before))
         throw new Refused(
-          `nothing is written on a refusal, the pasted schema included: the save is judged whole — ${mineDir} holds ${filesIn(mineDir)
+          `nothing is written on a refusal, the pasted schema and the view included: the save is judged whole — ${mineDir} holds ${filesIn(
+            mineDir,
+          )
             .map(([f]) => f)
             .join(', ')}`,
         );
@@ -213,12 +243,14 @@ export default {
       await idle(refused);
       const expected = `request answered 422: PUT ${answered.url()}`;
       const seen = problems();
+      const dry = new RegExp(`^request answered 422: PUT .*/api/workflows/${yours.name}\\?dryRun=All$`);
       const others = seen.filter(
-        (p) => p !== expected && !/^console error: Failed to load resource: the server responded with a status of 422\b/.test(p),
+        (p) =>
+          p !== expected && !dry.test(p) && !/^console error: Failed to load resource: the server responded with a status of 422\b/.test(p),
       );
       if (!seen.includes(expected) || others.length)
         throw new Refused(
-          `the refused page saw its one refusal, its answer and the line Chromium writes to the console for one, and nothing else — it saw:\n    ${seen.join('\n    ')}`,
+          `the refused page saw its one refusal, its view's dry runs and the line Chromium writes to the console for each, and nothing else — it saw:\n    ${seen.join('\n    ')}`,
         );
     } finally {
       await refused.close();
@@ -476,6 +508,7 @@ export default {
         'the block shows the check set in its form',
       );
       await pasteSchema(builder, 'implement', PASTED);
+      await writeView(builder, 'implement', VIEW, /^Valid$/);
 
       const [saved] = await Promise.all([
         page.waitForResponse(puts(name), { timeout: WAIT_MS }),
@@ -485,8 +518,10 @@ export default {
       await expectVisible(builder.locator('span', { hasText: /^Saved$/ }), 'once saved, nothing is unsaved');
       await expectCount(builder.locator('[data-unsaved-step]'), 0, 'on any block');
       await expectVisible(
-        builder.locator('[data-saved]', { hasText: 'wrote implement.md, implement.schema.json; left plan.md as it was' }),
-        'and the card says what was written, the pasted schema with it',
+        builder.locator('[data-saved]', {
+          hasText: 'wrote implement.md, implement.schema.json, implement.view.json; left plan.md as it was',
+        }),
+        'and the card says what was written, the pasted schema and the view with it',
       );
       if ((await heldIn(keys.locator('[data-field="output"] [data-slot="select"]'))) !== 'implement.schema.json')
         throw new Refused("once saved, implement's output names the schema beside it, as the folder lists it");
@@ -522,9 +557,10 @@ export default {
         ['WORKFLOW.md', `---\ndescription: ${DESCRIBED}\n---\n`],
         [
           'implement.md',
-          `---\nkind: step\nafter: plan\nplace: git\neffort: high\ncheck: npm test\noutput: implement.schema.json\n---\n${implement}\n`,
+          `---\nkind: step\nafter: plan\nplace: git\neffort: high\ncheck: npm test\noutput: implement.schema.json\nview: implement.view.json\n---\n${implement}\n`,
         ],
         ['implement.schema.json', `${PASTED}\n`],
+        ['implement.view.json', `${VIEW}\n`],
         ['plan.md', `---\nkind: step\nplace: git\n---\n${plan}\n`],
       ];
       if (JSON.stringify(filesIn(made)) !== JSON.stringify(files))

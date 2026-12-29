@@ -7,7 +7,7 @@
 import { Cause, Effect, Exit } from 'effect';
 import { actorWords } from 'objects';
 import { EngineService, asked, type Engine } from '../runtime-client.ts';
-import { tryOf, type Run, type SaidBefore } from '../record/record.ts';
+import { stepTaskId, tryOf, type Run, type SaidBefore } from '../record/record.ts';
 import { saidAhead, sayRefusal, type Said } from './say.ts';
 import { actorOf, type Caller } from '../caller/index.ts';
 import { framedForStep, stepSpeaker, type Speaker } from '../chat/index.ts';
@@ -46,8 +46,8 @@ export type SaidWho = { readonly caller: Caller };
  *
  * A step nothing of which is filed yet — waiting on `--after`, a hold, the store's pause or an earlier step — has no session to hear
  * anything, and its words are kept instead, beside the run's record (`keptFor`, answered as `Kept`): its first try's brief carries them.
- * The engine is not asked. A pass that files the step while the words are being kept may compose its brief before
- * they are there: the record is the tick's, and a person's file beside it is read on the next filing, which for that step is no first try.
+ * The engine is not asked. Where a pass files the step meanwhile, the words are kept before its brief is composed, which holds them, or
+ * are not kept at all (`said.put` answers null) and are said to the task it filed, as words for a step filed are.
  *
  * A step filed whose session has not begun, waiting for a slot for instance, has its words kept too, by the engine on its task (`ahead`),
  * and answered as `Kept` with that task: the session reads them in its brief as it begins. Words kept for a try whose session never began
@@ -78,24 +78,19 @@ export const sayRun = Effect.fn('say')(function* (id: string, stepName: string, 
     );
   }
   const who = actorWords(actorOf(by.caller));
-  if (saidAhead(run, stepName)) return yield* keptFor(run, stepName, text, { from, who });
-  if (!taskId)
-    return yield* Effect.fail(
-      new Conflict({
-        message: `${stepName} has no task filed, so there is no session to hear anything: nemia get runs ${run.id}.`,
-        details: { kind: 'Run', name: run.id, causes: [{ reason: 'NoSession', field: `steps[${stepName}]` }] },
-      }),
-    );
-  const said = yield* toldBy(e, taskId, framedForStep(from, text), who);
-  const told = { run, taskId, try: tryOf(run, stepName), from };
+  const before = saidAhead(run, stepName) ? yield* keptFor(run, stepName, text, { from, who }) : null;
+  if (before) return before;
+  const filed = taskId || stepTaskId(run, stepName);
+  const said = yield* toldBy(e, filed, framedForStep(from, text), who);
+  const told = { run, taskId: filed, try: tryOf(run, stepName), from };
   if (said.ahead) return { ...told, kept: { at: said.at, text: said.text, by: who } } satisfies Kept;
   return { ...told, said } satisfies Told;
 });
 
 /**
  * Words for a step nothing of which is filed yet, kept beside the run's record (`said.put`), framed as they would be said to its session
- * (`framedForStep`), for its first try's brief. Empty words are refused `Invalid`, as the engine refuses them of a session, and nothing
- * is kept.
+ * (`framedForStep`), for its first try's brief; null, nothing kept, where that try was filed since the run was read. Empty words are
+ * refused `Invalid`, as the engine refuses them of a session, and nothing is kept.
  */
 const keptFor = Effect.fnUntraced(function* (run: Run, stepName: string, text: string, by: { from: Speaker; who: string }) {
   if (!text.trim())
@@ -106,7 +101,7 @@ const keptFor = Effect.fnUntraced(function* (run: Run, stepName: string, text: s
       }),
     );
   const kept = yield* (yield* RunDoor).said.put(RunId.read(run.id), stepName, framedForStep(by.from, text), by.who);
-  return { run, try: 1, taskId: null, kept, from: by.from } satisfies Kept;
+  return kept && ({ run, try: 1, taskId: null, kept, from: by.from } satisfies Kept);
 });
 
 /**

@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { taskEventRows, TaskRefused } from './task-events.store.ts';
+import { Invalid } from '../refusal/refusal.ts';
+import { FilingCheck, taskEventRows, TaskRefused } from './task-events.store.ts';
 
 /** A fresh store's rows layer, and a second over the same keyspace, as another process's would be. */
 const rows = () => {
@@ -48,6 +49,18 @@ test('an append to a task with no row, and a second filing, are refused with not
   assert.equal(refusal(s.rows.append('a', filed)), undefined);
   assert.equal(refusal(s.rows.append('a', filed)), 'FiledTwice');
   assert.deepEqual(counts(s), { tasks: 1, events: 1 });
+});
+
+test('a filing its `FilingCheck` refuses writes nothing, and no other entry asks it', () => {
+  const s = rows();
+  const checked = (entry: unknown) =>
+    refusal(
+      Effect.provideService(s.rows.append('a', entry), FilingCheck, () => Effect.fail(new Invalid({ message: 'Compose it again.' }))),
+    );
+  assert.equal(checked(filed), 'Invalid');
+  assert.deepEqual(counts(s), { tasks: 0, events: 0 });
+  assert.equal(refusal(s.rows.append('a', filed)), undefined);
+  assert.equal(checked(event(1)), undefined);
 });
 
 test('words kept for an attempt are taken before its start and refused after it, and a start out of its order is refused', () => {

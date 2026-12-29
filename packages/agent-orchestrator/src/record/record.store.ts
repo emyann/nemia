@@ -500,7 +500,7 @@ export const isSaid = (text: string) => Option.isSome(keptSaidIn(text));
  * What was said to each of the run's steps before it was filed, by step, in the order kept: undefined where nothing was.
  * @param words The texts of the run's said records, in the order kept.
  */
-function saidIn(words: readonly string[]) {
+export function saidIn(words: readonly string[]) {
   const byStep: Record<string, SaidBefore[]> = {};
   for (const text of words) {
     const kept = keptSaidIn(text);

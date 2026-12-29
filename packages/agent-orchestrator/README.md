@@ -2230,7 +2230,8 @@ its own, and everything below reads the words back off the engine's view of the 
   the frame (`words`) where an agent spoke, and the board draws them under `<name> · agent`, apart from the person's.
 - **Kept until the session begins.** Words for a step with no session yet are kept, not delivered, and the answer says so
   (`kept: true`, with the try). Nothing of the step filed: they are kept beside the run's record (`saidBefore`), for its first
-  try's brief. Filed and waiting to begin, for a slot for instance: the engine journals them on that try's task (`ahead`), and
+  try's brief, which the pass composes again where more come before the step is filed; words that come once it is filed go to
+  its task. Filed and waiting to begin, for a slot for instance: the engine journals them on that try's task (`ahead`), and
   the runtime adds them to its brief as the session begins. Either way the session reads them once, as `## Said before you
   started`, each under who said it and when. Where a try's session never began — its harness refused to start it, or it was
   stopped before it began — the next try is handed its words, back to the last try that began (`unheardFor`).

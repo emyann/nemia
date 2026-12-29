@@ -5,10 +5,9 @@
  */
 'use client';
 
-import { useLayoutEffect, useRef, useState, type HTMLAttributes, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { Body, ChevronLeftIcon, ChevronRightIcon, IconButton } from '../ds/index.ts';
 import { cn, focusRing } from '../ds/utils.ts';
-import { laidOutIn } from '../facts/laidOut.ts';
 import { MOTION, stillAsked } from '../facts/motion.ts';
 import { sidePlace, sideStands, sideTo, type SideItem, type SideView, type SideWay } from '../facts/sideScroll.ts';
 
@@ -17,6 +16,9 @@ const HELD = ':scope > *, :scope > .contents > *';
 
 /** What marks a whole item of a counted row. */
 const ITEM = '[data-side-item]';
+
+/** What marks an item on its way out, or the list that goes with all of its own. */
+const LEAVING = '[data-leaving]';
 
 /** What a person does on a box that ends a glide: they move it themselves. */
 const THEIRS = ['wheel', 'pointerdown', 'keydown'] as const;
@@ -28,13 +30,24 @@ const viewOf = (el: HTMLElement) => {
   return { left: Math.min(Math.max(0, Math.round(el.scrollLeft)), whole - room), room, whole } satisfies SideView;
 };
 
-/** Where each marked item of a box stands across what it holds, in the order they are written. */
+/** How far `el` is laid out from the page's left edge, whatever moves it as it is drawn and however far a box around it is scrolled. */
+const laidLeft = (el: HTMLElement) => {
+  let left = el.offsetLeft;
+  for (let at = el.offsetParent; at instanceof HTMLElement; at = at.offsetParent) left += at.offsetLeft + at.clientLeft;
+  return left;
+};
+
+/**
+ * Where each marked item of a box that is not leaving stands across what it holds, in the order they are written: its place, not where it
+ * is drawn on its way there, since nothing has it read again once it arrives.
+ */
 const itemsOf = (el: HTMLElement, { whole }: SideView) =>
-  [...el.querySelectorAll<HTMLElement>(ITEM)].map((item) => {
-    const at = laidOutIn(el, item);
-    const from = Math.max(0, Math.round(at.left - el.clientLeft + el.scrollLeft));
-    return { from, to: Math.min(whole, Math.max(from + 1, Math.round(from + at.width))) } satisfies SideItem;
-  });
+  [...el.querySelectorAll<HTMLElement>(ITEM)]
+    .filter((item) => item.closest(LEAVING) === null)
+    .map((item) => {
+      const from = Math.max(0, laidLeft(item) - laidLeft(el) - el.clientLeft);
+      return { from, to: Math.min(whole, Math.max(from + 1, from + item.offsetWidth)) } satisfies SideItem;
+    });
 
 /** Which items of `items` are whole in view, in words: `2–3 of 5`, `2 of 5` for one, and none where no item is whole. */
 const inView = (at: SideView, items: readonly SideItem[]) => {
@@ -61,7 +74,8 @@ const same = (a: Side | null, b: Side | null) =>
   a === b || (a?.scrolls === b?.scrolls && a?.before === b?.before && a?.after === b?.after && a?.said === b?.said);
 
 /**
- * How a box stands, read again at each draw, as it scrolls and as it or what it holds changes size, and the press of an arrow.
+ * How a box stands, read again at each draw, as it scrolls and as it or what it holds changes size, and the press of an arrow. A glide ends
+ * where the box is moved by anything else on its way: that place is the later word.
  * @param box The box that scrolls.
  * @param counted Whether its marked items are counted, and moved by.
  */
@@ -107,11 +121,17 @@ function useSide(box: RefObject<HTMLElement | null>, counted: boolean) {
     }
     const from = el.scrollLeft;
     let began: number | undefined;
+    let left = from;
     const step = (time: number) => {
+      if (Math.abs(el.scrollLeft - left) > 1) {
+        glide.current = null;
+        return;
+      }
       const since = began ?? time;
       began = since;
       const along = Math.min(1, (time - since) / (MOTION.page.duration * 1000));
       el.scrollTo({ left: from + (to - from) * eased(along), behavior: 'instant' });
+      left = el.scrollLeft;
       glide.current = along < 1 ? { frame: requestAnimationFrame((f) => step(f)), to } : null;
     };
     glide.current = { frame: requestAnimationFrame((f) => step(f)), to };
@@ -176,6 +196,8 @@ export function SideArrows({ box }: { box: RefObject<HTMLElement | null> }) {
  * @param props.cut The cut of the frame whose top the box stands at, in pixels, which the arrows stand clear of.
  * @param props.counted Whether it holds a row of whole items, each marked `data-side-item`: the arrows then move by them, and the row
  * says which are in view.
+ * @param props.head What stands at the start of the line of arrows, always drawn: the arrows are then together at the line's right while
+ * the box scrolls, so nothing in the head moves as they come or go. In less than 32rem they take the next line whole, one at each end.
  * @param props.className The box's classes.
  * @param props.outerClassName The classes of what holds the arrows and the box.
  */
@@ -183,16 +205,24 @@ export function SideScroll({
   label,
   cut,
   counted = false,
+  head,
   className,
   outerClassName,
   children,
   ...props
-}: HTMLAttributes<HTMLDivElement> & { label: string; cut?: number; counted?: boolean; outerClassName?: string }) {
+}: HTMLAttributes<HTMLDivElement> & { label: string; cut?: number; counted?: boolean; head?: ReactNode; outerClassName?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const { side, press } = useSide(box, counted);
   return (
-    <div className={cn('max-w-full min-w-0', outerClassName)}>
-      <Row side={side} press={press} cut={cut} />
+    <div className={cn('max-w-full min-w-0', head !== undefined && '@container/side', outerClassName)}>
+      {head === undefined ? (
+        <Row side={side} press={press} cut={cut} />
+      ) : (
+        <div data-side-head className="relative z-10 flex flex-wrap items-center gap-x-2 gap-y-2">
+          {head}
+          <Row side={side} press={press} cut={cut} className="w-full py-0 @lg/side:ml-auto @lg/side:w-auto" />
+        </div>
+      )}
       <div
         {...props}
         ref={box}

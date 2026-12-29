@@ -21,6 +21,7 @@ import { typed } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { runController } from '../src/controller/run.verb.ts';
+import { PROGRAMS_MOVED } from '../src/program/program.verb.ts';
 import type { TickOptions } from '../src/tick/tick.verb.ts';
 import { Invalid } from '../src/refusal/refusal.ts';
 import { StoreWrites } from '../src/pace/pace.store.ts';
@@ -175,6 +176,18 @@ test('a write that names no run brings the step across runs alone, reconciling n
     await clock.adjust(1_000);
     await until(t, () => passes() === 2, 'a pass at one second', { bell: clock.bell });
     assert.deepEqual(seen()[1], [second], 'only the run waiting on another, which the step across runs judges, is read');
+  });
+});
+
+test('a program filed or stopped brings the engine’s own pass at the floor, reading no run', WAITED, async (t) => {
+  await plantedRuns();
+  await controlled(t, [{}], async ({ clock, passes, ticks, seen, publish }) => {
+    await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
+    const before = ticks();
+    publish(PROGRAMS_MOVED);
+    await clock.adjust(1_000);
+    await until(t, () => passes() === 2, 'a pass at one second', { bell: clock.bell });
+    assert.deepEqual([ticks() > before, seen()[1]], [true, []]);
   });
 });
 

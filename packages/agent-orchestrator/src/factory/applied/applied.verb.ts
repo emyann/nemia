@@ -30,7 +30,7 @@ import { FactoryName } from '../factory.model.ts';
 import { nemiaWrites } from '../../audit/ledger.store.ts';
 import type { Factory, FactoryConditionReason, FactoryConditionType, FactoryTemplate, TemplateAt, Volume } from '../factory.ts';
 import { addOnsWanted } from './add-ons.verb.ts';
-import { recordedDigest, renderedAt, renderedOrNot, setsOf, type RenderedAt } from './rendered.verb.ts';
+import { recordedDigest, renderedAt, renderedOrNot, setsOf, unheardOf, type RenderedAt } from './rendered.verb.ts';
 import { loadRefusals } from './loads.ts';
 import { movesListed, movesOffered, problemsSaid, settleWords, type Unrendered } from './pins.ts';
 import { addOnMoves, sameAccepts, sameAddOns } from './packages.ts';
@@ -65,6 +65,7 @@ import {
 } from './applied.store.ts';
 import { type Settings } from './index.ts';
 import { renamesSince } from './packages.ts';
+import { programStateFollowing } from '../../program/state.store.ts';
 import { transitionedAt } from './condition-time.ts';
 import { generationOf } from '../door/index.ts';
 import {
@@ -422,7 +423,8 @@ function upgradeRead(
  * whose resolution's proposal applied taken from the tree (`upgradeMerge`, read with the proposals' `phases`), and the person's choices
  * for the version and the template composed into it, but those for an owner's conflicts, which its proposal resolves. While a conflict
  * has none, only the status is written, naming each and the proposal it waits on; once every one has, the tree is swapped for the merge
- * where no one wrote it since it was read, then the base for the render, then the status. A pass that stops between them composes the
+ * where no one wrote it since it was read, then the state of each program renamed is moved to its new name, then the base for the render,
+ * then the status. A pass that stops between them composes the
  * same tree on the next.
  */
 const upgradePass = Effect.fn('upgradePass')(function* (
@@ -472,7 +474,9 @@ const upgradePass = Effect.fn('upgradePass')(function* (
   const swapped = yield* nemiaWrites(
     home,
     name,
-    Effect.sync(() => swapTree(home, name, composed.entries, digestOf(ours))),
+    Effect.sync(() =>
+      programStateFollowing(home, name, renamesSince(base, now.renames), () => swapTree(home, name, composed.entries, digestOf(ours))),
+    ),
   );
   if (!swapped) return last;
   replaceSource(home, name, now.source);
@@ -489,9 +493,9 @@ const upgradePass = Effect.fn('upgradePass')(function* (
 
 /**
  * What the merged tree `merged` breaks that the tree `ours` now does not, a line each: a workflow that does not load, a file that
- * still names a closeout field the version removed (`removedOutputLines`), and a binding that names a program the factory has not
- * (`unheldPrograms`). What an upgrade must not break, the whole factory checked
- * after the merge, so what was already broken before it does not hold the upgrade back.
+ * still names a closeout field the version removed (`removedOutputLines`), a binding that names a program the factory has not
+ * (`unheldPrograms`), and a program that listens to a workflow or a step it has not (`unheardOf`). What an upgrade must not break, the
+ * whole factory checked after the merge, so what was already broken before it does not hold the upgrade back.
  * @param factory The factory's name.
  * @param merged The files of the tree the upgrade composed.
  * @param ours The files of the tree now.
@@ -506,6 +510,7 @@ export function mergeBreaks(factory: string, merged: readonly Entry[], ours: rea
     ),
     ...removedOutputLines(files, now.removedOutputs),
     ...unheldPrograms(factory, files, [...programsOf(files).keys()]),
+    ...unheardOf(files),
   ];
   const before = new Set(broken(ours));
   return broken(merged).filter((line) => !before.has(line));

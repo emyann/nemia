@@ -4,7 +4,7 @@
  * attributes, the name and factory its path names, and the run it reaches. The judgement is the package's (`grantOf`, proved), run for
  * every endpoint by the wrapper every group is built with (`readsBounded`, objects/answer-bound.ts).
  */
-import type { GrantCaller, GrantRequest, ProposalCaller } from 'agent-orchestrator';
+import type { GrantCaller, GrantRequest } from 'agent-orchestrator';
 
 export { grantCallerOf } from 'agent-orchestrator';
 import { DEFAULT_NAMESPACE, REQUEST_ATTRIBUTES, type ApiEndpointName } from 'objects';
@@ -15,28 +15,41 @@ const partsOf = (value: unknown) => (typeof value === 'object' && value !== null
 /** `value` as a string, or null where it is none. */
 const textOf = (value: unknown) => (typeof value === 'string' ? value : null);
 
+/** The row of objects' table of request attributes for `endpoint`, or undefined where it has none. */
+const attributesOf = (endpoint: string) =>
+  (REQUEST_ATTRIBUTES as Readonly<Record<string, (typeof REQUEST_ATTRIBUTES)[ApiEndpointName] | undefined>>)[endpoint];
+
+/**
+ * The run the path of a request names with no factory beside it, as every read of one run and of its steps does: null for any other.
+ * @param endpoint The endpoint's name, `<group>.<endpoint>`.
+ * @param params The request's path parameters.
+ */
+export const runNamedAlone = (endpoint: string, params: unknown) => {
+  const path = partsOf(params);
+  return attributesOf(endpoint)?.resource === 'runs' && textOf(path.namespace) === null ? (textOf(path.name) ?? textOf(path.runId)) : null;
+};
+
 /**
  * The request the endpoint `endpoint` is as the roles judge it, and the command word that reaches it: none where the table has no row
  * for it. A list whose query asks `watch` is a watch. The name is the path's `name`, else its `runId`; the factory the path's
  * `namespace`, else the factory a `factories` read names (a factory is read in its own namespace; its writes stay judged
- * store-wide), else the caller's own where the path names the caller's own run; the run the name where the resource is `runs`.
+ * store-wide), else, where the path names a run alone, that run's (`runFactory`); the run the name where the resource is `runs`.
  * @param endpoint The endpoint's name, `<group>.<endpoint>`.
  * @param params The request's path parameters.
  * @param query The request's query.
- * @param caller Who calls.
+ * @param runFactory The factory of the run the path names alone (`runFactoryOf`, run-factory.ts), or null where it names none, or none
+ *   the store holds.
  */
-export const grantRequestOf = (endpoint: string, params: unknown, query: unknown, caller: ProposalCaller) => {
-  const row = (REQUEST_ATTRIBUTES as Readonly<Record<string, (typeof REQUEST_ATTRIBUTES)[ApiEndpointName] | undefined>>)[endpoint];
+export const grantRequestOf = (endpoint: string, params: unknown, query: unknown, runFactory: string | null) => {
+  const row = attributesOf(endpoint);
   if (row === undefined) return undefined;
   const path = partsOf(params);
   const asked = partsOf(query).watch;
   const name = textOf(path.name) ?? textOf(path.runId);
-  const runId = textOf(path.runId);
-  const own = caller.kind === 'agent' && runId !== null && caller.run === runId;
   const factory =
     textOf(path.namespace) ??
     (row.resource === 'factories' && row.verb === 'get' && row.subresource === null ? name : null) ??
-    (own ? (caller.kind === 'agent' ? caller.factory : null) : null);
+    (runNamedAlone(endpoint, params) === null ? null : runFactory);
   const request = {
     verb: row.verb === 'list' && (asked === true || asked === 'true' || asked === '1') ? 'watch' : row.verb,
     resource: row.resource,

@@ -11,6 +11,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import type { StepHeld } from '../../contracts/program-listen.contract.ts';
 import { needsDeclaredIn } from './needs.model.ts';
 import { firstPiece } from '../piece/piece.ts';
 import {
@@ -235,6 +236,11 @@ export const BUILTIN_WORKFLOWS = path.join(import.meta.dirname, '..', '..', WORK
 
 /** The names of the builtin workflows, sorted: on the list of every new factory (`nemia factory add`, a template's render). */
 export const BUILTIN_WORKFLOW_NAMES: readonly string[] = workflowsIn(BUILTIN_WORKFLOWS);
+
+/** The steps of the builtin workflows, each by its workflow and its name. */
+export const BUILTIN_STEPS = BUILTIN_WORKFLOW_NAMES.flatMap((workflow) =>
+  stepFiles(entriesOf(path.join(BUILTIN_WORKFLOWS, workflow))).map((file) => ({ workflow, name: path.basename(file, '.md') })),
+) satisfies readonly StepHeld[];
 
 const isFolder = (at: string) => Boolean(fs.statSync(at, { throwIfNoEntry: false })?.isDirectory());
 

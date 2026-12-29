@@ -23,12 +23,27 @@ const stand = eachTest(testPlace);
 const standIn = eachTest(testEngine);
 const app = eachTest(() => appOver(standIn(), stand()));
 
+/** What the program `teller` says it listens to. */
+const LISTENS = [{ event: 'StepSignedOff', workflow: 'dev', step: 'build', labels: { team: 'web' } }];
+
 const FACTORY = 'presswork';
 addFactory({ name: FACTORY, volumes: [], template: { source: 'press', version: '1.0.0' } });
 fs.mkdirSync(path.join(factoriesDir(), FACTORY, 'tree'), { recursive: true });
 fs.writeFileSync(
   path.join(factoriesDir(), FACTORY, 'tree', 'factory.json'),
-  JSON.stringify({ workflows: [], hires: {}, programs: { 'ci-writer': { run: 'node writer.ts', writes: ['ci'] } } }),
+  JSON.stringify({
+    workflows: [],
+    hires: {},
+    programs: { 'ci-writer': { run: 'node writer.ts', writes: ['ci'] } },
+  }),
+);
+/** Another factory, whose one program listens and writes nothing. */
+const LISTENER = 'shelving';
+addFactory({ name: LISTENER, volumes: [], template: { source: 'press', version: '1.0.0' } });
+fs.mkdirSync(path.join(factoriesDir(), LISTENER, 'tree'), { recursive: true });
+fs.writeFileSync(
+  path.join(factoriesDir(), LISTENER, 'tree', 'factory.json'),
+  JSON.stringify({ workflows: [], hires: {}, programs: { teller: { run: 'node teller.ts', writes: [], listens: LISTENS } } }),
 );
 const url = `/api/namespaces/${FACTORY}/programs`;
 
@@ -57,6 +72,12 @@ test('a program whose task is held back by a ceiling reads Waiting with why, nev
   const running = await served();
   assert.equal(running.status?.phase, 'Running');
   assert.equal(running.status?.message, undefined);
+});
+
+test('a program is served with what it listens to before it has run, and one that listens to nothing without the field', async () => {
+  const res = await app().request(`/api/namespaces/${LISTENER}/programs/teller`);
+  assert.deepEqual(Schema.decodeUnknownSync(Program)(await res.json()).spec.listens, LISTENS);
+  assert.equal('listens' in (await served()).spec, false);
 });
 
 /** The program's task filed by a beat and at work, having printed `stdout`. */

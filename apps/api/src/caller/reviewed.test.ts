@@ -6,13 +6,13 @@
 import '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { ProposalCaller } from 'agent-orchestrator';
 import { REQUEST_ATTRIBUTES, type ApiEndpointName } from 'objects';
 import { callKept } from './entry.ts';
 import { grantRequestOf } from './grant.ts';
 import { ASKED_ENDPOINTS, type AskedEndpoint, reviewedCallOf } from './reviewed.ts';
 
-const CALLER: ProposalCaller = { kind: 'user', name: 'sam' };
+/** The factory of the run a call names alone, as the wrapper and the review both read it before they judge. */
+const RUN_FACTORY = 'mill';
 
 /** The endpoints of `endpoints` whose own words are not judged as they are. */
 const misjudged = (endpoints: readonly AskedEndpoint[]) =>
@@ -22,7 +22,7 @@ const misjudged = (endpoints: readonly AskedEndpoint[]) =>
       const named = takes.includes('name') || takes.includes('runId');
       const params = Object.fromEntries(takes.map((key) => [key, key === 'namespace' ? 'acme' : 'one']));
       const own = {
-        request: grantRequestOf(endpoint, params, {}, CALLER)?.request,
+        request: grantRequestOf(endpoint, params, {}, RUN_FACTORY)?.request,
         held: callKept(endpoint, { method }),
         everywhere: false,
       };
@@ -33,7 +33,7 @@ const misjudged = (endpoints: readonly AskedEndpoint[]) =>
         ...(named ? { name: 'one' } : {}),
         ...(takes.includes('namespace') ? { namespace: 'acme' } : {}),
       };
-      return JSON.stringify(reviewedCallOf(asked, CALLER, endpoints)) !== JSON.stringify(own);
+      return JSON.stringify(reviewedCallOf(asked, RUN_FACTORY, endpoints)) !== JSON.stringify(own);
     })
     .map(({ endpoint }) => endpoint);
 
@@ -48,8 +48,8 @@ test('REFUSED: a table where two endpoints of the same words are judged apart', 
 });
 
 test('a watch is judged as a watch of the list, and an empty name or factory as none', () => {
-  const watched = reviewedCallOf({ verb: 'watch', resource: 'runs', namespace: 'acme' }, CALLER);
+  const watched = reviewedCallOf({ verb: 'watch', resource: 'runs', namespace: 'acme' }, RUN_FACTORY);
   assert.deepEqual([watched?.request.verb, watched?.request.factory, watched?.held], ['watch', 'acme', false]);
-  const empty = reviewedCallOf({ verb: 'list', resource: 'runs', name: '', namespace: '' }, CALLER);
+  const empty = reviewedCallOf({ verb: 'list', resource: 'runs', name: '', namespace: '' }, RUN_FACTORY);
   assert.deepEqual([empty?.request.name, empty?.request.factory], [null, null]);
 });

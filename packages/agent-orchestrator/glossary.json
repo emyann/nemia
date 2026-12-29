@@ -1203,7 +1203,15 @@
     },
     {
       "term": "Program",
-      "meaning": "a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory made from it, as a task of the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, its memory still counted) that runs on the host, outside the wall, and is restarted by the runtime when it ends; it writes the conditions its `writes:` names, in the states its `states:` gives for each, where it declares any. Served as a kind in its factory's namespace with a status (`phase`: Pending, Waiting, Running or Down; its restarts and since when), read off the engine's task (`programStatus`); what it printed is read by `nemia programs log`, a page at a time."
+      "meaning": "a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory made from it, as a task of the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, its memory still counted) that runs on the host, outside the wall, and is restarted by the runtime when it ends; it writes the conditions its `writes:` names, in the states its `states:` gives for each, where it declares any, and says in its `listens:` which lifecycle events it listens to, which delivers and grants nothing (`packages/agent-orchestrator/src/template/listens.ts`). It keeps its own files in its state folder, `STATE_DIRECTORY`, which outlives a restart and an upgrade (`packages/agent-orchestrator/src/program/state.store.ts`). Served as a kind in its factory's namespace with a status (`phase`: Pending, Waiting, Running or Down; its restarts and since when), read off the engine's task (`programStatus`); what it printed is read by `nemia programs log`, a page at a time."
+    },
+    {
+      "term": "Program listen",
+      "meaning": "one entry of a program's `listens:`: a public event it listens to (one of `LIFECYCLE_EVENT_NAMES`), narrowed where wanted by a workflow, a step and a run's labels. It delivers nothing, grants nothing and holds no run. Its closed type is objects' `ProgramListen` (`packages/objects/src/program.ts`); what refuses one is `packages/agent-orchestrator/src/template/listens.ts`."
+    },
+    {
+      "term": "Program state folder",
+      "meaning": "the folder a program keeps its own files in, `factories/<factory>/state/<program>` in the store, handed to it as `STATE_DIRECTORY`: it outlives a restart, an upgrade and a declared rename, stays behind when the factory moves, and goes only with the factory (`packages/agent-orchestrator/src/program/state.store.ts`)."
     },
     {
       "term": "Proposal",

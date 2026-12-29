@@ -245,6 +245,11 @@
       "meaning": "a closeout field a template version lists under `spec.upgrade.removedOutputs`, as `<workflow>/<step>.<field>`, because its step no longer declares it. An upgrade onto the version is held (`MergeBreaks`) while a page, a step or a schema of that workflow in the factory's tree still names the field, each file said in the preview's *Would break*: `packages/agent-orchestrator/src/template/removed-outputs.ts`."
     },
     {
+      "term": "Renamed add-on",
+      "meaning": "an add-on or a program of one that an add-on's version lists under `spec.upgrade.renames` by the name it had, with the major it was renamed in. An upgrade onto the version from a lower major keeps the add-on in its place with its settings, and writes its programs' new names into the bindings of the factory's tree; a binding a person wrote in the store that names only the old one refuses it. It is no `--rename`, a person's own name for a workflow block in their factory: `packages/agent-orchestrator/src/factory/upgrade/renamed.ts`.",
+      "type": "AddOnRenames"
+    },
+    {
       "term": "Counts on the wall",
       "meaning": "what a template version declares by `spec.upgrade.countsOnWall`: its agents' fences no longer refuse what the machine's wall holds. An upgrade that crosses into the version's major, or a switch onto it from another template whatever the two versions, warns, as its `--dry-run` does, where the machine cannot make a wall, with what to install (the plan's `unwalled`), and refuse nothing."
     },

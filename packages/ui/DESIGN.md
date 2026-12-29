@@ -400,7 +400,7 @@ fence's count its glyph (a check for allowed, a ban for denied), and a move its
 arrow. The tints are written beside the theme as the meanings are
 (`styles/meanings.css`, `--diff-*`, keeping the name of their first use: one name
 for one colour, see *The names the board writes*), and drawn through the look's
-parts alone: the Diff part (`DiffLines`, `DiffCount`, `DiffBar`,
+parts alone: the Diff part (`DiffLines`, `DiffItem`, `DiffCount`, `DiffBar`,
 `DiffSquares`: an object chip's five squares are the diff's bar), a fence's
 `FenceCount` and a measure's `FigureMove`. On a diff, a line's band is the
 ground, the words that changed inside it take the stronger band, and the mark

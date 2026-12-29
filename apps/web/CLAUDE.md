@@ -217,7 +217,7 @@ square that says a session or a check's command is at work;
 what an agent did, a line a step (`TraceLine`, with `TraceIcon`, `TraceTitle` and `TraceDescription`; `TraceCollapsible`, its
 `TraceCollapsibleTrigger` and `TraceCollapsibleContent`, for a step that opens), and `Marker` for a quiet line across a conversation, and `DiffLines` for a diff (green for what was added, rose for what was removed, the words that
 changed inside a line on a stronger band, the mark in a column of its own, both line numbers, lines that wrap; its rows are `DiffRow`s, from
-`packages/ui/src/facts/diffRows.ts` for a file's unified diff and `fieldChanges` of `objects` for a proposal's fields), with `DiffCount` for its `+n −n` and
+`packages/ui/src/facts/diffRows.ts` for a file's unified diff and `fieldChanges` of `objects` for a proposal's fields), with `DiffItem` for one item of a list beside the list it replaces, `DiffCount` for its `+n −n` and
 `DiffBar` for its bar and `DiffSquares` for its five squares (`squaresOf`, `packages/ui/src/facts/diffSquares.ts`, proved by `packages/ui/contracts/diff-squares.contract.ts`); `FenceCount` for a fence's rules counted, a check and the allowed in green, a ban and the denied in rose, and `FigureMove` for a measure's move, its arrow and words green or rose by the way that is good for the figure (`good`), ink when neither (`packages/ui/DESIGN.md`, *For and against*); `ObjectChip` for one object a proposal touches (its kind's glyph, name, counts and squares, NEW or REMOVED, WIDENS yellow while the proposal waits and grey after, NARROWS), `WidensMark` for that WIDENS mark on its own (the chip, the proposal's page and its chat draw this one), `OutcomeTag` for a proposal's phase as a cut tag (applied ✓ in sage, declined ✕ in a hairline outline, failed ! in the failure hue), `CutTag`'s `edge` for a tag with no ground, its line along its whole cut: `"solid"` and `"dashed"` for a rank's two lowest rungs (`RankTag`), `MeaningTag`'s `ink` form for ink with no ground, and the `step` glyph;
 `ReadTrouble` for the line that says why a read failed, `Unread` for a side panel's body while its run is read or could not be,
 `RunGone` in place of a run the store no longer has, and `Refusal` for the api's refusal of an ask, in its words (one with ways out is
@@ -542,7 +542,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   tints of for and against, green for and rose against (`--diff-*`, `bg-diff-added`), are no meaning: grounds under ink and the ink of a
   count, on a diff, a fence's rules and a measure's move judged by what it means for a person, never its direction, written beside the
   meanings at `packages/ui/DESIGN.md`'s table (*For and against*), held by `test/meanings.test.ts` with contrast, and drawn only by the look's `Diff`
-  part (`DiffLines`, `DiffCount`, `DiffBar`, `DiffSquares`) and its `ForAgainst` part (`FenceCount`, `FigureMove`): `test/palette.test.ts` keeps each raw colour with its reason, refuses a third
+  part (`DiffLines`, `DiffItem`, `DiffCount`, `DiffBar`, `DiffSquares`) and its `ForAgainst` part (`FenceCount`, `FigureMove`): `test/palette.test.ts` keeps each raw colour with its reason, refuses a third
   hue, and refuses a tint named in any other file.
 - A view, the page and each thing that opens over it, holds at most one filled action, the look's `CutPress` or `CutButton`, or the page's FAB; every
   other action is the kit's outlined button, and a text action is the look's `TextLink` (`packages/ui/DESIGN.md`, *Ink and the one action*). A

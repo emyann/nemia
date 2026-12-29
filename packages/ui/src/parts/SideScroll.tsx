@@ -98,8 +98,8 @@ function useSide(box: RefObject<HTMLElement | null>, counted: boolean) {
     const now = el && viewOf(el);
     if (!now) return;
     const at = { ...now, left: Math.min(glide.current?.to ?? now.left, now.whole - now.room) };
-    stop();
     if (!sideStands(at)[way]) return;
+    stop();
     const to = sideTo(at, way, counted ? nextOf(at, way, itemsOf(el, now)) : null);
     if (stillAsked()) {
       el.scrollTo({ left: to, behavior: 'instant' });

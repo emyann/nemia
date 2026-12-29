@@ -6,7 +6,7 @@
  * upright bar and a narrow one still scrolls sideways, its thumb off the cut; a bar is an 8-pixel lane the ground shows through, its
  * thumb in the look's inks while it scrolls, under the pointer and while held, in both kinds of browser and both schemes; and what
  * scrolls is marked while it scrolls. Each is refused for a fault put back. What scrolls sideways under its arrows is moved by the real
- * arrow keys, and under reduced motion by a press at once.
+ * arrow keys, under reduced motion by a press at once, and to each end by presses made in a hurry.
  * `npm run e2e -- --look` runs this, and a whole `npm run e2e` first; it needs Chromium.
  */
 import { afterAll, beforeAll, test } from 'vitest';
@@ -426,6 +426,27 @@ const afterOneFrame = (page: Page) =>
         requestAnimationFrame(() => done(document.querySelector('[data-side-scroll]')!.scrollLeft));
       }),
   );
+
+/** Presses the arrow `name` of `SIDE` three times, a frame apart: the second aims at the end, and the third comes while the box goes there. */
+const hurried = (page: Page, name: string) =>
+  page.evaluate(async (label) => {
+    for (let press = 0; press < 3; press++) {
+      document.querySelector<HTMLElement>(`[aria-label="${label}"]`)!.click();
+      await new Promise(requestAnimationFrame);
+    }
+  }, name);
+
+test('what scrolls sideways reaches each end by presses in a hurry, the last made while it is on its way there', WAITED, async () => {
+  const page = await open('overlay', SIDE);
+  try {
+    await hurried(page, 'Scroll right');
+    await page.waitForFunction(() => document.querySelector('[data-side-scroll]')!.scrollLeft === 552);
+    await hurried(page, 'Scroll left');
+    await page.waitForFunction(() => document.querySelector('[data-side-scroll]')!.scrollLeft === 0);
+  } finally {
+    await page.context().close();
+  }
+});
 
 test('what scrolls sideways is moved by the arrow keys, and under reduced motion a press lands at once', WAITED, async () => {
   const page = await open('overlay', SIDE);

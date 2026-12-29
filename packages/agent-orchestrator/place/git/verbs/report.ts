@@ -6,8 +6,10 @@
  * diff of each path of `diffOf` it changed, a rename's two ends as one; and `atBase`, the text of each path of `atBase` at the base, null
  * where none is.
  *
- * A branch merged onto `onto` is measured from the commit it shares with the first parent of the merge that brought it in
- * (`mergeCommitOf`), so its changes are its own whatever the base gained before; any other from the commit it shares with `baseRef`.
+ * A branch merged onto `onto`, or onto the branch `onto` follows, is measured from the commit it shares with the first parent of the
+ * merge that brought it in (`mergeCommitOf`). One not merged is measured from the latest commit it shares with `onto`, the branch
+ * `onto` follows or `baseRef`: a later base merged into it, from here or from the remote, moves no `baseRef`. So its changes are its own
+ * whatever the base gained. One `onto` was fast-forwarded onto is measured from the commit it shares with `baseRef`.
  *
  * A branch git does not have is left out of every answer, never answered as one that changed nothing. Refuses a repository that is no
  * directory, a base git cannot read, a branch that shares no commit with what it is measured from, and a git command that fails, in git's
@@ -146,10 +148,10 @@ function* commitsOf(repo: string, args: readonly string[]) {
   return (yield* textOf(repo, ['rev-list', ...args, '--'])).split('\n').filter(Boolean);
 }
 
-/** The commit `a` and `b` share, as git's three-dot range finds it; `Refused` where they share none. */
-function* sharedBy(repo: string, a: string, b: string) {
-  const shared = yield* asked(repo, ['merge-base', a, b]);
-  if (!shared) throw new Refused(`${a} and ${b} share no commit in ${repo}`);
+/** The latest commit `tip` shares with any of `others`, as git's three-dot range finds it of one; `Refused` where it shares none. */
+function* sharedBy(repo: string, tip: string, others: readonly string[]) {
+  const shared = yield* asked(repo, ['merge-base', tip, ...others]);
+  if (!shared) throw new Refused(`${tip} shares no commit with ${others.join(' or ')} in ${repo}`);
   return shared;
 }
 
@@ -163,14 +165,19 @@ function* mergedFrom(repo: string, tip: string, onto: string) {
   if (!holding.length) return undefined;
   const merge = mergeCommitOf(yield* commitsOf(repo, ['--first-parent', '--reverse', past]), holding);
   if (merge === null) return undefined;
-  const from = yield* sharedBy(repo, `${merge}^1`, tip);
+  const from = yield* sharedBy(repo, tip, [`${merge}^1`]);
   return from === tip ? undefined : from;
 }
 
-/** The commit the branch at `tip` is measured from: see the file's head. */
-function* measuredFrom(repo: string, base: string, onto: string | undefined, tip: string) {
-  const merged = onto === undefined || tip === base ? undefined : yield* mergedFrom(repo, tip, onto);
-  return merged ?? (yield* sharedBy(repo, base, tip));
+/** The commit the branch at `tip` is measured from, `ontos` being where `onto` and the branch it follows are: see the file's head. */
+function* measuredFrom(repo: string, base: string, ontos: readonly string[], tip: string) {
+  if (tip === base) return base;
+  for (const onto of ontos) {
+    const merged = yield* mergedFrom(repo, tip, onto);
+    if (merged !== undefined) return merged;
+  }
+  const shared = yield* sharedBy(repo, tip, [base, ...ontos]);
+  return shared === tip ? yield* sharedBy(repo, tip, [base]) : shared;
 }
 
 /** What the branches git has changed against the base, each part of `Changes` read in turn. */
@@ -178,13 +185,14 @@ function* changes({ repo, baseRef, onto, branches, diffOf, atBase }: PlaceReques
   const base = yield* commitOf(repo, baseRef);
   if (!base) return refused(`git cannot read the base ${baseRef} in ${repo}`);
   const ontoNow = yield* commitOf(repo, onto);
+  const ontos = [...new Set([ontoNow, yield* commitOf(repo, `${onto}@{upstream}`)])].filter((at) => at !== undefined);
   const tips: Record<string, string> = {};
   const from: Record<string, string> = {};
   for (const branch of branches) {
     const tip = yield* commitOf(repo, branch);
     if (!tip) continue;
     tips[branch] = tip;
-    from[branch] = yield* measuredFrom(repo, base, ontoNow, tip);
+    from[branch] = yield* measuredFrom(repo, base, ontos, tip);
   }
   const files: Record<string, ChangedFile[]> = {};
   const diffs: Record<string, Record<string, string>> = {};

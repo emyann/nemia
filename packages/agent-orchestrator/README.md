@@ -2521,10 +2521,12 @@ and wants it counted has a join of its own. Where the join stands is `partsJoine
 | is missing from the store | `part stopped` | waits on you | the same, missing: cancel this run, since there is no run to try or release |
 | was released by a person | counts it apart | | `4 of 5 done, 1 released` |
 
-Each part is served with its run's `phase` as the join last read it and `needsYou`, whether a person is asked: by the join about a part
+Each part is served with what its run is on as the join last read it (`on`: `work` while a session or a check's command of it runs on
+this machine, `condition` once all that is left of what it has started is a condition another writes, else null; `partOn`, proved by
+`contracts/part-on.contract.ts`) and `needsYou`, whether a person is asked: by the join about a part
 that is stopped, or by the part's own run. A stopped part carries its own `blocker`, why it stopped and its fixes (`partStops`,
 `src/step-stop/step-stop.verb.ts`): commands their handlers take as the join last read the part, cancelling this run the last of them. The
-blocker of a part missing from the store then says in words, with no command, to start the work again. A part that starts work moves its `phase`, which wakes the run that joins it.
+blocker of a part missing from the store then says in words, with no command, to start the work again. A part that starts or stops work moves its `on`, which wakes the run that joins it.
 
 A run whose parts are not over is a state of its own in the list (`onParts`, which a person reads as joining): not among what waits on you, nor among the runs at work. Its clock
 counts that time as rest; only while a part is stopped is it the person's time, from when the join turned to them.
@@ -3152,8 +3154,9 @@ kept nowhere:
   timeline  run  queued 13s  ran 20m40s  wall 20m55s
 ```
 
-- **touched** is the files the place's `report` says the branch changed against the run's base — git's numstat, renames found; a branch
-  already merged is measured from the commit it shared with its base when the merge brought it in — counted
+- **touched** is the files the place's `report` says the branch changed against its base — git's numstat, renames found; it is
+  measured from the latest commit it shares with its base, so what a later base merged into it brought is not counted, and once merged
+  from the commit it shared with its base when the merge brought it in — counted
   in our words (`3 files: +14 −1`, and `, 1 binary` where there is one), grouped by workspace package (the base's
   own `workspaces`, which no step could edit, read as npm reads them: `./packages/*` is `packages/*`) or
   else by top-level directory. A `workspaces` glob with `**` is not refused, since the repository's file is

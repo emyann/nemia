@@ -112,10 +112,10 @@ export function ahead(repo: Repository, base: string, tip: string) {
   return [...ancestors(repo, tip)].filter((id) => !below.has(id)).length;
 }
 
-/** The latest commit `a` and `b` both follow: the shared one that follows the most, or undefined where they share none. */
-export function baseOf(repo: Repository, a: string, b: string) {
-  const ofB = ancestors(repo, b);
-  const shared = [...ancestors(repo, a)].filter((id) => ofB.has(id));
+/** The latest commit `tip` and any of `others` both follow: the shared one that follows the most, or undefined where they share none. */
+export function baseOf(repo: Repository, tip: string, ...others: readonly string[]) {
+  const theirs = others.map((other) => ancestors(repo, other));
+  const shared = [...ancestors(repo, tip)].filter((id) => theirs.some((of) => of.has(id)));
   const depth = (id: string) => ancestors(repo, id).size;
   const best = shared.reduce<string | undefined>((at, id) => (at === undefined || depth(id) > depth(at) ? id : at), undefined);
   return best === undefined ? undefined : repo.commits.get(best);
@@ -125,13 +125,30 @@ export function baseOf(repo: Repository, a: string, b: string) {
  * The commit the branch at `tip` shared with `onto` when a merge brought it in — by the first commit of `onto`'s own line that holds it —
  * or undefined where no merge did: one not on `onto`, or one `onto` was fast-forwarded onto, whose next commit follows the tip itself.
  */
-export function mergedFrom(repo: Repository, tip: string, onto: string) {
+function mergedFrom(repo: Repository, tip: string, onto: string) {
   const line: Commit[] = [];
   for (let at = repo.commits.get(onto); at !== undefined && !within(repo, at.id, tip); at = repo.commits.get(at.parents[0] ?? ''))
     line.push(at);
   const [before] = line.filter((commit) => within(repo, tip, commit.id)).at(-1)?.parents ?? [];
   const from = before === undefined ? undefined : baseOf(repo, before, tip);
   return from?.id === tip ? undefined : from;
+}
+
+/**
+ * The commit the branch at `tip` is measured from: the one it shared with `onto`, or with the branch `onto` follows, as a merge brought
+ * it in; not merged, the latest it shares with either or with `base`; and where one was fast-forwarded onto it, the one it shares with
+ * `base`.
+ */
+export function measuredFrom(repo: Repository, base: string, onto: string, tip: string) {
+  if (tip === base) return repo.commits.get(base);
+  const follows = repo.follows?.branch === onto ? repo.follows.seen.get(onto) : undefined;
+  const ontos = [commitAt(repo, onto)?.id, follows].filter((at) => at !== undefined);
+  for (const at of ontos) {
+    const merged = mergedFrom(repo, tip, at);
+    if (merged) return merged;
+  }
+  const shared = baseOf(repo, tip, base, ...ontos);
+  return shared?.id === tip ? baseOf(repo, tip, base) : shared;
 }
 
 /** `text` with both sides of a conflict in it, between the marks a person resolves. */

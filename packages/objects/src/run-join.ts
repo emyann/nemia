@@ -4,7 +4,7 @@
  */
 import { Schema } from 'effect';
 import { Blocker } from './remedy.ts';
-import { PART_STANDINGS, RUN_PHASES, RUN_STATES } from './words.ts';
+import { PART_ON, PART_STANDINGS, RUN_STATES } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
 const Strings = List(Schema.String);
@@ -50,8 +50,9 @@ export const RunStepJoin = Schema.Struct({
         description:
           'Whether the part needs a person: the join asks about it, as it failed, was called off or is missing, or its own run waits on a person.',
       }),
-      phase: Schema.NullOr(Schema.Literals(RUN_PHASES)).annotate({
-        description: "The phase of the part's own run as the join last read it; null where none is recorded.",
+      on: Schema.NullOr(Schema.Literals(PART_ON)).annotate({
+        description:
+          "What the part's own run is on, as the join last read it: work while a session or a check's command of it runs on this machine, condition once all that is left of what it has started is a condition another writes; null for anything else.",
       }),
       blocker: Schema.optionalKey(Blocker),
     }),

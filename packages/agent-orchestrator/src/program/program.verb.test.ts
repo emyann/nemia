@@ -2,8 +2,8 @@
  * The programs' controller over the engine's stand-in and a token store of its own (`programsBeat`): one task filed for a declared program
  * — the command harness, long-lived, in the factory's tree, with a session token whose record is no run's —, none filed again by a second
  * beat or once the runtime settled it by itself, one that was stopped on request forgotten and filed again once declared again,
- * a stop asked for the one whose factory went, and the old id stopped and the new one filed where what a program runs or is
- * filed with changed. The record of the ids it filed is the store's `programs.json`. A program an older daemon filed under
+ * a stop asked for the one whose factory went, and the old id stopped, the new one filed once it ended, where what a program runs or is
+ * filed with changed, and its state folder made before it is filed. The record of the ids it filed is the store's `programs.json`. A program an older daemon filed under
  * another ask (none, or v1.55.0's fixed 1Gi limit) is stopped and filed again with its request alone
  * (`PROGRAM_RESOURCES`); how admission counts that ask and the limit it runs under are `program.verb.boundary.test.ts`.
  */
@@ -70,6 +70,28 @@ test('files one program-harness task for a declared program, long-lived, in the 
   assert.deepEqual(record(), [spec.id]);
 });
 
+test('a program is given a folder of its own for its state, there for its owner alone before its task is filed', async () => {
+  const { root, stand } = world();
+  const e = engineOf(stand.layer);
+  const modes: number[] = [];
+  const watching = {
+    ...e,
+    file: (spec: Parameters<typeof e.file>[0]) =>
+      Effect.andThen(
+        Effect.sync(() => modes.push(fs.statSync((spec.config as { env: Record<string, string> }).env.STATE_DIRECTORY ?? '').mode & 0o777)),
+        e.file(spec),
+      ),
+  };
+  await Effect.runPromise(
+    programsBeat(declaredPrograms([listed('node writer.ts')], root)).pipe(
+      Effect.provide(EngineService.layer(watching)),
+      Effect.provide(tokenDoorAt(root)),
+      Effect.provide(StoreRoot.layer(root)),
+    ),
+  );
+  assert.deepEqual(modes, [0o700]);
+});
+
 test("files a program's environment as the store's own variables alone, never the daemon's", async () => {
   process.env.NEMIA_PROBE_SECRET = 'planted';
   try {
@@ -80,7 +102,7 @@ test("files a program's environment as the store's own variables alone, never th
     const { env } = spec.config as { env: Record<string, string> };
     assert.equal('NEMIA_PROBE_SECRET' in env, false);
     assert.deepEqual(
-      Object.keys(env).filter((name) => !['PATH', 'NEMIA_TOOLS', 'WF_FACTORY', 'WF_CARRIED_FILES'].includes(name)),
+      Object.keys(env).filter((name) => !['PATH', 'NEMIA_TOOLS', 'WF_FACTORY', 'WF_CARRIED_FILES', 'STATE_DIRECTORY'].includes(name)),
       [],
     );
   } finally {
@@ -98,17 +120,22 @@ test("files a program's environment with the url of the api that ticks the store
   takeStore(root, { every: 4000, cwd: '/here', by: 'api' });
   assert.ok(heldUrl(root, 'http://127.0.0.1:4321'));
   await beat(listed('node writer.ts'));
+  stand.settle(first.id ?? '', 'stopped');
+  await beat(listed('node writer.ts'));
   const spec = stand.specs[1];
   assert.ok(spec, 'a program filed under a new environment is filed again');
   assert.equal((spec.config as { env: Record<string, string> }).env.NEMIA_SERVER, 'http://127.0.0.1:4321');
 });
 
-test('asks the stop of a program whose factory went, and files the new id and stops the old where what it runs changed', async () => {
+test('asks the stop of a program whose factory went, and files the new id once the old has ended where what it runs changed', async () => {
   const { stand, beat } = world();
   await beat(listed('node writer.ts'));
   const first = stand.specs[0]?.id;
   await beat();
   assert.deepEqual(stand.stopped, [first], 'the factory’s removal stops its program');
+  await beat(listed('node other.ts'));
+  assert.equal(stand.specs.length, 1, 'its successor waits while the one before it still ends');
+  stand.settle(first ?? '', 'stopped');
   await beat(listed('node other.ts'));
   assert.equal(stand.specs.length, 2, 'a changed run is a task of its own');
   assert.notEqual(stand.specs[1]?.id, first);
@@ -116,7 +143,7 @@ test('asks the stop of a program whose factory went, and files the new id and st
   assert.deepEqual(stand.stopped, [first], 'nothing else is stopped');
 });
 
-test('a program filed under one environment is stopped and filed again under the new one by one beat, and by no beat after it', async () => {
+test('a program filed under one environment is stopped, filed again under the new one by the beat after it ended, and by no other', async () => {
   const { stand, beat, record } = world();
   const daemonPath = process.env.PATH;
   try {
@@ -127,6 +154,9 @@ test('a program filed under one environment is stopped and filed again under the
     process.env.PATH = '/planted/after';
     await beat(listed('node writer.ts'));
     assert.deepEqual(stand.stopped, [old], 'the task filed under the old environment is stopped');
+    assert.equal(stand.specs.length, 1, 'and none is filed beside it');
+    stand.settle(old, 'stopped');
+    await beat(listed('node writer.ts'));
     assert.equal(stand.specs.length, 2, 'the program is filed again');
     const refiled = stand.specs[1];
     assert.ok(refiled?.id);
@@ -256,6 +286,8 @@ for (const [older, old, resources] of [
     fs.writeFileSync(path.join(root, 'programs.json'), JSON.stringify([old]));
     await beat(listed('node writer.ts'));
     assert.deepEqual(stand.stopped, [old]);
+    stand.settle(old, 'stopped');
+    await beat(listed('node writer.ts'));
     const refiled = stand.specs.at(-1);
     assert.notEqual(refiled?.id, old);
     assert.deepEqual(refiled?.resources, { requests: { memory: '128Mi' } });

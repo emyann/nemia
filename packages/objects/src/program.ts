@@ -1,13 +1,14 @@
 /**
  * The Program: a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory
- * made from it. Its `spec` is what the document says: the line it runs, the conditions it writes and the duties it takes in a run's setup
- * or teardown. A template's programs are served as `Program` objects, in no namespace, beside its workflows, agents and skills. Plain
+ * made from it. Its `spec` is what the document says: the line it runs, the conditions it writes, the events it listens to and the duties it
+ * takes in a run's setup or teardown. A template's programs are served as `Program` objects, in no namespace, beside its workflows, agents and skills. Plain
  * Schemas of JSON.
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
 import { ConditionReason } from './condition-form.ts';
 import { DUTY_PHASES, PROGRAM_PHASES } from './words.ts';
+import { LIFECYCLE_EVENT_NAMES } from './words-lifecycle.ts';
 
 /** What a program takes on for every run of its factory. */
 export const ProgramDuty = Schema.Struct({
@@ -23,14 +24,53 @@ export const ProgramDuty = Schema.Struct({
 });
 export type ProgramDuty = typeof ProgramDuty.Type;
 
+/** A public event a program listens to, and what it is narrowed to. */
+export const ProgramListen = Schema.Struct({
+  event: Schema.Literals(LIFECYCLE_EVENT_NAMES).annotate({
+    description: 'The public event it listens to, by the reason the event is served under.',
+  }),
+  workflow: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The workflow whose runs it listens to; absent where it listens to every one.' }),
+  ),
+  step: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'The step it listens to, on an event that names one; absent where it listens to every one.',
+    }),
+  ),
+  labels: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.String).annotate({
+      description: 'The labels a run carries for its events to be listened to, each key with its value; absent where any run is.',
+    }),
+  ),
+});
+export type ProgramListen = typeof ProgramListen.Type;
+
+/**
+ * What a program listens to in words, each event with what it is narrowed to in brackets: `StepSignedOff (build/review, team=web)`.
+ * @param listens The program's entries, or undefined where it listens to nothing.
+ */
+export const listensWords = (listens: readonly ProgramListen[] | undefined) =>
+  (listens ?? []).map(({ event, workflow, step, labels }) => {
+    const where = step === undefined ? workflow : `${workflow ?? '*'}/${step}`;
+    const narrowed = [...(where === undefined ? [] : [where]), ...Object.entries(labels ?? {}).map(([key, value]) => `${key}=${value}`)];
+    return narrowed.length === 0 ? event : `${event} (${narrowed.join(', ')})`;
+  });
+
 /** What a program's document says. */
 const ProgramSpec = Schema.Struct({
   run: Schema.String.annotate({
     description: "The command line the daemon runs with the shell, in the factory's tree, for as long as the factory lives.",
   }),
   writes: Schema.Array(Schema.String).annotate({
-    description: 'The conditions the program writes, by name, each one a check of a step may wait on (`condition:`).',
+    description:
+      'The conditions the program writes, by name, each one a check of a step may wait on (`condition:`); empty where it writes none.',
   }),
+  listens: Schema.optionalKey(
+    Schema.Array(ProgramListen).annotate({
+      description:
+        "The public events the program says it listens to, each narrowed by workflow, step or a run's labels where it says so. It grants nothing and holds no run: what the program may read is its role's. Absent where it listens to none.",
+    }),
+  ),
   states: Schema.optionalKey(
     Schema.Record(Schema.String, Schema.Array(ConditionReason)).annotate({
       description:
@@ -40,7 +80,10 @@ const ProgramSpec = Schema.Struct({
   duties: Schema.Array(ProgramDuty).annotate({
     description: "What the program takes on in a run's setup or teardown; empty where it takes nothing.",
   }),
-}).annotate({ description: 'The program as its document says it: the line it runs, the conditions it writes and the duties it takes.' });
+}).annotate({
+  description:
+    'The program as its document says it: the line it runs, the conditions it writes, the events it listens to and the duties it takes.',
+});
 
 /** Where a factory's program runs now: its phase, how many times the runtime started it again, and since when the phase has held. */
 const ProgramStatus = Schema.Struct({

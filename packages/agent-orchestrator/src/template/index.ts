@@ -3,6 +3,7 @@
 export { documentFile, isMap, spelled, type FactorySpec, type ReadFolder, type TemplateSetting } from './layout.ts';
 export { checkTemplate } from './check.ts';
 export { dutiesOf, dutiesRefused } from './duties.ts';
+export { listensOf, listensUnheld } from './listens.ts';
 export { statesOf } from './states.ts';
 export { addOnSpec, BLOCK_NAME, blocksListed, checkAddOn, isAddOn } from './add-on.ts';
 export { addOnRenamesIn } from './add-on-renames.ts';

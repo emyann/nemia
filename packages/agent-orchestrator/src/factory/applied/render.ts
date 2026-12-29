@@ -16,10 +16,19 @@ import { DEFAULT_HARNESS } from '../../harness/harness.ts';
 import { REVISIONS_POLICIES, type RevisionsPolicy } from '../factory.ts';
 import { FACTORY_RULES_FILE, factoryRulesRefusal } from '../rules/rules.ts';
 import { AGENTS_FOLDER, CARRIED_FOLDER, HOME_FOLDER, SKILLS_FOLDER } from '../../step/step.ts';
-import { dutiesOf, dutiesRefused, isMap, listItemsOf, statesOf, withSharedLines, type ReadFolder } from '../../template/index.ts';
+import {
+  dutiesOf,
+  dutiesRefused,
+  isMap,
+  listensOf,
+  listItemsOf,
+  statesOf,
+  withSharedLines,
+  type ReadFolder,
+} from '../../template/index.ts';
 import { expressionsIn, settingsWritten, type SettingsDeclared } from '../../setting/setting.ts';
 import { substitute, type Settings } from './settings.ts';
-import type { ConditionReason, ProgramDuty } from 'objects';
+import type { Program } from '../factory.ts';
 
 /** What a template's own files are filled with: the settings its manifest declares, and the values of every setting. */
 type Fill = { declared: SettingsDeclared; held: Settings };
@@ -52,7 +61,7 @@ export type Wiring = {
   triggers?: Record<string, { selector: string; target: { kind: 'Workflow'; name: string }; since: string }>;
   labelValues?: Readonly<Record<string, readonly string[]>>;
   requiredLabels?: readonly string[];
-  programs?: Record<string, { run: string; writes: string[]; states?: Record<string, ConditionReason[]>; duties?: ProgramDuty[] }>;
+  programs?: Record<string, Program>;
   radius?: { agentFacing: string[]; checkAffecting: string[]; lessons: string[] };
   firstWorkflow?: string;
 };
@@ -83,9 +92,9 @@ function renderedTriggers(triggers: unknown, written: unknown) {
 
 /**
  * The programs a template carries (`programs/<name>/program.yaml`) as a tree's wiring holds them, their settings rendered: each by its
- * folder's name, its `run:` line, the conditions it writes, the states it gives them and the duties it takes, where it declares any. A
- * program whose `run:` renders empty, or a duty of which names nothing once rendered (`dutiesRefused`), is refused by name, never kept
- * to run nothing.
+ * folder's name, its `run:` line, the conditions it writes, the states it gives them, the events it listens to and the duties it takes,
+ * where it declares any. A program whose `run:` renders empty, a duty of which names nothing once rendered (`dutiesRefused`), or which
+ * listens to what it could never hear (`listensOf`), is refused by name, never kept to run nothing.
  * @param specs Each program's name and its document's spec, settings substituted.
  */
 function renderedPrograms(specs: readonly { readonly name: string; readonly spec: Spec }[]) {
@@ -105,11 +114,17 @@ function renderedPrograms(specs: readonly { readonly name: string; readonly spec
       continue;
     }
     const states = statesOf(spec.states);
+    const heard = listensOf({ name, listens: spec.listens });
+    if (heard.refused.length) {
+      refused.push(...heard.refused.map(({ message }) => `${file}, as rendered: ${message}`));
+      continue;
+    }
     const taken = dutiesOf({ name, writes: spec.writes, duties: spec.duties });
     out[name] = {
       run,
       writes: Array.isArray(spec.writes) ? spec.writes.map(String) : [],
       ...(states === undefined ? {} : { states }),
+      ...(heard.listens.length ? { listens: heard.listens } : {}),
       ...(taken.length ? { duties: taken } : {}),
     };
   }

@@ -44,23 +44,23 @@ const canonicalJson = (value: unknown) =>
 /**
  * The id of the task that runs a program of `factory`: the factory's name, the program's, and a digest of everything its task is filed
  * with (`filing`: its harness, its ask, its brief, its folder, its command, its environment and the secrets it is given by name), the
- * conditions it writes and the factory's generation, so a program whose declaration, factory or filing changed is a new task and the old
+ * conditions it writes, the events it listens to and the factory's generation, so a program whose declaration, factory or filing changed is a new task and the old
  * one is stopped: a daemon upgraded to file a program another way refiles every program already running under the old way.
  * @param factory The factory's name.
  * @param name The program's name.
  * @param filing The task as the engine is asked to file it, its id aside.
- * @param writes The conditions the program declares it writes.
+ * @param program The program as the template declares it, whose conditions and events the digest reads.
  * @param generation The factory's generation, or undefined where its file holds none.
  */
 export const programTaskId = (
   factory: string,
   name: string,
   filing: unknown,
-  writes: readonly string[],
+  { writes, listens = [] }: Pick<Program, 'writes' | 'listens'>,
   generation: number | undefined,
 ) => {
   const digest = createHash('sha256')
-    .update(canonicalJson([filing, writes, generation ?? 1]))
+    .update(canonicalJson([filing, writes, listens, generation ?? 1]))
     .digest('hex')
     .slice(0, 8);
   return `${PROGRAM_PREFIX}${factory}-${name}-${digest}`;
@@ -80,13 +80,13 @@ export const isProgramTaskOf = (factory: string, name: string, id: string) => {
 
 /**
  * What a beat does: each declared id the engine holds no task under is filed, and so is one whose task settled after a stop was asked of
- * it; each live task the engine holds whose id is no longer declared is asked to stop. A task that settled with no stop asked is not filed
+ * it, but none while the task its program was filed as before has not ended, since both would write its state folder; each live task the engine holds whose id is no longer declared is asked to stop. A task that settled with no stop asked is not filed
  * again under its id.
  * @param declared The ids the factories' templates declare now.
  * @param filed The tasks of programs the engine holds.
  */
 export const programsDue: ProgramsDueOf = (declared, filed) => ({
-  file: declared.filter((id) => !filed.some((f) => f.id === id && !(f.settled && f.stopRequested))),
+  file: declared.filter((id) => !filed.some((f) => (f.id === id ? !(f.settled && f.stopRequested) : f.successor === id && !f.settled))),
   stop: filed.filter((f) => !f.settled && !f.stopRequested && !declared.some((id) => id === f.id)).map((f) => f.id),
 });
 
@@ -138,13 +138,14 @@ export const programStatus: ProgramStatusOf = (held: ProgramHeld | undefined, id
 
 /**
  * What a program's object says as its spec, of a program as its factory or its template declares it. Pure.
- * @param program The line it runs, the conditions it writes, the states it gives them and the duties it takes.
+ * @param program The line it runs, the conditions it writes, the states it gives them, the events it listens to and the duties it takes.
  */
 export const programSpecOf = (program: Program) =>
   ({
     run: program.run,
     writes: [...program.writes],
     ...(program.states === undefined ? {} : { states: program.states }),
+    ...(program.listens === undefined ? {} : { listens: program.listens }),
     duties: (program.duties ?? []).map((duty) => ({ ...duty })),
   }) satisfies ProgramObject['spec'];
 

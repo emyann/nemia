@@ -33,9 +33,8 @@ export default {
   /**
    * A tab left open across a release, whose scripts the server no longer has: New card, New workflow, the gauges and the start of a run
    * each say in their own place that they did not load, with the press that loads the page again, and the frame stands around them. The
-   * press brings the part back. The page that asks for a token, which stands in no frame, says so too, in a browser with no token as wide as a
-   * phone, where it wraps. Each
-   * tab's failed script is the point, so none is watched for a failed request.
+   * press brings the part back. The page that asks for a token, which stands in no frame, says so too, in a browser with no token as
+   * wide as a phone, where it wraps. Each tab's failed script is the point, so none is watched for a failed request.
    */
   name: 'part-gone',
   route: '/',

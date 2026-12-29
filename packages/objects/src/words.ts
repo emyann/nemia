@@ -752,6 +752,18 @@ export const MCP_TRANSPORTS = ['http', 'sse'] as const;
 /** One of `MCP_TRANSPORTS`. */
 export type McpTransport = (typeof MCP_TRANSPORTS)[number];
 
+/** How a local MCP server is reached: the standard input and output of its program, which each session starts for itself. */
+export const LOCAL_TRANSPORT = 'stdio' as const;
+
+/** The registries a local MCP server's package is installed from, by the MCP registry's own words. */
+export const PACKAGE_REGISTRIES = ['npm'] as const;
+
+/** Where a local MCP server's package stands on this machine: not there yet, ready to start, or stopped until a person looks. */
+export const SERVER_INSTALL_PHASES = ['installing', 'installed', 'failed'] as const;
+
+/** One of `SERVER_INSTALL_PHASES`. */
+export type ServerInstallPhase = (typeof SERVER_INSTALL_PHASES)[number];
+
 /** The state of an MCP server as its harness reports it, the runtime's own words carried whole. */
 export const MCP_STATES = ['connected', 'needs-auth', 'failed', 'pending', 'disabled'] as const;
 

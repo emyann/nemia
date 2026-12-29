@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
-import { MCP_TRANSPORTS } from 'objects';
+import { LOCAL_TRANSPORT, MCP_TRANSPORTS, PACKAGE_REGISTRIES } from 'objects';
 import { serversKey } from '../door/index.ts';
 import { firstRefusal } from '../../record/record.store.ts';
 import { Invalid } from '../../refusal/refusal.ts';
@@ -20,14 +20,8 @@ import { factoryServerRefusal, serverNameRefusal } from './servers.ts';
 import type { FactoryServers } from './servers.ts';
 import { writeWhole } from '../../whole-file/whole-file.store.ts';
 
-/**
- * One server a factory records: its wire facts — `type`, `url`, `headers` — and the facts of the OAuth client it signs in through,
- * never a secret. The wire facts are the server's identity to the harness, which files a sign-in under
- * `name|sha256({type,url,headers})[:16]`: changing any of them asks for a new sign-in, and `oauth`, which sits outside that hash, does
- * not.
- */
-
-const FactoryServerSchema = Schema.StructWithRest(
+/** One remote server as a record holds it (`RemoteServer`), with the keys a newer tick wrote, kept. */
+const RemoteServerSchema = Schema.StructWithRest(
   Schema.Struct({
     type: Schema.Literals(MCP_TRANSPORTS),
     url: Schema.String,
@@ -36,6 +30,25 @@ const FactoryServerSchema = Schema.StructWithRest(
   }),
   [Schema.Record(Schema.String, Schema.Unknown)],
 );
+
+/** One local server as a record holds it (`LocalServer`), with the keys a newer tick wrote, kept. */
+const LocalServerSchema = Schema.StructWithRest(
+  Schema.Struct({
+    type: Schema.Literal(LOCAL_TRANSPORT),
+    package: Schema.Struct({
+      registryType: Schema.Literals(PACKAGE_REGISTRIES),
+      identifier: Schema.String,
+      version: Schema.String,
+    }),
+    command: Schema.optionalKey(Schema.String),
+    args: Schema.optionalKey(Schema.Array(Schema.String)),
+    env: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)],
+);
+
+/** One server a factory records, remote or local, told apart by its `type`. */
+const FactoryServerSchema = Schema.Union([RemoteServerSchema, LocalServerSchema]);
 
 /** A factory's server record as the file holds it: its servers by name, and the keys a newer tick wrote, kept. */
 const FactoryServersSchema = Schema.StructWithRest(Schema.Struct({ servers: Schema.Record(Schema.String, FactoryServerSchema) }), [

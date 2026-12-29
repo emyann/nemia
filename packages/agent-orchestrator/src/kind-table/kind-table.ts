@@ -10,6 +10,7 @@
  */
 import {
   DEFAULT_NAMESPACE,
+  serverTarget,
   type AgentList,
   type Factory,
   type FactoryList,
@@ -195,8 +196,8 @@ export const MCP_SERVER_COLUMNS: readonly TableColumnDefinition[] = [
   column('Name', "The server's name.", 0),
   column('Origin', "Where a library server is kept: user or builtin; empty on a factory's own server.", 0),
   column('Type', 'Its transport.', 0),
-  column('URL', 'Where it is reached.', 0),
-  column('State', 'Its state as last read, unread where none was.', 0),
+  column('Runs', 'The address it is reached at, or the package and version it runs from.', 0),
+  column('State', 'Its state as last read, unread where none was; for a local server, where its install stands.', 0),
   column('Tools', 'How many tools it offers, where read.', 0),
   column('Error', 'Why it last failed.', 0),
   column('Factories', 'On a library list, the factories that add the server; empty in a namespace.', 0),
@@ -208,10 +209,10 @@ const mcpServerCells = (server: McpServer) => [
   server.metadata.name,
   server.status?.origin ?? '',
   server.spec.type,
-  server.spec.url,
-  server.status?.state ?? 'unread',
+  serverTarget(server.spec),
+  server.status?.install?.phase ?? server.status?.state ?? 'unread',
   server.status?.tools === undefined ? '' : String(server.status.tools),
-  firstLine(server.status?.error),
+  firstLine(server.status?.install?.message ?? server.status?.error),
   (server.status?.factories ?? []).join(', '),
   Object.keys(server.spec.headers ?? {})
     .sort()

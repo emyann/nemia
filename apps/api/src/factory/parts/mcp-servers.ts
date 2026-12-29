@@ -35,7 +35,7 @@ import {
   serverSignOut,
   Invalid as Refused,
 } from 'agent-orchestrator';
-import { Api, NotFound } from 'objects';
+import { Api, NotFound, serverTarget } from 'objects';
 import type { Served } from '../../layer.ts';
 import { factoryNamed, previewedIf, queryOf } from './parts.ts';
 import { answered } from '../../objects/refused.ts';
@@ -86,7 +86,7 @@ const serverRecorded = async (
   const added = await s.inRequest(previewedIf(dryRun, FACTORY_SERVER_ADD.handler({ factory: namespace, server: name, ...payload })));
   const server =
     dryRun === undefined ? await serverIn(s, namespace, name) : await s.inRequest(mcpServerUnread(s.home, namespace, name, added.server));
-  return { ...server, written: { file: added.file, was: added.replaced?.url ?? null } };
+  return { ...server, written: { file: added.file, was: added.replaced === null ? null : serverTarget(added.replaced) } };
 };
 
 /** The library's server `name` removed, once its users are read: refused where a factory still names it; the server as it was. */

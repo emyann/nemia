@@ -445,7 +445,7 @@ export default {
    * What the api refuses of a record — an `Authorization` header, a local server — is proven in its own tests of the McpServer's
    * write, each answered 422 by name, and not driven through the board, since the e2e's watch counts every 4xx against a page and a
    * `PageSpec` has no way to expect one (`checks.ts`, `visit.ts`): the rule `350-lift.ts` states. What a refusal
-   * looks like drawn is the `ServerForm` stories' business, as the chips' colours are `ServerState`'s.
+   * looks like drawn is the `ServerForm` stories' business, as the chips' colours are `ServerStanding`'s.
    */
   name: 'factory-servers',
   route: `/factories/${FACTORY}/mcp`,

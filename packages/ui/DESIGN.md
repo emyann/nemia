@@ -765,8 +765,8 @@ lucide's icons and none of them.
   a sticker is rounded: it is the look's own mark, while a dot that shows a state elsewhere on the board is round by what it draws.
 - **Code in the file reader** takes the highlighter's light and dark themes (a token's colour is one of two variables, picked by the
   board's theme), not the four meanings: a colour that says what a word of code is, never what a person should do.
-- **In light** nothing is drawn again: every colour of the glyphs and the mark is a role that turns with the scheme, and the story
-  of the mark in each state is held in both.
+- **In light** nothing is drawn again: every colour of the glyphs and the mark is a role that turns with the scheme, held in light by
+  the theme's guards. The story of the mark in each state is pictured in dark alone.
 
 ## The sidebar
 

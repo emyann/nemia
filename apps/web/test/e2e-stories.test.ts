@@ -4,9 +4,9 @@
  * branch changed is not the work's; `--list` prints Storybook's ids of the stories it reaches and the approved pictures it added,
  * changed and removed, and launches nothing; a changed part no story reaches is refused, exit 1, named; what every story is drawn in
  * (the preview, what it imports, the stylesheets those import) reaches every story. A person's targets (`--targets`) are read off their
- * folder's names and paired with their stories' approved pictures, a target naming no story, or the light theme of a story that is no
- * canary, refused. Each case a row. And what `npm run stories` refuses before it starts anything (`e2e/stories/pinned.ts`): the facts it
- * reads for `storiesRunOf`, whose laws hold which run is refused.
+ * folder's names and paired with their stories' approved pictures, a target naming no story, or the light theme, refused. Each case a
+ * row. And what `npm run stories` refuses before it starts anything (`e2e/stories/pinned.ts`): the facts it reads for `storiesRunOf`,
+ * whose laws hold which run is refused.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -14,8 +14,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { LIGHT_CANARIES } from '../.storybook/approved.ts';
-import { approvedName, handChanged, handRemoved, picturesOf } from './e2e/stories/changed.ts';
+import { approvedName, handChanged, picturesOf } from './e2e/stories/changed.ts';
 import { runStories } from './e2e/stories/pinned.ts';
 import { matchesOf, targetsOf, type Match } from './e2e/stories/targets.ts';
 
@@ -61,11 +60,10 @@ const DRAWN = 'apps/web/.storybook/drawn.ts';
 const WIDE = 'apps/web/test/approved/run-card--wide.png';
 const NARROW = 'apps/web/test/approved/run-card--narrow-one.png';
 const PLAIN = 'apps/web/test/approved/look-tag--plain.png';
-const PLAIN_LIGHT = 'apps/web/test/approved/light/look-tag--plain.png';
 
 /**
  * A repository with a part, its story, a lib file it imports, a story of the look reaching nothing, two parts with no story, a feature
- * with none that only composes, and the approved pictures of two stories, one of them a light canary's too.
+ * with none that only composes, and the approved pictures of two stories.
  */
 function planted() {
   const root = scratch('stories-shoot-');
@@ -101,7 +99,6 @@ function planted() {
     [KIT_THEME]: ':root {}\n',
     [WIDE]: 'wide',
     [PLAIN]: 'plain',
-    [PLAIN_LIGHT]: 'plain light',
   });
   return { root, base: commit(root, 'base') };
 }
@@ -216,11 +213,11 @@ const targeted = (root: string, names: readonly string[], ...args: string[]) => 
   };
 };
 
-/** Each match's story, theme and target, in order. */
-const pairsOf = (matches: readonly Match[] | undefined) => (matches ?? []).map((m) => `${m.id} ${m.theme} ${m.target}`);
+/** Each match's story and target, in order. */
+const pairsOf = (matches: readonly Match[] | undefined) => (matches ?? []).map((m) => `${m.id} ${m.target}`);
 
-test("a target is set beside its story's approved picture: the dark one, and a canary's light one, the named theme winning", () => {
-  const { matches, unknown, lightless } = matchesOf(
+test("a target is set beside its story's approved picture, one naming the dark theme winning over one naming none", () => {
+  const { matches, unknown, light } = matchesOf(
     targetsOf([
       'target-run-card--wide.png',
       'target-run-card--narrow-one-dark.png',
@@ -228,30 +225,22 @@ test("a target is set beside its story's approved picture: the dark one, and a c
       'target-look-tag--plain-dark.png',
     ]),
     [...CARD_STORIES, 'look-tag--plain'],
-    ['look-tag--plain'],
   );
-  assert.deepEqual([unknown, lightless], [[], []]);
+  assert.deepEqual([unknown, light], [[], []]);
   assert.deepEqual(pairsOf(matches), [
-    'look-tag--plain light target-look-tag--plain.png',
-    'look-tag--plain dark target-look-tag--plain-dark.png',
-    'run-card--narrow-one dark target-run-card--narrow-one-dark.png',
-    'run-card--wide dark target-run-card--wide.png',
+    'look-tag--plain target-look-tag--plain-dark.png',
+    'run-card--narrow-one target-run-card--narrow-one-dark.png',
+    'run-card--wide target-run-card--wide.png',
   ]);
   assert.deepEqual(
     matches.map((m) => [m.story, m.match]),
     [
-      ['test/approved/light/look-tag--plain.png', 'match-look-tag--plain-light.png'],
-      ['test/approved/look-tag--plain.png', 'match-look-tag--plain-dark.png'],
-      ['test/approved/run-card--narrow-one.png', 'match-run-card--narrow-one-dark.png'],
-      ['test/approved/run-card--wide.png', 'match-run-card--wide-dark.png'],
+      ['test/approved/look-tag--plain.png', 'match-look-tag--plain.png'],
+      ['test/approved/run-card--narrow-one.png', 'match-run-card--narrow-one.png'],
+      ['test/approved/run-card--wide.png', 'match-run-card--wide.png'],
     ],
     'the approved picture it is set beside, and the match it writes',
   );
-});
-
-test('a light target of a story that is no canary has no picture to be set beside, and is named', () => {
-  const { matches, lightless } = matchesOf(targetsOf(['target-run-card--wide-light.png']), CARD_STORIES, []);
-  assert.deepEqual([matches, lightless], [[], ['target-run-card--wide-light.png']]);
 });
 
 test('a file not named target-*.png is ignored', () => {
@@ -263,16 +252,15 @@ test('a target for a story the change does not touch is still matched', () => {
   const ran = targeted(root, ['target-look-tag--plain-dark.png', 'README.md'], '--changed', MONEY);
   assert.equal(ran.status, 0);
   assert.deepEqual(ran.said?.stories, CARD_STORIES, 'the touched stories are the change’s alone');
-  assert.deepEqual(pairsOf(ran.said?.matches), ['look-tag--plain dark target-look-tag--plain-dark.png']);
+  assert.deepEqual(pairsOf(ran.said?.matches), ['look-tag--plain target-look-tag--plain-dark.png']);
 });
 
-test('REFUSED: a light target of a story that is no light canary, exit 1, naming its file', () => {
+test('REFUSED: a target of the light theme, in which no story is pictured, exit 1, naming its file', () => {
   const { root } = planted();
-  const story = LIGHT_CANARIES.includes('run-card--wide') ? 'run-card--narrow-one' : 'run-card--wide';
-  const ran = targeted(root, [`target-${story}-light.png`], '--changed', MONEY);
+  const ran = targeted(root, ['target-run-card--wide-light.png', 'target-run-card--wide.png'], '--changed', MONEY);
   assert.equal(ran.status, 1);
   assert.equal(ran.said, undefined, 'nothing listed');
-  assert.ok(ran.stderr.includes(`target-${story}-light.png`), 'the file named');
+  assert.ok(ran.stderr.includes('target-run-card--wide-light.png'), 'the file named');
 });
 
 test('REFUSED: a target naming no story id, exit 1, naming its file and the nearest id', () => {
@@ -296,8 +284,8 @@ const EARLIER_PASS = [
   'before-run-card--wide.png',
   'after-run-card--wide.png',
   'diff-run-card--wide.png',
-  'before-look-tag--plain-light.png',
-  'match-run-card--wide-dark.png',
+  'before-look-tag--plain.png',
+  'match-run-card--wide.png',
   'removed-run-card--narrow-one.png',
 ];
 
@@ -331,35 +319,30 @@ test('a pass into an empty --out, or one not there yet, clears nothing and passe
   assert.deepEqual(fs.readdirSync(absent), ['approved.json']);
 });
 
-test('the approved pictures the work added, changed and removed, by name, a light picture as <id>-light, along its first parent', () => {
+test('the approved pictures the work added, changed and removed, by name, along its first parent', () => {
   const { root, base } = planted();
   git(root, 'checkout', '-q', '-b', 'work');
-  write(root, { [WIDE]: 'wider', [NARROW]: 'narrow', [PLAIN_LIGHT]: 'plain, lighter' });
+  write(root, { [WIDE]: 'wider', [NARROW]: 'narrow' });
   fs.unlinkSync(path.join(root, PLAIN));
   commit(root, 'the pictures a change approves');
   const ran = listed(root, '--base', base);
   assert.equal(ran.status, 0);
   assert.deepEqual(
     [ran.said?.added, ran.said?.changed, ran.said?.removed],
-    [['run-card--narrow-one'], ['look-tag--plain-light', 'run-card--wide'], ['look-tag--plain']],
+    [['run-card--narrow-one'], ['run-card--wide'], ['look-tag--plain']],
   );
   git(root, 'checkout', '-q', 'main');
-  write(root, { [PLAIN_LIGHT]: "main's own" });
+  write(root, { [WIDE]: "main's own" });
   commit(root, "main's own picture");
   git(root, 'checkout', '-q', 'work');
   git(root, 'merge', '-q', '--no-ff', '--no-edit', '-X', 'ours', 'main');
-  assert.deepEqual(
-    listed(root, '--base', 'main').said?.changed,
-    ['look-tag--plain-light', 'run-card--wide'],
-    "main's, merged, is not the work's",
-  );
+  assert.deepEqual(listed(root, '--base', 'main').said?.changed, ['run-card--wide'], "main's, merged, is not the work's");
 });
 
-test("an approved picture is named by its story, a light canary's with -light, and nothing else under the folder is one", () => {
+test('an approved picture is named by its story, and nothing else under the folder is one', () => {
   assert.equal(approvedName('apps/web/test/approved/run-card--wide.png'), 'run-card--wide');
-  assert.equal(approvedName('apps/web/test/approved/light/run-card--wide.png'), 'run-card--wide-light');
   assert.equal(approvedName('apps/web/test/approved/notes.md'), undefined);
-  assert.equal(approvedName('apps/web/test/approved/other/run-card--wide.png'), undefined);
+  assert.equal(approvedName('apps/web/test/approved/light/run-card--wide.png'), undefined);
   assert.equal(approvedName('apps/web/src/run-card--wide.png'), undefined);
 });
 
@@ -381,9 +364,9 @@ test('a pass whose change adds and removes pictures, and changes none, hands the
   assert.deepEqual([report.base, report.added, report.changed, report.removed], [base, ['run-card--narrow-one'], [], ['look-tag--plain']]);
 });
 
-test("a changed picture is handed as its base's bytes, the head's and their diff, a light canary's named <id>-light", async () => {
+test("a changed picture is handed as its base's bytes, the head's and their diff", async () => {
   const { root, base } = planted();
-  write(root, { [WIDE]: 'wider', [PLAIN_LIGHT]: 'plain, lighter', [NARROW]: 'narrow' });
+  write(root, { [WIDE]: 'wider', [PLAIN]: 'plainer', [NARROW]: 'narrow' });
   commit(root, 'two pictures moved, one added');
   const touched = git(root, 'diff', '--name-only', base, 'HEAD').split('\n').filter(Boolean);
   const { changed } = picturesOf(root, touched, base);
@@ -394,29 +377,18 @@ test("a changed picture is handed as its base's bytes, the head's and their diff
   );
   const read = (file: string) => fs.readFileSync(path.join(out, file), 'utf8');
   assert.deepEqual(fs.readdirSync(out).sort(), [
-    'after-look-tag--plain-light.png',
+    'after-look-tag--plain.png',
     'after-run-card--wide.png',
-    'before-look-tag--plain-light.png',
+    'before-look-tag--plain.png',
     'before-run-card--wide.png',
-    'diff-look-tag--plain-light.png',
+    'diff-look-tag--plain.png',
     'diff-run-card--wide.png',
   ]);
   assert.deepEqual(
     [read('before-run-card--wide.png'), read('after-run-card--wide.png'), read('diff-run-card--wide.png')],
     ['wide', 'wider', 'wide | wider'],
   );
-  assert.deepEqual([read('before-look-tag--plain-light.png'), read('after-look-tag--plain-light.png')], ['plain light', 'plain, lighter']);
-});
-
-test('a removed light picture is handed under its <id>-light name, as the base had it', () => {
-  const { root, base } = planted();
-  fs.unlinkSync(path.join(root, PLAIN_LIGHT));
-  commit(root, 'a light picture removed');
-  const out = path.join(root, 'files');
-  fs.mkdirSync(out);
-  handRemoved(root, base, out, picturesOf(root, [PLAIN_LIGHT], base).removed);
-  assert.deepEqual(fs.readdirSync(out), ['removed-look-tag--plain-light.png']);
-  assert.equal(fs.readFileSync(path.join(out, 'removed-look-tag--plain-light.png'), 'utf8'), 'plain light');
+  assert.deepEqual([read('before-look-tag--plain.png'), read('after-look-tag--plain.png')], ['plain', 'plainer']);
 });
 
 test("a picture changed in one commit and put back to the base's bytes in the next is none of the change's", () => {

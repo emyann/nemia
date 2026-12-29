@@ -13,7 +13,6 @@ import { Effect, Result, Schema } from 'effect';
 import {
   PLUGINS_ADD_WORDS,
   PLUGINS_UPDATE_WORDS,
-  type McpServerWrite,
   type PluginInstalled,
   type PluginUpdated,
   type StatusCause,
@@ -21,6 +20,7 @@ import {
 } from 'objects';
 import { PLUGIN_MARKETPLACE_FILE } from 'agent-runtime/vocabulary';
 import { tried } from '../runtime-client.ts';
+import type { RemoteServer } from '../factory/servers/index.ts';
 import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -74,7 +74,7 @@ type Fetched = {
   readonly source: string;
   readonly contents: PluginContents;
   readonly staged: Readonly<Record<string, StagedSkill & { readonly path: string }>>;
-  readonly servers: Readonly<Record<string, McpServerWrite>>;
+  readonly servers: Readonly<Record<string, RemoteServer>>;
 };
 
 /**
@@ -179,7 +179,7 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
   });
 
 /** The server `name` recorded in the user library as the plugin declared it, which the read found the library's rule takes. */
-const serverRecorded = (root: string, name: string, server: McpServerWrite | undefined) =>
+const serverRecorded = (root: string, name: string, server: RemoteServer | undefined) =>
   writeLibraryServers(root, { ...libraryServers(root), [name]: { ...server, type: server?.type ?? 'http', url: server?.url ?? '' } });
 
 /** The id of a plugin as a marketplace writes it. */

@@ -341,10 +341,6 @@
       "type": "Unapproved"
     },
     {
-      "term": "Light canary",
-      "meaning": "a story approved in the light theme too, `apps/web/test/approved/light/<story id>.png`, one of the few that draw what the board writes for one scheme outside the theme's roles (`LIGHT_CANARIES`, `apps/web/.storybook/approved.ts`): light is held by the theme otherwise, its contrast pairs in both schemes (`packages/ui/test/theme-contrast.test.ts`) and the palette guard, not by a picture of every story."
-    },
-    {
       "term": "Gate draft",
       "meaning": "the answers a person is giving to the questions of one gate, one draft for each run, step and try, kept in the page alone (`apps/web/src/lib/useGateDraft.ts`): a question drawn at the gate or on its chip of the step's page writes it, the gate's one press sends it, and it is dropped once the api has taken it."
     },

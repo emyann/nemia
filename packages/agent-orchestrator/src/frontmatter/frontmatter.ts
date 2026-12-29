@@ -158,7 +158,7 @@ function formerRefusal(name: string, block: string) {
 /** A word a file writes plainly: whether it is a key or in a key's value, and where it starts in the file, counted from 1. */
 export type WrittenWord = { key: string; of: 'key' | 'value'; word: string; line: number; column: number };
 
-/** A plain word: what a cause's place starts and a fix replaces, as objects' `wordAt` cuts it (held equal by `test/file-causes.test.ts`). */
+/** A plain word: what a cause's place starts and a fix replaces, as objects' `wordAt` cuts it (`test/file-causes.test.ts`). */
 const PLAIN_WORD = /[^\s:,[\]{}]+/g;
 
 /** The scalars `node` holds that are written with no quotes: itself, a list's items, a map's values. */

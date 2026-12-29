@@ -1,7 +1,7 @@
 /**
- * The ways out of a refusal as a coding agent reads them on the port: what each cause suggests writing in the file sent, each fix the `Status` carries (`details.remedies`) as the tools to
- * call with their arguments, then the refused tool called again with the keys that change, everything else as it was sent. A command no
- * tool does is its line, for a person's shell. Pure.
+ * The ways out of a refusal as a coding agent reads them on the port: what each cause suggests writing in the file sent, then each fix the
+ * `Status` carries (`details.remedies`) as the tools to call with their arguments, then the refused tool called again with the keys that
+ * change, everything else as it was sent. A command no tool does is its line, for a person's shell. Pure.
  */
 import { Option, Schema } from 'effect';
 import {

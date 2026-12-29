@@ -15,7 +15,8 @@
  * It decides the suggestion too. A reader says the word a cause is about and the words near it (`nearest-words.contract.ts`); a `fix`, the
  * text to write in place of that word, is answered only where exactly one word is near and the file writes the wrong one plainly at the
  * place answered, so a client that replaces the word there writes what the reader meant. Anything less sure (two words equally near, a
- * word in quotes, one a setting or the agent gave), and a word its reader only asks about (a model's id), is a `hint`, a question in words. The hint's words are `src/step/step.ts`'s and no law.
+ * word in quotes, one a setting or the agent gave), and a word its reader only asks about (a model's id), is a `hint`, a question in
+ * words. The hint's words are `src/step/step.ts`'s and no law.
  *
  * The solver proves every law of both. That the rest of `causesAnswered`'s answer keeps the order the reader found is not a law:
  * tsverify does not model `indexOf`, so `test/file-causes.test.ts` holds it by an example.
@@ -116,7 +117,7 @@ const wordAt = (cause: FoundCause, words: readonly WordSpot[]) =>
   words.find((w) => cause.about !== undefined && w.field === cause.field && w.of === cause.about.of && w.word === cause.about.word);
 
 /** The words near the one `cause` is about: none where it is about none. */
-const nearOf = (cause: FoundCause): readonly string[] => (cause.about === undefined ? [] : cause.about.near);
+const nearOf = (cause: FoundCause) => cause.about?.near ?? [];
 
 /** Whether `n` counts a line or a column: a whole number from 1. */
 const counted = (n: number) => Number.isInteger(n) && n >= 1;
@@ -181,5 +182,5 @@ const causePlacedSpec = spec<(cause: FoundCause, spots: readonly FieldSpot[], wo
   },
 });
 
-/** `causePlaced`'s type, which `src/step/step.ts` takes: a cause put on the word or the key of the file it is about, with its suggestion. */
+/** `causePlaced`'s type, which `src/step/step.ts` takes: a cause put on the word or the key it is about, with its suggestion. */
 export type CausePlaced = Implementation<typeof causePlacedSpec>;

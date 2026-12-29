@@ -238,7 +238,7 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
 
 /**
  * The word a node reads a thing no node produces by, and those near it among the things another node or the page gives, less those it
- * reads already. A `forEach:` and a table's `from:` write `<thing>.<field>`, so the word is the whole of it and each near one keeps the field.
+ * reads already. A `forEach:` and a table's `from:` write `<thing>.<field>`: the word is all of it, and each near one keeps the field.
  * @param refused The fault: the node, and the thing it reads.
  * @param written The workflow's steps, as their files wrote them.
  * @param page What the workflow's page takes.

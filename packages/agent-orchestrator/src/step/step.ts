@@ -900,7 +900,7 @@ export type FileCause = StatusCause & {
 
 /**
  * A file that is wrong: its author's to fix, and each cause says how. An `Invalid`, so its `exitCode` is 2, whose `details.causes` are the
- * problems and whose message is theirs, one to a line. A cause's `about` stays on `causes`, for `causePlaced`, and is not among the details.
+ * problems and whose message is theirs, one to a line. A cause's `about` stays on `causes`, for `causePlaced`, and is not in the details.
  */
 export class WorkflowError extends Invalid {
   readonly causes: readonly [FileCause, ...FileCause[]];

@@ -156,11 +156,15 @@ row(FILED, 'a fresh step is filed with no look first; the step after it waits, u
   const p = await pass(b, run.id);
   assert.deepEqual(p.advanced.filed, ['implement']);
   assert.deepEqual(p.calls, ['file R-implement']);
-  assert.deepEqual(p.counted, { journals: 0, act: 5 }, 'the hand-off, the cut of its workspace, its filing, the write and the asks');
+  assert.deepEqual(
+    p.counted,
+    { journals: 0, act: 6 },
+    'the hand-off, the cut of its workspace, the events told, its filing, the write and the asks',
+  );
 
   const again = await pass(b, run.id);
   assert.deepEqual(again.calls, ['view R-implement'], 'a pass over a step in flight reads its task, and files nothing');
-  assert.deepEqual(again.counted, { journals: 1, act: 2 }, 'the hand-off and the asks, with nothing written');
+  assert.deepEqual(again.counted, { journals: 1, act: 3 }, 'the hand-off, the events told and the asks, with nothing written');
 });
 
 row(FILED, "a signed step's check is looked for, then filed; once it passes, the ready step after it is filed", async () => {
@@ -172,7 +176,7 @@ row(FILED, "a signed step's check is looked for, then filed; once it passes, the
   const checking = await pass(b, run.id);
   assert.deepEqual(checking.advanced.checked, ['implement']);
   assert.deepEqual(checking.calls, ['view R-implement', 'view R-implement-check', 'view R-implement-check', 'file R-implement-check']);
-  assert.deepEqual(checking.counted, { journals: 3, act: 4 }, 'the hand-off, the filing, the write and the asks');
+  assert.deepEqual(checking.counted, { journals: 3, act: 5 }, 'the hand-off, the events told, the filing, the write and the asks');
 
   b.settle(`${run.id}-implement-check`, 'succeeded', undefined, 0);
   const ready = await pass(b, run.id);
@@ -182,7 +186,7 @@ row(FILED, "a signed step's check is looked for, then filed; once it passes, the
     ['view R-implement', 'view R-implement-check', 'output R-implement-check stdout', 'output R-implement-check stderr', 'file R-review'],
     "the check's streams are read once each, for what the step after it is told the check said, its verdict off the view the pass read",
   );
-  assert.deepEqual(ready.counted, { journals: 4, act: 5 }, "the two views, and the check's two streams");
+  assert.deepEqual(ready.counted, { journals: 4, act: 6 }, "the two views, and the check's two streams");
 });
 
 row(FILED, 'a try its check refused is looked for, then filed, under its own id', async () => {
@@ -204,7 +208,7 @@ row(FILED, 'a try its check refused is looked for, then filed, under its own id'
     'output R-implement-check stderr',
     'file R-implement-try2',
   ]);
-  assert.deepEqual(tried.counted, { journals: 6, act: 4 }, 'the check it refused read for its brief');
+  assert.deepEqual(tried.counted, { journals: 6, act: 5 }, 'the check it refused read for its brief');
 });
 
 row(FILED, 'a round the looping step asked for is looked for, then filed, under its target’s next try', async () => {
@@ -229,7 +233,7 @@ row(FILED, 'a round the looping step asked for is looked for, then filed, under 
     'view R-implement-try2',
     'file R-implement-try2',
   ]);
-  assert.deepEqual(looped.counted, { journals: 4, act: 4 });
+  assert.deepEqual(looped.counted, { journals: 4, act: 5 });
 });
 
 row(FILED, 'a try and a round due on one pass: the try is filed first, then the round, each looked for before', async () => {
@@ -274,7 +278,7 @@ row(FILED, 'a try and a round due on one pass: the try is filed first, then the 
   );
   assert.deepEqual(
     both.counted,
-    { journals: 10, act: 7 },
+    { journals: 10, act: 8 },
     'the try and the round each read their worktree against its lockfile first, in the act (`treeFor`)',
   );
 });
@@ -289,7 +293,7 @@ row(FILED, "a cancelled run's task in flight is stopped by the pass, and nothing
   const stopped = await pass(b, run.id);
   assert.deepEqual(stopped.advanced.filed, []);
   assert.deepEqual(stopped.calls, ['view R-implement', 'stop R-implement']);
-  assert.deepEqual(stopped.counted, { journals: 1, act: 3 });
+  assert.deepEqual(stopped.counted, { journals: 1, act: 4 });
 });
 
 row(FILED, 'a step that follows one is filed on the pass that reads the first signed off, and no sooner', async () => {

@@ -51,6 +51,7 @@
    * React Flow in the board's palette, read from the theme's roles, so one block serves light and dark. Its own `-default` colours stay
    * underneath for anything not named here.
    */
+  [data-edge-legend],
   .react-flow {
     --xy-background-color: var(--md-sys-color-background);
     --xy-background-pattern-dots-color: var(--md-sys-color-outline-variant);
@@ -81,14 +82,11 @@
     --xy-attribution-background-color: transparent;
     --xy-edge-label-background-color: var(--md-sys-color-surface-container-low);
     --xy-edge-label-color: var(--md-sys-color-on-surface-variant);
-  }
-  /*
-   * An edge by what it says (`edgeStroke`, and a link of the runs graph, whose legend may stand outside the canvas): its line, its arrow
-   * and its travelling dot, in the look's meanings. Running and taken are alive, done is the sage of a finished step, yours and failed
-   * the run's own, and a loop is told by its arc, not a hue of its own.
-   */
-  .react-flow,
-  [data-edge-legend] {
+    /*
+     * An edge by what it says (`edgeStroke`, and a link of the runs graph, whose legend may stand outside the canvas): its line, its
+     * arrow and its travelling dot, in the look's meanings. Running and taken are alive, done is the sage of a finished step, yours and
+     * failed the run's own, and a loop is told by its arc, not a hue of its own.
+     */
     --edge-to-come: var(--md-sys-color-outline-variant);
     --edge-done: var(--meaning-sage);
     --edge-taken: var(--meaning-alive);

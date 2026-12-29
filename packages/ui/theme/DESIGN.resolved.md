@@ -430,8 +430,10 @@ same: plain ink, and `failure` from 90% of its limit, which it then names.
   ours runs while a check waits on a condition written elsewhere, or has not
   started, so neither is violet: the first wears the waiting mark (*Glyphs
   and marks*), the second is queued, at rest. It is on a session at work,
-  the live step on a rail, a wire carrying live work. A link between runs
-  is plain ink. Selection and focus are ink, never violet. The line under
+  the live step on a rail, a wire carrying live work. A run named in words
+  is plain ink; a link drawn between two runs on the runs graph wears the
+  meaning of the run it leaves (at work, yours, failed, done) and never
+  moves. Selection and focus are ink, never violet. The line under
   a page's name, lit in violet on every page today, says nothing and is
   ink: the name's own colour under the name, a hairline beyond it.
 - **Pink, on a live link (`#ff2e97`):** the colour of what moves along a
@@ -940,6 +942,10 @@ press: a step that newly waits on the person, and a count that changed.
 | A page changes | up 8 pixels, or 12 along its tabs, the way the person went | 200 | standard decelerate |
 | A tab inside a page | the line glides and the panel slides | 250 | the kit's |
 | A chip of a step's page or panel is pressed | its view slides 12 pixels in, the way the person went along the chips | 200 | standard decelerate |
+| List or Graph is picked over the runs in flight | the view slides 12 pixels in, the way the person went | 200 | standard decelerate |
+| The runs graph is zoomed by its buttons, or a run the keyboard reaches is out of sight | the view moves to its place | 200 | linear |
+| Fit is pressed on the runs graph | the view goes to the whole graph | 280 | linear |
+| The runs graph's minimap or its words about the wheel come or go | fades, moving nothing | 200 | the kit's |
 | A level of a tree opens or closes | its rows come or fade, and the rows below travel | 300, and 200 to fade | emphasized decelerate |
 | A chip comes, goes or grows | the chips beside it make room | 350, and 200 to fade | a small bounce |
 | A press | dips to 97 % while it is held | 100 | standard |

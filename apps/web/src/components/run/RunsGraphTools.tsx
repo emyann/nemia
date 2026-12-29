@@ -51,7 +51,7 @@ function Figure({
         aria-disabled={none || undefined}
         onPress={none ? undefined : onPress}
         className={cn(
-          'h-8 items-center gap-2 rounded-none px-2 whitespace-nowrap uppercase',
+          'h-8 items-center gap-2 px-2 whitespace-nowrap uppercase',
           none && 'cursor-default text-outline',
           on && 'bg-surface-container-highest text-on-surface',
         )}

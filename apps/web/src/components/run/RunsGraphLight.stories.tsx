@@ -66,6 +66,7 @@ export const RunPicked: Story = {
     await expect(pickedIn(graph), 'the ground lets go').toBeNull();
     await userEvent.click(runIn(graph, 'csan'));
     await resting(graph);
+    await expect(pickedIn(graph), 'and it is picked again').toBe('csan');
   },
 };
 
@@ -196,9 +197,9 @@ export const ByKeyboard: Story = {
 };
 
 /** Picks the run that waits on the person, and checks its card and its action are whole in the room. */
-const pickedWhole: Story['play'] = async ({ canvasElement }) => {
+const pickedWhole: Story['play'] = async ({ canvasElement, userEvent }) => {
   const graph = await graphIn(canvasElement);
-  await real.click(runIn(graph, 'csan'));
+  await userEvent.click(runIn(graph, 'csan'));
   await resting(graph);
   await expect(wholeIn(graph, runIn(graph, 'csan')), 'its card').toBe(true);
   await expect(wholeIn(graph, within(actionIn(graph)).getByRole('button')), 'its action').toBe(true);

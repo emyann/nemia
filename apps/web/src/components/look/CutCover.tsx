@@ -30,8 +30,7 @@ export function CutCover({
         {...marks}
         aria-label={label}
         aria-pressed={pressed}
-        className="pointer-events-auto absolute inset-0 rounded-none outline-none data-focus-visible:outline-none"
-        classNames={{ stateLayer: 'rounded-none' }}
+        className="pointer-events-auto absolute inset-0 outline-none data-focus-visible:outline-none"
         onPress={onPress}
         onFocus={({ target }: FocusEvent) => onReached(target.matches(':focus-visible'))}
         onBlur={() => onReached(false)}

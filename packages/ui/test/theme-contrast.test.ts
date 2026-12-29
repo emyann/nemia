@@ -87,11 +87,13 @@ for (const scheme of ['light', 'dark'] as const)
     assert.deepEqual(under, [], `under ${CONTRAST_THRESHOLD}:1 in the ${scheme} scheme`);
   });
 
-/** The ink of what is dim on the runs graph in each scheme (`--graph-dim-ink`, the board's `styles.css`): axe skips inert words. */
-const DIM_INK = { light: 'on-surface-variant', dark: 'outline' } as const;
+/** How much of the muted ink the ink of what is dim on the runs graph holds, the ground the rest (`--graph-dim-ink`, `styles.css`). */
+const DIM = 0.78;
 
 for (const scheme of ['light', 'dark'] as const)
   test(`what is dim on the runs graph reads on the page's ground at ${CONTRAST_THRESHOLD}:1 at least, in the ${scheme} scheme`, () => {
-    const read = ratio(SCHEMES[scheme].get(DIM_INK[scheme])!, SCHEMES[scheme].get('background')!);
-    assert.ok(read >= CONTRAST_THRESHOLD, `${DIM_INK[scheme]} on background: ${read.toFixed(2)}:1`);
+    const [ink, ground] = [SCHEMES[scheme].get('on-surface-variant')!, SCHEMES[scheme].get('background')!];
+    const mixed = (at: 0 | 1 | 2) => ink[at] * DIM + ground[at] * (1 - DIM);
+    const read = ratio([mixed(0), mixed(1), mixed(2)], ground);
+    assert.ok(read >= CONTRAST_THRESHOLD, `${read.toFixed(2)}:1`);
   });

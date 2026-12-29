@@ -300,7 +300,8 @@ const onAction = () => document.activeElement?.closest('[data-graph-action]') !=
 
 /**
  * Tells every press under way that it is one no more, as the browser does once it takes a finger to scroll: the view moved under it, and
- * React Aria would press what the drag began on 80 milliseconds after it, since the click it waits for is held back.
+ * React Aria would press what the drag began on 80 milliseconds after it, since the click it waits for is held back. A view that moves as
+ * the press itself starts, to a run its focus reached out of sight, calls nothing off.
  */
 const callOffPress = () => document.dispatchEvent(new PointerEvent('pointercancel'));
 
@@ -351,7 +352,7 @@ function InRoom({ room, box, under, ...drawing }: Drawing & { room: Room; box: R
             onMove={(event) => {
               if (!event) return;
               byHand(true);
-              callOffPress();
+              if (event.type !== 'mousedown') callOffPress();
             }}
             onKeyDown={letGo}
             onPaneClick={() => press({ kind: 'out' })}

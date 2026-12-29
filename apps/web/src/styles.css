@@ -100,12 +100,11 @@
   /*
    * What is not lit on the runs graph (`data-graph-dim`), by the theme's own colours set again on it, so every part inside follows with no
    * prop and its words keep 4.5:1, which an opacity would not: its inks and its filled grounds become one ink, their inks and its containers
-   * the page's ground. That ink is the outline in dark and the muted ink in light, where the outline reads under
-   * 4.5:1. How far it is dim travels, so it fades. The colours it leaves are named on the graph around it, since a property cannot be set
-   * from itself.
+   * the page's ground. That ink is the muted ink let into the ground, as far as it still reads in both schemes. How
+   * far it is dim travels, so it fades. The colours it leaves are named on the graph around it, since a property cannot be set from itself.
    */
-  .react-flow {
-    --graph-dim-ink: var(--md-sys-color-on-surface-variant);
+  [data-runs-graph] {
+    --graph-dim-ink: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 78%, var(--md-sys-color-background));
     --lit-on-surface: var(--md-sys-color-on-surface);
     --lit-on-surface-variant: var(--md-sys-color-on-surface-variant);
     --lit-error: var(--md-sys-color-error);
@@ -135,11 +134,6 @@
     --lit-meaning-yours-container: var(--meaning-yours-container);
     --lit-meaning-alive-container: var(--meaning-alive-container);
     --lit-meaning-failure-container: var(--meaning-failure-container);
-  }
-  @media (prefers-color-scheme: dark) {
-    .react-flow {
-      --graph-dim-ink: var(--md-sys-color-outline);
-    }
   }
   [data-graph-dim] {
     --graph-dim: 0%;

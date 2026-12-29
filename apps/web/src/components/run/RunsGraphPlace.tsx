@@ -261,7 +261,7 @@ export function FoldPlace({ data: { place, fold } }: NodeProps<FoldPlaceNode>) {
         >
           <Pressable
             aria-expanded={isOpen}
-            className="pointer-events-auto h-[54px] w-full shrink-0 flex-col items-start justify-center rounded-none px-3.5"
+            className="pointer-events-auto h-[54px] w-full shrink-0 flex-col items-start justify-center px-3.5"
             onPress={() => onFold(fold.id)}
           >
             <Label size="small" component="span" className="text-on-surface-variant uppercase">

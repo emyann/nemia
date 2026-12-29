@@ -300,7 +300,8 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   `storybook`): each a smoke test that it renders, its play function, axe, and its approved picture. Every story has one, in the dark
   theme alone, `test/approved/<story id>.png` (`.storybook/approved.ts`): light has no picture, and is held by the palette guard
   (`test/palette.test.ts`), the theme's contrast pairs (`packages/ui/test/theme-contrast.test.ts`) and the rendered contrast measure
-  (`test/e2e/contrast.ts`), which a session runs and CI does not. `.storybook/compare.ts` compares the story's ground against its
+  (`test/e2e/contrast.ts`), which CI's e2e takes of the Runs page alone, in both schemes (`contrastHolds`, `test/e2e/runs-contrast.ts`), and a
+  session of every pictured page (`--photos --contrast`). `.storybook/compare.ts` compares the story's ground against its
   picture, strictly (pixelmatch's 0.1, anti-aliasing ignored, no other pixel), on a clock that stands still, in reduced motion, the pointer moved off and a read
   still out drawn at once. It compares only in the pinned place, Ubuntu 24.04 on x64 with the lockfile's Chromium
   (`test/e2e/stories/pinned.ts`, which `npm run stories` runs), as CI's `e2e-stories` job (`runs-on: ubuntu-24.04`) and the steps' server both

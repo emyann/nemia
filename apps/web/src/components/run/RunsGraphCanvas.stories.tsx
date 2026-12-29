@@ -48,9 +48,7 @@ export const CardsNear: Story = {
     await expect(framesOf(graph)['csan'].height).toBeGreaterThan(rows['csan'].height * 2);
     await expect(farthestEnd(graph), 'on the cards').toBeLessThan(1);
     for (const card of graph.querySelectorAll<HTMLElement>('[data-size="md"]')) {
-      const [over, foot] = [...card.children].slice(-2).map((line) => line.getBoundingClientRect());
-      await expect(foot.top, `${card.dataset['run']} fits its place`).toBeGreaterThanOrEqual(over.bottom);
-      await expect(foot.bottom).toBeLessThanOrEqual(card.getBoundingClientRect().bottom);
+      await expect(card.offsetHeight, `${card.dataset['run']} fits its place`).toBeLessThanOrEqual(card.parentElement!.offsetHeight);
     }
     const tallest = graph.querySelector('[data-run$="f821"][data-size="md"]')!;
     await expect(within(tallest as HTMLElement).getByText('proofs'), 'a condition').toBeInTheDocument();

@@ -277,17 +277,19 @@ const PICTURE =
     '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="steelblue"/><circle cx="110" cy="90" r="50" fill="gold"/></svg>',
   );
 
-/** A picture the api serves as itself, previewed and contained. */
+/** A picture's preview, contained, with a link under it to the picture at its full size. */
 export const Picture: Story = {
   args: {
     glyph: <Glyph name="picture" size={16} />,
     name: 'shot.png',
     kind: 'file',
     about: ['image/png', '24 KB'],
-    content: { form: 'picture', src: PICTURE, alt: 'shot.png' },
+    content: { form: 'picture', src: PICTURE, full: '/full/shot.png', alt: 'shot.png' },
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('img', { name: 'shot.png' })).toBeVisible();
+    const full = await within(canvasElement).findByRole('link', { name: 'Full size' });
+    await expect([full.getAttribute('href'), full.getAttribute('target')]).toEqual(['/full/shot.png', '_blank']);
     await settled(canvasElement);
   },
 };

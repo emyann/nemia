@@ -88,7 +88,8 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
   page draws. `built.ts` refuses a view drawn empty.
 - **What is only read is HTML and sends no script** (`draws: 'reads'`). A part that moves on a press, or is answered, is hydrated once it is in
   view; an answered one is drawn twice, read and then answered (`TriedView`), a whole gate (`draws: 'gate'`) once, answered, and an answer
-  goes nowhere. Its props are plain data.
+  goes nowhere. Its props are plain data. With scripts off a drawing reads whole: a part that waits for one says so with `noscript:`, as
+  `Files` does, whose pair then stands side by side (`apps/web/test/e2e/no-script.test.ts`).
 - **The drawings' sheet is theirs alone.** Tailwind builds `src/views/views.css`, and `src/views/scoped.ts` puts each rule under
   `[data-parts]` and reads dark from the docs' theme select; the board keeps following the system. The other way, a rule of `board.css` that
   reaches a tag anywhere on a page ends in `:not(:where([data-parts] *))`. `test/views-sheet.test.ts` holds both.

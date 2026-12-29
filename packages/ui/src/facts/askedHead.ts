@@ -8,7 +8,6 @@ import type { ViewContext } from './viewContext.ts';
 import { widens } from './changeAnswers.ts';
 import { thingsNote } from './askStands.ts';
 import type { Question } from './closeoutParts.ts';
-import { partTitle } from './fieldTitle.ts';
 import type { Frozen } from './frozen.ts';
 import { recommendedOf } from './question-draft/questionDraft.ts';
 
@@ -29,13 +28,13 @@ const changesNote = (changes: ViewChanges) => {
   return changes.some(widens) ? `${many}. Answer what widens access.` : many;
 };
 
-/** The heading of the questions of `field`: `Decide`, or the field's own title where several fields ask some. */
+/** The heading of the questions of `field`: `Decide`, or, where several fields ask some, the title its schema gives it; never its name. */
 const questionsHead = (field: string, { data, may }: ViewContext) => {
   const asked = data.questions[field] ?? [];
   if (asked.length === 0) return null;
   const alone = Object.values(data.questions).filter((questions) => questions.length > 0).length === 1;
-  const title = alone ? (may.answer ? 'Decide' : 'Questions') : partTitle(field);
-  return { title, note: may.answer ? questionsNote(asked) : null, yours: false };
+  const given = alone ? undefined : data.titles[field];
+  return { title: given ?? (may.answer ? 'Decide' : 'Questions'), note: may.answer ? questionsNote(asked) : null, yours: false };
 };
 
 /** The heading of the things to do of `field`; none where it only waits for work. */
@@ -59,7 +58,7 @@ export function askedHeadOf(type: ViewPart, field: string, context: ViewContext)
     Asks: () => asksHead(field, context),
     Changes: () =>
       does.changes !== null && data.changes !== null && data.changes.length > 0
-        ? { title: 'Changes', note: changesNote(data.changes), yours: true }
+        ? { title: 'Confirm', note: changesNote(data.changes), yours: true }
         : null,
     Budgets: () =>
       does.amounts !== null && data.budgets?.from === 'proposed'

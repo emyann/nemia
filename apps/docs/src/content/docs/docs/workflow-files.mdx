@@ -187,7 +187,8 @@ A workflow may also read `${{ factory.repository }}`, which is true where the fa
 ## Output shapes
 
 A field of a step's `output` can name a shape instead of a schema, `{ "x-shape": "<shape>", "description": "…" }`. The run expands the
-shape to its schema before the harness reads it, and the board draws the field as that shape.
+shape to its schema before the harness reads it, and the board draws the field as that shape. A `title` beside it is what a gate heads the
+field's questions with where several fields ask some; without one they are headed "Decide".
 [View catalog](/docs/view-catalog/#shapes) lists the shapes, and what Nemia does with each.
 
 ## A gate on files

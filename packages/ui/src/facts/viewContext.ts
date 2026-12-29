@@ -30,6 +30,8 @@ export type ViewData = {
   readonly output: Readonly<Record<string, unknown>>;
   /** The questions read of each field, a field with none left out. */
   readonly questions: Readonly<Record<string, readonly Frozen<Question>[]>>;
+  /** The title its schema gives each field of questions, one given none left out. */
+  readonly titles: Readonly<Record<string, string>>;
   /** The viewer's answers in progress to the questions. */
   readonly draft: Draft;
   /** What they typed for each budget. */
@@ -122,6 +124,7 @@ export const readContextOf = (plain: ViewPlain) =>
     data: {
       try: 1,
       questions: {},
+      titles: {},
       draft: {},
       amounts: {},
       changed: { declined: [], accepted: [] },

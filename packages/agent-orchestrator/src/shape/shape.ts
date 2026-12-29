@@ -49,7 +49,7 @@ const itemNames = (items: unknown) => {
 };
 
 /**
- * Whether a field's schema is one of `known`, its `description` aside.
+ * Whether a field's schema is one of `known`, its `title` and `description` aside.
  * @param schema A field's JSON schema.
  * @param known The schemas it is compared with, as `knownSchemas` wrote them.
  */
@@ -61,7 +61,7 @@ export const sameSchema = (schema: unknown, known: ReturnType<typeof knownSchema
   const items = itemNames(fields.items);
   const near = typed.filter((one) => one.items === items);
   if (near.length === 0) return false;
-  const { description: _, ...rest } = fields;
+  const { title: _title, description: _description, ...rest } = fields;
   const text = canonical(rest);
   return near.some((one) => one.text === text);
 };

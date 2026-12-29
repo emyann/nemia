@@ -157,7 +157,8 @@ approval needs something besides a yes declares `{ "x-shape": "asks", "descripti
 before what follows starts, and a `do`, words for a thing only a person can do outside Nemia, each with its `why`. A choice between options is
 a question, and a card to file is a change, never an ask. Two more shapes say what a plain string holds, each a string or null: `{ "x-shape": "link" }`, an address the board draws as a
 link, and `{ "x-shape": "commit" }`, a commit's hash it draws as the commit. Any other field is drawn by its own schema. A marker stands
-for the whole schema of its field: only `description` may sit beside it.
+for the whole schema of its field: only `description` and `title` may sit beside it. Where several
+fields hold questions, give each a `title`: the gate heads its questions with it, and with `Decide` where there is none.
 
 ## Check it
 

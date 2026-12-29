@@ -145,8 +145,8 @@ export type SceneRun = {
 /** The parts a run has still to start, folded in one: its id on the graph, the run's, and how many. */
 export type SceneFold = { readonly id: string; readonly of: string; readonly count: number };
 
-/** A link as it is drawn: its id, and what it says of the run it leaves. */
-export type SceneLink = GraphLink & { readonly id: string; readonly says: LinkSays };
+/** A link as it is drawn: its id, and what it says of the run it leaves, `unknown` where that run could not be read. */
+export type SceneLink = GraphLink & { readonly id: string; readonly says: LinkSays | 'unknown' };
 
 /** What the canvas draws: the runs, the parts to come, the links, and the count of each. */
 export type GraphScene = {
@@ -223,8 +223,9 @@ const toComeOf = (run: RunView) =>
     return sum + partsToCome({ kind: node.kind, each: node.forEach !== undefined, phase, counts });
   }, 0);
 
-/** The count of the runs of the scene in `count`. */
-const countOf = (runs: readonly Placed[], count: RunCount) => runs.filter((run) => countedAs(run.source) === count).length;
+/** The count of the runs of the scene in `count`; one that could not be read is in none, since nothing says what it does. */
+const countOf = (runs: readonly Placed[], count: RunCount) =>
+  runs.filter(({ run, source }) => run !== null && countedAs(source) === count).length;
 
 /**
  * What the graph draws of the open runs and of those they name: each run with what waits behind it, the parts each open run has still to
@@ -244,10 +245,12 @@ export function sceneOf(open: ReadonlyArray<GraphRun | UnjudgedRun>, named: Read
     ...folds.map((fold) => ({ from: fold.of, to: fold.id, kind: 'toCome' as const })),
   ];
   const waiting = behindOf(links.filter((link) => isWait(link) && link.kind !== 'toCome'));
-  const sources = new Map(placed.map((run) => [run.id, run.source]));
+  const leaves = new Map(placed.map((run) => [run.id, run]));
   const shown = drawnOf(links).flatMap((link) => {
-    const source = sources.get(link.from);
-    return source ? [{ ...link, id: `${link.from}>${link.to}`, says: linkSays(link.kind, source) }] : [];
+    const from = leaves.get(link.from);
+    if (!from) return [];
+    const says = from.run === null ? ('unknown' as const) : linkSays(link.kind, from.source);
+    return [{ ...link, id: `${link.from}>${link.to}`, says }];
   });
   const linked = new Set(shown.flatMap((link) => [link.from, link.to]));
   return {

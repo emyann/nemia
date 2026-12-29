@@ -6,6 +6,7 @@ import { http, HttpResponse } from 'msw';
 import type { Run, RunStepStatus } from 'objects';
 import { refusal } from './refusal';
 import { asksFinished, before, listOf, run, spent, step } from './runs';
+import { conditionCheck } from './steps';
 
 /** The factory whose runs these are. */
 export const LIBRARY = 'library';
@@ -33,6 +34,13 @@ const broken = (name: string) => ({
   ...step(name, 'failed', 'CheckFailed', 'failed', 'failed ✗ check (exit 1)'),
   verdict: { result: 'failed' as const, exit: 1 },
 });
+
+/** The step at a check that waits on a condition. */
+const printing = {
+  ...step('write', 'running', 'Checking', 'running', 'checking'),
+  checking: 'condition' as const,
+  check: conditionCheck('proofs', 'Unknown', { reason: 'AtThePrinter', subject: 'sheet 12', message: 'the proofs are at the printer' }),
+};
 
 const FLYING = { status: 'running', phase: 'running', reason: 'Running', moving: true, state: 'inFlight' } as const;
 const OVER = { status: 'succeeded', phase: 'succeeded', reason: 'Succeeded', moving: false, state: 'finished', outcome: 'succeeded' } as const;
@@ -168,6 +176,19 @@ export const NEEDED = ENDED_RUNS;
 
 /** Six open runs, four of them linked, and the three finished ones they need. */
 export const linkedRuns = answering(LINKED);
+
+/** The same, one of them as tall as a card gets: a title on two lines, a condition it waits on, and a graph on two lanes. */
+export const tallestRuns = answering([
+  trails,
+  index,
+  {
+    ...walks(9),
+    spec: { ...walks(9).spec, brief: 'guides: Walks for a day, one a town, each tried in the rain and in the sun and drawn on a map of its own' },
+    status: { ...walks(9).status, steps: walks(9).status.steps.map((one) => (one.name === 'write' ? printing : one)) },
+  },
+  cover,
+  ...ALONE,
+]);
 
 /** The same, one of them with nine parts still to start. */
 export const withParts = answering([trails, index, walks(9), cover, ...ALONE]);

@@ -243,6 +243,18 @@ export const inRoom = (box: Box, view: View, room: Pick<Room, 'width' | 'height'
 };
 
 /**
+ * A view zoomed by a factor about a point of the room, which keeps under it what it stood on, and never past the least or the most.
+ * @param view The view.
+ * @param by How many times larger.
+ * @param at The point, from the room's top left.
+ */
+export function zoomedAt(view: View, by: number, at: Point) {
+  const zoom = Math.min(ZOOM.most, Math.max(ZOOM.least, view.zoom * by));
+  const grown = zoom / view.zoom;
+  return { x: at.x - (at.x - view.x) * grown, y: at.y - (at.y - view.y) * grown, zoom } satisfies View;
+}
+
+/**
  * Whether two views show the same, to half a pixel.
  * @param a A view.
  * @param b Another.

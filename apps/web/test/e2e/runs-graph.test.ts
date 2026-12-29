@@ -1,7 +1,8 @@
 /**
- * The runs graph under a real wheel, a real mouse and real fingers, on its page's story in Storybook's static build: a plain wheel and one
- * finger scroll the page past it, Ctrl and the wheel and two fingers zoom it and leave the page, a drag that starts on a run moves the
- * view and opens nothing, and under reduced motion Fit is there at once. `npm run e2e -- --look` runs this; it launches Chromium.
+ * The runs graph under a real wheel, a real mouse, real fingers and a window that changes size, on its page's story in Storybook's static
+ * build: a plain wheel and one finger scroll the page past it, Ctrl or Cmd and the wheel and two fingers zoom it and leave the page, a
+ * drag that starts on a run moves the view and opens nothing, and under reduced motion Fit is there at once. `npm run e2e -- --look` runs
+ * this; it launches Chromium.
  */
 import assert from 'node:assert/strict';
 import { chromium, type Browser, type Page } from 'playwright';
@@ -11,6 +12,9 @@ import { WAITED } from '../waits.ts';
 import { openStory, serveBuilt, storybookFor } from './stories/built.ts';
 
 const STORY = 'pages-runsgraph--at-rest';
+
+/** The page at 360 pixels, where the graph is larger than its room and the minimap is shown. */
+const CROPPED = 'pages-runsgraph--narrow';
 
 /** How far the graph's box stands from the window's top, how its ground is moved and zoomed, and how much the page itself is. */
 const stands = (page: Page) =>
@@ -28,6 +32,14 @@ const stands = (page: Page) =>
 /** The middle of the run `csan` in the window. */
 const onRun = async (page: Page) => {
   const box = (await page.locator('[data-graph-run$="csan"]').boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+/** The middle of the minimap, once it is scrolled into the window. */
+const onMap = async (page: Page) => {
+  const map = page.locator('[data-minimap][data-shown="true"] svg');
+  await map.scrollIntoViewIfNeeded();
+  const box = (await map.boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 
@@ -78,6 +90,18 @@ describe('the runs graph', WAITED, () => {
     await page.keyboard.up('Control');
     assert.ok(zoomed.zoom > was.zoom, 'the graph is zoomed');
     assert.equal(zoomed.page, 1);
+    await page.keyboard.down('Meta');
+    await page.mouse.wheel(0, -100);
+    const larger = await until(page, (now) => now.zoom !== zoomed.zoom);
+    assert.ok(larger.zoom > zoomed.zoom, 'and so by Cmd');
+    assert.deepEqual([larger.top, larger.page], [zoomed.top, 1], 'which leaves the page');
+    const map = await onMap(page);
+    await page.mouse.move(map.x, map.y);
+    const shown = await atRest(page);
+    await page.mouse.wheel(0, -100);
+    for (let frames = 0; frames < 10; frames += 1) await page.evaluate(() => new Promise(requestAnimationFrame));
+    assert.deepEqual(await atRest(page), shown, 'over the minimap it does nothing');
+    await page.keyboard.up('Meta');
     await page.context().close();
   });
 
@@ -108,6 +132,49 @@ describe('the runs graph', WAITED, () => {
     const zoomed = await until(page, (now) => now.zoom !== was.zoom);
     assert.ok(zoomed.zoom > was.zoom, 'the graph is zoomed');
     assert.deepEqual([zoomed.top, zoomed.page], [scrolled.top, 1], 'and the page is not');
+    await page.context().close();
+  });
+
+  test('one finger on the minimap moves the view and leaves the page', async () => {
+    const page = await openStory(browser, served.at, 'dark', CROPPED);
+    const fingers = await page.context().newCDPSession(page);
+    await fingers.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+    await page.reload();
+    await page.locator(`body[data-story-finished="${CROPPED}"]`).waitFor({ state: 'attached' });
+    const { x, y } = await onMap(page);
+    const was = await atRest(page);
+    await fingers.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (const on of [5, 10, 15, 20])
+      await fingers.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + on, y: y - on }] });
+    await fingers.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const moved = await until(page, (now) => now.x !== was.x);
+    assert.ok(moved.x < was.x, 'the view went with the finger');
+    assert.deepEqual([moved.top, moved.zoom], [was.top, was.zoom]);
+    await page.context().close();
+  });
+
+  test('the whole graph is shown again as its room changes, after a press that moves nothing too, until a drag moves the view', async () => {
+    const page = await openStory(browser, served.at, 'dark', STORY);
+    const { width, height } = page.viewportSize()!;
+    const whole = page.locator('button[aria-disabled="true"]', { hasText: 'Fit' });
+    const wide = await stands(page);
+    await page.setViewportSize({ width: width - 200, height });
+    const narrower = await until(page, (now) => now.zoom !== wide.zoom);
+    assert.ok(narrower.zoom < wide.zoom, 'untouched, it is taken again');
+    await whole.waitFor();
+    const ground = (await page.locator('.react-flow').boundingBox())!;
+    await page.mouse.click(ground.x + 8, ground.y + 8);
+    await page.setViewportSize({ width, height });
+    assert.deepEqual(await until(page, (now) => now.zoom === wide.zoom), wide, 'after a press on the ground too');
+    await whole.waitFor();
+    await page.mouse.move(ground.x + 8, ground.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(ground.x + 48, ground.y + 38, { steps: 4 });
+    await page.mouse.up();
+    const dragged = await stands(page);
+    await page.setViewportSize({ width: width - 200, height });
+    const left = await atRest(page);
+    assert.deepEqual([left.x, left.y, left.zoom], [dragged.x, dragged.y, dragged.zoom], 'dragged, it stays where it was put');
     await page.context().close();
   });
 

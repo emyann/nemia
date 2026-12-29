@@ -34,5 +34,11 @@ export const Unreadable: Story = {
     const graph = await graphIn(canvasElement);
     await expect(within(graph).getByRole('link', { name: /^4ewu: could not be read, / })).toBeInTheDocument();
     await expect(Object.keys(framesOf(graph)).sort()).toEqual(['4ewu', 'csan', 'yobs']);
+    const figures = [...canvasElement.querySelectorAll('[data-figure]')].map((one) => [one.getAttribute('data-figure'), one.textContent]);
+    await expect(figures, 'it is counted as nothing').toEqual([
+      ['yours', expect.stringMatching(/^1/)],
+      ['waits', expect.stringMatching(/^1/)],
+    ]);
+    await expect(graph.querySelector('[data-link*="4ewu>"]')).toHaveAttribute('data-says', 'unknown');
   },
 };

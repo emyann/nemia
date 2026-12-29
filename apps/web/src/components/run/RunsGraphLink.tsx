@@ -18,6 +18,9 @@ const LINE = {
   toCome: { word: 'To come', stroke: 'var(--edge-to-come)', dash: [4, 4] },
 } satisfies Record<LinkSays, { word: string; stroke: string; dash: readonly number[] | undefined }>;
 
+/** How a link is drawn from a run that could not be read: a plain line in no meaning of the legend, since nothing says what it does. */
+const UNKNOWN = { stroke: 'var(--edge-to-come)', dash: undefined };
+
 /** The word a link wears where its line alone does not say why the two runs are linked. */
 const WORN: Partial<Record<SceneLink['kind'], string>> = { held: 'held', started: 'started' };
 
@@ -39,7 +42,7 @@ export function RunsGraphLink({ data }: EdgeProps<RunsGraphEdge>) {
   const [from, to] = [place(link.from), place(link.to)];
   if (!from || !to) return null;
   const { path, start, end, word } = lineOf(laid.places, from, to, laid.bends[link.id] ?? [], drawn);
-  const { stroke, dash } = LINE[link.says];
+  const { stroke, dash } = link.says === 'unknown' ? UNKNOWN : LINE[link.says];
   const line = { stroke, strokeWidth: LINE_WIDTH * drawn.scale, fill: 'none' } as const;
   const half = BRACKET * drawn.scale;
   const off = end.y >= start.y ? -half : half;

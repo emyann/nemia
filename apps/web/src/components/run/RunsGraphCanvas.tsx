@@ -24,6 +24,7 @@ import {
   type PlaceNode,
   type Places,
   type Room,
+  zoomedAt,
 } from '@/lib/runsGraphPlaces';
 import { markHeightOf } from '@/lib/graphMark';
 import { useFrameSize } from '@/lib/useFrameSize';
@@ -41,8 +42,8 @@ const nodeTypes = { run: RunPlace, fold: FoldPlace, caption: CaptionPlace };
 /** The graph's links for React Flow, one object for the module's life. */
 const edgeTypes = { link: RunsGraphLink };
 
-/** The narrowest room, in pixels, whose foot the legend stands over; under it the legend stands below the graph. */
-const LEGEND_OVER = 760;
+/** The narrowest room, in pixels, whose foot holds the legend and the minimap side by side; under it the legend stands below the graph. */
+const LEGEND_OVER = 920;
 
 /** The room kept at the graph's foot, in pixels, with the legend over it and without. */
 const FOOT = { over: 72, under: 24 } as const;
@@ -142,9 +143,16 @@ function useLaid(scene: GraphScene) {
   return laid;
 }
 
+/** Whether an event is on the minimap. */
+const onMap = (event: Event) => (event.target as Element).closest('[data-minimap]') !== null;
+
+/** How far a wheel zooms for each unit it says it turned: a pixel, a line or a page. */
+const WHEEL = [0.002, 0.05, 1] as const;
+
 /**
  * What the wheel and the fingers do on the graph, heard before React Flow: a plain wheel scrolls the page and shows how to zoom for a
- * moment, one finger scrolls the page, and Ctrl and the wheel over the minimap does nothing. Whether the words are shown.
+ * moment, one finger scrolls the page but on the minimap, which it drags, and Ctrl or Cmd and the wheel over the minimap does nothing.
+ * Whether the words are shown.
  */
 function useGestures(box: RefObject<HTMLDivElement | null>) {
   const [hinted, setHinted] = useState(false);
@@ -153,8 +161,8 @@ function useGestures(box: RefObject<HTMLDivElement | null>) {
     if (!el) return;
     let leaves: ReturnType<typeof setTimeout> | undefined;
     const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey) {
-        if (!(event.target as Element).closest('[data-minimap]')) return;
+      if (event.ctrlKey || event.metaKey) {
+        if (!onMap(event)) return;
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -164,7 +172,7 @@ function useGestures(box: RefObject<HTMLDivElement | null>) {
       leaves = setTimeout(() => setHinted(false), HINT_STAYS);
     };
     const onTouch = (event: TouchEvent) => {
-      if (event.touches.length < 2) event.stopPropagation();
+      if (event.touches.length < 2 && !onMap(event)) event.stopPropagation();
     };
     el.addEventListener('wheel', onWheel, { capture: true, passive: false });
     el.addEventListener('touchstart', onTouch, { capture: true, passive: true });
@@ -179,9 +187,10 @@ function useGestures(box: RefObject<HTMLDivElement | null>) {
 
 /**
  * The view of the graph in its room: the whole of it, taken again as the graph or its room changes until a person places the view
- * (`byHand`, which `placed` writes), what the zoom draws, whether the view is the whole's own, and whether all of the graph is seen.
+ * (`byHand`, which `placed` writes), what the zoom draws, whether the view is the whole's own, and whether all of the graph is seen. Cmd
+ * and the wheel over `box` zoom here, since React Flow leaves a wheel to the page unless Ctrl is held.
  */
-function useView(laid: Places, room: Room) {
+function useView(laid: Places, room: Room, box: RefObject<HTMLDivElement | null>) {
   const flow = useReactFlow();
   const byHand = useRef(false);
   const { x, y, zoom } = wholeView(laid, room);
@@ -194,6 +203,20 @@ function useView(laid: Places, room: Room) {
   useLayoutEffect(() => {
     if (!byHand.current) void flow.setViewport({ x, y, zoom });
   }, [flow, x, y, zoom]);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.metaKey || event.ctrlKey) return;
+      event.preventDefault();
+      const { left, top } = el.getBoundingClientRect();
+      const by = 2 ** (-event.deltaY * (WHEEL[event.deltaMode] ?? WHEEL[0]));
+      byHand.current = true;
+      void flow.setViewport(zoomedAt(flow.getViewport(), by, { x: event.clientX - left, y: event.clientY - top }));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [box, flow]);
   const placed = (moved: boolean) => {
     byHand.current = moved;
   };
@@ -203,7 +226,15 @@ function useView(laid: Places, room: Room) {
 /** The minimap, seen while some of the graph is out of the room, whose drag moves the view. */
 function GraphMap({ shown, width, onDrag }: { shown: boolean; width: number; onDrag: () => void }) {
   return (
-    <div aria-hidden="true" data-minimap data-shown={shown} className={FADES} onPointerDown={onDrag}>
+    <div
+      aria-hidden="true"
+      data-minimap
+      data-shown={shown}
+      className={cn(FADES, '[&_svg]:touch-none')}
+      onPointerMove={(event) => {
+        if (event.buttons > 0) onDrag();
+      }}
+    >
       <MiniMap
         pannable
         ariaLabel=""
@@ -216,12 +247,24 @@ function GraphMap({ shown, width, onDrag }: { shown: boolean; width: number; onD
 }
 
 /** The graph in a room whose size is known: the whole of it shown until a person moves the view, and again on Fit. */
-function InRoom({ scene, asOf, tools, room }: { scene: GraphScene; asOf: Date; tools: Element | null; room: Room }) {
+function InRoom({
+  scene,
+  asOf,
+  tools,
+  room,
+  box,
+}: {
+  scene: GraphScene;
+  asOf: Date;
+  tools: Element | null;
+  room: Room;
+  box: RefObject<HTMLDivElement | null>;
+}) {
   const flow = useReactFlow();
   const still = useReducedMotion();
   const laid = useLaid(scene);
   const { nodes, edges } = flowOf(scene, laid, asOf);
-  const { whole, drawn, atWhole, allShown, placed } = useView(laid, room);
+  const { whole, drawn, atWhole, allShown, placed } = useView(laid, room, box);
   const reached = ({ target }: FocusEvent) => {
     const place = laid.places.find((one) => one.id === target.getAttribute('data-graph-run'));
     if (!place || !target.matches(':focus-visible') || inRoom(place, flow.getViewport(), room)) return;
@@ -240,7 +283,7 @@ function InRoom({ scene, asOf, tools, room }: { scene: GraphScene; asOf: Date; t
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           defaultViewport={whole}
-          onMoveStart={(event) => {
+          onMove={(event) => {
             if (event) placed(true);
           }}
           className="[&_.react-flow\_\_pane]:touch-pan-x [&_.react-flow\_\_pane]:touch-pan-y"
@@ -275,8 +318,8 @@ function ZoomHint({ shown }: { shown: boolean }) {
 
 /**
  * The graph of the runs in flight, filling the height it is given and never under 26rem: a run a place, the links between them, and what
- * each line says. One finger and a plain wheel scroll the page past it; Ctrl and the wheel, a pinch and the tools zoom it. Its tools are
- * drawn in `tools`, a place of the page's own.
+ * each line says. One finger and a plain wheel scroll the page past it; Ctrl or Cmd and the wheel, a pinch and the tools zoom it. Its
+ * tools are drawn in `tools`, a place of the page's own.
  */
 export function RunsGraphCanvas({ scene, asOf, tools }: { scene: GraphScene; asOf: Date; tools: Element | null }) {
   const box = useRef<HTMLDivElement>(null);
@@ -296,7 +339,7 @@ export function RunsGraphCanvas({ scene, asOf, tools }: { scene: GraphScene; asO
       <div ref={box} className="relative min-h-[26rem] flex-1 overflow-hidden">
         {width > 0 && height > 0 && (
           <ReactFlowProvider>
-            <InRoom scene={scene} asOf={asOf} tools={tools} room={{ width, height, foot: over ? FOOT.over : FOOT.under }} />
+            <InRoom box={box} scene={scene} asOf={asOf} tools={tools} room={{ width, height, foot: over ? FOOT.over : FOOT.under }} />
           </ReactFlowProvider>
         )}
         <ZoomHint shown={hinted} />

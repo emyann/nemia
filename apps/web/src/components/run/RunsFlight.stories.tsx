@@ -27,17 +27,31 @@ export default meta;
 
 type Story = StoryObj<typeof RunsPage>;
 
+/** The page's place while one label is picked. */
+const OF_A_LABEL = { factory: LIBRARY, l: 'initiative=the-summer-guides' };
+
 /** The switch's choice named `name`. */
 const choice = (canvas: HTMLElement, name: string) => within(canvas).getByRole('radio', { name });
 
 /**
- * The graph under the tabs, filling the page. The list is one press away and is what the browser then keeps; the switch goes with the
+ * The graph under the tabs, filling the page. A label's going moves neither the tabs, the switch nor the tools. The list is one press away and is what the browser then keeps; the switch goes with the
  * Finished tab, and the graph is back with In flight once it is picked again.
  */
 export const AtRest: Story = {
+  args: { at: OF_A_LABEL },
   play: async ({ canvasElement, userEvent }) => {
     const page = await loaded(canvasElement);
     await graphIn(canvasElement);
+    const stands = () =>
+      [...page.querySelectorAll('[role="tab"], [role="radio"], [data-graph-tools]')].map((one) => {
+        const { x, y } = one.getBoundingClientRect();
+        return [x, y];
+      });
+    const stood = stands();
+    await userEvent.click(within(page).getByRole('button', { name: 'Clear the label filter' }));
+    await waitFor(() => expect(page.querySelector('[data-labelled]')).toBeNull());
+    await graphIn(canvasElement);
+    await expect(stands(), 'no control moved').toEqual(stood);
     await userEvent.click(choice(canvasElement, 'List'));
     await waitFor(() => expect(page.querySelector('[data-runs-graph]')).toBeNull());
     await expect(within(page).getByLabelText('Runs in flight')).toBeVisible();
@@ -54,22 +68,14 @@ export const AtRest: Story = {
   },
 };
 
-/** The runs of one label: its tag before the tools, whose going moves neither the tabs, the switch nor the tools. */
+/** The runs of one label: its tag, on one line, before the tools. */
 export const Labelled: Story = {
-  args: { at: { factory: LIBRARY, l: 'initiative=the-summer-guides' } },
-  play: async ({ canvasElement, userEvent }) => {
+  args: { at: OF_A_LABEL },
+  play: async ({ canvasElement }) => {
     const page = await loaded(canvasElement);
     await graphIn(canvasElement);
-    const stands = () =>
-      [...page.querySelectorAll('[role="tab"], [role="radio"], [data-graph-tools]')].map((one) => {
-        const { x, y } = one.getBoundingClientRect();
-        return [x, y];
-      });
-    const stood = stands();
-    await userEvent.click(within(page).getByRole('button', { name: 'Clear the label filter' }));
-    await waitFor(() => expect(page.querySelector('[data-labelled]')).toBeNull());
-    await graphIn(canvasElement);
-    await expect(stands()).toEqual(stood);
+    await expect(page.querySelector('[data-labelled]')).toBeVisible();
+    await expect(within(page).getByRole('button', { name: 'Clear the label filter' })).toBeVisible();
   },
 };
 

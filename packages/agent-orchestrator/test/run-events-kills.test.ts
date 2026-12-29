@@ -12,18 +12,18 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { exploreKills, NotExplored } from '@emyann/tsverify/lifecycle';
 import { scratch } from 'test-kit/scratch';
-import { aRun } from '../../test/run-walks.ts';
-import type { FeedWords } from '../feed/index.ts';
-import { feedLinesPut } from '../feed/feed.store.ts';
-import type { Keyspace } from '../keyspace/keyspace.store.ts';
-import { memoryKeyspace } from '../keyspace/keyspace.store.ts';
-import { RunId } from '../record/record.model.ts';
-import type { Run } from '../record/record.ts';
-import { nextTry } from '../retry/retry-ask.ts';
-import { runRecords } from '../runs/records.store.ts';
-import type { StepSpec } from '../step/step.ts';
-import type { Assessment } from '../tick/assess.ts';
-import { runShown, runTelling } from './run-events.ts';
+import { aRun } from './run-walks.ts';
+import type { FeedWords } from '../src/feed/index.ts';
+import { feedLinesPut } from '../src/feed/feed.store.ts';
+import type { Keyspace } from '../src/keyspace/keyspace.store.ts';
+import { memoryKeyspace } from '../src/keyspace/keyspace.store.ts';
+import { RunId } from '../src/record/record.model.ts';
+import type { Run } from '../src/record/record.ts';
+import { nextTry } from '../src/retry/retry-ask.ts';
+import { runRecords } from '../src/runs/records.store.ts';
+import type { StepSpec } from '../src/step/step.ts';
+import type { Assessment } from '../src/tick/assess.ts';
+import { runShown, runTelling } from '../src/run-events/run-events.ts';
 
 const ROOT = scratch('wf-run-events-kills-');
 const AT = '2026-12-28T10:00:00.000Z';
@@ -60,7 +60,7 @@ const world = (way: Way) => () => {
   };
   Effect.runSync(runRecords(dir, Effect.succeed(memory), Effect.succeed(memory)).runs.create(RUN));
   const door = runRecords(dir, Effect.succeed(cut), Effect.succeed(cut));
-  const tell = ({ shown, feed }: ReturnType<typeof read>): Effect.Effect<unknown, unknown> =>
+  const tell = ({ shown, feed }: ReturnType<typeof read>) =>
     way === 'apart'
       ? Effect.gen(function* () {
           const [row] = yield* memory.rows.all<{ doc: string }>('SELECT doc FROM run_events WHERE run = ?', [ID]);

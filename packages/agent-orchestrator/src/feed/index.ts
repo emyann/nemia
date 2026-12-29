@@ -41,6 +41,7 @@ export type {
   RunLine,
 } from './feed.ts';
 export { feedLineWords } from './said.ts';
+export type { FeedAppended } from './published.ts';
 export { feedCursorRead, feedCursorText } from './cursor.ts';
 export type { FeedCursorRead } from './cursor.ts';
 export {

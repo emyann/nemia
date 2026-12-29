@@ -4,7 +4,7 @@
  * cancelled; passes that find nothing new write nothing; a store of before events were told tells nothing of what already happened.
  *
  * Which occurrence is due is `contracts/run-events-due.contract.ts`'s, what a run shows `src/run-events/run-events.test.ts`'s, and a kill
- * between two writes `src/run-events/run-events.kills.test.ts`'s. The store is the file's own, at `ROOT`, given as `ENV`.
+ * between two writes `run-events-kills.test.ts`'s. The store is the file's own, at `ROOT`, given as `ENV`.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

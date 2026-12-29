@@ -11,7 +11,7 @@
 import { LIFECYCLE_EVENTS, LIFECYCLE_VERSIONS, type LifecycleEvent } from 'objects';
 import type { KeysKept, RunEventsDue, RunFact, RunTold } from '../../contracts/run-events-due.contract.ts';
 import { checksPhase } from '../check/index.ts';
-import { lifecycleOf, LINE_WORDS, PHASE_OF, upgraded, type FeedWords, type Reason, type RunLine } from '../feed/index.ts';
+import { lifecycleOf, LINE_WORDS, PHASE_OF, REASON_OF, upgraded, type FeedWords, type Reason, type RunLine } from '../feed/index.ts';
 import { checkAlone, refusedCheck, tryOf, type Run, type StepRecord } from '../record/record.ts';
 import { hasChecks, type StepSpec } from '../step/step.ts';
 import type { Assessment, AssessRead } from '../tick/assess.ts';
@@ -106,10 +106,16 @@ function verdictOn(step: StepSpec, record: StepRecord, run: Run, read: PassRead)
   return refusedCheck(phase, read.verdictOf(step.name)) ? [happened('StepCheckFailed', 'StepChecked', step.name, tried)] : [];
 }
 
+/** Whether the step's own word, a gate's wait aside, is that its session ended with no closeout the run accepts. */
+const unsignedNow = (assessed: Pick<Assessment, 'stepWords'>, step: string) => {
+  const own = assessed.stepWords.get(step)?.own;
+  return own !== undefined && REASON_OF[own].reason === 'Unsigned';
+};
+
 /** The closeouts the run accepted of its steps' current turns: read whole, and not one its step still reads `unsigned` for. */
 const signedOff = (feed: FeedWords, assessed: Pick<Assessment, 'stepWords'>) =>
   (feed.closeouts ?? [])
-    .filter((c) => !('error' in c.read) && assessed.stepWords.get(c.step)?.own !== 'unsigned')
+    .filter((c) => !('error' in c.read) && !unsignedNow(assessed, c.step))
     .map((c) => happened('StepSignedOff', 'StepSignedOff', c.step, c.try));
 
 /** The run's end as an event, by its status; none while it has not ended. */
@@ -160,7 +166,7 @@ export function runShown(
     ...signedOff(feed, assessed),
   ];
   const waits = waitsOf(run, assessed, feed);
-  if (assessed.holdUntil !== undefined && assessed.status !== 'cancelled') {
+  if (assessed.holdUntil !== undefined && !run.cancelledAt) {
     const ends = (['RunSucceeded', 'RunFailed'] as const).map((event) => ({ key: event, event, standing: true }));
     return { occurrences: happenedNow, covered: [...waits, ...ends] } satisfies RunShown;
   }

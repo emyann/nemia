@@ -8,7 +8,7 @@
 import { Effect, Schema } from 'effect';
 import type { RunTold } from '../../contracts/run-events-due.contract.ts';
 import { feedLinesPut } from '../feed/feed.store.ts';
-import type { FeedAppended } from '../feed/published.ts';
+import type { FeedAppended } from '../feed/index.ts';
 import type { KeyTxn } from '../keyspace/keyspace.store.ts';
 import { untold } from '../run-events/run-events.ts';
 import type { Marking, Shape } from './marks.store.ts';

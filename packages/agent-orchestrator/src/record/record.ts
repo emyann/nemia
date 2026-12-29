@@ -40,7 +40,7 @@ import type { DutyAnswer, DutyHolders, RunDuty } from '../duty/index.ts';
 import type { DutyWriter, DutyWriteRefusal } from '../../contracts/run-duty.contract.ts';
 import type { RunTold } from '../../contracts/run-events-due.contract.ts';
 import type { RunLine } from '../feed/index.ts';
-import type { FeedAppended } from '../feed/published.ts';
+import type { FeedAppended } from '../feed/index.ts';
 
 /**
  * A folder a step may reach beyond its workspace, as the runtime takes it (`config.mounts`): an absolute path, and whether the step may

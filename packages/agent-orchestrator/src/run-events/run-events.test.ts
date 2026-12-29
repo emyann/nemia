@@ -20,11 +20,12 @@ type Shown = {
   readonly phases?: Readonly<Record<string, EnginePhase>>;
   readonly words?: Partial<FeedWords>;
   readonly assessed?: Partial<Assessment>;
+  readonly cancelledAt?: string;
 };
 
 /** The keys a run of `implement` then `review` shows, implement at `record`, the pass judging what `assessed` and `words` say. */
-const shown = ({ record = { taskId: null }, phases = {}, words = {}, assessed = {} }: Shown) => {
-  const run = { id: 'r-1', steps: { implement: record, review: { taskId: null } } } as unknown as Run;
+const shown = ({ record = { taskId: null }, phases = {}, words = {}, assessed = {}, cancelledAt }: Shown) => {
+  const run = { id: 'r-1', cancelledAt, steps: { implement: record, review: { taskId: null } } } as unknown as Run;
   const read = {
     steps: [IMPLEMENT, REVIEW],
     phaseOf: (id: string | null) => (id === null ? undefined : phases[id]),
@@ -74,6 +75,8 @@ describe('what a run shows', () => {
   test("under a person's hold its waits and its end are covered, and a run cancelled under one is cancelled", () => {
     const held = shown({ words: WAITING, assessed: { status: 'succeeded', holdUntil: [] } });
     assert.deepEqual(held, { now: [], covered: ['RunWaiting/review/1/AwaitingApproval', 'RunSucceeded', 'RunFailed'] });
-    assert.deepEqual(shown({ assessed: { status: 'cancelled', holdUntil: [] } }).now, ['RunCancelled']);
+    assert.deepEqual(shown({ cancelledAt: '2026-12-28T10:00:00.000Z', assessed: { status: 'cancelled', holdUntil: [] } }).now, [
+      'RunCancelled',
+    ]);
   });
 });

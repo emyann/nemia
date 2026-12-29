@@ -103,7 +103,7 @@ export const WithPicture: Story = {
     ),
   ],
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(marksIn(canvasElement)).toEqual([['picture', 44, 44]]));
+    await expect(await marksIn(canvasElement)).toEqual([['picture', 44, 44]]);
     const page = canvasElement.querySelector('[data-add-on-page]')!;
     await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth);
   },

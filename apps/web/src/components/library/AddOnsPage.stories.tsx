@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { INSPECT, LEDGER, PICTURED, WIDE, iconHandler, marksIn, packagesSeeded } from '../../../.storybook/fixtures/addOns';
 import { saysReading } from '../../../.storybook/unread';
 import { forgetStored } from '@/lib/stored';
@@ -75,13 +75,11 @@ export const Pictures: Story = {
     </Suspense>
   ),
   play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(marksIn(canvasElement)).toEqual([
-        ['picture', 44, 44],
-        ['picture', 44, 44],
-        ['plain', 44, 44],
-      ]),
-    );
+    await expect(await marksIn(canvasElement)).toEqual([
+      ['picture', 44, 44],
+      ['picture', 44, 44],
+      ['plain', 44, 44],
+    ]);
     const column = canvasElement.querySelector('[data-column]')!;
     await expect(column.scrollWidth).toBeLessThanOrEqual(column.clientWidth);
   },

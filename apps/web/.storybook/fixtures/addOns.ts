@@ -80,9 +80,8 @@ export const iconHandler = http.get('/api/addons/:name/icon', ({ params }) => {
  * The marks drawn in `canvas` once each picture among them has loaded, as their kind and the size of their box.
  * @param canvas Where the story is drawn.
  */
-export const marksIn = (canvas: HTMLElement) => {
-  for (const picture of canvas.querySelectorAll<HTMLImageElement>('[data-add-on-mark] img'))
-    if (!picture.complete || picture.naturalWidth === 0) throw new Error(`${picture.src} has not loaded`);
+export const marksIn = async (canvas: HTMLElement) => {
+  await Promise.all([...canvas.querySelectorAll<HTMLImageElement>('[data-add-on-mark] img')].map((picture) => picture.decode()));
   return [...canvas.querySelectorAll('[data-add-on-mark]')].map((mark) => {
     const { width, height } = mark.getBoundingClientRect();
     return [mark.getAttribute('data-add-on-mark'), width, height];

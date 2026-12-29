@@ -15,6 +15,7 @@ import {
   arrivalLine,
   attachedFiles,
   DRAFT_TRANSCRIPT,
+  FACTORIES,
   QUOTA,
   SAYING,
   seed,
@@ -26,6 +27,7 @@ import {
   seedQueue,
   seedQuota,
   seedWorkflows,
+  WORKFLOWS,
 } from './seed.ts';
 import type { BrowserContext } from 'playwright';
 import { TOKEN_COOKIE } from 'objects';
@@ -44,6 +46,7 @@ import {
   standingPass,
   statusPass,
   store,
+  storeServers,
   storeSessionTokenAt,
   storeStandingTokenAt,
   storeTakenUp,
@@ -485,5 +488,6 @@ export async function serveStore(root: string, seat: Served, dist?: string) {
   standingPass();
   statusPass();
   storeTakenUp();
+  storeServers(FACTORIES.hiring.name, { [WORKFLOWS.good.agent.mcp]: { type: 'http', url: 'https://fixture.example/mcp' } });
   return startServers(seat, dist);
 }

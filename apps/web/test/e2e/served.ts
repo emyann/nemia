@@ -39,6 +39,7 @@ import {
   fromNodeModules,
   heard,
   plain,
+  removeWhole,
   seatToken,
   setApiEnv,
   setSeatToken,
@@ -100,14 +101,7 @@ export function cleanUp() {
   for (const { child } of servers) {
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
   }
-  if (store) {
-    if (fs.existsSync(store)) {
-      for (const entry of fs.readdirSync(store, { recursive: true, withFileTypes: true }))
-        if (entry.isDirectory()) fs.chmodSync(path.join(entry.parentPath, entry.name), 0o755);
-      fs.chmodSync(store, 0o755);
-    }
-    fs.rmSync(store, { recursive: true, force: true });
-  }
+  if (store) removeWhole(store);
   setStore(undefined);
 }
 

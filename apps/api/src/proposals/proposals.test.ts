@@ -19,7 +19,7 @@ import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { definitionsIndexed, keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
-import { LISTED_WITHOUT, TABLE_ACCEPT, filesHeld, objectLines, type Proposal, type Table } from 'objects';
+import { DECLINE_WORDS_MOST, LISTED_WITHOUT, TABLE_ACCEPT, filesHeld, objectLines, type Proposal, type Table } from 'objects';
 import { AnswerBound } from '../layer.ts';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 
@@ -631,4 +631,30 @@ describe('who may ask an undo is who may propose, no wider', () => {
       'Ungranted',
     );
   });
+});
+
+test('declined with words, they are kept with who declined; words the api refuses leave it waiting', async () => {
+  const made = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await devChanged('Again.\n')] });
+  const { name } = ((await made.json()) as Proposal).metadata;
+  const decline = `${ns}/proposals/${name}/decline`;
+  for (const message of ['  \n', 'x'.repeat(DECLINE_WORDS_MOST + 1)]) {
+    const refused = await ask(decline, 'POST', { message });
+    assert.equal(refused.status, 400);
+    const { details } = (await refused.json()) as { details?: { causes?: { reason?: string; field?: string }[] } };
+    assert.deepEqual([details?.causes?.[0]?.reason, details?.causes?.[0]?.field], ['FieldValueInvalid', 'payload.message']);
+  }
+  const still = (await (await app().request(`${ns}/proposals/${name}`)).json()) as Proposal;
+  assert.equal(still.status.phase, 'waiting');
+  const declined = await ask(decline, 'POST', { message: 'Not now.' });
+  assert.equal(declined.status, 200);
+  assert.equal(((await declined.json()) as Proposal).status.declinedBy?.message, 'Not now.');
+});
+test('a decline whose JSON body is empty is taken, and keeps no words', async () => {
+  const made = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await devChanged('Again.\n')] });
+  const { name } = ((await made.json()) as Proposal).metadata;
+  const declined = await app().request(`${ns}/proposals/${name}/decline`, { method: 'POST', headers: BOARD, body: '' });
+  assert.equal(declined.status, 200);
+  const read = (await declined.json()) as Proposal;
+  assert.equal(read.status.phase, 'declined');
+  assert.equal(read.status.declinedBy?.message, undefined);
 });

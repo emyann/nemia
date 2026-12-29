@@ -12,14 +12,14 @@ nemia propose -f change.yaml -n pipao --title "Hire a reviewer" --at run-end  # 
 nemia get proposals -n pipao                        # what waits, what applied
 nemia get proposal hire-a-reviewer-k3x9 -n pipao -o yaml  # one proposal whole: its objects, its changes, who proposed it
 nemia proposals approve hire-a-reviewer-k3x9 -n pipao
-nemia proposals decline hire-a-reviewer-k3x9 -n pipao
+nemia proposals decline hire-a-reviewer-k3x9 -n pipao --message "The plan step has a reviewer"
 ```
 
 A proposal carries the same objects `nemia apply -f` takes, each read at
 the version it changes, and writes them all together once the change is approved. An agent never writes a definition itself: the commands that would (`nemia apply -f hire.yaml -n <factory>`, `nemia apply -f agent.yaml`, and the others
 that write a factory's definitions) are out of its reach, so it proposes instead.
 
-**It owns** the objects it carries, who proposed them, their title and body, when they apply, and what happened to them. A declined proposal also records who declined it and when.
+**It owns** the objects it carries, who proposed them, their title and body, when they apply, and what happened to them. A declined proposal also records who declined it, when, and why, where they said.
 
 **It never touches** what is yours alone in a factory: its repositories, volumes, harness settings, cost lines, revisions, and
 template, or an agent's custom instructions. A proposal that includes one is rejected, with the command to change it yourself.

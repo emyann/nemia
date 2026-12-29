@@ -142,7 +142,7 @@ when it turns back, both `Normal` and the tick's. A word that stands per factory
 reads each templated factory's condition (`conflictsNow`), so a reworded message is no line, and a factory never said pending is never
 said settled. The first is one of Nemia's selectors (`reason=ConflictsPending`); `nemia watch -l kind=Factory` follows both, and the api
 sends them as a `factory` event. A proposal has lines about itself too (`involved {kind: 'Proposal'}`, labelled with its factory and with the
-run, step and agent that proposed it): `awaiting approval` when it is filed, `approved` and `declined`, each naming who, `applied`, and, each a
+run, step and agent that proposed it): `awaiting approval` when it is filed, `approved` and `declined`, each naming who, a decline with their words where they gave some, `applied`, and, each a
 `Warning`, `not applied` with why and `approval lapsed`, when an agent's approval counts no more (`proposalNews`, `src/proposal/news.ts`, proved by
 `contracts/proposal-news.contract.ts`). One filed with its approval, as a save or a yes at a gate gives, is said approved and never waiting. The
 Proposal door writes each in the transaction that writes the proposal, so a move and its line are there together or not at all, and a
@@ -1456,7 +1456,8 @@ whoever draws the node reads (`partPropsOf`, objects).
 An agent's two views are written as its schema is: each a file and its text on the Agent's spec, `spec.view` and `spec.gateView` beside `spec.output`
 (`agents/beside/beside.ts`), by every door that writes an agent. The write, and its dry run, check both against the schema the agent then has
 (`viewsJudged`), so a view that would be refused at a start is refused there, and so is a schema that breaks a view already written. An
-agent's view reads its agent's own fields: one that places a field only a step adds is refused, and is written on that step. An agent on disk is
+agent's view reads its agent's own fields: one that places a field only a step adds is refused, and is written on that step. That is said where the
+agent's view is judged alone; a step's refusal says to correct the name or declare the field in the step's `output:`. An agent on disk is
 read unchecked, as before.
 
 A list of objects is drawn by `Items`: the list, and the item picked read whole. Its `name` and `tag` are the keys that name and tag an item, which

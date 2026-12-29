@@ -89,12 +89,18 @@ export const proposalApproved = Effect.fn('proposalApproved')(function* (
 });
 
 /**
- * The proposal `proposal`, as the store holds it, written `declined`, recording who declined it and when.
+ * The proposal `proposal`, as the store holds it, written `declined`, recording who declined it, when, and why where they said.
  * @param caller Who declines: the user's name, or the agent's, is recorded.
  * @param proposal The proposal in the store, waiting or approved.
+ * @param message Why, in their words, kept trimmed; none where they gave none.
  */
-export const proposalDeclined = Effect.fn('proposalDeclined')(function* (caller: ProposalCaller, proposal: Proposal) {
+export const proposalDeclined = Effect.fn('proposalDeclined')(function* (caller: ProposalCaller, proposal: Proposal, message?: string) {
   const { phase: _phase, applyingBy: _claim, ...kept } = proposal.status;
-  const declinedBy = { ...(caller.kind === 'agent' ? { agent: caller.agent } : { user: caller.name }), at: new Date().toISOString() };
+  const words = message?.trim() ?? '';
+  const declinedBy = {
+    ...(caller.kind === 'agent' ? { agent: caller.agent } : { user: caller.name }),
+    at: new Date().toISOString(),
+    ...(words === '' ? {} : { message: words }),
+  };
   return yield* (yield* ProposalDoor).proposals.move(proposal, 'decline', { ...kept, declinedBy, message: 'it was declined.' });
 });

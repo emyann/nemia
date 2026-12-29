@@ -1,13 +1,16 @@
 /** Who may do what: proposals, roles, request attributes, pairings and tokens. */
 export {
   ApprovedByOf,
+  DECLINE_WORDS_MOST,
   DeclinedBy,
+  declineWordsRefusal,
   DefinitionEdit,
   PROPOSAL_TITLE_MOST,
   proposalTitleRefusal,
   Proposal,
   ProposalChange,
   ProposalCreate,
+  ProposalDecline,
   ProposalList,
   ProposalSpec,
   ProposalStatus,

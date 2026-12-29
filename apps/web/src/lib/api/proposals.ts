@@ -129,8 +129,10 @@ export const approveProposal = (factory: string, name: string) => proposals.appr
  * Decline the proposal `name` of `factory`, the person's: the proposal as it then reads. Rejects with a `WriteRefusal`.
  * @param factory The factory's name.
  * @param name The proposal's name.
+ * @param message Why, in the person's words; none where they gave none.
  */
-export const declineProposal = (factory: string, name: string) => proposals.decline(factory, name);
+export const declineProposal = (factory: string, name: string, message?: string) =>
+  proposals.decline(factory, name, message === undefined ? {} : { message });
 
 /**
  * Propose the undo of the applied proposal `name` of `factory`, the person's: the new proposal, waiting. Rejects with a `WriteRefusal`.

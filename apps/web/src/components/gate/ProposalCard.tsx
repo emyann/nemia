@@ -5,32 +5,87 @@
  * aside of the Status box, the contents of the changes, its revisions and its name. Under 960 px of its own width it stacks: who
  * proposed it, the text, the changes folded, the decision, each diff, and the facts. The chat (`chat`) is that stack at its narrowest in a
  * frame the Status box's hue edges: the title, each object folded, the decision, and a link to the whole diff. The Status box says only
- * what the record holds (`statusBoxOf`, `PROPOSAL_WORDS`, the machinery's message), with Approve and Decline wherever the api takes
- * them (`PROPOSAL_OFFERS`) and Propose undo once it applied. The board sends no session token, so a click is the person's: the answer
- * is set as the proposal's own read, and the factory's list is read again; a decline is said in the frame's snackbar, and an undo opens
- * the proposal it made.
+ * what the record holds (`statusBoxOf`, `PROPOSAL_WORDS`, and `proposalSaid`: the words of who declined it, else the machinery's message),
+ * with Approve and Decline wherever the api takes them (`PROPOSAL_OFFERS`), Decline growing into a form that asks why
+ * (`DeclineProposal`), and Propose undo once it applied. The board sends no session token, so a click is the person's: the answer
+ * is set as the proposal's own read, and the factory's list is read again; a decline folds the form, is said in the frame's snackbar and
+ * gives the focus to the part's heading, and an undo opens the proposal it made.
  */
 import { widensHue } from '@/lib/proposals';
+import { useRef, useState, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
 import { OWNER_USER, PROPOSAL_OFFERS, countedAgainst, type Proposal, type ProposalOffers } from 'objects';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { CutFrame, CutPress, OutcomeTag, TextLink, PendingButton, ReadTrouble } from '@/components/look';
-import { Glyph, ObjectChip, Reading, ReadingLines, WidensMark, Instant } from 'ui/parts';
+import { Glyph, Moving, MovingGroup, ObjectChip, Reading, ReadingLines, WidensMark, Instant } from 'ui/parts';
 import { Markdown } from 'ui/parts';
-import { Body, Label, Skeleton, Title } from 'ui/ds';
+import { Body, focusRing, Label, Skeleton, Title } from 'ui/ds';
 import { approveProposal, declineProposal, proposalKey, proposalQuery, proposalsKey, undoProposal } from '@/lib/api/proposals';
 import { readGone } from '@/lib/api/gone';
-import { messageToneOf, statusBoxOf } from '@/lib/proposalStatus';
+import { messageToneOf, proposalSaid, statusBoxOf } from '@/lib/proposalStatus';
 import { useProposalFields, type ProposalFields } from '@/lib/useProposalFields';
 import { PROPOSAL_WORDS } from '@/lib/words';
+import { cn } from '@/lib/utils';
 import { sayWritten } from '@/lib/written';
 import { ChangesContents, ChangesFolded } from './ProposalChanges';
+import { DeclineProposal } from './DeclineProposal';
 import { ProposalDiff } from './ProposalDiff';
 
 /** Which judgement a click asked for. */
 type Judgement = 'approve' | 'decline' | 'undo';
+
+/** The person's judgement as the part draws it: the one out, the last refusal, whether Decline's form is open, and how each is asked. */
+type Judging = {
+  out: Judgement | undefined;
+  refused: { of: Judgement; error: Error } | null;
+  isDeclining: boolean;
+  onDeclining: (open: boolean) => void;
+  onJudge: (asked: Judgement, message?: string) => void;
+};
+
+/**
+ * The judgement of the proposal `name` of `factory`. Its answer is the proposal's own read; the form's close is drawn first
+ * (`flushSync`), since the kit holds the focus inside it while it is open, and a decline then gives the focus to `head`: its press goes.
+ */
+function useJudging(factory: string, name: string, head: RefObject<HTMLElement | null>) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [isDeclining, setDeclining] = useState(false);
+  const judge = useMutation({
+    mutationFn: ({ asked, message }: { asked: Judgement; message?: string }) =>
+      asked === 'approve'
+        ? approveProposal(factory, name)
+        : asked === 'decline'
+          ? declineProposal(factory, name, message)
+          : undoProposal(factory, name),
+    onSuccess: (now, { asked }) => {
+      flushSync(() => setDeclining(false));
+      queryClient.setQueryData(proposalKey(factory, now.metadata.name), now);
+      if (asked === 'decline') {
+        sayWritten('declined', name);
+        head.current?.focus({ preventScroll: true });
+      }
+      void queryClient.invalidateQueries({ queryKey: proposalsKey(factory) });
+      if (asked === 'undo') void navigate({ to: '/factories/$factory/proposals/$name', params: { factory, name: now.metadata.name } });
+    },
+  });
+  return {
+    out: judge.isPending ? judge.variables.asked : undefined,
+    refused: judge.error ? { of: judge.variables.asked, error: judge.error } : null,
+    isDeclining,
+    onDeclining: (open) => {
+      if (open) judge.reset();
+      setDeclining(open);
+    },
+    onJudge: (asked, message) => {
+      judge.reset();
+      judge.mutate({ asked, message });
+    },
+  } satisfies Judging;
+}
 
 /** The form the part is drawn in: the proposal's page, or her chat's narrow card. */
 type ProposalForm = 'page' | 'chat';
@@ -42,23 +97,9 @@ type ProposalForm = 'page' | 'chat';
  * @param props.form The page's form by default, or the chat's.
  */
 export function ProposalCard({ factory, name, form = 'page' }: { factory: string; name: string; form?: ProposalForm }) {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
+  const head = useRef<HTMLElement>(null);
   const { data: proposal, error } = useQuery(proposalQuery(factory, name));
-  const judge = useMutation({
-    mutationFn: (asked: Judgement) =>
-      asked === 'approve'
-        ? approveProposal(factory, name)
-        : asked === 'decline'
-          ? declineProposal(factory, name)
-          : undoProposal(factory, name),
-    onSuccess: (now, asked) => {
-      queryClient.setQueryData(proposalKey(factory, now.metadata.name), now);
-      if (asked === 'decline') sayWritten('declined', name);
-      void queryClient.invalidateQueries({ queryKey: proposalsKey(factory) });
-      if (asked === 'undo') void navigate({ to: '/factories/$factory/proposals/$name', params: { factory, name: now.metadata.name } });
-    },
-  });
+  const judging = useJudging(factory, name, head);
   if (!proposal) {
     if (readGone(error))
       return (
@@ -93,20 +134,7 @@ export function ProposalCard({ factory, name, form = 'page' }: { factory: string
       </div>
     );
   }
-  const ask = (asked: Judgement) => {
-    judge.reset();
-    judge.mutate(asked);
-  };
-  return (
-    <ProposalView
-      factory={factory}
-      proposal={proposal}
-      form={form}
-      judging={judge.isPending ? judge.variables : undefined}
-      refused={judge.error?.message ?? null}
-      onJudge={ask}
-    />
-  );
+  return <ProposalView factory={factory} proposal={proposal} form={form} judging={judging} head={head} />;
 }
 
 /** Who did something, and when: a label, a name and a date in three columns that every row of the block shares, a step under its agent. */
@@ -176,23 +204,12 @@ function Who({ factory, proposal }: { factory: string; proposal: Proposal }) {
 }
 
 /**
- * The Status box: what happened, in the machinery's words, and what the person may do. Waiting and failed are edged in their hue; the run
- * that proposes it is linked where it applies when that run ends well.
+ * The Status box: what happened, in the machinery's words or those of who declined it, and what the person may do. Waiting and
+ * failed are edged in their hue; the run that proposes it is linked where it applies when that run ends well.
  */
-function StatusBox({
-  factory,
-  proposal,
-  judging,
-  refused,
-  onJudge,
-}: {
-  factory: string;
-  proposal: Proposal;
-  judging: Judgement | undefined;
-  refused: string | null;
-  onJudge: (asked: Judgement) => void;
-}) {
-  const { phase, message, changes, proposedBy } = proposal.status;
+function StatusBox({ factory, proposal, judging, head }: ViewProps) {
+  const { phase, changes, proposedBy } = proposal.status;
+  const said = proposalSaid(proposal.status);
   const box = statusBoxOf({ phase, applyAt: proposal.spec.applyAt ?? 'approval' });
   const offers = PROPOSAL_OFFERS[phase];
   const tone = messageToneOf(phase);
@@ -202,7 +219,9 @@ function StatusBox({
         <Label
           size="medium"
           component="h2"
-          className={box.hue === 'none' ? 'text-on-surface-variant uppercase' : 'uppercase'}
+          ref={head}
+          tabIndex={-1}
+          className={focusRing({ className: box.hue === 'none' ? 'w-fit text-on-surface-variant uppercase' : 'w-fit uppercase' })}
           data-meaning={box.hue === 'none' ? undefined : box.hue}
         >
           {box.head}
@@ -210,14 +229,14 @@ function StatusBox({
         <Body size="medium" component="p">
           {PROPOSAL_WORDS[phase].title}
         </Body>
-        {message && tone !== 'none' && (
+        {said && tone !== 'none' && (
           <Body
             size="small"
             component="p"
             data-proposal-message
-            className={tone === 'failure' ? 'break-words text-failure' : 'break-words text-on-surface-variant'}
+            className={cn('max-w-full whitespace-pre-line wrap-anywhere', tone === 'failure' ? 'text-failure' : 'text-on-surface-variant')}
           >
-            {message}
+            {said}
           </Body>
         )}
         {box.runEnd && proposedBy.run && (
@@ -232,7 +251,7 @@ function StatusBox({
             </TextLink>
           </Body>
         )}
-        <Judge offers={offers} count={changes.length} judging={judging} refused={refused} onJudge={onJudge} />
+        <Judge offers={offers} count={changes.length} judging={judging} />
       </div>
     </CutFrame>
   );
@@ -240,65 +259,60 @@ function StatusBox({
 
 /**
  * Approve (filled) and Decline as `offers` says, and Propose undo, which proposes `count` objects back; each off while a judgement is
- * out (`judging`), the one pressed drawing the kit's small ProgressIndicator; and a refusal of the last click in the api's words.
+ * out, the one pressed drawing its wait; and a refusal of the last click in the api's words, a decline's in its own form. A press the
+ * phase takes no more fades where it stands, so Decline's form folds back into it.
  */
-function Judge({
-  offers,
-  count,
-  judging,
-  refused,
-  onJudge,
-}: {
-  offers: ProposalOffers;
-  count: number;
-  judging: Judgement | undefined;
-  refused: string | null;
-  onJudge: (asked: Judgement) => void;
-}) {
-  const pending = judging !== undefined;
+function Judge({ offers, count, judging }: { offers: ProposalOffers; count: number; judging: Judging }) {
+  const { out, refused, isDeclining, onDeclining, onJudge } = judging;
+  const pending = out !== undefined;
   return (
     <>
-      {(offers.approve || offers.decline || offers.undo) && (
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+        <MovingGroup>
           {offers.approve && (
-            <CutPress data-proposal-approve isDisabled={pending} pending={judging === 'approve'} onPress={() => onJudge('approve')}>
-              Approve
-            </CutPress>
+            <Moving key="approve" as="span" moved="card" className="inline-flex">
+              <CutPress data-proposal-approve isDisabled={pending} pending={out === 'approve'} onPress={() => onJudge('approve')}>
+                Approve
+              </CutPress>
+            </Moving>
           )}
           {offers.decline && (
-            <PendingButton
-              pending={judging === 'decline'}
-              data-proposal-decline
-              variant="outlined"
-              isDisabled={pending}
-              onPress={() => onJudge('decline')}
-            >
-              Decline
-            </PendingButton>
+            <Moving key="decline" as="span" moved="card" className="inline-flex">
+              <DeclineProposal
+                isOpen={isDeclining}
+                onOpenChange={onDeclining}
+                declining={out === 'decline'}
+                isDisabled={pending && out !== 'decline'}
+                refused={refused?.of === 'decline' ? refused.error : null}
+                onDecline={(message) => onJudge('decline', message)}
+              />
+            </Moving>
           )}
           {offers.undo && (
-            <PendingButton
-              pending={judging === 'undo'}
-              data-proposal-undo
-              variant="outlined"
-              icon={Undo2}
-              isDisabled={pending}
-              onPress={() => onJudge('undo')}
-            >
-              Propose undo
-            </PendingButton>
+            <Moving key="undo" as="span" moved="card" className="inline-flex">
+              <PendingButton
+                pending={out === 'undo'}
+                data-proposal-undo
+                variant="outlined"
+                icon={Undo2}
+                isDisabled={pending}
+                onPress={() => onJudge('undo')}
+              >
+                Propose undo
+              </PendingButton>
+            </Moving>
           )}
-        </div>
-      )}
+        </MovingGroup>
+      </div>
       {offers.undo && (
         <Body size="small" colorRole="on-surface-variant" component="p">
           Proposes {count} {count === 1 ? 'object' : 'objects'} back as they stood.
         </Body>
       )}
-      {refused !== null && (
+      {refused !== null && refused.of !== 'decline' && (
         <Alert variant="destructive" data-proposal-refused>
           <AlertTitle>Not judged</AlertTitle>
-          <AlertDescription className="break-words">{refused}</AlertDescription>
+          <AlertDescription className="break-words">{refused.error.message}</AlertDescription>
         </Alert>
       )}
     </>
@@ -364,13 +378,13 @@ const sectionHead = (word: string) => (
 type ViewProps = {
   factory: string;
   proposal: Proposal;
-  judging: Judgement | undefined;
-  refused: string | null;
-  onJudge: (asked: Judgement) => void;
+  judging: Judging;
+  /** What takes the focus once a decline is answered: the Status box's heading, the title in the chat. */
+  head: RefObject<HTMLElement | null>;
 };
 
 /** The chat's form: its Status box's hue edges a frame holding the title, the folds, the decision and a link to the page. */
-function ProposalChat({ factory, proposal, judging, refused, onJudge, entries }: ViewProps & { entries: readonly ProposalFields[] }) {
+function ProposalChat({ factory, proposal, judging, head, entries }: ViewProps & { entries: readonly ProposalFields[] }) {
   const { phase } = proposal.status;
   const box = statusBoxOf({ phase, applyAt: proposal.spec.applyAt ?? 'approval' });
   return (
@@ -389,17 +403,18 @@ function ProposalChat({ factory, proposal, judging, refused, onJudge, entries }:
               by {proposerOf(proposal).who}
             </Body>
           </div>
-          <Body size="medium" component="p" data-proposal-title className="line-clamp-3">
+          <Body
+            ref={head}
+            tabIndex={-1}
+            size="medium"
+            component="p"
+            data-proposal-title
+            className={focusRing({ className: 'line-clamp-3' })}
+          >
             {proposal.spec.title}
           </Body>
           <ChangesFolded proposal={proposal} entries={entries} form="chat" />
-          <Judge
-            offers={PROPOSAL_OFFERS[phase]}
-            count={proposal.status.changes.length}
-            judging={judging}
-            refused={refused}
-            onJudge={onJudge}
-          />
+          <Judge offers={PROPOSAL_OFFERS[phase]} count={proposal.status.changes.length} judging={judging} />
           <TextLink
             to="/factories/$factory/proposals/$name"
             params={{ factory, name: proposal.metadata.name }}

@@ -8,8 +8,8 @@
  * body's shape is the api's own to refuse (400), and what was written is answered read back from disk (`listed`), never echoed from the
  * request.
  *
- * A schema pasted for an `output:` is the one file `writeWorkflow` never writes, so it travels in the same PUT (`schemas`) and is judged
- * with the steps, the folder parsed in memory as it would read with it, before a byte of either is written (`judgedWith`): a refused folder
+ * A schema or a view named by an `output:`, a `view:` or a `gateView:` is the one file `writeWorkflow` never writes, so it travels in the
+ * same PUT (`schemas`) and is judged with the steps, the folder parsed in memory as it would read with it, before a byte of either is written (`judgedWith`): a refused folder
  * leaves no schema behind under "nothing written".
  *
  * A save carries the `version` the folder was listed at (the revision the api serves it at), and is refused (409, `workflowStale`) when
@@ -190,6 +190,7 @@ const TYPES: Readonly<Record<KeyKind, { is: (value: unknown) => boolean; said: s
     'harness-word': string,
     text: string,
     schema: { ...string, said: "a string, the schema file's name" },
+    view: { ...string, said: "a string, the view file's name" },
     count: number,
     dollars: number,
     tokens: number,
@@ -242,7 +243,7 @@ export function draftOf(step: StepBody, index: number, route: string, shape: str
  */
 export const isRoleKey = (key: string) => (ROLE_KEYS as readonly string[]).includes(key);
 
-/** A schema a save writes beside the steps: its file's name and its text, as it is written. */
+/** A schema or a view a save writes beside the steps: its file's name and its text, as it is written. */
 export type SchemaFile = { file: string; text: string };
 
 /**
@@ -282,9 +283,15 @@ const schemaRefused = (steps: readonly (StepDraft | StepText)[], file: string, m
   return new WorkflowError([first ?? { reason: 'FieldValueInvalid', message }, ...rest]);
 };
 
+/** Whether a step names `file` as a view and none as its output: the loader then judges its text, on the key that names it. */
+const viewAlone = (steps: readonly (StepDraft | StepText)[], file: string) => {
+  const drafts = steps.filter((s): s is StepDraft => !isStepText(s));
+  return drafts.some((s) => s.view === file || s.gateView === file) && !drafts.some((s) => s.output?.file === file);
+};
+
 /**
  * Throws a `WorkflowError`, one cause for each step at fault, where the folder at `dir` would not read with `steps` and `schemas`
- * written: each schema a JSON object, then each step rendered and the folder parsed in memory as `writeWorkflow` parses it, with the
+ * written: each schema a JSON object (a view is left to the loader, `viewAlone`), then each step rendered and the folder parsed in memory as `writeWorkflow` parses it, with the
  * schemas read as given and every other file as it is on disk. The package's words, naming the steps. A step's name `writeWorkflow`
  * refuses first is left to it (`unnamed`), which writes nothing on it either.
  */
@@ -295,6 +302,7 @@ function judgedWith(
   found: { readonly agents: Agents; readonly skills: SkillsFound },
 ) {
   for (const { file, text } of schemas) {
+    if (viewAlone(steps, file)) continue;
     let schema: unknown;
     try {
       schema = JSON.parse(text);

@@ -1532,6 +1532,33 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
       assert.deepEqual(snapshot(dir), before, `${what}: no schema written or replaced, and no step`);
     }
   });
+  test('a view sent beside the steps is written with them, and one that does not read, or that the catalog refuses, is refused on the key that names it, with nothing written', async () => {
+    const dir = path.join(STORE, 'viewed');
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+    write(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\noutput: plan.schema.json\n---\nPlan it.\n');
+    write(path.join(dir, 'plan.schema.json'), risks);
+    const before = snapshot(dir);
+    const [plan] = (await listedSteps('viewed')) as [ListedStep];
+    const viewOf = (type: string) =>
+      JSON.stringify({ root: 'root', elements: { root: { type, props: {}, children: ['field:risks'] } } }, null, 2);
+    const sent = (key: 'view' | 'gateView', text: string) =>
+      put('viewed', { steps: [{ ...plan, spec: { ...plan.spec, [key]: 'plan.view.json' } }], schemas: [{ file: 'plan.view.json', text }] });
+    for (const [key, text] of [
+      ['view', '{ "root": '],
+      ['gateView', '{ "root": '],
+      ['view', '["root"]'],
+      ['view', viewOf('Nope')],
+    ] as const) {
+      const res = await sent(key, text);
+      assert.equal(res.status, 422, `${key} ${text}: ${await res.clone().text()}`);
+      assert.deepEqual([...new Set((await refusalOf(res)).causes.map((c) => c.field))], [`steps[plan].${key}`], `${key} ${text}`);
+      assert.deepEqual(snapshot(dir), before, 'nothing written');
+    }
+    const good = await sent('view', viewOf('Stack'));
+    assert.equal(good.status, 200, await good.clone().text());
+    assert.equal(fs.readFileSync(path.join(dir, 'plan.view.json'), 'utf8'), `${viewOf('Stack')}\n`);
+  });
+
   test("a step saved with its check's failure policy, as its line, is read back as written", async () => {
     const dir = planned('policed');
     const [plan, build] = (await listedSteps('policed')) as [ListedStep, ListedStep];

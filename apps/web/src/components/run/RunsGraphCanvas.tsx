@@ -16,11 +16,14 @@ import {
   broughtView,
   CARD_FROM,
   inRoom,
+  isCard,
   openedPlaces,
+  pickedWideOf,
   placesOf,
   roomOf,
   rowScale,
   sameView,
+  shapeOf,
   wholeView,
   ZOOM,
   type Place,
@@ -325,12 +328,14 @@ function InRoom({ room, box, under, ...drawing }: Drawing & { room: Room; box: R
   const { light, lit, picked, press } = useGraphLight(scene, settled, room, placedRef);
   const { all, onFold, onAll } = useUnfold(drawing, closed, room, placedRef);
   const { nodes, edges } = flowOf(scene, laid, asOf, picked);
+  const drawn = { card, scale, picked, pickedWide: pickedWideOf(room) };
   const byHand = (moved: boolean) => {
     placedRef.current = moved ? 'hand' : 'whole';
   };
   const reached = ({ target }: FocusEvent) => {
     const place = laid.places.find((one) => one.id === target.getAttribute('data-graph-run'));
-    if (!place || !target.matches(':focus-visible') || inRoom(place, flow.getViewport(), room)) return;
+    if (!place || !target.matches(':focus-visible')) return;
+    if (inRoom(isCard(place, drawn) ? shapeOf(place, drawn) : place, flow.getViewport(), room)) return;
     byHand(true);
     const middle = [place.x + place.width / 2, place.y + place.height / 2] as const;
     void flow.setCenter(...middle, { zoom: flow.getZoom(), duration: still ? 0 : FOCUS_TAKES, interpolate: 'linear' });
@@ -343,7 +348,7 @@ function InRoom({ room, box, under, ...drawing }: Drawing & { room: Room; box: R
   const over = room.width >= LEGEND_OVER;
   const map = <GraphMap shown={!allShown} size={over ? MAP.over : MAP.under} onDrag={() => byHand(true)} />;
   return (
-    <DrawnAs.Provider value={{ card, scale, picked }}>
+    <DrawnAs.Provider value={drawn}>
       <Presses.Provider value={{ lit, open: unfolded, parts, onRun: (id) => press({ kind: 'run', id }), onFold }}>
         <div onFocus={reached} data-card={card} className="absolute inset-0">
           <ReactFlow

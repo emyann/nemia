@@ -1,9 +1,9 @@
 import { createContext } from 'react';
 import type { PartListed } from '@/lib/runsGraph';
-import type { Drawn } from '@/lib/runsGraphPlaces';
+import { CARD_WIDTH, type Drawn } from '@/lib/runsGraphPlaces';
 
 /** What the zoom draws in every place, which a place and the links at it read in the same render, so a link never leaves its shape. */
-export const DrawnAs = createContext<Drawn>({ card: false, scale: 1, picked: null });
+export const DrawnAs = createContext<Drawn>({ card: false, scale: 1, picked: null, pickedWide: CARD_WIDTH });
 
 /** The parts of an opened fold: still being read, why they could not be, or each in its order. */
 export type FoldParts = 'reading' | { readonly trouble: string } | readonly PartListed[];

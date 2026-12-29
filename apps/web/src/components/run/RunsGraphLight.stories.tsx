@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { page, userEvent as real } from 'vitest/browser';
 import { expect, waitFor, within } from 'storybook/test';
 import { takenForGood } from 'ui/stories/play';
-import { linkedRuns, partsUnread, withParts } from '../../../.storybook/fixtures/runsGraph';
+import { crowdedRuns, linkedRuns, partsUnread, tallestRuns, withParts } from '../../../.storybook/fixtures/runsGraph';
 import {
   farthestEnd,
   framesOf,
@@ -13,6 +13,7 @@ import {
   pickedIn,
   resting,
   runIn,
+  textIn,
   viewIn,
   wholeIn,
 } from '../../../.storybook/runsGraph';
@@ -221,19 +222,67 @@ export const ByKeyboard: Story = {
   },
 };
 
-/** Picks the run that waits on the person, and checks its card and its action are whole in the room. */
-const pickedWhole: Story['play'] = async ({ canvasElement, userEvent }) => {
-  const graph = await graphIn(canvasElement);
-  await userEvent.click(runIn(graph, 'csan'));
-  await resting(graph);
-  await expect(wholeIn(graph, runIn(graph, 'csan')), 'its card').toBe(true);
-  await expect(wholeIn(graph, within(actionIn(graph)).getByRole('button')), 'its action').toBe(true);
-  const room = graph.parentElement!;
-  await expect(room.scrollWidth).toBeLessThanOrEqual(room.clientWidth);
+/**
+ * Picks a run, and checks its card and its action are whole in the room, its title is read, the words of its wait are whole on a line that
+ * holds all it says, its steps do not scroll, and the card fits its place. A condition's name is cut by its own line's rule.
+ */
+const pickedWhole = (id: string) =>
+  (async ({ canvasElement, userEvent }) => {
+    const graph = await graphIn(canvasElement);
+    await userEvent.click(runIn(graph, id));
+    await resting(graph);
+    await expect(wholeIn(graph, runIn(graph, id)), 'its card').toBe(true);
+    await expect(wholeIn(graph, actionIn(graph).querySelector('a, button')!), 'its action').toBe(true);
+    const card = graph.querySelector<HTMLElement>(`[data-run$="${id}"][data-size="md"]`)!;
+    await expect(textIn(card.querySelector('[data-run-says~="title"] a > *')!), 'its title, in pixels').toBeGreaterThanOrEqual(12);
+    const words = card.querySelector('[data-now-words]')?.parentElement;
+    for (const one of words ? [words, words.parentElement!] : [])
+      await expect(one.scrollWidth, 'the words of its wait, and their line').toBeLessThanOrEqual(one.clientWidth);
+    await expect(card.offsetHeight, 'it fits its place').toBeLessThanOrEqual(card.parentElement!.offsetHeight);
+    await expect(card.querySelector('[data-scrolls]'), 'its steps are whole').toBeNull();
+    await expect(farthestEnd(graph)).toBeLessThan(1);
+    const room = graph.parentElement!;
+    await expect(room.scrollWidth).toBeLessThanOrEqual(room.clientWidth);
+  }) satisfies Story['play'];
+
+/**
+ * A run picked in a column of 360 pixels: its card is as wide as the room and drawn at its own size, its step named beside its words. Let
+ * go by the keyboard, the view stays.
+ */
+export const PickedNarrow: Story = {
+  args: { width: 360, height: 720 },
+  play: async (context) => {
+    const { canvasElement, userEvent } = context;
+    const graph = await graphIn(canvasElement);
+    await userEvent.click(runIn(graph, 'csan'));
+    await resting(graph);
+    const view = viewIn(graph);
+    await real.tab();
+    await expect(within(actionIn(graph)).getByRole('button')).toHaveFocus();
+    await real.keyboard('{Escape}');
+    await expect(runIn(graph, 'csan')).toHaveFocus();
+    await resting(graph);
+    await expect(viewIn(graph), 'letting go moves nothing').toBe(view);
+    runIn(graph, 'csan').blur();
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Fit' }));
+    await resting(graph);
+    await pickedWhole('csan')(context);
+  },
 };
 
-/** A run picked in a column of 360 pixels: its card is as wide as the room, its action at the size of a row's words. */
-export const PickedNarrow: Story = { args: { width: 360, height: 720 }, play: pickedWhole };
+/** The tallest card a run has, picked in the same column: a title on two lines, a condition it waits on, and steps on two lanes. */
+export const TallestNarrow: Story = {
+  args: { width: 360, height: 720 },
+  parameters: { msw: tallestRuns },
+  play: pickedWhole('f821'),
+};
+
+/** A run past its budget at a step with a long name, picked in the same column: what its line does not hold goes to the next, uncut. */
+export const CrowdedNarrow: Story = {
+  args: { width: 360, height: 720 },
+  parameters: { msw: crowdedRuns },
+  play: pickedWhole('csan'),
+};
 
 /** A run picked in a room 2200 pixels wide. */
 export const PickedWide: Story = {
@@ -245,5 +294,5 @@ export const PickedWide: Story = {
       await page.viewport(innerWidth, innerHeight);
     };
   },
-  play: pickedWhole,
+  play: pickedWhole('csan'),
 };

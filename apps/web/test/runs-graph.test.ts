@@ -15,8 +15,10 @@ import {
   inRoom,
   openedPlaces,
   pickedView,
+  pickedWideOf,
   placesOf,
   roomOf,
+  shapeOf,
   type PlaceNode,
   type Places,
 } from '../src/lib/runsGraphPlaces.ts';
@@ -201,5 +203,19 @@ describe('the places', () => {
         assert.ok(inRoom(place, view, room), place.id);
         assert.deepEqual(pickedView(place, view.zoom, room), view);
       }
+  });
+
+  test('a run picked in any room is a card read whole in it, inside its place, and the runs around it stay rows', () => {
+    const place = laid.places.find((one) => one.id === 'a')!;
+    for (let width = 320; width <= 1400; width += 20) {
+      const room = { width, height: 640, foot: 24 };
+      const view = pickedView(place, 0.25, room);
+      const shape = shapeOf(place, { card: false, scale: 1, picked: 'a', pickedWide: pickedWideOf(room) });
+      assert.ok(inRoom(shape, view, room), `${width}: whole`);
+      assert.ok(shape.scale * view.zoom > 0.85, `${width}: at ${shape.scale * view.zoom} of its size`);
+      assert.ok(shape.x >= place.x && shape.width <= place.width, `${width}: in its place`);
+      assert.ok(view.zoom < CARD_FROM);
+      assert.deepEqual(pickedView(place, view.zoom, room), view);
+    }
   });
 });

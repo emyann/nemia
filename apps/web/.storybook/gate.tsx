@@ -53,6 +53,9 @@ export const drawnIn = (root: HTMLElement) =>
     (one) => one.dataset.gateSection ?? one.dataset.asked ?? one.querySelector('h3, h4')?.textContent,
   );
 
+/** The heading over each part of a gate's view that waits for an answer, in the order drawn. */
+export const headsIn = (root: HTMLElement) => [...root.querySelectorAll('[data-asked]')].map((one) => one.getAttribute('aria-label'));
+
 export const gateIn = (root: HTMLElement) => within(within(root).getByRole('region', { name: 'The gate of design' }));
 export const pressIn = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[data-gate-press]')!;
 

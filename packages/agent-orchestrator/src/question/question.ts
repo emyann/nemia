@@ -92,14 +92,17 @@ export const SHAPES: Record<FieldShape, object> = {
 /** Whether `shape` is one a marker may name. */
 const isShape = (shape: unknown): shape is FieldShape => typeof shape === 'string' && Object.hasOwn(SHAPES, shape);
 
+/** What a marked field may say beside its marker, in JSON Schema's own words: none of it changes what the field holds. */
+const SAID_BESIDE = ['title', 'description'] as const;
+
 /** Whether `value` holds the marker anywhere, at any depth. */
 const marked = (value: unknown) =>
   Array.isArray(value) ? value.some(marked) : isObject(value) && (Object.hasOwn(value, SHAPE_KEY) || Object.values(value).some(marked));
 
 /**
- * An output schema's `properties` with each marked field expanded to the schema of its shape, its `description` kept, and the shape each
- * marked field was (`shapes`, none for an unmarked one); or why they cannot be. Refuses a shape it does not know, a marker beside any
- * schema key but `description`, and a marker anywhere but on a field itself.
+ * An output schema's `properties` with each marked field expanded to the schema of its shape, its `title` and `description` kept, and
+ * the shape each marked field was (`shapes`, none for an unmarked one); or why they cannot be. Refuses a shape it does not know, a marker
+ * beside any schema key but those two, and a marker anywhere but on a field itself.
  * @param properties The output schema's `properties`, by field name.
  */
 export function expandShapes(properties: Record<string, unknown>) {
@@ -119,13 +122,16 @@ export function expandShapes(properties: Record<string, unknown>) {
         error: `\`${name}\` asks for the shape ${JSON.stringify(shape)}, which is none of the shapes there are: ${known.join(', ')}`,
       };
     }
-    const beside = Object.keys(field).filter((k) => k !== SHAPE_KEY && k !== 'description');
+    const beside = Object.keys(field).filter((k) => k !== SHAPE_KEY && !SAID_BESIDE.some((said) => said === k));
     if (beside.length) {
       return {
-        error: `\`${name}\` sets ${beside.map((k) => `\`${k}\``).join(', ')} beside \`${SHAPE_KEY}\`, which stands for the whole schema of the field: keep only \`description\``,
+        error: `\`${name}\` sets ${beside.map((k) => `\`${k}\``).join(', ')} beside \`${SHAPE_KEY}\`, which stands for the whole schema of the field: keep only \`title\` and \`description\``,
       };
     }
-    expanded[name] = { ...SHAPES[shape], ...(typeof field.description === 'string' ? { description: field.description } : {}) };
+    expanded[name] = {
+      ...SHAPES[shape],
+      ...Object.fromEntries(SAID_BESIDE.flatMap((said) => (typeof field[said] === 'string' ? [[said, field[said]]] : []))),
+    };
     shapes[name] = shape;
   }
   return { properties: expanded, shapes };

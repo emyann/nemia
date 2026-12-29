@@ -1,6 +1,6 @@
 /**
  * Which of the board's stories a change touches, and which changed part no story reaches (`storiesTouched`, proved by
- * `contracts/touched-stories.contract.ts`): what `changed.ts` pictures and refuses. Pure: the paths, the reach and what owes a story
+ * `contracts/touched-stories.contract.ts`): what `changed.ts` lists and refuses. Pure: the paths, the reach and what owes a story
  * (`owesAStory`, `.storybook/ladder.ts`) are read by the caller.
  */
 import type { StoriesTouched } from '../../../contracts/touched-stories.contract.ts';

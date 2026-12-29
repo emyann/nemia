@@ -119,7 +119,7 @@ const redrawnSaid = (web: string, before: ReturnType<typeof picturesIn>) => {
   console.log(
     written.length > 0
       ? `stories: ${written.length} approved picture${written.length === 1 ? '' : 's'} redrawn:\n${written.map((one) => `  ${one.file}\n`).join('')}` +
-          'commit them with the change, then hand them with node test/e2e/stories/changed.ts --base <ref> --out <dir>, which reads commits'
+          'commit them with the change; node test/e2e/stories/changed.ts --base <ref> then names those the commits added, changed and removed'
       : 'stories: no approved picture redrawn: every one compared matches',
   );
 };

@@ -65,7 +65,8 @@ in your closeout. Your check runs `parts.ts check`, which refuses while a part i
 **Say why you hand on each picture.** For each picture in your `artifacts`, write in `says` one sentence on what to look at in it, for the
 person who decides and the step after you. The run finds a picture's before on its own where the base holds another picture at the same
 path, or where you also name an `x-before` beside its `x-after`; where its before is any other file, name that one in `before`, a file of
-your `artifacts` or a path of the repository at the base. Else `before` is null.
+your `artifacts` or a path of the repository at the base. Else `before` is null. Name no
+copy of a picture your branch commits, nor of its before: the steps after you read both from git, on the branch and at its base.
 
 When you start a Claude Code session of your own to measure something, a probe, start it through the run's frozen copy, `node
 "$WF_CARRIED_FILES/probe.ts" start <label> -- <prompt>`: a bare `claude --bg` or Remote Control is refused to you.

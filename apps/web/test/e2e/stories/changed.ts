@@ -1,12 +1,12 @@
 /**
- * What a change hands of the board's look: the approved pictures its own commits added, changed or removed, and a picture of each
- * difference. `node test/e2e/stories/changed.ts --base <ref> --out <dir> [--targets <dir>] [--changed <path>…] [--list]`, from
- * `apps/web`.
+ * What a change did to the board's look, as JSON: the stories it reaches, the parts it leaves with none, and the approved pictures its
+ * own commits added, changed or removed. `node test/e2e/stories/changed.ts --base <ref> [--targets <dir> [--out <dir>]]
+ * [--changed <path>…]`, from `apps/web`.
  *
  * Every story has an approved picture, in the dark theme (`.storybook/approved.ts`); the stories
  * project compares each run against them (`npm run stories`, in the pinned place, `pinned.ts`), and an intended change redraws its
- * pictures where they stand (`npm run stories -- --update <file>`). So the pictures a change hands are the approved pictures it changed,
- * read from git: this draws nothing and builds no Storybook.
+ * pictures where they stand (`npm run stories -- --update <file>`). Git holds each one and its before, so this names them and copies
+ * none: a reader takes the picture from the branch and its before from the merge base. It draws no story and builds no Storybook.
  *
  * The change's paths are the work's own since the merge base of HEAD and `--base`, as the factory's picture check reads them: its commits
  * along the first parent, and of a merge only its resolution, so a path a merged branch changed is not the work's; `--changed` names
@@ -15,25 +15,19 @@
  * naming each and the story file to write beside it (`storiesTouched`, `touched.ts`): a story is touched when a file its imports reach,
  * through every import of the board's own (`src` and `.storybook`), is one of them, or a file every story is drawn in.
  *
- * Of the changed paths, each approved picture is `added` (the base has none), `changed`, or `removed`, by its name: the story's id.
- * One put back to the base's bytes is none of them.
- * With `--list` it prints
- * `{ "stories", "bare", "added", "changed", "removed" }` as JSON (and `matches` with `--targets`), `stories` the ids of the stories the
- * change reaches, and writes nothing. Without it, it writes into `--out`, for each changed picture, `before-<name>.png` (the base's,
- * from git), `after-<name>.png` (the head's) and `diff-<name>.png` (each pixel that differs red, in Chromium); for each removed picture
- * `removed-<name>.png`, as it was at the base, and last `approved.json`:
- * `{ head, base, stories, bare, added, changed, removed, matched, matches }`. With `--targets <dir>`, each
- * `target-<id>[-dark].png` there (`targets.ts`) is set beside its story's approved picture at the head, as
- * `match-<id>.png`; a target naming no story, or the light theme, in which no story is pictured, is refused, exit 1.
+ * It prints `{ "stories", "bare", "added", "changed", "removed" }` (and `matches` with `--targets`), `stories` the ids of the stories
+ * the change reaches. Of the changed paths, each approved picture is `added` (the base has none), `changed`, or `removed`, by its name:
+ * the story's id. One put back to the base's bytes is none of them.
  *
- * Before it writes, it clears from `--out` what an earlier pass of it wrote there (`clearEarlier`): each `before-`, `after-`, `diff-`,
- * `removed-` and `match-*.png` and `approved.json`, no other file and no folder, so a step running it again removes nothing by hand.
+ * With `--targets <dir>`, each `target-<id>[-dark].png` there (`targets.ts`) is paired with its story's approved picture at the head;
+ * a target naming no story, or the light theme, in which no story is pictured, is refused, exit 1. With `--out <dir>` besides, each
+ * pair is written there as `match-<id>.png`, in Chromium, once the matches an earlier pass wrote there are cleared (`clearEarlier`), no
+ * other file and no folder. Without `--out` it writes nothing.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import type { Browser } from 'playwright';
 import { storyNameFromExport, toId } from 'storybook/internal/csf';
 import type { StoryReach } from '../../../contracts/touched-stories.contract.ts';
 import { APPROVED } from '../../../.storybook/approved.ts';
@@ -210,7 +204,7 @@ const bytesAt = (root: string, commit: string, file: string) =>
  * @param changed The paths the change touched, from the workspace root.
  * @param base The commit the change is read against; none where the paths were named, and every picture there counts as changed.
  */
-export const picturesOf = (root: string, changed: readonly string[], base: string | undefined) => {
+const picturesOf = (root: string, changed: readonly string[], base: string | undefined) => {
   const sorted = { added: [], changed: [], removed: [] } as Record<'added' | 'changed' | 'removed', { name: string; file: string }[]>;
   for (const file of [...changed].sort()) {
     const name = approvedName(file);
@@ -224,76 +218,24 @@ export const picturesOf = (root: string, changed: readonly string[], base: strin
   return sorted;
 };
 
-/** Whether the pictures `before` and `after` differ by a pixel, and where they do, a picture of it: each differing pixel red. */
-async function differ(browser: Browser, before: string, after: string) {
-  const page = await browser.newPage();
-  try {
-    const [a, b] = [before, after].map((file) => `data:image/png;base64,${fs.readFileSync(file).toString('base64')}`);
-    const found = await page.evaluate(
-      async ([one, two]) => {
-        const load = (src: string) =>
-          new Promise<HTMLImageElement>((resolve, reject) => {
-            const image = new Image();
-            image.onload = () => resolve(image);
-            image.onerror = reject;
-            image.src = src;
-          });
-        const [x, y] = await Promise.all([load(one ?? ''), load(two ?? '')]);
-        const width = Math.max(x.width, y.width);
-        const height = Math.max(x.height, y.height);
-        const read = (image: HTMLImageElement) => {
-          const canvas = new OffscreenCanvas(width, height);
-          const drawn = canvas.getContext('2d');
-          if (!drawn) throw new Error('no 2d context');
-          drawn.drawImage(image, 0, 0);
-          return drawn.getImageData(0, 0, width, height).data;
-        };
-        const [p, q] = [read(x), read(y)];
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const drawn = canvas.getContext('2d');
-        if (!drawn) throw new Error('no 2d context');
-        const out = drawn.createImageData(width, height);
-        let differs = false;
-        for (let i = 0; i < p.length; i += 4) {
-          const same = p[i] === q[i] && p[i + 1] === q[i + 1] && p[i + 2] === q[i + 2] && p[i + 3] === q[i + 3];
-          if (!same) differs = true;
-          const grey = Math.round(((q[i] ?? 0) + (q[i + 1] ?? 0) + (q[i + 2] ?? 0)) / 3);
-          out.data.set(same ? [grey, grey, grey, 60] : [255, 0, 0, 255], i);
-        }
-        drawn.putImageData(out, 0, 0);
-        return { differs, url: canvas.toDataURL('image/png') };
-      },
-      [a, b],
-    );
-    return { differs: found.differs, png: Buffer.from(found.url.slice(found.url.indexOf(',') + 1), 'base64') };
-  } finally {
-    await page.close();
-  }
-}
-
-/** A file a pass writes into `--out`: a picture of the base, the head, a difference, a removal or a match, and the report. */
-const EARLIER = /^(?:(?:before|after|diff|removed|match)-.+\.png|approved\.json)$/;
+/** A file a pass writes into `--out`: a target's match. */
+const EARLIER = /^match-.+\.png$/;
 
 /**
- * Removes from `out` each file an earlier pass wrote there (`EARLIER`), and no other file, no folder and nothing below it; a folder
- * not there yet holds none. How many it removed.
- * @param out The pictures' folder, `--out`.
+ * Removes from `out` each match an earlier pass wrote there (`EARLIER`), and no other file, no folder and nothing below it; a folder
+ * not there yet holds none.
+ * @param out The matches' folder, `--out`.
  */
-export const clearEarlier = (out: string) => {
-  if (!fs.statSync(out, { throwIfNoEntry: false })?.isDirectory()) return 0;
-  const entries = fs.readdirSync(out, { withFileTypes: true });
-  const earlier = entries.filter((entry) => entry.isFile() && EARLIER.test(entry.name));
-  for (const entry of earlier) fs.rmSync(path.join(out, entry.name));
-  return earlier.length;
+const clearEarlier = (out: string) => {
+  if (!fs.statSync(out, { throwIfNoEntry: false })?.isDirectory()) return;
+  for (const entry of fs.readdirSync(out, { withFileTypes: true }))
+    if (entry.isFile() && EARLIER.test(entry.name)) fs.rmSync(path.join(out, entry.name));
 };
 
-/** The words of `--help`, and of a refusal of the arguments. */
+/** The words of a refusal of the arguments. */
 const USAGE =
-  'usage, from apps/web: node test/e2e/stories/changed.ts --base <ref> --out <dir> [--targets <dir>] [--changed <path>…] [--list]; ' +
-  '--list prints the stories reached, the bare parts and the approved pictures added, changed and removed as JSON and writes nothing; without it, what an ' +
-  'earlier pass wrote in --out is removed first, so no step removes it by hand';
+  'usage, from apps/web: node test/e2e/stories/changed.ts --base <ref> [--targets <dir> [--out <dir>]] [--changed <path>…]; it prints the ' +
+  'stories reached, the bare parts and the approved pictures added, changed and removed as JSON, and writes only the matches of --targets, in --out';
 
 /** The arguments `argv` gives: the flags, and the paths after `--changed`, which takes every path after it; refuses an unknown flag. */
 function argsOf(argv: readonly string[]) {
@@ -305,7 +247,6 @@ function argsOf(argv: readonly string[]) {
         out: { type: 'string' },
         targets: { type: 'string' },
         changed: { type: 'string', multiple: true },
-        list: { type: 'boolean', default: false },
       },
       allowPositionals: true,
     });
@@ -314,48 +255,13 @@ function argsOf(argv: readonly string[]) {
   }
 }
 
-/**
- * Writes into `out`, for each changed approved picture, `before-<name>.png` (its bytes at `base`, from git), `after-<name>.png` (the
- * working tree's) and `diff-<name>.png` (what `diff` draws of the two): what a step hands of a picture its change moved.
- * @param root The repository's root.
- * @param base The commit the pictures are read before the change at.
- * @param out The folder the three pictures of each go to.
- * @param changed The changed pictures, each by its name and its path from the root (`picturesOf`'s `changed`).
- * @param diff Draws the difference of the pictures at the two paths, as a PNG: Chromium's `differ` in a run.
- */
-export async function handChanged(
-  root: string,
-  base: string,
-  out: string,
-  changed: readonly { name: string; file: string }[],
-  diff: (before: string, after: string) => Promise<Buffer>,
-) {
-  for (const { name, file } of changed) {
-    const before = path.join(out, `before-${name}.png`);
-    const after = path.join(out, `after-${name}.png`);
-    fs.writeFileSync(before, bytesAt(root, base, file));
-    fs.copyFileSync(path.join(root, file), after);
-    fs.writeFileSync(path.join(out, `diff-${name}.png`), await diff(before, after));
-  }
-}
-
-/**
- * Writes into `out`, for each removed approved picture, `removed-<name>.png`, its bytes at `base`, from git: what a step hands of a
- * picture its change took away.
- * @param root The repository's root.
- * @param base The commit the pictures are read before the change at.
- * @param out The folder the pictures go to.
- * @param removed The removed pictures, each by its name and its path from the root (`picturesOf`'s `removed`).
- */
-const handRemoved = (root: string, base: string, out: string, removed: readonly { name: string; file: string }[]) => {
-  for (const { name, file } of removed) fs.writeFileSync(path.join(out, `removed-${name}.png`), bytesAt(root, base, file));
-};
-
 async function main() {
   const { values, positionals } = argsOf(process.argv.slice(2));
   const root = rootOf(process.cwd());
   if (positionals.length > 0 && values.changed === undefined) throw new Refusal(`a path is named after --changed: ${USAGE}`);
   if (values.base === undefined && values.changed === undefined) throw new Refusal(`name --base, or the paths with --changed: ${USAGE}`);
+  if (values.out !== undefined && values.targets === undefined)
+    throw new Refusal(`--out takes the matches of --targets alone, and the approved pictures are read from git: take --out off. ${USAGE}`);
   const mergeBase = values.base === undefined ? undefined : git(root, ['merge-base', 'HEAD', values.base]).trim();
   const named = values.changed === undefined ? undefined : [...values.changed, ...positionals];
   const changed = named ?? changedSince(root, mergeBase ?? 'HEAD');
@@ -368,51 +274,32 @@ async function main() {
   };
   const targetsDir = values.targets === undefined ? undefined : path.resolve(values.targets);
   const matches = targetsDir === undefined ? [] : matchesIn(root, targetsDir);
-  if (values.list) process.stdout.write(`${JSON.stringify(targetsDir === undefined ? listed : { ...listed, matches })}\n`);
+  process.stdout.write(`${JSON.stringify(targetsDir === undefined ? listed : { ...listed, matches })}\n`);
   if (bare.length > 0)
     throw new Refusal(
       `${bare.length} changed part${bare.length === 1 ? '' : 's'} no story reaches: ` +
         bare.map((file) => `${file} (write ${file.replace(/\.tsx$/, '.stories.tsx')}, a story a state)`).join(', '),
     );
-  if (values.list) return 0;
-  if (values.out === undefined) throw new Refusal(`name --out, the folder the pictures go to: ${USAGE}`);
+  if (targetsDir === undefined || values.out === undefined) return 0;
   const out = path.resolve(values.out);
-  const cleared = clearEarlier(out);
-  console.log(`approved: ${cleared} file${cleared === 1 ? '' : 's'} an earlier pass wrote removed from ${out}`);
+  clearEarlier(out);
   fs.mkdirSync(out, { recursive: true });
-  const head = git(root, ['rev-parse', 'HEAD']).trim();
-  let browser: Browser | undefined;
-  const opened = async () => (browser ??= await (await import('playwright')).chromium.launch());
+  if (matches.length === 0) return 0;
+  const head = git(root, ['rev-parse', '--short', 'HEAD']).trim();
+  const css = fs.readFileSync(path.join(root, 'packages', 'ui', 'theme', 'theme.css'), 'utf8');
+  const browser = await (await import('playwright')).chromium.launch();
   try {
-    await handChanged(
-      root,
-      mergeBase ?? 'HEAD',
-      out,
-      pictures.changed,
-      async (before, after) => (await differ(await opened(), before, after)).png,
-    );
-    handRemoved(root, mergeBase ?? 'HEAD', out, pictures.removed);
-    if (targetsDir !== undefined && matches.length > 0) {
-      const short = git(root, ['rev-parse', '--short', 'HEAD']).trim();
-      const css = fs.readFileSync(path.join(root, 'packages', 'ui', 'theme', 'theme.css'), 'utf8');
-      for (const match of matches)
-        await composeMatch(await opened(), {
-          target: path.join(targetsDir, match.target),
-          story: path.join(root, BOARD, match.story),
-          head: short,
-          css,
-          out: path.join(out, match.match),
-        });
-    }
+    for (const match of matches)
+      await composeMatch(browser, {
+        target: path.join(targetsDir, match.target),
+        story: path.join(root, BOARD, match.story),
+        head,
+        css,
+        out: path.join(out, match.match),
+      });
   } finally {
-    await browser?.close();
+    await browser.close();
   }
-  const report = { head, base: mergeBase ?? null, ...listed, matched: [...new Set(matches.map((m) => m.id))], matches };
-  fs.writeFileSync(path.join(out, 'approved.json'), `${JSON.stringify(report, null, 2)}\n`);
-  console.log(
-    `approved: ${pictures.changed.length} changed, ${pictures.added.length} added, ${pictures.removed.length} removed, ` +
-      `${matches.length} matched; ${path.join(out, 'approved.json')}`,
-  );
   return 0;
 }
 
@@ -421,7 +308,7 @@ if (import.meta.main) {
     process.exitCode = await main();
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
-    process.stderr.write(`approved: ${err.message}\n`);
+    process.stderr.write(`changed: ${err.message}\n`);
     process.exitCode = 1;
   }
 }

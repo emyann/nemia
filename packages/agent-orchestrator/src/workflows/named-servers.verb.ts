@@ -3,11 +3,12 @@
  * library server it added. A name nobody holds would be found out by the first step that asks for it. What the same proposal writes
  * beside counts, so a server and the step that names it go in either order.
  */
+import path from 'node:path';
 import { Effect } from 'effect';
 import type { HireSpec, LibraryAddSpec, ProposedObject } from 'objects';
 import { AgentDoor } from '../agents/agent-door.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { DEFAULT_NAMESPACE, fillsOf } from '../factory/factory.ts';
+import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import { factoryOrNone, FactoryDoor } from '../factory/door/factories.store.ts';
 import { type NamedServer, namesIn, unheldNamed, unheldWords } from '../factory/servers/index.ts';
@@ -16,18 +17,9 @@ import { frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { addedServersReadable, refOf } from '../library/library.verb.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { tried } from '../runtime-client.ts';
+import { AGENTS_FOLDER } from '../step/step.ts';
 import type { Places } from '../skills/read.store.ts';
-import { splitFrontmatter } from '../step/step.ts';
-import { serverUnnamed, stepsNamingServers, type StepsBeside } from './named-steps.verb.ts';
-
-/** A step as a write of a workflow gives it: its keys flat, or the whole text of its file. */
-type WrittenStep = {
-  readonly name: string;
-  readonly agent?: unknown;
-  readonly mcp?: unknown;
-  readonly file?: string;
-  readonly text?: string;
-};
+import { serverUnnamed, stepRead, stepsNamingServers, type StepsBeside, type WrittenStep } from './named-steps.verb.ts';
 
 /** A server named, with the step's own name for the field a refusal is at; none for an agent's own line. */
 type Named = NamedServer & { readonly at?: string };
@@ -35,14 +27,6 @@ type Named = NamedServer & { readonly at?: string };
 /** The names an `mcp:` line gives: a list, or the line as its file writes it. */
 const lineNames = (line: unknown) =>
   typeof line === 'string' ? namesIn((frontmatterValues(`mcp: ${line}`) as { readonly mcp?: unknown } | null)?.mcp) : namesIn(line);
-
-/** The agent a step as written names and the servers its own line does. */
-const stepRead = ({ name, agent, mcp, file, text = file }: WrittenStep) => {
-  const block = text === undefined ? null : splitFrontmatter(name, text).block;
-  const keys = block === null ? { agent, mcp } : (frontmatterValues(block) as { readonly agent?: unknown; readonly mcp?: unknown } | null);
-  const named = keys?.agent !== null && typeof keys?.agent === 'object' ? (keys.agent as { readonly name?: unknown }).name : keys?.agent;
-  return { agent: typeof named === 'string' ? named : undefined, servers: namesIn(keys?.mcp) };
-};
 
 /** The step a Hire is into, as `<workflow>/<step>`. */
 const stepHired = ({ metadata, spec }: ProposedObject) => {
@@ -97,15 +81,47 @@ export const serversHeldBy = Effect.fnUntraced(function* (factory: string, objec
   return [...recorded, ...added];
 });
 
+/**
+ * What a write is judged beside: every object of its proposal, and the servers its object named `already`, which it does not bring: none
+ * but where it resolves an upgrade's conflict (`namesAlready`).
+ */
+export type Beside = { readonly objects?: readonly ProposedObject[]; readonly already?: readonly string[] };
+
+/** The servers the agent `agent` of a factory's `tree` names on its own line now. */
+const agentNamesNow = Effect.fnUntraced(function* (home: string, tree: string | undefined, agent: string) {
+  if (tree === undefined) return [];
+  const dir = path.join(tree, 'workflows', AGENTS_FOLDER);
+  const found = (yield* (yield* AgentDoor).agents.found({ dir, places: { home } })).get(agent);
+  return found === undefined || found instanceof Error ? [] : (found.mcp ?? []);
+});
+
+/**
+ * The servers `object` names in `factory` as it is, before the write: an upgrade's conflict resolved by keeping what the factory has is
+ * not refused for a name the upgrade did not bring.
+ * @param factory The factory the object is written into.
+ * @param object The object written.
+ */
+export const namesAlready = Effect.fnUntraced(function* (factory: string, object: ProposedObject) {
+  const filed = yield* factoryOrNone(factory);
+  if (filed === undefined) return [];
+  if (object.kind === 'Agent') return yield* agentNamesNow(yield* StoreRoot, filed.tree, object.metadata.name);
+  const step = object.kind === 'Hire' ? stepHired(object) : undefined;
+  const named = yield* stepsNamingServers(filed);
+  return named.flatMap((one) =>
+    (step === undefined ? one.workflow === object.metadata.name : step === `${one.workflow}/${one.step}`) ? [one.server] : [],
+  );
+});
+
 /** Refuse (`Invalid`, at each line) the write of the object `of` whose steps name in `named` a server `factory` does not hold. */
 const heldOrRefused = Effect.fnUntraced(function* (
   factory: string,
   of: Pick<ProposedObject, 'kind' | 'metadata'>,
   named: readonly Named[],
-  objects: readonly ProposedObject[],
+  { objects = [], already = [] }: Beside,
 ) {
-  if (named.length === 0) return;
-  const missing = unheldNamed(named, yield* serversHeldBy(factory, objects)) satisfies readonly NamedServer[] as readonly Named[];
+  const brought = named.filter(({ server }) => !already.includes(server));
+  if (brought.length === 0) return;
+  const missing = unheldNamed(brought, yield* serversHeldBy(factory, objects)) satisfies readonly NamedServer[] as readonly Named[];
   if (missing.length === 0) return;
   return yield* Effect.fail(
     new Invalid({
@@ -125,7 +141,7 @@ const heldOrRefused = Effect.fnUntraced(function* (
  * @param factory The factory the workflow is written into.
  * @param workflow The workflow's name, its folder, its steps as the write gives them, and how a run of it reads them: where its agents
  *   are looked for, and the hires that fill it.
- * @param objects What the same proposal writes.
+ * @param judged What it is judged beside.
  */
 export const namedServersJudged = Effect.fnUntraced(function* (
   factory: string,
@@ -136,15 +152,13 @@ export const namedServersJudged = Effect.fnUntraced(function* (
     readonly places: Places;
     readonly fills?: Fills | undefined;
   },
-  objects: readonly ProposedObject[] = [],
+  judged: Beside = {},
 ) {
   const { name, dir, steps, places, fills } = workflow;
-  const beside = besideOf(objects);
+  const beside = besideOf(judged.objects ?? []);
   const agents = yield* (yield* AgentDoor).agents.found({ dir, places });
-  const hires = {
-    ...fills?.agents,
-    ...fillsOf(Object.fromEntries([...beside.hires].flatMap(([at, agent]) => (agent ? [[at, agent]] : []))), name),
-  };
+  const hires = new Map<string, string | undefined>(Object.entries(fills?.agents ?? {}));
+  for (const [at, agent] of beside.hires) if (at.startsWith(`${name}/`)) hires.set(at.slice(name.length + 1), agent);
   const serversOf = (agent: string | undefined) => {
     const found = agent === undefined ? undefined : agents.get(agent);
     return beside.agents.get(agent ?? '') ?? (found === undefined || found instanceof Error ? [] : (found.mcp ?? []));
@@ -152,11 +166,11 @@ export const namedServersJudged = Effect.fnUntraced(function* (
   const named = yield* tried(() =>
     steps.flatMap((step) => {
       const read = stepRead(step);
-      const servers = new Set([...serversOf(hires[step.name] ?? read.agent), ...read.servers]);
+      const servers = new Set([...serversOf(hires.get(step.name) ?? read.agent), ...read.servers]);
       return [...servers].map((server) => ({ step: `${name}/${step.name}`, server, at: step.name }));
     }),
   );
-  yield* heldOrRefused(factory, { kind: 'Workflow', metadata: { name } }, named, objects);
+  yield* heldOrRefused(factory, { kind: 'Workflow', metadata: { name } }, named, judged);
 });
 
 /**
@@ -164,28 +178,23 @@ export const namedServersJudged = Effect.fnUntraced(function* (
  * @param factory The factory the agent is written into.
  * @param agent The agent's name.
  * @param mcp Its `mcp:` line, as a list or as its file writes it.
- * @param objects What the same proposal writes.
+ * @param judged What it is judged beside.
  */
-export const agentServersJudged = Effect.fnUntraced(function* (
-  factory: string,
-  agent: string,
-  mcp: unknown,
-  objects: readonly ProposedObject[] = [],
-) {
+export const agentServersJudged = Effect.fnUntraced(function* (factory: string, agent: string, mcp: unknown, judged: Beside = {}) {
   const names = yield* tried(() => lineNames(mcp));
   const named = names.map((server) => ({ step: `the agent ${agent}`, server }));
-  yield* heldOrRefused(factory, { kind: 'Agent', metadata: { name: agent } }, named, objects);
+  yield* heldOrRefused(factory, { kind: 'Agent', metadata: { name: agent } }, named, judged);
 });
 
 /**
  * Refuse (`Invalid`) a step or a workflow `factory` takes on, a hire into the one or an attach of the other, where what it brings names
  * a server the factory does not hold. A name another step of the factory lacks already does not count.
  */
-const wiredJudged = Effect.fnUntraced(function* (factory: string, object: ProposedObject, objects: readonly ProposedObject[]) {
+const wiredJudged = Effect.fnUntraced(function* (factory: string, object: ProposedObject, judged: Beside) {
   const filed = yield* factoryOrNone(factory);
   if (filed === undefined) return;
   const hired = object.kind === 'Hire' ? stepHired(object) : undefined;
-  const named = yield* stepsNamingServers(filed, besideOf(objects));
+  const named = yield* stepsNamingServers(filed, besideOf(judged.objects ?? []));
   const brought = named.filter(({ workflow, step }) =>
     hired === undefined ? !filed.workflows.includes(workflow) : hired === `${workflow}/${step}`,
   );
@@ -193,7 +202,7 @@ const wiredJudged = Effect.fnUntraced(function* (factory: string, object: Propos
     factory,
     object,
     brought.map(({ workflow, step, server }) => ({ step: `${workflow}/${step}`, server, at: step })),
-    objects,
+    judged,
   );
 });
 
@@ -209,18 +218,19 @@ const removalJudged = Effect.fnUntraced(function* (factory: string, server: stri
  * is judged by its own reader (`namedServersJudged`).
  * @param factory The factory the object is written into.
  * @param object The object written.
- * @param objects Every object of its proposal, itself among them.
+ * @param judged What it is judged beside: every object of its proposal, itself among them.
  */
 export const objectServersJudged = Effect.fnUntraced(function* (
   factory: string,
   object: ProposedObject,
-  objects: readonly ProposedObject[] = [object],
+  { objects = [object], already = [] }: Beside = {},
 ) {
+  const judged = { objects, already };
   const gone = object.verb === 'delete';
   if (factory === DEFAULT_NAMESPACE) return;
   if (object.kind === 'Agent' && !gone)
-    yield* agentServersJudged(factory, object.metadata.name, (object.spec as { readonly mcp?: unknown } | undefined)?.mcp, objects);
-  if ((object.kind === 'Hire' && !gone) || object.kind === 'Factory') yield* wiredJudged(factory, object, objects);
+    yield* agentServersJudged(factory, object.metadata.name, (object.spec as { readonly mcp?: unknown } | undefined)?.mcp, judged);
+  if ((object.kind === 'Hire' && !gone) || object.kind === 'Factory') yield* wiredJudged(factory, object, judged);
   if (object.kind === 'McpServer' && gone) yield* removalJudged(factory, object.metadata.name, objects);
   const added = object.kind === 'LibraryAdd' && gone ? serverAdded(object) : undefined;
   if (added !== undefined) yield* removalJudged(factory, added, objects);

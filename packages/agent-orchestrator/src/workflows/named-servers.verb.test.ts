@@ -19,7 +19,10 @@ import { AGENTS_WRITE } from '../agents/library.verb.ts';
 import { objectWritten } from '../apply/write.verb.ts';
 import { OWNER } from '../caller/index.ts';
 import type { Env } from '../config/config.store.ts';
+import { writeResolutions } from '../factory/applied/applied.store.ts';
 import { FACTORY_HIRE } from '../factory/factory.verb.ts';
+import { factoryObject } from '../factory/object/factory.verb.ts';
+import { FACTORY_PUT } from '../factory/put.verb.ts';
 import { FACTORY_SERVER_RM } from '../factory/servers/servers.verb.ts';
 import { libraryAddWritten } from '../library/library.verb.ts';
 import { readLibraryAdds, writeLibraryAdds, writeLibraryServers } from '../library/library.store.ts';
@@ -65,6 +68,9 @@ function factory(name: string, own = 'a') {
   writeFactoryServers(ROOT, name, { a: SERVER });
   return workflows;
 }
+
+/** The spec of the factory `name` as it is served. */
+const specOf = async (name: string) => (await run(factoryObject(ROOT, name))).spec;
 
 /** The refusal `program` fails with, and its first cause's field. */
 const refusalOf = async (program: Effect.Effect<unknown, unknown, any>) => {
@@ -119,6 +125,8 @@ describe('a server a factory does not hold is refused where it is named', () => 
       spec: { workflows: ['dev', 'late'] },
     };
     assert.equal((await refusalOf(objectWritten(PLACE, 'straight', attach))).field, 'steps[plan].mcp');
+    const put = FACTORY_PUT.handler({ factory: 'straight', spec: { ...(await specOf('straight')), workflows: ['dev', 'late'] } });
+    assert.equal((await refusalOf(put)).field, 'steps[plan].mcp');
     assert.equal(fs.readFileSync(path.join(workflows, 'dev', 'plan.md'), 'utf8'), before);
   });
   test('each is written once the factory holds the name, by its record or from the library', async () => {
@@ -156,6 +164,55 @@ describe('what one proposal writes together', () => {
     factory('off-first');
     await applied('off-first', [takenOff('a'), dev('')]);
     assert.deepEqual(readFactoryServers(ROOT, 'off-first'), {});
+  });
+});
+
+const freshAgent = (mcp = '') =>
+  ({ kind: 'Agent', metadata: { name: 'fresh' }, verb: 'create', spec: { keys: {}, mcp, instructions: 'Look.' } }) satisfies ProposedObject;
+const hired = (agent: string, workflow = 'dev', step = 'open') =>
+  ({
+    kind: 'Hire',
+    metadata: { name: `${workflow}.${step}` },
+    verb: 'update',
+    spec: { workflow, step, agent },
+  }) satisfies ProposedObject;
+
+describe('a proposal is judged as all of it leaves the factory', () => {
+  test('REFUSED: a server taken off, or a workflow attached, beside an agent the proposal creates and hires', async () => {
+    const workflows = factory('created');
+    const off = [takenOff('a'), freshAgent(), hired('fresh')];
+    assert.deepEqual((await refusalOf(await filed('created', off))).users, ['dev/plan']);
+    fs.writeFileSync(path.join(workflows, 'late', 'open.md'), '---\nkind: step\nplace: folder\nafter: plan\n---\nGo on.\n');
+    const attach: ProposedObject = { kind: 'Factory', metadata: { name: 'created' }, verb: 'update', spec: { workflows: ['dev', 'late'] } };
+    const attached = await filed('created', [attach, freshAgent(), { ...hired('fresh', 'late'), verb: 'create' }]);
+    assert.equal((await refusalOf(attached)).field, 'steps[plan].mcp');
+  });
+  test('a hire taken back no longer fills its step: the agent its file names is judged, and the one hired is not', async () => {
+    const back: ProposedObject = { kind: 'Hire', metadata: { name: 'dev.open' }, verb: 'delete' };
+    const opened = (agent: string) =>
+      ({
+        ...dev(''),
+        spec: { nodes: [{ name: 'open', file: `---\nkind: step\nplace: folder\nagent: ${agent}\n---\nGo on.\n` }] },
+      }) satisfies ProposedObject;
+    const hiring = (name: string, agent: string) => {
+      const file = path.join(factory(name), '..', 'factory.json');
+      fs.writeFileSync(file, JSON.stringify({ workflows: ['dev'], hires: { 'dev/open': agent } }));
+    };
+    hiring('back', 'scout');
+    assert.equal((await refusalOf(await filed('back', [back, opened('seer')]))).field, 'steps[open].mcp');
+    hiring('let-go', 'seer');
+    writeFactoryServers(ROOT, 'let-go', { a: SERVER, b: SERVER });
+    await run(await filed('let-go', [back, takenOff('b'), opened('scout')]));
+  });
+  test("an upgrade's conflict resolved keeps a name the agent had already, and is refused one it had not", async () => {
+    const workflows = factory('resolving');
+    const seer = (mcp: string) => ({ ...freshAgent(mcp), metadata: { name: 'seer' }, verb: 'update' }) satisfies ProposedObject;
+    assert.equal((await refusalOf(await filed('resolving', [seer('b')]))).field, 'mcp');
+    writeResolutions(ROOT, 'resolving', { to: '0.2.0', choices: { 'workflows/agents/seer.md': 'ours' } });
+    await run(await filed('resolving', [seer('b')]));
+    assert.equal((await refusalOf(await filed('resolving', [seer('b, c')]))).field, 'mcp');
+    await run(objectWritten(PLACE, 'resolving', seer('b'), { resolving: true }));
+    assert.match(fs.readFileSync(path.join(workflows, 'agents', 'seer.md'), 'utf8'), /mcp: b/);
   });
 });
 

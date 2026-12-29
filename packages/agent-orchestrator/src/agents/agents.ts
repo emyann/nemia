@@ -61,7 +61,7 @@ import { declarationOf, fenceKeyOf } from '../harness/harness.ts';
 /**
  * The keys an agent file sets: the job it holds (`role:`, as `Product engineer`; its own name is its file's); what it is for, in a line;
  * the skills it is given (`skills:`), which are also what its card says it can do; what becomes of Claude Code's own prompt
- * (`harnessPrompt:`); the MCP servers of the checkout its sessions load, by name (`mcp:`); and who does the work and how. A step that names
+ * (`harnessPrompt:`); the MCP servers of its factory its sessions load, by name (`mcp:`); and who does the work and how. A step that names
  * the agent (`agent:`) takes the last of those as its own defaults, and a key it sets itself wins, but its `disallowedTools:` adds to the
  * agent's, and the other fence keys (`tools`, `allowedTools`, `permissionMode`, `sandbox`) may only narrow the agent's (`fenceRefusal`).
  * Everything else a step sets is wiring — where the step sits in its workflow, what it reads, how it is judged and for how long — and

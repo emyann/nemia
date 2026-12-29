@@ -63,7 +63,8 @@ const bringFirst = (section: HTMLElement, drawn: Drawn, id: string) => {
  * right after it, the runs side by side, each a card (`WaitingCard`) or, folded, two short lines (`WaitingLine`), with an arrow to each
  * side and which are in view while there are more than it shows (`SideScroll`). The fold is kept by this browser, for every factory. A
  * press on it swaps the two lists, which stand in one place, one closing as the other opens, so what is under them moves one way;
- * and the first run in view stays in view.
+ * and the first run in view stays in view. A list opens from one pixel, not none: with no height it would hold the box no wider than it
+ * shows, and the box would lose its place where the other list has gone first.
  * @param props.runs The runs that wait, in the api's order.
  * @param props.count How many wait, as the api counts them.
  * @param props.among The page's runs, which say how many wait on each.
@@ -124,7 +125,7 @@ export function WaitingRow({
             moved="row"
             folds={!folded}
             data-waiting-list={drawn}
-            className="m-0 flex w-max list-none gap-4 p-0 [grid-area:1/1]"
+            className="m-0 flex min-h-px w-max list-none gap-4 p-0 [grid-area:1/1]"
           >
             <MovingGroup>
               {runs.map((run) => (

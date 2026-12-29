@@ -361,6 +361,69 @@ test('REFUSED: a card slides when the scrolled row is read again; one that goes 
   });
 });
 
+/** What the waiting row says is in view, and what is: the first and last run whole in its box, and how many it holds. */
+const sideSays = (page: Page) =>
+  page.evaluate(() => {
+    const box = document.querySelector('[data-side-scroll]')!;
+    const room = box.getBoundingClientRect();
+    const items = [...box.querySelectorAll('[data-item]')].map((item) => item.getBoundingClientRect());
+    const shown = items.map((at) => at.left >= room.left - 1 && at.right <= room.right + 1);
+    return {
+      said: document.querySelector('[data-side-said]')?.textContent,
+      stands: `${shown.indexOf(true) + 1}–${shown.lastIndexOf(true) + 1} of ${items.length}`,
+      left: Math.round(box.scrollLeft),
+    };
+  });
+
+test('REFUSED: the waiting row says a count it does not show, once the run in view has gone and the next took its place', WAITED, async () => {
+  await opened('run-waitingrow--five', false, async (page) => {
+    const ids = await page.locator('[data-item]').evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.item!));
+    await readAgain(page, ids[2], 0);
+    const { said, stands } = await sideSays(page);
+    assert.equal(said, stands);
+    assert.match(stands, /of 4$/);
+  });
+});
+
+test('REFUSED: a glide an arrow began goes on once the row has been put elsewhere, as the fold does', WAITED, async () => {
+  await opened('run-waitingrow--five', false, async (page) => {
+    const stood = await page.evaluate(async () => {
+      const box = document.querySelector('[data-side-scroll]')!;
+      const frames = async (count: number) => {
+        for (let i = 0; i < count; i += 1) await new Promise((next) => requestAnimationFrame(next));
+      };
+      const from = box.scrollLeft;
+      document.querySelector<HTMLElement>('[aria-label="Scroll left"]')!.click();
+      for (let i = 0; i < 60 && box.scrollLeft === from; i += 1) await frames(1);
+      const glided = box.scrollLeft;
+      box.scrollLeft = 900;
+      await frames(40);
+      return { from, glided, left: box.scrollLeft };
+    });
+    assert.ok(stood.glided < stood.from && stood.glided > 0, `put elsewhere on its way: ${JSON.stringify(stood)}`);
+    assert.equal(stood.left, 900);
+  });
+});
+
+test('REFUSED: the row loses the place a person scrolled to as it opens and the short rows are gone before it has a height', WAITED, async () => {
+  await stepped('run-waitingrow--five', false, async (page) => {
+    const before = await sideSays(page);
+    assert.ok(before.left > 0, 'the row stands scrolled');
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + WAITED.timeout);
+    for (const drawn of ['lines', 'cards']) {
+      await page.locator('[data-fold]').evaluate((button: HTMLElement) => button.click());
+      for (const ms of [...Array<number>(24).fill(1), ...Array<number>(40).fill(FRAME_MS)]) {
+        await page.clock.runFor(ms);
+        await page.evaluate(() => {
+          for (const one of document.getAnimations()) if (Number.isFinite(one.effect?.getComputedTiming().endTime)) one.finish();
+        });
+      }
+      assert.equal(await page.locator('[data-waiting-list]').getAttribute('data-waiting-list'), drawn, 'one list is left');
+    }
+    assert.deepEqual(await sideSays(page), before);
+  });
+});
+
 test("a condition's line unfolds its message from its chevron's press, and at once under reduced motion", WAITED, async () => {
   const open = (page: Page) => pressed(page, '[data-waits-on] button', '[data-condition-message]', '[data-waits-on]', 40);
   await stepped('look-conditionline--every-state', false, async (page) => {

@@ -8,7 +8,6 @@
 import { useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { Body, ChevronLeftIcon, ChevronRightIcon, IconButton } from '../ds/index.ts';
 import { cn, focusRing } from '../ds/utils.ts';
-import { laidOutIn } from '../facts/laidOut.ts';
 import { MOTION, stillAsked } from '../facts/motion.ts';
 import { sidePlace, sideStands, sideTo, type SideItem, type SideView, type SideWay } from '../facts/sideScroll.ts';
 
@@ -31,14 +30,23 @@ const viewOf = (el: HTMLElement) => {
   return { left: Math.min(Math.max(0, Math.round(el.scrollLeft)), whole - room), room, whole } satisfies SideView;
 };
 
-/** Where each marked item of a box that is not leaving stands across what it holds, in the order they are written. */
+/** How far `el` is laid out from the page's left edge, whatever moves it as it is drawn and however far a box around it is scrolled. */
+const laidLeft = (el: HTMLElement) => {
+  let left = el.offsetLeft;
+  for (let at = el.offsetParent; at instanceof HTMLElement; at = at.offsetParent) left += at.offsetLeft + at.clientLeft;
+  return left;
+};
+
+/**
+ * Where each marked item of a box that is not leaving stands across what it holds, in the order they are written: its place, not where it
+ * is drawn on its way there, since nothing has it read again once it arrives.
+ */
 const itemsOf = (el: HTMLElement, { whole }: SideView) =>
   [...el.querySelectorAll<HTMLElement>(ITEM)]
     .filter((item) => item.closest(LEAVING) === null)
     .map((item) => {
-      const at = laidOutIn(el, item);
-      const from = Math.max(0, Math.round(at.left - el.clientLeft + el.scrollLeft));
-      return { from, to: Math.min(whole, Math.max(from + 1, Math.round(from + at.width))) } satisfies SideItem;
+      const from = Math.max(0, laidLeft(item) - laidLeft(el) - el.clientLeft);
+      return { from, to: Math.min(whole, Math.max(from + 1, from + item.offsetWidth)) } satisfies SideItem;
     });
 
 /** Which items of `items` are whole in view, in words: `2–3 of 5`, `2 of 5` for one, and none where no item is whole. */
@@ -66,7 +74,8 @@ const same = (a: Side | null, b: Side | null) =>
   a === b || (a?.scrolls === b?.scrolls && a?.before === b?.before && a?.after === b?.after && a?.said === b?.said);
 
 /**
- * How a box stands, read again at each draw, as it scrolls and as it or what it holds changes size, and the press of an arrow.
+ * How a box stands, read again at each draw, as it scrolls and as it or what it holds changes size, and the press of an arrow. A glide ends
+ * where the box is moved by anything else on its way: that place is the later word.
  * @param box The box that scrolls.
  * @param counted Whether its marked items are counted, and moved by.
  */
@@ -112,11 +121,17 @@ function useSide(box: RefObject<HTMLElement | null>, counted: boolean) {
     }
     const from = el.scrollLeft;
     let began: number | undefined;
+    let left = from;
     const step = (time: number) => {
+      if (Math.abs(el.scrollLeft - left) > 1) {
+        glide.current = null;
+        return;
+      }
       const since = began ?? time;
       began = since;
       const along = Math.min(1, (time - since) / (MOTION.page.duration * 1000));
       el.scrollTo({ left: from + (to - from) * eased(along), behavior: 'instant' });
+      left = el.scrollLeft;
       glide.current = along < 1 ? { frame: requestAnimationFrame((f) => step(f)), to } : null;
     };
     glide.current = { frame: requestAnimationFrame((f) => step(f)), to };

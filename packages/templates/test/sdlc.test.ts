@@ -54,6 +54,8 @@ const TREES = await rendered([
       'landingInstall=x install',
       'lightMemoryRequest=768Mi',
       'implementMemoryRequest=3Gi',
+      'designMemoryRequest=2816Mi',
+      'reviewMemoryRequest=2560Mi',
       'checkMemoryRequest=300Mi',
       'implementCheckMemoryRequest=1Gi',
       'localCheckMemoryRequest=2Gi',
@@ -62,7 +64,11 @@ const TREES = await rendered([
   },
   { name: 'github', template: COPY, ...onGithub() },
   { name: 'plain', template: COPY },
-  { name: 'own', template: COPY, sets: ['implementCheck=echo own', 'lightMemoryRequest=', 'implementMemoryRequest='] },
+  {
+    name: 'own',
+    template: COPY,
+    sets: ['implementCheck=echo own', 'lightMemoryRequest=', 'implementMemoryRequest=', 'designMemoryRequest=', 'reviewMemoryRequest='],
+  },
   {
     name: 'emptied',
     template: COPY,
@@ -487,13 +493,16 @@ test('nemia.yaml hires five agents and no release engineer, and its settings kee
   assert.ok(!/\botto\b/i.test(manifest));
 });
 
-test("the light steps and the implement steps ask the memory the factory sets, 1Gi and 4Gi where it sets none, and the daemon's default where it sets it empty", () => {
+test("each step with a session asks the memory the factory sets for it and no other step does, a default where it sets none, and the daemon's default where it sets it empty", () => {
   const asks = [
     ['front-door', 'door', '1Gi', '768Mi'],
     ['front-door', 'answer', '1Gi', '768Mi'],
     ['intake', 'intake', '1Gi', '768Mi'],
     ['build', 'implement', '4Gi', '3Gi'],
     ['quick', 'implement', '4Gi', '3Gi'],
+    ['build', 'design', '3Gi', '2816Mi'],
+    ['build', 'review', '3Gi', '2560Mi'],
+    ['quick', 'review', '3Gi', '2560Mi'],
   ];
   for (const [workflow, step, plain, set] of asks) {
     const front = (name: string) => stepIn(treeOf(name), workflow, step).front;
@@ -506,13 +515,10 @@ test("the light steps and the implement steps ask the memory the factory sets, 1
       `${workflow}/${step} is loaded with its ask`,
     );
   }
-  for (const workflow of ['build', 'quick'])
-    for (const step of workflow === 'build' ? ['design', 'review'] : ['review'])
-      assert.equal(
-        loaded('plain', workflow).find((one) => one.name === step)?.memoryRequest,
-        undefined,
-        `${workflow}/${step} asks the default`,
-      );
+  const asking = ['front-door', 'intake', 'build', 'quick'].flatMap((workflow) =>
+    loaded('set', workflow).flatMap((step) => (step.memoryRequest === undefined ? [] : [`${workflow}/${step.name} ${step.memoryRequest}`])),
+  );
+  assert.deepEqual(asking.sort(), asks.map(([workflow, step, , set]) => `${workflow}/${step} ${set}`).sort(), 'no other step names an ask');
 });
 
 /** The steps of `workflow` in the factory `name`'s tree, loaded as a start of it in the factory loads them: with the factory's hires. */

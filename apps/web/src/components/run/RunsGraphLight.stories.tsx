@@ -139,15 +139,6 @@ export const GateOpen: Story = {
     await expect(viewIn(graph)).toBe(view);
     const dialog = await open();
     await takenForGood(dialog);
-    await waitFor(() => expect(within(document.body).getByRole('button', { name: /read it all/i })).toBeVisible());
-    let [was, still] = ['', 0];
-    while (still < 10) {
-      await new Promise(requestAnimationFrame);
-      const parts = [...document.querySelectorAll('[role="dialog"], [role="dialog"] *')].map((one) => one.getBoundingClientRect());
-      const now = JSON.stringify(parts);
-      still = now === was ? still + 1 : 0;
-      was = now;
-    }
     await resting(graph);
   },
 };

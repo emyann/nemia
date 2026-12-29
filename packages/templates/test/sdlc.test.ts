@@ -430,10 +430,7 @@ test("the factory's landing refresh and local check reach the landing program as
   assert.ok(github.endsWith('--parallel false'), `unset, landingParallel lands one run at a time: ${github}`);
   const plain = programIn(treeOf('plain'), 'land').run;
   assert.ok(plain.includes('--github false --check ci'), plain);
-  assert.ok(
-    plain.includes('--local-check \'node "$WF_CARRIED_FILES/local-check.ts" --runner npm\' --local-check-memory "2560Mi"'),
-    plain,
-  );
+  assert.ok(plain.includes('--local-check \'node "$WF_CARRIED_FILES/local-check.ts" --runner npm\' --local-check-memory "2560Mi"'), plain);
 });
 
 test("build's and quick's implement try again on their own twice when their check refuses, either way, and land never does", () => {

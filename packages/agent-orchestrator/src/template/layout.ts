@@ -416,6 +416,7 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
   AddOn: {
     fields: {
       version: 'string',
+      icon: { fields: { path: 'string' }, required: ['path'] },
       needs: {
         fields: {
           nemia: 'string',

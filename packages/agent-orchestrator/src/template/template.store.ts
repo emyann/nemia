@@ -191,7 +191,7 @@ export function checkedTree(tree: TemplateTree, packageSkills: readonly string[]
   };
   const refusals: Refusal[] = [
     ...(isAddOn(folder)
-      ? checkAddOn(folder, text)
+      ? checkAddOn(folder, text, (file) => byPath.get(file)?.bytes)
       : checkTemplate(folder, [...packageSkills], text, (file) => sharedLinesOf(text(file)), needsDeclaredIn, SHIPPED_PLACE_NEEDS, lists)),
     ...accessSpecRefusals(folder),
   ];

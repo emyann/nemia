@@ -115,9 +115,13 @@ export const LegendBeside: Story = {
     const legend = () => within(canvasElement).getByRole('list', { name: 'Links' }).getBoundingClientRect();
     const map = () => graph.querySelector('[data-minimap] svg')!.getBoundingClientRect();
     await expect(legend().top, 'under the graph').toBeGreaterThan(graph.querySelector('.react-flow')!.getBoundingClientRect().bottom);
+    const under = zoomOf(graph);
     graph.parentElement!.style.width = '952px';
     await waitFor(() => expect(legend().bottom).toBeLessThan(graph.querySelector('.react-flow')!.getBoundingClientRect().bottom));
+    await waitFor(() => expect(zoomOf(graph), 'the whole of it over the legend').not.toBe(under));
+    const whole = zoomOf(graph);
     await toCards(graph, canvasElement, (el) => userEvent.click(el));
+    await expect(zoomOf(graph), 'measured once: every step is from there').toBeCloseTo(whole * 1.2 ** 6, 4);
     await waitFor(() => expect(mappedIn(graph)).toBe(true));
     await expect(legend().right, 'the two stand apart').toBeLessThan(map().left);
   },

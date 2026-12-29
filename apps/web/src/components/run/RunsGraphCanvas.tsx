@@ -42,8 +42,14 @@ const nodeTypes = { run: RunPlace, fold: FoldPlace, caption: CaptionPlace };
 /** The graph's links for React Flow, one object for the module's life. */
 const edgeTypes = { link: RunsGraphLink };
 
-/** The narrowest room, in pixels, whose foot holds the legend and the minimap side by side; under it the legend stands below the graph. */
+/**
+ * The narrowest room, in pixels, whose foot holds the legend and the minimap side by side; under it the legend stands below the graph. The
+ * stylesheet moves it there by the same width (`LEGEND_STANDS`), so the room is measured once with the legend already in its place.
+ */
 const LEGEND_OVER = 920;
+/** The legend's place by its container's width, whose figure is `LEGEND_OVER`. */
+const LEGEND_STANDS =
+  '@min-[920px]/graph:pointer-events-none @min-[920px]/graph:absolute @min-[920px]/graph:bottom-3 @min-[920px]/graph:left-0';
 
 /** The room kept at the graph's foot, in pixels, with the legend over it and without. */
 const FOOT = { over: 72, under: 24 } as const;
@@ -325,27 +331,18 @@ export function RunsGraphCanvas({ scene, asOf, tools }: { scene: GraphScene; asO
   const box = useRef<HTMLDivElement>(null);
   const { width, height } = useFrameSize(box, true);
   const hinted = useGestures(box);
-  const over = width >= LEGEND_OVER;
-  const legend = (
-    <RunsGraphLegend
-      className={cn(
-        'flex flex-wrap gap-x-5 gap-y-1.5 bg-surface-container-low px-3 py-2',
-        over && 'pointer-events-none absolute bottom-3 left-0',
-      )}
-    />
-  );
+  const foot = width >= LEGEND_OVER ? FOOT.over : FOOT.under;
   return (
-    <div data-runs-graph className="flex flex-1 flex-col gap-3">
+    <div data-runs-graph className="@container/graph relative flex flex-1 flex-col gap-3">
       <div ref={box} className="relative min-h-[26rem] flex-1 overflow-hidden">
         {width > 0 && height > 0 && (
           <ReactFlowProvider>
-            <InRoom box={box} scene={scene} asOf={asOf} tools={tools} room={{ width, height, foot: over ? FOOT.over : FOOT.under }} />
+            <InRoom box={box} scene={scene} asOf={asOf} tools={tools} room={{ width, height, foot }} />
           </ReactFlowProvider>
         )}
         <ZoomHint shown={hinted} />
-        {over && legend}
       </div>
-      {!over && legend}
+      <RunsGraphLegend className={cn('flex flex-wrap gap-x-5 gap-y-1.5 bg-surface-container-low px-3 py-2', LEGEND_STANDS)} />
     </div>
   );
 }

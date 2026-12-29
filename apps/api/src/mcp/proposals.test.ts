@@ -138,12 +138,18 @@ test('the person approves one waiting proposal and declines another through the 
   const [approving, declining] = [await proposed('Plan it twice.\n'), await proposed('Plan it thrice.\n')];
   const client = await connected(personToken);
   const approved = await client.callTool({ name: 'proposals_approve', arguments: { namespace: FACTORY, name: approving } });
-  const declined = await client.callTool({ name: 'proposals_decline', arguments: { namespace: FACTORY, name: declining } });
+  const decline = (message: string) =>
+    client.callTool({ name: 'proposals_decline', arguments: { namespace: FACTORY, name: declining, message } });
+  const blank = await decline(' ');
+  const waits = await phaseOf(declining);
+  const declined = await decline('Twice is enough.');
   await client.close();
+  assert.deepEqual([blank.isError, waits], [true, 'waiting'], 'blank words are refused and nothing is declined');
   assert.notEqual(approved.isError, true, 'the approval is answered');
   assert.notEqual(declined.isError, true, 'the decline is answered');
   assert.equal((approved.structuredContent as Proposal | undefined)?.status.phase, 'applied');
   assert.equal((declined.structuredContent as Proposal | undefined)?.status.phase, 'declined');
+  assert.equal((await readOf(declining)).status.declinedBy?.message, 'Twice is enough.');
   assert.deepEqual([await phaseOf(approving), await phaseOf(declining)], ['applied', 'declined'], 'the store holds what each answered');
 });
 

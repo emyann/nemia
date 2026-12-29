@@ -5,9 +5,8 @@
  * caller of the factory, refused while the proposal has not applied (`undoProgram`, 201), the caller read off the request (`caller`,
  * caller/caller.ts) and never off the body; approved by the person,
  * or by an agent at auto whose roles grant the approval and every change, under a confirmed rule, then applied at once where it is due
- * (`approveProgram`);
- * declined by the person alone (`declineProgram`). Every judgement is the package's: a handler hands it the caller and the place, and
- * answers what it answers.
+ * (`approveProgram`); declined by the person alone, with the words that say why where the body gives some (`declineProgram`). Every
+ * judgement is the package's: a handler hands it the caller and the place, and answers what it answers.
  *
  * Each request is answered in its namespace's factory (`answeredWriteIn`): a refusal by who calls (the package's `Forbidden`) is the
  * `Api`'s 403 with its reason, as every refusal is answered by its kind (`refusedAs`); a write the disk refused is `Failed`, a 500 in its
@@ -59,7 +58,7 @@ export const proposalsHandlers = readsBounded(Api, 'proposals', (handlers) =>
     .handle('approve', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, (s) => s.inRequest(approveProgram(s.caller, namespace, name, placeOf(s)))),
     )
-    .handle('decline', ({ params: { namespace, name } }) =>
-      answeredWriteIn(namespace, (s) => s.inRequest(declineProgram(s.caller, namespace, name))),
+    .handle('decline', ({ params: { namespace, name }, payload }) =>
+      answeredWriteIn(namespace, (s) => s.inRequest(declineProgram(s.caller, namespace, name, payload?.message))),
     ),
 );

@@ -140,6 +140,7 @@ test('the words given with a write are in its entry, on one line and cut, and no
   await send('POST', `${RUN}/steps/implement/retry`, ALICE, { message: 7 });
   await send('POST', `${RUN}/steps/implement/approve`, ALICE, { message: 'Good, land it.', answers: SECRET });
   await send('POST', '/api/namespaces/default/cards/no-such-card/start', ALICE, { brief: 'Only the first half.', repo: SECRET });
+  await send('POST', '/api/namespaces/default/proposals/no-such-proposal/decline', ALICE, { message: 'Not now.', by: SECRET });
 
   const kept = await read(`since=${encodeURIComponent(since)}`);
   const said = (endpoint: string) => kept.filter((e) => e.endpoint === endpoint).map((e) => e.words);
@@ -147,6 +148,7 @@ test('the words given with a write are in its entry, on one line and cut, and no
   assert.deepEqual(said('runs.hold'), [`${'w'.repeat(299)}…`]);
   assert.deepEqual(said('runs.approve'), ['Good, land it.'], 'kept though the approval was refused');
   assert.deepEqual(said('cards.start'), ['Only the first half.']);
+  assert.deepEqual(said('proposals.decline'), ['Not now.']);
   for (const none of ['server.resume', 'runs.unhold', 'pairings.claim', 'runs.labels', 'runs.retry'])
     assert.deepEqual(said(none), [undefined], none);
   assert.ok(!JSON.stringify(kept).includes(SECRET), 'no other key of a body is in the record');

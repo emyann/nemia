@@ -18,7 +18,7 @@ import {
   widenedNow,
 } from '../../../.storybook/fixtures/proposals';
 import { saysReading, Unread } from '../../../.storybook/unread';
-import { snackbarShown } from 'ui/stories/play';
+import { grown, settled, snackbarShown } from 'ui/stories/play';
 
 /** The part of `p`, `width` wide in a page column, read from a query client that holds it and the definitions it changes as they stand. */
 const drawn = (p: Proposal, width: number | string = '100%', extra: ReadonlyArray<readonly [readonly unknown[], unknown]> = []) => (
@@ -42,7 +42,7 @@ const sectionsDown = (canvasElement: HTMLElement) =>
  * chips, then the diffs beside the aside of its Status, its contents, its revisions and its name. One story a state: waiting and
  * widening access (the page's pictures, `3-waiting-top` and `3-waiting-body`), applied with Propose undo (`2-page-top`, `2-page-aside`),
  * approved for its run's end, declined, failed, stale and read at 900 px, where it stacks. A press of Decline and of Propose undo are
- * played here; the stack's order and the undo's flow are shown on the e2e page.
+ * played here, the form Decline grows into in `DeclineProposal`'s; the stack's order and the undo's flow are shown on the e2e page.
  */
 const meta: Meta<typeof ProposalCard> = {
   title: 'Factory/ProposalCard',
@@ -206,14 +206,19 @@ export const Reading: Story = {
   play: saysReading('Reading the proposal…'),
 };
 
-/** Waiting, then Decline pressed: the part reads declined, and the snackbar the frame hosts names the proposal declined. */
+/** Whether `body` is a JSON object that holds nothing. */
+const holdsNothing = (body: unknown) => typeof body === 'object' && body !== null && Object.keys(body).length === 0;
+
+/** Waiting, then declined with no words: the api is sent none, the part reads declined, and the frame's snackbar names the proposal. */
 export const DeclinePressed: Story = {
   tags: ['network'],
   args: { name: 'nemia-p2d4x' },
   parameters: {
     msw: [
-      http.post('/api/namespaces/:namespace/proposals/:name/decline', ({ params }) =>
-        HttpResponse.json(proposal(String(params.name), 'declined')),
+      http.post('/api/namespaces/:namespace/proposals/:name/decline', async ({ params, request }) =>
+        holdsNothing(await request.json())
+          ? HttpResponse.json(proposal(String(params.name), 'declined'))
+          : HttpResponse.json({ error: 'words were sent' }, { status: 400 }),
       ),
     ],
   },
@@ -225,8 +230,12 @@ export const DeclinePressed: Story = {
   ),
   play: async ({ canvasElement, args }) => {
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Decline' }));
+    const form = await grown('Decline');
+    await userEvent.click(within(form).getByRole('button', { name: 'Decline' }));
+    await waitFor(() => expect(form).not.toBeInTheDocument());
     await expect(await snackbarShown(canvasElement.ownerDocument.body)).toHaveTextContent(args.name);
     await expect(canvasElement.querySelector('[data-proposal-phase="declined"]')).not.toBeNull();
+    await settled(canvasElement);
   },
 };
 

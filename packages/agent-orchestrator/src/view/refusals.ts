@@ -3,7 +3,15 @@
  * Proved by `contracts/view-refusals.contract.ts`; `viewChecked` (view.ts) reads a view's file into the list it takes and adds what the
  * catalog says of each part's props.
  */
-import type { DeclaredField, NodeRefusals, RootRefusals, WrittenNode, WrittenView } from '../../contracts/view-refusals.contract.ts';
+import type {
+  DeclaredField,
+  NodeRefusals,
+  RootRefusals,
+  ViewRefusalReason,
+  WrittenNode,
+  WrittenView,
+} from '../../contracts/view-refusals.contract.ts';
+import type { OutputOwner } from '../step/step.ts';
 
 /** Every part the catalog names, as objects' `VIEW_PARTS` lists them (view.ts holds the catalog, and a test holds the two equal). */
 const PARTS = [
@@ -46,8 +54,15 @@ const GATES = 'ChangedFiles';
 /** The parts that draw no field: the files the step handed on and those its gate asks a yes for, which its output does not hold. */
 const FIELDLESS = ['Files', GATES];
 
-/** The fix of an agent's view that reads what the agent does not declare. */
-const STEPS_OWN = "An agent's view reads its agent's own fields: a view of a field a step adds is written on that step.";
+/** The refusals of a name the output does not declare, whose fix turns on whose output it is. */
+const UNDECLARED: readonly ViewRefusalReason[] = ['ChildUnknown', 'FieldUnknown', 'StateUnknown'];
+
+/** The fix of a name the output does not declare, by whose view is judged. */
+const DECLARE = {
+  step: "Correct the name, or declare the field in the step's `output:`.",
+  agent:
+    "Correct the name, or declare the field in the agent's `output:`. An agent's view reads its agent's own fields: a view of a field a step adds is written on that step.",
+} satisfies Record<OutputOwner['by'], string>;
 
 /** The key of the node that draws a field. */
 const keyOf = (name: string) => 'field:' + name;
@@ -124,7 +139,7 @@ const gateRefusals = (view: WrittenView, fields: readonly DeclaredField[], node:
 ];
 
 /**
- * The refusals one node earns.
+ * The refusals one node earns. One of a name the output does not declare says what is wrong alone: `viewRefusals` adds its fix.
  * @param view The view the node is of.
  * @param fields The fields of the step's joined output, in the schema's order.
  * @param node The node.
@@ -141,7 +156,7 @@ export const nodeRefusals: NodeRefusals = (view, fields, node) => [
             .map((child) => `\`${child}\``)
             .join(
               ', ',
-            )}, no node of the view and no declared field: name a node of the view or \`field:<name>\` of a declared field. ${STEPS_OWN}`,
+            )}, no node of the view and no declared field: a child is a node of the view or \`field:<name>\` of a declared field.`,
         },
       ]),
   ...(PARTS.includes(node.type)
@@ -186,7 +201,7 @@ export const nodeRefusals: NodeRefusals = (view, fields, node) => [
         {
           key: node.key,
           reason: 'FieldUnknown' as const,
-          message: `node \`${node.key}\` draws a field that is not declared: rename the node, or declare the field in the \`output:\` beside the view. ${STEPS_OWN}`,
+          message: `node \`${node.key}\` draws a field that is not declared.`,
         },
       ]),
   ...(node.bound.every((path) => declaredPath(fields, path))
@@ -198,7 +213,7 @@ export const nodeRefusals: NodeRefusals = (view, fields, node) => [
           message: `node \`${node.key}\` binds ${node.bound
             .filter((path) => !declaredPath(fields, path))
             .map((path) => `\`${path}\``)
-            .join(', ')}, a \`$state\` path under no declared field: a path is \`/output/<field>\` of a declared field. ${STEPS_OWN}`,
+            .join(', ')}, a \`$state\` path under no declared field: a path is \`/output/<field>\` of a declared field.`,
         },
       ]),
   ...listRefusals(view, fields, node),
@@ -229,11 +244,15 @@ export const rootRefusals: RootRefusals = (view) => [
 ];
 
 /**
- * Why `view` is no view for a step that declares `fields`: the root's refusals, then each node's.
+ * Why `view` is no view of an output that declares `fields`: the root's refusals, then each node's, one of a name not declared ending with
+ * the fix its `owner` can make.
  * @param view The view as its author wrote it, read from its file.
  * @param fields The fields of the step's joined output, in the schema's order.
+ * @param owner Whose output the view is judged with: a step's, or an agent's alone.
  */
-export const viewRefusals = (view: WrittenView, fields: readonly DeclaredField[]) => [
+export const viewRefusals = (view: WrittenView, fields: readonly DeclaredField[], owner: OutputOwner['by']) => [
   ...rootRefusals(view),
-  ...view.nodes.flatMap((node) => nodeRefusals(view, fields, node)),
+  ...view.nodes
+    .flatMap((node) => nodeRefusals(view, fields, node))
+    .map((refusal) => (UNDECLARED.includes(refusal.reason) ? { ...refusal, message: `${refusal.message} ${DECLARE[owner]}` } : refusal)),
 ];

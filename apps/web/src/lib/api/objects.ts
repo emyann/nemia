@@ -1039,10 +1039,10 @@ export const proposals = {
       (c) => c.proposals.approve({ params: { namespace, name } }).pipe(Effect.flatMap(whole(Proposal))),
       write(Proposal, PROPOSAL_JUDGED),
     ),
-  /** The proposal `name` declined, the person's: answers it as it then reads. */
-  decline: (namespace: string, name: string) =>
+  /** The proposal `name` declined, the person's, `payload` saying why or nothing: answers it as it then reads. */
+  decline: (namespace: string, name: string, payload: { message?: string }) =>
     call(
-      (c) => c.proposals.decline({ params: { namespace, name } }).pipe(Effect.flatMap(whole(Proposal))),
+      (c) => c.proposals.decline({ params: { namespace, name }, payload }).pipe(Effect.flatMap(whole(Proposal))),
       write(Proposal, PROPOSAL_JUDGED),
     ),
   /** The undo of the applied proposal `name` proposed, the person's: answers the new proposal, waiting. */

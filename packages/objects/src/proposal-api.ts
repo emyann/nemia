@@ -5,7 +5,7 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { Conflict, dryRunQuery, InternalError, Forbidden, Invalid, listQuery, NotFound, Unauthorized } from './api-errors.ts';
-import { Proposal, ProposalCreate, ProposalList, ProposalListed, ProposalUndo } from './proposal.ts';
+import { Proposal, ProposalCreate, ProposalDecline, ProposalList, ProposalListed, ProposalUndo } from './proposal.ts';
 import { Table } from './table.ts';
 
 /** An object a namespace holds, by its namespace and its name. */
@@ -101,7 +101,11 @@ export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
   ),
   HttpApiEndpoint.post('decline', '/api/namespaces/:namespace/proposals/:name/decline', {
     params: cardParams,
+    payload: [ProposalDecline, Schema.Null],
     success: ProposalWritten,
     error: proposalErrors,
-  }).annotate(OpenApi.Description, "Declines a factory's proposal, by the person alone. Answers the Proposal as it stands after."),
+  }).annotate(
+    OpenApi.Description,
+    "Declines a factory's proposal, by the person alone. The body may be left out, or say why in message, which is kept in status.declinedBy.message and said on the feed. Answers the Proposal as it stands after.",
+  ),
 ) {}

@@ -255,6 +255,16 @@ describe('the proposal story: an agent proposes, the person approves, it is appl
     assert.equal(declined.status.phase, 'declined');
     assert.equal(declined.status.declinedBy?.user, 'owner');
     assert.match(declined.status.declinedBy?.at ?? '', /^\d{4}-\d\d-\d\dT/);
+    assert.ok(declined.status.declinedBy !== undefined && !('message' in declined.status.declinedBy));
+  });
+  test('a decline with words keeps them, trimmed, beside who declined and when', async () => {
+    const waiting = await run(
+      proposeProgram(OWNER, 'story', { title: 'A change', objects: [await devChanged('story', 'Again.\n')] }, PLACE),
+    );
+    const declined = await run(declineProgram(OWNER, 'story', waiting.metadata.name, '  Not now.\nAsk again.\n '));
+    const { at, ...said } = declined.status.declinedBy ?? {};
+    assert.deepEqual(said, { user: 'owner', message: 'Not now.\nAsk again.' });
+    assert.ok(at);
   });
 });
 

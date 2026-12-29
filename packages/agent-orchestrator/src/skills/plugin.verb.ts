@@ -40,6 +40,7 @@ import {
   type PluginInstall,
   type SkillInstall,
 } from '../library/library.store.ts';
+import { usedServerFixes } from '../fixes/index.ts';
 import { libraryUsers } from '../library/library.verb.ts';
 import { yourSkillsDir } from '../yours/yours.ts';
 import type { PluginContents } from '../../contracts/plugin-install.contract.ts';
@@ -396,12 +397,16 @@ const usedServerRefusal = Effect.fnUntraced(function* (root: string, id: string,
   if (held.length === 0) return undefined;
   const said = held.map(({ name, factories }) => `the MCP server ${name}, which ${factories.join(', ')} added`).join('; ');
   return new Conflict({
-    message: `${id} no longer brings ${said}: remove it from each factory first, then nemia plugins update ${id} again. Nothing was updated.`,
+    message: `${id} no longer brings ${said}. Nothing was updated.`,
     details: {
       kind: 'Catalog',
       name: catalog,
       causes: held.map(({ name }) => ({ reason: 'InUse' as const, field: `servers[${name}]` })),
       users: [...new Set(held.flatMap(({ factories }) => factories))],
+      remedies: usedServerFixes(
+        id,
+        held.flatMap(({ name, factories }) => factories.map((factory) => ({ server: name, factory }))),
+      ),
     },
   });
 });

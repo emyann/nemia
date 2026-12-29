@@ -321,6 +321,23 @@ export const libraryServerFixes = (factory: string, server: string) =>
   );
 
 /**
+ * Library servers a plugin's update takes off while factories still add them: each add taken off, then the update again.
+ * @param plugin The plugin, as `<plugin>@<catalog>`.
+ * @param adds Each server with a factory that adds it.
+ */
+export const usedServerFixes = (plugin: string, adds: readonly { readonly server: string; readonly factory: string }[]) =>
+  served([
+    {
+      name: 'Take it off each factory',
+      acts: adds.map(({ server, factory }) => ({
+        command: 'library rm',
+        args: { kind: { value: 'McpServer' }, name: { value: server }, factory: { value: factory } },
+      })),
+      ...again({ command: 'plugins update', args: { plugin: { value: plugin } } }),
+    },
+  ]);
+
+/**
  * Servers steps name that their factory does not hold: each the library has added from it, any other recorded.
  * @param factory The factory's name, `default` among them.
  * @param servers Each server, and whether the library has one of its name.

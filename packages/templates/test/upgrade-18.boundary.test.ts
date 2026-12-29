@@ -58,6 +58,7 @@ const TREES = await rendered([
     name: 'on',
     template: copyOf(OLD),
     sets: ['github=true', 'ciCheck=gate', 'landingRefresh=node x.ts cut', 'landingDerives=a.json', 'landingInstall=npm ci'],
+    github: true,
     upgrades: [TO_NOW],
   },
   { name: 'dry', template: copyOf(OLD), sets: ['github=true', 'storeRoot=//srv/nemia-store'] },

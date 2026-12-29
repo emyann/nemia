@@ -206,7 +206,7 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
     writeLibraryAdds(ROOT, 'default', [{ kind: 'McpServer', name: 'docs' }]);
     await assert.rejects(
       runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'kit' })),
-      refusedFor('Conflict', 'InUse', { kind: 'Catalog', name: 'plugmarket', field: 'servers[docs]' }),
+      refusedFor('Conflict', 'InUse', { kind: 'Catalog', name: 'plugmarket', field: 'servers[docs]', fixes: ['Take it off each factory'] }),
     );
     assert.deepEqual([fs.readFileSync(path.join(library(), 'greet', 'SKILL.md'), 'utf8'), JSON.stringify(libraryServers(ROOT))], before);
     writeLibraryAdds(ROOT, 'default', []);

@@ -118,7 +118,12 @@ describe('an operator over the MCP port builds the step of build-a-step: read, c
     const read = (await answered('step', { runId: run, step: 'survey', fields: '*' })) as StepRead;
     const signed = read.tries?.at(-1)?.closeout;
     assert.equal(signed?.view?.source, 'authored');
-    assert.equal(signed?.view?.elements.table?.type, 'Table', 'the rooms are the table of the example');
+    const drawn = Object.entries(signed?.view?.elements ?? {}).filter(([, node]) => JSON.stringify(node.props).includes('/output/rooms'));
+    assert.deepEqual(
+      drawn.map(([key, node]) => [key, node.type]),
+      [['field:rooms', 'Table']],
+      'the rooms are the table of the example, once',
+    );
     assert.equal(signed?.gateView?.source, 'authored');
     assert.ok(signed?.gateView?.elements['field:budgets'] !== undefined, 'the budget is at the gate');
     assert.equal(signed?.gateView?.elements['field:report'], undefined, 'and the report, which the example leaves out, is not');

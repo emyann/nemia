@@ -49,6 +49,9 @@ A view is a JSON object with a `root`, the name of its first node, and `elements
 - `field:<name>`, among the children, places a field as the default would draw it. Prefer it to a node of your own.
 - `{ "$state": "/output/<field>" }`, as a prop's value, reads a field of the closeout.
 
+To draw a field with another part than the default's, key its node `field:<name>`. Under any other key, the closeout shows the field a
+second time, as the default would.
+
 `nemia views catalog` lists the parts, with what each is for and its props. Write only those it says are `written`; the others are
 Nemia's to draw, so place their field by name. A gate view may leave fields out: what approving acts on is added after it.
 

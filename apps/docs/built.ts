@@ -7,8 +7,8 @@
  * `robots.txt` names the sitemap. The home page is built too, its sample run at its gate, which a reader with no script answers
  * nothing but reads whole, and each of its links into the docs lands: the links validator reads the docs' own pages alone.
  *
- * The closeout views page draws every part of the catalog; a page that draws none loads neither the drawings' sheet nor a script of
- * theirs; and no page is given one face twice.
+ * The view catalog page draws every part of the catalog; no page draws a view that shows nothing; a page that draws none loads neither
+ * the drawings' sheet nor a script of theirs; and no page is given one face twice.
  *
  * Run as `node built.ts [dist]` after `astro build`, it names each fault and exits 1; `faultsOf` is what
  * `test/built.test.ts` makes refuse.
@@ -22,7 +22,7 @@ import { SIDEBAR } from './src/sidebar.ts';
 import { partsListed } from './src/views/parts.ts';
 
 /** The page that draws the catalog. */
-const DRAWS = 'closeout-views';
+const DRAWS = 'view-catalog';
 
 /** The repository's root, where the catalog is read. */
 const ROOT = path.join(import.meta.dirname, '..', '..');
@@ -111,7 +111,8 @@ const facesTwice = (css: string) => {
 /** What the pages draw of a closeout and must not, or do not and must. */
 const undrawn = (dist: string, pages: ReadonlyMap<string, string>) => {
   const drawing = pages.get(DRAWS) ?? '';
-  const missing = partsListed(ROOT).filter((part) => drawnWords(drawing, part) === '');
+  const parts = partsListed(ROOT);
+  const missing = parts.filter((part) => drawnWords(drawing, part) === '');
   return [
     ...(missing.length === 0
       ? []
@@ -121,7 +122,13 @@ const undrawn = (dist: string, pages: ReadonlyMap<string, string>) => {
     ...[...pages].flatMap(([page, html]) => {
       const css = sheetsOf(dist, html);
       const faces = facesTwice(css);
+      const empty = [...html.matchAll(/ data-drawn="([^"]*)"/g)]
+        .map((figure) => figure[1] ?? '')
+        .filter((view) => !(page === DRAWS && parts.includes(view)) && drawnWords(html, view) === '');
       return [
+        ...(empty.length === 0
+          ? []
+          : [`${page} draws ${empty.join(', ')} with nothing to read: give each an output that shows something, in src/views`]),
         ...(!html.includes(' data-parts') && (css.includes(':where([data-parts])') || html.includes('<astro-island'))
           ? [`${page} draws no part of a closeout and loads what draws them: import src/views/Drawn.astro on the pages that use it alone`]
           : []),

@@ -46,7 +46,7 @@ const drawing = (part: string, shown = `<p>${part}</p>`) =>
 
 /** The words four pages are asked for. */
 const WORDS: Record<string, string> = {
-  'closeout-views': PARTS.map((part) => drawing(part)).join(''),
+  'view-catalog': PARTS.map((part) => drawing(part)).join(''),
   cli: '<h2 id="nemia-start">nemia start</h2>',
   database: 'effect_sql_migrations',
   map: LINKED,
@@ -172,15 +172,19 @@ test('REFUSED: a part of the catalog not drawn or drawn empty, a page that draws
   const all = PARTS.map((part) => drawing(part));
   const face = (weight: number) => `@font-face{font-family:Barlow;font-style:normal;font-weight:${weight};src:url(a.woff2)}`;
   const DRAWINGS = ':where([data-parts]) .flex{display:flex}';
-  assert.deepEqual(faults('closeout-views', all.join(''), `${DRAWINGS}${face(400)}${face(500)}`), [], 'the page as the build writes it');
+  assert.deepEqual(faults('view-catalog', all.join(''), `${DRAWINGS}${face(400)}${face(500)}`), [], 'the page as the build writes it');
   for (const [why, text] of [
     ['a part not drawn', all.slice(1).join('')],
     ['a part drawn empty', [drawing(PARTS[0] ?? '', '<astro-island ssr><div></div></astro-island>'), ...all.slice(1)].join('')],
   ] as const) {
-    const said = faults('closeout-views', text);
+    const said = faults('view-catalog', text);
     assert.equal(said.length, 1, why);
     assert.ok(said[0]?.includes(` ${PARTS[0]}:`), `${why} is named: ${said[0]}`);
   }
+  assert.deepEqual(faults('gates', drawing('gate')), [], 'a view drawn on another page');
+  const hollow = faults('gates', `${drawing('closeout')}${drawing('gate', '<div></div>')}`);
+  assert.equal(hollow.length, 1, 'a view drawn empty on another page');
+  assert.ok(hollow[0]?.startsWith('gates draws gate '), `the page and the view are named: ${hollow[0]}`);
   for (const [why, text, css] of [
     ['the drawings’ sheet', '', DRAWINGS],
     ['a script of theirs', '<astro-island></astro-island>', ''],

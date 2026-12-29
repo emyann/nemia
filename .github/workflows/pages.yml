@@ -15,6 +15,7 @@ on:
     paths:
       - apps/docs/**
       - apps/*/glossary.json
+      - apps/web/test/approved/factory-factoryskills--mixed.png
       - apps/web/test/approved/factory-proposalcard--waiting.png
       - apps/web/test/approved/frame-chatpanel--asked.png
       - apps/web/test/approved/pages-addonpage--add-sheet.png
@@ -43,6 +44,7 @@ on:
       - packages/*/README.md
       - packages/*/docs/**
       - packages/templates/*/nemia.yaml
+      - packages/agent-orchestrator/skills/build-a-step/example.yaml
       - packages/agent-orchestrator/wf-examples/**
       - packages/templates/add-ons/**
       - packages/templates/sdlc/agents/**

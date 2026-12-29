@@ -50,8 +50,8 @@ spec:
         "root": "root",
         "elements": {
           "root": { "type": "Stack", "props": {}, "children": ["field:report", "work"] },
-          "work": { "type": "Group", "props": { "title": "Room by room" }, "children": ["table"] },
-          "table": { "type": "Table", "props": { "rows": { "$state": "/output/rooms" } }, "children": [] }
+          "work": { "type": "Group", "props": { "title": "Room by room" }, "children": ["field:rooms"] },
+          "field:rooms": { "type": "Table", "props": { "rows": { "$state": "/output/rooms" } }, "children": [] }
         }
       }
   gateView:

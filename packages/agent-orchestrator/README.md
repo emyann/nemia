@@ -1443,7 +1443,7 @@ files*, below). A loop's replies travel on its target's closeout instead, to the
 ### A closeout's view: `view:`
 
 `view: <file>.json`, beside `output:` (on a step, or on its agent as `<agent>.view.json`; in a template `agents/<name>/view.json`), names a json-render spec that
-says how the closeout reads: the catalog's parts (`docs/view-catalog.md`, written from the catalog by `test/view-catalog.ts`; `nemia views catalog` lists them with the shapes a field may name), and `Group`, which heads its
+says how the closeout reads: the catalog's parts (`docs/view-catalog.md`, written from the catalog by `test/view-catalog.ts`, as the shapes are to `docs/output-shapes.md`; `nemia views catalog` lists them with the shapes a field may name), and `Group`, which heads its
 children with a `title`. A field is placed by naming `field:<name>` as a child; Nemia draws it with the part its schema picks, and a shaped field
 (`Parts`, `Changes`, `Questions`, `Budgets`, `Asks`) only so, since the machinery derives its props. A field that holds something and is not shown is added at
 the root's end, in the schema's order, even where a node that would hold it is dropped as it is read (a group whose bound title is empty). Each

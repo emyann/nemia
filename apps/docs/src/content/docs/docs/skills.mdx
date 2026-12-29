@@ -1,9 +1,10 @@
 ---
 title: Skills
-description: Where Nemia looks for a skill, who gets it, and how to install skills, catalogs and plugins.
+description: Teach an agent how you work - give it a skill, install one others share, and see which a run loaded.
 ---
 
-The exact rules of skills, catalogs and plugins. [Agents](/docs/agents/#skills) has the short version.
+A skill is a folder of instructions and files for one kind of work, with a SKILL.md file at its top. Give one to an agent, and it loads
+the skill when the work calls for it.
 
 ```sh
 nemia get skilluses -n <factory>                          # the skills a factory uses, and who gets each
@@ -11,30 +12,15 @@ nemia skills use <name> --gets every-run --factory <factory>
 nemia skills drop <name> --factory <factory>
 ```
 
-## Where a skill is found
-
-A skill is a folder of instructions and files for one kind of work, with a SKILL.md file at its top (this repository's
-[`.claude/skills/look/SKILL.md`](https://github.com/emyann/nemia/blob/main/.claude/skills/look/SKILL.md) is one). An agent lists the skills it has (`skills`). A step can add more for its own position, but can
-never remove one of the agent's. Nemia looks for a skill in this order: a `skills` folder next to the agents, then each volume of the
-factory, then your store's library, then the skills built into Nemia. The repository a run works in comes first among the volumes, the
-others follow by name, and a volume is read by its own `.claude/skills/` and then by the skills its dependencies ship (see
-`dependencySkills` in [Factory file](/docs/factory-file/#volumes)). The first place that has the name wins, with one exception: a name that two volumes
-hold is refused, never chosen silently. Write `<name>@<volume>` on the `skills` line to pick one, as `ds-build@web`.
-
-On Claude Code, each step's agent is rendered when the run starts. Its instructions, your custom instructions, and the factory's rules
-come after Claude Code's own prompt. Its skills become a plugin for that step, `nemia-<agent>`, which the session loads by name. A
-step's session is offered three layers of skills, plus Claude Code's own bundled skills:
-
-1. the home's skills, where the factory has a home;
-2. the skills of the repository the run works in, with the skills its dependencies ship under the paths its volume declares, listed from
-   the first turn;
-3. the skills its agent and its step name, from any volume.
-
-Another repository's skills are never offered, but a step can name them. A read-only volume whose skills switch is on is offered to every
-run. A factory with no home follows the same rule, with layers 2 and 3. Every other skill is turned off, so a step never sees a skill that
-was given to another step.
+An agent lists the skills it has (`skills`). A step can add more for its own position, but can never remove one of the agent's.
 
 ## Who gets a skill
+
+<div class="board-top" style="--height: 600px">
+
+![A factory's Skills page, with sample data: each skill with where it is stored, a choice of who gets it, and the agents and steps that name it](../../../../../web/test/approved/factory-factoryskills--mixed.png)
+
+</div>
 
 A factory keeps one list of the skills it uses, `factories/<name>/skills.json`. A factory's Skills page shows it: each skill once, with
 _Stored in_ (the home, a volume, your library, or a _Built in_ tag, linked to the skill's page in the Library, for one Nemia comes with), _Who gets it_ and _Named by_ (the agents and steps that name it). _Who gets
@@ -61,97 +47,39 @@ its sessions were offered and none loaded, the decision says so in one line, for
 this run loaded." The match is on whole words in any case, so a skill named with a common word may be flagged when the brief only uses
 the word. `nemia stats` still counts only the skills a session loaded with the Skill tool.
 
+## Where a skill is found
+
+The factory's agents come first, then its folders and repositories, then your library, then the skills built into Nemia. The first place
+that has the name wins. [Skill sources](/docs/skill-sources/#where-a-skill-is-found) has the exact order, and what a session is offered.
+
 ## A skill in a nested folder of the repository
 
-A repository can keep a skill beside the part of the code it is for, in the `.claude/skills/` of a nested folder. An agent or a step
-names it with that folder, `<folder>:<name>`: `packages/ui:ds-build` is the skill `ds-build` in `packages/ui/.claude/skills/`. Nemia reads
-that one folder because the line names it, and never searches the repository for others, so a nested skill nothing names is not listed.
-An agent of the factory that fills no step counts too.
-
-This and a library skill are both supported ways to give a skill:
-
-- A skill named with its folder travels with the repository: a run reads it at the commit it works on, and a change to it is a change
-  to the repository like any other. `nemia skills update` does not move it.
-- A library skill installed from a source is pinned, and shows its source and its commit. It moves when you run `nemia skills update`,
-  and every factory that uses it gets the same one.
-
-The factory's Skills page lists a skill named with its folder under that whole name, with the repository and the folder it is in. Its
-_Who gets it_ is always _Only where named_. It has a page of its own, and `nemia stats` counts its loads under the same name. Where the
-folder does not hold the skill, its row reads _Missing_ and says the fix.
+A repository can keep a skill beside the code it is for. Name it with its folder, as `packages/ui:ds-build`.
+[Skill sources](/docs/skill-sources/#a-skill-in-a-nested-folder-of-the-repository) compares this with a skill of your library.
 
 ## Installing a skill from its source
 
-`nemia skills add <source>` installs a skill into your library. The source is a GitHub repository written as owner/repo, a skills.sh link
-(`https://www.skills.sh/<owner>/<repo>/<skill>`, read as that repository and that skill), a GitHub folder URL
-(`https://github.com/<owner>/<repo>/tree/<ref>/<path>`), any git URL, or the absolute path of a git repository on the machine Nemia runs
-on. Where the source holds several skills, name one with `--skill <name>`; `--ref <ref>` picks a branch or a tag. Nemia fetches that one
-commit and copies the skill's whole folder, its scripts (with their mode), its pictures and its license, then pins it in the library's
-`skills-lock.json`: the source, the ref, the commit, the folder's digest and the license. Use it in a factory with
-`nemia skills use <name> --gets named --factory <factory>`. Nemia holds no credential: a URL with a password is refused, and git uses
-the machine's own.
+Install a skill others share into your library, then give it to a factory:
 
-On the board, _Add a skill_ on the Library's _Blocks_ tab does the same from a _URL_ or a _Catalog_. It looks the source up first, and shows its source, the commit it will pin, its license and the catalog's trust label (or that no catalog of yours holds it) before you press _Add_. _Add_ then installs that commit into your library and opens the skill's page. No factory gets it yet: pick it on each factory's Skills page. If the branch moved since you looked, the install is refused: look again. On the command line, `--dry-run` prints the commit and license an install would pin and writes nothing, and `--commit <commit>` refuses the install where the ref names another commit now.
+```sh
+nemia skills add <owner>/<repo> --skill <name>             # install it, pinned at one commit
+nemia skills use <name> --gets named --factory <factory>   # let the agents and steps that name it have it
+nemia skills update                                        # list what an update would change
+```
 
-An installed skill changes only when you say so. `nemia skills update` with no name lists each installed skill and what an update would
-change, and writes nothing. `nemia skills update <name>` moves the skill to the commit its ref names now and lists the files it
-changed. A skill you edited in your library is never written over: the update is refused and names the edited files, unless you add
-`--discard-edits`. The factory's Skills page and the skill's own page show where it came from, the commit it is at, and whether it was
-edited. The skill's page in the Library also lists the factories that use it, those whose agents or steps only name it among them, and offers _Remove…_ once none does: that deletes its folder.
+On the board, use _Add a skill_ on the Library's _Blocks_ tab. An installed skill changes only when you update it.
+[Skill sources](/docs/skill-sources/#installing-a-skill-from-its-source) lists the sources it takes, and what an update does to a skill
+you edited.
 
 ## Catalogs
 
-A catalog is a repository Nemia reads for items, in one of three shapes: a Claude Code plugin marketplace (a repository with a
-marketplace file under its .claude-plugin folder, whose items are plugins), a repository of Nemia packages (folders holding a
-nemia.yaml, each a template or an add-on, and the workflows, agents and skills kept beside an add-ons folder, which are its blocks), or a
-plain repository of skills (folders of SKILL.md). A marketplace file wins over packages, and packages over loose skills. Nemia's own templates and add-ons are not a catalog you add:
-they ship with Nemia, and [Nemia's catalog](/docs/catalog/) lists them.
-
-- `nemia catalogs add SOURCE` adds one. SOURCE is owner/repo, a git URL or the absolute path of a git repository. `--ref`, `--name` and
-  `--trust` set the branch or tag it follows, the name it is kept under and its label.
-- `nemia get catalogs` lists them, and `nemia get catalog NAME -o yaml` lists a catalog's items.
-- `nemia catalogs update NAME` reads the repository again, `nemia catalogs trust NAME LABEL` sets its label (official, trusted or unreviewed), and
-  `nemia delete catalog NAME` removes one.
-
-Nemia fetches one commit and keeps what it read, so listing a catalog never waits on the network. The Library's Catalogs page shows the
-same, and adds a catalog, sets its label, reads it again or removes it. A repository of none of the three shapes is refused, and so is a
-marketplace with a plugin that has no name or no source.
-
-Each catalog carries a trust label you set: official, trusted or unreviewed (the label every catalog starts with). It is your word, and
-Nemia changes nothing by it: installing works the same at every level. The label is shown on the catalog and on every skill installed
-from it, and follows the catalog if you change it later. Only you set it: an agent's token is refused. Install a skill of a skill
-repository with `nemia skills add SOURCE --skill NAME`, SOURCE being the catalog's source; install a marketplace's plugin as the next section says.
+A catalog is a repository Nemia reads for skills, plugins or packages. Add one with `nemia catalogs add SOURCE`, and set how far you trust
+it. [Skill sources](/docs/skill-sources/#catalogs) has the three shapes a catalog can have.
 
 ## Install a plugin
 
-`nemia plugins add PLUGIN@CATALOG` installs a plugin of a marketplace catalog into your library, with the id Claude Code uses. A plugin bundles
-several kinds of part, and your library holds two of them:
-
-- Its **skills** are copied whole into your library, each pinned in `skills-lock.json` like any installed skill: the repository, the ref, the
-  commit, the folder's path and digest, and the license. A skill shows the plugin and the catalog it came from, with the catalog's label.
-- Its **MCP servers** are recorded in your library where the library takes them: a remote server (http or sse) with no credential header, and a
-  local server that is an npm package started with `npx`. Neither may hold a `${…}` value that only Claude Code substitutes. Each is pinned
-  in the plugins lock beside the skills lock and shows where it came from.
-
-A local server lands at one exact version: the one the plugin names, or npm's current one at the install. The install prints its
-package and the names of its environment values. **Environment values are recorded as written**, and anyone who can read your library or the factory sees them, so
-check for a secret before you add the server to a factory.
-
-A factory uses an MCP server of your library once it has added it: on the factory's MCP page, _Add a server_ picks one from your library, and
-_Remove_ takes it off again. A server the factory records itself is used first. A remote server is read from your library. A local one is
-copied into the factory, which runs that copy until you say otherwise: when your library's changes, the row says `behind`, and _Update_ shows
-the whole command, arguments and environment before it replaces the copy.
-
-Everything else is not installed, and the install names each part with its reason: hooks, commands, agents, language servers, output styles,
-monitors, themes, workflows and executables (the library holds no such part), a server that needs a `${…}` value, a remote server your library's own rule refuses, and a local server that is not an npm package started with `npx`: a script of the plugin, a bundle, or a
-command of the machine. To use one of those, publish it to npm and record it in the factory by its package. A plugin with nothing the library takes is
-refused, and so is one whose skill or server shares a name with one your library holds: nothing is written, and the message says what to remove or
-rename. Nemia fetches git repositories only, so a plugin whose marketplace source is an npm package, an archive or a command is refused.
-
-A plugin changes only when you say so. `nemia catalogs update NAME` moves the catalog; then `nemia plugins update` with no id lists each installed
-plugin and what an update would change, and writes nothing. `nemia plugins update PLUGIN@CATALOG` applies it, part by part: added, changed, removed,
-or kept. `--dry-run` shows the same for one plugin. A part you edited is never written over: the update is refused and names it, unless you add
-`--discard-edits`. A part you removed from your library stays removed. A skill a plugin brought is updated by its plugin, not by
-`nemia skills update`.
+`nemia plugins add PLUGIN@CATALOG` installs the skills and the MCP servers of a Claude Code plugin. Its other parts are left out.
+[Skill sources](/docs/skill-sources/#install-a-plugin) says which, and why.
 
 ## A skill written for a person at a terminal
 

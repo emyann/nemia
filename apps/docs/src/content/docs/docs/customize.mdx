@@ -1,0 +1,73 @@
+---
+title: Customize a factory
+description: Ask an agent for a step, see what comes back, and find where to change everything else.
+---
+
+import Drawn from '../../../views/Drawn.astro';
+
+Everything in a factory is yours to change: its steps, its agents, what each hands on, and what you see when you decide. You can write it
+all by hand, but the quickest way is to ask. Tell an agent what you need, in your own words:
+
+```text
+I want a step that surveys a place, and hands on a report,
+the rooms to repair and a budget for the repairs.
+I decide before the repairs start.
+```
+
+## Who to ask
+
+- **[Nemia](/docs/nemia/)**, in her chat on the board.
+- **Your own coding agent**, once it is [connected through MCP](/docs/operate-through-mcp/).
+
+Both can follow `build-a-step`, a skill built into Nemia. If your agent does not think of it, name the skill. It asks you what the request
+leaves open, such as who decides, then writes the step and checks it.
+
+## What comes back
+
+A step built whole: an agent with its instructions, the fields it hands on, and how you read them. For the survey, that is a report, a list
+of rooms, and a budget. Everything below comes from the example that the skill carries.
+
+### The closeout
+
+When the step ends, its [closeout](/docs/closeouts/) says what it found. Rows compare better side by side, so the agent wrote a
+[view](/docs/closeout-views/) that lays the rooms out as a table. It did not place the budget, so Nemia added it at the end.
+
+<Drawn view="survey" />
+
+### The gate
+
+The step waits at a [gate](/docs/gates/) for your decision. Its gate has a view of its own: how many rooms, which ones, and what the
+repairs may cost. The report is left out: on the board, the whole closeout is one press
+away. Try the gate: here, an answer goes nowhere.
+
+<Drawn view="surveyGate" />
+
+## Where it is saved
+
+The agent shows you the step before it saves anything. Where it goes depends on the factory:
+
+- **Your library**: the agent and the workflow are written there with `nemia apply`. A factory uses them once
+  you add them to it.
+- **A factory made from a template**: both go into one [proposal](/docs/proposals/), and nothing changes until you approve it.
+
+## What else you can change
+
+| To change                      | Go to                                                                  |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| Who does the work              | [Agents](/docs/agents/)                                                |
+| How a closeout or a gate reads | [Closeout views](/docs/closeout-views/)                                |
+| What a view is drawn with      | [View catalog](/docs/view-catalog/)                                    |
+| What an agent knows how to do  | [Skills](/docs/skills/)                                                |
+| What a template's team does    | [Attach an add-on](/docs/attach-an-add-on/)                            |
+| How an agent works for you     | [Custom instructions](/docs/agents/#what-an-agent-is-told-five-layers) |
+| What every agent must follow   | [The factory's rules](/docs/factories/#its-rules)                      |
+| The values its workflows read  | [Settings](/docs/factories/#change-a-setting)                          |
+| The steps and their order      | [Workflows](/docs/workflows/)                                          |
+
+## The same step as a file
+
+This is the example whole: the agent, then a workflow that uses it. Change a copy, and save it with `nemia apply -f <file>`.
+
+```snippet
+packages/agent-orchestrator/skills/build-a-step/example.yaml
+```

@@ -281,7 +281,10 @@ const serverWritten = (factory: string, object: ProposedObject) =>
     return uncounted(object);
   });
 
-/** A LibraryAdd written: the library item added to the factory, or its add taken off where it is removed. */
+/**
+ * A LibraryAdd written: the library item added to the factory, a local server as it was approved and not as the library holds it by now, or
+ * its add taken off where it is removed.
+ */
 const libraryAddWritten = (factory: string, object: ProposedObject) =>
   Effect.gen(function* () {
     const home = yield* StoreRoot;
@@ -291,10 +294,16 @@ const libraryAddWritten = (factory: string, object: ProposedObject) =>
       return yield* Effect.fail(
         new Invalid({
           details: { kind: 'LibraryAdd', name: object.metadata.name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
-          message: `${object.metadata.name} is no add: name it <kind>.<name>, its kind Agent, Skill or McpServer.`,
+          message: `${object.metadata.name} is no add: name it <kind>.<name>, its kind Agent or McpServer.`,
         }),
       );
-    yield* writeLibraryAdd(home, factory, verbOf(object) === 'delete' ? 'remove' : 'add', ref);
+    yield* writeLibraryAdd(
+      home,
+      factory,
+      verbOf(object) === 'delete' ? 'remove' : 'add',
+      { kind: ref.kind, name: ref.name },
+      { approved: { server: spec?.server } },
+    );
     return uncounted(object);
   });
 

@@ -40,12 +40,13 @@ import type { AccessPair } from './settings-access.ts';
 import type { SettingsSent } from '../factory/settings/judged.verb.ts';
 import { settingsAsked } from './settings.verb.ts';
 import { tried } from '../runtime-client.ts';
-import { serverFacts, serverRead } from '../factory/servers/index.ts';
+import { isLocalServer, serverFacts, serverRead } from '../factory/servers/index.ts';
 import { libraryServerHeld } from '../library/library.store.ts';
 import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folder.ts';
 import { currentOf, thereRefusal, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
 import { objectsWhole } from './edited.verb.ts';
 import { proposedServersJudged } from './servers-judged.verb.ts';
+import { addsFilled } from './library-adds.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
 import { PROPOSAL_INITIAL } from '../proposal/index.ts';
 import type { ProposalCaller } from '../caller/index.ts';
@@ -294,14 +295,16 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject,
   });
 
 /**
- * The spec of a LibraryAdd of a server with the server the library holds under its name (`server`), so its access says what the factory's
- * steps would be handed; any other spec as it is.
+ * The spec of a LibraryAdd of a server with what the factory's steps are handed under its name (`server`), so its access says it: the
+ * local server the add gives, else the library's remote one; undefined for a local one the add has no copy of, which starts nothing. Any
+ * other spec as it is.
  */
 const serverAdded = (home: string, object: ProposedObject, spec: unknown) =>
   tried(() => {
     const add = object.kind === 'LibraryAdd' && spec !== undefined && spec !== null ? (recordOf(spec) ?? {}) : undefined;
-    if (add?.kind !== 'McpServer') return spec;
+    if (add?.kind !== 'McpServer' || add.server !== undefined) return spec;
     const held = libraryServerHeld(home, String(add.name));
+    if (held !== undefined && isLocalServer(held)) return undefined;
     return { ...add, ...(held !== undefined && { server: serverFacts(held, true) }) };
   });
 
@@ -387,6 +390,7 @@ export const proposedByOf = (caller: ProposalCaller) =>
  * as it is.
  * @param named The name the proposal is made under, where one is fixed (a gate's `<run>-<node>-<item>`); where none, one made from
  * its title as a card's is (`runId`), which is `run-` and its random letters for a title with no letter or digit.
+ * @param undo Whether the proposal puts back what a factory held (`undoProgram`).
  */
 export const proposalMade = Effect.fn('proposalMade')(function* (
   caller: ProposalCaller,
@@ -395,6 +399,7 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
   place: ProposalPlace,
   saved = false,
   named?: string,
+  undo = false,
 ) {
   if (!mayPropose(caller, factory))
     return yield* Effect.fail(
@@ -411,8 +416,9 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
       }),
     );
   const asked = yield* specRead(body);
-  const spec = { ...asked, objects: yield* objectsWhole(place, factory, asked.objects) };
-  yield* objectsChecked(spec.objects, factory);
+  const whole = yield* objectsWhole(place, factory, asked.objects);
+  yield* objectsChecked(whole, factory);
+  const spec = { ...asked, objects: yield* addsFilled(place.home, whole, { gated: named !== undefined, undo }) };
   const changes: ProposalChange[] = [];
   const judged =
     saved || (!spec.objects.some((object) => JUDGED_AGAINST.has(object.kind)) && readResolutions(place.home, factory) === undefined);
@@ -444,6 +450,7 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
  * @param body The proposal as the caller sent it: its objects, title and body.
  * @param place Where the definitions are read and judged.
  * @param dryRun Whether to judge only: the proposal is answered as it would be written, and nothing is.
+ * @param undo Whether the proposal puts back what a factory held (`undoProgram`).
  */
 export const proposeProgram = Effect.fn('proposeProgram')(function* (
   caller: ProposalCaller,
@@ -451,8 +458,9 @@ export const proposeProgram = Effect.fn('proposeProgram')(function* (
   body: unknown,
   place: ProposalPlace,
   dryRun = false,
+  undo = false,
 ) {
-  const proposal = yield* proposalMade(caller, factory, body, place);
+  const proposal = yield* proposalMade(caller, factory, body, place, false, undefined, undo);
   if (dryRun) return { ...proposal, status: { ...proposal.status, phase: PROPOSAL_INITIAL } } satisfies Proposal;
   return yield* (yield* ProposalDoor).proposals.create(proposal);
 });
@@ -516,5 +524,7 @@ export const undoProgram = Effect.fn('undoProgram')(function* (
     factory,
     { objects, title: asked.title ?? `Undo ${name}`, ...(asked.body !== undefined && { body: asked.body }) },
     place,
+    false,
+    true,
   );
 });

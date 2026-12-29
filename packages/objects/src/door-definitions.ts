@@ -1,5 +1,5 @@
 /** The definitions a factory uses: workflows, agents, skills, templates, catalogs, plugins and models. */
-export { LibraryAdd, LibraryAddList, LibraryAddSpec, LibraryAddStatus } from './library.ts';
+export { LibraryAdd, LibraryAddList, LibraryAddSpec, LibraryAddStatus, LibraryAddWrite } from './library.ts';
 export { SkillUse, SkillUseList, SkillUseNamedBy, SkillUseSpec, SkillUseStatus } from './skill-use.ts';
 export { CardSkill, Origin, SkillCost, WriteMeta } from './definition.ts';
 export { OutputDeclarer, StepOutputServed, WorkflowSetting } from './workflow-output.ts';
@@ -75,5 +75,6 @@ export { HarnessModelList, HarnessModels, ListedModelRead } from './models.ts';
 export { AgentCopied, AgentCopy, AgentInstructions, AgentInstructionsWrite, AgentSource, AgentSources } from './agent.ts';
 export { KeyField, KeyForm } from './workflow.ts';
 export { KeyRow, WorkflowStepPage } from './workflow-step-page.ts';
+export { PLUGIN_LEFT_SAID } from './words-plugin.ts';
 export { PluginInstalled, PluginLeft, PluginUpdated, type PluginLeftReason, type PluginPartChange, type PluginPartKind } from './plugin.ts';
 export { Catalog, CatalogAdd, CatalogItem, CatalogList, CatalogSpec, CatalogStatus, CatalogWrite } from './catalog.ts';

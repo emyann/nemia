@@ -6,7 +6,8 @@
  *
  * A Claude Code plugin bundles skills, MCP servers, hooks, commands, agents, language servers, output styles, monitors, themes,
  * workflows and executables. The library holds skills and MCP servers: a plugin's skills install, and a server installs where the
- * library would record it by hand (remote, no credential header) and needs no value Claude Code alone substitutes (`${…}`).
+ * library would record it by hand (a remote one with no credential header, or a local one that is an npm package at an exact version)
+ * and needs no value Claude Code alone substitutes (`${…}`).
  * Everything else is left out, and named. An installed part is never written over an edit made in the library, unless the person
  * says so.
  */
@@ -125,13 +126,14 @@ export type PluginSourceOf = Implementation<typeof pluginSourceSpec>;
 export type PluginSkill = { readonly name: string; readonly path: string };
 
 /**
- * An MCP server a fetched plugin declares, as the store read it: its name, whether it starts a program (`command`, a stdio server),
- * whether its address or a header holds a `${…}`, and what the library's rule for a server written by hand refuses of it
- * (`factoryServerRefusal`), null where nothing.
+ * An MCP server a fetched plugin declares, as the store read it: its name, why the program it starts is no npm package Nemia takes
+ * (`program`, `npmCommandOf`'s refusal in words), null for a package and for a remote server, whether a text it is reached or started by
+ * (its address, a header, its command, an argument, its environment) holds a `${…}`, and what the library's rule for a server written by
+ * hand refuses of it (`factoryServerRefusal`), null where nothing.
  */
 export type PluginServerRead = {
   readonly name: string;
-  readonly local: boolean;
+  readonly program: string | null;
   readonly variables: boolean;
   readonly refusal: string | null;
 };
@@ -158,11 +160,11 @@ export type PluginContents =
   | { readonly kind: 'refused'; readonly message: string; readonly left: readonly PluginLeft[] };
 
 /** Whether the library takes a plugin's server as it is. */
-const installable = (server: PluginServerRead) => !server.local && !server.variables && server.refusal === null;
+const installable = (server: PluginServerRead) => server.program === null && !server.variables && server.refusal === null;
 
 /** Why a server the library does not take is left out. */
 const reasonOf = (server: PluginServerRead) => {
-  const reason: PluginLeftReason = server.local ? 'local' : server.variables ? 'variables' : 'refused';
+  const reason: PluginLeftReason = server.program !== null ? 'local' : server.variables ? 'variables' : 'refused';
   return reason;
 };
 
@@ -185,7 +187,7 @@ const pluginContentsSpec = spec<(read: PluginRead) => PluginContents>({
         (output.skills.length === read.skills.length &&
           output.skills.every((s, i) => s.name === read.skills.at(i)?.name && s.path === read.skills.at(i)?.path)),
     },
-    remoteServersInstall: {
+    serversTakenInstall: {
       description: 'Each server the library takes installs, and no other: the servers installed are exactly those the library takes',
       condition: ({ input: [read], output }) =>
         output.kind !== 'installs' ||
@@ -204,9 +206,16 @@ const pluginContentsSpec = spec<(read: PluginRead) => PluginContents>({
         read.servers.every(
           (s) =>
             installable(s) ||
-            s.local ||
+            s.program !== null ||
             s.variables ||
             output.left.some((l) => l.kind === 'mcp-server' && l.name === s.name && l.message === s.refusal),
+        ),
+    },
+    programSaid: {
+      description: 'A server whose program is no npm package Nemia takes is left out with the words that say why',
+      condition: ({ input: [read], output }) =>
+        read.servers.every(
+          (s) => s.program === null || output.left.some((l) => l.kind === 'mcp-server' && l.name === s.name && l.message === s.program),
         ),
     },
     otherPartsNamed: {

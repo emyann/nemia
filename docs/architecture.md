@@ -128,7 +128,8 @@ spellings are two servers to it. An agent's `mcp:` name resolves against the fac
 nowhere else (`serversOf`, `src/filed/filed.ts`): no `.mcp.json` is read, and a name the factory does not hold is refused at the write. **A local server is recorded as a
 package at an exact version, and its install is the orchestrator's**: one keeper of the daemon (`src/factory/local-servers/keep.verb.ts`) is the one
 writer of the packages' folder, `tools/mcp/npm/` under the store's root, by walled tasks of the engine; the runtime is handed a plain stdio server, its
-program's absolute path in place, and knows of no registry and no version. No state read is handed one, since a harness would start it
+program's absolute path in place, and knows of no registry and no version. A server a factory adds from the library is a link where it is
+remote, and a copy in the add where it is local (`copyOf`, `src/library/library.verb.ts`): what a step starts changes only by an add. No state read is handed one, since a harness would start it
 outside the step's wall. **The state of a
 server is an engine read verb**, `mcpState` (`agent-runtime/src/service/mcp-state.ts`): `mcpServerStatus()` is a method on the Agent
 SDK's `query()` object, so only the runtime may ask it, and it travels runtime → orchestrator (`src/runtime-client.ts`) → api → board.

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { DiffRow } from '../../contracts/diff-rows.contract.ts';
 import { Body } from '../ds/index.ts';
 import { squaresOf } from '../facts/diffSquares.ts';
@@ -23,6 +24,17 @@ const TINT: Partial<Record<DiffRow['kind'], { mark: string; word: string }>> = {
   added: { mark: 'text-diff-added-mark', word: 'bg-diff-added-word' },
   removed: { mark: 'text-diff-removed-mark', word: 'bg-diff-removed-word line-through decoration-diff-removed-mark' },
 };
+
+/**
+ * One item of a list drawn beside the list it replaces, or is replaced by: struck on the rose band where it goes, underlined on the green
+ * one where it comes, as `del` and `ins`, so neither rests on its colour.
+ * @param props.change Whether the item comes or goes.
+ * @param props.children The item's text.
+ */
+export function DiffItem({ change, children }: { change: 'added' | 'removed'; children: ReactNode }) {
+  if (change === 'removed') return <del className={TINT.removed?.word}>{children}</del>;
+  return <ins className={cn(TINT.added?.word, 'underline decoration-diff-added-mark underline-offset-2')}>{children}</ins>;
+}
 
 /** A line number, in its own column, which a selection of the text leaves out. */
 function LineNumber({ of }: { of: number | null }) {

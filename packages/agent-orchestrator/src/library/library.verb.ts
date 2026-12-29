@@ -6,7 +6,15 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { API_VERSION, type DefinitionOrigin, type LibraryAdd, type LibraryAddList } from 'objects';
+import {
+  LOCAL_TRANSPORT,
+  API_VERSION,
+  serverTarget,
+  type DefinitionOrigin,
+  type LibraryAdd,
+  type LibraryAddList,
+  type McpServerSpec,
+} from 'objects';
 import { AGENTS_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
 import { DEFAULT_NAMESPACE, type Factory, type FactoryListing, workedOn } from '../factory/factory.ts';
 import { FactoryDoor, listedAt } from '../factory/door/factories.store.ts';
@@ -18,15 +26,24 @@ import { givenSkillOf } from '../keys/index.ts';
 import { REPOSITORY_HOLDER, volumeSkillsOf } from '../skills/read.store.ts';
 import { libraryVolumesOf } from '../factory/volume/index.ts';
 import { librarySkillOrigin, readSkillList, writeSkillList } from '../skills/skill-list.store.ts';
-import { builtinServers, BUILTIN_SERVERS } from '../factory/servers/servers.store.ts';
 import { Effect } from 'effect';
-import { NotFound, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { atRevisions, objectsListed, type AtRevisions, type ObjectQuery } from '../object/listed.verb.ts';
 import { tried } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import type { BuiltinServer, FactoryServer } from '../factory/servers/index.ts';
-import { addName, libraryAddRefusal, libraryAddState, libraryAddsOf, sameAdd, type LibraryRef } from './library.ts';
-import { libraryAddsFile, libraryDir, libraryServers, readLibraryAdds, writeLibraryAdds } from './library.store.ts';
+import { isLocalServer, serverFacts, serverRead, type FactoryServer } from '../factory/servers/index.ts';
+import type { LibraryServerHeld } from '../../contracts/library-add.contract.ts';
+import { addedServerFrom, addName, libraryAddRefusal, libraryAddState, libraryAddsOf, sameAdd, type LibraryRef } from './library.ts';
+import {
+  libraryAddsFile,
+  libraryDir,
+  libraryServerHeld,
+  libraryServerThere,
+  readLibraryAdds,
+  serverDigest,
+  writeLibraryAdds,
+  type FactoryAdd,
+} from './library.store.ts';
 
 /**
  * When the factory `name`'s adds were last recorded, or the epoch where they never were.
@@ -37,7 +54,7 @@ export const recordedAt = (home: string, name: string) =>
   (fs.statSync(libraryAddsFile(home, name), { throwIfNoEntry: false })?.mtime ?? new Date(0)).toISOString();
 
 /** A factory's adds, and whether they are its record's (`recorded`) or derived from what its workflows resolve today. */
-export type FactoryAdds = { readonly recorded: boolean; readonly adds: readonly LibraryRef[] };
+export type FactoryAdds = { readonly recorded: boolean; readonly adds: readonly FactoryAdd[] };
 
 /** The factory `name` as its record reads in `listing`, or undefined for `default`, which has no record, and for one that does not read. */
 const factoryNamed = (listing: readonly FactoryListing[], name: string) => {
@@ -170,10 +187,8 @@ export const skillNamers = (home: string, name: string) =>
  */
 function addsIn(listing: readonly FactoryListing[], home: string, name: string) {
   const recorded = readLibraryAdds(home, name);
-  return {
-    recorded: recorded !== undefined,
-    adds: libraryAddsOf(recorded, recorded === undefined ? derivedAddsIn(listing, home, name) : []),
-  };
+  const adds: readonly FactoryAdd[] = libraryAddsOf(recorded, recorded === undefined ? derivedAddsIn(listing, home, name) : []);
+  return { recorded: recorded !== undefined, adds };
 }
 
 /**
@@ -195,10 +210,8 @@ function libraryOrigin(home: string, ref: LibraryRef) {
     return (fs.statSync(path.join(libraryDir(home), AGENTS_FOLDER, `${ref.name}.md`), { throwIfNoEntry: false })?.isFile()
       ? 'user'
       : undefined) satisfies DefinitionOrigin | undefined as DefinitionOrigin | undefined;
-  if (libraryServers(home)[ref.name] !== undefined) return 'user' satisfies DefinitionOrigin | undefined as DefinitionOrigin | undefined;
-  return (builtinServers(BUILTIN_SERVERS).some((s) => s.name === ref.name) ? 'builtin' : undefined) satisfies
-    | DefinitionOrigin
-    | undefined as DefinitionOrigin | undefined;
+  const there = libraryServerThere(home, ref.name);
+  return (there === 'none' ? undefined : there) satisfies DefinitionOrigin | undefined as DefinitionOrigin | undefined;
 }
 
 /**
@@ -217,9 +230,33 @@ function ownOrigins(listing: readonly FactoryListing[], name: string, ref: Libra
   return out satisfies DefinitionOrigin[];
 }
 
-/** What to do about an add the library no longer holds. */
-const missingFix = (factory: string, ref: LibraryRef) =>
-  `${ref.kind} ${ref.name} is no longer in the library: make it again there, or take the add off with nemia library rm ${ref.kind} ${ref.name} --factory ${factory}.`;
+/** What to do about an add the library no longer holds, and what the factory runs of it still. */
+const missingFix = (factory: string, ref: FactoryAdd) =>
+  `${ref.kind} ${ref.name} is no longer in the library${ref.server === undefined ? '' : `, and the factory keeps ${serverTarget(ref.server)}`}: make it again there, or take the add off with nemia library rm ${ref.kind} ${ref.name} --factory ${factory}.`;
+
+/** What to do about a local server the factory `factory` does not run as the library holds it now, `held`. */
+const behindFix = (factory: string, ref: FactoryAdd, held: FactoryServer) => {
+  const [runs, holds] = [ref.server === undefined ? undefined : serverTarget(ref.server), serverTarget(held)];
+  const now = runs === holds ? `${holds} with other settings` : holds;
+  const said =
+    runs === undefined
+      ? `The factory does not run it yet, and the library holds ${now}`
+      : `The factory runs ${runs}, and the library holds ${now}`;
+  return `${said}: take it with nemia library add ${ref.kind} ${ref.name} --factory ${factory}.`;
+};
+
+/** What the library holds a server as, `held` being it: remote, local or none. */
+const heldAs = (held: FactoryServer | undefined) => {
+  if (held === undefined) return 'none' satisfies LibraryServerHeld;
+  return (isLocalServer(held) ? 'local' : 'remote') satisfies LibraryServerHeld;
+};
+
+/** Whether the factory runs what the library holds of `ref` now: always for what is read live, and for a copy where it is the same. */
+const runsHeld = (ref: FactoryAdd, held: FactoryServer | undefined) => {
+  if (held === undefined) return true;
+  if (ref.server === undefined) return !isLocalServer(held);
+  return serverDigest(ref.server) === serverDigest(held);
+};
 
 /**
  * What the add `ref` of the factory `name` is there, the factories as `listing` reads them: its spec and its status.
@@ -229,19 +266,21 @@ const missingFix = (factory: string, ref: LibraryRef) =>
  * @param ref The add.
  * @param recorded Whether the factory's adds are its record's.
  */
-function addStateIn(listing: readonly FactoryListing[], home: string, name: string, ref: LibraryRef, recorded: boolean) {
+function addStateIn(listing: readonly FactoryListing[], home: string, name: string, ref: FactoryAdd, recorded: boolean) {
   const held = libraryOrigin(home, ref);
+  const server = ref.kind === 'McpServer' ? libraryServerHeld(home, ref.name) : undefined;
   const own = ownOrigins(listing, name, ref);
-  const state = libraryAddState([...own, ...(held === undefined ? [] : [held])]);
+  const state = libraryAddState([...own, ...(held === undefined ? [] : [held])], runsHeld(ref, server));
   const shadowedBy = state === 'shadowed' ? own[0] : undefined;
   return {
-    spec: { kind: ref.kind, name: ref.name },
+    spec: { kind: ref.kind, name: ref.name, ...(ref.server !== undefined && { server: serverFacts(ref.server, true) }) },
     status: {
       state,
       recorded,
       ...(shadowedBy !== undefined && { shadowedBy }),
       ...(held !== undefined && { origin: held }),
       ...(state === 'missing' && { message: missingFix(name, ref) }),
+      ...(state === 'behind' && server !== undefined && { message: behindFix(name, ref, server) }),
     },
   } satisfies Pick<LibraryAdd, 'spec' | 'status'>;
 }
@@ -255,7 +294,7 @@ function addStateIn(listing: readonly FactoryListing[], home: string, name: stri
  * @param recorded Whether the factory's adds are its record's.
  * @param at The revisions of the LibraryAdd kind.
  */
-function addObjectIn(listing: readonly FactoryListing[], home: string, name: string, ref: LibraryRef, recorded: boolean, at: AtRevisions) {
+function addObjectIn(listing: readonly FactoryListing[], home: string, name: string, ref: FactoryAdd, recorded: boolean, at: AtRevisions) {
   return {
     apiVersion: API_VERSION,
     kind: 'LibraryAdd',
@@ -276,7 +315,7 @@ function addObjectIn(listing: readonly FactoryListing[], home: string, name: str
  * @param ref The add.
  * @param recorded Whether the factory's adds are its record's.
  */
-export const libraryAddObject = Effect.fn('libraryAddObject')(function* (home: string, name: string, ref: LibraryRef, recorded: boolean) {
+export const libraryAddObject = Effect.fn('libraryAddObject')(function* (home: string, name: string, ref: FactoryAdd, recorded: boolean) {
   const at = yield* atRevisions('LibraryAdd', home);
   const listing = yield* listedAt(home);
   return yield* fromThrow(() => addObjectIn(listing, home, name, ref, recorded, at));
@@ -294,33 +333,105 @@ export function refOf(addname: string) {
   return { kind, name } satisfies LibraryRef | undefined;
 }
 
+/** The refusal of an add whose server is not what the library holds of `ref` now, `held`. */
+const movedRefusal = (ref: LibraryRef, held: FactoryServer) =>
+  new Conflict({
+    message: `the library's server ${ref.name} is ${serverTarget(held)} now, and not the one the add was made from: read it again there, then add it again.`,
+    details: { kind: 'LibraryAdd', name: addName(ref), causes: [{ reason: 'FieldValueInvalid', field: 'spec.server' }] },
+  });
+
+/** The add of `ref` as a link to the library's server, which copies nothing: refused (`Conflict`) where the library holds a local one. */
+const linkOf = (home: string, ref: LibraryRef) =>
+  Effect.gen(function* () {
+    const held = ref.kind === 'McpServer' ? yield* tried(() => libraryServerHeld(home, ref.name)) : undefined;
+    return held !== undefined && isLocalServer(held) ? yield* Effect.fail(movedRefusal(ref, held)) : undefined;
+  });
+
+/**
+ * The local server an add of `ref` copies: `shown` where the caller was shown one, which must be what the library holds now (`Conflict`),
+ * else the library's; undefined for an agent and for a remote server, which are read live. A caller shown a remote server is refused
+ * (`Conflict`) where the library holds a local one now. Refused (`Invalid`): a server given with an agent or one no record holds.
+ * @param home The store's root.
+ * @param ref The library item added.
+ * @param shown The server the caller was shown, or undefined where it was shown none.
+ */
+export const copyOf = Effect.fn('copyOf')(function* (home: string, ref: LibraryRef, shown: McpServerSpec | undefined) {
+  if (ref.kind === 'McpServer' && shown !== undefined && shown.type !== LOCAL_TRANSPORT) return yield* linkOf(home, ref);
+  const held = ref.kind === 'McpServer' ? yield* tried(() => libraryServerHeld(home, ref.name)) : undefined;
+  const given = shown === undefined ? undefined : yield* copyGiven(ref, shown);
+  if (held === undefined) return given;
+  if (given !== undefined && serverDigest(given) !== serverDigest(held)) return yield* Effect.fail(movedRefusal(ref, held));
+  const copy = serverFacts(held, false);
+  return isLocalServer(copy) ? copy : undefined;
+});
+
+/**
+ * The local server `given` with an add of `ref`, read as a record would hold it, whatever the library holds. Refused (`Invalid`): one given
+ * with an agent, a remote one, and one no record holds.
+ * @param ref The library item added.
+ * @param given The server as the add gives it.
+ */
+export const copyGiven = (ref: LibraryRef, given: McpServerSpec) => {
+  const read = serverRead(given);
+  const server = read.server;
+  if (ref.kind === 'McpServer' && server !== undefined && isLocalServer(server)) return Effect.succeed(server);
+  const why = read.refused ?? 'only a local MCP server is added as a copy: leave the server out.';
+  return Effect.fail(
+    new Invalid({
+      message: `${addName(ref)}: ${why}`,
+      details: { kind: 'LibraryAdd', name: addName(ref), causes: [{ reason: 'FieldValueInvalid', field: 'spec.server' }] },
+    }),
+  );
+};
+
+/** How an add is written: judged only (`dryRun`), from the server its caller was `shown`, or with the one a person `approved`. */
+export type AddWrite = {
+  readonly dryRun?: boolean;
+  readonly shown?: McpServerSpec | undefined;
+  readonly approved?: { readonly server: McpServerSpec | undefined };
+};
+
+/**
+ * The copy an add of `ref` writes: what was approved, whatever the library holds by then, or what the library holds, as shown. An approval
+ * that says no server for what is a local one now is refused (`Conflict`), since nobody was shown it.
+ */
+const copyWritten = (home: string, ref: LibraryRef, { shown, approved }: AddWrite) =>
+  Effect.gen(function* () {
+    if (approved === undefined) return yield* copyOf(home, ref, shown);
+    return yield* approved.server === undefined ? linkOf(home, ref) : copyGiven(ref, approved.server);
+  });
+
 /**
  * Adds the item `ref` to the factory `name`, or takes the add off, writing its record whole from what it holds now (derived, where it has
- * no record yet). Refused (`NotFound`) as `libraryAddRefusal` refuses: an add of what the library does not hold, a removal of what was
- * never added.
+ * no record yet). A local MCP server is added as a copy, an add again taking the library's of now. Refused (`NotFound`) as
+ * `libraryAddRefusal` refuses: an add of what the library does not hold, a removal of what was never added; and as `copyOf` refuses.
  * @param home The store's root.
  * @param name The factory's name, `default` among them.
  * @param does Whether the item is added or its add taken off.
  * @param ref The item.
- * @param dryRun Whether to judge only: every refusal is made and no record is written.
+ * @param write How it is written: judged only, and the server its caller was shown or a person approved.
  */
 export const writeLibraryAdd = Effect.fn('writeLibraryAdd')(function* (
   home: string,
   name: string,
   does: 'add' | 'remove',
   ref: LibraryRef,
-  dryRun = false,
+  write: AddWrite = {},
 ) {
   const listing = yield* listedAt(home);
   const { adds } = yield* tried(() => addsIn(listing, home, name));
-  const added = adds.some((a) => sameAdd(a, ref));
+  const was = adds.find((a) => sameAdd(a, ref));
+  const added = was !== undefined;
   const refused = libraryAddRefusal(does, libraryOrigin(home, ref) !== undefined, added);
   if (refused !== null)
     return yield* Effect.fail(new NotFound({ message: refused.message, details: { kind: 'LibraryAdd', name: `${ref.kind}.${ref.name}` } }));
-  const now = does === 'add' ? (added ? adds : [...adds, ref]) : adds.filter((a) => !sameAdd(a, ref));
-  if (!dryRun) yield* tried(() => writeLibraryAdds(home, name, now));
+  const copy = does === 'add' ? yield* copyWritten(home, ref, write) : was?.server;
+  const add: FactoryAdd = { kind: ref.kind, name: ref.name, ...(copy !== undefined && { server: copy }) };
+  const kept = added ? adds.map((a) => (sameAdd(a, ref) ? add : a)) : [...adds, add];
+  const now = does === 'add' ? kept : adds.filter((a) => !sameAdd(a, ref));
+  if (write.dryRun !== true) yield* tried(() => writeLibraryAdds(home, name, now));
   const at = yield* atRevisions('LibraryAdd', home);
-  return yield* tried(() => addObjectIn(listing, home, name, ref, true, at) satisfies LibraryAdd);
+  return yield* tried(() => addObjectIn(listing, home, name, add, true, at) satisfies LibraryAdd);
 });
 
 /**
@@ -406,20 +517,23 @@ export const addsMissingNow = (home: string) =>
   Effect.map(listedAt(home), (listing) => {
     const listed = listing.flatMap((f) => ('error' in f ? [] : [f.name]));
     return [...new Set([DEFAULT_NAMESPACE, ...listed])].flatMap((factory) => {
-      let adds: readonly LibraryRef[] | undefined;
+      let adds: readonly FactoryAdd[] | undefined;
       try {
         adds = readLibraryAdds(home, factory);
       } catch (e) {
         return [{ factory, missing: true, message: e instanceof Error ? e.message : String(e) }];
       }
       if (adds === undefined) return [];
-      const fixes = adds.flatMap((ref) => addStateIn(listing, home, factory, ref, true).status.message ?? []);
+      const fixes = adds.flatMap((ref) => {
+        const { state, message } = addStateIn(listing, home, factory, ref, true).status;
+        return state === 'missing' && message !== undefined ? [message] : [];
+      });
       return [{ factory, missing: fixes.length > 0, ...(fixes.length > 0 && { message: fixes.join(' ') }) }];
     });
   });
 
 /**
- * The library's MCP servers the factory `name` has added, by name: the person's record of each, else Nemia's builtin of that name. None
+ * The library's MCP servers the factory `name` has added, by name, as `addedServerList` hands them. None
  * for a factory with no record of its adds, since the library held no server before adds were recorded.
  * @param home The store's root.
  * @param name The factory's name, `default` among them.
@@ -436,27 +550,23 @@ export type AddedServer = {
 };
 
 /**
- * The library's MCP servers the factory `name` has added, each with where the library keeps it: the person's record of it, else Nemia's
+ * The library's MCP servers the factory `name` has added, each with where the library keeps it (`addedServerFrom`): a local one as the copy
+ * the factory holds, whatever the library holds since; a remote one as the library holds it now, the person's record of it, else Nemia's
  * builtin of that name. None for a factory with no record of its adds.
  * @param home The store's root.
  * @param name The factory's name, `default` among them.
  */
 export function addedServerList(home: string, name: string) {
   const adds = readLibraryAdds(home, name) ?? [];
-  const mine = libraryServers(home);
-  const builtin = builtinServers(BUILTIN_SERVERS);
-  const out: AddedServer[] = [];
-  for (const ref of adds) {
-    if (ref.kind !== 'McpServer') continue;
-    const own = mine[ref.name];
-    if (own !== undefined) {
-      out.push({ name: ref.name, server: own, origin: 'user' });
-      continue;
-    }
-    const given = builtin.find((s) => s.name === ref.name);
-    if (given !== undefined) out.push({ name: ref.name, server: withoutName(given), origin: 'builtin' });
-  }
-  return out;
+  return adds.flatMap((add) => {
+    if (add.kind !== 'McpServer') return [];
+    const held = libraryServerHeld(home, add.name);
+    const from = addedServerFrom(add.server !== undefined, heldAs(held));
+    const server = from === 'copy' ? add.server : from === 'library' ? held : undefined;
+    if (server === undefined) return [];
+    const origin = libraryServerThere(home, add.name) === 'builtin' ? 'builtin' : 'user';
+    return [{ name: add.name, server: serverFacts(server, false), origin } satisfies AddedServer];
+  });
 }
 
 /**
@@ -471,9 +581,6 @@ export function addedServersReadable(home: string, name: string) {
     return [];
   }
 }
-
-/** A builtin server as a record holds it: its fields but its name. */
-const withoutName = ({ name: _name, ...server }: BuiltinServer) => server;
 
 /**
  * Adds to the factory `name`'s list of skills each builtin skill an agent of its tree gives that neither its tree nor the list holds, as a
@@ -503,9 +610,14 @@ export function addTemplateBuiltins(home: string, name: string, tree: string) {
  * @param factory The factory's name, `default` among them.
  * @param does Whether the item is added or its add taken off.
  * @param addname The add's object name, `<kind>.<name>`.
- * @param dryRun Whether to judge only: nothing is written.
+ * @param write Whether to judge only, and the local server the caller was shown.
  */
-export const libraryAddWritten = (factory: string, does: 'add' | 'remove', addname: string, dryRun = false) =>
+export const libraryAddWritten = (
+  factory: string,
+  does: 'add' | 'remove',
+  addname: string,
+  write: Pick<AddWrite, 'dryRun' | 'shown'> = {},
+) =>
   Effect.gen(function* () {
     const home = yield* StoreRoot;
     const ref = refOf(addname);
@@ -520,7 +632,7 @@ export const libraryAddWritten = (factory: string, does: 'add' | 'remove', addna
       const own = yield* (yield* FactoryDoor).servers.read(FactoryName.read(factory));
       if (!Object.hasOwn(own, ref.name)) yield* serverUnnamed(factory, ref.name);
     }
-    return yield* writeLibraryAdd(home, factory, does, ref, dryRun);
+    return yield* writeLibraryAdd(home, factory, does, ref, write);
   }) satisfies Effect.Effect<LibraryAdd, Refusal, StoreRoot>;
 
 /**
@@ -554,12 +666,13 @@ export const libraryAddNamed = Effect.fn('libraryAddNamed')(function* (home: str
   const at = yield* atRevisions('LibraryAdd', home);
   const listing = yield* listedAt(home);
   const { recorded, adds } = addsIn(listing, home, name);
-  if (ref === undefined || !adds.some((a) => sameAdd(a, ref)))
+  const add = ref === undefined ? undefined : adds.find((a) => sameAdd(a, ref));
+  if (add === undefined)
     return yield* Effect.fail(
       new NotFound({
         message: `${name} has no add ${addname}: list them with GET /api/namespaces/${name}/libraryadds, or add it with nemia library add.`,
         details: { kind: 'LibraryAdd', name: addname },
       }),
     );
-  return addObjectIn(listing, home, name, ref, recorded, at) satisfies LibraryAdd;
+  return addObjectIn(listing, home, name, add, recorded, at) satisfies LibraryAdd;
 });

@@ -9,7 +9,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { TEAM } from '../../test/team.ts';
-import { addedServers, addTemplateBuiltins, factoryAdds, libraryAddObject, libraryUsers, writeLibraryAdd } from './library.verb.ts';
+import {
+  addedServers,
+  addTemplateBuiltins,
+  factoryAdds,
+  libraryAddNamed,
+  libraryAddObject,
+  libraryUsers,
+  writeLibraryAdd,
+} from './library.verb.ts';
 import { skillListsWritten } from '../skills/skill-list.verb.ts';
 import { readSkillList, skillListFile } from '../skills/skill-list.store.ts';
 import { addedOf, libraryAddsFile, readLibraryAdds, writeLibraryAdds, writeLibraryServers } from './library.store.ts';
@@ -98,6 +106,56 @@ test("a factory's added library servers: the person's record of each, else Nemia
   assert.deepEqual(servers.notes, { type: 'http', url: 'https://notes.example/mcp' });
   assert.equal(servers.github?.type, 'http', "Nemia's builtin github, by name");
   assert.equal(servers.gone, undefined, 'an add the library no longer holds hands nothing to a run');
+});
+
+/** The local server `files` at `version`, as a record holds it. */
+const files = (version: string) =>
+  ({ type: 'stdio', package: { registryType: 'npm', identifier: 'some-server', version }, args: ['--read'] }) as const;
+
+describe('a local server of the library is added as a copy, which the factory runs until it is added again', () => {
+  const home = scratch('wf-library-copy-');
+  const ref = { kind: 'McpServer', name: 'files' } as const;
+  const added = (write = {}) => factoriesNow(home, writeLibraryAdd(home, 'acme', 'add', ref, write));
+  const now = () => factoriesNow(home, libraryAddNamed(home, 'acme', 'McpServer.files'));
+  test('the library moves, and the factory still runs what it added, its add behind with the fix', () => {
+    writeLibraryServers(home, { files: files('1.2.3') });
+    const add = added();
+    assert.deepEqual([add.spec.server, add.status.state], [files('1.2.3'), 'resolved']);
+    writeLibraryServers(home, { files: files('1.3.0') });
+    assert.deepEqual(addedServers(home, 'acme'), { files: files('1.2.3') });
+    const { state, message = '' } = now().status;
+    assert.equal(state, 'behind');
+    for (const said of ['1.2.3', '1.3.0', 'nemia library add McpServer files --factory acme']) assert.ok(message.includes(said), message);
+  });
+  test('REFUSED: an add given the server it was shown, once the library moved, and one given a remote one where the library holds a local one', () => {
+    assert.throws(() => added({ shown: files('1.2.3') }), { _tag: 'Conflict' });
+    assert.throws(() => added({ shown: { type: 'http', url: 'https://e.example/mcp' } }), { _tag: 'Conflict' });
+    assert.deepEqual(addedServers(home, 'acme'), { files: files('1.2.3') });
+  });
+  test('added again, the factory runs what the library holds now, as another setting of the same version is', () => {
+    assert.equal(added({ shown: files('1.3.0') }).status.state, 'resolved');
+    assert.deepEqual(addedServers(home, 'acme'), { files: files('1.3.0') });
+    writeLibraryServers(home, { files: { ...files('1.3.0'), args: ['--write'] } });
+    assert.equal(now().status.state, 'behind');
+  });
+  test('taken off the library, it is missing and still runs; the library holding a remote one, an add again reads it live', () => {
+    writeLibraryServers(home, {});
+    assert.equal(now().status.state, 'missing');
+    assert.deepEqual(addedServers(home, 'acme'), { files: files('1.3.0') });
+    const remote = { type: 'http', url: 'https://files.example/mcp' } as const;
+    writeLibraryServers(home, { files: remote });
+    assert.equal(now().status.state, 'behind');
+    assert.equal(added({ shown: remote }).spec.server, undefined);
+    assert.deepEqual(addedServers(home, 'acme'), { files: remote });
+  });
+  test('an add with no copy of a local server hands nothing, and a file that holds a server no record holds is refused', () => {
+    writeLibraryServers(home, { files: files('1.3.0') });
+    assert.deepEqual(addedServers(home, 'acme'), {});
+    assert.equal(now().status.state, 'behind');
+    const broken = { ...ref, server: files('latest') };
+    fs.writeFileSync(libraryAddsFile(home, 'acme'), JSON.stringify({ adds: [broken] }));
+    assert.throws(() => readLibraryAdds(home, 'acme'), { _tag: 'Invalid' });
+  });
 });
 
 test("a template's tree whose agent names a builtin skill: a row only named in the factory's skill list, once, the tree's own skill not", () => {

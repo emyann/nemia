@@ -841,7 +841,8 @@ e2e page*.
 - Playwright presses what has kept its box for two frames, and a part does between two moves (a panel that grows, a sheet that slides out,
   a read that comes in above or beside it): the press is then let go beside the button and does nothing. A helper that presses, or opens
   what is pressed next, waits for the part to be at rest first (`atRest`, `apps/web/test/e2e/checks.ts`; the helpers of
-  `apps/web/test/e2e/board.ts` do, or say in their doc why not).
+  `apps/web/test/e2e/board.ts` do, or say in their doc why not). A tab's panel is one: it stands still 12 pixels off its place while the
+  old one leaves, then slides in, so a pointer rested on a small figure of it is left beside it (`openRunsTab`).
 - A full-page screenshot can lay the page out a pixel wide for a moment, and a canvas's frame then measures 0 tall: watch a
   frame's size on both axes (`useFrameSize`) before aiming a view at it.
 - A line that `truncate`s in a node holds about thirty characters: say the short form there, the whole sentence in its `title`, and prove

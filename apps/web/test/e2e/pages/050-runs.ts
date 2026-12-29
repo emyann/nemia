@@ -365,21 +365,30 @@ async function footAtRight(page: Page, open: OpenRuns, run: WaitingRun) {
   }
 }
 
-/** A copy control's glyph, its id and the line that holds both, as the browser lays them out, in whole pixels. */
+/** How wide and tall the copy control's glyph is drawn, in pixels. */
+const GLYPH = 12;
+
+/**
+ * How far off `GLYPH` a side of the glyph may read, in pixels: a sixty-fourth, the finest step Chromium lays a box out in. A box's sides
+ * are read as single-precision floats, so a glyph of 12 can read 12.00003; one drawn at any other size is off by a step at least.
+ */
+const LAYOUT_STEP = 1 / 64;
+
+/** A copy control's glyph, as the browser reads its sides, and in whole pixels its gap from the id and the line that holds both. */
 const copyOf = (holder: Locator) =>
   holder.evaluate((copy) => {
     const box = (part: string) => copy.querySelector(part)!.getBoundingClientRect();
     const [glyph, id] = [box('[data-copy-glyph]'), box('[data-run-id]')];
     return {
-      glyph: `${glyph.width} by ${glyph.height}`,
+      glyph: [glyph.width, glyph.height],
       gap: Math.round(glyph.left - id.right),
       line: Math.round(copy.getBoundingClientRect().height),
     };
-  }) satisfies Promise<{ glyph: string; gap: number; line: number }>;
+  }) satisfies Promise<{ glyph: number[]; gap: number; line: number }>;
 
 /**
- * The copy control as the canvas draws it, on a card and in each table: its glyph 12 pixels across, 7 from the id; and on a card its
- * line, the meta line, 18 pixels tall (body-small's line), over the title.
+ * The copy control as the canvas draws it, on a card and in each table: its glyph 12 pixels across (`GLYPH`, within `LAYOUT_STEP`), 7 from
+ * the id; and on a card its line, the meta line, 18 pixels tall (body-small's line), over the title.
  */
 async function copyDrawn(page: Page, open: OpenRuns, finished: FinishedPage) {
   const card = cardOf(page, open.waiting[0].id);
@@ -391,8 +400,8 @@ async function copyDrawn(page: Page, open: OpenRuns, finished: FinishedPage) {
   for (const [holder, where, tab] of holders) {
     await openRunsTab(page, tab);
     const drawn = await copyOf(holder);
-    if (drawn.glyph !== '12 by 12' || drawn.gap !== 7)
-      throw new Refused(`the copy control of ${where} draws its glyph 12 pixels across, 7 from the id — ${JSON.stringify(drawn)}`);
+    if (drawn.glyph.some((side) => Math.abs(side - GLYPH) >= LAYOUT_STEP) || drawn.gap !== 7)
+      throw new Refused(`the copy control of ${where} draws its glyph ${GLYPH} pixels across, 7 from the id — ${JSON.stringify(drawn)}`);
   }
   const over = await card.locator('[data-copy-id]').evaluate((copy) => {
     const title = copy.closest('article')!.querySelector('h3')!.getBoundingClientRect();
@@ -446,6 +455,24 @@ const focused = (page: Page) => page.locator(':focus') satisfies Locator;
 
 /** The tooltip that shows. */
 const tooltip = (page: Page) => page.locator('[data-slot="tooltip"]') satisfies Locator;
+
+/**
+ * Rests the pointer on `button` and waits for the preview it opens. Refused, it says what it waited for and what the page showed in its
+ * place: where the button stood as the pointer came to it, where it stands now, and whether the button is under the pointer.
+ * @param button The figure whose preview opens.
+ * @param what What the page asserts, for the refusal.
+ */
+async function restOn(button: Locator, what: string) {
+  const page = button.page();
+  await button.hover();
+  const aimed = await button.boundingBox();
+  await expectNone(async () => {
+    if (await tooltip(page).first().isVisible()) return null;
+    const [now, under] = [await button.boundingBox(), await button.evaluate((at) => at.matches(':hover'))];
+    const at = (box: typeof now) => (box ? `${box.x},${box.y}, ${box.width} by ${box.height}` : 'nowhere');
+    return `waited for a tooltip to show, and none does: the button stood at ${at(aimed)} as the pointer came to it and stands at ${at(now)}, ${under ? 'under the pointer' : 'the pointer off it'}`;
+  }, what);
+}
 
 /**
  * The keyboard's path over COSTLY's card: its copy control, which Enter presses; from its title, Tab reaches the rail's bars; from the
@@ -649,8 +676,7 @@ async function clocksSay(page: Page, finished: FinishedPage, given: () => Given)
     await row.scrollIntoViewIfNeeded();
     await page.mouse.move(0, 0);
     page.on('request', hear);
-    await row.locator('[data-clock] button').hover();
-    await expectVisible(tooltip(page), `the Time cell of a ${where} row opens its preview on a resting pointer`);
+    await restOn(row.locator('[data-clock] button'), `the Time cell of a ${where} row opens its preview on a resting pointer`);
     const rows = await tooltip(page)
       .locator('[data-breakdown-row]')
       .evaluateAll((all) => all.map((row) => row.getAttribute('data-breakdown-row') ?? ''));
@@ -783,8 +809,7 @@ async function costSays(page: Page, where: 'in-flight' | 'finished', runs: reado
   await row.scrollIntoViewIfNeeded();
   await page.mouse.move(0, 0);
   page.on('request', hear);
-  await row.locator('[data-cost] button').hover();
-  await expectVisible(tooltip(page), `the Cost cell of a ${where} row opens its preview on a resting pointer`);
+  await restOn(row.locator('[data-cost] button'), `the Cost cell of a ${where} row opens its preview on a resting pointer`);
   await expectTexts(tooltip(page).locator('[data-slot="tooltip-headline"]'), [want.head], "headed by the cost's words over its tokens");
   const head = (await tooltip(page).locator('[data-slot="tooltip-headline"]').innerText()).trim();
   await expectTexts(

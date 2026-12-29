@@ -12,6 +12,20 @@ nemia factory upgrade myapp --to <version> --dry-run
 
 A version that isn't listed asks nothing special.
 
+## Upgrading to 21.2.0
+
+In version 21.2.0, build's design step and the review step of build and quick each ask for 3Gi of memory, near what they use. Before,
+they asked for your machine's default. Two new settings hold the amounts: designMemoryRequest and reviewMemoryRequest.
+
+A step that asks for more than your machine has free when idle never starts. On a small machine, set lower amounts as you upgrade, or
+leave them empty to ask for the default:
+
+```bash
+nemia factory upgrade myapp --to 21.2.0 --set designMemoryRequest=2Gi --set reviewMemoryRequest=2Gi --dry-run
+```
+
+Then run the command the preview prints. Runs already started keep the amounts they began with.
+
 ## Upgrading to 21.0.1
 
 In version 21.0.1, a landing that conflicts with the base goes back to implement even where your `landingRefresh` or `landingInstall`

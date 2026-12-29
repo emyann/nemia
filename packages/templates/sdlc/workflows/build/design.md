@@ -1,6 +1,7 @@
 ---
 kind: step
 place: git
+memoryRequest: ${{ settings.designMemoryRequest }}
 produces: spec
 consumes: [intent]
 reads: costs

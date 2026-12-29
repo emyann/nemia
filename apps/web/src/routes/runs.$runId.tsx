@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { RunTrail, RunPage } from '../components/run/RunPage';
-import { RECEIPTS, type Receipt } from '../components/run/Receipts';
+import { RECEIPTS, type Receipt } from '../lib/receipts';
 import { loadRun } from '../lib/runView';
 import { barValue } from '../lib/bar';
 import { objectHome } from '../lib/factoryAddress';

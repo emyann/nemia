@@ -1,13 +1,12 @@
 /**
- * A run's start: the button at the head of a factory's Runs that opens it in the frame's side sheet (`BarPanel`), and what the bar then
- * shows — with no factory yet, the factories to start it in; then the repository the run starts on — the factory's one, or, where it
- * has several, the one its wiring gives the workflow picked (`startRepo`), said and never picked — the workflows the factory offers
- * there, each that cannot start saying why, and `StartRun` in the factory for the one picked, as the CLI's `start --factory` starts it.
- * `StartRun` is loaded when a workflow is first picked, so the button in the page's head (`RunsStart`) takes none of the form's code.
+ * What the frame's side sheet shows to start a run (`BarPanel`), opened by the button at the head of a factory's Runs (`RunsStart`): with
+ * no factory yet, the factories to start it in; then the repository the run starts on — the factory's one, or, where it has several, the
+ * one its wiring gives the workflow picked (`startRepo`), said and never picked — the workflows the factory offers there, each that cannot
+ * start saying why, and `StartRun` in the factory for the one picked, as the CLI's `start --factory` starts it. `StartRun` is loaded when a
+ * workflow is first picked.
  */
 import { lazy, Suspense, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { PlayIcon } from 'lucide-react';
 import { Button, Select, SelectItem, Skeleton } from 'ui/ds';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { factoryWorkflowsQuery, type Place, type WorkflowRow } from '@/lib/api/workflows';
@@ -15,41 +14,13 @@ import { startPlace, startRepo, whyNotStarted } from '@/lib/factories';
 import { workflowKey } from '@/lib/inbox';
 import { useBar } from '@/lib/useBar';
 import { BarPanel } from '../frame/BarPanel';
-import { CutPress, ReadTrouble } from '@/components/look';
+import { ReadTrouble } from '@/components/look';
 import { RadioTile, RadioTileGroup, Reading, ReadingLines } from 'ui/parts';
 
 const StartRun = lazy(() => import('../run/StartRun').then((m) => ({ default: m.StartRun })));
 
 const code = (text: string) => <code className="font-mono text-body-small">{text}</code>;
 const path = (text: string) => <code className="font-mono text-body-small break-all">{text}</code>;
-
-/** The factory a run is started in from the Runs of `name`: that one when it starts runs, else none yet. */
-function startIn(factories: readonly Factory[] | undefined, name: string) {
-  const factory = factories?.find((f) => f.name === name);
-  return factory && startPlace(factory) ? factory.name : null;
-}
-
-/**
- * The Start a run at the right of a factory's Runs head: the page's one filled press (`CutPress`). A press opens the bar on the start of a
- * run in the factory `name`, the one whose Runs the page is, or, where it starts none (the default factory), on the question which. In a
- * head under 30rem (a phone's) it is the play icon alone in the same button, so the row holds beside the menu button, her face and the
- * page's name; the press is named Start a run either way (`aria-label`), and the icon's tip is the browser's own title, since the kit's
- * tooltip stays open on the focus a closed sheet gives back and takes the next Escape from the sheet that is open.
- */
-export function RunsStart({ name }: { name: string }) {
-  const factories = useQuery(factoriesQuery);
-  const { open, show } = useBar();
-  const factory = startIn(factories.data, name);
-  const expanded = open?.kind === 'start' && open.factory === factory;
-  return (
-    <CutPress data-runs-start="" aria-label="Start a run" aria-expanded={expanded} onPress={() => show({ kind: 'start', factory })}>
-      <span title="Start a run" className="inline-flex @[30rem]/head:hidden">
-        <PlayIcon aria-hidden="true" className="size-4.5" />
-      </span>
-      <span className="hidden @[30rem]/head:inline">Start a run</span>
-    </CutPress>
-  );
-}
 
 /**
  * The bar on the start of a run in the factory `factory`, which the address can name whatever factories there are: once they are read, a

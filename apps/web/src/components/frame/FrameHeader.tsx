@@ -5,7 +5,7 @@ import { useListedFactories } from '@/lib/useFactoryLines';
 import { HerFace, MenuButton } from './Sidebar';
 import { useFrameSidebar } from './HerSheet';
 import { inboxListOf, pageNameOf, placeHref, runsListOf, seatFactory, seatOf, tokensPageOf, workflowsListOf } from '../nav/nav';
-import { RunsStart } from '../factory/FactoryStart';
+import { RunsStart } from '../factory/RunsStart';
 import { TokensCreate } from '../token/TokensCreate';
 import { NewCard } from '../inbox/NewCardSheet';
 import { NewWorkflowAction } from '../workflow/NewWorkflow';

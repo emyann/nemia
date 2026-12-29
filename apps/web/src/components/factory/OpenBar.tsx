@@ -6,10 +6,10 @@ import { lazy, Suspense } from 'react';
 import { barValue } from '@/lib/bar';
 import type { FeedStatus } from '@/lib/feedStatus';
 import { useBar } from '@/lib/useBar';
-import { GaugesBar } from '../frame/GaugesBar';
 import { SheetReading } from '../frame/SheetReading';
-import { StartBar } from './FactoryStart';
 
+const GaugesBar = lazy(() => import('../frame/GaugesBar').then((m) => ({ default: m.GaugesBar })));
+const StartBar = lazy(() => import('./FactoryStart').then((m) => ({ default: m.StartBar })));
 const RunBar = lazy(() => import('../run/RunBar').then((m) => ({ default: m.RunBar })));
 const SpecBar = lazy(() => import('../step/SpecBar').then((m) => ({ default: m.SpecBar })));
 const StepBar = lazy(() => import('../step/StepBar').then((m) => ({ default: m.StepBar })));
@@ -20,8 +20,7 @@ const NewTokenBar = lazy(() => import('../token/NewToken').then((m) => ({ defaul
  * The bar the address opens, keyed by what it shows, so a switch to another thing starts from nothing; none while it is closed. A step's
  * is keyed by its run alone, and draws its panel afresh for each step itself. The gauges say `feed`, the workflow
  * feed's state. A bar's code is loaded when it first opens, the shape of a panel standing meanwhile, so no page's first load holds a
- * run's parts it does not draw; the gauges are the frame's own and light, and the start's bar is in the entry beside the button that
- * opens it (`RunsStart`).
+ * bar it does not draw.
  */
 export function OpenBar({ feed }: { feed: FeedStatus }) {
   const { open } = useBar();

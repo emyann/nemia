@@ -6,6 +6,7 @@ import { Glyph, type GlyphName } from 'ui/parts';
 import { Body, Button, Chip, ChipGroup, Tag } from 'ui/ds';
 import { catalogsQuery } from '@/lib/api/catalogs';
 import { libraryQuery, type LibraryItem, type LibraryKind } from '@/lib/api/storeLibrary';
+import { BLOCK_KINDS, type BlockKind } from '@/lib/blocks';
 import { definitionLink, workflowLink } from '@/lib/factoryAddress';
 import { matches, useFilterText } from '@/lib/listFilter';
 import { store } from '@/lib/stored';
@@ -13,12 +14,6 @@ import { AddLibrarySkill } from './AddLibrarySkill';
 import { CatalogAddSheet } from './CatalogAddSheet';
 import { HarnessImport } from './HarnessImport';
 import { keptLayout, LayoutChoice, type Layout } from './LayoutChoice';
-
-/** The kinds of block the tab filters by, in the order they are listed. */
-export const BLOCK_KINDS = ['workflow', 'agent', 'skill', 'mcp'] as const;
-
-/** One of `BLOCK_KINDS`. */
-type BlockKind = (typeof BLOCK_KINDS)[number];
 
 /** What each kind is called, and the glyph that draws it. */
 const KIND_WORDS: Record<BlockKind, { one: string; many: string; glyph: GlyphName }> = {

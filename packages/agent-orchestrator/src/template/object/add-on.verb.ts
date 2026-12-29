@@ -164,7 +164,7 @@ export const addOnIcon = Effect.fn('addOnIcon')(function* (name: string) {
   if (icon && bytes && iconTaken(icon.path, bytes)) return { file: icon.path, bytes };
   return yield* Effect.fail(
     new NotFound({
-      message: `The add-on ${name} has no picture. Put an SVG or a PNG beside its nemia.yaml, name it there under spec as icon: { path: icon.svg }, and check it with nemia template lint.`,
+      message: `The add-on ${name} has no picture. Put an SVG or a PNG beside its nemia.yaml, and name it there under spec as icon: { path: icon.svg }.`,
       details: { kind: 'AddOn', name },
     }),
   );

@@ -57,6 +57,8 @@ export const runRecipe = tv({
       row: {},
       card: {},
     },
+    /** Whether a run at sm stands on two lines, for an action at the end of the second. */
+    stacked: { true: {}, false: {} },
     tone: {
       alive: { ground: 'bg-[color-mix(in_srgb,var(--meaning-alive-container)_22%,var(--md-sys-color-surface-container-low))]' },
       yours: {
@@ -73,6 +75,15 @@ export const runRecipe = tv({
     },
   },
   compoundVariants: [
+    {
+      size: 'sm',
+      stacked: true,
+      class: {
+        base: 'flex-col items-stretch gap-1 pr-3',
+        now: 'justify-between',
+        foot: 'min-h-8 gap-x-2.5',
+      },
+    },
     { size: 'md', layout: 'row', class: { title: 'static z-auto block truncate' } },
     {
       size: 'md',
@@ -86,7 +97,7 @@ export const runRecipe = tv({
     },
     { size: 'md', layout: 'card', tone: 'alive', class: { clock: 'text-alive' } },
   ],
-  defaultVariants: { size: 'md', layout: 'card', tone: 'alive' },
+  defaultVariants: { size: 'md', layout: 'card', stacked: false, tone: 'alive' },
 });
 
 /** A type role of the kit's: its primitive and its size. */

@@ -72,24 +72,29 @@ export function RunMark({ id, run }: { id: string; run?: NamedRun }) {
   );
 }
 
-/** The chip naming the step a run is on, its colour the state; `small` at a line and a card at md. */
-export function Chip({ now, small = false }: { now: Pick<Now, 'step' | 'tone'>; small?: boolean }) {
+/**
+ * The chip naming the step a run is on, its colour the state; `small` at a line and a card at md. With `gives` it is the part of its line
+ * that gives way: its step is cut with an ellipsis where the room runs out, whole on hover.
+ */
+export function Chip({ now, small = false, gives = false }: { now: Pick<Now, 'step' | 'tone'>; small?: boolean; gives?: boolean }) {
   const tag = CHIP_TAG[now.tone];
+  const className = cn('uppercase', gives ? 'shrink' : 'shrink-0', small && 'h-5 px-1.5');
+  const step = gives ? (
+    <span title={now.step} className="block truncate">
+      {now.step}
+    </span>
+  ) : (
+    now.step
+  );
   return (
     <CutTag edge={tag.variant === 'outlined'}>
       {tag.color === 'alive' ? (
-        <MeaningTag data-now-word data-tone={now.tone} hue="alive" className={cn('shrink-0 uppercase', small && 'h-5 px-1.5')}>
-          {now.step}
+        <MeaningTag data-now-word data-tone={now.tone} hue="alive" className={className}>
+          {step}
         </MeaningTag>
       ) : (
-        <Tag
-          data-now-word
-          data-tone={now.tone}
-          variant={tag.variant}
-          color={tag.color}
-          className={cn('shrink-0 uppercase', small && 'h-5 px-1.5')}
-        >
-          {now.step}
+        <Tag data-now-word data-tone={now.tone} variant={tag.variant} color={tag.color} className={className}>
+          {step}
         </Tag>
       )}
     </CutTag>

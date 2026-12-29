@@ -8,6 +8,7 @@ import { http, HttpResponse } from 'msw';
 import type { Run, RunList, RunStepStatus } from 'objects';
 import { JOIN_GRAPH, joinCodes, joiningOf, JOINS, sentOf, type JoinState } from './join';
 import { refusal } from './refusal';
+import { severalOf } from './remedies';
 
 /** The instant every list is measured to, so a story draws the same words whatever day it is drawn on. */
 const AS_OF = '2026-11-15T18:00:00.000Z';
@@ -717,6 +718,94 @@ const ASKING_PART = run({
     gates: [{ step: 'draft' }],
   },
 });
+
+/** The steps every run of the waiting row has, in their order. */
+const ROW_STEPS = ['outline', 'draft', 'polish'];
+
+/**
+ * A run that waits on the person, for the waiting row: `waits` its step that waits, those before it done and those after to come.
+ * @param end Its id's last four characters.
+ * @param brief Its title.
+ * @param waits The step that waits, as the api serves it.
+ * @param minutes How long it has waited.
+ */
+const waitingRun = (end: string, brief: string, waits: RunStepStatus, minutes: number) => {
+  const at = ROW_STEPS.indexOf(waits.name);
+  const base = run({
+    name: `book-a-run-${end}`,
+    brief,
+    createdAt: before(240),
+    steps: ROW_STEPS.map((name, i) =>
+      i === at ? waits : i < at ? stepOf(name, 'succeeded', 'CheckPassed', 'verified', 'verified') : toCome(name),
+    ),
+    status: {
+      ...WAITING_STATE,
+      graph: chainOf(ROW_STEPS),
+      gates: waits.approve === null ? [] : [{ step: waits.name }],
+      waitingOnYou: [waits.name],
+      waitingSince: before(minutes),
+      atWork: { ms: 1_320_000, since: null, endedAt: before(minutes) },
+      cost: spent(2.4),
+    },
+  });
+  return { ...base, spec: { ...base.spec, steps: ROW_STEPS.map((name) => frozen(name, 'Writer')) } } satisfies Run;
+};
+
+/** The step `name` stopped by its check, with `more` of the check where the api offers fixes of it. */
+const stoppedAt = (name: string, more: Partial<RunStepStatus> = {}) => ({
+  ...step(name, 'failed', 'CheckFailed', 'failed', 'failed ✗ check (exit 1)'),
+  verdict: { result: 'failed' as const, exit: 1 },
+  ...more,
+});
+
+/** The five runs of the waiting row, one a kind of wait: at a gate, asking, stopped with a fix, stopped with none, and its answer sent. */
+export const ROW_RUNS = {
+  gate: waitingRun(
+    'g8te',
+    'book: the harbour chapter keeps the storm, and the lighthouse is told from the sea',
+    { ...step('draft', 'waiting', 'AwaitingApproval', 'awaiting approval', 'awaiting approval'), approve: 'approve draft' },
+    73,
+  ),
+  asks: waitingRun(
+    'a5ks',
+    'book: who tells the last chapter, the keeper or the girl',
+    { ...step('outline', 'waiting', 'AwaitingAnswer', 'blocked', 'succeeded · BLOCKED'), via: 'closeout' },
+    12,
+  ),
+  fix: waitingRun(
+    'f1xs',
+    'book: every name is spelled one way, from the first page to the last',
+    stoppedAt('polish', {
+      check: {
+        name: 'spelling',
+        command: 'npm run spelling',
+        started: null,
+        ended: null,
+        taskId: null,
+        verdict: { result: 'failed', exit: 1 },
+        unblock: null,
+        oomKilled: null,
+        refused: null,
+        blocker: severalOf({ run: 'book-a-run-f1xs', step: 'polish' }),
+      },
+    }),
+    3,
+  ),
+  stop: waitingRun('s7op', 'book: the map of the coast', stoppedAt('draft'), 41),
+  sent: waitingRun(
+    's3nt',
+    'book: a preface, or none',
+    {
+      ...step('outline', 'waiting', 'AwaitingAnswer', 'blocked', 'succeeded · BLOCKED'),
+      via: 'closeout',
+      pendingAsk: { act: 'retry', at: before(1) },
+    },
+    2,
+  ),
+} as const;
+
+/** `runs` as the list of the runs not finished answers them, each waiting on the person. */
+export const waitingList = (runs: Run[]) => listOf(runs, { waiting: runs.length, inFlight: 0, finished: 0 });
 
 /** Two runs open on their parts, one of which waits on the person at its own gate, listed among what waits on them. */
 export const joining = answering(

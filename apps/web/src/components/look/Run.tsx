@@ -52,6 +52,7 @@ export type RunProps = {
   ringed?: 'focus' | 'yours';
   still?: string;
   noteWidth?: number;
+  /** At md as a row, one cell, its graph under its text; at sm, two lines, `action` at the end of the second. */
   stacked?: boolean;
   /** At md as a stacked row, whether its graph at S is wider than the row: it is then drawn at XS, its names in its nodes' tooltips. */
   tight?: boolean;
@@ -85,9 +86,9 @@ const endedOf = (run: PartRun) =>
   }) satisfies Now;
 
 /** What the part reads once for every size: the run's step now (`nowOf`, or how it ended), its tone, its slots and its ladder. */
-function readOf({ run, size, layout = 'card' }: Pick<RunProps, 'run' | 'size' | 'layout'>) {
+function readOf({ run, size, layout = 'card', stacked = false }: Pick<RunProps, 'run' | 'size' | 'layout' | 'stacked'>) {
   const now = nowOf(run) ?? endedOf(run);
-  const s = runRecipe({ size, layout, tone: now.tone });
+  const s = runRecipe({ size, layout, stacked, tone: now.tone });
   return { now, s, type: runType(size, layout), say: says(size, layout), finished: run.state === 'finished', title: titleOf(run) };
 }
 
@@ -114,7 +115,8 @@ const saying = (...things: RunSays[]) => ({ 'data-run-says': things.join(' ') })
  * `lib/runSays.ts`), drawn by one recipe (`runRecipe`) in its tone (`ChipTone`, the run's chip's colour).
  *
  * - **xs**, a mark: the step now's diamond and the id's end, a link (`RunMark`), where a run is named inside something else.
- * - **sm**, a line: and the step now as a small chip, the title on one line and the clock.
+ * - **sm**, a line: and the step now as a small chip, the title on one line and the clock; `stacked`, two lines, the title and the clock
+ *   over the id, the step and `action`, the step's chip the one that gives way (`RunLines`).
  * - **md**, a row of the runs table (`layout="row"`, the kit's `Row` with its Run and Now cells, see `RunRow`) or a card: and
  *   factory / workflow, the words of its wait (a run named a mark), the step graph at S (each node inside `wrap`) which names the step
  *   now and counts its round, the step's budget ring, its cost and how many of `among` wait on it; a row its labels too, and a held run's
@@ -143,6 +145,7 @@ export function Run(props: RunProps) {
     );
   }
   const look = readOf(props);
+  if (size === 'sm' && props.stacked) return <RunLines {...props} look={look} />;
   if (size === 'sm') return <RunLine {...props} look={look} />;
   if (size === 'md' && props.layout === 'row') return <RunRow {...props} look={look} />;
   if (size === 'md') return <RunCard {...props} look={look} among={among} />;
@@ -258,6 +261,39 @@ function RunLine({ run, asOf, still, className, look }: RunProps & { look: Look 
         <Title run={run} look={look} still={still} />
         <ClockSaid run={run} look={look} asOf={asOf} />
       </span>
+    </CutFrame>
+  );
+}
+
+/**
+ * A small run on two lines, as tall as what holds it: the title and the clock, which carries the ring of a run that newly waits; then the
+ * id's end, the step now, cut where the room runs out, and `action` at the end.
+ */
+function RunLines({ run, asOf, still, className, action, look }: RunProps & { look: Look }) {
+  const { s } = look;
+  return (
+    <CutFrame hue="none" size={CUT.sm} className={className}>
+      <div data-run={run.id} data-now={look.now.tone} data-size="sm" className={s.base()}>
+        <span className={s.now()}>
+          <Title run={run} look={look} still={still} />
+          <span className="inline-flex shrink-0">
+            <ClockSaid run={run} look={look} asOf={asOf} rings />
+          </span>
+        </span>
+        <span className={s.foot()}>
+          <Typed type={look.type.id} {...saying('id')} className={s.id()}>
+            {run.id.slice(-4)}
+          </Typed>
+          <span {...saying('state', 'step')} className="flex min-w-0 **:min-w-0">
+            <Chip now={look.now} small gives />
+          </span>
+          {action !== undefined && (
+            <span {...saying('action')} className={s.end()}>
+              {action}
+            </span>
+          )}
+        </span>
+      </div>
     </CutFrame>
   );
 }

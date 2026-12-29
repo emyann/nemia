@@ -842,20 +842,7 @@ test('the team is five agents, and Ada is none of them', () => {
 });
 
 test("build's design, read with Seldon, declares the later steps' budgets as data: the budgets shape, expanded and required", () => {
-  const tree = treeOf('set');
-  const agents = path.join(tree, 'workflows', 'agents');
-  const readAgents = (file: string) =>
-    fs.existsSync(path.join(agents, file)) ? fs.readFileSync(path.join(agents, file), 'utf8') : undefined;
-  const seldon = parseAgent('seldon', fs.readFileSync(path.join(agents, 'seldon.md'), 'utf8'), readAgents);
-  const design = parseWorkflow(
-    'design',
-    fs.readFileSync(path.join(tree, 'workflows', 'build', 'design.md'), 'utf8'),
-    (file) => readAgents(file),
-    new Map([['seldon', seldon]]),
-    undefined,
-    { agent: 'seldon', factory: 'set', step: 'build/design' },
-  );
-  const schema = design.output?.schema;
+  const schema = designIn(treeOf('set')).output?.schema;
   assert.ok(schema, "design's output is Seldon's");
   assert.ok(schema.required.includes('budgets'), 'budgets is required');
   const budgets = schema.properties.budgets;
@@ -865,19 +852,7 @@ test("build's design, read with Seldon, declares the later steps' budgets as dat
 
 test("build's design, read with Seldon, hands the review the outside pages its spec rests on: sources, required and strict, read by the review", () => {
   const tree = treeOf('set');
-  const agents = path.join(tree, 'workflows', 'agents');
-  const readAgents = (file: string) =>
-    fs.existsSync(path.join(agents, file)) ? fs.readFileSync(path.join(agents, file), 'utf8') : undefined;
-  const seldon = parseAgent('seldon', fs.readFileSync(path.join(agents, 'seldon.md'), 'utf8'), readAgents);
-  const design = parseWorkflow(
-    'design',
-    fs.readFileSync(path.join(tree, 'workflows', 'build', 'design.md'), 'utf8'),
-    (file) => readAgents(file),
-    new Map([['seldon', seldon]]),
-    undefined,
-    { agent: 'seldon', factory: 'set', step: 'build/design' },
-  );
-  const schema = design.output?.schema;
+  const schema = designIn(tree).output?.schema;
   assert.ok(schema, "design's output is Seldon's");
   assert.ok(schema.required.includes('sources'), 'sources is required');
   const sources = schema.properties.sources as
@@ -964,7 +939,7 @@ describe("build files design's cards behind its gate, on a spec and on a cut, be
     });
 });
 
-/** Build's design read with Seldon, in the tree `tree`. */
+/** Build's design read with Seldon, in the tree `tree`, filled with the factory's settings. */
 const designIn = (tree: string) => {
   const agents = path.join(tree, 'workflows', 'agents');
   const readAgents = (file: string) =>
@@ -972,7 +947,12 @@ const designIn = (tree: string) => {
   const seldon = parseAgent('seldon', fs.readFileSync(path.join(agents, 'seldon.md'), 'utf8'), readAgents);
   return parseWorkflow(
     'design',
-    fs.readFileSync(path.join(tree, 'workflows', 'build', 'design.md'), 'utf8'),
+    stepFilled(
+      'design',
+      fs.readFileSync(path.join(tree, 'workflows', 'build', 'design.md'), 'utf8'),
+      pageSettings(fs.readFileSync(path.join(tree, 'workflows', 'build', 'WORKFLOW.md'), 'utf8')),
+      heldIn(tree),
+    ),
     readAgents,
     new Map([['seldon', seldon]]),
     undefined,

@@ -25,6 +25,10 @@ step: what comes after you is the workflow's, never yours.
 had read, read the commits its command shows and no more of the change: what the work was sent back for is answered, and nothing else
 moved. Where implement says the failure was a flake and committed empty, judge that by the failed job's log, not by its word.
 
+**Read each picture the change commits from git**: `git diff --name-status main-worktree/HEAD...HEAD` names those it added, modified and
+removed, and `git show "$(git merge-base main-worktree/HEAD HEAD)":<path>` writes one as it was. No step hands you a copy of them. Say in
+your closeout which you read.
+
 **Say whether the branch holds the base** as it is when you review. The base is the branch the repository's own checkout is on, and
 from your workspace git names its tip `main-worktree/HEAD`, whatever that branch is called:
 `git merge-base --is-ancestor main-worktree/HEAD HEAD` answers by its exit code alone, and

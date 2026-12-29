@@ -206,7 +206,16 @@ test('a RunList asked by state carries each run state, frame part, its counts an
       ...run.status,
       state: 'finished',
       wallMs: 60_000,
-      clock: { wallMs: 60_000, sessionsMs: 30_000, checksMs: 10_000, personMs: 5_000, slotMs: 5_000, runsMs: 0, restMs: 10_000 },
+      clock: {
+        wallMs: 60_000,
+        sessionsMs: 30_000,
+        checksMs: 10_000,
+        personMs: 5_000,
+        slotMs: 5_000,
+        runsMs: 0,
+        cardsMs: 0,
+        restMs: 10_000,
+      },
       stepCosts: [{ step: 'build', cost: null }],
       waitingSince: null,
       finishedAt: '2026-11-05T10:01:00.000Z',
@@ -385,8 +394,8 @@ test('a run at a join serves how far it is and each part by its run, at the step
   const run = judged as Run;
   const counted = { done: 1, released: 0, of: 3, words: '1 of 3 done' };
   const parts = [
-    { part: 'api', run: 'r-api', standing: 'succeeded', state: 'finished', needs: null, needsYou: false, phase: 'succeeded' },
-    { part: 'web', run: 'r-web', standing: 'waiting', state: 'waiting', needs: 'approve plan', needsYou: true, phase: 'waiting' },
+    { part: 'api', run: 'r-api', standing: 'succeeded', state: 'finished', needs: null, needsYou: false, on: null },
+    { part: 'web', run: 'r-web', standing: 'waiting', state: 'waiting', needs: 'approve plan', needsYou: true, on: 'condition' },
     {
       part: 'cli',
       run: 'r-cli',
@@ -394,7 +403,7 @@ test('a run at a join serves how far it is and each part by its run, at the step
       state: 'finished',
       needs: null,
       needsYou: true,
-      phase: 'cancelled',
+      on: null,
       blocker: { reason: 'RunCancelled', message: 'r-cli was cancelled.', remedies: [], pressable: true },
     },
   ];

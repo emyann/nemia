@@ -438,7 +438,7 @@ test('the run page draws one tag per kind the run is behind on, and the verb to 
 });
 
 /** Where a run's wall time went: an hour of wall, ten minutes of it at work. */
-const CLOCK = { wallMs: 3_600_000, sessionsMs: 600_000, checksMs: 0, personMs: 3_000_000, slotMs: 0, runsMs: 0, restMs: 0 };
+const CLOCK = { wallMs: 3_600_000, sessionsMs: 600_000, checksMs: 0, personMs: 3_000_000, slotMs: 0, runsMs: 0, cardsMs: 0, restMs: 0 };
 
 /** A row of either runs table as its Time cell reads it: an hour old, ten minutes at work, with `more` over it. */
 const clocked = (more: object = {}) => ({

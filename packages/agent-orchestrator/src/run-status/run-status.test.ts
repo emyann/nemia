@@ -8,7 +8,16 @@ import assert from 'node:assert/strict';
 import { comparedText, servedStatus, type StatusRecord } from './run-status.ts';
 import { recordIn } from './run-status.store.ts';
 
-const clock = (wallMs: number) => ({ wallMs, sessionsMs: wallMs - 10, checksMs: 0, personMs: 0, slotMs: 0, runsMs: 0, restMs: 10 });
+const clock = (wallMs: number) => ({
+  wallMs,
+  sessionsMs: wallMs - 10,
+  checksMs: 0,
+  personMs: 0,
+  slotMs: 0,
+  runsMs: 0,
+  cardsMs: 0,
+  restMs: 10,
+});
 
 /** A record of a run in `state` whose clock was measured at `at`, `growing` the part that grows: the anchor only for a run going. */
 const recordOf = (state: string, at: number, growing = 'sessionsMs', extra: object = {}) => {

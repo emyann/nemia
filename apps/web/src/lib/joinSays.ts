@@ -2,7 +2,7 @@
  * What the board says of a join and of each of its parts, off what the api serves of it (`RunStepJoin`). The api says whether a part needs
  * the person; this only words it, in place of the api's own line (`words`), which names each run by its id.
  */
-import { isAtWork, joinCountWords, type RunStepJoin } from 'objects';
+import { joinCountWords, type RunStepJoin } from 'objects';
 import type { JoinSaysPart, PartSaysOf } from '../../contracts/join-says.contract.ts';
 import type { Frozen } from 'ui/facts/frozen';
 import { PART_WORDS } from './words.ts';
@@ -21,10 +21,11 @@ const whyOf = ({ standing, state }: JoinSaysPart) => {
 };
 
 /** How the bar of a part that needs nobody is drawn. */
-const barOf = ({ standing, phase }: JoinSaysPart) => {
+const barOf = ({ standing, on }: JoinSaysPart) => {
   if (standing === 'succeeded') return 'done' as const;
   if (standing === 'released') return 'rest' as const;
-  return isAtWork(phase) ? ('alive' as const) : ('todo' as const);
+  if (on === 'work') return 'alive' as const;
+  return on === 'condition' ? ('half' as const) : ('todo' as const);
 };
 
 /**

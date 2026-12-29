@@ -1103,10 +1103,11 @@ export type RunStore = {
   };
   readonly said: {
     /**
-     * Keep words said to the step `step` before it was filed, each in a file of its own written exclusively, so two said at once are both
-     * kept and in the order taken: the words kept, with when and who said them (`by`). Never edited, and removed with the run.
+     * Keep words said to the step `step` before it was filed, each a row of its own, so two said at once are both kept and in the order
+     * taken: the words kept, with when and who said them (`by`). Never edited, and removed with the run. Null, nothing kept, where the
+     * store holds the task of the step's first try (`stepTaskId`), asked in the transaction that keeps them: its brief is written.
      */
-    readonly put: (id: string, step: string, text: string, by?: string) => SaidBefore;
+    readonly put: (id: string, step: string, text: string, by?: string) => SaidBefore | null;
   };
   readonly labels: {
     /**

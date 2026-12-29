@@ -17,7 +17,7 @@ import { Actor } from 'objects';
 import { Effect, Option, Schema } from 'effect';
 import { StoreConfig } from '../config/config.store.ts';
 import { keepRun, keptRun } from './kept-runs.store.ts';
-import { fromThrow, type DoorOf } from '../door/door.store.ts';
+import { fromThrow } from '../door/door.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
 import { readPause } from '../pause/pause.store.ts';
@@ -41,6 +41,7 @@ import {
   racedOn,
   type Held,
   type Opened,
+  type Shape,
 } from './marks.store.ts';
 import {
   acceptanceIn,
@@ -65,7 +66,7 @@ import {
   type AskEntry,
 } from '../record/record.store.ts';
 import { processTexts } from '../shared-text/shared-text.ts';
-import type { AskKey, AskWritten, PersonRequest, Run, RunStore } from '../record/record.ts';
+import type { AskKey, AskWritten, PersonRequest, Run } from '../record/record.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import { claimOnStart } from '../inbox/index.ts';
 import { claimsHeld, releasedClaim } from './claims.store.ts';
@@ -84,8 +85,7 @@ import { pointing } from '../frozen/index.ts';
 import { frozenStepsAt } from '../frozen/steps.store.ts';
 import { keptDeclared, owesFrozenSteps } from '../pinned/pinned.ts';
 
-/** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
-type Shape = DoorOf<RunStore, RunId>;
+export type { Shape } from './marks.store.ts';
 
 /**
  * A record already at the id of a new run, as a refusal.

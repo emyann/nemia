@@ -94,6 +94,8 @@ import {
 } from './told.verb.ts';
 import { found, handedRunsFor, inboxViewed, recordNamed, stepNamed, taskToStop, tryTold, unheardFor } from './told.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { RunDoor } from '../runs/runs.store.ts';
+import { RunId } from '../record/record.model.ts';
 import { setting } from '../config/config.store.ts';
 
 /** A task as the engine is asked to file it (`e.file`). */
@@ -848,7 +850,8 @@ const sentNow = Effect.fnUntraced(function* (f: Filing, send: Due['send']) {
  * (`Filing.heads`), and keeps it where the pass did not; and a run that waited on runs or was handed runs as context reads what they
  * concluded, (`handedOf`). First, each table condition's route is copied onto its record
  * (`answerTables`), each workflow node in `due.send` files its card (`sendCards`), and the ready script conditions are filed as command
- * tasks (`fileScripts`), answered among the steps filed.
+ * tasks (`fileScripts`), answered among the steps filed. A session's brief is composed from the words said to its step as the Run door
+ * reads them (`said.handed`), never from those the pass read when it began, and composed again where more are said before it is filed.
  */
 export const fileReady = Effect.fn('fileReady')(function* (f: Filing, due: Due, starting: boolean) {
   const home = yield* StoreRoot;
@@ -864,6 +867,7 @@ export const fileReady = Effect.fn('fileReady')(function* (f: Filing, due: Due, 
   const scripts: string[] = [...(yield* fileScripts(f, ready)), ...(yield* fileCommands(f, ready)), ...(yield* fileWaits(f, ready))];
   const filed: string[] = [...(yield* sentNow(f, due.send)), ...scripts];
   const placed = yield* PlaceService;
+  const door = (yield* RunDoor).said;
   const servers = yield* serversFiling(run.factory ?? DEFAULT_NAMESPACE, f.home, ready, f.notes);
   for (const name of ready.filter(session)) {
     if (!(yield* f.mayFile)) break;
@@ -890,10 +894,11 @@ export const fileReady = Effect.fn('fileReady')(function* (f: Filing, due: Due, 
     const pictured = picturesFor(home, f, step);
     yield* inboxViewed(home, run, step);
     const token = yield* stepToken(run, step, stepTaskId(run, step.name, tryOf(run, step.name)), tryOf(run, step.name));
-    const taskId = yield* asked(
-      'file',
-      e.file(readySpec(home, f, step, place, files, yield* toldOf(run, step), said, token, pictured)),
-    ).pipe(forStep(run, step));
+    const told = yield* toldOf(run, step);
+    const taskId = yield* door.handed(RunId.read(run.id), name, (words) => {
+      const heard = { ...f, run: { ...run, saidBefore: { ...run.saidBefore, [name]: [...words] } } };
+      return asked('file', e.file(readySpec(home, heard, step, place, files, told, said, token, pictured))).pipe(forStep(run, step));
+    });
     run.steps[name] = {
       ...run.steps[name],
       taskId,

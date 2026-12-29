@@ -145,7 +145,7 @@ describe('a server a factory does not hold is refused where it is named', () => 
       verb: 'create',
       spec: { keys: {}, mcp: 'b', instructions: 'Look.' },
     };
-    assert.equal((await refusalOf(await filed('filing', [agent]))).kind, 'Invalid');
+    assert.equal((await refusalOf(await filed('filing', [agent]))).field, 'mcp');
   });
 });
 
@@ -168,7 +168,12 @@ describe('what one proposal writes together', () => {
 });
 
 const freshAgent = (mcp = '') =>
-  ({ kind: 'Agent', metadata: { name: 'fresh' }, verb: 'create', spec: { keys: {}, mcp, instructions: 'Look.' } }) satisfies ProposedObject;
+  ({
+    kind: 'Agent',
+    metadata: { name: 'fresh' },
+    verb: 'create',
+    spec: { keys: {}, ...(mcp !== '' && { mcp }), instructions: 'Look.' },
+  }) satisfies ProposedObject;
 const hired = (agent: string, workflow = 'dev', step = 'open') =>
   ({
     kind: 'Hire',

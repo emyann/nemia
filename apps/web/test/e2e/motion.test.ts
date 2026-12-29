@@ -293,6 +293,23 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
   });
 });
 
+test("a problem whose fix was written folds out of the check's list; under reduced motion it is gone at once", WAITED, async () => {
+  const story = 'run-stepcheck--folds';
+  await stepped(story, false, async (page) => {
+    const left = await pressed(page, 'Write spec', '[data-problem]', '[data-step-check] ul', 40);
+    assert.ok(
+      left.some((frame) => frame.leaving === 1 && frame.opacity.some((opacity) => opacity < 1)),
+      'the row fades as it leaves',
+    );
+    assert.deepEqual([left.at(-1)?.count, left.at(-1)?.leaving], [2, 0], 'it is gone by the last frame');
+    assert.ok((left.at(-1)?.box ?? 0) < (left[0]?.box ?? 0), 'and the list has closed the gap');
+  });
+  await stepped(story, true, async (page) => {
+    const left = await pressed(page, 'Write spec', '[data-problem]', '[data-step-check] ul', 20);
+    assert.ok(left.every((frame) => frame.leaving === 0) && left.at(-1)?.count === 2, 'gone at once, none ever leaving');
+  });
+});
+
 test('REFUSED: what is under the waiting row turns back as it folds or opens, or moves at all under reduced motion', WAITED, async () => {
   const story = 'run-waitingrow--five';
   const fold = (page: Page) => pressed(page, '[data-fold]', '[data-waiting-list]', '[data-side-scroll]', 22);

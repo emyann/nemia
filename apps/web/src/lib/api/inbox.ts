@@ -445,12 +445,20 @@ export const detachFromCard = (card: CardRef, file: string) => cards.detach(name
 
 /**
  * Where a card's file is read: the bytes of the File it names in the card's namespace (`GET
- * /api/namespaces/:namespace/files/:id/content`), a picture served as itself, which the card's markdown shows in place of its name.
+ * /api/namespaces/:namespace/files/:id/content`), a picture served as itself, at its full size.
  * @param card The card: its factory.
  * @param file The File's id.
  */
 export const cardFileUrl = (card: Pick<InboxEntry, 'factory'>, file: string) =>
   `/api/namespaces/${encodeURIComponent(namespaceOf(card.factory))}/files/${encodeURIComponent(file)}/content`;
+
+/**
+ * Where the preview of a card's picture is read, which the card's page draws: the whole picture in few bytes, or the file where the api
+ * makes none.
+ * @param card The card: its factory.
+ * @param file The File's id.
+ */
+export const cardPreviewUrl = (card: Pick<InboxEntry, 'factory'>, file: string) => `${cardFileUrl(card, file)}?as=preview`;
 
 /**
  * File an idea as a card, as the CLI's `inbox add "<idea>" --workflow <name> --factory <name>` does: in `factory`'s namespace when it

@@ -8,6 +8,8 @@ type Placeable = {
   readonly column: number | null;
   readonly reason: CauseCode;
   readonly message: string;
+  readonly fix: string | null;
+  readonly hint: string | null;
 };
 
 /**

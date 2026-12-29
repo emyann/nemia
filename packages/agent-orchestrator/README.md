@@ -142,7 +142,7 @@ when it turns back, both `Normal` and the tick's. A word that stands per factory
 reads each templated factory's condition (`conflictsNow`), so a reworded message is no line, and a factory never said pending is never
 said settled. The first is one of Nemia's selectors (`reason=ConflictsPending`); `nemia watch -l kind=Factory` follows both, and the api
 sends them as a `factory` event. A proposal has lines about itself too (`involved {kind: 'Proposal'}`, labelled with its factory and with the
-run, step and agent that proposed it): `awaiting approval` when it is filed, `approved` and `declined`, each naming who, `applied`, and, each a
+run, step and agent that proposed it): `awaiting approval` when it is filed, `approved` and `declined`, each naming who, a decline with their words where they gave some, `applied`, and, each a
 `Warning`, `not applied` with why and `approval lapsed`, when an agent's approval counts no more (`proposalNews`, `src/proposal/news.ts`, proved by
 `contracts/proposal-news.contract.ts`). One filed with its approval, as a save or a yes at a gate gives, is said approved and never waiting. The
 Proposal door writes each in the transaction that writes the proposal, so a move and its line are there together or not at all, and a
@@ -2230,7 +2230,8 @@ its own, and everything below reads the words back off the engine's view of the 
   the frame (`words`) where an agent spoke, and the board draws them under `<name> · agent`, apart from the person's.
 - **Kept until the session begins.** Words for a step with no session yet are kept, not delivered, and the answer says so
   (`kept: true`, with the try). Nothing of the step filed: they are kept beside the run's record (`saidBefore`), for its first
-  try's brief. Filed and waiting to begin, for a slot for instance: the engine journals them on that try's task (`ahead`), and
+  try's brief, which the pass composes again where more come before the step is filed; words that come once it is filed go to
+  its task. Filed and waiting to begin, for a slot for instance: the engine journals them on that try's task (`ahead`), and
   the runtime adds them to its brief as the session begins. Either way the session reads them once, as `## Said before you
   started`, each under who said it and when. Where a try's session never began — its harness refused to start it, or it was
   stopped before it began — the next try is handed its words, back to the last try that began (`unheardFor`).
@@ -5676,6 +5677,7 @@ holding a concurrency slot forever.
 | `src/keys/keys.ts` | a step's keys read one each — pure: a value as written, the value the step carries, or the refusal that names the fix (`wordOf`, `contextOf`, `budgetOf`, `gateOf`, `slotOf`, `outputOf`), and skills or a system prompt a step's sessions cannot reach (`composedRefusal`) |
 | `src/keys/tools.ts` | a step's tool rules — pure: its `tools` (`toolsOf`), its allow and deny rules, a write named as anything but `Edit` refused (`rulesOf`), and the rule offered for a call a fenced step was denied (`allowRuleOf`, `disallowedBy`) |
 | `src/keys/denied-apart.ts` | a session's refused calls split once, for every reader: the judged ones, and those nobody judged, each with why (`deniedApart`, `refusedCallsOf`) — pure |
+| `src/near/near.ts` | the words a refused one may have meant — pure: those of a list equally near it, by its stem and then by the letters that differ (`nearestWords`, proved by `contracts/nearest-words.contract.ts`), and what a cause says of a word that takes the place of the one written (`nearTo`) |
 | `src/former/former.ts` | a key under the name it had before — pure: `FORMER_KEYS`, and an agent's own `FORMER_OWN_KEYS` with its words (`harnessPromptNamed`), read in a file (`readKeys`) and on a frozen record (`asNamed`), written back in the form the file has (`formerKeyWritten`), and the fence a step asks for under either key (`modeOf`) |
 | `src/frontmatter/frontmatter.ts`, `frontmatter.verb.ts` | a frontmatter block as YAML 1.2 — pure: the one reader of every step, agent, skill and card (`readFrontmatter`, `frontmatterOrNull`), the former line form refused at its line, the YAML to write named (`inFormerForm`), a list key's value as its one string (`flatValue`), the one writer (`renderFrontmatter`), a key set or taken out (`withKey`), a former file rewritten (`rewriteFormer`); and `nemia frontmatter rewrite` (`FRONTMATTER_REWRITE`) |
 | `src/workflow/step-file.ts` | one step file — pure: read into a `Workflow` through each key's reader, an unknown key refused (`parseWorkflow`), and written back, the parser run backwards (`renderStep`) |

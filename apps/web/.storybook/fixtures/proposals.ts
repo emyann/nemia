@@ -1,11 +1,11 @@
 /**
  * A factory's proposals and the reads its pane and its pages draw from, for their stories (`Factory/ProposalCard`, `Frame/Sidebar`):
- * proposals typed by `objects`' own `Proposal` (`proposal`, `reviewGrown`, `hireMade`, `hireRemoved`, `rulesEdited`, `settingChanged`,
- * `settingWidened`), with the definitions they change as they stand now (`definitionsNow`), so a key the api adds or renames fails the
- * typecheck here first; a factory as the board views it (`factoryView`); the list's own items (`listed`, `LISTED`), the factory's
- * proposals modelled on the owner's list, with the instant and the zone its pictures are drawn at (`LIST_NOW`, `LIST_ZONE`); a card not
- * started (`unstartedCard`) or queued (`queuedCard`); and the frame's light answer of the runs (`openRuns`). Each story seeds its own
- * query client with them (`seeded`), its queries never asked of the network, so the part draws the state the story names.
+ * proposals typed by `objects`' own `Proposal` (`proposal`, `declined`, `reviewGrown`, `hireMade`, `hireRemoved`, `rulesEdited`,
+ * `settingChanged`, `settingWidened`), with the definitions they change as they stand now (`definitionsNow`), so a key the api adds or
+ * renames fails the typecheck here first; a factory as the board views it (`factoryView`); the list's own items (`listed`, `LISTED`), the
+ * factory's proposals modelled on the owner's list, with the instant and the zone its pictures are drawn at (`LIST_NOW`, `LIST_ZONE`); a
+ * card not started (`unstartedCard`) or queued (`queuedCard`); and the frame's light answer of the runs (`openRuns`). Each story seeds its
+ * own query client with them (`seeded`), its queries never asked of the network, so the part draws the state the story names.
  */
 import { QueryClient } from '@tanstack/react-query';
 import { OWNER_USER, PROPOSAL_OFFERS, type Proposal, type ProposalPhase } from 'objects';
@@ -54,6 +54,17 @@ export const proposal = (name: string, phase: ProposalPhase, widens = false) => 
     widens,
   },
 }) satisfies Proposal;
+
+/**
+ * A proposal the person declined, as the api answers it: the machinery's sentence, and beside who declined it the words they gave.
+ * @param name The proposal's name.
+ * @param message Why they declined it; none where they gave none.
+ */
+export const declined = (name: string, message?: string) => {
+  const made = proposal(name, 'declined');
+  const declinedBy = { user: OWNER_USER, at: AT, ...(message === undefined ? {} : { message }) };
+  return { ...made, status: { ...made.status, declinedBy, message: 'it was declined.' } } satisfies Proposal;
+};
 
 /**
  * The factory `name` as the board views it: one repository, the workflow `build`, nothing scheduled, trusted and mounted.

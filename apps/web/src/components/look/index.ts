@@ -57,6 +57,7 @@ export { MarkLegend } from './MarkLegend';
 export { ScanLines } from './ScanLines';
 export { StatTile } from './StatTile';
 export { Sticker } from './Sticker';
+export { StripTabList } from './StripTabList';
 export { TextLink } from './TextLink';
 export { Travelled, travelFrom } from './Travelled';
 export { useArrivals } from './arrivals';

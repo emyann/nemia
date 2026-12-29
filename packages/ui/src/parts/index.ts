@@ -34,7 +34,7 @@ export { RadioTile, RadioTileGroup } from './RadioTile.tsx';
 export { Reading, ReadingLines } from './Reading.tsx';
 export { Refusal } from './Refusal.tsx';
 export { RollingCount } from './RollingCount.tsx';
-export { SideArrows, SideScroll } from './SideScroll.tsx';
+export { SideArrows, SideEnds, SideScroll } from './SideScroll.tsx';
 export { TEXT_LINK } from './textLink.recipe.ts';
 export { COPY_REST_MS, copyAndSay, type CopySaid, useCopy } from './useCopy.ts';
 export { useCut } from './useCut.ts';

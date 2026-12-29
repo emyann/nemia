@@ -8,8 +8,8 @@ import { store } from '../world.ts';
 export default {
   /**
    * A refusal made on purpose: a key no step has typed into `mine`'s step. Nemia's check answers 422 to the dry run, the editor puts a
-   * dot on the line, the check lists the problem, and Save stays off. Nothing is written, and the page leaves without saving. Its
-   * refusals are the point, so its page counts exactly them: the dry run's 422s.
+   * dot on the line, the check lists the problem, and Save stays off. A press on its fix mends the line, and the problem goes. Nothing is
+   * written, and the page leaves without saving. Its refusals are the point, so its page counts exactly them: the dry run's 422s.
    */
   name: 'step-edit-refused',
   route: '/workflows',
@@ -31,7 +31,10 @@ export default {
       await expectVisible(refused.locator('.cm-lint-marker-error').first(), 'the problem has a dot on its line');
       await expectVisible(refused.locator('[data-problem]').first(), 'and a place in the check');
       if (!(await refused.getByRole('button', { name: 'Save' }).isDisabled())) throw new Refused('Save is off while a problem stands');
-      if (fs.readFileSync(file, 'utf8') !== was) throw new Refused('a refused check writes nothing');
+      await refused.getByRole('button', { name: 'Write retries' }).click();
+      await expectVisible(editor.getByText('retries: 2'), 'the fix is written in the line');
+      await refused.locator('[data-problem]').first().waitFor({ state: 'hidden', timeout: WAIT_MS });
+      if (fs.readFileSync(file, 'utf8') !== was) throw new Refused('a refused check and a fix write nothing');
       const dry = new RegExp(`^request answered 422: PUT .*/api/workflows/${yours.name}\\?dryRun=All$`);
       const seen = problems();
       const others = seen.filter(

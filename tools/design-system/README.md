@@ -22,7 +22,7 @@ Under `<dir>`:
 
 - `project/` — the artifact's files, what a person publishes:
   - `components/bundle.js`, the script: the kit's door, the look's door, a component per story file whose folder holds one of the
-    file's name, `NemiaRoot`, the board's icons as `Icons`, the namespaces `Aria`, `Router`, `Query`, `Dates`, `Flow`, `Objects`, each
+    file's name, `NemiaRoot`, the board's icons as `Icons`, the namespaces `Aria`, `Router`, `Query`, `Dates`, `Flow`, `CodeMirror`, `Objects`, each
     holding the names the stories import from its package, and `__m` (every module of the board a story reaches). React Aria's and
     React Stately's own words are in English alone: every locale reads the `en-US` strings. The shapes of `objects` carry no
     description, which only the api's document reads; each module of Effect is taken from its own file, since esbuild keeps the whole

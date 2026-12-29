@@ -234,3 +234,12 @@ test("REFUSED: a refusal the daemon answers in the api's own error shape is said
   assert.equal(printed.reason, 'InternalError', '-o json prints the Status, which decodes as one');
   assert.equal(printed.details?.causes?.[0]?.reason, 'FieldValueInvalid');
 });
+
+test('a cause prints what it suggests under it, its place and the word, and one that suggests nothing prints as before', () => {
+  const cause = { reason: 'FieldValueNotSupported', field: 'steps[plan].retry', line: 4, column: 1 } as const;
+  const status = new Invalid({ message: 'refused', details: { causes: [{ ...cause, fix: 'retries' }, cause] } });
+  const [, first, suggested, second, ...rest] = statusWords(status).split('\n');
+  assert.equal(first, second);
+  for (const part of ['line 4', 'column 1', '`retries`']) assert.ok(suggested?.includes(part), suggested);
+  assert.deepEqual(rest, []);
+});

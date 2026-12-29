@@ -9,25 +9,51 @@ import { Effect, Option, Schema } from 'effect';
 import type { Actor } from 'objects';
 import { KeyRefused, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import { pauseStands } from '../pause/pause.store.ts';
-import { Conflict, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 import type { Labels } from '../labels/labels.ts';
 import { dropFiles, filesAt, keepBeside, keptBeside } from '../record/files.store.ts';
 import { approvalHoldLifts } from '../step-asks/step-asks.ts';
-import { assigneeIn, cancelledIn, holdIn, labelsIn, liftedIn, prunedIn } from '../record/record.store.ts';
-import { liftedWith, type Assignee, type Hold, type Pruned, type Released, type RunStore, type SaidBefore } from '../record/record.ts';
+import { assigneeIn, cancelledIn, holdIn, labelsIn, liftedIn, prunedIn, saidIn } from '../record/record.store.ts';
+import {
+  liftedWith,
+  stepTaskId,
+  type Assignee,
+  type Hold,
+  type Pruned,
+  type Released,
+  type RunStore,
+  type SaidBefore,
+} from '../record/record.ts';
 import { fromThrow, type DoorOf } from '../door/door.store.ts';
 import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
 import type { RunId } from '../record/record.model.ts';
 import { type RunMarker } from './run-keys.ts';
 import { runPartNamed } from './run-names.ts';
+import { FilingCheck } from '../task-events/task-events.store.ts';
 import { dutyMethods, setupReopenedIn } from './duties.store.ts';
 import { eventMethods } from './events.store.ts';
 import { runPutIfThere, standsAt } from './rows.store.ts';
 import type { TeardownLooked } from './run-asked.ts';
 import type { RunPart } from '../run-status/index.ts';
 
-/** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
-export type Shape = DoorOf<RunStore, RunId>;
+/**
+ * The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`; and `said.handed`, which runs an
+ * Effect of its caller's, so is no method of the store's plain interface.
+ */
+export type Shape = DoorOf<RunStore, RunId> & {
+  readonly said: {
+    /**
+     * File the first try of the step `step` by `file`, handed the words kept for it: what `file` answers. No transaction is open while
+     * `file` runs. The one that writes the task asks whether the words are still those handed (`FilingCheck`), and where more were kept
+     * since, writes nothing, and `file` is run again with them all. So a word is in the brief filed, or `said.put` answers null for it.
+     */
+    readonly handed: (
+      id: RunId,
+      step: string,
+      file: (words: readonly SaidBefore[]) => Effect.Effect<string>,
+    ) => Effect.Effect<string, Refusal>;
+  };
+};
 
 /**
  * The run a key of the registry is of: its id, the third segment of `/registry/<table>/<id>`; undefined for a key that names none.
@@ -363,6 +389,20 @@ const forgettingMethods = ({ inside, held }: Marking) =>
     where: (id) => Effect.succeed(runPartNamed(id, 'forgetting')),
   }) satisfies Shape['forgetting'];
 
+/** The words kept for the step `step` of the run `id`, in the order said. */
+const wordsFor = (rows: Keyspace['rows'], id: string, step: string) =>
+  Effect.map(
+    rows.all<{ readonly text: string }>('SELECT text FROM run_said WHERE run = ? ORDER BY n', [id]),
+    (kept) => saidIn(kept.map((row) => row.text))?.[step] ?? [],
+  );
+
+/** The refusal of a filing whose brief lacks words kept since it was composed: `said.handed` composes it again. */
+const wordsMoved = (id: string, step: string) =>
+  new Invalid({
+    message: `Words were said to ${step} of ${id} while its brief was composed: compose it again with them.`,
+    details: { kind: 'Run', name: id, causes: [{ reason: 'Raced', field: `steps[${step}]` }] },
+  });
+
 /** The words said to a step, the labels and the refresh ask of a run. */
 const smallMethods = ({ inside, held }: Marking) =>
   ({
@@ -370,6 +410,10 @@ const smallMethods = ({ inside, held }: Marking) =>
       put: (id, step, text, by) =>
         inside((tx) =>
           Effect.gen(function* () {
+            const filed = yield* tx.rows.all<{ readonly one: number }>('SELECT 1 AS one FROM tasks WHERE id = ?', [
+              stepTaskId({ id }, step),
+            ]);
+            if (filed.length > 0) return null;
             const [last] = yield* tx.rows.all<{ readonly n: number | null }>('SELECT MAX(n) AS n FROM run_said WHERE run = ?', [id]);
             const kept = { at: new Date().toISOString(), text, ...(by === undefined ? {} : { by }) } satisfies SaidBefore;
             yield* tx.rows.run('INSERT INTO run_said (run, n, text) VALUES (?, ?, ?)', [
@@ -381,6 +425,19 @@ const smallMethods = ({ inside, held }: Marking) =>
             return kept;
           }),
         ),
+      handed: Effect.fnUntraced(function* (id, step, file) {
+        while (true) {
+          const words = yield* Effect.flatMap(held, (ks) => (ks === undefined ? Effect.succeed([]) : wordsFor(ks.rows, id, step)));
+          let moved = false;
+          const unmoved = (tx: KeyTxn) =>
+            Effect.flatMap(wordsFor(tx.rows, id, step), (now) => {
+              moved = now.length !== words.length;
+              return moved ? Effect.fail(wordsMoved(id, step)) : Effect.void;
+            });
+          const filed = yield* Effect.exit(Effect.provideService(file(words), FilingCheck, unmoved));
+          if (!moved) return yield* filed;
+        }
+      }),
     },
     labels: {
       of: (id) => Effect.map(markerHeld(held, id, 'labels'), (there) => (there === undefined ? {} : (labelsIn(there) ?? {}))),

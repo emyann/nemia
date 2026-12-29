@@ -64,7 +64,7 @@ type Story = StoryObj<PartArgs & { state: 'open' | 'settled' }>;
 export const Answer: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await compared(canvasElement);
-    await expect(headed(canvasElement)).toEqual(['Changed files', 'For you to do', 'Changes', 'Decide', 'Budgets']);
+    await expect(headed(canvasElement)).toEqual(['Changed files', 'For you to do', 'Confirm', 'Decide', 'Budgets']);
     await expect(canvasElement.querySelector('[data-files-left="2"]')).not.toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Accept all' }));
     await expect(canvasElement.querySelector('[data-files-left="0"]')).not.toBeNull();
@@ -110,10 +110,13 @@ export const Settled: Story = {
   },
 };
 
-/** Two fields that ask: each is headed by its own title. */
+/** Two fields that ask: one is headed by the title its schema gives it, and one given none by `Decide`, never by its name. */
 export const SeveralFields: Story = {
   render: (args) => (
-    <PartAt {...args} data={{ output: { scope: [{}], when: [{}] }, questions: { scope: [KEEP], when: [TOLD] } }}>
+    <PartAt
+      {...args}
+      data={{ output: { scope: [{}], when: [{}] }, questions: { scope: [KEEP], when: [TOLD] }, titles: { scope: 'Scope' } }}
+    >
       {(context) => (
         <ViewNode
           view={
@@ -132,5 +135,5 @@ export const SeveralFields: Story = {
       )}
     </PartAt>
   ),
-  play: async ({ canvasElement }) => expect(headed(canvasElement)).toEqual(['Scope', 'When']),
+  play: async ({ canvasElement }) => expect(headed(canvasElement)).toEqual(['Scope', 'Decide']),
 };

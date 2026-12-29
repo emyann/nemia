@@ -24,6 +24,7 @@ import { selectorsRefusal } from '../watch/selector.ts';
 import { declaredSettings } from './declared.ts';
 import { dutiesRefused } from './duties.ts';
 import { listensRefused } from './listens.ts';
+import { settingsRefused } from './program-settings.ts';
 import { statesRefused } from './states.ts';
 import { BARE_HOST, startingOriginRefusals } from './starting-origin.ts';
 import { removedOutputRefusals } from './removed-outputs.ts';
@@ -296,8 +297,8 @@ const CONDITION_NAME = /^[a-z][a-z0-9-]*$/;
 
 /**
  * What a program declares that cannot run or write: a `run:` that is blank, a condition it writes whose name no check could wait on, a
- * state no write could give (`statesRefused`), an event it could never hear (`listensRefused`), and a duty that names nothing
- * (`dutiesRefused`).
+ * state no write could give (`statesRefused`), an event it could never hear (`listensRefused`), a duty that names nothing
+ * (`dutiesRefused`), and a setting it names that nothing declares (`settingsRefused`).
  */
 function programRefusals(held: Held) {
   const refusedDuties = dutiesRefused([...held.programs].map(([name, { writes, duties }]) => ({ name, writes, duties })));
@@ -323,6 +324,7 @@ function programRefusals(held: Held) {
     const rest = [
       ...statesRefused({ name, writes: spec.writes, states: spec.states }),
       ...listensRefused({ name, listens: spec.listens }),
+      ...settingsRefused({ name, settings: spec.settings }, (setting) => held.settings.has(setting)),
       ...refusedDuties.filter((refused) => refused.name === name),
     ].map(({ at, message }) => ({ file, at: ['spec', ...at], message }));
     return [...blank, ...names, ...rest] satisfies Refusal[];

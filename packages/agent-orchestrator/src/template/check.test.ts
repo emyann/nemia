@@ -920,6 +920,16 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(states({ states: { ready: ['Queued', 'ready now'] } }), FILE, ['spec', 'states', 'ready', 1], 'ready now');
     assertRefused(states({ states: { ready: [] } }), FILE, ['spec', 'states', 'ready'], 'states:');
   });
+  test('a program may name the settings it reads as it runs, each one declared or refused where it stands', () => {
+    const FILE = 'programs/keeper/program.yaml';
+    const reads = (...settings: string[]) =>
+      refusalsOf((docs) => {
+        const held: Record<string, unknown> = docs;
+        held[FILE] = doc('Program', 'keeper', { run: 'node keeper.ts', settings });
+      });
+    assert.deepEqual(reads('check'), []);
+    assertRefused(reads('check', 'nothing'), FILE, ['spec', 'settings', 1], 'nothing');
+  });
   test('every refusal comes back at once, sorted by file', () => {
     const refusals = refusalsOf(
       (d) => {

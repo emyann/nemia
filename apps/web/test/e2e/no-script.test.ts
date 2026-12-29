@@ -69,7 +69,7 @@ const whole = ({ box, pictures }: Seen, ratios: readonly number[]) =>
   pictures.forEach(({ name, at }, index) => {
     assert.ok(at.width > 20 && at.x >= box.x && at.x + at.width <= box.x + box.width, `${name} across: ${JSON.stringify({ at, box })}`);
     assert.ok(at.y >= box.y && at.y + at.height <= box.y + box.height, `${name} down: ${JSON.stringify({ at, box })}`);
-    assert.ok(Math.abs(at.width / at.height - ratios[index]!) < 0.02, `${name} keeps its proportions`);
+    assert.ok(Math.abs(at.width / at.height - ratios[index]) < 0.02, `${name} keeps its proportions`);
   });
 
 for (const width of [360, 1280])
@@ -82,7 +82,7 @@ for (const width of [360, 1280])
     assert.deepEqual([pair.tags, pair.reading, pair.blocks], [['Before', 'After'], false, 0]);
     whole(pair, [1440 / 900, 300 / 1200]);
     const [before, after] = pair.pictures;
-    assert.ok(before!.at.x + before!.at.width <= after!.at.x, 'neither covers the other');
+    assert.ok(before.at.x + before.at.width <= after.at.x, 'neither covers the other');
 
     const alone = await shownOf(ALONE, width, false);
     assert.deepEqual([alone.pictures.length, alone.reading, alone.blocks], [1, false, 0]);

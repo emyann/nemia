@@ -982,8 +982,8 @@ leads nowhere is dimmed by its ink and edge, still readable, and keeps the
 focus. A press moves the box by what it shows, less 48 pixels that stay in
 view. A row of whole items says which are in view, `2–3 of 5`, and moves by
 them. A wheel, a swipe, the arrow keys and the bar move it too. Three things
-take no arrows: one line of code beside its copy button, a graph in a row or a
-card, and a box that scrolls both ways.
+take no arrows: code, one line beside its copy button or a block of it, a graph
+in a row or a card, and a box that scrolls both ways.
 
 The rule is the board's (`apps/web/src/styles.css`), not the theme's: the kit's
 generator gives a scroll bar no token. What stays the system's: the list a

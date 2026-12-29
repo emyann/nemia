@@ -114,7 +114,7 @@ nothing. `crowded` owes eight files, each story of them a state, a size or a var
 The look's own parts, for a cut, a plate, a tile or a rail, are in `apps/web/src/components/look`, taken through its door (`@/components/look`), never from a part's own file; those a closeout's view is drawn with too are the package's, taken through `ui/parts` (its `index.ts` lists them). `CutFrame` for a card
 or a table in a cut frame (a table wears `FRAMED_TABLE` and its rows `FRAMED_ROW`, in a `SideScroll` given the frame's `cut`), `SideScroll` (`ui/parts`) for whatever may be wider than its room, an arrow to each side above it while it is (`counted`, with
 each whole item marked `data-side-item`, for a row of cards), and `SideArrows` (`ui/parts`) for that row alone, after a box that scrolls itself
-(`GraphMark` draws it with `arrows`, for a graph that stands on its own, never in a row or a card): no box of the board scrolls sideways by a bar alone but one line of code and what scrolls both ways, `TableAtCut` in place of
+(`GraphMark` draws it with `arrows`, for a graph that stands on its own, never in a row or a card): no box of the board scrolls sideways by a bar alone but code (one line or a block) and what scrolls both ways, `TableAtCut` in place of
 `SideScroll` for the box of a table that ends its frame (nothing under it, the runs in flight, the tokens), which keeps its scroll bar past the
 cut and paints the hover, pressed and focus states of the interactive row at its foot in the kit's colours on a layer in the cut's
 shape, where the kit's ground would fill the cut corner square, `CutTag` for a tag

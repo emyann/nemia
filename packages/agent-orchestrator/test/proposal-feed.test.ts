@@ -1,5 +1,6 @@
 /**
- * What the feed says of a proposal, as walks on a scratch store: filed, approved and applied, three lines in order; declined, naming who;
+ * What the feed says of a proposal, as walks on a scratch store: filed, approved and applied, three lines in order; declined, naming who,
+ * and why where they said;
  * an object moved before the yes, a Warning that waits on a person with the proposal's own words; one that applies at its run's end, said
  * so at its approval and applied once the run succeeds; one whose run is called off, a Warning that waits on nobody; an agent's approval
  * taken back, said lapsed; and nothing said twice by a daemon started again. Which move has which reason is proved
@@ -147,6 +148,15 @@ test('declined: the second line says so and names who', async () => {
   const last = (await eventsOf('declines')).at(-1);
   assert.deepEqual(last?.actor, { kind: 'user', user: 'ann' });
   assert.ok(last?.message.includes('ann'));
+});
+
+test('declined with words on two lines: the line says them on one, after who', async () => {
+  factory('says');
+  const name = await filed('says');
+  await run(declineProgram({ kind: 'user', name: 'ann', token: null }, 'says', name, 'The step is fine.\nChange its budget.'));
+  const last = (await eventsOf('says')).at(-1);
+  assert.equal(last?.reason, 'Declined');
+  assert.match(last?.message ?? '', /ann · The step is fine\. Change its budget\.$/);
 });
 
 test('an object written before the yes: the last line is a Warning that waits on a person, with why the proposal itself says', async () => {

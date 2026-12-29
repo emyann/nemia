@@ -12,6 +12,7 @@
  * this package is.
  */
 import { Schema, Struct } from 'effect';
+import type { DeclineWordsRefusal } from '../contracts/decline-words.contract.ts';
 import type { ProposalTitleRefusal } from '../contracts/proposal-title.contract.ts';
 import { API_VERSION, ObjectMeta, describedNumber, describedOne, listOf } from './meta.ts';
 import { ACCESS_CHANGES, APPLY_AT, APPROVED_BY, CHANGE_VERBS, PROPOSABLE_KINDS, PROPOSAL_PHASES } from './words.ts';
@@ -171,11 +172,14 @@ export const ApprovedByOf = Schema.Struct({
 });
 export type ApprovedByOf = typeof ApprovedByOf.Type;
 
-/** Who declined: the user or the agent that called, and when. */
+/** Who declined: the user or the agent that called, when, and why where they said; a stored message is held to no most. */
 export const DeclinedBy = Schema.Struct({
   user: Schema.optionalKey(Schema.String.annotate({ description: 'The user that declined it; absent where an agent did.' })),
   agent: Schema.optionalKey(Schema.String.annotate({ description: 'The agent that declined it, where one did.' })),
   at: Schema.String.annotate({ description: 'When it was declined, as an ISO 8601 time.' }),
+  message: Schema.optionalKey(
+    Schema.String.annotate({ description: 'Why it was declined, in the words of who declined it; absent where they gave none.' }),
+  ),
 });
 export type DeclinedBy = typeof DeclinedBy.Type;
 
@@ -203,7 +207,9 @@ export const ProposalStatus = Schema.Struct({
   ),
   proposedBy: ProposedBy.annotate({ description: 'Who proposed it.' }),
   approvedBy: Schema.optionalKey(ApprovedByOf.annotate({ description: 'Who approved it, and when; absent until it is approved.' })),
-  declinedBy: Schema.optionalKey(DeclinedBy.annotate({ description: 'Who declined it, and when; absent unless it was declined.' })),
+  declinedBy: Schema.optionalKey(
+    DeclinedBy.annotate({ description: 'Who declined it, when, and why where they said; absent unless it was declined.' }),
+  ),
   changes: Schema.Array(ProposalChange).annotate({ description: 'Each change it makes, with what it does to access.' }),
   widens: Schema.Boolean.annotate({ description: 'Whether the whole proposal widens access.' }),
   before: Schema.optionalKey(
@@ -311,3 +317,31 @@ export const ProposalUndo = Schema.Struct({
     "What an undo asks beside the proposal undone: the new proposal's one-line title (`Undo <proposal>` where absent) and its Markdown body.",
 });
 export type ProposalUndo = typeof ProposalUndo.Type;
+
+/** The most the words given with a decline may hold, in UTF-16 code units as a string's `length` counts them. */
+export const DECLINE_WORDS_MOST = 1000;
+
+/**
+ * Why the words given with a decline are refused, in words that name the fix, or undefined where they are taken: blank, or longer than
+ * the most given.
+ *
+ * @param words The words given.
+ * @param most The most they may hold.
+ * @public
+ */
+export const declineWordsRefusal: DeclineWordsRefusal = (words, most) => {
+  if (words.trim() === '') return 'the message of a decline is blank: leave the message out, or say in it why.';
+  if (words.length > most)
+    return `the message of a decline holds ${most} characters at most, and this one holds ${words.length}: say it shorter.`;
+  return undefined;
+};
+
+/** A decline asked (`POST …/proposals/<name>/decline`): why, where who declines says it, held to `DECLINE_WORDS_MOST`. */
+export const ProposalDecline = Schema.Struct({
+  message: Schema.optionalKey(
+    Schema.String.annotate({
+      description: `Why it is declined, for whoever proposed it: ${DECLINE_WORDS_MOST} characters at most, and never blank; absent to say nothing.`,
+    }).check(Schema.makeFilter((words: string) => declineWordsRefusal(words, DECLINE_WORDS_MOST) ?? true)),
+  ),
+}).annotate({ identifier: 'ProposalDecline', description: 'What a decline says beside the proposal declined: why, or nothing.' });
+export type ProposalDecline = typeof ProposalDecline.Type;

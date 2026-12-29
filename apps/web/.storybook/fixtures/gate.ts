@@ -284,6 +284,8 @@ export type GateAsks = {
   questions?: readonly Frozen<Question>[];
   /** The questions of other fields than `open`, by field. */
   more?: Readonly<Record<string, readonly Frozen<Question>[]>>;
+  /** The title its schema gives a field of questions, by field. */
+  titles?: Readonly<Record<string, string>>;
   budgets?: Gated['budgets'];
   role?: Gated['role'];
   files?: Gated['files'];
@@ -291,7 +293,7 @@ export type GateAsks = {
 };
 
 /** The run at its gate, asking what `asks` says; with an earlier answer, the gate is of try 2. */
-export function gateRun({ asks = [], changes = [], questions = [], more = {}, budgets: caps, role, files, answered, closeout: said = SPEC }: GateAsks) {
+export function gateRun({ asks = [], changes = [], questions = [], more = {}, titles = {}, budgets: caps, role, files, answered, closeout: said = SPEC }: GateAsks) {
   const { written, ...given } = said;
   const fields = Object.entries({ open: questions, ...more }).flatMap(([field, asked]) => (asked.length > 0 ? [{ field, questions: asked }] : []));
   const gateView =
@@ -303,7 +305,8 @@ export function gateRun({ asks = [], changes = [], questions = [], more = {}, bu
       changes: (changes ?? []).length > 0,
       budgets: caps !== undefined,
     });
-  const closeout = { ...given, questions: fields, ...(gateView ? { gateView } : {}) } as StepCloseout;
+  const titled = Object.entries(titles).map(([field, title]) => [field, { title }]);
+  const closeout = { ...given, schema: { ...given.schema, ...Object.fromEntries(titled) }, questions: fields, ...(gateView ? { gateView } : {}) } as StepCloseout;
   const asked = { ...tryOf(1, CODES.done, true, { ...SPEC, outcome: 'blocked', needs: 'Say what is kept.' }, false) };
   const second = {
     ...tryOf(2, CODES.gate, true, closeout),

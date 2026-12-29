@@ -104,15 +104,19 @@ test('REFUSED: a link whose address could run script is its words and no link; a
   assert.match(image, /<span data-image="true">image<\/span>/, 'an image whose address was emptied is a word');
 });
 
-test("a card's picture its text names is shown; a file of it of another type, named as an image, is a link to it, never drawn", () => {
-  const files = { 'shot.png': { at: '/c/shot', picture: true }, 'arch.svg': { at: '/c/arch', picture: false } };
+test("a card's picture its text names is shown small, a link to it at its full size but in a link of the text's own; a file of it of another type, named as an image, is a link to it, never drawn", () => {
+  const files = { 'shot.png': { at: '/c/shot', picture: '/c/shot?small' }, 'arch.svg': { at: '/c/arch', picture: null } };
   const text = '![shot](./shot.png) and ![arch](arch.svg)';
   // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props, and a .ts file has no JSX.
   const html = renderToStaticMarkup(createElement(Markdown, { files, children: text }));
-  assert.match(html, /<img src="\/c\/shot"[^>]*data-card-file/);
+  assert.match(html, /<a href="\/c\/shot" target="_blank"[^>]*><img src="\/c\/shot\?small"[^>]*data-card-file/);
   assert.match(html, /<img [^>]*loading="lazy"/, 'a picture in the text loads once it is in view');
   assert.doesNotMatch(html, /<img[^>]*\/c\/arch/);
   assert.match(html, /<a href="\/c\/arch"[^>]*data-image="true"[^>]*>image: arch<\/a>/);
+  // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props, and a .ts file has no JSX.
+  const linked = renderToStaticMarkup(createElement(Markdown, { files, children: '[![shot](shot.png)](https://example.com/)' }));
+  assert.deepEqual(linked.match(/<a href="[^"]*"/g), ['<a href="https://example.com/"'], 'a link holds no other');
+  assert.match(linked, /<img src="\/c\/shot\?small"/);
 });
 
 test("a fenced block is the board's code block in its fence's language; one it has no grammar for is text; inline code is inline", () => {

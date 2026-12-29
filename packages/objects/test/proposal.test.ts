@@ -6,7 +6,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Schema } from 'effect';
-import { API_VERSION, PROPOSAL_TITLE_MOST, Proposal, ProposalCreate, LISTED_WITHOUT } from 'objects';
+import { API_VERSION, DECLINE_WORDS_MOST, PROPOSAL_TITLE_MOST, Proposal, ProposalCreate, ProposalDecline, LISTED_WITHOUT } from 'objects';
 import { answered, listedPage, taken } from './served.ts';
 
 const meta = { name: 'p-7f3a', namespace: 'mill', creationTimestamp: '2026-11-05T00:00:00.000Z', resourceVersion: 'r1' };
@@ -96,6 +96,16 @@ test('a title made is held to the most, and one stored is not', () => {
 
 test('a declined proposal names who declined it and when', () => {
   const declinedBy = { user: 'owner', at: '2026-11-05T02:00:00.000Z' };
+  const read = Schema.decodeUnknownSync(Proposal)({ ...waiting, status: { ...waiting.status, phase: 'declined', declinedBy } });
+  assert.deepEqual(read.status.declinedBy, declinedBy);
+});
+
+test("a decline's words are held to the refusal as they are sent, and to no most as they are stored", () => {
+  const sent = Schema.decodeUnknownSync(ProposalDecline);
+  assert.deepEqual(sent({}), {});
+  assert.deepEqual(sent({ message: 'Not now.' }), { message: 'Not now.' });
+  assert.throws(() => sent({ message: ' \n ' }));
+  const declinedBy = { user: 'owner', at: '2026-11-05T02:00:00.000Z', message: 'x'.repeat(DECLINE_WORDS_MOST + 1) };
   const read = Schema.decodeUnknownSync(Proposal)({ ...waiting, status: { ...waiting.status, phase: 'declined', declinedBy } });
   assert.deepEqual(read.status.declinedBy, declinedBy);
 });

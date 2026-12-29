@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Effect } from 'effect';
+import sharp from 'sharp';
 import { testEngine } from 'agent-runtime/testing';
 import { runIds, runsNow, testPlace, uploadLinkMinted } from 'agent-orchestrator/testing';
 import { Api, FILE_LIMIT, type FileObject, SCRIPTED_HEADER, TOKEN_COOKIE } from 'objects';
@@ -308,6 +309,36 @@ test('an uploaded picture is streamed inline as its own type, and an SVG only as
   const served = await app().request(`/api/namespaces/acme/files/${svgFile.id}/content`);
   assert.equal(served.headers.get('content-type'), 'application/octet-stream');
   assert.match(served.headers.get('content-disposition') ?? '', /^attachment/);
+});
+
+test('a large picture asked as a preview is a small one by the type it is kept as, and what none is made of is served as it is', async () => {
+  const noise = await sharp({
+    create: { width: 900, height: 700, channels: 3, background: '#000', noise: { type: 'gaussian', mean: 128, sigma: 40 } },
+  })
+    .png()
+    .toBuffer();
+  const read = async (name: string, bytes: Buffer, type: string) => {
+    const file = (await (await upload(formOf(name, bytes, type))).json()) as FileObject;
+    const res = await app().request(`/api/namespaces/acme/files/${file.id}/content?as=preview`);
+    assert.equal(res.status, 200, await res.clone().text());
+    return { type: res.headers.get('content-type'), headers: res.headers, body: Buffer.from(await res.arrayBuffer()) };
+  };
+  const small = await read('pasted', noise, 'image/png');
+  assert.equal(small.type, 'image/svg+xml');
+  assert.equal(small.headers.get('cache-control'), 'private, max-age=86400, immutable');
+  assert.match(small.headers.get('content-security-policy') ?? '', /img-src data:.*sandbox/);
+  const [, webp = ''] = /^<svg [^>]*width="900" height="700".*;base64,([^"]+)"/.exec(small.body.toString()) ?? [];
+  const { format, size = 0 } = await sharp(Buffer.from(webp, 'base64')).metadata();
+  assert.equal(format, 'webp');
+  assert.ok(size <= 49_152, `${size} bytes`);
+  const broken = crypto.randomBytes(60_000);
+  for (const [name, type, kept] of [
+    ['broken.png', 'image/png', 'image/png'],
+    ['run.log', 'text/plain', 'application/octet-stream'],
+  ] as const) {
+    const whole = await read(name, broken, type);
+    assert.deepEqual([whole.type, whole.body.equals(broken)], [kept, true], name);
+  }
 });
 
 test('REFUSED: the content of an id never kept is NotFound', async () => {

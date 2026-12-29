@@ -28,6 +28,8 @@ import {
 } from 'objects';
 import { reachedAt } from '../address/address.ts';
 import { ServedNow } from '../objects/refused.ts';
+import { SmallPictures } from '../objects/served-as.ts';
+import { PREVIEW_MADE, servedHeaders } from '../objects/served-file.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
 import { answeredWriteIn } from '../objects/refused.ts';
 
@@ -188,14 +190,34 @@ const keptAt = (namespace: string, id: string) =>
 const isPicture = (mediaType: string): mediaType is PictureMediaType => (PICTURE_TYPES as readonly string[]).includes(mediaType);
 
 /**
+ * The preview of the kept picture at `at`, as a run's is made (`SmallPictures`), or null where it is served as it is. It is kept for a
+ * day as the file is: the bytes of an id never change.
+ */
+const previewAt = Effect.fnUntraced(function* (file: FileObject, at: string) {
+  const served = yield* ServedNow;
+  const bytes = Buffer.concat(yield* Stream.runCollect(Stream.fromAsyncIterable(fileBytes(at), (cause) => cause)).pipe(Effect.orDie));
+  const made = yield* Effect.promise(() =>
+    served.inRequest(Effect.flatMap(SmallPictures, ({ preview }) => preview({ mediaType: file.mediaType, file: bytes }, null))),
+  );
+  if (made === null) return null;
+  const headers = servedHeaders(file.name, 'private, max-age=86400, immutable', PREVIEW_MADE);
+  return HttpServerResponse.uint8Array(made, { contentType: PREVIEW_MADE.type, headers });
+});
+
+/**
  * The bytes of the kept file `id` of `namespace`, streamed from disk: a picture as its own type, inline, any other as
- * `application/octet-stream`, an attachment; never sniffed, never run.
+ * `application/octet-stream`, an attachment; never sniffed, never run. A picture asked as a preview is answered as one where it can be
+ * made.
  * @param namespace The namespace it was kept in.
  * @param id Its id.
+ * @param as What was asked of a picture, none for the file itself.
  */
-const contentOf = (namespace: string, id: string) =>
-  Effect.map(keptAt(namespace, id), ({ file, path: at }) => {
+const contentOf = (namespace: string, id: string, as: 'preview' | undefined) =>
+  Effect.gen(function* () {
+    const { file, path: at } = yield* keptAt(namespace, id);
     const picture = isPicture(file.mediaType);
+    const preview = picture && as === 'preview' ? yield* previewAt(file, at) : null;
+    if (preview !== null) return preview;
     const body = Stream.fromAsyncIterable(fileBytes(at), (cause) => cause);
     return HttpServerResponse.stream(body, {
       contentType: picture ? file.mediaType : UNTYPED,
@@ -209,10 +231,10 @@ const contentOf = (namespace: string, id: string) =>
     });
   });
 
-/** The files group's handlers: a file uploaded, a link made to upload one, and a kept one's bytes streamed. */
+/** The files group's handlers: a file uploaded, a link made to upload one, and a kept one's bytes streamed, or its preview. */
 export const filesHandlers = readsBounded(Api, 'files', (handlers) =>
   handlers
     .handle('upload', ({ params: { namespace }, payload }) => uploaded(namespace, payload))
     .handle('link', ({ params: { namespace }, payload, request }) => linked(namespace, payload.base, request))
-    .handle('content', ({ params: { namespace, id } }) => contentOf(namespace, id)),
+    .handle('content', ({ params: { namespace, id }, query }) => contentOf(namespace, id, query.as)),
 );

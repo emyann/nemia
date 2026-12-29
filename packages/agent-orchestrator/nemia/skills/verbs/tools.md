@@ -1954,12 +1954,14 @@ Its arguments:
 ## proposals_decline
 
 ```text
-  nemia proposals decline <name> [-n <factory>]
+  nemia proposals decline <name> [-n <factory>] [--message <words>]
     decline a waiting proposal, where your roles grant it: nothing of it is
-    applied, and who declined it is recorded. Prints its name and its phase
+    applied, and who declined it is recorded, with why where --message says
+    it, which its proposer reads on it and on the feed. Prints its name and
+    its phase
 ```
 
-Declines a factory's proposal, by the person alone. Answers the Proposal as it stands after.
+Declines a factory's proposal, by the person alone. The body may be left out, or say why in message, which is kept in status.declinedBy.message and said on the feed. Answers the Proposal as it stands after.
 
 Calls `POST /api/namespaces/:namespace/proposals/:name/decline`.
 
@@ -1967,6 +1969,7 @@ Its arguments:
 
 - namespace (-n, --namespace at a shell): The factory's namespace.
 - name (<name> at a shell): The object's name in the namespace.
+- message (--message at a shell): Why it is declined, for whoever proposed it: 1000 characters at most, and never blank; absent to say nothing.
 
 ## explain
 
@@ -2362,7 +2365,7 @@ Calls `GET /api/view-catalog`.
     inbox_files answers a link to the one whose id it is given, never its bytes
 ```
 
-Streams a kept file's bytes: a PNG, JPEG, GIF or WebP picture as its own type, inline, and any other as application/octet-stream, an attachment, never sniffed and never run.
+Streams a kept file's bytes: a PNG, JPEG, GIF or WebP picture as its own type, inline, and any other as application/octet-stream, an attachment, never sniffed and never run. A picture is answered small where as asks a preview of it.
 
 Calls `GET /api/namespaces/:namespace/files/:id/content`.
 
@@ -2370,6 +2373,7 @@ Its arguments:
 
 - namespace: The namespace, a factory (default for none), whose starts may name the file.
 - id (--get at a shell): The file's id, file_….
+- as: What to answer of a picture: preview, the whole picture as a WebP of at most 48 KiB, in an SVG of the original width and height; the file itself where not given, and where no such picture is made of it (a file of another type, a picture that does not read, moves or is within 48 KiB already).
 
 ## auth_can-i
 

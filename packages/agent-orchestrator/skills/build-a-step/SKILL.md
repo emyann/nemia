@@ -70,7 +70,7 @@ Check each object before you show it: `nemia apply -f <file> --dry-run` runs eve
 object's key, and the node or field at fault: fix that, and check again.
 
 Check the agent first. A workflow that names an agent not yet written is refused, even as a dry run, so check it once the agent is saved.
-For a factory made from a template, check the agent this way too, then the whole with
+For a factory made from a template, check both together, the agent before the workflow that names it, with
 `nemia propose -f <file> -n <factory> --title "<one line>" --dry-run`.
 
 ## 7. Show the person
@@ -87,7 +87,7 @@ Change what they ask, and check again.
 ## 8. Save
 
 - **In the person's library**: `nemia apply -f <file>`, the agent before the workflow that names it.
-- **In a factory made from a template**: `nemia propose -f <file> -n <factory> --title "<one line>"`, the agent and the workflow in one
+- **In a factory made from a template**: `nemia propose -f <file> -n <factory> --title "<one line>"`, the agent, then the workflow, in one
   proposal, for the person to approve.
 
 A factory runs a workflow it has attached. For a new one, read the factory with `nemia get factories/<factory> -o yaml` and add the

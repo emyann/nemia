@@ -114,7 +114,9 @@ nothing. `crowded` owes eight files, each story of them a state, a size or a var
 The look's own parts, for a cut, a plate, a tile or a rail, are in `apps/web/src/components/look`, taken through its door (`@/components/look`), never from a part's own file; those a closeout's view is drawn with too are the package's, taken through `ui/parts` (its `index.ts` lists them). `CutFrame` for a card
 or a table in a cut frame (a table wears `FRAMED_TABLE` and its rows `FRAMED_ROW`, in a `SideScroll` given the frame's `cut`), `SideScroll` (`ui/parts`) for whatever may be wider than its room, an arrow to each side above it while it is (`counted`, with
 each whole item marked `data-side-item`, for a row of cards; `head`, what stands at the start of the arrows' line and never moves as they come or go), and `SideArrows` (`ui/parts`) for that row alone, after a box that scrolls itself
-(`GraphMark` draws it with `arrows`, for a graph that stands on its own, never in a row or a card): no box of the board scrolls sideways by a bar alone but code (one line or a block) and what scrolls both ways, `TableAtCut` in place of
+(`GraphMark` draws it with `arrows`, for a graph that stands on its own, never in a row or a card), `StripTabList` for a page's
+tabs that size to their labels, in place of the kit's `TabList` with `isScrollable` (an arrow at each end of the tabs' own line where they do not fit, the open tab always in view;
+`SectionTabs`, below, wraps and takes none), on `SideEnds` (`ui/parts`), that one line for a box that scrolls itself and must grow no taller: no box of the board scrolls sideways by a bar alone but code (one line or a block) and what scrolls both ways, `TableAtCut` in place of
 `SideScroll` for the box of a table that ends its frame (nothing under it, the runs in flight, the tokens), which keeps its scroll bar past the
 cut and paints the hover, pressed and focus states of the interactive row at its foot in the kit's colours on a layer in the cut's
 shape, where the kit's ground would fill the cut corner square, `CutTag` for a tag
@@ -157,7 +159,7 @@ stacked; a question's option takes its `letter`, and a tile a `note` after its t
 `packages/ui/DESIGN.md`, *Choices*; the two that are pressed draw what `StillTile.tsx` draws);
 `RollingCount` for any count that changes, which rolls once, and `CountBadge` for one on the kit's badge;
 `FileView` for any file a page holds, the app's one file reader, handed one `content` in the form the file opens as (`fileFormOf`,
-`packages/ui/src/facts/fileForms.ts`, proved by `packages/ui/contracts/file-form.contract.ts`: a picture the api serves as itself is previewed, a file whose bytes
+`packages/ui/src/facts/fileForms.ts`, proved by `packages/ui/contracts/file-form.contract.ts`: a picture is drawn from its preview over a link to its full size, a file whose bytes
 read as text is read — markdown with Read and Source, any other text as its source, highlighted by its extension through
 `packages/ui/src/facts/highlight.ts`, the one highlighter, which the transcript's code block shares — and anything else is said by its type and size with
 a Download link; a file that could not be read says why, `unread`), under a header (its glyph, its name cut in its middle by `FileName`,
@@ -379,7 +381,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   (`e2e/stories/targets.ts`); a target of the light theme, `-light`, is refused.
 - What a person does to a part — a press, the keyboard, the focus, where a link leads, what a press opens — is its story's play
   function (`play`, its helpers `packages/ui/stories/play.ts`), run by `npm run stories`. What needs the browser's own input or reads pixels
-  stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
+  stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`, `no-script.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
   alone in Storybook's static build at `iframe.html?id=<id>` (`openStory`, `e2e/stories/built.ts`), which `--look` builds once and names
   in `LOOK_STORYBOOK`, and a test run alone builds itself: the pixels (`e2e/pixels.ts`), Enter on a link, which the browser turns into a
   click and a play function's keys never do (`e2e/keys.ts`), CSS's `:hover`, reduced motion and the dark theme. `node
@@ -876,7 +878,7 @@ e2e page*.
 
 - A recipe for the whole board is given to the kit in `MotionRoot` (`RECIPES`, `look/MotionRoot.tsx`, by the kit's `RecipesProvider`), which
   the root route and every story's stage hold. `ChoiceGroup` gives its own, `choiceRecipe` (`packages/ui/src/parts/choice.recipe.ts`), to its buttons
-  by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it, and `SectionTabs` gives `chipTabsRecipe` (`look/tabs.recipe.ts`) to its tabs by `TabsRecipeContext`. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`) and every switch (`look/switch.recipe.ts`), turns a fold's chevron by its own fold alone (the kit's turns by any open fold around it), and holds a table's and a grid list's rows
+  by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it, and `SectionTabs` gives `chipTabsRecipe` and `StripTabList` `stripTabsRecipe` (`look/tabs.recipe.ts`) to their tabs by `TabsRecipeContext`. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`) and every switch (`look/switch.recipe.ts`), turns a fold's chevron by its own fold alone (the kit's turns by any open fold around it), and holds a table's and a grid list's rows
   still, since the kit travels them to another order; a tree's rows travel, and a level that closes keeps them, `inert`, for 200 ms.
 - The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is the kit's own value: `packages/ui/DESIGN.md`'s reference block
   does not write it, and `test/motion.test.ts` refuses any other curve of the theme that overshoots. On the board only a `ChipGroup`'s

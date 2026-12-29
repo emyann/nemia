@@ -625,7 +625,8 @@ places no files.
   a gate the one an answer goes on to, so going on waits for nothing. No other
   is read whole, nor one an arrow held down only passes. A plate reads a small
   picture of its own, once it has stayed near view. A picture still read holds the frame with
-  a block that says "Reading picture…" in its middle.
+  a block that says "Reading picture…" in its middle. A reader with no script
+  is shown the picture at once, and a pair side by side.
 - **A pair is one thing**, compared by Wipe, Side or Blink. Two sizes are drawn
   at one scale from one top left corner, and both sizes are said.
 - **A text shows its first forty lines, a log its last forty**, and each says
@@ -878,6 +879,7 @@ press: a step that newly waits on the person, and a count that changed.
 | The drawer is swiped away | follows the finger, then goes the rest of the way | 200 at most | emphasized accelerate |
 | A snackbar or a badge goes | fades | 200 | the kit's |
 | An arrow beside what scrolls sideways is pressed | the content slides the way it points | 200 | standard decelerate |
+| A tab its strip cuts is opened | the strip slides until the tab is whole | 200 | standard decelerate |
 | A count changes | the old figure rolls out, the new one in | 160 | standard decelerate |
 | A choice is made | the chosen one's cut opens from its corner as its ground turns over; on a tile the ticks step out and the rail is drawn down; the one left goes back | 200 | standard |
 | A step newly waits on you | its yellow edge is drawn down, and one ring leaves its words | 240 and 320 | standard decelerate |
@@ -994,6 +996,12 @@ view. A row of whole items says which are in view, `2–3 of 5`, and moves by
 them. A wheel, a swipe, the arrow keys and the bar move it too. Three things
 take no arrows: code, one line beside its copy button or a block of it, a graph
 in a row or a card, and a box that scrolls both ways.
+
+**A strip of tabs that does not fit has its two arrows on its own line**, one
+at each end, so it grows no taller. There are none where only the empty end of
+the last tab is hidden. A press brings the next tab whole and opens none. The
+open tab is always in view: at once as the strip is first drawn or changes
+size, until the person moves it.
 
 The rule is the board's (`apps/web/src/styles.css`), not the theme's: the kit's
 generator gives a scroll bar no token. What stays the system's: the list a

@@ -1,7 +1,8 @@
 /**
  * What holds more sideways than it shows has an arrow to each side (`DESIGN.md`, *Scroll bars*): the box that scrolls with its row of
- * arrows above it (`SideScroll`), and the row alone for a box that scrolls itself (`SideArrows`). The box stays the browser's own, so a
- * wheel, a swipe, the arrow keys and its scroll bar move it as ever. What a press does is decided by `facts/sideScroll.ts`.
+ * arrows above it (`SideScroll`), the row alone for a box that scrolls itself (`SideArrows`), and one line with an arrow at each end of
+ * such a box (`SideEnds`). The box stays the browser's own, so a wheel, a swipe, the arrow keys and its scroll bar move it as ever. What a
+ * press does, and whether a line needs its arrows, is decided by `facts/sideScroll.ts`.
  */
 'use client';
 
@@ -9,7 +10,7 @@ import { useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode,
 import { Body, ChevronLeftIcon, ChevronRightIcon, IconButton } from '../ds/index.ts';
 import { cn, focusRing } from '../ds/utils.ts';
 import { MOTION, stillAsked } from '../facts/motion.ts';
-import { sidePlace, sideStands, sideTo, type SideItem, type SideView, type SideWay } from '../facts/sideScroll.ts';
+import { sideFits, sidePlace, sideStands, sideTo, type SideItem, type SideView, type SideWay } from '../facts/sideScroll.ts';
 
 /** What a box holds that sizes it: its children, and those of a child that is no box itself. */
 const HELD = ':scope > *, :scope > .contents > *';
@@ -38,11 +39,11 @@ const laidLeft = (el: HTMLElement) => {
 };
 
 /**
- * Where each marked item of a box that is not leaving stands across what it holds, in the order they are written: its place, not where it
- * is drawn on its way there, since nothing has it read again once it arrives.
+ * Where each item `items` selects in a box, but one that is leaving, stands across what it holds, in the order they are written: its
+ * place, not where it is drawn on its way there, since nothing has it read again once it arrives.
  */
-const itemsOf = (el: HTMLElement, { whole }: SideView) =>
-  [...el.querySelectorAll<HTMLElement>(ITEM)]
+const itemsOf = (el: HTMLElement, { whole }: SideView, items: string) =>
+  [...el.querySelectorAll<HTMLElement>(items)]
     .filter((item) => item.closest(LEAVING) === null)
     .map((item) => {
       const from = Math.max(0, laidLeft(item) - laidLeft(el) - el.clientLeft);
@@ -74,12 +75,29 @@ const same = (a: Side | null, b: Side | null) =>
   a === b || (a?.scrolls === b?.scrolls && a?.before === b?.before && a?.after === b?.after && a?.said === b?.said);
 
 /**
- * How a box stands, read again at each draw, as it scrolls and as it or what it holds changes size, and the press of an arrow. A glide ends
- * where the box is moved by anything else on its way: that place is the later word.
- * @param box The box that scrolls.
- * @param counted Whether its marked items are counted, and moved by.
+ * Calls `sized` as a box or what it holds changes size, and `theirs` as a person moves the box themselves; what it returns ends both.
+ * @param el The box.
+ * @param sized Told of a change of size, and once as it starts.
+ * @param theirs Told of a wheel, a pointer down or a key on the box.
  */
-function useSide(box: RefObject<HTMLElement | null>, counted: boolean) {
+const attend = (el: HTMLElement, sized: () => void, theirs: () => void) => {
+  const watch = new ResizeObserver(sized);
+  watch.observe(el);
+  for (const held of el.querySelectorAll(HELD)) watch.observe(held);
+  for (const done of THEIRS) el.addEventListener(done, theirs, { passive: true });
+  return () => {
+    watch.disconnect();
+    for (const done of THEIRS) el.removeEventListener(done, theirs);
+  };
+};
+
+/**
+ * How a box stands, read again at each draw, as it scrolls and as it or what it holds changes size, the press of an arrow, and the way to a
+ * place (`go`), gliding or at once. A glide ends where the box is moved by anything else on its way: that place is the later word.
+ * @param box The box that scrolls.
+ * @param items What selects its whole items, which are counted and moved by, or null for a box that marks none.
+ */
+function useSide(box: RefObject<HTMLElement | null>, items: string | null) {
   const [side, setSide] = useState<Side | null>(null);
   const glide = useRef<{ frame: number; to: number } | null>(null);
   const stop = () => {
@@ -91,31 +109,21 @@ function useSide(box: RefObject<HTMLElement | null>, counted: boolean) {
     if (!el) return undefined;
     const read = () => {
       const at = viewOf(el);
-      const next = at && { ...sideStands(at), said: counted ? inView(at, itemsOf(el, at)) : null };
+      const next = at && { ...sideStands(at), said: items === null ? null : inView(at, itemsOf(el, at, items)) };
       setSide((now) => (same(now, next) ? now : next));
     };
     read();
-    const watch = new ResizeObserver(read);
-    watch.observe(el);
-    for (const held of el.querySelectorAll(HELD)) watch.observe(held);
+    const ends = attend(el, read, stop);
     el.addEventListener('scroll', read, { passive: true });
-    for (const theirs of THEIRS) el.addEventListener(theirs, stop, { passive: true });
     return () => {
-      watch.disconnect();
+      ends();
       el.removeEventListener('scroll', read);
-      for (const theirs of THEIRS) el.removeEventListener(theirs, stop);
     };
   });
   useLayoutEffect(() => stop, []);
-  const press = (way: SideWay) => {
-    const el = box.current;
-    const now = el && viewOf(el);
-    if (!now) return;
-    const at = { ...now, left: Math.min(glide.current?.to ?? now.left, now.whole - now.room) };
-    if (!sideStands(at)[way]) return;
+  const go = (el: HTMLElement, to: number, glides: boolean) => {
     stop();
-    const to = sideTo(at, way, counted ? nextOf(at, way, itemsOf(el, now)) : null);
-    if (stillAsked()) {
+    if (!glides || stillAsked()) {
       el.scrollTo({ left: to, behavior: 'instant' });
       return;
     }
@@ -136,7 +144,15 @@ function useSide(box: RefObject<HTMLElement | null>, counted: boolean) {
     };
     glide.current = { frame: requestAnimationFrame((f) => step(f)), to };
   };
-  return { side, press };
+  const press = (way: SideWay) => {
+    const el = box.current;
+    const now = el && viewOf(el);
+    if (!now) return;
+    const at = { ...now, left: Math.min(glide.current?.to ?? now.left, now.whole - now.room) };
+    if (!sideStands(at)[way]) return;
+    go(el, sideTo(at, way, items === null ? null : nextOf(at, way, itemsOf(el, now, items))), true);
+  };
+  return { side, press, go };
 }
 
 /**
@@ -162,7 +178,7 @@ function Arrow({ way, leads, press }: { way: SideWay; leads: boolean; press: (wa
 }
 
 /** The row of the two arrows, one at each end, with what is said between them; nothing while the box shows all it holds. */
-function Row({ side, press, cut, className }: ReturnType<typeof useSide> & { cut?: number; className?: string }) {
+function Row({ side, press, cut, className }: Pick<ReturnType<typeof useSide>, 'side' | 'press'> & { cut?: number; className?: string }) {
   if (!side?.scrolls) return null;
   return (
     <div
@@ -186,7 +202,89 @@ function Row({ side, press, cut, className }: ReturnType<typeof useSide> & { cut
  * @param props.box The box, by its ref.
  */
 export function SideArrows({ box }: { box: RefObject<HTMLElement | null> }) {
-  return <Row {...useSide(box, false)} />;
+  const { side, press } = useSide(box, null);
+  return <Row side={side} press={press} />;
+}
+
+/** What a line was last read at: which item it keeps in view, and every width that can move that item. */
+type Kept = { key: string | number | null; line: number; room: number; whole: number };
+
+/**
+ * One line with an arrow at each end of a box that scrolls sideways by itself, for a strip that must grow no taller: both arrows while the
+ * line would hide more than empty room, and neither else. One item is kept in view: at once as the line is first drawn or changes size,
+ * until the person moves the box, and by the arrows' own glide once another is held.
+ * @param props.box The box, by its ref.
+ * @param props.items What selects the whole items an arrow brings.
+ * @param props.held What selects the one item kept in view.
+ * @param props.heldKey What changes when another item is held.
+ * @param props.spare The empty room at the end of what the box holds, in pixels.
+ * @param props.className The line's classes.
+ * @param props.children The box, or what holds it.
+ */
+export function SideEnds({
+  box,
+  items,
+  held,
+  heldKey,
+  spare,
+  className,
+  children,
+}: {
+  box: RefObject<HTMLElement | null>;
+  items: string;
+  held: string;
+  heldKey: string | number | null;
+  spare: number;
+  className?: string;
+  children: ReactNode;
+}) {
+  const line = useRef<HTMLDivElement>(null);
+  const kept = useRef<Kept | null>(null);
+  const moved = useRef(false);
+  const [fits, setFits] = useState(true);
+  const { side, press, go } = useSide(box, items);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const read = () => {
+      const at = viewOf(el);
+      const room = line.current?.clientWidth ?? 0;
+      const last = kept.current;
+      kept.current = at && { key: heldKey, line: room, room: at.room, whole: at.whole };
+      if (!at || room === 0) return;
+      setFits(sideFits(room, at.whole, spare));
+      const another = last !== null && last.key !== heldKey;
+      if (another) moved.current = false;
+      const sized = last?.line !== room || last.room !== at.room || last.whole !== at.whole;
+      if (moved.current || !(another || sized)) return;
+      const [item] = itemsOf(el, at, held);
+      const place = item && sidePlace(at, item);
+      if (item && (place === 'before' || place === 'after')) go(el, sideTo(at, place, item), another);
+    };
+    read();
+    return attend(el, read, () => {
+      moved.current = true;
+    });
+  });
+  const arrow = (way: SideWay) =>
+    !fits &&
+    side && (
+      <Arrow
+        way={way}
+        leads={side[way]}
+        press={() => {
+          moved.current = true;
+          press(way);
+        }}
+      />
+    );
+  return (
+    <div ref={line} data-side-ends className={cn('flex min-w-0 items-center gap-2', className)}>
+      {arrow('before')}
+      <div className="min-w-0 flex-1">{children}</div>
+      {arrow('after')}
+    </div>
+  );
 }
 
 /**
@@ -212,7 +310,7 @@ export function SideScroll({
   ...props
 }: HTMLAttributes<HTMLDivElement> & { label: string; cut?: number; counted?: boolean; head?: ReactNode; outerClassName?: string }) {
   const box = useRef<HTMLDivElement>(null);
-  const { side, press } = useSide(box, counted);
+  const { side, press } = useSide(box, counted ? ITEM : null);
   return (
     <div className={cn('max-w-full min-w-0', head !== undefined && '@container/side', outerClassName)}>
       {head === undefined ? (

@@ -10,7 +10,7 @@ import { cn } from 'ui/ds/utils';
 import { FileName } from 'ui/parts';
 import { Glyph } from 'ui/parts';
 import { MarkOutline } from './NodeShape';
-import { Picture } from 'ui/parts';
+import { Picture, TEXT_LINK } from 'ui/parts';
 
 /** How many names a list shows whole: a longer one is folded behind its count. */
 const FOLDED_AFTER = 12;
@@ -194,13 +194,14 @@ function Source({ name, source, language, frontmatter }: { name: string; source:
 
 /**
  * What the reader is handed to draw, in the form the file opens as (`fileFormOf`, `ui/facts/fileForms`): markdown, with its keys and its
- * body drawn by the caller; source, highlighted by its language; a picture, previewed from `src`; or any other file, said by its type and
+ * body drawn by the caller; source, highlighted by its language; a picture, its preview read at `src` and the
+ * original at `full`; or any other file, said by its type and
  * size with a link to download it.
  */
 export type FileContent =
   | { form: 'markdown'; source: string; keys: readonly FileKey[]; read: ReactNode }
   | { form: 'source'; source: string; language: SourceLanguage }
-  | { form: 'picture'; src: string; alt: string }
+  | { form: 'picture'; src: string; full: string; alt: string }
   | { form: 'other'; href: string; size: string | null; mediaType: string | null }
   | { form: 'unread'; trouble: ReactNode };
 
@@ -211,11 +212,30 @@ const linesOf = (content: FileContent) => {
   return [`${count} ${count === 1 ? 'line' : 'lines'}`];
 };
 
-/** A picture, contained in a box that scrolls on its own, never taller than most of the window, its place held while it is read. */
-function Pictured({ name, src, alt }: { name: string; src: string; alt: string }) {
+/**
+ * A picture, contained in a box that scrolls on its own, never taller than most of the window, its place held while it is read; and
+ * under it, once it is read, a link to it at its full size.
+ */
+function Pictured({ name, src, full, alt }: { name: string; src: string; full: string; alt: string }) {
+  const [read, setRead] = useState(false);
   return (
-    <div data-picture className="flex justify-center overflow-auto border border-outline-variant bg-surface-container p-2">
-      <Picture src={src} alt={alt} label={`Reading ${name}…`} className="max-h-[70vh] max-w-full object-contain" />
+    <div className="space-y-2">
+      <div data-picture className="flex justify-center overflow-auto border border-outline-variant bg-surface-container p-2">
+        <Picture
+          src={src}
+          alt={alt}
+          label={`Reading ${name}…`}
+          className="max-h-[70vh] max-w-full object-contain"
+          onEnd={(size) => setRead(size !== null)}
+        />
+      </div>
+      {read && (
+        <Body size="small" component="p" className="font-mono">
+          <a href={full} target="_blank" rel="noreferrer" className={cn(TEXT_LINK, 'underline')}>
+            Full size
+          </a>
+        </Body>
+      )}
     </div>
   );
 }
@@ -303,7 +323,7 @@ export function FileView({
           </>
         ))}
       {content.form === 'source' && <Source name={name} source={content.source} language={content.language} frontmatter={false} />}
-      {content.form === 'picture' && <Pictured name={name} src={content.src} alt={content.alt} />}
+      {content.form === 'picture' && <Pictured name={name} src={content.src} full={content.full} alt={content.alt} />}
       {content.form === 'other' && <Other name={name} href={content.href} size={content.size} mediaType={content.mediaType} />}
       {content.form === 'unread' && content.trouble}
       {note !== undefined && (

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Body, Button, Tab, TabList, TabPanel, Tabs, Title } from 'ui/ds';
+import { Body, Button, Tab, TabPanel, Tabs, Title } from 'ui/ds';
 import { CopyId, Glyph, RollingCount, Instant } from 'ui/parts';
+import { StripTabList } from '@/components/look';
 import { Labels, LabelTags } from '../field/Labels';
 import { cardQuery, type InboxCardPage } from '@/lib/api/inbox';
 import { factoriesQuery } from '@/lib/api/factories';
@@ -139,7 +140,7 @@ export function CardPage({ name, tab, file }: { name: string; tab?: 'files' | un
           })
         }
       >
-        <TabList aria-label="Card" isScrollable>
+        <StripTabList label="Card">
           <Tab id="about">About</Tab>
           <Tab id="files">
             Files
@@ -149,7 +150,7 @@ export function CardPage({ name, tab, file }: { name: string; tab?: 'files' | un
               </span>
             )}
           </Tab>
-        </TabList>
+        </StripTabList>
         <TabPanel id="about">
           <div className={asideShown(card) ? 'grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]' : ''}>
             {asideShown(card) && (

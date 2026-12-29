@@ -88,7 +88,7 @@ export const DeclinedNotRecorded: Story = {
   },
 };
 
-/** Declined by a user, named. */
+/** Declined by a user, named, their words under the title in place of the machinery's sentence. */
 export const DeclinedByAUser: Story = {
   args: {
     proposal: listed(
@@ -98,13 +98,14 @@ export const DeclinedByAUser: Story = {
       'Hire a reviewer into plan.',
       [{ kind: 'Hire', name: 'build.plan', verb: 'create' }],
       {
-        declinedBy: { user: 'sam', at: '2026-12-05T11:00:00.000Z' },
-        message: 'declined: the plan step already has a reviewer.',
+        declinedBy: { user: 'sam', at: '2026-12-05T11:00:00.000Z', message: 'The plan step already has a reviewer.' },
+        message: 'it was declined.',
       },
     ),
   },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-judged="declined"]')?.textContent).toContain('sam');
+    await expect(canvasElement.querySelector('[data-proposal-message]')).toHaveTextContent('The plan step already has a reviewer.');
     await expectTone(canvasElement, 'text-on-surface-variant');
   },
 };

@@ -42,16 +42,24 @@ const fitted = ({ width, height }: PictureSize) =>
     aspectRatio: `${width} / ${height}`,
   }) satisfies CSSProperties;
 
+/**
+ * A picture still read is held out of sight, but from a reader with no script (`noscript:`), for whom no read ever ends: they are shown
+ * it at once, fitted in its cell by the stylesheet alone, since nothing will measure it.
+ */
+const UNREAD = 'invisible noscript:visible';
+const UNMEASURED = 'noscript:mx-auto noscript:w-auto noscript:max-h-[100cqh]';
+
 /** When a picture is asked for among the page's others: the one shown first, one still to come after them. */
 type FetchPriority = 'high' | 'low';
 
 /**
- * The shape held in the frame while what it shows is read, which says so in words, since a person may look at it for seconds.
+ * The shape held in the frame while what it shows is read, which says so in words, since a person may look at it for seconds. A reader
+ * with no script is shown the picture in its place.
  * @param props.name The name of the file awaited.
  */
 export function Awaited({ name }: { name: string }) {
   return (
-    <Reading label={`Reading ${name}…`} className="absolute inset-0">
+    <Reading label={`Reading ${name}…`} className="absolute inset-0 noscript:hidden">
       <Skeleton className="my-0 h-full w-full" />
       <span aria-hidden="true" className="absolute inset-0 grid place-items-center p-2">
         <Body size="medium" component="span" className="text-center">
@@ -97,13 +105,13 @@ export function WholePicture({
   return (
     <>
       {!read && <Awaited name={name} />}
-      <div className={cn(CELL, 'inset-0', !read && 'invisible')}>
+      <div className={cn(CELL, 'inset-0', !read && UNREAD)}>
         <div style={read?.size ? fitted(read.size) : undefined}>
           <Picture
             src={src}
             alt={name}
             fetchPriority={fetchPriority}
-            className="w-full"
+            className={cn('w-full', !read && UNMEASURED)}
             onEnd={(size) => {
               setEnded({ src, size });
               onEnd(size);
@@ -165,8 +173,8 @@ const LINE = {
 /** The square on the line, its top right corner cut. */
 const GRIP = { '--line-grip': cutShape(4, 'top-right') } as CSSProperties;
 
-/** A picture's tag, at the frame's corner on its side. */
-function SideTag({ side }: { side: PairSide }) {
+/** A picture's tag, at the frame's corner on its side; while the pair is `unread`, for a reader with no script alone. */
+function SideTag({ side, unread }: { side: PairSide; unread: boolean }) {
   return (
     <Label
       size="small"
@@ -176,6 +184,7 @@ function SideTag({ side }: { side: PairSide }) {
       className={cn(
         'pointer-events-none absolute bottom-1 border border-outline-variant bg-background px-1.5 py-0.5 uppercase',
         side === 'before' ? 'left-1' : 'right-1',
+        unread && 'hidden noscript:block',
       )}
     >
       {side === 'before' ? 'Before' : 'After'}
@@ -186,8 +195,9 @@ function SideTag({ side }: { side: PairSide }) {
 /**
  * A before and an after, compared: by a line that follows the pointer and moves by the keyboard (`wipe`), side by side (`side`), or one
  * in the other's place, swapped by a press (`blink`). Two pictures of different sizes are drawn at one scale from one top left corner, in
- * the box they share (`pairBox`). It waits for both, and where one could not be read it draws the other alone and says so. Nothing is
- * drawn over the pictures but the line and their two tags. It fills what holds it, a `TickedFrame`.
+ * the box they share (`pairBox`). It waits for both, and where one could not be read it draws the other alone and says so. A reader
+ * with no script is shown the two side by side, as the page came. Nothing is drawn over the pictures but the line and their two tags. It
+ * fills what holds it, a `TickedFrame`.
  * @param props The pair's name and its two addresses, how it is compared, and what its caller is told.
  */
 export function PairCompare(props: PairCompareProps) {
@@ -203,6 +213,12 @@ const APART: Readonly<Record<PairSide, string>> = {
   after: 'inset-y-0 right-0 w-[calc(50%-4px)]',
 };
 
+/** The same places while the pair is unread, for a reader with no script, who is shown the two side by side. */
+const APART_UNREAD: Readonly<Record<PairSide, string>> = {
+  before: 'inset-0 noscript:right-auto noscript:w-[calc(50%-4px)]',
+  after: 'inset-0 noscript:left-auto noscript:w-[calc(50%-4px)]',
+};
+
 /** One picture of a pair, at its share of the box the two are drawn in, and cut at the line where it is wiped. */
 function PairPicture({
   side,
@@ -212,6 +228,7 @@ function PairPicture({
   own,
   box,
   apart,
+  unread,
   hidden,
   line,
   onEnd,
@@ -225,6 +242,8 @@ function PairPicture({
   /** The box the two share. */
   box: PictureSize | null;
   apart: boolean;
+  /** Whether the pair is still read. */
+  unread: boolean;
   hidden: boolean;
   /** Where the line stands, null where none wipes. */
   line: number | null;
@@ -232,10 +251,16 @@ function PairPicture({
 }) {
   const clip = line === null ? undefined : side === 'before' ? `inset(0 ${100 - line / 10}% 0 0)` : `inset(0 0 0 ${line / 10}%)`;
   return (
-    <div className={cn(CELL, apart ? APART[side] : 'inset-0', hidden && 'invisible')}>
+    <div className={cn(CELL, unread ? [APART_UNREAD[side], UNREAD] : apart ? APART[side] : 'inset-0', hidden && 'invisible')}>
       <div style={{ ...(box && fitted(box)), clipPath: clip }}>
         <div data-pair-side={side} style={{ width: own && box ? `${(100 * own.width) / box.width}%` : undefined }}>
-          <Picture src={src} alt={`${name}, ${side}`} fetchPriority={fetchPriority} className="w-full" onEnd={onEnd} />
+          <Picture
+            src={src}
+            alt={`${name}, ${side}`}
+            fetchPriority={fetchPriority}
+            className={cn('w-full', unread && UNMEASURED)}
+            onEnd={onEnd}
+          />
         </div>
       </div>
     </div>
@@ -357,7 +382,8 @@ function Pair({ name, before, after, fetchPriority, compared, onCompared, onRead
             own={sizes[side]}
             box={box}
             apart={mode === 'side'}
-            hidden={state === 'waiting' || !seen(side)}
+            unread={state === 'waiting'}
+            hidden={!seen(side)}
             line={mode === 'wipe' ? line : null}
             onEnd={(size) => setSizes((was) => ({ ...was, [side]: size }))}
           />
@@ -365,7 +391,8 @@ function Pair({ name, before, after, fetchPriority, compared, onCompared, onRead
         {mode === 'side' && <span aria-hidden="true" className="absolute inset-y-0 left-1/2 w-px bg-outline-variant" />}
         {mode === 'wipe' && box && <WipeLine ref={pictures} box={box} line={line} onLine={setLine} onHeld={setHeld} />}
         {mode === 'blink' && box && <BlinkPress box={box} compared={compared} onCompared={onCompared} held={held} onHeld={setHeld} />}
-        {mode !== null && sides.filter(seen).map((side) => <SideTag key={side} side={side} />)}
+        {(mode !== null || state === 'waiting') &&
+          sides.filter(seen).map((side) => <SideTag key={side} side={side} unread={state === 'waiting'} />)}
       </div>
       {(state === 'before' || state === 'after') && (
         <Body size="small" colorRole="on-surface-variant" className="text-center">

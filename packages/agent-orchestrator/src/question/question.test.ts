@@ -114,9 +114,9 @@ describe('expandShapes and questionFields: the `x-shape` marker of a step’s `o
   test('QUESTIONS_SCHEMA is strict, as every schema handed to a harness is', () => {
     assert.equal(looseAt(QUESTIONS_SCHEMA, ''), undefined);
   });
-  test('the loader expands a marked field to the strict schema, its description kept; nothing of the marker reaches the harness', () => {
-    const step = stepWith({ open: { 'x-shape': 'questions', description: 'd' }, goal: { type: 'string' } });
-    assert.deepEqual(step.output!.schema.properties.open, { ...QUESTIONS_SCHEMA, description: 'd' });
+  test('the loader expands a marked field to the strict schema, its title and description kept; nothing of the marker reaches the harness', () => {
+    const step = stepWith({ open: { 'x-shape': 'questions', title: 'Scope', description: 'd' }, goal: { type: 'string' } });
+    assert.deepEqual(step.output!.schema.properties.open, { ...QUESTIONS_SCHEMA, title: 'Scope', description: 'd' });
     assert.deepEqual(questionFields(step), ['open']);
     const filed = closeoutSchemaOf(step, [step]);
     assert.equal(looseAt(filed, ''), undefined);

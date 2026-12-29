@@ -246,7 +246,7 @@ export const INBOX_DETACH_WORDS = {
 export const INBOX_FILES_WORDS = {
   name: 'inbox files',
   served: [{ endpoint: 'cards.getAll', tool: false }, { endpoint: 'files.content' }],
-  port: { own: NAMESPACE_FOUND },
+  port: { own: { ...NAMESPACE_FOUND, as: 'the shell writes the file itself out, never a preview of it' } },
   usage: '<name> [--get <file> [--out <path>]]',
   help: [
     'list the files a card carries; --get writes one of them out,',

@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useId, useMemo, type ComponentProps } from 'react';
+import { createContext, memo, use, useId, useMemo, type ComponentProps } from 'react';
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { fencedCode, labelFootnotes, languageOf, placeHeadings } from '../facts/markdown.ts';
@@ -80,7 +80,7 @@ const drawnImage = ({ src, alt }: ComponentProps<'img'> & ExtraProps) => {
  * - A fenced block is the board's code block, highlighted where its fence names a language it has (`languageOf`), its lines as written:
  *   a long one scrolls inside the block, never wraps.
  * - An image is a link to it, never fetched: a text an agent wrote names any address it likes; but one that names a file the text carries
- *   (`files`, a card's), which the board's own api serves, is shown.
+ *   (`files`, a card's), which the board's own api serves, is shown, a link to it at its full size.
  */
 const COMPONENTS: Components = {
   a: drawnLink,
@@ -135,10 +135,33 @@ const COMPONENTS: Components = {
 const DRAWN: Components = { ...COMPONENTS, ...HEADINGS };
 
 /**
- * A file a text carries, as the board reads it: the address it is served at, and whether it is a picture the api serves as its own type
- * (`PICTURE_TYPES`), shown where the text draws it as an image; any other is a link to it.
+ * A file a text carries, as the board reads it: the address it is served at, and where the picture drawn of it is read, null
+ * for a file that is none (`PICTURE_TYPES`), which the text only links to.
  */
-type TextFile = { readonly at: string; readonly picture: boolean };
+type TextFile = { readonly at: string; readonly picture: string | null };
+
+/** Whether what is drawn stands in a link the text wrote, which a picture in it leads by, since a link holds no other. */
+const InLink = createContext(false);
+
+/** A picture a text carries, drawn from `src`, a link to it at its full size, `full`, but where the text wrote it in a link of its own. */
+function CarriedPicture({ src, full, alt }: { src: string; full: string; alt: string }) {
+  const linked = use(InLink);
+  const picture = (
+    <img src={src} alt={alt} loading="lazy" data-card-file className="my-2 max-h-96 max-w-full border border-outline-variant" />
+  );
+  if (linked) return picture;
+  return (
+    <a
+      href={full}
+      target="_blank"
+      rel="noreferrer noopener"
+      aria-label={alt === '' ? 'Full size' : `${alt}, full size`}
+      className="block w-fit max-w-full"
+    >
+      {picture}
+    </a>
+  );
+}
 
 /** The name a target written `name` or `./name` stands for, with its escapes read. */
 const targetName = (src: string) => {
@@ -151,8 +174,8 @@ const targetName = (src: string) => {
 };
 
 /**
- * The components a text that carries `files` is drawn with: an image whose target is one of them shown, from the address the board
- * reads it at, and a link to one led there; every other image and link as `DRAWN` draws it.
+ * The components a text that carries `files` is drawn with: an image whose target is a picture of them shown from its preview, and a link
+ * to one led there; every other image and link as `DRAWN` draws it.
  */
 const drawnWith = (files: Readonly<Record<string, TextFile>>) => {
   const fileOf = (src: unknown) => (typeof src === 'string' ? files[targetName(src)] : undefined);
@@ -161,19 +184,10 @@ const drawnWith = (files: Readonly<Record<string, TextFile>>) => {
     img: (props) => {
       const file = fileOf(props.src);
       if (file === undefined) return drawnImage(props);
-      if (!file.picture) return drawnImage({ ...props, src: file.at });
-      const at = file.at;
-      return (
-        <img
-          src={at}
-          alt={props.alt ?? ''}
-          loading="lazy"
-          data-card-file
-          className="my-2 max-h-96 max-w-full border border-outline-variant"
-        />
-      );
+      if (file.picture === null) return drawnImage({ ...props, src: file.at });
+      return <CarriedPicture src={file.picture} full={file.at} alt={props.alt ?? ''} />;
     },
-    a: (props) => drawnLink({ ...props, href: fileOf(props.href)?.at ?? props.href }),
+    a: (props) => <InLink value>{drawnLink({ ...props, href: fileOf(props.href)?.at ?? props.href })}</InLink>,
   };
   return drawn;
 };
@@ -196,9 +210,9 @@ type MarkdownProps = {
   /** Marks a text by what it is on its page (`data-body`, a closeout's body), on the element that holds it. */
   'data-body'?: boolean;
   /**
-   * The files the text carries, by the name its markdown targets them with, each the address the board reads it at and whether it is a
-   * picture (`TextFile`): a card's, served by the api as itself. An image naming a picture is shown; an image naming any other file is a
-   * link to it, and any other image stays a link, never fetched.
+   * The files the text carries, by the name its markdown targets them with, each the address it is served at and where
+   * the picture drawn of it is read (`TextFile`): a card's, served by the api. An image naming a picture is shown, a link to it; an image
+   * naming any other file is a link to it, and any other image stays a link, never fetched.
    */
   files?: Readonly<Record<string, TextFile>>;
 };

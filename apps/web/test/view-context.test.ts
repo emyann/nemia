@@ -83,6 +83,16 @@ test('what a person answered at the gate reaches the closeout of the step whose 
   assert.notEqual(unanswered[0][1].does.answer, null, 'its own questions are answered through its own draft');
 });
 
+test('a field of questions is told by the title its schema gives it, and one given none by no title', () => {
+  const questions = ['when', 'open'].map((field) => ({ field, questions: [] }));
+  const closeout = {
+    ...closeoutSaying('Done.'),
+    questions,
+    schema: { when: { title: 'When it runs' }, open: {}, goal: { title: 'Goal' } },
+  };
+  assert.deepEqual(contextOf({ closeout }).data.titles, { when: 'When it runs' });
+});
+
 test('a gate whose answer is sent, or whose run is called off, is not open', () => {
   assert.equal(contextOf({ pendingAsk: 'approve' } as unknown as Partial<StepView>).state, 'settled');
   assert.equal(contextOf({}, { cancelledAt: '2026-09-13T00:00:00.000Z' }).state, 'settled');

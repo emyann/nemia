@@ -19,8 +19,8 @@ attachment*, for the whole format; this is the procedure, and what it cost to le
 - **`mcp:`** names the MCP servers its sessions load, by the names its factory holds them under (`mcp: playwright`). A step's
   `mcp:` adds to its agent's, as its `skills:` does: a server only one repository has is named by the step that needs it, so the agent
   stays portable. A session loads the servers its agent and its step name and no other: with no line on either it loads none, and a
-  name the factory does not hold is refused as the agent is written: record the server first, or add it from the library. Loading a server allows none of its tools: its fence still
-  decides. An agent that names one cannot be tried, since a try has no checkout.
+  name the factory does not hold is refused as the agent is written: record the server first, or add it from the library. Loading a
+  server allows none of its tools: its fence still decides. An agent that names one can be tried once the default factory holds it.
 - A `name:` line must equal the file's name; `card:` is retired (the card is generated from its skills: `npx wf agents card <name>`).
 
 ## The file

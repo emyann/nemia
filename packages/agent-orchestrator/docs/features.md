@@ -145,11 +145,15 @@ What it leaves:
 
 ## Shipped: a browser for every Claude step
 
+**Replaced on 2026-12-29.** No step reads a `.mcp.json`: a step has a browser where it, or its agent, names a server its factory holds
+(README, *A factory's MCP servers, remote and local*), and the repository's file serves a person's own sessions alone. What follows is
+what shipped on 2026-09-13, as it was measured then.
+
 The browser the plan gives the ui `implement` step, through the content route: the repository's
 `.mcp.json` names one server, `playwright`, run as `node node_modules/@playwright/mcp/cli.js --headless
 --browser chromium --isolated --output-dir ${WF_STEP_FILES:-/tmp/playwright-mcp}`, with `@playwright/mcp` pinned exactly in
-the root devDependencies. The engine names that file on every Claude spawn, beside `--strict-mcp-config`
-and `--no-chrome` (E4), so a step in any worktree of the repository has the `browser_*` tools and none of
+the root devDependencies. The engine named that file on every Claude spawn, beside `--strict-mcp-config`
+and `--no-chrome` (E4), so a step in any worktree of the repository had the `browser_*` tools and none of
 the operator's servers. `.claude/settings.json` enables it for an interactive session in the checkout.
 `node`, not `npx`, so nothing is downloaded at a spawn, and the relative path resolves through each
 worktree's `node_modules` link. `--isolated` keeps each session's profile in memory, so no two steps share
@@ -165,9 +169,10 @@ worktree (Claude Code 2.1.270, on a machine whose operator has a user-scope serv
 
 What it leaves:
 
-- **Every Claude step has it, the readers too,** and a tool list does not take it away (measured, under
+- **Every Claude step had it, the readers too,** and a tool list did not take it away (measured, under
   *Shipped: looking is a skill*). Per-step choice is the `mcp:` question under *Shipped: what a step may
-  have*, below: the engine's `mcp` adds servers beside `.mcp.json`, and cannot take that file's servers away.
+  have*, below: the engine's `mcp` added servers beside `.mcp.json`, and could not take that file's servers away. Since
+  2026-12-29 the `mcp:` line is the only choice there is.
 - **Codex steps do not have it.** Codex reads no `.mcp.json`. The engine hands a task's `mcp` to Codex as
   one `-c mcp_servers=…` override, so a Codex browser waits on the same `mcp:` key.
 - **Two browser builds.** No `@playwright/mcp` release pins the e2e's playwright 1.64.1 (Chromium 1248),
@@ -493,7 +498,7 @@ What it leaves:
 Plan §4 U2. `workflows/ui/` forked implement into `look`, `review` and `respond`, which read as three kinds of
 work when it was one loop. `look` was a step because the reviewer ran on codex, which reads no image and has no
 browser, and `respond` because there was no loop. Neither holds: `workflows/ui/review.md` runs on Claude, every
-Claude step has the checkout's `.mcp.json`, and §4 R gave the edge back.
+Claude step had the checkout's `.mcp.json` then, and §4 R gave the edge back.
 
 - **The look skill**, `.claude/skills/look/SKILL.md` in this repository: read the e2e's PNGs; serve the app as
   the e2e does and photograph the pages with the `browser_*` tools, never `browser_run_code_unsafe`; judge the

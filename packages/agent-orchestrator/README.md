@@ -1002,7 +1002,7 @@ A subagent Claude Code's `/agents` wizard wrote into `.claude/agents/` runs as i
 are the run's keys, and its `color` is read and ignored (`CLAUDE_CODE_IGNORED`) — it colours a name in Claude Code and holds nothing
 back — and is not written back by the board's save. Claude Code's keys that change what a session may do or has, which a run does not
 carry to its sessions, are refused by name, each with what does that in a run (`maxTurns`, `mcpServers`, for which the `mcp:` line
-names the checkout's servers, `hooks`, `memory`, `isolation`), and so is `model: inherit`, since a step's session has no conversation to take a model from.
+names the factory's servers, `hooks`, `memory`, `isolation`), and so is `model: inherit`, since a step's session has no conversation to take a model from.
 
 Refused at load, each in the name of the agent or of the step that names it (`composedRefusal`, `autoRefusal`): a skill no place has,
 naming each place looked in; skills with no `Skill` in the step's `tools:` or with `Skill` in its `disallowedTools:`, since a skill a

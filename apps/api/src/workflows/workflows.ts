@@ -485,8 +485,15 @@ export const specOf = (step: StepSpec, steps: readonly StepSpec[] = [step]) => (
   ...routingOf(step),
 });
 
-/** The files beside a step its keys name, each null where the step names none. */
-const filesOf = (step: StepSpec) => ({ output: step.output?.file ?? null, view: step.view ?? null, gateView: step.gateView ?? null });
+/**
+ * The files its keys name, the step's own or its agent's, each null where neither names one. The loader keeps a view an agent gives on the
+ * output it is drawn from alone.
+ */
+const filesOf = (step: StepSpec) => ({
+  output: step.output?.file ?? null,
+  view: step.view ?? step.output?.view?.file ?? null,
+  gateView: step.gateView ?? step.output?.gateView?.file ?? null,
+});
 
 /**
  * A step's checks and what they ask, its tries and which of its exits a person answers, and a command node's line, each null where the

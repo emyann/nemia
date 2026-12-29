@@ -329,7 +329,11 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       );
       write(
         path.join(STORE, 'agents', 'picked.md'),
-        '---\nmodel: opus\ncontext: 200k\ntools: Read, Grep\noutput: picked.schema.json\n---\nPick me.\n',
+        '---\nmodel: opus\ncontext: 200k\ntools: Read, Grep\noutput: picked.schema.json\nview: picked.view.json\n---\nPick me.\n',
+      );
+      write(
+        path.join(STORE, 'agents', 'picked.view.json'),
+        JSON.stringify({ root: 'root', elements: { root: { type: 'Stack', props: {}, children: ['field:verdict'] } } }),
       );
       write(
         path.join(STORE, 'agents', 'picked.schema.json'),
@@ -353,11 +357,11 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       );
       assert.deepEqual(
         withAgents.agents.picked,
-        { model: 'opus', context: 200000, tools: ['Read', 'Grep'], output: 'picked.schema.json' },
+        { model: 'opus', context: 200000, tools: ['Read', 'Grep'], output: 'picked.schema.json', view: 'picked.view.json' },
         "an agent that loads comes with the role values it sets, as a step's spec gives them",
       );
       assert.equal(Object.hasOwn(withAgents.agents, 'broken'), false, 'an agent the load refuses gives no values');
-      for (const file of ['picked.md', 'picked.schema.json', 'broken.md']) fs.rmSync(path.join(STORE, 'agents', file));
+      for (const file of ['picked.md', 'picked.schema.json', 'picked.view.json', 'broken.md']) fs.rmSync(path.join(STORE, 'agents', file));
       const agentOnly = ['role', 'description', 'overridable', 'skills', 'harnessPrompt', 'mcp'];
       assert.deepEqual(
         form.roleKeys,
@@ -1557,6 +1561,37 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
     const good = await sent('view', viewOf('Stack'));
     assert.equal(good.status, 200, await good.clone().text());
     assert.equal(fs.readFileSync(path.join(dir, 'plan.view.json'), 'utf8'), `${viewOf('Stack')}\n`);
+  });
+  test("a step on an agent with views is served the agent's files, and saved as it was served it writes neither as its own", async () => {
+    const dir = path.join(STORE, 'by-viewer');
+    const agents = path.join(STORE, 'agents');
+    const view = JSON.stringify({ root: 'root', elements: { root: { type: 'Stack', props: {}, children: ['field:risks'] } } });
+    write(
+      path.join(agents, 'viewer.md'),
+      '---\noutput: viewer.schema.json\nview: viewer.view.json\ngateView: viewer.gate-view.json\n---\nRead it.\n',
+    );
+    write(path.join(agents, 'viewer.schema.json'), risks);
+    for (const key of ['view', 'gate-view']) write(path.join(agents, `viewer.${key}.json`), view);
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+    write(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\nagent: viewer\ngateView: plan.gate-view.json\n---\nPlan it.\n');
+    write(path.join(dir, 'plan.gate-view.json'), view);
+    try {
+      const [plan] = (await listedSteps('by-viewer')) as [ListedStep];
+      assert.deepEqual(
+        [plan.spec.view, plan.spec.gateView],
+        ['viewer.view.json', 'plan.gate-view.json'],
+        "its agent's, and its own over it",
+      );
+      const res = await put('by-viewer', { steps: [{ ...plan, spec: { ...plan.spec, check: 'npm test' } }] });
+      assert.equal(res.status, 200, await res.clone().text());
+      const saved = fs.readFileSync(path.join(dir, 'plan.md'), 'utf8');
+      assert.match(saved, /^gateView: plan\.gate-view\.json$/m);
+      assert.doesNotMatch(saved, /^view:/m);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+      for (const file of ['viewer.md', 'viewer.schema.json', 'viewer.view.json', 'viewer.gate-view.json'])
+        fs.rmSync(path.join(agents, file));
+    }
   });
 
   test("a step saved with its check's failure policy, as its line, is read back as written", async () => {

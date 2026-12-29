@@ -31,6 +31,26 @@ const toldBefore = (told: RunTold, fact: RunFact) => (fact.standing ? told.stand
 /** Whether `fact` is one of `facts`, by its key. */
 const among = (facts: readonly RunFact[], fact: RunFact) => facts.some((f) => f.key === fact.key);
 
+const keysKeptSpec = spec<(held: readonly string[], shown: readonly string[]) => readonly string[]>({
+  ensures: {
+    eachHeldIsKept: {
+      description: 'Every key held is kept',
+      condition: ({ input: [held], output }) => held.every((k) => output.includes(k)),
+    },
+    eachShownIsKept: {
+      description: 'Every key shown now is kept',
+      condition: ({ input: [, shown], output }) => shown.every((k) => output.includes(k)),
+    },
+    nothingElseIsKept: {
+      description: 'No key is kept that was neither held nor shown',
+      condition: ({ input: [held, shown], output }) => output.every((k) => held.includes(k) || shown.includes(k)),
+    },
+  },
+});
+
+/** `keysKept`'s type, which `src/run-events/run-events.ts` takes: what `runEventsDue`'s laws of the keys kept lean on. */
+export type KeysKept = Implementation<typeof keysKeptSpec>;
+
 const runEventsDueSpec = spec<(known: readonly string[], told: RunTold | null, facts: readonly RunFact[]) => RunEventsDecided>({
   requires: ({ input: [known, , facts] }) => distinctFacts(facts) && facts.every((f) => known.includes(f.event)),
   ensures: {

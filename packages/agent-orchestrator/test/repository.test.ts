@@ -22,6 +22,7 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
   runs: ['runs'],
   run_asks: ['runs'],
   run_duties: ['runs'],
+  run_events: ['runs'],
   run_said: ['runs'],
   run_children: ['runs'],
   session_attempts: ['stats'],

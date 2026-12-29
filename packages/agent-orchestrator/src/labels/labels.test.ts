@@ -11,6 +11,7 @@ import {
   inheritedLabels,
   labelEdits,
   labelRefusal,
+  standingLabelRefusal,
   labelsRefusal,
   labelsText,
   labelValuesOf,
@@ -19,6 +20,7 @@ import {
   type LabelChange,
   type ParentLabels,
 } from './labels.ts';
+import { parseInboxCard } from '../inbox/index.ts';
 import { requiredLabelsOf, requiredLabelsRefusal } from '../label-spelling/label-spelling.ts';
 
 /** The edits `texts` spell, which the test means to be taken. */
@@ -96,6 +98,18 @@ describe('parseLabelEdits: key=value sets, key- removes, and anything else, or o
       assert.ok('refused' in parsed, row.texts.join(' '));
       names(parsed.refused, row.named);
     });
+});
+
+describe('a label named lifecycle, set before that key was reserved', () => {
+  test('is refused anew, read as it stands, and may be taken off', () => {
+    assert.ok(labelRefusal('lifecycle', 'beta') !== undefined);
+    assert.ok('refused' in parseLabelEdits(['lifecycle=beta']));
+    assert.equal(standingLabelRefusal('lifecycle', 'beta'), undefined);
+    assert.ok(standingLabelRefusal('reason', 'beta') !== undefined, 'a key reserved from the start is refused wherever it is read');
+    assert.deepEqual(parseLabelEdits(['lifecycle-']), { edits: [{ key: 'lifecycle', op: 'remove' }] });
+    assert.deepEqual(labelValuesOf('lifecycle=beta'), { values: { lifecycle: ['beta'] } });
+    assert.deepEqual(parseInboxCard('old.md', '---\nlabels:\n  lifecycle: beta\n---\nan idea\n').labels, { lifecycle: 'beta' });
+  });
 });
 
 describe('labelValuesOf: a factory states the values each key takes as key=value words apart by whitespace', () => {

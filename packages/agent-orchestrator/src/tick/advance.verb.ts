@@ -62,6 +62,7 @@ import { WaitPoint } from '../wait-point/wait-point.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { runOver } from '../run-ending/run-ending.ts';
 import { rowsDue } from '../stats/try-rows.verb.ts';
+import { tellRun } from '../run-events/run-events.verb.ts';
 
 /**
  * One pass's work: the steps it filed, the steps whose checks it filed, the steps it tried again, and where the run stands — and `notes`,
@@ -148,6 +149,8 @@ const readOthers = Effect.fnUntraced(function* (e: Engine, run: Run, reads: RunR
  *   cap on runs in flight leaves it a slot (`runAdmitted`); a run that has started never reads its parents again.
  * - words the feed (`feedWords`) off what it read before it filed anything, and reads nothing again for it: a step it files reaches the
  *   feed on the next pass, as the engine's `pending`.
+ * - tells the run's lifecycle events not told yet (`tellRun`), before it files anything over what it read, so none is lost to a filing or a
+ *   kill.
  * - files the tries due, then the rounds, then the checks, then the ready steps, each under the id the run derives and looked up first,
  *   since filing an id the engine already holds would journal it twice. Before each filing it reads the store again (`mayFile`): a run
  *   called off, forgotten, pruned or held while the pass was at work — a worktree cut can take minutes — is filed nothing more on this
@@ -212,11 +215,8 @@ export const advancePass = Effect.fn('advancePass')(
     const revisions = pass?.revisions ?? (yield* passRevisions());
     const home = yield* StoreRoot;
     const took = yield* pinPass(run, revisions);
-    const {
-      read: reads,
-      askNotes,
-      adopted,
-    } = yield* readAndAdopt(e, run, { earlierTries: 'budgeted', unrecorded: Boolean(run.cancelledAt) });
+    const unrecorded = Boolean(run.cancelledAt);
+    const { read: reads, askNotes, adopted } = yield* readAndAdopt(e, run, { earlierTries: 'budgeted', unrecorded });
     const { steps, phaseOf, spendOf, asks, roundAsks } = reads;
     const stopped = run.cancelledAt ? yield* stopCancelled(e, run, reads) : false;
     const place = yield* PlaceService;
@@ -243,6 +243,7 @@ export const advancePass = Effect.fn('advancePass')(
       lift.lifted,
       yield* behindNow(ran, assessed.status === 'succeeded', revisions),
     );
+    yield* tellRun(ran, reads, assessed, feed);
     const { followed, pinned, ...due } = yield* followedDue(ran, took, assessed, admission, revisions);
 
     const notes: string[] = [...took.notes, ...askNotes, ...handed.collected, ...lacking.notes, ...asksJudged.notes, ...joins.notes];

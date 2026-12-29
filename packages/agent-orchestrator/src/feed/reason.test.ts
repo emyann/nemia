@@ -26,6 +26,8 @@ import {
   type Reason,
   LINE_SOURCES,
 } from './reason.ts';
+import { LIFECYCLE_EVENTS, LIFECYCLE_VERSIONS } from 'objects';
+import { lifecycleOf, LINE_WORDS } from './reason.ts';
 import { upgraded, type FeedLine } from './feed.ts';
 import { FORMER_REASONS } from '../former-reason/former-reason.ts';
 import { codedStep, PHASE_OF, runCodes, STEP_REASONS, type AnswerVia, type QualifiedStep, type WaitOn } from '../phase/phase.ts';
@@ -237,8 +239,16 @@ const PAUSED_WORDS: readonly Case[] = [
 ];
 
 /** Every word the package can write, each with the reason the table must name for it. */
+/** The lifecycle events' words, each under the reason it is promised by. */
+const LIFECYCLE_LINES: readonly Case[] = LIFECYCLE_EVENTS.v1.map((reason) => ({
+  kind: reason.startsWith('Step') ? 'Step' : 'Run',
+  word: LINE_WORDS[reason],
+  reason,
+}));
+
 const CASES: readonly Case[] = [
   ...RUN_LINES,
+  ...LIFECYCLE_LINES,
   ...Object.values(STEP_STATUS).map((codes) => ({ kind: 'Step', ...codes }) satisfies Case),
   ...PHASE_WORDS,
   ...SAID_WORDS,
@@ -297,6 +307,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
   test("a factory's word no rule names is Unknown, never another kind's code", () => {
     assert.equal(reasonOf({ word: 'conflicts reworded' }, 'Factory'), 'Unknown');
   });
+  test('a reason of the table is a lifecycle event of the version it says exactly where that version promises it', () => {
+    const promised = new Map<string, string>(LIFECYCLE_VERSIONS.flatMap((v) => LIFECYCLE_EVENTS[v].map((reason) => [reason, v] as const)));
+    for (const reason of REASON_CODES) assert.equal(lifecycleOf(reason), promised.get(reason), reason);
+  });
   test('a reason is only named of a kind the table gives it', () => {
     for (const c of CASES) assert.ok(kindsOf(c.reason).includes(c.kind), `${c.reason} is not a reason of a ${c.kind}`);
   });
@@ -311,10 +325,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     const entries = REASON_CODES.flatMap((reason) => kindsOf(reason).map((kind) => `${reason}/${kind}`));
     assert.equal(
       entries.length,
-      76,
-      "the table the owner named has 76 entries: a proposal's lines add six (AwaitingApproval, Approved, Declined, Applied, NotApplied, ApprovalLapsed), a join's stopped part adds two (AwaitingPart, of the run and of the step), a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), and a call nobody judged one (ToolUnchecked)",
+      86,
+      "the table the owner named has 86 entries: the lifecycle events add ten, a proposal's lines add six (AwaitingApproval, Approved, Declined, Applied, NotApplied, ApprovalLapsed), a join's stopped part adds two (AwaitingPart, of the run and of the step), a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), and a call nobody judged one (ToolUnchecked)",
     );
-    assert.equal(REASON_CODES.length, 60, 'of 60 distinct codes');
+    assert.equal(REASON_CODES.length, 70, 'of 70 distinct codes');
     assert.deepEqual(
       entries.filter((entry) => !reached.has(entry)),
       [],

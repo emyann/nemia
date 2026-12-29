@@ -45,7 +45,7 @@ import {
 } from '../fixes/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { inheritedLabels, parseLabelEdits, type LeftOut } from '../labels/labels.ts';
+import { inheritedLabels, labelsRefusal, parseLabelEdits, type LeftOut } from '../labels/labels.ts';
 import { CardDoor, cardNameAt, type CardEntry } from '../cards/cards.store.ts';
 import { CardName } from './inbox.model.ts';
 import { firstPiece } from '../piece/piece.ts';
@@ -142,6 +142,24 @@ const labelEditsOf = Effect.fnUntraced(function* (labels: readonly string[]) {
 });
 
 /**
+ * Refuses `Invalid` a label written anew on a card that no person's label may be (`labelsRefusal`): the card's own reader takes one that
+ * stands, whose key was reserved after it was written (`standingLabelRefusal`).
+ * @param labels The labels the write gives, none that stands.
+ * @param notDone What was not done, said last.
+ */
+export const newLabelsJudged = (labels: Readonly<Record<string, string>>, notDone: string) => {
+  const refused = labelsRefusal(labels);
+  return refused === undefined
+    ? Effect.void
+    : Effect.fail(
+        new Invalid({
+          details: { kind: 'Card', causes: [{ reason: 'FieldValueInvalid', field: 'metadata.labels' }] },
+          message: `${refused}. ${notDone}`,
+        }),
+      );
+};
+
+/**
  * `nemia inbox add`: an idea filed as a card (`ideaCard`), under the slug `runId` makes of its body's first line, suffix and all, so two
  * ideas alike are two cards, and a name already taken is drawn again, never written over. `text` is a note, or a file's text; `from` is
  * what a refusal calls it. `workflow` and `factory` are written as the card's keys, over the text's own: `workflow` a workflow's name, and
@@ -194,6 +212,7 @@ export const addToInbox = Effect.fn('addToInbox')(function* (opts: {
   const idea = ideaCard(opts.from ?? 'the idea', opts.text, given);
   const { body } = idea;
   const read = parseInboxCard(opts.from ?? 'the idea', idea.text);
+  yield* newLabelsJudged(read.labels ?? {}, 'Nothing was filed.');
   yield* refuseUnattached(read, 'Nothing was filed.', FILE_CALL);
   const runDoor = yield* RunDoor;
   const parents = yield* Effect.forEach(read.from ?? [], (run) =>

@@ -38,6 +38,9 @@ import type { Answered, Asked } from '../door/asked.ts';
 import type { EndedRow, RunRef, RunWhere, TeardownLooked } from '../runs/index.ts';
 import type { DutyAnswer, DutyHolders, RunDuty } from '../duty/index.ts';
 import type { DutyWriter, DutyWriteRefusal } from '../../contracts/run-duty.contract.ts';
+import type { RunTold } from '../../contracts/run-events-due.contract.ts';
+import type { RunLine } from '../feed/index.ts';
+import type { FeedAppended } from '../feed/published.ts';
 
 /**
  * A folder a step may reach beyond its workspace, as the runtime takes it (`config.mounts`): an absolute path, and whether the step may
@@ -1144,6 +1147,17 @@ export type RunStore = {
     ) => { readonly refusal: DutyWriteRefusal | null; readonly duties: readonly RunDuty[] };
     /** Have every duty the run was asked for asked anew when its phase comes again, since the run goes on: its duties as they stand. */
     readonly reopen: (id: string) => readonly RunDuty[];
+  };
+  readonly events: {
+    /**
+     * Tell the lifecycle events `due` says of the run, in one transaction: `due` is asked what the run's row keeps of those told before
+     * (null where it has none), and its lines go on the feed with the row it answers. The lines written, or null where none was: nothing
+     * was due, or the run is gone.
+     */
+    readonly tell: (
+      id: string,
+      due: (told: RunTold | null) => { readonly told: RunTold; readonly lines: readonly RunLine[] },
+    ) => FeedAppended | null;
   };
   readonly forgetting: {
     /**

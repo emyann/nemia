@@ -14,7 +14,7 @@ import type { Closeout } from '../closeout/index.ts';
 import { labelValuesJudged } from '../factory/door/factories.store.ts';
 import { CardName } from '../inbox/inbox.model.ts';
 import { parseInboxCard, type InboxCard } from '../inbox/index.ts';
-import { inheritedLabels, parseLabelEdits, type Labels } from '../labels/labels.ts';
+import { inheritedLabels, parseLabelEdits, standingLabelRefusal, type Labels } from '../labels/labels.ts';
 import type { Run } from '../record/record.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -32,7 +32,7 @@ export type OwnCard = { card: string; files: CardFiles } | undefined;
  * @param edits The label edits, as `key=value` or `key-`.
  */
 export const relabelled = (labels: Labels, edits: readonly string[]) => {
-  const parsed = parseLabelEdits(edits);
+  const parsed = parseLabelEdits(edits, standingLabelRefusal);
   return inheritedLabels({ parents: [], card: labels, edits: 'edits' in parsed ? parsed.edits : [] }).labels;
 };
 

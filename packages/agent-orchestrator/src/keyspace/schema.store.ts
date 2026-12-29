@@ -14,6 +14,7 @@
  * long-lived sessions' attempts, whose memory the stats read. `0020_run_clock_recounted` gives each run's clock its wait on other runs and
  * keeps a finished run's clock in its `run_facts` row, in place of `wall_ms`; the pass then judges every run again.
  * `0021_run_holds_lifted` adds the holds lifted off a run to its row, and gives each run's clock its wait on a card.
+ * `0022_run_events` adds the table of what was told of each run's lifecycle events, with no row for a run already there.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -724,6 +725,20 @@ const runHoldsLifted = Effect.gen(function* () {
   yield* sql`UPDATE runs SET open = 1 WHERE namespace = '' AND state = 'finished' AND hold IS NOT NULL`;
 });
 
+/**
+ * What was told of each run's lifecycle events, one row for each run (`src/runs/events.store.ts`): the events told of it, and the
+ * occurrences they were told for. No row is written for a run already there: having none is what says it was made before events were told,
+ * so nothing that already happened to it is told as news.
+ */
+const runEvents = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE run_events
+(
+	run TEXT PRIMARY KEY NOT NULL,
+	doc TEXT NOT NULL
+)`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -735,6 +750,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0019_session_attempts': sessionAttempts,
   '0020_run_clock_recounted': runClockRecounted,
   '0021_run_holds_lifted': runHoldsLifted,
+  '0022_run_events': runEvents,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

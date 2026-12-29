@@ -57,7 +57,7 @@ test('only the reads of a run named alone are judged in that run’s factory, an
   const named = ASKED_ENDPOINTS.filter(
     ({ endpoint, takes }) => runNamedAlone(endpoint, Object.fromEntries(takes.map((key) => [key, 'one']))) !== null,
   );
-  assert.deepEqual(named.map(({ endpoint }) => endpoint).toSorted(), BY_RUN);
+  assert.deepEqual(named.map(({ endpoint }) => endpoint).sort(), BY_RUN);
   assert.deepEqual([...new Set(named.map(({ method }) => method))], ['GET']);
   assert.equal(grantRequestOf('runs.get', { namespace: 'acme', name: 'r-1' }, {}, 'other')?.request.factory, 'acme');
   assert.equal(grantRequestOf('factories.get', { name: 'acme' }, {}, 'other')?.request.factory, 'acme');

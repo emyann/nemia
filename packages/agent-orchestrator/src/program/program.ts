@@ -44,8 +44,9 @@ const canonicalJson = (value: unknown) =>
 /**
  * The id of the task that runs a program of `factory`: the factory's name, the program's, and a digest of everything its task is filed
  * with (`filing`: its harness, its ask, its brief, its folder, its command, its environment and the secrets it is given by name), the
- * conditions it writes, the events it listens to and the factory's generation, so a program whose declaration, factory or filing changed is a new task and the old
- * one is stopped: a daemon upgraded to file a program another way refiles every program already running under the old way.
+ * conditions it writes, the events it listens to and the factory's generation, so a program whose declaration, factory or filing changed
+ * is a new task and the old one is stopped: a daemon upgraded to file a program another way refiles every program already running under
+ * the old way.
  * @param factory The factory's name.
  * @param name The program's name.
  * @param filing The task as the engine is asked to file it, its id aside.
@@ -80,8 +81,8 @@ export const isProgramTaskOf = (factory: string, name: string, id: string) => {
 
 /**
  * What a beat does: each declared id the engine holds no task under is filed, and so is one whose task settled after a stop was asked of
- * it, but none while the task its program was filed as before has not ended, since both would write its state folder; each live task the engine holds whose id is no longer declared is asked to stop. A task that settled with no stop asked is not filed
- * again under its id.
+ * it, but none while the task its program was filed as before has not ended, since both would write its state folder; each live task the
+ * engine holds whose id is no longer declared is asked to stop. A task that settled with no stop asked is not filed again under its id.
  * @param declared The ids the factories' templates declare now.
  * @param filed The tasks of programs the engine holds.
  */

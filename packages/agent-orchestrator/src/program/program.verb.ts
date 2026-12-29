@@ -4,15 +4,14 @@
  * it filed (`<home>/programs.json`) read against the engine, and what is owed done (`programsDue`): a program declared and held by no
  * task is filed, a task whose declaration, factory or filing is gone is asked to stop: its id holds a digest of everything it is filed
  * with (`programTaskId`), so a daemon that files a program another way (its environment, its secrets, its command) stops the old task,
- * and files the new one on the beat after the old has ended: one process at a time writes the program's state folder. A program's task is the program harness (the
- * runtime's command harness
- * under a name of its own, in a pool no session ceiling bounds), long-lived (`restartPolicy: 'Always'`): its restart and its
- * back-off are the runtime's, never this controller's. A task that settled after a stop was asked of it is forgotten by the engine, which
- * files an id once, and filed again where its id is declared again; one that settled with no stop asked is not filed again under its id.
- * The program runs in its factory's tree with the factory's carried files
- * (`WF_CARRIED_FILES`), a folder of its own to keep state in (`STATE_DIRECTORY`, state.store.ts) and its own session token (`WF_SESSION_TOKEN`), minted as it is filed, in the factory and no run's, so what it
- * writes through the api (`nemia condition`) is a token holder's. Level-triggered: it carries nothing between beats, so a restart owes
- * what the record and the engine say.
+ * and files the new one on the beat after the old has ended: one process at a time writes the program's state folder. A program's task
+ * is the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds), long-lived
+ * (`restartPolicy: 'Always'`): its restart and its back-off are the runtime's, never this controller's. A task that settled after a stop
+ * was asked of it is forgotten by the engine, which files an id once, and filed again where its id is declared again; one that settled
+ * with no stop asked is not filed again under its id. The program runs in its factory's tree with the factory's carried files
+ * (`WF_CARRIED_FILES`), a folder of its own to keep state in (`STATE_DIRECTORY`, state.store.ts) and its own session token
+ * (`WF_SESSION_TOKEN`), minted as it is filed, in the factory and no run's, so what it writes through the api (`nemia condition`) is a
+ * token holder's. Level-triggered: it carries nothing between beats, so a restart owes what the record and the engine say.
  *
  * A verb: it reaches the runtime through the client (`EngineService`), run by the program controller (`controller/program.verb.ts`,
  * which `up` starts), and the token door (`TokenDoor`) at the store root `up` is given.
@@ -73,9 +72,9 @@ const recorded = (home: string, ids: readonly string[]) => {
 /**
  * A program's task as the engine is asked to file it: the program harness, long-lived, its line run by the shell in the factory's tree,
  * its stdout and stderr one stream, the tools folder and the daemon's own bin first on its path, the factory's name and carried files,
- * the program's state folder and its session token named as a secret the engine gives it, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a
- * session's defaults, at a priority above every step and check (`PROGRAM_PRIORITY`). Where an api ticks the store, its url too, as
- * `NEMIA_SERVER`, so a program reaches the api without a CLI.
+ * the program's state folder and its session token named as a secret the engine gives it, and the memory a program asks
+ * (`PROGRAM_RESOURCES`) in place of a session's defaults, at a priority above every step and check (`PROGRAM_PRIORITY`). Where an api
+ * ticks the store, its url too, as `NEMIA_SERVER`, so a program reaches the api without a CLI.
  * @param factory The factory's name.
  * @param name The program's name.
  * @param tree The folder the factory runs from.
@@ -207,7 +206,8 @@ const forgotten = (e: Engine, id: string) =>
 /**
  * One beat over the programs `declared`: the tasks of the record and those declared read off the engine (a program restored has left the
  * record and may still have its stopped task there), each task owed filed (its id recorded first, so a filing that fails is tried again
- * under the same id; a stopped one forgotten first, its state folder made) and each owed a stop asked. Answers what was owed: what to file and what to stop.
+ * under the same id; a stopped one forgotten first, its state folder made) and each owed a stop asked. Answers what was owed: what to
+ * file and what to stop.
  * @param declared The programs the factories' templates declare now (`declaredPrograms`).
  */
 export const programsBeat = Effect.fn('programsBeat')(function* (declared: readonly Declared[]) {

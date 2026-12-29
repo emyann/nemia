@@ -105,11 +105,14 @@ test('a template prints its version and description, and its first problem with 
 
 test('a program prints what it writes and what it listens to, each empty where it says none', () => {
   const programOf = (name: string, spec: Pick<ProgramList['items'][number]['spec'], 'writes' | 'listens'>) =>
-    ({ apiVersion: 'nemia/v1', kind: 'Program', metadata: meta(name), spec: { run: 'node watch.ts', ...spec } }) as const;
+    ({ apiVersion: 'nemia/v1', kind: 'Program', metadata: meta(name), spec: { run: 'node watch.ts', duties: [], ...spec } }) as const;
   const table = programTable(
     page('ProgramList', [
       programOf('writer', { writes: ['ci', 'pushed'] }),
-      programOf('teller', { writes: [], listens: [{ event: 'RunStarted' }, { event: 'StepSignedOff', workflow: 'build', step: 'review' }] }),
+      programOf('teller', {
+        writes: [],
+        listens: [{ event: 'RunStarted' }, { event: 'StepSignedOff', workflow: 'build', step: 'review' }],
+      }),
     ]),
   );
   const at = (name: string) => table.columnDefinitions.findIndex((column) => column.name === name);

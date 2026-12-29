@@ -79,7 +79,6 @@ beforeEach(() => {
 });
 
 describe('what a program listens to is held to the whole the factory is made of', () => {
-  /** `mill` with a program `keeper` that listens by `entry`, whose `heard` setting is `heard` where not given. */
   const listening = (entry: string, heard = '') => {
     const file = path.join(builtins, 'mill/programs/keeper/program.yaml');
     fs.mkdirSync(path.dirname(file), { recursive: true });

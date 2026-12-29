@@ -1,8 +1,8 @@
 /**
  * The Program: a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory
- * made from it. Its `spec` is what the document says: the line it runs, the conditions it writes, the events it listens to and the duties it
- * takes in a run's setup or teardown. A template's programs are served as `Program` objects, in no namespace, beside its workflows, agents and skills. Plain
- * Schemas of JSON.
+ * made from it. Its `spec` is what the document says: the line it runs, the conditions it writes, the events it listens to and the
+ * duties it takes in a run's setup or teardown. A template's programs are served as `Program` objects, in no namespace, beside its
+ * workflows, agents and skills. Plain Schemas of JSON.
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';

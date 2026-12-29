@@ -90,6 +90,29 @@ function renderedTriggers(triggers: unknown, written: unknown) {
   return { wiring: Object.keys(out).length ? { triggers: out } : {}, refused };
 }
 
+/** The program `name` as a tree's wiring holds it, off its rendered `spec`, or why its file `file` is refused. */
+function renderedProgram(name: string, spec: Spec, file: string) {
+  const run = typeof spec.run === 'string' ? spec.run.trim() : '';
+  if (!run)
+    return {
+      refused: [
+        `${file}: the program ${name}'s run, as rendered, is empty: set the setting it reads, or write a command, and apply again.`,
+      ],
+    };
+  const heard = listensOf({ name, listens: spec.listens });
+  if (heard.refused.length) return { refused: heard.refused.map(({ message }) => `${file}, as rendered: ${message}`) };
+  const states = statesOf(spec.states);
+  const taken = dutiesOf({ name, writes: spec.writes, duties: spec.duties });
+  const program = {
+    run,
+    writes: Array.isArray(spec.writes) ? spec.writes.map(String) : [],
+    ...(states === undefined ? {} : { states }),
+    ...(heard.listens.length ? { listens: heard.listens } : {}),
+    ...(taken.length ? { duties: taken } : {}),
+  } satisfies NonNullable<Wiring['programs']>[string];
+  return { program };
+}
+
 /**
  * The programs a template carries (`programs/<name>/program.yaml`) as a tree's wiring holds them, their settings rendered: each by its
  * folder's name, its `run:` line, the conditions it writes, the states it gives them, the events it listens to and the duties it takes,
@@ -106,27 +129,9 @@ function renderedPrograms(specs: readonly { readonly name: string; readonly spec
   for (const { name, spec } of specs) {
     const file = fileOf(name);
     if (duties.some((d) => d.name === name)) continue;
-    const run = typeof spec.run === 'string' ? spec.run.trim() : '';
-    if (!run) {
-      refused.push(
-        `${file}: the program ${name}'s run, as rendered, is empty: set the setting it reads, or write a command, and apply again.`,
-      );
-      continue;
-    }
-    const states = statesOf(spec.states);
-    const heard = listensOf({ name, listens: spec.listens });
-    if (heard.refused.length) {
-      refused.push(...heard.refused.map(({ message }) => `${file}, as rendered: ${message}`));
-      continue;
-    }
-    const taken = dutiesOf({ name, writes: spec.writes, duties: spec.duties });
-    out[name] = {
-      run,
-      writes: Array.isArray(spec.writes) ? spec.writes.map(String) : [],
-      ...(states === undefined ? {} : { states }),
-      ...(heard.listens.length ? { listens: heard.listens } : {}),
-      ...(taken.length ? { duties: taken } : {}),
-    };
+    const kept = renderedProgram(name, spec, file);
+    if (kept.refused !== undefined) refused.push(...kept.refused);
+    else out[name] = kept.program;
   }
   return { wiring: Object.keys(out).length ? { programs: out } : {}, refused };
 }

@@ -1,11 +1,13 @@
 ---
 title: Write a program
-description: Declare a long-lived program in a template or an add-on, write the conditions steps wait on, and take a duty in a run's setup or teardown.
+description: Declare a long-lived program in a template or an add-on, listen to events, write the conditions steps wait on, and take a duty in a run's setup or teardown.
 ---
 
 A program is a command Nemia keeps running for a factory. It watches something outside Nemia, such as a build server or a set of
 preview databases, and tells the factory's runs what it found. Nemia starts it, starts it again when it ends, and stops it with the
 factory.
+
+It can also go the other way: listen to what happens in the factory, and tell something outside.
 
 A program does its telling by writing conditions. A step can wait for one, and a run can wait for one before it starts or before it gives
 back its worktree. That second kind is a duty.
@@ -31,7 +33,8 @@ spec:
 ```
 
 - `run` is the command. Put its script in the template's carried folder.
-- `writes` lists every condition the program may write.
+- `writes` lists every condition the program may write. Leave it out if it writes none.
+- `listens` lists the [events](/docs/events/) it listens to, [below](#listen-to-events).
 - `duties` lists the ones a run waits for. Leave it out if the program only writes conditions for steps.
 
 Each duty has:
@@ -46,6 +49,64 @@ Each duty has:
 `writes`, if another duty of the factory has the same condition, or if it is named `worktree` or `dependencies`, which are Nemia's own.
 
 A run keeps the duties its factory had when it started. Add a duty, and only the runs started after it have it.
+
+## Listen to events
+
+Say which [events](/docs/events/) the program follows, and only the ones it needs:
+
+```yaml
+spec:
+  run: node "$WF_CARRIED_FILES/teller.ts"
+  listens:
+    - event: RunFailed
+    - event: StepSignedOff
+      workflow: build
+      step: review
+      labels:
+        team: web
+```
+
+| Field      | What it says                                                |
+| ---------- | ----------------------------------------------------------- |
+| `event`    | one of the ten events. Every entry has one.                 |
+| `workflow` | only this workflow's runs. Leave it out for every workflow. |
+| `step`     | only this step, for an event that is about a step.          |
+| `labels`   | only runs with all of these labels.                         |
+
+The factory's settings page and `nemia get programs` show the list, before the program has ever run. An event that doesn't exist is
+refused by `nemia template lint`, and again when the factory is made or upgraded. So is a workflow or a step the factory doesn't have.
+
+The list tells people what the program follows. It doesn't send it anything, and it gives it no access: the program reads the events
+itself, with [a role](#give-it-access) that allows it. No run ever waits for a program that listens.
+
+```bash
+nemia watch -l "lifecycle=v1,factory=$WF_FACTORY" --json
+```
+
+## Keep state
+
+Nemia gives each program a folder of its own, in `STATE_DIRECTORY`. What you write there is still there when the program starts again, when
+Nemia restarts and after an upgrade, so keep the last event you handled in it:
+
+```ts
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+const file = path.join(process.env.STATE_DIRECTORY ?? '.', 'last-event');
+
+const keep = (event: string) => {
+  writeFileSync(`${file}.new`, event);
+  renameSync(`${file}.new`, file);
+};
+```
+
+- The folder follows the program when a new version of its template [says it was renamed](/docs/packages/).
+- It is removed only with the factory, so a program you remove and add again finds it.
+- It stays behind when the factory [moves to another store](/docs/move-a-factory/).
+- Never keep a secret there: it is a plain folder on the machine.
+
+After an upgrade, Nemia waits for the old program to end before it starts the new one, so two never write to the folder at once. A program
+renamed in the upgrade is the one exception: both may run for a few seconds.
 
 ## Run a branch's code
 
@@ -226,6 +287,20 @@ spec:
   subjects:
     - kind: Program
       name: preview
+```
+
+A program that listens reads more than runs. This role lets it read the factory's events, a run, what a step signed off with, and the
+factory's settings:
+
+```yaml
+spec:
+  rules:
+    - resources: [events]
+      resourceNames: []
+      verbs: [get, list, watch]
+    - resources: [runs, runs/steps, factories]
+      resourceNames: []
+      verbs: [get]
 ```
 
 A role lets the program call. Nemia still takes a duty's answer only from the program that declares it, or from a person.

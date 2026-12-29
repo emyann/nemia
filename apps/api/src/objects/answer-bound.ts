@@ -265,11 +265,11 @@ const unreadAnswered = Effect.fnUntraced(function* (
 
 /**
  * The judgement of the roles bound to the caller, for the endpoint `name` of the group `group` called with `args`: its request
- * (`grantRequestOf`, a run named alone judged in its own factory, `runFactoryOf`) judged by the package (`callJudged`), which `auth.canI` asks too. A user's ungranted call is refused at every mode,
- * recorded nowhere, and a session's is recorded once and refused where its verdict says so (`ungrantedAnswered`). A call refused answers
- * `Forbidden`, reason `ungranted`, naming the factory that refuses and how to add the rule. Where a mode cannot be read, or the roles
- * cannot be read while a factory is at refuse, the call is answered `Failed`, never let through unjudged; at record whatever else fails
- * here is logged and the handler runs as it would have.
+ * (`grantRequestOf`, a run named alone judged in its own factory, `runFactoryOf`) judged by the package (`callJudged`), which
+ * `auth.canI` asks too. A user's ungranted call is refused at every mode, recorded nowhere, and a session's is recorded once and refused
+ * where its verdict says so (`ungrantedAnswered`). A call refused answers `Forbidden`, reason `ungranted`, naming the factory that
+ * refuses and how to add the rule. Where a mode cannot be read, or the roles cannot be read while a factory is at refuse, the call is
+ * answered `Failed`, never let through unjudged; at record whatever else fails here is logged and the handler runs as it would have.
  * @param group The endpoint's group.
  * @param name The endpoint's name in its group.
  * @param args The handler's arguments: its path, query and payload.

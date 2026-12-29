@@ -59,7 +59,8 @@ export const unnamedIn = (asked: ResourceAttributes) => {
  * Of the endpoints of its words, one whose path takes a factory exactly where one is asked, else any; what that path does not take is
  * not read, since the call could not carry it.
  * @param asked The call asked about.
- * @param runFactory The factory of the run it names, read as the call's own judgement reads it (`runFactoryOf`), or null where it names none.
+ * @param runFactory The factory of the run it names, read as the call's own judgement reads it (`runFactoryOf`), or null where it names
+ *   none.
  * @param endpoints The endpoints it is found among.
  */
 export const reviewedCallOf = (

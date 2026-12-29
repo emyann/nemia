@@ -149,7 +149,9 @@ const document = (kind: string, name: string, spec: readonly string[], about = '
     .filter((line, i, all) => line !== '' || i === all.length - 1)
     .join('\n');
 
-/** A builtin folder: `mill`, one workflow of one step, and the add-on `proof` at `version`, with one program and what its version renamed. */
+/**
+ * A builtin folder: `mill`, one workflow of one step, and the add-on `proof` at `version`, with one program and what its version renamed.
+ */
 const builtinsWith = (version: string, program: string, upgrade: readonly string[] = []) => {
   const dir = folder();
   const about = '  description: One step.';

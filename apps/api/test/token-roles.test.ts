@@ -6,9 +6,9 @@
  * bound to `admin` answers what waits on a person where no binding names Nemia anywhere, and the record names the user. A session
  * writes into a factory other than its own only where a role grants it, though that factory's mode only records; its write into its own
  * factory and its read of the other are answered as before. Nemia's store-wide session is held to the binding that names her in a
- * factory: `edit` writes there, and neither answers there nor writes in another; `admin` answers. A program at `refuse` reads what a Role of its factory grants it: its
- * events, a run and a step's closeout named by the run alone, its settings; and nothing past the Role, nor in another factory. Each answer
- * is checked by its status and reason, never its words.
+ * factory: `edit` writes there, and neither answers there nor writes in another; `admin` answers. A program at `refuse` reads what a
+ * Role of its factory grants it: its events, a run and a step's closeout named by the run alone, its settings; and nothing past the
+ * Role, nor in another factory. Each answer is checked by its status and reason, never its words.
  *
  * On the stand-ins: the runtime's test engine, its task `t-implement` at work so the session's token is live, and the test place, under
  * the run record this file seeds.

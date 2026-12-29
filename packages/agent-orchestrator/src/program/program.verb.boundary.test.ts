@@ -4,8 +4,9 @@
  * admission counts it at that, where a session with none of its own keeps the store's default ask (`WF_MEMORY_REQUEST`), and it starts
  * under the store's default limit (`WF_MEMORY_LIMIT`); and on a host with no limit set, whose harness refuses a limited start as the
  * runtime's host backend does on a host that makes no scope, the program starts bare; and it goes before the steps and checks that wait
- * for memory (`PROGRAM_PRIORITY`). And, on the runtime's own program harness, a program finds what it kept in its state folder after a restart and an upgrade, and one stopped on request runs again under its own id
- * once declared again, by a daemon started since. A boundary test: the engine's stand-in has no pass that admits, and files an id twice.
+ * for memory (`PROGRAM_PRIORITY`). And, on the runtime's own program harness, a program finds what it kept in its state folder after a
+ * restart and an upgrade, and one stopped on request runs again under its own id once declared again, by a daemon started since. A
+ * boundary test: the engine's stand-in has no pass that admits, and files an id twice.
  */
 import { secretsStandIn } from '../../test/promised.ts';
 import fs from 'node:fs';

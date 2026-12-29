@@ -3,8 +3,8 @@
  * — the command harness, long-lived, in the factory's tree, with a session token whose record is no run's —, none filed again by a second
  * beat or once the runtime settled it by itself, one that was stopped on request forgotten and filed again once declared again,
  * a stop asked for the one whose factory went, and the old id stopped, the new one filed once it ended, where what a program runs or is
- * filed with changed, and its state folder made before it is filed. The record of the ids it filed is the store's `programs.json`. A program an older daemon filed under
- * another ask (none, or v1.55.0's fixed 1Gi limit) is stopped and filed again with its request alone
+ * filed with changed, and its state folder made before it is filed. The record of the ids it filed is the store's `programs.json`. A
+ * program an older daemon filed under another ask (none, or v1.55.0's fixed 1Gi limit) is stopped and filed again with its request alone
  * (`PROGRAM_RESOURCES`); how admission counts that ask and the limit it runs under are `program.verb.boundary.test.ts`.
  */
 import { createHash } from 'node:crypto';

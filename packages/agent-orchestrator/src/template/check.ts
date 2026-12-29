@@ -320,16 +320,12 @@ function programRefusals(held: Held) {
         at: ['spec', 'writes', i],
         message: `the program ${name} writes \`${written}\`, which is no condition's name: lower-case letters, digits and dashes, opening on a letter.`,
       }));
-    const duties = refusedDuties
-      .filter((refused) => refused.name === name)
-      .map(({ at, message }) => ({ file, at: ['spec', ...at], message }));
-    const states = statesRefused({ name, writes: spec.writes, states: spec.states }).map(({ at, message }) => ({
-      file,
-      at: ['spec', ...at],
-      message,
-    }));
-    const heard = listensRefused({ name, listens: spec.listens }).map(({ at, message }) => ({ file, at: ['spec', ...at], message }));
-    return [...blank, ...names, ...states, ...heard, ...duties] satisfies Refusal[];
+    const rest = [
+      ...statesRefused({ name, writes: spec.writes, states: spec.states }),
+      ...listensRefused({ name, listens: spec.listens }),
+      ...refusedDuties.filter((refused) => refused.name === name),
+    ].map(({ at, message }) => ({ file, at: ['spec', ...at], message }));
+    return [...blank, ...names, ...rest] satisfies Refusal[];
   });
 }
 

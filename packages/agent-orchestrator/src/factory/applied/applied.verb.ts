@@ -496,8 +496,8 @@ const upgradePass = Effect.fn('upgradePass')(function* (
 /**
  * What the merged tree `merged` breaks that the tree `ours` now does not, a line each: a workflow that does not load, a file that
  * still names a closeout field the version removed (`removedOutputLines`), a binding that names a program the factory has not
- * (`unheldPrograms`), and a program that listens to a workflow or a step it has not (`unheardOf`). What an upgrade must not break, the whole factory checked
- * after the merge, so what was already broken before it does not hold the upgrade back.
+ * (`unheldPrograms`), and a program that listens to a workflow or a step it has not (`unheardOf`). What an upgrade must not break, the
+ * whole factory checked after the merge, so what was already broken before it does not hold the upgrade back.
  * @param factory The factory's name.
  * @param merged The files of the tree the upgrade composed.
  * @param ours The files of the tree now.

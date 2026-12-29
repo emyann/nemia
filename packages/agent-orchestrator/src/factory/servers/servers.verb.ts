@@ -1,6 +1,6 @@
 /**
  * `nemia get mcpservers -n <factory>`, `server add` and `server rm`, each an entry of the command table, served on the CLI: a factory's
- * record listed with each server's state, a remote server recorded, and one taken off. The api's McpServer writes (`objects`' Api) call
+ * record listed with each server's state, a server recorded, and one taken off. The api's McpServer writes (`objects`' Api) call
  * `server add` and `server rm` by their `input`.
  *
  * A factory's list is what its sessions are handed: its own record, and the library servers it added that the record does not name,
@@ -8,7 +8,8 @@
  *
  * The states are the runtime's own words, carried whole and never worded again here: `connected`, `needs-auth`, `failed`, `pending`,
  * `disabled`. A factory's whole record is read in one ask of the engine, never one ask per server; a read that failed says the state is
- * unread rather than absent, and never `needs-auth`.
+ * unread rather than absent, and never `needs-auth`. A local server is in no ask: a harness reads a server's state by starting it, and a
+ * local one is a program that runs in a step's wall alone. It has no state, and says where its package stands (`serverInstall`).
  *
  * The default factory is given a record here, in the verb, while `factories/default.json` stays refused in the store — as
  * `levels.verb.ts` has the default factory's special case.
@@ -27,8 +28,18 @@ import { libraryServerFixes } from '../../fixes/index.ts';
 import { Invalid, NotFound } from '../../refusal/refusal.ts';
 import { serversKey } from '../door/index.ts';
 import { addedServersReadable } from '../../library/library.verb.ts';
-import { HEADER_MASK, McpServerWrite, type McpTransport } from 'objects';
-import { factoryServerRefusal, headerWritten, maskedHeaders, serverNameRefusal, type FactoryServers } from './servers.ts';
+import { HEADER_MASK, McpServerWrite, type McpServerInstall } from 'objects';
+import {
+  headerWritten,
+  isLocalServer,
+  serverFacts,
+  serverNameRefusal,
+  serverRead,
+  type FactoryServer,
+  type FactoryServers,
+  type RemoteServer,
+} from './servers.ts';
+import { serverInstall } from '../local-servers/phase.verb.ts';
 
 /** The text under `key`, as the spec read it. */
 const textOf = (args: Args, key: string) => (typeof args[key] === 'string' ? args[key] : '');
@@ -41,16 +52,14 @@ const textOf = (args: Args, key: string) => (typeof args[key] === 'string' ? arg
 export const mcpFolderOf = (home: string, factory: string) => harnessFolderFor(home, factory, DEFAULT_HARNESS);
 
 /** One server of a factory's record as a listing gives it: its facts, and the harness's word for its state, or `null` where unread. */
-export type ServerListed = {
+export type ServerListed = ReturnType<typeof serverFacts> & {
   readonly name: string;
-  readonly type: McpTransport;
-  readonly url: string;
-  readonly headers?: Readonly<Record<string, string>>;
-  readonly oauth?: { readonly clientId: string; readonly callbackPort?: number };
   /** The harness's own word, carried; `null` where the state could not be read, which is not an absence. */
   readonly state: McpServerState['status'] | null;
   readonly tools?: number;
   readonly error?: string;
+  /** Where a local server's package stands on this machine; absent for a remote one, and where nothing was read. */
+  readonly install?: McpServerInstall;
   /** Where the library keeps the server, for one the factory added from the library; absent for a server its own record holds. */
   readonly origin?: 'user' | 'builtin';
 };
@@ -65,9 +74,11 @@ export type ServersListing = {
 
 /**
  * The state of each server of `record`, read in one ask of the engine (`mcpState`), as a map by name — and `undefined`, with why, where
- * the look failed. A record with no server asks nothing: there is nothing to read, and an empty ask is refused.
+ * the look failed. A local server is left out of the ask, which would start it; with no remote one nothing is asked, since there is nothing
+ * to read, and an empty ask is refused.
  */
-const statesOf = Effect.fn('statesOf')(function* (record: FactoryServers, folder: string | undefined) {
+const statesOf = Effect.fn('statesOf')(function* (all: FactoryServers, folder: string | undefined) {
+  const record = Object.fromEntries(Object.entries(all).filter((entry): entry is [string, RemoteServer] => !isLocalServer(entry[1])));
   if (!Object.keys(record).length) return { by: new Map<string, McpServerState>(), unread: null };
   const e = yield* EngineService;
   const read: McpServersRead | { readonly refused: string } = yield* e
@@ -79,22 +90,25 @@ const statesOf = Effect.fn('statesOf')(function* (record: FactoryServers, folder
 });
 
 /**
- * One recorded server with the state read of it: `state: null` where none was, never a word invented for it; its headers masked
- * (`maskedHeaders`), so a read carries no header's value out of the store.
+ * One recorded server with what was read of it: `state: null` where no state was, never a word invented for it; its headers masked
+ * (`serverFacts`), so a read carries no header's value out of the store.
  * @param name The server's name in the record.
  * @param server The server as the record holds it.
- * @param state The state the harness reported of it, or undefined where none was read.
+ * @param read The state the harness reported of it and where its install stands, each undefined where none was read.
  * @param origin Where the library keeps the server, for one the factory added from the library; undefined for one its record holds.
  */
-export const listedOf = (name: string, server: FactoryServers[string], state: McpServerState | undefined, origin?: 'user' | 'builtin') => ({
+export const listedOf = (
+  name: string,
+  server: FactoryServer,
+  read: { readonly state?: McpServerState | undefined; readonly install?: McpServerInstall | undefined },
+  origin?: 'user' | 'builtin',
+) => ({
   name,
-  type: server.type,
-  url: server.url,
-  ...(server.headers === undefined ? {} : { headers: maskedHeaders(server.headers) }),
-  ...(server.oauth === undefined ? {} : { oauth: server.oauth }),
-  state: state?.status ?? null,
-  ...(state?.tools === undefined ? {} : { tools: state.tools }),
-  ...(state?.error === undefined ? {} : { error: state.error }),
+  ...serverFacts(server, true),
+  state: read.state?.status ?? null,
+  ...(read.install === undefined ? {} : { install: read.install }),
+  ...(read.state?.tools === undefined ? {} : { tools: read.state.tools }),
+  ...(read.state?.error === undefined ? {} : { error: read.state.error }),
   ...(origin === undefined ? {} : { origin }),
 });
 
@@ -129,11 +143,14 @@ const serversListed = Effect.fn('serversListed')(function* (factory: string, hom
   const added = addedNotRecorded(home, factory, record);
   const all = withAdded(record, added);
   const { by, unread } = yield* statesOf(all, mcpFolderOf(home, factory));
+  const installs = new Map<string, McpServerInstall>();
+  for (const [name, server] of Object.entries(all)) if (isLocalServer(server)) installs.set(name, yield* serverInstall(home, server));
+  const readOf = (name: string) => ({ state: by.get(name), install: installs.get(name) });
   return {
     factory,
     servers: [
-      ...Object.entries(record).map(([name, server]) => listedOf(name, server, by.get(name))),
-      ...added.map((a) => listedOf(a.name, a.server, by.get(a.name), a.origin)),
+      ...Object.entries(record).map(([name, server]) => listedOf(name, server, readOf(name))),
+      ...added.map((a) => listedOf(a.name, a.server, readOf(a.name), a.origin)),
     ],
     unread,
   } satisfies ServersListing;
@@ -143,13 +160,6 @@ const serversListed = Effect.fn('serversListed')(function* (factory: string, hom
 export const FACTORY_SERVERS: Handled<ServersListing> = {
   handler: (args) => Effect.flatMap(StoreRoot, (home) => serversListed(textOf(args, 'factory'), home)),
 };
-
-/** Whether `n` is a port an OAuth app's callback can be registered on: a whole number from 1 to 65535. */
-const isPort = (n: number) => Number.isSafeInteger(n) && n >= 1 && n <= 65535;
-
-/** Why `port` is no callback port, naming the flag and the key that give it. */
-const portRefusal = (port: string) =>
-  `--callback-port (\`oauth.callbackPort\`) takes the port the OAuth app's callback is registered on, a whole number from 1 to 65535, and \`${port}\` is not one: --callback-port 8791. Nothing was recorded.`;
 
 /**
  * What `nemia apply -f server.yaml -n <factory>` takes: the factory, the server's name, and the McpServer's write (`objects`'
@@ -163,14 +173,20 @@ export const ServerRmInput = Schema.Struct({ factory: Schema.String, server: Sch
 export type ServerRmInput = typeof ServerRmInput.Type;
 
 /**
- * Why a server's write is refused before anything is read, beside `factoryServerRefusal`: a header with no name, a port that is none.
- * @param write The server's write as it was sent.
+ * A server's write as the record would hold it (`serverRead`), its headers as sent; refused (`Invalid`) for a name that is no server's
+ * and for a server no record holds. Every write goes through here: a factory's, the library's and a proposal's.
+ * @param name The server's name.
+ * @param write The server as the write sends it, of any shape.
  */
-export const writeRefusal = (write: McpServerWrite) => {
-  if (write.headers !== undefined && Object.hasOwn(write.headers, ''))
-    return 'A header is sent by its name, and one has none: give each header its name, as { "X-MCP-Toolsets": "actions,repos" }. Nothing was recorded.';
-  const port = write.oauth?.callbackPort;
-  return port === undefined || isPort(port) ? undefined : portRefusal(String(port));
+export const serverGiven = (name: string, write: unknown) => {
+  const bad = serverNameRefusal(name);
+  const read = bad === undefined ? serverRead(write) : { refused: bad };
+  if (read.refused === undefined) return read.server;
+  const field = bad === undefined ? 'spec' : 'metadata.name';
+  throw new Invalid({
+    message: `${read.refused} Nothing was recorded.`,
+    details: { kind: 'McpServer', name, causes: [{ reason: 'FieldValueInvalid', field }] },
+  });
 };
 
 /**
@@ -215,11 +231,12 @@ export const factoryThere = (name: string, verb: string) =>
  * @param stored The server of its name the record holds, or undefined for none.
  * @param name The server's name, said in a refusal; none where the caller does not name it.
  */
-export function headersKept(server: FactoryServers[string], stored: FactoryServers[string] | undefined, name?: string) {
-  if (server.headers === undefined) return server;
+export function headersKept(server: FactoryServer, stored: FactoryServer | undefined, name?: string) {
+  if (isLocalServer(server) || server.headers === undefined) return server;
+  const held = stored === undefined || isLocalServer(stored) ? undefined : stored.headers;
   const headers: Record<string, string> = {};
   for (const [header, sent] of Object.entries(server.headers)) {
-    const written = headerWritten(sent, stored?.headers?.[header] ?? null);
+    const written = headerWritten(sent, held?.[header] ?? null);
     if ('refused' in written)
       throw new Invalid({
         message: `the header ${header} is sent as ${HEADER_MASK}, the mask a read serves, and the server records no value of it to keep: give its value, --header ${header}=<value>. Nothing was recorded.`,
@@ -234,53 +251,27 @@ export function headersKept(server: FactoryServers[string], stored: FactoryServe
   return { ...server, headers };
 }
 
-/** `server` as an answer gives it: its headers masked, as a read serves them. */
-const masked = (server: FactoryServers[string]) =>
-  server.headers === undefined ? server : { ...server, headers: maskedHeaders(server.headers) };
-
-/** `server` masked (`masked`), or null for none. */
-const maskedOrNull = (server: FactoryServers[string] | undefined) => (server === undefined ? null : masked(server));
+/** `server` as an answer gives it, its headers masked as a read serves them, or null for none. */
+const maskedOrNull = (server: FactoryServer | undefined) => (server === undefined ? null : serverFacts(server, true));
 
 /** What an add answers: the file written, the server as it was recorded, and the one it replaced, or null, each with its headers masked. */
-type Added = { file: string; name: string; server: FactoryServers[string]; replaced: FactoryServers[string] | null };
+type Added = { file: string; name: string; server: FactoryServer; replaced: FactoryServer | null };
 
 /**
- * `nemia apply -f server.yaml -n <factory>`: one remote MCP server recorded for a factory, a second of one name replacing the
- * first. Refused before
- * anything is written: a name that is no server's, a local server, and an `Authorization` header (`factoryServerRefusal`).
+ * `nemia apply -f server.yaml -n <factory>`: one MCP server recorded for a factory, remote or local, a second of one name replacing the
+ * first. Refused before anything is written as `serverGiven` refuses. A local one's package is installed after, by the keeper.
  */
 export const FACTORY_SERVER_ADD: Handled<Added, ServerAddInput> = {
   input: ServerAddInput,
-  handler: ({ factory, server: name, type, ...write }) =>
+  handler: ({ factory, server: name, ...write }) =>
     Effect.gen(function* () {
-      const bad = serverNameRefusal(name);
-      if (bad)
-        return yield* Effect.fail(
-          new Invalid({
-            message: `${bad} Nothing was recorded.`,
-            details: { kind: 'McpServer', name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
-          }),
-        );
+      const server = yield* tried(() => serverGiven(name, write));
       yield* factoryThere(factory, 'recorded');
-      const wrong = writeRefusal(write);
-      if (wrong)
-        return yield* Effect.fail(
-          new Invalid({ message: wrong, details: { kind: 'McpServer', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec' }] } }),
-        );
-      const server = { ...write, type: type ?? 'http' };
-      const refused = factoryServerRefusal(server);
-      if (refused)
-        return yield* Effect.fail(
-          new Invalid({
-            message: `${refused} Nothing was recorded.`,
-            details: { kind: 'McpServer', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec' }] },
-          }),
-        );
       const door = yield* FactoryDoor;
       const record = yield* door.servers.read(FactoryName.read(factory));
       const kept = yield* tried(() => headersKept(server, record[name], name));
       yield* door.servers.write(FactoryName.read(factory), { ...record, [name]: kept });
-      return { file: serversKey(factory), name, server: masked(kept), replaced: maskedOrNull(record[name]) };
+      return { file: serversKey(factory), name, server: serverFacts(kept, true), replaced: maskedOrNull(record[name]) };
     }),
 };
 
@@ -329,6 +320,9 @@ export const FACTORY_SERVER_RM: Handled<{ file: string; removed: string }, Serve
 const awaitsSignIn = (status: McpServerState['status'], oauth: boolean) =>
   status === 'needs-auth' || (oauth && (status === 'pending' || status === 'failed'));
 
+/** Whether a recorded server signs in through Nemia: a remote one with an OAuth client. */
+const signsIn = (server: FactoryServer | undefined) => server !== undefined && !isLocalServer(server) && server.oauth !== undefined;
+
 /** What a pass read of a run's factory record before it files: the servers, their states, and why a step of it may not start. */
 export type ServersBefore = {
   /** Why no step with a factory server may start now, naming the file and the command: `null` where every one may. */
@@ -358,6 +352,8 @@ const NOTHING: ServersBefore = { refusal: null, notes: [], refuses: () => null }
  *   session reaches GitHub, or whichever provider, only once it reads `connected`. The state stays the harness's word, settled
  *   (`mcpServersRead` reads until no server is `pending`), never `needs-auth` decided here off a token Nemia does not hold: a sign-in
  *   made by the browser is held by the harness, not by Nemia, so no held token is not no sign-in.
+ * - A local server signs in to nothing and is never started to be asked, so it refuses no step here: what holds a step until its package is
+ *   installed is `tick/servers-ready.verb.ts`.
  * - A look that failed refuses nothing at all and says the states are unread, once for the pass: an absence read off a failed look is
  *   not an absence, and a step refused on a harness that was merely busy would be refused for ever.
  */
@@ -383,7 +379,7 @@ export const serversBefore = Effect.fn('serversBefore')(function* (factory: stri
       if (!named?.length || !signsInMcp(harness)) return null;
       const waiting = named.flatMap((name) => {
         const status = by.get(name)?.status;
-        return status !== undefined && awaitsSignIn(status, record[name]?.oauth !== undefined) ? [{ name, status }] : [];
+        return status !== undefined && awaitsSignIn(status, signsIn(record[name])) ? [{ name, status }] : [];
       });
       if (!waiting.length) return null;
       return `its \`mcp: ${named.join(', ')}\` names ${waiting.map((w) => `\`${w.name}\` (${w.status})`).join(', ')}, which ${waiting.length > 1 ? 'are' : 'is'} not signed in for ${factory}: a session of it would reach no tool of ${waiting.length > 1 ? 'those servers' : 'that server'}. Sign ${waiting.length > 1 ? 'them' : 'it'} in on the factory's MCP page, then the next pass files the step`;

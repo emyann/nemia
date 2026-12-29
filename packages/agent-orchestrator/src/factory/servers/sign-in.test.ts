@@ -137,3 +137,21 @@ test("two factories' same-named servers are two sign-ins: each is asked under it
   assert.equal((await read('design')).state, 'connected');
   assert.equal((await read('delivery')).state, 'waiting', "the other factory's sign-in still waits");
 });
+
+test('REFUSED Invalid: a local server signs in to nothing and out of nothing, and no harness is asked', async () => {
+  const engine = testEngine();
+  writeFactoryServers(ROOT, DEFAULT_NAMESPACE, {
+    files: { type: 'stdio', package: { registryType: 'npm', identifier: 'some-server', version: '1.2.3' } },
+  });
+  const signIn = await refusal(runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'files', ROOT)));
+  const signOut = await refusal(runWith(engineOf(engine.layer), serverSignOut(DEFAULT_NAMESPACE, 'files', ROOT)));
+  for (const refused of [signIn, signOut]) {
+    const causes = [{ reason: 'FieldValueNotSupported', field: 'spec.type' }];
+    assert.deepEqual(
+      [refused._tag, refused.details],
+      ['Invalid', { kind: 'McpServer', name: 'files', causes }],
+      'for what it is, not for want of a client',
+    );
+  }
+  assert.deepEqual([engine.signIns, engine.mcpReads], [[], []]);
+});

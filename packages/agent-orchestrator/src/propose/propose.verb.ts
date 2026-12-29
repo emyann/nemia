@@ -18,7 +18,7 @@ import {
   LibraryAddSpec,
   RoleBindingSpec,
   RoleSpec,
-  McpServerSpec,
+  McpServerWrite,
   ProposalCreate,
   proposedOf,
   type ProposalUndo,
@@ -39,6 +39,9 @@ import { accessChange, accessOf, accessTogether, widenedLines } from './access.t
 import type { AccessPair } from './settings-access.ts';
 import type { SettingsSent } from '../factory/settings/judged.verb.ts';
 import { settingsAsked } from './settings.verb.ts';
+import { tried } from '../runtime-client.ts';
+import { serverFacts, serverRead } from '../factory/servers/index.ts';
+import { libraryServerHeld } from '../library/library.store.ts';
 import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folder.ts';
 import { currentOf, thereRefusal, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
 import { objectsWhole } from './edited.verb.ts';
@@ -66,7 +69,7 @@ const SPECS = {
   Agent: AgentSpec,
   Skill: SkillSpec,
   Hire: HireSpec,
-  McpServer: McpServerSpec,
+  McpServer: McpServerWrite,
   Factory: FactoryProposed,
   LibraryAdd: LibraryAddSpec,
   Role: RoleSpec,
@@ -175,6 +178,8 @@ function factorySpecRefusal(object: ProposedObject, label: string) {
  * twice (`skillFilesRefusal`), a Workflow's unread key or description (`workflowSpecRefusal`), and a Hire named after its step.
  */
 function specRefusal(object: ProposedObject, label: string) {
+  const server = object.kind === 'McpServer' ? serverRead(object.spec) : undefined;
+  if (server?.refused !== undefined) return `${label}: ${server.refused}`;
   const broken = brokenBy(SPECS[object.kind], object.spec);
   if (broken !== null) return `${label}: its spec ${broken}: write it as nemia explain ${RESOURCE_PLURALS[object.kind]}.spec says.`;
   if (object.kind === 'Workflow') return workflowSpecRefusal(object, label);
@@ -270,10 +275,11 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject,
       );
     const refused = verb === 'create' ? undefined : thereRefusal(factory, object, verb, now);
     if (refused !== undefined) return yield* Effect.fail(refused);
-    const before = accessOf(object.kind, object.metadata.name, now.spec);
     const merged = verb === 'delete' ? undefined : mergedSpec(object, now.spec);
-    const after =
-      verb === 'delete' ? null : accessOf(object.kind, object.metadata.name, yield* folderShaped(place, factory, object, merged, judged));
+    const accessed = (spec: unknown) =>
+      Effect.map(serverAdded(place.home, object, spec), (whole) => accessOf(object.kind, object.metadata.name, whole));
+    const before = yield* accessed(now.spec);
+    const after = verb === 'delete' ? null : yield* accessed(yield* folderShaped(place, factory, object, merged, judged));
     const settings = yield* settingsAccess(place, factory, object);
     const widened = [...new Set([...widenedLines(before, after), ...settings.flatMap((pair) => widenedLines(pair.before, pair.after))])];
     const change: ProposalChange = {
@@ -284,6 +290,18 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject,
       ...(widened.length > 0 && { widenedBy: widened }),
     };
     return change;
+  });
+
+/**
+ * The spec of a LibraryAdd of a server with the server the library holds under its name (`server`), so its access says what the factory's
+ * steps would be handed; any other spec as it is.
+ */
+const serverAdded = (home: string, object: ProposedObject, spec: unknown) =>
+  tried(() => {
+    const add = object.kind === 'LibraryAdd' && spec !== undefined && spec !== null ? (recordOf(spec) ?? {}) : undefined;
+    if (add?.kind !== 'McpServer') return spec;
+    const held = libraryServerHeld(home, String(add.name));
+    return { ...add, ...(held !== undefined && { server: serverFacts(held, true) }) };
   });
 
 /**

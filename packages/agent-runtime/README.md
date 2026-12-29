@@ -991,6 +991,9 @@ runtime started. The 0600 line of the other paths holds here as well, by another
 all the same (measured on Claude Code 2.1.306 on the old argv delivery, and held on the new one by `test/live.test.ts`), so the repository's own
 `--output-dir ${WF_STEP_FILES:-/tmp/playwright-mcp}` still writes outside the workspace here.
 
+`mcpServerOf` (`src/harness/mcp.ts`) writes a server's bytes in one key order, a remote one's (`type`, `url`, `headers`, `oauth`) and a local one's
+(`type`, `command`, `args`, `env`). A state read (`mcpState`) takes remote servers alone and refuses a local one, since reading its state would start it.
+
 A `.mcp.json` that is not JSON ends the attempt `unstartable`, naming the file: named on the command
 line, it stops Claude Code before a session exists. With `worktree`, the file named is the `cwd`'s
 own, not the worktree's copy of it. Both files are named by absolute path: Claude Code resolves the

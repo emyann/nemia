@@ -34,6 +34,8 @@ const factory = eachTest(() => {
 
 const DOCS = { type: 'http', url: 'https://docs.example/mcp' } as const;
 const NOTES = { type: 'http', url: 'https://notes.example/mcp' } as const;
+/** A local server: started by a read of its state, it would run its package's program outside any wall. */
+const FILES = { type: 'stdio', package: { registryType: 'npm', identifier: 'some-server', version: '1.2.3' } } as const;
 const OWN_GITHUB = { type: 'http', url: 'https://own.example/github' } as const;
 
 /** The factory's list, over the planted engine. */
@@ -78,7 +80,7 @@ test("the record's own server wins a name an add holds, and is read once", async
   const github = servers.filter((s) => s.name === 'github');
   assert.equal(github.length, 1);
   assert.equal(github[0].origin, undefined);
-  assert.equal(github[0].url, OWN_GITHUB.url);
+  assert.deepEqual('url' in github[0] && github[0].url, OWN_GITHUB.url);
   assert.equal(engine().mcpReads.length, 1);
 });
 
@@ -124,4 +126,24 @@ test('an add is not taken off the record: the refusal carries its way out, and o
     runWith(e, FACTORY_SERVER_RM.handler({ factory: factory(), server: 'nowhere' })),
     refusedAbout('NotFound', { kind: 'McpServer', name: 'nowhere' }),
   );
+});
+
+test('a local server is listed with where its install stands, and its state is asked of nobody: the harness would start it', async () => {
+  writeFactoryServers(ROOT, factory(), { docs: DOCS, files: FILES });
+  engine().plantMcpState('docs', { status: 'connected', tools: 3 });
+  const servers = await listed();
+  assert.deepEqual(
+    servers.map((s) => [s.name, s.state, s.install?.phase]),
+    [
+      ['docs', 'connected', undefined],
+      ['files', null, 'installing'],
+    ],
+  );
+  assert.deepEqual(engine().mcpReads, [['docs']], 'the remote one alone');
+});
+
+test('a factory with only local servers asks the harness nothing', async () => {
+  writeFactoryServers(ROOT, factory(), { files: FILES });
+  assert.equal((await listed()).length, 1);
+  assert.deepEqual(engine().mcpReads, []);
 });

@@ -69,10 +69,13 @@ export { FactoryWritten } from './written.ts';
 export {
   McpServer,
   McpServerList,
+  McpServerInstall,
   McpServerOAuth,
+  McpServerPackage,
   McpServerSpec,
   McpServerStatus,
   McpServerWrite,
+  serverTarget,
   SignInCallback,
   SignInStarted,
   SignInState,

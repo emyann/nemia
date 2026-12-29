@@ -16,6 +16,8 @@ A step's own `view:` replaces its agent's whole, and a step may write one where 
 
 You write an agent's views with the agent, as you write its schema: in `spec.view` and `spec.gateView`, each with its `file` and `text`. Nemia checks them against the agent's schema when you save, and names what to fix. An agent's view can show only the agent's own fields. To show a field that a step adds, write the view on that step.
 
+On the board, an agent's form and a step's form in the builder each have a box for the view and one for the gate view, and say what to fix as you type. Open **Parts** under a box to see what a view may use.
+
 ## Write one
 
 A view is a [json-render](https://json-render.dev) spec: a `root`, and `elements` by key. Each element names a part (the catalog, below), its props and its children. Place a field by naming `field:<name>` as a child, and Nemia draws it with the part its schema picks. Hold nodes together under a `Group`, which heads its children with a title.

@@ -2,6 +2,7 @@ import type { AgentAddOfferOf, AgentRemoveOf } from '../../contracts/agent-add.c
 import type { HarnessModels } from './api/models.ts';
 import type { AgentListing, AgentRoleKey } from './api/agents.ts';
 import type { KeyForm } from './api/builder.ts';
+import { BESIDE_KEYS, besideFileFor, NOTHING_BESIDE, type Beside, type BesideFile, type BesideKey } from './api/library.ts';
 import { remoteRefuses } from './builder.ts';
 
 /**
@@ -42,10 +43,10 @@ export const KEY_LABELS: Readonly<Record<AgentRoleKey, string>> = {
 };
 
 /**
- * An agent's form as it is being edited: each field as typed, `''` for a key unset. `schemaText` is the result schema's text, read from the
- * file its `output:` names, and `schemaWas` what that file held when read — a schema is sent with a save only when it changed. `skills` —
- * the skills its sessions are given, by name, which its card is generated from — `harnessPrompt` and `mcp`, the MCP servers its sessions
- * load, are its own lines as typed. None of
+ * An agent's form as it is being edited: each field as typed, `''` for a key unset. `texts` is the text of each file
+ * beside it, its result schema's and its views', and `was` what each file held when read — one is sent with a save only when it changed.
+ * `skills` — the skills its sessions are given, by name, which its card is generated from — `harnessPrompt` and `mcp`, the MCP servers its
+ * sessions load, are its own lines as typed. None of
  * those is a role key.
  */
 export type AgentForm = {
@@ -54,12 +55,19 @@ export type AgentForm = {
   description: string;
   keys: Record<AgentRoleKey, string>;
   body: string;
-  schemaText: string;
-  schemaWas: { file: string; text: string } | null;
+  texts: Record<BesideKey, string>;
+  was: Beside;
   skills: string;
   harnessPrompt: string;
   mcp: string;
 };
+
+/** The text of each file, empty for none. */
+const textsOf = (was: Beside) => ({
+  output: was.output?.text ?? '',
+  view: was.view?.text ?? '',
+  gateView: was.gateView?.text ?? '',
+});
 
 /**
  * A form for a new agent, or for the agent `listing` as it reads.
@@ -67,14 +75,15 @@ export type AgentForm = {
  */
 export function formOf(listing: AgentListing | null) {
   const keys = Object.fromEntries(ROLE_KEYS.map((key) => [key, listing?.keys[key] ?? ''])) as Record<AgentRoleKey, string>;
+  const was = listing?.beside ?? NOTHING_BESIDE;
   return {
     name: listing?.name ?? '',
     role: listing?.role ?? '',
     description: listing?.description ?? '',
     keys,
     body: listing?.body ?? '',
-    schemaText: listing?.schema?.text ?? '',
-    schemaWas: listing?.schema ?? null,
+    texts: textsOf(was),
+    was,
     skills: listing?.skills ?? '',
     harnessPrompt: listing?.harnessPrompt ?? '',
     mcp: listing?.mcp ?? '',
@@ -82,25 +91,46 @@ export function formOf(listing: AgentListing | null) {
 }
 
 /**
- * The schema file a new result schema is written to when the form names none: beside the agent, after it.
+ * The file a new schema or view of the agent is written to when the form names none: beside the agent, after it.
  * @param name The agent's name as typed; an empty one gives `agent`.
+ * @param key The key that names the file.
  */
-export const schemaFileFor = (name: string) => `${name.trim() || 'agent'}.schema.json`;
+export const agentFileFor = (name: string, key: BesideKey) => besideFileFor(name.trim() || 'agent', key);
 
 /** The words `harnessPrompt:` takes, as the package's `HARNESS_PROMPTS` has them; `''` on the form is none, which is `keep`. */
 export const HARNESS_PROMPTS = ['keep', 'no-coding', 'replace'] as const;
 
 /**
- * The draft a save sends: each field trimmed, an empty one unset (null). A schema pasted with no `output:` is named after the agent, and
- * its text travels only when it or the file's name changed since it was read — one another agent shares is then left alone. Nothing is
- * judged here that the package judges on save.
+ * The files beside the agent as a save sends them, and the keys that name them. A text with no file named is given one after the agent,
+ * and travels only when it or the file's name changed since it was read — one another agent shares is then left alone. A key whose box
+ * held a text and is now empty is unset, unless another file is named by hand; one whose file was not read keeps its line.
+ */
+function besideOf(form: AgentForm) {
+  const keys: Partial<Record<BesideKey, string | null>> = {};
+  const beside: Partial<Record<BesideKey, BesideFile>> = {};
+  for (const key of BESIDE_KEYS) {
+    const named = form.keys[key].trim();
+    const text = form.texts[key].trim();
+    const was = form.was[key];
+    if (!text) {
+      keys[key] = was?.text.trim() && named === was.file ? null : named || null;
+      continue;
+    }
+    const file = named || agentFileFor(form.name, key);
+    keys[key] = file;
+    if (was?.file !== file || was.text.trim() !== text) beside[key] = { file, text: form.texts[key] };
+  }
+  return { keys, beside };
+}
+
+/**
+ * The draft a save sends: each field trimmed, an empty one unset (null), with the files beside the agent that changed (`besideOf`).
+ * Nothing is judged here that the package judges on save.
  * @param form The agent's form as it is being edited.
  */
 export function draftOf(form: AgentForm) {
   const keys = Object.fromEntries(ROLE_KEYS.map((key) => [key, form.keys[key].trim() || null])) as Record<AgentRoleKey, string | null>;
-  const text = form.schemaText.trim();
-  if (text && !keys.output) keys.output = schemaFileFor(form.name);
-  const changed = text && keys.output && (form.schemaWas?.file !== keys.output || form.schemaWas.text.trim() !== text);
+  const files = besideOf(form);
   return {
     name: form.name.trim(),
     role: form.role.trim() || null,
@@ -108,9 +138,9 @@ export function draftOf(form: AgentForm) {
     skills: form.skills.trim() || null,
     harnessPrompt: form.harnessPrompt.trim() || null,
     mcp: form.mcp.trim() || null,
-    keys,
+    keys: { ...keys, ...files.keys },
     body: form.body,
-    ...(changed ? { schema: { file: keys.output!, text: form.schemaText } } : {}),
+    beside: files.beside,
   };
 }
 
@@ -281,18 +311,18 @@ export const formKeyOf = (version: string, kept: KeptForm | null) => (kept && ke
 
 /**
  * What the page keeps once its copy of a skill is written: the form under `key`, at the version the agent reads at now (`now`) — but only
- * when its file and its schema read as they did when the form was drawn (`was`). A change to either since is someone else's, and the form
- * is drawn again from it, as for any other change, rather than saved over it.
- * @param was The agent's file and schema as they read when the form was drawn.
+ * when its file and the files beside it read as they did when the form was drawn (`was`). A change to either since is someone else's, and
+ * the form is drawn again from it, as for any other change, rather than saved over it.
+ * @param was The agent's file and those beside it as they read when the form was drawn.
  * @param now The agent as it reads once the copy is written, its version included.
  * @param key The key the form is drawn under.
  */
 export function keptAfterCopy(
-  was: Pick<AgentListing, 'source' | 'schema'>,
-  now: Pick<AgentListing, 'source' | 'schema' | 'version'>,
+  was: Pick<AgentListing, 'source' | 'beside'>,
+  now: Pick<AgentListing, 'source' | 'beside' | 'version'>,
   key: string,
 ) {
-  if (now.source !== was.source || JSON.stringify(now.schema ?? null) !== JSON.stringify(was.schema ?? null)) return null;
+  if (now.source !== was.source || JSON.stringify(now.beside) !== JSON.stringify(was.beside)) return null;
   return { key, version: now.version };
 }
 

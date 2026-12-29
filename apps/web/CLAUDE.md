@@ -834,8 +834,9 @@ e2e page*.
   pressed gives them back in its `style`.
 - The runs graph (`run/RunsGraphCanvas.tsx`) computes every shape and measures none: a link's ends come from the zoom in the render that draws the
   run it ends on (`lib/runsGraphPlaces.ts`), so nothing asks React Flow to read a node again. A new line on `Run`'s card at md is counted in
-  `CARD_WORDS` there, or the card is cut by its place. The `Run` in a place is `inert`, since the whole place is one link: a control or a
-  tooltip put in it is never reached.
+  `CARD_WORDS` there, or the card is cut by its place. The `Run` in a place is `inert`, since the whole place is one button: a control or a
+  tooltip put in it is never reached, and the action of a picked run stands beside it. A press is ended by `pointercancel` once the view moves under
+  it (`callOffPress`), or React Aria picks the run a drag began on. Under 920 px of room the minimap stands beside the legend, under the graph.
 - React Flow drops the handles of a node handed to it anew with no `measured`, and every edge on it with its button, until it measures the node
   again: a canvas whose edges are pressed hands each node its size back (`BuilderCanvas` in `WorkflowBuilder.tsx`).
 - React Flow's `nodeTypes` and `edgeTypes` are module constants, and each `ReactFlow` has an `id` of its own, which scopes its marker

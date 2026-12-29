@@ -8,8 +8,8 @@ const ROUTE = '/factories/default/runs';
 export default {
   /**
    * The runs in flight as a graph, picked beside the tabs: every open run the api lists is on it, and the finished run the diamond's bottom
-   * waited for, which the list has not. It is still the graph after a reload, a press on a run opens its page, and the runs of every
-   * factory have no such choice.
+   * waited for, which the list has not. It is still the graph after a reload, a press on a run picks it, the action
+   * under it opens its page, and the runs of every factory have no such choice.
    */
   name: 'runs-graph',
   route: ROUTE,
@@ -28,8 +28,10 @@ export default {
     await page.reload({ waitUntil: 'load' });
     await idle(page);
     await expectVisible(run(DIAMOND.bottom.id), 'the graph is still the view after a reload');
-    await run(DIAMOND.bottom.id).click();
-    await page.waitForURL((url) => url.pathname.endsWith(DIAMOND.bottom.id));
+    await run(DIAMOND.landed.id).click();
+    await expectVisible(page.locator(`[data-graph-run="${DIAMOND.landed.id}"][aria-pressed="true"]`), 'the run pressed is picked');
+    await page.locator('[data-graph-action]').getByRole('link', { name: 'Open the run' }).click();
+    await page.waitForURL((url) => url.pathname.endsWith(DIAMOND.landed.id));
     await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
     await idle(page);
     await expectVisible(page.locator('[data-runs-page="loaded"]'), "every factory's runs are listed");

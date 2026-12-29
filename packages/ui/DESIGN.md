@@ -870,6 +870,9 @@ press: a step that newly waits on the person, and a count that changed.
 | List or Graph is picked over the runs in flight | the view slides 12 pixels in, the way the person went | 200 | standard decelerate |
 | The runs graph is zoomed by its buttons, or a run the keyboard reaches is out of sight | the view moves to its place | 200 | linear |
 | Fit is pressed on the runs graph | the view goes to the whole graph | 280 | linear |
+| A run or a count is pressed on the runs graph | the view goes to what it lights, and the rest dims | 280, and 200 to dim | linear, and the kit's |
+| What was lit on the runs graph is let go | the rest comes back, the view still | 200 | the kit's |
+| The parts to come of a run are opened or closed | their box grows down, or back, and what stands under it travels with it | 280 | linear |
 | The runs graph's minimap or its words about the wheel come or go | fades, moving nothing | 200 | the kit's |
 | A level of a tree opens or closes | its rows come or fade, and the rows below travel | 300, and 200 to fade | emphasized decelerate |
 | A chip comes, goes or grows | the chips beside it make room | 350, and 200 to fade | a small bounce |

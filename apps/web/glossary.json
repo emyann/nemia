@@ -438,7 +438,12 @@
     },
     {
       "term": "Parts to come",
-      "meaning": "the parts a run will start as runs of their own and has not yet, drawn as one box with their number, which the run's graph serves on its edges (`partsToCome`, `apps/web/src/lib/runsGraph.ts`)."
+      "meaning": "the parts a run will start as runs of their own and has not yet, drawn as one box with their number, which the run's graph serves on its edges (`partsToCome`, `apps/web/src/lib/runsGraph.ts`). A press opens the box down into their titles, each with the parts it comes after, read from the closeout that lists them (`partsListed`)."
+    },
+    {
+      "term": "Light",
+      "meaning": "what a person picked on the runs graph, a run or one of its counts: a run lights all it waits on and all behind it, a count its own runs, and the rest dims. What a press lights is `lightAfter` (`apps/web/src/lib/runsGraphLight.ts`), proved by `apps/web/contracts/runs-graph-light.contract.ts`.",
+      "type": "Light"
     },
     {
       "term": "Wall word",

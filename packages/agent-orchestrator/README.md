@@ -2917,7 +2917,8 @@ spec:
   `spec.listens`, drawn beside what it writes by `nemia get programs` and the factory's settings page.
 - **A program has a folder of its own**, `<store>/factories/<factory>/state/<program>`, 0700, named to it as `STATE_DIRECTORY`, systemd's
   name (`src/program/state.store.ts`): made before its task is filed, kept across its restarts, a daemon's and an upgrade, carried to the
-  new name where a version declares the program renamed, and removed only with the factory's folder. A move leaves it on the source. At
+  new name where a version declares the program renamed (the renames are written down before the tree changes, so an upgrade cut short is
+  ended before the renamed program is filed: `programStateFollowing`), and removed only with the factory's folder. A move leaves it on the source. At
   a declared rename alone, the process under the old name may run a few seconds beside the one under the new.
 - **A program may declare the states it writes**, in `states:`: for a condition of its `writes:`, the reasons it gives it, each a
   CamelCase code. Every write the program makes of that condition must then give one of them, its answer to a duty of that name included:

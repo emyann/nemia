@@ -145,7 +145,8 @@ export const listensOf = ({ name, listens }: ListensDeclared) => {
 
 /**
  * Why each entry of the programs listens to nothing the factory has, a line each: a workflow it does not offer, or a step that workflow has
- * not, or no workflow of it has. Pure.
+ * not, or no workflow of it has. A line names the entry by what it says and never
+ * by its place, so one broken before an upgrade reads the same after it (`mergeBreaks`). Pure.
  * @param programs The programs of the factory's tree, by name, with what each listens to.
  * @param workflows The workflows the factory offers.
  * @param steps Their steps.
@@ -156,14 +157,14 @@ export const listensUnheld = (
   steps: readonly StepHeld[],
 ) =>
   Object.entries(programs).flatMap(([name, { listens = [] }]) =>
-    listens.flatMap(({ event, workflow = null, step = null }, i) => {
+    listens.flatMap(({ event, workflow = null, step = null }) => {
       const unheld = listenUnheld(workflow, step, workflows, steps);
       if (unheld === null) return [];
       const at = `programs/${name}/program.yaml: the program ${name} listens to \`${event}\` of`;
       return unheld === 'UnknownWorkflow'
-        ? [`${at} the workflow \`${workflow}\`, which the factory does not have: name one of its workflows in spec.listens[${i}].workflow.`]
+        ? [`${at} the workflow \`${workflow}\`, which the factory does not have: name one of its workflows in that entry of spec.listens.`]
         : [
-            `${at} the step \`${step}\`, which ${workflow === null ? 'no workflow of the factory has' : `its workflow \`${workflow}\` does not have`}: name one of its steps in spec.listens[${i}].step.`,
+            `${at} the step \`${step}\`, which ${workflow === null ? 'no workflow of the factory has' : `its workflow \`${workflow}\` does not have`}: name one of its steps in that entry of spec.listens.`,
           ];
     }),
   );

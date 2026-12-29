@@ -5,7 +5,9 @@
  * Two worlds. The beat that replaces a program's process by its successor (`programsBeat`), over the engine's stand-in, whose filing and
  * stop each write a marker file first, so a kill there leaves them undone: it ends with the successor alone, and never files it beside the
  * process before it. And the upgrade that renames a program (`reconcileOnce`), over a template with an add-on, both read off builtin
- * folders: it ends with the state under the new name. A planted fault shows the first finds one: a daemon that forgets what it filed.
+ * folders: it ends with the state under the new name, though the daemon started again files the renamed
+ * program, which writes, before the upgrade's next pass. A planted fault in each shows it finds one: a daemon that forgets what it filed,
+ * and one that forgets the renames it began.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -22,8 +24,8 @@ import { reconcileOnce } from '../src/factory/applied/applied.verb.ts';
 import { START_CALL } from '../src/fixes/fixes.ts';
 import { FactoryDoor, factoryOrNone } from '../src/factory/door/factories.store.ts';
 import type { FactoryListing } from '../src/factory/factory.ts';
-import { declaredPrograms, programsBeat } from '../src/program/program.verb.ts';
-import { programStateDir, programStateMade } from '../src/program/state.store.ts';
+import { declaredPrograms, programsBeat, programsOnce } from '../src/program/program.verb.ts';
+import { programStateDir, programStateMade, STATE_DIRECTORY } from '../src/program/state.store.ts';
 import { engineOf, EngineService } from '../src/runtime-client.ts';
 import { TemplateReadings, templateReadingsMemo } from '../src/template/readings.verb.ts';
 import { tokenDoorAt } from '../src/token/token.store.ts';
@@ -172,8 +174,11 @@ const FROM = builtinsWith('1.0.0', 'watch');
 const TO = builtinsWith('2.0.0', 'follow', ['upgrade:', '  renames:', '    - { version: 2.0.0, programs: { watch: follow } }']);
 const MEMOS = new Map([FROM, TO].map((builtins) => [builtins, templateReadingsMemo()]));
 
-/** The world of an upgrade that renames the program `watch`, whose state folder holds a file. */
-const renamed = () => {
+/**
+ * The world of an upgrade that renames the program `watch`, whose state folder holds a file. The recovery is the programs' beat, each
+ * program it files writing in its folder at once, then the upgrade's passes; `forgetful`, it has lost the renames begun.
+ */
+const renamed = (forgetful: boolean) => () => {
   const root = folder();
   const run = <A>(builtins: string, program: Effect.Effect<A, unknown, StoreRoot>) =>
     Effect.runSync(
@@ -221,7 +226,16 @@ const renamed = () => {
   const passes = () => run(TO, Effect.andThen(reconcileOnce(), reconcileOnce()));
   return {
     program: passes,
-    recovery: passes,
+    recovery: () => {
+      if (forgetful) fs.rmSync(programStateDir(root, 'press', '.renames.json'), { force: true });
+      const stand = testEngine();
+      run(TO, programsOnce().pipe(Effect.provide(EngineService.layer(engineOf(stand.layer))), Effect.provide(tokenDoorAt(root))));
+      for (const { config } of stand.specs) {
+        const { env } = config as { env: Record<string, string> };
+        fs.writeFileSync(path.join(env[STATE_DIRECTORY] ?? '', 'started'), 'now');
+      }
+      passes();
+    },
     invariant: () => {
       const wiring = fs.readFileSync(path.join(treeDir(root, 'press'), 'factory.json'), 'utf8');
       if (!wiring.includes('"follow"')) return 'the upgrade did not rename the program';
@@ -233,5 +247,9 @@ const renamed = () => {
 };
 
 test('the state of a program an upgrade renames is under its new name, wherever the daemon is killed', async () => {
-  await exploreKills(renamed);
+  await exploreKills(renamed(false));
+});
+
+test('REFUSED: a daemon that forgets the renames it began leaves the state under the old name', async () => {
+  assert.equal(await verdictOf(renamed(true)), 'broken');
 });

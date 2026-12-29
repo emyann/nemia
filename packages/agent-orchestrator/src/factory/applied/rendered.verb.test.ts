@@ -141,8 +141,14 @@ describe('what a program listens to is held to the whole the factory is made of'
     const detached = now.entries.map((entry) =>
       entry.path === 'factory.json' ? { ...entry, bytes: Buffer.from(entry.bytes.toString('utf8').replace('"dev",', '')) } : entry,
     );
+    const moved = detached.map((entry) => {
+      if (entry.path !== 'factory.json') return entry;
+      const wiring = JSON.parse(entry.bytes.toString('utf8')) as { programs: { keeper: { listens: unknown[] } } };
+      wiring.programs.keeper.listens.unshift({ event: 'RunStarted' });
+      return { ...entry, bytes: Buffer.from(JSON.stringify(wiring)) };
+    });
     assert.equal(mergeBreaks('press', detached, now.entries, now).length, 1);
-    assert.deepEqual(mergeBreaks('press', detached, detached, now), []);
+    assert.deepEqual(mergeBreaks('press', moved, detached, now), [], 'an entry that moved is no new break');
   });
 });
 

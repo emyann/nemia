@@ -65,7 +65,7 @@ import {
 } from './applied.store.ts';
 import { type Settings } from './index.ts';
 import { renamesSince } from './packages.ts';
-import { programStateMoved } from '../../program/state.store.ts';
+import { programStateFollowing } from '../../program/state.store.ts';
 import { transitionedAt } from './condition-time.ts';
 import { generationOf } from '../door/index.ts';
 import {
@@ -474,11 +474,9 @@ const upgradePass = Effect.fn('upgradePass')(function* (
   const swapped = yield* nemiaWrites(
     home,
     name,
-    Effect.sync(() => {
-      const done = swapTree(home, name, composed.entries, digestOf(ours));
-      if (done) programStateMoved(home, name, renamesSince(base, now.renames));
-      return done;
-    }),
+    Effect.sync(() =>
+      programStateFollowing(home, name, renamesSince(base, now.renames), () => swapTree(home, name, composed.entries, digestOf(ours))),
+    ),
   );
   if (!swapped) return last;
   replaceSource(home, name, now.source);

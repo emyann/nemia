@@ -62,7 +62,8 @@ in no factory is granted in every factory, which the row says before you press.
 Each factory has an access mode, `record` (every factory starts there, **Watch** on the board) or `refuse` (**Enforce**), which only you switch: `nemia access <factory> refuse`, or
 the Access section of the factory's Settings on the board. At `refuse` the api answers a call no role grants with a 403 (reason `ungranted`) and
 still records it; the refusal names the missing grant and how to add it, a Role and a RoleBinding sent with `nemia propose`, or the offer on the
-factory's Roles page. It holds the factory's own team, and the calls made into the factory by callers of other factories. At `record`, nothing changes.
+factory's Roles page. It holds the factory's own team, and the calls made into the factory by callers of other factories. A read that names only a run, such as one of its steps, counts as a
+call into that run's factory: a role bound there covers it, and at `refuse` a caller from another factory with no role is refused. At `record`, nothing changes.
 
 Switching to `refuse` warns and never blocks. Run `nemia access <factory> refuse --dry-run` first: it writes nothing and lists, from the calls no role
 granted, each call that would now be refused, by agent, step or program. The board shows the same list before you confirm, each call offered as a rule

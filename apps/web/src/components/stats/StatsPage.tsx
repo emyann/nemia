@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
-import { Tab, TabList, TabPanel, Tabs } from 'ui/ds';
+import { Tab, TabPanel, Tabs } from 'ui/ds';
+import { StripTabList } from '@/components/look';
 import { STATS_TABS, statsSpanOf, type StatsRange, type StatsTab } from '@/lib/stats';
 import { useNow } from 'ui/parts';
 import { statsTabSearch } from '@/lib/routeLoads';
@@ -41,13 +42,13 @@ export function StatsPage({ factory, tab, range, row }: { factory: string; tab: 
           })
         }
       >
-        <TabList aria-label="Stats" isScrollable>
+        <StripTabList label="Stats">
           {STATS_TABS.map((one) => (
             <Tab key={one} id={one}>
               {TAB_WORDS[one]}
             </Tab>
           ))}
-        </TabList>
+        </StripTabList>
         {STATS_TABS.map((one) => {
           const Body = BODIES[one];
           return (

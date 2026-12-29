@@ -8,7 +8,7 @@ import { WorkflowCostLine } from './WorkflowCostLine';
 import { Body } from './WorkflowBody';
 import { WorkflowFiles } from './WorkflowFiles';
 import { FromBadge, NoBuilder, Unplaced } from './WorkflowParts';
-import { CutPress, GraphMark, MarkLegend, pressStep, FactoryTags } from '@/components/look';
+import { CutPress, GraphMark, MarkLegend, pressStep, FactoryTags, StripTabList } from '@/components/look';
 import { Glyph } from 'ui/parts';
 import { factoriesQuery, factoryTriggersQuery, type Factory } from '@/lib/api/factories';
 import {
@@ -31,7 +31,7 @@ import { listPlace, whyNotStarted, workflowFactories } from '@/lib/factories';
 import { workflowLink, workflowsLink } from '@/lib/factoryAddress';
 import { DEFAULT_NAMESPACE } from 'objects';
 import type { FileAsked } from '../../../contracts/workflow-files.contract.ts';
-import { Button, Tab, TabList, TabPanel, Tabs } from 'ui/ds';
+import { Button, Tab, TabPanel, Tabs } from 'ui/ds';
 import { factoryLevel, Trail } from '../nav/Trail';
 
 /**
@@ -328,10 +328,10 @@ function Tabbed({
         })
       }
     >
-      <TabList aria-label="Workflow" isScrollable>
+      <StripTabList label="Workflow">
         <Tab id="about">About</Tab>
         <Tab id="files">Files</Tab>
-      </TabList>
+      </StripTabList>
       <TabPanel id="about" className="space-y-6">
         <Body text={workflow.body} />
         {note}

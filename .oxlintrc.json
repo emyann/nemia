@@ -746,7 +746,7 @@
     {
       "files": ["apps/web/src/components/workflow/WorkflowBuilder.tsx"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 170, "skipBlankLines": true, "skipComments": true }]
+        "max-lines-per-function": ["error", { "max": 152, "skipBlankLines": true, "skipComments": true }]
       }
     },
     {

@@ -226,9 +226,10 @@ export const Waiting: StoryObj<{ waiting: string }> = {
  * A box made shorter, and shorter again before the browser has said the talk's own scroll, as lines the frame draws over a page come one
  * after the other: the person scrolled nothing, so the talk stays at its latest and offers no way back to it.
  */
-export const MadeShorter: StoryObj = {
-  render: () => (
-    <div data-panel style={{ ...PANEL, height: 320 }}>
+export const MadeShorter: StoryObj<{ height: number }> = {
+  args: { height: 320 },
+  render: ({ height }) => (
+    <div data-panel style={{ ...PANEL, height }}>
       <Talk
         items={ITEMS}
         marks="chat"

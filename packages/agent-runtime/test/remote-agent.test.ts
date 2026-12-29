@@ -559,12 +559,6 @@ describe('the engine refuses, when it is made or a task is filed, what a remote 
     );
     assert.equal(err._tag, 'EngineRefused');
   });
-  test("a task that says which of its checkout's servers it loads, on a remote agent, which loads its operator's", async (t) => {
-    const { e } = engineOn(await serve(t));
-    const err = await refusal(() => Effect.runPromise(e.file(task({ config: { projectMcp: [] } }))));
-    assert.equal(err._tag, 'FileRefused');
-    assert.equal((err as { reason?: string }).reason, 'BadArgument');
-  });
   test('a task that carries harness arguments, on a remote agent, before anything is journalled', async (t) => {
     const s = await serve(t);
     const { e, root } = engineOn(s);

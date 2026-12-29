@@ -20,7 +20,7 @@ import {
   type FormerReason,
   type StoredEvent,
 } from '../event-schema.ts';
-import { FORMER_ARGS, HARNESS_ARGS, RENAMED_ARGS, TAKEN_ARGS } from '../../harness/args.ts';
+import { FORMER_ARGS, HARNESS_ARGS, TAKEN_ARGS } from '../../harness/args.ts';
 import { countRead, countWrite } from './tally.ts';
 import {
   FEED_FILE_BYTES,
@@ -368,17 +368,11 @@ const upgradedEnd = (event: Extract<Resolved, { kind: 'ended' }>) => {
 /** Whether `reason` is one an older runtime gave an end that today's are no word for (`FORMER_REASONS`). */
 const isFormer = (reason: string): reason is FormerReason => (FORMER_REASONS as readonly string[]).includes(reason);
 
-/** Harness arguments with each filed under a former name (`RENAMED_ARGS`) under today's, where one given by it is kept. */
-const renamed = (config: Record<string, unknown>) => {
-  const was = Object.keys(RENAMED_ARGS).filter((key) => Object.hasOwn(config, key));
-  if (!was.length) return config;
-  const out = { ...config };
-  for (const key of was) {
-    const name = RENAMED_ARGS[key];
-    if (name !== undefined && out[name] === undefined && out[key] !== undefined) out[name] = out[key];
-    delete out[key];
-  }
-  return out;
+/** A turn's arguments with those taken away (`TAKEN_ARGS`) out: the same object where it has none, and none where nothing is left. */
+const takenOut = (config: Record<string, unknown>) => {
+  if (!Object.keys(TAKEN_ARGS).some((key) => Object.hasOwn(config, key))) return config;
+  const kept = Object.entries(config).filter(([key]) => !Object.hasOwn(TAKEN_ARGS, key));
+  return kept.length ? Object.fromEntries(kept) : undefined;
 };
 
 /**
@@ -400,9 +394,11 @@ const renamed = (config: Record<string, unknown>) => {
  *   claude.ai), under `config` or at a `filed` event's top level: moved into `config.claude` — `true` as the flag, where a
  *   flag already in `claude` is kept, and `false`, which asked for nothing, dropped. So a task filed bridged is bridged
  *   again on its next attempt.
- * - A harness argument taken away with nothing in its place (`TAKEN_ARGS`: `background`, which ran a session as `claude --bg`),
- *   under `config` or at a `filed` event's top level: dropped, so the task's next attempt runs as this runtime runs it — a job,
- *   or, filed `restartPolicy: 'Always'`, a long-lived session held attached. The schema still reads it (`event-schema.ts`).
+ * - A harness argument taken away with nothing in its place (`TAKEN_ARGS`: `background`, which ran a session as `claude --bg`;
+ *   `projectMcp`, `projectMcpFrom` and the first's older name `checkoutMcp`, which chose servers of a checkout's `.mcp.json`), under a
+ *   `filed` or an `input` event's `config` or at a `filed` event's top level: dropped, so the task's next attempt runs as this
+ *   runtime runs it — a job, or, filed `restartPolicy: 'Always'`, a long-lived session held attached, with the servers of its
+ *   `mcp` alone. The schema still reads each (`event-schema.ts`).
  * - A `filed` event's `priority` that is not a whole number — `null`, as JSON writes a `NaN` an older runtime took: left out,
  *   so the task waits at 0.
  * - An end's `stated`, the former name of whether the closing statement its task asked for came: read as `closedOut`, where
@@ -413,11 +409,7 @@ const renamed = (config: Record<string, unknown>) => {
  * - A usage's `turns`, on an `ended`, a `measured` or a `counted` event: read as `responses`, the model's responses it counted.
  * - An end that says `skills` and no `denials`, as a reader that dropped an empty list of denials wrote it: read as `denials: []`,
  *   measured and none denied, since the stream that says skills is the one denials are read from. An end that says neither is left
- *   as it is: not measured.
- * - A harness argument filed under a former name (`RENAMED_ARGS`: `checkoutMcp`, the servers of the checkout's `.mcp.json` the
- *   session loads), under a `filed` or an `input` event's `config` or at a `filed` event's top level: read by today's name,
- *   `projectMcp`, where a value already given by it is kept.
- */
+ *   as it is: not measured. */
 const upgrade = (event: Resolved) => {
   if (event.kind === 'input') return upgradedInput(event) satisfies Event;
   if (event.kind === 'ended') return upgradedEnd(event) satisfies Event;
@@ -428,20 +420,20 @@ const upgrade = (event: Resolved) => {
   return upgradedFiled(event) satisfies Event;
 };
 
-/** A stored answer in the shape the runtime reads: its arguments by today's names, and a cap beside its `config` under it. */
+/** A stored answer in the shape the runtime reads: its arguments with those taken away out, and a cap beside its `config` under it. */
 const upgradedInput = (event: Extract<Resolved, { kind: 'input' }>) => {
-  const { budgetUsd, ...rest } = event;
-  const config = rest.config && renamed(rest.config);
-  const input = config === undefined || config === rest.config ? rest : { ...rest, config: argsOf(config) };
-  if (budgetUsd === undefined) return input;
-  return { ...input, config: { budgetUsd, ...input.config } };
+  const { budgetUsd, config: given, ...said } = event;
+  const config = given && takenOut(given);
+  const kept = config === undefined ? undefined : argsOf(config);
+  if (budgetUsd !== undefined) return { ...said, config: { budgetUsd, ...kept } };
+  return kept === undefined ? said : { ...said, config: kept };
 };
 
-/** A stored filing in the shape the runtime reads: its arguments under `config` by today's names, and a former one moved. */
+/** A stored filing in the shape the runtime reads: its arguments under `config`, and a former one moved. */
 const upgradedFiled = (event: Extract<Resolved, { kind: 'filed' }>) => {
   const filed = weighed(event);
   const legacy: Record<string, unknown> = filed;
-  const formerKeys = [...Object.keys(FORMER_ARGS), ...Object.keys(RENAMED_ARGS), ...Object.keys(TAKEN_ARGS)];
+  const formerKeys = [...Object.keys(FORMER_ARGS), ...Object.keys(TAKEN_ARGS)];
   const moved = [...HARNESS_ARGS, ...formerKeys].filter((key) => Object.hasOwn(legacy, key));
   const given: Record<string, unknown> = filed.config ?? {};
   const former = formerKeys.filter((key) => Object.hasOwn(given, key));
@@ -453,7 +445,7 @@ const upgradedFiled = (event: Extract<Resolved, { kind: 'filed' }>) => {
     if (legacy[key] !== undefined) lifted[key] = legacy[key];
     delete left[key];
   }
-  const config = formerArgsOut({ ...renamed(lifted), ...renamed(given) }, filed.config?.claude);
+  const config = formerArgsOut({ ...lifted, ...given }, filed.config?.claude);
   return { ...rest, ...(Object.keys(config).length ? { config: argsOf(config) } : {}) };
 };
 

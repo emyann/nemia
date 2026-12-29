@@ -59,11 +59,8 @@ const harnessArgs = {
   allowedTools: Schema.optionalKey(Strings),
   effort: Schema.optionalKey(Schema.String),
   mcp: Schema.optionalKey(Schema.Record(Schema.String, McpServerSchema)),
-  projectMcp: Schema.optionalKey(Strings),
-  projectMcpFrom: Schema.optionalKey(Schema.String),
   harnessFolder: Schema.optionalKey(Schema.String),
   contextTokens: Schema.optionalKey(Schema.Finite),
-  background: Schema.optionalKey(Schema.Boolean),
   budgetUsd: Schema.optionalKey(Schema.Finite),
   claude: Schema.optionalKey(ClaudeFlagsSchema),
   codex: Schema.optionalKey(Schema.StructWithRest(Schema.Struct({ trustFrom: Schema.optionalKey(Schema.String) }), Rest)),
@@ -98,9 +95,15 @@ const harnessArgs = {
 
 /**
  * `FORMER_ARGS`: a former harness argument that Claude Code's flag of the same key replaces, which `upgrade` moves into `config.claude`.
- * `RENAMED_ARGS`: a harness argument by the name it was filed under before it took today's, which `upgrade` reads by its new one.
+ * `TAKEN_ARGS`: `background`, and those that chose servers of a checkout's `.mcp.json`, which `upgrade` drops.
  */
-const formerArgs = { remoteControl: Schema.optionalKey(Schema.Boolean), checkoutMcp: Schema.optionalKey(Strings) };
+const formerArgs = {
+  remoteControl: Schema.optionalKey(Schema.Boolean),
+  background: Schema.optionalKey(Schema.Boolean),
+  projectMcp: Schema.optionalKey(Strings),
+  projectMcpFrom: Schema.optionalKey(Schema.String),
+  checkoutMcp: Schema.optionalKey(Strings),
+};
 
 export const HarnessArgsSchema = Schema.StructWithRest(Schema.Struct({ ...harnessArgs, ...formerArgs }), Rest);
 

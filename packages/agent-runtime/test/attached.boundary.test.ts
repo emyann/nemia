@@ -1425,16 +1425,14 @@ test('a session started afresh with pictures is sent them in its first message, 
 });
 
 describe('a spawn whose options are refused leaves no run file behind: no held sighting of a session that never started', () => {
-  const rows: { what: string; config: SpawnRequest['config']; mcp?: string }[] = [
+  const rows: { what: string; config: SpawnRequest['config'] }[] = [
     { what: 'a prompt file that cannot be read', config: { claude: { appendSystemPromptFile: 'not-there.md' } } },
     { what: 'a `config.claude` flag given two values', config: { claude: { someFlag: ['one', 'two'] } } },
-    { what: 'a checkout `.mcp.json` that is not JSON', config: {}, mcp: '{ not json' },
     { what: 'a picture that cannot be read', config: { pictures: [{ path: '/nowhere/shot.png', mediaType: 'image/png' }] } },
   ];
   for (const row of rows)
     test(row.what, async (rt) => {
-      const { root, dir, request } = place({ output: {} }, row.config);
-      if (row.mcp !== undefined) fs.writeFileSync(path.join(dir, '.mcp.json'), row.mcp);
+      const { root, request } = place({ output: {} }, row.config);
       const h = await holder(root);
       rt.onTestFinished(h.close);
       const exit = await Effect.runPromiseExit(h.attached.ops.spawn(request));

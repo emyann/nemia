@@ -28,7 +28,6 @@ import type { HandedToken } from '../mcp-handed.ts';
 import { claudeExecutableOf, SIGN_IN_FOLDER } from '../mcp-sign-in.ts';
 import { claudeMcpStatus } from '../mcp-state.ts';
 import { REFRESH_MARGIN_MS, tokenFileOf } from '../mcp-token.ts';
-import { everyMcpServer } from '../mcp.ts';
 import type { RemoteMcpServer, SpawnRequest } from '../seam.ts';
 import { ownFolderOf } from '../detached/own-folder.ts';
 import { filesOf } from './attached-file.ts';
@@ -283,18 +282,9 @@ const signsInItself = (server: unknown): server is RemoteMcpServer =>
   typeof server.type === 'string' &&
   !('headersHelper' in server);
 
-/** The servers a session is handed, none where its checkout's file cannot be read, which its spawn refuses in its own words. */
-const serversOf = (cwd: string, config: HarnessArgs | undefined) => {
-  try {
-    return everyMcpServer(cwd, config);
-  } catch {
-    return {};
-  }
-};
-
 /** Each server of a session that Claude Code signs in to by itself, by name, with its copy and its refresh. */
-const serverHandings = (at: ClaudeHandedAt, cwd: string, config: HarnessArgs | undefined) =>
-  Object.entries(serversOf(cwd, config)).flatMap(([name, server]) => {
+const serverHandings = (at: ClaudeHandedAt, config: HarnessArgs | undefined) =>
+  Object.entries(config?.mcp ?? {}).flatMap(([name, server]) => {
     if (!signsInItself(server)) return [];
     const key = mcpKeyOf(name, server);
     const copy = serverCopy(at.root, key);
@@ -336,7 +326,7 @@ export const withClaudeHanded = async (at: ClaudeHandedAt, r: SpawnRequest) => {
   if (!claudeKeepsFile(at.platform)) return { ...r, ...folders } satisfies SpawnRequest;
   const stored = claudeStored();
   const credentialsFolder = signsInElsewhere(r.config) ? undefined : folderMade(at.root, LOGIN_FOLDER);
-  const servers = serverHandings(at, r.cwd, r.config).filter(
+  const servers = serverHandings(at, r.config).filter(
     ({ name, key }) => !Object.hasOwn(r.mcpTokenFiles ?? {}, name) && stored.server(key) !== undefined,
   );
   for (const { copy } of servers) folderMade(path.dirname(copy.file));
@@ -375,7 +365,7 @@ export const claudeSourcesOf = (
 ) => {
   if (tasks.length === 0) return [];
   const stored = claudeStored();
-  const servers = tasks.flatMap(({ cwd, config }) => serverHandings(at, cwd, config));
+  const servers = tasks.flatMap(({ config }) => serverHandings(at, config));
   const ours = servers.filter(({ name, server }) => !fs.existsSync(tokenFileOf(at.root, name, server)));
   return [loginHanding(at), ...ours]
     .filter(({ copy }) => fs.existsSync(path.dirname(copy.file)))

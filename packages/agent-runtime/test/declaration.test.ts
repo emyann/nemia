@@ -70,7 +70,7 @@ describe('each shipped harness declares what its driver does, and no more', () =
 });
 
 describe('a spec that still carries a boolean `can` replaced is refused by name at `Engine.layer`', () => {
-  const RETIRED = ['claudeFlags', 'codexArgs', 'commandArgs', 'env', 'projectMcp', 'enabledSkills', 'mounts', 'callAdmission'];
+  const RETIRED = ['claudeFlags', 'codexArgs', 'commandArgs', 'env', 'enabledSkills', 'mounts', 'callAdmission'];
   for (const field of RETIRED) {
     test(field, () => {
       const spec = { ...commandHarness, [field]: field === 'mounts' ? { readOnly: true } : true };

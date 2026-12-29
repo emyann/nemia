@@ -76,7 +76,7 @@ const codexReach = () =>
  * `config.codex.trustFrom`, the one place that key is spelled for a caller above.
  */
 export const CODEX_DECLARATION: HarnessDeclaration = {
-  can: ['codexArgs', 'projectMcp', 'env', 'readOnlyMount', 'memoryLimit'],
+  can: ['codexArgs', 'env', 'readOnlyMount', 'memoryLimit'],
   ownKey: 'codex',
   knobs: {
     effort: CODEX_EFFORTS,

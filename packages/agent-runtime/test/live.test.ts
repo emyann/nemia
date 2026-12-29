@@ -320,7 +320,7 @@ test.skipIf(skip)(
       assert.deepEqual(
         said('bare'),
         { mcpServers: [], mcpTools: [] },
-        "no mcp and no .mcp.json: none of the operator's servers, connectors or Chrome",
+        "no mcp: none of the operator's servers, connectors or Chrome",
       );
     });
   },

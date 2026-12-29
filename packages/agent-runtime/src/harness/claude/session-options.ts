@@ -1,7 +1,7 @@
 /**
  * What a Claude Code session on the Agent SDK is given, a job's and a held one's alike (`Options`): its fence, folders, settings, servers,
  * model, budget and closing statement, each on the SDK's own option where it has one, and on `extraArgs` where it has none. Pure but for
- * the files it reads — the checkout's `.mcp.json` and the agent's own prompt — and it writes none: the servers ride `Options.mcpServers`
+ * the agent's own prompt, which it reads, and it writes no file: the servers ride `Options.mcpServers`
  * and the prompt `Options.systemPrompt`.
  *
  * **`mcpServers` here is the one site that names the SDK's shape for a server, so the one that says where the shape and ours part.** A
@@ -33,7 +33,6 @@ import { admittedFlags } from './admission.ts';
 import { memorylessSettings } from './memory.ts';
 import { claudeTelemetryEnv } from './telemetry.ts';
 import { CLAUDE_JOB_ENV } from './job-env.ts';
-import { everyMcpServer } from '../mcp.ts';
 import { withTokenHelpers } from '../mcp-token.ts';
 import { claudeFolderEnv } from './folder.ts';
 import { withoutTelemetry } from '../telemetry.ts';
@@ -237,7 +236,7 @@ const askedOf = (r: SpawnRequest) =>
 export const attachedOptions = (r: SpawnRequest) => {
   const c = r.config;
   const { extra, plugins, settings, systemPrompt } = extraOf(r.cwd, admittedFlags(c));
-  const servers = withTokenHelpers(everyMcpServer(r.cwd, c), r.mcpTokenFiles);
+  const servers = withTokenHelpers(c?.mcp ?? {}, r.mcpTokenFiles);
   const window = c?.contextTokens;
   const windowed = window !== undefined && typeof settings === 'object';
   return {
@@ -261,7 +260,7 @@ export const attachedOptions = (r: SpawnRequest) => {
     /**
      * What is left of Claude Code's command line: `config.claude`'s own flags, and the two the Agent SDK 0.3.358 has no `Options`
      * for — `--no-chrome`, because Claude in Chrome, switched on by a user setting (`claudeInChromeDefaultEnabled`), connects even in
-     * a strict session, and a session that needs a browser names one in `mcp` or its checkout's `.mcp.json`; and `--worktree`. Looked
+     * a strict session, and a session that needs a browser names one in `mcp`; and `--worktree`. Looked
      * for in `sdk.d.ts` and not there; everything else a task gives here is a flag only Claude Code has. Look for an `Options`
      * before adding another, and say in this note when there is none.
      *

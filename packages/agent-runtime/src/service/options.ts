@@ -528,7 +528,7 @@ export const heldHarnessesOf = (harnesses: Record<string, HarnessConfig>) =>
     .map(([name]) => name);
 
 /** The booleans a `HarnessSpec` said what it takes by, before its `can` list replaced them: each refused at `Engine.layer`, by name. */
-const RETIRED_SPEC_FIELDS = ['claudeFlags', 'codexArgs', 'commandArgs', 'env', 'projectMcp', 'enabledSkills', 'mounts', 'callAdmission'];
+const RETIRED_SPEC_FIELDS = ['claudeFlags', 'codexArgs', 'commandArgs', 'env', 'enabledSkills', 'mounts', 'callAdmission'];
 
 /**
  * Why a spec's declaration cannot be read, or `undefined`: a boolean `can` replaced, which would be read as nothing; a `can` that is no

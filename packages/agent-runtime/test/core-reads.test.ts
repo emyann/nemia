@@ -124,7 +124,7 @@ test('domain.ts, lifecycle.ts and engine.ts know no budget: the cap is a harness
 const SEAM = ['src/harness/seam.ts', 'src/harness/error.ts'];
 
 /** The values of `args.ts` the core may take: the generic helpers of a task's config, which name no harness. */
-const ARGS_HELPERS = ['argsRefusalOf', 'configForTurn', 'turnArgsRefusalOf', 'FORMER_ARGS', 'HARNESS_ARGS', 'RENAMED_ARGS', 'TAKEN_ARGS'];
+const ARGS_HELPERS = ['argsRefusalOf', 'configForTurn', 'turnArgsRefusalOf', 'FORMER_ARGS', 'HARNESS_ARGS', 'TAKEN_ARGS'];
 
 /** The values an import statement of `text` from `spec` names, its `type` members left out. */
 const valuesFrom = (text: string, spec: string) =>

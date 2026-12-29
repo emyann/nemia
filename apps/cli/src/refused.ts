@@ -1,5 +1,5 @@
 import { Option, Schema } from 'effect';
-import { ACT_WORDS, fixLines, Status, type StatusReason, type Typed } from 'objects';
+import { ACT_WORDS, fixLines, Status, type StatusReason, suggestionLine, type Typed } from 'objects';
 import { stringify } from 'yaml';
 
 /** The reasons this client gives a refusal of its own, which the api never answers: a read's bound passed, no daemon, two releases. */
@@ -38,15 +38,21 @@ export class Refused extends Error {
 }
 
 /**
- * A Status said for a person: its message and reason, then a line for each cause, `<CauseCode> <field>`, then its ways out, each under its
- * name with the commands to run (`fixLines`).
+ * A Status said for a person: its message and reason, then a line for each cause, `<CauseCode> <field>`, what it suggests under it
+ * (`suggestionLine`), then its ways out, each under its name with the commands to run (`fixLines`).
  * @param status What the api answered.
  * @param typed The command that was refused as it was typed, which a way out makes again whole; undefined where the caller holds none.
  */
 export const statusWords = (status: Status, typed?: Typed) =>
   [
     `${status.message} (${status.reason})`,
-    ...(status.details?.causes ?? []).map((cause) => `  ${[cause.reason, cause.field].filter((part) => part !== undefined).join(' ')}`),
+    ...(status.details?.causes ?? []).flatMap((cause) => {
+      const suggested = suggestionLine(cause);
+      return [
+        `  ${[cause.reason, cause.field].filter((part) => part !== undefined).join(' ')}`,
+        ...(suggested === undefined ? [] : [`    ${suggested}`]),
+      ];
+    }),
     ...fixLines(ACT_WORDS, status.details?.remedies ?? [], typed),
   ].join('\n');
 

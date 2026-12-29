@@ -4,7 +4,7 @@ import { fieldChanges } from 'objects';
 import { checkStepFile, saveStepFile, workflowQuery, type PagePlace, type WorkflowListing } from '@/lib/api/workflows';
 import { WriteRefusal } from '@/lib/api/read';
 import { markedRows } from 'ui/facts/diffRows';
-import { problemOf, problemsPlaced, saveOffer, statusWord, type EditPress } from '@/lib/stepEdit';
+import { fixWritten, problemOf, problemsPlaced, saveOffer, statusWord, type EditPress, type Problem } from '@/lib/stepEdit';
 import { CHECK_PAUSE } from '@/lib/useDraftCheck';
 import { proposalsKey } from '@/lib/api/proposals';
 
@@ -17,7 +17,9 @@ import { proposalsKey } from '@/lib/api/proposals';
 export const rowsOf = (step: string, from: string, to: string) =>
   fieldChanges('Workflow', step, { file: from }, { file: to }).flatMap((field) => markedRows(field.lines));
 
-/** The text as read or last saved, as typed, and as the last pause asked the check of it; typing asks the check after a pause. */
+/**
+ * The text as read or last saved, as typed, and as last asked of the check: typing asks it after a pause, a write at once.
+ */
 function useTexts(source: string) {
   const pause = useRef(0);
   const [base, setBase] = useState(source);
@@ -31,6 +33,12 @@ function useTexts(source: string) {
     setSaved(false);
     pause.current = window.setTimeout(() => setAsked(next), CHECK_PAUSE);
   };
+  const write = (next: string) => {
+    window.clearTimeout(pause.current);
+    setText(next);
+    setSaved(false);
+    setAsked(next);
+  };
   const replace = (next: string) => {
     window.clearTimeout(pause.current);
     setBase(next);
@@ -38,7 +46,7 @@ function useTexts(source: string) {
     setAsked(next);
   };
   const markSaved = (sent: string) => (setBase(sent), setSaved(sent === text));
-  return { base, text, asked, saved, type, replace, markSaved };
+  return { base, text, asked, saved, type, write, replace, markSaved };
 }
 
 /** Where a page is read: the workflow's address. */
@@ -79,8 +87,9 @@ function useTheirs({ from, workflow, step, place }: Address, conflict: boolean) 
 }
 
 /**
- * What the edit page holds: the texts, Nemia's check of the text typed, the problems on its lines and above, what Save offers, the
- * write and the conflict a stale version leaves. The board decides nothing of the text: the api's check does.
+ * What the edit page holds: the texts, Nemia's check of the text typed, the problems on its lines and above, the write of a problem's
+ * fix (none but while the check answered this very text, so never on text typed since), what Save offers, the write and the conflict a
+ * stale version leaves. The board decides nothing of the text: the api's check does.
  * @param address The workflow's address, to read and write it by.
  * @param listing The workflow as read.
  * @param source The step's file as read.
@@ -129,9 +138,11 @@ export function useStepEdit(address: Address, listing: WorkflowListing, source: 
     setStaleText(null);
     void client.invalidateQueries({ queryKey: ['workflow'] });
   };
+  const fix = offer === 'problems' ? (problem: Problem) => texts.write(fixWritten(texts.text, problem)) : null;
   return {
     ...texts,
     offer,
+    fix,
     word:
       offer === 'unchanged' && texts.saved
         ? 'Saved'

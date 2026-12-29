@@ -7,10 +7,10 @@ import assert from 'node:assert/strict';
 import { brokenOn } from '@emyann/tsverify';
 import { byLineOf, type Problem } from '../contracts/step-edit.contract.ts';
 import { byLine } from '../src/lib/byLine.ts';
-import { problemOf, problemsPlaced } from '../src/lib/stepEdit.ts';
+import { fixWritten, problemOf, problemsPlaced } from '../src/lib/stepEdit.ts';
 
 const problem = (step: string | null, line: number | null, message: string) =>
-  ({ step, key: null, line, column: null, reason: 'FieldValueInvalid', message }) satisfies Problem;
+  ({ step, key: null, line, column: null, reason: 'FieldValueInvalid', message, fix: null, hint: null }) satisfies Problem;
 
 describe('the problems of a check on the file', () => {
   test('the sort holds what the contract assumes of it', () => {
@@ -37,4 +37,26 @@ describe('the problems of a check on the file', () => {
     assert.equal(problemOf({ reason: 'FieldValueInvalid', field: 'steps[b].retry' }, 'a').step, 'b');
     assert.equal(problemOf({ reason: 'FieldValueInvalid', field: 'steps[b].retry' }, 'a').key, 'retry');
   });
+
+  test('a cause with a fix or a hint hands it on', () => {
+    const { fix, hint } = problemOf({ reason: 'FieldValueInvalid', fix: 'spec' }, 'a');
+    assert.deepEqual([fix, hint], ['spec', null]);
+    assert.equal(problemOf({ reason: 'FieldValueInvalid', hint: 'Which?' }, 'a').hint, 'Which?');
+  });
+});
+
+describe('a fix written in the text changes the word at its place and nothing else', () => {
+  const text = 'retry: 2\nconsumes: [plan, specs] # specs\nagent: reviewr';
+  for (const [name, line, column, fix, written] of [
+    ['a key', 1, 1, 'retries', text.replace('retry', 'retries')],
+    ['a word in a list', 2, 18, 'spec', text.replace('specs', 'spec')],
+    ['the last line', 3, 8, 'reviewer', `${text.slice(0, -1)}er`],
+    ['no fix', 1, 1, null, text],
+    ['no place', null, null, 'spec', text],
+    ['no word there', 2, 11, 'spec', text],
+    ['a line the text lacks', 9, 1, 'spec', text],
+  ] as const)
+    test(name, () => {
+      assert.equal(fixWritten(text, { line, column, fix }), written);
+    });
 });

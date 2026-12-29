@@ -1,27 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { EditorView } from '@codemirror/view';
 import { expect, waitFor, within } from 'storybook/test';
 import { settled } from 'ui/stories/play';
-import { CLEAN, EditGround, editAnswers, PLACE, PROBLEMS, SAVED_AS, type Sent } from '../../../.storybook/fixtures/stepEdit';
+import { CLEAN, EditGround, editAnswers, PLACE, PROBLEMS, SAVED_AS, typeInto, type Sent } from '../../../.storybook/fixtures/stepEdit';
 import { WorkflowStepEdit } from './WorkflowStepEdit';
 
 /** What the stand-in api was sent, newest last; each story empties it as it starts. */
 const sent: Sent[] = [];
-
-/** Replaces the text of the editor, as typing does: the page reads it as a change a person made. */
-const typeInto = async (canvasElement: HTMLElement, text: string) => {
-  const content = await waitFor(
-    () => {
-      const found = canvasElement.querySelector<HTMLElement>('.cm-content');
-      if (!found) throw new Error('the editor is not drawn yet');
-      return found;
-    },
-    { timeout: 10000 },
-  );
-  const view = EditorView.findFromDOM(canvasElement)!;
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
-  return content;
-};
 
 /** No sideways scroll: nothing runs past the column the page is drawn in. */
 const fits = (canvasElement: HTMLElement) => {

@@ -246,8 +246,10 @@ const pickedWhole = (id: string) =>
 export const PickedNarrow: Story = {
   args: { width: 360, height: 720 },
   play: async (context) => {
-    await pickedWhole('csan')(context);
-    const graph = await graphIn(context.canvasElement);
+    const { canvasElement, userEvent } = context;
+    const graph = await graphIn(canvasElement);
+    await userEvent.click(runIn(graph, 'csan'));
+    await resting(graph);
     const view = viewIn(graph);
     await real.tab();
     await expect(within(actionIn(graph)).getByRole('button')).toHaveFocus();
@@ -255,8 +257,10 @@ export const PickedNarrow: Story = {
     await expect(runIn(graph, 'csan')).toHaveFocus();
     await resting(graph);
     await expect(viewIn(graph), 'letting go moves nothing').toBe(view);
-    await real.keyboard('{Enter}');
+    runIn(graph, 'csan').blur();
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Fit' }));
     await resting(graph);
+    await pickedWhole('csan')(context);
   },
 };
 

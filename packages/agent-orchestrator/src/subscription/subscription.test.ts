@@ -195,6 +195,15 @@ describe('readDelivered comes to one message for a read with a wake, and to none
     assert.equal(read.wakes, 2);
     assert.deepEqual(read.next, { cursor: 'f99', digest: [] });
   });
+  test('a lifecycle event is told to the subscriber who names it, and is no routine line of one who does not', () => {
+    const now: Instant = { at: 2_000_000, mono: { boot: 'b', ms: 1 } };
+    const event: FeedLine = { at: AT, run: 'r-2', word: 'run waits on a person', reason: 'RunWaiting', lifecycle: 'v1' };
+    assert.deepEqual(readDelivered({ cursor: 'f10', digest: [] }, [event], DEFAULT, 50, now), {
+      wakes: 0,
+      next: { cursor: 'f50', digest: [] },
+    });
+    assert.equal(readDelivered({ cursor: 'f10', digest: [] }, [event], parseSelectors(['lifecycle=v1']), 50, now).wakes, 1);
+  });
   test('a read with no wake is told nothing: its routine lines folded, the digest begun now where it was empty, the cursor moved', () => {
     const now: Instant = { at: 2_000_000, mono: { boot: 'b', ms: 1 } };
     const since: Instant = { at: 1_000_000, mono: { boot: 'b', ms: 0 } };

@@ -330,7 +330,7 @@ export const StepTry = Schema.Struct({
       message: Schema.optionalKey(Schema.String.annotate({ description: 'What the work was sent back for, in the words given.' })),
     }).annotate({
       description:
-        "On a try the loop's work was sent back over (cause merge): who sent it back and what for, each where it was said. Absent on any other try.",
+        "On a try whose work was sent back, by a merge of the loop or by a person at the step's gate: who sent it back and what for, each where it was said. Absent on any other try.",
     }),
   ),
   current: Schema.Boolean.annotate({ description: "Whether it is the step's current try." }),

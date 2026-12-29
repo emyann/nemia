@@ -31,7 +31,7 @@ export const Card = Schema.Struct({
   from: Schema.optional(Schema.Array(RunId.OnRead)),
   /** The cards it waits on (`after:`), each a card's name, none named twice nor the card itself: its reader's invariants. */
   after: Schema.optional(Schema.Array(CardName.OnRead)),
-  /** A person's labels on the card (`labels:`), each pair as `labelRefusal` takes one: its reader's invariant. */
+  /** A person's labels on the card (`labels:`), each pair as `standingLabelRefusal` takes one: its reader's invariant. */
   labels: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   body: Schema.String,
 })

@@ -64,6 +64,7 @@ export const SIDEBAR = [
       { label: 'Skills', link: '/docs/skills/' },
       { label: 'Factory file', link: '/docs/factory-file/' },
       { label: 'Triggers', link: '/docs/triggers/' },
+      { label: 'Run and step events', link: '/docs/events/' },
       { label: 'sdlc settings', link: '/docs/sdlc-settings/' },
       { label: 'sdlc upgrades', link: '/docs/sdlc-upgrades/' },
       { label: 'This machine', link: '/docs/machine/' },

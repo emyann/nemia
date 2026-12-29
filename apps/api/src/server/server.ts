@@ -43,7 +43,7 @@
  * - `GET /api/feed/stream` — the workflow feed followed, as server-sent events (`feedOpened`, gauges/feed.ts).
  * - `GET /api/feed/wait` — `nemia wait` (`WAIT`): the feed read from `?from=` (its end where none is given) until the first lines a
  *   `?labelSelector=` takes, given again for another, or `?for=` (4m where none is given) with none, answering
- *   `{ ended, lines, cursor }`, each line an `Event` as the Event lists build one (`eventKept`) and the cursor the next wait starts
+ *   `{ ended, lines, cursor }`, each line an `Event` as the Event lists build one (`eventOf`) and the cursor the next wait starts
  *   from. A long poll: it answers once, at its first match or its bound, never later than 270s, and at once with
  *   `?dryRun=All`, which checks the wait alone. 422 for a selector, a cursor or a
  *   bound refused (`Invalid`), in the words that say the fix.
@@ -57,7 +57,7 @@ import {
   allowBare,
   daemonLog,
   disallowBare,
-  eventKept,
+  eventOf,
   feedCursorText,
   latestRelease,
   leaseRelease,
@@ -115,19 +115,13 @@ const selectorsOf = (request: HttpServerRequest.HttpServerRequest) => new URL(re
 
 /**
  * A wait's answer as `GET /api/feed/wait` sends it (`FeedWait`): each line an `Event` named by the cursor of its row, as a page of events
- * builds one (`eventKept`, asked no namespace and no selector: the wait's own selectors already took the line), and the cursor as text.
+ * builds one (`eventOf`), since the wait's own selectors already took it, and the cursor as text.
  */
-const waitSent = ({ ended, lines, cursor }: WaitAnswer) => {
-  const kept = eventKept({});
-  return {
-    ended,
-    lines: lines.flatMap(({ line, id }) => {
-      const event = kept(line, id);
-      return event === undefined ? [] : [event];
-    }),
-    cursor: feedCursorText(cursor),
-  };
-};
+const waitSent = ({ ended, lines, cursor }: WaitAnswer) => ({
+  ended,
+  lines: lines.map(({ line, id }) => eventOf(line, id)),
+  cursor: feedCursorText(cursor),
+});
 
 /**
  * `GET /api/server`: the parts of `include` (all of them where it names none), each read as its endpoint says.

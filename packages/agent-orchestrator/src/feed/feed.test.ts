@@ -971,6 +971,16 @@ describe('feedWords says each run and step in the word nemia get runs prints, wi
   });
 });
 
+test('a lifecycle event is no word the fold keeps: a feed with them folds as the same feed without', () => {
+  const at = '2026-12-28T10:00:00.000Z';
+  const said: FeedLine[] = [upgraded({ at, run: 'r-1', word: 'running' }), upgraded({ at, run: 'r-1', step: 'plan', word: 'running' })];
+  const told: FeedLine[] = [
+    upgraded({ at, run: 'r-1', word: 'run started', reason: 'RunStarted', lifecycle: 'v1' }),
+    upgraded({ at, run: 'r-1', step: 'plan', word: 'step started', reason: 'StepStarted', lifecycle: 'v1', try: 1 }),
+  ];
+  assert.deepEqual(foldFeed(freshFold(), [...said, ...told]), foldFeed(freshFold(), said));
+});
+
 describe('foldFeed keeps the last word of each run and step, forgets a removed run, and feedChanges owes a line only for what moved', () => {
   test('the fold keeps the last word of each run and step, forgets a removed run, and the diff owes a line only for what moved', () => {
     const at = '2026-09-22T10:00:00.000Z';

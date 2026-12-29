@@ -18,7 +18,7 @@ const leftLine = (left: PluginLeft) =>
     left.reason === 'not-installed'
       ? 'the library holds no such part'
       : left.reason === 'local'
-        ? "it starts a program: declare it in a checkout's .mcp.json"
+        ? 'it starts a program: record it in the factory, nemia apply -f server.yaml -n <factory>'
         : left.reason === 'variables'
           ? 'it needs a ${…} value only Claude Code substitutes'
           : (left.message ?? 'the library refuses it')

@@ -917,15 +917,15 @@ Claude Code's flags for it in the engine's `config.claude` (docs/spike-2026-09-2
   which is told its skills whole in its brief. A step on a harness besides the default holds no closed list: it is given that
   harness's own skills (`'default'`), and no name is turned off. An agent's body or a skill's that says *load `look`* still reaches the copy: told so, a session calls
   `nemia-<agent>:look`, the one it is listed.
-- `mcp:` — the MCP servers its sessions load, by the names its factory's record gives them (*A factory's MCP servers, remote and local*), else the
-  checkout's `.mcp.json`, comma-separated: `mcp: playwright`.
+- `mcp:` — the MCP servers its sessions load, by the names its factory holds them under: its record's, and the library servers it added
+  (*A factory's MCP servers, remote and local*), comma-separated: `mcp: playwright`. No `.mcp.json` is read, a repository's or a home's.
   A session loads the servers its agent and its step name and no other: where neither has a line it loads none, and neither does a
   step with no agent.
-  The run hands the runtime the names alone (`projectMcp`), which reads those entries from the session's checkout when it starts it; a
-  name that file does not declare refuses the session at its start, saying so. A Codex step is handed the same entries as
+  The run hands the runtime the servers whole (`mcp`). A name the factory does not hold is refused where it is written, and at a start
+  (*A name the factory does not hold*, below). A Codex step is handed the same entries as
   `-c mcp_servers=…`. Loading a server allows none of its tools: the agent's fence still decides. Refused at load: a line that names
   no server, an empty name, a name twice, and any name on a step a remote agent runs, which loads what its operator configured. A
-  step's own `mcp:` line adds to its agent's (below). A run started before the key keeps the whole file on its later tries.
+  step's own `mcp:` line adds to its agent's (below). A run started before the key loads none.
 - `harnessPrompt:` — what becomes of the harness's own prompt, Claude Code's system prompt. `keep`, or no line, keeps it and appends
   the instructions after it; `no-coding` does too, less Claude Code's coding instructions, through an output style in the plugin that
   says `keep-coding-instructions: false`, chosen by its namespaced name in `--settings` (a bare name is echoed and not applied, F16,
@@ -992,7 +992,7 @@ where the agent's are, frozen with the step at `wf start`, and the session is gi
 step never takes one of its agent's away, so naming a few of them changes nothing. `renderStep` writes the step's own line back as it
 wrote it, never its agent's, and the board's step form shows it as a plain list. The board's version digests each skill a step adds.
 
-A step with an agent may write `mcp:` as well: servers of its checkout's `.mcp.json` this position needs, added to its agent's, so
+A step with an agent may write `mcp:` as well: servers of its factory this position needs, added to its agent's, so
 an agent's file need name nothing of one repository. The session loads the agent's servers, then the step's, each once (frozen with
 the step at `wf start` as one list), and the line only adds: no step takes a server of its agent's away. Loading one allows none of
 its tools, so the line asks nothing of the fence. Refused at load as the agent's line is — no server, an empty name, a name twice, a
@@ -1040,7 +1040,7 @@ Review the change in this workspace as a second engineer would.
 `tools:` is the harness's tool names, comma-separated, and they are the only tools the session has.
 Claude Code is given exactly the list as `--tools`, where a tool not on it does not exist for the
 session — not `--allowedTools`, where an unapproved one is still there to try. The list names Claude
-Code's built-in tools; the servers its agent and its own line name of the checkout's `.mcp.json` (`mcp:`) are not on it. Refused at load: a line
+Code's built-in tools; the MCP servers its agent and its own line name (`mcp:`) are not on it. Refused at load: a line
 that names no tool; an entry with a space or a comma inside (`Read Grep Glob`, or `Bash(git diff:*)`, a rule where a tool goes) —
 `[Read, Grep]` is a YAML list, and reads as `Read, Grep`; and any `tools:` on codex, the orchestrator's own rule, since the runtime
 takes the list there and Codex ignores it. Codex has no tool list, only
@@ -1532,8 +1532,9 @@ A suggestion starts nothing. When an add-on or an upgrade brings the workflow to
 
 The preview (`--dry-run`) also says what the steps and workflows it brings rely on, worked out from their files: a repository, where a step
 says `place: git`; each MCP server a step or its agent names; and each of the page's `needs:`. It says whether the factory has the
-repository and the servers, its own, the library's it has added or its repositories' `.mcp.json`; a need is checked once the workflow is in
-the factory. It refuses nothing (`src/factory/upgrade/relied.ts`).
+repository and the servers, its own or the library's it has added; a need is checked once the workflow is in
+the factory (`src/factory/upgrade/relied.ts`). The preview refuses nothing; filing an upgrade or an attach that brings a server the factory
+does not hold is refused, one its steps already lacked aside (`broughtServersHeld`).
 
 Load refuses a workflow that leaves a gap, naming the line to write or delete: a node that reads a thing whose producer a route can skip; a thing
 produced that no node reads and the page does not hand back; a branch answer that goes nowhere; a taken thing no node reads; and a node that hands
@@ -4340,7 +4341,7 @@ nothing uncommitted is served and no checkout moves (`src/repository/repository.
 
 A factory made from a template may have a home: the `home/` folder of its tree, which the template's own `home/` renders into byte
 for byte. It is the Claude Code project the factory's sessions start in: its `CLAUDE.md`, its `.claude/rules`, `.claude/skills` and
-`.claude/settings.json`, and its `.mcp.json`. `nemia start` keeps it whole once in the frozen store, `frozen/<hex>/`, as it keeps the
+`.claude/settings.json`, and a `.mcp.json` for a session a person opens there, which no step reads. `nemia start` keeps it whole once in the frozen store, `frozen/<hex>/`, as it keeps the
 workflow's folder, and records the digest as `frozenHome`; a link in it refuses the start before the run has an id. Nothing of it is
 written under `runs/<id>/`. Every run that froze the same home shares the one folder, which is read-only throughout: no directory and no
 file of it has a write bit, and the wall mounts it read-only to each session that starts in it (`placedOf`, `src/filed/filed.ts`), so none can
@@ -4356,8 +4357,7 @@ it first: writable by the step's own rules alone (a `ruled` mount, which the run
 where its fence writes nothing. The step's rules were written for the folder it works on, and still mean it: a relative path in a
 `Read`, `Edit`, `Write` or `NotebookEdit` rule is read in the workspace (`Edit(**)` is filed `Edit(//<workspace>/**)`), and
 `${{ workspace }}` anywhere in a rule is the workspace's path, put in at filing, which is how a `Bash` rule names it, as
-`Bash(cd ${{ workspace }})` does. The session is told the workspace as `WF_WORKSPACE` and in its brief, its project
-servers are read from the home's `.mcp.json` where it has one and else from the workspace's (`projectMcpFrom`), and its check runs in
+`Bash(cd ${{ workspace }})` does. The session is told the workspace as `WF_WORKSPACE` and in its brief, and its check runs in
 the workspace as before. A factory with no home, a run started before homes were, a step on Codex or a remote agent, and a folder run
 start in their workspace, filed as they were.
 
@@ -4399,7 +4399,8 @@ session cannot write is the home's.
 
 ### A factory's MCP servers, remote and local
 
-A factory's record holds MCP servers by name, and an agent's or a step's `mcp:` finds a name there before its checkout's `.mcp.json`. A remote one
+A factory's record holds MCP servers by name, and an agent's or a step's `mcp:` finds a name there or among the library
+servers the factory added, and nowhere else. A remote one
 is its address (`type: http` or `sse`, `url`, `headers`, `oauth`). **A local one is a package, never a command alone**: `type: stdio` and
 `package`, by the MCP registry's own words (`registryType: npm`, `identifier`, one exact `version`), with `command` where it starts another of
 the package's programs than its own, `args` and `env`. `env` is plain configuration, served as written: no secret goes there. An argument or
@@ -4415,7 +4416,12 @@ filed, so every harness is handed the same finished text; any other `${…}` is 
   the package's place and takes that place by a rename, so a package that is there is whole; the lockfile npm writes stays with it. A failed one
   is tried again after a minute, then longer, up to an hour.
 - **A step waits for it.** A step, a retry or a round that names a server whose package is not installed is not filed: the pass says so in
-  a note and comes again in seconds (`serversReady`, `src/tick/servers-ready.verb.ts`). It never falls back to the checkout's server of that name.
+  a note and comes again in seconds (`serversReady`, `src/tick/servers-ready.verb.ts`).
+- **A name the factory does not hold** is refused where it is written (`src/workflows/named-servers.verb.ts`): a Workflow, an Agent, a hire, an
+  attached workflow, an upgrade, and the proposal that carries them, judged over all its objects together, so a server and the step that
+  names it go in one proposal. A server or a library add is taken off only once no step names it (`Conflict`, naming each step). A start is
+  refused too, since your own library's workflows are judged by no write. A server taken off under a run already started leaves its next
+  step waiting, with a note, until it is recorded again. All of them ask `unheldServers` (`contracts/unheld-servers.contract.ts`).
 - **It runs inside the step's wall**, one per session, started and stopped with it; its folder is mounted read-only.
 - **No read starts one.** Its state is asked of no harness: a listing shows `status.install` (`installing`, `installed`, `failed`, with
   npm's words, or, for a package with no such program, the record's fix) in place of a state, no step waits on its sign-in, and a sign-in to it is refused.

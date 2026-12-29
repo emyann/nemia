@@ -22,8 +22,8 @@ where the server signs in by the browser):
 }
 ```
 
-The file's name is the server's name, by the same rule a `.mcp.json` keys one — letters, digits, `-` and `_` — since an agent's
-`mcp:` line resolves a name against a factory's record and the checkout's file alike, and a session's tool names are built from it
+The file's name is the server's name, letters, digits, `-` and `_`, since an agent's
+`mcp:` line asks a factory for it by that name, and a session's tool names are built from it
 (`mcp__<name>__<tool>`).
 
 `type`, `url` and `headers` are the server's identity to the harness, which files a sign-in under

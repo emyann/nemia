@@ -52,6 +52,13 @@ Nemia checks its types with tsrs, so your editor should use tsrs too, or it will
 - **Other editors:** start the language server `node_modules/tsrs/tsdk/tsgo --lsp --stdio`, and turn off any other TypeScript server
   for the same files (`ts_ls`, `vtsls`) so results do not appear twice.
 
+## The browser your sessions use
+
+A run's steps take their MCP servers from their factory, never from this checkout: the nemia factory records `playwright`. The root
+`.mcp.json` is for your own sessions, and starts the same browser with the same settings. When `@playwright/mcp` moves to a new version in
+`package.json`, propose the same version for the factory's record: `nemia get mcpservers playwright -n nemia -o yaml`, change `version`, then
+`nemia propose -f playwright.yaml -n nemia --title "Update the playwright MCP server"`.
+
 ## No build step, except the web app
 
 The packages and the API are TypeScript that Node runs directly (type stripping, unflagged since Node 22.18; the floor

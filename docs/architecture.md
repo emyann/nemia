@@ -124,8 +124,8 @@ runtime's, carried whole (`HARNESS_WORDS` in `packages/agent-orchestrator/test/w
 a required `home: string`, as every store function does since the root became a service (`StoreRoot`). What a session is handed is the
 runtime's: `mcpServerOf` (`agent-runtime/src/harness/mcp.ts`) is the one producer of a server object's bytes, in one fixed key order,
 feeding both the session's `Options.mcpServers` and the state read, because the harness files a sign-in under those bytes and two
-spellings are two servers to it. An agent's `mcp:` name resolves against the factory's record first and against the checkout's
-`.mcp.json` after (`serversOf`, `src/filed/filed.ts`), the factory's name taken out of `projectMcp` altogether. **A local server is recorded as a
+spellings are two servers to it. An agent's `mcp:` name resolves against the factory's record and the library servers it added, and
+nowhere else (`serversOf`, `src/filed/filed.ts`): no `.mcp.json` is read, and a name the factory does not hold is refused at the write. **A local server is recorded as a
 package at an exact version, and its install is the orchestrator's**: one keeper of the daemon (`src/factory/local-servers/keep.verb.ts`) is the one
 writer of the packages' folder, `tools/mcp/npm/` under the store's root, by walled tasks of the engine; the runtime is handed a plain stdio server, its
 program's absolute path in place, and knows of no registry and no version. No state read is handed one, since a harness would start it

@@ -209,7 +209,8 @@ nemia propose -f files.yaml -n shop --title "Add the files server"
 ## Open its home yourself
 
 A factory created from a template can have a home: the folder its steps' sessions start in, with its `CLAUDE.md`, its skills under
-`.claude/`, its settings, and its `.mcp.json`. To see what its agents see, open your own Claude Code session there:
+`.claude/`, and its settings. A `.mcp.json` in it is for a session you open there yourself: steps don't read it, and take their MCP servers
+from the factory. To see what its agents see, open your own Claude Code session there:
 
 ```bash
 nemia factory home shop                       # this folder added beside the home

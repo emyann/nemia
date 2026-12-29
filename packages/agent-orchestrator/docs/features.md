@@ -467,10 +467,9 @@ harness thinks, `effort: high`. Both reach `e.file` on every filing of the step:
 
 What it leaves:
 
-- **`mcp:` on a step is shipped.** An agent's file names the servers of the checkout's `.mcp.json` its sessions
-  load (`mcp:`), a step's own `mcp:` line adds to them as its `skills:` does, and the runtime leaves the rest of
-  the file out (`projectMcp`): a session loads what its agent and its step name and no other. A server only one
-  repository has is named by the step that needs it, and no agent of this repository's team names one
+- **`mcp:` on a step is shipped.** An agent's file names the servers its sessions load (`mcp:`), each one its
+  factory holds, and a step's own `mcp:` line adds to them as its `skills:` does: a session loads what its agent
+  and its step name and no other, and reads no `.mcp.json`. A server only one repository's steps need is named by the step that needs it, and no agent of this repository's team names one
   (`packages/templates/test/portable.test.ts`). The line only adds; one that takes a server of the agent's away is not built.
 - **`--tools` does not narrow a server's tools, measured.** `claude --help` (2.1.270) says the list is "from the
   built-in set", and a `claude -p` with `--tools Read,Grep,Glob,Bash` and `.mcp.json` listed every `browser_*`
@@ -5733,8 +5732,8 @@ Two things changed behind the rename. A step may not be named `run` — its cut 
 
 The card `a-factory-s-mcp-servers-reco`, card 1 of the intent `mcp-servers-configured-from-izq1`. A factory keeps its own MCP servers in
 `factories/<name>/servers.json`, one entry per server, read and written by `src/factory/servers/` and by `nemia get mcpservers -n <factory>`,
-`nemia apply -f server.yaml -n <factory>` and `nemia delete mcpservers/<name> -n <factory>`. An agent's `mcp:` name resolves against that record before the checkout's
-`.mcp.json` (`serversOf`, `src/filed/filed.ts`), and a step's session is handed the servers inline, byte-identical to the config any
+`nemia apply -f server.yaml -n <factory>` and `nemia delete mcpservers/<name> -n <factory>`. An agent's `mcp:` name resolves against that record and the library servers
+the factory added, and nothing else (`serversOf`, `src/filed/filed.ts`), and a step's session is handed the servers inline, byte-identical to the config any
 sign-in was made against: `mcpServerOf` (`agent-runtime/src/harness/mcp.ts`) is the one producer of those bytes, since the harness files
 a sign-in under `name|sha256({type,url,headers})[:16]` and two spellings are two servers to it. A remote entry carries
 `oauth: {clientId, callbackPort}` and never a secret; an `Authorization` header is refused by name.

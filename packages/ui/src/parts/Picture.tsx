@@ -24,7 +24,8 @@ type PictureProps = Omit<ComponentPropsWithoutRef<'img'>, 'src' | 'alt' | 'onLoa
 
 /**
  * A picture whose place is held by the kit's `Skeleton` until it has loaded. One the browser already holds draws no block, and one that
- * fails ends it, leaving what the browser draws of `alt`.
+ * fails ends it, leaving what the browser draws of `alt`. A thumbnail's block is not drawn for a
+ * reader with no script, for whom it would never end.
  */
 export function Picture({ src, alt, label, className, onEnd, ...img }: PictureProps) {
   const [ended, setEnded] = useState<string | null>(null);
@@ -43,7 +44,7 @@ export function Picture({ src, alt, label, className, onEnd, ...img }: PicturePr
     >
       {waits &&
         (label === undefined ? (
-          <Skeleton className="reading-late absolute inset-0 my-0 h-full w-full" />
+          <Skeleton className="reading-late absolute inset-0 my-0 h-full w-full noscript:hidden" />
         ) : (
           <Reading label={label} className="absolute inset-0">
             <Skeleton className="my-0 h-full w-full" />

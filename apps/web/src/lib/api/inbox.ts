@@ -302,13 +302,6 @@ export const chainsQuery = (factory?: string) =>
   });
 
 /**
- * Reads the inbox with `selector`: resolves where the api reads it, rejects with the api's words where it refuses it (a 422 naming the
- * clause). The label filter's check before it writes the address.
- * @param selector The label selector to check, as a person typed it.
- */
-export const checkSelector = (selector: string) => cards.page(undefined, { labelSelector: selector.trim(), limit: 1 });
-
-/**
  * A card's page: the card as the inbox lists it (`entryOf`), its file as written, frontmatter included (`status.source`, sent on a read of
  * one card), and each key a card may set, a row each (`cardKeysOf`) — none for an entry that does not read as a card.
  */

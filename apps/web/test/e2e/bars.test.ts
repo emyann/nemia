@@ -497,3 +497,29 @@ test('a tab its strip hides slides into view as it opens, and under reduced moti
     await still.context().close();
   }
 });
+
+/** How many arrows `STRIP` draws on each of twelve frames after its last tab is opened, in a column as wide as its tabs. */
+const arrowsWhereAllFit = (page: Page) =>
+  page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const tabs = [...document.querySelectorAll<HTMLElement>('[role="tab"]')];
+    const whole = tabs.reduce((sum, tab) => sum + tab.getBoundingClientRect().width, 0);
+    document.querySelector<HTMLElement>('[data-column]')!.style.width = `${Math.ceil(whole)}px`;
+    while (document.querySelector('[data-side-ends] button')) await frame();
+    tabs.at(-1)!.click();
+    const drawn: number[] = [];
+    for (let count = 0; count < 12; count++) {
+      await frame();
+      drawn.push(document.querySelectorAll('[data-side-ends] button').length);
+    }
+    return drawn;
+  });
+
+test('tabs that just fit draw no arrow while the line under the open one travels to a narrower last tab', WAITED, async () => {
+  const page = await open('overlay', STRIP);
+  try {
+    assert.deepEqual(new Set(await arrowsWhereAllFit(page)), new Set([0]));
+  } finally {
+    await page.context().close();
+  }
+});

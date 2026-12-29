@@ -1,7 +1,9 @@
 import { useContext, useRef, type ReactNode } from 'react';
 import { TabListStateContext } from 'react-aria-components';
 import { TabList } from 'ui/ds';
+import { TabsRecipeContext } from 'ui/ds/components/Tabs';
 import { SideEnds } from 'ui/parts';
+import { stripTabsRecipe } from './tabs.recipe';
 
 /** The kit's line under a list of tabs, drawn on the whole strip, so it runs under the arrows too and stays as the tabs scroll. */
 const DIVIDED =
@@ -26,9 +28,11 @@ export function StripTabList({ label, children }: { label: string; children: Rea
           list.current = holder?.querySelector<HTMLElement>('[role="tablist"]') ?? null;
         }}
       >
-        <TabList isScrollable aria-label={label} className="after:hidden">
-          {children}
-        </TabList>
+        <TabsRecipeContext.Provider value={stripTabsRecipe}>
+          <TabList isScrollable aria-label={label} className="after:hidden">
+            {children}
+          </TabList>
+        </TabsRecipeContext.Provider>
       </div>
     </SideEnds>
   );

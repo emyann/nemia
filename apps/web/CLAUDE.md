@@ -878,7 +878,7 @@ e2e page*.
 
 - A recipe for the whole board is given to the kit in `MotionRoot` (`RECIPES`, `look/MotionRoot.tsx`, by the kit's `RecipesProvider`), which
   the root route and every story's stage hold. `ChoiceGroup` gives its own, `choiceRecipe` (`packages/ui/src/parts/choice.recipe.ts`), to its buttons
-  by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it, and `SectionTabs` gives `chipTabsRecipe` (`look/tabs.recipe.ts`) to its tabs by `TabsRecipeContext`. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`) and every switch (`look/switch.recipe.ts`), turns a fold's chevron by its own fold alone (the kit's turns by any open fold around it), and holds a table's and a grid list's rows
+  by `ButtonRecipeContext`, which wins over `MotionRoot`'s for what is under it, and `SectionTabs` gives `chipTabsRecipe` and `StripTabList` `stripTabsRecipe` (`look/tabs.recipe.ts`) to their tabs by `TabsRecipeContext`. `MotionRoot` draws a FAB and what grows in place (`look/grow.recipe.ts`) and every switch (`look/switch.recipe.ts`), turns a fold's chevron by its own fold alone (the kit's turns by any open fold around it), and holds a table's and a grid list's rows
   still, since the kit travels them to another order; a tree's rows travel, and a level that closes keeps them, `inert`, for 200 ms.
 - The kit's one bouncing curve, `--md-sys-motion-easing-expressive-fast-spatial`, is the kit's own value: `packages/ui/DESIGN.md`'s reference block
   does not write it, and `test/motion.test.ts` refuses any other curve of the theme that overshoots. On the board only a `ChipGroup`'s

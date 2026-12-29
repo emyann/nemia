@@ -452,6 +452,16 @@
       "type": "CardTrigger"
     },
     {
+      "term": "Local MCP server",
+      "meaning": "a server of a factory's record that runs on this machine inside the wall of each session that names it, recorded as a package at an exact version, the program of it to start, its arguments and its environment, never as a command alone (`LocalServer`, `packages/agent-orchestrator/src/factory/local-servers/local.ts`). A remote one is an address (`RemoteServer`).",
+      "type": "LocalServer"
+    },
+    {
+      "term": "Server install",
+      "meaning": "a local MCP server's package put once on this machine, under the store's tools folder, by the daemon's keeper (`serverPackages`, `packages/agent-orchestrator/src/factory/local-servers/keep.verb.ts`): installing, installed or failed (`SERVER_INSTALL_PHASES`, `packages/objects/src/words.ts`). A step that names the server waits until it is installed, and a package no record names is removed once no session holds it.",
+      "type": "ServerInstallPhase"
+    },
+    {
       "term": "Sign-in road",
       "meaning": "how a server of a factory's record is signed in to from the board, chosen by the runtime from what the server's provider advertises (its OAuth metadata, RFCs 9728 and 8414): by a code the person types at the provider's page (`device`, RFC 8628), which Nemia polls for and then holds the token of, handing it to each session as the server's `Authorization` header and refreshing it with no person present; or by the browser (`browser`), Claude Code's own sign-in, whose redirect the person pastes back (`SIGN_IN_ROUTES`, `packages/objects/src/words.ts`; `packages/agent-runtime/src/harness/mcp-device.ts`)."
     }

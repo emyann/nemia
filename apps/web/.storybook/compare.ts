@@ -1,10 +1,10 @@
 /**
  * The stories project's comparison, a setup file of `vitest.config.ts`'s `storybook` project and never of a person's Storybook: once a
  * story has passed (it drew, its play function ran, axe found nothing), its ground is compared against its approved picture in the dark
- * theme, `test/approved/<story id>.png`, and a light canary's again in the light theme, `test/approved/light/<story id>.png`
- * (`approved.ts`). A story that draws the same passes and leaves no file; one that differs fails, its reference, actual and diff left
- * under the project's attachments folder. In a redraw (`npm run stories -- --update <file>`) the matcher itself writes over the approved
- * picture that differs, or adds the missing one, and passes; an unstable screenshot still fails and writes nothing.
+ * theme, `test/approved/<story id>.png` (`approved.ts`). A story that draws the same passes and leaves no file; one that differs fails,
+ * its reference, actual and diff left under the project's attachments folder. In a redraw (`npm run stories -- --update <file>`) the
+ * matcher itself writes over the approved picture that differs, or adds the missing one, and passes; an unstable screenshot still fails
+ * and writes nothing.
  *
  * The clock is faked and stands at one instant, so a relative or absolute time draws the same on every run, and the browser's zone and
  * locale are the config's, and it asks for reduced motion, which stops the canvases' one animation. Before each picture the pointer is
@@ -18,8 +18,7 @@
  */
 import { afterAll, afterEach, expect, inject, vi } from 'vitest';
 import { commands, page } from 'vitest/browser';
-import { LIGHT_CANARIES, pictureName } from './approved.ts';
-import { SCHEME_CLASSES, type Scheme } from './scheme.ts';
+import { pictureName } from './approved.ts';
 
 declare module 'vitest' {
   interface ProvidedContext {
@@ -27,14 +26,13 @@ declare module 'vitest' {
   }
   interface TaskMeta {
     storyId?: string;
-    /** Whether the story was compared against its approved pictures and matched: read at the end of the run by `everyCompared.ts`. */
+    /** Whether the story was compared against its approved picture and matched: read at the end of the run by `everyCompared.ts`. */
     compared?: boolean;
   }
 }
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
-    scheme: (theme: Scheme) => Promise<void>;
     resetMousePosition: () => Promise<void>;
   }
 }
@@ -83,40 +81,12 @@ const repainted = async (ground: HTMLElement) => {
 let said = false;
 
 /**
- * Compares `ground` against the picture named `name`.
- * @param ground The story's ground.
- * @param name The name the picture is compared under.
- */
-const compared = (ground: HTMLElement, name: string) => expect(page.elementLocator(ground)).toMatchScreenshot(name, STILL);
-
-/**
  * Has the frame stand as tall as `ground`, so a picture holds the whole story: Vitest draws a story in a frame the viewport's size, and
  * what overflows it is not drawn.
  */
 const tallEnough = async (ground: Element) => {
   const height = Math.ceil(ground.getBoundingClientRect().height);
   if (height > window.innerHeight) await page.viewport(window.innerWidth, height);
-};
-
-/** Has `<html>` carry the class of `theme` alone, as the toolbar's switch does. */
-const classFor = (theme: Scheme) => {
-  const root = document.documentElement;
-  root.classList.remove(SCHEME_CLASSES.light, SCHEME_CLASSES.dark);
-  root.classList.add(SCHEME_CLASSES[theme]);
-};
-
-/** Compares `ground` against the light picture of the canary `id`, and has the page back in the dark theme after. */
-const comparedLight = async (ground: HTMLElement, id: string) => {
-  await commands.scheme('light');
-  classFor('light');
-  try {
-    await tallEnough(ground);
-    await repainted(ground);
-    await compared(ground, pictureName(id, 'light'));
-  } finally {
-    await commands.scheme('dark');
-    classFor('dark');
-  }
 };
 
 afterEach(async ({ task }) => {
@@ -132,7 +102,6 @@ afterEach(async ({ task }) => {
   await commands.resetMousePosition();
   await tallEnough(ground);
   await repainted(ground);
-  await compared(ground, pictureName(id, 'dark'));
-  if (LIGHT_CANARIES.includes(id)) await comparedLight(ground, id);
+  await expect(page.elementLocator(ground)).toMatchScreenshot(pictureName(id), STILL);
   task.meta.compared = true;
 });

@@ -1,7 +1,7 @@
 /**
  * The approved pictures redrawn in place (`npm run stories -- --update <file>…`, `runStories` of `stories/pinned.ts`) on a scratch board
  * of its own, never the checkout's: its Vitest project `storybook` takes the board's own comparison (`.storybook/compare.ts`,
- * `pictureMatcher`) over story files that are plain tests drawing a ground. A missing picture is added, a light canary's too; one that
+ * `pictureMatcher`) over story files that are plain tests drawing a ground. A missing picture is added; one that
  * differs is written over; one that matches keeps its bytes, though a new drawing of it would be encoded otherwise; a story file not
  * named keeps its picture; and a run asked to draw nothing fails on a difference and writes none. The scratch board's files share one
  * page, as the board's do (`isolate: false`), so three files in one run prove that every file of a batch is compared and redrawn, and
@@ -14,7 +14,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { scratch } from 'test-kit/scratch';
-import { LIGHT_CANARIES } from '../../.storybook/approved.ts';
 import { WAITED } from '../waits.ts';
 import { runStories } from './stories/pinned.ts';
 import { REPO, WEB } from './world.ts';
@@ -22,13 +21,10 @@ import { REPO, WEB } from './world.ts';
 /** The pinned place, outside CI, wherever this test runs: the scratch board's pictures are drawn and compared on one machine. */
 const HERE = { why: undefined, ci: false };
 
-const CANARY = LIGHT_CANARIES[0] ?? '';
 const NAMED = 'src/Named.stories.tsx';
 const OTHER = 'src/Other.stories.tsx';
 const MOVES = 'test/approved/scratch--moves.png';
 const STAYS = 'test/approved/scratch--stays.png';
-const LIT = `test/approved/${CANARY}.png`;
-const LIT_LIGHT = `test/approved/light/${CANARY}.png`;
 const UNNAMED = 'test/approved/other--moves.png';
 
 /** The scratch board's Vitest config: the board's comparison, in a browser as the stories project has it. */
@@ -36,7 +32,6 @@ const CONFIG = `import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 import { pictureMatcher } from '${WEB}/.storybook/pictures.ts';
 import { everyCompared } from '${WEB}/.storybook/everyCompared.ts';
-import { scheme } from '${WEB}/.storybook/schemeBuild.ts';
 
 export default defineConfig({
   server: { fs: { allow: ['.', '${REPO}'] } },
@@ -57,7 +52,7 @@ export default defineConfig({
             headless: true,
             provider: playwright({ contextOptions: { colorScheme: 'dark', reducedMotion: 'reduce' } }),
             instances: [{ browser: 'chromium' }],
-            commands: { scheme, resetMousePosition: async ({ page }) => page.mouse.move(0, 0) },
+            commands: { resetMousePosition: async ({ page }) => page.mouse.move(0, 0) },
             expect: { toMatchScreenshot: pictureMatcher },
           },
         },
@@ -133,17 +128,17 @@ test(
     const { board, draw, read } = scratchBoard();
     const held = () => fs.readdirSync(path.join(board, 'test/approved'), { recursive: true, encoding: 'utf8' }).sort();
 
-    draw(NAMED, { 'scratch--moves': 'red', 'scratch--stays': 'green', [CANARY]: 'blue' });
+    draw(NAMED, { 'scratch--moves': 'red', 'scratch--stays': 'green' });
     draw(OTHER, { 'other--moves': 'red' });
     assert.equal(runStories(board, ['--update', NAMED, OTHER], HERE), 0, 'the first redraw passes');
-    const added = [LIT, LIT_LIGHT, MOVES, STAYS, UNNAMED].map((file) => path.relative('test/approved', file));
-    assert.deepEqual(held(), [...added, 'light'].sort(), 'each missing picture is added, the light canary in both themes');
+    const added = [MOVES, STAYS, UNNAMED].map((file) => path.relative('test/approved', file));
+    assert.deepEqual(held(), added.sort(), 'each missing picture is added, in the dark theme alone');
 
     const again = encodedAgain(read(STAYS));
     assert.ok(!again.equals(read(STAYS)), 'the same pixels in other bytes');
     fs.writeFileSync(path.join(board, STAYS), again);
     const [moves, unnamed] = [read(MOVES), read(UNNAMED)];
-    draw(NAMED, { 'scratch--moves': 'yellow', 'scratch--stays': 'green', [CANARY]: 'blue' });
+    draw(NAMED, { 'scratch--moves': 'yellow', 'scratch--stays': 'green' });
     draw(OTHER, { 'other--moves': 'yellow' });
     assert.equal(runStories(board, ['--update', NAMED], HERE), 0, 'the second redraw passes');
     assert.ok(!read(MOVES).equals(moves), 'the picture that differs is written over');
@@ -152,7 +147,7 @@ test(
 
     assert.notEqual(runStories(board, [], HERE), 0, 'a run that draws nothing fails on the story that differs');
     assert.ok(read(UNNAMED).equals(unnamed), 'and writes no picture over');
-    assert.deepEqual(held(), [...added, 'light'].sort(), 'nor adds one');
+    assert.deepEqual(held(), added, 'nor adds one');
   },
 );
 

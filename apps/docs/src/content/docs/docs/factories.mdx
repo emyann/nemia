@@ -173,6 +173,39 @@ nemia factory upgrade pipao --dry-run --set ciCheck=build # preview the change, 
 An agent, or you, can also [propose the change](/docs/proposals/#what-a-proposal-can-change), so it is approved and kept on record.
 [Factory file](/docs/factory-file/#change-a-setting) says how the change merges with your own edits, and who settles a conflict.
 
+## Its MCP servers
+
+A factory keeps the MCP servers its agents may use, on its MCP page. An agent or a step gets one by naming it on its `mcp` line. A remote
+server is an address. A local server is an npm package that runs on this machine:
+
+```yaml
+apiVersion: nemia/v1
+kind: McpServer
+metadata:
+  name: files
+spec:
+  type: stdio
+  package:
+    registryType: npm
+    identifier: '@acme/files-server'
+    version: 1.2.3
+  args: ['--output-dir', '${WF_STEP_FILES}']
+  env:
+    LOG_LEVEL: info
+```
+
+```bash
+nemia propose -f files.yaml -n shop --title "Add the files server"
+```
+
+- **The version is exact.** A range, a tag such as `latest`, or a command with no package is rejected. To update, propose the new version.
+- **Nemia installs it once**, without running the package's install scripts. The MCP page shows whether it is installing, installed, or
+  failed, and steps that name it wait until it is installed.
+- **It runs inside the step's sandbox**, and starts and stops with the step's session.
+- **`args` and `env` can name two folders**: `${WF_STEP_FILES}`, where the step leaves its files, and `${WF_WORKSPACE}`, where it works.
+- **Don't put a secret in `env`.** Its values are shown to anyone who can read the factory.
+- **You see all of it before you approve**: the package, the command, each argument, and each value.
+
 ## Open its home yourself
 
 A factory created from a template can have a home: the folder its steps' sessions start in, with its `CLAUDE.md`, its skills under

@@ -179,7 +179,7 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.match(await out(['apply', '-f', await server('https://a.example/mcp')]), /^mcpservers\/docs created$/m);
     assert.match(await out(['apply', '-f', await server('https://b.example/mcp')]), /^mcpservers\/docs configured$/m);
     const listed = await out(['get', 'mcpservers', '-n', 'mill']);
-    assert.match(listed, /^NAME +ORIGIN +TYPE +URL +STATE +TOOLS +ERROR/m);
+    assert.match(listed, /^NAME +ORIGIN +TYPE +RUNS +STATE +TOOLS +ERROR/m);
     assert.match(listed, /^docs +http +https:\/\/b\.example\/mcp +\S+/m);
     assert.equal(await out(['get', 'mcpservers/docs', '-n', 'mill', '-o', 'name']), 'mcpservers/docs\n');
     const seen: Array<{ url: string; accept: string }> = [];
@@ -238,8 +238,11 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.equal((await nemia(['factory', 'trust', 'mill'])).code, 0);
   });
   s.test('REFUSED, exit 2: a file that is not a spec, a rules file that is not there, before anything is asked', async () => {
-    const notASpec = await nemia(['apply', '-f', await filed('docs', 'McpServer', { url: 'https://a.example/mcp' }, 'mill')]);
+    const notASpec = await nemia(['apply', '-f', await filed('docs', 'McpServer', { type: 'ftp', url: 'https://a.example/mcp' }, 'mill')]);
     assert.equal(notASpec.code, 2);
+    const bare = await nemia(['apply', '-f', await filed('files', 'McpServer', { command: 'npx', args: ['some-server'] }, 'mill')]);
+    assert.equal(bare.code, 2);
+    assert.match(bare.err, /"package"/, 'a bare command is told to give its package');
     await refused(['factory', 'words', 'mill', '--rules', 'nowhere.md'], 2, path.join(here, 'nowhere.md'));
   });
   s.test(

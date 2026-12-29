@@ -362,7 +362,7 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Lists a factory's MCP servers in its namespace, a page at a time, each header's value masked; ?labelSelector= keeps those whose labels match. Answers an McpServerList, or the same page as a Table where the request asks for one.",
+    "Lists a factory's MCP servers in its namespace, a page at a time, each header's value masked, and a local one with where its install stands; ?labelSelector= keeps those whose labels match. Answers an McpServerList, or the same page as a Table where the request asks for one.",
   ),
   HttpApiEndpoint.get('get', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,
@@ -380,7 +380,7 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Records an MCP server in a factory under the name in the path, a header sent as the mask keeping the value stored. Answers the McpServer as it reads after, with the file written and the address it replaced. With ?dryRun=All nothing is written and the harness is not asked: it runs every check the write runs and answers the McpServer as the write would leave it, its state not read.',
+    'Records an MCP server in a factory under the name in the path: a remote one by its url, a header sent as the mask keeping the value stored, or a local one by its package at an exact version, which Nemia then installs once on this machine. Answers the McpServer as it reads after, with the file written and the address or the package it replaced. With ?dryRun=All nothing is written and the harness is not asked: it runs every check the write runs and answers the McpServer as the write would leave it, its state not read.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,
@@ -393,7 +393,7 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Starts signing a factory's MCP server in. Answers SignInStarted: a code to type at the provider's page, where its provider offers one, or an address to open in the browser.",
+    "Starts signing a factory's remote MCP server in; a local one signs in to nothing and is refused. Answers SignInStarted: a code to type at the provider's page, where its provider offers one, or an address to open in the browser.",
   ),
   HttpApiEndpoint.get('signInState', '/api/namespaces/:namespace/mcpservers/:name/sign-in', {
     params: cardParams,

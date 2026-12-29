@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Clock, Effect } from 'effect';
 import type { InstallTask } from '../../contracts/install-move.contract.ts';
-import { CHECK_NICENESS, INSTALL_ARGS, lastLines } from '../check/index.ts';
+import { CHECK_NICENESS, INSTALL_ARGS } from '../check/index.ts';
 import { checkMounts } from '../check/check-mounts/check-mounts.ts';
 import { isCloneFolder } from '../factory/clones/index.ts';
 import { besideMounts } from '../filed/beside/beside.ts';
@@ -22,6 +22,7 @@ import { asked, type Engine } from '../runtime-client.ts';
 import { MOMENTUM } from '../status/status.ts';
 import { besideHeard } from './beside.store.ts';
 import { folderHash, installMove, installTaskId, isInstallTask } from './install.ts';
+import { npmSaid } from './npm-said.verb.ts';
 import type { Provisioned } from './workspace.ts';
 import {
   checkoutDue,
@@ -39,9 +40,6 @@ const INSTALL_DEADLINE_SECONDS = 10 * 60;
 
 /** The install of a run's worktree whose lockfile asks for what the checkout has not. */
 const CI_ARGS = ['ci', '--no-audit', '--no-fund'] as const;
-
-/** How much of the end of what npm said is read for the lines a failure is told in. */
-const SAID_BYTES = 16 * 1024;
 
 /**
  * Why a tree is asked for: a workspace just cut, which is given what it lacks whatever its lockfile says; a filing in one that stands; or
@@ -102,18 +100,6 @@ const standingOf = Effect.fnUntraced(function* (f: Installing, folder: string) {
 const recorded = (run: Run, folder: string, install: NonNullable<Run['installs']>[string]) => {
   run.installs = { ...run.installs, [folder]: install };
 };
-
-/** What npm said last of the install `id`, or how it ended where it said nothing. */
-const saidOf = Effect.fnUntraced(function* (e: Engine, id: string) {
-  const [stderr, stdout] = yield* Effect.all([
-    asked('output', e.output(id, 'stderr', SAID_BYTES)),
-    asked('output', e.output(id, 'stdout', SAID_BYTES)),
-  ]);
-  const said = lastLines(stderr?.trim() ? stderr : (stdout ?? ''), 10).trim();
-  if (said) return said;
-  const attempt = (yield* asked('view', e.view(id))).state.attempts.at(-1);
-  return `npm ended with no word (${attempt?.reason ?? 'it never started'}): ae logs ${id}`;
-});
 
 /** An install to file where one is due: what asks for it, npm's arguments, and the cache it writes. */
 type Wanted = { readonly because: string; readonly args: readonly string[]; readonly cache: string };
@@ -182,7 +168,7 @@ const installStep = Effect.fnUntraced(function* (f: Installing, name: string, fo
   recorded(f.run, folder, { task: at.id, filed: at.filed, told: true, because: at.because });
   const { because, ms } = at;
   if (move === 'installed') return { came: 'installed', because, ms } satisfies Installed;
-  return { came: 'failed', because, ms, error: yield* saidOf(f.e, at.id) } satisfies Installed;
+  return { came: 'failed', because, ms, error: yield* npmSaid(f.e, at.id) } satisfies Installed;
 });
 
 /** What came of the checkout, from the end its install came to. */

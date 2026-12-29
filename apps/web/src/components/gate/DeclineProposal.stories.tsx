@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
@@ -8,7 +9,6 @@ import { phone } from 'ui/stories/phone';
 import { grown, settled, snackbarShown } from 'ui/stories/play';
 import { proposalQuery } from '@/lib/api/proposals';
 import { declined, definitionsNow, FACTORY, proposal, seeded } from '../../../.storybook/fixtures/proposals';
-import { DeclineProposal } from './DeclineProposal';
 import { ProposalCard } from './ProposalCard';
 
 /** The proposal every story here draws. */
@@ -19,17 +19,20 @@ const WORDS =
   'The plan step already has a reviewer.\nSee hire-a-reviewer-into-the-plan-step-of-the-build-workflow-of-this-factory-k3x9 instead.';
 
 /**
- * The proposal's own part over `p`, in `form`, in a column of the window's width and tall enough to picture the open form, with the
- * snackbar the frame hosts.
+ * The proposal's own part over `proposal`, in `form`, in a column of the window's width and tall enough to picture the open form, with
+ * the snackbar the frame hosts.
  */
-const drawn = (p: Proposal, form: 'page' | 'chat' = 'page') => (
-  <QueryClientProvider client={seeded([[proposalQuery(FACTORY, NAME).queryKey, p], ...definitionsNow])}>
-    <div className="@container/page min-h-[43rem]">
-      <ProposalCard factory={FACTORY} name={NAME} form={form} />
-    </div>
-    <SnackbarRegion />
-  </QueryClientProvider>
-);
+function OnProposal({ proposal: held, form }: { proposal: Proposal; form: 'page' | 'chat' }) {
+  const [client] = useState(() => seeded([[proposalQuery(FACTORY, NAME).queryKey, held], ...definitionsNow]));
+  return (
+    <QueryClientProvider client={client}>
+      <div className="@container/page min-h-[43rem]">
+        <ProposalCard factory={FACTORY} name={NAME} form={form} />
+      </div>
+      <SnackbarRegion />
+    </QueryClientProvider>
+  );
+}
 
 /** The bodies the declines of a story were sent with. */
 const sent: unknown[] = [];
@@ -61,17 +64,17 @@ const refuses = http.post('/api/namespaces/:namespace/proposals/:name/decline', 
  * page then says. Pictured under reduced motion, so each is drawn at rest; Storybook shows the form grow out of the press and fold back
  * into it, once.
  */
-const meta: Meta<typeof DeclineProposal> = {
+const meta: Meta<typeof OnProposal> = {
   title: 'Factory/DeclineProposal',
-  component: DeclineProposal,
-  render: () => drawn(proposal(NAME, 'waiting')),
+  component: OnProposal,
+  args: { proposal: proposal(NAME, 'waiting'), form: 'page' },
   beforeEach: () => {
     sent.length = 0;
   },
 };
 export default meta;
 
-type Story = StoryObj<typeof DeclineProposal>;
+type Story = StoryObj<typeof OnProposal>;
 
 /** Presses Decline and answers the form it grew into. */
 const open = async (root: HTMLElement) => {
@@ -115,7 +118,7 @@ export const DecliningNarrow: Story = {
 /** Open on the card in the chat, in a phone's window. */
 export const DecliningInChat: Story = {
   tags: ['overlay'],
-  render: () => drawn(proposal(NAME, 'waiting'), 'chat'),
+  args: { form: 'chat' },
   beforeEach: phone,
   play: async ({ canvasElement }) => fits(await open(canvasElement)),
 };
@@ -164,7 +167,7 @@ export const DeclineRefused: Story = {
 
 /** The words of who declined it stand in place of the machinery's sentence, their lines kept. */
 export const DeclinedWithWords: Story = {
-  render: () => drawn(declined(NAME, WORDS)),
+  args: { proposal: declined(NAME, WORDS) },
   play: async ({ canvasElement }) => {
     const said = canvasElement.querySelector<HTMLElement>('[data-proposal-message]')!;
     await expect(said.textContent).toBe(WORDS);

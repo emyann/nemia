@@ -87,4 +87,4 @@ export const messageToneOf = (phase: ProposalPhase) => MESSAGE_TONE[phase];
  * What is said of why a proposal stands where it does: the words of who declined it, where they gave some, else the machinery's sentence.
  * @param status The proposal's status, as its page or the list reads it.
  */
-export const proposalSaid = ({ declinedBy, message }: Pick<ProposalStatus, 'declinedBy' | 'message'>) => declinedBy?.message ?? message;
+export const proposalSaid = (status: Pick<ProposalStatus, 'declinedBy' | 'message'>) => status.declinedBy?.message ?? status.message;

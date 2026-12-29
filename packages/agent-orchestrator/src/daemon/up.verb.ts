@@ -409,7 +409,7 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * (`journalsMoved`, before the engine holds anything, its beat already running so a long import is not taken for a dead daemon), so
  * `nemia upgrade` refuses to go back past it, and puts the person's
  * credential in place (`credentialKept`), so the person's `nemia` on this machine presents a token with nothing typed. Before the
- * engine holds anything it puts the store's tools folder first on its own PATH, its place's tools after it and their variables
+ * engine holds anything it puts the store's tools folder first on its own PATH, its release's `bin/` and its place's tools after it and their variables
  * set (`toolsOnPath`), and adopts each harness a release carries that the tools folder lacks (`adoptedAtStart`); once the engine
  * holds, it files the install of each harness an upgrade carries that is not at its pin (`carriedFiled`); on another it reads the
  * machine's needs every `NEEDS_EVERY` (`needs`), into the memory the process gives (`NeedsMemory`) or one of its own, its place's
@@ -501,7 +501,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* Effect.try({ try: () => raiseStoreFloor(home), catch: (err) => err });
     yield* credentialKept(home).pipe(Effect.andThen(proposalKeyspace(home)));
     const declared = (yield* PlaceService).declared;
-    yield* Effect.try({ try: () => toolsOnPath(home, process.env, declared), catch: (err) => err });
+    yield* Effect.try({ try: () => toolsOnPath(home, process.env, runningRelease(), declared), catch: (err) => err });
     yield* adoptedAtStart(home, runningRelease());
     const memo = (yield* NeedsMemory) ?? needsMemo(home);
     memo.placeNeeds = declared.needs ?? [];
@@ -559,22 +559,31 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
 
 /**
  * The tools folder's `bin/` of the store at `home` made (`toolsBinDir`) and put first on `env`'s PATH (`pathLedByTools`, which ends it
- * with the folder of the Node this process runs), then the place's `toolsPath` folders right after it, and its `toolsEnv` set, each
- * made absolute under the tools folder, all once: what the daemon does to its own environment as it starts, so every session, check
- * and fix it starts — whether the service or a person started it — finds a tool a fix installed there, and the tools mise installs, with
- * no profile edited. Answers the folder.
+ * with the folder of the Node this process runs), then the `bin/` of the release this process runs, where it is an install that holds a
+ * launcher there, then the place's `toolsPath` folders, and its `toolsEnv` set, each made absolute under the tools folder, all once: what
+ * the daemon does to its own environment as it starts, so every session, check and fix it starts — whether the service or a person
+ * started it — finds a tool a fix installed there, and the tools mise installs, with no profile edited. The release's own `bin/` is what a
+ * walled session's `nemia` runs from: the wall gives it that release's folder and not the pointer `releases/current`, so the tools
+ * folder's link (`linkNemia`) names nothing there and the search goes on; and a switch of the pointer changes nothing for a session at
+ * work. Answers the folder.
  * @param home The store's directory (`WF_ROOT`).
  * @param env The environment whose PATH is led and whose tool variables are set, written in place; the process's own as the daemon starts.
+ * @param running The release this process runs.
  * @param declared The place's tool folders, put on the PATH, and tool variables, each a folder under the tools folder; none by default.
  */
 export const toolsOnPath = (
   home: string,
   env: Record<string, string | undefined>,
+  running: Running,
   declared: Pick<PlaceDeclared, 'toolsEnv' | 'toolsPath'> = {},
 ) => {
   const bin = toolsBinDir(home);
   fs.mkdirSync(bin, { recursive: true });
-  const placed = (declared.toolsPath ?? []).map((folder) => path.join(toolsDir(home), folder));
+  const own = path.join(running.root, 'bin');
+  const placed = [
+    ...(running.kind === 'install' && fs.existsSync(path.join(own, 'nemia')) ? [own] : []),
+    ...(declared.toolsPath ?? []).map((folder) => path.join(toolsDir(home), folder)),
+  ];
   const [first = bin, ...rest] = pathLedByTools(home, env.PATH).split(path.delimiter);
   env.PATH = [first, ...placed, ...rest.filter((entry) => !placed.includes(entry))].join(path.delimiter);
   for (const [name, folder] of Object.entries(declared.toolsEnv ?? {})) env[name] = path.join(toolsDir(home), folder);

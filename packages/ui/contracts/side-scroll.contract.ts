@@ -1,8 +1,8 @@
 /**
  * What a box that holds more sideways than it shows decides (`src/facts/sideScroll.ts`), as its part asks it (`src/parts/SideScroll.tsx`):
  * whether it scrolls and which arrows lead somewhere, where each item it holds stands against what it shows, how far an arrow scrolls
- * it, and how wide the edges of a strip of tabs fade. Every length is in whole pixels of the box's own content, rounded by the caller,
- * so a fraction the browser keeps leaves up to `SLACK` between two that are the same.
+ * it, and whether what shares one line with its arrows needs them. Every length is in whole pixels of the box's own content, rounded by
+ * the caller, so a fraction the browser keeps leaves up to `SLACK` between two that are the same.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -144,30 +144,20 @@ const sideToSpec = spec<(at: SideView, way: SideWay, item: SideItem | null) => n
 /** `sideTo`'s type, which src/facts/sideScroll.ts takes. */
 export type SideTo = Implementation<typeof sideToSpec>;
 
-/** The most an edge fades over where more lies past it, in pixels: a tab's own room and the start of its label. */
-const FADE = 48;
-
-/** How wide each edge of a box fades, in pixels: 0 where nothing lies past it. */
-export type SideFade = { readonly before: number; readonly after: number };
-
-const sideFadeSpec = spec<(at: SideView) => SideFade>({
-  requires: ({ input: [at] }) => laidOut(at),
+const sideFitsSpec = spec<(line: number, whole: number, spare: number) => boolean>({
+  /** `line` is the room with no arrow drawn, `whole` how wide what the box holds is, and `spare` the empty room at the end of that. */
+  requires: ({ input: [line, whole, spare] }) => length(line) && length(whole) && length(spare) && line > 0,
   ensures: {
-    noWiderThanWhatItHides: {
-      description: 'An edge fades over no more than lies past it, so one with nothing past it is drawn whole',
-      condition: ({ input: [at], output }) => output.before <= at.left && output.after <= at.whole - at.room - at.left,
+    hidesOnlyEmptyRoom: {
+      description: 'What fits hides no more than the empty room at its end, so no word is cut with no arrow to say so',
+      condition: ({ input: [line, whole, spare], output }) => !output || whole - line <= spare,
     },
-    noWiderThanAFade: {
-      description: 'An edge never fades over more than a fade is wide, so what a strip shows is read',
-      condition: ({ output }) => output.before <= FADE && output.after <= FADE,
-    },
-    wholeOnceThatMuchIsHidden: {
-      description: 'An edge is short of a whole fade only where less than that lies past it, and then fades over all of what does',
-      condition: ({ input: [at], output }) =>
-        (output.before === FADE || output.before === at.left) && (output.after === FADE || output.after === at.whole - at.room - at.left),
+    arrowsOnlyForSomethingHidden: {
+      description: 'What does not fit hides more than that empty room, so the arrows never take room to reach nothing',
+      condition: ({ input: [line, whole, spare], output }) => output || whole - line > spare,
     },
   },
 });
 
-/** `sideFade`'s type, which src/facts/sideScroll.ts takes. */
-export type SideFadeOf = Implementation<typeof sideFadeSpec>;
+/** `sideFits`' type, which src/facts/sideScroll.ts takes. */
+export type SideFits = Implementation<typeof sideFitsSpec>;

@@ -9,7 +9,9 @@
  * conflict with the base asked back to the implementer to merge (`send-back.ts`): the condition stays Unknown, and the program leaves it
  * alone until the try is moved behind. `Behind` on `landed` is a run that gave the slot up for its files and waits for it again.
  * `AwaitingFiles` is a gate before the land step that has yet to accept a file at the head that
- * would land: the condition stays Unknown and the run holds no slot.
+ * would land: the condition stays Unknown and the run holds no slot. `AwaitingRoom` is a command of the factory's (its install, its
+ * refresh, its local check) that waits for the machine's memory or a place before it starts: written while the program waits on it, the
+ * condition Unknown and the slot kept.
  */
 import type { Barred } from './remedies.ts';
 
@@ -30,6 +32,7 @@ export const LAND_STATES = {
       'RefreshRefused',
       'PushRejected',
       'SentBack',
+      'AwaitingRoom',
     ],
     landed: [
       'Merged',
@@ -58,10 +61,11 @@ export const LAND_STATES = {
       'RefreshRefused',
       'EnqueueDeclined',
       'MergeDeclined',
+      'AwaitingRoom',
     ],
   },
   local: {
-    landed: ['Merged', 'Busy', 'SentBack', 'AwaitingFiles', 'Conflicting', 'Unstarted', 'Failed', 'Uncommitted'],
+    landed: ['Merged', 'Busy', 'SentBack', 'AwaitingFiles', 'Conflicting', 'Unstarted', 'Failed', 'Uncommitted', 'AwaitingRoom'],
   },
 } as const;
 

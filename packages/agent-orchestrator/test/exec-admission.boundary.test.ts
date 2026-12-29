@@ -9,6 +9,7 @@ import path from 'node:path';
 import { describe, test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, Stream } from 'effect';
+import type { ExecEnded } from 'objects';
 import { Engine as RuntimeEngine, type Sighting } from 'agent-runtime';
 import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
@@ -170,7 +171,7 @@ describe('a command asked behind a full queue of sessions', () => {
     for (const id of FULL) await m.session(id);
     const first = await m.ask(1, { memoryRequest: '1Gi', startTimeoutSeconds: 1 });
     await m.pass();
-    const told = await m.ended(first.end);
+    const told: ExecEnded | undefined = await m.ended(first.end);
     assert.deepEqual([told?.reason, told?.exitCode], ['NotAdmitted', null]);
     assert.match(told?.message ?? '', /needs 1Gi, 512Mi free/);
     assert.notEqual((await m.view(first.id)).state.settled, null, 'nothing of it can run once its caller is told');

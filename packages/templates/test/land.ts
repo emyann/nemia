@@ -18,7 +18,8 @@ const SCRIPT = path.join(import.meta.dirname, '..', 'sdlc', 'carried', 'land.ts'
 /**
  * The stub `nemia`: `get` answers the fixture of runs, `step` the tries of the land step (`NEMIA_MERGES` of them moved behind by a merge),
  * `refresh` exits 0, or 1 saying `NEMIA_REFRESH_REFUSED`, `exec` runs its line in its folder, or exits `NEMIA_EXEC_EXIT` and runs
- * nothing, and all but `exec` are recorded as asked; any other call is a condition written.
+ * nothing, the first `NEMIA_EXEC_HELD` of them exiting 123 as a machine with no room for the line does, each recorded among the lines
+ * asked; every other but a write is recorded as asked, and any other call is a condition written.
  */
 const NEMIA = `#!${process.execPath}
 const fs = require('node:fs');
@@ -40,6 +41,12 @@ if (argv[0] === 'get' && process.env.NEMIA_UNREADABLE) {
     process.exit(1);
   }
 } else if (argv[0] === 'exec') {
+  fs.appendFileSync(process.env.NEMIA_EXECS, JSON.stringify(argv) + '\\n');
+  const asks = fs.readFileSync(process.env.NEMIA_EXECS, 'utf8').split('\\n').length - 1;
+  if (asks <= Number(process.env.NEMIA_EXEC_HELD || 0)) {
+    process.stderr.write('nemia exec: ' + process.env.NEMIA_HELD_WORDS + '\\n');
+    process.exit(123);
+  }
   const exit = Number(process.env.NEMIA_EXEC_EXIT || 0);
   if (exit) {
     process.stderr.write('the line has no code of its own');
@@ -51,6 +58,9 @@ if (argv[0] === 'get' && process.env.NEMIA_UNREADABLE) {
   fs.appendFileSync(process.env.NEMIA_LOG, JSON.stringify(argv) + '\\n');
 }
 `;
+
+/** What the stub `nemia exec` says a line it did not start waits for. */
+export const HELD_WORDS = 'waits for memory: needs 1.25Gi, 512Mi free';
 
 /** A condition as the api serves it for a try. */
 export type Served = {
@@ -86,6 +96,8 @@ export type Ran = {
   calls: Called[];
   /** The calls the program made of `nemia step` and `nemia refresh`, as typed after `nemia`. */
   asked: string[][];
+  /** Each line it asked `nemia exec` for, whole. */
+  execs: string[][];
 };
 
 /** A check of the land step that waits on the condition `name`, passed where the condition is served True. */
@@ -192,6 +204,10 @@ export type Flags = {
   merges?: number;
   /** What `nemia exec` exits with, the line not run: 125 where it ran to no end, 124 where it ran past its time. */
   execExit?: 124 | 125;
+  /** How many of the first asks of `nemia exec` exit 123, `HELD_WORDS` said: the machine had no room for the line in the time given. */
+  execHeld?: number;
+  installMemory?: string;
+  localCheckMemory?: string;
   /** The words `nemia refresh` refuses with, where the stub is to refuse. */
   refused?: string;
   /** A factory's rendered `run:` line and the carried folder it freezes, run in place of the flags above, with `--once` after it. */
@@ -258,10 +274,12 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
   }
   const log = path.join(bin, 'conditions.jsonl');
   const askedLog = path.join(bin, 'asked.jsonl');
+  const execsLog = path.join(bin, 'execs.jsonl');
   const file = path.join(bin, 'runs.json');
   fs.writeFileSync(file, JSON.stringify({ items: runs }));
   fs.rmSync(log, { force: true });
   fs.rmSync(askedLog, { force: true });
+  fs.rmSync(execsLog, { force: true });
   const outside = fs.realpathSync(scratch('wf-land-cwd-'));
   const github = flags.github ?? true;
   const args = [
@@ -276,8 +294,12 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
     flags.derives ?? '',
     '--install',
     flags.install ?? '',
+    '--install-memory',
+    flags.installMemory ?? '',
     '--local-check',
     flags.localCheck ?? '',
+    '--local-check-memory',
+    flags.localCheckMemory ?? '',
     '--parallel',
     String(flags.parallel ?? false),
     '--once',
@@ -301,6 +323,9 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
       NEMIA_LOG: log,
       NEMIA_ASKED: askedLog,
       NEMIA_MERGES: String(flags.merges ?? 0),
+      NEMIA_EXECS: execsLog,
+      NEMIA_HELD_WORDS: HELD_WORDS,
+      NEMIA_EXEC_HELD: String(flags.execHeld ?? 0),
       ...(flags.execExit ? { NEMIA_EXEC_EXIT: String(flags.execExit) } : {}),
       ...(flags.refused ? { NEMIA_REFRESH_REFUSED: flags.refused } : {}),
       ...(flags.unreadable ? { NEMIA_UNREADABLE: '1' } : {}),
@@ -326,10 +351,18 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
       remedies: argv.includes('--remedies') ? (JSON.parse(at('--remedies')) as Remedy[]) : null,
     };
   });
-  const toNemia = (fs.existsSync(askedLog) ? fs.readFileSync(askedLog, 'utf8').split('\n').filter(Boolean) : []).map(
-    (line) => JSON.parse(line) as string[],
-  );
-  return { code: ran.status, out: ran.stdout, err: ran.stderr, written, calls: stub.calls(), asked: toNemia, gh: stub } satisfies Ran & {
+  const linesOf = (at: string) =>
+    (fs.existsSync(at) ? fs.readFileSync(at, 'utf8').split('\n').filter(Boolean) : []).map((line) => JSON.parse(line) as string[]);
+  return {
+    code: ran.status,
+    out: ran.stdout,
+    err: ran.stderr,
+    written,
+    calls: stub.calls(),
+    asked: linesOf(askedLog),
+    execs: linesOf(execsLog),
+    gh: stub,
+  } satisfies Ran & {
     gh: Gh;
   };
 }

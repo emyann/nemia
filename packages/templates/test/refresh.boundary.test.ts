@@ -25,6 +25,7 @@ import {
   type Flags,
   type Ran,
   type World,
+  HELD_WORDS,
   asked,
   listed,
   parents,
@@ -296,6 +297,37 @@ test('REFUSED: the program runs neither command itself: where `nemia exec` canno
   assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
   assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head: w.runs[RUN].tip, clean: true, merging: false }, r.err);
   untouched(w, turn(w, { ...given(commands(w).cut, installs(w).deps), execExit: 124 }));
+});
+
+test('an install the machine has no room for at once: the turn says what it waits for, the same pass asks again, and then refreshes', () => {
+  const w = world('derived');
+  const r = turn(w, { ...given(commands(w).cut, installs(w).deps), installMemory: '1280Mi', execHeld: 1 });
+  assert.deepEqual(
+    r.written.map((it) => [it.name, it.status, it.reason]),
+    [
+      ['turn', 'Unknown', 'AwaitingRoom'],
+      ['turn', 'True', 'Refreshed'],
+    ],
+    r.err,
+  );
+  assert.ok(r.written[0]?.message.includes(HELD_WORDS), r.written[0]?.message);
+  const asks = r.execs.map((argv) => [argv.at(-1), argv.includes('--memory-request') && argv[argv.indexOf('--memory-request') + 1]]);
+  const { deps } = installs(w);
+  assert.deepEqual(asks, [
+    [deps, '1280Mi'],
+    [deps, '1280Mi'],
+    [commands(w).cut, false],
+  ]);
+});
+
+test('REFUSED: an install the machine has no room for in either ask: the turn says so alone, nothing is pushed and the merge is taken back', () => {
+  const w = world('derived');
+  const r = turn(w, { ...given(commands(w).cut, installs(w).deps), execHeld: 2 });
+  assert.deepEqual(stateOf(r), ['Unknown', 'AwaitingRoom']);
+  assert.equal(r.execs.length, 2);
+  assert.equal(fs.existsSync(installed(w)), false);
+  assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
+  assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head: w.runs[RUN].tip, clean: true, merging: false }, r.err);
 });
 
 test('REFUSED: a run worktree with uncommitted changes, before anything is merged into it', () => {

@@ -25,6 +25,7 @@ import {
   BASE_RULE,
   DERIVED,
   DOC,
+  HELD_WORDS,
   type Files,
   type World,
   docWith,
@@ -530,6 +531,18 @@ test('REFUSED: the program never runs the local check itself: where `nemia exec`
   assert.deepEqual([...stateOf(slow), slow.unblock], ['landed', 'False', 'Failed', 'person']);
   assert.equal(fs.existsSync(marker), false);
   assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
+});
+
+test('with no remote, a local check that waits for the machine says so of landed, asks the memory it is set, and lands once it ran', () => {
+  const w = world('held');
+  const flags = { github: false, localCheck: 'true', localCheckMemory: '2560Mi', execHeld: 1 } as const;
+  const r = pass([run(w, 'r-1', '00', {}, false)], [], flags);
+  assert.deepEqual(r.written.map(stateOf), [
+    ['landed', 'Unknown', 'AwaitingRoom'],
+    ['landed', 'True', 'Merged'],
+  ]);
+  assert.ok(r.written[0]?.message.includes(HELD_WORDS), r.written[0]?.message);
+  for (const argv of r.execs) assert.equal(argv[argv.indexOf('--memory-request') + 1], '2560Mi');
 });
 
 test('with no remote, a conflict is taken back and sent back to the implementer, naming the path', () => {

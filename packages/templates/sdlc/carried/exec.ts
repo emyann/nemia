@@ -121,27 +121,51 @@ export function run(cmd: string, args: string[], cwd?: string, timeout = BOUND) 
   return { status: r.status, out: r.stdout ?? '', err: (r.stderr ?? '').trim() || (r.error?.message ?? ''), missing };
 }
 
-/** How long a line may wait for its turn on the machine before it starts, in seconds, past the time it may run. */
-const QUEUE_SECONDS = 600;
+/** How long a line may wait for the machine's room before its caller is told that it waits, then once it was, in seconds. */
+const START_SECONDS = 10;
+const HELD_SECONDS = 600;
 
-/** What `nemia exec` exits with where the line did not run to its end, and where it ran past its time. */
+/** How long past its two bounds `nemia exec` is given to end by itself, in seconds, so the server has settled the line's task first. */
+const SETTLE_SECONDS = 60;
+
+/** What `nemia exec` exits with where the line did not run to its end, where it ran past its time, and where it was not started in its. */
 const NOT_RUN = 125;
 const PAST_ITS_TIME = 124;
+const NOT_ADMITTED = 123;
+
+/** What a caller of `walled` gives besides the line. */
+type Room = {
+  /** The memory the line asks of the machine, a Kubernetes quantity; what a check asks by default where it is empty or not given. */
+  readonly memory?: string;
+  /** Told, once, that the line waits for the machine's room, in Nemia's words, before it is waited on for longer. */
+  readonly held?: (words: string) => void;
+};
 
 /**
  * A line of the factory's that runs what a run's branch holds (an install, a refresh, a check), run in `folder` behind the wall by
  * `nemia exec` and never by this program, which has the machine's sign-in: what it printed, and its exit, null where it ran past its
- * time. An unread where it was not run or not to its end, so nobody takes that for the line's word.
+ * time. Nemia starts it ahead of every session that waits. Where the machine has no room for it at once, `held` is told and it is asked
+ * again, for longer. An unread where it was not run or not to its end, so nobody takes that for the line's word: its task is settled by
+ * then, so nothing of it writes the folder after.
  * @param id The run whose branch the folder holds.
  * @param folder The run's worktree, or the repository's checkout, the line runs at the root of.
  * @param line The line, for `sh -c`.
  * @param secs How many seconds it may run.
+ * @param room What it asks of the machine, and who is told that it waits for it.
  */
-export function walled(id: string, folder: string, line: string, secs: number) {
+export function walled(id: string, folder: string, line: string, secs: number, room: Room = {}) {
   const bound = Math.max(1, Math.ceil(secs));
-  const args = ['exec', id, '--workdir', folder, '--timeout', String(bound), line];
-  const ran = run('nemia', args, undefined, (bound + QUEUE_SECONDS) * 1000);
-  if (ran.status === null || ran.status === NOT_RUN)
+  const asks = room.memory ? ['--memory-request', room.memory] : [];
+  const startedIn = (start: number) => {
+    const args = ['exec', id, '--workdir', folder, '--timeout', String(bound), '--start-timeout', String(start), ...asks, line];
+    return run('nemia', args, undefined, (start + bound + SETTLE_SECONDS) * 1000);
+  };
+  let ran = startedIn(START_SECONDS);
+  if (ran.status === NOT_ADMITTED) {
+    room.held?.(ran.err.replace(/^nemia exec: /, ''));
+    ran = startedIn(HELD_SECONDS);
+  }
+  if (ran.status === null || ran.status === NOT_RUN || ran.status === NOT_ADMITTED)
     throw new Unread(`\`${line}\` was not run to its end in ${folder}, so the next pass asks again: ${ran.err}`);
   return ran.status === PAST_ITS_TIME ? { ...ran, status: null } : ran;
 }

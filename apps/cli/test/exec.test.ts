@@ -1,8 +1,8 @@
 /**
  * `nemia exec` prints each stream of the line on its own and exits with the line's code, with 123 where it was not started in the time it
- * was given, with 124 where it was ended past its time, and with 125 wherever else it did not run to an end: refused by the api, its stream cut, killed, and no daemon to
- * ask. On the real api over a store with one
- * run, behind a front that answers the line itself where a case says how it went and hands every other request on.
+ * was given, with 124 where it was ended past its time, and with 125 wherever else it did not run to an end: refused by the api, its
+ * stream cut, killed, and no daemon to ask. On the real api over a store with one run, behind a front that answers the line itself where a
+ * case says how it went and hands every other request on.
  */
 import { afterAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';

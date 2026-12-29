@@ -4,8 +4,14 @@ metadata:
   name: local-landing
   description: Lands each change of build and quick in the repository's own checkout. The implement step's local check judges each round, and a landing program merges the result once the same check passes on the merged tree, with no session.
 spec:
-  version: 3.0.0
-  needs: { nemia: ">=1.108", template: { name: sdlc, version: ">=21 <22" } }
+  version: 3.1.0
+  needs: { nemia: ">=1.121", template: { name: sdlc, version: ">=21.3 <22" } }
+  settings:
+    landingCheckMemoryRequest:
+      type: string
+      description: "The memory localCheck asks of the machine where the landing runs it on the merged tree, a Kubernetes quantity such as 2560Mi, by which the daemon admits it, ahead of every session that has not started. Set it above the peak your checks and tests reach, as localCheckMemoryRequest for the implement step. Empty asks the daemon's default for a check, 256Mi unless the machine sets another."
+      default: 2560Mi
+      group: Landing
   insert:
     - { workflow: [build, quick], node: land, after: review }
   extend:

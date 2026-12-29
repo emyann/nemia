@@ -158,7 +158,7 @@ type ServedRun = {
  * `--wait-on-ci`), its label rules (`pullRequestLabels`, `--labels`), and for refreshing a round's conflicting pull request
  * `landingRefresh`, `landingDerives` and `landingInstall` (`--refresh`, `--derives` and `--install`): each empty where it names none.
  */
-type Given = { check: string; waits: boolean; labels: string; refresh: string; derives: string; install: string };
+type Given = { check: string; waits: boolean; labels: string; refresh: string; derives: string; install: string; installMemory: string };
 
 /** The conditions the watcher writes, in the order a step waits on them. */
 const CONDITIONS = ['pushed', 'ci', 'base-ci'] as const satisfies readonly Condition[];
@@ -513,6 +513,7 @@ function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
         command: given.refresh,
         derives: given.derives,
         install: given.install,
+        installMemory: given.installMemory,
       });
       return {
         status: 'Unknown' as const,
@@ -1045,6 +1046,7 @@ async function main() {
       refresh: { type: 'string' },
       derives: { type: 'string' },
       install: { type: 'string' },
+      'install-memory': { type: 'string' },
       once: { type: 'boolean' },
     },
     strict: true,
@@ -1066,6 +1068,7 @@ async function main() {
     refresh: (values.refresh ?? '').trim(),
     derives: (values.derives ?? '').trim(),
     install: (values.install ?? '').trim(),
+    installMemory: (values['install-memory'] ?? '').trim(),
   };
   const pass = (kind: PassKind) => {
     try {

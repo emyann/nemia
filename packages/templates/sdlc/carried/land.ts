@@ -162,7 +162,11 @@ type Given = {
   derives: string;
   install: string;
   localCheck: string;
+  installMemory: string;
+  localCheckMemory: string;
   parallel: boolean;
+  /** Writes, of the condition the program is settling, that a command of the factory's waits for the machine's room. */
+  held?: (said: string) => void;
 };
 
 /** The most seconds between two full passes; `WF_LAND_SECONDS` sets it. */
@@ -496,6 +500,8 @@ function broughtUp<S extends 'True' | 'Unknown'>(
       command: given.refresh,
       derives: given.derives,
       install: given.install,
+      installMemory: given.installMemory,
+      held: given.held,
     });
     return { status, message: said(head), reason: 'Refreshed' as const };
   } catch (err) {
@@ -796,9 +802,12 @@ const taken = (repo: string) => {
  * The local check run on the tree staged in `repo` for the run `id`, behind the wall, since the tree is the branch's: its exit and the
  * end of what it printed. Where it could not be run the merge is taken back, and the unread is the pass's.
  */
-function judged(id: string, repo: string, command: string) {
+function judged(id: string, repo: string, command: string, given: Given) {
   try {
-    const ran = walled(id, repo, command, seconds('WF_LAND_CHECK_SECONDS', CHECK_SECONDS));
+    const ran = walled(id, repo, command, seconds('WF_LAND_CHECK_SECONDS', CHECK_SECONDS), {
+      memory: given.localCheckMemory,
+      held: (words) => given.held?.(`the local check (\`${command}\`) ${words}`),
+    });
     const said = `${ran.out}${ran.err}`.trim().split('\n').slice(-30).join('\n');
     return { ok: ran.status === 0, status: ran.status, said };
   } catch (err) {
@@ -840,7 +849,7 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
     );
   }
   if (given.localCheck) {
-    const checked = judged(id, repo, given.localCheck);
+    const checked = judged(id, repo, given.localCheck, given);
     if (!checked.ok) {
       taken(repo);
       return personal(
@@ -961,20 +970,29 @@ const undecided = (step: ServedStep, name: string) => {
   );
 };
 
-/** One due condition of one step, read and written, with the slot's holders kept; a read that fails is said, and the pass goes on. */
+/**
+ * One due condition of one step, read and written, with the slot's holders kept; a read that fails is said, and the pass goes on. Where a
+ * command of the factory's has to wait for the machine's room on the way, that is written of the condition first.
+ */
 function settle(served: ServedRun, step: ServedStep, name: 'turn' | 'landed', given: Given, holders: Set<string>) {
   const id = served.metadata.name;
+  let was = waitOn(step, name)?.condition;
+  const at = { id, step: step.name, tried: step.current?.try ?? was?.try ?? 1 };
+  const held = (message: string) => {
+    const said = { status: 'Unknown', reason: 'AwaitingRoom', message } satisfies Written<'github', 'turn'>;
+    write('land', at, name, was, said);
+    was = { ...said, name, try: at.tried };
+  };
   try {
     const written = actOn(
       served,
       step,
       name,
-      given,
+      { ...given, held },
       [...holders].find((it) => it !== id),
     );
     if (!written) return;
-    const was = waitOn(step, name)?.condition;
-    write('land', { id, step: step.name, tried: step.current?.try ?? was?.try ?? 1 }, name, was, written);
+    write('land', at, name, was, written);
     if (name === 'turn' && written.status === 'True' && written.reason !== 'Parallel') holders.add(id);
     if (name === 'landed' && (written.status !== 'Unknown' || FREES_SLOT.includes(written.reason))) holders.delete(id);
     else if (name === 'landed' && takesSlot(step)) holders.add(id);
@@ -1018,7 +1036,9 @@ function givenOf(argv: readonly string[]) {
       refresh: { type: 'string' },
       derives: { type: 'string' },
       install: { type: 'string' },
+      'install-memory': { type: 'string' },
       'local-check': { type: 'string' },
+      'local-check-memory': { type: 'string' },
       parallel: { type: 'string' },
       once: { type: 'boolean' },
     },
@@ -1038,6 +1058,8 @@ function givenOf(argv: readonly string[]) {
       derives: (values.derives ?? '').trim(),
       install: (values.install ?? '').trim(),
       localCheck: (values['local-check'] ?? '').trim(),
+      installMemory: (values['install-memory'] ?? '').trim(),
+      localCheckMemory: (values['local-check-memory'] ?? '').trim(),
       parallel: values.parallel === 'true',
     } satisfies Given,
     once: values.once === true,

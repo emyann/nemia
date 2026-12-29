@@ -9,9 +9,9 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Ellipsis } from 'lucide-react';
-import { ScanLines, FrameGrid } from '@/components/look';
+import { ScanLines, FrameGrid, StripTabList } from '@/components/look';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
-import { Body, IconButton, Menu, Tab, TabList, TabPanel, Tabs, Title } from 'ui/ds';
+import { Body, IconButton, Menu, Tab, TabPanel, Tabs, Title } from 'ui/ds';
 import { factoriesQuery, factoryProgramsQuery, factoryRulesQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { nemiaQuery } from '@/lib/api/nemia';
 import { settingsTabs, type SettingsTab } from '@/lib/factorySettings';
@@ -81,13 +81,13 @@ function TabStrip({
         });
       }}
     >
-      <TabList aria-label="Settings" isScrollable>
+      <StripTabList label="Settings">
         {shown.offered.map((tab) => (
           <Tab key={tab} id={tab}>
             {label[tab]}
           </Tab>
         ))}
-      </TabList>
+      </StripTabList>
       {shown.offered.map((tab) => (
         <TabPanel key={tab} id={tab} className="pt-4">
           {content[tab]}

@@ -28,7 +28,7 @@
     },
     {
       "term": "Bundle",
-      "meaning": "the one JavaScript file the build makes of a program and all it imports, which the `run` of its `program.yaml` starts (`packages/sdk/src/build.ts`)."
+      "meaning": "the one JavaScript file the build makes of a program and all it imports, which the `run` of its Program starts (`packages/sdk/src/build.ts`)."
     }
   ]
 }

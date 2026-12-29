@@ -250,6 +250,7 @@ test('the repository’s page lists every table in the map’s order, and every 
     'runtime',
     'objects',
     'ui',
+    'sdk',
     'run-core',
     'commands',
     'api',

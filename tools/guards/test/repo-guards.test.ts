@@ -32,7 +32,10 @@ export const OWNER = '@emyann';
  */
 export const OWNED = ['/.github/', '/.claude/settings.json', '/packages/templates/', 'package.json'];
 
-/** The packages, each private in its source, the SDK's too (a release publishes the manifest its pack writes), so that an accidental `npm publish -w` is refused by npm itself. */
+/**
+ * The packages, each private in its source, the SDK's too (a release publishes the manifest its pack writes), so that an accidental
+ * `npm publish -w` is refused by npm itself.
+ */
 export const PRIVATE = [
   'packages/agent-orchestrator',
   'packages/agent-runtime',

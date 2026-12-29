@@ -41,24 +41,39 @@ const linesOf = (dir: string, file: string) => {
   return fs.existsSync(at) ? fs.readFileSync(at, 'utf8').split('\n').filter(Boolean) : [];
 };
 
-/** What is wrong once the program was killed and started again, or null: an event with no hook ended, or more than one ended twice. */
+type Wrong = 'an event never ended' | 'more than the one in flight ended twice';
+
+/** What is wrong once the program was killed and started again, or null. */
 const wrongIn = (dir: string) => {
   const ended = linesOf(dir, 'ended');
   const lost = EVENTS.filter((cursor) => !ended.includes(cursor));
   const twice = EVENTS.filter((cursor) => ended.filter((one) => one === cursor).length > 1);
-  if (lost.length > 0) return `never handed over to the end: ${lost.join(', ')}`;
-  return twice.length > 1 ? `ended twice, more than the one in flight: ${twice.join(', ')}` : null;
+  if (lost.length > 0) return 'an event never ended' satisfies Wrong;
+  return twice.length > 1 ? ('more than the one in flight ended twice' satisfies Wrong) : null;
 };
 
-const search = (bug: Bug) =>
+/** Kills the program before each write in turn, noting in `found` what each start again left wrong: it rejects where one did. */
+const search = (bug: Bug, found = new Set<Wrong>()) =>
   exploreKills(() => {
     const dir = scratch('sdk-place-kills-');
-    return { program: () => follow(dir, bug), recovery: () => follow(dir, bug), invariant: () => wrongIn(dir) };
+    const invariant = () => {
+      const wrong = wrongIn(dir);
+      if (wrong !== null) found.add(wrong);
+      return wrong;
+    };
+    return { program: () => follow(dir, bug), recovery: () => follow(dir, bug), invariant };
   });
 
+/** What the search finds wrong of a program with `bug`, which it refuses. */
+const foundIn = async (bug: Bug) => {
+  const found = new Set<Wrong>();
+  await assert.rejects(search(bug, found));
+  return [...found];
+};
+
 test('REFUSED: a place written before the hook loses an event, and one that keeps only how far hands over what ended', async () => {
-  await assert.rejects(search('settled before the hook'), /never handed over/);
-  await assert.rejects(search('only how far'), /ended twice/);
+  assert.deepEqual(await foundIn('settled before the hook'), ['an event never ended']);
+  assert.deepEqual(await foundIn('only how far'), ['more than the one in flight ended twice']);
 });
 
 test('wherever the program is killed, each event is handed over to its end, and only the one in flight twice', async () => {

@@ -197,27 +197,25 @@ function ServerBox({
 }) {
   return (
     <ModalDialog isOpen={isOpen} onClose={onClose} title={title} className={CUT_MODAL}>
-      {isOpen && (
-        <CutFrame size={24} className="w-[640px] max-w-full">
-          <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
-            <div className="flex items-center justify-between gap-4">
-              <Title size="medium" component="h2" className="m-0 min-w-0 break-words">
-                {title}
-              </Title>
-              <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={onClose} className="shrink-0" />
-            </div>
-            {trouble instanceof Error ? (
-              <ReadTrouble what="your library" error={trouble} className="text-on-surface-variant" />
-            ) : (
-              children || (
-                <Reading label="Reading library…">
-                  <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
-                </Reading>
-              )
-            )}
+      <CutFrame size={24} className="w-[640px] max-w-full">
+        <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
+          <div className="flex items-center justify-between gap-4">
+            <Title size="medium" component="h2" className="m-0 min-w-0 break-words">
+              {title}
+            </Title>
+            <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={onClose} className="shrink-0" />
           </div>
-        </CutFrame>
-      )}
+          {trouble instanceof Error ? (
+            <ReadTrouble what="your library" error={trouble} className="text-on-surface-variant" />
+          ) : (
+            children || (
+              <Reading label="Reading library…">
+                <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
+              </Reading>
+            )
+          )}
+        </div>
+      </CutFrame>
     </ModalDialog>
   );
 }
@@ -250,17 +248,20 @@ export function AddServer({ factory, isOpen, onClose }: { factory: string; isOpe
 }
 
 /**
- * The Add box on one server the factory's copy is behind: writes the add again with the server it draws, so the factory runs that one.
+ * The Add box on one server the factory's copy is behind: writes the add again with the server it draws, so the factory runs that one. It
+ * keeps drawing that server as it closes, so the box has what shrinks back into its press.
  * @param props.factory The factory's name.
  * @param props.item The server's name, or null while the box is closed.
  * @param props.onClose Called to close it, after an update too.
  */
 export function UpdateServer({ factory, item, onClose }: { factory: string; item: string | null; onClose: () => void }) {
   const { servers, adds, add, close, trouble } = useServerAdd(factory, item !== null, onClose);
-  const server = servers.data?.builtin.find((one) => one.name === item);
-  const was = adds.data?.find((one) => one.kind === 'McpServer' && one.item === item)?.server;
+  const [drawn, setDrawn] = useState(item);
+  if (item !== null && item !== drawn) setDrawn(item);
+  const server = servers.data?.builtin.find((one) => one.name === drawn);
+  const was = adds.data?.find((one) => one.kind === 'McpServer' && one.item === drawn)?.server;
   return (
-    <ServerBox title={`Update ${item ?? ''}`} isOpen={item !== null} trouble={trouble} onClose={close}>
+    <ServerBox title={`Update ${drawn ?? ''}`} isOpen={item !== null} trouble={trouble} onClose={close}>
       {server !== undefined && was !== undefined && (
         <UpdateServerForm
           server={server}

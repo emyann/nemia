@@ -186,7 +186,7 @@ export const Updates: Story = {
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
     await expect(api.sent).toEqual([{ server: specOf(FILES) }]);
     await waitFor(() => expect(canvasElement.querySelector('[data-add-state], [data-server-update], [data-library-holds]')).toBeNull());
-    await expect(canvasElement.querySelector('[data-library-server="files"]')).toHaveTextContent('@acme/files-server@1.2.3');
+    await waitFor(() => expect(canvasElement.querySelector('[data-library-server="files"]')).toHaveTextContent('@acme/files-server@1.2.3'));
   },
 };
 

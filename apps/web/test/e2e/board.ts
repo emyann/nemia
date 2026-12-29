@@ -63,6 +63,28 @@ export function harnessFolder(dir: string = path.join(store!, 'claude')) {
     }
   }) satisfies () => void;
 }
+/** The two tabs of the Runs page, by the section each opens, and the words each says after its count. */
+const RUNS_TABS = { 'in-flight': 'In flight', finished: 'Finished' } as const;
+
+/** The tab of the Runs page that opens the section `name`: it says its count, `data-count-chip`, open or closed. */
+export const runsTabOf = (page: Page, name: keyof typeof RUNS_TABS) =>
+  page.locator('[data-runs-page]').getByRole('tab', { name: new RegExp(`^\\d+ ?${RUNS_TABS[name]}$`) }) satisfies Locator;
+
+/** The count the tab of the section `name` says. */
+export const runsTabCount = async (page: Page, name: keyof typeof RUNS_TABS) =>
+  Number(await runsTabOf(page, name).getAttribute('data-count-chip'));
+
+/** The section `name` of the Runs page, its tab pressed where the other is open, and the other's section gone. */
+export async function openRunsTab(page: Page, name: keyof typeof RUNS_TABS) {
+  const tab = runsTabOf(page, name);
+  await expectVisible(tab, `the Runs page has its tab ${RUNS_TABS[name]}`);
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  const other = name === 'finished' ? 'in-flight' : 'finished';
+  await expectVisible(page.locator(`section[data-section="${name}"]`), `${RUNS_TABS[name]} pressed, its runs are drawn`);
+  await expectCount(page.locator(`section[data-section="${other}"]`), 0, `and ${RUNS_TABS[other]} is closed`);
+  return page.locator(`section[data-section="${name}"]`);
+}
+
 /** The sidebar: docked or folded at the left of a window not narrow, or the narrow screen's drawer. */
 export const sidebarOf = (page: Page) => page.locator('aside[data-sidebar], [aria-label="Places"]') satisfies Locator;
 

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { askRunAction, fed, photograph, runMenuActions, themeOf, isRunAction, openReceipt, closeReceipt } from '../board.ts';
+import { askRunAction, fed, openRunsTab, photograph, runMenuActions, themeOf, isRunAction, openReceipt, closeReceipt } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { AGENTS, checkoutIn, FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -252,7 +252,11 @@ export default {
       const [removed] = await Promise.all([removal(page, id), menu.getByRole('button', { name: 'Remove', exact: true }).click()]);
       if (removed.status() !== 200) throw new Refused(`the api removes the try — it answered ${removed.status()}: ${await removed.text()}`);
       await page.waitForURL((url) => url.pathname === '/runs', { timeout: WAIT_MS });
-      await expectCount(page.locator(`a[href="/runs/${id}"]`), 0, 'removed, the try is off Runs');
+      await idle(page);
+      for (const tab of ['in-flight', 'finished'] as const) {
+        await openRunsTab(page, tab);
+        await expectCount(page.locator(`a[href="/runs/${id}"]`), 0, `removed, the try is off Runs, ${tab}`);
+      }
       if (storedRuns().includes(id)) throw new Refused(`removed, the try leaves nothing under its id — the store still holds its record`);
       const folder = path.join(store!, 'runs', id);
       if (fs.existsSync(folder)) throw new Refused(`removed, the try leaves nothing under its id — ${folder} is there`);

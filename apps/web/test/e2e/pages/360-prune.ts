@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openRunMenu, photograph, runMenuActions, snackbarSaying, themeOf, openReceipt, closeReceipt } from '../board.ts';
+import { fed, openRunMenu, openRunsTab, photograph, runMenuActions, snackbarSaying, themeOf, openReceipt, closeReceipt } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { UNMERGED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -104,6 +104,7 @@ export default {
 
       await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
       await idle(page);
+      await openRunsTab(page, 'finished');
       const row = page.locator(`[data-runs-page] tr[data-run="${id}"]`);
       await expectVisible(row.locator('[data-ended]'), `pruned, ${id} keeps its row on Runs, which says how it ended`);
       await expectCount(page.locator('[data-runs-page] [data-torn-down]'), 0, 'and nothing of what was removed: its page says that');

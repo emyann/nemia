@@ -1223,6 +1223,12 @@ describe('foldFeed keeps the last word of each run and step, forgets a removed r
       [upgraded({ at, run: 'r-2', word: 'removed' })],
       'a run gone from the store is removed, at rest or not',
     );
+    const pruned = { word: 'succeeded (pruned)', reason: 'Succeeded' as const };
+    assert.deepEqual(
+      feedChanges(fold, new Map([['r-1', { run: pruned, steps: [], atRest: true as const }]]), at),
+      [upgraded({ at, run: 'r-1', ...pruned })],
+      "a run's word that moved is said at rest, though its reason stands",
+    );
   });
 });
 

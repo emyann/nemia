@@ -4,7 +4,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { AgentForm } from '../components/agent/AgentForm';
 import { AgentRefused, DefinitionTrail } from '../components/agent/AgentParts';
 import { RouteLink } from '@/components/look';
-import { AgentRefusal, createAgent, type AgentDraft } from '../lib/api/agents.ts';
+import { AgentRefusal, checkAgent, createAgent, type AgentDraft } from '../lib/api/agents.ts';
 import { hireAgent } from '../lib/api/factories.ts';
 import { keyFormQuery } from '../lib/api/builder.ts';
 import { modelsQuery } from '../lib/api/models.ts';
@@ -72,6 +72,7 @@ function NewAgentPage() {
         saving={create.isPending}
         refusal={create.error && <AgentRefused message={create.error.message} users={refused?.users ?? []} from="user" />}
         onSave={(draft) => create.mutate(draft)}
+        check={(draft, signal) => checkAgent(null, draft, signal)}
       />
     </article>
   );

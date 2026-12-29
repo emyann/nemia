@@ -123,6 +123,7 @@ describe("a write through the objects' client: sent as JSON, its answer decoded,
 });
 
 const agentDraft: AgentDraft = {
+  beside: {},
   name: 'implementer',
   role: null,
   description: null,
@@ -324,7 +325,7 @@ describe('each family of writes: its answer decoded, an answer unread refused wi
     const base = workflow({ steps: [listed], nodes: [{ name: 'sign', keys: { gate } }] });
     const sent = answering(t, workflowObject());
     const gateSent = async (spec: typeof listed.spec) => {
-      await saveWorkflow('w', { base, steps: [{ ...listed, spec }], schemas: [] });
+      await saveWorkflow('w', { base, steps: [{ ...listed, spec }], beside: [] });
       const body = JSON.parse(String(sent.at(-1)?.init?.body)) as { spec: { nodes: { keys: { gate?: unknown } }[] } };
       return body.spec.nodes[0]?.keys.gate;
     };
@@ -340,7 +341,7 @@ describe('each family of writes: its answer decoded, an answer unread refused wi
       body: 'Say it.',
       own: null,
     };
-    const save = { base: workflow({ version: 'v1' }), steps: [own, bare], schemas: [] };
+    const save = { base: workflow({ version: 'v1' }), steps: [own, bare], beside: [] };
     const sent = answering(t, { ...workflowObject(), status: null });
     await assert.rejects(saveWorkflow('w', save), unread('PUT /api/workflows/w', ['status'], { input: null }));
     const { spec, metadata } = JSON.parse(String(sent[0]?.init?.body)) as { spec: { nodes: unknown[] }; metadata: unknown };

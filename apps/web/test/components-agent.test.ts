@@ -11,6 +11,7 @@
  * Node runs a test's TypeScript as it is, and not a component's JSX: `./tsx.ts` registers the hooks that load one. Registered before
  * the components are imported, so every import of one below is dynamic. `npm run e2e` looks at the same components on the pages.
  */
+import { NOTHING_BESIDE } from '../src/lib/api/library.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readsOf } from './run.fixture.ts';
@@ -21,6 +22,9 @@ const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
 type RunDetail = import('../src/lib/runView.ts').RunDetail;
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+
+/** A dry run nothing here asks: a form drawn once types no view. */
+const unjudged = async () => ({ kind: 'unread' as const });
 
 test("an agent's form shows its card read-only, generated from its skills: an entry each, no field to edit it, and the package's refusal where none can be made", async () => {
   const { AgentForm } = await import('../src/components/agent/AgentForm.tsx');
@@ -33,7 +37,7 @@ test("an agent's form shows its card read-only, generated from its skills: an en
     description: 'Writes notes.',
     keys: { tools: 'Read, Skill' },
     body: 'Write.\n',
-    schema: null,
+    beside: NOTHING_BESIDE,
     skills: 'write-a-note, file-it',
     harnessPrompt: null,
     mcp: null,
@@ -52,7 +56,7 @@ test("an agent's form shows its card read-only, generated from its skills: an en
     ],
   };
   const form = (listing: typeof agent | null, refusal: string | null = null) =>
-    withClient(createElement(AgentForm, { listing, keyForm: undefined, saving: false, refusal, onSave: () => {} }));
+    withClient(createElement(AgentForm, { listing, keyForm: undefined, saving: false, refusal, onSave: () => {}, check: unjudged }));
   const html = form(agent);
   assert.deepEqual(
     [...html.matchAll(/data-agent-skill="([^"]+)"/g)].map((m) => m[1]),
@@ -137,6 +141,7 @@ async function agentFormWith(listing: Record<string, unknown>) {
     saving: false,
     refusal: null,
     onSave: () => {},
+    check: unjudged,
   });
   return renderToStaticMarkup(
     // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props, and a .ts file has no JSX.
@@ -153,7 +158,7 @@ const composing = {
   description: 'Writes notes.',
   keys: { tools: 'Read' },
   body: 'Write.\n',
-  schema: null,
+  beside: NOTHING_BESIDE,
   skills: 'write-a-note, ask-first, gone',
   harnessPrompt: null,
   mcp: null,

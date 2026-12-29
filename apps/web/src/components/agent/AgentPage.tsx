@@ -8,7 +8,16 @@ import { DefinitionTrail, AgentRefused, FromBadge, GivenSkills, UsedBy } from '.
 import { personOf } from '@/lib/agentName';
 import { CustomInstructions } from '../step/CustomInstructions';
 import { TryAgent, TryYours } from './TryAgent';
-import { agentQuery, AgentRefusal, readAgent, removeAgent, saveAgent, type AgentDraft, type AgentListing } from '@/lib/api/agents';
+import {
+  agentQuery,
+  AgentRefusal,
+  checkAgent,
+  readAgent,
+  removeAgent,
+  saveAgent,
+  type AgentDraft,
+  type AgentListing,
+} from '@/lib/api/agents';
 import { keyFormQuery } from '@/lib/api/builder';
 import { modelsQuery } from '@/lib/api/models';
 import { formKeyOf, keptAfterCopy, keptAfterSave, settleSave, type KeptForm } from '@/lib/agents';
@@ -77,6 +86,7 @@ export function AgentPage({ from, name, place }: { from: string; name: string; p
         remove.reset();
         save.mutate(draft);
       }}
+      check={(draft, signal) => checkAgent(agent, draft, signal)}
       footer={
         mine && (
           <Remove
@@ -177,13 +187,13 @@ function AgentHeader({ agent, mine }: { agent: AgentListing; mine: boolean }) {
 }
 
 /**
- * Remove, asked twice: the first press asks, the second removes. The question names the agent's file and the file it names beside it, its
- * result schema (`output`), which goes with it unless another agent names it. It waits while the removal is `pending`, and is off while
- * a save is out (`held`).
+ * Remove, asked twice: the first press asks, the second removes. The question names the agent's file and the files it names beside it, its
+ * result schema and its views, each once, which go with it unless another agent names them. It waits while the removal is `pending`, and
+ * is off while a save is out (`held`).
  */
 function Remove({ agent, pending, held, onRemove }: { agent: AgentListing; pending: boolean; held: boolean; onRemove: () => void }) {
   const [asking, setAsking] = useState(false);
-  const beside = [agent.keys.output].filter((file): file is string => Boolean(file));
+  const beside = [...new Set([agent.keys.output, agent.keys.view, agent.keys.gateView])].filter((file): file is string => Boolean(file));
   if (!asking)
     return (
       <Button variant="outlined" className="ml-auto" onPress={() => setAsking(true)} isDisabled={held}>

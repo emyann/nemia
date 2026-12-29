@@ -8,16 +8,22 @@ import {
   listUnsetWords,
   offeredAs,
   removeStep,
+  setBeside,
   setBody,
   setKey,
-  setSchema,
+  setView,
   tokensOf,
+  viewBoxOf,
   type DraftStep,
+  type ViewsBase,
 } from '../../lib/builder';
 import { Button, Checkbox, Select, SelectItem } from 'ui/ds';
 import { Markdown } from 'ui/parts';
 import { AmountField } from 'ui/parts';
 import { Form, FormField, FormFields } from '@/components/look';
+import { ViewBox } from '../closeout/ViewBox';
+import { ViewCatalogList } from '../closeout/ViewCatalogList';
+import type { DraftCheck, ViewKey } from '@/lib/viewCheck';
 import { AgentLayers, PolicyLayer } from './StepLayers';
 import { SkillPicker } from '../agent/SkillPicker';
 
@@ -30,6 +36,9 @@ const PASTE = '(paste)';
 /** The key of a select's option that sets nothing: no name a key takes, which has no parentheses. */
 const UNSET = '(unset)';
 
+/** What the fields of a step's files read beside the draft: the folder as listed, its schemas, and the last check of the whole draft. */
+type StepFiles = { base: ViewsBase; schemas: readonly string[]; check: DraftCheck | null };
+
 /**
  * A step's form on the builder: what it is told, then a field per key the api's form has (`KeyForm`), in the package's order, each with
  * the package's line of what it means — drawn by kind, so a key the package adds is drawn once the api says how it is set. Every change is
@@ -40,12 +49,17 @@ const UNSET = '(unset)';
  * (`AgentLayers`, from the listing's `layers`), then the step's policy (`PolicyLayer`) — its own note and the keys its file sets as its
  * policy (`policyKeys`) — then the rest of its keys. A key the agent gives it shows the agent's value in place of none — set, it is the
  * step's own; unset, the agent's again. Its agent's file and your custom instructions are not edited here.
+ *
+ * `base` is the folder as listed, whose files the views' boxes show, and `check` the api's dry run of the draft, whose refusals of a view
+ * are drawn under its box; null while none is asked.
  */
 export function StepForm({
   step,
   steps,
   form,
   schemas,
+  base,
+  check,
   refused,
   layers,
   update,
@@ -55,6 +69,8 @@ export function StepForm({
   steps: readonly DraftStep[];
   form: KeyForm;
   schemas: readonly string[];
+  base: ViewsBase;
+  check: DraftCheck | null;
   refused: string | null;
   layers: StepLayers | null;
   update: DraftUpdate;
@@ -63,7 +79,16 @@ export function StepForm({
   const others = steps.filter((s) => s.name !== step.name).map((s) => s.name);
   const agent = step.own ? (step.spec.agent ?? '') : null;
   const input = (field: KeyField) => (
-    <KeyInput key={`${step.name}:${field.key}`} field={field} step={step} others={others} form={form} schemas={schemas} update={update} />
+    <KeyInput
+      key={`${step.name}:${field.key}`}
+      field={field}
+      step={step}
+      others={others}
+      form={form}
+      files={{ base, schemas, check }}
+      steps={steps}
+      update={update}
+    />
   );
   const note = (
     <FormField
@@ -159,16 +184,18 @@ const MONO_KEYS: readonly string[] = ['check', 'routes'];
 function KeyInput({
   field,
   step,
+  steps,
   others,
   form,
-  schemas,
+  files,
   update,
 }: {
   field: KeyField;
   step: DraftStep;
+  steps: readonly DraftStep[];
   others: readonly string[];
   form: KeyForm;
-  schemas: readonly string[];
+  files: StepFiles;
   update: DraftUpdate;
 }) {
   const { key, kind, meaning } = field;
@@ -180,31 +207,10 @@ function KeyInput({
 
   let control: ReactNode;
   switch (kind) {
-    case 'steps': {
-      const chosen = (value as string[] | null) ?? [];
-      control = others.length ? (
-        <div className="flex flex-wrap gap-x-3 gap-y-1">
-          {others.map((name) => (
-            <Checkbox
-              key={name}
-              isSelected={chosen.includes(name)}
-              onChange={(checked) => set(key, (checked ? [...chosen, name] : chosen.filter((x) => x !== name)) as never)}
-            >
-              <span className="font-mono text-body-small">{name}</span>
-            </Checkbox>
-          ))}
-        </div>
-      ) : (
-        <p className="text-body-small text-on-surface-variant">No other step to name.</p>
-      );
+    case 'steps':
       return (
-        <fieldset data-field={key} className="space-y-1">
-          <legend className="font-mono text-body-small font-medium">{key}</legend>
-          {control}
-          <Meaning>{meaning}</Meaning>
-        </fieldset>
+        <StepsKey field={field} value={(value as string[] | null) ?? []} others={others} onSteps={(names) => set(key, names as never)} />
       );
-    }
     case 'step':
       control = (
         <Choose
@@ -299,7 +305,10 @@ function KeyInput({
       control = <GateKey field={field} value={value as WorkflowStepSpec['gate']} onGate={(v) => set(key, v as never)} />;
       break;
     case 'schema':
-      control = <SchemaInput form={form} label={key} step={step} schemas={schemas} update={update} given={given} />;
+      control = <SchemaInput form={form} label={key} step={step} schemas={files.schemas} update={update} given={given} />;
+      break;
+    case 'view':
+      control = <ViewInput viewKey={key as ViewKey} step={step} steps={steps} form={form} files={files} update={update} given={given} />;
   }
 
   return (
@@ -307,6 +316,41 @@ function KeyInput({
       {control}
       <Meaning>{meaning}</Meaning>
     </div>
+  );
+}
+
+/** A key that names steps of the workflow (`after`): a box for each other step. */
+function StepsKey({
+  field: { key, meaning },
+  value,
+  others,
+  onSteps,
+}: {
+  field: KeyField;
+  value: readonly string[];
+  others: readonly string[];
+  onSteps: (names: string[]) => void;
+}) {
+  return (
+    <fieldset data-field={key} className="space-y-1">
+      <legend className="font-mono text-body-small font-medium">{key}</legend>
+      {others.length ? (
+        <div className="flex flex-wrap gap-x-3 gap-y-1">
+          {others.map((name) => (
+            <Checkbox
+              key={name}
+              isSelected={value.includes(name)}
+              onChange={(checked) => onSteps(checked ? [...value, name] : value.filter((x) => x !== name))}
+            >
+              <span className="font-mono text-body-small">{name}</span>
+            </Checkbox>
+          ))}
+        </div>
+      ) : (
+        <p className="text-body-small text-on-surface-variant">No other step to name.</p>
+      )}
+      <Meaning>{meaning}</Meaning>
+    </fieldset>
   );
 }
 
@@ -538,7 +582,7 @@ function SchemaInput({
   update: DraftUpdate;
   given: string | null;
 }) {
-  const pasted = step.schema;
+  const pasted = step.beside.output;
   const value = pasted ? PASTE : given !== null ? '' : (step.spec.output ?? '');
   const stray = step.spec.output && !pasted && given === null && !schemas.includes(step.spec.output) ? step.spec.output : null;
 
@@ -551,8 +595,8 @@ function SchemaInput({
           const picked = key === UNSET || key == null ? '' : String(key);
           update((all) =>
             picked === PASTE
-              ? setSchema(all, step.name, { file: `${step.name}.schema.json`, text: '' })
-              : setKey(setSchema(all, step.name, null), step.name, 'output', picked || null, form),
+              ? setBeside(all, step.name, 'output', { file: `${step.name}.schema.json`, text: '' })
+              : setKey(setBeside(all, step.name, 'output', null), step.name, 'output', picked || null, form),
           );
         }}
       >
@@ -568,7 +612,7 @@ function SchemaInput({
           <FormField
             label="Saved as"
             value={pasted.file}
-            onChange={(file) => update((all) => setSchema(all, step.name, { ...pasted, file }))}
+            onChange={(file) => update((all) => setBeside(all, step.name, 'output', { ...pasted, file }))}
             mono
           />
           <FormField
@@ -576,11 +620,51 @@ function SchemaInput({
             area="medium"
             value={pasted.text}
             placeholder={'{ "type": "object", "properties": { … }, "required": [ … ], "additionalProperties": false }'}
-            onChange={(text) => update((all) => setSchema(all, step.name, { ...pasted, text }))}
+            onChange={(text) => update((all) => setBeside(all, step.name, 'output', { ...pasted, text }))}
             mono
           />
+          <ViewCatalogList list="shapes" />
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * `view:` or `gateView:`: the step's own view as JSON, the text of the file it names beside it, written with the draft; empty where it
+ * names none, what its agent gives (`given`) then said in its place. The parts a view may use are listed under the closeout's.
+ */
+function ViewInput({
+  viewKey,
+  step,
+  steps,
+  form,
+  files: { base, check },
+  update,
+  given,
+}: {
+  viewKey: ViewKey;
+  step: DraftStep;
+  steps: readonly DraftStep[];
+  form: KeyForm;
+  files: StepFiles;
+  update: DraftUpdate;
+  given: string | null;
+}) {
+  const { text, file, replaces, shared } = viewBoxOf(steps, step.name, viewKey, base);
+  return (
+    <>
+      <ViewBox
+        label={viewKey}
+        hint={given ?? (replaces ? `Replaces ${file}` : `Saved as ${file}`)}
+        viewKey={viewKey}
+        value={text}
+        onChange={(typed) => update((all) => setView(all, step.name, viewKey, typed, base, form))}
+        check={check}
+        step={step.name}
+        shared={shared}
+      />
+      {viewKey === 'view' && <ViewCatalogList list="parts" />}
+    </>
   );
 }

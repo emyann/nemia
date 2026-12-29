@@ -1,6 +1,7 @@
 # Architecture
 
-Four packages and three apps, in layers. Each layer owns one thing and is reached through a
+Five packages and three apps. Four packages and the apps are layers; the fifth, `packages/sdk`, is a client of the api that a person
+installs. Each layer owns one thing and is reached through a
 short list of entries, its public contract. The rules below keep it that way, and each is a test that fails the suite when
 broken. This page says what the tests hold; the tests are the rules.
 
@@ -15,6 +16,13 @@ broken. This page says what the tests hold; the tests are the rules.
 | `apps/api` | The workflows behind HTTP, and the feed as a stream, read through the orchestrator's live reader (`followFeed`) on the hub its daemon publishes to. | Its routes. |
 | `apps/web` | The board people look at. It talks to the api over HTTP, decodes each answer it reads with a schema of its own (`effect`), imports none of our packages but `objects` and `ui`, names no store path, and builds no command of its own: a command or a store folder it shows is text the api answered (`STORE_PATHS` and `COMMAND_TEXT` in `apps/web/test/structure.test.ts`, both empty). | Its pages. |
 | `apps/cli` | `nemia` and `wf`, as a client of the api, beside the board: every store verb is the client's, its words `objects`' (`COMMAND_WORDS`, the names `MOVED_COMMANDS`), parsed, helped, run and printed here through the api serving the store over HTTP under every context, the person's files read here, a daemon started on demand where none serves; its reads (`doctor`, `daemon`, `READ_VERBS` in `apps/cli/src/route.ts`) and its own verbs (`CLIENT_VERBS`) ask the api too; a verb about this machine (`MACHINE_VERBS`) and a help of one run on the orchestrator's own CLI, spawned with the same words. `--local` is refused, naming the command without it, and a daemon of another release than the client's is refused, naming `nemia version`. A context of the client's own config (`apps/cli/src/context.ts`, kubectl's way, `nemia config …`, `NEMIA_CONTEXT`) names a remote daemon and a person's token for it: every command asks that daemon, a verb about the machine still runs here, and a word that is neither is refused, naming `nemia --help` and `NEMIA_CONTEXT=local`: nothing is forwarded. It imports no package of ours but `objects`, and nothing of the api. | Its commands. |
+| `packages/sdk` | What a person writes a program with, published to npm as `@nemia/sdk`: which question a hook is asked, what its answer writes, the place kept in the events, and the build that writes a program's bundle and its `program.yaml`. | `@nemia/sdk` → `src/index.ts`, `@nemia/sdk/run` → `src/run.ts`, and the `nemia-sdk` command. |
+
+`packages/sdk` is above the api as the board and the cli are, and nothing of ours is above it. It reaches the api over HTTP alone, with
+the token the program is given, and takes the shapes of what is served from `objects` by `import type`: no value of ours and no `effect`
+is in a program (its lint block, proven by `packages/agent-orchestrator/test/imports.boundary.test.ts`; the entries:
+the orchestrator's `contract.test.ts`). So it calls `fetch` in one file, `src/api.ts`, and not `objects`' typed client, which adds over a
+megabyte of code and 55 MB of memory to every program; `packages/sdk/test/requests.test.ts` holds each call to an endpoint of the `Api`.
 
 `apps/docs`, the documentation site, sits beside the layers and is none of them: it imports `ui`, by its entries, to draw a
 closeout's parts as the board does, and no other workspace package (`apps/docs/test/structure.test.ts`); the rest it reads as the
@@ -1117,7 +1125,7 @@ import is erased. Packaging may import the engine. `packages/agent-orchestrator/
 Pieces that change together live together. The rule is written here once, judged once by `tools/test-kit/layout.ts` (`test-kit/layout`),
 and held in each package by its own layout test over its source: `packages/agent-orchestrator/test/layout.test.ts`,
 `packages/agent-runtime/test/layout.test.ts`, `apps/api/test/layout.test.ts`, `apps/cli/test/layout.test.ts`,
-`packages/objects/test/layout.test.ts` and `packages/ui/test/layout.test.ts`, which leaves out the vendored kit. Each passes its root and keeps what is its own besides: the orchestrator's kinds, the runtime's
+`packages/objects/test/layout.test.ts`, `packages/sdk/test/layout.test.ts` and `packages/ui/test/layout.test.ts`, which leaves out the vendored kit. Each passes its root and keeps what is its own besides: the orchestrator's kinds, the runtime's
 reach by path, the api's root and its faces.
 
 - **A folder is a concept**: a context of a glossary, or a part of one. A file sits at most at `src/<concept>/<part>/<file>`; a file at

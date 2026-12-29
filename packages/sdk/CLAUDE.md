@@ -1,0 +1,35 @@
+# @nemia/sdk — what a program is written with
+
+`packages/sdk` is the one package npm is given: a person installs it in a repository of their own and writes a program as plain async
+functions (`README.md`, its reader's page, which npm shows). It is a client of the api and no layer: it reaches the api over HTTP with the
+program's own token, and no package of ours imports it but the api's tests, which run a program built with it in a factory
+(`apps/api/test/program-sdk.boundary.test.ts`).
+
+- `src/index.ts` is what a program imports (`program`, `settings`); `src/run.ts` is what a built program starts by, which the build links in.
+- `src/asks.ts` and `src/events.ts` decide, each proved by its contract (`contracts/`): which waiting question is asked next and what its
+  settled call writes, and where the place in the events may move.
+- `src/answering.ts` and `src/hearing.ts` are the two loops around them, `src/place.ts` the one writer of the state folder's
+  `events.json`, `src/api.ts` the one file that calls `fetch`.
+- `src/build.ts` (`nemia-sdk build`) writes a program's bundle and its `program.yaml`, so the document says what the hooks do.
+- `pack.ts` makes the published tarball: bundled JavaScript, declarations and a manifest of its own. The source's `package.json` stays
+  `private`. A release publishes the tarball (`tools/release/README.md`, *The package on npm*).
+
+## Traps
+
+- **`objects` by `import type` alone, and no `effect`**: a value of either would travel in every program, and a tarball that names
+  `objects` does not install. The lint's block for this package refuses it, and `pack.ts` drops `objects` from the manifest.
+- **What a program weighs is a number to keep.** The README's program that listens is a bundle of 36.6 KB (11 KB gzipped) and rests at 77 MB of
+  resident memory, 27 MB of it its own, the rest Node 26's (a bare `node -e` peaks at 49 MB). A program that spawns the CLI and holds
+  the typed client took 105 MB; design's sketch took 66 MB. Measure again (`VmRSS`, after a minute at rest) before adding a dependency.
+- **The answer's type comes from the condition, never from the hook**: `NoInfer` in `src/types.ts` keeps a hook's return from widening
+  the states it is checked against. `test/types.test.ts` holds what is refused.
+- **An event may be watched again after it was settled** when the watch reopens at an older cursor: `src/place.ts` remembers the last
+  cursors it passed, and a change to the reopening reads `test/hearing.test.ts` first.
+- **A settled `False` is not asked again for the same try.** A program that judges again when something moves writes the condition
+  `Unknown` for that try by `nemia.request`: the step's check is made again, on a new try, and the hook is asked for it.
+- **A setting that changes starts the factory's programs again**, whether they read it or not: the change is a new generation of the
+  factory, which each program's task id holds (`programTaskId`, in the orchestrator). A hook must bear being stopped and called again.
+- **A hook that throws is called again, more slowly each time, and writes nothing.** The run says only that it waits; the reason is in
+  the program's log (`nemia programs log <factory> <program>`).
+- **The README's programs are compiled and built by the tests** (`test/readme.ts`): change an example there and run `build.boundary` and
+  `pack.boundary`.

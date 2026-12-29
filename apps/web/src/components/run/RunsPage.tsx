@@ -3,14 +3,14 @@ import { X as XIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { FinishedTable } from './FinishedTable';
 import { FlightTable } from './FlightTable';
-import { WaitingCard } from './WaitingCard';
+import { WaitingRow } from './WaitingRow';
 import { finishedRunsQuery, openRunsQuery } from '@/lib/api/runs';
 import { troubleOf } from '@/lib/api/read';
 import { openRows } from '@/lib/factory';
 import { trailOf } from '@/lib/finished';
 import { ink } from 'ui/facts/meaning';
 import { CutTag, Moving, MovingGroup, Reading } from 'ui/parts';
-import { ScanLines, SectionHead, SectionTabs, useArrivals, FrameGrid } from '../look';
+import { ScanLines, SectionTabs, useArrivals, FrameGrid } from '../look';
 import { Body, IconButton, Skeleton, Tag } from 'ui/ds';
 import { judged } from '@/lib/api/judged';
 import type { RunsAt } from '@/lib/routeLoads';
@@ -107,13 +107,13 @@ function Nothing({ children }: { children: string }) {
 }
 
 /**
- * The runs, by two reads the api filters by the address' factory and label: what waits on a person, a card a run and never a row, drawn
- * only where a run waits; then two tabs in one place, each a count chip saying the api's own count. In flight is a quiet table, each row
- * saying how many of the page's open runs wait on it, the runs open on the runs they started last, each saying how many of its parts are
- * done and naming one that needs the person, which is counted where that run is and not here. Finished is one page of the finished runs,
- * the one the address' trail leads to, newest finished first. The address says which tab is open, and `onMove` is told the place a
- * press on a tab, or on the label tag's cross, leads to. Every time on the page is a fact to the minute, said against the instant its
- * answer was read at: nothing here counts by itself.
+ * The runs, by two reads the api filters by the address' factory and label: what waits on a person, one row of cards that folds
+ * (`WaitingRow`), drawn only where a run waits; then two tabs in one place, each a count chip saying the api's own count. In flight is a
+ * quiet table, each row saying how many of the page's open runs wait on it, the runs open on the runs they started last, each saying how
+ * many of its parts are done and naming one that needs the person, which is counted where that run is and not here. Finished is one page of
+ * the finished runs, the one the address' trail leads to, newest finished first. The address says which tab is open, and `onMove` is told
+ * the place a press on a tab, or on the label tag's cross, leads to. Every time on the page is a fact to the minute, said against the
+ * instant its answer was read at: nothing here counts by itself.
  */
 export function RunsPage({ at, onMove }: { at: RunsAt; onMove: (place: RunsPlace) => void }) {
   const { data: open } = useSuspenseQuery(openRunsQuery(at.factory, at.l));
@@ -133,18 +133,7 @@ export function RunsPage({ at, onMove }: { at: RunsAt; onMove: (place: RunsPlace
       <MovingGroup view={view}>
         {open.waiting.length > 0 && (
           <Moving key="waiting" moved="row">
-            <section data-section="waiting" className="flex flex-col gap-3.5 pb-10">
-              <SectionHead count={counts.waiting} word="Waiting on you" tone="yours" />
-              <div data-cards className="grid grid-cols-1 gap-4 @5xl/page:grid-cols-2">
-                <MovingGroup>
-                  {open.waiting.map((run) => (
-                    <Moving key={run.id} moved="card" data-arrives={arrives(run.id) ? '' : undefined} className="grid min-w-0">
-                      <WaitingCard run={run} among={among} asOf={asOf} />
-                    </Moving>
-                  ))}
-                </MovingGroup>
-              </div>
-            </section>
+            <WaitingRow runs={open.waiting} count={counts.waiting} among={among} asOf={asOf} arrives={arrives} />
           </Moving>
         )}
       </MovingGroup>

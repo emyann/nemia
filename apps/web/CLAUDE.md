@@ -113,7 +113,7 @@ nothing. `crowded` owes eight files, each story of them a state, a size or a var
 
 The look's own parts, for a cut, a plate, a tile or a rail, are in `apps/web/src/components/look`, taken through its door (`@/components/look`), never from a part's own file; those a closeout's view is drawn with too are the package's, taken through `ui/parts` (its `index.ts` lists them). `CutFrame` for a card
 or a table in a cut frame (a table wears `FRAMED_TABLE` and its rows `FRAMED_ROW`, in a `SideScroll` given the frame's `cut`), `SideScroll` (`ui/parts`) for whatever may be wider than its room, an arrow to each side above it while it is (`counted`, with
-each whole item marked `data-side-item`, for a row of cards), and `SideArrows` (`ui/parts`) for that row alone, after a box that scrolls itself
+each whole item marked `data-side-item`, for a row of cards; `head`, what stands at the start of the arrows' line and never moves as they come or go), and `SideArrows` (`ui/parts`) for that row alone, after a box that scrolls itself
 (`GraphMark` draws it with `arrows`, for a graph that stands on its own, never in a row or a card): no box of the board scrolls sideways by a bar alone but code (one line or a block) and what scrolls both ways, `TableAtCut` in place of
 `SideScroll` for the box of a table that ends its frame (nothing under it, the runs in flight, the tokens), which keeps its scroll bar past the
 cut and paints the hover, pressed and focus states of the interactive row at its foot in the kit's colours on a layer in the cut's
@@ -562,7 +562,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   `tokensBreakdown`) columns and the in-flight row says both on the third line of its left block, both of `look/RunFigures.tsx`, so the
   card and the rows say one thing.
 - A run is drawn by one part, `Run` (`look/Run.tsx`, its recipe `look/run.recipe.ts`), at five sizes: `xs` its mark in a sentence, `sm`
-  a line (the one size that draws the step now as a chip), `md` the runs table's row (`layout="row"`, two columns: its left block holds
+  a line (the one size that draws the step now as a chip), or two with `stacked`, `action` at the end of the second (the waiting row folded, `run/WaitingRow.tsx`), `md` the runs table's row (`layout="row"`, two columns: its left block holds
   the title, the meta line and the clock glyph with the time at work and the cost, the note beside the title; its right cell holds
   `GraphMark` at S, as wide as the widest graph of the list, `nowColumnWidth`) or a card, `lg` the waiting card (GraphMark at S), `xl`
   the opened panel with its graph at M, its steps named with their agents, and its facts. From md up the graph names the step now, and a step that waits on a condition gives its `ConditionLine` in place of words (`nowOf`'s `wait`). What each size says is `says` (`lib/runSays.ts`, proved by `contracts/run-says.contract.ts`), each

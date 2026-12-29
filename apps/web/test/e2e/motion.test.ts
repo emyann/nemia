@@ -293,6 +293,74 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
   });
 });
 
+test('REFUSED: what is under the waiting row turns back as it folds or opens, or moves at all under reduced motion', WAITED, async () => {
+  const story = 'run-waitingrow--five';
+  const fold = (page: Page) => pressed(page, '[data-fold]', '[data-waiting-list]', '[data-side-scroll]', 22);
+  await stepped(story, false, async (page) => {
+    for (const [what, way] of [
+      ['folds', -1],
+      ['opens', 1],
+    ] as const) {
+      const frames = await fold(page);
+      const boxes = frames.map((frame) => Math.round(frame.box));
+      assert.ok(
+        boxes.every((box, i) => i === 0 || (box - boxes[i - 1]) * way >= 0),
+        `the row ${what} one way: ${boxes}`,
+      );
+      assert.ok(new Set(boxes).size > 4, `and is seen to: ${boxes}`);
+      assert.deepEqual([frames.at(-1)?.count, frames.at(-1)?.leaving], [1, 0], 'one list is left within 350 ms');
+    }
+  });
+  await stepped(story, true, async (page) => {
+    for (const what of ['folds', 'opens']) {
+      const frames = await fold(page);
+      const boxes = frames.slice(2).map((frame) => frame.box);
+      assert.equal(new Set(boxes).size, 1, `under reduced motion the row ${what} at once: ${boxes}`);
+      assert.ok(frames.every((frame) => frame.leaving === 0 && frame.opacity.every((opacity) => opacity === 1)));
+    }
+  });
+});
+
+/**
+ * Has the waiting row of the story read again, without the run `gone` where one is named, scrolled `by` in the same turn, and says how far
+ * off its place each run that stays was drawn, once a frame until it has been still for ten.
+ */
+const readAgain = (page: Page, gone: string, by: number) =>
+  page.evaluate(
+    async ({ gone, by }) => {
+      const box = document.querySelector('[data-side-scroll]')!;
+      const seen: Record<string, string[]> = {};
+      box.scrollLeft += by;
+      window.dispatchEvent(new CustomEvent('story-runs-read', { detail: gone }));
+      for (let still = 0; still < 10;) {
+        await new Promise((next) => {
+          requestAnimationFrame(next);
+        });
+        const items = [...box.querySelectorAll<HTMLElement>('[data-item]')];
+        const off = items.filter((item) => !item.hasAttribute('data-leaving') && getComputedStyle(item).transform !== 'none');
+        for (const item of off) (seen[item.dataset.item!] ??= []).push(getComputedStyle(item).transform);
+        still = off.length === 0 && !items.some((item) => item.dataset.item === gone) ? still + 1 : 0;
+      }
+      return seen;
+    },
+    { gone, by },
+  );
+
+test('REFUSED: a card slides when the scrolled row is read again; one that goes has the next close its gap', WAITED, async () => {
+  await opened('run-waitingrow--five', false, async (page) => {
+    const ids = await page.locator('[data-item]').evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.item!));
+    assert.equal(ids.length, 5);
+    assert.deepEqual(await readAgain(page, '', 0), {}, 'read again, nothing moves');
+    assert.deepEqual(await readAgain(page, '', -200), {}, 'nor as it scrolls');
+    const moved = await readAgain(page, ids[2], 0);
+    assert.deepEqual(Object.keys(moved).sort(), ids.slice(3).sort(), 'those after the run that went travel, and no other');
+    assert.ok(
+      Object.values(moved).every((offsets) => offsets.every((at) => slid(at) > 0 && risen(at) === 0)),
+      'from their own places, along the row',
+    );
+  });
+});
+
 test("a condition's line unfolds its message from its chevron's press, and at once under reduced motion", WAITED, async () => {
   const open = (page: Page) => pressed(page, '[data-waits-on] button', '[data-condition-message]', '[data-waits-on]', 40);
   await stepped('look-conditionline--every-state', false, async (page) => {

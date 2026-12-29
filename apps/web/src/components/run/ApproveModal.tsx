@@ -126,8 +126,9 @@ function markOf({ verb, step }: Action) {
  * and closes once the api has taken the answer (`Answered`).
  * @param props.run The run's id.
  * @param props.action What the button does, and the name of the step that waits.
+ * @param props.quiet Whether it is drawn small, with no ground, as on a run's folded row.
  */
-export function WaitAction({ run, action }: { run: { id: string }; action: Action }) {
+export function WaitAction({ run, action, quiet = false }: { run: { id: string }; action: Action; quiet?: boolean }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const { face, named } = WAIT_ACTIONS[action.verb];
@@ -136,7 +137,7 @@ export function WaitAction({ run, action }: { run: { id: string }; action: Actio
   return (
     <>
       <span title={said} className="inline-flex">
-        <CutPress {...marked} aria-label={said} onPress={() => setOpen(true)}>
+        <CutPress {...marked} quiet={quiet} aria-label={said} onPress={() => setOpen(true)}>
           {face}
         </CutPress>
       </span>

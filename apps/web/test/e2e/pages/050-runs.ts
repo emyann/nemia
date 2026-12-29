@@ -1374,8 +1374,34 @@ async function midWidth(page: Page) {
   }
 }
 
+/** At the width the window is, what waits is one row, its cards sharing one top edge, and the page does not run past its window. */
+async function cardsInOneRow(page: Page) {
+  const width = page.viewportSize()?.width;
+  const tops = await section(page, 'waiting')
+    .locator('article[data-run]')
+    .evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)));
+  if (tops.length < 2 || new Set(tops).size !== 1)
+    throw new Refused(`at ${width} wide the cards stand in one row — their top edges are ${tops.join(', ')}`);
+  const past = await widthPast(page);
+  if (past > 0) throw new Refused(`at ${width} wide the page runs ${past}px past its window`);
+}
+
+/** Folded, what waits is still folded once the page is loaded again; then the cards are opened again, as every page after expects them. */
+async function foldKept(page: Page) {
+  const lines = section(page, 'waiting').locator('[data-waiting-list="lines"] [data-run]');
+  const cards = section(page, 'waiting').locator('article[data-run]');
+  const drawn = await cards.count();
+  await section(page, 'waiting').getByRole('button', { name: 'Collapse' }).click();
+  await expectCount(cards, 0, 'folded, no card is drawn');
+  await page.reload({ waitUntil: 'load' });
+  await idle(page);
+  await expectCount(lines, drawn, 'loaded again, the row is still folded, a line for each run');
+  await section(page, 'waiting').getByRole('button', { name: 'Expand' }).click();
+  await expectCount(cards, drawn, 'opened again, each run has its card');
+}
+
 /**
- * At 390 wide nothing breaks: the document does not scroll sideways, the cards stack, the runs in flight
+ * At 390 wide nothing breaks: the document does not scroll sideways, the cards stand in one row, the runs in flight
  * stack in one column, and the finished table scrolls inside its frame.
  */
 async function narrow(page: Page) {
@@ -1389,11 +1415,7 @@ async function narrow(page: Page) {
         return past <= 0 ? null : `the page runs ${past}px past its window`;
       }, `at 390 wide the page does not scroll sideways, ${name} open`);
     }
-    const lefts = await section(page, 'waiting')
-      .locator('article[data-run]')
-      .evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().left)));
-    if (new Set(lefts).size !== 1)
-      throw new Refused(`at 390 wide the cards stack in one column — their left edges are ${lefts.join(', ')}`);
+    await cardsInOneRow(page);
     const read = (all: Element[]) => all.map((box) => [box.scrollWidth, box.clientWidth, getComputedStyle(box).overflowX] as const);
     const flight = await page.locator('[data-table-box]').evaluateAll(read);
     if (flight.length !== 1 || flight.some(([wide, shown]) => wide > shown + 1))
@@ -1404,6 +1426,18 @@ async function narrow(page: Page) {
     const finished = await page.locator('[data-table-box]').evaluateAll(read);
     if (finished.length !== 1 || finished.some(([wide, shown, how]) => wide <= shown || how !== 'auto'))
       throw new Refused(`at 390 wide the finished table scrolls sideways inside its frame — ${JSON.stringify(finished)}`);
+  } finally {
+    await page.setViewportSize(size);
+  }
+}
+
+/** The cards in one row in a window `WIDE` across, which is put back. */
+async function atWide(page: Page) {
+  const size = page.viewportSize() ?? { width: 1280, height: 800 };
+  await page.setViewportSize({ width: WIDE, height: size.height });
+  try {
+    await idle(page);
+    await cardsInOneRow(page);
   } finally {
     await page.setViewportSize(size);
   }
@@ -1456,6 +1490,8 @@ async function withRegated(page: Page, drawn: () => Given) {
   await flightAligned(page);
   await lookDetails(page);
   await narrow(page);
+  await atWide(page);
+  await foldKept(page);
   await openRunsTab(page, 'in-flight');
   await contrastHolds(page, ['[data-now-words]']);
 

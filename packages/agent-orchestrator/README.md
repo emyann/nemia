@@ -4383,10 +4383,10 @@ is its address (`type: http` or `sse`, `url`, `headers`, `oauth`). **A local one
 the package's programs than its own, `args` and `env`. `env` is plain configuration, served as written: no secret goes there. An argument or
 an environment value may name two folders, `${WF_STEP_FILES}` and `${WF_WORKSPACE}`, each with an optional `:-default`, put in as each step is
 filed, so every harness is handed the same finished text; any other `${…}` is refused as the record is written
-(`localServerRefusal`, `src/factory/servers/local/local.ts`, proved by `contracts/local-server.contract.ts`).
+(`localServerRefusal`, `src/factory/local-servers/local.ts`, proved by `contracts/local-server.contract.ts`).
 
 - **Nemia installs each package once on the machine**, in `tools/mcp/npm/<hash of identifier@version>` under the store's root. The daemon's keeper
-  (`serverPackages`, `src/factory/servers/local/keep.verb.ts`) reads what every factory records or adds from the library and makes the one move
+  (`serverPackages`, `src/factory/local-servers/keep.verb.ts`) reads what every factory records or adds from the library and makes the one move
   `serverInstallMove` says (`contracts/server-install.contract.ts`). An install is a task of the engine, walled as a check is, with no
   sign-in: the network is open to it, it writes the one folder it fills, and it runs no install script of the package or of what it depends
   on (`--ignore-scripts`), so a package that builds or downloads something as it is installed starts without it. It fills a folder beside

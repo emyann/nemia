@@ -1,6 +1,6 @@
 /**
  * The package of a local MCP server, installed once on the machine for every step that names it (agent-orchestrator,
- * src/factory/servers/local/install.ts): what the daemon's keeper does about one package at one version on a pass (`serverInstallMove`),
+ * src/factory/local-servers/install.ts): what the daemon's keeper does about one package at one version on a pass (`serverInstallMove`),
  * what a person is told of it (`serverInstallPhase`), and which of its programs a server starts (`packageProgram`).
  *
  * An install is written beside its place (`staged`) by a walled task of the engine and moved into place whole once that task succeeded,

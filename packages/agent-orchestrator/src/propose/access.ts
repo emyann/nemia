@@ -5,7 +5,7 @@
 import { fenceReach } from 'agent-runtime/vocabulary';
 import type { Access, AccessChangeOf, AccessTogetherOf, WidenedByOf } from '../../contracts/proposal-access.contract.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
-import { isLocalWritten, localServerLine } from '../factory/servers/local/local.ts';
+import { isLocalWritten, localServerLine } from '../factory/local-servers/index.ts';
 import { FENCE_KEYS } from '../workflow/index.ts';
 
 /** A step's fence keys this reads, by the layer's own list (`FENCE_KEYS`): its allows, its denies and its permission mode. */

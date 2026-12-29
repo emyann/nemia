@@ -30,7 +30,7 @@ import { Invalid } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 import { BUILTIN_SERVERS, builtinServers, readServersAt, writeServersAt } from '../factory/servers/servers.store.ts';
 import type { FactoryServers, RemoteServer } from '../factory/servers/index.ts';
-import { localServerLine, type LocalServer } from '../factory/servers/local/local.ts';
+import { localServerLine, type LocalServer } from '../factory/local-servers/index.ts';
 import type { LibraryRef } from './library.ts';
 import { readSkillListFile } from '../skills/skill-list.store.ts';
 

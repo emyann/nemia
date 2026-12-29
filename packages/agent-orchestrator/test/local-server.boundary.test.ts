@@ -12,7 +12,6 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 import { until } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
@@ -20,8 +19,8 @@ import { runRecord, writeFactoryServers } from '../testing.ts';
 import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
-import { packagesHeld } from '../src/factory/servers/local/install.store.ts';
-import { freshPackageMemory, packagesKept } from '../src/factory/servers/local/keep.verb.ts';
+import { packagesHeld } from '../src/factory/local-servers/install.store.ts';
+import { freshPackageMemory, packagesKept } from '../src/factory/local-servers/keep.verb.ts';
 import { FACTORY_SERVERS } from '../src/factory/servers/servers.verb.ts';
 import { gitPlaceLayer } from '../src/place/builtin.store.ts';
 import { advanceRun, engine, retryRun, runWith, startRun } from '../src/runner.ts';
@@ -213,7 +212,7 @@ describe.skipIf(!walls && !process.env.CI)('a local MCP server, from its record 
     assert.ok(fs.existsSync(folder), 'just unnamed: a pass may still file what it read');
     await stage.runWith(
       b.e,
-      b.e.file({ id: 'held', brief: 'b', cwd: os.tmpdir(), harness: 'claude', config: { mcp: { files: { command: `${folder}/x` } } } }),
+      b.e.file({ id: 'held', brief: 'b', cwd: HERE, harness: 'claude', config: { mcp: { files: { command: `${folder}/x` } } } }),
     );
     await kept(long());
     assert.ok(fs.existsSync(folder), 'a session holds it');

@@ -1,6 +1,6 @@
 /**
  * What npm said last of an install filed as a task of the engine, as a failure is told: a run's worktree's (`install.verb.ts`) and a local
- * MCP server's package's (`factory/servers/local/phase.verb.ts`).
+ * MCP server's package's (`factory/local-servers/phase.verb.ts`).
  */
 import { Effect } from 'effect';
 import { lastLines } from '../check/index.ts';

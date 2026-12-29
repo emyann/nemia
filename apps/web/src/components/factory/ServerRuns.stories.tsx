@@ -20,7 +20,7 @@ const local = (install: FactoryServer['install'], more: Partial<FactoryServer> =
 const REFUSED = [
   'npm error code ETARGET',
   'npm error notarget No matching version found for @acme/files-server@1.2.3.',
-  'npm error A complete log of this run can be found in: /home/ada/.agent-workflows/tools/mcp/npm/5f1c0a9be27d4c6380aa91d2.installing/.cache/_logs/2026-12-29T02_10_11_120Z-debug-0.log',
+  'npm error A complete log of this run can be found in: /srv/packages/5f1c0a9be27d4c6380aa91d2.installing/a-folder-with-a-long-name/_logs/2026-12-29T02_10_11_120Z-debug-0.log',
 ].join('\n');
 
 /** A local server's row where an MCP server is listed: what it runs, how it is started, and where its install stands. */

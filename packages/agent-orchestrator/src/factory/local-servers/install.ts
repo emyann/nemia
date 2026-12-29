@@ -2,7 +2,7 @@
  * The decisions of a local server's package (`contracts/server-install.contract.ts`): what the keeper does about one on a pass, what a
  * person is told of it, and which of its programs a server starts. Pure; the folder is `install.store.ts`'s and the loop `keep.verb.ts`'s.
  */
-import type { PackageProgramOf, ServerInstallMoveOf, ServerInstallPhaseOf } from '../../../../contracts/server-install.contract.ts';
+import type { PackageProgramOf, ServerInstallMoveOf, ServerInstallPhaseOf } from '../../../contracts/server-install.contract.ts';
 
 /**
  * What the keeper does about one package on a pass.

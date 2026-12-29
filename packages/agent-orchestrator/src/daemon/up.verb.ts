@@ -43,7 +43,7 @@ import { programController } from '../controller/program.verb.ts';
 import { factoryController } from '../controller/factory.verb.ts';
 import { teardown } from '../teardown/teardown.verb.ts';
 import { clones } from '../factory/clones/clones.verb.ts';
-import { serverPackages } from '../factory/servers/local/keep.verb.ts';
+import { serverPackages } from '../factory/local-servers/keep.verb.ts';
 import { outsideEditSweep } from '../audit/outside-edit.verb.ts';
 import { compaction, definitionSweep } from '../keyspace/compact.verb.ts';
 import { journalsMoved } from '../task-events/task-events.store.ts';

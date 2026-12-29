@@ -3,9 +3,9 @@
  * (`serverInstallPhase`): what a listing serves as `status.install` and what holds a step that names one. It installs nothing.
  */
 import { Effect } from 'effect';
-import type { ServerInstallTask } from '../../../../contracts/server-install.contract.ts';
-import { asked, EngineService } from '../../../runtime-client.ts';
-import { npmSaid } from '../../../workspace/npm-said.verb.ts';
+import type { ServerInstallTask } from '../../../contracts/server-install.contract.ts';
+import { asked, EngineService } from '../../runtime-client.ts';
+import { npmSaid } from '../../workspace/npm-said.verb.ts';
 import { serverInstallPhase } from './install.ts';
 import { installFiled, packageDisk, packageHash, serverProgram } from './install.store.ts';
 import type { LocalServer } from './local.ts';

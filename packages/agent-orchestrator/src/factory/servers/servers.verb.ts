@@ -39,7 +39,7 @@ import {
   type FactoryServers,
   type RemoteServer,
 } from './servers.ts';
-import { serverInstall } from './local/phase.verb.ts';
+import { serverInstall } from '../local-servers/phase.verb.ts';
 
 /** The text under `key`, as the spec read it. */
 const textOf = (args: Args, key: string) => (typeof args[key] === 'string' ? args[key] : '');
@@ -100,15 +100,15 @@ const statesOf = Effect.fn('statesOf')(function* (all: FactoryServers, folder: s
 export const listedOf = (
   name: string,
   server: FactoryServer,
-  { state, install }: { readonly state?: McpServerState | undefined; readonly install?: McpServerInstall | undefined },
+  read: { readonly state?: McpServerState | undefined; readonly install?: McpServerInstall | undefined },
   origin?: 'user' | 'builtin',
 ) => ({
   name,
   ...serverFacts(server, true),
-  state: state?.status ?? null,
-  ...(install === undefined ? {} : { install }),
-  ...(state?.tools === undefined ? {} : { tools: state.tools }),
-  ...(state?.error === undefined ? {} : { error: state.error }),
+  state: read.state?.status ?? null,
+  ...(read.install === undefined ? {} : { install: read.install }),
+  ...(read.state?.tools === undefined ? {} : { tools: read.state.tools }),
+  ...(read.state?.error === undefined ? {} : { error: read.state.error }),
   ...(origin === undefined ? {} : { origin }),
 });
 

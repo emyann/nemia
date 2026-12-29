@@ -8,9 +8,9 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Schema } from 'effect';
-import type { ServerPackageDisk } from '../../../../contracts/server-install.contract.ts';
-import { toolsDir } from '../../../config/root.store.ts';
-import { writeWhole } from '../../../whole-file/whole-file.store.ts';
+import type { ServerPackageDisk } from '../../../contracts/server-install.contract.ts';
+import { toolsDir } from '../../config/root.store.ts';
+import { writeWhole } from '../../whole-file/whole-file.store.ts';
 import { packageProgram } from './install.ts';
 import type { LocalServer, ServerPackage } from './local.ts';
 

@@ -1,6 +1,6 @@
 /**
  * A factory's MCP servers, as its record holds them: the shape of one, remote or local, the refusals that keep a secret out of the store
- * and a bare command out of a factory (`local/local.ts`), and the split that gives a factory's server precedence over the
+ * and a bare command out of a factory (`../local-servers/local.ts`), and the split that gives a factory's server precedence over the
  * checkout's `.mcp.json`.
  *
  * One entry per server, fenced per agent: a read-only or toolset variant of a server is a different wire identity and so a different
@@ -10,7 +10,7 @@
 import { SERVER_NAME } from '../../keys/index.ts';
 import { HEADER_MASK, LOCAL_TRANSPORT, type McpServerWrite, type McpTransport } from 'objects';
 import type { HeaderWrittenOf } from '../../../contracts/header-mask.contract.ts';
-import { isLocalWritten, LOCAL_REFUSED, localServerRefusal, localServerSeen, type LocalServer } from './local/local.ts';
+import { isLocalWritten, LOCAL_REFUSED, localServerRefusal, localServerSeen, type LocalServer } from '../local-servers/local.ts';
 
 /** The header a factory refuses to record by name: a person types no secret, and a server signs in instead. */
 const REFUSED_HEADER = 'authorization';

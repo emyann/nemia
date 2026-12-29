@@ -10,7 +10,7 @@ import type {
   LocalServerRefusalOf,
   LocalServerRuleOf,
   LocalServerSeen,
-} from '../../../../contracts/local-server.contract.ts';
+} from '../../../contracts/local-server.contract.ts';
 
 /** A package a registry names at one version, by the MCP registry's own words. */
 export type ServerPackage = {

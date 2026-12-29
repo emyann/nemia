@@ -1,5 +1,5 @@
 /**
- * What a record of a local MCP server refuses (agent-orchestrator, src/factory/servers/local/local.ts, `localServerRefusal`): a server
+ * What a record of a local MCP server refuses (agent-orchestrator, src/factory/local-servers/local.ts, `localServerRefusal`): a server
  * Nemia starts inside a step's wall from a package of a registry, named at an exact version, with its arguments and its environment.
  * Judged on what was read of the server as written (`LocalServerSeen`): the reading of a name, a version or a `${…}` is the code's and
  * its rows', the choice of what is refused first is here.

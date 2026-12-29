@@ -73,7 +73,7 @@ import { placedVolumes } from '../factory/volume/index.ts';
 import { harnessFolderFor } from '../factory/harness-folder/harness-folder.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import { isLocalServer, type FactoryServer, type FactoryServers, type HandedServer } from '../factory/servers/index.ts';
-import { serverProgram } from '../factory/servers/local/install.store.ts';
+import { serverProgram } from '../factory/local-servers/install.store.ts';
 import { addedServers } from '../library/library.verb.ts';
 import { cardsViewed } from '../cards/cards.store.ts';
 import { StoreRoot } from '../config/root.store.ts';

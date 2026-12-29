@@ -33,7 +33,7 @@ const ROWS: readonly [string, string, readonly unknown[], readonly unknown[], (v
     [
       'pkg@1.0.0',
       '@scope/pkg@1.0.0',
-      '../x',
+      '../servers/x',
       'a/b',
       './x',
       '/abs',
@@ -82,7 +82,7 @@ const ROWS: readonly [string, string, readonly unknown[], readonly unknown[], (v
     'a command',
     'BadCommand',
     ['some-server', 'server.js', undefined],
-    ['bin/x', '../x', '..', '-x', 'a b', '', '/bin/sh', 7],
+    ['bin/x', '../servers/x', '..', '-x', 'a b', '', '/bin/sh', 7],
     (command) => ({ command }),
   ],
   ['arguments', 'BadValues', [[], ['--headless', ''], undefined], ['--headless', [1], [['a']], { a: 'b' }], (args) => ({ args })],

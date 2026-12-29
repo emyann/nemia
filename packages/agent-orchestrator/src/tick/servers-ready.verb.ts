@@ -2,14 +2,14 @@
  * What a pass leaves out of its filing because a session of it names a local MCP server that is not installed on this machine: a ready
  * step, a try or a round waits, with a note that names the server, and the pass comes again soon. Filed at once, the session would start
  * without that server's tools and spend its try finding out. It reads the record, the disk and the engine and installs nothing: the
- * keeper does (`factory/servers/local/keep.verb.ts`).
+ * keeper does (`factory/local-servers/keep.verb.ts`).
  */
 import { Effect } from 'effect';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import { isLocalServer, type FactoryServers } from '../factory/servers/index.ts';
-import { serverInstall } from '../factory/servers/local/phase.verb.ts';
+import { serverInstall } from '../factory/local-servers/phase.verb.ts';
 import { addedServersReadable } from '../library/library.verb.ts';
 import type { Retry } from '../retry/index.ts';
 import type { Filed } from '../setup/setup.verb.ts';

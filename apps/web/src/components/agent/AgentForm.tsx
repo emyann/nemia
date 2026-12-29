@@ -17,7 +17,7 @@ import {
   KEY_LABELS,
   meaningOf,
   pickHarnessPrompt,
-  schemaFileFor,
+  agentFileFor,
   skillToolGap,
   HARNESS_PROMPT_CHOICES,
   harnessPromptShown,
@@ -25,6 +25,10 @@ import {
   type AgentForm as Draft,
 } from '../../lib/agents';
 import { Form, FormField, FormFields, FormSection } from '@/components/look';
+import { useDraftCheck } from '@/lib/useDraftCheck';
+import type { DraftChecked, ViewKey } from '@/lib/viewCheck';
+import { ViewBox } from '../closeout/ViewBox';
+import { ViewCatalogList } from '../closeout/ViewCatalogList';
 
 /**
  * The option of a choice that leaves the key unset: the agent then says nothing of it, and a step that names it runs on its own or the
@@ -40,9 +44,9 @@ const HINTS: Partial<Record<AgentRoleKey, string>> = {
 };
 
 /**
- * An agent's form: its name, what it is for, what it says it can do, how its sessions run — each role key it sets — its result schema, and
- * its instructions. Every change is the draft's; nothing is judged here that the package judges on save, and a refusal of the last save is
- * shown beside Save in the package's words.
+ * An agent's form: its name, what it is for, what it says it can do, how its sessions run — each role key it sets — its result schema, the
+ * views of its closeout and its gate, and its instructions. Every change is the draft's; nothing is judged here that the package judges on
+ * save, and a refusal of the last save is shown beside Save in the package's words.
  *
  * `onSave` is handed the draft and resolves once written, or rejects with the refusal; the form keeps what was typed either way.
  */
@@ -54,6 +58,7 @@ export function AgentForm({
   held = false,
   refusal,
   onSave,
+  check,
   onSkillCopied,
   footer,
 }: {
@@ -66,6 +71,8 @@ export function AgentForm({
   held?: boolean;
   refusal: ReactNode;
   onSave: (draft: ReturnType<typeof draftOf>) => void;
+  /** Asks the api's dry run of a save of the draft, whose refusals of a view are drawn under its box. */
+  check: (draft: ReturnType<typeof draftOf>, signal: AbortSignal) => Promise<DraftChecked>;
   /** Called once a skill is copied into your library, before the board reads anything again: an agent that names it moves its version. */
   onSkillCopied?: () => Promise<void>;
   footer?: ReactNode;
@@ -147,6 +154,8 @@ export function AgentForm({
 
       <ResultSchema form={form} setForm={setForm} listing={listing} />
 
+      <Views form={form} setForm={setForm} listing={listing} check={check} />
+
       <FormSection legend="Prompt">
         <AgentSkills form={form} setForm={setForm} listing={listing} onCopied={onSkillCopied} />
         <SkillToolNote form={form} setKey={setKey} />
@@ -156,16 +165,23 @@ export function AgentForm({
         />
       </FormSection>
 
-      <FormField
-        label="Instructions"
-        hint="Markdown."
-        value={form.body}
-        onChange={(body) => setForm((f) => ({ ...f, body }))}
-        mono
-        area="large"
-        placeholder={listing ? undefined : 'You write the notes of a change…'}
-      />
+      <Instructions form={form} setForm={setForm} listing={listing} />
     </Form>
+  );
+}
+
+/** What the agent is told, in markdown: the body of its file. */
+function Instructions({ form, setForm, listing }: { form: Draft; setForm: Dispatch<SetStateAction<Draft>>; listing: AgentListing | null }) {
+  return (
+    <FormField
+      label="Instructions"
+      hint="Markdown."
+      value={form.body}
+      onChange={(body) => setForm((f) => ({ ...f, body }))}
+      mono
+      area="large"
+      placeholder={listing ? undefined : 'You write the notes of a change…'}
+    />
   );
 }
 
@@ -242,11 +258,11 @@ function ResultSchema({ form, setForm, listing }: { form: Draft; setForm: Dispat
       <FormFields>
         <FormField
           label="Schema file"
-          hint={`A JSON Schema file. Default: ${schemaFileFor(form.name)}.`}
+          hint={`A JSON Schema file. Default: ${agentFileFor(form.name, 'output')}.`}
           value={form.keys.output}
           onChange={(output) => setForm((f) => ({ ...f, keys: { ...f.keys, output } }))}
           mono
-          placeholder={listing ? undefined : schemaFileFor(form.name)}
+          placeholder={listing ? undefined : agentFileFor(form.name, 'output')}
         />
         <FormField
           label="Fields"
@@ -256,7 +272,53 @@ function ResultSchema({ form, setForm, listing }: { form: Draft; setForm: Dispat
           mono
           area="medium"
         />
+        <ViewCatalogList list="shapes" />
       </FormFields>
+    </FormSection>
+  );
+}
+
+/**
+ * How the closeouts of the agent's nodes read and what their gates show: the views its `view:` and `gateView:` name, each as JSON, side by
+ * side where there is room, with what Nemia's check says of it once the agent has a name; then the parts a view may use.
+ */
+function Views({
+  form,
+  setForm,
+  listing,
+  check,
+}: {
+  form: Draft;
+  setForm: Dispatch<SetStateAction<Draft>>;
+  listing: AgentListing | null;
+  check: (draft: ReturnType<typeof draftOf>, signal: AbortSignal) => Promise<DraftChecked>;
+}) {
+  const draft = draftOf(form);
+  const written = form.texts.view.trim() !== '' || form.texts.gateView.trim() !== '';
+  const checked = useDraftCheck({
+    scope: ['agent', listing?.name ?? null, listing?.version ?? null],
+    draft,
+    asks: draft.name !== '' && written && edited(form, listing),
+    check: (signal) => check(draft, signal),
+  });
+  const box = (key: ViewKey) => (
+    <ViewBox
+      label={KEY_LABELS[key]}
+      hint={`Saved as ${draft.keys[key] ?? agentFileFor(form.name, key)}`}
+      viewKey={key}
+      value={form.texts[key]}
+      onChange={(text) => setForm((f) => ({ ...f, texts: { ...f.texts, [key]: text } }))}
+      check={checked}
+      step={null}
+    />
+  );
+  return (
+    <FormSection legend="Views">
+      <FormFields columns={2}>
+        {box('view')}
+        {box('gateView')}
+      </FormFields>
+      <ViewCatalogList list="parts" />
     </FormSection>
   );
 }

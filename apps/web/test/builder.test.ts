@@ -30,6 +30,8 @@ import {
   setBody,
   setKey,
   setBeside,
+  setView,
+  viewBoxOf,
   takes,
   tokensOf,
   toPut,
@@ -208,6 +210,55 @@ describe('draftOf, connect, disconnect, addStep, removeStep, setKey, setBeside: 
     const back = setBeside(pasted, 'implement', 'output', null);
     assert.equal(specOf(back, 'implement').output, 'implement.schema.json');
     assert.equal(setKey(back, 'implement', 'output', null)[0].spec.output, null);
+  });
+  test("a view typed is written to the step's own file, else to one named after the step; the folder's own text carries nothing, and none unsets the key", () => {
+    const base = {
+      steps: [listed('plan', { view: 'shared.view.json' }), listed('build'), listed('ship', { gateView: 'shared.view.json' })],
+      fileTexts: [
+        { path: 'shared.view.json', text: '{ "root": "a" }\n' },
+        { path: 'build.gate-view.json', text: '{}' },
+      ],
+    };
+    const draft = draftOf(base);
+    const drawn = viewBoxOf(draft, 'plan', 'view', base);
+    assert.deepEqual(drawn, { text: '{ "root": "a" }\n', file: 'shared.view.json', replaces: false, shared: ['ship'] });
+
+    const typed = setView(draft, 'plan', 'view', '{ "root": "b" }', base);
+    assert.equal(specOf(typed, 'plan').view, 'shared.view.json');
+    assert.deepEqual(besideFilesOf(typed), [{ file: 'shared.view.json', text: '{ "root": "b" }' }]);
+    assert.deepEqual(unsavedSteps(typed, base), ['plan']);
+    assert.equal(viewBoxOf(typed, 'ship', 'gateView', base).text, '{ "root": "b" }', 'the other step that names the file reads the change');
+    const both = setView(typed, 'ship', 'gateView', '{ "root": "c" }', base);
+    assert.deepEqual(besideFilesOf(both), [{ file: 'shared.view.json', text: '{ "root": "c" }' }], 'a file two steps name is carried once');
+    assert.equal(unsaved(setView(both, 'ship', 'gateView', '{ "root": "a" }\n', base), base), false, "the folder's own text is no change");
+
+    const emptied = setView(typed, 'plan', 'view', '  ', base);
+    assert.equal(specOf(emptied, 'plan').view, null);
+    assert.deepEqual(besideFilesOf(emptied), []);
+    assert.equal(
+      specOf(setView(emptied, 'plan', 'view', '{}', base), 'plan').view,
+      'shared.view.json',
+      'typed again, it is the file it was',
+    );
+
+    const fresh = setView(draft, 'build', 'view', '{}', base);
+    assert.equal(specOf(fresh, 'build').view, 'build.view.json');
+    assert.deepEqual(viewBoxOf(fresh, 'build', 'view', base), { text: '{}', file: 'build.view.json', replaces: false, shared: [] });
+    assert.equal(viewBoxOf(draft, 'build', 'gateView', base).replaces, true, 'a file there that no step names is replaced');
+  });
+  test("a view of a step with an agent is the step's own once typed, and the agent's again once emptied", () => {
+    const agent = { roleKeys: ['view'] as const, agents: { scribe: { view: 'scribe.view.json' } } };
+    const base = {
+      steps: [{ ...listed('plan', { agent: 'scribe', view: 'scribe.view.json' }), own: { keys: [], body: '' } }],
+      fileTexts: [],
+    };
+    const draft = draftOf(base);
+    assert.deepEqual(viewBoxOf(draft, 'plan', 'view', base), { text: '', file: 'plan.view.json', replaces: false, shared: [] });
+    const typed = setView(draft, 'plan', 'view', '{}', base, agent);
+    assert.deepEqual([specOf(typed, 'plan').view, typed[0]?.own?.keys], ['plan.view.json', ['view']]);
+    const emptied = setView(typed, 'plan', 'view', '', base, agent);
+    assert.deepEqual([specOf(emptied, 'plan').view, emptied[0]?.own?.keys], ['scribe.view.json', []]);
+    assert.equal(unsaved(emptied, base), false);
   });
 });
 

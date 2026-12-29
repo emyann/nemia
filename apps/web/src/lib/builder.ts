@@ -6,7 +6,16 @@
 import type { GraphEdge } from './api/graph.ts';
 import type { KeyField, KeyForm } from './api/builder.ts';
 import type { ListedStep, StepWritten, WorkflowListing, WorkflowRow } from './api/workflows.ts';
-import { BESIDE_KEYS, NOTHING_BESIDE, type Beside, type BesideFile, type BesideKey, type WorkflowStepSpec } from './api/library.ts';
+import type { ViewKey } from '../../contracts/view-check.contract.ts';
+import {
+  BESIDE_KEYS,
+  besideFileFor,
+  NOTHING_BESIDE,
+  type Beside,
+  type BesideFile,
+  type BesideKey,
+  type WorkflowStepSpec,
+} from './api/library.ts';
 import { NODE_KIND_KEYS, type NodeKind } from 'objects';
 import { COLUMN_WIDTH, layout, stepsOf } from './layout.ts';
 
@@ -397,6 +406,90 @@ export const setBeside = (steps: readonly DraftStep[], name: string, key: Beside
     const own = file && step.own && !step.own.keys.includes(key) ? { ...step.own, keys: [...step.own.keys, key] } : step.own;
     return { ...step, beside: { ...step.beside, [key]: file }, spec: file ? { ...step.spec, [key]: file.file } : step.spec, own };
   });
+
+/** The file a step itself names by `key`; null for none, and for one its agent gives. */
+const ownFile = (step: Pick<StepWritten, 'spec' | 'own'> | undefined, key: BesideKey) =>
+  step === undefined || (step.own !== null && !step.own.keys.includes(key)) ? null : step.spec[key];
+
+/** The keys that each name a view. */
+const VIEW_KEYS = ['view', 'gateView'] as const satisfies readonly BesideKey[];
+
+/**
+ * Whether a step itself names a view of its closeout or of its gate, one typed for it included.
+ * @param step The step of the draft.
+ */
+export const namesView = (step: DraftStep) => VIEW_KEYS.some((key) => ownFile(step, key) !== null);
+
+/** The file a view of the step `name` is written to: the one it names, else the one it was listed with, else one named after it. */
+const viewFileOf = (steps: readonly DraftStep[], name: string, key: ViewKey, base: ViewsBase) =>
+  ownFile(
+    steps.find((s) => s.name === name),
+    key,
+  ) ??
+  ownFile(
+    base.steps.find((s) => s.name === name),
+    key,
+  ) ??
+  besideFileFor(name, key);
+
+/** What a view's box reads of the folder as listed: its steps, and the text of its files. */
+export type ViewsBase = Pick<WorkflowListing, 'steps' | 'fileTexts'>;
+
+/** The text of `file` in the folder as listed; undefined where it holds none. */
+const folderText = (base: ViewsBase, file: string) => base.fileTexts?.find(({ path }) => path === file)?.text;
+
+/**
+ * What the box of a step's view shows: its text — as typed, by any step that names the file, else the folder's, none where the step names
+ * no view of its own — the file it is written to, whether that replaces a file of the folder no step names, and what else names it, whose
+ * view an edit changes too.
+ * @param steps The draft's steps.
+ * @param name The name of the step.
+ * @param key Which view it is.
+ * @param base The folder as listed.
+ */
+export function viewBoxOf(steps: readonly DraftStep[], name: string, key: ViewKey, base: ViewsBase) {
+  const file = viewFileOf(steps, name, key, base);
+  const names = steps.some((s) => s.name === name && ownFile(s, key) === file);
+  const typed = besideFilesOf(steps).find((held) => held.file === file)?.text;
+  const inFolder = folderText(base, file);
+  const users = steps.flatMap((s) =>
+    VIEW_KEYS.filter((k) => ownFile(s, k) === file && !(s.name === name && k === key)).map((k) => (s.name === name ? k : s.name)),
+  );
+  return {
+    text: names ? (typed ?? inFolder ?? '') : '',
+    file,
+    replaces: inFolder !== undefined && !base.steps.some((s) => BESIDE_KEYS.some((k) => ownFile(s, k) === file)),
+    shared: [...new Set(users)],
+  };
+}
+
+/**
+ * A view typed for a step: written to its file (`viewFileOf`) when the draft is saved, and carried by this step alone where several name
+ * it. The folder's own text carries nothing, and a blank one unsets the key, which is then the agent's again.
+ * @param steps The draft's steps.
+ * @param name The name of the step.
+ * @param key Which view it is.
+ * @param text The view as typed.
+ * @param base The folder as listed.
+ * @param form The key form's role keys and each agent's values for them, as `setKey` takes them.
+ */
+export function setView(
+  steps: readonly DraftStep[],
+  name: string,
+  key: ViewKey,
+  text: string,
+  base: ViewsBase,
+  form?: Pick<KeyForm, 'roleKeys' | 'agents'>,
+) {
+  const file = viewFileOf(steps, name, key, base);
+  const alone = steps.map((step) => {
+    const carried = VIEW_KEYS.filter((k) => step.beside[k]?.file === file);
+    return carried.length === 0 ? step : { ...step, beside: { ...step.beside, ...Object.fromEntries(carried.map((k) => [k, null])) } };
+  });
+  if (!text.trim()) return setKey(alone, name, key, null, form);
+  const set = setBeside(alone, name, key, { file, text });
+  return text === folderText(base, file) ? setBeside(set, name, key, null) : set;
+}
 
 /**
  * The draft's graph, as the api's `graphOf` draws a folder's: its roots, an `after` edge per step a step waits on, and a `loop` edge from

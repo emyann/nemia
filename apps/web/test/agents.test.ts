@@ -25,7 +25,7 @@ import {
   KEY_LABELS,
   pickHarnessPrompt,
   ROLE_KEYS,
-  schemaFileFor,
+  agentFileFor,
   skillLine,
   skillList,
   skillToolGap,
@@ -70,6 +70,9 @@ const saying = () =>
     card: [{ id: 'write-a-note', name: 'Write a note', description: 'Writes the notes of a change.', tags: ['note'] }],
   });
 
+/** A view of one part, as a person types it. */
+const VIEW = '{ "root": "root", "elements": {} }';
+
 describe('formOf, draftOf, edited: an agent read into the form and sent back', () => {
   test('an agent read into the form and sent back unchanged is the draft it was: its keys, nothing unset sent as set, and no schema', () => {
     const form = formOf(listing());
@@ -102,14 +105,14 @@ describe('formOf, draftOf, edited: an agent read into the form and sent back', (
     const draft = draftOf(form);
     assert.equal(draft.keys.output, 'scribe.schema.json');
     assert.deepEqual(draft.beside.output, { file: 'scribe.schema.json', text: '{ "type": "object" }' });
-    assert.equal(schemaFileFor('  '), 'agent.schema.json');
+    assert.equal(agentFileFor('  ', 'output'), 'agent.schema.json');
   });
   test('a schema read with the agent travels only once its text or its file changes — one shared with another agent is otherwise left alone', () => {
     const read = listing({
       keys: { output: 'notes.schema.json' },
       beside: { ...NOTHING_BESIDE, output: { file: 'notes.schema.json', text: '{ "type": "object" }\n' } },
     });
-    assert.equal('schema' in draftOf(formOf(read)), false);
+    assert.deepEqual(draftOf(formOf(read)).beside, {});
     const moved = formOf(read);
     moved.keys.output = 'other.schema.json';
     assert.deepEqual(draftOf(moved).beside.output, { file: 'other.schema.json', text: '{ "type": "object" }\n' });
@@ -124,7 +127,37 @@ describe('formOf, draftOf, edited: an agent read into the form and sent back', (
     const draft = draftOf(form);
     assert.equal(draft.keys.view, 'notes.view.json');
     assert.equal(draft.keys.gateView, 'notes.gate-view.json');
-    for (const key of ['view', 'gateView']) assert.equal(Object.hasOwn(draft, key), false, key);
+    assert.deepEqual(draft.beside, {});
+  });
+  test('a view typed names its file after the agent and travels, one unchanged does not, and one emptied unsets its key, as a schema does', () => {
+    const typed = formOf(listing());
+    typed.texts.view = VIEW;
+    typed.texts.gateView = VIEW;
+    const draft = draftOf(typed);
+    assert.deepEqual([draft.keys.view, draft.keys.gateView, draft.keys.output], ['scribe.view.json', 'scribe.gate-view.json', null]);
+    assert.deepEqual(draft.beside, {
+      view: { file: 'scribe.view.json', text: VIEW },
+      gateView: { file: 'scribe.gate-view.json', text: VIEW },
+    });
+    const read = listing({
+      keys: { output: 'notes.schema.json', view: 'notes.view.json', gateView: 'notes.gate-view.json' },
+      beside: {
+        output: { file: 'notes.schema.json', text: '{}\n' },
+        view: { file: 'notes.view.json', text: `${VIEW}\n` },
+        gateView: { file: 'notes.gate-view.json', text: `${VIEW}\n` },
+      },
+    });
+    const form = formOf(read);
+    assert.deepEqual(draftOf(form).beside, {});
+    form.name = 'editor';
+    form.texts.view = '{}';
+    form.texts.gateView = ' ';
+    form.texts.output = '';
+    const emptied = draftOf(form);
+    assert.deepEqual([emptied.keys.view, emptied.keys.gateView, emptied.keys.output], ['notes.view.json', null, null]);
+    assert.deepEqual(emptied.beside, { view: { file: 'notes.view.json', text: '{}' } });
+    form.keys.output = 'other.schema.json';
+    assert.equal(draftOf(form).keys.output, 'other.schema.json', 'a file named by hand is kept');
   });
   test("an agent's card is generated, never sent: no draft carries it, or any name a card file travelled under, and it is no edit of the form", () => {
     const draft = draftOf(formOf(saying()));

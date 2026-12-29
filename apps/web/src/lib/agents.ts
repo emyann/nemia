@@ -2,7 +2,7 @@ import type { AgentAddOfferOf, AgentRemoveOf } from '../../contracts/agent-add.c
 import type { HarnessModels } from './api/models.ts';
 import type { AgentListing, AgentRoleKey } from './api/agents.ts';
 import type { KeyForm } from './api/builder.ts';
-import { NOTHING_BESIDE, type Beside, type BesideFile, type BesideKey } from './api/library.ts';
+import { BESIDE_KEYS, besideFileFor, NOTHING_BESIDE, type Beside, type BesideFile, type BesideKey } from './api/library.ts';
 import { remoteRefuses } from './builder.ts';
 
 /**
@@ -91,29 +91,46 @@ export function formOf(listing: AgentListing | null) {
 }
 
 /**
- * The schema file a new result schema is written to when the form names none: beside the agent, after it.
+ * The file a new schema or view of the agent is written to when the form names none: beside the agent, after it.
  * @param name The agent's name as typed; an empty one gives `agent`.
+ * @param key The key that names the file.
  */
-export const schemaFileFor = (name: string) => `${name.trim() || 'agent'}.schema.json`;
+export const agentFileFor = (name: string, key: BesideKey) => besideFileFor(name.trim() || 'agent', key);
 
 /** The words `harnessPrompt:` takes, as the package's `HARNESS_PROMPTS` has them; `''` on the form is none, which is `keep`. */
 export const HARNESS_PROMPTS = ['keep', 'no-coding', 'replace'] as const;
 
 /**
- * The draft a save sends: each field trimmed, an empty one unset (null). A schema pasted with no `output:` is named after the agent, and
- * its text travels only when it or the file's name changed since it was read — one another agent shares is then left alone. Nothing is
- * judged here that the package judges on save.
+ * The files beside the agent as a save sends them, and the keys that name them. A text with no file named is given one after the agent,
+ * and travels only when it or the file's name changed since it was read — one another agent shares is then left alone. A key whose box
+ * held a text and is now empty is unset, unless another file is named by hand; one whose file was not read keeps its line.
+ */
+function besideOf(form: AgentForm) {
+  const keys: Partial<Record<BesideKey, string | null>> = {};
+  const beside: Partial<Record<BesideKey, BesideFile>> = {};
+  for (const key of BESIDE_KEYS) {
+    const named = form.keys[key].trim();
+    const text = form.texts[key].trim();
+    const was = form.was[key];
+    if (!text) {
+      keys[key] = was?.text.trim() && named === was.file ? null : named || null;
+      continue;
+    }
+    const file = named || agentFileFor(form.name, key);
+    keys[key] = file;
+    if (was?.file !== file || was.text.trim() !== text) beside[key] = { file, text: form.texts[key] };
+  }
+  return { keys, beside };
+}
+
+/**
+ * The draft a save sends: each field trimmed, an empty one unset (null), with the files beside the agent that changed (`besideOf`).
+ * Nothing is judged here that the package judges on save.
  * @param form The agent's form as it is being edited.
  */
 export function draftOf(form: AgentForm) {
   const keys = Object.fromEntries(ROLE_KEYS.map((key) => [key, form.keys[key].trim() || null])) as Record<AgentRoleKey, string | null>;
-  const beside: Partial<Record<BesideKey, BesideFile>> = {};
-  const text = form.texts.output.trim();
-  const was = form.was.output;
-  if (text && !keys.output) keys.output = schemaFileFor(form.name);
-  if (text && keys.output && (was?.file !== keys.output || was.text.trim() !== text)) {
-    beside.output = { file: keys.output, text: form.texts.output };
-  }
+  const files = besideOf(form);
   return {
     name: form.name.trim(),
     role: form.role.trim() || null,
@@ -121,9 +138,9 @@ export function draftOf(form: AgentForm) {
     skills: form.skills.trim() || null,
     harnessPrompt: form.harnessPrompt.trim() || null,
     mcp: form.mcp.trim() || null,
-    keys,
+    keys: { ...keys, ...files.keys },
     body: form.body,
-    beside,
+    beside: files.beside,
   };
 }
 

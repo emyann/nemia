@@ -14,6 +14,7 @@ import {
   type DefinitionOrigin,
 } from 'objects';
 import { agents as served, call, read, write, type Refuse } from './objects.ts';
+import { draftChecked } from './read.ts';
 import { namespaceOf } from './namespace.ts';
 import { cardEntryOf, originWord, type AgentSkill, type Beside, type BesideFile, type BesideKey, type GivenSkill } from './library.ts';
 import type { PagePlace } from './workflows.ts';
@@ -289,6 +290,22 @@ export const saveAgent = async (name: string, version: string, draft: AgentDraft
     await served.replace(name, { metadata: { name: draft.name, resourceVersion: version }, spec: specOfDraft(draft) }, refused),
   ),
 });
+
+/**
+ * Whether `createAgent` or `saveAgent` would write the draft, by the api's dry run of it (`?dryRun=All`), which writes nothing.
+ * @param read The agent the draft is of, its name and the version it was read at; null for a new one.
+ * @param draft What the agent would hold.
+ * @param signal Aborts the check, for a newer draft.
+ */
+export const checkAgent = (read: { name: string; version: string } | null, draft: AgentDraft, signal?: AbortSignal) =>
+  draftChecked(
+    served.replace(
+      read?.name ?? draft.name,
+      { metadata: { name: draft.name, ...(read === null ? {} : { resourceVersion: read.version }) }, spec: specOfDraft(draft) },
+      undefined,
+      { signal },
+    ),
+  );
 
 /**
  * Remove an agent of yours, against the version it was read at: refused while a node still names it, saying which.

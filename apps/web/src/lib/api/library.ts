@@ -79,6 +79,16 @@ export const BESIDE_KEYS = ['output', 'view', 'gateView'] as const;
 /** One of `BESIDE_KEYS`. */
 export type BesideKey = (typeof BESIDE_KEYS)[number];
 
+/** What the name of a file each of those keys is given ends in, after its step's or its agent's. */
+const BESIDE_ENDS = { output: 'schema.json', view: 'view.json', gateView: 'gate-view.json' } as const satisfies Record<BesideKey, string>;
+
+/**
+ * The file a new schema or view is written to where none is named: beside its step or its agent, after it.
+ * @param name The step's or the agent's name.
+ * @param key The key that names the file.
+ */
+export const besideFileFor = (name: string, key: BesideKey) => `${name}.${BESIDE_ENDS[key]}`;
+
 /** The file held for each of those keys, null for none. */
 export type Beside = Readonly<Record<BesideKey, BesideFile | null>>;
 

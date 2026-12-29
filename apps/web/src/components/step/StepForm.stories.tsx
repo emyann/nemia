@@ -6,8 +6,9 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { skillsQuery } from '@/lib/api/skills';
 import { skillPlaces } from '../../../.storybook/fixtures/agents';
 import { seeded } from '../../../.storybook/fixtures/proposals';
+import { refusedView, WRONG_VIEW } from '../../../.storybook/fixtures/views';
 import type { KeyForm } from '@/lib/api/builder';
-import { UNSET, type DraftStep } from '@/lib/builder';
+import { draftOf, UNSET, type DraftStep } from '@/lib/builder';
 import { atRest, takenForGood } from 'ui/stories/play';
 import { StepForm } from './StepForm';
 
@@ -62,6 +63,8 @@ function Drafted({ budget, retries }: Args) {
         steps={steps}
         form={FORM}
         schemas={[]}
+        base={{ steps: [] }}
+        check={null}
         refused={null}
         layers={null}
         update={(change) => setSteps(change)}
@@ -127,6 +130,8 @@ function GateDrafted({ width }: { width: number }) {
         steps={steps}
         form={GATE_FORM}
         schemas={[]}
+        base={{ steps: [] }}
+        check={null}
         refused={null}
         layers={null}
         update={(change) => setSteps(change)}
@@ -178,6 +183,8 @@ function SkillsDrafted() {
           steps={steps}
           form={SKILLS_FORM}
           schemas={[]}
+          base={{ steps: [] }}
+          check={null}
           refused={null}
           layers={null}
           update={(change) => setSteps(change)}
@@ -205,5 +212,71 @@ export const Skills: Story = {
     await expect(canvasElement.querySelector('[data-draft]')?.textContent).toContain('skills ask-first');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Write the line' }));
     await expect(canvasElement.querySelector('[data-draft]')?.textContent).toContain('Mind the cache.\n\nLoad the `ask-first` skill when');
+  },
+};
+
+/** The form cut to a step's two views. */
+const VIEWS_FORM: KeyForm = {
+  ...FORM,
+  keys: [
+    { key: 'view', meaning: 'How its closeout reads: a view beside the step.', kind: 'view', choices: null, byHarness: null },
+    { key: 'gateView', meaning: 'What its gate shows: a view beside the step.', kind: 'view', choices: null, byHarness: null },
+  ],
+  roleKeys: ['view', 'gateView'],
+};
+
+/** A step on the agent `scribe`, whose own view the folder holds, and whose gate view is its agent's. */
+const viewedStep = {
+  ...withAgent,
+  spec: { ...UNSET, agent: 'scribe', view: 'implement.view.json', gateView: 'scribe.gate-view.json' },
+  own: { keys: ['view'], body: '' },
+} satisfies DraftStep as DraftStep;
+
+/** The folder as listed: the step, one more that names its view, and the view's text. */
+const VIEWED = {
+  steps: [viewedStep, { ...viewedStep, name: 'review', own: null, spec: { ...UNSET, view: 'implement.view.json' } }].map((step) => ({
+    ...step,
+    hired: null,
+    layers: null,
+    mcp: [],
+  })),
+  fileTexts: [{ path: 'implement.view.json', text: WRONG_VIEW }],
+};
+
+/** The form over a draft of the step with views, as wide as the builder's aside leaves it. */
+function ViewsDrafted() {
+  const [steps, setSteps] = useState<DraftStep[]>(() => draftOf(VIEWED));
+  const [step] = steps as [DraftStep];
+  return (
+    <div data-width style={{ maxWidth: 264 }}>
+      <StepForm
+        step={step}
+        steps={steps}
+        form={VIEWS_FORM}
+        schemas={[]}
+        base={VIEWED}
+        check={{ answer: refusedView('view', 'implement'), fresh: true }}
+        refused={null}
+        layers={null}
+        update={(change) => setSteps(change)}
+        onRemoved={() => undefined}
+      />
+    </div>
+  );
+}
+
+/** A view refused, at the aside's width: its file's text, what else names it, each refusal under it, and its agent's gate view said. */
+export const ViewRefused: Story = {
+  render: () => <ViewsDrafted />,
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-width]')!;
+    const view = within(box.querySelector<HTMLElement>('[data-field="view"]')!);
+    await expect(view.getByRole('textbox', { name: 'view' })).toHaveValue(WRONG_VIEW);
+    await expect(view.getByRole('status')).toHaveTextContent('2 problems');
+    await expect(view.getByText(/^Shared with review/)).toBeVisible();
+    const gate = box.querySelector<HTMLElement>('[data-field="gateView"]')!;
+    await expect(within(gate).getByRole('textbox', { name: 'gateView' })).toHaveValue('');
+    await expect(gate).toHaveTextContent("scribe.gate-view.json — scribe's");
+    await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
   },
 };

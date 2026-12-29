@@ -23,6 +23,9 @@ const { renderToStaticMarkup } = await import('react-dom/server');
 type RunDetail = import('../src/lib/runView.ts').RunDetail;
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 
+/** A dry run nothing here asks: a form drawn once types no view. */
+const unjudged = async () => ({ kind: 'unread' as const });
+
 test("an agent's form shows its card read-only, generated from its skills: an entry each, no field to edit it, and the package's refusal where none can be made", async () => {
   const { AgentForm } = await import('../src/components/agent/AgentForm.tsx');
   const agent = {
@@ -53,7 +56,7 @@ test("an agent's form shows its card read-only, generated from its skills: an en
     ],
   };
   const form = (listing: typeof agent | null, refusal: string | null = null) =>
-    withClient(createElement(AgentForm, { listing, keyForm: undefined, saving: false, refusal, onSave: () => {} }));
+    withClient(createElement(AgentForm, { listing, keyForm: undefined, saving: false, refusal, onSave: () => {}, check: unjudged }));
   const html = form(agent);
   assert.deepEqual(
     [...html.matchAll(/data-agent-skill="([^"]+)"/g)].map((m) => m[1]),
@@ -138,6 +141,7 @@ async function agentFormWith(listing: Record<string, unknown>) {
     saving: false,
     refusal: null,
     onSave: () => {},
+    check: unjudged,
   });
   return renderToStaticMarkup(
     // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props, and a .ts file has no JSX.

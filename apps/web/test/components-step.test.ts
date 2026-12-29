@@ -2353,7 +2353,18 @@ test('a gate that names a role is shown on in the step form, with its role, and 
   };
   const none = () => undefined;
   const drawn = renderToStaticMarkup(
-    createElement(StepForm, { step, steps: [step], form, schemas: [], refused: null, layers: null, update: none, onRemoved: none }),
+    createElement(StepForm, {
+      step,
+      steps: [step],
+      form,
+      schemas: [],
+      base: { steps: [] },
+      check: null,
+      refused: null,
+      layers: null,
+      update: none,
+      onRemoved: none,
+    }),
   );
   assert.match(drawn, /<input[^>]*checked/);
   assert.ok(drawn.includes('{ role: signer }'), drawn);

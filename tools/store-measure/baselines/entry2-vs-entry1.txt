@@ -2,9 +2,9 @@ The board's first load before (`entry1.txt`) and after (`entry2.txt`) what Home 
 
 | the first load | before | after |
 |---|---|---|
-| scripts, KB in brotli | 846 | 461: the board's own code 191, the installed packages 269 |
-| scripts, KB minified | 3,707 | 1,848 |
-| scripts a release that changes the board alone sends again, KB in brotli | 846 | 191 |
+| scripts, KB in brotli | 846 | 457: the board's own code 187, the installed packages 269 |
+| scripts, KB minified | 3,707 | 1,830 |
+| scripts a release that changes the board alone sends again, KB in brotli | 846 | 187 |
 | the stylesheet, KB in brotli | 64 | 64 |
 
 Time to first draw of Home at 500 kbit/s and a 105 ms round trip, three loads each, nothing kept by the browser unless said:
@@ -12,8 +12,8 @@ Time to first draw of Home at 500 kbit/s and a 105 ms round trip, three loads ea
 | what was opened | the frame's head and Home drawn |
 |---|---|
 | before | 16.6, 16.5 and 16.4 s |
-| after | 10.0, 10.0 and 10.3 s |
-| after, the packages' script kept from the release before | 5.4, 5.2 and 5.3 s |
+| after | 10.4, 10.2 and 10.1 s |
+| after, the packages' script kept from the release before | 5.2, 5.3 and 5.3 s |
 
 Measured on 2026-12-29, on a checkout's own api and built board over an empty throwaway store. Chromium came over HTTP/2 through a small TLS proxy standing for
 Tailscale Serve, and the relay of `page-wait1.txt` (`road.py`), which holds the road to a rate and a round trip. The time is from the navigation to the frame's
@@ -31,11 +31,12 @@ What each cut took off the entry script, KB in brotli, in the order they were ma
 | the descriptions of served fields | 464 |
 | the new workflow's form, apart from its press | 458 |
 | two scripts, the packages apart | 461 together |
+| the descriptions given through a helper (`describedNumber`) | 457 together |
 
 What is still in it that Home does not draw: the whole definition of the api (`objects`), of which each read uses one part, and the kit's table and list parts (about
 15 KB), whose recipes the board's motion extends and the kit writes in the parts' own files.
 
-A page other than Home now asks for more beyond the first load, since what it draws is no longer in it, and less in all: a step's page 840 KB where it was 1,074, a
-factory's stats 590 where it was 873, the runs 739 where it was 980.
+A page other than Home now asks for more beyond the first load, since what it draws is no longer in it, and less in all: a step's page 835 KB where it was 1,074, a
+factory's stats 586 where it was 873, the runs 735 where it was 980.
 
 Not measured: the live road through Tailscale Serve itself, and other browsers.

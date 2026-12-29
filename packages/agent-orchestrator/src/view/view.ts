@@ -309,8 +309,7 @@ export function viewChecked(step: string, view: StepView, output: StepOutput, us
 
 /**
  * The catalog as a person reads it: each part with what it is for, whether it holds other nodes, and the props it takes, as JSON Schema.
- * What the docs' catalog page is written from (`test/view-catalog.ts`).
- * @public
+ * The api serves it with the shapes beside it (`viewCatalog`), and the docs' catalog page is written from it (`test/view-catalog.ts`).
  */
 export const catalogRead = () =>
   VIEW_PARTS.map((part) => ({

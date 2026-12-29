@@ -2118,6 +2118,18 @@ nemia version [--json]
   release check read one. --json: the whole answer
 ```
 
+## nemia views catalog
+
+The parts a closeout's or a gate's view may name, with their props, and the shapes of x-shape, as YAML.
+
+Flags: `--json`
+
+```text wrap
+nemia views catalog [--json]
+  the parts a closeout's or a gate's view may name, with their props,
+  and the shapes of x-shape, as YAML; --json: as JSON
+```
+
 ## nemia wait
 
 Wait for the feed's next line `-l` takes, and print it with the cursor after it.

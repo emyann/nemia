@@ -286,6 +286,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'tokens.list': at('list', 'tokens', null, 'token ls'),
   'tokens.mint': at('create', 'tokens', null, 'token add'),
   'tokens.retire': at('delete', 'tokens', null, 'token rm'),
+  'views.catalog': at('get', 'view-catalog', null, 'views catalog'),
   'auth.whoami': at('get', 'selfsubjectreview', null, 'auth whoami'),
   'auth.canI': at('create', 'selfsubjectaccessreviews', null, 'auth can-i'),
   'audit.list': at('list', 'auditevents', null, 'audit'),

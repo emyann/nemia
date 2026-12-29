@@ -140,6 +140,7 @@ export {
   POLICY_REACH_WORDS,
   POLICY_RM_WORDS,
   POLICY_WORDS,
+  VIEWS_CATALOG_WORDS,
   WORKFLOWS_KEYS_WORDS,
 } from './commands-definitions.ts';
 export { AGENTS_CARD_WORDS, AGENTS_CUSTOM_WORDS, AGENTS_RUN_WORDS, AGENTS_SOURCES_WORDS } from './commands-definitions-agents.ts';

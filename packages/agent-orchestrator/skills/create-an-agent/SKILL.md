@@ -106,6 +106,7 @@ instructions say what holds for the role everywhere, and nothing about one workf
 - `view: <name>.view.json` lays the closeout out, and `gateView: <name>.gate-view.json` says what its gate shows: two more files beside the
   agent, written with it as the schema is (`spec.view`, `spec.gateView`) and checked against that schema as they are written. A gate view
   may place any field by name, in any order; what approving acts on and it leaves out is added after it. They read the agent's own fields; a view of a field one step adds is that step's.
+  `nemia views catalog` (the tool `views_catalog`) lists the parts a view may name, with their props, and the shapes a field may name by `x-shape`.
 
 ## Its skills
 

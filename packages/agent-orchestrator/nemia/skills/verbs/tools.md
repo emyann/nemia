@@ -2337,6 +2337,18 @@ The builder's form: every key a step takes, with its kind and what it means.
 
 Calls `GET /api/workflow-keys`.
 
+## views_catalog
+
+```text
+  nemia views catalog [--json]
+    the parts a closeout's or a gate's view may name, with their props,
+    and the shapes of x-shape, as YAML; --json: as JSON
+```
+
+Lists the parts a view is written with, each with its purpose and its props as JSON Schema, and the shapes an output schema may name by x-shape, each with its schema and the part that draws it. It takes nothing and answers every caller the same. Answers ViewCatalog.
+
+Calls `GET /api/view-catalog`.
+
 ## inbox_files
 
 ```text

@@ -4,7 +4,8 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { defaultViewOf, fieldWords, partPropsOf } from '../src/view.ts';
+import { FIELD_SHAPES, type FieldShape } from '../src/words.ts';
+import { defaultViewOf, fieldNodeOf, fieldWords, partPropsOf, shapePartOf } from '../src/view.ts';
 
 const VALUES: Record<string, { schema: unknown; shape?: 'parts' | 'changes' | 'link'; value: unknown; takes: unknown }> = {
   text: { schema: { type: 'string' }, value: 'said', takes: { text: 'said' } },
@@ -90,4 +91,22 @@ test('a name is read as lower-case words, split by its letters', () => {
     ['HTTP2Error', 'http2 error'],
   ];
   for (const [name, words] of rows) assert.equal(fieldWords(name), words);
+});
+
+/** A value of each shape that its part reads. */
+const SHAPED: Record<FieldShape, unknown> = {
+  questions: [{ title: 'Which?', body: '', options: [], recommended: null, multiple: false }],
+  budgets: [{ step: 'review', usd: 1, why: 'as before' }],
+  parts: [{ name: 'a', title: 'A', after: [] }],
+  changes: [{ name: 'c', action: 'create', body: 'first', labels: [] }],
+  asks: [{ kind: 'do', name: 'sign', what: 'Sign it' }],
+  link: 'https://x.test',
+  commit: 'abc123',
+};
+
+test('a field of each shape is drawn by the part its shape is said to have', () => {
+  for (const shape of FIELD_SHAPES) {
+    const node = fieldNodeOf({ name: 'f', schema: {}, shape, value: SHAPED[shape] }, shape === 'questions' ? ['f'] : []);
+    assert.equal(node?.type, shapePartOf(shape), shape);
+  }
 });

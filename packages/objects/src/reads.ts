@@ -156,6 +156,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'workflows.get': ONE,
   'workflows.step': ONE,
   'workflows.keys': ONE,
+  'views.catalog': ONE,
   'workflows.listLibrary': LIST,
   'workflows.getLibrary': ONE,
   'agents.list': LIST,

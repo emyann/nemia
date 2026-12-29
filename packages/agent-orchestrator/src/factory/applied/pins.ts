@@ -81,7 +81,7 @@ export const addOnsNext: AddOnsNextOf = (standings) => {
 };
 
 /** An add-on that took the name of another: its name, where it is taken from, and its version. */
-export type Successor = { readonly name: string; readonly source: string; readonly version: string };
+type Successor = { readonly name: string; readonly source: string; readonly version: string };
 
 /** What reading a pinned add-on from its place gave: its files, or why it does not read, with the add-on it was renamed to where one is. */
 export type PinRead = { readonly now: AddOnFiles } | { readonly now: null; readonly why: string; readonly renamed?: Successor };

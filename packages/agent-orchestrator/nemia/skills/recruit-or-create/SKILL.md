@@ -51,7 +51,7 @@ The person chose one. Bring the copy and the hire in one message, the two comman
 
 An agent already in your library, as it is in its source, goes straight to the hire. A part your library holds otherwise stops the copy,
 naming it: say the part, and let the person choose. `--keep <part>` keeps your library's skill, schema or view; an agent whose name is
-taken is written under another, as *Create* says. A key the
+taken is copied under another, the one you type: `nemia copy agents/<other name> --file <file>`. A key the
 store refuses in the file is said with the copy's own words and its fix.
 
 A recruit is copied into the person's library, never into a repository.

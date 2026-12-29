@@ -30,7 +30,7 @@ file, and `spec.output`, `spec.view` and `spec.gateView` each hold its `file` an
 ## 3. The schema
 
 One field for each thing the step hands on, each with a `description`, all `required`, `additionalProperties: false`. Give a list
-of things as an array of objects with typed fields, never as text: a table is drawn from it, and the next step reads it.
+of things as an array of objects with typed fields, never as text: the next step reads its fields, and a view can lay them out as a table.
 
 - `nemia views catalog` lists the shapes a field may name by `x-shape`, each with its schema and what draws it. Where one says what the
   field is, use it instead of your own.
@@ -38,7 +38,8 @@ of things as an array of objects with typed fields, never as text: a table is dr
 
 ## 4. The views
 
-Trust the defaults first: with no view, each field is drawn by its shape or its schema, and the gate shows what the decision needs.
+Trust the defaults first: with no view, each field is drawn by its shape or its schema, and the gate shows what the decision needs. A list
+of objects is drawn as a list beside the one item picked, so rows a person compares side by side are the usual reason to write a view.
 Write a view only where rich data reads badly that way: `view` for the whole closeout, `gateView` for the little a person needs to
 decide.
 
@@ -86,9 +87,14 @@ Change what they ask, and check again.
 - **In a factory made from a template**: `nemia propose -f <file> -n <factory> --title "<one line>"`, the agent and the workflow in one
   proposal, for the person to approve.
 
-A factory runs a workflow it has attached. For a new one, add its name to the `workflows` of the factory's `spec`: in the same proposal, as
-a Factory object whose `spec` holds `workflows` alone; else on the factory you read, sent back with `nemia apply -f <file>`. A step with no
-`agent` needs a Hire: `nemia explain hire.spec` says its fields.
+A factory runs a workflow it has attached. For a new one, read the factory with `nemia get factories/<factory> -o yaml` and add the
+workflow's name to its `spec.workflows`. The list replaces the one there, so keep every name it holds. Then save it:
+
+- by `apply`, the factory whole, as you read it but for the list;
+- by `propose`, in the same proposal, a Factory object with the `resourceVersion` you read in its `metadata`, and `workflows` alone in its
+  `spec`.
+
+A step with no `agent` needs a Hire: `nemia explain hire.spec` says its fields.
 
 ## 9. See it drawn
 

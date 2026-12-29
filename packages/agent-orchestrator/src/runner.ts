@@ -738,7 +738,7 @@ export { proposeProgram, undoProgram } from './propose/propose.verb.ts';
 export { definitionsSearched } from './propose/search.verb.ts';
 export { saveApprovedFor, saveProgram } from './propose/save.verb.ts';
 export { factorySettings } from './factory/settings/settings-read.verb.ts';
-export { agentWouldBe } from './apply/write.verb.ts';
+export { agentWouldBe } from './propose/agent-write.verb.ts';
 export { workflowStepsWritten } from './propose/current.verb.ts';
 export { workflowSpecAt, type ProposalPlace } from './propose/current.verb.ts';
 export { workflowSpecOf, type WorkflowSpecRead } from './propose/index.ts';

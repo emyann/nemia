@@ -177,15 +177,14 @@ export const workflowSpecAt = (dir: string) => workflowSpecOf(folderTexts(dir));
  * it left to them. So a Workflow sent as the api serves it, its steps resolved, reads as the folder it would leave. Where `judged`,
  * first the Workflow door's own write is run as a dry run, the check a write of the library and an apply run, against the folder's
  * version now, the places and the hires of the factory: a step with problems is refused (`Invalid`, a positioned cause for each)
- * before a proposal of it is filed. Where the proposal also writes what the steps are judged against (an agent, a skill, a hire,
- * the factory), or the factory holds an upgrade's resolutions (a proposal that resolves them is applied against the tree the upgrade
- * composes), they are not, unless it is a save: the apply judges each object in order, after those, and a step that does not render
- * is left as it was sent (undefined).
+ * before a proposal of it is filed. Where they are not `judged`, since the apply judges them against what is not there yet
+ * (`changesJudged`, `propose.verb.ts`), a step that does not render is left as it was sent (undefined). The agents are those the Agent
+ * door it is given finds, a proposal's own among them (`agentsFoundUnder`).
  * @param place Where the factory's tree is.
  * @param factory The factory's name.
  * @param name The Workflow's name.
  * @param spec The Workflow proposed, each step as its keys and note or as its whole file.
- * @param judged Whether the door's check is run now: false where the proposal writes what the steps are judged against.
+ * @param judged Whether the door's check is run now: false where the steps are left to the apply.
  */
 export const workflowStepsWritten = (place: ProposalPlace, factory: string, name: string, spec: WorkflowWriteSpec, judged: boolean) =>
   Effect.gen(function* () {

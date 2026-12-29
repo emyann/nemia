@@ -66,7 +66,9 @@ export const broughtServersHeld = Effect.fn('broughtServersHeld')(function* (
   notDone: string,
 ) {
   const missing = (yield* reliedOn(factory, base, now)).flatMap((one) =>
-    one.kind === 'server' && !one.has ? [{ step: `the workflow ${one.workflows.join(', ')}`, server: one.name }] : [],
+    one.kind === 'server' && !one.has
+      ? [{ step: `${one.workflows.length === 1 ? 'the workflow' : 'each of the workflows'} ${one.workflows.join(', ')}`, server: one.name }]
+      : [],
   );
   if (missing.length === 0) return;
   return yield* Effect.fail(

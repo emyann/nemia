@@ -54,7 +54,10 @@ export type RunProps = {
   noteWidth?: number;
   /** At md as a row, one cell, its graph under its text; at sm, two lines, `action` at the end of the second. */
   stacked?: boolean;
-  /** At md as a stacked row, whether its graph at S is wider than the row: it is then drawn at XS, its names in its nodes' tooltips. */
+  /**
+   * At md as a stacked row or a card, whether its graph at S is wider than it: it is then drawn at XS, its names in its nodes' tooltips,
+   * and a card names the step now by its chip, and what does not fit its line, or beside the graph, goes under it.
+   */
   tight?: boolean;
   /** Whether it fills the height it is given, at sm and as a card at md: the frame as tall, the card's foot at its foot. */
   fill?: boolean;
@@ -551,6 +554,7 @@ function RunCard({
   ringed,
   still,
   fill = false,
+  tight = false,
   children,
   className,
   look,
@@ -574,7 +578,12 @@ function RunCard({
       </Typed>
       <Title run={run} look={look} still={still} end={titleEnd} heading />
       <WaitSaid look={look} still={still} />
-      <span className={s.now()}>
+      <span className={cn(s.now(), tight && 'flex-wrap')}>
+        {tight && (
+          <span className="inline-flex shrink-0">
+            <Chip now={now} small />
+          </span>
+        )}
         <WordsSaid run={run} look={look} among={among} cut />
         <span className={cn(s.end(), 'gap-1.5')}>
           <RunMemory run={run} size="small" />
@@ -586,9 +595,9 @@ function RunCard({
           <ClockSaid run={run} look={look} asOf={asOf} />
         </span>
       </span>
-      <span data-foot className={cn(s.foot(), fill && 'mt-auto')}>
+      <span data-foot className={cn(s.foot(), tight && 'flex-wrap', fill && 'mt-auto')}>
         <span {...saying('graph', 'state', 'step', 'round')} className={s.steps()}>
-          <GraphMark size="s" run={run} wrap={wrap} className={still} />
+          <GraphMark size={tight ? 'xs' : 's'} run={run} wrap={wrap} className={still} />
         </span>
         <CostSaid run={run} size="small" />
       </span>

@@ -1,10 +1,10 @@
 /** The other picture of a pair, found by the address the api gave it (`?beside=`), so a preview is made at one size with it. */
-import { BASE_FILE, GATE_FILE, isRefusal, refusedPath, STEP_FILE } from 'agent-orchestrator';
+import { BASE_FILE, GATE_FILE, isRefusal, refusedPath, STEP_FILE, typeOf } from 'agent-orchestrator';
 import { BadRequest, STEP_FILE_FROM } from 'objects';
 import type { Served } from '../layer.ts';
 
-/** A file by its name or path, and its bytes. */
-export type NamedFile = { readonly name: string; readonly file: Uint8Array };
+/** A file by its media type, and its bytes. */
+export type TypedFile = { readonly type: string; readonly file: Uint8Array };
 
 /** The addresses a run's file is read at: at its base, under a step's own folders, or at a commit its step's gate compared. */
 const SERVED = /^\/api\/runs\/([^/?]+)\/(?:base|steps\/([^/?]+)(\/gate)?)\/files\/([^/?]+)(?:\?(.*))?$/;
@@ -57,7 +57,7 @@ export const pictureBeside = async (s: Pick<Served, 'inRequest'>, beside: string
     });
   try {
     const file = await readAt(s, place);
-    return file ? ({ name: place.name, file } satisfies NamedFile) : null;
+    return file ? ({ type: typeOf(place.name).type, file } satisfies TypedFile) : null;
   } catch (err) {
     if (isRefusal(err)) return null;
     throw err;

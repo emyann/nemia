@@ -528,6 +528,8 @@ size. That SVG alone may draw `data:` under its content policy; a file a run wro
 differ only where their originals do. Each is made by sharp on each request, two at a time for the app, and kept by no store of ours: a
 thumbnail takes about 11 ms and 2 KB. sharp is loaded at the first one asked. What no small picture is made of (a text, an SVG, a picture
 that does not read, and for a preview one that moves or is within 48 KiB already) is answered whole, so a caller needs no other address.
+A file a card names is answered as a `preview` too (`files.content`, `apps/api/src/files/files.ts`), made by the same code and kept by the
+browser for a day as the file is, since an id's bytes never change: the card's page draws it, a link to the file beside it.
 
 **Which picture is the before of another is the orchestrator's to say**, once for every reader: `beforeBy` and `beforesTaken`
 (`src/file-before/file-before.ts`, `contracts/file-before.contract.ts`) decide it, and `filesPaired` lays it on the files a closeout named.

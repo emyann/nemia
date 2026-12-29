@@ -157,7 +157,7 @@ stacked; a question's option takes its `letter`, and a tile a `note` after its t
 `packages/ui/DESIGN.md`, *Choices*; the two that are pressed draw what `StillTile.tsx` draws);
 `RollingCount` for any count that changes, which rolls once, and `CountBadge` for one on the kit's badge;
 `FileView` for any file a page holds, the app's one file reader, handed one `content` in the form the file opens as (`fileFormOf`,
-`packages/ui/src/facts/fileForms.ts`, proved by `packages/ui/contracts/file-form.contract.ts`: a picture the api serves as itself is previewed, a file whose bytes
+`packages/ui/src/facts/fileForms.ts`, proved by `packages/ui/contracts/file-form.contract.ts`: a picture is drawn from its preview over a link to its full size, a file whose bytes
 read as text is read — markdown with Read and Source, any other text as its source, highlighted by its extension through
 `packages/ui/src/facts/highlight.ts`, the one highlighter, which the transcript's code block shares — and anything else is said by its type and size with
 a Download link; a file that could not be read says why, `unread`), under a header (its glyph, its name cut in its middle by `FileName`,

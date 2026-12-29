@@ -1,7 +1,8 @@
 /**
- * A file of a run's answered as it was asked (`?as=` of `steps.file`, `steps.gateFile` and `runs.baseFile`): the file, or a smaller
- * picture made of it with sharp on each request and kept by nobody here: a `thumbnail`, for a strip or a row (about 11 ms and 2 KB), or a
- * `preview`, the whole picture for a frame, held to `PreviewMost` bytes so that a pair of them holds up nothing on a slow road.
+ * A file of a run's answered as it was asked (`?as=` of `steps.file`, `steps.gateFile` and `runs.baseFile`), and what makes a kept file's
+ * preview (`files.content`, files/files.ts): the file, or a smaller picture made of it with sharp on each request and kept by nobody
+ * here: a `thumbnail`, for a strip or a row (about 11 ms and 2 KB), or a `preview`, the whole picture for a frame, held to `PreviewMost`
+ * bytes so that a pair of them holds up nothing on a slow road.
  *
  * sharp is loaded at the first one asked, so a process nobody asks for one never holds its library. The pictures it decodes are held
  * outside the JavaScript heap, so what it takes is bounded here: two at a time for the app (`SmallPictures`), one thread each, none of them
@@ -11,9 +12,9 @@ import { Context, Effect, Layer, Semaphore } from 'effect';
 import type { Sharp, SharpOptions } from 'sharp';
 import { typeOf } from 'agent-orchestrator';
 import type { PictureFacts, PreviewMost, PreviewOf, PreviewTried } from '../../contracts/picture-preview.contract.ts';
-import { type CacheControl, servedFile } from './served-file.ts';
+import { type CacheControl, PREVIEW_MADE, servedFile } from './served-file.ts';
 import type { Served } from '../layer.ts';
-import { type NamedFile, pictureBeside } from './picture-beside.ts';
+import { pictureBeside, type TypedFile } from './picture-beside.ts';
 
 /** The most a thumbnail is, in pixels: twice the 160 by 100 of the widest plate, for a dense screen. */
 const WIDTH = 320;
@@ -64,15 +65,15 @@ const loaded = Effect.promise(async () => {
   return (file: Uint8Array) => sharp(file, { limitInputPixels: MOST_PIXELS } satisfies SharpOptions);
 });
 
-/** Whether a small picture is made of a file of this name. */
-const drawable = (name: string) => TYPES.has(typeOf(name).type);
+/** Whether a small picture is made of a file of this type. */
+const drawable = (type: string) => TYPES.has(type);
 
 /** A picture as a preview is made of it: its facts, and its size once it stands as its camera held it. */
 type Read = PictureFacts & { readonly picture: Sharp; readonly width: number; readonly height: number };
 
 /** The picture `file`, read; null for a file no small picture is made of, or one that does not read. */
-const pictureRead = Effect.fnUntraced(function* ({ name, file }: NamedFile) {
-  if (!drawable(name)) return null;
+const pictureRead = Effect.fnUntraced(function* ({ type, file }: TypedFile) {
+  if (!drawable(type)) return null;
   const picture = (yield* loaded)(file);
   return yield* Effect.tryPromise(() => picture.metadata()).pipe(
     Effect.map(
@@ -94,7 +95,7 @@ const drawnAt = ({ width, height }: Read, webp: Buffer) =>
  * scale and at the one quality, the first at which both are within the bound: so a pair is compared like for like, whichever of its two is
  * asked.
  */
-const previewMade = Effect.fnUntraced(function* (own: NamedFile, other: NamedFile | null) {
+const previewMade = Effect.fnUntraced(function* (own: TypedFile, other: TypedFile | null) {
   const read = yield* pictureRead(own);
   if (read === null) return null;
   const still = other === null ? null : yield* pictureRead(other);
@@ -130,8 +131,8 @@ const previewMade = Effect.fnUntraced(function* (own: NamedFile, other: NamedFil
 export class SmallPictures extends Context.Service<
   SmallPictures,
   {
-    readonly thumbnail: (file: NamedFile) => Effect.Effect<Uint8Array | null>;
-    readonly preview: (file: NamedFile, beside: NamedFile | null) => Effect.Effect<Uint8Array | null>;
+    readonly thumbnail: (file: TypedFile) => Effect.Effect<Uint8Array | null>;
+    readonly preview: (file: TypedFile, beside: TypedFile | null) => Effect.Effect<Uint8Array | null>;
   }
 >()('api/SmallPictures') {
   static readonly live: Layer.Layer<SmallPictures> = Layer.sync(SmallPictures)(() => {
@@ -147,9 +148,9 @@ export class SmallPictures extends Context.Service<
       ).pipe(Effect.orElseSucceed(() => null));
     });
     return {
-      thumbnail: ({ name, file }) => (drawable(name) ? turns.withPermits(1)(thumbnailMade(file)) : Effect.succeed(null)),
+      thumbnail: ({ type, file }) => (drawable(type) ? turns.withPermits(1)(thumbnailMade(file)) : Effect.succeed(null)),
       preview: (file, beside) =>
-        drawable(file.name) ? turns.withPermits(1)(previewMade(file, beside).pipe(Effect.orElseSucceed(() => null))) : Effect.succeed(null),
+        drawable(file.type) ? turns.withPermits(1)(previewMade(file, beside).pipe(Effect.orElseSucceed(() => null))) : Effect.succeed(null),
     };
   });
 }
@@ -175,12 +176,13 @@ export const servedAs = async (
 ) => {
   const { as, beside } = asked;
   if (as === undefined) return servedFile(name, file, cacheControl);
+  const { type } = typeOf(name);
   if (as === 'thumbnail') {
-    const small = await s.inRequest(Effect.flatMap(SmallPictures, ({ thumbnail }) => thumbnail({ name, file })));
+    const small = await s.inRequest(Effect.flatMap(SmallPictures, ({ thumbnail }) => thumbnail({ type, file })));
     return small === null ? servedFile(name, file, cacheControl) : servedFile(name, small, cacheControl, { type: 'image/webp' });
   }
   const other = beside === undefined ? null : await pictureBeside(s, beside);
   const kept = beside !== undefined && other === null ? 'private, no-cache' : cacheControl;
-  const small = await s.inRequest(Effect.flatMap(SmallPictures, ({ preview }) => preview({ name, file }, other)));
-  return small === null ? servedFile(name, file, kept) : servedFile(name, small, kept, { type: 'image/svg+xml', images: 'data:' });
+  const small = await s.inRequest(Effect.flatMap(SmallPictures, ({ preview }) => preview({ type, file }, other)));
+  return small === null ? servedFile(name, file, kept) : servedFile(name, small, kept, PREVIEW_MADE);
 };

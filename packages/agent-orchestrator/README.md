@@ -2924,8 +2924,9 @@ spec:
   `spec.listens`, drawn beside what it writes by `nemia get programs` and the factory's settings page.
 - **A program may name the settings it reads as it runs**, in `settings:`, each one the template declares or a problem of the check
   (`programRefusals`, `src/template/check.ts`). The factory's settings list it as a reader of each, beside those whose text is filled
-  with one (`readersOf`). It is a declaration alone: a program reads the values through the api, so one that changes restarts nothing, and
-  neither the task's digest nor `factory.json` holds the list.
+  with one (`readersOf`). It is a declaration alone: a program reads the values through the api, and neither the
+  task's digest nor `factory.json` holds the list. A setting that changes still files the factory's programs again, as every change of its
+  spec does (its generation, in `programTaskId`).
 - **A program has a folder of its own**, `<store>/factories/<factory>/state/<program>`, 0700, named to it as `STATE_DIRECTORY`, systemd's
   name (`src/program/state.store.ts`): made before its task is filed, kept across its restarts, a daemon's and an upgrade, carried to the
   new name where a version declares the program renamed (the renames are written down before the tree changes, so an upgrade cut short is

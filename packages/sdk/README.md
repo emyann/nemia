@@ -97,7 +97,8 @@ The build runs your file to read what it declares, so do no work at its top leve
 | `try` | `condition`, `duty` | the try of the step, or the asking of the duty |
 | `was` | `condition`, `duty` | what is written already |
 
-A setting's new value is seen by the next call, not by one already at work. The program is not restarted for it.
+A setting's new value is seen by the next call, not by one already at work. Nemia also starts a factory's programs again when one of its
+settings changes, so expect a hook at work to be stopped, and called again.
 
 `nemia` has four calls. Each needs a [role](#give-it-a-role) that allows it.
 

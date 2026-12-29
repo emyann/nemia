@@ -1,0 +1,16 @@
+apiVersion: nemia.dev/v1alpha1
+kind: Role
+metadata:
+  name: answers
+  description: What a program that answers and listens calls.
+spec:
+  rules:
+    - resources: [runs, events]
+      resourceNames: []
+      verbs: [get, list, watch]
+    - resources: [runs/conditions]
+      resourceNames: []
+      verbs: [update]
+    - resources: [factories]
+      resourceNames: []
+      verbs: [get]

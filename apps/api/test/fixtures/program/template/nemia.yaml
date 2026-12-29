@@ -1,0 +1,13 @@
+apiVersion: nemia.dev/v1alpha1
+kind: FactoryTemplate
+metadata:
+  name: template
+  description: A workflow of one step that waits on a condition a program answers.
+spec:
+  version: 1.0.0
+  hires: {}
+  settings:
+    tone:
+      type: string
+      description: The word the program answers with.
+      default: plain

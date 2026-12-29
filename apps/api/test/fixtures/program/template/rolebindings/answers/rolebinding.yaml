@@ -1,0 +1,12 @@
+apiVersion: nemia.dev/v1alpha1
+kind: RoleBinding
+metadata:
+  name: answers
+  description: The program answers.
+spec:
+  roleRef:
+    kind: Role
+    name: answers
+  subjects:
+    - kind: Program
+      name: answers

@@ -1,5 +1,5 @@
 /**
- * What a factory has added from the store's library, and what each add is (agent-orchestrator, src/library/library.ts): three pure
+ * What a factory has added from the store's library, and what each add is (agent-orchestrator, src/library/library.ts): four pure
  * deciders over what the verbs and the pass read afresh, carrying nothing between passes.
  *
  * `libraryAddsOf`: a factory's adds are its record's (`factories/<name>/library.json`) where it has one, and else those its workflows
@@ -10,7 +10,12 @@
  * `libraryAddState`: an add is `resolved` where the library holds its name and nothing of the factory's comes first, `shadowed` where the
  * factory's own tree or its repository holds the name too (and wins it, as the lookup reads `factory · repo · user · builtin`), and
  * `missing` where the library no longer holds it — a builtin an upgrade dropped, or the person's removed by hand — which the factory's
- * page and the feed say, with the fix.
+ * page and the feed say, with the fix. A local MCP server is added as a copy, at the version the add was shown with, since it is a program
+ * the factory's steps start: the add is `behind` where the library holds something else than what the factory runs, or the factory has no
+ * copy to run, until it is added again.
+ *
+ * `addedServerFrom`: which server an add hands the factory's steps: its own copy where it has one, else the library's remote server,
+ * read live; never a local server the factory did not add as it is.
  *
  * `libraryAddRefusal`: an add of a name the library does not hold is NotFound; an add again of one added goes on (the write is whole and
  * idempotent); a removal of one not added is NotFound, and of one added goes on, missing or not, so a dropped builtin can always be taken
@@ -31,7 +36,7 @@ export type LibraryRef = { readonly kind: LibraryKind; readonly name: string };
 /** Where a definition is read from: `objects`' `DEFINITION_ORIGINS`. */
 export type Origin = DefinitionOrigin;
 
-/** What an add is in its factory: resolved, shadowed by the factory's own, or missing from the library (`LIBRARY_ADD_STATES`). */
+/** What an add is in its factory: resolved, shadowed by the factory's own, missing from the library or behind it (`LIBRARY_ADD_STATES`). */
 export type LibraryAddState = LibraryAddStateWord;
 
 /** What an add or a removal of an add does. */
@@ -63,7 +68,7 @@ const libraryAddsOfSpec = spec<(recorded: readonly LibraryRef[] | undefined, der
   },
 });
 
-const libraryAddStateSpec = spec<(held: readonly Origin[]) => LibraryAddState>({
+const libraryAddStateSpec = spec<(held: readonly Origin[], same: boolean) => LibraryAddState>({
   ensures: {
     missingExactlyWhenTheLibraryHoldsNone: {
       description: 'An add is missing exactly when the library holds its name no longer',
@@ -73,9 +78,36 @@ const libraryAddStateSpec = spec<(held: readonly Origin[]) => LibraryAddState>({
       description: "An add the library holds is shadowed exactly when the factory's tree or its repository holds the name too",
       condition: ({ input: [held], output }) => !inLibrary(held) || (output === 'shadowed') === ownFirst(held),
     },
+    behindExactlyWhenTheLibraryMoved: {
+      description: "An add the library holds, and nothing of the factory's holds, is behind exactly when it does not run what the library holds",
+      condition: ({ input: [held, same], output }) => !(inLibrary(held) && !ownFirst(held)) || (output === 'behind') === !same,
+    },
     resolvedOtherwise: {
-      description: "An add the library holds, and nothing of the factory's holds, is resolved",
-      condition: ({ input: [held], output }) => !(inLibrary(held) && !ownFirst(held)) || output === 'resolved',
+      description: "An add that runs what the library holds, and nothing of the factory's holds, is resolved",
+      condition: ({ input: [held, same], output }) => !(inLibrary(held) && !ownFirst(held) && same) || output === 'resolved',
+    },
+  },
+});
+
+/** What the library holds under an added server's name now: a remote server, a local one, or none. */
+export type LibraryServerHeld = 'remote' | 'local' | 'none';
+
+/** Where an added server is read from: the factory's copy, the library, or nowhere, and nothing is handed. */
+export type AddedServerFrom = 'copy' | 'library' | 'none';
+
+const addedServerFromSpec = spec<(copied: boolean, held: LibraryServerHeld) => AddedServerFrom>({
+  ensures: {
+    aCopyIsWhatRuns: {
+      description: 'A factory that has a copy runs it, whatever the library holds since',
+      condition: ({ input: [copied], output }) => (output === 'copy') === copied,
+    },
+    aRemoteServerIsReadLive: {
+      description: 'With no copy, a remote server is read from the library',
+      condition: ({ input: [copied, held], output }) => (output === 'library') === (!copied && held === 'remote'),
+    },
+    noProgramUnseen: {
+      description: 'With no copy, a local server the library holds is never handed to a step',
+      condition: ({ input: [copied, held], output }) => copied || held !== 'local' || output === 'none',
     },
   },
 });
@@ -109,3 +141,6 @@ export type LibraryAddStateOf = Implementation<typeof libraryAddStateSpec>;
 
 /** `libraryAddRefusal`'s type, which `src/library/library.ts` takes. */
 export type LibraryAddRefusal = Implementation<typeof libraryAddRefusalSpec>;
+
+/** `addedServerFrom`'s type, which `src/library/library.ts` takes. */
+export type AddedServerFromOf = Implementation<typeof addedServerFromSpec>;

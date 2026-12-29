@@ -6,25 +6,26 @@
  * one line of text read off the served object, a text of several lines cut at its first break; a `boolean` or `integer` column's cells
  * are a boolean or a number. Pure.
  */
-import type {
-  Event,
-  EventList,
-  Hire,
-  HireList,
-  LibraryAdd,
-  LibraryAddList,
-  SkillUse,
-  SkillUseList,
-  Schedule,
-  ScheduleList,
-  Subscription,
-  SubscriptionList,
-  Table,
-  TableColumnDefinition,
-  Trigger,
-  TriggerList,
-  Volume,
-  VolumeList,
+import {
+  serverTarget,
+  type Event,
+  type EventList,
+  type Hire,
+  type HireList,
+  type LibraryAdd,
+  type LibraryAddList,
+  type SkillUse,
+  type SkillUseList,
+  type Schedule,
+  type ScheduleList,
+  type Subscription,
+  type SubscriptionList,
+  type Table,
+  type TableColumnDefinition,
+  type Trigger,
+  type TriggerList,
+  type Volume,
+  type VolumeList,
 } from 'objects';
 import { column, firstLine, tableOf } from './table-of.ts';
 
@@ -134,10 +135,11 @@ const LIBRARY_ADD_COLUMNS: readonly TableColumnDefinition[] = [
   column('Name', "The add's name, <kind>.<name>.", 0),
   column('Kind', 'The kind of the library item added.', 0),
   column('Item', "The library item's name.", 0),
-  column('State', 'What the add is in its factory: resolved, shadowed or missing.', 0),
+  column('State', 'What the add is in its factory: resolved, shadowed, missing or behind.', 0),
+  column('Runs', 'The local MCP server the factory runs, its package at its version; empty for what is read from the library.', 0),
   column('Origin', 'Where the library holds the item.', 1),
   column('Shadowed by', "The factory's own origin that holds the name first.", 1),
-  column('Message', 'What to do about a missing add.', 1),
+  column('Message', 'What to do about an add that is missing or behind.', 1),
 ];
 
 /** The cells of `add`'s row, in `LIBRARY_ADD_COLUMNS`' order. */
@@ -146,6 +148,7 @@ const libraryAddCells = ({ metadata, spec, status }: LibraryAdd) => [
   spec.kind,
   spec.name,
   status.state,
+  spec.server === undefined ? '' : serverTarget(spec.server),
   status.origin ?? '',
   status.shadowedBy ?? '',
   firstLine(status.message),

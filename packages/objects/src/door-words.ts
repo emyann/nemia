@@ -340,7 +340,14 @@ export {
   UPGRADE_STREAM_EVENTS,
   type UpgradeStreamEventName,
 } from './words.ts';
-export { LIFECYCLE_EVENTS, LIFECYCLE_VERSIONS, type LifecycleEvent, type LifecycleVersion } from './words-lifecycle.ts';
+export {
+  LIFECYCLE_EVENT_NAMES,
+  LIFECYCLE_EVENTS,
+  LIFECYCLE_VERSIONS,
+  STEP_EVENTS,
+  type LifecycleEvent,
+  type LifecycleVersion,
+} from './words-lifecycle.ts';
 export { VIEW_PARTS, VIEW_SOURCES, type ViewPart, type ViewSource } from './words-view.ts';
 export { OOM_KILLED_BY } from './words.ts';
 export type { OomKilledBy } from './words.ts';

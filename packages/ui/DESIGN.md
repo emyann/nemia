@@ -402,7 +402,7 @@ fence's count its glyph (a check for allowed, a ban for denied), and a move its
 arrow. The tints are written beside the theme as the meanings are
 (`styles/meanings.css`, `--diff-*`, keeping the name of their first use: one name
 for one colour, see *The names the board writes*), and drawn through the look's
-parts alone: the Diff part (`DiffLines`, `DiffCount`, `DiffBar`,
+parts alone: the Diff part (`DiffLines`, `DiffItem`, `DiffCount`, `DiffBar`,
 `DiffSquares`: an object chip's five squares are the diff's bar), a fence's
 `FenceCount` and a measure's `FigureMove`. On a diff, a line's band is the
 ground, the words that changed inside it take the stronger band, and the mark
@@ -863,6 +863,7 @@ press: a step that newly waits on the person, and a count that changed.
 | A card becomes the run it started | from the card's box to the run's head | 300 | emphasized |
 | A card or a row comes | up 8 pixels, fading in | 180 | standard decelerate |
 | It goes, and its gap closes | fades, then the others travel | 110, then 180 | standard accelerate, then decelerate |
+| A row of what waits is folded or opened | its cards and its short rows change over in one place, and what is under them travels | 110 to go, 180 to come | standard accelerate, and decelerate |
 | A page changes | up 8 pixels, or 12 along its tabs, the way the person went | 200 | standard decelerate |
 | A tab inside a page | the line glides and the panel slides | 250 | the kit's |
 | A chip of a step's page or panel is pressed | its view slides 12 pixels in, the way the person went along the chips | 200 | standard decelerate |
@@ -983,7 +984,10 @@ starting past the frame's cut.
 
 **What holds more sideways than it shows has an arrow to each side**, since a
 bar that fades is easily missed. The two stand in a row above the box, one at
-each end, or under a graph. There are none where all is shown. The one that
+each end, or under a graph. Where a section's head stands over the box they
+share its line, together at its right with what they say between them, and
+nothing in the head moves as they come or go; in a narrow column they take the
+next line. A row of whole cards under such a head draws no bar. There are none where all is shown. The one that
 leads nowhere is dimmed by its ink and edge, still readable, and keeps the
 focus. A press moves the box by what it shows, less 48 pixels that stay in
 view. A row of whole items says which are in view, `2–3 of 5`, and moves by

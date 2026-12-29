@@ -232,9 +232,9 @@ export const APPLY_RULES: { readonly [K in Kind]: ApplyRule } = {
     endpoint: 'hires.put',
     request: { params: inNamespace(at), query: at.query, payload: { agent: spec.agent ?? '' } },
   })),
-  LibraryAdd: ruleOf(UPSERTED, LibraryAddSpec, (_spec, at) => ({
+  LibraryAdd: ruleOf(UPSERTED, LibraryAddSpec, (spec, at) => ({
     endpoint: 'libraryadds.put',
-    request: { params: inNamespace(at), query: at.query },
+    request: { params: inNamespace(at), query: at.query, payload: spec.server === undefined ? {} : { server: spec.server } },
   })),
   SkillUse: ruleOf(UPSERTED, SkillUseSpec, (payload, at) => ({
     endpoint: 'skilluses.put',

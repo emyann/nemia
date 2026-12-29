@@ -50,19 +50,28 @@ test('the Skill items an earlier release kept in library.json are taken into the
   const home = store();
   const file = libraryAddsFile(home, 'default');
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  const server = { type: 'stdio', package: { registryType: 'npm', identifier: 'some-server', version: '1.2.3' } } as const;
   fs.writeFileSync(
     file,
     JSON.stringify({
       adds: [
         { kind: 'Skill', name: 'create-an-agent' },
         { kind: 'Agent', name: 'implementer' },
+        { kind: 'McpServer', name: 'files', server },
       ],
     }),
   );
   const run = factoriesNow(home, skillListsWritten(home));
   assert.deepEqual(run.problems, []);
   assert.deepEqual(readSkillList(home, 'default')['create-an-agent'], { gets: 'named' });
-  assert.deepEqual(readLibraryAdds(home, 'default'), [{ kind: 'Agent', name: 'implementer' }]);
+  assert.deepEqual(
+    readLibraryAdds(home, 'default'),
+    [
+      { kind: 'Agent', name: 'implementer' },
+      { kind: 'McpServer', name: 'files', server },
+    ],
+    'a local server keeps the copy the factory runs',
+  );
   assert.equal(JSON.stringify(JSON.parse(fs.readFileSync(file, 'utf8'))).includes('Skill'), false);
 });
 

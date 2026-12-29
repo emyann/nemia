@@ -9,7 +9,7 @@
 import { Effect } from 'effect';
 import { callReviewed, Invalid, reviewOf } from 'agent-orchestrator';
 import { Api, REVIEWED_MOST, type ResourceAttributes, type SelfSubjectAccessReview } from 'objects';
-import { grantCallerOf, reviewedCallOf, unnamedIn } from '../caller/index.ts';
+import { grantCallerOf, reviewedCallOf, runFactoryOf, unnamedIn } from '../caller/index.ts';
 import type { Served } from '../layer.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
 import { answered } from '../objects/refused.ts';
@@ -30,17 +30,21 @@ const unnamed = (asked: ResourceAttributes, index: number, { key, verbs }: NonNu
   });
 };
 
+/** The run `asked` names, or null where it is a call on no run, or on every one. */
+const runAsked = ({ resource, name }: ResourceAttributes) => (resource === 'runs' && name !== undefined && name !== '' ? name : null);
+
 /** The calls `asked` as the api judges them, refused whole where they are too many or one is a call no role rule can name. */
-const callsOf = (asked: readonly ResourceAttributes[], s: Served) => {
+const callsOf = async (asked: readonly ResourceAttributes[], s: Served) => {
   if (asked.length > REVIEWED_MOST)
     throw new Invalid({
       message: `${ASKED} holds ${asked.length} calls, and one review answers at most ${REVIEWED_MOST}: ask the rest in another.`,
       details: { causes: [{ reason: 'FieldValueInvalid', field: ASKED }] },
     });
+  const runs = await s.inRequest(Effect.forEach(asked, (one) => runFactoryOf(runAsked(one), s.caller)));
   return asked.map((one, index) => {
     const wrong = unnamedIn(one);
     if (wrong !== undefined) throw unnamed(one, index, wrong);
-    const call = reviewedCallOf(one, s.caller);
+    const call = reviewedCallOf(one, runs[index] ?? null);
     if (call === undefined) throw new Error(`no endpoint is found for ${ASKED}[${index}], which a role rule names`);
     return call;
   });
@@ -52,7 +56,7 @@ export const authHandlers = readsBounded(Api, 'auth', (handlers) =>
     .handle('canI', ({ payload: { spec } }) =>
       answered(async (s) => {
         const who = grantCallerOf(s.caller);
-        const calls = callsOf(spec.resourceAttributes, s);
+        const calls = await callsOf(spec.resourceAttributes, s);
         const decisions = await s.inRequest(
           Effect.forEach(calls, ({ request, held, everywhere }) => callReviewed(request, who, held, everywhere)),
         );

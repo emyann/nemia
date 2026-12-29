@@ -582,10 +582,12 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                on the port: through apply
   nemia plugins add <plugin>@<catalog>
                                a plugin of a marketplace catalog installed into your library: its skills and
-                               the remote MCP servers the library takes, each pinned at one commit with its
-                               origin. Its hooks, commands, agents, language servers and the rest are not
-                               installed, and each is named with its reason. Add the catalog first with
-                               nemia catalogs add <source>
+                               the MCP servers the library takes, each pinned at one commit with its origin.
+                               A server that is an npm package is recorded at one exact version, the current
+                               one where the plugin names none, and its environment as written, for whoever
+                               reads your library. Its hooks, commands, agents, language servers and the rest
+                               are not installed, and each is named with its reason. Add the catalog first
+                               with nemia catalogs add <source>
                                each tool's words: tools.md#plugins_add
                                on the port: plugins_add
   nemia plugins update [<plugin>@<catalog>] [--dry-run] [--discard-edits]
@@ -920,7 +922,9 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                skill of its folders goes back to its starting value
                                on the port: through delete
   nemia library add <Agent|McpServer> <name> --factory <factory>
-                               add an item of the library to a factory, which resolves it from then on
+                               add an item of the library to a factory, which resolves it from then on.
+                               A local MCP server is added at the version the library holds now: add it
+                               again to take a newer one
                                on the port: through apply
   nemia library rm <Agent|McpServer> <name> --factory <factory>
                                take an add off a factory: the item stays in the library

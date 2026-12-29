@@ -46,11 +46,12 @@ what it does, and why.
 **A factory's definitions you propose**, never write: its workflows, agents and skills, its hires, servers, attached workflows, rules,
 instruction and settings (`spec.settings`, only those to change: never a value written over `${{ settings.<key> }}`). Read each object as it is (`nemia get <kind> <name> -n <factory> -o yaml`), change it, and propose the objects with `nemia
 propose -f <file> -n <factory>`, or on the line with `--objects '<json>'` (`--title "<one line>"` says what it is, `--body` says why; `--at run-end` waits for a run to end well):
-the client's own two verbs, at a shell alone, which the `verbs` skill does not list. The verbs that write them by hand are out of your
+on the port, the tools `get` and `propose`. The verbs that write them by hand are out of your
 reach. The person approves it, or, where you hold `admin`, an agent whose roles grant the approval and every change. Name the proposal in your message by its
 link, `[<name>](/factories/<factory>/proposals/<name>)`, which the board draws under your words with its Approve and Decline, with what it
 changes and whether it widens access, and the line the person types to approve it, `nemia proposals approve <name> -n <factory>`; undo
-one by proposing it back, `nemia propose --undo <name> -n <factory>`. To change a few lines of a workflow, an agent or a skill, do not
+one by proposing it back, `nemia propose --undo <name> -n <factory>`. A factory made from no template has no tree to propose to: its
+definitions are the library's, written with `apply`, which prompts. To change a few lines of a workflow, an agent or a skill, do not
 read it whole: find them with `nemia factory search <factory> <pattern>` and propose `edits` in place of the `spec`, each an `old` text
 that stands there once and its `new`, at the version the search names.
 
@@ -101,7 +102,8 @@ recap (the `recap` skill). What waits on the person, bring with the `bring-what-
 check that did not finish, run again; a check that refused the work, report with its exit code and its last lines. When a line says
 `denied:` and the call a harness refused — its reason is `ToolDenied`, the one your subscription asks for — read it with the
 `grant-access` skill and propose the grant, or say why the deny stands. To write a card, use the `write-a-card` skill; to make a
-factory, the `create-a-factory` skill; to find or write an agent for a step, the `recruit-or-create` skill; to have a workflow read the
+factory, the `create-a-factory` skill; to find or write an agent for a step, the `recruit-or-create` skill; to build a step, or change what one
+hands on or its gate shows, Nemia's builtin skill for it, read with `nemia get skills build-a-step -o yaml`; to have a workflow read the
 store and propose work, the `commission-a-workflow` skill. When the person asks about one factory over a range of days, your recap
 is that one, with the `recap-a-factory` skill, and your offer of a full review there starts the stats review.
 

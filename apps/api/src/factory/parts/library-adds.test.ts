@@ -1,7 +1,8 @@
 /**
  * What a factory adds from the store's library (`/api/namespaces/<factory>/libraryadds/<kind>.<name>`, factory/parts/library-adds.ts): an
- * agent of the library added, listed, shown `missing` once the library loses it, and taken off — in a scratch store whose factory is filed
- * with the package's own verb. A skill is no add: it is a row of the factory's skill list (`skill-uses.test.ts`).
+ * agent of the library added, listed, shown `missing` once the library loses it, and taken off, and a local MCP server added as a copy —
+ * in a scratch store whose factory is filed with the package's own verb. A skill is no add: it is a row of the factory's skill list
+ * (`skill-uses.test.ts`).
  */
 import { PERSON_TOKEN, root } from '../../../test/harness.ts';
 import { describe, test } from 'vitest';
@@ -55,6 +56,41 @@ describe('a person adds an agent of the library to a factory: recorded and resol
   s.test('the add taken off, no add of that name is served', async () => {
     await answered<LibraryAdd>(send('DELETE', `${ADDS}/Agent.scribe`));
     assert.equal((await app.request(`${ADDS}/Agent.scribe`)).status, 404, 'no add of that name now');
+  });
+});
+
+describe('a local server of the library is added as a copy: what the person was shown, kept until it is added again', () => {
+  const s = story(test);
+  const at = (version: string) => ({
+    type: 'stdio',
+    package: { registryType: 'npm', identifier: '@acme/files-server', version },
+    args: ['--read-only'],
+  });
+  const held = (version: string) => answered(send('PUT', '/api/mcpservers/files', at(version)));
+  const adds = (body: object) => send('PUT', `${ADDS}/McpServer.files`, body);
+  s.test('added with the server shown, the add holds it', async () => {
+    await held('1.1.0');
+    const add = await answered<LibraryAdd>(adds({ server: at('1.1.0') }));
+    assert.deepEqual([add.spec.server, add.status.state], [at('1.1.0'), 'resolved']);
+  });
+  s.test('the library moved, the add is behind and still holds what it ran', async () => {
+    await held('1.2.3');
+    const add = await answered<LibraryAdd>(app.request(`${ADDS}/McpServer.files`));
+    assert.deepEqual([add.spec.server, add.status.state], [at('1.1.0'), 'behind']);
+  });
+  s.test('REFUSED: an add that shows what the library no longer holds, and nothing is written', async () => {
+    assert.equal((await adds({ server: at('1.1.0') })).status, 409);
+    const add = await answered<LibraryAdd>(app.request(`${ADDS}/McpServer.files`));
+    assert.equal(add.status.state, 'behind');
+  });
+  s.test('REFUSED: an add that shows a remote server where the library holds a local one now', async () => {
+    assert.equal((await adds({ server: { type: 'http', url: 'https://files.example/mcp' } })).status, 409);
+    const add = await answered<LibraryAdd>(app.request(`${ADDS}/McpServer.files`));
+    assert.deepEqual([add.spec.server, add.status.state], [at('1.1.0'), 'behind']);
+  });
+  s.test('added again with no server shown, it copies what the library holds now', async () => {
+    const add = await answered<LibraryAdd>(adds({}));
+    assert.deepEqual([add.spec.server, add.status.state], [at('1.2.3'), 'resolved']);
   });
 });
 

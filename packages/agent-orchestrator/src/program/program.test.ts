@@ -12,6 +12,7 @@ import type { FactoryListing } from '../factory/factory.ts';
 
 const program = { run: 'node $WF_CARRIED_FILES/writer.ts', writes: ['ci'] };
 
+const CI = { writes: ['ci'] };
 const filing = {
   harness: PROGRAM_HARNESS,
   cwd: '/trees/mill',
@@ -25,40 +26,41 @@ const filing = {
 
 describe('programTaskId', () => {
   test('is the same for the same filing, whatever order its fields were written in', () => {
-    const base = programTaskId('mill', 'ci-writer', filing, ['ci'], 1);
-    assert.equal(programTaskId('mill', 'ci-writer', structuredClone(filing), ['ci'], 1), base);
+    const base = programTaskId('mill', 'ci-writer', filing, CI, 1);
+    assert.equal(programTaskId('mill', 'ci-writer', structuredClone(filing), CI, 1), base);
     const reordered = {
       config: { secretEnv: filing.config.secretEnv, env: { WF_FACTORY: 'mill', PATH: '/bin' }, command: filing.config.command },
       resources: PROGRAM_RESOURCES,
       cwd: '/trees/mill',
       harness: PROGRAM_HARNESS,
     };
-    assert.equal(programTaskId('mill', 'ci-writer', reordered, ['ci'], 1), base);
+    assert.equal(programTaskId('mill', 'ci-writer', reordered, CI, 1), base);
   });
 
   test('is another task for each thing it is filed with, declared with or named by', () => {
-    const base = programTaskId('mill', 'ci-writer', filing, ['ci'], 1);
+    const base = programTaskId('mill', 'ci-writer', filing, CI, 1);
     const withConfig = (config: Readonly<Record<string, unknown>>) => ({ ...filing, config: { ...filing.config, ...config } });
     for (const other of [
-      programTaskId('mill', 'ci-writer', withConfig({ env: { PATH: '/usr/bin', WF_FACTORY: 'mill' } }), ['ci'], 1),
-      programTaskId('mill', 'ci-writer', withConfig({ env: { ...filing.config.env, CLAUDE_CODE_OAUTH_TOKEN: 'x' } }), ['ci'], 1),
-      programTaskId('mill', 'ci-writer', withConfig({ secretEnv: {} }), ['ci'], 1),
-      programTaskId('mill', 'ci-writer', withConfig({ command: ['sh', '-c', 'node other.ts'] }), ['ci'], 1),
-      programTaskId('mill', 'ci-writer', { ...filing, harness: 'command' }, ['ci'], 1),
-      programTaskId('mill', 'ci-writer', { ...filing, resources: { requests: { memory: '1Gi' } } }, ['ci'], 1),
-      programTaskId('mill', 'ci-writer', { ...filing, cwd: '/trees/other' }, ['ci'], 1),
-      programTaskId('mill', 'ci-writer', filing, [], 1),
-      programTaskId('mill', 'ci-writer', filing, ['ci'], 2),
-      programTaskId('forge', 'ci-writer', filing, ['ci'], 1),
-      programTaskId('mill', 'other', filing, ['ci'], 1),
+      programTaskId('mill', 'ci-writer', withConfig({ env: { PATH: '/usr/bin', WF_FACTORY: 'mill' } }), CI, 1),
+      programTaskId('mill', 'ci-writer', withConfig({ env: { ...filing.config.env, CLAUDE_CODE_OAUTH_TOKEN: 'x' } }), CI, 1),
+      programTaskId('mill', 'ci-writer', withConfig({ secretEnv: {} }), CI, 1),
+      programTaskId('mill', 'ci-writer', withConfig({ command: ['sh', '-c', 'node other.ts'] }), CI, 1),
+      programTaskId('mill', 'ci-writer', { ...filing, harness: 'command' }, CI, 1),
+      programTaskId('mill', 'ci-writer', { ...filing, resources: { requests: { memory: '1Gi' } } }, CI, 1),
+      programTaskId('mill', 'ci-writer', { ...filing, cwd: '/trees/other' }, CI, 1),
+      programTaskId('mill', 'ci-writer', filing, { writes: [] }, 1),
+      programTaskId('mill', 'ci-writer', filing, { ...CI, listens: [{ event: 'RunFailed' }] }, 1),
+      programTaskId('mill', 'ci-writer', filing, CI, 2),
+      programTaskId('forge', 'ci-writer', filing, CI, 1),
+      programTaskId('mill', 'other', filing, CI, 1),
     ])
       assert.notEqual(other, base);
   });
 
   test('a task of a program is told by its factory, its name and a digest, whatever it was filed with', () => {
-    const id = programTaskId('mill', 'ci-writer', filing, ['ci'], 1);
+    const id = programTaskId('mill', 'ci-writer', filing, CI, 1);
     assert.equal(isProgramTaskOf('mill', 'ci-writer', id), true);
-    assert.equal(isProgramTaskOf('mill', 'ci-writer', programTaskId('mill', 'ci-writer', { ...filing, cwd: '/x' }, ['ci'], 2)), true);
+    assert.equal(isProgramTaskOf('mill', 'ci-writer', programTaskId('mill', 'ci-writer', { ...filing, cwd: '/x' }, CI, 2)), true);
     for (const [factory, name] of [
       ['mill', 'other'],
       ['forge', 'ci-writer'],
@@ -69,7 +71,7 @@ describe('programTaskId', () => {
   });
 
   test('a factory with no generation is at its first', () => {
-    assert.equal(programTaskId('mill', 'w', filing, ['ci'], undefined), programTaskId('mill', 'w', filing, ['ci'], 1));
+    assert.equal(programTaskId('mill', 'w', filing, CI, undefined), programTaskId('mill', 'w', filing, CI, 1));
   });
 });
 
@@ -96,7 +98,7 @@ describe('declaredPrograms', () => {
   test('holds each program under the id of what its task is filed with', () => {
     const [one] = declaredPrograms([listed({ tree: '/trees/mill', generation: 3, programs: { 'ci-writer': program } })], '/store');
     assert.ok(one);
-    assert.equal(one.id, programTaskId('mill', 'ci-writer', one.filing, program.writes, 3));
+    assert.equal(one.id, programTaskId('mill', 'ci-writer', one.filing, program, 3));
     const [elsewhere] = declaredPrograms([listed({ tree: '/trees/mill', generation: 3, programs: { 'ci-writer': program } })], '/other');
     assert.notEqual(elsewhere?.id, one.id, 'a store whose tools folder differs files the program with another environment');
   });

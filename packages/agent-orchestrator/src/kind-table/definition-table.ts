@@ -5,7 +5,15 @@
  * item's metadata beside its cells (`PartialObjectMetadata`). It reads only what a list serves of each, never a file's content
  * (`LISTED_WITHOUT`). Pure.
  */
-import type { AddOnList, ProgramList, Table, TableColumnDefinition, TemplateList, WorkflowList } from 'objects';
+import {
+  listensWords,
+  type AddOnList,
+  type ProgramList,
+  type Table,
+  type TableColumnDefinition,
+  type TemplateList,
+  type WorkflowList,
+} from 'objects';
 import { definitionNote } from './kind-table.ts';
 import { column, firstLine, tableOf } from './table-of.ts';
 
@@ -118,6 +126,7 @@ export const addOnTable = (list: AddOnList) => tableOf(list, ADD_ON_COLUMNS, add
 const PROGRAM_COLUMNS: readonly TableColumnDefinition[] = [
   column('Name', "The program's name.", 0),
   column('Writes', 'The conditions it writes.', 0),
+  column('Listens', 'The public events it listens to, each with what it is narrowed to.', 0),
   column('Run', 'The command line it runs.', 1),
   column('Phase', 'Where its task runs now: Pending, Waiting, Running or Down; none for a template’s declaration.', 0),
   column('Message', 'Why it waits where it is Waiting, and what to type where it is Down.', 0),
@@ -128,6 +137,7 @@ const PROGRAM_COLUMNS: readonly TableColumnDefinition[] = [
 const programCells = (program: ProgramList['items'][number]) => [
   program.metadata.name,
   program.spec.writes.join(', '),
+  listensWords(program.spec.listens).join('; '),
   firstLine(program.spec.run),
   program.status?.phase ?? '',
   firstLine(program.status?.message ?? ''),

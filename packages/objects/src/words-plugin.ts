@@ -22,14 +22,22 @@ export const PLUGIN_PART_KINDS = [
 export type PluginPartKind = (typeof PLUGIN_PART_KINDS)[number];
 
 /**
- * Why a part of a plugin is left out: a kind the library does not hold (`not-installed`), a server that starts a program on the machine
- * (`local`), a server whose address or headers hold a `${…}` only Claude Code substitutes (`variables`), or a remote server the library's
+ * Why a part of a plugin is left out: a kind the library does not hold (`not-installed`), a server that starts a program which is no npm
+ * package Nemia takes (`local`), a server whose text holds a `${…}` only Claude Code substitutes (`variables`), or a server the library's
  * own rule refuses (`refused`).
  */
 export const PLUGIN_LEFT_REASONS = ['not-installed', 'local', 'variables', 'refused'] as const;
 
 /** One of `PLUGIN_LEFT_REASONS`. */
 export type PluginLeftReason = (typeof PLUGIN_LEFT_REASONS)[number];
+
+/** Why a part is left out, and what to do where there is something to do, for a part that comes with no words of its own. */
+export const PLUGIN_LEFT_SAID = {
+  'not-installed': 'the library holds no such part',
+  local: 'it starts a program that is no npm package',
+  variables: 'it needs a ${…} value nothing fills in here: record the server in the factory with the value written out',
+  refused: 'the library refuses it',
+} as const satisfies Record<PluginLeftReason, string>;
 
 /**
  * What an update does to one installed part of a plugin: kept as is (`same`), added, written over (`changed`), removed, or not done: the

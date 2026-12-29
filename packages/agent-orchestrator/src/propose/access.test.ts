@@ -86,6 +86,14 @@ test('a library server added widens by the line of the server the library holds,
   assert.equal(added(remote).length, 1);
 });
 
+test('a local server added again at another version widens by its whole new line', () => {
+  const at = (version: string) => {
+    const server = { ...local(), package: { registryType: 'npm', identifier: 'some-server', version } };
+    return accessOf('LibraryAdd', 'McpServer.files', { kind: 'McpServer', name: 'files', server });
+  };
+  assert.deepEqual(widenedLines(at('1.2.3'), at('1.3.0')), at('1.3.0').allows);
+});
+
 test('words of a server that read as another line are shown as they are written', () => {
   for (const said of [': deny x', 'command rm', 'files: denies y'])
     assert.deepEqual(shownOf(local({ args: [said] })), [

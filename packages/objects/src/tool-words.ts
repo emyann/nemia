@@ -10,7 +10,7 @@
  * and so is a link's task the port could not answer (`taskOf`).
  * Pure, over the Schemas.
  */
-import { Context, Option, Schema } from 'effect';
+import { Context, Option, Schema, SchemaAST } from 'effect';
 import { OpenApi } from 'effect/http-api';
 import type { ApiEndpointName } from './api.ts';
 import { type AskedAgainTask, CLI, type CommandWords, type FollowedTask, type LinkTask } from './command.ts';
@@ -239,7 +239,8 @@ function documentOf(schema: Schema.Top, defs: Record<string, JsonSchema>, endpoi
 
 /**
  * The input of `endpoint`: the keys of its path and its query (but `watch`) and its JSON payload's, in one object, each required as its
- * part requires it; a payload that is a union of objects is the input's `anyOf`, each member's keys beside the path's and the query's.
+ * part requires it; a payload that is a union of objects is the input's `anyOf`, each member's keys beside the path's and the query's. A
+ * `null` beside them says the body may be left out, and adds nothing.
  * Thrown where a key is said by two parts, since a call could not tell where it goes.
  */
 function inputOf(endpoint: EndpointShape, name: string) {
@@ -253,7 +254,10 @@ function inputOf(endpoint: EndpointShape, name: string) {
   const path = partOf(endpoint.params, 'path');
   const query = partOf(endpoint.query, 'query');
   const { pathKeys, queryKeys } = keysOfEndpoint(endpoint);
-  const payloads = [...endpoint.payload.values()].flatMap((p) => p.schemas).map((s) => documentOf(s, defs, name));
+  const payloads = [...endpoint.payload.values()]
+    .flatMap((p) => p.schemas)
+    .filter((s) => !SchemaAST.isNull(s.ast))
+    .map((s) => documentOf(s, defs, name));
   const members = payloads.flatMap((p) => {
     const anyOf = p.anyOf ?? p.oneOf;
     return Array.isArray(anyOf) ? anyOf.filter(isRecord).map((m) => resolved(m, defs)) : [p];

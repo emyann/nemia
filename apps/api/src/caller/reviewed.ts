@@ -3,7 +3,7 @@
  * `Api`, the path a request of it would carry is built from them, and that request is read as the real one is, by `grantRequestOf` and
  * `callKept`. The answer of a gate that names a role, which no endpoint serves, is made here.
  */
-import type { GrantRequest, ProposalCaller } from 'agent-orchestrator';
+import type { GrantRequest } from 'agent-orchestrator';
 import {
   Api,
   GATE_RESOURCES,
@@ -59,12 +59,13 @@ export const unnamedIn = (asked: ResourceAttributes) => {
  * Of the endpoints of its words, one whose path takes a factory exactly where one is asked, else any; what that path does not take is
  * not read, since the call could not carry it.
  * @param asked The call asked about.
- * @param caller Who asks.
+ * @param runFactory The factory of the run it names, read as the call's own judgement reads it (`runFactoryOf`), or null where it names
+ *   none.
  * @param endpoints The endpoints it is found among.
  */
 export const reviewedCallOf = (
   asked: ResourceAttributes,
-  caller: ProposalCaller,
+  runFactory: string | null,
   endpoints: readonly AskedEndpoint[] = ASKED_ENDPOINTS,
 ) => {
   const name = given(asked.name);
@@ -91,7 +92,7 @@ export const reviewedCallOf = (
   const params = Object.fromEntries(
     Object.entries({ name, runId: name, namespace }).filter(([key, value]) => value !== undefined && found.takes.includes(key)),
   );
-  const read = grantRequestOf(found.endpoint, params, asked.verb === 'watch' ? { watch: true } : {}, caller);
+  const read = grantRequestOf(found.endpoint, params, asked.verb === 'watch' ? { watch: true } : {}, runFactory);
   if (read === undefined) return undefined;
   return {
     request: read.request satisfies GrantRequest as GrantRequest,

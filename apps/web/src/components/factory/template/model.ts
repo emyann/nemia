@@ -3,7 +3,15 @@
  * under them, and the readings of the node picked. Pure; the drawing is beside it. It knows no template's names: a node is named by what
  * the template calls it.
  */
-import type { AgentList, ProgramList, SkillList, Template, TemplateFiles, WorkflowList } from 'objects';
+import {
+  listensWords,
+  type AgentList,
+  type ProgramList,
+  type SkillList,
+  type Template,
+  type TemplateFiles,
+  type WorkflowList,
+} from 'objects';
 import type { GlyphName } from 'ui/parts';
 import type { Factory } from '@/lib/api/factories';
 import { itemsOf, outlineOf } from '@/lib/outline';
@@ -304,7 +312,13 @@ const DETAIL: Readonly<Record<string, (applied: Applied, name: string) => string
   skill: (applied, name) => applied.skills?.find((s) => s.metadata.name === name)?.spec.description,
   program: (applied, name) => {
     const spec = applied.programs?.find((p) => p.metadata.name === name)?.spec;
-    return spec === undefined ? null : `${spec.run} · writes ${spec.writes.length === 0 ? 'no condition' : spec.writes.join(', ')}`;
+    if (spec === undefined) return null;
+    const heard = listensWords(spec.listens);
+    return [
+      spec.run,
+      ...(spec.writes.length > 0 || heard.length === 0 ? [`writes ${spec.writes.join(', ') || 'no condition'}`] : []),
+      ...(heard.length > 0 ? [`listens to ${heard.join('; ')}`] : []),
+    ].join(' · ');
   },
   trigger: (applied, name) => {
     const trigger = applied.template.status.triggers.find((t) => t.name === name);

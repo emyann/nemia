@@ -22,6 +22,7 @@ import type {
   FactoryConditionReason,
   FactoryConditionType,
   ProgramDuty,
+  ProgramListen,
   RevisionsPolicy,
 } from 'objects';
 
@@ -82,12 +83,13 @@ export const DEFAULT_REVISIONS: RevisionsPolicy = 'pinned';
 /**
  * A program of a factory's template (`programs/<name>/program.yaml`): the command the daemon keeps running for the factory, and the
  * conditions it writes (`nemia condition`), by name, the states it gives each, where it declares
- * them, and the duties it takes in a run's setup or teardown, where it takes any.
+ * them, the public events it listens to and the duties it takes in a run's setup or teardown, where it has any.
  */
 export type Program = {
   readonly run: string;
   readonly writes: readonly string[];
   readonly states?: Readonly<Record<string, readonly ConditionReason[]>>;
+  readonly listens?: readonly ProgramListen[];
   readonly duties?: readonly ProgramDuty[];
 };
 

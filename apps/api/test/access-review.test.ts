@@ -72,7 +72,9 @@ const boundRole = (name: string, user: string, rule: { resources: string[]; reso
   );
 boundRole('one-card', 'narrow', { resources: ['cards'], resourceNames: ['mine'], verbs: ['get'] });
 boundRole('signer', 'sam', { resources: ['gates/answer'], resourceNames: ['signer'], verbs: ['create'] });
+boundRole('step-reader', 'reader', { resources: ['runs/steps'], resourceNames: [], verbs: ['get'] });
 
+const READER = userToken('review-reader', 'reader');
 const NARROW = userToken('review-narrow', 'narrow');
 const NOBODY = userToken('review-nobody', 'nobody');
 const SIGNER = userToken('review-signer', 'sam');
@@ -149,14 +151,26 @@ const CALLS: readonly { what: string; asked: ResourceAttributes; method: string;
     url: `${NS}/runs/r-none/steps/plan/approve`,
     body: { message: 'Go.' },
   },
+  {
+    what: 'a read of a step, by its run alone',
+    asked: { verb: 'get', resource: 'runs', subresource: 'steps', name: R },
+    method: 'GET',
+    url: `/api/runs/${R}/steps/implement`,
+  },
 ];
 
 const CALLERS = [
-  { who: 'the owner', token: PERSON_TOKEN, mode: 'record', allowed: [true, true, true, true, true, true, true] },
-  { who: 'a user whose role has one rule', token: NARROW, mode: 'record', allowed: [false, false, false, false, true, false, false] },
-  { who: 'a user with no role', token: NOBODY, mode: 'record', allowed: [false, false, false, false, false, false, false] },
-  { who: 'a session at record', token: session, mode: 'record', allowed: [true, true, false, false, true, true, true] },
-  { who: 'a session at refuse', token: session, mode: 'refuse', allowed: [false, false, false, false, false, false, false] },
+  { who: 'the owner', token: PERSON_TOKEN, mode: 'record', allowed: [true, true, true, true, true, true, true, true] },
+  {
+    who: 'a user whose role has one rule',
+    token: NARROW,
+    mode: 'record',
+    allowed: [false, false, false, false, true, false, false, false],
+  },
+  { who: 'a user whose role reads steps', token: READER, mode: 'record', allowed: [false, false, false, false, false, false, false, true] },
+  { who: 'a user with no role', token: NOBODY, mode: 'record', allowed: [false, false, false, false, false, false, false, false] },
+  { who: 'a session at record', token: session, mode: 'record', allowed: [true, true, false, false, true, true, true, true] },
+  { who: 'a session at refuse', token: session, mode: 'refuse', allowed: [false, false, false, false, false, false, false, false] },
 ] as const;
 
 const moded = async (mode: 'record' | 'refuse') => {

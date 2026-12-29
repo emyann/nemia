@@ -31,3 +31,18 @@ export const LIFECYCLE_EVENTS = {
 
 /** One of the lifecycle events, of any version. */
 export type LifecycleEvent = (typeof LIFECYCLE_EVENTS)[LifecycleVersion][number];
+
+/** Every lifecycle event, of whatever version, each once: what a program may listen to. */
+export const LIFECYCLE_EVENT_NAMES: readonly LifecycleEvent[] = [
+  ...new Set(LIFECYCLE_VERSIONS.flatMap((version) => LIFECYCLE_EVENTS[version])),
+];
+
+/** The lifecycle events that name the step they are of, so the ones a step narrows. */
+export const STEP_EVENTS = [
+  'RunWaiting',
+  'StepStarted',
+  'StepSignedOff',
+  'StepCheckPassed',
+  'StepCheckFailed',
+  'StepSentBack',
+] as const satisfies readonly LifecycleEvent[];

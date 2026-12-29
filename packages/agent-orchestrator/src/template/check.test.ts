@@ -890,6 +890,23 @@ describe('the check of a template folder: the whole folder passes, and each rule
     const second = { run: 'node other.ts', writes: ['ready'], duties: one('ready') };
     assertRefused(duty(one('ready'), { other: second }), 'programs/other/program.yaml', at('condition'), 'keeper');
   });
+  test('a program may listen to events and write nothing, each entry heard by an event, a step, a label or refused where it stands', () => {
+    const FILE = 'programs/keeper/program.yaml';
+    const heard = (entry: Record<string, unknown>) =>
+      refusalsOf((docs) => {
+        const held: Record<string, unknown> = docs;
+        held[FILE] = doc('Program', 'keeper', { run: 'node keeper.ts', listens: [entry] });
+      });
+    const at = (...keys: string[]) => ['spec', 'listens', 0, ...keys];
+    const whole = { event: 'StepSignedOff', workflow: 'dev', step: 'land', labels: { 'team.example/area': 'web' } };
+    assert.deepEqual(heard(whole), []);
+    assert.deepEqual(heard({ event: '${{ settings.check }}', step: '${{ settings.check }}' }), [], 'read once rendered');
+    assertRefused(heard({ event: 'StepDone' }), FILE, at('event'), 'StepDone');
+    assertRefused(heard({ event: 'RunFailed', step: 'land' }), FILE, at('step'), 'RunFailed');
+    assertRefused(heard({ ...whole, workflow: ' ' }), FILE, at('workflow'), 'workflow');
+    assertRefused(heard({ ...whole, labels: { reason: 'x' } }), FILE, at('labels', 'reason'), 'reason');
+    assertRefused(heard({ ...whole, labels: { team: '' } }), FILE, at('labels', 'team'), 'team');
+  });
   test('the states a program declares are of conditions it writes, a word or more each, every one a CamelCase code; none is fine', () => {
     const FILE = 'programs/keeper/program.yaml';
     const states = (more: Record<string, unknown>) =>

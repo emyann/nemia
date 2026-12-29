@@ -8,7 +8,7 @@
  * shown for ever; a closeout and a verdict are shown while the step is on their try, and the pass that reads them tells them before it
  * files the next. What stands is read off the run's status and its steps' reasons.
  */
-import { LIFECYCLE_EVENTS, LIFECYCLE_VERSIONS, type LifecycleEvent } from 'objects';
+import { LIFECYCLE_EVENT_NAMES, type LifecycleEvent } from 'objects';
 import type { KeysKept, RunEventsDue, RunFact, RunTold } from '../../contracts/run-events-due.contract.ts';
 import { checksPhase } from '../check/index.ts';
 import { lifecycleOf, LINE_WORDS, PHASE_OF, REASON_OF, upgraded, type FeedWords, type Reason, type RunLine } from '../feed/index.ts';
@@ -16,9 +16,6 @@ import { checkAlone, refusedCheck, tryOf, type Run, type StepRecord } from '../r
 import { hasChecks, type StepSpec } from '../step/step.ts';
 import type { Assessment, AssessRead } from '../tick/assess.ts';
 import { hasStarted } from '../wait/wait.ts';
-
-/** Every lifecycle event this release tells of a run, of whatever version. */
-const KNOWN_EVENTS: readonly LifecycleEvent[] = [...new Set(LIFECYCLE_VERSIONS.flatMap((version) => LIFECYCLE_EVENTS[version]))];
 
 /**
  * The keys kept of what happened: every one held, then each shown now that was not.
@@ -50,7 +47,7 @@ export const runEventsDue: RunEventsDue = (known, told, facts) => {
 };
 
 /** What a new run's row keeps: every event this release tells, and nothing told yet, so the run tells each from its start. */
-export const untold = () => runEventsDue(KNOWN_EVENTS, null, []).told;
+export const untold = () => runEventsDue(LIFECYCLE_EVENT_NAMES, null, []).told;
 
 /** One occurrence with what its line says of it: the step it is of and the step's try, and what follows its words. */
 export type Occurrence = RunFact & {
@@ -213,7 +210,7 @@ function runEventLine(run: string, o: Occurrence, feed: FeedWords, at: string) {
  */
 export function runTelling(run: string, shown: RunShown, told: RunTold | null, feed: FeedWords, at: string) {
   const facts = [...shown.occurrences, ...shown.covered.filter((o) => told === null || told.standing.includes(o.key))];
-  const due = runEventsDue(KNOWN_EVENTS, told, facts);
+  const due = runEventsDue(LIFECYCLE_EVENT_NAMES, told, facts);
   const keys = new Set(due.write.map((f) => f.key));
   return { told: due.told, lines: facts.filter((o) => keys.has(o.key)).map((o) => runEventLine(run, o, feed, at)) };
 }

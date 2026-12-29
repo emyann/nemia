@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Stream } from 'effect';
-import { LIFECYCLE_EVENTS } from 'objects';
+import { LIFECYCLE_EVENTS, STEP_EVENTS } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { addFactoryAt, attachWorkflowAt, runDoorAt, RunId, runRecord } from '../testing.ts';
 import { parseSelectors, selects } from '../src/watch/selector.ts';
@@ -215,7 +215,11 @@ describe('a run from its first step to its end, each event told once', () => {
       for (const { reason, metadata } of items) {
         const { run, factory, workflow: of, team, step } = metadata.labels ?? {};
         assert.deepEqual({ run, factory, of, team }, { run: id, factory: 'myapp', of: workflow, team: 'core' }, reason);
-        assert.equal(step !== undefined, reason === 'RunWaiting' || reason.startsWith('Step'), reason);
+        assert.equal(
+          step !== undefined,
+          STEP_EVENTS.some((one) => one === reason),
+          reason,
+        );
       }
     },
   );

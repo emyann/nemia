@@ -18,6 +18,7 @@ import {
 import { tags } from '@lezer/highlight';
 import { parser } from '@lezer/markdown';
 import { Body } from 'ui/ds';
+import { wordAt } from 'objects';
 import { Choice, ChoiceGroup } from 'ui/parts';
 import { FileName } from 'ui/parts';
 import { cn } from 'ui/ds/utils';
@@ -204,7 +205,7 @@ const diagnosticsOf = (state: EditorState, problems: NonNullable<MarkdownEditorP
     .map((problem) => {
       const line = state.doc.line(problem.line);
       const from = Math.min(line.to, line.from + Math.max(0, (problem.column ?? 1) - 1));
-      const word = /^[^\s:,[\]{}]+/.exec(line.text.slice(from - line.from))?.[0].length ?? 0;
+      const word = wordAt(line.text, problem.column ?? 1).length;
       return { from, to: word > 0 ? from + word : line.to, severity: 'error', message: problem.message } satisfies Diagnostic;
     });
 

@@ -1,9 +1,9 @@
 /**
  * What the board decides while a person edits a step's file: what Save offers (`saveOffer`) and where each problem Nemia's check
  * answered is drawn (`problemsPlaced`), both proved by contracts/step-edit.contract.ts. The board checks nothing itself: a problem is a
- * cause of the api's dry run, read by `problemOf`.
+ * cause of the api's dry run, read by `problemOf`, and what it suggests is the api's, written in the text by `fixWritten`.
  */
-import { stepOfField, type DefinitionOrigin, type StatusCause } from 'objects';
+import { stepOfField, wordAt, type DefinitionOrigin, type StatusCause } from 'objects';
 import type { EditPress, EditPressOf, Placed, Problem, ProblemsPlaced, SaveOffer, SaveWord } from '../../contracts/step-edit.contract.ts';
 import { byLine } from './byLine';
 
@@ -50,7 +50,8 @@ export const problemsPlaced: ProblemsPlaced = (problems, step, lines) => {
 };
 
 /**
- * One cause of the api's refusal as a problem: the step and the key its field names, its line and column, its code and its words.
+ * One cause of the api's refusal as a problem: the step and the key its field names, its line and column, its code, its words, and the
+ * fix or the hint it carries.
  * A cause with no field is about the one file a dry run changes, which the caller names.
  * @param cause The api's cause.
  * @param step The step whose file was sent.
@@ -63,7 +64,25 @@ export const problemOf = (cause: StatusCause, step: string) =>
     column: cause.column ?? null,
     reason: cause.reason,
     message: cause.message ?? '',
+    fix: cause.fix ?? null,
+    hint: cause.hint ?? null,
   }) satisfies Problem;
+
+/**
+ * The text with a problem's fix written in place of the word at its line and column (objects' `wordAt`), every other character kept; the
+ * text as it is for a problem with no fix, or no word at its place.
+ * @param text The step's file as typed.
+ * @param problem The problem, of the check of this very text.
+ */
+export const fixWritten = (text: string, { line, column, fix }: Pick<Problem, 'line' | 'column' | 'fix'>) => {
+  if (line === null || column === null || fix === null) return text;
+  const lines = text.split('\n');
+  const was = lines[line - 1] ?? '';
+  const word = wordAt(was, column);
+  if (word === '') return text;
+  lines[line - 1] = `${was.slice(0, column - 1)}${fix}${was.slice(column - 1 + word.length)}`;
+  return lines.join('\n');
+};
 
 /** What each word of Save says in the check's status. */
 const SAVE_WORDS = {

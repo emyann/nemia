@@ -66,6 +66,24 @@ export const Invalid: Story = {
   },
 };
 
+/** A press on a problem's fix: the word is written in the text, the check is asked once more, and the editor has the focus. */
+export const Fixed: Story = {
+  play: async ({ canvasElement, userEvent }) => {
+    await typeInto(canvasElement, PROBLEMS);
+    const problems = () => canvasElement.querySelectorAll('[data-problem]:not([data-leaving])').length;
+    const press = await within(canvasElement).findByRole('button', { name: 'Write medium' }, { timeout: 8000 });
+    await waitFor(() => expect(press).toBeEnabled());
+    const asked = sent.length;
+    await userEvent.click(press);
+    await waitFor(() => expect(problems()).toBe(2));
+    await expect(sent.length).toBe(asked + 1);
+    await expect(sent.at(-1)).toMatchObject({ dry: true, review: PROBLEMS.replace('medum', 'medium') });
+    await expect(canvasElement.querySelector('.cm-content')).toHaveTextContent('effort: medium');
+    await expect(canvasElement.querySelector('.cm-content')).toHaveFocus();
+    await settled(canvasElement);
+  },
+};
+
 /** The same page at 440 pixels: the check sits under the editor, and nothing runs past the column. */
 export const InvalidNarrow: Story = {
   render: (args) => (

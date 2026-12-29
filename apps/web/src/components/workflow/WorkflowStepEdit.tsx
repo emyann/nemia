@@ -9,7 +9,7 @@ import { WriteRefusal } from '@/lib/api/read';
 import { stepFileKeys } from '@/lib/fileKeys';
 import { fromWord } from '@/lib/factories';
 import { workflowLink } from '@/lib/factoryAddress';
-import { EDIT_WAYS, editPress, type EditPress } from '@/lib/stepEdit';
+import { EDIT_WAYS, editPress, type EditPress, type Problem } from '@/lib/stepEdit';
 import { Markdown } from 'ui/parts';
 import { StepCheck } from '../step/edit/StepCheck';
 import { StepConflict } from '../step/edit/StepConflict';
@@ -117,7 +117,8 @@ function SavedAs({ factory, proposal }: { factory: string; proposal: string }) {
 /**
  * The page that edits one step's file, at …/<step>/edit: its trail ending at Edit, its name with Discard and Save, where the file comes
  * from and why it may not be written, the factory's settings the step reads folded under one line, then the markdown editor with
- * Nemia's check beside it (under it while narrow). The board checks nothing: each pause in typing asks the api's dry run of the write;
+ * Nemia's check beside it (under it while narrow). The board checks nothing: each pause in typing asks the api's dry run of the write; a
+ * problem's fix is written by a press, asked again at once, and the editor takes the focus on its line, since the press goes with it;
  * Save is offered only for text it answered with no problem, and writes the workflow at the version read. A workflow changed since
  * writes nothing and keeps the text, with Compare and Take theirs.
  * @param props.from Where the workflow is read from.
@@ -143,6 +144,12 @@ export function WorkflowStepEdit({ from, workflow, step, place }: { from: string
     });
   const saved = press === 'save' && edit.offer === 'unchanged' ? edit.proposal : null;
   const [goTo, setGoTo] = useState<{ line: number; at: number } | undefined>(undefined);
+  const onFix =
+    edit.fix &&
+    ((problem: Problem) => {
+      edit.fix?.(problem);
+      if (problem.line !== null) setGoTo({ line: problem.line, at: Date.now() });
+    });
   const kind = String(written.nodes.find((node) => node.name === step)?.keys.kind ?? 'step');
   const failing = edit.offer === 'problems' || edit.offer === 'conflict';
   const staleSave = edit.save.error instanceof WriteRefusal && edit.save.error.status === 409;
@@ -193,6 +200,7 @@ export function WorkflowStepEdit({ from, workflow, step, place }: { from: string
           step={step}
           changes={rowsOf(step, edit.base, edit.text)}
           onGoTo={(line) => setGoTo({ line, at: Date.now() })}
+          onFix={onFix}
         />
       </div>
     </article>

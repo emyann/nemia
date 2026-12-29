@@ -106,11 +106,11 @@ const causesOf = (text: string) => {
   const causes: StatusCause[] = [];
   text.split('\n').forEach((line, at) => {
     if (line.startsWith('consumes: specs'))
-      causes.push({ reason: 'FieldValueInvalid', field: 'steps[review].consumes', message: 'review: reads `specs`, which no node produces.', line: at + 1, column: 11 });
+      causes.push({ reason: 'FieldValueInvalid', field: 'steps[review].consumes', message: 'review: reads `specs`, which no node produces.', line: at + 1, column: 11, fix: 'spec' });
     if (line.startsWith('effort: medum'))
-      causes.push({ reason: 'FieldValueNotSupported', field: 'steps[review].effort', message: '`medum` is no effort claude knows: one of low, medium, high, xhigh, max.', line: at + 1, column: 9 });
+      causes.push({ reason: 'FieldValueNotSupported', field: 'steps[review].effort', message: '`medum` is no effort claude knows: one of low, medium, high, xhigh, max.', line: at + 1, column: 9, fix: 'medium' });
     if (line.startsWith('retry:'))
-      causes.push({ reason: 'FieldValueNotSupported', field: 'steps[review].retry', message: 'review: `retry` is not a key a node has.', line: at + 1, column: 1 });
+      causes.push({ reason: 'FieldValueNotSupported', field: 'steps[review].retry', message: 'review: `retry` is not a key a node has.', line: at + 1, column: 1, fix: 'retries' });
   });
   return causes;
 };

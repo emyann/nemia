@@ -14,7 +14,7 @@ import {
   type DefinitionOrigin,
 } from 'objects';
 import { agents as served, call, read, write, type Refuse } from './objects.ts';
-import { draftChecked } from './read.ts';
+import { draftChecked } from './draftChecked.ts';
 import { namespaceOf } from './namespace.ts';
 import { cardEntryOf, originWord, type AgentSkill, type Beside, type BesideFile, type BesideKey, type GivenSkill } from './library.ts';
 import type { PagePlace } from './workflows.ts';

@@ -1,6 +1,6 @@
 /**
  * The states a program declares it gives each condition it writes (`states:` of `programs/<name>/program.yaml`, beside `writes:`), and why
- * one is refused: read as the template is written (`programRefusals`, check.ts), so no factory takes a declaration no write could keep.
+ * one is refused: read as the template is written (`programRefusals`, programs.ts), so no factory takes a declaration no write could keep.
  * Pure.
  */
 import { type ConditionReason, isConditionReason } from 'objects';

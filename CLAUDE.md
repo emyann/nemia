@@ -1,15 +1,15 @@
 # Nemia — contributor guide
 
-Four packages and three apps, each a layer that owns one thing. `packages/agent-runtime` runs agent sessions on a harness, durably: a
+Five packages and three apps, each owning one thing. `packages/agent-runtime` runs agent sessions on a harness, durably: a
 job that runs to its end, and a long-lived session that runs until stopped (`restartPolicy: 'Always'`); the `ae` CLI, and
 `src/core/domain.ts` is the whole judgement. `packages/agent-orchestrator` owns workflows and the runs of their steps — a folder of
 markdown is a workflow (its in-process CLI). `packages/objects` holds the shapes of the objects Nemia serves, `nemia/v1`, and the
-HttpApi that serves them, importing only `effect`. `packages/ui` holds what a surface draws with: the design system kit, the parts a closeout is drawn with and the theme. `apps/api` puts the workflows behind HTTP; `apps/web`, the board, shows them to a person;
+HttpApi that serves them, importing only `effect`. `packages/ui` holds what a surface draws with: the design system kit, the parts a closeout is drawn with and the theme. `packages/sdk` is `@nemia/sdk`, what a person writes a program with, the one package a release publishes to npm. `apps/api` puts the workflows behind HTTP; `apps/web`, the board, shows them to a person;
 `apps/cli`, beside it, is `nemia` and `wf`, a client of the api for every store verb, that spawns the orchestrator's CLI for the verbs about this machine.
 
 The order is `web, cli → api → orchestrator → runtime`, with `objects` and `ui` at the bottom beside the runtime: each layer reaches exactly the
 one below it, and nothing reaches up or skips one, but that every layer above the runtime imports `objects` by its entry and the runtime
-never does, and only what draws imports `ui`, by its entries: the web and the docs. Which layer owns what, the public contract of each and
+never does, and only what draws imports `ui`, by its entries: the web and the docs. `sdk` stands beside the web and the cli: a client of the api over HTTP that imports the types of `objects` and nothing else of ours. Which layer owns what, the public contract of each and
 the rules and the tests that hold them are in `docs/architecture.md`: read it before you place a change. Read `docs/working-on-nemia.md` and each
 package's README for the model before changing behaviour. `wf` becomes `nemia` (the Nemia intent), and both bins live in `apps/cli`; `ae` stays the runtime's CLI. The stores
 `~/.agent-workflows` (`WF_ROOT`) and `~/.agent-engine` (`AE_ROOT`) keep their names on purpose: a new default would orphan every
@@ -35,7 +35,7 @@ holds what every change needs.
   `npx vitest run <file>` in every package, and `npx vitest run --project=node <file>` in `apps/web`; the tests that read a doc, a
   skill or a workflow file are found by grepping the tests for its path. One package runs by
   `npx turbo run test --force --continue --filter=<package>`, the package by its `name`
-  (`agent-orchestrator`, `agent-runtime`, `objects`, `ui`, `api`, `web`, `cli`, `guards`, `templates`, `design-system`). Implement's round check runs the
+  (`agent-orchestrator`, `agent-runtime`, `objects`, `ui`, `@nemia/sdk`, `api`, `web`, `cli`, `guards`, `templates`, `design-system`). Implement's round check runs the
   declarations and the check (`npm run check`), and waits on two conditions sdlc's `ci-watch` program writes: `pushed`, once it has pushed the round's commit and opened or updated its pull request, and `ci`, from GitHub's `ci` context, which runs on that commit every
   job the change reaches (`packages/templates/sdlc/workflows/build/implement.md`); the landing runs no suite on GitHub at all: the land step is a wait node (no session, no
   command) that waits on four conditions — `turn`, the landing's one slot, and `landed`, the merge of the pull request `ci` judged, which sdlc's
@@ -179,6 +179,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   steps as `packages/ui:<name>` by the nemia factory's overlays; the kit ships `ds-spec` and `ds-update` too, and no step is given them. They are said to a
   session outside a run by `packages/ui/CLAUDE.md`, *The kit*; a kit update that adds or renames one names it there; the board's look
   is `packages/ui/DESIGN.md`, its generated theme `packages/ui/theme/`.
+- `packages/sdk/` — `@nemia/sdk` (`packages/sdk/CLAUDE.md`): the hooks a program is written of, the build that writes its `program.yaml`, and `pack.ts`, which makes the tarball a release publishes.
 - `apps/web/src/components/look` — the look's own parts (the cut frame, tag and button, the plate, the sticker and stat tile, the
   breakdown and its preview, the rail, the scan lines, the pager, the text link, the copy id, the choice group and the tiles of a choice, the meaning tag (an at-work word in its own violet, at the kit Tag's metrics), the run at its five sizes, a conversation's trace and its marker) behind one door, each with its stories beside it; Nemia's Storybook
   (`npm run storybook`, from `apps/web`) shows them to a person, and `apps/web/CLAUDE.md`, *The look's parts*, says which to take.
@@ -227,7 +228,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   pull request finds them; held by `tools/guards/test/contracts.test.ts`.
 - `tools/release/` — Nemia's GitHub releases (`release.ts`): the `release-label` check every pull request into main passes
   (`.github/workflows/release-label.yml`), and the `release` workflow (`.github/workflows/release.yml`) that keeps a release pull
-  request open, tags `v<x.y.z>` and makes the GitHub release when it merges, its notes by `.github/release.yml`, and `release-ci`
+  request open, tags `v<x.y.z>` and makes the GitHub release when it merges, and publishes `@nemia/sdk` to npm (`sdk.ts`), its notes by `.github/release.yml`, and `release-ci`
   (`.github/workflows/release-ci.yml`), which dispatches that pull request's `ci` once main's own has ended. Never shipped; held by
   `tools/guards/test/release.test.ts`, `release.boundary.test.ts` and `release-workflow.test.ts`. The playbook says how a release is
   cut (`docs/playbook-operator.md`, *Cut a product release*).

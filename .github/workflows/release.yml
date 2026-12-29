@@ -1,9 +1,10 @@
 # Nemia's releases: a pull request this workflow keeps open, and the tag and GitHub release its merge makes (tools/release/README.md).
 # Each job runs one verb of tools/release/release.ts, which decides from the tags, main, the release branch, the merged pull requests
-# and the release pull request as they are, so a rerun with nothing changed does nothing. Nothing is published to npm. The tag job
+# and the release pull request as they are, so a rerun with nothing changed does nothing. The tag job
 # tags the release and makes its GitHub release a draft; a release still a draft, or whose assets are not all attached (its latest.json,
 # attached last, is missing), is built for each platform by tools/release/archive.ts, its assets attached by the upload job, and only
-# then published, so no published release names nothing to download, and a run cut off mid-way finishes on the next. tools/guards/test/release-workflow.test.ts
+# then published, so no published release names nothing to download, and a run cut off mid-way finishes on the next. Where npm lacks the
+# release's version of @nemia/sdk, the sdk job packs it at the tag and sdk-publish gives it to npm (tools/release/sdk.ts). tools/guards/test/release-workflow.test.ts
 # holds this file.
 name: release
 
@@ -62,6 +63,7 @@ jobs:
     outputs:
       tag: ${{ steps.due.outputs.tag }}
       due: ${{ steps.due.outputs.due }}
+      sdk: ${{ steps.sdk.outputs.sdk }}
     steps:
       - uses: actions/checkout@v7
         timeout-minutes: 5
@@ -98,6 +100,14 @@ jobs:
           else
             echo "due=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Say whether npm lacks the package at the version main names
+        # sdk=true where the release's tag holds the package and npm has it at other versions alone. A package npm never had is a
+        # person's to publish once: the step prints how. npm not answering is not the release's fault, so it holds nothing else up:
+        # the next push asks again.
+        id: sdk
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node tools/release/sdk.ts due
 
   pr:
     needs: [tag]
@@ -236,3 +246,66 @@ jobs:
           gh release upload "$TAG" assets/nemia-*.tar.gz assets/SHA256SUMS assets/install.sh --clobber
           gh release upload "$TAG" assets/latest.json --clobber
           gh release edit "$TAG" --draft=false --latest
+
+  # The package npm is given, made at the tag by a job that installs the repository's dependencies and can publish nothing.
+  sdk:
+    needs: [tag]
+    if: needs.tag.outputs.sdk == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+      - uses: actions/setup-node@v7
+        timeout-minutes: 3
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - name: Install the dependencies
+        timeout-minutes: 8
+        run: npm ci --ignore-scripts
+      - name: Pack the package
+        timeout-minutes: 3
+        run: node packages/sdk/pack.ts --out sdk
+      - uses: actions/upload-artifact@v7
+        timeout-minutes: 3
+        with:
+          name: sdk
+          path: sdk/
+          if-no-files-found: error
+
+  # The one job that can publish: npm trusts this workflow in the environment npm, by the identity token GitHub signs for the job
+  # (id-token: write), so no npm token exists. It installs nothing, so no dependency's code runs beside that identity.
+  sdk-publish:
+    needs: [tag, sdk]
+    runs-on: ubuntu-latest
+    environment: npm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: release-sdk
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 3
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+      - uses: actions/setup-node@v7
+        timeout-minutes: 3
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        timeout-minutes: 3
+        with:
+          name: sdk
+          path: sdk
+      - name: Publish the package, unless npm has the version
+        timeout-minutes: 5
+        run: node tools/release/sdk.ts publish sdk/*.tgz

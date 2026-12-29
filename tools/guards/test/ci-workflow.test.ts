@@ -1595,8 +1595,8 @@ test('the shipped CI workflow agrees with the repository it checks', () => {
   );
   assert.equal(
     legs(readWorkflow()).length,
-    12,
-    'the matrix expands to twelve legs today: ten workspaces on the one node a release ships, and the orchestrator in two shards — a clause reading an empty matrix or an unexpanded include would bless the file having read nothing',
+    13,
+    'the matrix expands to thirteen legs today: eleven workspaces on the one node a release ships, and the orchestrator in two shards — a clause reading an empty matrix or an unexpanded include would bless the file having read nothing',
   );
   const pages = readPages();
   assert.ok(pages.length > 100, `${NAMES_PATH} names ${pages.length} pages: the shard clause reads a list that is not the e2e's`);

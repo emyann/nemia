@@ -63,7 +63,9 @@ const merged = (behind = false) => {
 const released = ({ version = '1.2.0', also }: { version?: string; also?: (root: string) => void } = {}) => {
   const root = scratch('guards-stand-release-');
   git(root, 'init', '-q', '-b', 'main');
+  fs.mkdirSync(path.join(root, 'packages/sdk'), { recursive: true });
   const json = (name: string, value: unknown) => fs.writeFileSync(path.join(root, name), `${JSON.stringify(value, null, 2)}\n`);
+  json('packages/sdk/package.json', { name: 'app-sdk', version: '1.1.0' });
   json('package.json', { name: 'app', version: '1.1.0', dependencies: { left: '1.0.0' } });
   json('package-lock.json', { name: 'app', version: '1.1.0', packages: { '': { name: 'app', version: '1.1.0' } } });
   git(root, 'add', '-A');
@@ -190,6 +192,10 @@ test('a release that changes anything else, or whose commit of main no run on ma
       released({ also: edited('package.json', (each) => ({ ...each, dependencies: { left: '2.0.0' } })) }),
     ],
     ['the lockfile left at the old version', released({ also: (root) => git(root, 'checkout', '-q', 'main', '--', 'package-lock.json') })],
+    [
+      'the published package left at the old version',
+      released({ also: (root) => git(root, 'checkout', '-q', 'main', '--', 'packages/sdk/package.json') }),
+    ],
     ['a version that is no release', released({ version: '1.2.0-rc.1' })],
     ["the parent's one green run on another branch", whole, green(whole.head, REPOSITORY, 'work')],
     ['gh fails', whole, ''],

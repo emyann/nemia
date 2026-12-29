@@ -57,6 +57,8 @@ export const ROOTS = [
   'packages/agent-orchestrator/workflows/stats-review/groom.ts',
   'packages/agent-orchestrator/workflows/stats-review/skill-cards.ts',
   'packages/objects/src',
+  'packages/sdk/src/asks.ts',
+  'packages/sdk/src/events.ts',
   'packages/ui/src/facts',
   'apps/api/src/audit/audit.ts',
   'apps/api/src/board/board.ts',

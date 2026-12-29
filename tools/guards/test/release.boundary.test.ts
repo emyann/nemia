@@ -157,7 +157,14 @@ const world = () => {
   git(root, 'init', '--quiet', '-b', 'main', seed);
   const write = (file: string, value: unknown) => fs.writeFileSync(path.join(seed, file), JSON.stringify(value, null, 2) + '\n');
   write('package.json', { name: 'nemia', private: true, workspaces: ['tools/guards'] });
-  write('package-lock.json', { name: 'nemia', lockfileVersion: 3, requires: true, packages: { '': { name: 'nemia', license: 'MIT' } } });
+  write('package-lock.json', {
+    name: 'nemia',
+    lockfileVersion: 3,
+    requires: true,
+    packages: { '': { name: 'nemia', license: 'MIT' }, 'packages/sdk': { name: '@nemia/sdk', version: '0.0.0' } },
+  });
+  fs.mkdirSync(path.join(seed, 'packages/sdk'), { recursive: true });
+  write('packages/sdk/package.json', { name: '@nemia/sdk', version: '0.0.0', private: true });
   git(seed, 'add', '.');
   git(seed, 'commit', '--quiet', '-m', 'the last release');
   git(seed, 'tag', 'v0.3.0');
@@ -259,6 +266,9 @@ test('pr rebuilds release from main at 1.0.0, opens its pull request labelled in
   };
   assert.equal(lock.version, '1.0.0');
   assert.equal(lock.packages[''].version, '1.0.0');
+  assert.equal(lock.packages['packages/sdk'].version, '1.0.0', 'the published package is released at the same version');
+  const sdk = JSON.parse(w.git(w.origin, 'show', 'release:packages/sdk/package.json')) as { version: string };
+  assert.equal(sdk.version, '1.0.0');
   const raw = spawnSync('git', ['--git-dir', w.origin, 'show', 'release:package.json'], { encoding: 'utf8', timeout: 30_000 }).stdout;
   assert.equal(raw, JSON.stringify(pkg, null, 2) + '\n', 'written as npm writes it, two spaces and one newline at the end');
 

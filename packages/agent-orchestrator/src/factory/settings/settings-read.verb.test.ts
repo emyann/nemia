@@ -1,8 +1,8 @@
 /**
  * A factory's settings read whole (`factorySettings`), over a factory made from a template whose workflows, one agent, one program and
- * instruction each read a setting: every reader of each, a setting nothing reads, a file that does not read named beside the answer; a
- * factory made from no template; the default factory. And, against the render itself, that a setting changes what is rendered exactly where
- * an agent, a program or the factory is said to read it.
+ * instruction each read a setting: every reader of each, a setting a program names alone, one nothing reads, a file that does not read
+ * named beside the answer; a factory made from no template; the default factory. And, against the render itself, that a setting changes
+ * what is rendered exactly where an agent, a program or the factory is said to read it.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -148,6 +148,20 @@ describe("a factory's settings, and who reads each", () => {
     const answer = await read('flawed');
     assert.ok(answer.unread.some((one) => one.file.startsWith('workflows/loose')));
     assert.deepEqual(readersIn(answer), { ...READERS, ...BUILTIN, who: ['factory flawed'] });
+  });
+
+  test('a setting a program names has it as a reader, and naming one changes nothing of what is rendered', async () => {
+    const dir = await made('named');
+    const wiring = () => renderFactory(openTemplate(dir), {}, []).wiring;
+    const before = wiring();
+    const program = (tree: string) => path.join(tree, 'programs', 'guard', 'program.yaml');
+    const kept = path.join(ROOT, 'factories', 'named', 'applied-source');
+    for (const tree of [dir, path.join(kept, fs.readdirSync(kept)[0] ?? '')]) {
+      fs.chmodSync(program(tree), 0o644);
+      fs.appendFileSync(program(tree), '  settings: [spare]\n');
+    }
+    assert.deepEqual(readersIn(await read('named')), { ...READERS, ...BUILTIN, spare: ['program guard'], who: ['factory named'] });
+    assert.deepEqual(wiring(), before);
   });
 
   test("a factory made from no template reads its workflows' own, and the default factory holds none", async () => {

@@ -10,6 +10,8 @@
  * from writing the release branch at once, a check that takes the labels into its command line, a label check that cannot be dispatched
  * with the pull request's number or that does not say the commit it checks, a category for a label the tool no longer has — each a pure
  * function returning a sentence that names the fix, run once on the shipped files and broken once per clause on a planted copy.
+ * Its `sdk` job packs the published package at the tag, and `sdk-publish`, alone in the environment npm trusts and alone granted an
+ * identity token, publishes it: it installs nothing and is handed no token.
  * The clauses every workflow of the repository keeps (GitHub's own actions, a bound on every job and network step, no trigger that
  * hands a fork a writable token) are `ci-workflow.ts`'s, the ones `ci-workflow.test.ts` holds `ci.yml` to.
  *
@@ -37,6 +39,13 @@ const parse = (source: string) => yaml.load(source) as Workflow;
 /** The command every job of the release runs, followed by its verb. */
 const TOOL = 'node tools/release/release.ts';
 
+/** The command that packs the published package, and the one that gives it to npm. */
+const PACK = 'node packages/sdk/pack.ts';
+const GIVE = 'node tools/release/sdk.ts publish';
+
+/** The environment npm trusts this workflow in, given to the job that publishes and to no other. */
+const ENVIRONMENT = 'npm';
+
 /** The command that builds one platform's archive, followed by its flags. */
 const ARCHIVE = 'node tools/release/archive.ts';
 
@@ -61,6 +70,14 @@ const JOBS: Record<string, { run: string; needs: string[]; permissions: Record<s
     needs: ['tag', 'archive'],
     permissions: { contents: 'write' },
     group: 'release-upload',
+    cancel: false,
+  },
+  sdk: { run: PACK, needs: ['tag'], permissions: { contents: 'read' } },
+  'sdk-publish': {
+    run: GIVE,
+    needs: ['tag', 'sdk'],
+    permissions: { contents: 'read', 'id-token': 'write' },
+    group: 'release-sdk',
     cancel: false,
   },
 };
@@ -148,11 +165,17 @@ function releaseDrift(workflow: Workflow) {
         `the ${name} job in ${RELEASE} is not in concurrency ${want.group} with cancel-in-progress: ${String(want.cancel)}: write it so, or two runs write the release at once`,
       );
   }
-  return [...sentences, ...dueDrift(workflow), ...archiveDrift(workflow), ...uploadDrift(workflow)];
+  return [...sentences, ...dueDrift(workflow), ...archiveDrift(workflow), ...uploadDrift(workflow), ...sdkDrift(workflow)];
 }
 
 /** A job with what the release's own clauses read beyond `Job`: its outputs and its runner. */
-type ReleaseJob = Job & { outputs?: Record<string, string>; 'runs-on'?: string };
+type ReleaseJob = Job & { outputs?: Record<string, string>; 'runs-on'?: string; environment?: unknown };
+
+/** Whether a job checks the repository out at the release's tag. */
+const atTag = (job: Job | undefined) =>
+  String((job?.steps ?? []).find((step) => step.uses?.startsWith('actions/checkout@') === true)?.with?.ref ?? '').includes(
+    'needs.tag.outputs.tag',
+  );
 
 /** The tag job's outputs: the tag main names, and whether its release lacks its assets, from its step `due`. */
 function dueDrift(workflow: Workflow) {
@@ -193,8 +216,7 @@ function archiveDrift(workflow: Workflow) {
     sentences.push(
       `the archive job's build in ${RELEASE} is not given PLATFORM from matrix.platform, TAG from needs.tag.outputs.tag and SOURCE from github.repository: pass them through its env`,
     );
-  const checkout = (job.steps ?? []).find((step) => step.uses?.startsWith('actions/checkout@') === true);
-  if (String(checkout?.with?.ref ?? '').includes('needs.tag.outputs.tag') !== true)
+  if (!atTag(job))
     sentences.push(`the archive job in ${RELEASE} does not check out the tag: give its checkout ref: \${{ needs.tag.outputs.tag }}`);
   return sentences;
 }
@@ -221,6 +243,32 @@ function uploadDrift(workflow: Workflow) {
     : [
         `an upload of the upload job in ${RELEASE} has no --clobber or names no "$TAG": write both, so a rerun replaces what an earlier one attached`,
       ];
+}
+
+/** The published package: packed at the tag where npm lacks it, and published by the one job npm trusts, which installs nothing. */
+function sdkDrift(workflow: Workflow) {
+  const sentences: string[] = [];
+  const tag = workflow.jobs.tag as ReleaseJob | undefined;
+  const says = (tag?.steps ?? []).find((step) => step.id === 'sdk');
+  if (says?.run?.trim() !== 'node tools/release/sdk.ts due' || !tag?.outputs?.sdk?.includes('steps.sdk.outputs.sdk'))
+    sentences.push(`the tag job in ${RELEASE} does not output sdk from a step with id sdk running node tools/release/sdk.ts due: add both`);
+  if (!(workflow.jobs.sdk?.if ?? '').includes("needs.tag.outputs.sdk == 'true'"))
+    sentences.push(`the sdk job in ${RELEASE} runs whatever the tag job says: write if: needs.tag.outputs.sdk == 'true'`);
+  for (const name of ['sdk', 'sdk-publish'])
+    if (!atTag(workflow.jobs[name]))
+      sentences.push(`the ${name} job in ${RELEASE} does not check out the tag: give its checkout ref: \${{ needs.tag.outputs.tag }}`);
+  for (const [name, job] of Object.entries(workflow.jobs) as [string, ReleaseJob][])
+    if ((job.environment === ENVIRONMENT) !== (name === 'sdk-publish'))
+      sentences.push(`the ${name} job in ${RELEASE} has the wrong environment: ${ENVIRONMENT} is sdk-publish's, and no other job's`);
+  for (const step of workflow.jobs['sdk-publish']?.steps ?? []) {
+    if (/\bnpm (?:ci|i|install)\b|\bnpx\b/.test(step.run ?? ''))
+      sentences.push(
+        `the sdk-publish job in ${RELEASE} installs a package beside its identity: pack in the sdk job, and only publish here`,
+      );
+    if (/secrets\.|TOKEN/i.test(JSON.stringify([step.env, step.with, step.run])))
+      sentences.push(`the sdk-publish job in ${RELEASE} is handed a token: npm trusts the job's identity, so take the token out`);
+  }
+  return sentences;
 }
 
 /**
@@ -616,4 +664,35 @@ test("REFUSED: a platform's leg gone or on another runner, the archive built wha
   );
   refused(all(planted(RELEASE, '--json isDraft,assets', '--json assets')), 'isDraft', 'a draft left by a cut-off run never due');
   refused(all(planted(RELEASE, '    needs: [tag, archive]\n', '    needs: [tag]\n')), 'the upload job', 'the upload before the archives');
+});
+
+test('REFUSED: an identity token granted to another job, the environment gone or given elsewhere, an install or a token beside the publish, the package packed off the tag or whatever npm has', () => {
+  const all = (from: string, to: string) => drift(planted(RELEASE, from, to), text(LABEL_CHECK), text(NOTES));
+  const sdk =
+    "    if: needs.tag.outputs.sdk == 'true'\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    permissions:\n      contents: read\n";
+  refused(all(sdk, `${sdk}      id-token: write\n`), 'the sdk job', 'an identity in the job that installs');
+  refused(
+    all('      contents: read\n      id-token: write\n', '      contents: read\n'),
+    'the sdk-publish job',
+    'no identity to publish by',
+  );
+  refused(all('    environment: npm\n', ''), 'wrong environment', 'a publish from any branch');
+  refused(all(sdk, `    environment: npm\n${sdk}`), 'wrong environment', 'the environment on the job that installs');
+  const publish = '        run: node tools/release/sdk.ts publish sdk/*.tgz\n';
+  refused(
+    all(publish, `${publish}      - run: npm ci\n        timeout-minutes: 5\n`),
+    'installs a package',
+    'an install beside the identity',
+  );
+  refused(
+    all(publish, `        env:\n          NODE_AUTH_TOKEN: \${{ secrets.NPM }}\n${publish}`),
+    'is handed a token',
+    'a long-lived npm token',
+  );
+  refused(all("    if: needs.tag.outputs.sdk == 'true'\n", ''), 'the sdk job', 'every push packing the package');
+  refused(all('      sdk: ${{ steps.sdk.outputs.sdk }}\n', ''), 'output sdk', 'no job told npm lacks the version');
+  const checkout = '        with:\n          ref: ${{ needs.tag.outputs.tag }}\n';
+  const install = '      - name: Install the dependencies\n';
+  const job = text(RELEASE).slice(text(RELEASE).indexOf(sdk), text(RELEASE).indexOf(install));
+  refused(all(job, job.replace(checkout, '')), 'the sdk job', 'the package packed from the pushed commit');
 });

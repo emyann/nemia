@@ -48,12 +48,14 @@ const workflowParts = (workflow: string, dir: string) => {
   ] satisfies ReadingPart[];
 };
 
-/** The parts of the opened template `read` that a render fills, the factory's own under the name `factory`. */
+/** The parts of the opened template `read` that a render fills, the factory's own under the name `factory`, a program's with what its
+ * `settings:` names. */
 const templateParts = (factory: string, read: OpenTemplate) =>
   filledParts(read).map(({ kind, name, file, spec, texts }) => ({
     reader: { kind, name: name ?? factory, workflow: null },
     file,
     filled: () => [spec, ...Object.values(texts).map((at) => read.text(at))],
+    ...(kind === 'program' && Array.isArray(spec.settings) ? { names: spec.settings.map(String) } : {}),
   })) satisfies ReadingPart[];
 
 /** The template of a factory opened, where its files are there, and what is wrong with it, by its file; none where nothing is. */

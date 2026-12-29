@@ -1,15 +1,20 @@
 /**
- * Who reads each setting of a factory (`readersOf`): from what of each part of it is filled with settings, the names its expressions read.
+ * Who reads each setting of a factory (`readersOf`): from what of each part of it is filled with settings, the names its expressions
+ * read, and from what a program says it reads as it runs, the names themselves.
  * A part whose expressions do not parse reads none that are known, and is named with why. Pure.
  */
 import type { SettingReader, SettingsUnread } from 'objects';
 import { expressionsIn } from '../../setting/setting.ts';
 
-/** A part of a factory that may read settings: who it is, the file it is written in, and what of it is filled, read when asked. */
+/**
+ * A part of a factory that may read settings: who it is, the file it is written in, what of it is filled, read when asked, and the
+ * settings it names to read as it runs.
+ */
 export type ReadingPart = {
   readonly reader: SettingReader;
   readonly file: string;
   readonly filled: () => unknown;
+  readonly names?: readonly string[];
 };
 
 /** The names each expression in each string of `value`, at any depth, reads. */
@@ -28,9 +33,9 @@ function namesWithin(value: unknown): readonly string[] {
 export function readersOf(parts: readonly ReadingPart[]) {
   const readers = new Map<string, SettingReader[]>();
   const unread: SettingsUnread[] = [];
-  for (const { reader, file, filled } of parts) {
+  for (const { reader, file, filled, names = [] } of parts) {
     try {
-      for (const name of new Set(namesWithin(filled()))) readers.set(name, [...(readers.get(name) ?? []), reader]);
+      for (const name of new Set([...namesWithin(filled()), ...names])) readers.set(name, [...(readers.get(name) ?? []), reader]);
     } catch (err) {
       unread.push({ file, message: err instanceof Error ? err.message : String(err) });
     }

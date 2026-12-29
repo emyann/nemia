@@ -32,11 +32,15 @@ export const OWNER = '@emyann';
  */
 export const OWNED = ['/.github/', '/.claude/settings.json', '/packages/templates/', 'package.json'];
 
-/** The packages that are published from nowhere, so that an accidental `npm publish -w` is refused by npm itself. */
+/**
+ * The packages, each private in its source, the SDK's too (a release publishes the manifest its pack writes), so that an accidental
+ * `npm publish -w` is refused by npm itself.
+ */
 export const PRIVATE = [
   'packages/agent-orchestrator',
   'packages/agent-runtime',
   'packages/objects',
+  'packages/sdk',
   'packages/templates',
   'packages/ui',
   'tools/guards',
@@ -86,7 +90,7 @@ function privateDrift(root = ROOT, packages: readonly string[] = PRIVATE) {
     return pkg.private === true
       ? []
       : [
-          `${file} does not say "private": true: nothing is published from this repository, so add the line, or an \`npm publish -w\` typed by hand puts this code on the registry`,
+          `${file} does not say "private": true: no source here is published (the SDK's tarball is, by the manifest packages/sdk/pack.ts writes), so add the line, or an \`npm publish -w\` typed by hand puts this code on the registry`,
         ];
   });
 }
@@ -155,7 +159,7 @@ test('REFUSED: a path with no owner, a manifest line anchored to the root, a pat
   assert.deepEqual(
     privateDrift(before, [dir]),
     [
-      `${dir}/package.json does not say "private": true: nothing is published from this repository, so add the line, or an \`npm publish -w\` typed by hand puts this code on the registry`,
+      `${dir}/package.json does not say "private": true: no source here is published (the SDK's tarball is, by the manifest packages/sdk/pack.ts writes), so add the line, or an \`npm publish -w\` typed by hand puts this code on the registry`,
     ],
     'a package of this repository as it was before the line, read from a scratch copy since every real one says it today',
   );

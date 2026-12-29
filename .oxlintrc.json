@@ -147,6 +147,7 @@
           "packages/agent-runtime/test/remote-agent.test.ts": 1,
           "packages/agent-runtime/vitest.config.ts": 2,
           "packages/objects/vitest.config.ts": 2,
+          "packages/sdk/vitest.config.ts": 2,
           "packages/templates/vitest.config.ts": 2,
           "packages/ui/vitest.config.ts": 2,
           "tools/design-system/vitest.config.ts": 2,
@@ -309,6 +310,20 @@
     },
     {
       "files": ["packages/templates/**"],
+      "rules": {
+        "comments/no-code-comments": "error",
+        "comments/no-history-in-comments": "error",
+        "comments/no-deferral-in-comments": "error",
+        "comments/no-wide-comment-lines": "error",
+        "no-warning-comments": [
+          "error",
+          { "terms": ["todo", "fixme", "xxx", "hack", "workaround", "work around", "stopgap", "learned by"], "location": "anywhere" }
+        ],
+        "no-inline-comments": ["error", { "ignorePattern": "^\\s*(oxlint|eslint)-(disable|enable)" }]
+      }
+    },
+    {
+      "files": ["packages/sdk/**"],
       "rules": {
         "comments/no-code-comments": "error",
         "comments/no-history-in-comments": "error",
@@ -536,6 +551,42 @@
         ]
       }
     },
+    // The sdk is what an author's program is bundled with: it takes the objects' types alone, a contract's types beside them, and nothing of
+    // another workspace, of effect or of a harness. packages/sdk/test/layout.test.ts holds that no value of the objects is taken.
+    {
+      "files": ["packages/sdk/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["objects"],
+                "allowTypeImports": true,
+                "message": "The sdk takes the objects' types alone: write import type, and read a value off the api's answer"
+              },
+              {
+                "regex": "^(?:agent-orchestrator|agent-runtime|templates|ui|api|cli|web|docs|objects|effect)/|^(?:agent-orchestrator|agent-runtime|templates|ui|api|cli|web|docs|effect)$",
+                "message": "The sdk is bundled into a program: it imports no workspace but the objects' types, and no effect"
+              },
+              {
+                "regex": "^(?:\\.\\.?/)+(?:apps|packages|objects|ui|agent-orchestrator|agent-runtime|templates)/",
+                "message": "The sdk imports no file of another workspace: read what it needs off the api"
+              },
+              {
+                "group": ["../contracts/**"],
+                "allowTypeImports": true,
+                "message": "A contract gives its types alone: write import type"
+              },
+              {
+                "group": ["@anthropic-ai/claude-agent-sdk", "@anthropic-ai/claude-agent-sdk/**", "@a2a-js/sdk", "@a2a-js/sdk/**"],
+                "message": "Only agent-runtime reaches a harness: the sdk speaks to the api"
+              }
+            ]
+          }
+        ]
+      }
+    },
     // ui holds what several surfaces draw with, beside the objects: it imports the objects by their entry, its own files by their path, and no
     // other workspace package, whichever surface draws with it. packages/ui/test/outside-vite.test.ts holds the rest of what it may not take.
     {
@@ -698,6 +749,14 @@
       "files": [
         "packages/agent-runtime/src/harness/claude/admission.ts"
       ],
+      "rules": {
+        "no-restricted-properties": "off"
+      }
+    },
+    {
+      // Kept: the sdk is bundled into a program and carries no Effect: an answer of the api, the place the program wrote itself and what the
+      // program's own bundle printed, each narrowed or typed where it is read.
+      "files": ["packages/sdk/src/api.ts", "packages/sdk/src/build.ts", "packages/sdk/src/place.ts"],
       "rules": {
         "no-restricted-properties": "off"
       }

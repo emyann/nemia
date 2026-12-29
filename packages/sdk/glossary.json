@@ -1,0 +1,34 @@
+{
+  "context": "sdk",
+  "title": "The SDK",
+  "about": "`packages/sdk` is what a person writes a program with: functions Nemia calls, each with one thing to answer or to react to.",
+  "paths": [
+    "packages/sdk"
+  ],
+  "terms": [
+    {
+      "term": "Hook",
+      "meaning": "a function a program is written of, called with one question or one event and a signal that aborts when the program is stopped (`packages/sdk/src/types.ts`)."
+    },
+    {
+      "term": "Question",
+      "meaning": "one thing a run waits for from the program: a condition of one step, or a duty of one run, at one try. The next one asked is decided by `packages/sdk/src/asks.ts`, proved by `packages/sdk/contracts/asks.contract.ts`."
+    },
+    {
+      "term": "Answer",
+      "meaning": "what a hook gives for a question, a status with a reason and a message, written for the try the question was asked at and no other."
+    },
+    {
+      "term": "Place",
+      "meaning": "how far a program has got in the factory’s events: the cursor up to which each event is settled, and those settled past it, kept in its state folder (`packages/sdk/src/place.ts`)."
+    },
+    {
+      "term": "Settled",
+      "meaning": "of an event, that every hook listening to it ended or was dropped: it is not handed over again, while one with a hook cut short, or waiting for its next try, is handed to all of them again after a restart (`packages/sdk/src/events.ts`, proved by `packages/sdk/contracts/events.contract.ts`)."
+    },
+    {
+      "term": "Bundle",
+      "meaning": "the one JavaScript file the build makes of a program and all it imports, which the `run` of its Program starts (`packages/sdk/src/build.ts`)."
+    }
+  ]
+}

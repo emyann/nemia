@@ -33,6 +33,7 @@ spec:
 ```
 
 - `run` is the command. Put its script in the template's carried folder.
+- `settings` lists the factory's [settings](/docs/packages/) the program reads through the api. The check refuses one the template or add-on does not declare.
 - `writes` lists every condition the program may write. Leave it out if it writes none.
 - `listens` lists the [events](/docs/events/) it listens to, [below](#listen-to-events).
 - `duties` lists the ones a run waits for. Leave it out if the program only writes conditions for steps.
@@ -49,6 +50,14 @@ Each duty has:
 `writes`, if another duty of the factory has the same condition, or if it is named `worktree` or `dependencies`, which are Nemia's own.
 
 A run keeps the duties its factory had when it started. Add a duty, and only the runs started after it have it.
+
+## With the SDK
+
+`@nemia/sdk` lets you write the program as plain async functions in TypeScript: one that answers a condition or a duty, one that reacts to
+an event. It asks, retries, reconnects and keeps its place for you, and its build writes the file above from your code.
+
+[Its README](https://github.com/emyann/nemia/blob/main/packages/sdk/README.md) shows a whole program of each kind. The rest of this page is
+what a program does without it, in any language.
 
 ## Listen to events
 

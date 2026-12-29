@@ -286,7 +286,8 @@ rm "$S"/node_modules; git worktree remove "$S"
      The next worktree of each clone waits for one install, about a minute. Nemia installs no repository of your own: where one is a
      factory's folder, run `npm ci` there.
 - **Cut a product release** (`tools/release/README.md`). These are GitHub releases `v<x.y.z>`, apart from the local `nemia-*` tags
-  above, which stay local and are never read as releases; nor is `v1-final` or a `legacy/*` tag. Nothing is published to npm.
+  above, which stay local and are never read as releases; nor is `v1-final` or a `legacy/*` tag. Each
+  release publishes `@nemia/sdk` to npm at its version, once a person has published it the first time (*The package on npm* there).
   1. Every pull request into main carries one release label: `breaking`, `feature`, `fix`, `docs` or `internal`. The
      `release-label` check refuses none or several. A run's pull request gets its label from its card's `work=` label, through the
      factory's `pullRequestLabels`. Label a hand-opened one, or change a run's, with

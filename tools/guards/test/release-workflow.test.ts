@@ -52,11 +52,18 @@ const ARCHIVE = 'node tools/release/archive.ts';
 /**
  * What each job of the release is: the command it runs, the jobs it waits for, its token's grants, and its concurrency (none for the
  * archive's legs, which one group would cancel while pending). `pr`'s `actions: write` is the dispatch of `DISPATCHED` (`release.ts`)
- * on the release head; `upload`'s `contents: write` attaches the assets.
+ * on the release head; `tag`'s `pull-requests: read` reads the labels of what landed after the merge; `upload`'s `contents: write`
+ * attaches the assets.
  */
 const JOBS: Record<string, { run: string; needs: string[]; permissions: Record<string, string>; group?: string; cancel?: boolean }> = {
   labels: { run: `${TOOL} labels`, needs: [], permissions: { contents: 'read', issues: 'write' }, group: 'release', cancel: false },
-  tag: { run: `${TOOL} tag`, needs: ['labels'], permissions: { contents: 'write' }, group: 'release', cancel: false },
+  tag: {
+    run: `${TOOL} tag`,
+    needs: ['labels'],
+    permissions: { contents: 'write', 'pull-requests': 'read' },
+    group: 'release',
+    cancel: false,
+  },
   pr: {
     run: `${TOOL} pr`,
     needs: ['tag'],

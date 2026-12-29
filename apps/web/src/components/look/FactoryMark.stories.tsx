@@ -54,7 +54,7 @@ export const TwoLetters: Story = {
   ),
 };
 
-/** The four states in a row on the Frame rung, as the identity sheet draws them; also held in the light theme. */
+/** The four states in a row on the Frame rung, as the identity sheet draws them. */
 export const EveryState: Story = {
   args: { name: 'lathe', among: AMONG },
   render: (args) => (

@@ -1,28 +1,22 @@
 /**
  * A person's targets set beside the stories they are for: `changed.ts --targets <dir>` reads the folder's
- * `target-<story id>[-light|-dark].png` (`targetsOf`; a name with no theme is for both, every other file ignored), pairs each with
- * the story's approved picture at the head (`matchesOf`: the dark one, and the light one of a light canary; it names the targets whose
- * story no story file holds, with the nearest ids, and a light target of a story that is no canary, which has no light picture), and
- * composes each pair into one picture (`composeMatch`): the target on the left, the story on the right, scaled to one height, each
- * captioned, on the board's ground.
+ * `target-<story id>[-light|-dark].png` (`targetsOf`; every other file ignored), pairs each with the story's approved picture at the
+ * head (`matchesOf`: it names the targets whose story no story file holds, with the nearest ids, and those of the light theme, in which
+ * no story is pictured), and composes each pair into one picture (`composeMatch`): the target on the left, the story on the right,
+ * scaled to one height, each captioned, on the board's dark ground.
  */
 import fs from 'node:fs';
 import type { Browser } from 'playwright';
-
-/** The themes a story is pictured in, in order. */
-export const THEMES = ['light', 'dark'] as const;
-
-/** A theme a story is pictured in. */
-export type Theme = (typeof THEMES)[number];
+import { APPROVED } from '../../../.storybook/approved.ts';
 
 /** A target's file name: the story id, then the theme it is of where it names one; the factory's picture check reads it the same way. */
 const TARGET = /^target-(.+?)(?:-(light|dark))?\.png$/i;
 
-/** A target picture: its file name, the story id it is for, and the themes it is of. */
-export type Target = { file: string; id: string; themes: readonly Theme[] };
+/** A target picture: its file name, the story id it is for, and the theme it names, null where it names none. */
+export type Target = { file: string; id: string; theme: 'light' | 'dark' | null };
 
 /**
- * The targets among `names`, a folder's file names, in name order: each `target-<id>[-light|-dark].png`, of its own theme or of both.
+ * The targets among `names`, a folder's file names, in name order: each `target-<id>[-light|-dark].png`, with the theme it names.
  * @param names The file names of the targets' folder.
  */
 export const targetsOf = (names: readonly string[]) =>
@@ -31,14 +25,14 @@ export const targetsOf = (names: readonly string[]) =>
     const id = named?.[1];
     if (id === undefined) return [];
     const theme = named?.[2]?.toLowerCase();
-    return [{ file, id, themes: theme === 'light' || theme === 'dark' ? [theme] : THEMES }];
+    return [{ file, id, theme: theme === 'light' || theme === 'dark' ? theme : null }];
   }) satisfies Target[];
 
 /**
- * One match: the story and theme, the target's file name, the story's approved picture at the head (from the board's folder), and the
- * match written.
+ * One match: the story, the target's file name, the story's approved picture at the head (from the board's folder), and the match
+ * written.
  */
-export type Match = { id: string; theme: Theme; target: string; story: string; match: string };
+export type Match = { id: string; target: string; story: string; match: string };
 
 /** A target whose story id no story holds: its file, and the ids nearest it. */
 export type Unknown = { file: string; nearest: string[] };
@@ -60,35 +54,26 @@ const nearestOf = (id: string, known: readonly string[]) =>
   [...known].sort((a, b) => distance(id, a) - distance(id, b) || a.localeCompare(b)).slice(0, 3) satisfies string[];
 
 /**
- * Each target of `targets` paired with its story's approved picture in each theme it is of that the story has one in, one match per
- * story and theme, a target naming its theme winning over one naming none: the dark picture of every story, the light one of a canary
- * alone. Beside them, each target whose id is none of `known`, with the nearest, and each target that names the light theme of a story
- * that is no canary (`lightless`).
+ * Each target of `targets` paired with its story's approved picture, one match per story, a target naming the dark theme winning over
+ * one naming none. Beside them, each target whose id is none of `known`, with the nearest, and each that names the light theme of a
+ * story of `known` (`light`), which has no picture to be set beside.
  * @param targets The targets read off the folder (`targetsOf`).
  * @param known Every story id of the board.
- * @param canaries The stories approved in the light theme too (`LIGHT_CANARIES`).
  */
-export function matchesOf(targets: readonly Target[], known: readonly string[], canaries: readonly string[]) {
+export function matchesOf(targets: readonly Target[], known: readonly string[]) {
   const held = new Set(known);
   const unknown = targets
     .filter((target) => !held.has(target.id))
     .map((target) => ({ file: target.file, nearest: nearestOf(target.id, known) }));
-  const lightless = targets
-    .filter((target) => held.has(target.id) && target.themes.length === 1 && target.themes[0] === 'light' && !canaries.includes(target.id))
-    .map((target) => target.file);
+  const ofStories = targets.filter((target) => held.has(target.id));
+  const light = ofStories.filter((target) => target.theme === 'light').map((target) => target.file);
   const chosen = new Map<string, Match>();
-  for (const target of targets) {
-    if (!held.has(target.id)) continue;
-    for (const theme of target.themes) {
-      if (theme === 'light' && !canaries.includes(target.id)) continue;
-      const key = `${target.id}-${theme}`;
-      if (chosen.has(key) && target.themes.length > 1) continue;
-      const story = `test/approved/${theme === 'light' ? 'light/' : ''}${target.id}.png`;
-      chosen.set(key, { id: target.id, theme, target: target.file, story, match: `match-${key}.png` });
-    }
+  for (const { id, file, theme } of ofStories) {
+    if (theme === 'light' || (theme === null && chosen.has(id))) continue;
+    chosen.set(id, { id, target: file, story: `${APPROVED}/${id}.png`, match: `match-${id}.png` });
   }
-  const matches = [...chosen.values()].sort((a, b) => a.id.localeCompare(b.id) || THEMES.indexOf(a.theme) - THEMES.indexOf(b.theme));
-  return { matches, unknown, lightless } satisfies { matches: Match[]; unknown: Unknown[]; lightless: string[] };
+  const matches = [...chosen.values()].sort((a, b) => a.id.localeCompare(b.id));
+  return { matches, unknown, light } satisfies { matches: Match[]; unknown: Unknown[]; light: string[] };
 }
 
 /** A PNG's width and height, read off its header. */
@@ -103,15 +88,12 @@ const CAPTION = 28;
 /**
  * Writes the match of `target` and `story` as one PNG, `out`, by the e2e's `photograph`: both scaled to the lower of their two
  * heights, so neither is enlarged, the target on the left captioned `target` and the story on the right captioned `after · <head>`,
- * on the board's ground in `theme`.
+ * on the board's dark ground.
  * @param browser The Chromium the pictures are taken in.
- * @param pair The target's file, the story's picture, the theme, the short head the story was drawn at, the board's theme stylesheet,
+ * @param pair The target's file, the story's picture, the short head the story was drawn at, the board's theme stylesheet,
  * and the match's file.
  */
-export async function composeMatch(
-  browser: Browser,
-  pair: { target: string; story: string; theme: Theme; head: string; css: string; out: string },
-) {
+export async function composeMatch(browser: Browser, pair: { target: string; story: string; head: string; css: string; out: string }) {
   const { photograph } = await import('../board.ts');
   const pictures = [pair.target, pair.story].map((file) => fs.readFileSync(file));
   const sizes = pictures.map(sizeOf);
@@ -126,7 +108,7 @@ export async function composeMatch(
         `<img width="${widths[at]}" height="${height}" src="data:image/png;base64,${png.toString('base64')}"></figure>`,
     )
     .join('');
-  const page = await browser.newPage({ colorScheme: pair.theme, viewport: { width, height: height + CAPTION + GAP * 2 } });
+  const page = await browser.newPage({ colorScheme: 'dark', viewport: { width, height: height + CAPTION + GAP * 2 } });
   try {
     await page.setContent(
       `<!doctype html><html><head><style>${pair.css}</style><style>` +

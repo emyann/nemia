@@ -1,7 +1,7 @@
 import type { Locator, Page } from 'playwright';
 import { FINISHED_SIZE } from '../../../src/lib/api/runs.ts';
 import { agoWords } from '../../../src/lib/runWords.ts';
-import { finishedAnswered, photographBothWidths, tipsOf } from '../board.ts';
+import { finishedAnswered, openRunsTab, photographBothWidths, runsTabOf, tipsOf } from '../board.ts';
 import { expectCount, expectNone, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FACTORIES, FOLDER, seedFinished } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -55,8 +55,8 @@ async function thirdPage(page: Page, trail: string[]) {
     await expectCount(rowsOf(page), 1, 'page 3 holds one row');
     await expectVisible(rowsOf(page).locator(`[data-copy-id="${idOf(WRITTEN)}"] [data-run-id]`), 'the oldest finished of the factory');
     await expectVisible(
-      page.locator(`section[data-section="finished"] [data-count-chip="${WRITTEN + 1}"]`),
-      "the count chip's count is the factory's",
+      runsTabOf(page, 'finished').and(page.locator(`[aria-selected="true"][data-count-chip="${WRITTEN + 1}"]`)),
+      "Finished is the open tab, and its count is the factory's",
     );
     await expectVisible(page.locator('[data-pager-older][data-disabled]'), 'Older leads nowhere from the last page');
     if (how === 'loaded by its address') {
@@ -87,6 +87,8 @@ async function newerAndOlder(page: Page, trail: string[]) {
   await page.locator('[data-pager-newer]').focus();
   await page.keyboard.press('Enter');
   await page.waitForURL((url) => !url.searchParams.has('older') && url.pathname === `/factories/${FACTORY}/runs`, { timeout: WAIT_MS });
+  if (new URL(page.url()).searchParams.get('tab') !== 'finished')
+    throw new Refused(`the first page's address, which holds no trail, names the tab that is open — ${addressOf(page)}`);
   await expectVisible(
     rowsOf(page).locator(`[data-copy-id="${FOLDER.id}"] [data-run-id]`),
     'Newer again, by the keyboard, leads to the first page',
@@ -113,12 +115,14 @@ async function pastTheLast(page: Page, trail: string[]) {
 
 /**
  * A trail that holds no token of the finished runs (`?older=bogus`) reads as the first page, as a `?page=` that was no number did: the
- * trail is never sent, and the waiting and in-flight sections are drawn as ever, never the page's failure.
+ * trail is never sent, and the page opens on In flight, what waits on you above it, never the page's failure.
  */
 async function noToken(page: Page) {
-  await visit(page, `/factories/${FACTORY}/runs?older=bogus`);
+  await visit(page, '/runs?older=bogus');
   await expectVisible(page.locator('section[data-section="waiting"]'), 'a trail that is no token still draws the waiting runs');
+  await visit(page, `/factories/${FACTORY}/runs?older=bogus`);
   await expectVisible(page.locator('section[data-section="in-flight"]'), 'and the runs in flight');
+  await openRunsTab(page, 'finished');
   await expectVisible(rowsOf(page).locator(`[data-copy-id="${FOLDER.id}"] [data-run-id]`), 'and the first page of the finished');
 }
 
@@ -181,6 +185,7 @@ async function datesFit(page: Page) {
   const back = seedFinished(store!, LONG_AGO);
   try {
     await visit(page, `/factories/${FACTORY}/runs`);
+    await openRunsTab(page, 'finished');
     const old = rowsOf(page).filter({ has: page.locator(`[data-copy-id="${LONG_AGO.id}"] [data-run-id]`) });
     await expectTexts(
       old.locator('td[data-finished]'),
@@ -248,6 +253,7 @@ export default {
   name: 'runs-pages',
   route: `/factories/${FACTORY}/runs`,
   expect: async (page) => {
+    await openRunsTab(page, 'finished');
     await expectCount(rowsOf(page), 1, `the seed's ${FACTORY} holds one finished run`);
     const takeBack = Array.from({ length: WRITTEN }, (_, i) =>
       seedFinished(store!, { id: idOf(i + 1), title: `A page of finished runs, ${i + 1}`, factory: FACTORY, finishedAgo: 30 + i }),
@@ -263,6 +269,7 @@ export default {
     }
     await datesFit(page);
     await visit(page, `/factories/${FACTORY}/runs`);
+    await openRunsTab(page, 'finished');
     await expectCount(rowsOf(page), 1, 'the runs taken back, the factory holds its one finished run again');
   },
 } satisfies PageSpec;

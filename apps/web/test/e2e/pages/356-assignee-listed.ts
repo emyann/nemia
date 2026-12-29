@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { runPath } from '../board.ts';
+import { runPath, runsTabCount } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -9,12 +9,14 @@ import { dropStoredMarker, storedMarker } from '../world.ts';
 const WHO = 'ann';
 const WHY = 'reading the plan';
 
-/** The three sections of the Runs page, by their names. */
+/** What waits on you, and the runs in flight under their tab, which a visit opens. */
 const section = (page: Page, name: 'waiting' | 'in-flight') => page.locator(`section[data-section="${name}"]`);
 
 /** What the count chip of a section says: the count the api answered. */
-const countOf = async (page: Page, name: 'waiting' | 'in-flight') =>
-  Number(await section(page, name).locator('[data-count-chip]').getAttribute('data-count-chip'));
+const countsOf = async (page: Page) => [
+  Number(await section(page, 'waiting').locator('[data-count-chip]').getAttribute('data-count-chip')),
+  await runsTabCount(page, 'in-flight'),
+];
 
 /** The run's assignee endpoint, sent from the page as the board sends a write: `method`, with `body` where there is one. */
 async function sent(page: Page, method: 'POST' | 'DELETE', body?: object) {
@@ -48,7 +50,7 @@ export default {
     try {
       await expectVisible(waiting.locator(`article[data-run="${id}"]`), `${id} waits on you at its gate: a card under Waiting on you`);
       await expectCount(flight.locator(`tr[data-run="${id}"]`), 0, 'and no row in flight');
-      const [before, inFlight] = [await countOf(page, 'waiting'), await countOf(page, 'in-flight')];
+      const [before, inFlight] = await countsOf(page);
 
       const put = await sent(page, 'POST', { to: WHO, why: WHY });
       if (put.status !== 200) throw new Refused(`the api gives the run to ${WHO} — it answered ${put.status}: ${put.text}`);
@@ -63,7 +65,7 @@ export default {
       if (!who.includes(WHO)) throw new Refused(`the line names who has it — it says ${JSON.stringify(who)}`);
       const why = (await row.locator('[data-assignee-why]').textContent()) ?? '';
       if (!why.includes(WHY)) throw new Refused(`and why — it says ${JSON.stringify(why)}`);
-      const counts = [await countOf(page, 'waiting'), await countOf(page, 'in-flight')];
+      const counts = await countsOf(page);
       if (JSON.stringify(counts) !== JSON.stringify([before - 1, inFlight + 1]))
         throw new Refused(
           `the counts follow: one fewer waiting on you, one more in flight — they say ${counts}, from ${before} and ${inFlight}`,
@@ -76,7 +78,7 @@ export default {
       await idle(page);
       await expectVisible(waiting.locator(`article[data-run="${id}"]`), `given back, ${id} is under Waiting on you again`);
       await expectCount(flight.locator(`tr[data-run="${id}"]`), 0, 'and no longer a row in flight');
-      const again = [await countOf(page, 'waiting'), await countOf(page, 'in-flight')];
+      const again = await countsOf(page);
       if (JSON.stringify(again) !== JSON.stringify([before, inFlight]))
         throw new Refused(`the counts are as they were — they say ${again}, from ${before} and ${inFlight}`);
     } finally {

@@ -3,7 +3,15 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
-import { BENCH_FACTORY, FORGE_FACTORY, MILL_FACTORY, packagesSeeded } from '../../../.storybook/fixtures/addOns';
+import {
+  BENCH_FACTORY,
+  FORGE_FACTORY,
+  MILL_FACTORY,
+  PICTURED,
+  iconHandler,
+  marksIn,
+  packagesSeeded,
+} from '../../../.storybook/fixtures/addOns';
 import { column } from '../../../.storybook/appliedTab';
 import { filed, upgradeHandler, upgradePlan } from '../../../.storybook/fixtures/applied';
 import { AddOnPage } from './AddOnPage';
@@ -83,6 +91,26 @@ export const Inspect: Story = {
     await expect(rowOf(canvasElement, MILL_FACTORY.name)).toHaveTextContent('1.2.0');
   },
 };
+
+/** `inspect` with a picture of its own, beside its name. */
+export const WithPicture: Story = {
+  parameters: { msw: { handlers: [iconHandler] } },
+  decorators: [
+    (Story) => (
+      <QueryClientProvider client={packagesSeeded([PICTURED], [MILL_FACTORY])}>
+        <Story />
+      </QueryClientProvider>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(marksIn(canvasElement)).toEqual([['picture', 44, 44]]));
+    const page = canvasElement.querySelector('[data-add-on-page]')!;
+    await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth);
+  },
+};
+
+/** The same at 360 px. */
+export const WithPictureNarrow: Story = { ...WithPicture, args: { name: 'inspect', width: 360 } };
 
 /** `ledger`: nothing inserted, a workflow and an agent brought, for any factory, and no factory has it. */
 export const Ledger: Story = {

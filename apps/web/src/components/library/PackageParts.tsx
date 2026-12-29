@@ -53,15 +53,20 @@ export function BroughtLine({ brought, none = 'Brings no block' }: { brought: re
   );
 }
 
-/** A package's head on its own page: the way back to its tab, its name, version and origin, what it is, and its one action. */
+/**
+ * A package's head on its own page: the way back to its tab, its mark where it has one, its name, version and origin, what it is, and its
+ * one action.
+ */
 export function PackageHead({
   back,
+  mark,
   name,
   version,
   line,
   action,
 }: {
   back: ReactNode;
+  mark?: ReactNode;
   name: string;
   version: string | undefined;
   line: string | undefined;
@@ -73,16 +78,19 @@ export function PackageHead({
         <Body size="small" component="div">
           {back}
         </Body>
-        <div className="flex flex-wrap items-center gap-3">
-          <Title size="large" component="h1" className="break-all">
-            {name}
-          </Title>
-          {version !== undefined && (
-            <Body size="medium" component="span" className="font-mono text-on-surface-variant">
-              {version}
-            </Body>
-          )}
-          <OfficialTag />
+        <div className="flex items-center gap-3">
+          {mark}
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <Title size="large" component="h1" className="break-all">
+              {name}
+            </Title>
+            {version !== undefined && (
+              <Body size="medium" component="span" className="font-mono text-on-surface-variant">
+                {version}
+              </Body>
+            )}
+            <OfficialTag />
+          </div>
         </div>
         {line !== undefined && (
           <Body size="large" component="p" className="max-w-3xl">

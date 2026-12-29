@@ -9,6 +9,7 @@ import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { addOnOffer } from '@/lib/addOnOffer';
 import { broughtOf, extendsOf, fitOf, placesOf } from '@/lib/packages';
 import type { AddOnOfferOf } from '../../../contracts/add-on-offer.contract';
+import { AddOnMark } from './AddOnMark';
 import { AddOnSheet } from './AddOnSheet';
 import { BroughtLine, PackageHead, PackageProblems, PackageRow, PackageSection } from './PackageParts';
 
@@ -138,6 +139,7 @@ export function AddOnPage({ name }: { name: string }) {
     <article className="flex flex-col gap-8" data-add-on-page={name}>
       <PackageHead
         back={<TextLink to="/add-ons">Add-ons</TextLink>}
+        mark={<AddOnMark addOn={addOn} />}
         name={name}
         version={addOn.spec.version}
         line={addOn.spec.description}

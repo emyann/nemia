@@ -143,6 +143,17 @@ spec:
       instructions: Add one line under the top heading of CHANGELOG.md that says what this change does for a person who uses it.
 ```
 
+To give it a picture of its own in the Library, put the file beside `nemia.yaml` and name it under `spec`:
+
+```yaml
+spec:
+  icon: { path: icon.svg }
+```
+
+The picture is a still SVG or PNG of at most 64 KiB, and a PNG has at most 1024 pixels a side. It is drawn small, in its own colors, on a light
+or a dark ground, so choose one that reads on both; an SVG can hold a form for each with `prefers-color-scheme`. Use only a picture you
+have the right to use.
+
 Check it by itself, then with the template it goes into, and attach it by its folder:
 
 ```bash

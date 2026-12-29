@@ -8,6 +8,7 @@ import { addOnsQuery } from '@/lib/api/addOns';
 import { factoriesQuery } from '@/lib/api/factories';
 import { broughtOf, fitOf, havingAddOn, placesOf, type Place } from '@/lib/packages';
 import { store } from '@/lib/stored';
+import { AddOnMark } from './AddOnMark';
 import { LayoutChoice, keptLayout } from './LayoutChoice';
 import { BroughtLine, CatalogLine, OfficialTag, PackageProblems, ReadBeside, type BesideRead } from './PackageParts';
 
@@ -62,15 +63,16 @@ function NameLine({ addOn }: { addOn: AddOn }) {
   );
 }
 
-/** One add-on as a card: its name, what it is, where its steps go, what it brings, what it works with and the factories that have it. */
+/**
+ * One add-on as a card: its mark and name, what it is, where its steps go, what it brings, what it works with and the factories that have
+ * it.
+ */
 function AddOnCard({ addOn, having }: { addOn: AddOn; having: BesideRead<readonly string[]> }) {
   return (
     <CutFrame className="h-full">
       <article data-add-on={addOn.metadata.name} className="flex h-full flex-col gap-4 p-5">
         <div className="flex items-center gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center border border-outline-variant bg-background">
-            <Glyph name="step" size={24} />
-          </span>
+          <AddOnMark addOn={addOn} />
           <NameLine addOn={addOn} />
         </div>
         {addOn.spec.description !== undefined && (
@@ -97,7 +99,7 @@ function AddOnCard({ addOn, having }: { addOn: AddOn; having: BesideRead<readonl
   );
 }
 
-/** One add-on as a row of the list: its name and line, what it adds, what it works with and the factories that have it. */
+/** One add-on as a row of the list: its mark, name and line, what it adds, what it works with and the factories that have it. */
 function AddOnRow({ addOn, having }: { addOn: AddOn; having: BesideRead<readonly string[]> }) {
   return (
     <div
@@ -105,8 +107,11 @@ function AddOnRow({ addOn, having }: { addOn: AddOn; having: BesideRead<readonly
       data-add-on={addOn.metadata.name}
       className="grid items-start gap-x-6 gap-y-2 border-t border-outline-variant py-4 @3xl/page:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]"
     >
-      <div role="cell" className="flex min-w-0 flex-col gap-1">
-        <NameLine addOn={addOn} />
+      <div role="cell" className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <AddOnMark addOn={addOn} />
+          <NameLine addOn={addOn} />
+        </div>
         {addOn.spec.description !== undefined && (
           <Body size="small" component="span" className="text-on-surface-variant">
             {addOn.spec.description}

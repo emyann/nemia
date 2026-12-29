@@ -21,3 +21,10 @@ export const addOnsQuery = queryOptions({
  */
 export const addOnQuery = (name: string) =>
   queryOptions({ queryKey: ['addons', name], queryFn: () => call((c) => c.addOns.get({ params: { name } }), read(AddOn)) });
+
+/**
+ * Where an add-on's own picture is read from, or null where it names none, or one that is refused.
+ * @param addOn The add-on.
+ */
+export const iconOf = (addOn: AddOn) =>
+  addOn.status.icon === undefined ? null : `/api/addons/${encodeURIComponent(addOn.metadata.name)}/icon`;

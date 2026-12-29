@@ -63,6 +63,8 @@ root.
   kit grows the surface from its button's computed corners, ground and shadow; no other file may write a `corner-shape`
   (`test/look.test.ts`). A grown surface takes no pointer for its first 500 ms and stays 200 ms as it folds: a story opens it by `grown`
   (`packages/ui/stories/play.ts`).
+- An add-on's picture is drawn by `AddOnMark` (`components/library/AddOnMark.tsx`) alone, from the api (`iconOf`, `lib/api/addOns.ts`): one 44 px
+  box, the picture in its own colours, or the step glyph where there is none or it does not load.
 - The shadcn skill's CLI runs from `apps/web` (where `components.json` is), and `@/` is declared once, in `tsconfig.json`'s `paths`;
   Vite reads it from there (`resolve.tsconfigPaths` in `vite.config.ts`).
 

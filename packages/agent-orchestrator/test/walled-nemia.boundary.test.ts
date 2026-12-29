@@ -25,8 +25,10 @@ const unpacked = (root: string, tag: string) => {
   writeReleaseFile(dir, { tag, commit: 'abc1234', source: 'https://example.com', builtAt: '2026-12-28T21:44:00.000Z' });
 };
 
-/** A store in the home with the releases `v1` and `v2`, and a daemon's start on one of them: the pointer switched, the PATH led anew, no other
- * `nemia` on it, as on a server. */
+/**
+ * A store in the home with the releases `v1` and `v2`, and a daemon's start on one of them: the pointer switched, the PATH led anew, no
+ * other `nemia` on it, as on a server.
+ */
 const installed = (t: TestContext) => {
   const root = fs.mkdtempSync(path.join(fs.realpathSync(os.homedir()), 'store-'));
   const cwd = path.join(root, 'worktrees', 'r-1');

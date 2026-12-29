@@ -1,8 +1,9 @@
 /**
  * What the daemon says of a pass (`passSaid`) and how it says it (`logPass`): as logs, through whatever logger the process provides, each
  * annotated with the run and the steps it is about, and each failure said once while it stands; and the tools folder the daemon puts
- * first on its own PATH as it starts, with its release's `bin/` and its place's tools after it (`toolsOnPath`); that a check finds a tool installed there is
- * `src/needs/needs.test.ts`'s; and the harness a release carries adopted into the tools folder before the first pass (`adoptedAtStart`).
+ * first on its own PATH as it starts, with its release's `bin/` and its place's tools after it (`toolsOnPath`); that a check
+ * finds a tool installed there is `src/needs/needs.test.ts`'s; and the harness a release carries adopted into the tools folder before
+ * the first pass (`adoptedAtStart`).
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

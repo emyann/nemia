@@ -409,9 +409,9 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * (`journalsMoved`, before the engine holds anything, its beat already running so a long import is not taken for a dead daemon), so
  * `nemia upgrade` refuses to go back past it, and puts the person's
  * credential in place (`credentialKept`), so the person's `nemia` on this machine presents a token with nothing typed. Before the
- * engine holds anything it puts the store's tools folder first on its own PATH, its release's `bin/` and its place's tools after it and their variables
- * set (`toolsOnPath`), and adopts each harness a release carries that the tools folder lacks (`adoptedAtStart`); once the engine
- * holds, it files the install of each harness an upgrade carries that is not at its pin (`carriedFiled`); on another it reads the
+ * engine holds anything it puts the store's tools folder first on its own PATH, its release's `bin/` and its place's tools after it and
+ * their variables set (`toolsOnPath`), and adopts each harness a release carries that the tools folder lacks (`adoptedAtStart`); once the
+ * engine holds, it files the install of each harness an upgrade carries that is not at its pin (`carriedFiled`); on another it reads the
  * machine's needs every `NEEDS_EVERY` (`needs`), into the memory the process gives (`NeedsMemory`) or one of its own, its place's
  * needs among them, and every pass reads them, so a run that has filed nothing waits on a missing need (`runNeeds`). On another,
  * once the first pass has answered and every `NEEDS_EVERY` after, it reads the store's readiness over that memory (`readied`),

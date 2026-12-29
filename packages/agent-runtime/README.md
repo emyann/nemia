@@ -1299,7 +1299,9 @@ queued, and one behind it of the same or a higher priority that fits may pass it
 waits for memory holds its need against every task behind it of a lower priority, as Kubernetes' scheduler tracks the resources it
 reserves for a Pod it has nominated: a smaller task of a lower priority never takes, one pass after another, the room a higher one
 waits for. What the tasks at work of a higher priority than the later one give back as they end comes off what is held (`comingBack`; a
-long-lived task gives nothing back): the later one starts where the need ahead still fits once those have ended. The room a wait names is the room left to that task, less what is held ahead of it. A need no room could give even once
+long-lived task gives nothing back): the later one starts where the need ahead still fits once those have ended. A task that asks 64Mi or less (`SMALL_NEED_BYTES`,
+`src/core/small-need.ts`) is not held back by what is held: it starts in the room free now, less the kept memory it may not take. The
+room a wait names is the room left to that task, less what is held ahead of it where it is held back. A need no room could give even once
 every task holding a slot ended (above the room before the pass and their needs, the machine's total less the floor, or the slice's
 ceiling) holds nothing: memory the runtime does not hold is not waited for. With no `reserved`, or a pass whose
 reading answers nothing (not Linux), the ceiling alone admits. `Engine.layer` refuses a `reserved` it cannot read and a `machine`

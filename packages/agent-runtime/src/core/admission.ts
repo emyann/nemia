@@ -18,6 +18,7 @@ import type { RunsUnder, Sizing } from '../../contracts/runs-under.contract.ts';
 import { RUNS_IN, type TaskPhase } from './session.ts';
 import type { TaskResources } from './domain.ts';
 import { memoryBytesOf } from './memory.ts';
+import { SMALL_NEED_BYTES } from './small-need.ts';
 
 export type {
   AdmissionPass,
@@ -104,8 +105,8 @@ const keptLeft = (kept: number, need: number) => (need >= kept ? 0 : kept - need
 /**
  * What a pass decides of one waiter, in turn: a turn that may take kept room takes a kept place of its pool while one is free, any other
  * a place under the ceiling, and one with neither waits for a slot; one that needs more than the room left to it — the room the machine
- * has left, less the kept memory still free where its turn may not take kept room and it is not lent to it, and the memory held for the
- * waiters ahead of it — waits for memory, told its need, that room and the kept memory withheld; any other is admitted, its need taken
+ * has left, less the kept memory still free where its turn may not take kept room and it is not lent to it, and, where its need is above
+ * `SMALL_NEED_BYTES`, the memory held for the waiters ahead of it — waits for memory, told its need, that room and the kept memory withheld; any other is admitted, its need taken
  * off the room (and off the kept memory, for a turn that may take kept room, never for a waiter it is lent to) and its place counted. A
  * waiter that needs nothing always fits, and with no reading of the machine only the places decide.
  * Proved by `contracts/admission.contract.ts`.
@@ -118,8 +119,9 @@ export const admitOne: AdmitOne = (one) => {
   if (!keptPlace && one.ceiling !== null && one.inPool >= one.ceiling) return { for: 'slot', pool: one.pool, ceiling: one.ceiling };
   const room = one.roomBytes;
   const withheld = one.kept || one.lent ? 0 : one.keptBytes;
-  if (room !== null && one.needBytes > 0 && one.needBytes > room - withheld - one.aheadBytes) {
-    return memoryWait(one.needBytes, room - withheld - one.aheadBytes, withheld);
+  const heldBack = one.needBytes <= SMALL_NEED_BYTES ? 0 : one.aheadBytes;
+  if (room !== null && one.needBytes > 0 && one.needBytes > room - withheld - heldBack) {
+    return memoryWait(one.needBytes, room - withheld - heldBack, withheld);
   }
   const keptBytes = one.kept ? keptLeft(one.keptBytes, one.needBytes) : one.keptBytes;
   return {
@@ -166,7 +168,8 @@ const comingBack = (holders: readonly Holder[], priority: number) => {
  * next Pod: a smaller one behind it may fit. A waiter that waits for memory, though, holds its need against every waiter after it of
  * a lower priority (`aheadBytes`), unless no room could give that need even once every holder ended (`couldFree`), and less what the
  * holders of a higher priority than that waiter give back as they end (`comingBack`), so a task of a lower priority takes the room free
- * now only where the higher one's need still fits once those have ended, and never keeps it waiting. The laws of the whole pass, which
+ * now only where the higher one's need still fits once those have ended, and never keeps it waiting. What is held does not hold back a
+ * waiter of a small need (`SMALL_NEED_BYTES`), which takes the room free now. The laws of the whole pass, which
  * sum over its waiters, are held by `test/admission.test.ts`.
  * @param pass The ceiling, the pools' own ceilings (none for a pool that has none), the room kept, the machine's memory (null
  * where it was not read), the holders of a slot and the waiters in

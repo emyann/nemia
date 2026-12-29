@@ -41,7 +41,9 @@
  * only where the need ahead still fits once they have ended. A holder that never ends (a long-lived task) gives nothing back. A waiter of
  * the same priority may still pass it where it fits, as a scheduler goes on to the next Pod. A need no room could give even once every
  * holder ended (above the room before the pass and the holders' needs, the machine's total less the floor, or the slice's ceiling) holds
- * nothing, or it would hold every lower turn back for good. Which needs are held for a waiter is the pass's to sum (`aheadBytes`); what
+ * nothing, or it would hold every lower turn back for good. A waiter of a small need (`SMALL_NEED_BYTES` or less) is not held back by what
+ * is held: it starts in the room free now, less the kept memory it may not take, since a big task's wait is no shorter for leaving that
+ * little idle, and the waiter ahead is still judged first on every pass. Which needs are held for a waiter is the pass's to sum (`aheadBytes`); what
  * one waiter does with them is the law here.
  *
  * Pure: the pass hands it the tasks holding a slot and the queued tasks in the order a free slot goes to them (`byTurn`), and journals
@@ -52,6 +54,7 @@
  * `test/admission.test.ts`, on passes the test builds.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
+import { SMALL_NEED_BYTES } from '../src/core/small-need.ts';
 
 /**
  * The slice the engine's scopes are made in, as one pass read it, in bytes: its ceiling (`memory.max`) and its working set
@@ -204,11 +207,14 @@ const hasPlace = (one: OneWaiter) => underCeiling(one) || keptPlace(one);
 /** The kept memory withheld from the waiter: none for a turn that may take kept room or one it is lent to, else what is still kept free. */
 const withheld = (one: OneWaiter) => (one.kept || one.lent ? 0 : one.keptBytes);
 
+/** The memory held ahead that the waiter must leave: none for a small need, else all that is held for the waiters ahead of it. */
+const heldBack = (one: OneWaiter) => (one.needBytes <= SMALL_NEED_BYTES ? 0 : one.aheadBytes);
+
 /**
- * The room left to the waiter: the room the machine has left less the kept memory withheld from it and the memory held for the
- * waiters ahead of it, or null with no reading.
+ * The room left to the waiter: the room the machine has left less the kept memory withheld from it and the memory held ahead that it
+ * must leave, or null with no reading.
  */
-const roomFor = (one: OneWaiter) => (one.roomBytes === null ? null : one.roomBytes - withheld(one) - one.aheadBytes);
+const roomFor = (one: OneWaiter) => (one.roomBytes === null ? null : one.roomBytes - withheld(one) - heldBack(one));
 
 /** Whether the room left to the waiter takes its need: a need of nothing always fits, and with no reading only the places decide. */
 const fits = (one: OneWaiter) => {
@@ -253,7 +259,7 @@ const admitOneSpec = spec<(one: OneWaiter) => Admit | PassWait>({
     },
     needFitsTheRoom: {
       description:
-        'A waiter admitted on a machine read needs no more than the room left to it — the room the machine has left, less the kept memory still free where its turn may not take kept room and it is not lent to it, less the memory held for the waiters of a higher priority ahead of it — or nothing',
+        'A waiter admitted on a machine read needs no more than the room left to it — the room the machine has left, less the kept memory still free where its turn may not take kept room and it is not lent to it, less the memory held for the waiters of a higher priority ahead of it where its need is not small — or nothing',
       condition: ({ input: [one], output }) => output.for !== 'admitted' || fits(one),
     },
     onlyAKeptOrALentTurnStartsInTheKeptMemory: {
@@ -265,21 +271,31 @@ const admitOneSpec = spec<(one: OneWaiter) => Admit | PassWait>({
           room === null ||
           !hasPlace(one) ||
           one.needBytes === 0 ||
-          one.needBytes > room - one.aheadBytes ||
-          one.needBytes <= room - one.aheadBytes - one.keptBytes ||
+          one.needBytes > room - heldBack(one) ||
+          one.needBytes <= room - heldBack(one) - one.keptBytes ||
           (output.for === 'admitted') === (one.kept || one.lent)
         );
       },
     },
     theTurnsAheadKeepTheirMemory: {
       description:
-        'A waiter of a lower priority is never admitted into the memory a waiter ahead of it waits for: on a machine read, with memory held ahead, it is admitted only where its need, or nothing, fits beside all of it',
+        'A waiter of a lower priority whose need is above the small bound is never admitted into the memory a waiter ahead of it waits for: on a machine read, with memory held ahead, it is admitted only where its need fits beside all of it',
       condition: ({ input: [one], output }) =>
         output.for !== 'admitted' ||
         one.roomBytes === null ||
         one.aheadBytes === 0 ||
-        one.needBytes === 0 ||
+        one.needBytes <= SMALL_NEED_BYTES ||
         one.needBytes + one.aheadBytes <= one.roomBytes - withheld(one),
+    },
+    aSmallNeedIsNotHeldBack: {
+      description:
+        'A waiter whose need is at or under the small bound, and whose pool has a place for it, is admitted wherever the room the machine has left, less the kept memory withheld from it, takes its need, whatever is held for the waiters ahead of it',
+      condition: ({ input: [one], output }) =>
+        one.roomBytes === null ||
+        !hasPlace(one) ||
+        one.needBytes > SMALL_NEED_BYTES ||
+        one.needBytes > one.roomBytes - withheld(one) ||
+        output.for === 'admitted',
     },
     roomFallsByTheNeed: {
       description:
@@ -310,7 +326,7 @@ const admitOneSpec = spec<(one: OneWaiter) => Admit | PassWait>({
     },
     memoryWaitMeansItDidNotFit: {
       description:
-        'A waiter waits for memory exactly when its pool has a place for it and its need is more than the room left to it on a machine read, and is told its need, that room — less the kept memory withheld and the memory held ahead — at least nothing, and the kept memory withheld from it where any is',
+        'A waiter waits for memory exactly when its pool has a place for it and its need is more than the room left to it on a machine read, and is told its need, that room — less the kept memory withheld and, where its need is not small, the memory held ahead — at least nothing, and the kept memory withheld from it where any is',
       condition: ({ input: [one], output }) => {
         const room = roomFor(one);
         const held = withheld(one);

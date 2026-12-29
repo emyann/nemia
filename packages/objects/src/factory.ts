@@ -105,11 +105,22 @@ const PackageFrom = Schema.Struct({
     'Where a template taken from a catalog is read: its repository, its folder and the commit; absent for one of Nemia or a folder.',
 });
 
-/** An add-on an upgrade attaches (`to` alone), detaches (`from` alone) or moves from a version to another. */
+/** An add-on an upgrade attaches (`to` alone), detaches (`from` alone) or moves from a version to another, under a new name or not. */
 const AddOnMove = Schema.Struct({
   name: Schema.String.annotate({ description: "The add-on's name." }),
   from: Schema.optionalKey(Schema.String.annotate({ description: 'The version the factory has; absent where it is attached.' })),
   to: Schema.optionalKey(Schema.String.annotate({ description: 'The version wanted; absent where it is detached.' })),
+  was: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The name the factory has it under, where the version wanted renamed it; absent otherwise.' }),
+  ),
+  programs: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        from: Schema.String.annotate({ description: 'The name the factory has the program under.' }),
+        to: Schema.String.annotate({ description: 'The name it has at the version wanted.' }),
+      }),
+    ).annotate({ description: 'Its programs the version wanted renamed; absent where it renamed none.' }),
+  ),
   as: Schema.optionalKey(
     Schema.String.annotate({
       description: "The name its workflow takes in the factory, where it is not the block's own; absent otherwise.",
@@ -810,10 +821,16 @@ export const FactoryUpgradePlan = Schema.Struct({
     }),
   ),
   unwalled: Unwalled,
+  rewrites: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        "The files of the factory's tree in which the upgrade writes a renamed program's new name for its old one; absent where it writes none.",
+    }),
+  ),
   breaks: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({
       description:
-        'What the merge would break once written, a line each: a workflow that would not load, or a file that still names a closeout field the version removed. The upgrade is then held with MergeBreaks, the tree left as it is; absent where nothing breaks or a conflict waits first.',
+        'What the merge would break once written, a line each: a workflow that would not load, a file that still names a closeout field the version removed, or a binding that names a program the factory has not. The upgrade is then held with MergeBreaks, the tree left as it is; absent where nothing breaks or a conflict waits first.',
     }),
   ),
 });

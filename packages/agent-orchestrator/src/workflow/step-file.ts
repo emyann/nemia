@@ -626,7 +626,7 @@ export function stepFrom(
   const waits = g(() => waitsOf(name, meta));
   const harness = g(() => harnessOf(name, meta.harness));
   if (harness !== undefined && isRemoteHarness(harness)) g(() => remoteRefusal(name, meta, harness));
-  const output = merged ?? g(() => withViews(name, outputOf(name, meta.output, read), viewsNamed(name, meta, read)));
+  const output = merged ?? g(() => withViews(name, outputOf(name, meta.output, read), viewsNamed(name, meta, read), 'step'));
   if (meta.model?.trim() === 'inherit') {
     g(() =>
       refuse({

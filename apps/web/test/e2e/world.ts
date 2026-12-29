@@ -18,6 +18,22 @@ export const OUT = path.resolve(process.env.WF_ARTIFACTS || path.join(REPO, '.e2
 // oxlint-disable-next-line no-control-regex -- a terminal colour code starts with ESC, which is what this strips
 export const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '');
 
+/** Gives write back to the folder `dir` and to every folder in it, never through a symbolic link, which may lead outside. */
+function unlock(dir: string) {
+  fs.chmodSync(dir, 0o755);
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) if (entry.isDirectory()) unlock(path.join(dir, entry.name));
+}
+
+/**
+ * Removes `at` whole, there or not, the folders a store keeps read-only (`frozen/`) included, and nothing outside it: a symbolic link
+ * goes, and what it leads to is left as it is.
+ * @param at The file or folder to remove.
+ */
+export function removeWhole(at: string) {
+  if (fs.lstatSync(at, { throwIfNoEntry: false })?.isDirectory()) unlock(at);
+  fs.rmSync(at, { recursive: true, force: true });
+}
+
 /** A package's file, from the nearest node_modules above the web app — where a worktree's link leads. */
 export function fromNodeModules(file: string) {
   for (let dir = WEB; ; dir = path.dirname(dir)) {
@@ -742,15 +758,7 @@ function takeBackFrozen(named: readonly string[]) {
       named,
     ),
   ) as string[];
-  for (const hex of named)
-    if (!kept.includes(hex)) {
-      const folder = path.join(store!, 'frozen', hex);
-      if (!fs.existsSync(folder)) continue;
-      for (const entry of fs.readdirSync(folder, { recursive: true, withFileTypes: true }))
-        if (entry.isDirectory()) fs.chmodSync(path.join(entry.parentPath, entry.name), 0o755);
-      fs.chmodSync(folder, 0o755);
-      fs.rmSync(folder, { recursive: true, force: true });
-    }
+  for (const hex of named) if (!kept.includes(hex)) removeWhole(path.join(store!, 'frozen', hex));
 }
 
 /** The frozen content a store holds: each digest of a record under `/registry/frozen/` and of a folder under `frozen/`. */

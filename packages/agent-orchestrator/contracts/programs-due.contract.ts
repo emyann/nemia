@@ -5,7 +5,8 @@
  *
  * A declared task's id is derived from its factory, its program's name and a digest of everything it is filed with (its command,
  * environment, secrets, folder, harness and ask), the conditions it writes and the factory's generation, so a program whose declaration,
- * factory or filing changed is a new id: the old one is stopped, the new one filed. Restarting a
+ * factory or filing changed is a new id: the old one is stopped, and the new one filed once the old one has ended, as a Deployment's
+ * `Recreate` strategy does, since both would write the one state folder a program keeps across an upgrade. Restarting a
  * program whose process ended is the runtime's (`restartPolicy: 'Always'`), never this controller's. A task that settled after a stop was
  * asked of it is filed again where its id is declared again (a downgrade and the upgrade back, a program removed and restored); one the
  * runtime settled with no stop asked (its spawn refused) is not, or it would be filed on every beat: it is said down until its
@@ -13,8 +14,16 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** A program's task as the engine holds it: its id, whether it settled, and whether a stop was asked of it. */
-export type FiledProgram = { readonly id: string; readonly settled: boolean; readonly stopRequested: boolean };
+/**
+ * A program's task as the engine holds it: its id, whether it settled, whether a stop was asked of it, and its `successor`, the id its
+ * factory's program of the same name is declared under now; absent where none is declared.
+ */
+export type FiledProgram = {
+  readonly id: string;
+  readonly settled: boolean;
+  readonly stopRequested: boolean;
+  readonly successor?: string;
+};
 
 /** What the beat does: the ids it files, and the ids it asks to stop. */
 export type ProgramsDue = { readonly file: readonly string[]; readonly stop: readonly string[] };
@@ -28,6 +37,9 @@ const stopped = (f: FiledProgram) => f.settled && f.stopRequested;
 /** Whether the engine holds a task under `id` that keeps it from being filed: any but one that ended on request. */
 const heldAs = (filed: readonly FiledProgram[], id: string) => filed.some((f) => f.id === id && !stopped(f));
 
+/** Whether a task of the program declared under `id`, filed under another id, has not ended yet: it still writes the program's state. */
+const outlived = (filed: readonly FiledProgram[], id: string) => filed.some((f) => f.successor === id && f.id !== id && !f.settled);
+
 /** Whether the task `f` still runs, or will run again, and nobody asked it to stop. */
 const live = (f: FiledProgram) => !f.settled && !f.stopRequested;
 
@@ -37,12 +49,19 @@ const programsDueSpec = spec<(declared: readonly string[], filed: readonly Filed
     declared.every((a, i) => declared.every((b, j) => i === j || a !== b)) &&
     filed.every((a, i) => filed.every((b, j) => i === j || a.id !== b.id)),
   ensures: {
-    filesWhatIsDeclaredAndNotHeld: {
+    filesOnlyWhatIsDeclaredAndNotHeld: {
+      description: 'A program is filed only where it is declared and the engine holds no task under its id but one that ended on request',
+      condition: ({ input: [declared, filed], output }) => output.file.every((id) => holds(declared, id) && !heldAs(filed, id)),
+    },
+    neverBesideItsPredecessor: {
       description:
-        'A declared program is filed exactly when the engine holds no task under its id, or one that settled after a stop was asked of it',
+        'A program is never filed while the task it was filed as before has not ended, so one process at a time writes its state',
+      condition: ({ input: [, filed], output }) => output.file.every((id) => !outlived(filed, id)),
+    },
+    filesEveryOther: {
+      description: 'A declared program that is not held, and whose former task has ended, is filed on this beat',
       condition: ({ input: [declared, filed], output }) =>
-        output.file.every((id) => holds(declared, id) && !heldAs(filed, id)) &&
-        declared.every((id) => heldAs(filed, id) || holds(output.file, id)),
+        declared.every((id) => heldAs(filed, id) || outlived(filed, id) || holds(output.file, id)),
     },
     stopsWhatIsNoLongerDeclared: {
       description:

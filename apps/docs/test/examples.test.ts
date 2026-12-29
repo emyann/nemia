@@ -79,6 +79,7 @@ test('the worked step shows its rooms once in its closeout, and its gate leaves 
   );
   assert.deepEqual(topOf(WORK.survey), ['field:report', 'work', 'field:budgets'], 'the budgets it does not place are added');
   assert.deepEqual(topOf(WORK.surveyGate), ['count', 'field:rooms', 'field:budgets']);
+  assert.match(htmlOf(WORK.survey), /survey<\/[^>]+> proposes/, 'the budgets are said to be the survey’s');
   assert.deepEqual(topOf(WORK.surveyDefault), ['field:report', 'field:rooms', 'field:budgets'], 'with no view, each field as declared');
 });
 

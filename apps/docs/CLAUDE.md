@@ -94,8 +94,8 @@ draws from `src/content/docs/docs/`. The addresses the docs had at the root are 
   reaches a tag anywhere on a page ends in `:not(:where([data-parts] *))`. `test/views-sheet.test.ts` holds both.
 - **A page that draws nothing loads nothing of it**, and no page is given a face twice: `views.css` loads only the weights `board.css` does not
   (`built.ts`).
-- **What it costs**, gzipped, on the closeout views page: 80 KB of styles (29 KB on any other page), the same 6 KB of script at first, then
-  350 KB as the first part that moves comes into view. The build peaks near 1.4 GB, from 1 GB. What the parts are drawn with is left out of the
+- **What it costs**, gzipped, on each of the three pages that draw (Customize a factory, Closeout views, View catalog): 80 KB of styles
+  (29 KB on any other page), the same script as any other page at first, then 350 KB as the first part that moves comes into view. The build peaks near 1.4 GB, from 1 GB. What the parts are drawn with is left out of the
   prerender bundle (`drawnWith` in `astro.config.mjs`), which saves 400 MB. A part hydrated for no reason is weight: draw it `reads`.
 
 ## Publishing

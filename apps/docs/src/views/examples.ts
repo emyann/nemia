@@ -20,6 +20,8 @@ export type Example = {
   /** Whether it is a view for the gate, which alone may place some parts; a closeout's view where it is left out. */
   readonly gate?: true;
   readonly schema: OutputSchema;
+  /** The step that signs it off, where a part says its name. */
+  readonly step?: string;
   /** The view its author wrote; null for the one Nemia makes. */
   readonly view: WrittenView | null;
   readonly output: Readonly<Record<string, unknown>>;
@@ -417,7 +419,7 @@ export const exampleFor = (name: string, page: string, worked: Readonly<Record<s
   return example;
 };
 
-/** The step each example is a closeout of. */
+/** The step an example is a closeout of, where it names none. */
 const STEP = 'outline';
 
 /**
@@ -425,4 +427,4 @@ const STEP = 'outline';
  * @param example The example.
  */
 export const plainOf = (example: Example) =>
-  ({ state: 'open', data: { ...example.made, run: 'guide-1', step: STEP, output: example.output } }) satisfies ViewPlain;
+  ({ state: 'open', data: { ...example.made, run: 'guide-1', step: example.step ?? STEP, output: example.output } }) satisfies ViewPlain;

@@ -32,8 +32,16 @@ const declaring = (renames: readonly unknown[]) => {
   };
 };
 
+/** The problems of the add-on that declares `renames`; no file of it holds words or a picture that is read. */
+const problemsOf = (renames: readonly unknown[]) =>
+  checkAddOn(
+    declaring(renames),
+    () => '',
+    () => undefined,
+  );
+
 /** Where each problem of `renames` is, under `spec.upgrade.renames`. */
-const refused = (...renames: unknown[]) => checkAddOn(declaring(renames), () => '').map((one) => one.at.slice(3).join('.'));
+const refused = (...renames: unknown[]) => problemsOf(renames).map((one) => one.at.slice(3).join('.'));
 
 test('an entry that stands is taken, and read by the major it was made in', () => {
   const entry = { version: '2.0.0', addOn: 'lantern', programs: { watch: 'beacon', land: 'beacon' } };
@@ -63,5 +71,5 @@ test('REFUSED at its key: each entry that does not stand', () => {
 });
 
 test('REFUSED: an entry with no version, by its shape', () => {
-  assert.equal(checkAddOn(declaring([{ addOn: 'lantern' }]), () => '').length, 1);
+  assert.equal(problemsOf([{ addOn: 'lantern' }]).length, 1);
 });

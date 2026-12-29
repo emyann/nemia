@@ -31,6 +31,7 @@ import {
   type Waiter,
 } from '../src/core/admission.ts';
 import { asyncStore, asyncOps, type AsyncJournal, type AsyncRunner } from './promise-runner.ts';
+import { SMALL_NEED_BYTES } from '../src/core/small-need.ts';
 import { builtEngine } from './engine.ts';
 import { admissionOf, type EngineOptions } from '../src/service/options.ts';
 import { scratch } from 'test-kit/scratch';
@@ -796,7 +797,7 @@ const mostRoom = (pass: AdmissionPass, m: MachineMemory) =>
  * The memory held for a waiter by the waiters before it of a higher priority that waited for memory, each a need some room could give,
  * less what the holders of a higher priority than its own give back as they end.
  */
-const aheadOf = (pass: AdmissionPass, out: Admitted, id: string) => {
+const heldAhead = (pass: AdmissionPass, out: Admitted, id: string) => {
   const at = pass.waiting.findIndex((w) => w.id === id);
   const m = pass.machine;
   if (m === null) return 0;
@@ -810,6 +811,9 @@ const aheadOf = (pass: AdmissionPass, out: Admitted, id: string) => {
   );
   return Math.max(0, held - back);
 };
+/** The memory held ahead that the waiter `id` must leave: none for a small need. */
+const aheadOf = (pass: AdmissionPass, out: Admitted, id: string) =>
+  (pass.waiting.find((w) => w.id === id)?.needBytes ?? 0) <= SMALL_NEED_BYTES ? 0 : heldAhead(pass, out, id);
 /** What the pass admitted before the waiter `id`, in bytes. */
 const admittedBefore = (pass: AdmissionPass, out: Admitted, id: string) =>
   sumOf(
@@ -930,20 +934,23 @@ const seeded = (seed: number) => {
   };
 };
 
+/** The unit the passes count memory in: the small bound, so a need of 1 is small and one of 2 or more is not. */
+const UNIT = SMALL_NEED_BYTES;
+
 /**
  * Passes over two pools and a few needs, on a machine read or not: `count` of every shape, and as many of the shape
  * `stopsAtTheFloorOfAvailableOverTheLimit` speaks of (nothing held, alike waiters under a ceiling that leaves the memory to decide).
  */
 const passes = (seed: number, count: number) => {
   const n = seeded(seed);
-  const NEEDS = [0, 1, 2, 3, 5];
+  const NEEDS = [0, 1, 2, 3, 5].map((units) => units * UNIT);
   const POOLS = ['a', 'b'];
   const machine = () => {
-    const totalBytes = n(16);
-    const base = { totalBytes, availableBytes: n(totalBytes + 3), reservedBytes: n(4) };
+    const total = n(16);
+    const base = { totalBytes: total * UNIT, availableBytes: n(total + 3) * UNIT, reservedBytes: n(4) * UNIT };
     if (n(3) !== 0) return base satisfies MachineMemory;
-    const maxBytes = n(totalBytes + 2);
-    return { ...base, slice: { maxBytes, usedBytes: n(maxBytes + 2) } } satisfies MachineMemory;
+    const max = n(total + 2);
+    return { ...base, slice: { maxBytes: max * UNIT, usedBytes: n(max + 2) * UNIT } } satisfies MachineMemory;
   };
   const pick = <T>(xs: readonly T[]) => xs[n(xs.length)] satisfies T;
   const out: AdmissionPass[] = [];
@@ -964,10 +971,10 @@ const passes = (seed: number, count: number) => {
       lent: n(3) === 0,
       priority: n(4),
     }));
-    const kept = n(3) === 0 ? NO_KEPT : { slots: n(3), bytes: n(5) };
+    const kept = n(3) === 0 ? NO_KEPT : { slots: n(3), bytes: n(5) * UNIT };
     const ceilings = n(3) === 0 ? { [pick(POOLS)]: n(2) === 0 ? null : 1 + n(3) } : {};
     out.push({ ceiling: 1 + n(3), ceilings, kept, machine: n(4) === 0 ? null : machine(), holders, waiting });
-    const need = 1 + n(4);
+    const need = (1 + n(4)) * UNIT;
     const pool = pick(POOLS);
     const alike: Waiter[] = Array.from({ length: n(6) }, (_, k) => ({
       id: `w${k}`,
@@ -990,10 +997,10 @@ const passes = (seed: number, count: number) => {
   return out satisfies AdmissionPass[];
 };
 
-describe("admitting, the whole pass: each law design wrote of it, and the order it admits in, holds on 4000 passes from a seed, `admitOne`'s laws being proved by the contract", () => {
+describe("admitting, the whole pass: each law design wrote of it, and the order it admits in, holds on 8000 passes from a seed, `admitOne`'s laws being proved by the contract", () => {
   let all!: AdmissionPass[];
   beforeAll(() => {
-    all = passes(20261113, 2000);
+    all = passes(20261113, 4000);
   });
   for (const [law, holds] of Object.entries(PASS_LAWS)) {
     test(law, () => {
@@ -1031,6 +1038,17 @@ describe("admitting, the whole pass: each law design wrote of it, and the order 
         ),
       ),
       'a waiter admitted beside memory held ahead',
+    );
+    assert.ok(
+      all.some((p, i) =>
+        p.waiting.some((w) => {
+          const out = answers[i] ?? { admit: [], waits: [] };
+          if (p.machine === null || w.needBytes === 0 || !out.admit.includes(w.id)) return false;
+          const ahead = heldAhead(p, out, w.id);
+          return ahead > 0 && w.needBytes + ahead > roomOf(p.machine, p.holders) - admittedBefore(p, out, w.id);
+        }),
+      ),
+      'a small need admitted into memory held ahead',
     );
     assert.ok(
       all.some((p, i) =>
@@ -1165,36 +1183,41 @@ describe('admitting and roomOf: the rows a person reads the whole pass by', () =
   });
   test('a waiter that waits for memory holds its need against a lower priority and no other: a smaller one of its own priority passes, one of a lower priority waits, and a need no room could give holds nothing', () => {
     const base = { ceiling: 9, ceilings: {}, kept: NO_KEPT, holders: [] };
-    const w = (id: string, needBytes: number, priority: number) => ({ id, pool: 'a', needBytes, kept: false, lent: false, priority });
-    const running: Holder[] = [{ pool: 'a', needBytes: 2, running: true, kept: false, priority: 0, ends: true }];
+    const w = (id: string, gi: number, priority: number) => ({ id, pool: 'a', needBytes: gi * GI, kept: false, lent: false, priority });
+    const running: Holder[] = [{ pool: 'a', needBytes: 2 * GI, running: true, kept: false, priority: 0, ends: true }];
     const held = admitting({
       ...base,
       holders: running,
-      machine: machine(16, 4, 1),
+      machine: machine(16 * GI, 4 * GI, GI),
       waiting: [w('check', 5, 2), w('same', 2, 2), w('lower', 2, 1)],
     });
     assert.deepEqual(held.admit, ['same']);
-    assert.deepEqual(held.waits[1], { id: 'lower', wait: { for: 'memory', needBytes: 2, roomBytes: 0 } });
-    const never = admitting({ ...base, holders: running, machine: machine(16, 4, 1), waiting: [w('huge', 20, 2), w('lower', 2, 1)] });
+    assert.deepEqual(held.waits[1], { id: 'lower', wait: { for: 'memory', needBytes: 2 * GI, roomBytes: 0 } });
+    const never = admitting({
+      ...base,
+      holders: running,
+      machine: machine(16 * GI, 4 * GI, GI),
+      waiting: [w('huge', 20, 2), w('lower', 2, 1)],
+    });
     assert.deepEqual(never.admit, ['lower']);
-    const idle = admitting({ ...base, machine: machine(16, 4, 1), waiting: [w('check', 5, 2), w('lower', 2, 1)] });
+    const idle = admitting({ ...base, machine: machine(16 * GI, 4 * GI, GI), waiting: [w('check', 5, 2), w('lower', 2, 1)] });
     assert.deepEqual(idle.admit, ['lower'], 'with nothing running to end, memory the runtime does not hold is not waited for');
     const sliced = admitting({
       ...base,
-      machine: { ...machine(16, 16, 1), slice: { maxBytes: 4, usedBytes: 0 } },
+      machine: { ...machine(16 * GI, 16 * GI, GI), slice: { maxBytes: 4 * GI, usedBytes: 0 } },
       waiting: [w('huge', 5, 2), w('lower', 2, 1)],
     });
     assert.deepEqual(sliced.admit, ['lower']);
   });
   test("a waiter of a lower priority takes the room free now where the need ahead still fits once the holders above it end, and no more; a long-lived or a kept holder's memory is not counted on", () => {
-    const w = (id: string, needBytes: number, priority: number) => ({ id, pool: 'a', needBytes, kept: false, lent: false, priority });
-    const check: Holder = { pool: 'b', needBytes: 4, running: true, kept: false, priority: 2, ends: true };
+    const w = (id: string, gi: number, priority: number) => ({ id, pool: 'a', needBytes: gi * GI, kept: false, lent: false, priority });
+    const check: Holder = { pool: 'b', needBytes: 4 * GI, running: true, kept: false, priority: 2, ends: true };
     const beside = (holder: Holder, lower: readonly number[]) =>
       admitting({
         ceiling: 9,
         ceilings: {},
         kept: NO_KEPT,
-        machine: machine(8, 8, 1),
+        machine: machine(8 * GI, 8 * GI, GI),
         holders: [holder],
         waiting: [w('check', 4, 2), ...lower.map((need, i) => w(`lower-${i}`, need, 1))],
       }).admit;
@@ -1203,6 +1226,47 @@ describe('admitting and roomOf: the rows a person reads the whole pass by', () =
     assert.deepEqual(beside({ ...check, priority: 1 }, [2]), [], "a holder of the waiter's own priority gives it nothing to count on");
     assert.deepEqual(beside({ ...check, ends: false }, [2]), []);
     assert.deepEqual(beside({ ...check, kept: true }, [2]), []);
+  });
+  describe('a small need behind a waiter of 4Gi and a higher priority', () => {
+    const w = (id: string, needBytes: number, priority: number, pool = 'a') =>
+      ({ id, pool, needBytes, kept: false, lent: false, priority }) satisfies Waiter;
+    const holder = (needBytes: number, pool = 'a') =>
+      ({ pool, needBytes, running: true, kept: false, priority: 1, ends: true }) satisfies Holder;
+    const pass = (free: number, holders: readonly Holder[], waiting: readonly Waiter[]) =>
+      admitting({ ceiling: 4, ceilings: {}, kept: NO_KEPT, machine: machine(16 * GI, free, 0), holders, waiting });
+    const big = w('big', 4 * GI, 2);
+    const free = 3277 * MI;
+    test('with 3.2Gi free, one of 64Mi is admitted, and one a byte over the bound still waits, told nothing is free to it', () => {
+      const out = pass(free, [holder(2 * GI)], [big, w('tiny', 64 * MI, 1), w('over', 64 * MI + 1, 1)]);
+      assert.deepEqual(out, {
+        admit: ['tiny'],
+        waits: [
+          { id: 'big', wait: { for: 'memory', needBytes: 4 * GI, roomBytes: free } },
+          { id: 'over', wait: { for: 'memory', needBytes: 64 * MI + 1, roomBytes: 0 } },
+        ],
+      });
+    });
+    test('one that does not fit the room free now waits, told that room', () => {
+      const out = pass(40 * MI, [holder(8 * GI)], [big, w('tiny', 64 * MI, 1)]);
+      assert.deepEqual(out.waits[1], { id: 'tiny', wait: { for: 'memory', needBytes: 64 * MI, roomBytes: 40 * MI } });
+    });
+    test('a stream of them, as many as their pool takes at work on every pass, never keeps the 4Gi out once its room is back', () => {
+      const tiny = [0, 1, 2, 3].map((k) => w(`tiny-${k}`, 64 * MI, 1, 'short'));
+      const bigGoesAt = (ends: number) => {
+        let atWork: Holder[] = [];
+        for (let k = 0; k < 20; k++) {
+          const build = k < ends ? [holder(2 * GI)] : [];
+          const used = sumOf([...build, ...atWork].map((h) => h.needBytes));
+          const out = pass(free + 2 * GI - used, [...build, ...atWork], [big, ...tiny]);
+          if (out.admit.includes('big')) return k;
+          const room = 4 - atWork.length;
+          assert.equal(out.admit.length, room, 'the stream runs on beside the wait, to its ceiling');
+          atWork = [...atWork.slice(room === 0 ? 1 : 0), ...out.admit.map(() => holder(64 * MI, 'short'))];
+        }
+        return undefined;
+      };
+      assert.deepEqual([1, 6, 11].map(bigGoesAt), [1, 6, 11], 'admitted on the pass that finds the room back, the stream still at work');
+    });
   });
   test('a waiter that does not fit is passed by a smaller one behind it, and a need of nothing always fits', () => {
     const out = admitting({

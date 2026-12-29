@@ -7,7 +7,7 @@ import { skillPlaces } from '../../../.storybook/fixtures/agents';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import type { KeyForm } from '@/lib/api/builder';
 import { UNSET, type DraftStep } from '@/lib/builder';
-import { atRest } from 'ui/stories/play';
+import { atRest, takenForGood } from 'ui/stories/play';
 import { StepForm } from './StepForm';
 
 /** The builder's form, cut to a step's amounts: its budget in dollars and its retries, a count. */
@@ -198,6 +198,7 @@ export const Skills: Story = {
     await expect(policy.querySelector('[data-skill-picker]')).not.toBeNull();
     await userEvent.click(within(policy).getByRole('button', { name: 'Add a skill' }));
     const sheet = await screen.findByRole('dialog', { name: 'Add a skill' });
+    await takenForGood(sheet);
     await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Add ask-first' })).toBeVisible());
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add ask-first' }));
     await expect(canvasElement.querySelector('[data-draft]')?.textContent).toContain('skills ask-first');

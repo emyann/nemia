@@ -30,13 +30,13 @@ const kindOf = (schema: unknown): string => {
 
 /** The document the catalog gives. */
 export const catalogDocument = () => {
-  const sections = catalogRead().map(({ part, said, holds, props }) => {
+  const sections = catalogRead().map(({ part, said, written, holds, props }) => {
     const rows = Object.entries(props.properties ?? {}).map(
       ([name, schema]) => `| \`${name}\` | ${kindOf(schema)} | ${props.required?.includes(name) ? 'yes' : 'no'} |`,
     );
     return [
       `## ${part}`,
-      `${said} ${holds ? 'It holds other nodes, as its children.' : 'It holds no other node.'}`,
+      `${said} ${holds ? 'It holds other nodes, as its children.' : 'It holds no other node.'}${written ? '' : ' Nemia alone draws it: place its field by name, `field:<name>`, and write no node of it.'}`,
       rows.length ? ['| Prop | Takes | Required |', '| --- | --- | --- |', ...rows].join('\n') : 'It takes no props.',
     ].join('\n\n');
   });
@@ -44,7 +44,7 @@ export const catalogDocument = () => {
     [
       "# A closeout view's parts",
       `<!-- Generated from the catalog by \`${CATALOG_COMMAND}\`. Do not edit by hand: change the catalog, then run the command. -->`,
-      'These are the parts a view may name. A prop may be written as a value, or bound to a field of the output with `{ "$state": "/output/<field>" }`.',
+      'These are the parts a view is drawn with. A prop may be written as a value, or bound to a field of the output with `{ "$state": "/output/<field>" }`.',
       ...sections,
     ].join('\n\n') + '\n'
   );

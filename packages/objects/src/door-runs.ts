@@ -147,6 +147,7 @@ export { defaultGateViewOf, filesHandedOf, gateDrawnOf, gateViewOf, gateWithAske
 export type { FilesHanded, GateAsks, GateFill } from './gate-view.ts';
 export { knownViewOf } from './view-known.ts';
 export { viewChipsOf, type ViewChip } from './view-chips.ts';
+export { ViewCatalog } from './view-api.ts';
 export type { FieldNode } from '../contracts/authored-view.contract.ts';
 export {
   defaultViewOf,
@@ -157,6 +158,7 @@ export {
   holdsNothing,
   partPropsOf,
   type ViewElement,
+  shapePartOf,
   type ViewField,
   type ViewPartProps,
 } from './view.ts';

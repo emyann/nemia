@@ -9,7 +9,7 @@ import { FORGE_FACTORY } from '../../../.storybook/fixtures/addOns';
 import { upgradeHandler } from '../../../.storybook/fixtures/applied';
 import { addPlan } from '../../../.storybook/fixtures/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { atRest, snackbarShown } from 'ui/stories/play';
+import { atRest, snackbarShown, takenForGood } from 'ui/stories/play';
 import { CatalogAddSheet } from './CatalogAddSheet';
 
 /** The query client the story drawn now reads, for its play to say how the factory stands. */
@@ -66,6 +66,7 @@ type Story = StoryObj<typeof meta>;
 /** The open sheet, once writer is filed to forge. */
 const filed = async () => {
   const sheet = await within(document.body).findByRole('dialog', { name: 'Add writer' });
+  await takenForGood(sheet);
   await userEvent.click(within(sheet).getByRole('button', { name: /Factory/ }));
   await userEvent.click(await within(document.body).findByRole('option', { name: 'forge' }));
   await waitFor(() => expect(sheet.querySelector('[data-upgrade-press]')).not.toBeNull());

@@ -3,7 +3,8 @@
  * builtin templates (`builtinTemplatesIn`, under `BuiltinTemplates`) read through the Template door, with the blocks it lists, and
  * checked (`templateReads`). Its `spec` is its manifest's spec as written, each key kept only where it decodes as the object's
  * (`AddOnSpec`), its `description` the manifest's `metadata.description`; its `status` where it is read from, its content's digest, the
- * names of the workflows, agents, skills and programs its tree brings, and every problem: the check's, a key left out of the spec, and a
+ * picture it is drawn by where one is taken (`iconTaken`), the names of the workflows, agents, skills and programs its tree brings, and
+ * every problem: the check's, a key left out of the spec, and a
  * manifest not of kind AddOn. An add-on that does not read is listed all the same, its problems saying why. Read only: attaching one is a
  * factory's upgrade. Its `resourceVersion` is its content's digest, no record of the store being made of it.
  */
@@ -16,6 +17,7 @@ import { tried } from '../../runtime-client.ts';
 import { problemLine } from '../template.store.ts';
 import { templateReads } from '../readings.verb.ts';
 import { declaredSettings } from '../declared.ts';
+import { iconTaken } from '../icon.ts';
 import { isAddOn, isMap } from '../index.ts';
 import { TemplateSource } from '../door/templates.model.ts';
 import { BuiltinTemplates, builtinTemplatesIn, TemplateDoor } from '../door/templates.store.ts';
@@ -45,7 +47,7 @@ export function addOnBlocksOf(files: readonly string[]) {
 }
 
 /** The keys a manifest gives the spec in, in the order they are read: `description` from its `metadata`, the rest from its `spec`. */
-const SPEC_KEYS = ['version', 'description', 'needs', 'blocks', 'settings', 'hires', 'insert', 'extend', 'upgrade'] as const;
+const SPEC_KEYS = ['version', 'description', 'icon', 'needs', 'blocks', 'settings', 'hires', 'insert', 'extend', 'upgrade'] as const;
 
 /** What the manifest gives the spec's `key`: `metadata` for the description, the settings `declared` for `settings`, else `spec`. */
 const specKeyValue = (key: (typeof SPEC_KEYS)[number], manifest: Record<string, unknown>, declared: Readonly<Record<string, unknown>>) => {
@@ -86,27 +88,39 @@ const object = (meta: { name: string; creationTimestamp: string }, spec: AddOnSp
     status,
   }) satisfies AddOn;
 
+/** The add-on at `place` read through the door and checked, or `unread`, why its tree does not read. */
+const readAt = Effect.fn('addOnReadAt')(function* (place: string) {
+  const door = yield* TemplateDoor;
+  const read = yield* Effect.result(door.templates.read(TemplateSource.read(place)));
+  if (Result.isFailure(read)) return { unread: read.failure.message };
+  const reads = yield* templateReads();
+  return { checked: yield* tried(() => reads.checked(read.success)) };
+});
+
+/** The bytes of the file `file` of a tree read, undefined where it holds none. */
+const bytesIn = (files: readonly { readonly path: string; readonly bytes: Uint8Array }[], file: string) =>
+  files.find((one) => one.path === file)?.bytes;
+
 /**
  * The add-on `name`, at `place`, as an object: read through the door and checked, or listed with why it does not read.
  * @param name The add-on's name.
  * @param place The folder the add-on is read from.
  */
 const addOnAt = Effect.fn('addOnAt')(function* (name: string, place: string) {
-  const door = yield* TemplateDoor;
-  const read = yield* Effect.result(door.templates.read(TemplateSource.read(place)));
+  const { checked, unread } = yield* readAt(place);
   const meta = { name, creationTimestamp: bornAt(place) };
-  if (Result.isFailure(read))
-    return object(meta, {}, { source: place, workflows: [], agents: [], skills: [], programs: [], problems: [read.failure.message] });
-  const reads = yield* templateReads();
-  const checked = yield* tried(() => reads.checked(read.success));
+  if (checked === undefined)
+    return object(meta, {}, { source: place, workflows: [], agents: [], skills: [], programs: [], problems: [unread] });
   const bytesOf = new Map(checked.files.map((file) => [file.path, Buffer.from(file.bytes).toString('utf8')]));
   const declared = declaredSettings(checked.folder, (file) => bytesOf.get(file) ?? '');
   const { spec, problems } = servedSpec(checked.folder.documents.get('nemia.yaml'), place, declared);
   const kind = isAddOn(checked.folder) ? [] : ['nemia.yaml: its kind is not AddOn, so it is no add-on: write kind: AddOn.'];
   const every = [...checked.problems.map(problemLine), ...problems, ...kind];
+  const icon = spec.icon && iconTaken(spec.icon.path, bytesIn(checked.files, spec.icon.path));
   const status: AddOnStatus = {
     source: place,
     ...(checked.digest === undefined ? {} : { digest: checked.digest }),
+    ...(icon ? { icon } : {}),
     ...addOnBlocksOf(checked.files.map((file) => file.path)),
     ...(every.length ? { problems: every } : {}),
   };
@@ -137,4 +151,21 @@ export const addOnList = Effect.fn('addOnList')(function* (query: ObjectQuery) {
 /** The builtin add-on `name`, as an `AddOn`; `NotFound` where no builtin add-on has that name. */
 export const addOnObject = Effect.fn('addOnObject')(function* (name: string) {
   return yield* addOnAt(name, yield* builtinNamed(name));
+});
+
+/**
+ * The picture of the builtin add-on `name`, as its file's name and bytes; `NotFound` where no builtin add-on has that name, or where it
+ * names no picture, or one that is refused.
+ */
+export const addOnIcon = Effect.fn('addOnIcon')(function* (name: string) {
+  const { checked } = yield* readAt(yield* builtinNamed(name));
+  const { icon } = checked === undefined ? {} : servedSpec(checked.folder.documents.get('nemia.yaml'), checked.name, {}).spec;
+  const bytes = icon && checked && bytesIn(checked.files, icon.path);
+  if (icon && bytes && iconTaken(icon.path, bytes)) return { file: icon.path, bytes };
+  return yield* Effect.fail(
+    new NotFound({
+      message: `The add-on ${name} has no picture. Put an SVG or a PNG beside its nemia.yaml, and name it there under spec as icon: { path: icon.svg }.`,
+      details: { kind: 'AddOn', name },
+    }),
+  );
 });

@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { INSPECT, LEDGER, packagesSeeded } from '../../../.storybook/fixtures/addOns';
+import { INSPECT, LEDGER, PICTURED, WIDE, iconHandler, marksIn, packagesSeeded } from '../../../.storybook/fixtures/addOns';
 import { saysReading } from '../../../.storybook/unread';
 import { forgetStored } from '@/lib/stored';
 import { DOCS_PAGES } from '@/lib/docs';
@@ -56,6 +56,41 @@ export const Narrow: Story = {
   render: () => (
     <Suspense>
       <div className="@container/page" style={{ width: 360 }}>
+        <AddOnsPage />
+      </div>
+    </Suspense>
+  ),
+};
+
+/** Three add-ons whose marks take one box: a square picture, a wide one drawn whole, and the plain mark of one that names none. */
+export const Pictures: Story = {
+  tags: ['network'],
+  decorators: seededWith([PICTURED, WIDE, LEDGER]),
+  parameters: { msw: { handlers: [iconHandler] } },
+  render: () => (
+    <Suspense>
+      <div className="@container/page" data-column style={{ width: 1100 }}>
+        <AddOnsPage />
+      </div>
+    </Suspense>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(await marksIn(canvasElement)).toEqual([
+      ['picture', 44, 44],
+      ['picture', 44, 44],
+      ['plain', 44, 44],
+    ]);
+    const column = canvasElement.querySelector('[data-column]')!;
+    await expect(column.scrollWidth).toBeLessThanOrEqual(column.clientWidth);
+  },
+};
+
+/** The same at 360 px: each name and its tags wrap beside its mark, whose box keeps its size. */
+export const PicturesNarrow: Story = {
+  ...Pictures,
+  render: () => (
+    <Suspense>
+      <div className="@container/page" data-column style={{ width: 360 }}>
         <AddOnsPage />
       </div>
     </Suspense>

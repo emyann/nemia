@@ -1,7 +1,8 @@
 /**
  * The tools folder's `nemia` (`<tools>/bin/nemia`): a link to the launcher of the release the store's pointer names
- * (`<home>/releases/current/bin/nemia`), so a step's session, whose PATH starts with the tools folder, runs the `nemia` its settings
- * allow on a server whose own PATH has none, and the link follows every switch of the pointer with nothing more to do. Made by the
+ * (`<home>/releases/current/bin/nemia`), so the `nemia` run outside the wall, where the tools folder is first on the PATH, follows every
+ * switch of the pointer with nothing more to do. A walled session does not see the
+ * pointer, so the link names nothing there: it runs the launcher in its daemon's release, next on its PATH (`toolsOnPath`). Made by the
  * installer and by `nemia doctor carry`, which an upgrade runs (`linkNemia`); read by the readiness read's `tools` piece, and put back by
  * `nemia doctor fix tools` (`toolsNeed`). A store with no pointer — one a checkout runs, whose person has their own `nemia` — gets none.
  */
@@ -61,7 +62,7 @@ export const toolsNeed = (home: string) => {
   const target = shellWord(currentNemia(home));
   return {
     name: 'tools',
-    message: "the tools folder holds nemia, a link to the launcher under releases/current, so a step's session runs it",
+    message: 'the tools folder holds nemia, a link to the launcher under releases/current, so nemia outside the wall follows it',
     check: `test -x ${shellWord(toolsNemia(home))}`,
     fixes: [
       {

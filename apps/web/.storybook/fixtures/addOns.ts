@@ -3,8 +3,10 @@
  * (`Pages/TemplatesPage`, `Pages/TemplatePage`, `Pages/AddOnsPage`, `Pages/AddOnPage`): two add-ons of the invented template `mill`
  * (`applied.ts`), one that inserts a step and adds to another, one that names no template and only brings blocks, typed by `objects`'
  * own `AddOn`, so a key the api renames fails the typecheck here; and a factory made from `mill` that has the first
- * (`packagesSeeded`, each read under its query's key).
+ * (`packagesSeeded`, each read under its query's key). `PICTURED` and `WIDE` name a picture of their own, invented, which `iconHandler`
+ * serves as the api does.
  */
+import { http, HttpResponse } from 'msw';
 import type { AddOn, Template } from 'objects';
 import { addOnQuery, addOnsQuery } from '../../src/lib/api/addOns';
 import { factoriesQuery } from '../../src/lib/api/factories';
@@ -39,6 +41,51 @@ export const LEDGER: AddOn = {
   metadata: { name: 'ledger', creationTimestamp: AT, resourceVersion: '1' },
   spec: { version: '0.3.0', description: 'Keeps a ledger of what every run spent, a line a run.', blocks: { workflows: ['ledger'] } },
   status: { source: 'ledger', digest: 'sha256:3', workflows: ['ledger'], agents: ['clerk'], skills: [], programs: [] },
+};
+
+/** An invented picture, square, whose ink follows the ground it is drawn on. */
+const SQUARE =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><style>.ink{fill:#1d1d2b}@media (prefers-color-scheme:dark){.ink{fill:#f4f1ff}}</style><circle cx="16" cy="16" r="15" fill="#2f9e8f"/><path class="ink" d="M9 17l5 5 10-12-3-2-7 9-3-3z"/></svg>';
+
+/** An invented picture four times as wide as it is tall. */
+const BROAD =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 24"><rect width="96" height="24" rx="4" fill="#d9622b"/><circle cx="16" cy="12" r="6" fill="#fff3d6"/><path d="M32 8h52v3H32zm0 6h36v3H32z" fill="#fff3d6"/></svg>';
+
+/** `addOn` with a picture of its own, `picture`. */
+const picturedAs = (addOn: AddOn, picture: string) =>
+  ({
+    ...addOn,
+    spec: { ...addOn.spec, icon: { path: 'icon.svg' } },
+    status: { ...addOn.status, icon: { mediaType: 'image/svg+xml', size: picture.length } },
+  }) satisfies AddOn;
+
+/** `inspect` with a square picture. */
+export const PICTURED = picturedAs(INSPECT, SQUARE);
+
+/** An add-on named at length with a wide picture. */
+export const WIDE = picturedAs({ ...LEDGER, metadata: { ...LEDGER.metadata, name: 'kiln-temperature-ledger' } }, BROAD);
+
+/** Serves the picture of `PICTURED` and of `WIDE`, and a 404 for any other add-on's. */
+export const iconHandler = http.get('/api/addons/:name/icon', ({ params }) => {
+  const picture = new Map([
+    [PICTURED.metadata.name, SQUARE],
+    [WIDE.metadata.name, BROAD],
+  ]).get(String(params.name));
+  return picture === undefined
+    ? new HttpResponse(null, { status: 404 })
+    : new HttpResponse(picture, { headers: { 'content-type': 'image/svg+xml' } });
+});
+
+/**
+ * The marks drawn in `canvas` once each picture among them has loaded, as their kind and the size of their box.
+ * @param canvas Where the story is drawn.
+ */
+export const marksIn = async (canvas: HTMLElement) => {
+  await Promise.all([...canvas.querySelectorAll<HTMLImageElement>('[data-add-on-mark] img')].map((picture) => picture.decode()));
+  return [...canvas.querySelectorAll('[data-add-on-mark]')].map((mark) => {
+    const { width, height } = mark.getBoundingClientRect();
+    return [mark.getAttribute('data-add-on-mark'), width, height];
+  });
 };
 
 /** The factory made from `mill`, with `inspect` attached. */

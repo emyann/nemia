@@ -1425,7 +1425,7 @@ files*, below). A loop's replies travel on its target's closeout instead, to the
 ### A closeout's view: `view:`
 
 `view: <file>.json`, beside `output:` (on a step, or on its agent as `<agent>.view.json`; in a template `agents/<name>/view.json`), names a json-render spec that
-says how the closeout reads: the catalog's parts (`docs/view-catalog.md`, written from the catalog by `test/view-catalog.ts`), and `Group`, which heads its
+says how the closeout reads: the catalog's parts (`docs/view-catalog.md`, written from the catalog by `test/view-catalog.ts`; `nemia views catalog` lists them with the shapes a field may name), and `Group`, which heads its
 children with a `title`. A field is placed by naming `field:<name>` as a child; Nemia draws it with the part its schema picks, and a shaped field
 (`Parts`, `Changes`, `Questions`, `Budgets`, `Asks`) only so, since the machinery derives its props. A field that holds something and is not shown is added at
 the root's end, in the schema's order, even where a node that would hold it is dropped as it is read (a group whose bound title is empty). Each
@@ -2769,6 +2769,10 @@ spec:
   skills, things it consumes and denied tools (`deny`). It changes and removes nothing, and a name the step has already is refused.
 - **`needs`** are the versions it works with, comparisons apart by spaces; `settings` are declared beside the template's, under names of
   their own; `hires` fill the steps it brings, and no other.
+- **`icon`** (`icon: { path: icon.svg }`) is the picture the Library draws it by: one file at its root, a still SVG or PNG that is what its
+  name says, of at most 64 KiB, a PNG of at most 1024 pixels a side (`iconRefusal`, `src/template/icon.ts`, proved by
+  `contracts/add-on-icon.contract.ts`). An animation element, a style's animation or an animated PNG is refused, since nothing on the board
+  moves by itself. The file stays with the manifest and reaches no factory.
 
 - **`blocks`** lists workflows, agents and skills by name (`blocks: { workflows: [triage], agents: [writer] }`) that are kept once, in the
   `workflows/`, `agents/` and `skills/` beside the `add-ons/` folder the add-on is in, so two add-ons share one without a copy each. The
@@ -2839,7 +2843,8 @@ nemia factory upgrade <factory> --detach <name> --dry-run
 
 Nemia's own add-ons are served read only as the kind `AddOn`, cluster-scoped as a `Template` is (`GET /api/addons`, `GET
 /api/addons/<name>`, `nemia get addons`; `src/template/object/add-on.verb.ts`): its manifest's spec, each key kept where it reads, and the
-workflows, agents, skills and programs it brings, with every problem its check finds.
+workflows, agents, skills and programs it brings, with every problem its check finds. `status.icon` says the type and size of a picture that
+is taken, and `GET /api/addons/<name>/icon` (`addOnIcon`) serves its bytes, under headers that run nothing in it.
 
 ### A template's programs: `programs/<name>/program.yaml`
 
@@ -4795,8 +4800,10 @@ what to install and, to go on with no wall, `nemia pause`, the upgrade, `nemia b
 typed again goes on (`wall-warned.json` is the mark).
 
 **The tools folder's `nemia`.** On an install, `<tools>/bin/nemia` is a link to `releases/current/bin/nemia`
-(`src/release/nemia-link.store.ts`), so a step's session runs the `nemia` its settings allow on a server whose own PATH has none, and
-the link follows every switch of the pointer. The installer makes it, `nemia doctor carry` makes it where it is not (`linkNemia`), so a
+(`src/release/nemia-link.store.ts`), so the `nemia` run outside the wall, where the tools folder is first on the PATH,
+follows every switch of the pointer. A walled session is given the folder of the release its daemon runs and not the pointer, so
+the link names nothing there: the daemon puts that release's own `bin/` next on its PATH (`toolsOnPath`), and the session's `nemia` runs
+from it, the same one for the session's whole life, whatever the pointer names since. The installer makes it, `nemia doctor carry` makes it where it is not (`linkNemia`), so a
 store installed before it gets it at its next upgrade, and the read's `tools` piece, on a process that runs an archive's release, reads
 it missing where it is not, offering `nemia doctor fix tools`, the store's own need (`toolsNeed`). A store with no pointer, which a
 checkout runs, gets none: its person has their own `nemia`.
@@ -5634,6 +5641,8 @@ holding a concurrency slot forever.
 | `src/gate/gate.ts` | a gate from a person's side — pure: **`approvalRefusal`**, whether `wf approve` may approve a step at its gate, the words refused with an approval (`approvalWordsRefusal`), and whether a task held open waits for a person's word (`holdsOpen`) |
 | `src/gate-files/gate-files.ts` | a gate that asks a yes for files — pure: which are owed, which answers are refused, what they accept and decline, whether an approval still covers the branch, whether one may be read at a commit (`gateFileAsked`, proved by `contracts/gate-file-asked.contract.ts`), and the answers a step keeps and its tries serve (`answersKept`, proved by `contracts/files-answered.contract.ts`); read off the branch by `gate-files.verb.ts`, answered by `answers.verb.ts` |
 | `src/resource/file-type.ts` | the type a file is served with and what the board does with it, by its extension — pure (`typeOf`) |
+| `src/picture-header/picture-header.ts` | a picture's format and sides, off its first bytes — pure (`headerOf`) |
+| `src/template/icon.ts` | the picture an add-on names as its icon — pure: what its bytes say it is (`iconRead`), why it is refused (`iconRefusal`, proved by `contracts/add-on-icon.contract.ts`; `iconRefusals`) and what it is served as (`iconTaken`) |
 | `src/branches/branches.ts` | a run's result branches — pure: the steps that are its result (`resultSteps`) and their branches (`resultBranchesOf`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`), the agent-facing, check-affecting and lesson lists, and the lesson line; `branches/branches.store.ts` reads git |
 | `src/base-file/base-file.ts` | what a read of a file at a run's base comes to — pure, proved by `contracts/base-file.contract.ts`: the file served, or the one reason it is not (`baseFileVerdict`) |
 | `src/repository/repository.ts` | which commit a read of a factory's repository takes, and which branch a run's work is on — pure, proved by `contracts/repository-asked.contract.ts` (`repositoryAsked`) and `contracts/run-branch-read.contract.ts` (`runBranchRead`) — with a page's token, a file's address and where a long line is cut |

@@ -75,12 +75,14 @@ export const DISCOVERY_NAME = 'system:discovery';
 
 /**
  * What `system:discovery` grants: reading the api's discovery and its health, who the caller is (`selfsubjectreview`) and whether it may do
- * a call (`selfsubjectaccessreviews`), both of which Kubernetes grants every user through `system:basic-user`: every caller may.
+ * a call (`selfsubjectaccessreviews`), both of which Kubernetes grants every user through `system:basic-user`, and the view catalog, which
+ * takes nothing, answers everyone the same and says nothing of the store: every caller may.
  */
 const DISCOVERY_RULES = [
   { resources: ['discovery', 'health'], resourceNames: [], verbs: ['get'] },
   { resources: ['selfsubjectreview'], resourceNames: [], verbs: ['get'] },
   { resources: ['selfsubjectaccessreviews'], resourceNames: [], verbs: ['create'] },
+  { resources: ['view-catalog'], resourceNames: [], verbs: ['get'] },
 ] as const satisfies readonly RoleRule[];
 
 /** The name of the built-in RoleBinding that lets the instructions reviewer (the Agent `themis`) read a factory

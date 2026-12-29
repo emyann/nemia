@@ -1299,7 +1299,9 @@ queued, and one behind it of the same or a higher priority that fits may pass it
 waits for memory holds its need against every task behind it of a lower priority, as Kubernetes' scheduler tracks the resources it
 reserves for a Pod it has nominated: a smaller task of a lower priority never takes, one pass after another, the room a higher one
 waits for. What the tasks at work of a higher priority than the later one give back as they end comes off what is held (`comingBack`; a
-long-lived task gives nothing back): the later one starts where the need ahead still fits once those have ended. The room a wait names is the room left to that task, less what is held ahead of it. A need no room could give even once
+long-lived task gives nothing back): the later one starts where the need ahead still fits once those have ended. A task that asks 64Mi or less (`SMALL_NEED_BYTES`,
+`src/core/small-need.ts`) is not held back by what is held: it starts in the room free now, less the kept memory it may not take. The
+room a wait names is the room left to that task, less what is held ahead of it where it is held back. A need no room could give even once
 every task holding a slot ended (above the room before the pass and their needs, the machine's total less the floor, or the slice's
 ceiling) holds nothing: memory the runtime does not hold is not waited for. With no `reserved`, or a pass whose
 reading answers nothing (not Linux), the ceiling alone admits. `Engine.layer` refuses a `reserved` it cannot read and a `machine`
@@ -1309,7 +1311,8 @@ that is not a function.
 pool beyond its ceiling and `memory` of the machine's room, which no turn below `priority` is admitted into. `memoryLentTo` names pools
 whose tasks may start in the kept memory all the same: short work, which gives it back as it ends. A task it is lent to never takes a
 kept place, so its pool's ceiling still holds it, and what it takes is not counted as used of the kept memory: every other turn below
-`priority` still sees all of it withheld. A turn at `priority` that waits for memory holds its need against the lent tasks behind it.
+`priority` still sees all of it withheld. A turn at `priority` that waits for memory holds its need against the lent tasks behind it, but
+one that asks 64Mi or less (`SMALL_NEED_BYTES`), which may start in the kept memory even then.
 `Engine.layer` refuses a `memoryLentTo` that is not a list of names.
 
 **A queued task says why it waits.** A pass journals a `waits` entry for a queued task it did not admit, as a Pod's `PodScheduled`

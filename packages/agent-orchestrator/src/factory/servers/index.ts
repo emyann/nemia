@@ -13,4 +13,4 @@ export {
   type RemoteServer,
   type BuiltinServer,
 } from './servers.ts';
-export { HOLD_IT, stillNamedWords, unheldNamed, unheldServers, unheldWords, type NamedServer } from './named.ts';
+export { HOLD_IT, namesIn, stillNamedWords, unheldNamed, unheldServers, unheldWords, type NamedServer } from './named.ts';

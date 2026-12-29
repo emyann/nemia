@@ -8,6 +8,13 @@ import type { UnheldServers } from '../../../contracts/unheld-servers.contract.t
 export type NamedServer = { readonly step: string; readonly server: string };
 
 /**
+ * The names an `mcp:` line gives, as a list or as words between commas.
+ * @param line The line's value, as its frontmatter reads it.
+ */
+export const namesIn = (line: unknown) =>
+  (Array.isArray(line) ? line.map(String) : typeof line === 'string' ? line.split(',') : []).map((name) => name.trim()).filter(Boolean);
+
+/**
  * The servers of `named` the factory does not hold, in the order met, each as often as it is named.
  * @param named The names on the steps' `mcp:` lines, in the order met.
  * @param held Every name a session of the factory can be handed: its record's, and those of the library servers it added.

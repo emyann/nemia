@@ -14,8 +14,7 @@ import { workflowNameReason } from '../folder/folder.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { directoryFence } from '../workflow/index.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
-import { unheldWords, unheldServers } from '../factory/servers/index.ts';
-import { namesIn } from '../factory/upgrade/index.ts';
+import { namesIn, unheldWords, unheldServers } from '../factory/servers/index.ts';
 
 /** The cap on a try, in dollars: what its step's `budget:` says. */
 export const TRY_BUDGET = 1;

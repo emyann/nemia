@@ -5,6 +5,7 @@
  */
 import { frontmatterValues } from '../../frontmatter/frontmatter.ts';
 import { AGENTS_FOLDER, FRONTMATTER, isWorkflowPage } from '../../step/step.ts';
+import { namesIn } from '../servers/index.ts';
 import type { TreeFile } from './merge.ts';
 
 /**
@@ -33,13 +34,6 @@ export function keysOf(bytes: Buffer | undefined) {
   const values: unknown = block === undefined ? undefined : frontmatterValues(block);
   return (values !== null && typeof values === 'object' ? values : {}) as Readonly<Record<string, unknown>>;
 }
-
-/**
- * The names an `mcp:` line gives, as a list or as words between commas.
- * @param line The line's value, as its frontmatter reads it.
- */
-export const namesIn = (line: unknown) =>
-  (Array.isArray(line) ? line.map(String) : typeof line === 'string' ? line.split(',') : []).map((name) => name.trim()).filter(Boolean);
 
 /** How the trees are read past their frontmatters: the needs a page's text declares, and the hires of each, by `<workflow>/<step>`. */
 export type TreeRead = {

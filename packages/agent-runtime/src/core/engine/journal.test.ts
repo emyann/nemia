@@ -506,7 +506,7 @@ describe("upgrade: a journal an older runtime wrote, or a consumer's own store h
     );
   });
   test('a journal that chose servers by projectMcp and projectMcpFrom, on a filing and on a turn, reads with both gone, its other arguments kept', async () => {
-    const chosen = { projectMcp: ['repo'], projectMcpFrom: '/home/x' };
+    const chosen = { projectMcp: ['repo'], projectMcpFrom: '/kept/x' };
     const mcp = { own: { command: 'x' } };
     const dir = legacyStore({
       't-chosen': [

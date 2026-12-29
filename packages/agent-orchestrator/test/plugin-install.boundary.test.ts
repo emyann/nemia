@@ -138,7 +138,7 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
     const done = await runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'kit' }));
     assert.equal(done.plugin, 'kit@plugmarket');
     assert.deepEqual(done.skills, ['greet']);
-    assert.deepEqual(done.servers, ['docs']);
+    assert.deepEqual(done.servers, [{ name: 'docs', runs: 'https://example.test/mcp' }]);
     const left = done.left.map((l) => [l.kind, l.name, l.reason]);
     assert.deepEqual(
       left.sort((a, b) => String(a[1]).localeCompare(String(b[1]))),
@@ -148,6 +148,7 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
         ['mcp-server', 'tool', 'local'],
       ],
     );
+    assert.ok(done.left.find((l) => l.name === 'tool')?.message, 'a program that is no npm package is left out with what to do');
     const pin = installedSkills(ROOT).greet;
     assert.equal(pin?.plugin, 'kit@plugmarket');
     assert.equal(pin?.sourceUrl, market);

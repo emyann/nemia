@@ -12,6 +12,9 @@ import { currentVersionOf } from './plugin/npm-command.ts';
 /** How long npm is given to answer one question. */
 const ANSWER_MS = 30_000;
 
+/** One retry, a second later: a person waits on the answer, and npm's own retries outlast it. */
+const ONE_RETRY = ['--fetch-retries=1', '--fetch-retry-mintimeout=1000'] as const;
+
 /** The most text kept of what npm prints: the versions of the largest packages are well under it. */
 const PRINTED_MOST = 4_000_000;
 
@@ -38,7 +41,7 @@ const unanswered = (why: string) => ({ kind: 'unanswered', why: why.trim().slice
 /** What `npm view <what> <field> --json` printed and how it ended, run in `folder`; stopped once out of time or past what is kept. */
 const viewed = (folder: string, what: string, field: string) =>
   Effect.callback<{ readonly text: string } | { readonly why: string }>((resume) => {
-    const child = spawn('npm', ['view', what, field, '--json'], { cwd: folder, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn('npm', ['view', what, field, '--json', ...ONE_RETRY], { cwd: folder, stdio: ['ignore', 'pipe', 'pipe'] });
     let text = '';
     let said = '';
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {

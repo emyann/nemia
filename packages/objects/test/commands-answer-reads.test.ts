@@ -1,6 +1,7 @@
 /**
  * The words of the reads that print the api's answer as it is (`answerSpec`): the server's and the store's own reads
- * (`src/commands-rest-server.ts`), `lines`, `factory commands`, `factory server sign-in`, `workflows keys`.
+ * (`src/commands-rest-server.ts`), `lines`, `factory commands`, `factory server sign-in`, `workflows keys`,
+ * `views catalog`.
  * Each reads `--json` and its positionals, and refuses a word it does not take and a positional left out, a `CommandRefused` naming the
  * command to type.
  */
@@ -15,6 +16,7 @@ import {
   parseArgv,
   RECORD_WORDS,
   SERVER_READ_WORDS,
+  VIEWS_CATALOG_WORDS,
   WORKFLOWS_KEYS_WORDS,
   type Args,
   type CommandWords,
@@ -29,6 +31,7 @@ const READS: readonly CommandWords[] = [
   FACTORY_SETTINGS_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
   WORKFLOWS_KEYS_WORDS,
+  VIEWS_CATALOG_WORDS,
 ];
 
 /** The positionals each verb is given where it takes some. */

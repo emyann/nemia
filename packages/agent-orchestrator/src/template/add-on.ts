@@ -5,6 +5,7 @@
  * (`spec.extend`). What an add-on breaks by itself (`checkAddOn`); what it breaks with a template is told once it is assembled with one
  * (`assembled`, `assemble.ts`). Pure.
  */
+import { iconRefusals } from './icon.ts';
 import {
   documentFile,
   documentRefusals,
@@ -77,9 +78,10 @@ function blockRefusals(folder: ReadFolder, spec: AddOnSpec) {
   ) satisfies Refusal[];
 }
 
-/** An add-on's manifest: its version, what it works with, its settings, who fills the steps it brings, and where it goes. */
+/** An add-on's manifest: its version, its picture, what it works with, its settings, who fills the steps it brings, and where it goes. */
 export type AddOnSpec = {
   version: string;
+  icon?: Named;
   needs?: { nemia?: string; template?: { name: string; version?: string }; workflow?: { name: string; source: string } };
   settings?: Readonly<Record<string, TemplateSetting>>;
   blocks?: BlocksListed;
@@ -134,15 +136,17 @@ export const isAddOn = (folder: ReadFolder) => {
 };
 
 /**
- * The files of the add-on its manifest reads and no factory receives: the manifest, the steps it inserts, which are written into the
- * workflows they go in, and the files its `extend` names, which are added to the steps they extend.
+ * The files of the add-on its manifest reads and no factory receives: the manifest, the picture at its root the manifest names, the steps
+ * it inserts, which are written into the workflows they go in, and the files its `extend` names, which are added to the steps they extend.
  * @param folder The add-on's folder as read.
  */
 export function addOnsOwnFiles(folder: ReadFolder) {
-  const named = Object.values(addOnSpec(folder).extend ?? {}).flatMap((extend) =>
+  const { icon, extend: extended } = addOnSpec(folder);
+  const picture = isPathItem(icon) && !icon.path.includes('/') ? [icon.path] : [];
+  const named = Object.values(extended ?? {}).flatMap((extend) =>
     [extend.output, extend.instructions].flatMap((one) => (isPathItem(one) ? [one.path] : [])),
   );
-  return new Set(['nemia.yaml', ...folder.files.filter((file) => file.startsWith(STEPS)), ...named]);
+  return new Set(['nemia.yaml', ...picture, ...folder.files.filter((file) => file.startsWith(STEPS)), ...named]);
 }
 
 /** The files a factory has one of, which its template writes and no add-on brings. */
@@ -150,7 +154,7 @@ const TEMPLATES_OWN = ['NEMIA.md', 'RULES.md', 'nemia.lock.yaml'];
 
 /** Where an add-on's file may be, said once for each refused. */
 const LAYOUT =
-  'An add-on holds nemia.yaml, steps/<step>.md for each step it inserts, the closeout of one at steps/<step>.schema.json and its views at steps/<step>.view.json and steps/<step>.gate-view.json where it has them, and whole workflows/, agents/, skills/, programs/, roles/, rolebindings/, clusterrolebindings/ and carried/ as a template lays them out';
+  'An add-on holds nemia.yaml, the picture its icon names, steps/<step>.md for each step it inserts, the closeout of one at steps/<step>.schema.json and its views at steps/<step>.view.json and steps/<step>.gate-view.json where it has them, and whole workflows/, agents/, skills/, programs/, roles/, rolebindings/, clusterrolebindings/ and carried/ as a template lays them out';
 
 /** What an add-on's files break: no manifest, a file that is the template's own, one outside the layout, and a block without its file. */
 function fileRefusals(folder: ReadFolder) {
@@ -270,12 +274,13 @@ const stepRefusals = (folder: ReadFolder, text: (file: string) => string) =>
 const VERSION = /^\d+\.\d+\.\d+$/;
 
 /**
- * Every problem the add-on `folder` has by itself: its files, each document's shape, its version, what it needs, and each insert and
- * extension that names no file of it. What it names of a template is read once it is assembled with one.
+ * Every problem the add-on `folder` has by itself: its files, each document's shape, its version, its picture, what it needs, and each
+ * insert and extension that names no file of it. What it names of a template is read once it is assembled with one.
  * @param folder The add-on's folder as read: its files and documents.
  * @param text The words of one of the folder's files, by its path.
+ * @param bytesOf The bytes of one of the folder's files, by its path; undefined for one it does not hold.
  */
-export function checkAddOn(folder: ReadFolder, text: (file: string) => string) {
+export function checkAddOn(folder: ReadFolder, text: (file: string) => string, bytesOf: (file: string) => Uint8Array | undefined) {
   const documents = [...folder.documents].flatMap(([file, doc]) =>
     documentFile(file, folder.name, 'AddOn') ? documentRefusals(file, doc, folder.name, 'AddOn') : [],
   );
@@ -288,6 +293,7 @@ export function checkAddOn(folder: ReadFolder, text: (file: string) => string) {
   return [
     ...files,
     ...version,
+    ...iconRefusals(spec.icon, bytesOf),
     ...needsRefusals(spec),
     ...blockRefusals(folder, spec),
     ...stepRefusals(folder, text),

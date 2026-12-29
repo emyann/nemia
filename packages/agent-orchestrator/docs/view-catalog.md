@@ -2,7 +2,7 @@
 
 <!-- Generated from the catalog by `node packages/agent-orchestrator/test/view-catalog.ts`. Do not edit by hand: change the catalog, then run the command. -->
 
-These are the parts a view may name. A prop may be written as a value, or bound to a field of the output with `{ "$state": "/output/<field>" }`.
+These are the parts a view is drawn with. A prop may be written as a value, or bound to a field of the output with `{ "$state": "/output/<field>" }`.
 
 ## Stack
 
@@ -123,7 +123,7 @@ An id a person copies. It holds no other node.
 
 ## Parts
 
-The parts a step cut its work into, in order. It holds no other node.
+The parts a step cut its work into, in order. It holds no other node. Nemia alone draws it: place its field by name, `field:<name>`, and write no node of it.
 
 | Prop | Takes | Required |
 | --- | --- | --- |
@@ -131,7 +131,7 @@ The parts a step cut its work into, in order. It holds no other node.
 
 ## Changes
 
-The changes a step lists, as its gate judged them. It holds no other node.
+The changes a step lists, as its gate judged them. It holds no other node. Nemia alone draws it: place its field by name, `field:<name>`, and write no node of it.
 
 | Prop | Takes | Required |
 | --- | --- | --- |
@@ -139,7 +139,7 @@ The changes a step lists, as its gate judged them. It holds no other node.
 
 ## Questions
 
-The questions a step asks, each with its options. It holds no other node.
+The questions a step asks, each with its options. It holds no other node. Nemia alone draws it: place its field by name, `field:<name>`, and write no node of it.
 
 | Prop | Takes | Required |
 | --- | --- | --- |
@@ -147,13 +147,13 @@ The questions a step asks, each with its options. It holds no other node.
 
 ## Budgets
 
-The budgets a step proposes for the steps after it. It holds no other node.
+The budgets a step proposes for the steps after it. It holds no other node. Nemia alone draws it: place its field by name, `field:<name>`, and write no node of it.
 
 It takes no props.
 
 ## Asks
 
-What a step asks a person for around its gate. It holds no other node.
+What a step asks a person for around its gate. It holds no other node. Nemia alone draws it: place its field by name, `field:<name>`, and write no node of it.
 
 | Prop | Takes | Required |
 | --- | --- | --- |

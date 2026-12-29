@@ -745,6 +745,11 @@
       "type": "ViewPart"
     },
     {
+      "term": "View catalog",
+      "meaning": "the parts a closeout's or a gate's view is written with, each with what it is for and the props it takes, and the shapes a field of an output schema may name by `x-shape`, each with its schema and the part it is drawn by (`ViewCatalog`, `packages/objects/src/view-api.ts`, served by `GET /api/view-catalog`, `nemia views catalog`): Nemia's own, the same for every caller. Not a catalog of packages, which a store adds and serves under `/api/catalogs`.",
+      "type": "ViewCatalog"
+    },
+    {
       "term": "View chip",
       "meaning": "one of the parts a served view is read in, one at a time: in the default view the first holds the texts, the numbers, the yes or no's and the plain lists, named by what the step produces or `report`, and each list of objects and each shaped field has its own with its count; in an authored view each titled group is one, and the rest is on the first (`viewChipsOf`, `packages/objects/src/view-chips.ts`).",
       "type": "ViewChip"

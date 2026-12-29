@@ -40,6 +40,7 @@ import {
   type PluginInstall,
   type SkillInstall,
 } from '../library/library.store.ts';
+import { libraryUsers } from '../library/library.verb.ts';
 import { yourSkillsDir } from '../yours/yours.ts';
 import type { PluginContents } from '../../contracts/plugin-install.contract.ts';
 import { heldCatalog } from './catalog.verb.ts';
@@ -385,6 +386,26 @@ const refusalOf = (id: string, catalog: string, parts: readonly PartJudged[]) =>
   return undefined;
 };
 
+/** The refusal of an update of `id` that takes off a server a factory still adds, whose steps would be left without it. */
+const usedServerRefusal = Effect.fnUntraced(function* (root: string, id: string, catalog: string, parts: readonly PartJudged[]) {
+  const used: { name: string; factories: readonly string[] }[] = [];
+  for (const { kind, name, change } of parts)
+    if (kind === 'mcp-server' && change === 'removed')
+      used.push({ name, factories: yield* libraryUsers(root, { kind: 'McpServer', name }) });
+  const held = used.filter(({ factories }) => factories.length > 0);
+  if (held.length === 0) return undefined;
+  const said = held.map(({ name, factories }) => `the MCP server ${name}, which ${factories.join(', ')} added`).join('; ');
+  return new Conflict({
+    message: `${id} no longer brings ${said}: remove it from each factory first, then nemia plugins update ${id} again. Nothing was updated.`,
+    details: {
+      kind: 'Catalog',
+      name: catalog,
+      causes: held.map(({ name }) => ({ reason: 'InUse' as const, field: `servers[${name}]` })),
+      users: [...new Set(held.flatMap(({ factories }) => factories))],
+    },
+  });
+});
+
 /** One skill of an update done: written, removed or forgotten as its change says, and pinned where it stays. */
 const skillDone = (root: string, work: string, id: string, f: Fetched, part: PartJudged, version: string | undefined) =>
   Effect.gen(function* () {
@@ -455,7 +476,7 @@ export const PLUGINS_UPDATE: Served<PluginUpdated, PluginUpdateInput> = {
             left: [...f.contents.left],
           } satisfies PluginUpdated;
           if (dryRun || !moved) return answer;
-          const refusal = refusalOf(id, catalog, parts);
+          const refusal = refusalOf(id, catalog, parts) ?? (yield* usedServerRefusal(root, id, catalog, parts));
           if (refusal !== undefined) return yield* Effect.fail(refusal);
           for (const part of parts)
             yield* part.kind === 'skill' ? skillDone(root, work, id, f, part, versions.get(part.name)) : serverDone(root, f, part);

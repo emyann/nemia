@@ -280,7 +280,10 @@ There is one button pair, and no third style.
 Everything a person selects or sets is ink, never yellow and never violet:
 
 - **Selection** is a neutral fill (`secondary-container`) under plain ink:
-  a selected tab, a picked filter chip. A choice of one among a few is said
+  a selected tab, a picked filter chip. A page's sections may be tabs drawn
+  as its count chips: the open one in the light grey of a section at rest
+  (`inverse-surface`), at zero too, the others in a control's quiet fill
+  (`SectionTabs`). A choice of one among a few is said
   louder (*Choices*): a chosen tile is the Raised rung in an ink border, and
   a chosen choice of a group is the ink turned over.
 - **State** is ink: a switch that is on, a ticked box, a chosen radio, a

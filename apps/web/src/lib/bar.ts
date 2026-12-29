@@ -9,8 +9,7 @@ import type { PagePlace } from './api/workflows.ts';
 /**
  * What the bar shows: the start of a run in a factory, or in none yet (`null`), which asks which first; a run, a step of a run,
  * a step of a workflow (`spec`), read from its origin (`from`: the factory's own tree, the repository's or the user library), the machine's
- * gauges the top bar opens: the daemon, the feed, what is at work, the quota and the version, whole, or the runs waiting on you across
- * every factory, which the Runs page opens under what waits on you.
+ * gauges the top bar opens: the daemon, the feed, what is at work, the quota and the version, whole; a token; or the new-token form.
  */
 export type Bar =
   | { kind: 'start'; factory: string | null; workflow?: string }
@@ -18,7 +17,6 @@ export type Bar =
   | { kind: 'step'; run: string; step: string }
   | { kind: 'spec'; from: DefinitionOrigin; workflow: string; step: string }
   | { kind: 'gauges' }
-  | { kind: 'waiting' }
   | { kind: 'token'; name: string }
   | { kind: 'newToken' };
 
@@ -29,7 +27,6 @@ export const BAR_NAMES: Record<Bar['kind'], string> = {
   step: 'Step',
   spec: "Workflow's step",
   gauges: 'Gauges',
-  waiting: 'Waiting on you',
   token: 'Token',
   newToken: 'New token',
 };
@@ -62,9 +59,6 @@ const ASKING = 'start';
 /** The address of the machine's gauges: the bare word, since there is one machine. */
 const GAUGES = 'gauges';
 
-/** The address of the runs waiting on you: the bare word, since the bar lists them across every factory. */
-const WAITING = 'waiting';
-
 /** The address of the new-token form: the bare word, since there is one. */
 const NEW_TOKEN = 'token-new';
 
@@ -90,7 +84,7 @@ const PARSERS: Record<string, (name: string) => Bar | undefined> = {
 
 /**
  * The bar `value` names in the address — `start`, the bare word, for a start that asks its factory first, `gauges`, the bare word, for the
- * machine's gauges, `waiting`, the bare word, for the runs waiting on you, `token-new`, the bare word, for the new-token form,
+ * machine's gauges, `token-new`, the bare word, for the new-token form,
  * `token:<name>` for a token, `start:<factory>`, `run:<run>`,
  * `start:<factory>/<from>:<workflow>` for one with a workflow picked, `step:<run>/<step>` or `spec:<from>/<workflow>/<step>` — or none
  * for anything else: another kind bare or with an empty name, a run with a `/` in its id, a `from` that is no origin, not a string. A
@@ -102,7 +96,6 @@ export function barOf(value: unknown) {
   if (typeof value !== 'string') return undefined satisfies Bar | undefined;
   if (value === ASKING) return { kind: 'start', factory: null } satisfies Bar | undefined;
   if (value === GAUGES) return { kind: 'gauges' } satisfies Bar | undefined;
-  if (value === WAITING) return { kind: 'waiting' } satisfies Bar | undefined;
   if (value === NEW_TOKEN) return { kind: 'newToken' } satisfies Bar | undefined;
   const at = value.indexOf(':');
   const name = value.slice(at + 1);
@@ -126,8 +119,6 @@ export function barValue(bar: Bar) {
       return `spec:${bar.from}/${bar.workflow}/${bar.step}`;
     case 'gauges':
       return GAUGES;
-    case 'waiting':
-      return WAITING;
     case 'token':
       return `token:${bar.name}`;
     case 'newToken':
@@ -154,7 +145,7 @@ export const nextBar = (open: Bar | undefined, pressed: Bar) => (open && sameBar
 
 /**
  * The page Open visits from the bar: a run's page, a step's page, a workflow's step's page, or none for what is no
- * page, the start of a run, the gauges and the runs waiting on you.
+ * page, such as the start of a run and the gauges.
  */
 type BarPage =
   | { to: '/runs/$runId'; params: { runId: string } }
@@ -177,8 +168,7 @@ const stepPage = (bar: Extract<Bar, { kind: 'spec' }>, place: PagePlace = {}) =>
 /**
  * The page the bar's Open visits for `bar`: a run's page for a run, the step's page for a step, the
  * step's page for a workflow's step, read in `place`, the place the page under the bar is read in, and none for the start of a run, the
- * gauges, the runs waiting on you, a token and the new-token form, which have no page of their own: each row of the waiting runs opens its
- * run's.
+ * gauges, a token and the new-token form, which have no page of their own.
  * @param bar What the bar shows.
  * @param place The place the page under the bar is read in; empty by default.
  */
@@ -198,7 +188,6 @@ export function barOpens(bar: Bar, place: PagePlace = {}) {
       return stepPage(bar, place) satisfies BarPage | null as BarPage | null;
     case 'start':
     case 'gauges':
-    case 'waiting':
     case 'token':
     case 'newToken':
       return null satisfies BarPage | null as BarPage | null;

@@ -15,13 +15,30 @@ import { storeQuery } from '@/lib/api/store';
 import { workflowsQuery, type PagePlace } from '@/lib/api/workflows';
 import { definitionSearch, objectHome } from '@/lib/factoryAddress';
 import { pagePlaceOf } from '@/lib/factories';
-import { trailOf } from '@/lib/finished';
+import { labelSearch } from '@/lib/api/labels';
+import { finishedSearch, trailOf } from '@/lib/finished';
 import { loadWorkflowsIn } from '@/lib/placed';
+import { runsTab, runsTabPressed } from '@/lib/runsTab';
 import { loadRun } from '@/lib/runView';
 import { STATS_TABS, type StatsTab } from '@/lib/stats';
+import type { RunsPlace } from '../../contracts/runs-tab.contract.ts';
 
-/** What the runs page reads of its address: the factory its path names, none for every factory's, its trail and its label selector. */
-export type RunsAt = { factory?: string; older?: string; l?: string };
+/** What the runs page reads of its address: the factory its path names, none for every factory's, its tab, trail and label selector. */
+export type RunsAt = RunsPlace & { factory?: string | undefined };
+
+/**
+ * The runs page's search: its trail, its label selector, and its tab where it is Finished, which a trail alone, as a link written before
+ * the tabs has it, gains.
+ * @param search The page's search, as the router parsed it.
+ */
+export const runsSearch = (search: Record<string, unknown>) => {
+  const at: RunsPlace = {
+    ...finishedSearch(search),
+    ...labelSearch(search),
+    ...(search.tab === 'finished' ? { tab: 'finished' as const } : {}),
+  };
+  return runsTabPressed(at, runsTab(at));
+};
 
 /**
  * What the runs page loads before it draws, at `at`: the open runs and the finished runs' page its trail leads to. Where a trail is

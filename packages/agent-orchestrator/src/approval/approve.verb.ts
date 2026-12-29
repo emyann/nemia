@@ -111,11 +111,18 @@ export const appliedWhereDue = Effect.fn('appliedWhereDue')(function* (proposal:
 
 /**
  * The proposal `name` of `factory` declined, written `declined`: what it is after. Refused `Conflict` for a proposal no longer waiting or
- * approved, with who declined it and when as `declinedBy`. Who may decline is the api's role gate (`create` on `proposals/decline`).
+ * approved, with who declined it, when, and why where they said as `declinedBy`. Who may decline is the api's role gate (`create` on
+ * `proposals/decline`).
  * @param caller Who declines: the user's name, or the agent's, is recorded.
  * @param factory The proposal's factory.
  * @param name The proposal's name.
+ * @param message Why, in their words; none where they gave none.
  */
-export const declineProgram = Effect.fn('declineProgram')(function* (caller: ProposalCaller, factory: string, name: string) {
-  return yield* proposalDeclined(caller, yield* proposalAt(factory, name));
+export const declineProgram = Effect.fn('declineProgram')(function* (
+  caller: ProposalCaller,
+  factory: string,
+  name: string,
+  message?: string,
+) {
+  return yield* proposalDeclined(caller, yield* proposalAt(factory, name), message);
 });

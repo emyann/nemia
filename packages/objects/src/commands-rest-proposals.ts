@@ -1,15 +1,23 @@
 /**
  * The words of judging a proposal: `nemia proposals approve` and `nemia proposals decline`. The api serves each endpoint with a handler
- * of its own and judges who calls: an approval by the caller's roles and the changes the proposal makes, a decline by its roles. Both
+ * of its own and judges who calls: an approval by the caller's roles and the changes the proposal makes, a decline by its roles, with the
+ * words that say why where some are given. Both
  * link their endpoint, so the MCP port has their tools and Nemia's shell its allow. Pure.
  */
-import type { CommandWords, Flag, Spec } from './command.ts';
+import type { Args, CommandWords, Flag, Spec } from './command.ts';
+import { DECLINE_WORDS_MOST, declineWordsRefusal } from './proposal.ts';
 
 /** What judges a proposal: approve or decline. */
 type Judgement = 'approve' | 'decline';
 
+/** What each judgement is typed with, after its name: a decline takes the words that say why. */
+const USAGE = {
+  approve: '<name> [-n <factory>]',
+  decline: '<name> [-n <factory>] [--message <words>]',
+} as const satisfies Record<Judgement, string>;
+
 /** How `nemia proposals <judgement>` is typed, as its refusals end on it. */
-const shapeOf = (judgement: Judgement) => `nemia proposals ${judgement} <name> [-n <factory>]`;
+const shapeOf = (judgement: Judgement) => `nemia proposals ${judgement} ${USAGE[judgement]}`;
 
 /** `-n` and `--namespace`, the factory the proposal is in, refused in the words of `judgement`. */
 const namespaceFlags = (judgement: Judgement) =>
@@ -24,11 +32,24 @@ const namespaceFlags = (judgement: Judgement) =>
       }) satisfies Flag,
   );
 
-/** The words a judgement of a proposal parses: its name, and the factory it is in. */
-const judgeSpec = (judgement: Judgement) =>
+/** `--message`, why the proposal is declined, given once. */
+const MESSAGE_FLAG = {
+  flag: '--message',
+  kind: 'text',
+  key: 'message',
+  takes: `--message takes why it is declined: ${shapeOf('decline')}.`,
+  twice: 'nemia proposals decline takes --message once: say it all in one.',
+} as const satisfies Flag;
+
+/** Why the words of a decline are refused before it is sent, as the api would refuse them; null where they are taken or not given. */
+const messageRefused = ({ message }: Args) =>
+  typeof message === 'string' ? (declineWordsRefusal(message, DECLINE_WORDS_MOST) ?? null) : null;
+
+/** The words a judgement of a proposal parses: its name, the factory it is in, and the flags it takes `besides`. */
+const judgeSpec = (judgement: Judgement, besides: readonly Flag[] = []) =>
   ({
     positionals: [{ key: 'name', takes: 'required', kind: 'name' }],
-    flags: namespaceFlags(judgement),
+    flags: [...namespaceFlags(judgement), ...besides],
     unknown: (arg) =>
       arg.startsWith('-')
         ? `nemia proposals ${judgement} does not take ${arg}: ${shapeOf(judgement)}.`
@@ -39,7 +60,7 @@ const judgeSpec = (judgement: Judgement) =>
 /** `nemia proposals approve <name> [-n <factory>]`: a waiting proposal approved, and applied as it says. */
 export const PROPOSALS_APPROVE_WORDS = {
   name: 'proposals approve',
-  usage: '<name> [-n <factory>]',
+  usage: USAGE.approve,
   help: [
     'approve a waiting proposal, where your roles grant it: it applies',
     'once approved, or once its run has succeeded. Prints its name, its phase',
@@ -51,15 +72,18 @@ export const PROPOSALS_APPROVE_WORDS = {
   served: [{ endpoint: 'proposals.approve' }],
 } as const satisfies CommandWords;
 
-/** `nemia proposals decline <name> [-n <factory>]`: a waiting proposal declined, nothing of it applied. */
+/** `nemia proposals decline <name> [-n <factory>] [--message <words>]`: a waiting proposal declined, nothing of it applied. */
 export const PROPOSALS_DECLINE_WORDS = {
   name: 'proposals decline',
-  usage: '<name> [-n <factory>]',
+  usage: USAGE.decline,
   help: [
     'decline a waiting proposal, where your roles grant it: nothing of it is',
-    'applied, and who declined it is recorded. Prints its name and its phase',
+    'applied, and who declined it is recorded, with why where --message says',
+    'it, which its proposer reads on it and on the feed. Prints its name and',
+    'its phase',
   ],
-  spec: judgeSpec('decline'),
+  spec: judgeSpec('decline', [MESSAGE_FLAG]),
+  check: messageRefused,
   writes: true,
   class: 'act',
   served: [{ endpoint: 'proposals.decline' }],

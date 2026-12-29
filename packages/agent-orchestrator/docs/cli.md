@@ -1355,12 +1355,14 @@ nemia proposals approve <name> [-n <factory>]
 
 Decline a waiting proposal, where your roles grant it.
 
-Flags: `-n` or `--namespace`
+Flags: `-n` or `--namespace`, `--message`
 
 ```text wrap
-nemia proposals decline <name> [-n <factory>]
+nemia proposals decline <name> [-n <factory>] [--message <words>]
   decline a waiting proposal, where your roles grant it: nothing of it is
-  applied, and who declined it is recorded. Prints its name and its phase
+  applied, and who declined it is recorded, with why where --message says
+  it, which its proposer reads on it and on the feed. Prints its name and
+  its phase
 ```
 
 ## nemia propose

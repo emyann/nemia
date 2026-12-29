@@ -367,6 +367,18 @@ test('proposals approve and decline call their endpoints, each printing the phas
   }
 });
 
+test('proposals decline --message sends the words, none sends an empty body, and blank ones exit 2 with no decline sent', async () => {
+  const decline = ['proposals', 'decline', 'implementer-ab12c', '-n', 'f1'];
+  const worded = await sent(() => nemia([...decline, '--message', 'Twice is enough.']));
+  assert.equal(worded.said.code, 0, worded.said.err);
+  assert.deepEqual(worded.requests.at(-1)?.body, { message: 'Twice is enough.' });
+  const bare = await sent(() => nemia(decline));
+  assert.deepEqual(bare.requests.at(-1)?.body, {});
+  const blank = await sent(() => nemia([...decline, '--message', ' ']));
+  assert.equal(blank.said.code, 2, blank.said.err);
+  assert.ok(blank.requests.every((r) => r.method === 'GET'));
+});
+
 test('REFUSED: a 403 Forbidden and a 401 Unauthorized each exit 2, as every refusal of the api', async () => {
   const forbidden = await nemia(['proposals', 'approve', 'implementer-nope1', '-n', 'f1'], { token: 'tok' });
   assert.equal(forbidden.code, 2, forbidden.err);

@@ -4,6 +4,7 @@
  * client (`objects.ts`), which reads a refusal's words once. And what a page says where a read fails, by its kind, the same on every
  * page (`troubleOf`, `troubleLine`, proved by `contracts/read-trouble.contract.ts`). And every page of a list read as one (`everyPage`).
  */
+import type { DraftChecked } from '../viewCheck.ts';
 import { Result, Schema, SchemaIssue } from 'effect';
 import {
   LIST_PAGE,
@@ -281,3 +282,19 @@ export async function everyPage<L extends Paged>(page: (asked: PageAsked) => Pro
     first.unjudged === undefined && unjudged.length === 0 ? {} : { unjudged },
   );
 }
+
+/**
+ * The dry run of a draft's save as a form reads it: it would be written, the api refuses it (a 422, with its causes), or it was not
+ * judged: the draft is of something changed since it was read (409), or no answer the board reads came.
+ * @param asked The dry run, on its way.
+ */
+export const draftChecked = async (asked: Promise<unknown>) => {
+  try {
+    await asked;
+    return { kind: 'clean' } satisfies DraftChecked as DraftChecked;
+  } catch (error) {
+    if (error instanceof WriteRefusal && error.status === 422)
+      return { kind: 'refused', message: error.message, causes: error.causes } satisfies DraftChecked as DraftChecked;
+    return { kind: 'unread' } satisfies DraftChecked as DraftChecked;
+  }
+};

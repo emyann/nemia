@@ -20,7 +20,7 @@ import type { GraphEdge, RunGraph } from './graph.ts';
 import type { StepLayers } from './layers.ts';
 import { files, library, proposals, runs, workflows as served, type Refuse, type StartFiles } from './objects.ts';
 import { namespaceOf } from './namespace.ts';
-import { WriteRefusal } from './read.ts';
+import { draftChecked, WriteRefusal } from './read.ts';
 import type { EditPress } from '../stepEdit.ts';
 import { sourceOf, type BesideFile, NodeKeySchema, WorkflowStepSpecSchema, type NodeKey, type WorkflowStepSpec } from './library.ts';
 
@@ -433,6 +433,26 @@ const refused: Refuse = (words, status, answer) => {
   );
 };
 
+/** What a save of a folder of yours sends: its steps, the files beside them, and its page where it changed, over `base`, as read. */
+export type WorkflowSave = {
+  base: Pick<WorkflowListing, 'version' | 'steps' | 'nodes'>;
+  steps: readonly StepWritten[];
+  beside: readonly BesideFile[];
+  description?: string;
+  body?: string;
+};
+
+/** A folder's write: its steps as their files write them, at the version read, the files beside them sent as `schemas`. */
+const workflowWriteOf = ({ base, steps, beside, description, body }: WorkflowSave) => ({
+  metadata: { resourceVersion: base.version },
+  spec: {
+    nodes: steps.map((step) => savedStepOf(step, base)),
+    ...(description === undefined ? {} : { description }),
+    ...(body === undefined ? {} : { body }),
+  },
+  ...(beside.length ? { schemas: beside } : {}),
+});
+
 /**
  * Put a folder of yours back from its steps, as their files write them (`savedStepOf`), the schemas pasted for them and its
  * description and body when they changed, as the builder saves it (`PUT /api/namespaces/default/workflows/<name>`), at the `version`
@@ -442,34 +462,19 @@ const refused: Refuse = (words, status, answer) => {
  * written.
  * @param name The folder's name, the workflow's.
  * @param save Its steps, the files written beside them (sent as `schemas`), its description and body where they changed, and `base`, the
- * folder as it was
- *   read, whose version the save is held to.
+ *   folder as it was read, whose version the save is held to.
  */
-export const saveWorkflow = async (
-  name: string,
-  save: {
-    base: Pick<WorkflowListing, 'version' | 'steps' | 'nodes'>;
-    steps: readonly StepWritten[];
-    beside: readonly BesideFile[];
-    description?: string;
-    body?: string;
-  },
-) =>
-  workflowViewOf(
-    await served.replace(
-      name,
-      {
-        metadata: { resourceVersion: save.base.version },
-        spec: {
-          nodes: save.steps.map((step) => savedStepOf(step, save.base)),
-          ...(save.description === undefined ? {} : { description: save.description }),
-          ...(save.body === undefined ? {} : { body: save.body }),
-        },
-        ...(save.beside.length ? { schemas: save.beside } : {}),
-      },
-      refused,
-    ),
-  );
+export const saveWorkflow = async (name: string, save: WorkflowSave) =>
+  workflowViewOf(await served.replace(name, workflowWriteOf(save), refused));
+
+/**
+ * Whether `saveWorkflow` would write the draft `save`, judged whole by the api's dry run of it (`?dryRun=All`), which writes nothing.
+ * @param name The folder's name, the workflow's.
+ * @param save What a save would send.
+ * @param signal Aborts the check, for a newer draft.
+ */
+export const checkWorkflow = (name: string, save: WorkflowSave, signal?: AbortSignal) =>
+  draftChecked(served.replace(name, workflowWriteOf(save), undefined, { signal }));
 
 /** A step file's write: every step as its file's text, at the version read. */
 const stepFileWrite = (workflow: WorkflowListing, step: string, text: string) => ({

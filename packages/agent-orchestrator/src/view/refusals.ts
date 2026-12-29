@@ -31,8 +31,8 @@ const PARTS = [
   'Json',
 ];
 
-/** The parts whose node Nemia makes from what the machinery read of a shaped field. */
-const SHAPED = ['Parts', 'Changes', 'Questions', 'Budgets', 'Asks'];
+/** The parts whose node Nemia makes from what the machinery read of a shaped field, which the catalog says no view writes out. */
+export const SHAPED = ['Parts', 'Changes', 'Questions', 'Budgets', 'Asks'];
 
 /** The parts that hold other nodes. */
 const HOLDERS = ['Stack', 'Group'];

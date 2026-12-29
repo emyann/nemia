@@ -13,7 +13,7 @@ import type { FieldShape, ViewElement, ViewPart, ViewPartProps } from 'objects';
 import { z } from 'zod';
 import { WorkflowError, type FileCause, type StepOutput, type StepView } from '../step/step.ts';
 import type { ViewUse } from '../../contracts/view-refusals.contract.ts';
-import { viewRefusals } from './refusals.ts';
+import { SHAPED, viewRefusals } from './refusals.ts';
 
 /** What a view is, to json-render: a flat map of elements under a root, each a part of the catalog with its props and children. */
 const VIEW_SCHEMA = defineSchema((s) => ({
@@ -308,13 +308,15 @@ export function viewChecked(step: string, view: StepView, output: StepOutput, us
 }
 
 /**
- * The catalog as a person reads it: each part with what it is for, whether it holds other nodes, and the props it takes, as JSON Schema.
+ * The catalog as a person reads it: each part with what it is for, whether a view may write a node of it (`written`, false for
+ * the parts `viewChecked` refuses written out), whether it holds other nodes, and the props it takes, as JSON Schema.
  * The api serves it with the shapes beside it (`viewCatalog`), and the docs' catalog page is written from it (`test/view-catalog.ts`).
  */
 export const catalogRead = () =>
   VIEW_PARTS.map((part) => ({
     part,
     said: SAID[part],
+    written: !SHAPED.includes(part),
     holds: part === 'Stack' || part === 'Group',
     props: z.toJSONSchema(PROPS[part]) as { properties?: Record<string, unknown>; required?: string[] },
   }));

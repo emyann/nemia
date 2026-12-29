@@ -2120,13 +2120,14 @@ nemia version [--json]
 
 ## nemia views catalog
 
-The parts a closeout's or a gate's view may name, with their props, and the shapes of x-shape, as YAML.
+The parts a closeout's or a gate's view is drawn with, their props and whether a view may write them (a field is placed as field:\<name\>), and the shapes of x-shape, as YAML.
 
 Flags: `--json`
 
 ```text wrap
 nemia views catalog [--json]
-  the parts a closeout's or a gate's view may name, with their props,
+  the parts a closeout's or a gate's view is drawn with, their props and
+  whether a view may write them (a field is placed as field:<name>),
   and the shapes of x-shape, as YAML; --json: as JSON
 ```
 

@@ -13,15 +13,21 @@ import { VIEW_PARTS } from './words-view.ts';
 export const ViewCatalog = Schema.Struct({
   parts: Schema.Array(
     Schema.Struct({
-      part: Schema.Literals(VIEW_PARTS).annotate({ description: 'The name of the part, which an element of a view gives as its type.' }),
+      part: Schema.Literals(VIEW_PARTS).annotate({
+        description: 'The name of the part, which an element of a view gives as its type where written is true.',
+      }),
       said: Schema.String.annotate({ description: 'What the part is for.' }),
+      written: Schema.Boolean.annotate({
+        description:
+          'Whether a view may write an element of the part. False for a part Nemia alone draws, from a field of a shape: a view that writes one is refused, and places the field by listing field:<name> among the children of a Stack or a Group.',
+      }),
       holds: Schema.Boolean.annotate({ description: 'Whether the part holds other elements, named in its children.' }),
       props: Schema.Record(Schema.String, Schema.Unknown).annotate({
         description:
-          'The props the part takes, as a JSON Schema object. A view may write each as a value, or bind it to a field of the output with { "$state": "/output/<field>" }.',
+          'The props the part takes, as a JSON Schema object. An element a view writes gives each as a value, or binds it to a field of the output with { "$state": "/output/<field>" }.',
       }),
     }),
-  ).annotate({ description: 'Every part a view may name.' }),
+  ).annotate({ description: 'Every part a view is drawn with: those a view may write, and those Nemia alone draws.' }),
   shapes: Schema.Array(
     Schema.Struct({
       shape: Schema.Literals(FIELD_SHAPES).annotate({
@@ -29,7 +35,8 @@ export const ViewCatalog = Schema.Struct({
       }),
       said: Schema.String.annotate({ description: 'What a field of the shape holds.' }),
       part: Schema.Literals(VIEW_PARTS).annotate({
-        description: 'The part a field of the shape is drawn by; one that holds something else is drawn as its JSON.',
+        description:
+          'The part a field of the shape is drawn by, where a view lists field:<name> among the children of a Stack or a Group; one that holds something else is drawn as its JSON.',
       }),
       schema: Schema.Record(Schema.String, Schema.Unknown).annotate({
         description: 'The JSON Schema the shape stands for, which a value of the field has to match.',
@@ -46,6 +53,6 @@ export type ViewCatalog = typeof ViewCatalog.Type;
 export class ViewsGroup extends HttpApiGroup.make('views').add(
   HttpApiEndpoint.get('catalog', '/api/view-catalog', { success: ViewCatalog, error: [InternalError] }).annotate(
     OpenApi.Description,
-    'Lists the parts a view is written with, each with its purpose and its props as JSON Schema, and the shapes an output schema may name by x-shape, each with its schema and the part that draws it. It takes nothing and answers every caller the same. Answers ViewCatalog.',
+    'Lists the parts a view is written with, each with its purpose, whether a view may write it or Nemia alone draws it, and its props as JSON Schema, and the shapes an output schema may name by x-shape, each with its schema and the part that draws it. It takes nothing and answers every caller the same. Answers ViewCatalog.',
   ),
 ) {}

@@ -2341,11 +2341,12 @@ Calls `GET /api/workflow-keys`.
 
 ```text
   nemia views catalog [--json]
-    the parts a closeout's or a gate's view may name, with their props,
+    the parts a closeout's or a gate's view is drawn with, their props and
+    whether a view may write them (a field is placed as field:<name>),
     and the shapes of x-shape, as YAML; --json: as JSON
 ```
 
-Lists the parts a view is written with, each with its purpose and its props as JSON Schema, and the shapes an output schema may name by x-shape, each with its schema and the part that draws it. It takes nothing and answers every caller the same. Answers ViewCatalog.
+Lists the parts a view is written with, each with its purpose, whether a view may write it or Nemia alone draws it, and its props as JSON Schema, and the shapes an output schema may name by x-shape, each with its schema and the part that draws it. It takes nothing and answers every caller the same. Answers ViewCatalog.
 
 Calls `GET /api/view-catalog`.
 

@@ -353,7 +353,8 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                each tool's words: tools.md#workflows_keys
                                on the port: workflows_keys
   nemia views catalog [--json]
-                               the parts a closeout's or a gate's view may name, with their props,
+                               the parts a closeout's or a gate's view is drawn with, their props and
+                               whether a view may write them (a field is placed as field:<name>),
                                and the shapes of x-shape, as YAML; --json: as JSON
                                each tool's words: tools.md#views_catalog
                                on the port: views_catalog

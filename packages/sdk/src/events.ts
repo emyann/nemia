@@ -4,7 +4,7 @@
  */
 import type { HandsOver, ListensTo, NextOf, Passed, StartOf, TriedAgainAfter } from '../contracts/events.contract.ts';
 
-export type { Entry, KeptPlace, Label, Standing, Start } from '../contracts/events.contract.ts';
+export type { Entry, KeptPlace, Standing } from '../contracts/events.contract.ts';
 
 /**
  * Whether a hook listens to an event.

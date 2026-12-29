@@ -11,7 +11,7 @@ import { saidOf } from '../src/program.ts';
 import type { Working } from '../src/working.ts';
 
 /** A clock that stands still until it is moved. */
-export const heldClock = () => {
+const heldClock = () => {
   let now = 1_000;
   const sleeping = new Set<{ readonly at: number; readonly wake: () => void }>();
   const clock: Clock = {

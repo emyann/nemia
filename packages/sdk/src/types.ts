@@ -90,10 +90,10 @@ export type LifecycleEvent<E extends EventName = EventName> = {
 };
 
 /** Where a step is in its life. */
-export type StepPhase = 'pending' | 'running' | 'waiting' | 'succeeded' | 'failed' | 'stopped';
+type StepPhase = 'pending' | 'running' | 'waiting' | 'succeeded' | 'failed' | 'stopped';
 
 /** Where a run is in its life. */
-export type RunPhase = StepPhase | 'cancelled';
+type RunPhase = StepPhase | 'cancelled';
 
 /** A step of a run. The api serves more of it than is typed here. */
 export type Step = {
@@ -214,7 +214,7 @@ export type DutyCall<S extends SettingTypes> = Call<S> & {
 type Said<R extends Code> = Code extends R ? { readonly reason?: Code } : { readonly reason: R };
 
 /** One command of a fix, with its arguments. */
-export type RemedyAct = {
+type RemedyAct = {
   readonly command: string;
   readonly args: Readonly<
     Record<

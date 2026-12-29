@@ -42,7 +42,7 @@ type QueryOf<N extends RequestName> = Partial<Record<(typeof REQUESTS)[N]['query
 const BOUND_MS = 30_000;
 
 /** One change of a watch: an object as it stands or went, or how far the watch has sent. */
-export type Change<T> =
+type Change<T> =
   | { readonly type: 'ADDED' | 'MODIFIED' | 'DELETED'; readonly object: T }
   | { readonly type: 'BOOKMARK'; readonly object: { readonly metadata: { readonly resourceVersion: string } } };
 

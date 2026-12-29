@@ -22,8 +22,8 @@
       "entry": ["bin/*.ts", "test/fixtures/**/*.ts", "test/exporting-child.ts", "workflows/**/*.ts"]
     },
     "packages/sdk": {
-      // The packer a release runs by path, and the module of an author's the README's programs import once a test writes them out.
-      "entry": ["pack.ts", "test/fixtures/**/*.ts"]
+      // The module of an author's, which the README's programs import once a test writes them out.
+      "entry": ["test/fixtures/**/*.ts"]
     },
     "packages/templates": {
       // What a run executes by path from its frozen copy: a template's carried scripts and its workflows' scripts, and the release cut.

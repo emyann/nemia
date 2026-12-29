@@ -388,6 +388,45 @@ export const replacedFixes = (asked: UpgradeAsked, name: string, held: boolean) 
   );
 
 /**
+ * An add-on typed by a name it had before: the call made again with its new one.
+ * @param call The call refused.
+ * @param typed The add-on as typed.
+ * @param now What to type in its place.
+ */
+export const newNameFixes = (call: RefusedCall, typed: string, now: string) =>
+  served([{ name: named(`Name ${now}`), ...again(call, { addOns: { value: [now] } }, { addOns: typed }) }]);
+
+/**
+ * An add-on the factory has under its new name and a former one: the former detached.
+ * @param asked The factory and the call refused.
+ * @param from The former name.
+ */
+export const heldTwiceFixes = (asked: UpgradeAsked, from: string) => served([without(asked, from)], asked.factory);
+
+/** A binding a person wrote that names a program by its old name: its kind, its name, and the namespace it is in, null for none. */
+export type BindingToEdit = {
+  readonly kind: 'RoleBinding' | 'ClusterRoleBinding';
+  readonly name: string;
+  readonly namespace: string | null;
+  readonly lines: readonly string[];
+};
+
+/**
+ * Bindings a person wrote that name a program by the name an upgrade changes: each opened, to add the line that names the new one beside
+ * the old, then the upgrade asked again.
+ * @param asked The factory and the call refused.
+ * @param bindings The bindings, each with the subjects to add.
+ */
+export const bindingFixes = (asked: UpgradeAsked, bindings: readonly BindingToEdit[]) =>
+  served(
+    bindings.map(({ kind, name, namespace, lines }) => ({
+      name: named(`Edit ${name}`),
+      hint: `Add ${lines.join(' and ')} to spec.subjects of the ${kind} ${name}${namespace === null ? '' : ` of ${namespace}`}, beside the old name, then try again.`,
+    })),
+    asked.factory,
+  );
+
+/**
  * An add-on to detach that the factory does not have.
  * @param name The name given.
  */

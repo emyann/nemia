@@ -6,9 +6,9 @@
 import type { StatusCause } from 'objects';
 import type { Args } from '../../command/command.ts';
 import { moveFixes, pickedFixes, settingFixes, stuckFixes, type UpgradeAsked } from '../../fixes/index.ts';
-import { Invalid } from '../../refusal/refusal.ts';
+import { Invalid, NotFound } from '../../refusal/refusal.ts';
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
-import { movesListed, movesOffered, problemsSaid, type AddOnFault, type AddOnsUnready, type Unrendered } from '../applied/pins.ts';
+import { isMoved, movesListed, movesOffered, problemsSaid, type AddOnFault, type AddOnsUnready, type Unrendered } from '../applied/pins.ts';
 import type { Factory } from '../factory.ts';
 import { attachGiven, setsGiven } from './words-given.ts';
 
@@ -30,12 +30,13 @@ type UnrenderedAsked = {
 /** The code of the cause each fault is: a move to make, an add-on not there, or one that is wrong. */
 const CAUSE = {
   Moved: 'AddOnMoved',
+  Renamed: 'AddOnMoved',
   Unread: 'FieldValueNotFound',
   Changed: 'FieldValueInvalid',
   Unfit: 'FieldValueInvalid',
 } as const satisfies Record<AddOnFault['standing'], StatusCause['reason']>;
 
-/** The ways out of the add-ons at fault: those that moved, where moving them is all that is left, else each one no move settles. */
+/** The ways out of the add-ons at fault: those a move settles, where moving them is all that is left, else each one no move settles. */
 function addOnFixes(asked: UnrenderedAsked, unready: AddOnsUnready) {
   const about = { factory: asked.factory.name, call: asked.call };
   const moves = movesOffered(unready);
@@ -48,9 +49,11 @@ function addOnFixes(asked: UnrenderedAsked, unready: AddOnsUnready) {
   const held = new Set([...(asked.factory.template?.addOns ?? []).map((one) => one.name), ...asked.picks]);
   return stuckFixes(
     about,
-    unready.faults.flatMap(({ name, source, from, standing }) =>
-      standing === 'Moved' ? [] : [{ name, source, from, standing, detaches: held.has(name) && !attached.includes(source) }],
-    ),
+    unready.faults.flatMap((fault) => {
+      if (isMoved(fault)) return [];
+      const { name, source, from, standing } = fault;
+      return [{ name, source, from, standing, detaches: held.has(name) && !attached.includes(source) }];
+    }),
   );
 }
 
@@ -89,4 +92,34 @@ export function unrenderedRefusal(asked: UnrenderedAsked, read: Unrendered) {
     message: `${verb}: ${factory.name} at ${source} ${to} needs ${moves.length === 1 ? 'this add-on' : 'these add-ons'} moved too: ${movesListed(moves)}.\n${notDone}`,
     details: { ...about, causes, remedies },
   });
+}
+
+/** An add-on a version's declaration attaches, with the words it was picked by, empty for one always attached. */
+type Pick = { readonly name: string; readonly when: string };
+
+/**
+ * What says a version's declaration attaches `picks`.
+ * @param source The template's source.
+ * @param picks The add-ons it attaches.
+ */
+export const picksSaid = (source: string, picks: readonly Pick[]) =>
+  `The declaration of ${source} attaches ${picks.map((one) => (one.when ? `${one.name} (${one.when})` : one.name)).join(', ')} on this upgrade.`;
+
+/**
+ * `error` as the refusal of an add-on nobody typed: where it says one of `picks` is not there, it says the declaration names it, and its
+ * way out is the upgrade without it, since no name typed would change the pick. Any other error as it is.
+ * @param asked The factory and the call refused.
+ * @param source The template's source.
+ * @param picks The add-ons its declaration attaches.
+ * @param error What refused them.
+ */
+export function unpickedRefusal<E>(asked: UpgradeAsked, source: string, picks: readonly Pick[], error: E) {
+  if (!(error instanceof NotFound)) return error;
+  const missing = picks.filter((one) => one.name === error.details?.name);
+  if (!missing.length) return error;
+  const remedies = pickedFixes(
+    asked,
+    missing.map((one) => one.name),
+  );
+  return new NotFound({ message: `${error.message}\n${picksSaid(source, missing)}`, details: { ...error.details, remedies } });
 }

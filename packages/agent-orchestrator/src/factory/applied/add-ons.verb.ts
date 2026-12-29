@@ -9,15 +9,26 @@ import { tried } from '../../runtime-client.ts';
 import { Conflict, Invalid, isRefusal, NotFound } from '../../refusal/refusal.ts';
 import { openedTree, problemLine } from '../../template/template.store.ts';
 import { templateReads, treeKey, type TemplateReads } from '../../template/readings.verb.ts';
-import { addOnSpec, BLOCK_NAME, isAddOn } from '../../template/index.ts';
+import { addOnRenamesIn, addOnSpec, BLOCK_NAME, isAddOn } from '../../template/index.ts';
 import { TemplateSource } from '../../template/door/templates.model.ts';
 import { addOnPlace, TemplateDoor } from '../../template/door/templates.store.ts';
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
 import type { FactoryAddOn, PackageFrom, TemplateAt } from '../factory.ts';
-import { changedFixes, plugFixes, type RefusedCall, renameFixes, replacedFixes, undetachedFixes } from '../../fixes/index.ts';
+import {
+  changedFixes,
+  heldTwiceFixes,
+  newNameFixes,
+  plugFixes,
+  type RefusedCall,
+  renameFixes,
+  replacedFixes,
+  undetachedFixes,
+} from '../../fixes/index.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 import { addOnsUnfit, addOnsUnready, faultWords, type PinRead } from './pins.ts';
 import { renamesRefusal } from './renames.ts';
+import { builtinGone, successorOf } from './successor.verb.ts';
+import { addOnHeld, addOnPlace as placeAmong, takesOver } from '../upgrade/index.ts';
 import { catalogPackage, fetchedBlock, fetchedPackage, templateRead } from './from-catalog.verb.ts';
 
 /**
@@ -41,12 +52,20 @@ const addOnAt = Effect.fn('addOnAt')(function* (source: string, from: PackageFro
 const addOnProblems = ({ checked }: Effect.Success<ReturnType<typeof addOnAt>>) =>
   isAddOn(checked.folder) ? checked.problems.map(problemLine) : [`its nemia.yaml is not of kind AddOn`];
 
-/** The add-on `pin` names read from its place, by itself: its tree and its files, or why it does not read, in the refusal's words. */
+/**
+ * The add-on `pin` names read from its place, by itself: its tree and its files, or why it does not read, in the refusal's words, with the
+ * builtin add-on it was renamed to where it was a builtin one that is gone.
+ */
 const pinRead = Effect.fn('pinRead')(function* (pin: FactoryAddOn) {
   const at = yield* addOnAt(pin.source, pin.from, pin.as).pipe(
     Effect.catchIf(isRefusal, (refusal) => Effect.succeed({ why: refusal.message })),
   );
-  if ('why' in at) return { pin, tree: undefined, read: { now: null, why: at.why } satisfies PinRead as PinRead };
+  if ('why' in at) {
+    const gone = pin.from === undefined && (yield* builtinGone(pin.source));
+    const renamed = gone ? yield* successorOf(addOnHeld(pin)) : undefined;
+    const read = { now: null, why: at.why, ...(renamed === undefined ? {} : { renamed }) } satisfies PinRead as PinRead;
+    return { pin, tree: undefined, read };
+  }
   const { tree, checked } = at;
   const problems = addOnProblems(at);
   if (problems.length || typeof checked.version !== 'string' || tree.digest === undefined)
@@ -118,7 +137,21 @@ export const assembledFrom = Effect.fn('assembledFrom')(function* (
   };
 });
 
-/** The add-on `given` names, pinned as its place holds it now; refused, naming `verb`, where it is no add-on or does not pass its check. */
+/** The refusal of `given`, a builtin add-on that is gone, naming the one it was renamed to; undefined where none says it was. */
+const oldNameRefused = Effect.fnUntraced(function* (given: string, held: readonly FactoryAddOn[], words: string, call: RefusedCall) {
+  if (!(yield* builtinGone(given))) return undefined;
+  const now = yield* successorOf(addOnHeld(held.find((one) => one.name === given) ?? { name: given, version: '0.0.0' }));
+  if (now === undefined) return undefined;
+  return new NotFound({
+    message: `${words}: the add-on ${given} is called ${now.name} now.`,
+    details: { kind: 'Template', name: given, remedies: newNameFixes(call, given, now.source) },
+  });
+});
+
+/**
+ * The add-on `given` names, pinned as its place holds it now, with the names it had; refused, naming `verb`, where it is no add-on or does
+ * not pass its check, and with its new name where it was renamed.
+ */
 const pinned = Effect.fn('pinned')(function* (
   given: string,
   verb: string,
@@ -132,6 +165,8 @@ const pinned = Effect.fn('pinned')(function* (
   const block = catalogNamed(source)?.block;
   const kept = block === undefined || from === undefined ? undefined : held.find((one) => one.source === source)?.as;
   const as = block === 'workflow' ? (renamed ?? kept) : undefined;
+  const old = from === undefined ? yield* oldNameRefused(source, held, verb, call) : undefined;
+  if (old !== undefined) return yield* Effect.fail(old);
   const at = yield* addOnAt(source, from, as);
   const { tree, checked } = at;
   const problems = addOnProblems(at);
@@ -156,7 +191,7 @@ const pinned = Effect.fn('pinned')(function* (
     ...(as === undefined ? {} : { as }),
     ...(from !== undefined && { from }),
   } satisfies FactoryAddOn;
-  return { add, plugsInto };
+  return { add, plugsInto, was: addOnRenamesIn(checked.folder).addOns };
 });
 
 /** The kind of block an add-on stands for where it is a block taken alone from a catalog (`agent/writer@<catalog>`); none for an add-on. */
@@ -271,9 +306,41 @@ function attachRefused(one: FactoryAddOn, held: readonly FactoryAddOn[], taken: 
   });
 }
 
+/** The names of `held` that are the add-on called `name` now, by its own name or one it had (`was`). */
+const sameAs = (held: readonly FactoryAddOn[], name: string, was: ReturnType<typeof addOnRenamesIn>['addOns']) =>
+  held.map(addOnHeld).flatMap((one) => (one.name === name || takesOver(one, { name, addOns: was }) ? [one.name] : []));
+
 /**
- * The add-ons of a factory holding `held` once `asked` is done: each attached pinned as it is now, in the place of the one of its name or
- * last, each detached gone. Refused: one that does not pass (`Invalid`); one whose files changed under the version the factory has
+ * `wanted` with the add-on `one` in it: in the place of the one of its name, or of the one it was called before (`was`), or last; refused
+ * where the factory has it under two names.
+ */
+function placed(
+  one: FactoryAddOn,
+  was: ReturnType<typeof addOnRenamesIn>['addOns'],
+  wanted: ReadonlyMap<string, FactoryAddOn>,
+  asked: AddOnsAsked,
+) {
+  const { factory, verb, notDone } = asked;
+  const held = [...wanted.values()];
+  const place = placeAmong({ name: one.name, addOns: was }, held.map(addOnHeld));
+  if (place.kind === 'Renamed') return new Map([...wanted].map(([name, other]) => (name === place.from ? [one.name, one] : [name, other])));
+  if (place.kind !== 'Taken') return new Map([...wanted, [one.name, one]]);
+  return new Conflict({
+    message: `${verb}: ${factory} has ${sameAs(held, one.name, was).join(' and ')}, which are one add-on, called ${one.name} now. ${notDone}`,
+    details: {
+      kind: 'Factory',
+      name: factory,
+      causes: [{ reason: 'FieldValueDuplicate', field: 'addOns' }],
+      remedies: heldTwiceFixes(asked, place.from),
+    },
+  });
+}
+
+/**
+ * The add-ons of a factory holding `held` once `asked` is done: each attached pinned as it is now, in the place of the one of its name, or
+ * of the one it was called before (`addOnPlace` of the upgrade), or last, each detached gone. Refused: one the factory has under its new
+ * name and a former one, or typed by a former one (`Conflict`, `NotFound`, naming both); one that does not pass (`Invalid`); one whose
+ * files changed under the version the factory has
  * (`Conflict`), but one taken from a catalog, which its commit pins; a block taken alone and an add-on under one name (`Conflict`, since
  * the one would replace the other unasked); and a detach of one the factory does not have (`NotFound`, naming those it has).
  * @param held The add-ons the factory has, in order.
@@ -282,7 +349,7 @@ function attachRefused(one: FactoryAddOn, held: readonly FactoryAddOn[], taken: 
  */
 export const addOnsWanted = Effect.fn('addOnsWanted')(function* (held: readonly FactoryAddOn[], asked: AddOnsAsked) {
   const { factory, verb, notDone } = asked;
-  const wanted = new Map(held.map((one) => [one.name, one]));
+  let wanted = new Map(held.map((one) => [one.name, one]));
   for (const name of asked.detach)
     if (!wanted.delete(name)) {
       const has = held.length ? `it has ${held.map((one) => one.name).join(', ')}` : 'it has none';
@@ -297,18 +364,17 @@ export const addOnsWanted = Effect.fn('addOnsWanted')(function* (held: readonly 
   if (invalid !== undefined) return yield* Effect.fail(invalid);
   const plugs: { add: FactoryAddOn; plugsInto: string[] }[] = [];
   for (const given of asked.attach) {
-    const { add: one, plugsInto } = yield* pinned(
-      given,
-      verb,
-      notDone,
-      held,
-      asked.renames.find((r) => r.block === given)?.name,
-      asked.call,
-    );
+    const {
+      add: one,
+      plugsInto,
+      was,
+    } = yield* pinned(given, verb, notDone, held, asked.renames.find((r) => r.block === given)?.name, asked.call);
     plugs.push({ add: one, plugsInto });
     const clash = attachRefused(one, held, wanted.get(one.name), asked);
     if (clash !== undefined) return yield* Effect.fail(clash);
-    wanted.set(one.name, one);
+    const next = placed(one, was, wanted, asked);
+    if (next instanceof Conflict) return yield* Effect.fail(next);
+    wanted = next;
   }
   const lost = plugLost([...wanted.values()], plugs, asked);
   if (lost !== undefined) return yield* Effect.fail(lost);

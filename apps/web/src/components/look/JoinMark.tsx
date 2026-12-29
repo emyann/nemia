@@ -84,10 +84,14 @@ const MOST_BARS = 14;
  */
 const STACK = { width: 34, height: 42, apart: 7, below: 13 } as const;
 
-/** The ink of a part's bar: solid once done, in the hue of work or of the person's turn, quiet where released, hollow while to come. */
+/**
+ * The ink of a part's bar: solid once done, in the hue of work or of the person's turn, quiet where released, hollow while to come, and
+ * outlined in sage, its left half filled apart, while its run only waits on a condition.
+ */
 const BAR = {
   done: { fill: paint.sage, stroke: 'none' },
   alive: { fill: paint.alive, stroke: 'none' },
+  half: { fill: 'none', stroke: paint.sage },
   yours: { fill: paint.yours, stroke: 'none' },
   rest: { fill: 'var(--md-sys-color-outline-variant)', stroke: 'none' },
   todo: { fill: 'none', stroke: 'var(--md-sys-color-outline)' },
@@ -117,18 +121,21 @@ export function JoinBars({ join, x, y }: { join: JoinRead; x: number; y: number 
     >
       {join.parts.map((part, i) => {
         const { bar } = partSays(part);
-        const line = bar === 'todo' ? Math.min(1, thick / 2) : 0;
+        const line = BAR[bar].stroke === 'none' ? 0 : Math.min(1, thick / 2);
+        const top = apart * i + (apart - thick) / 2;
         return (
-          <rect
-            key={part.part}
-            data-bar={bar}
-            x={2 + line / 2}
-            y={apart * i + (apart - thick) / 2 + line / 2}
-            width={STACK.width - 4 - line}
-            height={thick - line}
-            strokeWidth={line}
-            style={BAR[bar]}
-          />
+          <g key={part.part}>
+            {bar === 'half' && <rect data-half x={2} y={top} width={STACK.width / 2 - 2} height={thick} style={{ fill: paint.sage }} />}
+            <rect
+              data-bar={bar}
+              x={2 + line / 2}
+              y={top + line / 2}
+              width={STACK.width - 4 - line}
+              height={thick - line}
+              strokeWidth={line}
+              style={BAR[bar]}
+            />
+          </g>
         );
       })}
     </svg>

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { LIBRARY, linkedRuns } from '../../../.storybook/fixtures/runsGraph';
-import { framesOf, graphIn, zoomOf } from '../../../.storybook/runsGraph';
+import { framesOf, graphIn, pickedIn, resting, runIn, zoomOf } from '../../../.storybook/runsGraph';
 import { loaded, RunsAtPlace } from '../../../.storybook/runsPage';
 import { readRunsView } from '@/lib/runsView';
 import { RunsPage } from './RunsPage';
@@ -88,6 +88,21 @@ export const WaitingFolded: Story = {
   },
 };
 
+/** What waits on the person folded, and its run picked on the graph under it: its card, its gate one press away, its chain lit. */
+export const RunPicked: Story = {
+  play: async ({ canvasElement, userEvent }) => {
+    const page = await loaded(canvasElement);
+    const graph = await graphIn(canvasElement);
+    await userEvent.click(within(page).getByRole('button', { name: 'Collapse' }));
+    await waitFor(() => expect(page.querySelector('[data-waiting-list="cards"]')).toBeNull());
+    await resting(graph);
+    await userEvent.click(runIn(graph, 'csan'));
+    await expect(pickedIn(graph)).toBe('csan');
+    await expect(within(graph).getByRole('button', { name: 'Approve write' })).toBeVisible();
+    await resting(graph);
+  },
+};
+
 /** The runs of one label: its tag, on one line, before the tools. */
 export const Labelled: Story = {
   args: { at: OF_A_LABEL },
@@ -106,7 +121,7 @@ export const Labelled: Story = {
 /** The page in a column of 360 pixels: the tabs, the switch, the counts and the zoom each on their line, the graph under them. */
 export const Narrow: Story = {
   render: (args) => (
-    <main className="@container/page flex h-[1200px] w-[360px] flex-col overflow-y-auto">
+    <main className="@container/page flex h-[1260px] w-[360px] flex-col overflow-y-auto">
       <RunsAtPlace {...args} />
     </main>
   ),

@@ -3,7 +3,7 @@ import { BaseEdge, EdgeLabelRenderer, type Edge, type EdgeProps } from '@xyflow/
 import type { LinkSays, SceneLink } from '@/lib/runsGraph';
 import { lineOf, type Places } from '@/lib/runsGraphPlaces';
 import { Label } from 'ui/ds';
-import { DrawnAs } from './runsGraphDrawn';
+import { dimOf, DrawnAs, Presses } from './runsGraphDrawn';
 
 /** A link of the graph: what it says, and the places it is drawn over. */
 export type RunsGraphEdge = Edge<{ link: SceneLink; laid: Places }, 'link'>;
@@ -24,6 +24,9 @@ const UNKNOWN = { stroke: 'var(--edge-to-come)', dash: undefined };
 /** The word a link wears where its line alone does not say why the two runs are linked. */
 const WORN: Partial<Record<SceneLink['kind'], string>> = { held: 'held', started: 'started' };
 
+/** How a line's colour goes as what is lit changes: it fades, or is there at once under reduced motion. */
+const FADES = 'transition-[stroke] duration-200 motion-reduce:transition-none';
+
 /** How wide a link is drawn, in pixels, at every zoom. */
 const LINE_WIDTH = 1.5;
 
@@ -32,10 +35,11 @@ const BRACKET = 4;
 
 /**
  * A link from a run to the one behind it, still, in the meaning of the run it leaves, its ends on the shapes the zoom draws and a small
- * bracket where it arrives; a hold and a start wear their word near the run they leave.
+ * bracket where it arrives; a hold and a start wear their word near the run they leave. It is dim unless both its ends are lit.
  */
 export function RunsGraphLink({ data }: EdgeProps<RunsGraphEdge>) {
   const drawn = useContext(DrawnAs);
+  const { lit } = useContext(Presses);
   if (!data) return null;
   const { link, laid } = data;
   const place = (id: string) => laid.places.find((one) => one.id === id);
@@ -43,19 +47,26 @@ export function RunsGraphLink({ data }: EdgeProps<RunsGraphEdge>) {
   if (!from || !to) return null;
   const { path, start, end, word } = lineOf(laid.places, from, to, laid.bends[link.id] ?? [], drawn);
   const { stroke, dash } = link.says === 'unknown' ? UNKNOWN : LINE[link.says];
-  const line = { stroke, strokeWidth: LINE_WIDTH * drawn.scale, fill: 'none' } as const;
+  const dim = dimOf(lit, link.from, link.to);
+  const line = { stroke: dim ? UNKNOWN.stroke : stroke, strokeWidth: LINE_WIDTH * drawn.scale, fill: 'none' } as const;
   const half = BRACKET * drawn.scale;
   const off = end.y >= start.y ? -half : half;
   return (
     <>
-      <g data-link={link.id} data-says={link.says}>
-        <BaseEdge path={path} interactionWidth={0} style={{ ...line, strokeDasharray: dash?.map((one) => one * drawn.scale).join(' ') }} />
-        <path d={`M ${end.x - half} ${end.y} v ${off} h ${2 * half} v ${-off}`} style={line} />
+      <g data-link={link.id} data-says={link.says} data-dim={dim}>
+        <BaseEdge
+          className={FADES}
+          path={path}
+          interactionWidth={0}
+          style={{ ...line, strokeDasharray: dash?.map((one) => one * drawn.scale).join(' ') }}
+        />
+        <path d={`M ${end.x - half} ${end.y} v ${off} h ${2 * half} v ${-off}`} className={FADES} style={line} />
       </g>
       {WORN[link.kind] && (
         <EdgeLabelRenderer>
           <span
             data-link-word={link.kind}
+            data-graph-dim={dim}
             className="absolute flex h-5 items-center border border-outline-variant bg-background px-1.5 text-on-surface uppercase"
             style={{ transform: `translate(${word.x}px, ${word.y}px) translate(-50%, -50%) scale(${drawn.scale})` }}
           >

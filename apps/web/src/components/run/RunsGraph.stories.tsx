@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, waitFor, within } from 'storybook/test';
 import { linkedRuns, nothingLinked } from '../../../.storybook/fixtures/runsGraph';
-import { farthestEnd, graphIn, GraphInRoom, mappedIn, reachedIn, zoomOf } from '../../../.storybook/runsGraph';
+import { farthestEnd, graphIn, GraphInRoom, mappedIn, reachedIn, resting, zoomOf } from '../../../.storybook/runsGraph';
 
 /**
  * The runs in flight as a graph, over a made-up library's runs answered by MSW, in a room of a known size: a run a row, its card once the
@@ -20,7 +20,7 @@ type Story = StoryObj<typeof GraphInRoom>;
 
 /**
  * The whole graph shown, each run a row. A plain wheel leaves the zoom alone and says how to zoom; Fit is dim and no minimap is drawn;
- * each run is one link and nothing else in the graph takes the focus or carries a tooltip.
+ * each run is one button and nothing else in the graph takes the focus or carries a tooltip.
  */
 export const AtRest: Story = {
   play: async ({ canvasElement }) => {
@@ -43,13 +43,11 @@ export const AtRest: Story = {
       'f821',
       'kuru',
     ]);
-    await expect(root.getByRole('link', { name: /^csan: .*, write, .*3 behind it$/ })).toHaveAttribute(
-      'href',
-      '/runs/guides-the-coast-trails-csan',
-    );
+    await expect(root.getByRole('button', { name: /^csan: .*, write, .*3 behind it$/ })).toHaveAttribute('aria-pressed', 'false');
     await expect([...graph.querySelectorAll('[title], title')].filter((one) => !one.closest('[inert]'))).toEqual([]);
     await expect(farthestEnd(graph), 'every link ends on its run').toBeLessThan(1);
     await waitFor(() => expect(graph.querySelector('[data-zoom-hint]')).toHaveAttribute('data-shown', 'false'), { timeout: 3000 });
+    await resting(graph);
   },
 };
 
@@ -63,7 +61,7 @@ export const NothingLinked: Story = {
   },
 };
 
-/** A column of 360 pixels: the counts over the zoom, the legend under the graph, nothing past its sides. */
+/** A column of 360 pixels: the counts over the zoom, the legend and the minimap under the graph, over no run; nothing past its sides. */
 export const Narrow: Story = {
   args: { width: 360, height: 720 },
   play: async ({ canvasElement }) => {
@@ -71,6 +69,10 @@ export const Narrow: Story = {
     const room = graph.parentElement!;
     await expect(room.scrollWidth).toBeLessThanOrEqual(room.clientWidth);
     const legend = within(canvasElement).getByRole('list', { name: 'Links' }).getBoundingClientRect();
-    await expect(legend.top).toBeGreaterThan(graph.querySelector('.react-flow')!.getBoundingClientRect().bottom);
+    const map = graph.querySelector('[data-minimap] svg')!.getBoundingClientRect();
+    const foot = graph.querySelector('.react-flow')!.getBoundingClientRect().bottom;
+    await expect(legend.top).toBeGreaterThan(foot);
+    await expect(map.top, 'the minimap covers no run').toBeGreaterThan(foot);
+    await expect(map.left, 'nor the legend').toBeGreaterThan(legend.right);
   },
 };

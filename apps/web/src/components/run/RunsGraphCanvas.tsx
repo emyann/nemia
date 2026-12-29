@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Background,
@@ -13,9 +13,12 @@ import {
 } from '@xyflow/react';
 import type { GraphScene } from '@/lib/runsGraph';
 import {
+  broughtView,
   CARD_FROM,
   inRoom,
+  openedPlaces,
   placesOf,
+  roomOf,
   rowScale,
   sameView,
   wholeView,
@@ -32,10 +35,12 @@ import { useReducedMotion } from '@/lib/useReducedMotion';
 import { paint } from 'ui/facts/meaning';
 import { Body } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
-import { DrawnAs } from './runsGraphDrawn';
+import { DrawnAs, Presses, type FoldParts } from './runsGraphDrawn';
 import { RunsGraphLegend, RunsGraphLink, type RunsGraphEdge } from './RunsGraphLink';
 import { CaptionPlace, FoldPlace, RunPlace, type CaptionPlaceNode, type FoldPlaceNode, type RunPlaceNode } from './RunsGraphPlace';
 import { RunsGraphTools } from './RunsGraphTools';
+import { useGraphLight, type Placed } from './useGraphLight';
+import { useOpened } from './useOpened';
 
 /** The graph's places for React Flow, one object for the module's life. */
 const nodeTypes = { run: RunPlace, fold: FoldPlace, caption: CaptionPlace };
@@ -51,11 +56,14 @@ const LEGEND_OVER = 920;
 const LEGEND_STANDS =
   '@min-[920px]/graph:pointer-events-none @min-[920px]/graph:absolute @min-[920px]/graph:bottom-3 @min-[920px]/graph:left-0';
 
+/** The minimap's size in pixels, over the graph and, in a narrower room, beside the legend under it, where it covers no run. */
+const MAP = { over: { width: 188, height: 118 }, under: { width: 112, height: 72 } } as const;
+
 /** The room kept at the graph's foot, in pixels, with the legend over it and without. */
 const FOOT = { over: 72, under: 24 } as const;
 
-/** How long the words that say how to zoom stay, in milliseconds, and the move to a run the keyboard reaches takes. */
-const [HINT_STAYS, FOCUS_TAKES] = [1600, 200];
+/** In milliseconds, how long the words that say how to zoom stay, and the moves take to a run the keyboard reaches and to a list opened. */
+const [HINT_STAYS, FOCUS_TAKES, UNFOLD_TAKES] = [1600, 200, 280];
 
 /** What comes and goes over the graph without moving anything: it fades, or is there at once under reduced motion. */
 const FADES =
@@ -70,7 +78,7 @@ const ON_MAP = {
   rest: 'var(--md-sys-color-outline)',
 };
 
-/** What React Flow is told once: nothing on the graph is dragged, picked or typed at, and a plain wheel is the page's. */
+/** What React Flow is told once: it drags, picks and types at nothing, a press being the graph's own, and a plain wheel is the page's. */
 const STILL = {
   minZoom: ZOOM.least,
   maxZoom: ZOOM.most,
@@ -112,16 +120,20 @@ const standing = ({ x, y, width, height }: Pick<Place, 'x' | 'y' | 'width' | 'he
   ],
 });
 
-/** The scene laid out as React Flow's nodes, top to bottom then left to right, which the Tab key follows, and its edges. */
-function flowOf(scene: GraphScene, laid: Places, asOf: Date) {
+/**
+ * The scene laid out as React Flow's nodes, top to bottom then left to right, which the Tab key follows, the one picked over the others;
+ * and its edges.
+ */
+function flowOf(scene: GraphScene, laid: Places, asOf: Date, picked: string | null) {
   const runs = new Map(scene.runs.map((item) => [item.id, item]));
   const folds = new Map(scene.folds.map((fold) => [fold.id, fold]));
   const nodes = laid.places.flatMap<GraphNode>((place) => {
     const [item, fold] = [runs.get(place.id), folds.get(place.id)];
-    if (item) return [{ id: place.id, type: 'run', ...standing(place), data: { place, item, asOf } }];
-    return fold ? [{ id: place.id, type: 'fold', ...standing(place), data: { place, fold } }] : [];
+    const zIndex = place.id === picked ? 1 : 0;
+    if (item) return [{ id: place.id, type: 'run', ...standing(place), zIndex, data: { place, item, asOf } }];
+    return fold ? [{ id: place.id, type: 'fold', ...standing(roomOf(place)), data: { place, fold } }] : [];
   });
-  if (laid.caption) nodes.push({ id: 'not-linked', type: 'caption', ...standing(laid.caption), data: { count: scene.counts.lone } });
+  if (laid.caption) nodes.push({ id: 'not-linked', type: 'caption', ...standing(laid.caption), data: { count: scene.counts.lone.length } });
   const edges: RunsGraphEdge[] = scene.links.map((link) => ({
     id: link.id,
     type: 'link',
@@ -138,7 +150,7 @@ function useLaid(scene: GraphScene) {
     ...scene.runs.map(({ id, run, source }) =>
       run === null || source.over ? { id, kind: 'row' as const } : { id, kind: 'open' as const, mark: markHeightOf(run, 's') },
     ),
-    ...scene.folds.map(({ id }) => ({ id, kind: 'fold' as const })),
+    ...scene.folds.map(({ id, count }) => ({ id, kind: 'fold' as const, rows: count })),
   ];
   const links = scene.links.map(({ id, from, to }) => ({ id, from, to }));
   const shape = JSON.stringify({ nodes, links });
@@ -192,13 +204,12 @@ function useGestures(box: RefObject<HTMLDivElement | null>) {
 }
 
 /**
- * The view of the graph in its room: the whole of it, taken again as the graph or its room changes until a person places the view
- * (`byHand`, which `placed` writes), what the zoom draws, whether the view is the whole's own, and whether all of the graph is seen. Cmd
- * and the wheel over `box` zoom here, since React Flow leaves a wheel to the page unless Ctrl is held.
+ * The view of the graph in its room: the whole of it, taken again as the graph or its room changes while `placedRef` says so, what the zoom
+ * draws, whether the view is the whole's own, and whether all of the graph is seen. Cmd and the wheel over `box` zoom here, since React
+ * Flow leaves a wheel to the page unless Ctrl is held.
  */
-function useView(laid: Places, room: Room, box: RefObject<HTMLDivElement | null>) {
+function useView(laid: Places, room: Room, box: RefObject<HTMLDivElement | null>, placedRef: RefObject<Placed>) {
   const flow = useReactFlow();
-  const byHand = useRef(false);
   const { x, y, zoom } = wholeView(laid, room);
   const card = useStore((state) => state.transform[2] >= CARD_FROM);
   const scale = useStore((state) => rowScale(state.transform[2]));
@@ -207,8 +218,8 @@ function useView(laid: Places, room: Room, box: RefObject<HTMLDivElement | null>
     inRoom({ x: 0, y: 0, width: laid.width, height: laid.height }, { x: left, y: top, zoom: zoomed }, room),
   );
   useLayoutEffect(() => {
-    if (!byHand.current) void flow.setViewport({ x, y, zoom });
-  }, [flow, x, y, zoom]);
+    if (placedRef.current === 'whole') void flow.setViewport({ x, y, zoom });
+  }, [flow, placedRef, x, y, zoom]);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -217,20 +228,17 @@ function useView(laid: Places, room: Room, box: RefObject<HTMLDivElement | null>
       event.preventDefault();
       const { left, top } = el.getBoundingClientRect();
       const by = 2 ** (-event.deltaY * (WHEEL[event.deltaMode] ?? WHEEL[0]));
-      byHand.current = true;
+      placedRef.current = 'hand';
       void flow.setViewport(zoomedAt(flow.getViewport(), by, { x: event.clientX - left, y: event.clientY - top }));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [box, flow]);
-  const placed = (moved: boolean) => {
-    byHand.current = moved;
-  };
-  return { whole: { x, y, zoom }, drawn: { card, scale }, atWhole, allShown, placed };
+  }, [box, flow, placedRef]);
+  return { whole: { x, y, zoom }, card, scale, atWhole, allShown };
 }
 
 /** The minimap, seen while some of the graph is out of the room, whose drag moves the view. */
-function GraphMap({ shown, width, onDrag }: { shown: boolean; width: number; onDrag: () => void }) {
+function GraphMap({ shown, size, onDrag }: { shown: boolean; size: (typeof MAP)[keyof typeof MAP]; onDrag: () => void }) {
   return (
     <div
       aria-hidden="true"
@@ -241,64 +249,134 @@ function GraphMap({ shown, width, onDrag }: { shown: boolean; width: number; onD
         if (event.buttons > 0) onDrag();
       }}
     >
-      <MiniMap
-        pannable
-        ariaLabel=""
-        nodeColor={mapFill}
-        nodeBorderRadius={0}
-        style={width >= LEGEND_OVER ? { width: 188, height: 118 } : { width: 112, height: 72 }}
-      />
+      <MiniMap pannable ariaLabel="" nodeColor={mapFill} nodeBorderRadius={0} style={size === MAP.under ? { ...size, margin: 0 } : size} />
     </div>
   );
 }
 
-/** The graph in a room whose size is known: the whole of it shown until a person moves the view, and again on Fit. */
-function InRoom({
-  scene,
-  asOf,
-  tools,
-  room,
-  box,
-}: {
+/** What the graph is drawn from, whose room is known or not: its scene, its tools' place, and which lists of parts are open. */
+type Drawing = {
   scene: GraphScene;
   asOf: Date;
+  /** The page's place for the graph's tools. */
   tools: Element | null;
-  room: Room;
-  box: RefObject<HTMLDivElement | null>;
-}) {
+  /** The folds whose lists are open. */
+  unfolded: ReadonlySet<string>;
+  /** The parts of each fold that was opened, by the fold's id. */
+  parts: Readonly<Record<string, FoldParts>>;
+  /** Told the folds that are open after a press. */
+  onUnfold: (open: ReadonlySet<string>) => void;
+};
+
+/**
+ * What a press on a fold and on the parts to come does: one opens or closes its list, the other every list, or closes them where all are.
+ * A list opened out of a view the person placed is brought into the room at the same zoom; the whole graph's view follows by itself.
+ */
+function useUnfold({ scene, unfolded, onUnfold }: Drawing, laid: Places, room: Room, placedRef: RefObject<Placed>) {
   const flow = useReactFlow();
   const still = useReducedMotion();
-  const laid = useLaid(scene);
-  const { nodes, edges } = flowOf(scene, laid, asOf);
-  const { whole, drawn, atWhole, allShown, placed } = useView(laid, room, box);
+  const ids = scene.folds.map((fold) => fold.id);
+  const all = ids.length > 0 && ids.every((id) => unfolded.has(id));
+  const turn = (next: readonly string[]) => {
+    const come = next.filter((id) => !unfolded.has(id));
+    onUnfold(new Set(next));
+    if (come.length === 0 || placedRef.current === 'whole') return;
+    const opened = openedPlaces(laid, Object.fromEntries(next.map((id) => [id, 1])));
+    const place = opened.places.find((one) => one.id === come[0]);
+    if (!place || inRoom(roomOf(place), flow.getViewport(), room)) return;
+    const view = broughtView(roomOf(place), flow.getViewport(), room);
+    void flow.setViewport(view, { duration: still ? 0 : UNFOLD_TAKES, interpolate: 'linear' });
+  };
+  return {
+    all,
+    onFold: (id: string) =>
+      turn(unfolded.has(id) ? ids.filter((one) => one !== id && unfolded.has(one)) : ids.filter((one) => one === id || unfolded.has(one))),
+    onAll: () => turn(all ? [] : ids),
+  };
+}
+
+/** Whether the focus is on the action under the picked run. */
+const onAction = () => document.activeElement?.closest('[data-graph-action]') != null;
+
+/**
+ * Tells every press under way that it is one no more, as the browser does once it takes a finger to scroll: the view moved under it, and
+ * React Aria would press what the drag began on 80 milliseconds after it, since the click it waits for is held back.
+ */
+const callOffPress = () => document.dispatchEvent(new PointerEvent('pointercancel'));
+
+/**
+ * The graph in a room whose size is known: the whole of it shown until a person moves the view or lights something, and again on Fit. In a
+ * narrow room the minimap is drawn in `under`, a place under the graph.
+ */
+function InRoom({ room, box, under, ...drawing }: Drawing & { room: Room; box: RefObject<HTMLDivElement | null>; under: Element | null }) {
+  const { scene, asOf, tools, unfolded, parts } = drawing;
+  const flow = useReactFlow();
+  const still = useReducedMotion();
+  const placedRef = useRef<Placed>('whole');
+  const closed = useLaid(scene);
+  const laid = openedPlaces(closed, useOpened(unfolded));
+  const { whole, card, scale, atWhole, allShown } = useView(laid, room, box, placedRef);
+  const { light, lit, picked, press } = useGraphLight(scene, laid, room, placedRef);
+  const { all, onFold, onAll } = useUnfold(drawing, closed, room, placedRef);
+  const { nodes, edges } = flowOf(scene, laid, asOf, picked);
+  const byHand = (moved: boolean) => {
+    placedRef.current = moved ? 'hand' : 'whole';
+  };
   const reached = ({ target }: FocusEvent) => {
     const place = laid.places.find((one) => one.id === target.getAttribute('data-graph-run'));
     if (!place || !target.matches(':focus-visible') || inRoom(place, flow.getViewport(), room)) return;
-    placed(true);
+    byHand(true);
     const middle = [place.x + place.width / 2, place.y + place.height / 2] as const;
     void flow.setCenter(...middle, { zoom: flow.getZoom(), duration: still ? 0 : FOCUS_TAKES, interpolate: 'linear' });
   };
+  const letGo = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Escape' || light === null || !event.currentTarget.contains(event.target as Element)) return;
+    if (onAction()) event.currentTarget.querySelector<HTMLElement>('[data-graph-run][aria-pressed="true"]')?.focus({ preventScroll: true });
+    press({ kind: 'out' });
+  };
+  const over = room.width >= LEGEND_OVER;
+  const map = <GraphMap shown={!allShown} size={over ? MAP.over : MAP.under} onDrag={() => byHand(true)} />;
   return (
-    <DrawnAs.Provider value={drawn}>
-      <div onFocus={reached} data-card={drawn.card} className="absolute inset-0">
-        <ReactFlow
-          {...STILL}
-          id="runs-graph"
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          defaultViewport={whole}
-          onMove={(event) => {
-            if (event) placed(true);
-          }}
-          className="[&_.react-flow\_\_pane]:touch-pan-x [&_.react-flow\_\_pane]:touch-pan-y"
-        >
-          <Background variant={BackgroundVariant.Lines} gap={240} lineWidth={0.5} color="var(--md-sys-color-surface-container-high)" />
-          <GraphMap shown={!allShown} width={room.width} onDrag={() => placed(true)} />
-        </ReactFlow>
-      </div>
-      {tools && createPortal(<RunsGraphTools counts={scene.counts} whole={whole} atWhole={atWhole} onMove={placed} />, tools)}
+    <DrawnAs.Provider value={{ card, scale, picked }}>
+      <Presses.Provider value={{ lit, open: unfolded, parts, onRun: (id) => press({ kind: 'run', id }), onFold }}>
+        <div onFocus={reached} data-card={card} className="absolute inset-0">
+          <ReactFlow
+            {...STILL}
+            id="runs-graph"
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            defaultViewport={whole}
+            onMove={(event) => {
+              if (!event) return;
+              byHand(true);
+              callOffPress();
+            }}
+            onKeyDown={letGo}
+            onPaneClick={() => press({ kind: 'out' })}
+            className="[&_.react-flow\_\_pane]:touch-pan-x [&_.react-flow\_\_pane]:touch-pan-y"
+          >
+            <Background variant={BackgroundVariant.Lines} gap={240} lineWidth={0.5} color="var(--md-sys-color-surface-container-high)" />
+            {over && map}
+          </ReactFlow>
+        </div>
+      </Presses.Provider>
+      {!over && under && createPortal(map, under)}
+      {tools &&
+        createPortal(
+          <RunsGraphTools
+            counts={scene.counts}
+            light={light}
+            onLight={press}
+            unfolded={all}
+            onUnfold={onAll}
+            whole={whole}
+            atWhole={atWhole}
+            onMove={byHand}
+          />,
+          tools,
+        )}
     </DrawnAs.Provider>
   );
 }
@@ -324,11 +402,13 @@ function ZoomHint({ shown }: { shown: boolean }) {
 
 /**
  * The graph of the runs in flight, filling the height it is given and never under 26rem: a run a place, the links between them, and what
- * each line says. One finger and a plain wheel scroll the page past it; Ctrl or Cmd and the wheel, a pinch and the tools zoom it. Its
- * tools are drawn in `tools`, a place of the page's own.
+ * each line says. A press on a run picks it: its card opens where it stands, its chain stays lit, and one action stands under it. One
+ * finger and a plain wheel scroll the page past it; Ctrl or Cmd and the wheel, a pinch and the tools zoom it. Its tools are drawn in
+ * `tools`, a place of the page's own.
  */
-export function RunsGraphCanvas({ scene, asOf, tools }: { scene: GraphScene; asOf: Date; tools: Element | null }) {
+export function RunsGraphCanvas(drawing: Drawing) {
   const box = useRef<HTMLDivElement>(null);
+  const [under, setUnder] = useState<HTMLElement | null>(null);
   const { width, height } = useFrameSize(box, true);
   const hinted = useGestures(box);
   const foot = width >= LEGEND_OVER ? FOOT.over : FOOT.under;
@@ -337,12 +417,15 @@ export function RunsGraphCanvas({ scene, asOf, tools }: { scene: GraphScene; asO
       <div ref={box} className="relative min-h-[26rem] flex-1 overflow-hidden">
         {width > 0 && height > 0 && (
           <ReactFlowProvider>
-            <InRoom box={box} scene={scene} asOf={asOf} tools={tools} room={{ width, height, foot }} />
+            <InRoom {...drawing} box={box} under={under} room={{ width, height, foot }} />
           </ReactFlowProvider>
         )}
         <ZoomHint shown={hinted} />
       </div>
-      <RunsGraphLegend className={cn('flex flex-wrap gap-x-5 gap-y-1.5 bg-surface-container-low px-3 py-2', LEGEND_STANDS)} />
+      <div className={cn('flex items-end gap-3', LEGEND_STANDS)}>
+        <RunsGraphLegend className="flex min-w-0 grow flex-wrap gap-x-5 gap-y-1.5 bg-surface-container-low px-3 py-2" />
+        <div ref={setUnder} className="relative shrink-0 @min-[920px]/graph:hidden" style={MAP.under} />
+      </div>
     </div>
   );
 }

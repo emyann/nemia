@@ -187,7 +187,7 @@ export const failedRuns = answering(
     issue({ name: WALKS, brief: 'guides: Walks for a day, one a town', now: { plan: queued('plan', MAPS), write: toCome('write'), print: toCome('print') }, after: [MAPS], status: { moving: false } }),
     cover,
   ],
-  [ENDED_RUNS[0]!, ended(MAPS, 'maps: The new legend, tried on two sheets', 4, { status: 'failed', phase: 'failed', reason: 'Failed', outcome: 'failed' })],
+  [ENDED_RUNS[0], ended(MAPS, 'maps: The new legend, tried on two sheets', 4, { status: 'failed', phase: 'failed', reason: 'Failed', outcome: 'failed' })],
 );
 
 /** Runs that name no other. */

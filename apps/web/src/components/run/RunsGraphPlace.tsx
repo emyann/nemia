@@ -86,17 +86,17 @@ function Shape({ place, over, children }: { place: Place; over?: (scale: number)
   const { x, y, width, height, scale } = shapeOf(place, drawn);
   return (
     <>
-    {ENDS}
-    <div data-shape={place.id} className="absolute" style={{ left: x - place.x, top: y - place.y, width, height }}>
-      <div
-        inert
-        className="absolute top-0 left-0 origin-top-left"
-        style={{ width: width / scale, height: height / scale, transform: `scale(${scale})` }}
-      >
-        {children}
+      {ENDS}
+      <div data-shape={place.id} className="absolute" style={{ left: x - place.x, top: y - place.y, width, height }}>
+        <div
+          inert
+          className="absolute top-0 left-0 origin-top-left"
+          style={{ width: width / scale, height: height / scale, transform: `scale(${scale})` }}
+        >
+          {children}
+        </div>
+        {over?.(drawn.scale)}
       </div>
-      {over?.(drawn.scale)}
-    </div>
     </>
   );
 }
@@ -142,7 +142,11 @@ export function FoldPlace({ data: { place, fold } }: NodeProps<FoldPlaceNode>) {
   return (
     <Shape place={place}>
       <CutTag edge="dashed">
-        <span data-to-come={fold.count} className="flex h-[54px] flex-col justify-center bg-surface-container-low px-3.5" style={{ width: place.width / scale }}>
+        <span
+          data-to-come={fold.count}
+          className="flex h-[54px] flex-col justify-center bg-surface-container-low px-3.5"
+          style={{ width: place.width / scale }}
+        >
           <Label size="small" component="span" className="text-on-surface-variant uppercase">
             Not started
           </Label>

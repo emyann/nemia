@@ -18,7 +18,9 @@ export default {
     const views = page.getByRole('radiogroup', { name: 'View' });
     await views.getByRole('radio', { name: 'Graph' }).click();
     await expectVisible(run(DIAMOND.bottom.id), 'the graph draws the run at the foot of the diamond');
-    const answered = await page.request.get(new URL('/api/namespaces/default/runs?fieldSelector=status.state!%3Dfinished', page.url()).href);
+    const answered = await page.request.get(
+      new URL('/api/namespaces/default/runs?fieldSelector=status.state!%3Dfinished', page.url()).href,
+    );
     const { items } = (await answered.json()) as { items: { metadata: { name: string } }[] };
     if (items.length === 0) throw new Refused('the api lists the open runs of the default factory: it lists none');
     for (const { metadata } of items) await expectCount(run(metadata.name), 1, `${metadata.name} is open, and on the graph`);

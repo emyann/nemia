@@ -46,8 +46,21 @@ export const AtRest: Story = {
     await expect(zoomOf(graph), 'a plain wheel leaves the zoom alone').toBe(was);
     await expect(root.getByRole('button', { name: 'Fit' })).toHaveAttribute('aria-disabled', 'true');
     await expect(mapped(graph)).toBe(false);
-    await expect(reachedIn(graph).map((one) => one.getAttribute('data-graph-run')!.slice(-4))).toEqual(['3n28', 'vce8', 'csan', '4ewu', 'hui5', 'yobs', 'gc6p', 'f821', 'kuru']);
-    await expect(root.getByRole('link', { name: /^csan: .*, write, .*3 behind it$/ })).toHaveAttribute('href', '/runs/guides-the-coast-trails-csan');
+    await expect(reachedIn(graph).map((one) => one.getAttribute('data-graph-run')!.slice(-4))).toEqual([
+      '3n28',
+      'vce8',
+      'csan',
+      '4ewu',
+      'hui5',
+      'yobs',
+      'gc6p',
+      'f821',
+      'kuru',
+    ]);
+    await expect(root.getByRole('link', { name: /^csan: .*, write, .*3 behind it$/ })).toHaveAttribute(
+      'href',
+      '/runs/guides-the-coast-trails-csan',
+    );
     await expect([...graph.querySelectorAll('[title], title')].filter((one) => !one.closest('[inert]'))).toEqual([]);
     await expect(farthestEnd(graph), 'every link ends on its run').toBeLessThan(1);
     await waitFor(() => expect(graph.querySelector('[data-zoom-hint]')).toHaveAttribute('data-shown', 'false'), { timeout: 3000 });
@@ -62,15 +75,16 @@ export const CardsNear: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const graph = await graphIn(canvasElement);
     const root = within(canvasElement);
-    const buttons = () => root.getAllByRole('button').map((one) => Math.round(one.getBoundingClientRect().left - graph.getBoundingClientRect().left));
+    const buttons = () =>
+      root.getAllByRole('button').map((one) => Math.round(one.getBoundingClientRect().left - graph.getBoundingClientRect().left));
     const [rows, stood] = [framesOf(graph), buttons()];
     await toCards(graph, canvasElement, (el) => userEvent.click(el));
-    await expect(framesOf(graph)['csan']!.height).toBeGreaterThan(rows['csan']!.height * 2);
+    await expect(framesOf(graph)['csan'].height).toBeGreaterThan(rows['csan'].height * 2);
     await expect(farthestEnd(graph), 'on the cards').toBeLessThan(1);
     for (const card of graph.querySelectorAll<HTMLElement>('[data-size="md"]')) {
       const [over, foot] = [...card.children].slice(-2).map((line) => line.getBoundingClientRect());
-      await expect(foot!.top, `${card.dataset['run']} fits its place`).toBeGreaterThanOrEqual(over!.bottom);
-      await expect(foot!.bottom).toBeLessThanOrEqual(card.getBoundingClientRect().bottom);
+      await expect(foot.top, `${card.dataset['run']} fits its place`).toBeGreaterThanOrEqual(over.bottom);
+      await expect(foot.bottom).toBeLessThanOrEqual(card.getBoundingClientRect().bottom);
     }
     await expect(mapped(graph)).toBe(true);
     const fit = root.getByRole('button', { name: 'Fit' });
@@ -103,7 +117,10 @@ export const FailedRun: Story = {
   parameters: { msw: failedRuns },
   play: async ({ canvasElement }) => {
     const graph = await graphIn(canvasElement);
-    const says = [...graph.querySelectorAll('[data-link]')].map((link) => [link.getAttribute('data-link')!.split('>')[0]!.slice(-4), link.getAttribute('data-says')]);
+    const says = [...graph.querySelectorAll('[data-link]')].map((link) => [
+      link.getAttribute('data-link')!.split('>')[0].slice(-4),
+      link.getAttribute('data-says'),
+    ]);
     await expect(Object.fromEntries(says)).toEqual({ '3n28': 'done', csan: 'yours', yobs: 'yours', gc6p: 'failed' });
   },
 };

@@ -61,9 +61,7 @@ const linksIntoSpec = spec<(run: LinkedRun, drawn: readonly string[]) => LinkInt
     aStartIsNoWait: {
       description: 'A link says started only where the run neither waits on the one before nor is held until it lands',
       condition: ({ input: [run], output }) =>
-        output.every(
-          (link) => (link.kind === 'started') === (!run.after.includes(link.from) && !run.holdUntil.includes(link.from)),
-        ),
+        output.every((link) => (link.kind === 'started') === (!run.after.includes(link.from) && !run.holdUntil.includes(link.from))),
     },
   },
 });

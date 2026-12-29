@@ -17,8 +17,8 @@ const KINDS: readonly LinkKind[] = ['after', 'held', 'started'];
 
 /** Every graph of four runs, its links' kinds taken in turn from `kinds`. */
 const graphsOf = (kinds: readonly LinkKind[]) =>
-  Array.from({ length: 2 ** PAIRS.length }, (_, mask): GraphLink[] =>
-    PAIRS.flatMap((pair, i) => (mask & (1 << i) ? [{ ...pair, kind: kinds[(i + mask) % kinds.length]! }] : [])),
+  Array.from({ length: 2 ** PAIRS.length }, (_, mask) =>
+    PAIRS.flatMap((pair, i) => (mask & (1 << i) ? [{ ...pair, kind: kinds[(i + mask) % kinds.length] } satisfies GraphLink] : [])),
   );
 
 const GRAPHS = [...KINDS.map((kind) => graphsOf([kind])), graphsOf(KINDS)].flat();
@@ -59,7 +59,7 @@ const saysOf = (scene: ReturnType<typeof sceneOf>) =>
 
 describe('the scene', () => {
   test('a run named by three fields is read once, and an open one never', () => {
-    const id = named[0]!.id;
+    const id = named[0].id;
     const thrice = { ...walks, after: [id, id], holdUntil: [id, index.id], startedBy: { run: id, node: 'articles' } };
     assert.deepEqual(neededOf([index, thrice]), [id, ...index.after].sort());
   });
@@ -110,7 +110,7 @@ describe('the places', () => {
     ['c', 'd'],
     ['over', 'd'],
     ['d', 'fold'],
-  ].map(([from, to]) => ({ id: `${from}>${to}`, from: from!, to: to! }));
+  ].map(([from, to]) => ({ id: `${from}>${to}`, from: from, to: to }));
   const laid = placesOf(nodes, links);
 
   test('no two overlap, and no run nothing links shares a column with one that is linked', () => {

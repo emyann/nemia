@@ -60,7 +60,7 @@ describe('the runs graph', WAITED, () => {
   }, WAITED.timeout);
   afterAll(async () => {
     await browser?.close();
-    await served?.close();
+    served?.close();
   });
 
   test('a plain wheel scrolls the page and leaves the zoom; Ctrl and the wheel zoom the graph and leave the page', async () => {
@@ -90,7 +90,8 @@ describe('the runs graph', WAITED, () => {
     const { x, y } = await onRun(page);
     const was = await stands(page);
     await fingers.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    for (const up of [15, 30, 45, 60, 75, 90]) await fingers.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - up }] });
+    for (const up of [15, 30, 45, 60, 75, 90])
+      await fingers.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - up }] });
     await fingers.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await until(page, (now) => now.top !== was.top);
     const scrolled = await atRest(page);

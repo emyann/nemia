@@ -14,8 +14,7 @@ const keyOf = (factory: string) => `nemia:runs-view:${factory}`;
  * The view kept for a factory: the graph where it was picked, the list for anything else.
  * @param factory The factory's name.
  */
-export const readRunsView = (factory: string) =>
-  readStored<RunsView>(keyOf(factory), (raw) => (raw === 'graph' ? raw : undefined), 'list');
+export const readRunsView = (factory: string) => readStored<RunsView>(keyOf(factory), (raw) => (raw === 'graph' ? raw : undefined), 'list');
 
 /**
  * Keeps the view picked for a factory.

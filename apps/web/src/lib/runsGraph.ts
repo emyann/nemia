@@ -9,7 +9,6 @@ import type {
   GraphLink,
   LinkDrawn,
   LinkInto,
-  LinkKind,
   LinkSaysOf,
   LinksInto,
   LinkSays,
@@ -35,7 +34,9 @@ export type { GraphLink, LinkSays, RunCount } from '../../contracts/runs-graph.c
 export const linksInto: LinksInto = (run, drawn) =>
   drawn
     .filter((id) => id !== run.id && (run.after.includes(id) || run.holdUntil.includes(id) || run.startedBy === id))
-    .map((id) => ({ from: id, kind: run.holdUntil.includes(id) ? 'held' : run.after.includes(id) ? 'after' : 'started' }) satisfies LinkInto);
+    .map(
+      (id) => ({ from: id, kind: run.holdUntil.includes(id) ? 'held' : run.after.includes(id) ? 'after' : 'started' }) satisfies LinkInto,
+    );
 
 /**
  * Whether a link is drawn: a hold always, any other only where no longer way says the same.
@@ -126,7 +127,7 @@ export type UnreadRun = { readonly id: string; readonly unread: string };
 /** A run as the graph draws it: a list's, or one read by name, which has no clock and, where it waits on a person, no date of it. */
 export type GraphRun = RunView & { readonly clock?: RunClock | null; readonly waitingSince?: string | null };
 
-/** A run's place on the graph: the run, null where it could not be read and `unread` says why, what it does now, and what waits behind it. */
+/** A run's place on the graph: the run, null where it could not be read (`unread` says why), what it does now, how many wait behind it. */
 export type SceneRun = {
   readonly id: string;
   readonly run: GraphRun | null;
@@ -166,10 +167,12 @@ const once = (ids: readonly string[]) => [...new Set(ids)].sort();
  */
 export function neededOf(open: ReadonlyArray<GraphRun | UnjudgedRun>) {
   const here = new Set(open.map((run) => run.id));
-  const named = open.filter((run) => judged(run)).flatMap((run) => {
-    const { after, holdUntil, startedBy } = linkedOf(run);
-    return [...after, ...holdUntil, ...(startedBy === null ? [] : [startedBy])];
-  });
+  const named = open
+    .filter((run) => judged(run))
+    .flatMap((run) => {
+      const { after, holdUntil, startedBy } = linkedOf(run);
+      return [...after, ...holdUntil, ...(startedBy === null ? [] : [startedBy])];
+    });
   return once(named.filter((id) => !here.has(id)));
 }
 

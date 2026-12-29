@@ -71,10 +71,14 @@ export const framesOf = (graph: HTMLElement) =>
 export const farthestEnd = (graph: HTMLElement) => {
   const frames = framesOf(graph);
   const offs = [...graph.querySelectorAll<SVGPathElement>('[data-link] .react-flow__edge-path')].flatMap((path) => {
-    const [from, to] = path.closest('[data-link]')!.getAttribute('data-link')!.split('>').map((id) => frames[id.slice(-4)]!);
+    const [from, to] = path
+      .closest('[data-link]')!
+      .getAttribute('data-link')!
+      .split('>')
+      .map((id) => frames[id.slice(-4)]);
     const onPage = (length: number) => path.getPointAtLength(length).matrixTransform(path.getScreenCTM()!);
     const [start, end] = [onPage(0), onPage(path.getTotalLength())];
-    return [Math.abs(start.y - from!.bottom), Math.abs(end.y - to!.top), Math.abs(start.x - (from!.left + from!.right) / 2)];
+    return [Math.abs(start.y - from.bottom), Math.abs(end.y - to.top), Math.abs(start.x - (from.left + from.right) / 2)];
   });
   return offs.length === 0 ? Infinity : Math.max(...offs);
 };

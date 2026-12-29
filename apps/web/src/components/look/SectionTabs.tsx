@@ -20,8 +20,9 @@ function AtEnd({ children }: { children: ReactNode }) {
  * A page's sections as tabs in one place: each tab the section's count chip (`SectionHead`'s), the open one light grey whichever it is and
  * at zero too, over what it holds. The kit's tabs: one tab stop, the arrow keys moving the focus, Enter or Space opening. `label` names the
  * row, `open` is the id of the open tab and `onOpen` is told another. `end` stands at the row's right, and under the tabs where the room
- * runs out, so the tabs keep their place whether it is there or not. `beside` stands right after the tabs, where it changes how the open one
- * is read (a list or a graph), and wraps under them where the room runs out. `fills` has the open tab's panel take the height left.
+ * runs out, so the tabs keep their place whether it is there or not. `beside` stands right after the tabs, where it changes how
+ * the open one is read (a list or a graph), and wraps under them where the room runs out. `fills` has the open tab's
+ * panel take the height left.
  */
 export function SectionTabs<Id extends string>({
   label,

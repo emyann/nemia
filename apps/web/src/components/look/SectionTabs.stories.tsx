@@ -100,8 +100,8 @@ export const WithBeside: Story = {
     const root = within(canvasElement);
     const [wide, narrow] = root.getAllByRole('tablist').map((list) => list.getBoundingClientRect());
     const [right, under] = root.getAllByText('as covers').map((tag) => tag.getBoundingClientRect());
-    await expect(right!.left).toBeGreaterThan(wide!.right);
-    await expect(under!.top).toBeGreaterThan(narrow!.bottom);
+    await expect(right.left).toBeGreaterThan(wide.right);
+    await expect(under.top).toBeGreaterThan(narrow.bottom);
   },
 };
 

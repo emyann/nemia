@@ -20,7 +20,7 @@ export type PlaceKind = 'open' | 'row' | 'fold';
 /** A run's or a fold's place. */
 export type Place = Box & { readonly id: string; readonly kind: PlaceKind };
 
-/** The graph laid out: its places top to bottom then left to right, the caption over the runs nothing links, each link's bends, its size. */
+/** The graph's layout: places top to bottom then left to right, the caption over the runs nothing links, each link's bends, its size. */
 export type Places = {
   readonly places: readonly Place[];
   readonly caption: Box | null;
@@ -163,12 +163,7 @@ export function shapeOf(place: Box & Pick<Place, 'kind'>, drawn: Drawn) {
 
 /** Half the tallest shape drawn on the rank at `y`: past it, a link may bend. */
 const halfOf = (places: readonly Place[], y: number, drawn: Drawn) =>
-  Math.max(
-    0,
-    ...places
-      .filter((place) => Math.abs(place.y + place.height / 2 - y) < 1)
-      .map((place) => shapeOf(place, drawn).height / 2),
-  );
+  Math.max(0, ...places.filter((place) => Math.abs(place.y + place.height / 2 - y) < 1).map((place) => shapeOf(place, drawn).height / 2));
 
 /** How far along its first bend a link's word stands, near the run it leaves. */
 const WORD_AT = 0.32;
@@ -193,7 +188,7 @@ export function lineOf(places: readonly Place[], from: Place, to: Place, bends: 
     ...bends.map(({ x, y }) => ({ x, enter: y - way * halfOf(places, y, drawn), leave: y + way * halfOf(places, y, drawn) })),
     { x: end.x, enter: intoY - way * halfOf(places, intoY, drawn), leave: end.y },
   ];
-  const [first, next] = [legs[0]!, legs[1]!];
+  const [first, next] = [legs[0], legs[1]];
   const back = 1 - WORD_AT;
   const near = back ** 3 + 3 * back ** 2 * WORD_AT;
   const middle = (first.leave + next.enter) / 2;
@@ -241,9 +236,7 @@ export function wholeView(graph: Pick<Places, 'width' | 'height'>, room: Room) {
  */
 export const inRoom = (box: Box, view: View, room: Pick<Room, 'width' | 'height'>) => {
   const [left, top] = [view.x + box.x * view.zoom, view.y + box.y * view.zoom];
-  return (
-    left >= -1 && top >= -1 && left + box.width * view.zoom <= room.width + 1 && top + box.height * view.zoom <= room.height + 1
-  );
+  return left >= -1 && top >= -1 && left + box.width * view.zoom <= room.width + 1 && top + box.height * view.zoom <= room.height + 1;
 };
 
 /**
@@ -251,5 +244,4 @@ export const inRoom = (box: Box, view: View, room: Pick<Room, 'width' | 'height'
  * @param a A view.
  * @param b Another.
  */
-export const sameView = (a: View, b: View) =>
-  Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.zoom - b.zoom) < 0.0005;
+export const sameView = (a: View, b: View) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.zoom - b.zoom) < 0.0005;

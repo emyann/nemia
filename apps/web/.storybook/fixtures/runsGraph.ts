@@ -255,6 +255,40 @@ export const tallestRuns = answering([
   ...ALONE,
 ]);
 
+/** The step of the run that waits on a person, named at length and past its budget. */
+const LONG = 'proofreading';
+const named = (name: string) => (name === 'write' ? LONG : name);
+
+/** The same open runs, the one that waits on a person at a step with a long name that is past its budget. */
+export const crowdedRuns = answering([
+  {
+    ...trails,
+    status: {
+      ...trails.status,
+      steps: trails.status.steps.map((one) =>
+        one.name === 'write'
+          ? {
+              ...step(LONG, 'waiting', 'OverBudget', 'over budget', 'over budget $6.30 of $6'),
+              budget: { usd: 6, said: '$6', of: '$6.30 of $6', over: true },
+              spent: spent(6.3),
+            }
+          : one,
+      ),
+      graph: {
+        ...trails.status.graph,
+        nodes: trails.status.graph.nodes.map((node) => ({ ...node, name: named(node.name) })),
+        edges: trails.status.graph.edges.map((edge) => ({ ...edge, from: named(edge.from), to: named(edge.to) })),
+      },
+      waitingOnYou: [LONG],
+      waitingOnYouWords: [`raise the budget of ${LONG}`],
+    },
+  },
+  index,
+  walks(),
+  cover,
+  ...ALONE,
+]);
+
 /** The open runs of the graph at rest, one of them with nine parts still to start. */
 export const PARTED = [trails, index, walks(9), cover, ...ALONE];
 

@@ -56,7 +56,7 @@ export type RunProps = {
   stacked?: boolean;
   /**
    * At md as a stacked row or a card, whether its graph at S is wider than it: it is then drawn at XS, its names in its nodes' tooltips,
-   * and a card names the step now by its chip, its cost under the graph where the two do not fit a line.
+   * and a card names the step now by its chip, and what does not fit its line, or beside the graph, goes under it.
    */
   tight?: boolean;
   /** Whether it fills the height it is given, at sm and as a card at md: the frame as tall, the card's foot at its foot. */
@@ -578,7 +578,7 @@ function RunCard({
       </Typed>
       <Title run={run} look={look} still={still} end={titleEnd} heading />
       <WaitSaid look={look} still={still} />
-      <span className={s.now()}>
+      <span className={cn(s.now(), tight && 'flex-wrap')}>
         {tight && (
           <span className="inline-flex shrink-0">
             <Chip now={now} small />

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { page, userEvent as real } from 'vitest/browser';
 import { expect, waitFor, within } from 'storybook/test';
 import { takenForGood } from 'ui/stories/play';
-import { linkedRuns, partsUnread, tallestRuns, withParts } from '../../../.storybook/fixtures/runsGraph';
+import { crowdedRuns, linkedRuns, partsUnread, tallestRuns, withParts } from '../../../.storybook/fixtures/runsGraph';
 import {
   farthestEnd,
   framesOf,
@@ -222,7 +222,10 @@ export const ByKeyboard: Story = {
   },
 };
 
-/** Picks a run, and checks its card and its action are whole in the room, its title is read, and nothing its card holds is cut. */
+/**
+ * Picks a run, and checks its card and its action are whole in the room, its title is read, the words of its wait are whole on a line that
+ * holds all it says, its steps do not scroll, and the card fits its place. A condition's name is cut by its own line's rule.
+ */
 const pickedWhole = (id: string) =>
   (async ({ canvasElement, userEvent }) => {
     const graph = await graphIn(canvasElement);
@@ -232,6 +235,9 @@ const pickedWhole = (id: string) =>
     await expect(wholeIn(graph, actionIn(graph).querySelector('a, button')!), 'its action').toBe(true);
     const card = graph.querySelector<HTMLElement>(`[data-run$="${id}"][data-size="md"]`)!;
     await expect(textIn(card.querySelector('[data-run-says~="title"] a > *')!), 'its title, in pixels').toBeGreaterThanOrEqual(12);
+    const words = card.querySelector('[data-now-words]')?.parentElement;
+    for (const one of words ? [words, words.parentElement!] : [])
+      await expect(one.scrollWidth, 'the words of its wait, and their line').toBeLessThanOrEqual(one.clientWidth);
     await expect(card.offsetHeight, 'it fits its place').toBeLessThanOrEqual(card.parentElement!.offsetHeight);
     await expect(card.querySelector('[data-scrolls]'), 'its steps are whole').toBeNull();
     await expect(farthestEnd(graph)).toBeLessThan(1);
@@ -269,6 +275,13 @@ export const TallestNarrow: Story = {
   args: { width: 360, height: 720 },
   parameters: { msw: tallestRuns },
   play: pickedWhole('f821'),
+};
+
+/** A run past its budget at a step with a long name, picked in the same column: what its line does not hold goes to the next, uncut. */
+export const CrowdedNarrow: Story = {
+  args: { width: 360, height: 720 },
+  parameters: { msw: crowdedRuns },
+  play: pickedWhole('csan'),
 };
 
 /** A run picked in a room 2200 pixels wide. */

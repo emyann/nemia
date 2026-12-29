@@ -1,0 +1,97 @@
+---
+title: Stats
+description: What your factory's runs cost and how they went, next to the period before, and how to tell if a change helped.
+---
+
+Stats add up what your factory's runs did over a week, two weeks or a month, next to the same number of days just before. On the board,
+open your factory and pick **Stats**:
+
+<div class="board">
+
+![A factory's Stats page with sample data: runs, cost per run, time per run and time waiting on you, each against last week, then the steps, the spend, the blocked actions, the insights, and beside them the days something changed](../../../../../web/test/approved/pages-statsoverview--week.png)
+
+</div>
+
+## What the page shows
+
+The **Overview** opens with four numbers, each with its change from the period before:
+
+- **Runs**: how many finished, and how many of them merged.
+- **Cost per run**: the average cost of a finished run.
+- **Time per run**: how long a finished run was at work on average, its sessions and its checks. Waits don't count.
+- **Waiting on you**: how long a step waited at its [gate](/docs/gates/) for a person, on average.
+
+Below them, **Insights** names what stands out, such as runs that take much longer than before or checks that fail most of the time.
+
+**Steps** has a row for each step and the agent that fills it. The small `was` lines are the period before:
+
+<div class="board-top" style="--height: 440">
+
+![The Steps tab with sample data: each step's tries, spend, session time, share of checks that pass, blocked actions, time waiting on you and memory, with last week's figures under this week's](../../../../../web/test/approved/pages-statssteps--week.png)
+
+</div>
+
+A try is one attempt at a step, so more tries for the same number of runs means more work done again. _Blocked a try_ counts the tool calls
+the agent's permissions refused.
+
+**Checks** has a row for each [check](/docs/checks/): how often it ran, how often it failed in each period, and how long it took:
+
+<div class="board">
+
+![The Checks tab with sample data: how often each check ran, the share that failed this week and last week, and its median and slowest times](../../../../../web/test/approved/pages-statschecks--wide.png)
+
+</div>
+
+**Agents** and **Skills** count the same work by agent and by skill. A dash means nothing was measured, which isn't the same as zero.
+
+The **Stats** at the foot of the sidebar puts all your factories side by side.
+
+## See if a change helped
+
+Say you edited the instructions of the agent that fills `implement`, because its checks failed too often.
+
+1. **Find the day.** **Changes**, beside the Overview, lists the days your steps, agents and skills changed. A change is listed on the day of
+   the first run that started with it, not the day you saved it.
+2. **Wait for enough runs.** A week later, **Week** compares the days since the change with the week before it. With only a few runs, one
+   long run can move every average. A run counts on the day it finishes and keeps the instructions it started with, so the first days can
+   still hold runs from before the change.
+3. **Read what you meant to change.** Here, that's how often the checks of `implement` fail, in **Checks**.
+4. **Then read what it cost.** In **Steps**, compare the tries, the spend and the session time of the same step. Fewer failed checks at twice
+   the cost may not be a win.
+
+Two things can mislead you. A period with bigger cards costs more, whatever you changed. And if you change two things in the same week, the
+numbers can't tell you which one helped, so change one at a time.
+
+## From the command line
+
+`nemia stats` reads the same numbers, for any days you choose. If the change is from December 8, this compares the week that starts that day
+with the week before it:
+
+```sh
+# In words
+nemia stats --factory pipao --from 2026-12-08 --to 2026-12-14
+
+# The Steps tab, then the Checks tab, as JSON
+nemia stats --factory pipao --from 2026-12-08 --to 2026-12-14 --view steps
+nemia stats --factory pipao --from 2026-12-08 --to 2026-12-14 --view checks
+```
+
+- Always give `--from`. Without it, the count starts on the first day that has any work, so there's nothing before it to compare with.
+- In words, the totals show the period before in parentheses, and the steps show only the days you asked for. In a view, each row holds its
+  period before under `before`.
+- In words, cost and time are those of a merged run. For a finished run, as on the board, read `--view overview`.
+- Days are UTC, on the board too.
+
+Every flag is on the [commands page](/docs/cli/#nemia-stats).
+
+## Let stats-review read them
+
+Nemia ships a [workflow](/docs/workflows/#the-two-nemia-ships), **stats-review**, that reads the same work for you:
+
+```sh
+nemia start "review the stats" --workflows stats-review --factory pipao
+```
+
+Its agent compares the time since its last review with the same length of time before, and writes a short report. It proposes each
+correction as a [card](/docs/cards/), such as a permission to allow or a line to add to an agent. You approve the report at its gate and
+decline any card you don't want. The others go to your factory's inbox, not started.

@@ -1,6 +1,7 @@
 import { useId, type CSSProperties } from 'react';
 import { Bar, BarChart, Line, LineChart, XAxis, YAxis, type BarShapeProps } from 'recharts';
 import { Body } from 'ui/ds';
+import { SideScroll } from 'ui/parts';
 import { shareOf, spanOf, sparkPoint } from '@/lib/chart';
 import { cn } from '@/lib/utils';
 
@@ -148,8 +149,7 @@ export function CompareBars({ rows, label, height = 176 }: { rows: readonly Comp
   const hatch = useId();
   const top = topOf(rows.flatMap((row) => [row.now, row.before]));
   return (
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls takes the keyboard
-    <div role="group" aria-label={label} tabIndex={0} data-compare-bars className="min-w-0 overflow-x-auto">
+    <SideScroll label={label} data-compare-bars>
       <div style={{ minWidth: rows.length * ROW_ROOM, height }}>
         <BarChart
           responsive
@@ -211,7 +211,7 @@ export function CompareBars({ rows, label, height = 176 }: { rows: readonly Comp
           />
         </BarChart>
       </div>
-    </div>
+    </SideScroll>
   );
 }
 

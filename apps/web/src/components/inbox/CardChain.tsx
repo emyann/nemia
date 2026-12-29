@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { InboxEntry } from '@/lib/api/inbox';
 import { cardWord } from '@/lib/inbox';
 import { Body } from 'ui/ds';
+import { SideScroll } from 'ui/parts';
 import { StartChain } from './CardActions';
 import { InboxCard } from './InboxCard';
 
@@ -124,14 +125,14 @@ export function CardChain({ members }: { members: readonly (readonly InboxEntry[
         </Body>
         <StartChain chain={cards} />
       </div>
-      <div className="overflow-x-auto pb-2">
+      <SideScroll label="Chain" counted className="pb-2">
         <div ref={chain} className="relative w-max">
           <ol aria-label={`Chain of ${cards.length} cards`} className="flex items-stretch gap-8">
             {members.map((column, at) => (
               <li key={at} className="flex shrink-0 items-stretch">
                 <ul className="flex w-64 flex-col gap-2">
                   {column.map((entry) => (
-                    <li key={entry.name} data-chain-card={entry.name}>
+                    <li key={entry.name} data-chain-card={entry.name} data-side-item>
                       <InboxCard entry={entry} size="compact" chain={cards} />
                     </li>
                   ))}
@@ -153,7 +154,7 @@ export function CardChain({ members }: { members: readonly (readonly InboxEntry[
             ))}
           </svg>
         </div>
-      </div>
+      </SideScroll>
     </div>
   );
 }

@@ -31,7 +31,7 @@ export const ObjectsNarrow: StoryObj<{ rows: Record<string, unknown>[] }> = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const table = canvasElement.querySelector('[role="group"]')!;
+    const table = canvasElement.querySelector('[data-side-scroll]')!;
     await expect(table.scrollWidth).toBeGreaterThan(table.clientWidth);
     const box = canvasElement.querySelector('[data-box]')!;
     await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);

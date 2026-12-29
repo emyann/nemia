@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from 'playwright';
 import { themeOf } from '../board.ts';
-import { expectVisible } from '../checks.ts';
+import { expectVisible, Refused } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 
 /** What a person opens whose code is not in the first load: its script's name, the page it is opened on, how, and what it draws. */
@@ -33,7 +33,8 @@ export default {
   /**
    * A tab left open across a release, whose scripts the server no longer has: New card, New workflow, the gauges and the start of a run
    * each say in their own place that they did not load, with the press that loads the page again, and the frame stands around them. The
-   * press brings the part back. The page that asks for a token, which stands in no frame, says so too, in a browser with no token. Each
+   * press brings the part back. The page that asks for a token, which stands in no frame, says so too, in a browser with no token as wide as a
+   * phone, where it wraps. Each
    * tab's failed script is the point, so none is watched for a failed request.
    */
   name: 'part-gone',
@@ -58,11 +59,13 @@ export default {
     const bare = await page
       .context()
       .browser()!
-      .newContext({ colorScheme: await themeOf(page), viewport: { width: 1280, height: 800 } });
+      .newContext({ colorScheme: await themeOf(page), viewport: { width: 360, height: 800 } });
     try {
       const { tab, back } = await staleTab(bare, base, { chunk: 'TokenPage', route: '/' });
       const { said, reload } = saidIn(tab);
       await expectVisible(said, 'the page that asks for a token, its script gone, says it did not load');
+      if (await said.evaluate((part) => part.scrollWidth > part.clientWidth))
+        throw new Refused('at the width of a phone nothing of it is cut or scrolls sideways');
       await back();
       await reload.click();
       await expectVisible(tab.locator('form[data-token-page]'), 'and is there once the page is loaded again');

@@ -104,7 +104,7 @@ export const standIn = async () => {
   const events = (query: URLSearchParams, res: http.ServerResponse) => {
     const after = Number(query.get('resourceVersion'));
     if (query.get('watch') !== 'true') return answer(res, 200, { items: [], metadata: { resourceVersion: String(state.end) } });
-    if (after < state.oldest) return answer(res, 410, { reason: 'Gone', message: 'the feed moved' });
+    if (after < state.oldest || after > state.end) return answer(res, 410, { reason: 'Gone', message: 'the feed moved' });
     watch('events', res);
     for (const event of state.events) if (Number(event.metadata.name) > after) frame(res, 'ADDED', event);
     return frame(res, 'BOOKMARK', { metadata: { resourceVersion: String(state.end) } });
@@ -157,6 +157,12 @@ export const standIn = async () => {
     },
     /** Sends an event again to who watches. */
     repeat: (event: Fed) => all('events', 'ADDED', event),
+    /** Makes the feed again from nothing: its cursors count up from `end`, so it gives again those it gave before, and every watch ends. */
+    rebuild: (end: number) => {
+      state.events = [];
+      state.end = end;
+      for (const { res } of watchers) res.end();
+    },
     /** Ends every watch, as an api that stops does. */
     cut: () => {
       for (const { res } of watchers) res.end();

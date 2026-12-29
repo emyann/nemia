@@ -11,7 +11,7 @@ import { handsOver, type KeptPlace, passed } from './events.ts';
 type Place = { readonly after: string; readonly settled: readonly string[]; readonly at: string };
 
 /** An event after the place, or how far the watch has sent (`mark`), which is no event. */
-type Arrived = { readonly cursor: string; readonly mark: boolean; settled: boolean };
+export type Arrived = { readonly cursor: string; readonly mark: boolean; settled: boolean };
 
 /** How many events the place moved past are remembered, so that one sent again is known for a repeat. */
 const RECENT = 1_000;
@@ -52,6 +52,13 @@ export const placeIn = (dir: string) => {
     save();
   };
 
+  const mark = (cursor: string) => {
+    before = [];
+    if (arrived.at(-1)?.mark === true) arrived.pop();
+    arrived.push({ cursor, mark: true, settled: true });
+    move();
+  };
+
   return {
     /** The place the file holds, read as the program starts: its cursor, and what it is to `startOf`. */
     read: () => {
@@ -68,29 +75,32 @@ export const placeIn = (dir: string) => {
       }
       return { kept: { kind: 'unread', since: fs.statSync(file).mtime.toISOString() } satisfies KeptPlace as KeptPlace, after: '' };
     },
-    /** Whether an event is handed over; one that is a repeat is not. */
+    /** The arrival of an event that is handed over, which `settle` is given; null for a repeat, which is not. */
     takes: (cursor: string) => {
       const known = arrived.some((one) => one.cursor === cursor);
       const held = arrived.filter((one) => !one.settled).map((one) => one.cursor);
       const settled = arrived.filter((one) => one.settled).map((one) => one.cursor);
       const fresh = handsOver(cursor, [...recent, ...before, ...settled], held);
-      if (known || recent.includes(cursor)) return false;
+      if (known || recent.includes(cursor)) return null;
       before = before.filter((one) => one !== cursor);
-      arrived.push({ cursor, mark: false, settled: !fresh });
-      if (!fresh) move();
-      return fresh;
+      const arrival: Arrived = { cursor, mark: false, settled: !fresh };
+      arrived.push(arrival);
+      if (fresh) return arrival;
+      move();
+      return null;
     },
     /** Every hook of the event ended or was dropped, or none listens to it. */
-    settle: (cursor: string) => {
-      for (const one of arrived) if (one.cursor === cursor) one.settled = true;
+    settle: (arrival: Arrived) => {
+      arrival.settled = true;
       move();
     },
-    /** Every event up to the cursor was sent, or the program starts from there. */
-    mark: (cursor: string) => {
-      before = [];
-      if (arrived.at(-1)?.mark === true) arrived.pop();
-      arrived.push({ cursor, mark: true, settled: true });
-      move();
+    /** Every event up to the cursor was sent. */
+    mark,
+    /** The program starts from the cursor, and forgets what came before: a feed made again gives the same cursors to other events. */
+    startFrom: (cursor: string) => {
+      recent = [];
+      arrived = [];
+      mark(cursor);
     },
     /** How many events are not settled. */
     unsettled: () => arrived.filter((one) => !one.settled).length,

@@ -27,12 +27,15 @@ const follow = (dir: string, bug: Bug) => {
   const { kept, after } = place.read();
   if (kept.kind === 'none') place.mark('0');
   const from = Number(kept.kind === 'kept' ? after : '0');
-  const taken = new Set(EVENTS.filter((cursor) => Number(cursor) > from && place.takes(cursor)));
-  if (bug === 'settled before the hook') for (const cursor of taken) place.settle(cursor);
-  for (const cursor of taken) note('begun', cursor);
-  for (const cursor of ENDS.filter((one) => taken.has(one))) {
+  const arrivals = EVENTS.filter((cursor) => Number(cursor) > from).map((cursor) => place.takes(cursor));
+  const taken = new Map(arrivals.filter((one) => one !== null).map((one) => [one.cursor, one]));
+  if (bug === 'settled before the hook') for (const arrival of taken.values()) place.settle(arrival);
+  for (const cursor of taken.keys()) note('begun', cursor);
+  for (const cursor of ENDS) {
+    const arrival = taken.get(cursor);
+    if (arrival === undefined) continue;
     note('ended', cursor);
-    place.settle(cursor);
+    place.settle(arrival);
   }
 };
 

@@ -6,7 +6,7 @@
 import type { Event } from 'objects';
 import { NemiaError } from './error.ts';
 import { type Entry, type KeptPlace, listensTo, nextOf, type Standing, startOf, triedAgainAfter } from './events.ts';
-import { placeIn } from './place.ts';
+import { type Arrived, placeIn } from './place.ts';
 import type { EventHook } from './program.ts';
 import type { EventName, LifecycleEvent } from './types.ts';
 import { REOPEN_MS, UNREAD_MS, type Working, callFor, messageOf, outage, start } from './working.ts';
@@ -14,8 +14,11 @@ import { REOPEN_MS, UNREAD_MS, type Working, callFor, messageOf, outage, start }
 /** How many events may be unsettled before no more is read. */
 const MOST_UNSETTLED = 1_000;
 
+/** An event at its place, and how many of its hooks have not ended. */
+type Owed = { readonly arrival: Arrived; hooks: number };
+
 /** One event to hand to one hook. */
-type Handing = { readonly event: LifecycleEvent; readonly hook: EventHook['hook']; standing: Standing; tries: number };
+type Handing = { readonly event: LifecycleEvent; readonly owed: Owed; readonly hook: EventHook['hook']; standing: Standing; tries: number };
 
 /** A map's pairs as labels. */
 const labelsOf = (labels: Readonly<Record<string, string>>) => Object.entries(labels).map(([key, value]) => ({ key, value }));
@@ -48,24 +51,22 @@ const isExpired = (err: unknown) => err instanceof NemiaError && (err.code === 4
 const handerOf = (working: Working, place: ReturnType<typeof placeIn>) => {
   const { said, clock, log, signal } = working;
   const runs = new Map<string, Handing[]>();
-  const owed = new Map<string, number>();
   const hooks = said.events.map((hook) => ({ entry: entryOf(hook), hook: hook.hook }));
   let freed = () => {};
 
-  const settled = (cursor: string) => {
-    place.settle(cursor);
+  const settled = (arrival: Arrived) => {
+    place.settle(arrival);
     freed();
   };
 
   const done = (handing: Handing) => {
-    const { run, id } = handing.event;
+    const { event, owed } = handing;
+    const { run } = event;
     const left = (runs.get(run) ?? []).filter((one) => one !== handing);
     if (left.length === 0) runs.delete(run);
     else runs.set(run, left);
-    const more = (owed.get(id) ?? 1) - 1;
-    if (more > 0) return owed.set(id, more);
-    owed.delete(id);
-    return settled(id);
+    owed.hooks -= 1;
+    if (owed.hooks === 0) settled(owed.arrival);
   };
 
   const pause = (handing: Handing, ms: number) => {
@@ -107,13 +108,13 @@ const handerOf = (working: Working, place: ReturnType<typeof placeIn>) => {
 
   const take = (served: Event) => {
     const event = eventOf(served);
-    if (!place.takes(event.id)) return;
+    const arrival = place.takes(event.id);
+    if (arrival === null) return;
     const heard = { event: event.name, workflow: event.workflow ?? null, step: event.step ?? null, labels: labelsOf(event.labels) };
-    const handings = hooks
-      .filter(({ entry }) => listensTo(entry, heard))
-      .map(({ hook }) => ({ event, hook, standing: 'ready', tries: 0 }) satisfies Handing as Handing);
-    if (handings.length === 0) return settled(event.id);
-    owed.set(event.id, handings.length);
+    const listening = hooks.filter(({ entry }) => listensTo(entry, heard));
+    if (listening.length === 0) return settled(arrival);
+    const owed: Owed = { arrival, hooks: listening.length };
+    const handings = listening.map(({ hook }) => ({ event, owed, hook, standing: 'ready', tries: 0 }) satisfies Handing as Handing);
     runs.set(event.run, [...(runs.get(event.run) ?? []), ...handings]);
     look(event.run);
   };
@@ -147,7 +148,7 @@ export const hearing = async (working: Working, dir: string) => {
     const end = (await api.eventsEnd()) ?? '';
     if (from.skippedSince !== null)
       log(`the place kept in the events is lost: those from ${from.skippedSince} to ${new Date().toISOString()} were skipped`);
-    place.mark(end);
+    place.startFrom(end);
     return end;
   };
 

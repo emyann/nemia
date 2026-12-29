@@ -177,8 +177,11 @@ package it already has, so a person does this once:
 2. Make the GitHub environment `npm` (Settings → Environments), with `main` as its only deployment branch.
 3. Publish the first version by hand, from a clone at a release's tag that holds the package:
    `npm ci`, `node packages/sdk/pack.ts --out <dir>`, then `npm publish <the tarball it prints> --access public`.
-4. On npm, make this workflow the package's trusted publisher: `emyann/nemia`, `release.yml`, environment `npm`
-   (`npm trust github --help` says the command). Then, in the package's settings, disallow tokens.
+4. Just before you merge the next release, make this workflow the package's trusted publisher:
+   `npm trust github @nemia/sdk --file release.yml --repo emyann/nemia --env npm --allow-publish`.
+   npm drops a new trusted publisher that has not published within 2 days, and refuses `npm publish` from one made without
+   `--allow-publish`. If the 2 days pass, type the command again, then `gh workflow run release.yml`.
+5. Once that release is on npm, disallow tokens in the package's settings.
 
 ## The settings it needs
 

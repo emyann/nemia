@@ -92,6 +92,39 @@ test('a place the feed no longer holds, and one that does not read, start from n
   assert.deepEqual(heard, ['8', '8']);
 });
 
+test('a feed made again under a running program gives its cursors again, and each event of it is handed over', async () => {
+  const api = await standIn();
+  const dir = scratch('sdk-hearing-');
+  const heard: string[] = [];
+  const end = new Map<string, () => void>();
+  const p = teller();
+  p.on('RunFailed', async ({ event }) => {
+    heard.push(event.run);
+    if (event.id === '10') await new Promise<void>((resolve) => end.set(event.run, resolve));
+  });
+  const { made, lines, pass } = working(api, p);
+  void hearing(made, dir);
+  await until(() => api.watching('events'));
+  api.emit(eventAt(9, 'a'));
+  api.emit(eventAt(10, 'slow'));
+  await until(() => end.has('slow') && placeOf(dir).after === '9');
+  api.rebuild(2);
+  await pass(2_000);
+  await pass(2_000);
+  await until(() => api.watching('events'));
+  assert.equal(lines.filter((line) => line.includes('skipped')).length, 1);
+  api.emit(eventAt(9, 'b'));
+  api.emit(eventAt(10, 'new'));
+  await until(() => end.has('new'));
+  end.get('slow')?.();
+  api.emit(eventAt(11, 'c'));
+  await until(() => placeOf(dir).settled.includes('11'));
+  assert.equal(placeOf(dir).after, '9', 'the old event at 10 ended, not the new one');
+  end.get('new')?.();
+  await until(() => placeOf(dir).after === '11');
+  assert.deepEqual(heard, ['a', 'slow', 'b', 'new', 'c']);
+});
+
 test('an api that is down spends no try of a hook, and holds its event', async () => {
   const api = await standIn();
   const dir = scratch('sdk-hearing-');

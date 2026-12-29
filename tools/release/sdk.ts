@@ -49,7 +49,9 @@ const firstPublish = (name: string, tag: string) =>
     `  git checkout ${tag} && npm ci`,
     `  node ${DIR}/pack.ts --out <dir>`,
     '  npm publish <the tarball it prints> --access public',
-    'Then trust this workflow on npm (tools/release/README.md, The package on npm): each later release publishes itself.',
+    'Then, just before merging the next release (npm drops a trusted publisher that has not published within 2 days):',
+    `  npm trust github ${name} --file release.yml --repo emyann/nemia --env npm --allow-publish`,
+    'Each later release publishes itself (tools/release/README.md, The package on npm).',
   ].join('\n');
 
 /** Whether the version main names is tagged with the package in it, and npm has the package and lacks that version. */

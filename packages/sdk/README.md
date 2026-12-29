@@ -120,8 +120,9 @@ one at a time, and so are its events. An event and an answer about the same run 
 and skipped, and you are asked about the new try. Where your hook throws, nothing is written, the program's log says so, and you are asked
 again after 5 seconds, then less and less often, up to every 5 minutes.
 
-**Each event is handed over once.** The program keeps its place across a restart. The one exception: if it stops in the middle of a hook,
-that event is handed over again, with the same `id`. Make the work safe to do twice, or keep the `id`.
+**Each event is handed over once.** The program keeps its place across a restart. The one exception is an event that was not finished
+when the program stopped: a hook was at work on it, or waiting for its next try. That event is handed over again, with the same `id`, to every
+hook that listens to it, even one that had already returned. Make the work safe to do twice, or keep the `id`.
 
 **A hook that throws on an event is tried 4 times**: after 1 second, 10 seconds, then a minute. Then the log says it was dropped. The events
 behind it are not held. The events of one run come in their order, but one that waits for its next try lets those behind it go first.

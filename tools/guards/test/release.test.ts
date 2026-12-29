@@ -10,9 +10,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { VERSION } from 'agent-orchestrator';
 import { scratch } from 'test-kit/scratch';
-import { bump, LABELS, main, nextVersion, releaseTag, writeVersion } from '../../release/release.ts';
+import { bump, LABELS, main, nextVersion, releaseTag, VERSIONED, writeVersion } from '../../release/release.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
+
+/** A manifest or the lockfile, by the versions in it. */
+type Versioned = { version: string; packages?: Record<string, { version: string }> };
 
 test('a release is a tag v<x.y.z> and nothing else: the legacy tag and the local nemia-* tags are never read as one', () => {
   assert.equal(releaseTag('v0.3.0'), '0.3.0');
@@ -88,4 +91,17 @@ test("the version nemia prints, serves and shows is the release's: the root pack
   assert.equal(bumped.version, '1.3.0', 'the bump writes the version into the root package.json');
   const released = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { version: string };
   assert.equal(VERSION, released.version, "the orchestrator's VERSION is the root package.json's version, the bump's file");
+});
+
+test("the SDK's version is the root's in its manifest and in the lockfile, before a bump and after", () => {
+  const world = scratch('release-sdk-version-');
+  fs.mkdirSync(path.join(world, 'packages/sdk'), { recursive: true });
+  for (const file of VERSIONED) fs.copyFileSync(path.join(ROOT, file), path.join(world, file));
+  const versions = () => {
+    const [root, lock, sdk] = VERSIONED.map((file) => JSON.parse(fs.readFileSync(path.join(world, file), 'utf8')) as Versioned);
+    return [root.version, lock.version, lock.packages?.[''].version, lock.packages?.['packages/sdk'].version, sdk.version];
+  };
+  assert.deepEqual([...new Set(versions())], [VERSION], 'write the root version into packages/sdk/package.json and its lockfile entry');
+  writeVersion(world, '9.8.7');
+  assert.deepEqual([...new Set(versions())], ['9.8.7']);
 });

@@ -8,7 +8,7 @@
   "terms": [
     {
       "term": "Hook",
-      "meaning": "a function a program is written of, called with one question or one event and a signal that aborts when its answer is no longer wanted (`packages/sdk/src/types.ts`)."
+      "meaning": "a function a program is written of, called with one question or one event and a signal that aborts when the program is stopped (`packages/sdk/src/types.ts`)."
     },
     {
       "term": "Question",
@@ -24,7 +24,7 @@
     },
     {
       "term": "Settled",
-      "meaning": "of an event, that its hook returned: it is not handed over again, while one whose hook was cut short is, after a restart (`packages/sdk/src/events.ts`, proved by `packages/sdk/contracts/events.contract.ts`)."
+      "meaning": "of an event, that every hook listening to it ended or was dropped: it is not handed over again, while one with a hook cut short, or waiting for its next try, is handed to all of them again after a restart (`packages/sdk/src/events.ts`, proved by `packages/sdk/contracts/events.contract.ts`)."
     },
     {
       "term": "Bundle",

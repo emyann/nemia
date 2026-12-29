@@ -5,6 +5,7 @@
  * judgement shares (`andList`, `fenced`, `oneLine`, `prunedWords`, …); and the store's interface a run is read and written through
  * (`RunStore`). Pure: `record.store.ts` reads and writes the record.
  */
+import type { Effect } from 'effect';
 import type { JoinedPart } from '../../contracts/parts-joined.contract.ts';
 import type { Answer } from '../../contracts/answer.contract.ts';
 import type { FileAt, GateFilesRead } from '../../contracts/gate-files.contract.ts';
@@ -1103,10 +1104,16 @@ export type RunStore = {
   };
   readonly said: {
     /**
-     * Keep words said to the step `step` before it was filed, each in a file of its own written exclusively, so two said at once are both
-     * kept and in the order taken: the words kept, with when and who said them (`by`). Never edited, and removed with the run.
+     * Keep words said to the step `step` before it was filed, each a row of its own, so two said at once are both kept and in the order
+     * taken: the words kept, with when and who said them (`by`). Never edited, and removed with the run. Null, nothing kept, where the
+     * store holds the task of the step's first try (`stepTaskId`), asked in the transaction that keeps them: its brief is written.
      */
-    readonly put: (id: string, step: string, text: string, by?: string) => SaidBefore;
+    readonly put: (id: string, step: string, text: string, by?: string) => SaidBefore | null;
+    /**
+     * File the first try of the step `step` by `file`, handed the words kept for it, in the transaction that reads them: what `file`
+     * answers. None can be kept between the read and the filing, so a word is in the brief or `put` answers null for it.
+     */
+    readonly handed: (id: string, step: string, file: (words: readonly SaidBefore[]) => Effect.Effect<string>) => string;
   };
   readonly labels: {
     /**

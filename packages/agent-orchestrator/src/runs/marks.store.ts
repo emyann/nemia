@@ -13,8 +13,17 @@ import { Conflict, type Refusal } from '../refusal/refusal.ts';
 import type { Labels } from '../labels/labels.ts';
 import { dropFiles, filesAt, keepBeside, keptBeside } from '../record/files.store.ts';
 import { approvalHoldLifts } from '../step-asks/step-asks.ts';
-import { assigneeIn, cancelledIn, holdIn, labelsIn, liftedIn, prunedIn } from '../record/record.store.ts';
-import { liftedWith, type Assignee, type Hold, type Pruned, type Released, type RunStore, type SaidBefore } from '../record/record.ts';
+import { assigneeIn, cancelledIn, holdIn, labelsIn, liftedIn, prunedIn, saidIn } from '../record/record.store.ts';
+import {
+  liftedWith,
+  stepTaskId,
+  type Assignee,
+  type Hold,
+  type Pruned,
+  type Released,
+  type RunStore,
+  type SaidBefore,
+} from '../record/record.ts';
 import { fromThrow, type DoorOf } from '../door/door.store.ts';
 import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
 import type { RunId } from '../record/record.model.ts';
@@ -370,6 +379,10 @@ const smallMethods = ({ inside, held }: Marking) =>
       put: (id, step, text, by) =>
         inside((tx) =>
           Effect.gen(function* () {
+            const filed = yield* tx.rows.all<{ readonly one: number }>('SELECT 1 AS one FROM tasks WHERE id = ?', [
+              stepTaskId({ id }, step),
+            ]);
+            if (filed.length > 0) return null;
             const [last] = yield* tx.rows.all<{ readonly n: number | null }>('SELECT MAX(n) AS n FROM run_said WHERE run = ?', [id]);
             const kept = { at: new Date().toISOString(), text, ...(by === undefined ? {} : { by }) } satisfies SaidBefore;
             yield* tx.rows.run('INSERT INTO run_said (run, n, text) VALUES (?, ?, ?)', [
@@ -380,6 +393,12 @@ const smallMethods = ({ inside, held }: Marking) =>
             yield* runPutIfThere(tx, id, 'said');
             return kept;
           }),
+        ),
+      handed: (id, step, file) =>
+        inside((tx) =>
+          Effect.flatMap(tx.rows.all<{ readonly text: string }>('SELECT text FROM run_said WHERE run = ? ORDER BY n', [id]), (rows) =>
+            file(saidIn(rows.map((row) => row.text))?.[step] ?? []),
+          ),
         ),
     },
     labels: {
